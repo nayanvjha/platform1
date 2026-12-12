@@ -235,6 +235,10 @@ describe('pagination', () => {
     expect(err(await activity(a.id, ho.token, `?cursor=${cursor}`).expect(400)).code).toBe(
       'INVALID_CURSOR',
     );
+    // One open job per conversation: close the first before the second is made (as beforeEach does).
+    await h.db
+      .sql`UPDATE projects SET status = 'cancelled', cancelled_at = now(), cancel_code = 'by_professional'
+            WHERE status IN ('proposed', 'active')`;
     const b = (await confirmedJob()).project;
     expect(err(await activity(b.id, pro.token, `?cursor=${cursor}`).expect(400)).code).toBe(
       'INVALID_CURSOR',

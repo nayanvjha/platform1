@@ -190,6 +190,7 @@ describe('the renderer registry (P9.10-5)', () => {
       'call_link',
       'document',
       'project_event',
+      'project_share',
       'system',
       'text',
     ]);
