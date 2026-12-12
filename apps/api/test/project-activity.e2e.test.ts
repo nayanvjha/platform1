@@ -235,14 +235,18 @@ describe('pagination', () => {
     expect(err(await activity(a.id, ho.token, `?cursor=${cursor}`).expect(400)).code).toBe(
       'INVALID_CURSOR',
     );
+    // One live job per conversation: close the first before opening the second.
+    await h.db
+      .sql`UPDATE projects SET status = 'cancelled', cancelled_at = now(), cancel_code = 'by_professional'
+            WHERE id = ${a.id}`;
     const b = (await confirmedJob()).project;
     expect(err(await activity(b.id, pro.token, `?cursor=${cursor}`).expect(400)).code).toBe(
       'INVALID_CURSOR',
     );
-    expect(err(await activity(a.id, pro.token, '?cursor=forged.tag').expect(400)).code).toBe(
+    expect(err(await activity(b.id, pro.token, '?cursor=forged.tag').expect(400)).code).toBe(
       'INVALID_CURSOR',
     );
-    expect(err(await activity(a.id, pro.token, '?limit=51').expect(400)).code).toBe(
+    expect(err(await activity(b.id, pro.token, '?limit=51').expect(400)).code).toBe(
       'VALIDATION_FAILED',
     );
   });
