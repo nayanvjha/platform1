@@ -81,7 +81,7 @@ function moduleRuns(): PlanCabinetRun[] {
             modules: [{ id: 'm1', kind, width_mm: width }],
             hardware,
             // A W3.01 code on one grade, a laminate finish id on the other.
-            shutter_finish: hardware === 'standard' ? 'Merino 21041 SF' : 'white-laminate',
+            shutter_finish: hardware === 'standard' ? 'LAM-0001' : 'white-laminate',
           }),
         );
   }
@@ -350,7 +350,7 @@ describe('AHS-P09.2 quantity lines (doc 22 section 3)', () => {
       ['laminate waste', null, 'to_be_sourced'],
     ]);
     // A finish code Tatva cannot classify states no class: no laminate or veneer line.
-    const code = runLines(baseRun({ shutter_finish: 'Merino 21041 SF' }));
+    const code = runLines(baseRun({ shutter_finish: 'LAM-0001' }));
     expect(
       code.some((l) => l.formula_id === 'Q-LAM-AREA' || l.formula_id === 'Q-VENEER-AREA'),
     ).toBe(false);
@@ -364,6 +364,70 @@ describe('AHS-P09.2 quantity lines (doc 22 section 3)', () => {
     const legs = table.parts.filter((p) => p.role === 'leg');
     expect(legs.length).toBeGreaterThan(0);
     expect(of(pieceLines(table), 'Q-LEG').map((l) => l.quantity)).toEqual([legs.length]);
+  });
+
+  it('Q-VENEER-AREA on a run: outer and balancing faces of the two 297 x 717 shutters', () => {
+    const v = runLines(baseRun({ shutter_finish: 'ash-veneer' })).filter(
+      (l) => l.formula_id === 'Q-VENEER-AREA',
+    );
+    // 2 x 297 x 717 mm = 0.425898 m2, to 0.001: 0.426 each side.
+    expect(v.map((l) => [l.subject, l.quantity, l.status])).toEqual([
+      ['ash-veneer, outer faces', 0.426, 'estimate'],
+      ['ash-veneer, inner balancing faces of doors and fronts', 0.426, 'estimate'],
+      ['veneer waste', null, 'to_be_sourced'],
+    ]);
+  });
+
+  it('Q-LAM-AREA on a piece: every board face of the laminated free cabinet, doors again inside', () => {
+    const spec = buildPartSpec('free_cabinet', {}).spec;
+    const lam = { ...spec, parts: spec.parts.map((p) => ({ ...p, finish_id: 'white-laminate' })) };
+    const lines = pieceLines(lam).filter((l) => l.formula_id === 'Q-LAM-AREA');
+    // Outer: 1.5396 + 0.4320 + 0.425898 = 2.397498 m2 -> 2.397; inner: the two doors, 0.426.
+    expect(lines.map((l) => [l.subject, l.quantity, l.status])).toEqual([
+      ['white-laminate, outer faces', 2.397, 'estimate'],
+      ['white-laminate, inner balancing faces of doors and fronts', 0.426, 'estimate'],
+      ['laminate waste', null, 'to_be_sourced'],
+    ]);
+    expect(lines[1]!.inputs.sort()).toEqual(['door_1', 'door_2']);
+  });
+
+  it('Q-GLASS-AREA and Q-SOLID-VOL where the spec states glass and a wood finish', () => {
+    const table = refPiece('table_1200x600x750');
+    const spec = {
+      ...table,
+      parts: table.parts.map((p) =>
+        p.role === 'top'
+          ? { ...p, role: 'glass' as const }
+          : p.role === 'leg'
+            ? { ...p, finish_id: 'oak-natural' }
+            : p,
+      ),
+    };
+    const lines = pieceLines(spec);
+    const top = table.parts.find((p) => p.role === 'top')!;
+    // The 25 mm top read as glass: 1,200 x 600 mm = 0.72 m2, and no longer a board part.
+    expect(of(lines, 'Q-GLASS-AREA').map((l) => [l.subject, l.quantity])).toEqual([
+      [`Glass ${top.board_mm} mm`, 0.72],
+    ]);
+    expect(of(lines, 'Q-BOARD-AREA')).toEqual([]);
+    // Four legs, each its box volume from the spec.
+    const legs = table.parts.filter((p) => p.role === 'leg');
+    const vol = legs.reduce((t, p) => {
+      const b = p.ops[0]!;
+      if (b.op !== 'box') throw new Error('leg is not a box');
+      return t + b.size[0] * b.size[1] * b.size[2];
+    }, 0);
+    const wood = lines.filter((l) => l.formula_id === 'Q-SOLID-VOL');
+    expect(wood.map((l) => [l.subject, l.quantity, l.status])).toEqual([
+      ['Solid wood, oak-natural', Math.round((vol / 1e9) * 1e6) / 1e6, 'estimate'],
+      ['Solid wood waste', null, 'to_be_sourced'],
+    ]);
+    expect(wood[0]!.inputs).toEqual(legs.map((p) => p.id));
+  });
+
+  it('line ids fit an estimate line (120 characters) even for a long subject', () => {
+    const lines = runLines(baseRun({ id: 'r'.repeat(40), shutter_finish: 'X'.repeat(80) }));
+    for (const l of lines) expect(l.id.length).toBeLessThanOrEqual(120);
   });
 
   it('PS-05: a part without positive extents stops every formula', () => {

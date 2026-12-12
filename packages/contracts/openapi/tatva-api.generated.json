@@ -74249,7 +74249,7 @@
                       "id": {
                         "type": "string",
                         "minLength": 1,
-                        "maxLength": 160
+                        "maxLength": 120
                       },
                       "formula_id": {
                         "type": "string",

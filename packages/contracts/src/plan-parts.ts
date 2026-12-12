@@ -492,7 +492,7 @@ export const PART_QUANTITY_LABEL = "Estimate from the design, not a supplier's c
 export const PartQuantityLine = z
   .object({
     /** Stable for the plan version: `q|<object>|<formula>@<version>|<subject key>`. */
-    id: z.string().min(1).max(160),
+    id: z.string().min(1).max(120),
     formula_id: PartQuantityFormula,
     formula_version: z.number().int().min(1),
     /** What the line counts, in plain words (a board and thickness, a band, a finish). */

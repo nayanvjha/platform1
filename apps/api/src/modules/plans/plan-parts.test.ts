@@ -695,6 +695,14 @@ describe('AHS-P03.3 GET /plans/{id}/parts carries the checks', () => {
       expect(l.status === 'to_be_sourced').toBe(l.quantity === null);
     }
     expect(lines.map((l) => l.formula_id)).toContain('Q-BOARD-AREA');
+    // MAT-05: a preview built by another executor (id and version) changes no line.
+    const job = compilePart({ kind: 'spec', spec }, 'manifold').job!;
+    const byA = inspectBoxes(job.expected, { id: 'fake', version: 'fake@1' });
+    const byB = inspectBoxes(job.expected, { id: 'ts-box', version: 'ts-box@9' });
+    const a = PlanPartsService.view(PLAN_ID, 2, next, { table_1: byA }, {}, { table_1: hash });
+    const b = PlanPartsService.view(PLAN_ID, 2, next, { table_1: byB }, {}, { table_1: hash });
+    expect(a.pieces[0]!.quantities).toEqual(lines);
+    expect(b.pieces[0]!.quantities).toEqual(lines);
   });
 
   it("reads each piece's newest preview of its own spec in one query, never another spec's", async () => {

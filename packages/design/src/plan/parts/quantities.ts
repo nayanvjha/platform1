@@ -172,7 +172,8 @@ class Lines {
     const formula_version = PART_QUANTITY_VERSIONS[formula_id];
     const head = `q|${this.object}|${formula_id}@${formula_version}|`;
     this.out.push({
-      id: head + slug(subject).slice(0, 160 - head.length),
+      // At most 120 characters: an estimate line's `boq_line_id` takes no more.
+      id: head + slug(subject).slice(0, Math.max(0, 120 - head.length)),
       formula_id,
       formula_version,
       subject: subject.slice(0, 200),
