@@ -21,6 +21,9 @@ import {
  * modes placed in "more" sit in a More sheet (007). Pressing the selected inline mode again goes
  * back to the hub's overview. Nothing is drawn when the project has no mode to open.
  */
+/** The More sheet's slide-out time (React Native Modal `slide`), plus a margin. */
+export const SHEET_CLOSE_MS = 350;
+
 export function ProjectModeBar({
   ctx,
   active,
@@ -77,7 +80,10 @@ export function ProjectModeBar({
                 supporting={r.mode.sub(ctx)}
                 onPress={() => {
                   setMoreOpen(false);
-                  open(r);
+                  // iOS will not present a second Modal while this one is still sliding away, so
+                  // an inline sheet (Project Brain) waits for the close animation; routes go now.
+                  if (r.target.kind === 'route') open(r);
+                  else setTimeout(() => open(r), SHEET_CLOSE_MS);
                 }}
                 testID={`mode-more-${r.mode.key}`}
               />

@@ -101,6 +101,7 @@ export * from './scorecard';
 export * from './plan-locks';
 export * from './drawing-issues';
 export * from './requirement-status';
+export * from './project-brain';
 export * from './board-brief';
 export * from './ai-workflows';
 export * from './geometry';

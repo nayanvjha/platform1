@@ -87,11 +87,13 @@ const hrefs = (r: { target: { kind: string; href?: string } }[]) =>
   r.map((x) => (x.target.kind === 'route' ? x.target.href : 'inline'));
 
 describe('project modes (data)', () => {
-  it('spine off and no job: only Brief (inline) and Plan (the plans list) are offered', () => {
+  it('spine off and no job: Brief (inline) and Plan (the plans list) in the bar, Brain in More', () => {
     const { bar, more } = resolveModes(ctx());
     expect(keys(bar)).toEqual(['brief', 'plan']);
     expect(hrefs(bar)).toEqual(['inline', '/plans']);
-    expect(more).toEqual([]);
+    // P2.3: the Project Brain is always offered (it has its own empty state).
+    expect(keys(more)).toEqual(['brain']);
+    expect(hrefs(more)).toEqual(['inline']);
   });
 
   it('opens the only plan directly, and the list when there are several', () => {
@@ -109,17 +111,18 @@ describe('project modes (data)', () => {
     );
     expect(keys(bar)).toEqual(['board', 'brief', 'plan']);
     expect(hrefs(bar)[0]).toBe(`/boards/${BOARD}`);
-    expect(keys(more)).toEqual(['estimate', 'files', 'execution']);
+    expect(keys(more)).toEqual(['estimate', 'files', 'execution', 'brain']);
     expect(hrefs(more)).toEqual([
       `/record/${JOB_A}`,
       `/home-projects/${HP}`,
       `/record/${JOB_A}/milestones`,
+      'inline',
     ]);
   });
 
   it('Milestones needs an accepted estimate; Estimate does not', () => {
     const { more } = resolveModes(ctx({ jobs: [job({})] }));
-    expect(keys(more)).toEqual(['estimate']);
+    expect(keys(more)).toEqual(['estimate', 'brain']);
   });
 
   it('the Estimate mode opens the live job first, then the most recently changed', () => {
@@ -278,11 +281,14 @@ describe('HomeProjectScreen mode bar', () => {
     expect(mockPush).toHaveBeenCalledWith(`/record/${JOB_A}/milestones`);
   });
 
-  it('no job: no More item, since nothing in it could open', async () => {
+  it('no job: More holds only the Project Brain (no Estimate or Milestones to open)', async () => {
     serve(routes({ [`/home-projects/${HP}/jobs`]: () => Promise.resolve({ data: [] }) }));
     show(<HomeProjectScreen id={HP} name="TEST Rao residence" />);
     await flush();
-    expect(screen.queryByRole('tab', { name: 'More' })).toBeNull();
+    await press(screen.getByRole('tab', { name: 'More' }));
+    expect(screen.getByTestId('mode-more-brain')).toBeTruthy();
+    expect(screen.queryByTestId('mode-more-estimate')).toBeNull();
+    expect(screen.queryByTestId('mode-more-execution')).toBeNull();
   });
 
   it('with the project spine on, a saved board adds Board and the project files', async () => {

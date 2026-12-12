@@ -64374,6 +64374,516 @@
         ],
         "additionalProperties": false
       },
+      "ProjectBrain": {
+        "type": "object",
+        "properties": {
+          "project_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "project_name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "generated_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "plan_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "plan_version": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1
+          },
+          "plan_title": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 120
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "brief",
+                "requirements",
+                "decisions",
+                "approvals",
+                "plan",
+                "rooms",
+                "finishes",
+                "estimates",
+                "remembered"
+              ]
+            },
+            "maxItems": 12
+          },
+          "attention": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 120
+                },
+                "text": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 300
+                },
+                "detail": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "maxLength": 300
+                },
+                "evidence": {
+                  "type": "string",
+                  "enum": [
+                    "verified_source",
+                    "project_provided",
+                    "calculated",
+                    "inferred",
+                    "generated"
+                  ]
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "conflict",
+                    "open",
+                    "room_no_size"
+                  ]
+                },
+                "resolve": {
+                  "type": "string",
+                  "enum": [
+                    "brief",
+                    "plan"
+                  ]
+                }
+              },
+              "required": [
+                "key",
+                "text",
+                "detail",
+                "evidence",
+                "kind",
+                "resolve"
+              ],
+              "additionalProperties": false
+            },
+            "maxItems": 400
+          },
+          "asked": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 120
+                },
+                "text": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 300
+                },
+                "detail": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "maxLength": 300
+                },
+                "evidence": {
+                  "type": "string",
+                  "enum": [
+                    "verified_source",
+                    "project_provided",
+                    "calculated",
+                    "inferred",
+                    "generated"
+                  ]
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "met",
+                    "open",
+                    "conflict"
+                  ]
+                }
+              },
+              "required": [
+                "key",
+                "text",
+                "detail",
+                "evidence",
+                "status"
+              ],
+              "additionalProperties": false
+            },
+            "maxItems": 40
+          },
+          "decisions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80
+                },
+                "source": {
+                  "type": "string",
+                  "enum": [
+                    "confirmation",
+                    "remembered"
+                  ]
+                },
+                "label": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 300
+                },
+                "by_name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "maxLength": 120
+                },
+                "version": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 1
+                },
+                "at": {
+                  "type": "string",
+                  "maxLength": 40
+                },
+                "evidence": {
+                  "type": "string",
+                  "enum": [
+                    "project_provided"
+                  ]
+                }
+              },
+              "required": [
+                "key",
+                "source",
+                "label",
+                "by_name",
+                "version",
+                "at",
+                "evidence"
+              ],
+              "additionalProperties": false
+            },
+            "maxItems": 60
+          },
+          "approvals": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "home_project_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "uuid"
+                },
+                "subject_kind": {
+                  "type": "string",
+                  "enum": [
+                    "estimate",
+                    "plan_quote",
+                    "execution",
+                    "redesign",
+                    "plan_version",
+                    "design_version",
+                    "drawing_issue",
+                    "sample",
+                    "milestone",
+                    "handover"
+                  ]
+                },
+                "subject_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "subject_version": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "scope": {
+                  "type": "string",
+                  "enum": [
+                    "commercial",
+                    "design",
+                    "execution",
+                    "material"
+                  ]
+                },
+                "decision": {
+                  "type": "string",
+                  "enum": [
+                    "approved",
+                    "rejected",
+                    "withdrawn",
+                    "superseded"
+                  ]
+                },
+                "approver_name": {
+                  "type": "string",
+                  "maxLength": 120
+                },
+                "approver_role": {
+                  "type": "string",
+                  "enum": [
+                    "homeowner",
+                    "professional"
+                  ]
+                },
+                "wording_version": {
+                  "type": "string",
+                  "maxLength": 40
+                },
+                "content_hash": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$"
+                },
+                "supersedes_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "uuid"
+                },
+                "backfilled": {
+                  "type": "boolean"
+                },
+                "decided_at": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              },
+              "required": [
+                "id",
+                "home_project_id",
+                "subject_kind",
+                "subject_id",
+                "subject_version",
+                "scope",
+                "decision",
+                "approver_name",
+                "approver_role",
+                "wording_version",
+                "content_hash",
+                "supersedes_id",
+                "backfilled",
+                "decided_at"
+              ],
+              "additionalProperties": false
+            },
+            "maxItems": 200
+          },
+          "finishes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 120
+                },
+                "text": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 300
+                },
+                "detail": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "maxLength": 300
+                },
+                "evidence": {
+                  "type": "string",
+                  "enum": [
+                    "verified_source",
+                    "project_provided",
+                    "calculated",
+                    "inferred",
+                    "generated"
+                  ]
+                }
+              },
+              "required": [
+                "key",
+                "text",
+                "detail",
+                "evidence"
+              ],
+              "additionalProperties": false
+            },
+            "maxItems": 100
+          },
+          "constraints": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 120
+                },
+                "text": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 300
+                },
+                "detail": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "maxLength": 300
+                },
+                "evidence": {
+                  "type": "string",
+                  "enum": [
+                    "verified_source",
+                    "project_provided",
+                    "calculated",
+                    "inferred",
+                    "generated"
+                  ]
+                }
+              },
+              "required": [
+                "key",
+                "text",
+                "detail",
+                "evidence"
+              ],
+              "additionalProperties": false
+            },
+            "maxItems": 40
+          },
+          "rooms": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 120
+                },
+                "text": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 300
+                },
+                "detail": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "maxLength": 300
+                },
+                "evidence": {
+                  "type": "string",
+                  "enum": [
+                    "verified_source",
+                    "project_provided",
+                    "calculated",
+                    "inferred",
+                    "generated"
+                  ]
+                },
+                "floor_area_mm2": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 0
+                },
+                "size": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "enum": [
+                    "estimated",
+                    "calibrated",
+                    "site_verified",
+                    null
+                  ]
+                }
+              },
+              "required": [
+                "key",
+                "text",
+                "detail",
+                "evidence",
+                "floor_area_mm2",
+                "size"
+              ],
+              "additionalProperties": false
+            },
+            "maxItems": 300
+          }
+        },
+        "required": [
+          "project_id",
+          "project_name",
+          "generated_at",
+          "plan_id",
+          "plan_version",
+          "plan_title",
+          "sources",
+          "attention",
+          "asked",
+          "decisions",
+          "approvals",
+          "finishes",
+          "constraints",
+          "rooms"
+        ],
+        "additionalProperties": false
+      },
       "Approval": {
         "type": "object",
         "properties": {
@@ -141121,6 +141631,87 @@
           },
           "409": {
             "description": "APPROVAL_CONFLICT, APPROVAL_STALE",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/home-projects/{id}/brain": {
+      "get": {
+        "operationId": "readProjectBrain",
+        "summary": "P2.3: the Project Brain, a read-only synthesis computed on read from the requirement list, confirmations, approvals, the current plan, its rooms and finishes, and accepted estimates; every fact carries an evidence label. Any member (view); a stranger gets 404 NOT_FOUND. Approvals and estimates drop out while features.project_spine is off",
+        "tags": [
+          "Projects"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Project Brain",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectBrain"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND",
             "headers": {
               "X-Request-Id": {
                 "schema": {

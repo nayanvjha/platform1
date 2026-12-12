@@ -12,6 +12,6 @@ import { ProjectsController } from './projects.controller';
   imports: [AuthModule, FilesModule, NotificationsModule],
   controllers: [ProjectsController],
   providers: [ProjectAssetsService, ProjectMembersService, ProjectJobsService],
-  exports: [ProjectAssetsService],
+  exports: [ProjectAssetsService, ProjectJobsService],
 })
 export class ProjectsModule {}

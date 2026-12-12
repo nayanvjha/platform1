@@ -21,6 +21,7 @@ import { space } from '@/theme';
 import { APPROVAL_FACTS_COPY } from '../ApprovalFacts';
 import { Button } from '../Button';
 import { Checkbox } from '../Choice';
+import { ProjectBrainSheet } from '../projects/ProjectBrainSheet';
 import { ProjectModeBar } from '../projects/ProjectModeBar';
 import type { ProjectModeContext, ProjectModeKey } from '../projects/project-modes';
 import { PushedScreen } from '../PushedScreen';
@@ -234,6 +235,7 @@ function stepLine(s: HomeProjectStep): string | undefined {
  * P0.3 (design parity 006, 007, 023): this is the home project hub, so it carries the mode bar
  * (`ProjectModeBar`, modes in `projects/project-modes.ts`). Brief shows inline (back returns to
  * this overview); Board, Plan, Estimate, Files and Milestones open their existing screens.
+ * P2.3: Brain opens the Project Brain sheet (027) over the overview.
  */
 export function HomeProjectScreen({ id, name }: { id: string; name?: string }) {
   const offline = useOffline();
@@ -353,6 +355,16 @@ export function HomeProjectScreen({ id, name }: { id: string; name?: string }) {
 
   return (
     <PushedScreen title={name ?? TEAM_APP.title} footer={modeBar} footerEdge>
+      {/* P2.3 (027): the Project Brain opens as a sheet over this overview. */}
+      {mode === 'brain' ? (
+        <ProjectBrainSheet
+          projectId={id}
+          name={name ?? detail.data?.name}
+          onClose={() => setMode(null)}
+          onResolveBrief={() => setMode('brief')}
+          approvalLine={approvalLine}
+        />
+      ) : null}
       <Text variant="title2" accessibilityRole="header">
         {TEAM_APP.title}
       </Text>
