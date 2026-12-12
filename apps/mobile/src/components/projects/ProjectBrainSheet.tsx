@@ -59,6 +59,7 @@ export const BRAIN_COPY = localised({
     } satisfies Record<MeasurementState, string>,
     confirmed: (name: string, version: number, day: string) =>
       `Confirmed by ${name} on plan version ${version}, ${day}`,
+    remembered: (day: string) => `You asked Tatva AI to remember this, ${day}`,
     source: {
       brief: 'brief',
       requirements: 'requirements',
@@ -68,6 +69,7 @@ export const BRAIN_COPY = localised({
       rooms: 'rooms',
       finishes: 'finishes',
       estimates: 'estimates',
+      remembered: 'what you asked Tatva AI to remember',
     } satisfies Record<BrainSource, string>,
     planVersion: (v: number) => `plan version ${v}`,
     readFrom: (sources: string, time: string) => `Read from: ${sources}. Updated ${time}.`,
@@ -303,7 +305,9 @@ export function ProjectBrainSheet({
                   key={d.key}
                   text={d.label}
                   lines={[
-                    C.confirmed(d.by_name, d.version, formatDay(d.at)),
+                    d.source === 'confirmation' && d.by_name && d.version
+                      ? C.confirmed(d.by_name, d.version, formatDay(d.at))
+                      : C.remembered(formatDay(d.at)),
                     C.evidence[d.evidence],
                   ]}
                 />

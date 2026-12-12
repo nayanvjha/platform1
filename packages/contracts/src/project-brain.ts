@@ -34,6 +34,7 @@ export const BrainSource = z.enum([
   'rooms',
   'finishes',
   'estimates',
+  'remembered',
 ]);
 export type BrainSource = z.infer<typeof BrainSource>;
 
@@ -65,13 +66,20 @@ export type BrainAttention = z.infer<typeof BrainAttention>;
 export const BrainRequirement = BrainFact.extend({ status: RequirementStatus }).strict();
 export type BrainRequirement = z.infer<typeof BrainRequirement>;
 
-/** "Decisions": a person's confirmation of a requirement on a named plan version. */
+/**
+ * "Decisions": a person's confirmation of a requirement on a named plan version (`confirmation`,
+ * with who and which version), or a decision the caller asked Tatva AI to remember in a linked
+ * workspace chat (`remembered`, AI3-06 `design_project_memory`: approved by the member, the
+ * caller's own rows only, read only while `features.ai_workspace` and `features.ai_project_chat`
+ * are on). A decision record with alternatives and reasons does not exist yet (North Star 4).
+ */
 export const BrainDecision = z
   .object({
     key: z.string().min(1).max(80),
-    label: z.string().min(1).max(240),
-    by_name: z.string().max(120),
-    version: z.number().int().min(1),
+    source: z.enum(['confirmation', 'remembered']),
+    label: z.string().min(1).max(300),
+    by_name: z.string().max(120).nullable(),
+    version: z.number().int().min(1).nullable(),
     at: z.string().max(40),
     evidence: z.literal('project_provided'),
   })
@@ -94,10 +102,10 @@ export const ProjectBrain = z
     plan_id: z.uuid().nullable(),
     plan_version: z.number().int().min(1).nullable(),
     plan_title: z.string().max(120).nullable(),
-    sources: z.array(BrainSource).max(8),
+    sources: z.array(BrainSource).max(12),
     attention: z.array(BrainAttention).max(400),
     asked: z.array(BrainRequirement).max(40),
-    decisions: z.array(BrainDecision).max(40),
+    decisions: z.array(BrainDecision).max(60),
     /** Null while `features.project_spine` is off (the approvals record is a spine route). */
     approvals: z.array(Approval).max(200).nullable(),
     finishes: z.array(BrainFact).max(100),

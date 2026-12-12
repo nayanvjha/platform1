@@ -111,6 +111,7 @@ const fullBrain: ProjectBrain = {
   decisions: [
     {
       key: 'wish:a',
+      source: 'confirmation',
       label: 'A reading corner',
       by_name: 'Priya',
       version: 6,

@@ -51,7 +51,9 @@ beforeAll(async () => {
   h = await createHarness({ valkeyDb: 10 });
   const make = memberFactory(h, PREFIX);
   owner = await make('Asha Rao', 'homeowner');
+  await h.valkey.flushdb();
   viewer = await make('Kabir Das', 'homeowner');
+  await h.valkey.flushdb();
   stranger = await make('Neha Jain', 'homeowner');
   await h.valkey.flushdb();
   for (const f of ['features.plan_studio', 'features.project_spine'])

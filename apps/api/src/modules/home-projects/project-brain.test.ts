@@ -24,6 +24,7 @@ const empty: BrainInput = {
   plan: null,
   approvals: null,
   jobs: null,
+  remembered: null,
   generatedAt: AT,
 };
 
@@ -145,6 +146,7 @@ describe('buildBrain', () => {
     expect(b.decisions).toEqual([
       {
         key: 'wish:a',
+        source: 'confirmation',
         label: 'A reading corner',
         by_name: 'Meera',
         version: 3,
@@ -152,6 +154,27 @@ describe('buildBrain', () => {
         evidence: 'project_provided',
       },
     ]);
+  });
+
+  it('a decision the caller asked Tatva AI to remember is listed after the confirmations', () => {
+    const b = ProjectBrain.parse(
+      buildBrain({
+        ...empty,
+        remembered: [{ id: JOB, text: 'Keep the old teak door', at: AT }],
+      }),
+    );
+    expect(b.decisions).toEqual([
+      {
+        key: `remembered:${JOB}`,
+        source: 'remembered',
+        label: 'Keep the old teak door',
+        by_name: null,
+        version: null,
+        at: AT,
+        evidence: 'project_provided',
+      },
+    ]);
+    expect(b.sources).toContain('remembered');
   });
 
   it('constraints carry their evidence: said is project-provided, assumed is inferred', () => {

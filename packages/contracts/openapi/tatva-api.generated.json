@@ -64423,10 +64423,11 @@
                 "plan",
                 "rooms",
                 "finishes",
-                "estimates"
+                "estimates",
+                "remembered"
               ]
             },
-            "maxItems": 8
+            "maxItems": 12
           },
           "attention": {
             "type": "array",
@@ -64550,17 +64551,30 @@
                   "minLength": 1,
                   "maxLength": 80
                 },
+                "source": {
+                  "type": "string",
+                  "enum": [
+                    "confirmation",
+                    "remembered"
+                  ]
+                },
                 "label": {
                   "type": "string",
                   "minLength": 1,
-                  "maxLength": 240
+                  "maxLength": 300
                 },
                 "by_name": {
-                  "type": "string",
+                  "type": [
+                    "string",
+                    "null"
+                  ],
                   "maxLength": 120
                 },
                 "version": {
-                  "type": "integer",
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
                   "minimum": 1
                 },
                 "at": {
@@ -64576,6 +64590,7 @@
               },
               "required": [
                 "key",
+                "source",
                 "label",
                 "by_name",
                 "version",
@@ -64584,7 +64599,7 @@
               ],
               "additionalProperties": false
             },
-            "maxItems": 40
+            "maxItems": 60
           },
           "approvals": {
             "type": [

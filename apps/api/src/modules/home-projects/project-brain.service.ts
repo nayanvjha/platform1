@@ -50,6 +50,11 @@ export interface BrainInput {
   approvals: Approval[] | null;
   /** Null: the jobs were not read (`features.project_spine` off). */
   jobs: HomeProjectJob[] | null;
+  /**
+   * The caller's own approved "remember this" decisions from workspace chats linked to the
+   * project (AI3-06). Null: not read (`features.ai_workspace` or `features.ai_project_chat` off).
+   */
+  remembered: { id: string; text: string; at: string }[] | null;
   generatedAt: string;
 }
 
@@ -163,7 +168,8 @@ export function buildBrain(input: BrainInput): ProjectBrain {
       ? [
           {
             key: c.key,
-            label: label.slice(0, 240),
+            source: 'confirmation' as const,
+            label: label.slice(0, 300),
             by_name: c.by_name,
             version: c.version,
             at: c.at.slice(0, 40),
@@ -172,6 +178,16 @@ export function buildBrain(input: BrainInput): ProjectBrain {
         ]
       : [];
   });
+  for (const m of input.remembered ?? [])
+    decisions.push({
+      key: `remembered:${m.id}`,
+      source: 'remembered',
+      label: cap(m.text),
+      by_name: null,
+      version: null,
+      at: m.at.slice(0, 40),
+      evidence: 'project_provided',
+    });
 
   const rooms: BrainRoom[] = [];
   const finishes: BrainFact[] = [];
@@ -260,6 +276,7 @@ export function buildBrain(input: BrainInput): ProjectBrain {
   if (input.approvals) sources.push('approvals');
   if (input.plan) sources.push('plan', 'rooms', 'finishes');
   if (input.jobs) sources.push('estimates');
+  if (input.remembered) sources.push('remembered');
 
   return {
     project_id: input.project.id,
@@ -271,7 +288,7 @@ export function buildBrain(input: BrainInput): ProjectBrain {
     sources,
     attention: attention.slice(0, 400),
     asked: asked.slice(0, 40),
-    decisions: decisions.slice(0, 40),
+    decisions: decisions.slice(0, 60),
     approvals: input.approvals,
     finishes: finishes.slice(0, 100),
     constraints: constraintsOf(input).slice(0, 40),
@@ -310,7 +327,30 @@ export class ProjectBrainService {
         typeof raw === 'string' ? (JSON.parse(raw) as unknown) : raw,
       );
       const s = await this.requirements.load(tx, id, null);
+      // AI3-06 memory is owner-only in the workspace (`ownProject`) and behind two switches; the
+      // Brain mirrors that: the caller's own approved, not removed `decision` lines from workspace
+      // chats linked to this home project, and nothing while either switch is off.
+      const memoryOn =
+        (await this.features.isOn('ai_workspace')) && (await this.features.isOn('ai_project_chat'));
+      const remembered = memoryOn
+        ? (
+            (await tx.execute(sql`
+              SELECT m.id, m.text, m.created_at
+                FROM design_project_memory m
+                JOIN design_projects p ON p.id = m.project_id
+               WHERE p.home_project_id = ${id} AND p.owner_user_id = ${actor.userId}
+                 AND p.kind = 'workspace' AND p.deleted_at IS NULL
+                 AND m.removed_at IS NULL AND m.approved_by_member AND m.kind = 'decision'
+               ORDER BY m.created_at DESC, m.id DESC
+               LIMIT 20`)) as unknown as { id: string; text: string; created_at: string | Date }[]
+          ).map((r) => ({
+            id: r.id,
+            text: r.text,
+            at: new Date(r.created_at).toISOString(),
+          }))
+        : null;
       return {
+        remembered,
         head,
         brief: brief.success ? brief.data : null,
         state: s,
@@ -330,6 +370,7 @@ export class ProjectBrainService {
       plan: base.state.plan,
       approvals: approvals?.data ?? null,
       jobs: jobs?.data ?? null,
+      remembered: base.remembered,
       generatedAt: iso(),
     });
   }
