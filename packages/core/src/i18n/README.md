@@ -1,0 +1,66 @@
+# Locale string layer (P0.1)
+
+One place for translated words. English is complete and is the source of truth; every other
+locale (today only `hi`, for Wave 3) is a partial override that falls back to English key by key.
+No runtime dependency: plain TypeScript here, a small store in the app.
+
+## Where things live
+
+| Piece | File | What it holds |
+|---|---|---|
+| Pure layer | `packages/core/src/i18n/index.ts` | `LOCALES`, `normaliseLocale`, `LocaleTable`, `resolveLocalised`. No state, safe for API, web and app. |
+| App binding | `apps/mobile/src/lib/i18n.ts` | Active locale (stored choice, else phone language), `setLocaleOverride`, `useLocale`, `localised()`. |
+| Worked example | `apps/mobile/src/components/collections/copy.ts` | The first `copy.ts` on the convention. |
+
+## The convention for a `copy.ts`
+
+Keep the export name and shape; wrap the words in `localised({ en: ... })`:
+
+```ts
+import { localised } from '@/lib/i18n';
+
+export const COLLECTIONS = localised({
+  en: {
+    title: 'Collections',
+    designs: (n: number) => `${n} designs`,
+    sizes: { small: 'Small', large: 'Large' },
+  } as const,
+  hi: {
+    title: 'संग्रह', // only the keys that are translated
+  },
+});
+```
+
+Call sites do not change: `COLLECTIONS.title`, `COLLECTIONS.designs(3)`, `COLLECTIONS.sizes.small`.
+
+Rules:
+
+1. `en` is complete. `hi` may hold any subset of English's keys, at any depth. A key English does
+   not have is a type error.
+2. Missing, `null` or blank words fall back to English. A value of the wrong kind (a string where
+   English has a function) also falls back. A screen never shows a blank or a raw key.
+3. Functions are replaced whole and must take the same parameters as English's.
+4. Read copy inside render. Each property read resolves against the active locale, so a change
+   shows on the next render. A value copied out at module scope (`const T = COLLECTIONS.title`)
+   freezes in the locale of the moment it was read.
+5. Copy rules still apply in every locale: "Tatva AI", never bare "AI"; no em dashes. Legal,
+   consent or billing wording in another locale needs counsel's sign-off before it ships.
+6. Migrate files one at a time when their screen is touched; do not bulk-convert.
+
+## Which locale is active
+
+1. The person's choice on this phone (`setLocaleOverride('hi')`), kept in SecureStore under
+   `tatva.locale.override.v1` and read synchronously at first use.
+2. Otherwise the phone's language (`Intl`), reduced by `normaliseLocale` (`hi-IN` to `hi`).
+3. Otherwise English.
+
+Why on the phone and not on the server: `users.locale` and `PATCH /me` already exist, but the
+contract accepts only `en-IN` (comment: "Hindi arrives only if SC-32 ships"), and every account
+defaults to `en-IN`, so the server cannot yet tell "chose English" from "never chose". Widening
+`UpdateMe.locale` and syncing the choice is a P3.1 follow-up. `apps/api/src/modules/settings/keys.ts`
+was checked and is not the home: it holds platform-wide settings and flags, not per-person ones.
+
+## For P3.1 (the Language row)
+
+Call `setLocaleOverride(locale | null)` from the account screen and mount `useLocale()` near the
+app root (or key the root on it) so the whole tree re-renders on a change.
