@@ -161,6 +161,18 @@ export function ActivityScreen({ id }: { id: string }) {
             icon="offline"
             title={offline ? ACTIVITY.offlineTitle : ACTIVITY.cachedTitle}
             message={ACTIVITY.lastUpdated(formatTime(data.loadedAt))}
+            action={
+              offline ? undefined : (
+                <Button
+                  label={ACTIVITY.tryAgain}
+                  variant="secondary"
+                  size="sm"
+                  fullWidth={false}
+                  onPress={reload}
+                  testID="activity-retry"
+                />
+              )
+            }
           />
         </View>
       ) : null}

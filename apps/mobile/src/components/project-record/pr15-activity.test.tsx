@@ -153,7 +153,8 @@ const paths = () => mockRequest.mock.calls.map(([p]) => p);
 describe('P2.4 Activity feed (screen 026)', () => {
   it('reads GET /projects/{id}/activity?limit=20 and draws real events newest first, by day', async () => {
     await show();
-    expect(paths()).toEqual(expect.arrayContaining([`/projects/${PID}`, `${BASE}?limit=20`]));
+    expect(paths().filter((p) => p === `${BASE}?limit=20`)).toHaveLength(1);
+    expect(paths()).toContain(`/projects/${PID}`);
     expect(screen.getByText('Rao residence')).toBeTruthy();
     const texts = [
       'You accepted the estimate, version 2',
@@ -215,6 +216,19 @@ describe('P2.4 Activity offline (screen 028)', () => {
     expect(isDisabled(screen.getByTestId('activity-more'))).toBe(true);
   });
 
+  it('a failed read while online shows the copy with "Couldn\'t refresh." and Try again reads again', async () => {
+    const first = await show();
+    first.unmount();
+    mockFetchMode.offline = true;
+    await show();
+    expect(screen.getByText("Couldn't refresh.")).toBeTruthy();
+    mockFetchMode.offline = false;
+    fireEvent.press(screen.getByTestId('activity-retry'));
+    await flush();
+    expect(screen.queryByTestId('activity-stale')).toBeNull();
+    expect(isDisabled(screen.getByTestId('activity-more'))).toBe(false);
+  });
+
   it('offline with nothing saved: "Nothing has loaded yet" and the way back', async () => {
     mockFetchMode.offline = true;
     act(() => {
@@ -237,6 +251,9 @@ describe('P2.4 row wording', () => {
     ).toBe('Someone marked a snag as fixed');
     expect(activityText(item(7, { fields: ['design'], version: 3 }))).toBe(
       'Ankit linked a design, version 3',
+    );
+    expect(activityText(item(11, { fields: ['design'], version: null }))).toBe(
+      'Ankit removed the linked design',
     );
     expect(activityText(item(8, { fields: ['estimate_filled_from_plan'] }))).toBe(
       'Ankit filled the draft estimate from the plan',

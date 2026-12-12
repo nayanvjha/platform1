@@ -27,11 +27,11 @@ export const ACTIVITY = {
   emptyFilter: 'Nothing of this kind in what has loaded.',
   offlineTitle: "You're offline.",
   cachedTitle: "Couldn't refresh.",
+  tryAgain: 'Try again',
   lastUpdated: (time: string) => `Last updated ${time}`,
   offlineEmptyBanner: 'Activity will load when you are connected.',
   nothingLoaded: 'Nothing has loaded yet.',
   nothingLoadedBody: 'Open this page again once you are connected.',
-  backTo: (title: string) => `Back to ${title}`,
   backToProject: 'Back to the project',
   notFoundTitle: 'This activity is not available',
   failedTitle: 'Activity could not load',
@@ -88,7 +88,8 @@ const versionOf = (i: ProjectActivityItem) => (i.version ? `, version ${i.versio
 
 function projectUpdated(i: ProjectActivityItem): string {
   const first = i.fields[0];
-  if (first === 'design' && i.version) return `linked a design, version ${i.version}`;
+  if (first === 'design')
+    return i.version ? `linked a design, version ${i.version}` : 'removed the linked design';
   if (i.fields.length > 1 && i.fields.every((f) => f === 'title' || f === 'board'))
     return 'renamed the project and changed its board';
   return (first && PROJECT_FIELD[first]) || 'updated the project';
