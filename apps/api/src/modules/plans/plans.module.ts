@@ -9,6 +9,8 @@ import { PlanGeometryController } from './plan-geometry.controller';
 import { PlanGeometryService } from './plan-geometry.service';
 import { PlanPartsController } from './plan-parts.controller';
 import { PlanPartAiService } from './plan-part-ai.service';
+import { PlanPictureService } from './plan-picture.service';
+import { PlanPicturesController } from './plan-pictures.controller';
 import { PlanPartsService } from './plan-parts.service';
 import { PlanPanelsController } from './plan-panels.controller';
 import { PlanPanelsService } from './plan-panels.service';
@@ -77,6 +79,7 @@ import { RoomLinksService } from './room-links.service';
     PlanSpecificationController,
     PlanCabinetsController,
     PlanPartsController,
+    PlanPicturesController,
     PlanGeometryController,
     PlanPanelsController,
     SpecColoursAdminController,
@@ -97,6 +100,7 @@ import { RoomLinksService } from './room-links.service';
     PlanPartsService,
     PlanGeometryService,
     PlanPartAiService,
+    PlanPictureService,
     PlanPanelsService,
     PlanSamplesService,
     PlanVersionsService,

@@ -282,6 +282,8 @@ export const PLAN_ROUTE_NEEDS: Record<
   // the caller's own run only).
   'POST /plans/:id/parts/proposals': 'write',
   'GET /plans/:id/parts/proposals/:pid': 'read',
+  // AHS-P07.1: a Tatva AI visual idea from a 3D view (loads with read, refuses a viewer with 403).
+  'POST /plans/:id/pictures': 'write',
   'GET /plans/:id/exports/glb': 'read',
   // W2.10: per kind. Sheets and snapshot rows stay owner only (404 to anyone else); an a3_set is
   // read by any reader of the plan and removed by a writer.
