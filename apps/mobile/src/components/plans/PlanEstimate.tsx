@@ -14,6 +14,7 @@ import {
 import { useEffect, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { api, ApiError } from '@/lib/api';
+import { useLoad } from '@/lib/design';
 import { space } from '@/theme';
 import { Banner } from '../States';
 import { Text } from '../Text';
@@ -220,8 +221,89 @@ export function PlanEstimate({ plan, rates }: { plan: PlanScene; rates?: RatesIn
   );
 }
 
+/**
+ * Design parity P2.9 (008 to 010): one room's lines from the same estimate as `PlanEstimate`
+ * (`estimateView`, the web's engine), still grouped by trade, filtered to the lines the BOQ counted
+ * for this room (by room id, never by name). Rupee text appears only as `viewBands` ranges with
+ * their source, under the same rate-card switches; never a total and never a supplier price.
+ */
+export function RoomEstimate({
+  plan,
+  roomId,
+  title,
+  rates,
+  empty,
+  unmeasured,
+}: {
+  plan: PlanScene;
+  roomId: string;
+  title: string;
+  rates?: RatesInput;
+  empty: string;
+  unmeasured: string;
+}) {
+  const view = useMemo(() => estimateView(plan, null), [plan]);
+  const read = useLoad(() => (rates ? Promise.resolve(rates) : readPhoneRates()), 'phone-rates');
+  const bands = useMemo(() => viewBands(view, read.data ?? { state: 'off' }), [view, read.data]);
+  const room = view.boq.rooms.find((r) => r.room_id === roomId) ?? null;
+  const groups = useMemo(() => {
+    const ids = new Set(room?.lines.map((l) => l.id) ?? []);
+    return [...view.building, ...view.interior]
+      .map((g) => ({ ...g, lines: g.lines.filter((l) => ids.has(l.id)) }))
+      .filter((g) => g.lines.length > 0);
+  }, [view, room]);
+  const count = groups.reduce((n, g) => n + g.lines.length, 0);
+  if (room && room.status !== 'measured')
+    return (
+      <Text variant="small" tone="secondary" testID="room-estimate-unmeasured">
+        {unmeasured}
+      </Text>
+    );
+  return (
+    <View style={styles.root} testID="room-estimate">
+      <View style={styles.heading}>
+        <Text variant="title3" accessibilityRole="header">
+          {title}
+        </Text>
+        <Text variant="body" tone="secondary" testID="room-estimate-count">
+          {String(count)}
+        </Text>
+      </View>
+      {count === 0 ? (
+        <Text variant="small" tone="secondary">
+          {empty}
+        </Text>
+      ) : (
+        groups.map((g) => (
+          <View key={g.category} style={styles.group}>
+            <Text variant="label">{g.title}</Text>
+            {g.lines.map((l) => (
+              <Line key={l.id} line={l} bands={bands} />
+            ))}
+          </View>
+        ))
+      )}
+      {bands.state === 'ready' ? (
+        <Text variant="caption" tone="tertiary">
+          {bands.source_line}
+        </Text>
+      ) : bands.state === 'error' ? (
+        <Banner tone="neutral" title={bands.line} />
+      ) : (
+        <Text variant="small" tone="secondary">
+          {ESTIMATE_COPY.rupee_line}
+        </Text>
+      )}
+      <Text variant="caption" tone="tertiary">
+        {BOQ_DISCLAIMER}
+      </Text>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   root: { gap: space[16] },
+  heading: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' },
   block: { gap: space[8] },
   group: { gap: space[8] },
   line: { gap: space[2] },
