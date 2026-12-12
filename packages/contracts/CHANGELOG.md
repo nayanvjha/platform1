@@ -6,6 +6,10 @@ Records every contract change with date and reason (08 §1.18).
 
 - Additive, pure functions and schemas only; no route, no database change, nothing on screen. New `quotation-engine.ts`: `PricingMethod` (`area`, `unit`, `lump_sum`), `Discount` (percent or fixed), `TaxTreatment` (`taxable`, `exempt`, `non_taxable`), `LineTax` (rate 0 to 40, two decimals, null until chosen; no default rate), `PricedLineInput`, `GstContext` (mode, supplier state, place of supply), `QuotationPricingInput`, `priceQuotation` (gross, line and document discounts spread in proportion, per-rate tax rows, CGST + SGST or IGST, exempt and non-taxable totals, optional rupee round-off, issues instead of guesses), `FeeBasis` and `priceFeeOption` (per sq ft, fixed, percentage), `MilestoneBasis` and `resolveMilestones` (percent or fixed; exact remainder to the last stage), `financialYear`, `quotationNumber`, `formatInr`, `amountInWords`, `GST_STATES`, `stateCodeFromGstin`. BigInt paise throughout; halves round away from zero as PostgreSQL does. Reuses `GstMode` from `pro-tools`.
 
+## Unreleased (13 December 2026, DQ-2, quotation studio flag; version bump at merge)
+
+- Additive. `FeatureFlagId` gains `quotation_studio` (backing `features.quotation_studio`, seed 142, off everywhere, `built: false`, requires `project_management`). Migration 0142 adds the tables and columns; no route yet.
+
 ## Unreleased (12 December 2026, AHS-P09.3, the cut list with spec-derived pieces; version bump at merge)
 
 - Additive. New `CutListQuery` (`CabinetsQuery` plus optional `scope` `runs` or `all`), used only by `GET /plans/{id}/cabinets/cut-list.csv`; `GET /plans/{id}/cabinets` and `hardware.csv` keep `CabinetsQuery` and refuse `scope`. The default `runs` is the W3.03 file byte for byte. `all` adds the modelled pieces only while `features.part_model` is on and no `family` is asked for (off, `all` answers the `runs` file), headed by the new `DRAFT_CUT_LIST_LABEL` ("Draft cut list, not production-approved"). `CUT_LIST_COLUMNS` and `CabinetPart` are unchanged. No machining field, no price. OpenAPI regenerated (one optional query parameter and the summary).

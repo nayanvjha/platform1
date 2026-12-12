@@ -158,6 +158,8 @@ export const FeatureFlagId = z.enum([
   'part_model',
   // P2.5 design parity (083 to 087): share parts of a home project with an enquiry.
   'enquiry_project_share',
+  // DQ-2: the professional quotation studio (rate library, priced lines, fees, share links).
+  'quotation_studio',
 ]);
 export type FeatureFlagId = z.infer<typeof FeatureFlagId>;
 
@@ -1206,6 +1208,18 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     requires: ['project_spine'],
     testingDefault: false,
     note: 'P2.5 design parity (screens 083 to 087): on the phone enquiry screen a homeowner picks one of their home projects and ticks its brief, boards and plans; the professional sees exactly those (a project_share card and the Shared project screen). Grants reuse the board and plan conversation shares; the brief is a snapshot. POST /conversations with project_share and GET /conversations/{id}/project-shares/{shareId} answer 404 while off. A legal gate: the sharing words wait for counsel, so local and staging keep the stored switch too. Off everywhere (seed 141).',
+  },
+  // DQ-2 (Decorics parity run): the schema and pricing engine exist; routes and screens follow.
+  {
+    id: 'quotation_studio',
+    title: 'Quotation studio',
+    area: 'People and projects',
+    brief: false,
+    built: false,
+    backing: [feature('quotation_studio')],
+    requires: ['project_management'],
+    testingDefault: false,
+    note: 'DQ-1 and DQ-2: a professional quotation on the project estimate: own rate library (project type, room, item), area, unit and lump-sum lines, line and document discounts, per-line GST with CGST + SGST or IGST by place of supply, design-fee alternatives, percentage milestones, financial-year numbers, expiring share links (a link never accepts). Migration 0142 and the contracts quotation engine; routes and screens not built yet. Off everywhere (seed 142).',
   },
 ];
 
