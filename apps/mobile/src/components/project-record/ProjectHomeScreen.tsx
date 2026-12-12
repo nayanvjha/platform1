@@ -30,6 +30,7 @@ import {
   type RecordProblem,
 } from '@/lib/project-record';
 import { color, size, space } from '@/theme';
+import { ACTIVITY } from './activity-copy';
 import { EDITOR, HEAD, HOME_SCREEN, START } from './copy';
 import { HANDOVER } from './handover-copy';
 import { issueApi } from './issue-api';
@@ -333,6 +334,13 @@ export function ProjectHomeScreen({ id }: { id: string }) {
             testID="handover-row"
           />
         ) : null}
+        <ListRow
+          icon="history"
+          title={ACTIVITY.open}
+          supporting={ACTIVITY.openSub}
+          onPress={() => go(`/record/${p.id}/activity`)}
+          testID="activity-row"
+        />
         {!pro && (p.design || (writable && designs && designs.length > 0)) ? (
           p.design ? (
             <ListRow

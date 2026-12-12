@@ -52,6 +52,12 @@ const show = async () => {
 };
 
 describe('PR-01 project home (homeowner)', () => {
+  it('P2.4: the Activity row opens the job activity feed', async () => {
+    await show();
+    fireEvent.press(screen.getByTestId('activity-row'));
+    expect(router.push).toHaveBeenCalledWith(`/record/${PID}/activity`);
+  });
+
   it('Proposed: pill, the Needs you strip opening the estimate, tabs Estimate and Files only', async () => {
     await show();
     expect(screen.getByText('Kitchen and living room')).toBeTruthy();
