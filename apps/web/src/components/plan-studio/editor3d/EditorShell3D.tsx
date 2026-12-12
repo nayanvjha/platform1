@@ -47,6 +47,11 @@ export function EditorShell3D({
   assistant,
   library,
   operations,
+  history,
+  validation,
+  jobs,
+  checksSummary,
+  onExport,
   width: widthProp,
 }: {
   mode: PlanMode;
@@ -76,6 +81,16 @@ export function EditorShell3D({
   library?: ReactNode;
   /** AHS-P05.6: the Operations tab's body (`PartOpsPanel`); the empty line shows without it. */
   operations?: ReactNode;
+  /** AHS-P05.8: the History tab's body (the editor's one history); the empty line without it. */
+  history?: ReactNode;
+  /** AHS-P05.8: the Validation tab's body (the plan's checks and part checks). */
+  validation?: ReactNode;
+  /** AHS-P05.8: the Jobs tab's body (detailed 3D previews of modelled pieces). */
+  jobs?: ReactNode;
+  /** AHS-P05.8: the checks count line in the narrow sheet. */
+  checksSummary?: ReactNode;
+  /** AHS-P05.8: the toolbar's Export (the editor's own export dialog for the mode). */
+  onExport?: () => void;
   /** For tests: the width class (otherwise read from the window). */
   width?: ShellWidth;
 }) {
@@ -146,6 +161,68 @@ export function EditorShell3D({
     </>
   );
 
+  // AHS-P05.8: the dock tabs' bodies; a tab without one keeps its one-line empty state.
+  const dockBodies: Partial<Record<DockTab, ReactNode>> = {
+    ...(history ? { history } : {}),
+    ...(validation ? { validation } : {}),
+    ...(jobs ? { jobs } : {}),
+    ...(operations ? { operations } : {}),
+    // AHS-P05.9: the Tatva AI tab shows the assistant panel (or its empty state and way back).
+    assistant: assistantBody,
+  };
+  /** The dock's tab strip and open panel (`collapsible`: the Hide panel button, wide and medium). */
+  const dockTabsNode = (collapsible: boolean) => (
+    <>
+      <div className={styles.dockBar}>
+        <div role="tablist" aria-label={SHELL_COPY.dockTitle} className={styles.tabs}>
+          {layout.dockTabs.map((t) => (
+            <button
+              key={t}
+              ref={(el) => {
+                if (el) tabRefs.current.set(t, el);
+                else tabRefs.current.delete(t);
+              }}
+              type="button"
+              role="tab"
+              id={`${ids}-tab-${t}`}
+              aria-selected={t === tab}
+              aria-controls={`${ids}-panel`}
+              tabIndex={t === tab ? 0 : -1}
+              className={styles.tab}
+              onClick={() => {
+                setTab(t);
+                setDockOpen(true);
+              }}
+              onKeyDown={onTabKey}
+            >
+              {DOCK_TAB_LABEL[t]}
+            </button>
+          ))}
+        </div>
+        {collapsible ? (
+          <button
+            type="button"
+            className={studio.btn}
+            aria-expanded={dockOpen}
+            aria-controls={`${ids}-panel`}
+            onClick={() => setDockOpen((o) => !o)}
+          >
+            {dockOpen ? SHELL_COPY.dockCollapse : SHELL_COPY.dockExpand}
+          </button>
+        ) : null}
+      </div>
+      <div
+        id={`${ids}-panel`}
+        role="tabpanel"
+        aria-labelledby={`${ids}-tab-${tab}`}
+        className={styles.dockPanel}
+        hidden={collapsible && !dockOpen}
+      >
+        {dockBodies[tab] ?? <p className={styles.empty}>{DOCK_TAB_EMPTY[tab]}</p>}
+      </div>
+    </>
+  );
+
   return (
     <div
       className={styles.shell}
@@ -200,6 +277,12 @@ export function EditorShell3D({
             onClick={() => setAskOpen(true)}
           >
             {SHELL_COPY.askOpen}
+          </button>
+        ) : null}
+        {onExport ? (
+          <button type="button" className={studio.btn} onClick={onExport}>
+            <Icon name="download" size={16} />
+            {SHELL_COPY.export}
           </button>
         ) : null}
         {layout.modeSwitch && onModeChange ? (
@@ -264,59 +347,7 @@ export function EditorShell3D({
 
       {layout.dock === 'tabs' ? (
         <section className={styles.dock} aria-label={SHELL_COPY.dockTitle} data-region="dock">
-          <div className={styles.dockMain}>
-            <div className={styles.dockBar}>
-              <div role="tablist" aria-label={SHELL_COPY.dockTitle} className={styles.tabs}>
-                {layout.dockTabs.map((t) => (
-                  <button
-                    key={t}
-                    ref={(el) => {
-                      if (el) tabRefs.current.set(t, el);
-                      else tabRefs.current.delete(t);
-                    }}
-                    type="button"
-                    role="tab"
-                    id={`${ids}-tab-${t}`}
-                    aria-selected={t === tab}
-                    aria-controls={`${ids}-panel`}
-                    tabIndex={t === tab ? 0 : -1}
-                    className={styles.tab}
-                    onClick={() => {
-                      setTab(t);
-                      setDockOpen(true);
-                    }}
-                    onKeyDown={onTabKey}
-                  >
-                    {DOCK_TAB_LABEL[t]}
-                  </button>
-                ))}
-              </div>
-              <button
-                type="button"
-                className={studio.btn}
-                aria-expanded={dockOpen}
-                aria-controls={`${ids}-panel`}
-                onClick={() => setDockOpen((o) => !o)}
-              >
-                {dockOpen ? SHELL_COPY.dockCollapse : SHELL_COPY.dockExpand}
-              </button>
-            </div>
-            <div
-              id={`${ids}-panel`}
-              role="tabpanel"
-              aria-labelledby={`${ids}-tab-${tab}`}
-              className={styles.dockPanel}
-              hidden={!dockOpen}
-            >
-              {tab === 'assistant' ? (
-                assistantBody
-              ) : tab === 'operations' && operations ? (
-                operations
-              ) : (
-                <p className={styles.empty}>{DOCK_TAB_EMPTY[tab]}</p>
-              )}
-            </div>
-          </div>
+          <div className={styles.dockMain}>{dockTabsNode(true)}</div>
           {layout.assistant === 'column' ? (
             <aside
               className={styles.assistant}
@@ -338,8 +369,13 @@ export function EditorShell3D({
           <h2 className={styles.panelTitle}>{SHELL_COPY.inspectorTitle}</h2>
           {inspectorBody}
           <p className={styles.summary} data-region="checks-summary">
-            {SHELL_COPY.checksSummary}
+            {checksSummary ?? SHELL_COPY.checksSummary}
           </p>
+          {layout.dockTabs.length ? (
+            <div className={styles.sheetDock} data-region="dock">
+              {dockTabsNode(false)}
+            </div>
+          ) : null}
         </section>
       )}
 
