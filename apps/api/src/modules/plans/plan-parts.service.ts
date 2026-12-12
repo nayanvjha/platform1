@@ -31,6 +31,7 @@ import {
   TS_BOX_VERSION,
   materialLinks,
   type MaterialLinkContext,
+  quantityLines,
 } from '@tatva/design';
 import type { DbHandle } from '@tatva/db';
 import { sql } from 'drizzle-orm';
@@ -134,14 +135,18 @@ export class PlanPartsService {
           textures: [],
         }
       : {};
-    return PlanPartsService.view(planId, at, scene, inspections, materials);
+    // AHS-P09.2: quantity lines need the version and each piece's spec hash (never an executor
+    // version), computed on read and never stored here.
+    const specHashes = Object.fromEntries(hashes.map((h) => [h.objectId, h.specHash]));
+    return PlanPartsService.view(planId, at, scene, inspections, materials, specHashes);
   }
 
   /**
    * AHS-P03.3: each piece carries its checks (`pieceInspectionViews`: AHS-P02.8's `partChecks` on
    * this version, layer 2 from the newest built preview of the same spec, else `could_not_check`).
    * Engine only; nothing is written and no Tatva AI call is made. AHS-P09.1: with `materials`,
-   * each piece also carries its parts' material links (`materialLinks`).
+   * each piece also carries its parts' material links (`materialLinks`). AHS-P09.2: with the spec
+   * hashes too, each piece carries its quantity lines (`quantityLines`).
    */
   static view(
     planId: string,
@@ -149,6 +154,7 @@ export class PlanPartsService {
     scene: PlanScene,
     inspections: Readonly<Record<string, InspectionReport>> = {},
     materials?: Omit<MaterialLinkContext, 'furniture_id'>,
+    specHashes?: Readonly<Record<string, string>>,
   ): PartsView {
     const modelled = scene.furniture.flatMap((f) => (f.part_spec ? [f] : []));
     const checks = pieceInspectionViews(
@@ -159,14 +165,32 @@ export class PlanPartsService {
     return {
       plan_id: planId,
       version,
-      pieces: modelled.map((f) => ({
-        object_id: f.id,
-        part_spec: f.part_spec!,
-        checks: checks.get(f.id) ?? null,
-        ...(materials
-          ? { materials: materialLinks(f.part_spec!, { ...materials, furniture_id: f.id }) }
-          : {}),
-      })),
+      pieces: modelled.map((f) => {
+        const links = materials
+          ? materialLinks(f.part_spec!, { ...materials, furniture_id: f.id })
+          : null;
+        const hash = specHashes?.[f.id];
+        return {
+          object_id: f.id,
+          part_spec: f.part_spec!,
+          checks: checks.get(f.id) ?? null,
+          ...(links ? { materials: links } : {}),
+          // AHS-P09.2: every line an estimate ("Estimate from the design, not a supplier's count").
+          ...(links && hash
+            ? {
+                quantities: quantityLines(
+                  { kind: 'piece', object_id: f.id, spec: f.part_spec! },
+                  links,
+                  {
+                    plan_version: version,
+                    spec_hash: hash,
+                    ...(materials?.finishes ? { finishes: materials.finishes } : {}),
+                  },
+                ),
+              }
+            : {}),
+        };
+      }),
     };
   }
 

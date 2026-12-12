@@ -7,7 +7,7 @@ import {
   type PlanFurniture,
   PlanScene,
 } from '@tatva/contracts';
-import { applyPlanCommands, createBlankPlan } from '@tatva/design';
+import { applyPlanCommands, createBlankPlan, specHash } from '@tatva/design';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { conversationKit, errorOf } from './conversations';
@@ -143,6 +143,12 @@ describe('plan parts (AHS-P02.5 part B)', () => {
     expect(view.version).toBe(2);
     expect(view.pieces.map((p) => p.object_id)).toEqual(['table_1']);
     expect(view.pieces[0]!.part_spec.envelope).toEqual([1200, 600, 450]);
+    // AHS-P09.2: quantity lines for this version and this spec, every one an estimate.
+    const q = view.pieces[0]!.quantities!;
+    expect(q.length).toBeGreaterThan(0);
+    const hash = await specHash(view.pieces[0]!.part_spec);
+    for (const l of q) expect(l).toMatchObject({ plan_version: 2, spec_hash: hash });
+    expect(q.some((l) => l.formula_id === 'Q-BOARD-AREA' && l.status === 'estimate')).toBe(true);
     // The older version had none.
     const v1 = PartsView.parse(
       (
