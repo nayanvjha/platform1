@@ -1,5 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
 import {
+  ApplyPartCommandsResult,
   ErrorEnvelope,
   PlanDetail,
   type PlanCamera,
@@ -10,7 +11,6 @@ import {
 } from '@tatva/contracts';
 import {
   applyPlanCommands,
-  buildPartSpec,
   cameraHash,
   createBlankPlan,
   pictureLineReference,
@@ -80,12 +80,7 @@ function scene(): PlanScene {
     layer_id: null,
     locked: false,
   };
-  const spec = buildPartSpec('table', {
-    overall_width: 1200,
-    overall_depth: 600,
-    table_height: 750,
-  }).spec;
-  return PlanScene.parse({ ...p, furniture: [{ ...table, part_spec: spec }] });
+  return PlanScene.parse({ ...p, furniture: [table] });
 }
 
 async function plan(): Promise<string> {
@@ -159,6 +154,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await setting('features.plan_picture_from_view', { enabled: false });
+  await setting('features.part_model', { enabled: false });
   await setting('features.ai', { enabled: false });
   await setting('ai.capabilities', seededCaps);
   await h?.close();
@@ -220,12 +216,33 @@ describe('POST /plans/:id/pictures (AHS-P07.1)', () => {
 
   it('queues one plan_render run pinned to picture.p1 with the complete source, and replays', async () => {
     const id = await plan();
+    // A plan save never takes a part spec from the client (`carryPartSpecs`): the table is modelled
+    // through the part commands (behind `features.part_model`), which writes version 2.
+    await setting('features.part_model', { enabled: true });
+    const applied = await request(server())
+      .post(`/api/v1/plans/${id}/parts/apply`)
+      .set(bearer(owner.token))
+      .set('Idempotency-Key', randomUUID())
+      .send({
+        base_version: 1,
+        object_id: 'table_1',
+        commands: [
+          {
+            type: 'set_part_spec',
+            furniture_id: 'table_1',
+            family: 'table',
+            params: { overall_width: 1200, overall_depth: 600, table_height: 450 },
+          },
+        ],
+      });
+    expect(applied.status, JSON.stringify(applied.body)).toBe(200);
+    expect(ApplyPartCommandsResult.parse(applied.body).version).toBe(2);
     const file = await render(owner.userId);
     const key = randomUUID();
     const res = await post(
       owner.token,
       id,
-      { version: 1, camera: CAMERA, fov_deg: 45, render_file_id: file },
+      { version: 2, camera: CAMERA, fov_deg: 45, render_file_id: file },
       key,
     );
     expect(res.status, JSON.stringify(res.body)).toBe(201);
@@ -239,13 +256,13 @@ describe('POST /plans/:id/pictures (AHS-P07.1)', () => {
     const source = PlanPictureSource.parse(run!.params.source);
     const [f] = await h.db.sql<{ sha256: string }[]>`SELECT sha256 FROM files WHERE id = ${file}`;
     const [stored] = await h.db.sql<{ scene: unknown }[]>`
-      SELECT scene FROM home_plan_versions WHERE plan_id = ${id} AND version = 1`;
+      SELECT scene FROM home_plan_versions WHERE plan_id = ${id} AND version = 2`;
     const storedScene = readStoredPlan(id, stored!.scene);
     const modelled = storedScene.furniture.filter((x) => x.part_spec);
     expect(modelled).toHaveLength(1);
     expect(source).toEqual({
       plan_id: id,
-      plan_version: 1,
+      plan_version: 2,
       spec_hashes: [await specHash(modelled[0]!.part_spec!)],
       camera_hash: await cameraHash(CAMERA),
       render_sha256: f!.sha256,
@@ -265,7 +282,7 @@ describe('POST /plans/:id/pictures (AHS-P07.1)', () => {
     const again = await post(
       owner.token,
       id,
-      { version: 1, camera: CAMERA, fov_deg: 45, render_file_id: file },
+      { version: 2, camera: CAMERA, fov_deg: 45, render_file_id: file },
       key,
     );
     expect(again.status).toBe(201);

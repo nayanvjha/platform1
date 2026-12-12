@@ -1,5 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { AiRegistry, FakeAdapter, resetFakeFailures } from '@tatva/ai';
+import type { ImageEditRequest, ImageResult } from '@tatva/contracts';
 import { createTempDatabase } from '@tatva/db/testing';
 import { keys, Storage } from '@tatva/storage';
 import sharp from 'sharp';
@@ -28,10 +29,10 @@ const storage = new Storage({
   S3_SECRET_ACCESS_KEY: 'test-only-s3-secret',
 });
 const log = { info: vi.fn(), warn: vi.fn() };
-const deps = () => ({
+const deps = (adapter: FakeAdapter = new FakeAdapter()) => ({
   sql: temp.sql,
   storage,
-  registry: new AiRegistry([new FakeAdapter()]),
+  registry: new AiRegistry([adapter]),
   log,
   sleep: () => Promise.resolve(),
   allowTestHooks: true,
@@ -124,18 +125,17 @@ describe('AHS-P07.1: a picture from a 3D view on J-30', () => {
   });
 
   it('a guide_dropped note keeps the output and marks the render not delivered', async () => {
-    const original = FakeAdapter.prototype.editImage;
-    vi.spyOn(FakeAdapter.prototype, 'editImage').mockImplementation(async function (
-      this: FakeAdapter,
-      req,
-    ) {
-      const out = await original.call(this, req);
-      return { ...out, notes: [...out.notes, 'guide_dropped'] };
-    });
+    // The fake answers as usual and adds the note an adapter gives when it drops the render.
+    class DroppingFake extends FakeAdapter {
+      override async editImage(req: ImageEditRequest): Promise<ImageResult> {
+        const out = await super.editImage(req);
+        return { ...out, notes: [...out.notes, 'guide_dropped'] };
+      }
+    }
     const runId = await newRun(owner, 'plan_render', { kind: 'plan_picture', source: source() }, [
       inputFile,
     ]);
-    expect(await runAiJob(deps(), runId)).toMatchObject({ status: 'done' });
+    expect(await runAiJob(deps(new DroppingFake()), runId)).toMatchObject({ status: 'done' });
     const [out] = await temp.sql<{ checks: unknown }[]>`
       SELECT checks FROM ai_run_outputs WHERE run_id = ${runId}`;
     const checks = typeof out!.checks === 'string' ? JSON.parse(out!.checks) : out!.checks;
