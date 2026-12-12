@@ -15,7 +15,7 @@ import type { IconName } from '@tatva/icons';
  * under `tab === 'iso'`), so Plan opens it.
  */
 export type ProjectModeKey =
-  'brief' | 'board' | 'plan' | 'estimate' | 'files' | 'execution' | 'brain';
+  'brief' | 'board' | 'plan' | 'rooms' | 'estimate' | 'files' | 'execution' | 'brain';
 
 export type ModeTarget = { kind: 'inline' } | { kind: 'route'; href: string };
 
@@ -57,6 +57,8 @@ export const MODE_COPY = {
   executionSub: 'The stages you agreed, with dates and photos',
   brain: 'Project Brain',
   brainSub: 'What this project knows, and where each fact came from',
+  rooms: 'Rooms',
+  roomsSub: 'The rooms on the current plan',
 } as const;
 
 const STATUS_RANK: Record<ProjectStatus, number> = {
@@ -117,6 +119,16 @@ export const PROJECT_MODES: readonly ProjectMode[] = [
       kind: 'route',
       href: c.planIds?.length === 1 ? `/plans/${enc(c.planIds[0]!)}` : '/plans',
     }),
+  },
+  {
+    // P2.9 (004, 005, 008 to 010, 014): the current plan's rooms, inside the hub. Offered once the
+    // project's plans are known; a project with no plan shows the Rooms view's own empty state.
+    key: 'rooms',
+    label: MODE_COPY.rooms,
+    icon: 'room-boundary',
+    placement: 'bar',
+    sub: () => MODE_COPY.roomsSub,
+    target: (c) => (c.planIds === null ? null : { kind: 'inline' }),
   },
   {
     key: 'estimate',

@@ -87,18 +87,31 @@ const hrefs = (r: { target: { kind: string; href?: string } }[]) =>
   r.map((x) => (x.target.kind === 'route' ? x.target.href : 'inline'));
 
 describe('project modes (data)', () => {
-  it('spine off and no job: Brief (inline) and Plan (the plans list) in the bar, Brain in More', () => {
+  it('spine off and no job: Brief (inline), Plan (the plans list) and Rooms (inline) in the bar, Brain in More', () => {
     const { bar, more } = resolveModes(ctx());
-    expect(keys(bar)).toEqual(['brief', 'plan']);
-    expect(hrefs(bar)).toEqual(['inline', '/plans']);
+    expect(keys(bar)).toEqual(['brief', 'plan', 'rooms']);
+    expect(hrefs(bar)).toEqual(['inline', '/plans', 'inline']);
     // P2.3: the Project Brain is always offered (it has its own empty state).
     expect(keys(more)).toEqual(['brain']);
     expect(hrefs(more)).toEqual(['inline']);
   });
 
   it('opens the only plan directly, and the list when there are several', () => {
-    expect(hrefs(resolveModes(ctx({ planIds: [PLAN] })).bar)).toEqual(['inline', `/plans/${PLAN}`]);
-    expect(hrefs(resolveModes(ctx({ planIds: [PLAN, PLAN2] })).bar)).toEqual(['inline', '/plans']);
+    expect(hrefs(resolveModes(ctx({ planIds: [PLAN] })).bar)).toEqual([
+      'inline',
+      `/plans/${PLAN}`,
+      'inline',
+    ]);
+    expect(hrefs(resolveModes(ctx({ planIds: [PLAN, PLAN2] })).bar)).toEqual([
+      'inline',
+      '/plans',
+      'inline',
+    ]);
+  });
+
+  it('P2.9: Rooms is offered once the plans are known, never while they load', () => {
+    expect(keys(resolveModes(ctx({ planIds: null })).bar)).toEqual(['brief', 'plan']);
+    expect(keys(resolveModes(ctx({ planIds: [] })).bar)).toContain('rooms');
   });
 
   it('with the spine, boards and an accepted job: Board in the bar, Estimate, Files, Milestones in More', () => {
@@ -109,7 +122,7 @@ describe('project modes (data)', () => {
         jobs: [job({ status: 'active', accepted_estimate_version: 2 })],
       }),
     );
-    expect(keys(bar)).toEqual(['board', 'brief', 'plan']);
+    expect(keys(bar)).toEqual(['board', 'brief', 'plan', 'rooms']);
     expect(hrefs(bar)[0]).toBe(`/boards/${BOARD}`);
     expect(keys(more)).toEqual(['estimate', 'files', 'execution', 'brain']);
     expect(hrefs(more)).toEqual([
@@ -135,16 +148,16 @@ describe('project modes (data)', () => {
   });
 
   it('adding a mode is one entry in the list', () => {
-    const rooms: ProjectMode = {
-      key: 'rooms' as ProjectMode['key'],
-      label: 'Rooms',
+    const extra: ProjectMode = {
+      key: 'activity' as ProjectMode['key'],
+      label: 'TEST Activity',
       icon: 'layers',
       placement: 'bar',
       sub: () => 'TEST',
-      target: () => ({ kind: 'route', href: '/rooms' }),
+      target: () => ({ kind: 'route', href: '/activity' }),
     };
-    const { bar } = resolveModes(ctx(), [...PROJECT_MODES, rooms]);
-    expect(bar.map((r) => r.mode.label)).toEqual(['Brief', 'Plan', 'Rooms']);
+    const { bar } = resolveModes(ctx(), [...PROJECT_MODES, extra]);
+    expect(bar.map((r) => r.mode.label)).toEqual(['Brief', 'Plan', 'Rooms', 'TEST Activity']);
   });
 });
 
