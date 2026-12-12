@@ -45,6 +45,7 @@ export function EditorShell3D({
   selected,
   inspector,
   assistant,
+  library,
   width: widthProp,
 }: {
   mode: PlanMode;
@@ -70,6 +71,8 @@ export function EditorShell3D({
    * (narrow). Absent: the P05.1 empty state.
    */
   assistant?: ReactNode;
+  /** AHS-P05.10: the furniture library, over the viewport while it is open. */
+  library?: ReactNode;
   /** For tests: the width class (otherwise read from the window). */
   width?: ShellWidth;
 }) {
@@ -225,6 +228,7 @@ export function EditorShell3D({
               {hud}
             </div>
           ) : null}
+          {library}
         </main>
         {layout.inspector === 'column' ? (
           <aside
