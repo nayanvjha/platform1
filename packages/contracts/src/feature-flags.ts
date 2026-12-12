@@ -154,8 +154,10 @@ export const FeatureFlagId = z.enum([
   'admin_job_failures',
   // Scenario 2 W2.02: a Creative Canvas board turned into a design brief.
   'board_brief',
-  // AHS-P02.2: typed furniture part specs on Plan Studio pieces (not built; off everywhere).
+  // AHS-P02.2: typed furniture part specs on Plan Studio pieces (built; off in production, seed 117).
   'part_model',
+  // AHS-P11.1: Tatva AI part proposals, the registry entry for `ai.capabilities.part_model`.
+  'part_model_ai',
   // P2.5 design parity (083 to 087): share parts of a home project with an enquiry.
   'enquiry_project_share',
   // AHS-P06.1: the AI Houses photo tool set (room state first); off everywhere until counsel.
@@ -1194,7 +1196,23 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     built: true,
     backing: [feature('part_model')],
     requires: ['plan_generation'],
-    note: "AHS-P02.2 and AHS-P02.5: an optional typed part spec (named parts, frames, cuts, bevels) on a Plan Studio furniture piece, made only by a family generator from params. GET /plans/{id}/parts and POST /plans/{id}/parts/apply (set_part_spec, edit_part_params, set_part_finish, clear_part_spec); 404 while off. AHS-P02.7: POST /plans/{id}/parts/proposals asks Tatva AI for a proposal (also needs ai.capabilities.part_model, seed 120, off everywhere); code builds the parts and nothing is applied. AHS-P03.3: GET /plans/{id}/parts carries each piece's checks, and the web Plan Studio inspector shows a read-only Checks section for a modelled piece (web PART_MODEL). Off in production (seed 117).",
+    note: "AHS-P02.2 and AHS-P02.5: an optional typed part spec (named parts, frames, cuts, bevels) on a Plan Studio furniture piece, made only by a family generator from params. GET /plans/{id}/parts and POST /plans/{id}/parts/apply (set_part_spec, edit_part_params, set_part_finish, clear_part_spec); 404 while off. AHS-P02.7: POST /plans/{id}/parts/proposals asks Tatva AI for a proposal (also needs ai.capabilities.part_model, seed 120, off everywhere); code builds the parts and nothing is applied. AHS-P03.3: GET /plans/{id}/parts carries each piece's checks, and the web Plan Studio inspector shows a read-only Checks section for a modelled piece (web PART_MODEL). Off in production (seed 117). AHS-P11.1: the same switch carries the piece exports (AHS-P03.5), hardware placement (AHS-P04.5), material links, quantity estimate and draft cut list (AHS-P09.1 to P09.3) and the web 3D editor's part tools; Tatva AI proposals have their own entry, part_model_ai.",
+  },
+  // AHS-P11.1: the existing `ai.capabilities.part_model` switch (seed 120, false everywhere) gets its
+  // registry entry. Kept by its stored switch in local and staging too (a scope and spend gate, as
+  // `editor_3d`), so registering it changes no environment's state: without `testingDefault: false`
+  // the settings overlay would read it ON in local and staging.
+  {
+    id: 'part_model_ai',
+    title: 'Tatva AI furniture part proposals',
+    area: 'House plans',
+    brief: false,
+    built: true,
+    backing: [capability('part_model')],
+    requires: ['ai', 'part_model'],
+    needs: ['ai_key'],
+    testingDefault: false,
+    note: 'AHS-P02.7, AHS-P02.8, AHS-P02.6 and AHS-P05.9: POST /plans/{id}/parts/proposals asks Tatva AI to propose a family and params for one piece; code builds the parts, previews and checks them, and nothing changes until the member presses Accept change (one undo step, never a sign-off, D-AHS-13). Repairs at most 2 per turn (ai.limits.part_model.repairs). Off answers 503 AI_DISABLED capability_off; ai.kill_switch, a part_model pause in ai.paused_capabilities or the month envelope refuse a new run. Limit 60 per member per 7 days (seed 120, an estimate). Off everywhere (seed 120) until staff set a real route and switch it on with a reason; spend stays inside the Rs 15,000 monthly Tatva AI envelope (D-AHS-05, 07 and 14 undecided).',
   },
   // P2.5 design parity: new data-sharing words ("Meera will see", "No contact details are shared")
   // that counsel has not read, so the stored switch decides in every environment (seed 141, off).

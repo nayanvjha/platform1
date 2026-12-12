@@ -2,6 +2,10 @@
 
 Records every contract change with date and reason (08 §1.18).
 
+## Unreleased (13 December 2026, AHS-P11.1, AHS switch consolidation; version bump at merge)
+
+- Additive. `FeatureFlagId` gains `part_model_ai` ("Tatva AI furniture part proposals"), the registry entry for the existing `ai.capabilities.part_model` switch (seed 120, false everywhere): `requires: ['ai', 'part_model']`, `needs: ['ai_key']`, `testingDefault: false`, so local and staging keep the stored switch and no environment's state changes. `GET /app/features` and `GET /admin/features` list it. `part_model`'s note now names every AHS part that rides on it; the stale enum comment ("not built") is corrected. No route, settings key, seed or migration. OpenAPI regenerated (one more optional `flags` key).
+
 ## Unreleased (13 December 2026, AHS-P06.1, the photo tool map and the room state; version bump at merge)
 
 - Additive. New `WorkspaceRoomState` (`bare_shell`, `finished_empty`, `furnished`, `old`): "What is this room now?". `WorkspaceSettings` (and so `UpdateWorkspaceSettings` and `GenerateConceptsRequest`) gains optional `room_state`; an unknown value is `VALIDATION_FAILED`. `GenerationSpec` gains optional `room_state` (absent unless the member said it and the switch is on, so stored specs and nonces are unchanged). `ResolvedWorkspaceSettings` leaves it out; `TurnControlsPatch` omits it (a chat turn never sets it). The API drops it on save and on generate while `features.ahs_photo_tools` is off.

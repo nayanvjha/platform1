@@ -752,6 +752,14 @@
       "production": "off"
     },
     {
+      "id": "part_model_ai",
+      "title": "Tatva AI furniture part proposals",
+      "area": "House plans",
+      "own_switch": true,
+      "staging": "off",
+      "production": "off"
+    },
+    {
       "id": "enquiry_project_share",
       "title": "Share a project with an enquiry",
       "area": "People and projects",

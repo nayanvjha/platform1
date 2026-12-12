@@ -164,6 +164,28 @@ describe('POST /plans/:id/parts/proposals (AHS-P02.7 part B)', () => {
     expect((await read(owner.token, id, randomUUID())).status).toBe(404);
   });
 
+  it('AHS-P11.1: the kill switch and a part_model pause refuse a new proposal with no run', async () => {
+    const id = await plan();
+    const before = await runs();
+    try {
+      await setting('ai.kill_switch', true);
+      const killed = await propose(owner.token, id);
+      expect(killed.status, JSON.stringify(killed.body)).toBe(503);
+      expect(code(killed.body)).toBe('AI_DISABLED');
+      await setting('ai.kill_switch', false);
+      await setting('ai.paused_capabilities', ['part_model']);
+      const paused = await propose(owner.token, id);
+      expect(paused.status, JSON.stringify(paused.body)).toBe(503);
+      expect(code(paused.body)).toBe('AI_DISABLED');
+    } finally {
+      await setting('ai.kill_switch', false);
+      await setting('ai.paused_capabilities', []);
+    }
+    expect(await runs()).toBe(before);
+    // Restored, the same request runs.
+    expect((await propose(owner.token, id)).status).toBe(201);
+  });
+
   it('stores a proposal in the run, applies nothing, and replays the same key', async () => {
     const id = await plan();
     const key = randomUUID();
