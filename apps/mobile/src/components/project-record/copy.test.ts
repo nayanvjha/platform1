@@ -31,6 +31,10 @@ const files = [
   'HandoverParts.tsx',
   'HandoverScreen.tsx',
   '../../app/record/[id]/handover.tsx',
+  // Design parity P2.4 activity feed (screens 026, 028).
+  'activity-copy.ts',
+  'ActivityScreen.tsx',
+  '../../app/record/[id]/activity.tsx',
 ];
 const BANNED = [
   /escrow/i,
