@@ -74240,6 +74240,114 @@
                     "additionalProperties": false
                   },
                   "maxItems": 120
+                },
+                "quantities": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 160
+                      },
+                      "formula_id": {
+                        "type": "string",
+                        "enum": [
+                          "Q-BOARD-AREA",
+                          "Q-SHEETS",
+                          "Q-EDGE-LEN",
+                          "Q-LAM-AREA",
+                          "Q-VENEER-AREA",
+                          "Q-HINGE",
+                          "Q-SLIDE",
+                          "Q-HANDLE",
+                          "Q-LEG",
+                          "Q-FASTENER",
+                          "Q-GLASS-AREA",
+                          "Q-SOLID-VOL"
+                        ]
+                      },
+                      "formula_version": {
+                        "type": "integer",
+                        "minimum": 1
+                      },
+                      "subject": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200
+                      },
+                      "quantity": {
+                        "type": [
+                          "number",
+                          "null"
+                        ],
+                        "minimum": 0
+                      },
+                      "unit": {
+                        "type": "string",
+                        "enum": [
+                          "sq_m",
+                          "sheet",
+                          "running_m",
+                          "nos",
+                          "pair",
+                          "cu_m"
+                        ]
+                      },
+                      "basis": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 600
+                      },
+                      "inputs": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 80
+                        },
+                        "maxItems": 500
+                      },
+                      "plan_version": {
+                        "type": "integer",
+                        "minimum": 1
+                      },
+                      "spec_hash": {
+                        "type": "string",
+                        "pattern": "^[0-9a-f]{64}$"
+                      },
+                      "status": {
+                        "type": "string",
+                        "enum": [
+                          "estimate",
+                          "to_be_sourced"
+                        ]
+                      },
+                      "label": {
+                        "type": "string",
+                        "enum": [
+                          "Estimate from the design, not a supplier's count"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "formula_id",
+                      "formula_version",
+                      "subject",
+                      "quantity",
+                      "unit",
+                      "basis",
+                      "inputs",
+                      "plan_version",
+                      "spec_hash",
+                      "status",
+                      "label"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "maxItems": 200
                 }
               },
               "required": [

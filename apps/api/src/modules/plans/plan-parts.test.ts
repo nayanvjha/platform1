@@ -2,6 +2,7 @@ import { planWorkflowById, runEngineSteps, type WorkflowStepEvent } from '@tatva
 import {
   ApplyPartCommandsResult,
   PartSpecProposal,
+  PART_QUANTITY_LABEL,
   PartsView,
   PlanScene,
   type ApplyPartCommands,
@@ -668,6 +669,32 @@ describe('AHS-P03.3 GET /plans/{id}/parts carries the checks', () => {
       edge_band: { kind: 'match_face', from: 'default' },
       rights_state: 'no_texture',
     });
+  });
+
+  it('AHS-P09.2: adds quantity lines only with the materials and the spec hash; every line an estimate', async () => {
+    const next = modelled();
+    const spec = next.furniture[0]!.part_spec!;
+    const hash = await specHash(spec);
+    // Without the hash (or without materials), no quantities: the key is absent.
+    expect('quantities' in PlanPartsService.view(PLAN_ID, 2, next, {}, {}).pieces[0]!).toBe(false);
+    expect(
+      'quantities' in
+        PlanPartsService.view(PLAN_ID, 2, next, {}, undefined, { table_1: hash }).pieces[0]!,
+    ).toBe(false);
+    const view = PartsView.parse(
+      PlanPartsService.view(PLAN_ID, 2, next, {}, {}, { table_1: hash }),
+    );
+    const lines = view.pieces[0]!.quantities!;
+    expect(lines.length).toBeGreaterThan(0);
+    for (const l of lines) {
+      expect(l).toMatchObject({
+        plan_version: 2,
+        spec_hash: hash,
+        label: PART_QUANTITY_LABEL,
+      });
+      expect(l.status === 'to_be_sourced').toBe(l.quantity === null);
+    }
+    expect(lines.map((l) => l.formula_id)).toContain('Q-BOARD-AREA');
   });
 
   it("reads each piece's newest preview of its own spec in one query, never another spec's", async () => {

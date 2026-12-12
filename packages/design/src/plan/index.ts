@@ -130,6 +130,7 @@ export * from './parts/cabinet-geometry';
 export * from './parts/board-data';
 export * from './parts/material-links';
 export * from './parts/hardware-placement';
+export * from './parts/quantities';
 export * from './parts/wardrobe-geometry';
 export * from './parts/name-map';
 export * from './parts/glb-guard';
