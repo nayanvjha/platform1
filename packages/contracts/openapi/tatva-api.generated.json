@@ -3055,6 +3055,34 @@
                   "missing"
                 ]
               },
+              "part_model_ai": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "on",
+                      "off",
+                      "not_set_up"
+                    ]
+                  },
+                  "missing": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "ai_key",
+                        "rate_source",
+                        "vastu_source"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "state",
+                  "missing"
+                ]
+              },
               "enquiry_project_share": {
                 "type": "object",
                 "properties": {
@@ -3230,6 +3258,7 @@
                     "admin_job_failures",
                     "board_brief",
                     "part_model",
+                    "part_model_ai",
                     "enquiry_project_share",
                     "ahs_photo_tools"
                   ]
@@ -3353,6 +3382,7 @@
                     "admin_job_failures",
                     "board_brief",
                     "part_model",
+                    "part_model_ai",
                     "enquiry_project_share",
                     "ahs_photo_tools",
                     null
@@ -3455,6 +3485,7 @@
                       "admin_job_failures",
                       "board_brief",
                       "part_model",
+                      "part_model_ai",
                       "enquiry_project_share",
                       "ahs_photo_tools"
                     ]
