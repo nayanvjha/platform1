@@ -3082,6 +3082,34 @@
                   "state",
                   "missing"
                 ]
+              },
+              "ahs_photo_tools": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "on",
+                      "off",
+                      "not_set_up"
+                    ]
+                  },
+                  "missing": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "ai_key",
+                        "rate_source",
+                        "vastu_source"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "state",
+                  "missing"
+                ]
               }
             }
           }
@@ -3202,7 +3230,8 @@
                     "admin_job_failures",
                     "board_brief",
                     "part_model",
-                    "enquiry_project_share"
+                    "enquiry_project_share",
+                    "ahs_photo_tools"
                   ]
                 },
                 "title": {
@@ -3325,6 +3354,7 @@
                     "board_brief",
                     "part_model",
                     "enquiry_project_share",
+                    "ahs_photo_tools",
                     null
                   ]
                 },
@@ -3425,7 +3455,8 @@
                       "admin_job_failures",
                       "board_brief",
                       "part_model",
-                      "enquiry_project_share"
+                      "enquiry_project_share",
+                      "ahs_photo_tools"
                     ]
                   }
                 },
@@ -56050,6 +56081,15 @@
                   "bathroom",
                   "foyer",
                   "multi_purpose"
+                ]
+              },
+              "room_state": {
+                "type": "string",
+                "enum": [
+                  "bare_shell",
+                  "finished_empty",
+                  "furnished",
+                  "old"
                 ]
               },
               "style_id": {
@@ -134210,6 +134250,15 @@
                           "multi_purpose"
                         ]
                       },
+                      "room_state": {
+                        "type": "string",
+                        "enum": [
+                          "bare_shell",
+                          "finished_empty",
+                          "furnished",
+                          "old"
+                        ]
+                      },
                       "style_id": {
                         "type": [
                           "string",
@@ -134970,6 +135019,15 @@
                           "bathroom",
                           "foyer",
                           "multi_purpose"
+                        ]
+                      },
+                      "room_state": {
+                        "type": "string",
+                        "enum": [
+                          "bare_shell",
+                          "finished_empty",
+                          "furnished",
+                          "old"
                         ]
                       },
                       "style_id": {
@@ -137365,6 +137423,15 @@
                           "bathroom",
                           "foyer",
                           "multi_purpose"
+                        ]
+                      },
+                      "room_state": {
+                        "type": "string",
+                        "enum": [
+                          "bare_shell",
+                          "finished_empty",
+                          "furnished",
+                          "old"
                         ]
                       },
                       "style_id": {

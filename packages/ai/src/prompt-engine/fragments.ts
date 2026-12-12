@@ -595,3 +595,41 @@ export const DEFAULT_FRAGMENTS_V12: CompilerFragmentsV12 = {
 export function fragmentsV12FromSchema(schema: unknown): CompilerFragmentsV12 | null {
   return readFragments(schema, FRAGMENT_KEYS_V12) as CompilerFragmentsV12 | null;
 }
+
+/**
+ * AHS-P06.1 (doc 02 section 14, doc 03 section 9 point 2): the "What is this room now?" sentence,
+ * one per `WorkspaceRoomState`. Compiler v13 states the one the member chose right after the
+ * preservation section; with none chosen v13 sends exactly what v12 sends. Tatva's own words; each
+ * keeps the fixed preservation contract (walls, openings, ceiling line, camera).
+ */
+export const ROOM_STATE_KEYS = [
+  'room_state.bare_shell',
+  'room_state.finished_empty',
+  'room_state.furnished',
+  'room_state.old',
+] as const;
+export const FRAGMENT_KEYS_V13 = [...FRAGMENT_KEYS_V12, ...ROOM_STATE_KEYS] as const;
+export type FragmentKeyV13 = (typeof FRAGMENT_KEYS_V13)[number];
+export type CompilerFragmentsV13 = CompilerFragmentsV12 &
+  Record<Exclude<FragmentKeyV13, keyof CompilerFragmentsV12>, string>;
+
+export const ROOM_STATE_V13_TEXT = {
+  'room_state.bare_shell':
+    'The room is a bare shell today: plain plaster or concrete, no floor finish and no furniture. Finish it for its use with floor, wall and ceiling finishes and furniture, while every wall, door, window, the ceiling line and the camera stay exactly where they are.',
+  'room_state.finished_empty':
+    'The room is finished but empty today: the floor, walls and ceiling are done and nothing stands in it. Furnish it, and keep the finishes it has unless the lines above change them.',
+  'room_state.furnished':
+    'The room is furnished and lived in today. Restyle what is there; never add walls, openings or built-in units the photo does not show.',
+  'room_state.old':
+    'The room is old and worn today: tired finishes, stains or damaged surfaces. Renew it with fresh finishes in place of the wear, while every wall, door, window, the ceiling line and the camera stay exactly where they are.',
+} as const;
+
+export const DEFAULT_FRAGMENTS_V13: CompilerFragmentsV13 = {
+  ...DEFAULT_FRAGMENTS_V12,
+  ...ROOM_STATE_V13_TEXT,
+};
+
+/** AHS-P06.1: the c13 fragment map (every c12 key plus the room state sentences), or null. */
+export function fragmentsV13FromSchema(schema: unknown): CompilerFragmentsV13 | null {
+  return readFragments(schema, FRAGMENT_KEYS_V13) as CompilerFragmentsV13 | null;
+}
