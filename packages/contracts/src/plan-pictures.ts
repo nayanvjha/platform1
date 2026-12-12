@@ -17,8 +17,20 @@ import { PlanCamera } from './plan';
 export const PLAN_PICTURE_SIZE = { width_px: 1536, height_px: 1024 } as const;
 /** `ai_runs.params.kind` of a picture run (the worker's narrow branch keys on it). */
 export const PLAN_PICTURE_KIND = 'plan_picture';
-/** The `plan_render` prompt row a picture run is pinned to (seed 155, inactive). */
-export const PLAN_PICTURE_PROMPT_VERSION = 'picture.p1';
+/**
+ * The `plan_render` prompt row a picture run is pinned to. AHS-P07.2: `picture.p2` (seed 158,
+ * inactive), whose schema names the picture prompt compiler; `picture.p1` (seed 155) stays as it
+ * was and a run pinned to it keeps its fixed words only.
+ */
+export const PLAN_PICTURE_PROMPT_VERSION = 'picture.p2';
+/** AHS-P07.1's row: the fixed keep-the-geometry words only. */
+export const PLAN_PICTURE_PROMPT_VERSION_P1 = 'picture.p1';
+/**
+ * AHS-P07.2: the version of the picture prompt compiler (`pictureInstruction` in `@tatva/design`).
+ * Stored on each run as `params.prompt_compiler_version` and in the pinned row's
+ * `schema.compiler`; any change to the compiler's rules is a new version.
+ */
+export const PLAN_PICTURE_COMPILER_VERSION = 'pic-prompt@1';
 /** The label every result view shows (CLAUDE.md naming rule). */
 export const PLAN_PICTURE_LABEL = 'Tatva AI visual idea';
 

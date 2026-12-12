@@ -1,5 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import {
+  PLAN_PICTURE_COMPILER_VERSION,
+  PLAN_PICTURE_PROMPT_VERSION,
+  PLAN_PICTURE_PROMPT_VERSION_P1,
+} from '@tatva/contracts';
 import { describe, expect, it } from 'vitest';
 
 /**
@@ -24,5 +29,43 @@ describe('seed 155: the picture-from-view switch and prompt row', () => {
     expect(seed).toMatch(/'\{\}',\s*false\)\s*ON CONFLICT \(capability, version\) DO NOTHING;/);
     expect(seed).toMatch(/Keep every wall, wall corner, door, window and piece of furniture/);
     expect(seed).not.toMatch(/—/);
+  });
+});
+
+/**
+ * AHS-P07.2 (seed 158): the picture.p2 row, inactive, starts with picture.p1's fixed words word for
+ * word and names the compiler the code carries (`PLAN_PICTURE_COMPILER_VERSION`).
+ */
+const seed158 = readFileSync(
+  join(__dirname, '..', 'seeds', '158_plan_picture_prompt_p2.sql'),
+  'utf8',
+);
+const templateOf = (sql: string, version: string) => {
+  const m = sql.match(
+    new RegExp(
+      `\\('plan_render', '${version.replace('.', '\\.')}', 'CTO',\\s*'(?:[^']|'')*',\\s*'((?:[^']|'')*)'`,
+    ),
+  );
+  return m?.[1] ?? null;
+};
+
+describe('seed 158: the picture.p2 prompt row', () => {
+  it('is one inactive plan_render row naming the code compiler, with no setting', () => {
+    expect(seed158).not.toMatch(/INSERT INTO settings/);
+    expect(seed158).toMatch(
+      new RegExp(
+        `'\\{"compiler":"${PLAN_PICTURE_COMPILER_VERSION}"\\}',\\s*false\\)\\s*ON CONFLICT \\(capability, version\\) DO NOTHING;`,
+      ),
+    );
+    expect(PLAN_PICTURE_PROMPT_VERSION).toBe('picture.p2');
+    expect(seed158).not.toMatch(/—/);
+  });
+
+  it("starts with picture.p1's fixed words, unchanged; the added words hold no digit", () => {
+    const p1 = templateOf(seed, PLAN_PICTURE_PROMPT_VERSION_P1);
+    const p2 = templateOf(seed158, PLAN_PICTURE_PROMPT_VERSION);
+    expect(p1).toBeTruthy();
+    expect(p2!.startsWith(`${p1} `)).toBe(true);
+    expect(p2!.slice(p1!.length)).not.toMatch(/\d/);
   });
 });

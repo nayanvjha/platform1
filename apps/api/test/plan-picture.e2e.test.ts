@@ -13,6 +13,7 @@ import {
   applyPlanCommands,
   cameraHash,
   createBlankPlan,
+  pictureInstruction,
   pictureLineReference,
   specHash,
 } from '@tatva/design';
@@ -26,7 +27,8 @@ import { bearer, memberFactory } from './member';
  * AHS-P07.1: `POST /plans/:id/pictures` against the real database and seeds (database suite, runs
  * in CI). 404 while `features.plan_picture_from_view` is off (seed 155); 403 for a viewer; 409 on
  * a version that is not current; 400 for a render of the wrong size; the run is a `plan_render`
- * run pinned to `picture.p1` whose params carry the complete source the server worked out itself;
+ * run pinned to `picture.p2` whose params carry the complete source the server worked out itself
+ * and (AHS-P07.2) the compiled room description with its compiler version and fact ids;
  * the same key answers the same run. The worker suite checks the source on the output row.
  */
 let h: Harness;
@@ -214,7 +216,7 @@ describe('POST /plans/:id/pictures (AHS-P07.1)', () => {
     ).toBe(404);
   });
 
-  it('queues one plan_render run pinned to picture.p1 with the complete source, and replays', async () => {
+  it('queues one plan_render run pinned to picture.p2 with the complete source and words, and replays', async () => {
     const id = await plan();
     // A plan save never takes a part spec from the client (`carryPartSpecs`): the table is modelled
     // through the part commands (behind `features.part_model`), which writes version 2.
@@ -250,7 +252,7 @@ describe('POST /plans/:id/pictures (AHS-P07.1)', () => {
     const [run] = await h.db.sql<
       { prompt_version: string; params: Record<string, unknown>; input_file_ids: string[] }[]
     >`SELECT prompt_version, params, input_file_ids FROM ai_runs WHERE id = ${r.run_id}`;
-    expect(run!.prompt_version).toBe('picture.p1');
+    expect(run!.prompt_version).toBe('picture.p2');
     expect(run!.input_file_ids).toEqual([file]);
     expect(run!.params).toMatchObject({ kind: 'plan_picture', plan_id: id, concepts: 1 });
     const source = PlanPictureSource.parse(run!.params.source);
@@ -277,6 +279,17 @@ describe('POST /plans/:id/pictures (AHS-P07.1)', () => {
       fov_deg: 45,
     });
     expect(source.line_ref_sha256).toBe(line.sha256);
+    // AHS-P07.2: the compiled words, written by code from the same stored version and camera.
+    const words = await pictureInstruction(storedScene, CAMERA, {
+      frame: { width_px: 1536, height_px: 1024, fov_deg: 45 },
+    });
+    expect(run!.params).toMatchObject({
+      prompt_compiler_version: 'pic-prompt@1',
+      picture_prompt: words.text,
+      prompt_trimmed: false,
+      facts: words.facts.map((x) => x.id),
+    });
+    expect(String(run!.params.picture_prompt)).not.toMatch(/\d/);
     // The same key answers the same run, without a second one.
     const n = await runs();
     const again = await post(

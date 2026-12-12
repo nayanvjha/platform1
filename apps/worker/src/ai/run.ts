@@ -49,7 +49,7 @@ import { FitRefusal, fitImageRequest } from './fit-request';
 import { JSON_ONLY, malformedReason, runWorkspaceGeneration } from './workspace-generate';
 import { resolveMemberReferences, runReferenceAnalysis } from './reference-analysis';
 import { runRoomEdit, runRoomSegment } from './workspace-edit';
-import { isPlanPicture, pictureChecks, pictureSource } from './plan-picture';
+import { isPlanPicture, pictureChecks, pictureInstructionFor, pictureSource } from './plan-picture';
 import {
   aiSettings,
   DEFAULT_CONCURRENCY,
@@ -878,12 +878,20 @@ export async function runAiJob(deps: RunDeps, runId: string): Promise<RunOutcome
       if (picture && (!source || resolved.length !== 1))
         return await finish({ status: 'failed', error_code: 'INPUT_UNAVAILABLE' });
       const [pinned] = picture
-        ? await sql<{ template: string }[]>`
-            SELECT template FROM ai_prompts
+        ? await sql<{ template: string; schema: unknown }[]>`
+            SELECT template, schema FROM ai_prompts
              WHERE capability = 'plan_render' AND version = ${run.prompt_version}`
         : [];
       if (picture && !pinned)
         return await finish({ status: 'failed', error_code: 'INPUT_UNAVAILABLE' });
+      // AHS-P07.2: the pinned row's fixed words, then the compiled room description (if it names one).
+      const pictureWords = picture ? pictureInstructionFor(pinned!, params) : null;
+      if (pictureWords && !pictureWords.ok)
+        return await finish(
+          pictureWords.reason === 'policy'
+            ? { status: 'blocked_policy', error_code: 'POLICY_BLOCKED' }
+            : { status: 'failed', error_code: 'INPUT_UNAVAILABLE' },
+        );
       const n = picture ? 1 : Math.min(4, Math.max(1, Number(params.concepts ?? 3) || 3));
       if (resolved.length === 0)
         return await finish({ status: 'failed', error_code: 'INPUT_UNAVAILABLE' });
@@ -929,8 +937,8 @@ export async function runAiJob(deps: RunDeps, runId: string): Promise<RunOutcome
           capability: cap,
           model_id: modelId,
           prompt_version: run.prompt_version,
-          instruction: picture
-            ? pinned!.template.trim().slice(0, 4000)
+          instruction: pictureWords?.ok
+            ? pictureWords.instruction
             : `${prompt?.template ?? ''} ${typeof params.instruction === 'string' ? params.instruction : ''}`
                 .trim()
                 .slice(0, 4000),
