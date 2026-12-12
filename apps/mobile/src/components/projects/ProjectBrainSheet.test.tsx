@@ -3,6 +3,7 @@ import type { Me, ProjectBrain } from '@tatva/contracts';
 import type * as ReactModule from 'react';
 import type * as Zod from 'zod';
 import { HomeProjectScreen } from '@/components/plans/HomeProjectScreen';
+import { SHEET_CLOSE_MS } from '@/components/projects/ProjectModeBar';
 import { show } from '@/lib/testing/fixtures';
 
 /**
@@ -208,11 +209,16 @@ const press = async (el: Parameters<typeof fireEvent.press>[0]) => {
   });
 };
 
+/** The Brain opens once the More sheet has finished closing (iOS cannot stack the two Modals). */
+const afterMoreCloses = () =>
+  act(() => new Promise<void>((resolve) => setTimeout(resolve, SHEET_CLOSE_MS + 50)));
+
 async function openBrain() {
   show(<HomeProjectScreen id={HP} name="TEST Rao residence" />);
   await flush();
   await press(screen.getByRole('tab', { name: 'More' }));
   await press(screen.getByTestId('mode-more-brain'));
+  await afterMoreCloses();
   await flush();
 }
 
@@ -264,6 +270,7 @@ describe('Project Brain sheet (027)', () => {
     expect(mockPush).toHaveBeenCalledWith(`/plans/${PLAN}`);
     await press(screen.getByRole('tab', { name: 'More' }));
     await press(screen.getByTestId('mode-more-brain'));
+    await afterMoreCloses();
     await flush();
     await press(screen.getByTestId('brain-resolve-requirement:parking_cars'));
     await flush();
