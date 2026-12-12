@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { MeasurementState } from './design';
-import { PlanSource } from './plan';
+import { PART_SPEC_MAX_PARTS, PlanLimits, PlanSource } from './plan';
 import { QuotationUnit } from './pro-tools';
 
 /**
@@ -274,6 +274,28 @@ export const FinishScheduleRoom = z
   .strict();
 export type FinishScheduleRoom = z.infer<typeof FinishScheduleRoom>;
 
+/**
+ * AHS-P09.1 (doc 22 section 5): one part of a modelled piece in the furniture section of the finish
+ * schedule, with its finish or W3.01 code, so the schedule, the spec lines and the materials panel
+ * read one source (`furnitureFinishRows` and `materialLinks` in `@tatva/design`). No colour value.
+ */
+export const FinishScheduleFurnitureRow = z
+  .object({
+    /** `<furnitureId>:<partId>`, the W3.01 `element` subject id of the part. */
+    ref: z.string().min(1).max(81),
+    furniture_id: z.string().min(1).max(40),
+    piece_label: z.string().max(200),
+    level_name: z.string().max(120).nullable(),
+    part_id: z.string().min(1).max(40),
+    part_label: z.string().max(80),
+    finish_id: z.string().max(80).nullable(),
+    finish_label: z.string().max(200),
+    face_state: z.enum(['finish', 'code', 'choose']),
+    face_code: z.string().max(120).nullable(),
+  })
+  .strict();
+export type FinishScheduleFurnitureRow = z.infer<typeof FinishScheduleFurnitureRow>;
+
 /** `GET /plans/:id/versions/:v/finish-schedule`: every surface of every room with its finish. */
 export const FinishSchedule = z
   .object({
@@ -284,6 +306,14 @@ export const FinishSchedule = z
     generated_at: z.string().datetime(),
     unit_preference: BoqUnitPreference,
     rooms: z.array(FinishScheduleRoom).max(600),
+    /**
+     * AHS-P09.1: every part of every modelled piece, while `features.part_model` is on; absent
+     * otherwise and when the plan has no modelled piece (additive).
+     */
+    furniture: z
+      .array(FinishScheduleFurnitureRow)
+      .max(PlanLimits.furniture * PART_SPEC_MAX_PARTS)
+      .optional(),
     disclaimer: z.literal(BOQ_DISCLAIMER),
   })
   .strict();

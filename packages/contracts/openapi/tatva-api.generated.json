@@ -3054,6 +3054,34 @@
                   "state",
                   "missing"
                 ]
+              },
+              "enquiry_project_share": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "on",
+                      "off",
+                      "not_set_up"
+                    ]
+                  },
+                  "missing": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "ai_key",
+                        "rate_source",
+                        "vastu_source"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "state",
+                  "missing"
+                ]
               }
             }
           }
@@ -3173,7 +3201,8 @@
                     "credits",
                     "admin_job_failures",
                     "board_brief",
-                    "part_model"
+                    "part_model",
+                    "enquiry_project_share"
                   ]
                 },
                 "title": {
@@ -3295,6 +3324,7 @@
                     "admin_job_failures",
                     "board_brief",
                     "part_model",
+                    "enquiry_project_share",
                     null
                   ]
                 },
@@ -3394,7 +3424,8 @@
                       "credits",
                       "admin_job_failures",
                       "board_brief",
-                      "part_model"
+                      "part_model",
+                      "enquiry_project_share"
                     ]
                   }
                 },
@@ -9079,7 +9110,8 @@
                         "ai_image",
                         "document",
                         "project_event",
-                        "plan"
+                        "plan",
+                        "project_share"
                       ]
                     },
                     "sender_is_me": {
@@ -9401,7 +9433,8 @@
                                 "ai_image",
                                 "document",
                                 "project_event",
-                                "plan"
+                                "plan",
+                                "project_share"
                               ]
                             },
                             "sender_is_me": {
@@ -10135,7 +10168,8 @@
                         "ai_image",
                         "document",
                         "project_event",
-                        "plan"
+                        "plan",
+                        "project_share"
                       ]
                     },
                     "sender_is_me": {
@@ -10451,7 +10485,8 @@
                   "ai_image",
                   "document",
                   "project_event",
-                  "plan"
+                  "plan",
+                  "project_share"
                 ]
               },
               "sender_is_me": {
@@ -10791,7 +10826,8 @@
                       "ai_image",
                       "document",
                       "project_event",
-                      "plan"
+                      "plan",
+                      "project_share"
                     ]
                   },
                   "sender_is_me": {
@@ -10943,7 +10979,8 @@
                   "ai_image",
                   "document",
                   "project_event",
-                  "plan"
+                  "plan",
+                  "project_share"
                 ]
               },
               "sender": {
@@ -11869,6 +11906,114 @@
                   "current_version"
                 ],
                 "additionalProperties": false
+              },
+              "project_share": {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "enum": [
+                      "project_share"
+                    ]
+                  },
+                  "share_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "project_name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120
+                  },
+                  "items": {
+                    "type": "array",
+                    "items": {
+                      "oneOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "type": "string",
+                              "enum": [
+                                "brief"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "kind"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "type": "string",
+                              "enum": [
+                                "board"
+                              ]
+                            },
+                            "board_id": {
+                              "type": "string",
+                              "format": "uuid"
+                            },
+                            "title": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 120
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "board_id",
+                            "title"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "type": "string",
+                              "enum": [
+                                "plan"
+                              ]
+                            },
+                            "plan_id": {
+                              "type": "string",
+                              "format": "uuid"
+                            },
+                            "title": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 120
+                            },
+                            "version": {
+                              "type": "integer",
+                              "minimum": 1
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "plan_id",
+                            "title",
+                            "version"
+                          ],
+                          "additionalProperties": false
+                        }
+                      ]
+                    },
+                    "minItems": 1,
+                    "maxItems": 16
+                  }
+                },
+                "required": [
+                  "type",
+                  "share_id",
+                  "project_name",
+                  "items"
+                ],
+                "additionalProperties": false
               }
             },
             "required": [
@@ -11912,7 +12057,8 @@
               "ai_image",
               "document",
               "project_event",
-              "plan"
+              "plan",
+              "project_share"
             ]
           },
           "sender": {
@@ -12838,6 +12984,114 @@
               "current_version"
             ],
             "additionalProperties": false
+          },
+          "project_share": {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "project_share"
+                ]
+              },
+              "share_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "project_name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120
+              },
+              "items": {
+                "type": "array",
+                "items": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "brief"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "kind"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "board"
+                          ]
+                        },
+                        "board_id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "title": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 120
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "board_id",
+                        "title"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "plan"
+                          ]
+                        },
+                        "plan_id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "title": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 120
+                        },
+                        "version": {
+                          "type": "integer",
+                          "minimum": 1
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "plan_id",
+                        "title",
+                        "version"
+                      ],
+                      "additionalProperties": false
+                    }
+                  ]
+                },
+                "minItems": 1,
+                "maxItems": 16
+              }
+            },
+            "required": [
+              "type",
+              "share_id",
+              "project_name",
+              "items"
+            ],
+            "additionalProperties": false
           }
         },
         "required": [
@@ -12879,7 +13133,8 @@
                     "ai_image",
                     "document",
                     "project_event",
-                    "plan"
+                    "plan",
+                    "project_share"
                   ]
                 },
                 "sender": {
@@ -13805,6 +14060,114 @@
                     "current_version"
                   ],
                   "additionalProperties": false
+                },
+                "project_share": {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "enum": [
+                        "project_share"
+                      ]
+                    },
+                    "share_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "project_name": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 120
+                    },
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "oneOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "type": "string",
+                                "enum": [
+                                  "brief"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "kind"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "type": "string",
+                                "enum": [
+                                  "board"
+                                ]
+                              },
+                              "board_id": {
+                                "type": "string",
+                                "format": "uuid"
+                              },
+                              "title": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 120
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "board_id",
+                              "title"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "type": "string",
+                                "enum": [
+                                  "plan"
+                                ]
+                              },
+                              "plan_id": {
+                                "type": "string",
+                                "format": "uuid"
+                              },
+                              "title": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 120
+                              },
+                              "version": {
+                                "type": "integer",
+                                "minimum": 1
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "plan_id",
+                              "title",
+                              "version"
+                            ],
+                            "additionalProperties": false
+                          }
+                        ]
+                      },
+                      "minItems": 1,
+                      "maxItems": 16
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "share_id",
+                    "project_name",
+                    "items"
+                  ],
+                  "additionalProperties": false
                 }
               },
               "required": [
@@ -13839,6 +14202,352 @@
           "data",
           "next_cursor",
           "server_time"
+        ],
+        "additionalProperties": false
+      },
+      "EnquiryProjectShare": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "conversation_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "project_name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "homeowner_first_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "shared_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "brief"
+                      ]
+                    },
+                    "brief": {
+                      "type": "object",
+                      "properties": {
+                        "home": {
+                          "type": "string",
+                          "enum": [
+                            "apartment",
+                            "independent_house",
+                            "row_house",
+                            "villa"
+                          ]
+                        },
+                        "plot_width_mm": {
+                          "type": "integer",
+                          "minimum": 3000,
+                          "maximum": 60000
+                        },
+                        "plot_depth_mm": {
+                          "type": "integer",
+                          "minimum": 3000,
+                          "maximum": 60000
+                        },
+                        "facing": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "enum": [
+                            "north",
+                            "east",
+                            "south",
+                            "west",
+                            null
+                          ]
+                        },
+                        "bedrooms": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 4
+                        },
+                        "bathrooms": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 4
+                        },
+                        "kitchen": {
+                          "type": "string",
+                          "enum": [
+                            "closed",
+                            "open"
+                          ]
+                        },
+                        "extras": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "enum": [
+                              "pooja",
+                              "study",
+                              "utility",
+                              "store",
+                              "balcony",
+                              "foyer"
+                            ]
+                          },
+                          "maxItems": 6
+                        },
+                        "priorities": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "enum": [
+                              "elders",
+                              "children",
+                              "work_from_home",
+                              "storage",
+                              "large_living",
+                              "large_bedrooms"
+                            ]
+                          },
+                          "maxItems": 6
+                        },
+                        "vastu": {
+                          "type": "boolean"
+                        },
+                        "vastu_preferences": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "pattern": "^(?:PL-VASTU-\\d{2}|VR-(?:SITE|ENT|ROOM|INT|WATER|STAIR|OPEN)-\\d{2})$"
+                          },
+                          "maxItems": 20
+                        },
+                        "vastu_mode": {
+                          "type": "string",
+                          "enum": [
+                            "follow",
+                            "practical"
+                          ]
+                        },
+                        "budget": {
+                          "type": "string",
+                          "enum": [
+                            "unknown",
+                            "essential",
+                            "comfort",
+                            "premium",
+                            "luxury"
+                          ]
+                        },
+                        "floors": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "bedrooms": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 4
+                              },
+                              "bathrooms": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 4
+                              },
+                              "kitchen": {
+                                "type": "string",
+                                "enum": [
+                                  "closed",
+                                  "open",
+                                  "none"
+                                ]
+                              },
+                              "extras": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string",
+                                  "enum": [
+                                    "pooja",
+                                    "study",
+                                    "utility",
+                                    "store",
+                                    "balcony",
+                                    "foyer"
+                                  ]
+                                },
+                                "maxItems": 6
+                              },
+                              "living": {
+                                "type": "boolean"
+                              },
+                              "label": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 40
+                              },
+                              "parking_cars": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 2
+                              },
+                              "attached_baths": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 4
+                              }
+                            },
+                            "required": [
+                              "bedrooms",
+                              "bathrooms",
+                              "kitchen",
+                              "extras"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "minItems": 1,
+                          "maxItems": 3
+                        },
+                        "stair": {
+                          "type": "string",
+                          "enum": [
+                            "internal",
+                            "external",
+                            "either"
+                          ]
+                        },
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "single",
+                            "g_plus",
+                            "duplex"
+                          ]
+                        },
+                        "parking_cars": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 2
+                        },
+                        "attached_baths": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 4
+                        }
+                      },
+                      "required": [
+                        "home",
+                        "plot_width_mm",
+                        "plot_depth_mm",
+                        "facing",
+                        "bedrooms",
+                        "bathrooms",
+                        "kitchen",
+                        "extras",
+                        "priorities",
+                        "vastu",
+                        "budget"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "brief"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "board"
+                      ]
+                    },
+                    "board_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "title": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 120
+                    },
+                    "available": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "board_id",
+                    "title",
+                    "available"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "plan"
+                      ]
+                    },
+                    "plan_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "title": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 120
+                    },
+                    "version": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "available": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "plan_id",
+                    "title",
+                    "version",
+                    "available"
+                  ],
+                  "additionalProperties": false
+                }
+              ]
+            },
+            "minItems": 1
+          }
+        },
+        "required": [
+          "id",
+          "conversation_id",
+          "project_name",
+          "homeowner_first_name",
+          "shared_at",
+          "items"
         ],
         "additionalProperties": false
       },
@@ -17948,6 +18657,52 @@
         "required": [
           "board_id",
           "product_items"
+        ],
+        "additionalProperties": false
+      },
+      "BoardLikes": {
+        "type": "object",
+        "properties": {
+          "board_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "likes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "item_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "aspects": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "colour",
+                      "layout",
+                      "material",
+                      "furniture",
+                      "mood"
+                    ]
+                  },
+                  "minItems": 1,
+                  "maxItems": 5
+                }
+              },
+              "required": [
+                "item_id",
+                "aspects"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "board_id",
+          "likes"
         ],
         "additionalProperties": false
       },
@@ -48606,7 +49361,8 @@
               "ai_image",
               "document",
               "project_event",
-              "plan"
+              "plan",
+              "project_share"
             ]
           },
           "sender": {
@@ -49530,6 +50286,114 @@
               "status",
               "shared",
               "current_version"
+            ],
+            "additionalProperties": false
+          },
+          "project_share": {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "project_share"
+                ]
+              },
+              "share_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "project_name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120
+              },
+              "items": {
+                "type": "array",
+                "items": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "brief"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "kind"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "board"
+                          ]
+                        },
+                        "board_id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "title": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 120
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "board_id",
+                        "title"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "plan"
+                          ]
+                        },
+                        "plan_id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "title": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 120
+                        },
+                        "version": {
+                          "type": "integer",
+                          "minimum": 1
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "plan_id",
+                        "title",
+                        "version"
+                      ],
+                      "additionalProperties": false
+                    }
+                  ]
+                },
+                "minItems": 1,
+                "maxItems": 16
+              }
+            },
+            "required": [
+              "type",
+              "share_id",
+              "project_name",
+              "items"
             ],
             "additionalProperties": false
           }
@@ -72772,6 +73636,42 @@
                               "width",
                               "none"
                             ]
+                          },
+                          "edge_band": {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "type": "string",
+                                "enum": [
+                                  "match_face",
+                                  "pvc",
+                                  "abs",
+                                  "veneer_tape"
+                                ]
+                              },
+                              "thickness_um": {
+                                "type": [
+                                  "integer",
+                                  "null"
+                                ],
+                                "minimum": 100,
+                                "maximum": 5000
+                              },
+                              "code": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "minLength": 1,
+                                "maxLength": 80
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "thickness_um",
+                              "code"
+                            ],
+                            "additionalProperties": false
                           }
                         },
                         "required": [
@@ -73145,6 +74045,201 @@
                     "findings"
                   ],
                   "additionalProperties": false
+                },
+                "materials": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "part_id": {
+                        "type": "string",
+                        "pattern": "^[a-z][a-z0-9_]{0,39}$"
+                      },
+                      "role": {
+                        "type": "string",
+                        "enum": [
+                          "top",
+                          "leg",
+                          "side",
+                          "bottom",
+                          "back",
+                          "shelf",
+                          "rail",
+                          "front",
+                          "drawer_box",
+                          "handle",
+                          "plinth",
+                          "door",
+                          "hanging_rod",
+                          "hinge",
+                          "slide",
+                          "dowel",
+                          "glass",
+                          "other"
+                        ]
+                      },
+                      "board": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "enum": [
+                          "bwp_ply",
+                          "mr_ply",
+                          "hdhmr",
+                          "particle_board",
+                          "mdf",
+                          null
+                        ]
+                      },
+                      "board_label": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "maxLength": 120
+                      },
+                      "board_mm": {
+                        "type": [
+                          "integer",
+                          "null"
+                        ]
+                      },
+                      "board_stock": {
+                        "type": [
+                          "boolean",
+                          "null"
+                        ]
+                      },
+                      "face_state": {
+                        "type": "string",
+                        "enum": [
+                          "finish",
+                          "code",
+                          "choose"
+                        ]
+                      },
+                      "face_finish": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "maxLength": 80
+                      },
+                      "face_label": {
+                        "type": "string",
+                        "maxLength": 200
+                      },
+                      "face_code": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "maxLength": 120
+                      },
+                      "spec_line_id": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "format": "uuid"
+                      },
+                      "edge_band": {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "match_face",
+                              "pvc",
+                              "abs",
+                              "veneer_tape"
+                            ]
+                          },
+                          "thickness_um": {
+                            "type": [
+                              "integer",
+                              "null"
+                            ],
+                            "minimum": 100,
+                            "maximum": 5000
+                          },
+                          "code": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "minLength": 1,
+                            "maxLength": 80
+                          },
+                          "from": {
+                            "type": "string",
+                            "enum": [
+                              "default",
+                              "part"
+                            ]
+                          },
+                          "finish_id": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "maxLength": 80
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "thickness_um",
+                          "code",
+                          "from",
+                          "finish_id"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "texture_asset_id": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "format": "uuid"
+                      },
+                      "rights_state": {
+                        "type": "string",
+                        "enum": [
+                          "shown",
+                          "expired",
+                          "not_permitted",
+                          "no_texture"
+                        ]
+                      },
+                      "rights_note": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "maxLength": 200
+                      }
+                    },
+                    "required": [
+                      "part_id",
+                      "role",
+                      "board",
+                      "board_label",
+                      "board_mm",
+                      "board_stock",
+                      "face_state",
+                      "face_finish",
+                      "face_label",
+                      "face_code",
+                      "spec_line_id",
+                      "edge_band",
+                      "texture_asset_id",
+                      "rights_state",
+                      "rights_note"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "maxItems": 120
                 }
               },
               "required": [
@@ -74292,6 +75387,42 @@
                                 "width",
                                 "none"
                               ]
+                            },
+                            "edge_band": {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "type": "string",
+                                  "enum": [
+                                    "match_face",
+                                    "pvc",
+                                    "abs",
+                                    "veneer_tape"
+                                  ]
+                                },
+                                "thickness_um": {
+                                  "type": [
+                                    "integer",
+                                    "null"
+                                  ],
+                                  "minimum": 100,
+                                  "maximum": 5000
+                                },
+                                "code": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ],
+                                  "minLength": 1,
+                                  "maxLength": 80
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "thickness_um",
+                                "code"
+                              ],
+                              "additionalProperties": false
                             }
                           },
                           "required": [
@@ -80956,6 +82087,41 @@
                       "studio_design",
                       "studio_plan"
                     ]
+                  },
+                  "project_share": {
+                    "type": "object",
+                    "properties": {
+                      "project_id": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "brief": {
+                        "type": "boolean"
+                      },
+                      "board_ids": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "maxItems": 10
+                      },
+                      "plan_ids": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "maxItems": 5
+                      }
+                    },
+                    "required": [
+                      "project_id",
+                      "brief",
+                      "board_ids",
+                      "plan_ids"
+                    ],
+                    "additionalProperties": false
                   }
                 },
                 "required": [
@@ -81333,6 +82499,96 @@
           },
           "404": {
             "description": "Not found or not a participant",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/conversations/{id}/project-shares/{shareId}": {
+      "get": {
+        "operationId": "getEnquiryProjectShare",
+        "summary": "What the homeowner shared from a project with this enquiry (P2.5, screen 087)",
+        "tags": [
+          "Conversations"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "shareId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The project name, the brief snapshot, and each board or plan with whether it still opens",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnquiryProjectShare"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Signed out",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not a participant, no such share, or features.enquiry_project_share is off",
             "headers": {
               "X-Request-Id": {
                 "schema": {
@@ -83826,6 +85082,16 @@
             "required": false,
             "name": "limit",
             "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            },
+            "required": false,
+            "name": "q",
+            "in": "query"
           }
         ],
         "responses": {
@@ -85180,6 +86446,20 @@
                       "null"
                     ],
                     "maxLength": 280
+                  },
+                  "liked_aspects": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "colour",
+                        "layout",
+                        "material",
+                        "furniture",
+                        "mood"
+                      ]
+                    },
+                    "maxItems": 5
                   }
                 },
                 "additionalProperties": false
@@ -87599,6 +88879,105 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/BoardProducts"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Signed out",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Boards off, or not the caller's board",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/boards/{id}/likes": {
+      "get": {
+        "operationId": "getBoardLikes",
+        "summary": "What the owner likes about each item on the board (colour, layout and so on), owner only (C-04)",
+        "tags": [
+          "Boards"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Liked aspects per item",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BoardLikes"
                 }
               }
             }

@@ -2,6 +2,13 @@
 
 Records every contract change with date and reason (08 §1.18).
 
+## Unreleased (12 December 2026, AHS-P09.1, part material and edge-band links; version bump at merge)
+
+- Additive, behind `features.part_model`; still `part-spec-1`. `PartSpecPart` gains optional `edge_band` (`PartEdgeBand`: `kind` `match_face`, `pvc`, `abs` or `veneer_tape`; `thickness_um` whole micrometres or null; `code` W3.01 code text or null, never a colour). Absent means the band follows the face finish; older specs parse and hash unchanged. New `isColourText`.
+- New `PART_BOARD_KINDS` / `PartBoardKind` (the four `CabinetCarcass` kinds plus `mdf`; `CabinetCarcass` itself is unchanged), `PartFaceState`, `PartTextureRights` and `PartMaterialLink`. `PartsView.pieces[]` gains optional `materials` (`GET /plans/{id}/parts`). `FinishSchedule` gains optional `furniture` (`FinishScheduleFurnitureRow`), filled only while `part_model` is on and the plan has a modelled piece.
+- W3.01: an `element` subject id may be `<furnitureId>:<partId>` (`elementSubjectId`, `parseElementSubjectId`); the API accepts it only while `part_model` is on. No database change (the subject id check is length only).
+- OpenAPI regenerated; the file also picks up earlier main changes that had not been regenerated (board likes, enquiry project shares).
+
 ## Unreleased (12 December 2026, AHS-P05.1, the web 3D editor switch; version bump at merge)
 
 - Conflict C9, option A (12 Dec 2026): `feature-flags.ts` redefines `editor_3d` as the web 3D editor switch (title "Web 3D editor", area House plans). It is now `built: true`, backed by `features.editor_3d#enabled` (seed 140, stored false), `requires: ['plan_generation']` and `testingDefault: false`, so local and staging keep the stored switch too and it resolves off in every environment until staff turn it on. No route, nothing in OpenAPI. Phone 3D gets its own switch in AHS-P08.2. `FeatureFlagDef.testingDefault`'s comment now also names a scope gate.
