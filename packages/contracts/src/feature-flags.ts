@@ -158,6 +158,8 @@ export const FeatureFlagId = z.enum([
   'part_model',
   // P2.5 design parity (083 to 087): share parts of a home project with an enquiry.
   'enquiry_project_share',
+  // P2.6 design parity (092, 093): a homeowner's permission for a portfolio project.
+  'portfolio_consent',
 ]);
 export type FeatureFlagId = z.infer<typeof FeatureFlagId>;
 
@@ -1206,6 +1208,20 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     requires: ['project_spine'],
     testingDefault: false,
     note: 'P2.5 design parity (screens 083 to 087): on the phone enquiry screen a homeowner picks one of their home projects and ticks its brief, boards and plans; the professional sees exactly those (a project_share card and the Shared project screen). Grants reuse the board and plan conversation shares; the brief is a snapshot. POST /conversations with project_share and GET /conversations/{id}/project-shares/{shareId} answer 404 while off. A legal gate: the sharing words wait for counsel, so local and staging keep the stored switch too. Off everywhere (seed 141).',
+  },
+  // P2.6 design parity: new consent words ("I agree that ... may show these photos and words in
+  // their Tatva portfolio") that counsel has not read, so the stored switch decides in every
+  // environment (seed 142, off).
+  {
+    id: 'portfolio_consent',
+    title: 'Portfolio permission from a client',
+    area: 'People and projects',
+    brief: false,
+    built: true,
+    backing: [feature('portfolio_consent')],
+    requires: ['project_management'],
+    testingDefault: false,
+    note: 'P2.6 design parity (screens 092 and 093): a professional asks the homeowner of one of their jobs whether a portfolio project may be shown (POST /professionals/me/portfolio-projects/{id}/consent-requests); the homeowner reads the photos and words and agrees, declines or later withdraws (GET /me/portfolio-consents, GET and POST /me/portfolio-consents/{id}). Withdrawing hides the project; a project with an unanswered, declined or withdrawn request cannot be published. Proof is append-only (portfolio_consent_events). Every route answers 404 while off. A legal gate: the consent words wait for counsel, so local and staging keep the stored switch too. Off everywhere (seed 142).',
   },
 ];
 

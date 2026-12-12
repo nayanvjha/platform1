@@ -28,6 +28,9 @@ export const ROUTE_SCREENS: Readonly<Record<string, string | null>> = {
   'account/details': 'A-09',
   'account/notifications': 'A-19',
   'account/privacy': 'A-18',
+  // P2.6 portfolio consent (092-093): no analytics screen id yet (the ScreenId list is a contract).
+  'account/portfolio-requests': null,
+  'account/portfolio-requests/[id]': null,
   // TC-6a (D-TC-95): ST-05 Interests.
   'account/interests': 'ST-05',
   ai: 'AI-01',
