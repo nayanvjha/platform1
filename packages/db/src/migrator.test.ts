@@ -1708,6 +1708,8 @@ describe('0015 and 0016 boards (MB-3)', () => {
       'plan',
       // EC-018 (0065, D-EC-1804).
       'redesign',
+      // P2.5 design parity (0140).
+      'project_share',
     ]);
     const brief = { type: 'brief', run_id: id(), version: 1, title: 'Living room brief' };
     await expect(msg('brief', null, null, id())).rejects.toThrow(/messages_brief_ck/);
