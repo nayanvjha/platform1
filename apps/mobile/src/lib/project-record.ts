@@ -14,11 +14,14 @@ import {
   type QuotationUnit,
   EstimateStaleness,
   FillFromPlanResult,
+  ProjectActivityPage,
 } from '@tatva/contracts';
 import { useEffect, useState } from 'react';
 import { z } from 'zod';
 import { api, ApiError, NetworkError } from './api';
+import type { Cached } from './boards';
 import { formatDay } from './dates';
+import { dropCache, readCache, writeCache } from './offline-cache';
 
 /**
  * Project record, Part 1 (Track A PR-1, PR1.3): the typed calls the PR-1 screens make, the cache keys they
@@ -39,6 +42,7 @@ export const RECORD_SCREEN = {
   editor: 'PR-11',
   list: 'PR-13',
   homeList: 'PR-14',
+  activity: 'PR-15',
 } as const;
 
 /** Keys for what the screens load, so a write can say what to read again. */
@@ -47,6 +51,7 @@ export const recordKeys = {
   project: (id: string) => `record:project:${id}`,
   estimate: (id: string, v: number) => `record:estimate:${id}:${v}`,
   diff: (id: string, v: number, against?: number) => `record:diff:${id}:${v}:${against ?? ''}`,
+  activity: (id: string) => `record:activity:${id}`,
 };
 
 export const projectRecordApi = {
@@ -153,6 +158,17 @@ export const projectRecordApi = {
       schema: Estimate,
       screenId: RECORD_SCREEN.editor,
     }),
+  /** Design parity P2.4 (screens 026, 028): the job's event log, newest first (P0.2). */
+  activity: (id: string, query: { limit?: number; cursor?: string } = {}) => {
+    const params = new URLSearchParams();
+    if (query.limit) params.set('limit', String(query.limit));
+    if (query.cursor) params.set('cursor', query.cursor);
+    const qs = params.toString();
+    return api.request(`/projects/${enc(id)}/activity${qs ? `?${qs}` : ''}`, {
+      schema: ProjectActivityPage,
+      screenId: RECORD_SCREEN.activity,
+    });
+  },
   nudge: (id: string) =>
     api.request(`/projects/${enc(id)}/nudge`, {
       method: 'POST',
@@ -333,4 +349,45 @@ export function useProjects(limit: number, screenId: string, refreshKey = 0): Pr
     };
   }, [limit, screenId, refreshKey]);
   return load;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Activity (design parity P2.4, screens 026 and 028) with its offline copy
+
+/** Rows per page of the Activity screen. */
+export const ACTIVITY_PAGE = 20;
+
+/** What the offline copy holds: the job's title (the screen's subtitle) and the first page. */
+export const ActivitySnapshotSchema = z
+  .object({ title: z.string(), page: ProjectActivityPage })
+  .strict();
+export type ActivitySnapshot = z.infer<typeof ActivitySnapshotSchema>;
+
+/**
+ * The job's title and the first page of its activity (`GET /projects/{id}` and
+ * `GET /projects/{id}/activity`), the same offline-copy pattern as the boards and credits reads:
+ * a good read is written to the cache; with no connection the last copy is returned with when it
+ * was saved ("Last updated {time}"); a 404 forgets the copy so a closed-off job never shows again.
+ */
+export async function loadActivity(
+  id: string,
+  now = Date.now(),
+): Promise<Cached<ActivitySnapshot>> {
+  const key = recordKeys.activity(id);
+  try {
+    const [project, page] = await Promise.all([
+      projectRecordApi.get(id),
+      projectRecordApi.activity(id, { limit: ACTIVITY_PAGE }),
+    ]);
+    const value: ActivitySnapshot = { title: project.title, page };
+    writeCache(key, value, new Date(now));
+    return { value, loadedAt: new Date(now).toISOString(), fromCache: false };
+  } catch (err) {
+    if (err instanceof ApiError && err.status === 404) dropCache(key);
+    if (err instanceof NetworkError) {
+      const copy = await readCache(key, ActivitySnapshotSchema, now);
+      if (copy) return { value: copy.value, loadedAt: copy.savedAt, fromCache: true };
+    }
+    throw err;
+  }
 }
