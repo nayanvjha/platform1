@@ -27,7 +27,7 @@ import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { PreferencesSection, VastuSection } from './FineTuneMemory';
 import { RadioGroup, type Choice } from './RadioGroup';
 import { ReferenceSlots, type ReferenceControl } from './ReferenceSlots';
-import { RoomTypePicker } from './RoomTypePicker';
+import { RoomStatePicker, RoomTypePicker } from './RoomTypePicker';
 import { StylePicker, type StyleLoad } from './StylePicker';
 import { t, type WsKey } from './workspace-copy';
 import {
@@ -166,6 +166,7 @@ export function SettingsPanel({
   memory = null,
   vastu,
   references = null,
+  roomState = false,
 }: {
   draft: WorkspaceSettings;
   onChange: (next: WorkspaceSettings) => void;
@@ -194,6 +195,8 @@ export function SettingsPanel({
   vastu?: WorkspaceVastu | null;
   /** ARD 08: the Inspiration section, or null when `references_state` is `off` (not rendered). */
   references?: ReferenceControl | null;
+  /** AHS-P06.1: show "What is this room now?" (only while `ahs_photo_tools` is on). */
+  roomState?: boolean;
 }) {
   const ids = useId();
   const [improving, setImproving] = useState(false);
@@ -279,6 +282,23 @@ export function SettingsPanel({
           </p>
         ) : null}
       </Section>
+
+      {roomState ? (
+        <Section title={t('ws.room_state.title')} id={`${ids}-room-state`}>
+          <RoomStatePicker
+            value={draft.room_state ?? null}
+            onChange={(v) => {
+              const { room_state: _was, ...rest } = draft;
+              onChange(v ? { ...rest, room_state: v } : rest);
+            }}
+            disabled={disabled}
+            describedBy={`${ids}-room-state-help`}
+          />
+          <p id={`${ids}-room-state-help`} className={styles.help}>
+            {t('ws.room_state.help')}
+          </p>
+        </Section>
+      ) : null}
 
       <Section title={t('ws.style.title')} id={`${ids}-style`}>
         <StylePicker

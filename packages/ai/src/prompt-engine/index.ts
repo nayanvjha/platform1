@@ -33,4 +33,5 @@ export { compileV9, type V9Options } from './versions/v9';
 export { compileV10, type V10Options } from './versions/v10';
 export { compileV11, MATERIAL_DETAIL_LEVELS_V11, type V11Options } from './versions/v11';
 export { compileV12, type SectionIdV12, type V12Options } from './versions/v12';
+export { compileV13, type SectionIdV13, type V13Options } from './versions/v13';
 export * from './edit';

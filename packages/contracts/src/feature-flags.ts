@@ -158,6 +158,8 @@ export const FeatureFlagId = z.enum([
   'part_model',
   // P2.5 design parity (083 to 087): share parts of a home project with an enquiry.
   'enquiry_project_share',
+  // AHS-P06.1: the AI Houses photo tool set (room state first); off everywhere until counsel.
+  'ahs_photo_tools',
 ]);
 export type FeatureFlagId = z.infer<typeof FeatureFlagId>;
 
@@ -1206,6 +1208,20 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     requires: ['project_spine'],
     testingDefault: false,
     note: 'P2.5 design parity (screens 083 to 087): on the phone enquiry screen a homeowner picks one of their home projects and ticks its brief, boards and plans; the professional sees exactly those (a project_share card and the Shared project screen). Grants reuse the board and plan conversation shares; the brief is a snapshot. POST /conversations with project_share and GET /conversations/{id}/project-shares/{shareId} answer 404 while off. A legal gate: the sharing words wait for counsel, so local and staging keep the stored switch too. Off everywhere (seed 141).',
+  },
+  // AHS-P06.1: one switch for every AHS-P06 photo tool screen, setting, prompt fragment and
+  // worker check (and AHS-P08.5). A legal gate (D-AHS-06, counsel on member photos leaving India),
+  // so the stored switch decides in local and staging too (seed 156, off everywhere).
+  {
+    id: 'ahs_photo_tools',
+    title: 'Tatva AI photo tools',
+    area: 'Room photo and Tatva AI',
+    brief: false,
+    built: true,
+    backing: [feature('ahs_photo_tools')],
+    requires: ['ai_workspace'],
+    testingDefault: false,
+    note: 'AHS-P06.1: the photo tool map (PHOTO_TOOLS in @tatva/ai) and the "What is this room now?" step (WorkspaceSettings.room_state: bare shell, finished empty, furnished, old). While off the API neither stores nor forwards room_state and the web hides the step. Compiler v13 (room_redesign c13, seed 156, inactive) states the room state; with none it sends exactly what c12 sends. Waits on D-AHS-06 (counsel); never on in production before D-SB-07 is reopened. Off everywhere (seed 156).',
   },
 ];
 

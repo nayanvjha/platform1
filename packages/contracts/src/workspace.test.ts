@@ -16,6 +16,8 @@ import {
   MaskSelection,
   UpdateWorkspaceSettings,
   WorkspaceProject,
+  TurnControlsPatch,
+  WorkspaceRoomState,
   WorkspaceSettings,
   resolveWorkspaceSettings,
   workspaceRunStage,
@@ -114,6 +116,8 @@ describe('GenerationSpec v1', () => {
           // ARD 07: the style slug and preferences are resolved by the server, not controls.
           'style_slug',
           'preferences',
+          // AHS-P06.1: the room state is added by the server only while its switch is on.
+          'room_state',
         ].includes(k),
     );
     expect(content.sort()).toEqual(
@@ -322,5 +326,32 @@ describe('workspace feature flags (ARD 03C)', () => {
       requires: ['ai_workspace', 'design_canvas'],
     });
     expect(FEATURE_FLAGS.filter((f) => f.id.startsWith('ai_workspace'))).toHaveLength(6);
+  });
+});
+
+describe('AHS-P06.1: the room state (What is this room now?)', () => {
+  it('accepts the four states on the settings, the update body and the spec, and nothing else', () => {
+    expect(WorkspaceRoomState.options).toEqual([
+      'bare_shell',
+      'finished_empty',
+      'furnished',
+      'old',
+    ]);
+    expect(WorkspaceSettings.parse({ room_state: 'bare_shell' })).toEqual({
+      room_state: 'bare_shell',
+    });
+    expect(WorkspaceSettings.safeParse({ room_state: 'shed' }).success).toBe(false);
+    expect(UpdateWorkspaceSettings.safeParse({ settings: { room_state: 'old' } }).success).toBe(
+      true,
+    );
+    expect(UpdateWorkspaceSettings.safeParse({ settings: { room_state: 'shed' } }).success).toBe(
+      false,
+    );
+  });
+
+  it('is optional, never resolved by default and never settable by a chat turn', () => {
+    expect(WorkspaceSettings.parse({})).toEqual({});
+    expect('room_state' in resolveWorkspaceSettings({ room_state: 'furnished' })).toBe(false);
+    expect(TurnControlsPatch.safeParse({ room_state: 'furnished' }).success).toBe(false);
   });
 });

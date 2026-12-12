@@ -1117,6 +1117,8 @@ export function ProjectWorkspace({
 
   const settingsPanel = (
     <SettingsPanel
+      // AHS-P06.1: the room state step, only while the photo tools switch is on.
+      roomState={featureState(features, 'ahs_photo_tools') === 'on'}
       draft={ws.draft}
       onChange={(next) => {
         setTitleSaved(false);

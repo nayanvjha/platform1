@@ -66,6 +66,16 @@ export const ColourMood = z.enum([
 ]);
 export type ColourMood = z.infer<typeof ColourMood>;
 
+/**
+ * AHS-P06.1 (doc 02 section 14, step 2 of the fixed settings order): what the room is now, so the
+ * picture instruction can say whether to finish a bare shell, furnish an empty finished room,
+ * restyle a furnished one or renew an old one. Optional; absent means not said (the instruction is
+ * then exactly what it was before). Behind `features.ahs_photo_tools`: the API neither stores nor
+ * forwards it while the switch is off.
+ */
+export const WorkspaceRoomState = z.enum(['bare_shell', 'finished_empty', 'furnished', 'old']);
+export type WorkspaceRoomState = z.infer<typeof WorkspaceRoomState>;
+
 export const FurnishingLevel = z.enum(['auto', 'empty', 'minimal', 'moderate', 'full']);
 export type FurnishingLevel = z.infer<typeof FurnishingLevel>;
 export const PlantsLevel = z.enum(['auto', 'none', 'some', 'lush']);
@@ -563,6 +573,8 @@ export const GenerationSpec = z
     style_slug: StyleRef.nullable().optional(),
     /** ARD 07: the project's preferences when the generation started (compiler v3 reads them). */
     preferences: SpecPreferences.optional(),
+    /** AHS-P06.1: what the room is now (compiler v13 states it); absent when not said or off. */
+    room_state: WorkspaceRoomState.optional(),
   })
   .strict();
 export type GenerationSpec = z.infer<typeof GenerationSpec>;
@@ -575,6 +587,8 @@ export type GenerationSpec = z.infer<typeof GenerationSpec>;
 export const WorkspaceSettings = z
   .object({
     room_type: WorkspaceRoomType.optional(),
+    /** AHS-P06.1: what the room is now (behind `features.ahs_photo_tools`). */
+    room_state: WorkspaceRoomState.optional(),
     style_id: id.nullable().optional(),
     prompt: PromptText.optional(),
     preservation: PreservationMode.optional(),
@@ -611,7 +625,7 @@ export type WorkspaceSettings = z.infer<typeof WorkspaceSettings>;
 /** The settings with every default filled in (Auto, Strict, 3 concepts, no seed). */
 export type ResolvedWorkspaceSettings = Omit<
   GenerationSpec,
-  'spec_version' | 'nonce' | 'directions' | 'flags' | 'style_slug' | 'preferences'
+  'spec_version' | 'nonce' | 'directions' | 'flags' | 'style_slug' | 'preferences' | 'room_state'
 >;
 
 export const WORKSPACE_DEFAULT_CONCEPTS = 3;
@@ -1065,6 +1079,8 @@ export type TurnTarget = z.infer<typeof TurnTarget>;
  * not in it, so a model can never set them.
  */
 export const TurnControlsPatch = WorkspaceSettings.omit({
+  // AHS-P06.1: the room state is the member's own answer, never set by a chat turn.
+  room_state: true,
   preferences: true,
   references: true,
   seed: true,
