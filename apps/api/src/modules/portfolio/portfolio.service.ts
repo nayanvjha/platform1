@@ -35,7 +35,12 @@ import {
   type LoadedProject,
   type ProRow,
 } from './portfolio-views';
-import { consentContentSha256, consentPublishBlock, contentFactsOf } from './consent-rules';
+import {
+  consentContentSha256,
+  consentPublishBlock,
+  contentFactsOf,
+  refuseDriftFromAgreement,
+} from './consent-rules';
 import { evaluatePublish, imageReady } from './rules';
 import { refreshSearchText } from './search-text';
 
@@ -307,6 +312,8 @@ export class PortfolioService {
       if (statusChange) {
         await this.statusEffects(tx, caller, pro, lp, target, firstPublication);
       }
+      // 9b. P2.6: a published project keeps showing what its homeowner agreed to.
+      await refuseDriftFromAgreement(tx, await this.views.load(pro, p.id, tx));
       // 10. Completeness, then the fresh view.
       await this.professionals.refreshMissing(pro.id, tx);
       return this.views.detail(pro, p.id, tx);

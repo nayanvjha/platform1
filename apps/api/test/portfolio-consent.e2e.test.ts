@@ -19,7 +19,8 @@ import { bearer } from './member';
  * agreement, then agrees, declines or withdraws. The properties under test: only that homeowner reads
  * the request; withdrawing or declining hides the project and blocks publishing; an edit after the
  * ask makes the request stale; a decision on old wording is refused; every act leaves an append-only
- * proof row; and with `features.portfolio_consent` off (seed 142) every route answers 404.
+ * proof row; and with `features.portfolio_consent` off (seed 142) asking and agreeing answer 404
+ * while reading, taking back, declining and withdrawing stay open.
  */
 let h: Harness;
 let k: ReturnType<typeof conversationKit>;
@@ -107,22 +108,40 @@ afterAll(async () => {
 });
 
 describe('switch off (seed 142)', () => {
-  it('answers 404 on every route and stores nothing', async () => {
+  it('refuses to ask and stores nothing', async () => {
     const p = await draftPortfolio('Switch off room');
     await setFlag(false);
     const before = await h.db.sql<
       { n: number }[]
     >`SELECT count(*)::int AS n FROM portfolio_consents`;
     expect(codeOf((await ask(pro.token, p.id, jobId).expect(404)).body)).toBe('NOT_FOUND');
-    await request(server())
-      .get(`${PRO_BASE}/${p.id}/consent-requests`)
-      .set(bearer(pro.token))
-      .expect(404);
-    await request(server()).get('/api/v1/me/portfolio-consents').set(bearer(ho.token)).expect(404);
     const after = await h.db.sql<
       { n: number }[]
     >`SELECT count(*)::int AS n FROM portfolio_consents`;
     expect(after[0]!.n).toBe(before[0]!.n);
+  });
+
+  it('never strands an agreement or a request when turned off', async () => {
+    const p = await draftPortfolio('Turned off later');
+    const asked = PortfolioConsentOwn.parse((await ask(pro.token, p.id, jobId).expect(201)).body);
+    await decide(ho.token, asked.id, 'grant').expect(200);
+    await k.kit.patch(pro.token, p.id, { status: 'published' }).expect(200);
+    const q = await draftPortfolio('Asked, then turned off');
+    const waiting = PortfolioConsentOwn.parse((await ask(pro.token, q.id, jobId).expect(201)).body);
+
+    await setFlag(false);
+    // The homeowner still reads and withdraws, which still hides the project.
+    const seen = PortfolioConsentDetail.parse((await read(ho.token, asked.id).expect(200)).body);
+    expect(seen.can).toEqual({ grant: false, decline: false, withdraw: true });
+    await decide(ho.token, asked.id, 'withdraw').expect(200);
+    expect((await k.kit.detail(pro.token, p.id)).status).toBe('hidden');
+    // Agreeing is a way in, so it waits for the switch; the professional can take the ask back.
+    await decide(ho.token, waiting.id, 'grant').expect(404);
+    await request(server())
+      .post(`${PRO_BASE}/${q.id}/consent-requests/${waiting.id}/cancel`)
+      .set(bearer(pro.token))
+      .expect(200);
+    await k.kit.patch(pro.token, q.id, { status: 'published' }).expect(200);
   });
 });
 
@@ -246,6 +265,38 @@ describe('what was asked is what is agreed', () => {
     await k.kit.photo(pro.token, p.id);
     const res = await k.kit.patch(pro.token, p.id, { status: 'published' }).expect(409);
     expect(ruleOf(res.body)).toBe('portfolio_consent_changed');
+  });
+});
+
+describe('a published project keeps showing what was agreed', () => {
+  it('refuses edits that change it, and a fresh ask replaces a stale agreement', async () => {
+    const p = await draftPortfolio('Agreed and published');
+    const asked = PortfolioConsentOwn.parse((await ask(pro.token, p.id, jobId).expect(201)).body);
+    await decide(ho.token, asked.id, 'grant').expect(200);
+    await k.kit.patch(pro.token, p.id, { status: 'published' }).expect(200);
+
+    const words = await k.kit
+      .patch(pro.token, p.id, { description: 'Never agreed to.' })
+      .expect(409);
+    expect(ruleOf(words.body)).toBe('portfolio_consent_changed');
+    const file = await k.kit.files.portfolioFile(pro.token, 'approved');
+    const photo = await k.kit.attachRaw(pro.token, p.id, { file_id: file }).expect(409);
+    expect(ruleOf(photo.body)).toBe('portfolio_consent_changed');
+    const unchanged = await k.kit.detail(pro.token, p.id);
+    expect(unchanged).toMatchObject({ status: 'published', description: p.description });
+    expect(unchanged.images).toHaveLength(2);
+
+    // Back to draft, edit, ask again: the stale agreement is kept, cancelled as superseded.
+    await k.kit.patch(pro.token, p.id, { status: 'draft' }).expect(200);
+    await k.kit.patch(pro.token, p.id, { description: 'New words to agree to.' }).expect(200);
+    const again = PortfolioConsentOwn.parse((await ask(pro.token, p.id, jobId).expect(201)).body);
+    expect(again.status).toBe('pending');
+    const [old] = await h.db.sql<{ status: string; cancel_reason: string | null }[]>`
+      SELECT status, cancel_reason FROM portfolio_consents WHERE id = ${asked.id}`;
+    expect(old).toEqual({ status: 'cancelled', cancel_reason: 'superseded' });
+    expect(await proofActions(asked.id)).toEqual(['requested', 'given', 'cancelled']);
+    await decide(ho.token, again.id, 'grant').expect(200);
+    await k.kit.patch(pro.token, p.id, { status: 'published' }).expect(200);
   });
 });
 

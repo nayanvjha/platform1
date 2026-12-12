@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { sql } from 'drizzle-orm';
+import { ApiError } from '../../common/errors/api-error';
 import type { LoadedProject, Runner } from './portfolio-views';
 
 /**
@@ -78,4 +79,23 @@ export async function consentPublishBlock(
   if (latest.status === 'revoked') return 'portfolio_consent_revoked';
   if (latest.content_sha256 !== currentSha256) return 'portfolio_consent_changed';
   return null;
+}
+
+/**
+ * After an edit to a published portfolio project: while the homeowner's agreement stands (the
+ * latest request not taken back is granted), the project may not drift from what they agreed to.
+ * The edit is refused (409 `portfolio_consent_changed`) and its transaction rolls back; to change
+ * the words or photos the professional moves the project to draft and asks again. A pending
+ * request is not checked here: agreeing to it already needs the content to be current.
+ */
+export async function refuseDriftFromAgreement(runner: Runner, lp: LoadedProject): Promise<void> {
+  if (lp.project.status !== 'published') return;
+  const [latest] = (await runner.execute(sql`
+    SELECT status, content_sha256 FROM portfolio_consents
+     WHERE portfolio_project_id = ${lp.project.id} AND status <> 'cancelled'
+     ORDER BY requested_at DESC, id DESC
+     LIMIT 1`)) as unknown as { status: string; content_sha256: string }[];
+  if (latest?.status !== 'granted') return;
+  if (latest.content_sha256 === consentContentSha256(contentFactsOf(lp))) return;
+  throw new ApiError('INVALID_STATE', { rule: 'portfolio_consent_changed' });
 }

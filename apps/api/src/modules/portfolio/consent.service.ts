@@ -66,19 +66,27 @@ export class PortfolioConsentService {
     private readonly feedOrder: FeedOrderRefresh,
   ) {}
 
-  private async assertOn(): Promise<void> {
+  private async isOn(): Promise<boolean> {
     const flag = await this.settings.get(
       SETTING.portfolioConsentFeatures.key,
       SETTING.portfolioConsentFeatures.schema,
     );
-    if (!flag.enabled) throw new ApiError('NOT_FOUND');
+    return flag.enabled;
+  }
+
+  /**
+   * The switch gates only the ways in: asking and agreeing. Reading, taking a request back,
+   * declining and withdrawing stay open with the switch off, so turning it off never strands a
+   * homeowner's agreement on a published project or a professional's unanswered request.
+   */
+  private async assertOn(): Promise<void> {
+    if (!(await this.isOn())) throw new ApiError('NOT_FOUND');
   }
 
   // -------------------------------------------------------------------------------------------
   // The professional's side
 
   async listOwn(actor: UserActor, portfolioProjectId: string): Promise<PortfolioConsentOwnList> {
-    await this.assertOn();
     const pro = await this.views.professional(actor.userId);
     const lp = await this.views.load(pro, portfolioProjectId, this.db.db);
     const current = consentContentSha256(contentFactsOf(lp));
@@ -125,17 +133,36 @@ export class PortfolioConsentService {
         if (lp.images.length === 0 || !lp.images.every((li) => imageReady(imageFacts(li)))) {
           throw invalid('images_not_ready');
         }
-        const [open] = (await tx.execute(sql`
-          SELECT 1 AS o FROM portfolio_consents
-           WHERE portfolio_project_id = ${lp.project.id} AND status IN ('pending', 'granted')`)) as unknown as unknown[];
-        if (open) throw invalid('already_asked');
+        const hash = consentContentSha256(contentFactsOf(lp));
+        const [open] = await tx
+          .select()
+          .from(schema.portfolioConsents)
+          .where(
+            and(
+              eq(schema.portfolioConsents.portfolioProjectId, lp.project.id),
+              sql`${schema.portfolioConsents.status} IN ('pending', 'granted')`,
+            ),
+          )
+          .for('update');
+        // An agreement to words or photos the project no longer shows covers nothing: asking
+        // again replaces it (kept, cancelled as superseded). Anything else open: one at a time.
+        if (open && !(open.status === 'granted' && open.contentSha256 !== hash)) {
+          throw invalid('already_asked');
+        }
+        if (open) {
+          const [superseded] = await tx
+            .update(schema.portfolioConsents)
+            .set({ status: 'cancelled', cancelledAt: new Date(), cancelReason: 'superseded' })
+            .where(eq(schema.portfolioConsents.id, open.id))
+            .returning();
+          await this.proof(tx, superseded!, 'cancelled', actor.userId);
+        }
         const [count] = (await tx.execute(sql`
           SELECT count(*)::int AS n FROM portfolio_consents
            WHERE portfolio_project_id = ${lp.project.id} AND homeowner_user_id = ${job.homeowner_user_id}
              AND requested_at > now() - interval '1 day'`)) as unknown as { n: number }[];
         if ((count?.n ?? 0) >= ASKS_PER_DAY) throw invalid('too_many_requests');
 
-        const hash = consentContentSha256(contentFactsOf(lp));
         const [row] = await tx
           .insert(schema.portfolioConsents)
           .values({
@@ -177,7 +204,6 @@ export class PortfolioConsentService {
     portfolioProjectId: string,
     requestId: string,
   ): Promise<PortfolioConsentOwn> {
-    await this.assertOn();
     return this.db.db.transaction(async (tx) => {
       const pro = await this.views.professional(actor.userId, tx);
       const lp = await this.views.load(pro, portfolioProjectId, tx, 'update');
@@ -221,7 +247,6 @@ export class PortfolioConsentService {
   // The homeowner's side
 
   async listMine(actor: UserActor): Promise<PortfolioConsentList> {
-    await this.assertOn();
     const rows = (await this.db.db.execute(sql`
       SELECT c.id, c.status, c.requested_at, pr.display_name,
              CASE WHEN pp.deleted_at IS NULL THEN pp.title END AS title
@@ -249,9 +274,8 @@ export class PortfolioConsentService {
   }
 
   async getMine(actor: UserActor, id: string): Promise<PortfolioConsentDetail> {
-    await this.assertOn();
     const row = await this.mine(this.db.db, actor.userId, id);
-    return this.detail(this.db.db, actor, row);
+    return this.detail(this.db.db, actor, row, await this.isOn());
   }
 
   async decide(
@@ -259,7 +283,8 @@ export class PortfolioConsentService {
     id: string,
     body: PortfolioConsentDecision,
   ): Promise<PortfolioConsentDetail> {
-    await this.assertOn();
+    if (body.decision === 'grant') await this.assertOn();
+    const on = await this.isOn();
     let hidden = false;
     const result = await this.db.db.transaction(async (tx) => {
       const row = await this.mine(tx, actor.userId, id, true);
@@ -309,7 +334,7 @@ export class PortfolioConsentService {
         before: { status: row.status },
         after: { status: updated.status, wording_version: updated.wordingVersion },
       });
-      return this.detail(tx, actor, updated);
+      return this.detail(tx, actor, updated, on);
     });
     // J-23: an unpublish changes the Ideas order keys; one debounced refresh after commit.
     if (hidden) await this.feedOrder.request();
@@ -357,6 +382,7 @@ export class PortfolioConsentService {
     runner: Runner,
     actor: UserActor,
     row: ConsentRow,
+    on: boolean,
   ): Promise<PortfolioConsentDetail> {
     const [pro] = await runner
       .select({ displayName: schema.professionals.displayName })
@@ -406,7 +432,7 @@ export class PortfolioConsentService {
         text: portfolioConsentAgreement(name),
       },
       can: {
-        grant: pending && content !== null && actor.status === 'active',
+        grant: on && pending && content !== null && actor.status === 'active',
         decline: pending,
         withdraw: row.status === 'granted',
       },

@@ -13,7 +13,9 @@
 --
 -- * `portfolio_consents`: one request and its current state. `image_ids` and `content_sha256` freeze
 --   what was asked (the photos, title, description, room and year); a later edit to the portfolio
---   project makes the request stale, and publishing needs a fresh ask. No name, phone or address of
+--   project makes the request stale, and publishing needs a fresh ask (which cancels a stale
+--   agreement as `superseded`). While an agreement stands, edits that change what was agreed to a
+--   published project are refused. No name, phone or address of
 --   the homeowner is stored or shown. `wording_version` names the agreement text the app showed.
 -- * `portfolio_consent_events`: the proof, one row per act (asked, agreed, declined, withdrawn,
 --   cancelled), with the wording version and the content hash at that moment.
@@ -52,7 +54,7 @@ CREATE TABLE portfolio_consents (
   CONSTRAINT portfolio_consents_revoke_reason_ck CHECK (revoke_reason IS NULL
                                                         OR revoke_reason IN ('homeowner', 'account_closed')),
   CONSTRAINT portfolio_consents_cancel_reason_ck CHECK (cancel_reason IS NULL
-                                                        OR cancel_reason IN ('professional', 'account_closed'))
+                                                        OR cancel_reason IN ('professional', 'superseded', 'account_closed'))
 );
 -- At most one open request (asked or agreed) per portfolio project.
 CREATE UNIQUE INDEX portfolio_consents_open_uq ON portfolio_consents (portfolio_project_id)
