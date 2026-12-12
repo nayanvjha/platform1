@@ -325,7 +325,7 @@ function mirrorParts(
       ops.push(m);
     }
     const at = v3(p.frame.at);
-    if (b) at[i] = u.min[i]! + u.max[i]! - b.max[i]!;
+    if (b) at[i] = u.min[i] + u.max[i] - b.max[i];
     out.push({
       ...p,
       id: mirroredPartId(p.id, axis),

@@ -1114,12 +1114,22 @@ test.describe('3D editor modelling operations (AHS-P05.6)', () => {
     await expect(shell.getByTestId('part-ops-current')).toContainText('Array of 2, 100 mm apart');
     if (w >= 1440) {
       const tree = shell.getByTestId('scene-tree');
-      const row = tree.locator('[data-key="furniture:table_1"]');
-      // A click on a piece's row selects it; the tree opens a row with the right arrow key.
-      if ((await row.getAttribute('aria-expanded')) === 'false') {
-        await row.focus();
-        await page.keyboard.press('ArrowRight');
-      }
+      // A click on a row selects it; the tree opens a row with the right arrow key. Parts nest
+      // by parent, so the copy's legs sit under the copy's top: open the piece, then that top.
+      const open = async (key: string) => {
+        const row = tree.locator(`[data-key="${key}"]`);
+        await expect(row).toBeVisible();
+        if ((await row.getAttribute('aria-expanded')) === 'false') {
+          await row.focus();
+          await page.keyboard.press('ArrowRight');
+        }
+        await expect(row).toHaveAttribute('aria-expanded', 'true');
+      };
+      await open('furniture:table_1');
+      await expect(tree.locator('[data-key="part:table_1:copy2_top"]')).toContainText(
+        'Top (copy 2)',
+      );
+      await open('part:table_1:copy2_top');
       await expect(tree.locator('[data-key="part:table_1:copy2_leg_fl"]')).toContainText(
         'Leg fl (copy 2)',
       );
