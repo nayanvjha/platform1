@@ -15,6 +15,8 @@ export * from './fill';
 export * from './geometry';
 export * from './parts';
 export * from './hardware';
+export * from './hardware-generic';
+export * from './hardware-link';
 export * from './cutlist';
 export * from './checks';
 export * from './from-candidate';
