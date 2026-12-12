@@ -336,6 +336,9 @@ async function seedEverything(): Promise<void> {
   const [plan] = await sql<{ id: string }[]>`
     INSERT INTO home_plans (owner_user_id, project_id, title, current_version)
     VALUES (${erased}, ${homeProject!.id}, 'My flat', 1) RETURNING id`;
+  // P2.5 design parity (0140): a project the person shared into an enquiry.
+  await sql`INSERT INTO enquiry_project_shares (conversation_id, project_id, shared_by, project_name)
+            VALUES (${asHomeowner!.id}, ${homeProject!.id}, ${erased}, 'My flat')`;
   await sql`INSERT INTO home_plan_versions (plan_id, version, scene, findings, errors, warnings, status, created_by)
             VALUES (${plan!.id}, 1, '{}'::jsonb, '[]'::jsonb, 0, 0, 'user_edited', ${erased})`;
   // G-10 (0073): the person is an editor on another member's project and added an upload and a

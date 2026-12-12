@@ -31,6 +31,8 @@ export const ROUTE_SCREENS: Readonly<Record<string, string | null>> = {
   // TC-6a (D-TC-95): ST-05 Interests.
   'account/interests': 'ST-05',
   ai: 'AI-01',
+  // P2.7 credits ledger (042-043): no analytics screen id yet (the ScreenId list is a contract).
+  'ai/credits': null,
   'ai/history': 'AI-10',
   // The link for one AI design lands in AI-10 (A1, D-A1-26).
   'ai/designs/[id]': 'AI-10',
@@ -100,6 +102,8 @@ export const ROUTE_SCREENS: Readonly<Record<string, string | null>> = {
   locality: 'H-04',
   'messages/[id]': 'M-02',
   'messages/new/[slug]': 'M-03',
+  // P2.5 shared project (086-087): no analytics screen id yet (the ScreenId list is a contract).
+  'messages/shared/[shareId]': null,
   'messages/on-hold': 'M-01',
   notifications: 'A-13',
   'onboarding/consent': 'A-18',
