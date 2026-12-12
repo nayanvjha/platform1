@@ -68,7 +68,9 @@
   border-radius: var(--tv-radius-card);
   background: var(--tv-surface-card);
   box-shadow: var(--tv-shadow-soft);
-  max-width: 100%;
+  /* Half the view, so the 3D view stays in sight and the note and Close fit above the dock. */
+  width: 50%;
+  min-width: 0;
 }
 
 .label {
@@ -86,6 +88,8 @@
   display: block;
   width: 100%;
   height: auto;
+  aspect-ratio: 3 / 2;
+  object-fit: cover;
   border-radius: var(--tv-radius-xs);
 }
 
