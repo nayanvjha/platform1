@@ -2,9 +2,7 @@ import {
   BOQ_DISCLAIMER,
   BOQ_SCHEMA,
   PART_QUANTITY_LABEL,
-  partOpBoxMm,
   type BoqLine,
-  type CabinetEdges,
   type CabinetHardwareLine,
   type CabinetPart,
   type PartMaterialLink,
@@ -19,11 +17,18 @@ import {
   type QuotationUnit,
 } from '@tatva/contracts';
 import { cabinetHardware, hingesFor } from '../../modules/hardware';
-import { moduleParts, runParts, sheetCounts, shutterMaterial } from '../../modules/parts';
+import { runParts, sheetCounts, shutterMaterial } from '../../modules/parts';
 import { CODE_FINISHES, finishById, type FinishInfo } from '../finishes';
 import { cabinetPartRole } from './cabinet';
-import { freeCabinetFamily, freeCabinetRun, freeCabinetSize } from './families/free-cabinet';
-import { partGeometryKey } from './spec-hash';
+import { freeCabinetRun, freeCabinetSize } from './families/free-cabinet';
+import {
+  boardFace,
+  copyBox,
+  freeCabinetMatch,
+  NOT_BOARD,
+  rowPartIds,
+  specCutList,
+} from './spec-parts';
 
 /**
  * AHS-P09.2: quantity lines for a modelled piece or a cabinet run, from the formulas of doc 22
@@ -79,16 +84,6 @@ export interface QuantityContext {
   finishes?: readonly FinishInfo[];
 }
 
-const NOT_BOARD: ReadonlySet<PartRole> = new Set([
-  'handle',
-  'hanging_rod',
-  'hinge',
-  'slide',
-  'dowel',
-  'glass',
-  // A drawer box is one solid tray, not a cut panel (AHS-P04.7 decision 6).
-  'drawer_box',
-]);
 const NOT_SOLID: ReadonlySet<PartRole> = new Set([
   'handle',
   'hanging_rod',
@@ -98,7 +93,6 @@ const NOT_SOLID: ReadonlySet<PartRole> = new Set([
   'glass',
 ]);
 const FRONT_ROLES: ReadonlySet<PartRole> = new Set(['door', 'front']);
-const NO_EDGES: CabinetEdges = { l1: false, l2: false, w1: false, w2: false };
 
 const r3 = (v: number) => Math.round(v * 1000) / 1000;
 const r6 = (v: number) => Math.round(v * 1e6) / 1e6;
@@ -124,35 +118,6 @@ export function quantityInputIssue(parts: readonly PartSpecPart[]): string | nul
       return `PS-05 part ${p.id} has no solid with positive extents`;
   }
   return null;
-}
-
-/** One copy's box size (solid ops only; cuts never grow it) and the copies its arrays make. */
-function copyBox(p: PartSpecPart): { size: [number, number, number]; copies: number } | null {
-  let min: number[] | null = null;
-  let max: number[] | null = null;
-  let copies = 1;
-  for (const op of p.ops) {
-    if (op.op === 'array') {
-      copies *= op.n;
-      continue;
-    }
-    const b = partOpBoxMm(op);
-    if (!b) continue;
-    min = min ? min.map((v, i) => Math.min(v, b.min[i]!)) : [...b.min];
-    max = max ? max.map((v, i) => Math.max(v, b.max[i]!)) : [...b.max];
-  }
-  if (!min || !max) return null;
-  return { size: [max[0]! - min[0]!, max[1]! - min[1]!, max[2]! - min[2]!], copies };
-}
-
-/** The face of a board part (the box without the board side), longer side first, or null. */
-function boardFace(p: PartSpecPart): { length: number; width: number; copies: number } | null {
-  const b = copyBox(p);
-  if (!b || p.board_mm === null) return null;
-  const k = b.size.indexOf(p.board_mm);
-  if (k < 0) return null;
-  const [length, width] = b.size.filter((_, a) => a !== k).sort((x, y) => y - x);
-  return { length: length!, width: width!, copies: b.copies };
 }
 
 class Lines {
@@ -373,18 +338,6 @@ function pieceOnlyLines(
     L.add('Q-SOLID-VOL', 'Solid wood waste', null, 'cu_m', WASTE_BASIS('solid wood'), []);
 }
 
-/** True when the stored free cabinet is exactly what its generator writes for its params. */
-function freeCabinetMatch(spec: PartSpec) {
-  if (spec.family !== 'free_cabinet' || spec.family_version !== freeCabinetFamily.version)
-    return null;
-  const { params } = freeCabinetFamily.resolve(spec.params);
-  if (!params) return null;
-  const gen = freeCabinetFamily.parts(params);
-  const key = (p: PartSpecPart) => `${p.id}|${p.role}|${p.board_mm}|${partGeometryKey(p)}`;
-  const want = gen.map(key).sort().join('\n');
-  return spec.parts.map(key).sort().join('\n') === want ? params : null;
-}
-
 function pieceLines(
   object_id: string,
   spec: PartSpec,
@@ -395,7 +348,6 @@ function pieceLines(
   const L = new Lines(object_id, ctx);
   const links = new Map(linkList.map((l) => [l.part_id, l]));
   const faces: Face[] = [];
-  const cut: CabinetPart[] = [];
   const unmeasured: string[] = [];
   for (const p of spec.parts) {
     if (NOT_BOARD.has(p.role) || p.board_mm === null) continue;
@@ -410,21 +362,9 @@ function pieceLines(
       finish: links.get(p.id)?.face_finish ?? null,
       area_mm2: f.length * f.width * f.copies,
     });
-    const label = links.get(p.id)?.board_label ?? 'Board, kind not chosen';
-    cut.push({
-      run_id: object_id,
-      module_id: p.id,
-      name: p.role,
-      material: `${label} ${p.board_mm} mm`,
-      thickness_mm: p.board_mm,
-      length_mm: f.length,
-      width_mm: f.width,
-      quantity: f.copies,
-      // The cut list knows length grain or none; a width grain is read as length (the face is turned).
-      grain: p.grain === 'none' ? 'none' : 'length',
-      edges: NO_EDGES,
-    });
   }
+  // AHS-P09.3: the piece's cut list rows (`specCutList`), the same rows the plan cut list prints.
+  const cut = specCutList(object_id, spec, linkList).parts;
 
   const fc = freeCabinetMatch(spec);
   if (fc) {
@@ -432,7 +372,7 @@ function pieceLines(
     // cabinet's own (`moduleParts`, `cabinetHardware` with the typed size).
     const run = freeCabinetRun(fc);
     const size = freeCabinetSize(fc);
-    const cabinetCut = moduleParts(run, run.modules[0]!, size);
+    const cabinetCut = cut;
     const idsOf = (rows: readonly CabinetPart[]) => {
       const roles = new Set(rows.map((r) => cabinetPartRole(r.name)));
       return spec.parts.filter((p) => roles.has(p.role)).map((p) => p.id);
@@ -445,7 +385,7 @@ function pieceLines(
       spec.parts.filter((p) => FRONT_ROLES.has(p.role)).map((p) => p.id),
     );
   } else {
-    boardLines(L, cut, (rows) => rows.map((r) => r.module_id));
+    boardLines(L, cut, (rows) => rows.flatMap(rowPartIds));
     if (cut.length)
       L.add(
         'Q-EDGE-LEN',
@@ -453,7 +393,7 @@ function pieceLines(
         null,
         'running_m',
         'To be sourced: this family does not record which edges are banded, so no length is computed.',
-        cut.map((r) => r.module_id),
+        cut.flatMap(rowPartIds),
       );
     const doors = spec.parts.filter((p) => p.role === 'door');
     const fronts = spec.parts.filter((p) => FRONT_ROLES.has(p.role));

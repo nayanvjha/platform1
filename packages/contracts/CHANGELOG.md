@@ -2,6 +2,10 @@
 
 Records every contract change with date and reason (08 §1.18).
 
+## Unreleased (12 December 2026, AHS-P09.3, the cut list with spec-derived pieces; version bump at merge)
+
+- Additive. New `CutListQuery` (`CabinetsQuery` plus optional `scope` `runs` or `all`), used only by `GET /plans/{id}/cabinets/cut-list.csv`; `GET /plans/{id}/cabinets` and `hardware.csv` keep `CabinetsQuery` and refuse `scope`. The default `runs` is the W3.03 file byte for byte. `all` adds the modelled pieces only while `features.part_model` is on and no `family` is asked for (off, `all` answers the `runs` file), headed by the new `DRAFT_CUT_LIST_LABEL` ("Draft cut list, not production-approved"). `CUT_LIST_COLUMNS` and `CabinetPart` are unchanged. No machining field, no price. OpenAPI regenerated (one optional query parameter and the summary).
+
 ## Unreleased (12 December 2026, AHS-P09.2, quantity estimate from specs; version bump at merge)
 
 - Additive, behind `features.part_model`. New `PART_QUANTITY_FORMULAS` / `PartQuantityFormula` (the twelve doc 22 section 3 formulas, Q-BOARD-AREA to Q-SOLID-VOL), `PartQuantityUnit` (`sq_m`, `sheet`, `running_m`, `nos`, `pair`, `cu_m`), `PART_QUANTITY_LABEL` ("Estimate from the design, not a supplier's count") and `PartQuantityLine` (`id`, `formula_id`, `formula_version`, `subject`, `quantity`, `unit`, `basis`, `inputs`, `plan_version`, `spec_hash`, `status` `estimate` or `to_be_sourced`, `label`). `quantity` is null exactly when the line is `to_be_sourced`.

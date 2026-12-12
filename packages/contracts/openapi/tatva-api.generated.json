@@ -155583,7 +155583,7 @@
     "/plans/{id}/cabinets/cut-list.csv": {
       "get": {
         "operationId": "planCabinetCutListCsv",
-        "summary": "The cut list in the Tatva generic columns (no machine code)",
+        "summary": "The cut list in the Tatva generic columns (no machine code); scope all adds modelled pieces as a draft",
         "tags": [
           "Plans"
         ],
@@ -155621,6 +155621,18 @@
             },
             "required": false,
             "name": "family",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "runs",
+                "all"
+              ]
+            },
+            "required": false,
+            "name": "scope",
             "in": "query"
           }
         ],
