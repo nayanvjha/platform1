@@ -46,6 +46,9 @@ const ROLE: Record<string, PartRole> = {
   'Loft back': 'back',
 };
 
+/** AHS-P09.2: the part role a cut-list row is placed with, or null for a name with no placement. */
+export const cabinetPartRole = (name: string): PartRole | null => ROLE[name] ?? null;
+
 type Box = {
   id: string;
   role: PartRole;

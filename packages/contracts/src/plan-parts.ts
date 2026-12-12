@@ -457,6 +457,65 @@ export const PartMaterialLink = z
 export type PartMaterialLink = z.infer<typeof PartMaterialLink>;
 
 /**
+ * AHS-P09.2: the quantity formulas of doc 22 section 3, each with its version. Computed by code from
+ * the part spec or the cabinet cut list, never from the executor mesh.
+ */
+export const PART_QUANTITY_FORMULAS = [
+  'Q-BOARD-AREA',
+  'Q-SHEETS',
+  'Q-EDGE-LEN',
+  'Q-LAM-AREA',
+  'Q-VENEER-AREA',
+  'Q-HINGE',
+  'Q-SLIDE',
+  'Q-HANDLE',
+  'Q-LEG',
+  'Q-FASTENER',
+  'Q-GLASS-AREA',
+  'Q-SOLID-VOL',
+] as const;
+export const PartQuantityFormula = z.enum(PART_QUANTITY_FORMULAS);
+export type PartQuantityFormula = z.infer<typeof PartQuantityFormula>;
+
+/** Units of a quantity line: square metres, sheets, running metres, pieces, pairs, cubic metres. */
+export const PartQuantityUnit = z.enum(['sq_m', 'sheet', 'running_m', 'nos', 'pair', 'cu_m']);
+export type PartQuantityUnit = z.infer<typeof PartQuantityUnit>;
+
+/** The words every quantity line carries, wherever a person reads it. */
+export const PART_QUANTITY_LABEL = "Estimate from the design, not a supplier's count" as const;
+
+/**
+ * AHS-P09.2: one quantity line. `estimate` lines carry a number; `to_be_sourced` lines need a figure
+ * Tatva has not sourced (an edge allowance, a waste factor, a fastener count per joint), so their
+ * quantity is null and no total counts them. Never a price, never a supplier's count.
+ */
+export const PartQuantityLine = z
+  .object({
+    /** Stable for the plan version: `q|<object>|<formula>@<version>|<subject key>`. */
+    id: z.string().min(1).max(120),
+    formula_id: PartQuantityFormula,
+    formula_version: z.number().int().min(1),
+    /** What the line counts, in plain words (a board and thickness, a band, a finish). */
+    subject: z.string().min(1).max(200),
+    quantity: z.number().min(0).nullable(),
+    unit: PartQuantityUnit,
+    basis: z.string().min(1).max(600),
+    /** The part ids (a piece) or module ids (a run) the line rests on. */
+    inputs: z.array(z.string().min(1).max(80)).max(500),
+    plan_version: z.number().int().min(1),
+    /** The piece's `specHash` (a run: the hash of its stored record); no executor version. */
+    spec_hash: z.string().regex(/^[0-9a-f]{64}$/),
+    status: z.enum(['estimate', 'to_be_sourced']),
+    label: z.literal(PART_QUANTITY_LABEL),
+  })
+  .strict()
+  .refine((l) => (l.quantity === null) === (l.status === 'to_be_sourced'), {
+    error: 'a quantity is null exactly when the line is to be sourced',
+    path: ['quantity'],
+  });
+export type PartQuantityLine = z.infer<typeof PartQuantityLine>;
+
+/**
  * The pieces of one plan version that carry a part spec, in plan order. AHS-P03.3: each carries
  * its `checks` (the newest built preview of the same spec for layer 2, else `could_not_check`).
  */
@@ -473,6 +532,8 @@ export const PartsView = z
             checks: PartInspectionView.nullable(),
             /** AHS-P09.1: each part's board, face and edge band, in part order (additive). */
             materials: z.array(PartMaterialLink).max(PART_SPEC_MAX_PARTS).optional(),
+            /** AHS-P09.2: the piece's quantity lines, all estimates (additive). */
+            quantities: z.array(PartQuantityLine).max(200).optional(),
           })
           .strict(),
       )

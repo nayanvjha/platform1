@@ -3,6 +3,7 @@ import {
   CabinetsQuery,
   CabinetsView,
   CreateCabinetScheduleExport,
+  CutListQuery,
   FillCabinetResult,
   FillCabinetRun,
   SaveCabinets,
@@ -87,10 +88,11 @@ export function registerCabinets(registry: OpenAPIRegistry, { error, requestIdHe
     method: 'get',
     path: '/plans/{id}/cabinets/cut-list.csv',
     operationId: 'planCabinetCutListCsv',
-    summary: 'The cut list in the Tatva generic columns (no machine code)',
+    summary:
+      'The cut list in the Tatva generic columns (no machine code); scope all adds modelled pieces as a draft',
     tags,
     security: session,
-    request: { params: id, query: CabinetsQuery },
+    request: { params: id, query: CutListQuery },
     responses: csv('The CSV file'),
   });
   registry.registerPath({

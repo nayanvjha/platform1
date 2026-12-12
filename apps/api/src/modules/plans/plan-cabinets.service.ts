@@ -11,11 +11,10 @@ import {
   cabinetHardware,
   cabinetsView,
   checkCabinets,
-  cutListCsv,
   fillRun,
   hardwareCsv,
+  planCutListCsv,
   runKinds,
-  runParts,
 } from '@tatva/design';
 import type { DbHandle } from '@tatva/db';
 import type { UserActor } from '../../common/access/current-user.decorator';
@@ -24,6 +23,7 @@ import { DB } from '../../infra/infra.module';
 import { FeatureFlagsService } from '../settings/feature-flags.service';
 import { planAccess, roleCan } from './plan-access';
 import { readStoredPlan } from './plan-store';
+import { PlanPartsService } from './plan-parts.service';
 import { PlanVersionsService } from './plan-versions.service';
 import { PlansService } from './plans.service';
 
@@ -43,6 +43,7 @@ export class PlanCabinetsService {
     private readonly plans: PlansService,
     private readonly versions: PlanVersionsService,
     private readonly flags: FeatureFlagsService,
+    private readonly parts: PlanPartsService,
   ) {}
 
   private get db() {
@@ -137,12 +138,24 @@ export class PlanCabinetsService {
     planId: string,
     version?: number,
     family?: 'kitchen' | 'wardrobe',
+    scope: 'runs' | 'all' = 'runs',
   ): Promise<string> {
     await this.on();
     const s = await this.scene(actor, planId, version);
-    return cutListCsv(
-      PlanCabinetsService.family(s.scene.cabinet_runs ?? [], family).flatMap(runParts),
-    );
+    const runs = PlanCabinetsService.family(s.scene.cabinet_runs ?? [], family);
+    // AHS-P09.3: pieces only while `part_model` is on; off, `all` is the W3.03 file (rollback).
+    // A piece has no kitchen or wardrobe family, so a family cut list carries no pieces.
+    if (scope !== 'all' || !(await this.flags.isOn('part_model')))
+      return planCutListCsv(runs, [], 'runs');
+    // The same pieces and material links `GET /plans/{id}/parts` reads (AHS-P09.1), never a copy.
+    const pieces = family
+      ? []
+      : (await this.parts.get(actor, planId, version)).pieces.map((p) => ({
+          object_id: p.object_id,
+          spec: p.part_spec,
+          links: p.materials ?? [],
+        }));
+    return planCutListCsv(runs, pieces, 'all');
   }
 
   async hardware(

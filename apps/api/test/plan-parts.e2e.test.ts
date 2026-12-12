@@ -1,13 +1,15 @@
 import { randomUUID } from 'node:crypto';
 import {
   ApplyPartCommandsResult,
+  CUT_LIST_COLUMNS,
+  DRAFT_CUT_LIST_LABEL,
   PartsView,
   PlanComparison,
   PlanDetail,
   type PlanFurniture,
   PlanScene,
 } from '@tatva/contracts';
-import { applyPlanCommands, createBlankPlan } from '@tatva/design';
+import { applyPlanCommands, createBlankPlan, specHash } from '@tatva/design';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { conversationKit, errorOf } from './conversations';
@@ -143,6 +145,12 @@ describe('plan parts (AHS-P02.5 part B)', () => {
     expect(view.version).toBe(2);
     expect(view.pieces.map((p) => p.object_id)).toEqual(['table_1']);
     expect(view.pieces[0]!.part_spec.envelope).toEqual([1200, 600, 450]);
+    // AHS-P09.2: quantity lines for this version and this spec, every one an estimate.
+    const q = view.pieces[0]!.quantities!;
+    expect(q.length).toBeGreaterThan(0);
+    const hash = await specHash(view.pieces[0]!.part_spec);
+    for (const l of q) expect(l).toMatchObject({ plan_version: 2, spec_hash: hash });
+    expect(q.some((l) => l.formula_id === 'Q-BOARD-AREA' && l.status === 'estimate')).toBe(true);
     // The older version had none.
     const v1 = PartsView.parse(
       (
@@ -386,6 +394,54 @@ describe('plan parts (AHS-P02.5 part B)', () => {
       expect('parts' in off).toBe(false);
     } finally {
       await setSwitch('features.part_model', { enabled: true });
+    }
+  });
+});
+
+describe('plan cut list with pieces (AHS-P09.3)', () => {
+  it('scope all adds the modelled pieces as a draft; the default stays the W3.03 file', async () => {
+    await setSwitch('features.plan_modules', { enabled: true });
+    try {
+      const id = await plan();
+      const res = await apply(owner.token, id, {
+        base_version: 1,
+        object_id: 'table_1',
+        commands: [SET],
+      });
+      expect(res.status, JSON.stringify(res.body)).toBe(200);
+      const csv = async (query: string) =>
+        (
+          await request(server())
+            .get(`/api/v1/plans/${id}/cabinets/cut-list.csv${query}`)
+            .set(bearer(viewer.token))
+            .expect(200)
+        ).text;
+      const runsOnly = `${CUT_LIST_COLUMNS.join(',')}\r\n`;
+      expect(await csv('')).toBe(runsOnly);
+      expect(await csv('?scope=runs')).toBe(runsOnly);
+      const all = await csv('?scope=all');
+      expect(all.split('\r\n')[0]).toBe(`"${DRAFT_CUT_LIST_LABEL}"`);
+      expect(all).toMatch(/^table_1,top,top,"Board, kind not chosen 25 mm",25,1200,600,1,/m);
+      expect(all).toMatch(/^table_1,leg_bl,leg,/m);
+      // A family cut list carries no pieces; an unknown scope is refused.
+      expect(await csv('?scope=all&family=wardrobe')).not.toMatch(/^table_1,/m);
+      await request(server())
+        .get(`/api/v1/plans/${id}/cabinets/cut-list.csv?scope=pieces`)
+        .set(bearer(viewer.token))
+        .expect(400);
+      // A stranger still gets 404, as every cabinet read.
+      await request(server())
+        .get(`/api/v1/plans/${id}/cabinets/cut-list.csv?scope=all`)
+        .set(bearer(stranger.token))
+        .expect(404);
+      await setSwitch('features.part_model', { enabled: false });
+      try {
+        expect(await csv('?scope=all')).toBe(runsOnly);
+      } finally {
+        await setSwitch('features.part_model', { enabled: true });
+      }
+    } finally {
+      await setSwitch('features.plan_modules', { enabled: false });
     }
   });
 });
