@@ -714,7 +714,8 @@ describe('AHS-P05.6 modelling operations on the real engine', () => {
         continue;
       }
       it(`${family}: ${name} builds with no layer 2 error`, async () => {
-        const base = family === 'desk' ? { pedestal: 'left', drawers: 2 } : {};
+        const base: Record<string, string | number> =
+          family === 'desk' ? { pedestal: 'left', drawers: 2 } : {};
         const spec = buildPartSpec(family, { ...base, ...params }).spec;
         const t0 = performance.now();
         const r = await build(spec);
@@ -727,6 +728,7 @@ describe('AHS-P05.6 modelling operations on the real engine', () => {
         expect(r.inspection!.parts.map((p) => p.part_id).sort()).toEqual(
           spec.parts.map((p) => p.id).sort(),
         );
+        // eslint-disable-next-line no-console -- the measured time is recorded from the CI log
         console.info(`AHS-P05.6 ${family} ${name}: ${ms} ms, ${spec.parts.length} parts`);
       });
     }
