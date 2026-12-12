@@ -29,6 +29,8 @@ import {
   pieceInspectionViews,
   specHash,
   TS_BOX_VERSION,
+  materialLinks,
+  type MaterialLinkContext,
 } from '@tatva/design';
 import type { DbHandle } from '@tatva/db';
 import { sql } from 'drizzle-orm';
@@ -53,6 +55,7 @@ import {
   partEngineHandlers,
   type PreviewStep,
 } from './plan-part-steps';
+import { elementSpecLines } from './plan-element-lines';
 import { storedPartProposal } from './plan-part-proposal-store';
 import {
   builtInspection,
@@ -120,19 +123,32 @@ export class PlanPartsService {
       modelled.map(async (f) => ({ objectId: f.id, specHash: await specHash(f.part_spec!) })),
     );
     const inspections = Object.fromEntries(await builtInspections(this.db, planId, hashes));
-    return PlanPartsService.view(planId, at, scene, inspections);
+    // AHS-P09.1: each part's board, face and edge band, read fresh on every call. No material
+    // asset is linked to a finish yet, so no texture is offered (`textures` stays empty).
+    const materials: MaterialLinkContext = modelled.length
+      ? {
+          finishes: await this.plans.finishList(),
+          spec_lines: (await this.flags.isOn('plan_specification'))
+            ? await elementSpecLines(this.db, planId)
+            : [],
+          textures: [],
+        }
+      : {};
+    return PlanPartsService.view(planId, at, scene, inspections, materials);
   }
 
   /**
    * AHS-P03.3: each piece carries its checks (`pieceInspectionViews`: AHS-P02.8's `partChecks` on
    * this version, layer 2 from the newest built preview of the same spec, else `could_not_check`).
-   * Engine only; nothing is written and no Tatva AI call is made.
+   * Engine only; nothing is written and no Tatva AI call is made. AHS-P09.1: with `materials`,
+   * each piece also carries its parts' material links (`materialLinks`).
    */
   static view(
     planId: string,
     version: number,
     scene: PlanScene,
     inspections: Readonly<Record<string, InspectionReport>> = {},
+    materials?: Omit<MaterialLinkContext, 'furniture_id'>,
   ): PartsView {
     const modelled = scene.furniture.flatMap((f) => (f.part_spec ? [f] : []));
     const checks = pieceInspectionViews(
@@ -147,6 +163,9 @@ export class PlanPartsService {
         object_id: f.id,
         part_spec: f.part_spec!,
         checks: checks.get(f.id) ?? null,
+        ...(materials
+          ? { materials: materialLinks(f.part_spec!, { ...materials, furniture_id: f.id }) }
+          : {}),
       })),
     };
   }

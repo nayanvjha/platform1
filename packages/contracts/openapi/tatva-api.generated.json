@@ -73636,6 +73636,42 @@
                               "width",
                               "none"
                             ]
+                          },
+                          "edge_band": {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "type": "string",
+                                "enum": [
+                                  "match_face",
+                                  "pvc",
+                                  "abs",
+                                  "veneer_tape"
+                                ]
+                              },
+                              "thickness_um": {
+                                "type": [
+                                  "integer",
+                                  "null"
+                                ],
+                                "minimum": 100,
+                                "maximum": 5000
+                              },
+                              "code": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "minLength": 1,
+                                "maxLength": 80
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "thickness_um",
+                              "code"
+                            ],
+                            "additionalProperties": false
                           }
                         },
                         "required": [
@@ -74009,6 +74045,201 @@
                     "findings"
                   ],
                   "additionalProperties": false
+                },
+                "materials": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "part_id": {
+                        "type": "string",
+                        "pattern": "^[a-z][a-z0-9_]{0,39}$"
+                      },
+                      "role": {
+                        "type": "string",
+                        "enum": [
+                          "top",
+                          "leg",
+                          "side",
+                          "bottom",
+                          "back",
+                          "shelf",
+                          "rail",
+                          "front",
+                          "drawer_box",
+                          "handle",
+                          "plinth",
+                          "door",
+                          "hanging_rod",
+                          "hinge",
+                          "slide",
+                          "dowel",
+                          "glass",
+                          "other"
+                        ]
+                      },
+                      "board": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "enum": [
+                          "bwp_ply",
+                          "mr_ply",
+                          "hdhmr",
+                          "particle_board",
+                          "mdf",
+                          null
+                        ]
+                      },
+                      "board_label": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "maxLength": 120
+                      },
+                      "board_mm": {
+                        "type": [
+                          "integer",
+                          "null"
+                        ]
+                      },
+                      "board_stock": {
+                        "type": [
+                          "boolean",
+                          "null"
+                        ]
+                      },
+                      "face_state": {
+                        "type": "string",
+                        "enum": [
+                          "finish",
+                          "code",
+                          "choose"
+                        ]
+                      },
+                      "face_finish": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "maxLength": 80
+                      },
+                      "face_label": {
+                        "type": "string",
+                        "maxLength": 200
+                      },
+                      "face_code": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "maxLength": 120
+                      },
+                      "spec_line_id": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "format": "uuid"
+                      },
+                      "edge_band": {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "match_face",
+                              "pvc",
+                              "abs",
+                              "veneer_tape"
+                            ]
+                          },
+                          "thickness_um": {
+                            "type": [
+                              "integer",
+                              "null"
+                            ],
+                            "minimum": 100,
+                            "maximum": 5000
+                          },
+                          "code": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "minLength": 1,
+                            "maxLength": 80
+                          },
+                          "from": {
+                            "type": "string",
+                            "enum": [
+                              "default",
+                              "part"
+                            ]
+                          },
+                          "finish_id": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "maxLength": 80
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "thickness_um",
+                          "code",
+                          "from",
+                          "finish_id"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "texture_asset_id": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "format": "uuid"
+                      },
+                      "rights_state": {
+                        "type": "string",
+                        "enum": [
+                          "shown",
+                          "expired",
+                          "not_permitted",
+                          "no_texture"
+                        ]
+                      },
+                      "rights_note": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "maxLength": 200
+                      }
+                    },
+                    "required": [
+                      "part_id",
+                      "role",
+                      "board",
+                      "board_label",
+                      "board_mm",
+                      "board_stock",
+                      "face_state",
+                      "face_finish",
+                      "face_label",
+                      "face_code",
+                      "spec_line_id",
+                      "edge_band",
+                      "texture_asset_id",
+                      "rights_state",
+                      "rights_note"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "maxItems": 120
                 }
               },
               "required": [
@@ -75156,6 +75387,42 @@
                                 "width",
                                 "none"
                               ]
+                            },
+                            "edge_band": {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "type": "string",
+                                  "enum": [
+                                    "match_face",
+                                    "pvc",
+                                    "abs",
+                                    "veneer_tape"
+                                  ]
+                                },
+                                "thickness_um": {
+                                  "type": [
+                                    "integer",
+                                    "null"
+                                  ],
+                                  "minimum": 100,
+                                  "maximum": 5000
+                                },
+                                "code": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ],
+                                  "minLength": 1,
+                                  "maxLength": 80
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "thickness_um",
+                                "code"
+                              ],
+                              "additionalProperties": false
                             }
                           },
                           "required": [

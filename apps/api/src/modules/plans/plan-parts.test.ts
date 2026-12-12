@@ -642,6 +642,34 @@ describe('AHS-P03.3 GET /plans/{id}/parts carries the checks', () => {
     expect(PlanPartsService.view(PLAN_ID, 1, scene()).pieces).toEqual([]);
   });
 
+  it("AHS-P09.1: adds each part's material links only when asked, and they parse", () => {
+    const next = modelled();
+    const plain = PlanPartsService.view(PLAN_ID, 2, next);
+    expect('materials' in plain.pieces[0]!).toBe(false);
+    const line = '00000000-0000-4000-8000-0000000000c1';
+    const view = PartsView.parse(
+      PlanPartsService.view(
+        PLAN_ID,
+        2,
+        next,
+        {},
+        {
+          spec_lines: [{ subject_id: 'table_1:top', line_id: line, code: 'VEN-07' }],
+          textures: [],
+        },
+      ),
+    );
+    const parts = next.furniture[0]!.part_spec!.parts;
+    const links = view.pieces[0]!.materials!;
+    expect(links.map((l) => l.part_id)).toEqual(parts.map((p) => p.id));
+    expect(links.find((l) => l.part_id === 'top')).toMatchObject({
+      face_code: 'VEN-07',
+      spec_line_id: line,
+      edge_band: { kind: 'match_face', from: 'default' },
+      rights_state: 'no_texture',
+    });
+  });
+
   it("reads each piece's newest preview of its own spec in one query, never another spec's", async () => {
     const next = modelled();
     const spec = next.furniture[0]!.part_spec!;

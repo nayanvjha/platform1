@@ -15,7 +15,7 @@ import {
   type SpecSample,
   type SpecSubjectKind,
 } from '@tatva/contracts';
-import { specSubjects, upgradePlan } from '@tatva/design';
+import { partSubjects, specSubjects, upgradePlan } from '@tatva/design';
 import type { DbHandle } from '@tatva/db';
 import { sql } from 'drizzle-orm';
 import type { StaffActor, UserActor } from '../../common/access/current-user.decorator';
@@ -222,12 +222,20 @@ export class PlanSpecificationService {
     return parsed.success ? specSubjects(upgradePlan(parsed.data)) : [];
   }
 
-  private static subjects(scene: unknown): Map<string, string | null> {
-    return new Map(
-      PlanSpecificationService.subjectList(scene).map(
-        (s) => [`${s.kind}|${s.id}`, s.room_id] as const,
-      ),
-    );
+  /**
+   * AHS-P09.1: with `parts` (while `features.part_model` is on), the per-part `element` subjects
+   * (`<furnitureId>:<partId>`) of the modelled pieces are added to the check, never to the
+   * picker's list.
+   */
+  private static subjects(scene: unknown, parts = false): Map<string, string | null> {
+    const list = PlanSpecificationService.subjectList(scene);
+    if (parts) list.push(...PlanSpecificationService.partSubjectList(scene));
+    return new Map(list.map((s) => [`${s.kind}|${s.id}`, s.room_id] as const));
+  }
+
+  private static partSubjectList(scene: unknown) {
+    const parsed = PlanSceneAny.safeParse(scene);
+    return parsed.success ? partSubjects(upgradePlan(parsed.data)) : [];
   }
 
   async list(actor: UserActor, planId: string): Promise<SpecificationList> {
@@ -244,7 +252,10 @@ export class PlanSpecificationService {
       WHERE s.plan_id = ${planId}
       ORDER BY s.subject_kind, s.subject_id, s.created_at, s.id`)) as unknown as LineRow[];
     const list = PlanSpecificationService.subjectList(plan.scene);
-    const subjects = new Map(list.map((x) => [`${x.kind}|${x.id}`, x.room_id] as const));
+    const subjects = PlanSpecificationService.subjects(
+      plan.scene,
+      await this.flags.isOn('part_model'),
+    );
     const samples = await this.samples.forPlan(
       actor.userId,
       planId,
@@ -329,7 +340,10 @@ export class PlanSpecificationService {
     const savedId = await this.db.transaction(async (tx) => {
       const { plan, role } = await planAccess(tx, me, planId, 'read', true);
       if (!roleCan(role, 'write')) throw new ApiError('FORBIDDEN');
-      const subjects = PlanSpecificationService.subjects(plan.scene);
+      const subjects = PlanSpecificationService.subjects(
+        plan.scene,
+        await this.flags.isOn('part_model'),
+      );
       if (!subjects.has(`${body.subject_kind}|${body.subject_id}`))
         throw new ApiError('SPEC_SUBJECT_NOT_FOUND');
 

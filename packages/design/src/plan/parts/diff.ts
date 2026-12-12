@@ -95,6 +95,8 @@ export function diffPartSpecs(
     if ((old.parent ?? null) !== (p.parent ?? null)) fields.push('parent');
     if (old.board_mm !== p.board_mm) fields.push('board_mm');
     if (old.grain !== p.grain) fields.push('grain');
+    if (JSON.stringify(old.edge_band ?? null) !== JSON.stringify(p.edge_band ?? null))
+      fields.push('edge_band');
     if (!fields.length) continue;
     rows.push({
       part_id: p.id,

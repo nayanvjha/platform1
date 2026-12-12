@@ -1105,6 +1105,48 @@ export const PartRole = z.enum([
 ]);
 export type PartRole = z.infer<typeof PartRole>;
 
+/**
+ * AHS-P09.1: the edge band of one part, set only to override the default. Absent means "follow the
+ * face finish" (`match_face`), so every `part-spec-1` written before it parses and hashes unchanged
+ * (the key is omitted, never written as `undefined`). Tape is thinner than a millimetre, so the
+ * thickness is whole micrometres (0.45 mm is 450); null means not chosen. `code` is a W3.01 code
+ * text a person typed, never a colour. An edge band is never emitted into a geometry program.
+ */
+export const PART_EDGE_BAND_KINDS = ['match_face', 'pvc', 'abs', 'veneer_tape'] as const;
+export const PartEdgeBandKind = z.enum(PART_EDGE_BAND_KINDS);
+export type PartEdgeBandKind = z.infer<typeof PartEdgeBandKind>;
+export const PartEdgeBand = z
+  .object(
+    {
+      kind: PartEdgeBandKind,
+      thickness_um: z
+        .number()
+        .int({ error: 'PS-01 edge band thickness is whole micrometres' })
+        .min(100)
+        .max(5_000)
+        .nullable(),
+      code: z
+        .string()
+        .trim()
+        .min(1)
+        .max(80)
+        .refine((c) => !isColourText(c), { error: 'PS-09 an edge band code is never a colour' })
+        .nullable(),
+    },
+    psStrict,
+  )
+  .strict();
+export type PartEdgeBand = z.infer<typeof PartEdgeBand>;
+
+/**
+ * True for text that is a colour value (`#rgb`, `#rrggbb`, `#rrggbbaa`, `rgb(...)`, `hsl(...)`)
+ * rather than a finish id or a code. A part names a finish or a code, never a colour (PS-09).
+ */
+export function isColourText(t: string): boolean {
+  const s = t.trim();
+  return /^#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(s) || /^(?:rgba?|hsla?)\(/i.test(s);
+}
+
 export const PartSpecPart = z
   .object(
     {
@@ -1123,6 +1165,8 @@ export const PartSpecPart = z
       finish_id: z.string().trim().min(1).max(80).nullable(),
       board_mm: psMm.min(3).max(60).nullable(),
       grain: z.enum(['length', 'width', 'none']),
+      /** AHS-P09.1: optional; absent means the band follows the face finish. */
+      edge_band: PartEdgeBand.optional(),
     },
     psStrict,
   )

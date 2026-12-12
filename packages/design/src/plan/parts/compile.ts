@@ -10,6 +10,7 @@ import type {
 import {
   DEFAULT_EXECUTOR_LIMITS,
   GeometryJobInput as GeometryJobInputSchema,
+  isColourText,
   PartSpec,
   PartSpecParams,
   PlanCabinetRun,
@@ -221,7 +222,16 @@ function checkParts(
           f.push(finding('PS-08', `the array on ${p.id} runs outside the piece`, 'error', p.id));
       }
     }
-    if (p.finish_id !== null && !finishById(p.finish_id))
+    if (p.finish_id !== null && isColourText(p.finish_id))
+      f.push(
+        finding(
+          'PS-09',
+          `the finish of ${p.id} is a colour value; a part names a finish or a code, never a colour`,
+          'error',
+          p.id,
+        ),
+      );
+    else if (p.finish_id !== null && !finishById(p.finish_id))
       f.push(
         finding(
           'PS-09',

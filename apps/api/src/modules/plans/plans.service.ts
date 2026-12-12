@@ -32,6 +32,7 @@ import {
   buildValidationReport,
   finishesFromCatalogue,
   finishSchedule,
+  furnitureScheduleRows,
   materialBoq,
   materialBoqCsv,
   type FinishInfo,
@@ -57,6 +58,7 @@ import type { Runner } from '../conversations/conversation-views';
 import { SETTING } from '../settings/keys';
 import { SettingsService } from '../settings/settings.service';
 import { FeatureFlagsService } from '../settings/feature-flags.service';
+import { elementSpecLines } from './plan-element-lines';
 import { planEngineDefault } from './plan-engine-default';
 import { assertLocksKept, insertVersionRow, preparePlan, readStoredPlan } from './plan-store';
 import { HomeProjectsService } from '../home-projects/home-projects.service';
@@ -336,13 +338,28 @@ export class PlansService {
       throw err;
     }
     const row = await this.storedVersion(id, version);
-    return finishSchedule(PlansService.readStored(row.id, row.scene), {
+    const scene = PlansService.readStored(row.id, row.scene);
+    const finishes = await this.finishList();
+    const schedule = finishSchedule(scene, {
       generated_at: iso(row.created_at),
       plan_id: row.id,
       version: row.version,
-      finishes: await this.finishList(),
+      finishes,
       ...(query.units ? { units: query.units } : {}),
     });
+    // AHS-P09.1: the furniture section, only while `features.part_model` is on and the plan has a
+    // modelled piece (absent otherwise, so the schedule is unchanged for everyone else).
+    if (!scene.furniture.some((f) => f.part_spec) || !(await this.flags.isOn('part_model')))
+      return schedule;
+    const lines = (await this.flags.isOn('plan_specification'))
+      ? await elementSpecLines(this.db, row.id)
+      : [];
+    const { disclaimer, ...head } = schedule;
+    return {
+      ...head,
+      furniture: furnitureScheduleRows(scene, { finishes, spec_lines: lines }),
+      disclaimer,
+    };
   }
 
   private async storedVersion(id: string, version: number | null) {
@@ -364,7 +381,7 @@ export class PlansService {
   }
 
   /** Scenario 2 W0.06 (AS-3): the finish source is `catalogue_finishes` by slug. */
-  private async finishList(): Promise<readonly FinishInfo[]> {
+  async finishList(): Promise<readonly FinishInfo[]> {
     const rows = (await this.db.execute(sql`
       SELECT slug, label, family, tone, swatch_hex, surfaces, verification
         FROM catalogue_finishes ORDER BY slug LIMIT 500`)) as unknown as Parameters<
