@@ -115,6 +115,8 @@ import {
   LIBRARY_DRAG_TYPE,
   libraryDropCommands,
 } from './editor3d/FurnitureLibrary3D';
+import { opsPieceOf } from './editor3d/part-ops';
+import { PartOpsPanel } from './editor3d/PartOpsPanel';
 import { clearanceOverlay } from './editor3d/clearance-overlay';
 import { TypedEntry } from './TypedEntry';
 import { ColumnSizeEntry, type ColumnSizeText, readColumnSize } from './ColumnSizeEntry';
@@ -2439,6 +2441,16 @@ export function Editor({
             onClose={closeLibrary}
           />
         ) : null
+      }
+      // AHS-P05.6: the modelling operations (the shell shows the tab in Professional only).
+      operations={
+        <PartOpsPanel
+          plan={plan}
+          furnitureId={opsPieceOf(selection)}
+          units={units}
+          run={run}
+          viewOnly={!!account.viewOnly}
+        />
       }
     />
   ) : null;

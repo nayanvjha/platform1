@@ -46,6 +46,7 @@ export function EditorShell3D({
   inspector,
   assistant,
   library,
+  operations,
   width: widthProp,
 }: {
   mode: PlanMode;
@@ -73,6 +74,8 @@ export function EditorShell3D({
   assistant?: ReactNode;
   /** AHS-P05.10: the furniture library, over the viewport while it is open. */
   library?: ReactNode;
+  /** AHS-P05.6: the Operations tab's body (`PartOpsPanel`); the empty line shows without it. */
+  operations?: ReactNode;
   /** For tests: the width class (otherwise read from the window). */
   width?: ShellWidth;
 }) {
@@ -307,6 +310,8 @@ export function EditorShell3D({
             >
               {tab === 'assistant' ? (
                 assistantBody
+              ) : tab === 'operations' && operations ? (
+                operations
               ) : (
                 <p className={styles.empty}>{DOCK_TAB_EMPTY[tab]}</p>
               )}
