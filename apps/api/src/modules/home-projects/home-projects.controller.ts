@@ -21,6 +21,7 @@ import {
   type HomeProjectList,
   type HomeProjectPeople,
   type HomeProjectSteps,
+  type ProjectBrain,
 } from '@tatva/contracts';
 import { Access, WebSession } from '../../common/access/access.decorator';
 import { CurrentUser, type UserActor } from '../../common/access/current-user.decorator';
@@ -29,6 +30,7 @@ import { RateLimit } from '../../common/rate-limit/rate-limit.decorator';
 import { ZodPipe } from '../../common/validation/zod.pipe';
 import { HomeProjectTeamService } from './home-project-team.service';
 import { HomeProjectsService } from './home-projects.service';
+import { ProjectBrainService } from './project-brain.service';
 
 const uuid = new ParseUUIDPipe({ exceptionFactory: () => new ApiError('NOT_FOUND') });
 const READ = {
@@ -57,6 +59,7 @@ export class HomeProjectsController {
   constructor(
     private readonly projects: HomeProjectsService,
     private readonly team: HomeProjectTeamService,
+    private readonly brain: ProjectBrainService,
   ) {}
 
   @Get()
@@ -136,6 +139,16 @@ export class HomeProjectsController {
     await this.projects.remove(actor, id);
   }
   // EC-018 (spec EC-J-01, EC-J-06, 12.11 rule 1): the people on the project and its checklist.
+
+  /**
+   * P2.3 (design parity 027): the Project Brain, a read-only synthesis computed on read from the
+   * project's existing records. Any member reads it (need `view`, as the brief); a stranger gets 404.
+   */
+  @Get(':id/brain')
+  @Access(READ)
+  readBrain(@CurrentUser() actor: UserActor, @Param('id', uuid) id: string): Promise<ProjectBrain> {
+    return this.brain.read(actor, id);
+  }
 
   @Get(':id/people')
   @Access(READ)

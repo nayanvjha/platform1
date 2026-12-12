@@ -18,6 +18,7 @@ import {
 } from '../project-spine';
 import { HomeProjectJobList } from '../project-record';
 import { Approval, ApprovalCreate, ApprovalList } from '../approvals';
+import { ProjectBrain } from '../project-brain';
 import { z } from '../zod';
 
 interface Helpers {
@@ -187,6 +188,21 @@ export function registerProjects(registry: OpenAPIRegistry, { error, requestIdHe
     responses: {
       200: ok('Approvals', registry.register('ApprovalList', ApprovalList)),
       404: missing,
+      429: limited,
+    },
+  });
+  registry.registerPath({
+    method: 'get',
+    path: '/home-projects/{id}/brain',
+    operationId: 'readProjectBrain',
+    summary:
+      'P2.3: the Project Brain, a read-only synthesis computed on read from the requirement list, confirmations, approvals, the current plan, its rooms and finishes, and accepted estimates; every fact carries an evidence label. Any member (view); a stranger gets 404 NOT_FOUND. Approvals and estimates drop out while features.project_spine is off',
+    tags,
+    security,
+    request: { params: project },
+    responses: {
+      200: ok('Project Brain', registry.register('ProjectBrain', ProjectBrain)),
+      404: error('NOT_FOUND'),
       429: limited,
     },
   });
