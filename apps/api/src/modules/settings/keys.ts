@@ -402,6 +402,8 @@ export const SETTING = {
     key: 'features.enquiry_project_share',
     schema: FeatureSwitchSetting,
   },
+  // AHS-P08.2 (seed 153, C9): the phone 3D plan viewer; the web embed page reads it too.
+  phone3dFeatures: { key: 'features.phone_3d', schema: FeatureSwitchSetting },
   // AHS-P02.4 (seed 119): geometry previews running at once across the workers.
   geometryEval: { key: 'geometry.eval', schema: GeometryEvalSetting },
   // AHS-P02.9 (seed 129): Manifold builds previews only while true; off builds them with ts-box.

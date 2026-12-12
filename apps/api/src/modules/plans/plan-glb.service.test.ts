@@ -4,7 +4,11 @@ import {
   BENCHMARK_HOME,
   compilePart,
   createTsBoxExecutor,
+  glbTriangleCount,
   parseGlb,
+  PHONE_GLB_BUDGET,
+  phoneGlbRoomPieces,
+  phoneGlbScene,
   planToGlb,
   specHash,
 } from '@tatva/design';
@@ -114,5 +118,67 @@ describe('PlanGlbService part assemblies (AHS-P03.4)', () => {
     expect(assemblyState(row('done'))).toEqual({ reason: 'Updating 3D' });
     expect(assemblyState(row('failed'))).toEqual({ reason: '3D check failed' });
     expect(assemblyState(row('done', 'geom/k.glb'))).toEqual({ read: 'geom/k.glb' });
+  });
+});
+
+// AHS-P08.2: the phone profile narrows what the same export is given; no database.
+describe('plan GLB phone profile (AHS-P08.2)', () => {
+  const tvRoom = () =>
+    phoneGlbScene(scene).rooms.find((r) =>
+      phoneGlbRoomPieces(phoneGlbScene(scene), r.id).some((f) => f.id === 'bm_tv_unit'),
+    )!.id;
+
+  function phoneService() {
+    const exportVariantModels = vi.fn((_ids: readonly string[], _max: number) =>
+      Promise.resolve(new Map()),
+    );
+    const execute = vi.fn(() =>
+      Promise.resolve([{ spec_hash: hash, status: 'done', storage_key: 'geom/tv.glb' }]),
+    );
+    const s = new PlanGlbService(
+      { db: { execute } } as never,
+      { get: () => Promise.resolve({ scene }) } as never,
+      { exportVariantModels } as never,
+      { isOn: () => Promise.resolve(true) } as never,
+      { read: () => Promise.resolve(Buffer.from(glb)) } as never,
+    );
+    return { s, exportVariantModels, execute };
+  }
+
+  it('sends the whole floor as boxes: no models asked for, no assemblies looked up', async () => {
+    const { s, exportVariantModels, execute } = phoneService();
+    const out = await s.glb(ACTOR, PLAN, 3, { profile: 'phone' });
+    expect(exportVariantModels).toHaveBeenCalledWith([], PHONE_GLB_BUDGET.bytes);
+    expect(execute).not.toHaveBeenCalled();
+    expect(tvBox(out.glb)?.extras).toMatchObject({ model: false });
+    expect(tvBox(out.glb)?.extras?.reason).toBeUndefined();
+    expect(out.glb.byteLength).toBeLessThanOrEqual(PHONE_GLB_BUDGET.bytes);
+    expect(glbTriangleCount(out.glb)).toBeLessThanOrEqual(PHONE_GLB_BUDGET.triangles);
+  });
+
+  it('a single-room view merges that room assembly under the phone budget', async () => {
+    const { s, exportVariantModels, execute } = phoneService();
+    const out = await s.glb(ACTOR, PLAN, 3, { profile: 'phone', room_id: tvRoom() });
+    expect(exportVariantModels.mock.calls[0]![1]).toBe(PHONE_GLB_BUDGET.bytes);
+    expect(execute).toHaveBeenCalledOnce();
+    expect(
+      nodes(out.glb).some((n) => n.extras?.furniture_id === 'bm_tv_unit' && n.extras?.assembly),
+    ).toBe(true);
+  });
+
+  it('keeps the full export as it was', async () => {
+    const { s, exportVariantModels } = phoneService();
+    await s.glb(ACTOR, PLAN, 3);
+    expect(exportVariantModels.mock.calls[0]![1]).toBe(40 * 1024 * 1024);
+  });
+
+  it('answers VALIDATION_FAILED for a floor or room not in the version', async () => {
+    const { s } = phoneService();
+    await expect(
+      s.glb(ACTOR, PLAN, 3, { profile: 'phone', room_id: 'nope' }),
+    ).rejects.toMatchObject({ code: 'VALIDATION_FAILED' });
+    await expect(
+      s.glb(ACTOR, PLAN, 3, { profile: 'phone', level_id: 'nope' }),
+    ).rejects.toMatchObject({ code: 'VALIDATION_FAILED' });
   });
 });

@@ -241,4 +241,51 @@ describe('plan GLB export (W2.09, AC-06, AC-07, AC-08)', () => {
       .set(bearer(ho.token))
       .expect(404);
   });
+
+  it('AHS-P08.2: the phone profile sends boxes, and real models only for one room', async () => {
+    await model(variants[4]!, await permission({ redistribute: true }));
+    const scene = furnished([variants[4]!]);
+    const created = await request(server())
+      .post('/api/v1/plans')
+      .set(bearer(ho.token))
+      .send({ scene })
+      .expect(201);
+    const id = created.body.id as string;
+    const phone = async (query: string) => {
+      const res = await request(server())
+        .get(`/api/v1/plans/${id}/exports/glb?${query}`)
+        .set(bearer(ho.token))
+        .buffer(true)
+        .parse((r, cb) => {
+          const parts: Buffer[] = [];
+          r.on('data', (c: Buffer) => parts.push(c));
+          r.on('end', () => cb(null, Buffer.concat(parts)));
+        })
+        .expect(200);
+      expect(res.headers['content-disposition']).toContain('plan-v1-phone.glb');
+      const parsed = parseGlb(new Uint8Array(res.body as Buffer));
+      if (typeof parsed === 'string') throw new Error(parsed);
+      return parsed.json.nodes as { extras?: Record<string, unknown> }[];
+    };
+    const whole = await phone('profile=phone');
+    expect(whole.some((n) => n.extras?.model === true)).toBe(false);
+    expect(whole.find((n) => n.extras?.variant_id === variants[4]!.id)?.extras).toMatchObject({
+      model: false,
+    });
+    const room = await phone(`profile=phone&room_id=${scene.rooms[0]!.id}`);
+    expect(room.some((n) => n.extras?.model === true)).toBe(true);
+
+    await request(server())
+      .get(`/api/v1/plans/${id}/exports/glb?profile=phone&room_id=nope`)
+      .set(bearer(ho.token))
+      .expect(400);
+    await request(server())
+      .get(`/api/v1/plans/${id}/exports/glb?room_id=${scene.rooms[0]!.id}`)
+      .set(bearer(ho.token))
+      .expect(400);
+    await request(server())
+      .get(`/api/v1/plans/${id}/exports/glb?profile=phone`)
+      .set(bearer(other.token))
+      .expect(404);
+  });
 });

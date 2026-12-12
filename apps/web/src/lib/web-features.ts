@@ -89,6 +89,25 @@ export function editor3dOn(
 }
 
 /**
+ * AHS-P08.2 (C9): whether the phone 3D viewer's web page (`/studio/plan/phone-3d`) exists. The page
+ * is what the phone app shows in a WebView; it holds nothing until the app hands it a plan.
+ * Precedence, first match wins (as `editor3dOn`):
+ * 1. Plan Studio off on this server: off (the page mounts Plan Studio's own 3D view).
+ * 2. `PHONE_3D=on` or `PHONE_3D=off` on this server: that (a web-side kill switch).
+ * 3. Otherwise the API's resolved state of `phone_3d` from `GET /app/features`: on only when `on`.
+ * 4. The API could not be read: off.
+ */
+export function phone3dOn(
+  apiState: string | null | undefined,
+  env: Record<string, string | undefined>,
+): boolean {
+  if (!webFlagOn('plan_generation', env)) return false;
+  if (env.PHONE_3D === 'on') return true;
+  if (env.PHONE_3D === 'off') return false;
+  return apiState === 'on';
+}
+
+/**
  * G-03 task 9 (TD-36): the one web sign-in gate. Web member pages (sign-in, the Plan Studio
  * account pages, the AI helpers, Wall Studio, the supplier area, the member shell) exist only with
  * `WEB_MEMBER_SIGNIN=on` on this server; anything else, including unset, is off.

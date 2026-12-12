@@ -758,6 +758,14 @@
       "own_switch": true,
       "staging": "off",
       "production": "off"
+    },
+    {
+      "id": "phone_3d",
+      "title": "Phone 3D plan viewer",
+      "area": "House plans",
+      "own_switch": true,
+      "staging": "off",
+      "production": "off"
     }
   ]
 }

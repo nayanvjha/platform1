@@ -129,7 +129,8 @@ export default defineConfig({
           },
           // AHS-P05.2: a third test server (port 3011) whose API answers `editor_3d` on from the
           // stored switch (the stub's `/e3d` prefix), for plan-3d-editor only; EDITOR_3D is not set,
-          // so every other plan spec keeps the editor off.
+          // so every other plan spec keeps the editor off. AHS-P08.2's plan-phone-3d reuses it
+          // (phone_3d on there too) rather than starting a fourth server.
           ...(planStudio
             ? [
                 {
@@ -533,6 +534,13 @@ export default defineConfig({
                 name: 'plan-3d-editor-768',
                 testMatch: /plan-3d-editor\.spec\.ts$/,
                 use: { ...devices['Desktop Chrome'], viewport: { width: 768, height: 1024 } },
+              },
+              // AHS-P08.2: the page the phone app shows in a WebView (port 3011, phone_3d on there,
+              // off on 3000), on a touch phone viewport.
+              {
+                name: 'plan-phone-3d',
+                testMatch: /plan-phone-3d\.spec\.ts$/,
+                use: { ...devices['Pixel 7'] },
               },
               // BF-110: the model path on stubbed API answers (switch on, port 3010) and off (3000).
               {

@@ -302,6 +302,7 @@ export function View3D({
   onFail,
   loadingText = VIEW3D_COPY['view3d.loading'],
   onUseIso,
+  onFirstFrame,
   extras = NO_EXTRAS,
   edit = null,
   pick = null,
@@ -336,6 +337,8 @@ export function View3D({
   loadingText?: string | null;
   /** EC-013 (D-EC-1304): "Use Isometric" when the first 3D frame was slow on this device. */
   onUseIso?: () => void;
+  /** AHS-P08.2: the first frame of each build, with how long it took (ms); the phone viewer's timing. */
+  onFirstFrame?: (ms: number) => void;
   /** G-22: ceilings, door leaves, the sun by time of day and saved views (each behind its flag). */
   extras?: View3DExtras;
   /** AHS-P05.1: the 3D editor's edit channel (absent or null: today's view, nothing editable). */
@@ -461,6 +464,7 @@ export function View3D({
   const cameraRef = useRef(camera);
   const onCameraRef = useRef(onCameraChange);
   const onFailRef = useRef(onFail);
+  const onFirstFrameRef = useRef(onFirstFrame);
   // The latest props for the scene's handlers, kept without rebuilding the scene.
   useLayoutEffect(() => {
     presetRef.current = preset;
@@ -494,6 +498,7 @@ export function View3D({
     cameraRef.current = camera;
     onCameraRef.current = onCameraChange;
     onFailRef.current = onFail;
+    onFirstFrameRef.current = onFirstFrame;
   });
   const ctrl = useRef<{
     apply: (c: PresetCamera, animate: boolean) => void;
@@ -2119,6 +2124,7 @@ export function View3D({
       if (first) {
         first = false;
         setReady(true);
+        onFirstFrameRef.current?.(now - startedAt);
         // EC-013 (D-EC-1304): a slow first frame on this device offers the lighter view.
         if (mode !== 'iso' && now - startedAt > SLOW_FIRST_FRAME_MS) setTooSlow(true);
       }

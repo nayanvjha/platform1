@@ -58,8 +58,9 @@ export default ({ config, projectRoot }: ConfigContext): ExpoConfig => {
     owner: process.env.EAS_OWNER,
     // 0.2.0 carried the push native module (C-26). 0.3.0 carries the A4 board editor's native
     // modules (gesture handler, haptics, sharing; D-A4-07): runtimeVersion follows this, so an
-    // over-the-air update for 0.3.0 never reaches a 0.2.0 binary that lacks them.
-    version: '0.3.0',
+    // over-the-air update for 0.3.0 never reaches a 0.2.0 binary that lacks them. 0.4.0 carries
+    // react-native-webview for the phone 3D plan viewer (AHS-P08.2, D-AHS-08).
+    version: '0.4.0',
     scheme: 'tatva',
     orientation: 'portrait',
     userInterfaceStyle: 'light',

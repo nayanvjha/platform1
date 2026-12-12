@@ -429,8 +429,9 @@ export class PlansController {
     @Query(new ZodPipe(PlanGlbQuery)) q: PlanGlbQuery,
     @Res({ passthrough: true }) res: Response,
   ): Promise<StreamableFile> {
-    const out = await this.glbs.glb(actor, id, q.version);
-    res.setHeader('Content-Disposition', `attachment; filename="plan-v${out.version}.glb"`);
+    const out = await this.glbs.glb(actor, id, q.version, q);
+    const name = q.profile === 'phone' ? `plan-v${out.version}-phone` : `plan-v${out.version}`;
+    res.setHeader('Content-Disposition', `attachment; filename="${name}.glb"`);
     return new StreamableFile(Buffer.from(out.glb));
   }
 

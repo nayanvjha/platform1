@@ -309,7 +309,8 @@ describe('seeds', () => {
     // AHS-P02.9 adds `geometry.executor_enabled` (seed 129).
     // AHS-P05.1 adds `features.editor_3d` (seed 140).
     // P2.5 adds `features.enquiry_project_share` (seed 141).
-    expect(settingsCount?.n).toBe(183);
+    // AHS-P08.2 adds `features.phone_3d` (seed 153).
+    expect(settingsCount?.n).toBe(184);
     expect(noticeCount?.n).toBe(3);
     const [categories] = await temp.sql<{ active: number; total: number }[]>`
       SELECT count(*) FILTER (WHERE status = 'active')::int AS active, count(*)::int AS total FROM categories`;

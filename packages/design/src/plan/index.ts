@@ -95,6 +95,7 @@ export * from './section-lines';
 export * from './ceiling';
 export * from './glb-merge';
 export * from './export-plan-gltf';
+export * from './phone-glb';
 export * from './cabinet-runs';
 export * from './estimate-staleness';
 export * from './panel-designs';

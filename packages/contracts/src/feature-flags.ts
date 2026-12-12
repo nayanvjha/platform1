@@ -158,6 +158,8 @@ export const FeatureFlagId = z.enum([
   'part_model',
   // P2.5 design parity (083 to 087): share parts of a home project with an enquiry.
   'enquiry_project_share',
+  // AHS-P08.2 (C9): the phone 3D viewer of a home plan (WebView over the web 3D view, D-AHS-08).
+  'phone_3d',
 ]);
 export type FeatureFlagId = z.infer<typeof FeatureFlagId>;
 
@@ -1206,6 +1208,20 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     requires: ['project_spine'],
     testingDefault: false,
     note: 'P2.5 design parity (screens 083 to 087): on the phone enquiry screen a homeowner picks one of their home projects and ticks its brief, boards and plans; the professional sees exactly those (a project_share card and the Shared project screen). Grants reuse the board and plan conversation shares; the brief is a snapshot. POST /conversations with project_share and GET /conversations/{id}/project-shares/{shareId} answer 404 while off. A legal gate: the sharing words wait for counsel, so local and staging keep the stored switch too. Off everywhere (seed 141).',
+  },
+  {
+    // AHS-P08.2 (checkpoint 11 C9): the phone gets its own 3D switch, separate from `editor_3d`.
+    id: 'phone_3d',
+    title: 'Phone 3D plan viewer',
+    area: 'House plans',
+    brief: false,
+    built: true,
+    backing: [feature('phone_3d')],
+    requires: ['plan_app_viewer'],
+    // Kept by its stored switch in local and staging too (a scope gate): the founder's phone walk
+    // (AHS-P08.1 numbers) decides D-AHS-08 before anyone sees it.
+    testingDefault: false,
+    note: "AHS-P08.2 (D-AHS-08, provisional): the phone plan viewer's 3D tab, the web 3D view of Plan Studio running in a WebView at /embed/plan-3d; the app hands it the plan it already holds, so no sign-in token reaches the page. Falls back to the phone's Isometric view on a slow first frame, an error, offline or an older app build. Needs the phone plan viewer (plan_app_viewer). The web page answers 404 while off. Off everywhere (seed 153) until the founder's phone walk. Needs a new TestFlight and Play build (app 0.4.0, react-native-webview).",
   },
 ];
 

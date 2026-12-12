@@ -2,6 +2,12 @@
 
 Records every contract change with date and reason (08 §1.18).
 
+## Unreleased (12 December 2026, AHS-P08.2, the phone 3D viewer; version bump at merge)
+
+- `GET /plans/{id}/exports/glb`: `PlanGlbQuery` gains `profile` (`full` default, or `phone`; new `PlanGlbProfile`), and `level_id` and `room_id`, which need `profile=phone` (400 otherwise). The phone profile is one floor (the lowest by default) as true-size boxes, with real models and part assemblies only for a single-room view (models at most three) under a 10 MB budget (estimates, doc 24 section 4.6). An unknown floor or room answers 400 `VALIDATION_FAILED`. The response is unchanged in shape; the download name gains `-phone`. OpenAPI regenerated.
+- New `phone-3d.ts`: the versioned WebView bridge between the phone app and the web page `/studio/plan/phone-3d` (`PHONE_3D_PATH`, `PHONE_3D_BRIDGE_VERSION` 1). App to page `Phone3DToPage`: `show` (the plan scene and a floor), `frame`, `view` (a saved view by name). Page to app `Phone3DToApp`: `listening`, `drawn` (first-frame ms), `failed` (`webgl` or `message`), `use_iso`. `readPhone3D` parses one JSON string. No route, nothing in OpenAPI.
+- `feature-flags.ts`: new `phone_3d` ("Phone 3D plan viewer", House plans; checkpoint 11 C9: its own switch, not `editor_3d`). `built: true`, backed by `features.phone_3d#enabled` (seed 153, stored false), `requires: ['plan_app_viewer']`, `testingDefault: false`, so it resolves off in every environment until staff turn it on.
+
 ## Unreleased (12 December 2026, AHS-P05.1, the web 3D editor switch; version bump at merge)
 
 - Conflict C9, option A (12 Dec 2026): `feature-flags.ts` redefines `editor_3d` as the web 3D editor switch (title "Web 3D editor", area House plans). It is now `built: true`, backed by `features.editor_3d#enabled` (seed 140, stored false), `requires: ['plan_generation']` and `testingDefault: false`, so local and staging keep the stored switch too and it resolves off in every environment until staff turn it on. No route, nothing in OpenAPI. Phone 3D gets its own switch in AHS-P08.2. `FeatureFlagDef.testingDefault`'s comment now also names a scope gate.

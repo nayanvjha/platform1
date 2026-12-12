@@ -24,6 +24,7 @@ import { PlanChecks } from './PlanChecks';
 import { SpatialPanel } from './SpatialPanel';
 import { PlanEstimate } from './PlanEstimate';
 import { PlanIso } from './PlanIso';
+import { Plan3DViewer } from './Plan3DViewer';
 import { PlanView2D } from './PlanView2D';
 import { RoomList } from './RoomList';
 
@@ -170,6 +171,9 @@ function PlanViewer({
   // SI (mobile): the Spatial tab shows only when the index feature is on (server gates the data too).
   const features = useFeatures();
   const spatialOn = featureOn(features, 'spatial_index');
+  // AHS-P08.2 (C9): the 3D tab shows the web 3D view while the phone's own switch is on; off, it
+  // stays the Isometric view it has always been.
+  const phone3dOn = featureOn(features, 'phone_3d');
   const [tab, setTab] = useState<Tab>('plan');
   const [sheet, setSheet] = useState(ask);
   const [selected, setSelected] = useState<string | null>(null);
@@ -243,7 +247,13 @@ function PlanViewer({
       {tab === 'rooms' ? (
         <RoomList rows={levelRows} selectedRoomId={selected} onSelectRoom={setSelected} />
       ) : null}
-      {tab === 'iso' ? <PlanIso plan={plan} levelId={levelId} /> : null}
+      {tab === 'iso' ? (
+        phone3dOn ? (
+          <Plan3DViewer detail={detail} levelId={levelId} stale={stale} />
+        ) : (
+          <PlanIso plan={plan} levelId={levelId} />
+        )
+      ) : null}
       {tab === 'checks' ? <PlanChecks plan={plan} findings={detail.findings} /> : null}
       {tab === 'estimate' ? <PlanEstimate plan={plan} /> : null}
       {tab === 'spatial' ? <SpatialPanel planId={detail.id} /> : null}
