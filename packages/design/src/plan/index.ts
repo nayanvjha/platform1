@@ -131,6 +131,15 @@ export * from './parts/board-data';
 export * from './parts/material-links';
 export * from './parts/hardware-placement';
 export * from './parts/quantities';
+export {
+  EDGES_NOT_RECORDED_NOTE,
+  specCutList,
+  specToCabinetParts,
+  type SpecCutList,
+  type SpecOtherPart,
+  type SpecPartNote,
+} from './parts/spec-parts';
+export * from './parts/plan-cut-list';
 export * from './parts/wardrobe-geometry';
 export * from './parts/name-map';
 export * from './parts/glb-guard';
