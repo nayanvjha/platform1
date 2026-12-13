@@ -1,5 +1,5 @@
 import type { OpenAPIRegistry, ResponseConfig } from '@asteasolutions/zod-to-openapi';
-import { PlanPictureRequest, PlanPictureResult } from '../plan-pictures';
+import { PlanPictureList, PlanPictureRequest, PlanPictureResult } from '../plan-pictures';
 import { z } from '../zod';
 
 interface Helpers {
@@ -41,6 +41,26 @@ export function registerPlanPictures(
       ),
       429: error('RATE_LIMITED or AI_LIMIT_REACHED'),
       503: error('AI_DISABLED (ai.capabilities.plan_render off, no route, or paused)'),
+    },
+  });
+  const list = registry.register('PlanPictureList', PlanPictureList);
+  registry.registerPath({
+    method: 'get',
+    path: '/plans/{id}/pictures',
+    operationId: 'listPlanPictures',
+    summary:
+      "The caller's own Tatva AI visual ideas of this plan, newest first, with the drift verdict and staleness computed on read (AHS-P07.3)",
+    tags: ['Plans'],
+    security: [{ session: [] }],
+    request: { params: z.object({ id: z.uuid() }) },
+    responses: {
+      200: {
+        description: 'Up to 50 pictures',
+        headers: requestIdHeader,
+        content: { 'application/json': { schema: list } },
+      },
+      401: error('UNAUTHENTICATED'),
+      404: error('NOT_FOUND (no such plan, no access, or the switch is off)'),
     },
   });
 }

@@ -13,6 +13,7 @@ export * from './outside-mask';
 export * from './phash';
 export * from './preservation';
 export * from './raster';
+export * from './render-drift';
 export * from './segment-iou';
 export * from './ssim';
 export * from './synthetic';

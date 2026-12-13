@@ -72,7 +72,7 @@ const flush = async (n = 12) => {
   for (let i = 0; i < n; i++) await act(async () => Promise.resolve());
 };
 
-function mount(p: Partial<View3DPicture>, fetcher: typeof fetch) {
+function mount(p: Partial<View3DPicture>, fetcher: typeof fetch, goTo?: (c: PlanCamera) => void) {
   const picture: View3DPicture = {
     planId: PLAN,
     savedVersion: () => 3,
@@ -82,7 +82,7 @@ function mount(p: Partial<View3DPicture>, fetcher: typeof fetch) {
     pollMs: 0,
     ...p,
   };
-  act(() => root.render(<PictureFromView picture={picture} capture={view} />));
+  act(() => root.render(<PictureFromView picture={picture} capture={view} goTo={goTo} />));
   return picture;
 }
 const press = () => {
@@ -144,7 +144,8 @@ describe('PictureFromView', () => {
     const file = upload.mock.calls[0]![0] as File;
     expect(file.type).toBe('image/png');
     expect(upload.mock.calls[0]![2]).toEqual({ purpose: 'ai_input' });
-    expect(calls).toHaveLength(1);
+    // The POST, then (AHS-P07.3) one read of the picture list for drift and staleness.
+    expect(calls.filter((c) => c.init.method === 'POST')).toHaveLength(1);
     expect(calls[0]!.url).toBe(`/api/v1/plans/${PLAN}/pictures`);
     const body = JSON.parse(calls[0]!.init.body as string) as Record<string, unknown>;
     expect(body).toEqual({ version: 3, camera: CAMERA, fov_deg: 45, render_file_id: FILE });
@@ -181,5 +182,82 @@ describe('PictureFromView', () => {
     );
     expect(host.querySelector('[data-testid="picture-result"]')).toBeNull();
     expect(readRun).not.toHaveBeenCalled();
+  });
+
+  it('AHS-P07.3: adds "loose interpretation" and the out-of-date line, and makes it again from the view', async () => {
+    upload.mockResolvedValue({ ok: true, fileId: FILE });
+    readRun.mockResolvedValue({ ok: true, data: { status: 'done', outputs: [{ file_id: OUT }] } });
+    const item = (staleness: string, verdict: string) => ({
+      current_version: 4,
+      items: [
+        {
+          run_id: RUN,
+          status: 'done',
+          created_at: '2026-12-13T00:00:00.000Z',
+          file_id: OUT,
+          plan_version: 3,
+          camera: CAMERA,
+          label: 'Tatva AI visual idea',
+          render_delivered: true,
+          drift: { verdict, gap: -0.02, method: 'line_align_v2', threshold_version: 'p' },
+          staleness,
+        },
+      ],
+    });
+    let posts = 0;
+    let listed: ReturnType<typeof item> = item('stale_piece', 'loose');
+    const fetcher = vi.fn((_url: RequestInfo | URL, init?: RequestInit) => {
+      if (init?.method === 'POST') {
+        posts++;
+        return Promise.resolve(reply(201, { run_id: RUN, status: 'queued', replayed: false }));
+      }
+      return Promise.resolve(reply(200, listed));
+    }) as unknown as typeof fetch;
+    const goTo = vi.fn();
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => {
+      cb(0);
+      return 0;
+    });
+    mount({}, fetcher, goTo);
+    press();
+    await flush();
+    const result = host.querySelector('[data-testid="picture-result"]')!;
+    expect(result.textContent).toContain('Tatva AI visual idea');
+    expect(result.textContent).toContain(PICTURE_COPY.loose);
+    const stale = host.querySelector('[data-testid="picture-stale"]')!;
+    expect(stale.textContent).toContain(PICTURE_COPY.stale);
+    const remake = [...stale.querySelectorAll('button')].find(
+      (b) => b.textContent === PICTURE_COPY.remake,
+    )!;
+    listed = item('current', 'close');
+    act(() => {
+      remake.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    });
+    await flush();
+    expect(goTo).toHaveBeenCalledWith(CAMERA);
+    expect(posts).toBe(2);
+    expect(host.querySelector('[data-testid="picture-stale"]')).toBeNull();
+    expect(host.querySelector('[data-testid="picture-result"]')!.textContent).not.toContain(
+      PICTURE_COPY.loose,
+    );
+  });
+
+  it('AHS-P07.3: a close, current picture shows the label only', async () => {
+    upload.mockResolvedValue({ ok: true, fileId: FILE });
+    readRun.mockResolvedValue({ ok: true, data: { status: 'done', outputs: [{ file_id: OUT }] } });
+    const fetcher = vi.fn((_url: RequestInfo | URL, init?: RequestInit) =>
+      Promise.resolve(
+        init?.method === 'POST'
+          ? reply(201, { run_id: RUN, status: 'queued', replayed: false })
+          : reply(200, { current_version: 3, items: [] }),
+      ),
+    ) as unknown as typeof fetch;
+    mount({}, fetcher);
+    press();
+    await flush();
+    const result = host.querySelector('[data-testid="picture-result"]')!;
+    expect(result.textContent).toContain('Tatva AI visual idea');
+    expect(result.textContent).not.toContain(PICTURE_COPY.loose);
+    expect(host.querySelector('[data-testid="picture-stale"]')).toBeNull();
   });
 });

@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Get,
   Headers,
   HttpCode,
   Param,
@@ -8,7 +9,7 @@ import {
   Post,
   Res,
 } from '@nestjs/common';
-import { PlanPictureRequest, type PlanPictureResult } from '@tatva/contracts';
+import { PlanPictureRequest, type PlanPictureList, type PlanPictureResult } from '@tatva/contracts';
 import type { Response } from 'express';
 import { Access, WebSession } from '../../common/access/access.decorator';
 import { CurrentUser, type UserActor } from '../../common/access/current-user.decorator';
@@ -19,6 +20,12 @@ import { PlanPictureService } from './plan-picture.service';
 
 const uuid = new ParseUUIDPipe({ exceptionFactory: () => new ApiError('NOT_FOUND') });
 const WRITE = { realm: 'app', auth: 'session', states: ['active'], role: 'any' } as const;
+const READ = {
+  realm: 'app',
+  auth: 'session',
+  states: ['active', 'suspended'],
+  role: 'any',
+} as const;
 const L_PLAN = {
   id: 'L-PLAN',
   limit: 60,
@@ -56,5 +63,19 @@ export class PlanPicturesController {
     const result = await this.pictures.create(actor, id, body, key);
     if (result.replayed) res.setHeader('Idempotent-Replayed', 'true');
     return result;
+  }
+
+  /**
+   * AHS-P07.3: the caller's own pictures of this plan, newest first, with the drift verdict and
+   * whether each is still made from the plan as it is now (`current`, `stale_version`,
+   * `stale_piece`), computed on read. 404 for a stranger or while the switch is off.
+   */
+  @Get(':id/pictures')
+  @Access(READ)
+  async list(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+  ): Promise<PlanPictureList> {
+    return this.pictures.list(actor, id);
   }
 }
