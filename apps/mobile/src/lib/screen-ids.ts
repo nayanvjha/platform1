@@ -139,6 +139,9 @@ export const ROUTE_SCREENS: Readonly<Record<string, string | null>> = {
   plans: null,
   'plans/[id]': null,
   'plans/visit/[visitId]': null,
+  // Design parity P2.10 (106 to 111): site capture, behind the same switch as the site visit.
+  'plans/capture/[planId]': null,
+  'plans/capture/[planId]/[roomId]': null,
   // Scenario 2 W3.02: the plan's specification lines and their physical samples.
   'plans/samples/[id]': null,
   // Design parity P4.1 (066, 067): plan editing and drawing issues; no analytics screen id yet
