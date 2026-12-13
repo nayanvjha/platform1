@@ -7,6 +7,7 @@ import {
   SupplierEnquiryThread,
   type CatalogueBrowseQuery,
   type CatalogueSizeRange,
+  type CatalogueVariant,
 } from '@tatva/contracts';
 import { feetInches } from '@tatva/design';
 import { api } from './api';
@@ -97,6 +98,17 @@ export function dimensionText(s: CatalogueSizeRange): string {
     `${ft(s.min_depth_mm, s.max_depth_mm)} × ${ft(s.min_height_mm, s.max_height_mm)})`
   );
 }
+
+/** One size's words (the product page's size lines and the sample request share them). */
+export const variantSizeText = (v: CatalogueVariant) =>
+  dimensionText({
+    min_width_mm: v.width_mm,
+    max_width_mm: v.width_mm,
+    min_depth_mm: v.depth_mm,
+    max_depth_mm: v.depth_mm,
+    min_height_mm: v.height_mm,
+    max_height_mm: v.height_mm,
+  });
 
 /** "Gurugram" from the city slug "gurugram"; "New Delhi" from "new-delhi". */
 export const cityName = (slug: string) =>

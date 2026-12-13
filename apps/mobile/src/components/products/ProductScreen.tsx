@@ -4,7 +4,6 @@ import {
   CATALOGUE_DATA_STATE_LABEL,
   CATALOGUE_MATERIAL_LABEL,
   type CatalogueItemPage,
-  type CatalogueVariant,
 } from '@tatva/contracts';
 import { router } from 'expo-router';
 import { useState } from 'react';
@@ -14,7 +13,7 @@ import { useAuth } from '@/lib/auth';
 import { formatDay } from '@/lib/dates';
 import { useLoad } from '@/lib/design';
 import { useFeatures, featureOn } from '@/lib/features';
-import { cityName, dimensionText, productsApi } from '@/lib/products';
+import { cityName, productsApi, variantSizeText } from '@/lib/products';
 import { signInFlow } from '@/lib/sign-in-flow';
 import { useAppFlags } from '@/lib/boards';
 import { color, radius, size, space } from '@/theme';
@@ -23,19 +22,12 @@ import { useSaveToBoard } from '../canvas/SaveToBoard';
 import { PushedScreen } from '../PushedScreen';
 import { Banner, Skeleton, useOffline } from '../States';
 import { Text } from '../Text';
+import { CompareControl } from './CompareControl';
 import { AskSupplierSheet } from './AskSupplierSheet';
-import { ASK_APP, AVAILABILITY_APP, PRODUCTS_APP as C, PROVENANCE_APP } from './copy';
+import { ASK_APP, AVAILABILITY_APP, PRODUCTS_APP as C, PROVENANCE_APP, SAMPLE_APP } from './copy';
 import { ProductRail } from './ProductRail';
 
-const sizeOf = (v: CatalogueVariant) =>
-  dimensionText({
-    min_width_mm: v.width_mm,
-    max_width_mm: v.width_mm,
-    min_depth_mm: v.depth_mm,
-    max_depth_mm: v.depth_mm,
-    min_height_mm: v.height_mm,
-    max_height_mm: v.height_mm,
-  });
+const sizeOf = variantSizeText;
 
 /** "Beds. Solid wood, walnut. japandi": the category, then the staff tags in words. */
 export function detailsLine(p: CatalogueItemPage): string {
@@ -96,21 +88,27 @@ function ProductPage({ page }: { page: CatalogueItemPage }) {
   const boardsOn = flags.boards || featureOn(features, 'collections');
   const save = useSaveToBoard(`/products/${c.id}`, { toastAction: 'see_board' });
   const saved = save.saved.has(c.id);
+  // P2.15: which sheet is open, the plain question or the sample request (screen 071).
+  // The mode is kept while the sheet closes, so its words do not change during the slide down.
   const [asking, setAsking] = useState(false);
+  const [askMode, setAskMode] = useState<'question' | 'sample'>('question');
+  // P2.15 (screen 072): offline, the loaded page stays readable; saving waits for a connection.
+  const offline = useOffline();
   const label = (vid: string) => p.variants.find((v) => v.id === vid)?.label ?? '';
   const signedIn = state.kind === 'signed_in';
 
-  const ask = () => {
+  const ask = (mode: 'question' | 'sample') => {
     if (!signedIn) {
       signInFlow.startGated(ASK_APP.signInReason, `/products/${c.id}`);
       router.push('/sign-in');
       return;
     }
+    setAskMode(mode);
     setAsking(true);
   };
 
   return (
-    <PushedScreen title={c.name}>
+    <PushedScreen title={c.name} footer={<CompareControl id={c.id} name={c.name} />} footerEdge>
       <View style={styles.galleryBox} accessibilityLabel={C.gallery}>
         {p.gallery.length === 0 ? (
           <View style={[styles.photo, styles.noPhoto, { width: photo, height: photo * 0.75 }]}>
@@ -170,6 +168,8 @@ function ProductPage({ page }: { page: CatalogueItemPage }) {
             label={saved ? C.saved : C.save}
             icon={saved ? 'saved' : 'save'}
             variant="secondary"
+            disabled={offline}
+            reason={offline ? SAMPLE_APP.pageOffline : undefined}
             onPress={() =>
               save.open({
                 productId: c.id,
@@ -186,8 +186,16 @@ function ProductPage({ page }: { page: CatalogueItemPage }) {
             label={signedIn ? ASK_APP.button : ASK_APP.signIn}
             icon="comment"
             variant={boardsOn ? 'primary' : 'secondary'}
-            onPress={ask}
+            onPress={() => ask('question')}
             testID="product-ask"
+          />
+        ) : null}
+        {p.supplier?.takes_enquiries && signedIn ? (
+          <Button
+            label={SAMPLE_APP.button}
+            variant="secondary"
+            onPress={() => ask('sample')}
+            testID="product-sample"
           />
         ) : null}
       </View>
@@ -270,10 +278,15 @@ function ProductPage({ page }: { page: CatalogueItemPage }) {
       <ProductRail title={C.related} help={C.relatedHelp} cards={p.related} testID="rail-related" />
       {p.supplier?.takes_enquiries ? (
         <AskSupplierSheet
+          // One sheet per mode: a draft, consent tick or client id never carries across.
+          key={askMode}
           visible={asking}
           onClose={() => setAsking(false)}
           productId={c.id}
           supplierName={p.supplier.name}
+          mode={askMode}
+          productName={c.name}
+          variants={p.variants}
         />
       ) : null}
       {save.sheet}

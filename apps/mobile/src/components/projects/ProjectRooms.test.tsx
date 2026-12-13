@@ -4,6 +4,7 @@ import type * as ReactModule from 'react';
 import type * as Zod from 'zod';
 import { HomeProjectScreen } from '@/components/plans/HomeProjectScreen';
 import { forgetPlans } from '@/lib/plans';
+import { resetLocale, setLocaleOverride } from '@/lib/i18n';
 import { emitConnection, show } from '@/lib/testing/fixtures';
 import { AT, homeDetail, homePlan, PLAN_ID, PROJECT_ID } from '@/lib/plan-test-fixtures';
 
@@ -397,5 +398,26 @@ describe('Rooms in the project hub (P2.9)', () => {
     await openRooms();
     expect(screen.queryByTestId('rooms-edit-plan')).toBeNull();
     expect(screen.getByTestId('rooms-drawings')).toBeTruthy();
+  });
+});
+
+describe('Hindi (P3.1, screen 115): Rooms in the hub', () => {
+  jest.setTimeout(240_000);
+  beforeEach(() => {
+    mockCalls.length = 0;
+    forgetPlans();
+  });
+  afterEach(() => resetLocale());
+
+  it('the Rooms mode reads in Hindi; room names from the plan stay as written', async () => {
+    await setLocaleOverride('hi');
+    serve();
+    show(<HomeProjectScreen id={HP} name="TEST Rao residence" />);
+    await flush();
+    await press(screen.getByRole('tab', { name: 'कमरे' }));
+    await flush();
+    expect(screen.getByTestId('rooms-title').props.children).toBe('कमरे 4');
+    for (const n of ['Kitchen', 'Bedroom 1', 'Bedroom 2', 'Living room'])
+      expect(screen.getByText(n)).toBeTruthy();
   });
 });

@@ -23,6 +23,7 @@ import {
   writePreviewEvents,
   type EndedRow,
 } from './lifecycle';
+import { geomFailureReport, type GeomFailureFacts, type GeomFailureReport } from './observe';
 
 /**
  * AHS-P02.4: the `geom-eval` job on the `ai` queue. The payload names one `geometry_jobs` row and
@@ -68,6 +69,11 @@ export interface GeomEvalDeps {
   /** Moves the BullMQ job to delayed and throws (the J-30 pattern); absent in tests. */
   delay?: (ms: number) => Promise<never>;
   pollMs?: number;
+  /**
+   * AHS-P11.3: one Sentry event per failed job (ids, codes and numbers only; `observe.ts`). Wired
+   * in `main.ts`; absent in tests. It must not throw: the job's outcome never depends on it.
+   */
+  report?: (r: GeomFailureReport) => void;
 }
 
 export type GeomEvalOutcome =
@@ -158,6 +164,16 @@ export async function runGeomEval(deps: GeomEvalDeps, raw: unknown): Promise<Geo
   ) {
     await moveRows(sql, [row.id], 'queued', 'failed', 'INTERNAL');
     log?.warn({ geometry_job_id: row.id }, 'geom-eval payload does not match its row');
+    sendReport(deps, row, {
+      error_code: 'INTERNAL',
+      exit_code: null,
+      timed_out: false,
+      wall_ms: null,
+      peak_rss_kb: null,
+      rows: 1,
+      source: 'worker',
+      stderr: null,
+    });
     return 'failed';
   }
   // AHS-P02.9: the kill switch and the pauses are read again at pick-up (the API read them at
@@ -328,16 +344,54 @@ export async function runGeomEval(deps: GeomEvalDeps, raw: unknown): Promise<Geo
       },
       'geom-eval failed',
     );
+    const failedResult = err instanceof JobFailure ? err.result : result;
     await finish({
       status: code === 'CANCELLED' ? 'cancelled' : 'failed',
       error_code: code,
-      ...((err instanceof JobFailure ? err.result : result)
-        ? { result: (err instanceof JobFailure ? err.result : result)! }
-        : {}),
+      ...(failedResult ? { result: failedResult } : {}),
+    });
+    const fromExecutor = !!failedResult && !failedResult.ok && err instanceof JobFailure;
+    sendReport(deps, row, {
+      error_code: code,
+      exit_code: failedResult?.exit_code ?? null,
+      timed_out: timedOut || code === 'TIMED_OUT',
+      wall_ms: round(failedResult?.metrics.wall_ms),
+      peak_rss_kb: round(failedResult?.metrics.peak_rss_kb),
+      rows: ids.length,
+      source: fromExecutor ? 'executor' : 'worker',
+      stderr: fromExecutor ? (failedResult.error_message ?? null) : null,
     });
     return code === 'CANCELLED' ? 'cancelled' : 'failed';
   } finally {
     clearTimeout(deadline);
+  }
+}
+
+/**
+ * AHS-P11.3: one Sentry report for a failed job (`observe.ts`), never thrown out of the job: the
+ * outcome never depends on reporting.
+ */
+function sendReport(
+  deps: GeomEvalDeps,
+  row: Row,
+  facts: Omit<
+    GeomFailureFacts,
+    'geometry_job_id' | 'executor_id' | 'executor_version' | 'compiler_version' | 'proposal'
+  >,
+): void {
+  const report = geomFailureReport({
+    ...facts,
+    geometry_job_id: row.id,
+    executor_id: row.executor_id,
+    executor_version: row.executor_version,
+    compiler_version: row.compiler_version,
+    proposal: row.run_id !== null,
+  });
+  if (!report || !deps.report) return;
+  try {
+    deps.report(report);
+  } catch {
+    deps.log?.warn({ geometry_job_id: row.id }, 'geom-eval failure not reported');
   }
 }
 
