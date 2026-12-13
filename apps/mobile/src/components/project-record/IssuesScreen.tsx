@@ -324,8 +324,10 @@ export function IssueRow({
           </Text>
         ) : null}
         <View style={styles.pills}>
-          {i.kind === 'snag' ? <SeverityPill severity={i.severity} /> : null}
-          {i.kind !== 'snag' || i.status !== 'open' ? <IssueStatusPill status={i.status} /> : null}
+          {i.severity !== 'minor' ? <SeverityPill severity={i.severity} /> : null}
+          {i.severity === 'minor' || i.status !== 'open' ? (
+            <IssueStatusPill status={i.status} />
+          ) : null}
           <View style={styles.fact}>
             <Icon name="account" size={size.iconSm} color={color.textSecondary} />
             <Text variant="small" tone="secondary">

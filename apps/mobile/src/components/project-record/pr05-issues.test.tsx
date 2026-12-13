@@ -134,10 +134,11 @@ describe('PR-05 snags and issues', () => {
     await show();
     const row = screen.getByTestId(`issue-row-${I1}`);
     expect(within(row).getByText('Shutter hinge loose')).toBeTruthy();
-    expect(within(row).getByText('Snag. Kitchen')).toBeTruthy();
+    expect(within(row).getByText('Kitchen')).toBeTruthy();
     expect(within(row).getByText('Major')).toBeTruthy();
-    expect(within(row).getByText('Open')).toBeTruthy();
-    expect(within(row).getByText('Owner: Ankit. Due 10 January 2030')).toBeTruthy();
+    expect(within(row).getByText('Ankit')).toBeTruthy();
+    expect(within(row).getByText('Due 10 January 2030')).toBeTruthy();
+    expect(row.props.accessibilityLabel).toContain('Snag');
     expect(within(row).queryByTestId('issue-overdue')).toBeNull();
     expect(mockRequest).toHaveBeenCalledWith(
       `${list}?filter=open`,
@@ -148,9 +149,10 @@ describe('PR-05 snags and issues', () => {
   it('writes an overdue row in words and draws it with the danger token', async () => {
     await show();
     const row = screen.getByTestId(`issue-row-${I2}`);
-    expect(within(row).getByText('Issue. Bathroom floor')).toBeTruthy();
+    expect(within(row).getByText('Bathroom floor')).toBeTruthy();
     expect(within(row).getByText('Critical')).toBeTruthy();
-    expect(within(row).getByText('Owner: You. Due 1 November 2026')).toBeTruthy();
+    expect(within(row).getByText('You')).toBeTruthy();
+    expect(row.props.accessibilityLabel).toContain('Due 1 November 2026');
     const late = within(row).getByTestId('issue-overdue');
     expect(late).toHaveTextContent('3 days overdue');
     expect(flat(late.props.style).color).toBe(color.dangerText);
@@ -207,6 +209,18 @@ describe('PR-05 snags and issues', () => {
     await show();
     expect(screen.getByText(ISSUE.closed)).toBeTruthy();
     expect(screen.queryByTestId('issue-add')).toBeNull();
+  });
+
+  it('shows up to two report photos on a row and counts the snags (097)', async () => {
+    byFilter.open = [
+      issue({
+        report_photo_count: 3,
+        report_thumb_paths: ['/v1/files/a/thumb', '/v1/files/b/thumb'],
+      }),
+    ];
+    await show();
+    expect(screen.getByTestId(`issue-thumbs-${I1}`)).toBeTruthy();
+    expect(screen.getByTestId('issues-count')).toHaveTextContent(/1/);
   });
 
   it('keeps the list readable offline with Add snag disabled', async () => {
