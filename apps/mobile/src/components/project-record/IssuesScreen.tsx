@@ -2,9 +2,8 @@ import type { IssueDetail, IssueFilter, IssueRoom, Project, ProjectIssue } from 
 import { Icon } from '@tatva/icons/native';
 import { router, type Href } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { AppBar } from '@/components/AppBar';
 import { Button } from '@/components/Button';
 import { FilterChip } from '@/components/Display';
 import { EmptyState } from '@/components/EmptyState';
@@ -23,8 +22,10 @@ import { AddSnagSheet } from './AddSnagSheet';
 import { issueApi, placeOf, sideWords } from './issue-api';
 import { ISSUE } from './issue-copy';
 import { IssueStatusPill, SeverityPill } from './IssueParts';
-import { counterpartOf, headMeta } from './ProjectHomeScreen';
-import { ProjectHead, projectPill } from './parts';
+import { JobAppBar, JobOfflineBanner, JobTabs, jobSubtitle } from './JobFrame';
+import { JOB } from './job-copy';
+import { photoSource } from './milestone-api';
+import { counterpartOf } from './ProjectHomeScreen';
 
 type Load =
   | { kind: 'loading' }
@@ -102,7 +103,7 @@ export function IssuesScreen({ id }: { id: string }) {
   if (load.kind !== 'ready') {
     return (
       <SafeAreaView style={styles.safe}>
-        <AppBar variant="back" title={ISSUE.title} onBack={back} />
+        <JobAppBar title={ISSUE.title} subtitle={null} projectId={null} onBack={back} />
         <View style={load.kind === 'loading' ? styles.pad : styles.center}>
           {load.kind === 'loading' ? (
             <View accessibilityLabel={ISSUE.loading}>
@@ -162,16 +163,37 @@ export function IssuesScreen({ id }: { id: string }) {
 
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'bottom', 'left', 'right']}>
-      <AppBar variant="back" title={ISSUE.title} onBack={back} />
+      <JobAppBar title={p.title} subtitle={jobSubtitle(name)} projectId={p.id} onBack={back} />
+      {offline ? <JobOfflineBanner message={JOB.offlineIssues} /> : null}
+      <JobTabs project={p} value="issues" />
       <ScrollView contentContainerStyle={styles.scroll} testID="issues-scroll">
-        <ProjectHead
-          title={p.title}
-          seat={p.my_side}
-          name={name}
-          first={first}
-          pill={projectPill(p)}
-          meta={headMeta(p)}
-        />
+        <View style={styles.head}>
+          <Text variant="title2" accessibilityRole="header" style={styles.flex}>
+            {JOB.snags}
+            {ready.filter === filter && !ready.failed ? (
+              <Text variant="body" tone="secondary" testID="issues-count">
+                {`  ${ready.issues.length}${ready.cursor ? '+' : ''}`}
+              </Text>
+            ) : null}
+          </Text>
+          {readOnly && !handoverAdd ? null : (
+            <Button
+              label={JOB.addSnag}
+              icon="add"
+              variant="tertiary"
+              size="sm"
+              fullWidth={false}
+              disabled={offline}
+              onPress={() => setAdding((n) => n + 1)}
+              testID="issue-add"
+            />
+          )}
+        </View>
+        {offline && !(readOnly && !handoverAdd) ? (
+          <Text variant="caption" tone="secondary" style={styles.note}>
+            {ISSUE.offline}
+          </Text>
+        ) : null}
         {readOnly ? (
           <View style={styles.block} testID="issues-read-only">
             <Banner tone="neutral" title={readOnly.title} message={readOnly.body || undefined} />
@@ -191,24 +213,6 @@ export function IssuesScreen({ id }: { id: string }) {
             />
           ))}
         </View>
-        {readOnly && !handoverAdd ? null : (
-          <View style={styles.block}>
-            <Button
-              label={ISSUE.add}
-              icon="add"
-              variant="secondary"
-              fullWidth={false}
-              disabled={offline}
-              onPress={() => setAdding((n) => n + 1)}
-              testID="issue-add"
-            />
-            {offline ? (
-              <Text variant="caption" tone="secondary" style={styles.note}>
-                {ISSUE.offline}
-              </Text>
-            ) : null}
-          </View>
-        )}
         {ready.filter !== filter ? (
           <View style={styles.block} accessibilityLabel={ISSUE.loading}>
             <Skeleton preset="lines" lines={4} />
@@ -272,7 +276,10 @@ export function IssuesScreen({ id }: { id: string }) {
   );
 }
 
-/** One snag: title, place, severity and status in words, owner, due date, overdue days. */
+/**
+ * One snag (097): the title, the place, the severity pill beside the owner, the due date (or how
+ * overdue), and up to two of its report photos on the right. The status stays in the pills.
+ */
 export function IssueRow({
   i,
   owner,
@@ -282,16 +289,21 @@ export function IssueRow({
   owner: string;
   onPress: () => void;
 }) {
-  const place = placeOf(i) ?? ISSUE.noLocation;
+  const place = placeOf(i);
   const facts = [
     ISSUE.kind[i.kind],
-    place,
+    place ?? ISSUE.noLocation,
     ISSUE.severityLabel(i.severity),
     ISSUE.status[i.status],
     ISSUE.owner(owner),
     ISSUE.due(i.due_date),
     i.overdue ? ISSUE.overdue(i.days_overdue) : null,
+    i.report_photo_count > 0 ? JOB.snagPhotos(i.report_photo_count) : null,
   ].filter((t): t is string => !!t);
+  const thumbs = (i.report_thumb_paths ?? [])
+    .map((t) => photoSource(t))
+    .filter((u): u is string => !!u)
+    .slice(0, 2);
   return (
     <Pressable
       accessibilityRole="button"
@@ -304,26 +316,47 @@ export function IssueRow({
       ]}
       testID={`issue-row-${i.id}`}
     >
-      <View style={styles.rowTop}>
-        <Text variant="label" style={styles.flex}>
-          {i.title}
-        </Text>
-        <Icon name="chevron-right" size={size.iconMd} color={color.textTertiary} />
+      <View style={styles.rowBody}>
+        <Text variant="label">{i.title}</Text>
+        {place ? (
+          <Text variant="small" tone="secondary">
+            {place}
+          </Text>
+        ) : null}
+        <View style={styles.pills}>
+          {i.kind === 'snag' ? <SeverityPill severity={i.severity} /> : null}
+          {i.kind !== 'snag' || i.status !== 'open' ? <IssueStatusPill status={i.status} /> : null}
+          <View style={styles.fact}>
+            <Icon name="account" size={size.iconSm} color={color.textSecondary} />
+            <Text variant="small" tone="secondary">
+              {owner}
+            </Text>
+          </View>
+        </View>
+        {i.overdue ? (
+          <Text variant="small" style={styles.overdue} testID="issue-overdue">
+            {ISSUE.overdue(i.days_overdue)}
+          </Text>
+        ) : (
+          <View style={styles.fact}>
+            <Icon name="schedule" size={size.iconSm} color={color.textSecondary} />
+            <Text variant="small" tone="secondary">
+              {ISSUE.due(i.due_date)}
+            </Text>
+          </View>
+        )}
       </View>
-      <Text variant="caption" tone="secondary">
-        {`${ISSUE.kind[i.kind]}. ${place}`}
-      </Text>
-      <View style={styles.pills}>
-        <SeverityPill severity={i.severity} />
-        <IssueStatusPill status={i.status} />
-      </View>
-      <Text variant="caption" tone="secondary">
-        {`${ISSUE.owner(owner)}. ${ISSUE.due(i.due_date)}`}
-      </Text>
-      {i.overdue ? (
-        <Text variant="caption" style={styles.overdue} testID="issue-overdue">
-          {ISSUE.overdue(i.days_overdue)}
-        </Text>
+      {thumbs.length > 0 ? (
+        <View style={styles.thumbs} testID={`issue-thumbs-${i.id}`}>
+          {thumbs.map((uri, n) => (
+            <Image
+              key={`${uri}:${n}`}
+              source={{ uri }}
+              style={styles.thumb}
+              accessibilityIgnoresInvertColors
+            />
+          ))}
+        </View>
       ) : null}
     </Pressable>
   );
@@ -339,8 +372,10 @@ const styles = StyleSheet.create({
   flex: { flex: 1, minWidth: 0 },
   filters: { flexDirection: 'row', flexWrap: 'wrap', gap: space[8], marginTop: space[16] },
   list: { marginTop: space[16], gap: space[12] },
+  head: { flexDirection: 'row', alignItems: 'center', gap: space[8], marginTop: space[8] },
   row: {
-    gap: space[4],
+    flexDirection: 'row',
+    gap: space[12],
     padding: space[16],
     borderRadius: radius.card,
     borderWidth: size.hairline,
@@ -352,7 +387,16 @@ const styles = StyleSheet.create({
     borderLeftColor: color.dangerText,
   },
   pressed: { backgroundColor: color.bgSunken },
-  rowTop: { flexDirection: 'row', alignItems: 'flex-start', gap: space[8] },
-  pills: { flexDirection: 'row', flexWrap: 'wrap', gap: space[8], marginVertical: space[4] },
+  rowBody: { flex: 1, minWidth: 0, gap: space[4] },
+  pills: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: space[8],
+    marginVertical: space[4],
+  },
+  fact: { flexDirection: 'row', alignItems: 'center', gap: space[4] },
+  thumbs: { flexDirection: 'row', gap: space[4] },
+  thumb: { width: space[64], height: space[64], borderRadius: radius.xs, backgroundColor: color.bgSunken },
   overdue: { color: color.dangerText },
 });

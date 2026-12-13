@@ -1,7 +1,7 @@
 import type { IssueRoom, MilestoneDetail, MilestoneEvidence, Project } from '@tatva/contracts';
 import { milestoneConfirmWording } from '@tatva/core';
 import { router, type Href } from 'expo-router';
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Image, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppBar } from '@/components/AppBar';
@@ -45,7 +45,16 @@ type Load =
  * milestone (the Add snag sheet with this milestone's id); while one is open the page says so and
  * Confirm is not offered.
  */
-export function MilestoneDetailScreen({ id, mid }: { id: string; mid: string }) {
+export function MilestoneDetailScreen({
+  id,
+  mid,
+  act,
+}: {
+  id: string;
+  mid: string;
+  /** From the Milestones card (095): open the confirm sheet or the raise-an-issue sheet once loaded. */
+  act?: 'confirm' | 'issue';
+}) {
   const offline = useIsOffline();
   const toast = useToast();
   const [load, setLoad] = useState<Load>({ kind: 'loading' });
@@ -75,6 +84,26 @@ export function MilestoneDetailScreen({ id, mid }: { id: string; mid: string }) 
     };
   }, [id, mid, attempt]);
   const reload = useCallback(() => setAttempt((a) => a + 1), []);
+
+  // The card's action runs once, on the first load, and only while the homeowner may still act.
+  const acted = useRef(false);
+  useEffect(() => {
+    if (acted.current || !act || load.kind !== 'ready' || offline) return;
+    acted.current = true;
+    const { project, milestone } = load;
+    if (project.my_side !== 'homeowner' || readOnlyOf(project) || milestone.status !== 'submitted')
+      return;
+    if (act === 'confirm') {
+      setConfirmError(null);
+      setConfirming(true);
+    } else {
+      setRaising((n) => n + 1);
+      issueApi.peek(id).then(
+        (l) => setRooms(l.rooms),
+        () => setRooms([]),
+      );
+    }
+  }, [act, load, offline, id]);
 
   const back = () =>
     router.canGoBack() ? router.back() : router.replace(`/record/${id}/milestones` as Href);

@@ -56,6 +56,12 @@ export interface ProjectRow {
   pro_deleted: boolean;
   pro_user_status: string;
   blocked: boolean;
+  /** Design-parity R-01: the linked home project's name (homeowner's view only). */
+  home_project_name?: string | null;
+  /** Design-parity R-01: milestones sent for confirmation, and fixed snags each side raised. */
+  submitted_milestones?: number | string;
+  fixed_for_ho?: number | string;
+  fixed_for_pro?: number | string;
 }
 
 export const PROJECT_COLUMNS = sql`
@@ -68,7 +74,15 @@ export const PROJECT_COLUMNS = sql`
   hu.name AS ho_name, hu.status::text AS ho_status, pr.display_name AS pro_display_name,
   pr.business_name AS pro_business_name, (pr.deleted_at IS NOT NULL) AS pro_deleted,
   pu.status::text AS pro_user_status,
-  ${sql.raw(blockedBetweenSql('p.homeowner_user_id', 'pr.user_id'))} AS blocked`;
+  ${sql.raw(blockedBetweenSql('p.homeowner_user_id', 'pr.user_id'))} AS blocked,
+  (SELECT hp.name FROM home_projects hp
+    WHERE hp.id = p.home_project_id AND hp.deleted_at IS NULL) AS home_project_name,
+  (SELECT count(*) FROM project_milestones m
+    WHERE m.project_id = p.id AND m.status = 'submitted')::int AS submitted_milestones,
+  (SELECT count(*) FROM project_issues i WHERE i.project_id = p.id AND i.status = 'fixed'
+      AND i.raised_by_user_id = p.homeowner_user_id)::int AS fixed_for_ho,
+  (SELECT count(*) FROM project_issues i WHERE i.project_id = p.id AND i.status = 'fixed'
+      AND i.raised_by_user_id = pr.user_id)::int AS fixed_for_pro`;
 
 export const PROJECT_JOINS = sql`
   FROM projects p
@@ -311,6 +325,22 @@ export function toProject(row: ProjectRow, me: string, estimates: EstimateRow[])
   const current = visible.at(-1) ?? null;
   const ho = homeownerNameOf(row);
   const hasSent = estimates.some((e) => e.status === 'sent');
+  const needs = needsOf(
+    row.status,
+    side,
+    hasSent,
+    row.accepted_estimate_version !== null,
+    row.blocked,
+  );
+  // Design-parity R-01: the job tab strip's "Needs you" count. The estimate needs, then what waits on
+  // this side: a milestone to confirm (homeowner) and a fixed snag the viewer raised to accept.
+  const waiting =
+    row.blocked || !isOpen(row.status)
+      ? 0
+      : needs.length +
+        (side === 'homeowner'
+          ? Number(row.submitted_milestones ?? 0) + Number(row.fixed_for_ho ?? 0)
+          : Number(row.fixed_for_pro ?? 0));
   return {
     id: row.id,
     conversation_id: row.conversation_id,
@@ -331,16 +361,13 @@ export function toProject(row: ProjectRow, me: string, estimates: EstimateRow[])
     cancel_code: row.cancel_code,
     cancel_reason: row.cancel_reason,
     current_estimate: current ? toSummary(current) : null,
-    needs_me: needsOf(
-      row.status,
-      side,
-      hasSent,
-      row.accepted_estimate_version !== null,
-      row.blocked,
-    ),
+    needs_me: needs,
     frozen: row.blocked,
     created_at: row.created_at,
     updated_at: row.updated_at,
+    waiting_count: waiting,
+    // The home project is the homeowner's own label; the professional does not see it.
+    home_project_name: side === 'homeowner' ? (row.home_project_name ?? null) : null,
   };
 }
 

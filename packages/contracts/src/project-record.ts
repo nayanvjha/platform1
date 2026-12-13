@@ -487,6 +487,11 @@ export const Milestone = z
     confirmed_at: isoInstant.nullable(),
     slip: MilestoneSlip,
     evidence_count: z.number().int().min(0),
+    /**
+     * The reason given at the newest date move, null when it never moved (design-parity R-01, 095:
+     * "Moved from 12 Dec to 3 Jan: material delayed by supplier"). Optional so older readers parse.
+     */
+    last_move_reason: z.string().max(REASON_MAX).nullable().optional(),
   })
   .strict();
 export type Milestone = z.infer<typeof Milestone>;
@@ -624,6 +629,11 @@ export const ProjectIssue = z
     reopen_count: z.number().int().min(0),
     report_photo_count: z.number().int().min(0),
     fix_photo_count: z.number().int().min(0),
+    /**
+     * Up to two short-lived signed thumbnail paths of the report photos, list reads only
+     * (design-parity R-01, 097 snag rows show two photos). Absent on single reads and writes.
+     */
+    report_thumb_paths: z.array(z.string().max(400)).max(2).optional(),
     started_at: isoInstant.nullable(),
     fixed_at: isoInstant.nullable(),
     accepted_at: isoInstant.nullable(),
@@ -1410,6 +1420,13 @@ export const Project = z
     frozen: z.boolean(),
     created_at: isoInstant,
     updated_at: isoInstant,
+    /**
+     * Design-parity R-01: what waits on the viewer, for the job tab strip's "Needs you" badge: the
+     * estimate needs, plus a milestone to confirm (homeowner) or a fixed snag the viewer raised.
+     */
+    waiting_count: z.number().int().min(0).optional(),
+    /** Design-parity R-01: the linked home project's name, homeowner only ("Rao residence"). */
+    home_project_name: z.string().max(80).nullable().optional(),
   })
   .strict();
 export type Project = z.infer<typeof Project>;

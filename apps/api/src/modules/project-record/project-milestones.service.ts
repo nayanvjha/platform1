@@ -56,6 +56,7 @@ interface MilestoneRow {
   moves: number;
   days: number;
   evidence_count: number;
+  last_move_reason: string | null;
 }
 
 const MILESTONE_COLUMNS = sql.raw(`
@@ -65,13 +66,15 @@ const MILESTONE_COLUMNS = sql.raw(`
   ${isoSql('m.started_at')} AS started_at, ${isoSql('m.submitted_at')} AS submitted_at,
   ${isoSql('m.confirmed_at')} AS confirmed_at,
   coalesce(d.n, 0)::int AS moves, (m.due_date - m.planned_date)::int AS days,
-  coalesce(e.n, 0)::int AS evidence_count`);
+  coalesce(e.n, 0)::int AS evidence_count, lm.reason AS last_move_reason`);
 
 const MILESTONE_FROM = sql.raw(`
   project_milestones m
   LEFT JOIN LATERAL (SELECT count(*) AS n FROM project_milestone_date_changes x
                       WHERE x.milestone_id = m.id) d ON true
-  LEFT JOIN LATERAL (SELECT count(*) AS n FROM project_evidence x WHERE x.milestone_id = m.id) e ON true`);
+  LEFT JOIN LATERAL (SELECT count(*) AS n FROM project_evidence x WHERE x.milestone_id = m.id) e ON true
+  LEFT JOIN LATERAL (SELECT x.reason FROM project_milestone_date_changes x WHERE x.milestone_id = m.id
+                      ORDER BY x.created_at DESC, x.id DESC LIMIT 1) lm ON true`);
 
 function toMilestone(r: MilestoneRow): Milestone {
   return {
@@ -91,6 +94,7 @@ function toMilestone(r: MilestoneRow): Milestone {
     confirmed_at: r.confirmed_at,
     slip: { moves: Number(r.moves), days: Number(r.days) },
     evidence_count: Number(r.evidence_count),
+    last_move_reason: r.last_move_reason ?? null,
   };
 }
 
