@@ -37,6 +37,7 @@ import {
 import type { WsResult } from '@/lib/workspace';
 import { radius, size, space, typography } from '@/theme';
 import { workspaceColor as c } from '@/theme/workspace';
+import { staleFrom } from './photo-tools';
 import { t, type WsKey } from './workspace-copy';
 import {
   errorLine,
@@ -60,7 +61,13 @@ export function VersionList({
   edit,
   nameOf = versionName,
   use,
+  photoTools = false,
 }: {
+  /**
+   * AHS-P08.5 (only while `ahs_photo_tools` is on): a picture made from an older saved plan version
+   * says "Out of date, made from v12" (AHS-P06.4 `stale`), greyed in the strip and in words.
+   */
+  photoTools?: boolean;
   /** RR-6: the name of each version (default: the older `versionName`). */
   nameOf?: VersionNamer;
   /**
@@ -107,8 +114,10 @@ export function VersionList({
               const kept = versionKept(v, runs);
               const keptWord =
                 kept === null ? null : kept ? t('ws.canvas.kept') : t('ws.canvas.not_kept');
+              const staleAt = photoTools ? staleFrom(v) : null;
               const name = [
                 nameOf(v),
+                staleAt !== null ? t('ws.versions.stale', { n: staleAt }) : null,
                 keptWord,
                 current ? t('ws.versions.in_use') : null,
                 on ? t('ws.versions.selected') : null,
@@ -125,7 +134,12 @@ export function VersionList({
                   onPress={() => onView(v)}
                   style={[s.item, on && s.itemOn]}
                 >
-                  <PrivateImage fileId={v.file_id} variant="thumb" style={s.thumb} label={name} />
+                  <PrivateImage
+                    fileId={v.file_id}
+                    variant="thumb"
+                    style={[s.thumb, staleAt !== null && s.thumbStale]}
+                    label={name}
+                  />
                   {current ? (
                     <View style={s.badge}>
                       <WsText variant="caption">{t('ws.versions.in_use')}</WsText>
@@ -177,6 +191,7 @@ export function VersionList({
         <SelectedLine
           version={selected}
           name={nameOf(selected)}
+          staleAt={photoTools ? staleFrom(selected) : null}
           inUse={selected.id === currentId}
           use={use}
         />
@@ -194,10 +209,13 @@ function SelectedLine({
   name,
   inUse,
   use,
+  staleAt = null,
 }: {
   version: RedesignVersion;
   name: string;
   inUse: boolean;
+  /** AHS-P08.5: the plan version an out of date picture was made from. */
+  staleAt?: number | null;
   use?: { disabled: boolean; run: (versionId: string) => Promise<WsResult<RedesignVersionList>> };
 }) {
   const [busy, setBusy] = useState(false);
@@ -229,6 +247,11 @@ function SelectedLine({
       <WsText variant="caption" tone="secondary" live>
         {`${t('ws.versions.selected')}: ${name}${inUse ? `, ${t('ws.versions.in_use')}` : ''}`}
       </WsText>
+      {staleAt !== null ? (
+        <WsText variant="caption" testID="ws-version-stale">
+          {t('ws.versions.stale', { n: staleAt })}
+        </WsText>
+      ) : null}
       {use && !inUse ? (
         <WsButton
           testID="ws-version-use"
@@ -649,6 +672,8 @@ const s = StyleSheet.create({
     borderRadius: radius.img,
     backgroundColor: c.bgSunken,
   },
+  // AHS-P08.5: an out of date picture is greyed (its words say why; never colour alone).
+  thumbStale: { opacity: 0.5 },
   badge: {
     position: 'absolute',
     bottom: space[2],

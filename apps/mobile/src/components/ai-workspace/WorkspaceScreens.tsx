@@ -56,7 +56,7 @@ import { SpecPanel, useDesignSpec } from './SpecPanel';
 import { ChecksPanel } from './ChecksPanel';
 import { FurniturePanel } from './FurniturePanel';
 import { chatFirst } from './chat-model';
-import { ConceptStrip } from './ConceptStrip';
+import { ConceptStrip, stripItems } from './ConceptStrip';
 import { ConceptWhy } from './ConceptWhy';
 import { DesignCanvas, type CanvasImage } from './DesignCanvas';
 import { GenerateBar } from './GenerateBar';
@@ -72,6 +72,7 @@ import { ResultActionRow } from './ResultActions';
 import { DesignDetailsSheet } from './DesignDetails';
 import { DesignStatusChip, useDesignStatuses } from './DesignStatusChip';
 import { SettingsPanel, type ImproveFn } from './SettingsPanel';
+import { ideaStep, photoToolsOn } from './photo-tools';
 import { useRoomOptions } from './useRoomOptions';
 import { KeepPartsSheet } from './KeepPartsSheet';
 import { keptLine, lockRefusalOf, type LockRefusal } from './lock-model';
@@ -176,7 +177,12 @@ export function useWorkspaceAi() {
  * settings chosen before it existed), then the project opens. One upload path for the home screen
  * and the new design screen (`usePhotoIntake` holds the consent-checked pick, upload and check).
  */
-function useStartIntake(draft: { current: WorkspaceSettings } | null, open: 'push' | 'replace') {
+function useStartIntake(
+  draft: { current: WorkspaceSettings } | null,
+  open: 'push' | 'replace',
+  /** AHS-P08.5: the photo tools intake (2,048 px, stage words, pause and resume). */
+  photoTools = false,
+) {
   return usePhotoIntake(
     async (setId) => {
       const created = await workspaceApi.create({ source_photo_set_id: setId });
@@ -186,7 +192,7 @@ function useStartIntake(draft: { current: WorkspaceSettings } | null, open: 'pus
       if (open === 'push') router.push(workspaceHref(created.data.id));
       else router.replace(workspaceHref(created.data.id));
     },
-    { idleAfterReady: open === 'push' },
+    { idleAfterReady: open === 'push', photoTools },
   );
 }
 
@@ -212,7 +218,7 @@ export function WorkspaceHome() {
   const offline = useIsOffline();
   const toast = useToast();
   const ai = useWorkspaceAi();
-  const intake = useStartIntake(null, 'push');
+  const intake = useStartIntake(null, 'push', photoToolsOn(useFeatures()));
   const list = useWorkspaceProjects();
   const [menu, setMenu] = useState<WorkspaceProjectSummary | null>(null);
   const [renaming, setRenaming] = useState<WorkspaceProjectSummary | null>(null);
@@ -419,7 +425,8 @@ export function WorkspaceStart({ sample }: { sample: string | null }) {
     draftRef.current = draft;
   }, [draft]);
 
-  const intake = useStartIntake(draftRef, 'replace');
+  const photoTools = photoToolsOn(features);
+  const intake = useStartIntake(draftRef, 'replace', photoTools);
 
   // A sample chosen on home goes in at once (consent first).
   const started = useRef(false);
@@ -482,6 +489,7 @@ export function WorkspaceStart({ sample }: { sample: string | null }) {
           <SettingsPanel
             draft={draft}
             onChange={setDraft}
+            roomState={photoTools}
             roomTypes={roomTypes}
             styleLoad={styleLoad}
             cap={cap}
@@ -629,6 +637,7 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
     askConsent: ai.askConsent,
     reloadAi: ai.reload,
     onCompare: () => setCompare(true),
+    photoTools: photoToolsOn(features),
   });
   // RR-5: the chat's state lives here, so the thread sits in the sheet and the composer in its
   // pinned footer (visible at peek height).
@@ -766,6 +775,31 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
   const exportsOn = featureState(features, 'design_exports') === 'on';
   const conceptSelected = sel.kind === 'concept' ? sel : null;
   const shownVersion = sel.kind === 'version' ? sel.version : null;
+  // AHS-P08.5: the photo tools on the phone (only while `ahs_photo_tools` is on): Continue from
+  // this edits the picture on screen (a concept's own version, else the version shown), and a
+  // swipe on the picture moves between the made ideas.
+  const photoTools = photoToolsOn(features);
+  const conceptVersionId = conceptSelected?.concept.version_id ?? null;
+  const continueBase = conceptVersionId
+    ? (p.versions.find((v) => v.id === conceptVersionId) ?? null)
+    : shownVersion;
+  const readyIdeas = photoTools
+    ? stripItems(p).filter((i) => i.state === 'ready' && i.outputId !== null)
+    : [];
+  const swipeIdea =
+    conceptSelected && readyIdeas.length > 1
+      ? (dir: 1 | -1) => {
+          const next = ideaStep(
+            readyIdeas.map((i) => i.outputId),
+            conceptSelected.outputId,
+            dir,
+          );
+          const item = readyIdeas.find((i) => i.outputId === next);
+          if (!item?.outputId) return;
+          setCompare(false);
+          ws.select({ kind: 'concept', runId: item.run.run_id, outputId: item.outputId });
+        }
+      : undefined;
   // ARD 09: the version "Change one part" works on (the original photo is a version too).
   const editTarget =
     shownVersion ??
@@ -1014,6 +1048,20 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
           controls.openFull();
         }}
         onMoreLike={moreLike}
+        photo={
+          photoTools && sel.image?.ai
+            ? {
+                notSetUp: p.edits_state === 'not_set_up',
+                onContinue:
+                  continueBase && p.edits_state !== 'off'
+                    ? () => {
+                        setCompare(false);
+                        edit.start(continueBase);
+                      }
+                    : null,
+              }
+            : undefined
+        }
         onAll={p.versions.length > 0 ? () => setHistoryOpen(true) : undefined}
         keepParts={
           lockState.locks && sel.image?.ai && targetVersion?.made_with_ai
@@ -1094,6 +1142,9 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
               beforeFileId={parentVersion?.file_id ?? p.source_file_id}
               compare={compare}
               corner={compareButton}
+              photo={
+                photoTools ? { beforeIsOriginal: !parentVersion, onSwipe: swipeIdea } : undefined
+              }
               overlay={editPieces.overlay ?? overlay}
               empty={
                 <WsText variant="small" tone="secondary">
@@ -1129,6 +1180,7 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
               currentId={p.current_version_id}
               selectedId={chatVersionId}
               nameOf={nameOf}
+              photoTools={photoTools}
               use={{ disabled: readOnly, run: ws.restore }}
               onView={(v) => {
                 setCompare(false);
@@ -1293,6 +1345,7 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
                   {readingRefused ? readingPanel : null}
                   <SettingsPanel
                     draft={ws.draft}
+                    roomState={photoTools}
                     onChange={(next) => {
                       setTitleSaved(false);
                       if (refusal?.kind === 'message') setRefusal(null);
@@ -1379,7 +1432,22 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
               placeholder={refineFirst ? t('ws.chat.refine_placeholder') : undefined}
             />
           ) : (
-            <GenerateBar state={gen} onPress={press} wordsOnly={newest?.references_as_words} />
+            <GenerateBar
+              state={gen}
+              onPress={press}
+              wordsOnly={newest?.references_as_words}
+              changePhoto={
+                photoTools
+                  ? {
+                      disabled: readOnly,
+                      // There is no route that swaps a design's photo: a new photo starts a new
+                      // design, and this one stays in Your designs.
+                      onPress: () =>
+                        router.push({ pathname: '/ai/workspace', params: { new: '1' } }),
+                    }
+                  : undefined
+              }
+            />
           )
         }
         footerAvoidsKeyboard={chatFooter && !editPieces.open}

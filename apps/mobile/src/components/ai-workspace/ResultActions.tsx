@@ -8,6 +8,10 @@
  * what is kept and what is proposed). T2-7a adds "Plan this room in 3D" next to "Make the
  * moodboard": it opens the approximate room sheet with this design's furniture.
  * The buttons only call what the screen passes in, so the server calls stay the existing ones.
+ * AHS-P08.5 (`photo`, only while `ahs_photo_tools` is on, for a Tatva AI picture): the web's row,
+ * Save and "Continue from this" (opens "Change one part" with this picture as the base, so the
+ * same entry is not offered twice in More), with "Refine with Tatva AI" and "More like this"
+ * moved into More. Nothing is removed, only grouped.
  */
 
 import { useState } from 'react';
@@ -34,7 +38,10 @@ export function ResultActionRow({
   onDetails,
   moodboard,
   plan3d,
+  photo,
 }: {
+  /** AHS-P08.5: the photo tools row; `onContinue` null when there is no picture to edit. */
+  photo?: { onContinue: (() => void) | null; notSetUp: boolean };
   actions: ResultActions;
   /** Offline or the 24 h copy: nothing that writes. */
   readOnly: boolean;
@@ -68,16 +75,29 @@ export function ResultActionRow({
   const [open, setOpen] = useState(false);
   const closed = readOnly || review !== undefined;
   const both = actions.share && actions.download;
+  // AHS-P08.5: with the photo tools row, Refine and More like this sit in More, and "Change one
+  // part" is the main row's "Continue from this".
+  const onContinue = photo?.onContinue ?? null;
+  const refineInMenu = !!photo && actions.refine;
+  const moreLikeInMenu = !!photo && actions.moreLike;
+  const editInMenu = onContinue ? undefined : edit;
   const menuCount =
+    (refineInMenu ? 1 : 0) +
+    (moreLikeInMenu ? 1 : 0) +
     (keepParts ? 1 : 0) +
     (actions.share ? 1 : 0) +
     (actions.download ? 1 : 0) +
-    (edit ? 1 : 0) +
+    (editInMenu ? 1 : 0) +
     (onAll ? 1 : 0) +
     (onDetails ? 1 : 0) +
     (moodboard ? 1 : 0) +
     (plan3d ? 1 : 0);
-  const anything = actions.save !== null || actions.refine || actions.moreLike || menuCount > 0;
+  const anything =
+    actions.save !== null ||
+    actions.refine ||
+    actions.moreLike ||
+    onContinue !== null ||
+    menuCount > 0;
   if (!anything) return null;
 
   // Once saved, the save place offers sharing: one of the two at once, or both in the More row.
@@ -126,7 +146,18 @@ export function ResultActionRow({
             </WsText>
           )
         ) : null}
-        {actions.refine ? (
+        {onContinue ? (
+          <WsButton
+            testID="ws-continue"
+            label={t('ws.result.continue')}
+            variant="secondary"
+            small
+            disabled={readOnly || photo?.notSetUp === true}
+            hint={photo?.notSetUp ? t('ws.edit.not_set_up') : undefined}
+            onPress={onContinue}
+          />
+        ) : null}
+        {actions.refine && !refineInMenu ? (
           <WsButton
             testID="ws-refine"
             label={t('ws.result.refine')}
@@ -135,7 +166,7 @@ export function ResultActionRow({
             onPress={onRefine}
           />
         ) : null}
-        {actions.moreLike ? (
+        {actions.moreLike && !moreLikeInMenu ? (
           <WsButton
             testID="ws-more-like"
             label={t('ws.result.more_like')}
@@ -158,7 +189,7 @@ export function ResultActionRow({
           />
         ) : null}
       </View>
-      {actions.moreLike && moreLike.line ? (
+      {actions.moreLike && !moreLikeInMenu && moreLike.line ? (
         <WsText variant="caption" tone="secondary" testID="ws-more-like-line">
           {moreLike.line}
         </WsText>
@@ -170,6 +201,26 @@ export function ResultActionRow({
       ) : null}
       {open && menuCount > 0 ? (
         <View style={s.row} accessibilityLabel={t('ws.result.menu_label')} testID="ws-more-menu">
+          {refineInMenu ? (
+            <WsButton
+              testID="ws-refine"
+              label={t('ws.result.refine')}
+              variant="secondary"
+              small
+              onPress={onRefine}
+            />
+          ) : null}
+          {moreLikeInMenu ? (
+            <WsButton
+              testID="ws-more-like"
+              label={t('ws.result.more_like')}
+              variant="secondary"
+              small
+              disabled={moreLike.disabled}
+              hint={moreLike.line ?? t('ws.result.more_like_hint')}
+              onPress={onMoreLike}
+            />
+          ) : null}
           {onDetails ? (
             <WsButton
               testID="ws-design-details"
@@ -230,15 +281,15 @@ export function ResultActionRow({
               onPress={onDownload}
             />
           ) : null}
-          {edit ? (
+          {editInMenu ? (
             <WsButton
               testID="ws-edit-region"
               label={t('ws.canvas.edit_region')}
               variant="secondary"
               small
-              disabled={edit.notSetUp}
-              hint={edit.notSetUp ? t('ws.edit.not_set_up') : undefined}
-              onPress={edit.onEdit}
+              disabled={editInMenu.notSetUp}
+              hint={editInMenu.notSetUp ? t('ws.edit.not_set_up') : undefined}
+              onPress={editInMenu.onEdit}
             />
           ) : null}
           {onAll ? (
@@ -252,12 +303,17 @@ export function ResultActionRow({
           ) : null}
         </View>
       ) : null}
+      {open && moreLikeInMenu && moreLike.line ? (
+        <WsText variant="caption" tone="secondary" testID="ws-more-like-line">
+          {moreLike.line}
+        </WsText>
+      ) : null}
       {open && plan3d?.disabled && plan3d.hint ? (
         <WsText variant="caption" tone="secondary" testID="ws-plan-3d-hint">
           {plan3d.hint}
         </WsText>
       ) : null}
-      {open && edit?.notSetUp ? (
+      {open && editInMenu?.notSetUp ? (
         <WsText variant="caption" tone="secondary" testID="ws-edit-not-set-up">
           {t('ws.edit.not_set_up')}
         </WsText>

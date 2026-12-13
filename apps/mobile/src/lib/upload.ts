@@ -89,7 +89,13 @@ const hex = (buf: ArrayBuffer) =>
  * Crops when a crop was chosen, resizes, re-encodes as JPEG (dropping the camera's metadata) and
  * hashes the bytes. `fullSize` keeps every pixel (verification documents are sent as taken, D-P7-33); HEIC still becomes JPEG.
  */
-export async function prepareImage(picked: PickedImage, fullSize = false): Promise<PreparedImage> {
+export async function prepareImage(
+  picked: PickedImage,
+  fullSize = false,
+  /** AHS-P08.5: a smaller long edge for one caller (the photo tools); never larger than 3,000. */
+  maxEdge = MAX_EDGE,
+): Promise<PreparedImage> {
+  const edge = Math.min(MAX_EDGE, maxEdge);
   const context = ImageManipulator.manipulate(picked.uri);
   let { width, height } = picked;
   if (picked.crop) {
@@ -98,8 +104,8 @@ export async function prepareImage(picked: PickedImage, fullSize = false): Promi
     ({ width, height } = rect);
   }
   const longEdge = Math.max(width, height);
-  if (!fullSize && longEdge > MAX_EDGE) {
-    context.resize(width >= height ? { width: MAX_EDGE } : { height: MAX_EDGE });
+  if (!fullSize && longEdge > edge) {
+    context.resize(width >= height ? { width: edge } : { height: edge });
   }
   const rendered = await context.renderAsync();
   const saved = await rendered.saveAsync({ compress: COMPRESS, format: SaveFormat.JPEG });
@@ -159,6 +165,8 @@ export interface UploadFileOptions {
   prepared?: PreparedImage;
   /** No resize: verification documents keep their full size (D-P7-33). */
   fullSize?: boolean;
+  /** AHS-P08.5: the long edge to resize to (the photo tools send 2,048 px); default 3,000. */
+  maxEdge?: number;
   onPhase?: (phase: 'preparing' | 'uploading' | 'checking') => void;
   /** 0 to 1 during the transfer to storage. */
   onProgress?: (progress: number) => void;
@@ -190,7 +198,7 @@ export async function uploadFile(
   let prepared = options.prepared;
   if (!prepared) {
     options.onPhase?.('preparing');
-    prepared = await prepareImage(picked, options.fullSize);
+    prepared = await prepareImage(picked, options.fullSize, options.maxEdge);
   }
   if (prepared.size > MAX_UPLOAD_BYTES) {
     throw new UploadFailed('This photo is over 15 MB. Choose a smaller one.', 'too_large');
