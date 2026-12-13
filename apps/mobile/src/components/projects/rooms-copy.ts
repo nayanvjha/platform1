@@ -44,6 +44,8 @@ export const ROOMS = localised({
     readOnly: 'Read only',
     unitMm: 'mm',
     unitFt: 'ft',
+    /** P2.10: the entry to site capture (photos and measured sizes, room by room). */
+    capture: 'Photos and sizes on site',
     added: (name: string) => `${name} added to the plan.`,
     conflict: 'Someone saved this plan a moment ago. The rooms are loaded again; try once more.',
     locked: 'That change would break a part of the plan someone has kept. Pick another room.',
