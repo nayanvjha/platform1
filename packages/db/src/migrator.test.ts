@@ -316,7 +316,8 @@ describe('seeds', () => {
     // P2.13 adds `features.plan_app_furniture` (seed 145).
     // AHS-P07.1 adds `features.plan_picture_from_view` (seed 155; its prompt row is not a setting).
     // AHS-P07.2 seed 158 adds only the inactive plan_render row picture.p2 (no setting).
-    expect(settingsCount?.n).toBe(187);
+    // AHS-P08.2 adds `features.phone_plan_edit` (seed 165, D-AHS-17).
+    expect(settingsCount?.n).toBe(188);
     expect(noticeCount?.n).toBe(3);
     const [categories] = await temp.sql<{ active: number; total: number }[]>`
       SELECT count(*) FILTER (WHERE status = 'active')::int AS active, count(*)::int AS total FROM categories`;
@@ -361,6 +362,14 @@ describe('seeds', () => {
     const live = await temp.sql<{ version: string }[]>`
       SELECT version FROM ai_prompts WHERE capability = 'room_redesign' AND active`;
     expect(live.map((r) => r.version)).not.toContain('c13');
+  });
+
+  it('AHS-P08.2 seed 165: features.phone_plan_edit stored off', async () => {
+    await seed(temp.sql);
+    const [flag] = await temp.sql<{ value: unknown }[]>`
+      SELECT value FROM settings WHERE key = 'features.phone_plan_edit'`;
+    const value = typeof flag?.value === 'string' ? JSON.parse(flag.value) : flag?.value;
+    expect(value).toEqual({ enabled: false });
   });
 
   it('AHS-P07.2 seed 158: plan_render picture.p2 inactive, naming the compiler; p1 kept', async () => {

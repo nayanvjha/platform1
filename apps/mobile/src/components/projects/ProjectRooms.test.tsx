@@ -51,9 +51,15 @@ jest.mock('expo-router', () => {
     useFocusEffect: (cb: () => void | (() => void)) => React.useEffect(cb, [cb]),
   };
 });
+// AHS-P08.2 (D-AHS-17): the edit and drawings entries need `phone_plan_edit` on.
+let mockPhoneEdit = true;
 jest.mock('@/lib/features', () => {
   const actual = jest.requireActual<Record<string, unknown>>('@/lib/features');
-  return { ...actual, useFeatures: () => ({}) };
+  return {
+    ...actual,
+    useFeatures: () => (mockPhoneEdit ? { phone_plan_edit: { state: 'on' } } : {}),
+    useFeaturesLoaded: () => true,
+  };
 });
 const mockShare = jest.fn<Promise<boolean>, [string, string]>(() => Promise.resolve(true));
 jest.mock('@/lib/share', () => ({
@@ -398,6 +404,18 @@ describe('Rooms in the project hub (P2.9)', () => {
     await openRooms();
     expect(screen.queryByTestId('rooms-edit-plan')).toBeNull();
     expect(screen.getByTestId('rooms-drawings')).toBeTruthy();
+  });
+
+  it('AHS-P08.2: with phone_plan_edit off, the owner sees neither Edit plan nor Drawings', async () => {
+    mockPhoneEdit = false;
+    try {
+      serve();
+      await openRooms();
+      expect(screen.queryByTestId('rooms-edit-plan')).toBeNull();
+      expect(screen.queryByTestId('rooms-drawings')).toBeNull();
+    } finally {
+      mockPhoneEdit = true;
+    }
   });
 });
 
