@@ -74,12 +74,19 @@ export function headMeta(p: Project): string | null {
  * "A snag to check" when the other side marked one fixed), and the overflow with Cancel project. Strangers and
  * a switched-off feature both see "This project is not available" (D-PR-17). Offline, what is loaded stays readable.
  */
-export function ProjectHomeScreen({ id }: { id: string }) {
+export function ProjectHomeScreen({
+  id,
+  initialTab = 'estimate',
+}: {
+  id: string;
+  /** The job tab strip's Files tab opens the overview on Files (R-01). */
+  initialTab?: 'estimate' | 'files';
+}) {
   const offline = useIsOffline();
   const toast = useToast();
   const [load, setLoad] = useState<Load>({ kind: 'loading' });
   const [attempt, setAttempt] = useState(0);
-  const [tab, setTab] = useState<'estimate' | 'files'>('estimate');
+  const [tab, setTab] = useState<'estimate' | 'files'>(initialTab);
   const [menu, setMenu] = useState(false);
   const [sheet, setSheet] = useState<null | 'cancel' | 'design'>(null);
   const [designs, setDesigns] = useState<DesignProjectSummary[] | null>(null);

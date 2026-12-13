@@ -158,6 +158,12 @@ export const ESTIMATE = {
   acceptedToast: 'Estimate accepted',
   /** The certificate-style stamp block shown once the estimate is accepted (sheet "stamp"). */
   stampApproved: 'Approved',
+  /** 075: the scope the approval covers, said on the stamp and in the record. */
+  scopeCommercial: 'Commercial',
+  recordTitle: 'Record',
+  recordSubject: (version: number, scope: string) => `Estimate version ${version}, ${scope}`,
+  recordBy: (who: string, day: string) => `Accepted by ${who}, ${day}`,
+  recordAccepted: 'Accepted',
   stampByYou: 'Approved by you',
   stampByHomeowner: (name: string) => `Approved by ${name}, homeowner`,
   staleTitle: 'A newer estimate arrived',

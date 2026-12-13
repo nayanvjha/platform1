@@ -133,6 +133,12 @@ describe('PR-04a milestone (homeowner)', () => {
     expect(screen.queryByTestId('milestone-update')).toBeNull();
   });
 
+  it('opens the confirm sheet at once when the Milestones card asked for it (095)', async () => {
+    wrap(<MilestoneDetailScreen id={PID} mid={M1} act="confirm" />, 360);
+    await flush();
+    expect(screen.getByTestId('confirm-sheet')).toBeTruthy();
+  });
+
   it('confirms in one sheet with the wording verbatim and its version', async () => {
     answer = (path) =>
       path === `${base}/confirm`

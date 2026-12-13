@@ -25,6 +25,7 @@ import { counterpartOf } from './ProjectHomeScreen';
 import {
   AcceptSheet,
   dayOf,
+  ApprovalRecord,
   EstimateStamp,
   ProjectHead,
   projectPill,
@@ -307,10 +308,21 @@ export function EstimateScreen({ id, version }: { id: string; version: number })
         />
         {top ? <View style={styles.block}>{top}</View> : null}
         {e.status === 'accepted' && e.decided_at ? (
-          <EstimateStamp
-            by={homeowner ? ESTIMATE.stampByYou : ESTIMATE.stampByHomeowner(name)}
-            day={dayOf(e.decided_at)}
-          />
+          <>
+            <EstimateStamp
+              by={homeowner ? ESTIMATE.stampByYou : ESTIMATE.stampByHomeowner(name)}
+              day={dayOf(e.decided_at)}
+              scope={ESTIMATE.scopeCommercial}
+            />
+            <ApprovalRecord
+              subject={ESTIMATE.recordSubject(e.version, ESTIMATE.scopeCommercial)}
+              by={ESTIMATE.recordBy(
+                homeowner ? ESTIMATE.stampByYou.replace(/^Approved by /, '') : `${name}, homeowner`,
+                dayOf(e.decided_at),
+              )}
+              state={ESTIMATE.recordAccepted}
+            />
+          </>
         ) : null}
         {planStale?.stale ? (
           <View style={styles.block} testID="plan-stale">

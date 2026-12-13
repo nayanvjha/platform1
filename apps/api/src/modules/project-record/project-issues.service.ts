@@ -337,13 +337,55 @@ export class ProjectIssuesService {
        LIMIT ${PAGE + 1}`)) as unknown as (IssueRow & { sort_at: string | Date })[];
     const page = rows.slice(0, PAGE);
     const last = rows.length > PAGE ? page[page.length - 1] : undefined;
+    const thumbs = await this.reportThumbs(
+      page.filter((r) => Number(r.report_photos) > 0).map((r) => r.id),
+      actor.userId,
+    );
     return {
-      data: page.map((r) => toIssue(r, row)),
+      data: page.map((r) => {
+        const issue = toIssue(r, row);
+        const paths = thumbs.get(r.id);
+        return paths && paths.length > 0 ? { ...issue, report_thumb_paths: paths } : issue;
+      }),
       next_cursor: last
         ? encodeCursor(new Date(last.sort_at).toISOString().replace('Z', '') + 'Z', last.id)
         : null,
       rooms: await this.rooms(this.db.db, row.id),
     };
+  }
+
+  /**
+   * The first two report photos of each listed issue as signed thumbnail paths (097 rows). A photo
+   * still scanning or gone is left out, so a row may show fewer pictures than its count.
+   */
+  private async reportThumbs(ids: string[], me: string): Promise<Map<string, string[]>> {
+    const out = new Map<string, string[]>();
+    if (ids.length === 0) return out;
+    const rows = (await this.db.db.execute(sql`
+      SELECT issue_id, file_id FROM (
+        SELECT x.issue_id, x.file_id,
+               row_number() OVER (PARTITION BY x.issue_id ORDER BY x.created_at, x.id) AS n
+          FROM project_evidence x
+         WHERE x.role = 'report'
+           AND x.issue_id IN (${sql.join(
+             ids.map((i) => sql`${i}::uuid`),
+             sql`, `,
+           )})
+      ) t WHERE t.n <= 2
+      ORDER BY issue_id, n`)) as unknown as { issue_id: string; file_id: string }[];
+    for (const r of rows) {
+      let path: string | null = null;
+      try {
+        path = (await this.files.readerLink(me, r.file_id, 'thumb')).path;
+      } catch {
+        path = null;
+      }
+      if (path === null) continue;
+      const list = out.get(r.issue_id) ?? [];
+      list.push(path);
+      out.set(r.issue_id, list);
+    }
+    return out;
   }
 
   async get(actor: UserActor, id: string, iid: string): Promise<IssueDetail> {

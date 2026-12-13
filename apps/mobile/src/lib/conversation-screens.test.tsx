@@ -604,11 +604,17 @@ describe('M-02 homeowner', () => {
     await open();
     act(() => netinfo().__emit({ isConnected: false, isInternetReachable: false }));
     type('Message Ananya', 'Saved for later.');
-    expect(
-      screen.getByText("You're offline. Your message will stay here until you're back online."),
-    ).toBeTruthy();
+    expect(screen.getByText("You're offline. Try again when connected.")).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Send' })).toBeDisabled();
     expect([...mockFiles.values()]).toContain('Saved for later.');
+  });
+
+  it('offline: the thread says what can still be done, in place of the global strip (080)', async () => {
+    await open();
+    act(() => netinfo().__emit({ isConnected: false, isInternetReachable: false }));
+    expect(screen.getByTestId('thread-offline')).toHaveTextContent(
+      /^You're offline\.You can read this conversation\. Sending needs a connection\.$/,
+    );
   });
 
   it('the draft comes back when the thread opens again', async () => {

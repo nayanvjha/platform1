@@ -92,7 +92,7 @@ export const COMPOSER = {
   empty: 'Write a message.',
   limit: 'Messages can be up to 4,000 characters.',
   counter: (n: number) => `${n.toLocaleString('en-IN')} / 4,000`,
-  offline: "You're offline. Your message will stay here until you're back online.",
+  offline: "You're offline. Try again when connected.",
   offlinePro: "You're offline. Your message is kept here.",
   rateLimited: (wait: string) =>
     `You've sent a lot of messages in the last hour. You can send more in ${wait}.`,
@@ -438,6 +438,8 @@ export const H11 = localised({
 
 /** M-02 Conversation, both faces (tatva-messaging-homeowner m-02, tatva-messaging-professional). */
 export const THREAD = {
+  offlineTitle: "You're offline.",
+  offlineBody: 'You can read this conversation. Sending needs a connection.',
   loadEarlier: 'Load earlier messages',
   /** The disabled composer while the thread loads, before the name is known. PROPOSED */
   loadingComposer: 'Message',
