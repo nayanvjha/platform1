@@ -1,8 +1,10 @@
 import { createHash } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
 import {
+  APPROVAL_INBOX_NAME_MAX,
   type Approval,
   type ApprovalCreate,
+  type ApprovalInboxHistoryItem,
   type ApprovalList,
   type DesignApprovalScope,
 } from '@tatva/contracts';
@@ -34,7 +36,7 @@ import { reviewerRecord } from '../plan-reviews/eligibility';
 import { FeatureFlagsService } from '../settings/feature-flags.service';
 import { SettingsService } from '../settings/settings.service';
 import { SETTING } from '../settings/keys';
-import { projectAccess } from './project-access';
+import { projectAccess, viewableProjects } from './project-access';
 import { NTF } from '../notifications/catalogue';
 import { NotificationService } from '../notifications/notification.service';
 import { lineFacts, lineHash } from '../plans/spec-line-hash';
@@ -346,6 +348,90 @@ export class ApprovalsService {
        ORDER BY decided_at DESC, id DESC
        LIMIT 200`)) as unknown as ApprovalRow[];
     return { data: rows.map((r) => this.toApproval(r)) };
+  }
+
+  /**
+   * Design parity P2.17 (`GET /me/approvals`): the newest decisions across everything `userId` can
+   * see, superseded bookkeeping rows left out. Two sources, each with the access rule its own screen
+   * uses: rows of a home project the person can view (the rule of `list`), and, when `jobs` is set,
+   * estimate, milestone and handover rows of a job where the person holds the `side` seat (a job with
+   * no home project has rows with no project, which only this path finds). While `jobs` is false job
+   * rows are left out on both paths (`features.project_record` off hides jobs everywhere). Null while
+   * `features.project_spine` is off.
+   */
+  async inbox(
+    userId: string,
+    side: ApproverRole,
+    opts: { jobs: boolean; limit: number },
+  ): Promise<ApprovalInboxHistoryItem[] | null> {
+    if (!(await this.features.isOn('project_spine'))) return null;
+    const seat =
+      side === 'homeowner'
+        ? sql`j.homeowner_user_id = ${userId}`
+        : sql`EXISTS (SELECT 1 FROM professionals jp WHERE jp.id = j.professional_id AND jp.user_id = ${userId})`;
+    const myJobs = sql`SELECT j.id FROM projects j WHERE ${seat}`;
+    const jobRows = opts.jobs
+      ? sql`
+        UNION
+        SELECT a.id FROM approvals a
+         WHERE a.subject_kind IN ('estimate', 'handover') AND a.subject_id IN (${myJobs})
+        UNION
+        SELECT a.id FROM approvals a
+         WHERE a.subject_kind = 'milestone'
+           AND a.subject_id IN (SELECT m.id FROM project_milestones m WHERE m.project_id IN (${myJobs}))`
+      : sql``;
+    const noJobs = opts.jobs
+      ? sql``
+      : sql`AND a.subject_kind NOT IN ('estimate', 'milestone', 'handover')`;
+    const rows = (await this.handle.db.execute(sql`
+      WITH seen AS (
+        SELECT a.id FROM approvals a WHERE a.home_project_id IN (${viewableProjects(userId)})
+        ${jobRows}
+      )
+      SELECT a.id, a.subject_kind, a.subject_id, a.subject_version, a.scope, a.decision,
+             a.approver_name_snapshot, a.approver_role, a.decided_at,
+             CASE a.subject_kind
+               WHEN 'milestone' THEN pm.title
+               WHEN 'plan_version' THEN pl.title
+               WHEN 'design_version' THEN dp.title
+             END AS title,
+             coalesce(j.title, hp.name) AS place,
+             CASE WHEN j.id IS NOT NULL AND ${seat} THEN j.id END AS job_id,
+             CASE WHEN a.subject_kind = 'milestone' AND j.id IS NOT NULL AND ${seat} THEN pm.id END
+               AS milestone_id
+        FROM approvals a
+        JOIN seen s ON s.id = a.id
+        LEFT JOIN project_milestones pm ON a.subject_kind = 'milestone' AND pm.id = a.subject_id
+        LEFT JOIN projects j ON ${opts.jobs ? sql`TRUE` : sql`FALSE`} AND j.id = CASE
+               WHEN a.subject_kind = 'milestone' THEN pm.project_id
+               WHEN a.subject_kind IN ('estimate', 'handover') THEN a.subject_id END
+        LEFT JOIN home_plans pl ON a.subject_kind = 'plan_version' AND pl.id = a.subject_id
+        LEFT JOIN design_projects dp ON a.subject_kind = 'design_version' AND dp.id = a.subject_id
+        LEFT JOIN home_projects hp ON hp.id = a.home_project_id
+       WHERE a.decision <> 'superseded' ${noJobs}
+       ORDER BY a.decided_at DESC, a.id DESC
+       LIMIT ${opts.limit}`)) as unknown as (ApprovalRow & {
+      title: string | null;
+      place: string | null;
+      job_id: string | null;
+      milestone_id: string | null;
+    })[];
+    const cut = (v: string | null) => (v === null ? null : v.slice(0, APPROVAL_INBOX_NAME_MAX));
+    return rows.map((r) => ({
+      id: r.id,
+      subject_kind: r.subject_kind,
+      subject_id: r.subject_id,
+      subject_version: Number(r.subject_version),
+      scope: r.scope,
+      decision: r.decision as ApprovalInboxHistoryItem['decision'],
+      approver_name: r.approver_name_snapshot,
+      approver_role: r.approver_role,
+      decided_at: iso(r.decided_at),
+      title: cut(r.title),
+      place: cut(r.place),
+      job_id: r.job_id,
+      milestone_id: r.milestone_id,
+    }));
   }
 
   /**
