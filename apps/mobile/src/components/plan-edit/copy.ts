@@ -140,3 +140,26 @@ export const PLAN_EDIT = localised({
     fromRooms: (n: number) => (n === 1 ? 'From 1 room' : `From ${n} rooms`),
   },
 });
+
+/**
+ * Design parity P4.2 (065): the words of the orbit 3D view, in the viewer and in the editor. The
+ * editor's step buttons, finishes and Save keep their own words (`PLAN_EDIT`): the 3D view only
+ * picks the room they act on.
+ */
+export const PLAN_3D = localised({
+  en: {
+    view2d: '2D',
+    view3d: '3D',
+    viewChoice: 'View',
+    howTo:
+      'Drag to turn and tilt. Pinch to zoom, drag with two fingers to move. Tap a floor to select that room.',
+    howToEdit:
+      'Drag to turn and tilt. Pinch to zoom, drag with two fingers to move. Tap a floor to select that room, then use the step buttons below.',
+    a11y: (name: string, room: string | null) =>
+      `3D view of ${name}${room ? `, ${room} selected` : ''}. The room list has every room in words.`,
+    simpler: 'Simpler view',
+    fuller: 'Full view',
+    simplerOn: 'Simpler view: walls as outlines, so it stays smooth on this phone.',
+    resetView: 'Reset view',
+  },
+});
