@@ -313,7 +313,8 @@ describe('seeds', () => {
     // P2.5 adds `features.enquiry_project_share` (seed 141).
     // P2.6 adds `features.portfolio_consent` (seed 143).
     // AHS-P06.1 adds `features.ahs_photo_tools` (seed 156).
-    expect(settingsCount?.n).toBe(185);
+    // AHS-P07.1 adds `features.plan_picture_from_view` (seed 155; its prompt row is not a setting).
+    expect(settingsCount?.n).toBe(186);
     expect(noticeCount?.n).toBe(3);
     const [categories] = await temp.sql<{ active: number; total: number }[]>`
       SELECT count(*) FILTER (WHERE status = 'active')::int AS active, count(*)::int AS total FROM categories`;
