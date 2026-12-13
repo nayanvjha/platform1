@@ -6,7 +6,7 @@ import {
   type PreservationSetting,
   type PreservationVerdict,
 } from '@tatva/contracts';
-import { edgeMapWithThreshold, erode, round } from './edge';
+import { dilate, edgeMapWithThreshold, erode, round } from './edge';
 import { ssim } from './ssim';
 import { rgbToGrey, sameSize, type GreyRaster, type RegionMask, type RgbRaster } from './raster';
 
@@ -16,8 +16,9 @@ import { rgbToGrey, sameSize, type GreyRaster, type RegionMask, type RgbRaster }
  * `PRESERVATION_WORK_WIDTH` wide first. No thresholds are applied here except by
  * `preservationVerdict`, and nothing here refuses a result.
  *
- * - I-01 `edge_f1_v1`: F1 of the `edge_v1` edge maps (base as truth, output as prediction) outside
- *   the mark, less a `PRESERVATION_BAND_PX` band; the whole frame when there is no mark.
+ * - I-01 `edge_f1_v1`: F1 of the `edge_v1` (Sobel) edge maps (base as truth, output as prediction),
+ *   edges matched within `PRESERVATION_BAND_PX`, outside the mark less the same band; the whole
+ *   frame when there is no mark. Sobel, not Canny: Tatva's existing edge map, no new library.
  * - I-02 `ssim_v1`: SSIM outside the mark less the band. Measured on the provider's own picture
  *   before compositing (after it, the outside equals the base by design, so it is 1).
  * - I-03 `mad_v1`: mean absolute RGB change inside the mark (the mark really changed).
@@ -30,8 +31,8 @@ export { PRESERVATION_BAND_PX, PRESERVATION_METHODS, PRESERVATION_WORK_WIDTH };
 
 /**
  * `edge_f1_v1`: F1 of two `edge_v1` maps where `region` is 1 (everywhere without one), both cut at
- * `a`'s threshold (`a` is the reference). Precision is the share of `b`'s edges that are `a`'s,
- * recall the share of `a`'s edges kept in `b`. 1 when
+ * `a`'s threshold (`a` is the reference), matched within `PRESERVATION_BAND_PX`. Precision is the
+ * share of `b`'s edges near an edge of `a`, recall the share of `a`'s edges near an edge of `b`. 1 when
  * neither has an edge there; null when the region is empty.
  */
 export function edgeF1(a: GreyRaster, b: GreyRaster, region?: RegionMask | null): number | null {
@@ -39,25 +40,40 @@ export function edgeF1(a: GreyRaster, b: GreyRaster, region?: RegionMask | null)
   if (region) sameSize(a, region);
   // One threshold (the reference's) for both maps, so only real edge changes count.
   const ref = edgeMapWithThreshold(a);
-  return f1Of(ref.map, edgeMapWithThreshold(b, ref.threshold).map, region);
+  return f1Of(ref.map, edgeMapWithThreshold(b, ref.threshold).map, a.width, a.height, region);
 }
 
-function f1Of(ea: Uint8Array, eb: Uint8Array, region?: RegionMask | null): number | null {
+/**
+ * F1 with a matching tolerance (doc 20: "within a 3 px band"): an edge pixel of one map counts as
+ * matched when the other map has an edge within `PRESERVATION_BAND_PX`, so a resize or a sub-pixel
+ * shift is not a lost edge. Counted where `region` is 1.
+ */
+function f1Of(ea: Uint8Array, eb: Uint8Array, w: number, h: number, region?: RegionMask | null) {
+  const nearA = dilate(ea, w, h, PRESERVATION_BAND_PX);
+  const nearB = dilate(eb, w, h, PRESERVATION_BAND_PX);
   let pixels = 0;
-  let both = 0;
   let inA = 0;
   let inB = 0;
+  let aMatched = 0;
+  let bMatched = 0;
   for (let p = 0; p < ea.length; p++) {
     if (region && !region.data[p]) continue;
     pixels++;
-    if (ea[p]) inA++;
-    if (eb[p]) inB++;
-    if (ea[p] && eb[p]) both++;
+    if (ea[p]) {
+      inA++;
+      if (nearB[p]) aMatched++;
+    }
+    if (eb[p]) {
+      inB++;
+      if (nearA[p]) bMatched++;
+    }
   }
   if (pixels === 0) return null;
   if (inA === 0 && inB === 0) return 1;
-  // F1 = 2PR / (P + R) = 2 * both / (inA + inB).
-  return round((2 * both) / (inA + inB));
+  if (inA === 0 || inB === 0) return 0;
+  const recall = aMatched / inA;
+  const precision = bMatched / inB;
+  return precision + recall === 0 ? 0 : round((2 * precision * recall) / (precision + recall));
 }
 
 /** Mean absolute RGB difference (0 to 255) where `region` is 1; null when it is empty. */
@@ -121,7 +137,8 @@ export function preservationValues(q: PreservationInputs): PreservationValues {
   const inside = any(core) ? core : region;
   const gFinal = q.final ? rgbToGrey(q.final) : null;
   const ref = edgeMapWithThreshold(gBase);
-  const f1 = (g: GreyRaster) => f1Of(ref.map, edgeMapWithThreshold(g, ref.threshold).map, outside);
+  const f1 = (g: GreyRaster) =>
+    f1Of(ref.map, edgeMapWithThreshold(g, ref.threshold).map, g.width, g.height, outside);
   return {
     i01_f1: f1(gProv),
     i01_f1_final: gFinal ? f1(gFinal) : null,

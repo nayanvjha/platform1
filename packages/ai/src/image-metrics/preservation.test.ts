@@ -151,5 +151,6 @@ describe('preservation timing at 512 px (local estimate, not a staging figure)',
       `preservation 512x384: median ${times[2]!.toFixed(1)} ms, slowest ${times[4]!.toFixed(1)} ms`,
     );
     expect(times[2]).toBeGreaterThan(0);
-  });
+    // A measurement, not a gate: a loaded machine must not fail the suite.
+  }, 60_000);
 });
