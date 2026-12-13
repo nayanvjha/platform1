@@ -65,6 +65,8 @@ import { installPlan3dHook, usePlan3dTestHook } from './plan3d-test-hook';
 import type { PlanMode } from './prefs';
 import styles from './studio.module.css';
 import { fromPlanCamera, toPlanCamera, View3DTools } from './3d/View3DTools';
+import { viewFov } from './picture/picture-capture';
+import { PictureFromView, type View3DPicture } from './picture/PictureFromView';
 import { spread } from './touch';
 import { setWalkFloor, useWalkFloor, VIEW3D_COPY } from './View3DPresets';
 import { PieceGizmo } from './editor3d/gizmo';
@@ -148,6 +150,8 @@ export interface View3DExtras {
   saved?: readonly PlanCamera[];
   onSaveCamera?: (c: PlanCamera) => void;
   onDeleteCamera?: (name: string) => void;
+  /** AHS-P07.1: "Picture from this view" (only with `plan_picture_from_view` on and a saved plan). */
+  picture?: View3DPicture | null;
 }
 const NO_EXTRAS: View3DExtras = { ceilings: false, cameras: false };
 
@@ -2423,6 +2427,23 @@ export function View3D({
       onDelete={(n) => extras.onDeleteCamera?.(n)}
     />
   );
+  // AHS-P07.1: the view at the current camera, for a Tatva AI visual idea (the canvas keeps its
+  // drawing buffer, so it can be read between frames).
+  const picture = extras.picture ? (
+    <PictureFromView
+      picture={extras.picture}
+      capture={() => {
+        const c = ctrl.current?.snapshot();
+        const canvas = mount.current?.querySelector('canvas');
+        if (!c || !canvas) return null;
+        return {
+          canvas,
+          camera: toPlanCamera('Picture', shownLevel ?? null, c),
+          fov_deg: viewFov(c.kind),
+        };
+      }}
+    />
+  ) : null;
   /**
    * AHS-P05.3 (closes the P05.2 overlap): in the 3D editor every viewport control sits in one
    * column at the top left, in the page's flow, so nothing overlaps at any width. One row holds the
@@ -2589,6 +2610,9 @@ export function View3D({
           {tools3d}
         </div>
       ) : null}
+      {/* AHS-P07.1: in the column's flow (never inside the View menu, which closes), so a picture
+          being made keeps its progress and nothing overlaps. */}
+      {picture}
       {editStatus ? (
         <p className={vp.status} role="status" data-testid="view3d-edit-status">
           {selPiece?.locked && edit ? (
@@ -2733,6 +2757,7 @@ export function View3D({
         </ul>
       ) : null}
       {error || editorUi ? null : tools3d}
+      {error || editorUi ? null : picture}
       {/* AHS-P05.5: the clearance tags (icon and words; a press selects the piece and shows its
           finding) and the measured length, placed over the view after each camera move. */}
       {overlay && !error && mode !== 'walk' ? (

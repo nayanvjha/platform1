@@ -52,6 +52,12 @@ const show = async () => {
 };
 
 describe('PR-01 project home (homeowner)', () => {
+  it('P2.17: the Approvals row opens the approvals inbox', async () => {
+    await show();
+    fireEvent.press(screen.getByTestId('approvals-row'));
+    expect(router.push).toHaveBeenCalledWith('/approvals');
+  });
+
   it('P2.4: the Activity row opens the job activity feed', async () => {
     await show();
     fireEvent.press(screen.getByTestId('activity-row'));

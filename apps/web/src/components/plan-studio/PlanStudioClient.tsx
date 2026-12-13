@@ -10,6 +10,7 @@ import {
   FurnitureFlag,
   PartModelFlag,
   PlacementFlag,
+  PictureFromViewFlag,
 } from './furniture-flag';
 import { PlanInterpretersProvider } from './model-path';
 import { Plan3dTestHook } from './plan3d-test-hook';
@@ -44,6 +45,7 @@ export function PlanStudio({
   modelPath = false,
   partModel = false,
   editor3d = false,
+  pictureFromView = false,
   start3d = false,
   spatial,
 }: {
@@ -74,6 +76,8 @@ export function PlanStudio({
   partModel?: boolean;
   /** AHS-P05.1: `features.editor_3d` (web `EDITOR_3D`), the web 3D editor workspace. */
   editor3d?: boolean;
+  /** AHS-P07.1: "Picture from this view" in the 3D view (`plan_picture_from_view`). */
+  pictureFromView?: boolean;
   /** AHS-P05.10: `?view=3d` (the dashboard's "Open in 3D"); only with `editor3d` on. */
   start3d?: boolean;
 }) {
@@ -105,15 +109,17 @@ export function PlanStudio({
                   }}
                 >
                   <PlanInterpretersProvider modelPath={modelPath}>
-                    <PlanStudioApp
-                      generatorV2={generatorV2}
-                      simpleAvailable={simple}
-                      openPlanId={openPlanId}
-                      vastuEngine={vastuEngine}
-                      {...(spatial ? { spatial } : {})}
-                    />
-                    {/* BF-150: the hidden timing readout (`?timing=1` only), for the Simple journey. */}
-                    {simple ? <TimingReadout /> : null}
+                    <PictureFromViewFlag.Provider value={pictureFromView}>
+                      <PlanStudioApp
+                        generatorV2={generatorV2}
+                        simpleAvailable={simple}
+                        openPlanId={openPlanId}
+                        vastuEngine={vastuEngine}
+                        {...(spatial ? { spatial } : {})}
+                      />
+                      {/* BF-150: the hidden timing readout (`?timing=1` only), for the Simple journey. */}
+                      {simple ? <TimingReadout /> : null}
+                    </PictureFromViewFlag.Provider>
                   </PlanInterpretersProvider>
                 </AccountFlag.Provider>
               </PlacementFlag.Provider>
