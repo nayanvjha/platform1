@@ -174,6 +174,12 @@ describe('PR-02 estimate', () => {
     expect(within(stamp).getByText('Approved')).toBeTruthy();
     expect(within(stamp).getByText('Approved by you')).toBeTruthy();
     expect(within(stamp).getByText('7 Nov')).toBeTruthy();
+    // 075: the stamp says the scope, and the Record section repeats it as the register holds it.
+    expect(within(stamp).getByTestId('estimate-stamp-scope')).toHaveTextContent('Commercial');
+    const record = screen.getByTestId('approval-record');
+    expect(within(record).getByText('Estimate version 1, Commercial')).toBeTruthy();
+    expect(within(record).getByText('Accepted by you, 7 Nov')).toBeTruthy();
+    expect(within(record).getByText('Accepted')).toBeTruthy();
   });
 
   it('Accepted, the professional reads it: the stamp names the homeowner who approved', async () => {
