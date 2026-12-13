@@ -49,6 +49,7 @@ import { FitRefusal, fitImageRequest } from './fit-request';
 import { JSON_ONLY, malformedReason, runWorkspaceGeneration } from './workspace-generate';
 import { resolveMemberReferences, runReferenceAnalysis } from './reference-analysis';
 import { runRoomEdit, runRoomSegment } from './workspace-edit';
+import { isPlanPicture, pictureChecks, pictureSource } from './plan-picture';
 import {
   aiSettings,
   DEFAULT_CONCURRENCY,
@@ -870,7 +871,20 @@ export async function runAiJob(deps: RunDeps, runId: string): Promise<RunOutcome
     }
 
     if (op === 'editImage') {
-      const n = Math.min(4, Math.max(1, Number(params.concepts ?? 3) || 3));
+      // AHS-P07.1: a picture from a 3D view is one concept, the render as `base`, the pinned prompt
+      // row's fixed words only, and `checks.source` on its output (plan-picture.ts).
+      const picture = isPlanPicture(cap, params);
+      const source = picture ? pictureSource(params) : null;
+      if (picture && (!source || resolved.length !== 1))
+        return await finish({ status: 'failed', error_code: 'INPUT_UNAVAILABLE' });
+      const [pinned] = picture
+        ? await sql<{ template: string }[]>`
+            SELECT template FROM ai_prompts
+             WHERE capability = 'plan_render' AND version = ${run.prompt_version}`
+        : [];
+      if (picture && !pinned)
+        return await finish({ status: 'failed', error_code: 'INPUT_UNAVAILABLE' });
+      const n = picture ? 1 : Math.min(4, Math.max(1, Number(params.concepts ?? 3) || 3));
       if (resolved.length === 0)
         return await finish({ status: 'failed', error_code: 'INPUT_UNAVAILABLE' });
       let stored = 0;
@@ -884,7 +898,13 @@ export async function runAiJob(deps: RunDeps, runId: string): Promise<RunOutcome
       // Roles (D-ARD-08): the first input is the room photo, catalogue images are products, and any
       // other views of the same room are layout references.
       const roleOf = (fileId: string, index: number): ImageRole =>
-        index === 0 ? 'room' : refIds.includes(fileId) ? 'product' : 'reference_layout';
+        index === 0
+          ? picture
+            ? 'base'
+            : 'room'
+          : refIds.includes(fileId)
+            ? 'product'
+            : 'reference_layout';
       const seed =
         typeof params.seed === 'number' && Number.isInteger(params.seed) ? params.seed : undefined;
       for (let i = 0; i < n; i++) {
@@ -909,10 +929,11 @@ export async function runAiJob(deps: RunDeps, runId: string): Promise<RunOutcome
           capability: cap,
           model_id: modelId,
           prompt_version: run.prompt_version,
-          instruction:
-            `${prompt?.template ?? ''} ${typeof params.instruction === 'string' ? params.instruction : ''}`
-              .trim()
-              .slice(0, 4000),
+          instruction: picture
+            ? pinned!.template.trim().slice(0, 4000)
+            : `${prompt?.template ?? ''} ${typeof params.instruction === 'string' ? params.instruction : ''}`
+                .trim()
+                .slice(0, 4000),
           images: images.map((img, k) => ({ ...img, role: roleOf(img.file_id, k) })),
           concepts: 1,
           ...(seed !== undefined ? { seed } : {}),
@@ -957,6 +978,11 @@ export async function runAiJob(deps: RunDeps, runId: string): Promise<RunOutcome
             model: result.model_id,
           });
           await moderateStored(deps, runId, savedOut, `moderating:${i + 1}`, event);
+          if (source) {
+            const checks = pictureChecks(source, result.notes);
+            await sql`UPDATE ai_run_outputs SET checks = ${JSON.stringify(checks)}::jsonb
+                       WHERE run_id = ${runId} AND variant_index = ${i}`;
+          }
           if (result.seed_used !== null) {
             await sql`UPDATE ai_run_outputs SET seed_used = ${result.seed_used}
                        WHERE run_id = ${runId} AND variant_index = ${i}`;
