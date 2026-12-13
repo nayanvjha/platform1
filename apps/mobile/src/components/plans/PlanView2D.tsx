@@ -34,8 +34,9 @@ import { PLAN_APP } from './copy';
  * sheet and for the room list).
  *
  * Design parity P4.1 (tracker decision 3 supersedes the read-only rule of D-BF-1512 and
- * D-BF-1517): with `edit` the plan also offers editing, built against the reason it was read-only
- * (a one-finger edit landing wrong on a small screen):
+ * D-BF-1517): with `edit` the plan also offers editing. The BF-151 record gives no reason for
+ * read-only beyond "on a laptop or tablet for now" (D-BF-1511); the editing is built against the
+ * likely one, a one-finger edit landing wrong on a small screen:
  * - nothing moves from a plain drag: a person first selects a room or a wall, and only then do
  *   handles appear; a drag anywhere else still pans;
  * - each handle is at least the 44 pt touch target in screen space, whatever the zoom, and a side

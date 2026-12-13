@@ -21,7 +21,9 @@ type Surface = 'floor' | 'wall';
  * commands (`update_room` with `finishes`), one undo step each; nothing is saved until Save.
  * The swatch colour is catalogue data (a demo colour), never a theme colour; there is no price.
  * The reference's Products tab (replace a piece of furniture, "Fits here", "Check fit") is not
- * built: there is no replace command and no fit read for the phone.
+ * built: the engine's furniture commands are add, move, turn, resize, remove and lock (no
+ * replace), and the web's own furniture panel says "Replace and Change material wait for BF-091
+ * and BF-092", so the phone would be first, not at parity.
  */
 export function FinishesSheet({
   scene,

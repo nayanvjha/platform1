@@ -4,6 +4,7 @@ import {
   analysePlan,
   applyPlanCommand,
   applyPlanCommands,
+  createBlankPlan,
   lockFromRef,
   roomSides,
   setRoomFinishCommands,
@@ -64,6 +65,7 @@ jest.mock('expo-router', () => {
     },
     Redirect: () => null,
     useLocalSearchParams: () => ({}),
+    useNavigation: () => ({ addListener: () => () => undefined, dispatch: jest.fn() }),
     useFocusEffect: (cb: () => void | (() => void)) => React.useEffect(cb, [cb]),
   };
 });
@@ -92,6 +94,21 @@ const LIVING = roomId(scene, 'Living room');
 /** The editor's first step in the fixture's units (feet and inches: 6 inches, 152 mm). */
 const STEP = defaultStep(planUnits(scene));
 const KITCHEN = roomId(scene, 'Kitchen');
+/** A plan with one free-standing room, which `move_room` can move (in the tiled home every move
+ * would bend a shared wall, and the engine refuses it). */
+const solo = applyPlanCommands(createBlankPlan('Studio'), [
+  {
+    type: 'add_rect_room',
+    x_mm: 0,
+    y_mm: 0,
+    w_mm: 4_000,
+    h_mm: 3_000,
+    name: 'Studio',
+    room_type: 'bedroom',
+    source: 'user',
+  },
+]);
+const SOLO = solo.rooms[0]!.id;
 
 function serve({
   detail = homeDetail(scene),
@@ -170,9 +187,9 @@ describe('066: edit the plan on the phone', () => {
     expect(screen.getByText(`Saved as version ${body.base_version + 1}.`)).toBeTruthy();
   });
 
-  /** The fixture plan's millimetres per screen point at the test's 360 pt width. */
-  const fixtureMmPerPt = () => {
-    const an = analysePlan(scene, level);
+  /** A plan's millimetres per screen point at the test's 360 pt width. */
+  const fixtureMmPerPt = (p: PlanScene = scene) => {
+    const an = analysePlan(p, p.levels[0]!.id);
     const xs = [...an.walls.values()].flatMap((g) => [g.a.x, g.b.x]);
     const ys = [...an.walls.values()].flatMap((g) => [g.a.y, g.b.y]);
     const w = Math.max(...xs) - Math.min(...xs) + 1_200;
@@ -216,25 +233,74 @@ describe('066: edit the plan on the phone', () => {
     expect(saved().scene).toEqual(applyPlanCommand(scene, web));
   });
 
-  it('a drag on the move handle builds the web `move_room`, and a refusal is said, not saved', async () => {
+  it('a drag on the move handle sends the web `move_room` (a free-standing room)', async () => {
+    serve({
+      detail: homeDetail(solo),
+      extra: {
+        [`PUT /plans/${PLAN_ID}`]: (b) => ok(nextDetail((b as SavePlan).scene as PlanScene))(),
+      },
+    });
+    await openEditor();
+    await press(screen.getByTestId(`plan-room-${SOLO}`));
+    const pts = (2 * STEP) / fixtureMmPerPt(solo);
+    await dragHandle('plan-handle-room', pts, 0);
+    expect(screen.getByTestId('plan-edit-unsaved')).toBeTruthy();
+    await press(screen.getByTestId('plan-edit-save'));
+    await flush();
+    const web: PlanCommand = { type: 'move_room', id: SOLO, dx_mm: 2 * STEP, dy_mm: 0 };
+    expect(saved().scene).toEqual(applyPlanCommand(solo, web));
+  });
+
+  it('the Right step button sends the same `move_room` as the drag', async () => {
+    serve({
+      detail: homeDetail(solo),
+      extra: {
+        [`PUT /plans/${PLAN_ID}`]: (b) => ok(nextDetail((b as SavePlan).scene as PlanScene))(),
+      },
+    });
+    await openEditor();
+    await press(screen.getByTestId(`plan-room-${SOLO}`));
+    await press(screen.getByTestId('plan-edit-nudge-right'));
+    await press(screen.getByTestId('plan-edit-nudge-down'));
+    await press(screen.getByTestId('plan-edit-save'));
+    await flush();
+    expect(saved().scene).toEqual(
+      applyPlanCommands(solo, [
+        { type: 'move_room', id: SOLO, dx_mm: STEP, dy_mm: 0 },
+        { type: 'move_room', id: SOLO, dx_mm: 0, dy_mm: STEP },
+      ]),
+    );
+  });
+
+  it('a move the engine refuses is said in its own words, and nothing changes', async () => {
     serve();
     await openEditor();
     await press(screen.getByTestId(`plan-room-${KITCHEN}`));
-    const pts = (2 * STEP) / fixtureMmPerPt();
-    await dragHandle('plan-handle-room', pts, 0);
-    const web: PlanCommand = { type: 'move_room', id: KITCHEN, dx_mm: 2 * STEP, dy_mm: 0 };
-    let refusal: string | null = null;
-    try {
-      applyPlanCommand(scene, web);
-    } catch (e) {
-      refusal = (e as Error).message;
-    }
-    if (refusal) {
-      expect(screen.getByText(refusal)).toBeTruthy();
-      expect(screen.queryByTestId('plan-edit-unsaved')).toBeNull();
-    } else {
-      expect(screen.getByTestId('plan-edit-unsaved')).toBeTruthy();
-    }
+    await press(screen.getByTestId('plan-edit-nudge-right'));
+    expect(
+      screen.getByText(
+        'That move would bend a straight wall. Drag along the shared walls, or use Stretch a side.',
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByTestId('plan-edit-unsaved')).toBeNull();
+  });
+
+  it('"Select this wall" on a side row selects that wall (a 44 pt way in)', async () => {
+    serve();
+    await openEditor();
+    await press(screen.getByTestId(`plan-room-${LIVING}`));
+    const side = roomSides(analysePlan(scene, level), LIVING)[0]!;
+    await press(screen.getByTestId(`plan-edit-select-wall-${side.index}`));
+    expect(screen.getByTestId('plan-edit-wall')).toBeTruthy();
+    expect(screen.getByTestId('plan-handle-wall')).toBeTruthy();
+  });
+
+  it('a failed locks read shows a retry, never handles on a kept room', async () => {
+    serve({ extra: { [`GET /plans/${PLAN_ID}/locks`]: apiError(500, 'INTERNAL') } });
+    show(<PlanEditScreen id={PLAN_ID} />);
+    await flush();
+    expect(screen.queryByTestId('plan-2d')).toBeNull();
+    expect(screen.getByText('The plan could not be opened. Try again.')).toBeTruthy();
   });
 
   it('a short drag that rounds to no step changes nothing', async () => {
@@ -293,19 +359,9 @@ describe('066: edit the plan on the phone', () => {
       dx_mm: Math.round(n.x * STEP),
       dy_mm: Math.round(n.y * STEP),
     };
-    let expected: PlanScene | null = null;
-    try {
-      expected = applyPlanCommand(scene, web);
-    } catch {
-      expected = null;
-    }
-    if (!expected) {
-      expect(screen.queryByTestId('plan-edit-unsaved')).toBeNull();
-      return;
-    }
     await press(screen.getByTestId('plan-edit-save'));
     await flush();
-    expect(saved().scene).toEqual(expected);
+    expect(saved().scene).toEqual(applyPlanCommand(scene, web));
   });
 
   it('066 finishes: "Apply to this room" is the web `update_room` finishes command', async () => {

@@ -23,9 +23,11 @@ import { api } from './api';
  * Design parity P4.1 (066 to 068): plan editing on the phone, as pure helpers.
  *
  * Tracker decision 3 (founder, 12 Dec 2026) brings plan editing onto the phone; it supersedes the
- * read-only phone viewer of BF-151 / DS-041 (D-BF-1512, D-BF-1517). That rule existed because a
- * one-finger edit on a small screen can land in the wrong place without the person noticing. The
- * answer here is the web editor's own engine with a phone-sized way in:
+ * read-only phone viewer of BF-151 / DS-041 (D-BF-1512, D-BF-1517). The BF-151 record (item 5,
+ * D-BF-1511) says only "viewing and asking only", with changes "on a laptop or tablet for now"; it
+ * records no further reason. The likely concern, a one-finger edit landing in the wrong place on
+ * a small screen without the person noticing, is what this answers, with the web editor's own
+ * engine and a phone-sized way in:
  *
  * - Every edit is a `PlanCommand` of exactly the shape the web editor builds (`Canvas2D.tsx` and
  *   `Inspector.tsx` in the web app), built by the functions below, so a step button and a drag

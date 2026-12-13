@@ -1,7 +1,7 @@
 import type { HomeProjectPlan, PlanDetail, RoomType } from '@tatva/contracts';
 import { ROOM_LABEL } from '@tatva/core';
-import { router } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { ApiError } from '@/lib/api';
 import { formatDay } from '@/lib/dates';
@@ -86,6 +86,16 @@ export function ProjectRooms({
   const links = useLoad(
     () => (planId ? plansApi.roomLinks(planId).catch(() => null) : Promise.resolve(null)),
     `rooms-links:${planId ?? 'none'}`,
+  );
+  // P4.1: back from the plan editor (or anywhere), read the plan again, so a version saved there
+  // is the one "Add room" builds on (never a stale `base_version`). The first focus is the load.
+  const focused = useRef(false);
+  const reloadPlan = plan.reload;
+  useFocusEffect(
+    useCallback(() => {
+      if (focused.current) reloadPlan();
+      focused.current = true;
+    }, [reloadPlan]),
   );
   const [adding, setAdding] = useState(false);
   const [sharing, setSharing] = useState(false);

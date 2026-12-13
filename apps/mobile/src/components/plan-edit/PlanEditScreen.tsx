@@ -1,7 +1,7 @@
 import type { Lock, PlanScene } from '@tatva/contracts';
 import { analysePlan, roomSides, type PlanCommand } from '@tatva/design';
-import { router } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { router, useNavigation } from 'expo-router';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Button } from '@/components/Button';
 import { FilterChip } from '@/components/Display';
@@ -61,25 +61,46 @@ type Notice = { tone: 'neutral' | 'danger'; text: string };
 export function PlanEditScreen({ id }: { id: string }) {
   const offline = useOffline();
   const plan = useLoad(() => plansApi.get(id), `plan-edit:${id}`);
+  // A failed locks read stops the editor (with a retry): without the locks it could offer handles
+  // on a room the plan keeps.
   const locks = useLoad(
-    () =>
-      planRoomsApi
-        .locks(id)
-        .then((l) => l.items.map((i) => i.lock))
-        .catch((): Lock[] => []),
+    () => planRoomsApi.locks(id).then((l) => l.items.map((i) => i.lock)),
     `plan-edit-locks:${id}`,
   );
   const [edits, setEdits] = useState<{ key: string; history: EditHistory } | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
   const [saving, setSaving] = useState(false);
   const [confirm, setConfirm] = useState<'discard' | 'leave' | null>(null);
+  // Back with unsaved changes (app bar, Android back, the iOS swipe) asks first, as the profile
+  // editor does (`beforeRemove`).
+  const navigation = useNavigation();
+  const unsavedRef = useRef(0);
+  const pending = useRef<(() => void) | null>(null);
+  useEffect(
+    () =>
+      navigation.addListener('beforeRemove', (e) => {
+        if (unsavedRef.current === 0) return;
+        e.preventDefault();
+        pending.current = () => navigation.dispatch(e.data.action);
+        setConfirm('leave');
+      }),
+    [navigation],
+  );
+  const changesNow =
+    edits && plan.data && edits.key === `${plan.data.id}:${plan.data.current_version}`
+      ? edits.history.past.length
+      : 0;
+  useEffect(() => {
+    unsavedRef.current = changesNow;
+  });
 
-  if (!plan.data) {
-    const tooNew = plan.error instanceof PlanTooNewError;
-    const gone = plan.error instanceof ApiError && plan.error.status === 404;
+  if (!plan.data || locks.error) {
+    const failed = plan.error ?? locks.error;
+    const tooNew = failed instanceof PlanTooNewError;
+    const gone = failed instanceof ApiError && failed.status === 404;
     return (
       <PushedScreen title={PLAN_EDIT.title}>
-        {plan.error ? (
+        {failed ? (
           <View style={styles.block}>
             <Banner
               tone="neutral"
@@ -88,7 +109,14 @@ export function PlanEditScreen({ id }: { id: string }) {
               }
             />
             {!tooNew && !gone ? (
-              <Button label={PLAN_EDIT.tryAgain} variant="secondary" onPress={plan.reload} />
+              <Button
+                label={PLAN_EDIT.tryAgain}
+                variant="secondary"
+                onPress={() => {
+                  if (plan.error) plan.reload();
+                  if (locks.error) locks.reload();
+                }}
+              />
             ) : null}
           </View>
         ) : (
@@ -135,7 +163,7 @@ export function PlanEditScreen({ id }: { id: string }) {
     }
   };
 
-  const leave = () => (changes > 0 ? setConfirm('leave') : router.back());
+  const leave = () => router.back();
   const canEdit = detail.my_role === 'owner' || detail.my_role === 'editor';
 
   return (
@@ -216,12 +244,17 @@ export function PlanEditScreen({ id }: { id: string }) {
         cancelLabel={PLAN_EDIT.keepEditing}
         destructive
         onConfirm={() => {
-          const was = confirm;
+          const go = confirm === 'leave' ? pending.current : null;
+          pending.current = null;
+          unsavedRef.current = 0;
           setConfirm(null);
           setEdits(null);
-          if (was === 'leave') router.back();
+          go?.();
         }}
-        onCancel={() => setConfirm(null)}
+        onCancel={() => {
+          pending.current = null;
+          setConfirm(null);
+        }}
       />
     </PushedScreen>
   );
@@ -416,6 +449,17 @@ function EditBody({
                         accessibilityLabel={PLAN_EDIT.shrinkA11y(s.index, t(step))}
                         onPress={() => run([roomEdgeCommand(room.id, s.wall_id, -step)])}
                         testID={`plan-edit-shrink-${s.index}`}
+                      />
+                      <Button
+                        label={PLAN_EDIT.selectWall}
+                        variant="tertiary"
+                        size="md"
+                        fullWidth={false}
+                        onPress={() => {
+                          setWallId(s.wall_id);
+                          setRoomId(null);
+                        }}
+                        testID={`plan-edit-select-wall-${s.index}`}
                       />
                     </View>
                   </View>
