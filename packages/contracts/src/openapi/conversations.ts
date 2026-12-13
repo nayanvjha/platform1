@@ -76,9 +76,12 @@ export function registerConversations(
     security: session,
     request: { query: ConversationsQuery },
     responses: {
-      200: ok('One page, newest activity first (New enquiries: oldest first)', list),
+      200: ok(
+        'One page, newest activity first (New enquiries and needs_reply: oldest wait first)',
+        list,
+      ),
       400: error(
-        'VALIDATION_FAILED (filter new for a homeowner, filter consultations) or INVALID_CURSOR',
+        'VALIDATION_FAILED (filter new or needs_reply for a homeowner, filter consultations) or INVALID_CURSOR',
       ),
       401: error('Signed out'),
       429: error('Rate limited (L-29)'),

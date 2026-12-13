@@ -32,7 +32,7 @@ import {
   ntf17NewMessage,
   type ParticipantSide,
 } from '@tatva/core';
-import { professionalPublicSql, type DbHandle, type schema } from '@tatva/db';
+import { blockedBetweenSql, professionalPublicSql, type DbHandle, type schema } from '@tatva/db';
 import {
   FIRST_REPLY_STATS_JOB,
   firstReplyStatsJobId,
@@ -813,7 +813,7 @@ export class ConversationsService {
     if (filter === 'consultations') {
       throw new ApiError('VALIDATION_FAILED', { field: 'filter', rule: 'consultations_cut' });
     }
-    if (filter === 'new' && side !== 'professional') {
+    if ((filter === 'new' || filter === 'needs_reply') && side !== 'professional') {
       throw new ApiError('VALIDATION_FAILED', { field: 'filter', rule: 'professional_only' });
     }
     const me = actor.userId;
@@ -823,25 +823,41 @@ export class ConversationsService {
     const after = query.cursor ? decodeCursor(this.cursorKey, query.cursor, hash) : null;
 
     let where = sql`${mine}`;
-    let order;
+    let key;
+    let ascending = true;
     if (filter === 'new') {
       where = sql`${where} AND c.status = 'new'`;
-      order = sql`coalesce(c.reopened_at, c.created_at), c.id`;
-      if (after) {
-        where = sql`${where} AND (coalesce(c.reopened_at, c.created_at), c.id) >
-                                 (${after.k[0] as string}::timestamptz, ${after.id}::uuid)`;
-      }
+      key = sql`coalesce(c.reopened_at, c.created_at)`;
+    } else if (filter === 'needs_reply') {
+      // Design parity P2.11 (088, 089): what waits on the professional. The latest message from a
+      // person decides (system and project-event cards have no sender; hidden messages do not
+      // count). A pair the professional cannot reply to (blocked, homeowner gone or suspended)
+      // is not waiting on them.
+      const lastHuman = (col: 'sender_user_id' | 'created_at') =>
+        sql.raw(`(SELECT lh.${col} FROM messages lh
+                   WHERE lh.conversation_id = c.id AND lh.sender_user_id IS NOT NULL
+                     AND lh.moderation_hidden_at IS NULL
+                   ORDER BY lh.created_at DESC, lh.id DESC LIMIT 1)`);
+      where = sql`${where}
+        AND (c.status = 'new'
+             OR (c.status = 'active' AND ${lastHuman('sender_user_id')} = c.homeowner_user_id))
+        AND NOT ${sql.raw(blockedBetweenSql('c.homeowner_user_id', 'pr.user_id'))}
+        AND hu.status NOT IN ('deleted', 'suspended', 'deletion_pending')`;
+      key = sql`CASE WHEN c.status = 'new' THEN coalesce(c.reopened_at, c.created_at)
+                     ELSE coalesce(${lastHuman('created_at')}, c.last_message_at, c.created_at) END`;
     } else {
-      order = sql`coalesce(c.last_message_at, c.created_at) DESC, c.id DESC`;
-      if (after) {
-        where = sql`${where} AND (coalesce(c.last_message_at, c.created_at), c.id) <
-                                 (${after.k[0] as string}::timestamptz, ${after.id}::uuid)`;
-      }
+      ascending = false;
+      key = sql`coalesce(c.last_message_at, c.created_at)`;
     }
+    if (after) {
+      where = ascending
+        ? sql`${where} AND (${key}, c.id) > (${after.k[0] as string}::timestamptz, ${after.id}::uuid)`
+        : sql`${where} AND (${key}, c.id) < (${after.k[0] as string}::timestamptz, ${after.id}::uuid)`;
+    }
+    const order = ascending ? sql`${key}, c.id` : sql`${key} DESC, c.id DESC`;
     const rows = (await this.db.db.execute(sql`
       SELECT ${conversationColumns(me)},
-             to_char(coalesce(${filter === 'new' ? sql.raw('c.reopened_at') : sql.raw('c.last_message_at')}, c.created_at)
-                     AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS sort_at
+             to_char((${key}) AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS sort_at
       ${CONVERSATION_JOINS}
       WHERE ${where}
       ORDER BY ${order}
