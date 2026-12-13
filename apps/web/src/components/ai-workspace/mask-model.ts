@@ -7,11 +7,15 @@
  */
 
 import {
+  coverageEstimate,
   decodeHitGrid,
   hitTest,
+  selectionCovers,
+  type EditKeepSurface,
   type EditKind,
   type MaskPart,
   type MaskSelection,
+  type SegmentLookup,
   type WorkspaceEdit,
   type WorkspaceSegment,
 } from '@tatva/contracts';
@@ -205,6 +209,78 @@ export function hitRects(seg: WorkspaceSegment): { x: number; y: number; w: numb
     }
   }
   return out;
+}
+
+// ---- AHS-P06.3: the mask as a raster, its coverage and the outside-the-mark line ---------------
+
+/** The segment hit grids a selection's `segment` parts read (by label, this run only). */
+export function segmentLookup(items: readonly WorkspaceSegment[]): SegmentLookup {
+  return {
+    hit: (p, x, y) => {
+      const s = items.find((i) => i.label === p.label);
+      return s ? hitTest(s.hit_grid, x, y) : false;
+    },
+    bounds: (p) => items.find((i) => i.label === p.label)?.bounds ?? null,
+  };
+}
+
+/**
+ * The marks as a `cols` x `rows` raster (255 = change, 0 = keep, the stored `ai_mask` convention),
+ * sampled at cell centres with the same rule the API uses (`selectionCovers`: parts in paint order,
+ * brush widths a share of the short edge). The worker draws the real mask at the picture's size
+ * from the same geometry; this raster is the canvas's own view of it.
+ */
+export function opsRaster(
+  ops: readonly MaskOp[],
+  segmentRunId: string | null,
+  items: readonly WorkspaceSegment[],
+  cols: number,
+  rows: number,
+): Uint8Array {
+  const out = new Uint8Array(cols * rows);
+  const sel = opsToSelection(ops, segmentRunId);
+  if (!sel) return out;
+  const opts = { aspect: cols / rows, lookup: segmentLookup(items) };
+  for (let r = 0; r < rows; r++)
+    for (let c = 0; c < cols; c++)
+      if (selectionCovers(sel, (c + 0.5) / cols, (r + 0.5) / rows, opts)) out[r * cols + c] = 255;
+  return out;
+}
+
+/**
+ * The share of the picture the marks cover (0 to 1): the API's own estimate (`coverageEstimate`,
+ * a 96 x 96 lattice), so the line agrees with the API's "whole picture" rule.
+ */
+export function opsCoverage(
+  ops: readonly MaskOp[],
+  segmentRunId: string | null,
+  items: readonly WorkspaceSegment[],
+  aspect: number,
+): number {
+  const sel = opsToSelection(ops, segmentRunId);
+  return sel ? coverageEstimate(sel, { aspect, lookup: segmentLookup(items) }) : 0;
+}
+
+/** "Mask: n percent of the picture" (a mark under half a percent reads "less than 1 percent"). */
+export function coverageLine(share: number): string {
+  const n = Math.round(share * 100);
+  return share > 0 && n === 0
+    ? t('ws.edit.coverage_tiny')
+    : t('ws.edit.coverage', { n: String(Math.min(100, n)) });
+}
+
+export const KEEP_SURFACES: readonly EditKeepSurface[] = ['walls', 'ceiling', 'floor'];
+
+/**
+ * After an edit: what happened outside the mark, in words. `unchanged` reads "Outside your mark:
+ * unchanged"; `changed` warns. Null (no check values yet, or a whole-picture edit) shows nothing.
+ * The verdict comes from the preservation checks (AHS-P06.7) when they reach the screen.
+ */
+export type OutsideVerdict = 'unchanged' | 'changed' | null;
+export function outsideMarkLine(verdict: OutsideVerdict): string | null {
+  if (verdict === 'unchanged') return t('ws.edit.outside_unchanged');
+  if (verdict === 'changed') return t('ws.edit.outside_changed');
+  return null;
 }
 
 // ---- history ------------------------------------------------------------------------------------
