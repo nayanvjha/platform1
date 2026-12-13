@@ -120,12 +120,17 @@ export type OutputQualityChecks = z.infer<typeof OutputQualityChecks>;
 
 /**
  * ARD 12: the member payloads parse `ai_run_outputs.checks` with strict schemas; J-43's `quality`
- * block is staff only, so the API drops it before parsing (members see nothing new).
+ * block and AHS-P06.7's `preservation` block are staff only, so the API drops both before parsing
+ * (members and installed phone apps see nothing new; a member reads only the worded result).
  */
 export function withoutQuality(checks: unknown): unknown {
   if (!checks || typeof checks !== 'object' || Array.isArray(checks)) return checks;
-  if (!('quality' in checks)) return checks;
-  const { quality: _quality, ...rest } = checks as Record<string, unknown>;
+  if (!('quality' in checks) && !('preservation' in checks)) return checks;
+  const {
+    quality: _quality,
+    preservation: _preservation,
+    ...rest
+  } = checks as Record<string, unknown>;
   return rest;
 }
 
