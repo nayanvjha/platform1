@@ -2,6 +2,13 @@
 
 Records every contract change with date and reason (08 §1.18).
 
+## Unreleased (13 December 2026, AHS-P06.7, structure preservation checks I-01 to I-03; version bump at merge)
+
+- Additive. New `preservation-checks.ts`: `PRESERVATION_METHODS` (`edge_f1_v1`, `ssim_v1`, `mad_v1`), `PRESERVATION_WORK_WIDTH` (512), `PRESERVATION_BAND_PX` (3), `PreservationSetting` (`mode` `off` or `report`, `thresholds_version`, `i01_f1_min`, `i02_ssim_min`, `i03_mad_min`), `PRESERVATION_PLACEHOLDER` (off; 0.6, 0.85 and 2, placeholders until AHS-P10.2), `PreservationVerdict` and `PreservationChecks` (the staff-only `ai_run_outputs.checks.preservation` block: pre- and post-composite I-01 and I-02, I-03, method ids, verdicts, `outside_mark`, `compared_with`, `elapsed_ms`, `computed_at`).
+- `AiChecksSetting` (`ai.checks`) gains optional `preservation`; absent means off, so the seeded `{"enabled": false}` is unchanged and no seed or migration is needed.
+- `withoutQuality` now also drops `preservation`, so the strict member schemas (`ConceptChecks`, `EditChecks`) and installed phone apps never meet it.
+- `WorkspaceEdit` gains optional `outside_mark` (`unchanged` or `repainted`), sent only while `features.ahs_photo_tools` is on. `RoomEvalCaseResult` gains optional `preservation_checks`. OpenAPI regenerated (one optional field).
+
 ## Unreleased (13 December 2026, AHS-P07.1, a Tatva AI visual idea from a 3D view; version bump at merge)
 
 - Additive, behind the new switch `plan_picture_from_view` (`FeatureFlagId`; `features.plan_picture_from_view`, seed 155, off everywhere; requires `plan_ai` and `ai`; `testingDefault: false` because D-AHS-06 is not recorded). New `plan-pictures.ts`: `PLAN_PICTURE_SIZE` (1536 by 1024), `PLAN_PICTURE_KIND`, `PLAN_PICTURE_PROMPT_VERSION` (`picture.p1`), `PLAN_PICTURE_LABEL` ("Tatva AI visual idea"), `PlanPictureRequest` (`version`, `camera` as `PlanCamera`, `fov_deg`, `render_file_id`), `PlanPictureSource` (`plan_id`, `plan_version`, `spec_hashes`, `camera_hash`, `render_sha256`, `line_ref_sha256`, `width_px`, `height_px`, `fov_deg`), `PlanPictureChecks` (`source`, `render_delivered`) and `PlanPictureResult` (`run_id`, `status`, `replayed`).

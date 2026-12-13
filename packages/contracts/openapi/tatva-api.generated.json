@@ -60100,6 +60100,13 @@
                 "current_moved": {
                   "type": "boolean"
                 },
+                "outside_mark": {
+                  "type": "string",
+                  "enum": [
+                    "unchanged",
+                    "repainted"
+                  ]
+                },
                 "created_at": {
                   "type": "string",
                   "format": "date-time"
