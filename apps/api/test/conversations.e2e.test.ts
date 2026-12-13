@@ -463,7 +463,11 @@ describe('reading conversations (MSG-001, 002, 005, 006)', () => {
     await h.db
       .sql`INSERT INTO blocks (blocker_user_id, blocked_user_id) VALUES (${p.userId}, ${blockedHo.userId})`;
 
-    // Ages: the waiting one waits longest.
+    // Ages: the waiting one waits longest. Its earlier messages (the enquiry and the professional's
+    // reply) move further back, so the homeowner's 'Here is the plan.' stays the latest from a person.
+    await h.db.sql`UPDATE messages SET created_at = now() - interval '3 days'
+                   WHERE conversation_id = ${waiting} AND sender_user_id IS NOT NULL
+                     AND body IS DISTINCT FROM 'Here is the plan.'`;
     await h.db.sql`UPDATE messages SET created_at = now() - interval '2 days'
                    WHERE conversation_id = ${waiting} AND sender_user_id = ${waitingHo.userId}
                      AND body = 'Here is the plan.'`;
