@@ -397,7 +397,6 @@ export const WS = {
   'ws.edit.keep.walls': 'Walls',
   'ws.edit.keep.ceiling': 'Ceiling',
   'ws.edit.keep.floor': 'Floor',
-  'ws.edit.outside_unchanged': 'Outside your mark: unchanged',
   'ws.edit.outside_changed': 'Parts outside your mark changed. Try again or keep it.',
   'ws.edit.size_small': 'Small',
   'ws.edit.size_medium': 'Medium',
@@ -430,6 +429,10 @@ export const WS = {
   'ws.edit.stage.saving': 'Saving the new version',
   'ws.edit.done': 'Your change is ready. Compare it with the version before.',
   'ws.edit.ready_not_current': 'Your edit is ready.',
+  // AHS-P06.7: the outside-the-mark check (shown only while `ahs_photo_tools` is on and it ran).
+  'ws.edit.outside_unchanged': 'Outside your mark: unchanged.',
+  'ws.edit.outside_repainted':
+    'Tatva AI tried to change parts outside your mark. Tatva kept them as they were; look closely at the edge of your mark. Try again or keep it.',
   'ws.edit.show_it': 'Show it',
   'ws.edit.compare_previous': 'Compare with previous',
   'ws.edit.nothing_used': 'Nothing was used up.',

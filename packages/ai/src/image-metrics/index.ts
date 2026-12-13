@@ -11,8 +11,10 @@ export * from './line-alignment';
 export * from './orientation';
 export * from './outside-mask';
 export * from './phash';
+export * from './preservation';
 export * from './raster';
 export * from './segment-iou';
+export * from './ssim';
 export * from './synthetic';
 
 export interface QualityInputs {

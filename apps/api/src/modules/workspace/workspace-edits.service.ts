@@ -26,6 +26,7 @@ import {
   type WorkspaceSegments,
   type WorkspaceUses,
 } from '@tatva/contracts';
+import { outsideMark } from './outside-mark';
 import { type DbHandle } from '@tatva/db';
 import type { UserActor } from '../../common/access/current-user.decorator';
 import { ApiError } from '../../common/errors/api-error';
@@ -36,6 +37,7 @@ import { iso } from '../ai/sql-values';
 import { FeatureFlagsService } from '../settings/feature-flags.service';
 import { SETTING } from '../settings/keys';
 import { SettingsService } from '../settings/settings.service';
+import { collagePlacement, collageSelection } from './edit-references';
 import { photoToolsEditOptions } from './edit-photo-tools';
 
 /** A mask at or above this share of the picture is the whole picture (prompt 09 H.4). */
@@ -179,8 +181,17 @@ export class WorkspaceEditsService {
       reference = ref;
     }
 
+    // AHS-P06.5: a collage placement (switch on, e8 active) is the edit's box mask.
+    const placement = await collagePlacement(
+      body,
+      () => this.features.isOn('ahs_photo_tools'),
+      () => this.gateway.promptVersion('room_edit'),
+    );
+
     // ---- scope (prompt 09 H.4) ----------------------------------------------------------------
-    let selection: MaskSelection | undefined = body.selection;
+    let selection: MaskSelection | undefined = placement
+      ? collageSelection(placement)
+      : body.selection;
     let scope: EditScope = 'local';
     let label: string | null = null;
     let wholeFrame = false;
@@ -268,6 +279,7 @@ export class WorkspaceEditsService {
           ...(reference
             ? { reference_file_id: reference.file_id, reference_role: reference.role }
             : {}),
+          ...(placement && scope === 'local' ? { placement } : {}),
           feather_px: featherPx,
           ...(keepList.length ? { keep_list: keepList } : {}),
         },
@@ -411,6 +423,9 @@ export class WorkspaceEditsService {
        WHERE e.project_id = ${projectId}
        ORDER BY e.created_at DESC
        LIMIT ${EDITS_IN_PAYLOAD}`;
+    // AHS-P06.7: the worded preservation result only while the photo tools switch is on, so an
+    // installed phone app that parses strictly never meets the new field while it is off.
+    const photoTools = rows.length > 0 && (await this.features.isOn('ahs_photo_tools'));
     return rows.map((r) => {
       const progress = json<Record<string, unknown>>(r.progress) ?? {};
       const runStatus = AiRunStatus.safeParse(r.run_status);
@@ -447,6 +462,7 @@ export class WorkspaceEditsService {
         failure_code: failure ? failure.slice(0, 64) : null,
         use_returned: progress.use_returned === true,
         current_moved: checks.success ? checks.data.current_moved : false,
+        ...(photoTools ? outsideMark(r.checks) : {}),
         created_at: iso(r.created_at),
       };
     });

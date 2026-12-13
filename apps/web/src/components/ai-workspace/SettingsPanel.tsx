@@ -167,6 +167,7 @@ export function SettingsPanel({
   vastu,
   references = null,
   roomState = false,
+  roleChips = false,
 }: {
   draft: WorkspaceSettings;
   onChange: (next: WorkspaceSettings) => void;
@@ -197,6 +198,8 @@ export function SettingsPanel({
   references?: ReferenceControl | null;
   /** AHS-P06.1: show "What is this room now?" (only while `ahs_photo_tools` is on). */
   roomState?: boolean;
+  /** AHS-P06.5: role chips on each reference picture (only while `ahs_photo_tools` is on). */
+  roleChips?: boolean;
 }) {
   const ids = useId();
   const [improving, setImproving] = useState(false);
@@ -616,7 +619,12 @@ export function SettingsPanel({
 
       {references ? (
         <Section title={t('ws.refs.title')} id={`${ids}-refs`}>
-          <ReferenceSlots control={references} disabled={disabled} online={!disabled} />
+          <ReferenceSlots
+            control={references}
+            disabled={disabled}
+            online={!disabled}
+            roleChips={roleChips}
+          />
         </Section>
       ) : null}
     </div>

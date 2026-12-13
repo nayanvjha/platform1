@@ -1,5 +1,6 @@
 import { RoomType } from './portfolio';
 import { AiWorkflowsContextSetting } from './ai-workflows';
+import { PreservationSetting } from './preservation-checks';
 import { ReportReason } from './safety';
 import { z } from './zod';
 
@@ -1180,8 +1181,14 @@ export const AiWorkspaceSettings = z
   .strict();
 export type AiWorkspaceSettings = z.infer<typeof AiWorkspaceSettings>;
 
-/** ARD 03A: J-43 output quality checks (`ai.checks`), informational, off until P12 (R-11). */
-export const AiChecksSetting = z.object({ enabled: z.boolean() }).strict();
+/**
+ * ARD 03A: J-43 output quality checks (`ai.checks`), informational, off until P12 (R-11).
+ * AHS-P06.7: optional `preservation` (I-01 to I-03 mode and placeholder thresholds); absent means
+ * off, so the seeded `{"enabled": false}` needs no change.
+ */
+export const AiChecksSetting = z
+  .object({ enabled: z.boolean(), preservation: PreservationSetting.optional() })
+  .strict();
 export type AiChecksSetting = z.infer<typeof AiChecksSetting>;
 
 export const AiIntakeSetting = z
