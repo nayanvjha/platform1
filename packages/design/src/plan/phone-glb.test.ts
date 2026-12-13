@@ -25,7 +25,7 @@ function bounds(n: WorldMeshNode) {
 
 /** The object id a node carries (wall, room floor or piece). */
 const objectId = (n: WorldMeshNode) =>
-  `${n.name}|${String(n.extras.wall_id ?? n.extras.room_id ?? n.extras.furniture_id ?? '')}`;
+  `${n.name}|${JSON.stringify(n.extras.wall_id ?? n.extras.room_id ?? n.extras.furniture_id ?? null)}`;
 
 /** A bench plan with every room furnished by the standard set (as the bench run does). */
 function furnished(plan: PlanScene): PlanScene {
