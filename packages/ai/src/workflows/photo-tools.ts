@@ -49,6 +49,8 @@ export interface PhotoTool {
   part: PhotoToolPart;
   /**
    * The prompt row the tool's words live in. `c13` (seed 156, inactive) states the room state;
+   * `c14` (seed 164, inactive, AHS-P06.5 part 2) states the redesign tool, the base kind and the
+   * member's own item pictures;
    * `e8` (seed 162, inactive, AHS-P06.5) states what a reference picture is for in an edit;
    * null: the tool uses the capability's active row and its part seeds its own version when it is
    * built (an unconsumed prompt row would be a trap for whoever activates it).
@@ -130,7 +132,7 @@ export const PHOTO_TOOLS: readonly PhotoTool[] = [
     needs_mask: false,
     needs_reference: true,
     part: 'AHS-P06.5',
-    prompt_version: 'c13',
+    prompt_version: 'c14',
   },
   {
     id: 'soft_furnishing',
@@ -149,7 +151,7 @@ export const PHOTO_TOOLS: readonly PhotoTool[] = [
     needs_mask: false,
     needs_reference: false,
     part: 'AHS-P06.5',
-    prompt_version: 'c13',
+    prompt_version: 'c14',
   },
   {
     id: 'furnish_with_items',
@@ -167,7 +169,7 @@ export const PHOTO_TOOLS: readonly PhotoTool[] = [
     needs_mask: false,
     needs_reference: true,
     part: 'AHS-P06.5',
-    prompt_version: 'c13',
+    prompt_version: 'c14',
   },
   {
     id: 'lighting_change',

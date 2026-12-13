@@ -65,7 +65,7 @@ import {
  * place (they were a hand-written chain of 2 to 12). A new compiler version is added here.
  */
 export const WORKSPACE_COMPILER_VERSIONS: ReadonlySet<number> = new Set([
-  2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13,
+  2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14,
 ]);
 
 /** Retry ladder inside a run on 429 and 5xx (21/04 section 6.2): three attempts after the first. */

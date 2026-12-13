@@ -118,6 +118,9 @@ describe('GenerationSpec v1', () => {
           'preferences',
           // AHS-P06.1: the room state is added by the server only while its switch is on.
           'room_state',
+          // AHS-P06.5 part 2: so are the redesign tool and the base kind.
+          'photo_tool',
+          'base_kind',
         ].includes(k),
     );
     expect(content.sort()).toEqual(

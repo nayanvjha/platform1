@@ -2,6 +2,10 @@
 
 Records every contract change with date and reason (08 §1.18).
 
+## Unreleased (13 December 2026, AHS-P06.5 part 2, the redesign-side reference tools; version bump at merge)
+
+- Additive. New `WorkspaceRedesignTool` (`style_from_reference`, `furnish_with_items`, `soft_furnishing`) and `WorkspaceBaseKind` (`sketch`, `white_model`; absent means a photo). `WorkspaceSettings` and `GenerationSpec` gain optional `photo_tool` and `base_kind`; `ResolvedWorkspaceSettings` and `TurnControlsPatch` leave both out, so a chat turn can never set them. The API neither stores nor forwards them while `features.ahs_photo_tools` is off; while on it refuses them with 503 `AI_DISABLED` `not_set_up` unless `room_redesign c14` (seed 164, inactive) is the active row, and a tool that needs a picture without a ready one of that role (style from a picture: `style`; furnish with my items: `furniture`) with 400 `VALIDATION_FAILED` `reference_needed`. Absent fields leave the spec, nonce and instruction exactly as before. `SpecReference` and `ReferenceRole` are unchanged. OpenAPI regenerated (the two optional settings fields).
+
 ## Unreleased (13 December 2026, AHS-P06.4, before and after, result actions and one history; version bump at merge)
 
 - Additive. New `RedesignVersionSource` (`plan_id`, `plan_version`). `RedesignVersion` gains optional `source` (that object or null) and optional `stale` (boolean). Only the workspace payload (`GET /workspace/projects/{id}`) fills them, and only while `features.ahs_photo_tools` is on, so installed phone apps, which read the project strictly, see the same payload while the switch is off. `source` comes from `ai_run_outputs.checks.source` of the output that made the version; it is null when the caller can no longer read the plan. `stale` is true when the plan has a newer saved version. `GET /rooms/projects/{projectId}/versions` is unchanged. The history is the existing timeline, which already spans the redesign and edit tools and has no page limit, so no cursor was added (no `INVALID_CURSOR`). No migration, seed or settings key. OpenAPI regenerated (the two optional version fields wherever `RedesignVersion` appears).

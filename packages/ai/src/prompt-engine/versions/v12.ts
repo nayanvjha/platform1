@@ -117,14 +117,14 @@ const length = (x: { text: string }[]) =>
   x.filter((y) => y.text).reduce((n, y) => n + y.text.length + 1, -1);
 
 /** The style section cut to the style's name and the palette jobs (always kept). */
-function styleCore(text: string): string {
+export function styleCore(text: string): string {
   const name = /^Style: [^.]*\./.exec(text)?.[0];
   const palette = /Colours by job: [^.]*\./.exec(text)?.[0];
   return [name, palette].filter(Boolean).join(' ');
 }
 
 /** The style section without its "<label>: ...." sentence. */
-function dropSentence(text: string, label: string): string {
+export function dropSentence(text: string, label: string): string {
   return text
     .replace(new RegExp(`(^| )${label}: [^.]*\\.`), '')
     .replace(/\s+/g, ' ')

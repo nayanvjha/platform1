@@ -8,6 +8,11 @@ export type SectionIdV13 = SectionIdV12 | 'room_state';
 
 export interface V13Options extends Omit<V12Options, 'fragments' | 'reserve'> {
   fragments: CompilerFragmentsV13;
+  /**
+   * AHS-P06.5 part 2 (compiler v14): characters kept free for v14's sections. Absent for v13
+   * itself, so v13 is unchanged.
+   */
+  reserve?: number;
 }
 
 /**
@@ -29,13 +34,14 @@ export function compileV13(
 ): { sections: { id: SectionIdV13; text: string }[]; warnings: CompileWarning[] } {
   const text = spec.room_state ? o.fragments[`room_state.${spec.room_state}`] : '';
   if (!text) return compileV12(spec, features, o);
-  const r = compileV12(spec, features, { ...o, reserve: text.length + 1 });
+  const extra = o.reserve ?? 0;
+  const r = compileV12(spec, features, { ...o, reserve: text.length + 1 + extra });
   const sections: { id: SectionIdV13; text: string }[] = [];
   for (const s of r.sections) {
     sections.push(s);
     if (s.id === 'preservation') sections.push({ id: 'room_state', text });
   }
-  if (length(sections) <= INSTRUCTION_MAX) return { sections, warnings: r.warnings };
+  if (length(sections) <= INSTRUCTION_MAX - extra) return { sections, warnings: r.warnings };
   const warnings = r.warnings.includes('trimmed')
     ? r.warnings
     : [...r.warnings, 'trimmed' as const];
