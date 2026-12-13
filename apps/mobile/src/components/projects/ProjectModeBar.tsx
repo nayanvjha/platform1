@@ -14,6 +14,7 @@ import {
   type ProjectModeKey,
   type ResolvedMode,
 } from './project-modes';
+import { useLocale } from '@/lib/i18n';
 
 /**
  * P0.3 (design parity 006, 007): the project hub's mode bar. The modes come from `PROJECT_MODES`;
@@ -35,6 +36,7 @@ export function ProjectModeBar({
   onInline: (key: ProjectModeKey | null) => void;
   modes?: readonly ProjectMode[];
 }) {
+  useLocale(); // P3.1: re-render on a language change (Hindi, screens 114 to 119)
   const [moreOpen, setMoreOpen] = useState(false);
   const { bar, more } = resolveModes(ctx, modes);
   if (bar.length === 0 && more.length === 0) return null;

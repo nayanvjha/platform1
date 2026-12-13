@@ -12,6 +12,9 @@
  * G-12 gap (`history`, behind `studio_workspace_v2`): each row also shows the member's own words
  * the version was made from ("You asked: ...", already cut to about 80 characters by the API) and
  * the model that made it. A line is left out when the payload has nothing for it.
+ * AHS-P06.4: a picture made from an older version of a saved plan (`stale`, sent only while the
+ * photo tools switch is on) shows "Out of date, made from v12", a greyed thumbnail and "Make
+ * again", which opens that plan where "Picture from this view" makes a new one.
  */
 
 import {
@@ -154,6 +157,7 @@ function VersionRow({
   const title = versionName(v);
   const tooLong = name.trim().length > REDESIGN_LABEL_MAX;
   const markup = /[<>]/.test(name);
+  const stale = v.stale === true && v.source ? v.source : null;
   return (
     <li data-version={v.id} data-depth={depth}>
       <div className={styles.version} data-picked={picked || undefined}>
@@ -165,7 +169,12 @@ function VersionRow({
         >
           {/* A private image through the API; never next/image. */}
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img className={styles.versionThumb} src={fileSrc(v.file_id, 'thumb')} alt="" />
+          <img
+            className={styles.versionThumb}
+            src={fileSrc(v.file_id, 'thumb')}
+            alt=""
+            data-stale={stale ? 'true' : undefined}
+          />
         </button>
         <div className={styles.versionBody}>
           <p className={styles.label} data-version-name="">
@@ -195,6 +204,19 @@ function VersionRow({
               </span>
             ) : null}
           </p>
+          {stale ? (
+            <p className={styles.row} data-version-stale="">
+              <span className={styles.badge}>
+                {t('ws.versions.stale', { n: stale.plan_version })}
+              </span>
+              <a
+                className={styles.linkButton}
+                href={`/studio/plan?plan=${encodeURIComponent(stale.plan_id)}`}
+              >
+                {t('ws.versions.make_again')}
+              </a>
+            </p>
+          ) : null}
           {history && v.instruction_summary ? (
             <p className={styles.meta} data-version-asked="">
               {t('ws.versions.asked', { text: v.instruction_summary })}

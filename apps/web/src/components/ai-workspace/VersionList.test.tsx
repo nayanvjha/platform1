@@ -225,3 +225,44 @@ describe('VersionList', () => {
     expect(own(3, WS['ws.versions.compare'])?.disabled).toBe(false);
   });
 });
+
+describe('AHS-P06.4: a picture made from an older plan version', () => {
+  const PLAN = ID(77);
+  const render = (versions: RedesignVersion[]) =>
+    act(() =>
+      root.render(
+        <VersionList
+          versions={versions}
+          currentId={ID(2)}
+          picked={[]}
+          busy={false}
+          readOnly={false}
+          actions={actions}
+        />,
+      ),
+    );
+
+  it('shows "Out of date, made from v12", a greyed thumbnail and Make again', () => {
+    render([
+      v(1, 'original', null),
+      v(2, 'ai_redesign', null, { source: { plan_id: PLAN, plan_version: 12 }, stale: true }),
+    ]);
+    const mark = row(2).querySelector('[data-version-stale]')!;
+    expect(mark.textContent).toContain('Out of date, made from v12');
+    expect(row(2).querySelector('img')!.getAttribute('data-stale')).toBe('true');
+    const again = [...mark.querySelectorAll('a')].find(
+      (a) => a.textContent === WS['ws.versions.make_again'],
+    )!;
+    expect(again.getAttribute('href')).toBe(`/studio/plan?plan=${PLAN}`);
+  });
+
+  it('shows nothing for a current picture, or while the payload carries no source', () => {
+    render([
+      v(1, 'original', null),
+      v(2, 'ai_redesign', null, { source: { plan_id: PLAN, plan_version: 12 }, stale: false }),
+      v(3, 'ai_redesign', null),
+    ]);
+    expect(host.querySelector('[data-version-stale]')).toBeNull();
+    expect(host.querySelector('img[data-stale]')).toBeNull();
+  });
+});

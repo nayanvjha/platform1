@@ -1,6 +1,7 @@
-import { AdminJobFailureList, AdminQueues } from '@tatva/contracts';
+import { AdminGeometryHealth, AdminJobFailureList, AdminQueues } from '@tatva/contracts';
 import type { Metadata } from 'next';
 import styles from '@/components/admin/console.module.css';
+import { GeometryHealthPanel } from '@/components/admin/ahs/GeometryHealthPanel';
 import { JobFailuresPanel } from '@/components/admin/g26/JobFailuresPanel';
 import { PageHeader } from '@/components/admin/PageHeader';
 import { PageState } from '@/components/admin/PageState';
@@ -37,9 +38,11 @@ export default async function QueuesPage() {
         Queues show background jobs; support work is elsewhere.
       </PageState>
     );
-  const [res, failures] = await Promise.all([
+  const [res, failures, geometry] = await Promise.all([
     adminGet('/ops/queues', AdminQueues),
     adminGet('/ops/job-failures?status=open&limit=50', AdminJobFailureList),
+    // AHS-P11.3: the AHS health read; the page still shows the queues if it cannot be read.
+    adminGet('/ops/geometry', AdminGeometryHealth),
   ]);
   if (!res.ok && res.status === 401) await signInAgain(res.ended ?? null);
   if (!res.ok || !res.data.available)
@@ -85,6 +88,11 @@ export default async function QueuesPage() {
           ))}
         </tbody>
       </table>
+      {geometry.ok ? (
+        <GeometryHealthPanel data={geometry.data} />
+      ) : (
+        <p>The geometry preview counts could not be read. Try again.</p>
+      )}
       <h2>Failed jobs waiting for a look</h2>
       {failures.ok ? (
         <JobFailuresPanel initial={failures.data} />

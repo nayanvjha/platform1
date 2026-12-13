@@ -166,6 +166,8 @@ export const FeatureFlagId = z.enum([
   'ahs_photo_tools',
   // P2.13 design parity (066): furniture on the phone plan editor (draw, select, replace).
   'plan_app_furniture',
+  // AHS-P07.1: a Tatva AI visual idea made from a view of a saved plan version.
+  'plan_picture_from_view',
 ]);
 export type FeatureFlagId = z.infer<typeof FeatureFlagId>;
 
@@ -1272,6 +1274,20 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     requires: ['plan_app_viewer'],
     testingDefault: false,
     note: 'P2.13 design parity (screen 066): the phone plan editor draws the furniture on each floor and lists the pieces of the selected room; "Replace" offers pieces of the same kind (generic pieces, and verified catalogue products while the catalogue is on), with "Fits here" and "Check fit" from the plan engine, and swaps the piece in place (remove_furniture then add_furniture, one undo step) through the same applyPlanCommand path and the one PUT /plans/{id} save. No new route. The web shows furniture only with PLAN_STUDIO_FURNITURE on (SD-28 decided A). Off everywhere (seed 145) until staff switch it on.',
+  },
+  // AHS-P07.1: the render leaves India as the base image of a plan_render edit, so the switch waits
+  // for D-AHS-06 (counsel on images abroad) and the stored switch decides everywhere (seed 155, off).
+  {
+    id: 'plan_picture_from_view',
+    title: 'Picture from a 3D view',
+    area: 'Tatva AI helpers',
+    brief: false,
+    built: true,
+    backing: [feature('plan_picture_from_view')],
+    requires: ['plan_ai', 'ai'],
+    needs: ['ai_key'],
+    testingDefault: false,
+    note: "AHS-P07.1: in the web 3D view of a plan saved to the account, 'Picture from this view' captures the view at a saved camera and asks Tatva AI for a visual idea made from it (one plan_render run through J-30, the render as the base image of an edit, fixed keep-the-geometry words, no member text). POST /plans/{id}/pictures answers 404 while off. Every output carries checks.source (plan version, spec hashes, camera hash, render sha256, line reference sha256). A gate: D-AHS-06 (counsel on images leaving India) is not recorded, so local and staging keep the stored switch too. Off everywhere (seed 155).",
   },
 ];
 

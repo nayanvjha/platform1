@@ -101,7 +101,13 @@ import {
   useState,
 } from 'react';
 import { Canvas2D, type ChainInfo, type Tool } from './Canvas2D';
-import { PartModelFlag, useEditor3dOn, useEditor3dStart, useFurnitureOn } from './furniture-flag';
+import {
+  PartModelFlag,
+  useEditor3dOn,
+  useEditor3dStart,
+  useFurnitureOn,
+  usePictureFromViewOn,
+} from './furniture-flag';
 import { InThisRoom, SceneTree } from './editor3d/SceneTree';
 import { shellWidth } from './editor3d/layout';
 import { buildSceneTree, roomPieces, selectionWords } from './editor3d/scene-tree';
@@ -295,6 +301,7 @@ export function Editor({
   const phone = useConversationLayout() === 'sheet';
   // AHS-P05.1 (`editor_3d`, off everywhere until AHS-P05.2 to P05.5 land): the 3D editor shell.
   const editor3d = useEditor3dOn();
+  const pictureOn = usePictureFromViewOn();
   // BF-073 (D-BF-0731): BF-070's design history: each entry is the plan and its locks, so Undo
   // and Redo restore both, and every edit (Simple or Advanced) is checked against the locks.
   const [history, setHistory] = useState(() => startDesignHistory(initial, readPlanLocks(planId)));
@@ -1879,6 +1886,17 @@ export function Editor({
               setHistory((h) => pushDesign(h, withCamera(h.present.plan, c), h.present.locks)),
             onDeleteCamera: (n) =>
               setHistory((h) => pushDesign(h, withoutCamera(h.present.plan, n), h.present.locks)),
+            // AHS-P07.1: "Picture from this view", on a plan saved to the account by someone who
+            // may edit it (the server checks again).
+            picture:
+              pictureOn && account.accountPlanId && !account.viewOnly
+                ? {
+                    planId: account.accountPlanId,
+                    savedVersion: account.savedVersion,
+                    unsaved: account.unsaved,
+                    saveNow: account.saveNow,
+                  }
+                : null,
           }}
           // EC-013 (D-EC-1304): a slow first frame offers the lighter Isometric view (Advanced
           // only: Simple has no Isometric view, so there the note says it without a button).

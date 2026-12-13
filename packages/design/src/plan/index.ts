@@ -75,6 +75,9 @@ export * from './rule-set-view';
 export * from './furniture';
 export * from './view-presets';
 export * from './scene-lines';
+export * from './picture-source';
+export * from './picture-prompt';
+export * from './picture-staleness';
 export * from './walk';
 export * from './finishes';
 export * from './surfaces';
@@ -123,6 +126,8 @@ export * from './parts/profiles';
 export { PROFILE_SAMPLER, PROFILE_SAMPLER_PARTS } from './parts/__fixtures__/profile-sampler';
 // AHS-P05.5: the bench-ie-v0 rooms, so the web 3D clearance overlay is checked on the same set.
 export { BENCH_IE_HOME, BENCH_IE_ROOMS, BENCH_IE_SET, buildBenchPlan } from './bench-ie';
+// AHS-P07.2: the picture prompt goldens' rooms, so the worker checks the same words with the hooks.
+export { PICTURE_BENCH_CASES, PICTURE_BENCH_FRAME } from './bench-ie/picture-cases';
 export * from './parts/checks';
 export * from './parts/contacts';
 export * from './parts/assembly-checks';
