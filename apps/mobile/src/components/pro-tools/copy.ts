@@ -1,4 +1,5 @@
-import type { ProTool, QuotationGap } from '@tatva/contracts';
+import type { ProTool, ProToolsUnavailable, QuotationGap } from '@tatva/contracts';
+import { localised } from '@/lib/i18n';
 
 /**
  * Copy for the professional tools (TB-11; prompt 67). Lines from file 67 where it draws them; the
@@ -77,6 +78,22 @@ export const PRO = {
     blocked: "This conversation is closed, so this can't be sent.",
   },
 };
+
+/**
+ * P2.12 (screen 091): the gate (D-TB-99) shown as an empty state with the next step, as file 67
+ * row 1 asks ("explanation with the next step"). The body lines are the TB-11 lines above.
+ */
+export const UNAVAILABLE = localised({
+  en: {
+    title: {
+      not_professional: 'Drafting is for the professional',
+      not_verified: 'Finish verification to use drafting.',
+      conversation_closed: 'This conversation is closed',
+      blocked: 'This conversation is closed',
+    } satisfies Record<ProToolsUnavailable, string>,
+    verify: 'Finish verification',
+  },
+});
 
 export const BRIEF_FIELDS = [
   { key: 'client', title: 'Client', list: false },
