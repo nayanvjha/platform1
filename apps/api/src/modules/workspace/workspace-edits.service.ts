@@ -36,6 +36,7 @@ import { iso } from '../ai/sql-values';
 import { FeatureFlagsService } from '../settings/feature-flags.service';
 import { SETTING } from '../settings/keys';
 import { SettingsService } from '../settings/settings.service';
+import { collagePlacement, collageSelection } from './edit-references';
 
 /** A mask at or above this share of the picture is the whole picture (prompt 09 H.4). */
 export const FULL_FRAME_COVERAGE = 0.98;
@@ -171,8 +172,17 @@ export class WorkspaceEditsService {
       reference = ref;
     }
 
+    // AHS-P06.5: a collage placement (switch on, e8 active) is the edit's box mask.
+    const placement = await collagePlacement(
+      body,
+      () => this.features.isOn('ahs_photo_tools'),
+      () => this.gateway.promptVersion('room_edit'),
+    );
+
     // ---- scope (prompt 09 H.4) ----------------------------------------------------------------
-    let selection: MaskSelection | undefined = body.selection;
+    let selection: MaskSelection | undefined = placement
+      ? collageSelection(placement)
+      : body.selection;
     let scope: EditScope = 'local';
     let label: string | null = null;
     let wholeFrame = false;
@@ -260,6 +270,7 @@ export class WorkspaceEditsService {
           ...(reference
             ? { reference_file_id: reference.file_id, reference_role: reference.role }
             : {}),
+          ...(placement && scope === 'local' ? { placement } : {}),
           feather_px: await this.feather(),
           ...(keepList.length ? { keep_list: keepList } : {}),
         },
