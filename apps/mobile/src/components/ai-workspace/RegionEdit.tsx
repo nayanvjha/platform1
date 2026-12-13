@@ -14,6 +14,7 @@
  */
 
 import type {
+  EditKeepSurface,
   EditKind,
   EditRegionRequest,
   MaskSelection,
@@ -98,6 +99,9 @@ export function useRegionEdit({
   const [kind, setKind] = useState<EditKind>('colour');
   const [instruction, setInstruction] = useState('');
   const [referenceId, setReferenceId] = useState<string | null>(null);
+  // AHS-P08.5b: the web's defaults (soft edge on, nothing kept); sent only while photoTools is on.
+  const [keep, setKeep] = useState<EditKeepSurface[]>([]);
+  const [softEdge, setSoftEdge] = useState(true);
   const [sending, setSending] = useState(false);
   const [refusal, setRefusal] = useState<EditRefusal | null>(null);
   const [note, setNote] = useState<string | null>(null);
@@ -184,6 +188,7 @@ export function useRegionEdit({
         nonce: press,
         ...(selection ? { selection } : {}),
         ...(referenceId ? { reference_ids: [referenceId] } : {}),
+        ...(photoTools ? { soft_edge: softEdge, ...(keep.length ? { keep } : {}) } : {}),
       };
       setSending(true);
       setRefusal(null);
@@ -269,6 +274,22 @@ export function useRegionEdit({
           note={note}
           onCancel={cancel}
           onFocus={openFull}
+          keepControls={
+            photoTools
+              ? {
+                  keep,
+                  onKeep: (next) => {
+                    nonce.current = null;
+                    setKeep(next);
+                  },
+                  softEdge,
+                  onSoftEdge: (on) => {
+                    nonce.current = null;
+                    setSoftEdge(on);
+                  },
+                }
+              : undefined
+          }
         />
       ) : null;
 

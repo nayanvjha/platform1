@@ -6,7 +6,12 @@
  * change" with the uses line or the reason it cannot run (`editBarState`). No haptics.
  */
 
-import type { EditKind, WorkspaceReference, WorkspaceSegment } from '@tatva/contracts';
+import {
+  EditKeepSurface,
+  type EditKind,
+  type WorkspaceReference,
+  type WorkspaceSegment,
+} from '@tatva/contracts';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { PrivateImage } from '@/components/ai/PrivateImage';
 import { radius, size, space, typography } from '@/theme';
@@ -44,7 +49,18 @@ export function EditBar({
   note,
   onCancel,
   onFocus,
+  keepControls,
 }: {
+  /**
+   * AHS-P08.5b (AHS-P06.3 on the phone, only while `ahs_photo_tools` is on): "Keep unchanged" and
+   * "Soft edge". Absent: the bar is exactly as before.
+   */
+  keepControls?: {
+    keep: readonly EditKeepSurface[];
+    onKeep: (next: EditKeepSurface[]) => void;
+    softEdge: boolean;
+    onSoftEdge: (on: boolean) => void;
+  };
   kind: EditKind;
   onKind: (k: EditKind) => void;
   instruction: string;
@@ -116,6 +132,54 @@ export function EditBar({
           {t('ws.edit.counter', { n: instruction.length, max })}
         </WsText>
       </WsSection>
+
+      {keepControls ? (
+        <WsSection title={t('ws.edit.keep_title')}>
+          <View style={s.objects} testID="ws-edit-keep">
+            {EditKeepSurface.options.map((surface) => {
+              const on = keepControls.keep.includes(surface);
+              return (
+                <Pressable
+                  key={surface}
+                  testID={`ws-edit-keep-${surface}`}
+                  accessibilityRole="checkbox"
+                  accessibilityLabel={t(`ws.edit.keep.${surface}`)}
+                  accessibilityState={{ checked: on }}
+                  onPress={() =>
+                    keepControls.onKeep(
+                      EditKeepSurface.options.filter((k) =>
+                        k === surface ? !on : keepControls.keep.includes(k),
+                      ),
+                    )
+                  }
+                  style={[s.object, on && s.objectOn]}
+                >
+                  <WsText variant="label" tone={on ? 'onInverse' : 'primary'}>
+                    {t(`ws.edit.keep.${surface}`)}
+                  </WsText>
+                </Pressable>
+              );
+            })}
+          </View>
+          <Pressable
+            testID="ws-edit-soft-edge"
+            accessibilityRole="switch"
+            accessibilityLabel={t('ws.edit.soft_edge')}
+            accessibilityState={{ checked: keepControls.softEdge }}
+            onPress={() => keepControls.onSoftEdge(!keepControls.softEdge)}
+            style={[s.object, keepControls.softEdge && s.objectOn]}
+          >
+            <WsText variant="label" tone={keepControls.softEdge ? 'onInverse' : 'primary'}>
+              {t('ws.edit.soft_edge')}
+            </WsText>
+          </Pressable>
+          {keepControls.softEdge ? (
+            <WsText variant="small" tone="secondary" testID="ws-edit-soft-edge-help">
+              {t('ws.edit.soft_edge_on_help')}
+            </WsText>
+          ) : null}
+        </WsSection>
+      ) : null}
 
       {references.length > 0 ? (
         <WsSection title={t('ws.edit.reference')}>

@@ -46,6 +46,7 @@ import { radius, size, space, typography } from '@/theme';
 import { workspaceAccent, workspaceColor as c } from '@/theme/workspace';
 import { PreferencesSection, VastuSection, type VastuFacingControl } from './DesignMemory';
 import { NeedsToKnow } from './NeedsToKnow';
+import { RedesignToolSections } from './RedesignToolPicker';
 import { RoomStatePicker, RoomTypePicker, roomChoices } from './RoomTypePicker';
 import { StylePicker } from './StylePicker';
 import { t, type WsKey } from './workspace-copy';
@@ -494,6 +495,11 @@ export function SettingsPanel({
             disabled={disabled}
           />
         </WsSection>
+      ) : null}
+
+      {roomState && draft.photo_flow !== 'exterior_redesign' ? (
+        // AHS-P08.5b: "What is the picture?" and "What should Tatva AI do?" (the web's order).
+        <RedesignToolSections draft={draft} onChange={onChange} disabled={disabled} />
       ) : null}
 
       <WsSection title={t('ws.photo.title')}>{photo}</WsSection>
