@@ -35,6 +35,7 @@ import { featureState, needsConsent } from '@/components/ai-helpers/ai-model';
 import { signInHref } from '@/components/sharing/return-path';
 import { Button } from '@/components/ui/Button';
 import { Banner } from '@/components/ui/Status';
+import { OutsideMarkNote } from './OutsideMarkNote';
 import { toastAfterNavigation, useToast } from '@/components/ui/Toast';
 import { useOnline } from '@/components/ui/useOnline';
 import { Skeleton } from '@/components/ui/Skeleton';
@@ -934,6 +935,7 @@ export function ProjectWorkspace({
           key="edit-done"
           tone="neutral"
           title={t('ws.edit.done')}
+          message={e.outside_mark ? <OutsideMarkNote mark={e.outside_mark} /> : undefined}
           action={
             base ? (
               <div>
