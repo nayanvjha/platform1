@@ -102,3 +102,29 @@ export function refusalRule(err: unknown): string | null {
   const rule = (err.details as { rule?: unknown } | undefined)?.rule;
   return typeof rule === 'string' ? rule : null;
 }
+
+/** The latest request decides what the professional sees, as it decides publishing on the server. */
+export function latestOpen(requests: PortfolioConsentOwn[]): PortfolioConsentOwn | null {
+  return requests.find((r) => r.status !== 'cancelled') ?? null;
+}
+
+/** What a provenance badge may claim: the job the homeowner agreed for, and the day they agreed. */
+export interface Provenance {
+  /** The job's title as the professional knows it; null once the job is gone. */
+  projectTitle: string | null;
+  grantedAt: string;
+}
+
+/**
+ * P2.16 design parity (screen 094): the provenance a portfolio project may show, read only from
+ * its consent requests. Fails closed: only the latest request, only when the homeowner agreed,
+ * and only while the project still shows exactly what they agreed to. Pending, declined,
+ * withdrawn or changed-after-asking requests claim nothing.
+ */
+export function provenanceOf(requests: PortfolioConsentOwn[]): Provenance | null {
+  const latest = latestOpen(requests);
+  if (!latest || latest.status !== 'granted' || !latest.content_current || !latest.granted_at) {
+    return null;
+  }
+  return { projectTitle: latest.project_title, grantedAt: latest.granted_at };
+}

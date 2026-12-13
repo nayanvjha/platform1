@@ -95,6 +95,7 @@ export * from './supplier-portal';
 export * from './sharing';
 export * from './ai-eval';
 export * from './approvals';
+export * from './approval-inbox';
 export * from './ai-rules';
 export * from './knowledge';
 export * from './knowledge-relations';

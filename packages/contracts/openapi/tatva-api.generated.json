@@ -64963,6 +64963,292 @@
         ],
         "additionalProperties": false
       },
+      "ApprovalInbox": {
+        "type": "object",
+        "properties": {
+          "side": {
+            "type": "string",
+            "enum": [
+              "homeowner",
+              "professional"
+            ]
+          },
+          "waiting": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "estimate",
+                    "milestone"
+                  ]
+                },
+                "job_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "job_title": {
+                  "type": "string",
+                  "maxLength": 80
+                },
+                "counterpart_name": {
+                  "type": "string",
+                  "maxLength": 120
+                },
+                "version": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "change": {
+                  "type": "boolean"
+                },
+                "total_paise": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 0
+                },
+                "milestone_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "uuid"
+                },
+                "milestone_title": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "maxLength": 80
+                },
+                "at": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              },
+              "required": [
+                "kind",
+                "job_id",
+                "job_title",
+                "counterpart_name",
+                "version",
+                "change",
+                "total_paise",
+                "milestone_id",
+                "milestone_title",
+                "at"
+              ],
+              "additionalProperties": false
+            },
+            "maxItems": 100
+          },
+          "open": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "estimate",
+                    "milestone"
+                  ]
+                },
+                "job_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "job_title": {
+                  "type": "string",
+                  "maxLength": 80
+                },
+                "counterpart_name": {
+                  "type": "string",
+                  "maxLength": 120
+                },
+                "version": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "change": {
+                  "type": "boolean"
+                },
+                "total_paise": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 0
+                },
+                "milestone_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "uuid"
+                },
+                "milestone_title": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "maxLength": 80
+                },
+                "at": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              },
+              "required": [
+                "kind",
+                "job_id",
+                "job_title",
+                "counterpart_name",
+                "version",
+                "change",
+                "total_paise",
+                "milestone_id",
+                "milestone_title",
+                "at"
+              ],
+              "additionalProperties": false
+            },
+            "maxItems": 100
+          },
+          "history": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "subject_kind": {
+                  "type": "string",
+                  "enum": [
+                    "estimate",
+                    "plan_quote",
+                    "execution",
+                    "redesign",
+                    "plan_version",
+                    "design_version",
+                    "drawing_issue",
+                    "sample",
+                    "milestone",
+                    "handover"
+                  ]
+                },
+                "subject_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "subject_version": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "scope": {
+                  "type": "string",
+                  "enum": [
+                    "commercial",
+                    "design",
+                    "execution",
+                    "material"
+                  ]
+                },
+                "decision": {
+                  "type": "string",
+                  "enum": [
+                    "approved",
+                    "rejected",
+                    "withdrawn"
+                  ]
+                },
+                "approver_name": {
+                  "type": "string",
+                  "maxLength": 120
+                },
+                "approver_role": {
+                  "type": "string",
+                  "enum": [
+                    "homeowner",
+                    "professional"
+                  ]
+                },
+                "decided_at": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "title": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "maxLength": 200
+                },
+                "place": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "maxLength": 200
+                },
+                "job_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "uuid"
+                },
+                "milestone_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "uuid"
+                }
+              },
+              "required": [
+                "id",
+                "subject_kind",
+                "subject_id",
+                "subject_version",
+                "scope",
+                "decision",
+                "approver_name",
+                "approver_role",
+                "decided_at",
+                "title",
+                "place",
+                "job_id",
+                "milestone_id"
+              ],
+              "additionalProperties": false
+            },
+            "maxItems": 50
+          }
+        },
+        "required": [
+          "side",
+          "waiting",
+          "open",
+          "history"
+        ],
+        "additionalProperties": false
+      },
       "ProjectBrain": {
         "type": "object",
         "properties": {
@@ -143068,6 +143354,76 @@
           },
           "409": {
             "description": "APPROVAL_CONFLICT, APPROVAL_STALE",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/me/approvals": {
+      "get": {
+        "operationId": "readApprovalInbox",
+        "summary": "Design parity P2.17 (screen 073): one inbox over the existing approval sources, across every job and project of the caller, sides by the active role. Waiting (decisions that are the caller's: sent estimates, submitted milestones), open requests (the same, waiting on the other side) and recorded decisions from the approvals record. A list is null while its source switch is off (features.project_record for waiting and open, features.project_spine for history); both off is 404 NOT_FOUND",
+        "tags": [
+          "Projects"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The approvals inbox",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalInbox"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND",
             "headers": {
               "X-Request-Id": {
                 "schema": {

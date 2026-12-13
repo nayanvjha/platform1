@@ -270,6 +270,7 @@ describe('route coverage', () => {
       'GET /api/v1/legal/notices/current none',
       'GET /api/v1/locations none',
       'GET /api/v1/me session',
+      'GET /api/v1/me/approvals session',
       'GET /api/v1/me/badges session',
       'GET /api/v1/me/canvas-preferences session',
       'GET /api/v1/me/consents session',
