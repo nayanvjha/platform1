@@ -130,6 +130,7 @@ export function AskSupplierSheet({
           note: text,
         })
       : text.trim();
+    if (body.length > BODY_MAX) return setError(SAMPLE_APP.tooLong);
     setBusy(true);
     setError(null);
     try {
@@ -209,7 +210,16 @@ export function AskSupplierSheet({
             onChange={(slug) => setFinishSlug(slug)}
             testID="sample-finish"
           />
-          {spine && visible ? <ProjectMention value={project} onChange={setProject} /> : null}
+          {spine && visible ? (
+            <ProjectMention
+              value={project}
+              onChange={(next) => {
+                // A new project line is new information for the supplier: tick again for it.
+                setProject(next);
+                setConsent(false);
+              }}
+            />
+          ) : null}
           <TextField
             label={SAMPLE_APP.note}
             helper={SAMPLE_APP.noteHelp}

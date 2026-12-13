@@ -323,6 +323,36 @@ describe('P2.15 "Ask for a sample" (screen 071)', () => {
     expect(screen.queryByTestId('sample-finish')).toBeNull();
   });
 
+  it('naming a project after ticking consent asks for the tick again', async () => {
+    serve(['catalogue', 'collections', 'project_spine']);
+    show(<ProductScreen id={P1} />);
+    await flush();
+    await press(screen.getByTestId('product-sample'));
+    const consent = () => screen.getByRole('checkbox', { name: ASK_APP.consent(SUPPLIER) });
+    await press(consent());
+    expect(consent().props.accessibilityState).toMatchObject({ checked: true });
+    await press(screen.getByRole('checkbox', { name: SAMPLE_APP.mentionProject }));
+    expect(consent().props.accessibilityState).toMatchObject({ checked: false });
+    await press(screen.getByTestId('ask-send'));
+    expect(screen.getByText(ASK_APP.needConsent)).toBeTruthy();
+    expect(posted()).toBeUndefined();
+  });
+
+  it('a question draft and its consent tick do not carry into the sample sheet', async () => {
+    serve(['catalogue', 'collections']);
+    show(<ProductScreen id={P1} />);
+    await flush();
+    await press(screen.getByTestId('product-ask'));
+    fireEvent.changeText(screen.getByTestId('ask-text'), 'Does it come in teak? TEST');
+    await press(screen.getByRole('checkbox', { name: ASK_APP.consent(SUPPLIER) }));
+    await press(screen.getByLabelText('Close'));
+    await press(screen.getByTestId('product-sample'));
+    expect(screen.getByTestId('ask-text').props.value).toBe('');
+    expect(
+      screen.getByRole('checkbox', { name: ASK_APP.consent(SUPPLIER) }).props.accessibilityState,
+    ).toMatchObject({ checked: false });
+  });
+
   it('the plain question sheet is unchanged: no size, finish or project', async () => {
     serve(['catalogue', 'collections', 'project_spine']);
     show(<ProductScreen id={P1} />);

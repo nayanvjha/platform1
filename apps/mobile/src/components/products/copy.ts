@@ -134,6 +134,7 @@ export const SAMPLE_APP = localised({
     sent: 'Sent. The supplier’s answer will show in your enquiries.',
     offline: 'Connect to send your request.',
     failed: 'Your request could not be sent. Try again.',
+    tooLong: 'Your message is too long. Shorten the note and try again.',
     // The message lines. Plain words the supplier reads; no price, quantity promise or date.
     line: (product: string) => `Please could you send a sample of ${product}?`,
     sizeLine: (label: string, dims: string) => `Size: ${label} (${dims}).`,

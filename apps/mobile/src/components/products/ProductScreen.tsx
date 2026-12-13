@@ -277,6 +277,8 @@ function ProductPage({ page }: { page: CatalogueItemPage }) {
       <ProductRail title={C.related} help={C.relatedHelp} cards={p.related} testID="rail-related" />
       {p.supplier?.takes_enquiries ? (
         <AskSupplierSheet
+          // One sheet per mode: a draft, consent tick or client id never carries across.
+          key={askMode}
           visible={asking}
           onClose={() => setAsking(false)}
           productId={c.id}
