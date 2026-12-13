@@ -765,6 +765,10 @@ describe('the deletion diff (D-TC-111)', () => {
       // BF-141: a wall photo the person took on another member's site visit goes with their files;
       // the measured length stays in that owner's record.
       { purpose: 'site_photo', deleted: true },
+      // Design parity P2.10 (0144): their site capture photo on another member's plan and on their own
+      // plan go with their files; the capture rows on the other plan stay, unnamed.
+      { purpose: 'site_photo', deleted: true },
+      { purpose: 'site_photo', deleted: true },
       // W3.02: a sample photo goes with their files; the sample stays on the owner's plan, unnamed.
       { purpose: 'spec_sample', deleted: true },
     ]);
