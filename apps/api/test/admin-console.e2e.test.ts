@@ -1,9 +1,18 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { type Queue, Worker } from 'bullmq';
 import request from 'supertest';
 import { MAINTENANCE_JOBS } from '../src/infra/infra.module';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { AdminAiSpend, AdminAuditPage, AdminProviderHealth, AdminQueues } from '@tatva/contracts';
+import {
+  AdminAiSpend,
+  AdminAuditPage,
+  AdminGeometryHealth,
+  AdminProviderHealth,
+  AdminQueues,
+} from '@tatva/contracts';
 import { createHarness, type Harness } from './harness';
+import { bearer, memberFactory } from './member';
 import { ADMIN_ORIGIN, staffSession } from './staff-session';
 
 /**
@@ -171,6 +180,98 @@ describe('console reads (G-25)', () => {
       const body = JSON.stringify((await get(superAdmin, path).expect(200)).body);
       for (const k of keys) expect(body.includes(k)).toBe(false);
     }
+  });
+});
+
+describe('AHS health read (AHS-P11.3)', () => {
+  it('counts geometry jobs, part_model runs and the envelope, to ops and super admin only', async () => {
+    const [u] = await h.db.sql<
+      { id: string }[]
+    >`INSERT INTO users (phone) VALUES ('+919000025101') RETURNING id`;
+    const [plan] = await h.db.sql<{ id: string }[]>`
+      INSERT INTO home_plans (owner_user_id, title, current_version)
+      VALUES (${u!.id}, 'Health plan', 1) RETURNING id`;
+    await h.db.sql`
+      INSERT INTO home_plan_versions (plan_id, version, scene, findings, errors, warnings, status, created_by)
+      VALUES (${plan!.id}, 1, '{}'::jsonb, '[]'::jsonb, 0, 0, 'user_edited', ${u!.id})`;
+    const job = (
+      status: string,
+      code: string | null,
+      wall: number | null,
+      ago: string,
+      version = 'manifold-test-1',
+    ) => h.db.sql`
+      INSERT INTO geometry_jobs (plan_id, plan_version, object_id, requested_by, spec_hash, executor_id,
+                                 executor_version, compiler_version, limits, status, error_code, wall_ms,
+                                 created_at, started_at)
+      VALUES (${plan!.id}, 1, 'table_1', ${u!.id}, ${'c'.repeat(64)}, 'manifold', ${version}, 'c1',
+              '{}'::jsonb, ${status}, ${code}, ${wall}, now() - ${ago}::interval,
+              CASE WHEN ${status} = 'queued' THEN NULL ELSE now() - ${ago}::interval + interval '2 seconds' END)`;
+    await job('done', null, 100, '10 minutes');
+    await job('done', null, 300, '20 minutes');
+    await job('failed', 'TIMED_OUT', 1000, '30 minutes');
+    await job('failed', 'GEOMETRY_FAILED', 50, '3 hours', 'manifold-test-0');
+    await job('queued', null, null, '1 minute');
+    const [run] = await h.db.sql<{ id: string }[]>`
+      INSERT INTO ai_runs (user_id, capability, status, prompt_version, input_hash, consent_version, data_left_india, cost_paise, credits_charged)
+      VALUES (${u!.id}, 'part_model', 'failed', 'p1', ${'d'.repeat(64)}, 'v1', true, 40, 0)
+      RETURNING id`;
+    await h.db.sql`
+      INSERT INTO ai_runs (user_id, capability, status, prompt_version, input_hash, consent_version, data_left_india, cost_paise, credits_charged)
+      VALUES (${u!.id}, 'part_model', 'done', 'p1', ${'e'.repeat(64)}, 'v1', true, 60, 0)`;
+    await h.db.sql`
+      INSERT INTO ai_run_events (run_id, step, started_at, finished_at, outcome, latency_ms, detail)
+      VALUES (${run!.id}, 'repair', now(), now(), 'failed', 0, '{}'::jsonb)`;
+
+    const res = await get(ops, '/ops/geometry').expect(200);
+    expect(res.headers['cache-control']).toBe('no-store');
+    const g = AdminGeometryHealth.parse(res.body);
+    expect(g.windows.map((w) => w.window)).toEqual(['1h', '24h']);
+    expect(g.windows[0]).toEqual({
+      window: '1h',
+      queued: 1,
+      running: 0,
+      done: 2,
+      failed: 1,
+      cancelled: 0,
+      timed_out: 1,
+      failure_rate: 0.3333,
+      p95_wall_ms: 1000,
+      p95_queue_wait_ms: 2000,
+    });
+    expect(g.windows[1]).toMatchObject({ failed: 2, done: 2, failure_rate: 0.5 });
+    expect(g.error_codes_24h).toEqual([
+      { error_code: 'GEOMETRY_FAILED', n: 1 },
+      { error_code: 'TIMED_OUT', n: 1 },
+    ]);
+    expect(g.executors_24h).toEqual([
+      { executor_id: 'manifold', executor_version: 'manifold-test-1', runs: 4 },
+      { executor_id: 'manifold', executor_version: 'manifold-test-0', runs: 1 },
+    ]);
+    expect(g.part_model_month).toEqual({ runs: 2, failed: 1, repair_events: 1 });
+    expect(g.envelope.spent_paise).toBeGreaterThanOrEqual(100);
+    // Counts only: no plan, member or job id in the answer.
+    const text = JSON.stringify(res.body);
+    expect(text).not.toContain(plan!.id);
+    expect(text).not.toContain(u!.id);
+    expect(text).not.toContain('table_1');
+
+    // The staff SQL file runs against the same schema (read-only session) without an error.
+    const file = readFileSync(join(__dirname, '../../../docs/runbooks/sql/ahs-health.sql'), 'utf8');
+    const out = (await h.db.sql.begin(async (tx) => {
+      await tx.unsafe('SET TRANSACTION READ ONLY');
+      return tx.unsafe(file).simple();
+    })) as unknown as unknown[][];
+    // Six statements, six result sets (a multi-statement simple query).
+    expect(out).toHaveLength(6);
+
+    await get(superAdmin, '/ops/geometry').expect(200);
+    await get(support, '/ops/geometry').expect(403);
+    const member = await memberFactory(h, '9872')('Asha Health', 'homeowner');
+    await request(h.app.getHttpServer())
+      .get('/api/v1/admin/ops/geometry')
+      .set(bearer(member.token))
+      .expect(401);
   });
 });
 

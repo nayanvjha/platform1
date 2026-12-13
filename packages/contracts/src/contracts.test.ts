@@ -86,6 +86,7 @@ describe('openapi', () => {
       '/admin/features',
       '/admin/moderation/hide',
       '/admin/moderation/restore',
+      '/admin/ops/geometry',
       '/admin/professionals/{id}/publishing',
       '/admin/projects',
       '/admin/projects/overdue-issues',

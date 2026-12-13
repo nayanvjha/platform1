@@ -1,3 +1,4 @@
+import { MEASUREMENT_RE, MONEY_RE } from '@tatva/ai';
 import {
   PLAN_PICTURE_KIND,
   PlanPictureSource,
@@ -37,4 +38,45 @@ export function pictureChecks(
   notes: readonly string[],
 ): PlanPictureChecks {
   return { source, render_delivered: renderDelivered(notes) };
+}
+
+/** The instruction cap of an image request (as `guidedRequest` slices). */
+export const PICTURE_INSTRUCTION_MAX = 4_000;
+
+export type PictureInstructionOutcome =
+  | { ok: true; instruction: string; compiler_version: string | null }
+  | { ok: false; reason: 'compiler_mismatch' | 'policy' | 'too_long' };
+
+/**
+ * AHS-P07.2: the words a picture run sends. A row with no `schema.compiler` (`picture.p1`) sends its
+ * fixed words only, as before. A row naming a compiler (`picture.p2`) sends its fixed
+ * keep-the-geometry words first, then the compiled room description the API stored in
+ * `params.picture_prompt`, which must name the same compiler version. The compiled words are
+ * checked again before sending: no digit, no measurement, no money figure (the hooks' own
+ * patterns). Never cut mid-sentence: an instruction over the cap is refused.
+ */
+export function pictureInstructionFor(
+  row: { template: string; schema: unknown },
+  params: Record<string, unknown>,
+): PictureInstructionOutcome {
+  const schema = (
+    typeof row.schema === 'string' ? JSON.parse(row.schema) : (row.schema ?? {})
+  ) as Record<string, unknown>;
+  const fixed = row.template.trim();
+  const compiler = typeof schema.compiler === 'string' ? schema.compiler : null;
+  if (compiler === null)
+    return {
+      ok: true,
+      instruction: fixed.slice(0, PICTURE_INSTRUCTION_MAX),
+      compiler_version: null,
+    };
+  const text = params.picture_prompt;
+  if (params.prompt_compiler_version !== compiler || typeof text !== 'string')
+    return { ok: false, reason: 'compiler_mismatch' };
+  const words = text.trim();
+  if (/\d/.test(words) || MEASUREMENT_RE.test(words) || MONEY_RE.test(words))
+    return { ok: false, reason: 'policy' };
+  const instruction = words ? `${fixed} ${words}` : fixed;
+  if (instruction.length > PICTURE_INSTRUCTION_MAX) return { ok: false, reason: 'too_long' };
+  return { ok: true, instruction, compiler_version: compiler };
 }

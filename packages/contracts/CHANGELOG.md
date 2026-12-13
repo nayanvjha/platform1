@@ -6,6 +6,14 @@ Records every contract change with date and reason (08 §1.18).
 
 - Additive. New `EditKeepSurface` (`walls`, `ceiling`, `floor`). `EditRegionRequest` (`POST /workspace/projects/{id}/edits`) gains optional `keep` (up to three surfaces, added to the edit's keep list, which compiler e3 states) and optional `soft_edge` (`false` blends with feather 0; absent or `true` keeps `ai.workspace.edit_feather_px`). The API ignores both while `features.ahs_photo_tools` is off, so an edit sent without them is unchanged. Request only: no response field changes. OpenAPI regenerated with no change (`POST /workspace/projects/{id}/edits` is not in the OpenAPI document).
 
+## Unreleased (13 December 2026, AHS-P07.2, the picture prompt compiler; version bump at merge)
+
+- Additive constants in `plan-pictures.ts`: `PLAN_PICTURE_COMPILER_VERSION` (`pic-prompt@1`) and `PLAN_PICTURE_PROMPT_VERSION_P1` (`picture.p1`). `PLAN_PICTURE_PROMPT_VERSION` is now `picture.p2` (seed 158, inactive; its `schema.compiler` names the compiler); the `picture.p1` row is unchanged. No schema, route or OpenAPI change: a picture run's `params` gains `prompt_compiler_version`, `picture_prompt` (the compiled words, no digits, no member text) and `facts` (fact ids only), all written by the server.
+
+## Unreleased (13 December 2026, AHS-P11.3, the AHS health read; version bump at merge)
+
+- Additive. New `AdminGeometryWindow` and `AdminGeometryHealth` for `GET /admin/ops/geometry` (Ops and super admin, row 108 of the console matrix beside the queues read; read only, no reason, no audit): `geometry_jobs` counts by status in the last hour and day, timeouts, failure rate, p95 wall ms and p95 queue wait ms, error codes and executor versions over the day, `part_model` runs, failed runs and repair events this month, and the Tatva AI envelope (limit, spent, reserved, share used). Counts, codes and numbers only. No settings key, seed or migration. OpenAPI regenerated (one path, two schemas).
+
 ## Unreleased (13 December 2026, AHS-P07.1, a Tatva AI visual idea from a 3D view; version bump at merge)
 
 - Additive, behind the new switch `plan_picture_from_view` (`FeatureFlagId`; `features.plan_picture_from_view`, seed 155, off everywhere; requires `plan_ai` and `ai`; `testingDefault: false` because D-AHS-06 is not recorded). New `plan-pictures.ts`: `PLAN_PICTURE_SIZE` (1536 by 1024), `PLAN_PICTURE_KIND`, `PLAN_PICTURE_PROMPT_VERSION` (`picture.p1`), `PLAN_PICTURE_LABEL` ("Tatva AI visual idea"), `PlanPictureRequest` (`version`, `camera` as `PlanCamera`, `fov_deg`, `render_file_id`), `PlanPictureSource` (`plan_id`, `plan_version`, `spec_hashes`, `camera_hash`, `render_sha256`, `line_ref_sha256`, `width_px`, `height_px`, `fov_deg`), `PlanPictureChecks` (`source`, `render_delivered`) and `PlanPictureResult` (`run_id`, `status`, `replayed`).
