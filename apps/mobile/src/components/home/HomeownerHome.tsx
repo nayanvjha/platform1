@@ -46,6 +46,7 @@ import aiAfterPhoto from '../../../assets/home/ai-after.jpg';
 import aiBeforePhoto from '../../../assets/home/ai-before.jpg';
 import canvasPhoto from '../../../assets/home/canvas.jpg';
 import professionalsPhoto from '../../../assets/home/professionals.jpg';
+import { useLocale } from '@/lib/i18n';
 
 const SCREEN = 'H-10';
 /** With one or two professionals "See all" is absent (H-10 "Two professionals only"). */
@@ -111,6 +112,7 @@ function openDiscover(params: { category?: string; area?: 'all' } = {}) {
  * empty while the rail loads, fails or has no one yet.
  */
 export function HomeownerHome() {
+  useLocale(); // P3.1: re-render on a language change (Hindi, screens 114 to 119)
   const { state } = useAuth();
   const { areaPromptHidden } = useSignInFlow();
   const params = useLocalSearchParams<{ as?: string; welcome?: string }>();
@@ -252,7 +254,7 @@ export function HomeownerHome() {
           {(offline || cont.fromCache || staleContinue) && cont.loadedAt ? (
             <View>
               <Text variant="caption" tone="tertiary">
-                {`Last updated ${formatTime(cont.loadedAt)}`}
+                {HOME.lastUpdated(formatTime(cont.loadedAt))}
               </Text>
               {staleContinue ? <Text variant="small">{H11.refreshFailed}</Text> : null}
             </View>
@@ -281,7 +283,7 @@ export function HomeownerHome() {
           </Text>
           {(offline || read.fromCache) && read.loadedAt ? (
             <Text variant="caption" tone="tertiary">
-              {`Last updated ${formatTime(read.loadedAt)}`}
+              {HOME.lastUpdated(formatTime(read.loadedAt))}
             </Text>
           ) : null}
           <View style={styles.conversations} accessibilityRole="list">
@@ -355,7 +357,7 @@ export function HomeownerHome() {
             ) : null}
             {(offline || read.fromCache) && read.loadedAt ? (
               <Text variant="caption" tone="tertiary">
-                {`Last updated ${formatTime(read.loadedAt)}`}
+                {HOME.lastUpdated(formatTime(read.loadedAt))}
               </Text>
             ) : null}
           </View>

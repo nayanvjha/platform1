@@ -4,6 +4,7 @@ import type * as ReactModule from 'react';
 import type * as Zod from 'zod';
 import { HomeProjectScreen } from '@/components/plans/HomeProjectScreen';
 import type * as ApiModule from '@/lib/api';
+import { resetLocale, setLocaleOverride } from '@/lib/i18n';
 import { show } from '@/lib/testing/fixtures';
 import {
   PROJECT_MODES,
@@ -330,5 +331,45 @@ describe('HomeProjectScreen mode bar', () => {
     await press(screen.getByRole('tab', { name: 'More' }));
     await press(screen.getByTestId('mode-more-files'));
     expect(mockPush).toHaveBeenCalledWith(`/home-projects/${HP}`);
+  });
+});
+
+describe('Hindi (P3.1, screen 115): the hub mode bar', () => {
+  jest.setTimeout(180_000);
+  beforeEach(() => {
+    mockRequest.mockReset();
+    mockSpine.on = false;
+  });
+  afterEach(() => resetLocale());
+
+  it('the bar names its modes in Hindi; Project Brain keeps its name', async () => {
+    await setLocaleOverride('hi');
+    serve(routes());
+    show(<HomeProjectScreen id={HP} name="TEST Rao residence" />);
+    await flush();
+    expect(screen.getByRole('tab', { name: 'ज़रूरतें' })).toBeTruthy();
+    expect(screen.getByRole('tab', { name: 'नक्शा' })).toBeTruthy();
+    expect(screen.getByRole('tab', { name: 'कमरे' })).toBeTruthy();
+    expect(screen.getByRole('tab', { name: 'और' })).toBeTruthy();
+    expect(screen.getByLabelText('प्रोजेक्ट के हिस्से')).toBeTruthy();
+    expect(screen.queryByRole('tab', { name: 'Brief' })).toBeNull();
+    await act(async () => {
+      fireEvent.press(screen.getByRole('tab', { name: 'और' }));
+      await Promise.resolve();
+    });
+    expect(screen.getByText('Project Brain')).toBeTruthy();
+    expect(screen.getByText('यह प्रोजेक्ट क्या जानता है, और हर बात कहाँ से आई')).toBeTruthy();
+  });
+
+  it('the Estimate line puts the name before "से" in Hindi', () => {
+    // Read through the real mode list, as the More sheet does.
+    const estimate = PROJECT_MODES.find((m) => m.key === 'estimate')!;
+    const jobsCtx = { ...ctx(), jobs: [job({ professional_name: 'Meera Nair' })] };
+    void setLocaleOverride('hi');
+    expect(estimate.label).toBe('अनुमान');
+    expect(estimate.sub(jobsCtx)).toBe('Meera Nair से');
+    void setLocaleOverride('en');
+    expect(estimate.label).toBe('Estimate');
+    expect(estimate.sub(jobsCtx)).toBe('From Meera Nair');
   });
 });
