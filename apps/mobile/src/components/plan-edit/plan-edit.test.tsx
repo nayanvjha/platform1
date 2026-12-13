@@ -1,5 +1,11 @@
 import { act, fireEvent, screen } from '@testing-library/react-native';
-import { SavePlan, type PlanDetail, type PlanLockList, type PlanScene } from '@tatva/contracts';
+import {
+  SavePlan,
+  type DrawingIssue,
+  type PlanDetail,
+  type PlanLockList,
+  type PlanScene,
+} from '@tatva/contracts';
 import {
   analysePlan,
   applyPlanCommand,
@@ -25,6 +31,9 @@ import { PLAN_APP } from '@/components/plans/copy';
 import { PlanIso } from '@/components/plans/PlanIso';
 import type { DeviceProfile } from '@/lib/plan-3d-tier';
 import { SCREEN_HOME, viewToScreen } from '@/lib/plan-orbit';
+import { resetFeatures } from '@/lib/features';
+import { issuesDrawing } from '@/lib/plan-drawings';
+import { replaceCommands, replaceFit, replaceOptions } from '@/lib/plan-furniture';
 import { defaultStep } from '@/lib/plan-edit';
 import { AT, homeDetail, homePlan, PLAN_ID } from '@/lib/plan-test-fixtures';
 import { planUnits } from '@/lib/plan-view-model';
@@ -44,8 +53,11 @@ type Reply = { status: number; body?: unknown };
 type Route = (body: unknown) => Reply;
 const mockRoutes: Record<string, Route> = {};
 const mockCalls: { method: string; path: string; body: unknown }[] = [];
+/** Every requested URL with its query (P2.13 checks the catalogue query). */
+const mockUrls: string[] = [];
 jest.mock('@/lib/api', () => {
   global.fetch = ((input: string, init?: { method?: string; body?: string }) => {
+    mockUrls.push(input);
     const path = new URL(input).pathname.replace('/api/v1', '');
     const method = init?.method ?? 'GET';
     const body: unknown = init?.body ? JSON.parse(init.body) : undefined;
@@ -721,6 +733,127 @@ describe('067: drawing issues', () => {
   });
 });
 
+describe('067: issuing drawings from the phone (P2.13)', () => {
+  jest.setTimeout(240_000);
+  beforeEach(() => {
+    mockCalls.length = 0;
+  });
+
+  it('the owner issues a set: one POST /plans/:id/issues with the web schedules', async () => {
+    const current = homeDetail(scene).current_version;
+    const made = issue(ISSUE_B, 'B', current, { render_status: 'queued', paper: 'A4' });
+    let listed: unknown[] = [issue(ISSUE_A, 'A', current)];
+    serve({
+      extra: {
+        [`GET /plans/${PLAN_ID}/issues`]: () => ({ status: 200, body: { items: listed } }),
+        [`GET /plans/${PLAN_ID}/issues/${ISSUE_A}`]: ok(issue(ISSUE_A, 'A', current)),
+        [`GET /plans/${PLAN_ID}/issues/${ISSUE_B}`]: ok(made),
+        [`POST /plans/${PLAN_ID}/issues`]: () => {
+          listed = [...listed, made];
+          return { status: 201, body: made };
+        },
+      },
+    });
+    show(<DrawingsScreen planId={PLAN_ID} />);
+    await flush();
+    await press(screen.getByTestId('drawings-issue'));
+    expect(screen.getByTestId('issue-sheet')).toBeTruthy();
+    expect(mockCalls.some((c) => c.method === 'POST')).toBe(false);
+    await press(screen.getByRole('radio', { name: 'A4' }));
+    fireEvent.changeText(screen.getByTestId('issue-note'), '  For the site meeting ');
+    await press(screen.getByTestId('issue-send'));
+    await flush();
+    const posts = mockCalls.filter((c) => c.method === 'POST');
+    expect(posts).toEqual([
+      {
+        method: 'POST',
+        path: `/plans/${PLAN_ID}/issues`,
+        body: {
+          purpose: 'client_approval',
+          paper: 'A4',
+          schedules: { doors: true, windows: true, furniture: true, materials: true },
+          note: 'For the site meeting',
+        },
+      },
+    ]);
+    expect(screen.queryByTestId('issue-sheet')).toBeNull();
+    expect(screen.getByTestId('drawings-notice')).toHaveTextContent(PLAN_EDIT.issuedLine('B'));
+    expect(screen.getByText('Revision B')).toBeTruthy();
+    expect(screen.getByTestId('drawing-not-ready')).toBeTruthy();
+  });
+
+  it('"For construction" before a professional review is refused in words', async () => {
+    serve({
+      extra: {
+        [`GET /plans/${PLAN_ID}/issues`]: ok({ items: [] }),
+        [`POST /plans/${PLAN_ID}/issues`]: apiError(422, 'ISSUE_PURPOSE_NOT_ALLOWED'),
+      },
+    });
+    show(<DrawingsScreen planId={PLAN_ID} />);
+    await flush();
+    expect(screen.getByTestId('drawings-empty')).toHaveTextContent(PLAN_EDIT.noIssuesOwner);
+    await press(screen.getByTestId('drawings-issue'));
+    await press(screen.getByRole('radio', { name: 'For construction' }));
+    await press(screen.getByTestId('issue-send'));
+    await flush();
+    expect(mockCalls.find((c) => c.method === 'POST')?.body).toMatchObject({
+      purpose: 'construction',
+      paper: 'A3',
+    });
+    expect(screen.getByText(PLAN_EDIT.issueConstruction)).toBeTruthy();
+    expect(screen.getByTestId('issue-sheet')).toBeTruthy();
+  });
+
+  it('an editor sees the issues but no issue action (the server requires the owner)', async () => {
+    serve({
+      detail: { ...homeDetail(scene), my_role: 'editor' },
+      extra: { [`GET /plans/${PLAN_ID}/issues`]: ok({ items: [] }) },
+    });
+    show(<DrawingsScreen planId={PLAN_ID} />);
+    await flush();
+    expect(screen.queryByTestId('drawings-issue')).toBeNull();
+    expect(screen.getByTestId('drawings-empty')).toHaveTextContent(PLAN_EDIT.noIssues);
+  });
+
+  it('the owner draws a failed issue again with POST .../retry', async () => {
+    const current = homeDetail(scene).current_version;
+    const failed = issue(ISSUE_A, 'A', current, { render_status: 'failed' });
+    let listed: unknown[] = [failed];
+    serve({
+      extra: {
+        [`GET /plans/${PLAN_ID}/issues`]: () => ({ status: 200, body: { items: listed } }),
+        [`GET /plans/${PLAN_ID}/issues/${ISSUE_A}`]: ok(failed),
+        [`POST /plans/${PLAN_ID}/issues/${ISSUE_A}/retry`]: () => {
+          listed = [{ ...failed, render_status: 'queued' }];
+          return { status: 200, body: listed[0] };
+        },
+      },
+    });
+    show(<DrawingsScreen planId={PLAN_ID} />);
+    await flush();
+    await press(screen.getByTestId('drawing-retry'));
+    await flush();
+    expect(mockCalls.filter((c) => c.method === 'POST').map((c) => c.path)).toEqual([
+      `/plans/${PLAN_ID}/issues/${ISSUE_A}/retry`,
+    ]);
+    expect(screen.queryByTestId('drawing-retry')).toBeNull();
+    expect(screen.getByTestId('drawing-not-ready')).toHaveTextContent(
+      new RegExp(`^${PLAN_EDIT.render.queued}\\.`),
+    );
+  });
+
+  it('issuesDrawing is true only while an issue is queued or being prepared', () => {
+    const c = homeDetail(scene).current_version;
+    expect(issuesDrawing([issue(ISSUE_A, 'A', c) as DrawingIssue])).toBe(false);
+    expect(
+      issuesDrawing([issue(ISSUE_A, 'A', c, { render_status: 'preparing' }) as DrawingIssue]),
+    ).toBe(true);
+    expect(
+      issuesDrawing([issue(ISSUE_A, 'A', c, { render_status: 'failed' }) as DrawingIssue]),
+    ).toBe(false);
+  });
+});
+
 describe('068: the estimate by room and by material', () => {
   jest.setTimeout(240_000);
 
@@ -735,5 +868,131 @@ describe('068: the estimate by room and by material', () => {
     expect(screen.getByTestId('estimate-by-material')).toBeTruthy();
     // No rupee figure appears in these views.
     expect(screen.queryByText(/₹|Rs\b/)).toBeNull();
+  });
+});
+
+describe('066 Replace: furniture on the phone (P2.13, behind plan_app_furniture)', () => {
+  jest.setTimeout(240_000);
+  const withSofa = applyPlanCommands(scene, [
+    { type: 'add_furniture', key: 'sofa_3seat', room_id: LIVING },
+  ]);
+  const SOFA = withSofa.furniture[0]!.id;
+  const VARIANT = '00000000-0000-4000-8000-0000000000b1';
+  const PRODUCT = '00000000-0000-4000-8000-0000000000c1';
+  const product = {
+    id: PRODUCT,
+    maker: 'Test Maker',
+    maker_slug: 'test-maker',
+    name: 'Compact sofa',
+    slug: 'compact-sofa',
+    category: 'sofa',
+    styles: [],
+    demo: false,
+    variants: [
+      {
+        id: VARIANT,
+        code: 'CS-2',
+        label: 'Two seat',
+        width_mm: 1_500,
+        depth_mm: 850,
+        height_mm: 800,
+        front_access: 'seat',
+        size_provenance: 'manufacturer_confirmed',
+        legacy_library_id: null,
+        finishes: [],
+      },
+    ],
+  };
+  const flags = (on: Record<string, boolean>) =>
+    ok({
+      flags: Object.fromEntries(
+        Object.entries(on).map(([k, v]) => [k, { state: v ? 'on' : 'off', missing: [] }]),
+      ),
+    });
+  beforeEach(() => {
+    mockCalls.length = 0;
+    mockUrls.length = 0;
+    resetFeatures();
+  });
+  afterEach(() => resetFeatures());
+
+  it('the engine replace: remove then add with the same id, near the old piece', () => {
+    const f = withSofa.furniture[0]!;
+    const opts = replaceOptions(f, []);
+    expect(opts.every((o) => o.kind === 'generic' && o.item.category === 'sofa')).toBe(true);
+    expect(opts.some((o) => o.key === 'generic:sofa_3seat')).toBe(false);
+    expect(replaceOptions(f, [], 'two').map((o) => o.key)).toEqual(['generic:sofa_2seat']);
+    const two = opts.find((o) => o.key === 'generic:sofa_2seat')!;
+    const at = replaceFit(withSofa, f, LIVING, two);
+    if (!at.ok) throw new Error(at.message);
+    const cmds = replaceCommands(f, LIVING, two, at);
+    expect(cmds.map((c) => c.type)).toEqual(['remove_furniture', 'add_furniture']);
+    const next = applyPlanCommands(withSofa, cmds);
+    expect(next.furniture).toHaveLength(1);
+    expect(next.furniture[0]).toMatchObject({
+      id: SOFA,
+      item: { kind: 'generic', ref: 'sofa_2seat' },
+    });
+  });
+
+  it('switch off: no furniture drawn or listed (P4.1 unchanged)', async () => {
+    serve({
+      detail: homeDetail(withSofa),
+      extra: { [`GET /app/features`]: flags({ plan_app_furniture: false }) },
+    });
+    await openEditor();
+    expect(screen.queryByTestId(`plan-piece-${SOFA}`)).toBeNull();
+    await press(screen.getByTestId(`plan-room-${LIVING}`));
+    expect(screen.queryByTestId('plan-edit-furniture')).toBeNull();
+  });
+
+  it('replace a sofa with a verified product: one undo step, saved with the one PUT', async () => {
+    serve({
+      detail: homeDetail(withSofa),
+      extra: {
+        [`GET /app/features`]: flags({ plan_app_furniture: true, catalogue: true }),
+        [`GET /catalogue/products`]: ok({ data: [product], page: 1, total: 1 }),
+        [`PUT /plans/${PLAN_ID}`]: (b) => ok(nextDetail((b as SavePlan).scene as PlanScene))(),
+      },
+    });
+    await openEditor();
+    await flush();
+    await press(screen.getByTestId(`plan-piece-${SOFA}`));
+    expect(screen.getByTestId(`plan-edit-piece-${SOFA}`)).toBeTruthy();
+    await press(screen.getByTestId(`plan-edit-replace-${SOFA}`));
+    await flush();
+    expect(
+      mockUrls.some((u) => u.includes('/catalogue/products?category=sofa&verified=true')),
+    ).toBe(true);
+    expect(screen.getByTestId('replace-sheet')).toBeTruthy();
+    await press(screen.getByTestId(`replace-option-catalogue:${VARIANT}`));
+    await press(screen.getByTestId('replace-check'));
+    expect(screen.getByTestId('replace-fit')).toHaveTextContent(PLAN_EDIT.fitsLine('Living room'));
+    await press(screen.getByTestId('replace-apply'));
+    expect(screen.queryByTestId('replace-sheet')).toBeNull();
+    await press(screen.getByTestId('plan-edit-save'));
+    await flush();
+    const after = saved().scene as PlanScene;
+    expect(after.furniture).toHaveLength(1);
+    expect(after.furniture[0]).toMatchObject({
+      id: SOFA,
+      item: { kind: 'catalogue', ref: PRODUCT, variant_ref: VARIANT },
+    });
+  });
+
+  it('a locked piece offers no Replace', async () => {
+    const locked = applyPlanCommands(withSofa, [
+      { type: 'set_furniture_lock', id: SOFA, locked: true },
+    ]);
+    serve({
+      detail: homeDetail(locked),
+      extra: { [`GET /app/features`]: flags({ plan_app_furniture: true }) },
+    });
+    await openEditor();
+    await flush();
+    await press(screen.getByTestId(`plan-room-${LIVING}`));
+    expect(screen.getByTestId(`plan-edit-piece-${SOFA}`)).toBeTruthy();
+    expect(screen.queryByTestId(`plan-edit-replace-${SOFA}`)).toBeNull();
+    expect(screen.getByText(PLAN_EDIT.pieceLocked)).toBeTruthy();
   });
 });

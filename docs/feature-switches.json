@@ -784,6 +784,14 @@
       "production": "off"
     },
     {
+      "id": "plan_app_furniture",
+      "title": "Furniture in the phone plan editor",
+      "area": "House plans",
+      "own_switch": true,
+      "staging": "off",
+      "production": "off"
+    },
+    {
       "id": "plan_picture_from_view",
       "title": "Picture from a 3D view",
       "area": "Tatva AI helpers",
@@ -794,6 +802,22 @@
     {
       "id": "phone_plan_edit",
       "title": "Plan editing on the phone",
+      "area": "House plans",
+      "own_switch": true,
+      "staging": "off",
+      "production": "off"
+    },
+    {
+      "id": "plan_app_review",
+      "title": "Plan review on the phone",
+      "area": "House plans",
+      "own_switch": true,
+      "staging": "off",
+      "production": "off"
+    },
+    {
+      "id": "plan_site_visit",
+      "title": "Site visits and site capture",
       "area": "House plans",
       "own_switch": true,
       "staging": "off",

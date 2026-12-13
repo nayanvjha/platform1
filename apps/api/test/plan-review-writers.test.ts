@@ -17,6 +17,10 @@ const OWNERS: Record<string, string[]> = {
   site_measurements: ['apps/api/src/modules/site-visits/site-visits.service.ts'],
   site_measurement_photos: ['apps/api/src/modules/site-visits/site-visits.service.ts'],
   execution_approvals: ['apps/api/src/modules/site-visits/site-visits.service.ts'],
+  // Design parity P2.10: site capture.
+  site_capture_measurements: ['apps/api/src/modules/site-visits/site-capture.service.ts'],
+  site_capture_photos: ['apps/api/src/modules/site-visits/site-capture.service.ts'],
+  site_capture_notes: ['apps/api/src/modules/site-visits/site-capture.service.ts'],
 };
 /** J-10 erasure: UPDATE to anonymise only (never INSERT). */
 const ERASURE = 'apps/worker/src/jobs/deletion.ts';

@@ -59,6 +59,7 @@ export * from './plan-share';
 export * from './plan-comment';
 export * from './plan-review';
 export * from './plan-site';
+export * from './site-capture';
 export * from './assistant';
 export * from './community';
 export * from './library';

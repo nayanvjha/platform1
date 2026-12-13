@@ -540,6 +540,20 @@ async function seedEverything(): Promise<void> {
   await sql`INSERT INTO execution_approvals (plan_id, version, owner_user_id, owner_name_snapshot, reviewer_user_id,
                                              reviewer_review_id, reviewer_name_snapshot, wording_version)
             VALUES (${plan!.id}, 1, ${erased}, 'Asha Rao', ${otherProUser}, ${onMine}, 'Meera Rao', 'draft')`;
+  // Design parity P2.10 (0144): site capture by the person on someone else's plan (a reading, a
+  // photo and the room note) and on their own plan (which cascades with it).
+  for (const p of [otherPlan!.id, plan!.id]) {
+    await sql`INSERT INTO site_capture_measurements (plan_id, room_id, kind, value_mm, source, on_site_confirmed,
+                                                     state, measured_by_user_id)
+              VALUES (${p}, 'r1', 'length', 4200, 'tape', true, 'site_verified', ${erased})`;
+    const [capPhoto] = await sql<{ id: string }[]>`
+      INSERT INTO files (owner_user_id, purpose, storage_key, mime, size_bytes)
+      VALUES (${erased}, 'site_photo', ${`incoming/${randomUUID()}`}, 'image/jpeg', 10) RETURNING id`;
+    await sql`INSERT INTO site_capture_photos (plan_id, room_id, file_id, added_by_user_id)
+              VALUES (${p}, 'r1', ${capPhoto!.id}, ${erased})`;
+    await sql`INSERT INTO site_capture_notes (plan_id, room_id, note, updated_by_user_id)
+              VALUES (${p}, 'r1', 'Skirting is loose', ${erased})`;
+  }
   const [aiRun] = await sql<{ id: string }[]>`
     INSERT INTO ai_runs (user_id, capability, prompt_version, input_hash, consent_version, data_left_india)
     VALUES (${erased}, 'design_brief', 'v1', ${hex64()}, 'v1', false) RETURNING id`;
@@ -812,6 +826,20 @@ describe('the deletion diff (D-TC-111)', () => {
     expect(
       await sql`SELECT visitor_user_id, visitor_name_snapshot FROM site_visits WHERE owner_user_id = ${other}`,
     ).toEqual([{ visitor_user_id: null, visitor_name_snapshot: 'Former Tatva professional' }]);
+    // P2.10: their capture on the other owner's plan stays with no person named; their own plan's
+    // capture went with the plan.
+    expect(
+      await sql`SELECT m.measured_by_user_id, n.updated_by_user_id, n.note
+                  FROM site_capture_measurements m
+                  JOIN home_plans p ON p.id = m.plan_id
+                  JOIN site_capture_notes n ON n.plan_id = m.plan_id AND n.room_id = m.room_id
+                 WHERE p.owner_user_id = ${other}`,
+    ).toEqual([{ measured_by_user_id: null, updated_by_user_id: null, note: 'Skirting is loose' }]);
+    expect(
+      await sql`SELECT ph.added_by_user_id, (f.deleted_at IS NOT NULL) AS file_deleted
+                  FROM site_capture_photos ph JOIN files f ON f.id = ph.file_id
+                  JOIN home_plans p ON p.id = ph.plan_id WHERE p.owner_user_id = ${other}`,
+    ).toEqual([{ added_by_user_id: null, file_deleted: true }]);
     // W0.04: their approvals row stays with the former-member name (AC-10).
     expect(
       await sql`SELECT approver_name_snapshot AS name FROM approvals WHERE approver_user_id = ${erased}`,

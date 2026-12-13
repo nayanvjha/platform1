@@ -194,6 +194,8 @@ describe('migrations', () => {
       '0141',
       // Design parity P2.6 portfolio consents uses 0143 (0142 is reserved by the quotation studio, PR #151).
       '0143',
+      // Design parity P2.10 site capture uses the next free number.
+      '0144',
     ]);
     expect((await status(temp.sql)).every((m) => m.applied)).toBe(true);
   });
@@ -313,11 +315,12 @@ describe('seeds', () => {
     // P2.5 adds `features.enquiry_project_share` (seed 141).
     // P2.6 adds `features.portfolio_consent` (seed 143).
     // AHS-P06.1 adds `features.ahs_photo_tools` (seed 156).
+    // P2.13 adds `features.plan_app_furniture` (seed 145).
     // AHS-P07.1 adds `features.plan_picture_from_view` (seed 155; its prompt row is not a setting).
     // AHS-P07.2 seed 158 adds only the inactive plan_render row picture.p2 (no setting).
     // AHS-P08.2 adds `features.phone_plan_edit` (seed 165, D-AHS-17).
-    // AHS-P08.2 adds `features.phone_3d` (seed 153).
-    expect(settingsCount?.n).toBe(188);
+    // P2.18 adds `features.plan_app_review` (seed 146); AHS-P08.2 adds `features.phone_3d` (seed 153).
+    expect(settingsCount?.n).toBe(190);
     expect(noticeCount?.n).toBe(3);
     const [categories] = await temp.sql<{ active: number; total: number }[]>`
       SELECT count(*) FILTER (WHERE status = 'active')::int AS active, count(*)::int AS total FROM categories`;
@@ -362,6 +365,16 @@ describe('seeds', () => {
     const live = await temp.sql<{ version: string }[]>`
       SELECT version FROM ai_prompts WHERE capability = 'room_redesign' AND active`;
     expect(live.map((r) => r.version)).not.toContain('c13');
+  });
+
+  it('AHS-P06.5 part 2 seed 164: room_redesign c14 inactive, nothing activated', async () => {
+    await seed(temp.sql);
+    const [c14] = await temp.sql<{ active: boolean }[]>`
+      SELECT active FROM ai_prompts WHERE capability = 'room_redesign' AND version = 'c14'`;
+    expect(c14).toEqual({ active: false });
+    const live = await temp.sql<{ version: string }[]>`
+      SELECT version FROM ai_prompts WHERE capability = 'room_redesign' AND active`;
+    expect(live.map((r) => r.version)).not.toContain('c14');
   });
 
   it('AHS-P08.2 seed 165: features.phone_plan_edit stored off', async () => {
