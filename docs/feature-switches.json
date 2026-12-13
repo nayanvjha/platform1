@@ -806,6 +806,14 @@
       "own_switch": true,
       "staging": "off",
       "production": "off"
+    },
+    {
+      "id": "plan_app_review",
+      "title": "Plan review on the phone",
+      "area": "House plans",
+      "own_switch": true,
+      "staging": "off",
+      "production": "off"
     }
   ]
 }

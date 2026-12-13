@@ -418,6 +418,8 @@ export const SETTING = {
   // AHS-P08.2 (seed 165, D-AHS-17): plan editing on the phone, read only by the app through
   // GET /app/features. No server gate: PUT /plans/{id} is shared with the web (write access decides).
   phonePlanEditFeatures: { key: 'features.phone_plan_edit', schema: FeatureSwitchSetting },
+  // P2.18 design parity (seed 146): plan review with pin comments on the phone; off until staff turn it on.
+  planAppReviewFeatures: { key: 'features.plan_app_review', schema: FeatureSwitchSetting },
   // AHS-P02.4 (seed 119): geometry previews running at once across the workers.
   geometryEval: { key: 'geometry.eval', schema: GeometryEvalSetting },
   // AHS-P02.9 (seed 129): Manifold builds previews only while true; off builds them with ts-box.
