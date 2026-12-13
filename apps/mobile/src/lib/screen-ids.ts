@@ -145,6 +145,8 @@ export const ROUTE_SCREENS: Readonly<Record<string, string | null>> = {
   // (the ScreenId list is a contract).
   'plans/edit/[id]': null,
   'plans/drawings/[id]': null,
+  // Design parity P2.18 (076, 077): review a plan version with pin comments; no screen id yet.
+  'plans/review/[id]': null,
   // EC-019: a home project's people and checklist (EC-J-06); products (EC-P-02 to EC-P-06).
   'plans/project/[id]': null,
   'products/browse': null,
