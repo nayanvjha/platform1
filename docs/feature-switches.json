@@ -768,6 +768,14 @@
       "production": "off"
     },
     {
+      "id": "portfolio_consent",
+      "title": "Portfolio permission from a client",
+      "area": "People and projects",
+      "own_switch": true,
+      "staging": "off",
+      "production": "off"
+    },
+    {
       "id": "ahs_photo_tools",
       "title": "Tatva AI photo tools",
       "area": "Room photo and Tatva AI",

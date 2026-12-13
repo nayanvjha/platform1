@@ -14,6 +14,7 @@ import { router, useLocalSearchParams, useNavigation } from 'expo-router';
 import { Icon } from '@tatva/icons/native';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { AccessibilityInfo, AppState, Linking, Pressable, StyleSheet, View } from 'react-native';
+import { ClientPermission } from '@/components/portfolio-consent/ClientPermission';
 import { Button } from '@/components/Button';
 import { Checkbox } from '@/components/Choice';
 import {
@@ -1125,6 +1126,7 @@ export default function ProjectEditor() {
             ) : null}
           </Stack>
         ))}
+        <ClientPermission portfolioProjectId={project.id} offline={offline} />
         <ImageViewer
           visible={viewer !== null && viewer >= 0}
           images={viewerImages}

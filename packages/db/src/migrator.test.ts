@@ -192,6 +192,8 @@ describe('migrations', () => {
       '0140',
       // Design parity P1.3 board item likes uses the next free number.
       '0141',
+      // Design parity P2.6 portfolio consents uses 0143 (0142 is reserved by the quotation studio, PR #151).
+      '0143',
     ]);
     expect((await status(temp.sql)).every((m) => m.applied)).toBe(true);
   });
@@ -309,8 +311,9 @@ describe('seeds', () => {
     // AHS-P02.9 adds `geometry.executor_enabled` (seed 129).
     // AHS-P05.1 adds `features.editor_3d` (seed 140).
     // P2.5 adds `features.enquiry_project_share` (seed 141).
+    // P2.6 adds `features.portfolio_consent` (seed 143).
     // AHS-P06.1 adds `features.ahs_photo_tools` (seed 156).
-    expect(settingsCount?.n).toBe(184);
+    expect(settingsCount?.n).toBe(185);
     expect(noticeCount?.n).toBe(3);
     const [categories] = await temp.sql<{ active: number; total: number }[]>`
       SELECT count(*) FILTER (WHERE status = 'active')::int AS active, count(*)::int AS total FROM categories`;
