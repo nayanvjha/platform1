@@ -88,6 +88,7 @@ import {
   DEFAULT_REFERENCE_COPY_HAMMING,
   perceptualHash,
 } from './output-checks';
+import { tryPreservation } from './preservation-checks';
 import { FitRefusal, fitImageRequest } from './fit-request';
 import { aiSettings, jsonValue, pgArray, readSetting } from './settings';
 import { moderateStored, type RunDeps } from './run';
@@ -986,9 +987,19 @@ export async function runWorkspaceGeneration(ctx: WorkspaceRunContext) {
       });
       await moderateStored(deps, runId, saved, `moderating:${i + 1}`, ctx.event);
       const direction = spec.directions[i];
+      // AHS-P06.7: I-01 over the whole frame against the input (staff only; off unless the
+      // `ai.checks` preservation mode is `report` and `ahs_photo_tools` is on; never refuses).
+      const preservation = inputBytes
+        ? await tryPreservation(
+            deps,
+            { base: inputBytes, provider: Buffer.from(concept.bytes), compared_with: 'input' },
+            runId,
+          )
+        : null;
+      const withStaff = preservation ? { ...checks, preservation } : checks;
       await sql`
         UPDATE ai_run_outputs SET concept_label = ${direction?.label ?? null}, seed_used = ${result.seed_used},
-               checks = ${JSON.stringify(checks)}::jsonb
+               checks = ${JSON.stringify(withStaff)}::jsonb
          WHERE id = ${saved.outputId}`;
       const versionId = await addVersion(sql, {
         projectId,

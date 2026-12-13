@@ -52,11 +52,14 @@ describe('room eval on the fake adapter', () => {
       expect(summary.real).toBe(false);
       expect(summary.judge.done).toBe(summary.case_count);
       expect(summary.method_versions).toEqual([
+        'edge_f1_v1',
         'edge_v1',
         'frame_v1',
         'judge_v1',
+        'mad_v1',
         'orient_v1',
         'phash_v1',
+        'ssim_v1',
       ]);
       const results = (r.results as unknown[]).map((x) => RoomEvalCaseResult.parse(x));
       for (const res of results) {
@@ -72,6 +75,11 @@ describe('room eval on the fake adapter', () => {
           expect(res.metrics!.outside_mask!.final_changed_pixels).toBe(0);
           expect(res.failures).toContainEqual({ code: 'mask_leak', source: 'metrics' });
           expect(res.compiler_version).toBe('e1');
+          // AHS-P06.7: I-02 on the provider's picture falls; after the composite it is 1.
+          const p = res.preservation_checks!;
+          expect(p.i02_ssim!).toBeLessThan(p.i02_ssim_final!);
+          expect(p.i02_ssim_final).toBeGreaterThan(0.99);
+          expect(p.i03_mad).not.toBeNull();
         }
       } else {
         expect(results).toHaveLength(13);
@@ -82,6 +90,12 @@ describe('room eval on the fake adapter', () => {
           'strict',
         ]);
         expect(results.every((x) => x.compiler_version === 'c4')).toBe(true);
+        // AHS-P06.7: a redesign has no mark, so I-01 only.
+        for (const res of results) {
+          expect(typeof res.preservation_checks!.i01_f1).toBe('number');
+          expect(res.preservation_checks!.i02_ssim).toBeNull();
+        }
+        expect(Object.keys(summary.metrics.i01_f1!).length).toBeGreaterThan(0);
       }
     }
     expect(lines.join('\n')).toContain('room_redesign: 13 of 13 done');

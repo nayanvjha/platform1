@@ -1004,6 +1004,12 @@ export const WorkspaceEdit = z
     use_returned: z.boolean(),
     /** The edit finished but the current version had moved: "Your edit is ready" with "Show it". */
     current_moved: z.boolean(),
+    /**
+     * AHS-P06.7: the worded I-02 result of a marked edit (`checks.preservation.outside_mark`).
+     * Present only while `features.ahs_photo_tools` is on and the check ran; absent otherwise, so
+     * installed phone apps that parse strictly never see it while the switch is off.
+     */
+    outside_mark: z.enum(['unchanged', 'repainted']).optional(),
     created_at: isoInstant,
   })
   .strict();

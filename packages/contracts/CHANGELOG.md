@@ -2,6 +2,13 @@
 
 Records every contract change with date and reason (08 §1.18).
 
+## Unreleased (13 December 2026, AHS-P06.7, structure preservation checks I-01 to I-03; version bump at merge)
+
+- Additive. New `preservation-checks.ts`: `PRESERVATION_METHODS` (`edge_f1_v1`, `ssim_v1`, `mad_v1`), `PRESERVATION_WORK_WIDTH` (512), `PRESERVATION_BAND_PX` (3), `PreservationSetting` (`mode` `off` or `report`, `thresholds_version`, `i01_f1_min`, `i02_ssim_min`, `i03_mad_min`), `PRESERVATION_PLACEHOLDER` (off; 0.6, 0.85 and 2, placeholders until AHS-P10.2), `PreservationVerdict` and `PreservationChecks` (the staff-only `ai_run_outputs.checks.preservation` block: pre- and post-composite I-01 and I-02, I-03, method ids, verdicts, `outside_mark`, `compared_with`, `elapsed_ms`, `computed_at`).
+- `AiChecksSetting` (`ai.checks`) gains optional `preservation`; absent means off, so the seeded `{"enabled": false}` is unchanged and no seed or migration is needed.
+- `withoutQuality` now also drops `preservation`, so the strict member schemas (`ConceptChecks`, `EditChecks`) and installed phone apps never meet it.
+- `WorkspaceEdit` gains optional `outside_mark` (`unchanged` or `repainted`), sent only while `features.ahs_photo_tools` is on. `RoomEvalCaseResult` gains optional `preservation_checks`. OpenAPI regenerated (one optional field).
+
 ## Unreleased (13 December 2026, AHS-P06.3, the mask canvas: keep unchanged and soft edge; version bump at merge)
 
 - Additive. New `EditKeepSurface` (`walls`, `ceiling`, `floor`). `EditRegionRequest` (`POST /workspace/projects/{id}/edits`) gains optional `keep` (up to three surfaces, added to the edit's keep list, which compiler e3 states) and optional `soft_edge` (`false` blends with feather 0; absent or `true` keeps `ai.workspace.edit_feather_px`). The API ignores both while `features.ahs_photo_tools` is off, so an edit sent without them is unchanged. Request only: no response field changes. OpenAPI regenerated with no change (`POST /workspace/projects/{id}/edits` is not in the OpenAPI document).
