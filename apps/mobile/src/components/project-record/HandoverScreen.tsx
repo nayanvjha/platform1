@@ -50,7 +50,7 @@ import { JobAppBar, JobOfflineBanner, JobTabs, jobSubtitle } from './JobFrame';
 import { JOB } from './job-copy';
 import { milestoneApi, photoSource } from './milestone-api';
 import { counterpartOf } from './ProjectHomeScreen';
-import { AcceptSheet } from './parts';
+import { AcceptScreen } from './AcceptScreen';
 
 type Load =
   | { kind: 'loading' }
@@ -669,9 +669,26 @@ export function HandoverScreen({ id, pollMs = PACK_POLL_MS }: { id: string; poll
       </ScrollView>
 
       {c && c.accepted_estimate_version !== null ? (
-        <AcceptSheet
+        <AcceptScreen
           visible={sheet?.kind === 'accept'}
-          title={HANDOVER.acceptSheetTitle}
+          barTitle={HANDOVER.acceptTitle}
+          barSubtitle={`${p.title}, ${name}`}
+          heading={HANDOVER.acceptA11y}
+          cancel={JOB.cancel}
+          media={
+            pair.length > 0 ? (
+              <View style={styles.pair} testID="accept-photos">
+                {pair.map((uri, n) => (
+                  <Image
+                    key={`${uri}:${n}`}
+                    source={{ uri }}
+                    style={styles.pairPhoto}
+                    accessibilityLabel={JOB.workPhoto(n + 1, pair.length)}
+                  />
+                ))}
+              </View>
+            ) : null
+          }
           body={HANDOVER.acceptSheetBody(first)}
           professional={name}
           confirm={HANDOVER.acceptA11y}
@@ -682,25 +699,6 @@ export function HandoverScreen({ id, pollMs = PACK_POLL_MS }: { id: string; poll
           fixedLine={c.no_money_line}
           onConfirm={() => void accept()}
           onClose={() => !busy && setSheet(null)}
-          fullScreen={{
-            barTitle: HANDOVER.acceptTitle,
-            barSubtitle: `${p.title}, ${name}`,
-            heading: HANDOVER.acceptA11y,
-            cancel: JOB.cancel,
-            media:
-              pair.length > 0 ? (
-                <View style={styles.pair} testID="accept-photos">
-                  {pair.map((uri, n) => (
-                    <Image
-                      key={`${uri}:${n}`}
-                      source={{ uri }}
-                      style={styles.pairPhoto}
-                      accessibilityLabel={JOB.workPhoto(n + 1, pair.length)}
-                    />
-                  ))}
-                </View>
-              ) : null,
-          }}
           approval={{
             subject: HANDOVER.acceptSubject(p.title),
             version: c.accepted_estimate_version,
@@ -718,7 +716,7 @@ export function HandoverScreen({ id, pollMs = PACK_POLL_MS }: { id: string; poll
                 {l.label}
               </Text>
             ))}
-        </AcceptSheet>
+        </AcceptScreen>
       ) : null}
 
       <BottomSheet

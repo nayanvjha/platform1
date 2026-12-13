@@ -120,7 +120,7 @@ export function JobTabs({
               accessibilityState={{ selected: active }}
               accessibilityLabel={key === 'needs' && count > 0 ? JOB.needsCount(count) : label}
               onPress={() => {
-                if (!active) router.replace(jobTabHref(project.id, key) as Href);
+                if (!active) router.replace(jobTabHref(project.id, key));
               }}
               style={styles.tab}
               testID={`job-tab-${key}`}

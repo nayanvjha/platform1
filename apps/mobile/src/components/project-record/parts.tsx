@@ -10,9 +10,7 @@ import {
 } from '@tatva/contracts';
 import { Icon, type IconName } from '@tatva/icons/native';
 import type { ReactNode } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { AppBar } from '@/components/AppBar';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { ApprovalFacts } from '@/components/ApprovalFacts';
 import { Button } from '@/components/Button';
 import { StatusPill } from '@/components/Display';
@@ -512,7 +510,6 @@ export function AcceptSheet({
   fixedLine,
   onConfirm,
   onClose,
-  fullScreen,
 }: {
   visible: boolean;
   title: string;
@@ -536,84 +533,7 @@ export function AcceptSheet({
   };
   onConfirm: () => void;
   onClose: () => void;
-  /**
-   * Design-parity R-01 (102): a full screen instead of a sheet, with this head (the app bar title
-   * and subtitle), a large heading, `media` (the photo pair) above the body, the confirm pinned at
-   * the foot and a quiet Cancel. The facts, approval record and fixed line are unchanged.
-   */
-  fullScreen?: {
-    barTitle: string;
-    barSubtitle: string;
-    heading: string;
-    cancel: string;
-    media?: ReactNode;
-  };
 }) {
-  if (fullScreen) {
-    return (
-      <Modal
-        visible={visible}
-        animationType="slide"
-        presentationStyle="fullScreen"
-        onRequestClose={() => !busy && onClose()}
-      >
-        <SafeAreaView style={styles.fullSafe} testID="accept-screen">
-          <AppBar
-            variant="back"
-            onBack={() => !busy && onClose()}
-            title={
-              <View style={styles.flex}>
-                <Text variant="title3" accessibilityRole="header" numberOfLines={1}>
-                  {fullScreen.barTitle}
-                </Text>
-                <Text variant="caption" tone="secondary" numberOfLines={1}>
-                  {fullScreen.barSubtitle}
-                </Text>
-              </View>
-            }
-          />
-          <ScrollView contentContainerStyle={styles.fullBody} testID="accept-sheet">
-            <Text variant="title1">{fullScreen.heading}</Text>
-            {fullScreen.media}
-            <Text variant="body">{body}</Text>
-            {children}
-            {approval ? (
-              <ApprovalFacts
-                subject={approval.subject}
-                version={approval.version}
-                scope={approval.scope ?? 'commercial'}
-                pins={approval.pins}
-              />
-            ) : null}
-            <View style={styles.fullRule} />
-            <FixedLine professional={professional} text={fixedLine} />
-            {error ? (
-              <Text variant="small" tone="danger" accessibilityLiveRegion="polite">
-                {error}
-              </Text>
-            ) : null}
-          </ScrollView>
-          <View style={styles.fullFoot}>
-            <Button
-              label={confirm}
-              accessibilityLabel={confirmA11y}
-              loading={busy}
-              loadingLabel={busyLabel ?? ESTIMATE.accepting}
-              onPress={onConfirm}
-              testID="accept-confirm"
-            />
-            <Button
-              label={fullScreen.cancel}
-              variant="tertiary"
-              disabled={busy}
-              onPress={onClose}
-              testID="accept-cancel"
-            />
-          </View>
-        </SafeAreaView>
-      </Modal>
-    );
-  }
   return (
     <BottomSheet
       visible={visible}
@@ -749,16 +669,6 @@ const styles = StyleSheet.create({
     borderTopWidth: size.hairline,
     borderBottomWidth: size.hairline,
     borderColor: color.borderSubtle,
-  },
-  fullSafe: { flex: 1, backgroundColor: color.bgPage },
-  fullBody: { padding: size.gutter, gap: space[16], paddingBottom: space[32] },
-  fullRule: { height: size.hairline, backgroundColor: color.borderSubtle },
-  fullFoot: {
-    gap: space[8],
-    paddingHorizontal: size.gutter,
-    paddingVertical: space[12],
-    borderTopWidth: size.hairline,
-    borderTopColor: color.borderSubtle,
   },
   flex: { flex: 1 },
   head: {
