@@ -11,7 +11,7 @@ import { useCallback, useState } from 'react';
 import { z } from 'zod';
 import { track } from './analytics';
 import { api } from './api';
-import { featureOn, useFeatures, useFeaturesLoaded } from './features';
+import { featureOn, featureState, useFeatures, useFeaturesLoaded, type Features } from './features';
 import {
   answerPlanQuestion,
   type PhoneAnswer,
@@ -63,6 +63,28 @@ export function usePlanViewerEnabled(): boolean | null {
   const features = useFeatures();
   const loaded = useFeaturesLoaded();
   return loaded ? featureOn(features, 'plan_app_viewer') : null;
+}
+
+/**
+ * AHS-P08.2 (D-AHS-17): whether this phone may edit a plan, from the `phone_plan_edit` switch
+ * (which requires `plan_app_viewer`). Only a plain `on` counts: an API that does not know the switch
+ * yet, or any other state, reads off.
+ */
+export function phonePlanEditOn(features: Features): boolean {
+  return featureState(features, 'phone_plan_edit') === 'on';
+}
+
+/**
+ * AHS-P08.2 (D-AHS-17): plan editing on the phone, failing closed. False before the first answer
+ * from `GET /app/features` and when that answer cannot be read; read again on every return to the
+ * foreground, so staff can turn editing off with no store release. A later failed read keeps the
+ * last answer (`features.ts`). A route gate that must wait instead of redirecting before the first
+ * answer also reads `useFeaturesLoaded()`.
+ */
+export function usePhonePlanEdit(): boolean {
+  const features = useFeatures();
+  const loaded = useFeaturesLoaded();
+  return loaded && phonePlanEditOn(features);
 }
 
 // In memory only, for this session (DS-041 item 13): never written to device storage.

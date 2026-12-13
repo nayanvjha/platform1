@@ -83,8 +83,8 @@ describe('feature flag registry (EC-003)', () => {
     // `features.web_member_signin`, SI-002's `features.spatial_index`, SI-003/004/005/006/007's
     // `features.spatial_capture`, `.spatial_findings`, `.spatial_recommendations`, `.spatial_report`
     // and `.spatial_simulation`, G-01's `features.dark_theme`, G-03's `features.web_member_shell`, G-04's `features.site_editorial`, G-05's `features.design_collections`, G-06's `features.design_collections_admin`, G-08's `features.design_collections_app`, G-10's `features.project_spine`, G-11's five `features.image_*`, G-12's `features.studio_workspace_v2`, G-13's `features.canvas_web`, G-14's `features.canvas_interior_tools`, G-15's three `features.canvas_*`, G-16's `features.canvas_realtime`, G-17's `features.canvas_phone`, G-21's `features.plan_input`, G-22's three `features.plan_*`, G-23's two `features.plan_export_*`, G-24's `features.credits`, G-26's `features.admin_job_failures`, Scenario 2 W2.02's `features.board_brief`, AI3-06's `features.ai_project_chat`, AI3-08's `features.design_spec`, AI3-09's `features.furniture_spec`, AI3-10's `features.validation_records`, AI3-11's `features.spatial_plan`, AI3-12's `features.dataset_signals`, AI3-14's `features.studio_ux`, and the 12 AI capabilities
-    // all have an owner; W3.01 adds `features.plan_specification`, W3.03 `features.plan_modules`, W3.05 `features.plan_panels`, W3.06 `features.estimate_fill_from_plan`, AHS-P02.5 `features.part_model`, AHS-P05.1 `features.editor_3d`, P2.5 `features.enquiry_project_share`, AHS-P06.1 `features.ahs_photo_tools`, P2.6 `features.portfolio_consent`, AHS-P07.1 `features.plan_picture_from_view`.
-    expect([...owners.keys()].filter((k) => k.startsWith('features.')).length).toBe(73);
+    // all have an owner; W3.01 adds `features.plan_specification`, W3.03 `features.plan_modules`, W3.05 `features.plan_panels`, W3.06 `features.estimate_fill_from_plan`, AHS-P02.5 `features.part_model`, AHS-P05.1 `features.editor_3d`, P2.5 `features.enquiry_project_share`, AHS-P06.1 `features.ahs_photo_tools`, P2.6 `features.portfolio_consent`, AHS-P07.1 `features.plan_picture_from_view`, AHS-P08.2 `features.phone_plan_edit`.
+    expect([...owners.keys()].filter((k) => k.startsWith('features.')).length).toBe(74);
     // SI-008 adds `ai.capabilities.spatial_explain` (13), AHS-P11.1 `ai.capabilities.part_model`
     // (14). G-11's flags are backed by their feature switch only; the gateway checks the capability
     // switch on every request.
@@ -268,7 +268,13 @@ describe('feature flag registry (EC-003)', () => {
     // Picked by note, so a later AHS switch (phone_3d, ahs_photo_tools) is held to the same rules.
     const ahs = FEATURE_FLAGS.filter((f) => /AHS-P\d/.test(f.note));
     expect(ahs.map((f) => f.id)).toEqual(
-      expect.arrayContaining(['editor_3d', 'part_model', 'part_model_ai', 'ahs_photo_tools']),
+      expect.arrayContaining([
+        'editor_3d',
+        'part_model',
+        'part_model_ai',
+        'ahs_photo_tools',
+        'phone_plan_edit',
+      ]),
     );
     for (const def of ahs) {
       expect({ id: def.id, production: flagDefault(def, 'production') }).toEqual({
@@ -304,6 +310,50 @@ describe('feature flag registry (EC-003)', () => {
     expect(flagDefault(FEATURE_FLAG_BY_ID.get('editor_3d')!, 'staging')).toBe(false);
     expect(flagDefault(FEATURE_FLAG_BY_ID.get('part_model_ai')!, 'staging')).toBe(false);
     expect(flagDefault(FEATURE_FLAG_BY_ID.get('ahs_photo_tools')!, 'staging')).toBe(false);
+    expect(flagDefault(FEATURE_FLAG_BY_ID.get('phone_plan_edit')!, 'staging')).toBe(false);
+  });
+
+  it('AHS-P08.2 (D-AHS-17): phone_plan_edit owns its switch, needs the phone viewer, off under every seed', () => {
+    const def = FEATURE_FLAG_BY_ID.get('phone_plan_edit')!;
+    expect(def).toMatchObject({
+      built: true,
+      testingDefault: false,
+      requires: ['plan_app_viewer'],
+      area: 'House plans',
+    });
+    expect(def.backing.map(backingPath)).toEqual(['features.phone_plan_edit#enabled']);
+    expect(def.needs).toBeUndefined();
+    expect(def.note).toMatch(/D-AHS-17/);
+    // The viewer and its own parent stored on, so only this switch decides.
+    const parents = new Map([
+      ['features.plan_studio#enabled', true],
+      ['features.plan_app_viewer#enabled', true],
+    ]);
+    const seeded = new Map([...parents, ['features.phone_plan_edit#enabled', false]]);
+    for (const appEnv of ['local', 'staging', 'production', 'test'] as FlagEnv[]) {
+      // Seed 165 stores false; a missing row reads the same (testingDefault false).
+      for (const stored of [seeded, parents, new Map<string, boolean>()]) {
+        expect(resolveFeatureFlags(input({ appEnv, stored })).phone_plan_edit).toMatchObject({
+          on: false,
+          state: 'off',
+        });
+      }
+      expect(flagDefault(def, appEnv)).toBe(false);
+    }
+    // Staff turn it on with the stored switch; no store release and no app update.
+    const on = new Map([...parents, ['features.phone_plan_edit#enabled', true]]);
+    expect(
+      resolveFeatureFlags(input({ appEnv: 'production', stored: on })).phone_plan_edit,
+    ).toMatchObject({ on: true, state: 'on', source: 'switch' });
+    // With the phone viewer off, editing is off too, even with its own switch on.
+    expect(
+      resolveFeatureFlags(
+        input({
+          appEnv: 'production',
+          stored: new Map([...on, ['features.plan_app_viewer#enabled', false]]),
+        }),
+      ).phone_plan_edit,
+    ).toMatchObject({ on: false, source: 'requires' });
   });
 
   it('AHS-P11.1: part_model_ai is the ai.capabilities.part_model switch, kept by it everywhere', () => {
