@@ -29,13 +29,13 @@ import { proToolsApi } from '@/lib/pro-tools';
 import { projectRecordApi } from '@/lib/project-record';
 import { onSafetyChange } from '@/lib/safety';
 import { useThread, type Pending, type Thread } from '@/lib/thread';
-import { color, space } from '@/theme';
+import { color, size, space } from '@/theme';
 import { AppBar } from '../AppBar';
 import { Button } from '../Button';
 import { ListRow, Tag } from '../Display';
 import { EmptyState } from '../EmptyState';
 import { BottomSheet, useToast } from '../Overlays';
-import { Banner, ErrorState, Skeleton, useOffline } from '../States';
+import { Banner, claimOfflineBanner, ErrorState, Skeleton, useOffline } from '../States';
 import { Text } from '../Text';
 import { firstName } from '../discovery/copy';
 import { MENU } from '../safety/copy';
@@ -441,8 +441,13 @@ function Loaded({
       }),
   };
 
+  // 079: the subtitle names the home project shared in this thread, newest first; otherwise the
+  // professional's trade or the homeowner's area, as before.
+  const sharedProject =
+    [...thread.messages].reverse().find((m) => m.project_share)?.project_share?.project_name ?? null;
   const subtitle =
-    cp.kind === 'professional' ? (d.category?.name ?? null) : (d.locality?.name ?? null);
+    sharedProject ??
+    (cp.kind === 'professional' ? (d.category?.name ?? null) : (d.locality?.name ?? null));
   const banner = bannerFor(d, viewer, first, thread.messages);
   const footer = footerFor(d, viewer, first);
   const notice = offline
@@ -498,6 +503,7 @@ function Loaded({
             </View>
           }
         />
+        {offline ? <ThreadOfflineBanner /> : null}
         {banner}
         {pro ? <EnquiryStrip detail={d} open={newEnquiry} /> : null}
         <ScrollView
@@ -831,7 +837,20 @@ function EnquiryStrip({ detail: d, open }: { detail: ConversationDetail; open: b
   );
 }
 
-/** One banner at most, by priority (M-02 "Anatomy, with banner"); offline is the global A-15. */
+/**
+ * 080: the thread's own offline banner, in place of the global strip while it shows: what can still
+ * be done (read) and what cannot (send). The draft stays; nothing is queued (MVP-D-053).
+ */
+function ThreadOfflineBanner() {
+  useEffect(() => claimOfflineBanner(), []);
+  return (
+    <View style={styles.offline} testID="thread-offline">
+      <Banner tone="warning" icon="offline" title={THREAD.offlineTitle} message={THREAD.offlineBody} />
+    </View>
+  );
+}
+
+/** One banner at most, by priority (M-02 "Anatomy, with banner"); offline is the thread's own (080). */
 function bannerFor(
   d: ConversationDetail,
   viewer: 'homeowner' | 'professional',
@@ -908,6 +927,7 @@ function footerFor(
 }
 
 const styles = StyleSheet.create({
+  offline: { paddingHorizontal: size.gutter, paddingTop: space[8] },
   safe: { flex: 1, backgroundColor: color.bgPage },
   flex: { flex: 1 },
   center: { flex: 1, justifyContent: 'center', padding: space[16] },

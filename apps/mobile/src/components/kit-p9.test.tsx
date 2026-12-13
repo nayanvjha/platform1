@@ -289,13 +289,13 @@ describe('Composer (51.5)', () => {
         onChange={jest.fn()}
         onSend={jest.fn()}
         placeholderName="Ananya"
-        notice="You're offline. Your message will stay here until you're back online."
+        notice="You're offline. Try again when connected."
         sendDisabled
       />,
     );
     expect(screen.getByDisplayValue('Saturday morning works for us.')).toBeTruthy();
     expect(
-      screen.getByText("You're offline. Your message will stay here until you're back online."),
+      screen.getByText("You're offline. Try again when connected."),
     ).toBeTruthy();
   });
 });
