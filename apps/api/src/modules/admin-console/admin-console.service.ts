@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type {
   AdminAiSpend,
+  AdminGeometryHealth,
   AdminAuditPage,
   AdminAuditQuery,
   AdminJobFailure,
@@ -199,6 +200,97 @@ export class AdminConsoleService {
         data_left_india: r.left,
       })),
       basis: `Estimates from each adapter's price lines at ${fxBasis()}, not invoices.`,
+    };
+  }
+
+  /**
+   * AHS-P11.3: the AHS health read. The queries match `docs/runbooks/sql/ahs-health.sql`; the
+   * envelope numbers come from `spend()` (one definition of the month and of spent and reserved).
+   * Counts, codes and numbers only.
+   */
+  async geometry(): Promise<AdminGeometryHealth> {
+    const windows = await this.db.sql<
+      {
+        win: '1h' | '24h';
+        queued: number;
+        running: number;
+        done: number;
+        failed: number;
+        cancelled: number;
+        timed_out: number;
+        p95_wall_ms: number | null;
+        p95_queue_wait_ms: number | null;
+      }[]
+    >`
+      SELECT w.win,
+             count(g.id) FILTER (WHERE g.status = 'queued')::int AS queued,
+             count(g.id) FILTER (WHERE g.status = 'running')::int AS running,
+             count(g.id) FILTER (WHERE g.status = 'done')::int AS done,
+             count(g.id) FILTER (WHERE g.status = 'failed')::int AS failed,
+             count(g.id) FILTER (WHERE g.status = 'cancelled')::int AS cancelled,
+             count(g.id) FILTER (WHERE g.error_code = 'TIMED_OUT')::int AS timed_out,
+             percentile_disc(0.95) WITHIN GROUP (ORDER BY g.wall_ms)
+               FILTER (WHERE g.wall_ms IS NOT NULL) AS p95_wall_ms,
+             percentile_disc(0.95) WITHIN GROUP (
+               ORDER BY greatest(0, round(extract(epoch FROM g.started_at - g.created_at) * 1000))::int)
+               FILTER (WHERE g.started_at IS NOT NULL) AS p95_queue_wait_ms
+        FROM (VALUES ('1h', interval '1 hour'), ('24h', interval '24 hours')) AS w(win, span)
+        LEFT JOIN geometry_jobs g ON g.created_at > now() - w.span
+       GROUP BY w.win, w.span
+       ORDER BY w.span`;
+    const codes = await this.db.sql<{ error_code: string; n: number }[]>`
+      SELECT error_code, count(*)::int AS n FROM geometry_jobs
+       WHERE created_at > now() - interval '24 hours' AND error_code IS NOT NULL
+       GROUP BY error_code ORDER BY n DESC, error_code`;
+    const executors = await this.db.sql<
+      { executor_id: string; executor_version: string; runs: number }[]
+    >`
+      SELECT executor_id, executor_version, count(*)::int AS runs FROM geometry_jobs
+       WHERE created_at > now() - interval '24 hours'
+       GROUP BY executor_id, executor_version ORDER BY runs DESC, executor_id, executor_version`;
+    const [pm] = await this.db.sql<{ runs: number; failed: number; repair_events: number }[]>`
+      SELECT count(*)::int AS runs,
+             count(*) FILTER (WHERE r.status IN ('failed', 'blocked_policy', 'unclear_photo'))::int AS failed,
+             (SELECT count(*)::int FROM ai_run_events e JOIN ai_runs x ON x.id = e.run_id
+               WHERE e.step = 'repair' AND x.capability = 'part_model'
+                 AND x.created_at >= date_trunc('month', now() AT TIME ZONE 'Asia/Kolkata') AT TIME ZONE 'Asia/Kolkata'
+             ) AS repair_events
+        FROM ai_runs r
+       WHERE r.capability = 'part_model'
+         AND r.created_at >= date_trunc('month', now() AT TIME ZONE 'Asia/Kolkata') AT TIME ZONE 'Asia/Kolkata'`;
+    const spend = await this.spend();
+    const used = spend.spent_paise + spend.reserved_paise;
+    const num = (v: number | string | null) => (v === null ? null : Math.max(0, Number(v)));
+    return {
+      windows: windows.map((w) => ({
+        window: w.win,
+        queued: w.queued,
+        running: w.running,
+        done: w.done,
+        failed: w.failed,
+        cancelled: w.cancelled,
+        timed_out: w.timed_out,
+        failure_rate:
+          w.done + w.failed > 0 ? Math.round((w.failed / (w.done + w.failed)) * 1e4) / 1e4 : null,
+        p95_wall_ms: num(w.p95_wall_ms),
+        p95_queue_wait_ms: num(w.p95_queue_wait_ms),
+      })),
+      error_codes_24h: codes.map((c) => ({ error_code: c.error_code, n: c.n })),
+      executors_24h: executors.map((e) => ({ ...e })),
+      part_model_month: {
+        runs: pm?.runs ?? 0,
+        failed: pm?.failed ?? 0,
+        repair_events: pm?.repair_events ?? 0,
+      },
+      envelope: {
+        envelope_paise: spend.envelope_paise,
+        spent_paise: spend.spent_paise,
+        reserved_paise: spend.reserved_paise,
+        used_ratio: spend.envelope_paise
+          ? Math.round((used / spend.envelope_paise) * 1e4) / 1e4
+          : null,
+      },
+      checked_at: new Date().toISOString(),
     };
   }
 

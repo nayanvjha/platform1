@@ -13,8 +13,10 @@ import {
   type AiCapabilityStatus,
   type AppFeatures,
   type EditKind,
+  type EditKeepSurface,
   type EditRegionRequest,
   type RedesignVersion,
+  type ReferencePlacement,
   type SpineProject,
   type WorkspaceProject,
   type WorkspaceSettings,
@@ -35,6 +37,7 @@ import { featureState, needsConsent } from '@/components/ai-helpers/ai-model';
 import { signInHref } from '@/components/sharing/return-path';
 import { Button } from '@/components/ui/Button';
 import { Banner } from '@/components/ui/Status';
+import { OutsideMarkNote } from './OutsideMarkNote';
 import { toastAfterNavigation, useToast } from '@/components/ui/Toast';
 import { useOnline } from '@/components/ui/useOnline';
 import { Skeleton } from '@/components/ui/Skeleton';
@@ -86,6 +89,7 @@ import { useCreditLine } from '../credits/credits-client';
 import { GenerateBar } from './GenerateBar';
 import { IntakeStatus, PhotoInput, PhotoIntake, SampleRooms, useIntake } from './PhotoIntake';
 import { ReadingPanel } from './ReadingPanel';
+import { ResultActions } from './ResultActions';
 import { SettingsPanel, type ImproveControl } from './SettingsPanel';
 import { ShareDialog } from './ShareDialog';
 import { StageIndicator } from './StageIndicator';
@@ -111,6 +115,8 @@ import {
   readDesignStatus,
   updateProject,
 } from './workspace-client';
+import { CollagePlacer } from './CollagePlacer';
+import { defaultPlacement } from './collage-model';
 import { t } from './workspace-copy';
 import {
   activeRunOf,
@@ -574,7 +580,12 @@ export function ProjectWorkspace({
   const [mask, maskDispatch] = useReducer(historyReducer, undefined, emptyHistory);
   const [editKind, setEditKind] = useState<EditKind>('material');
   const [editWords, setEditWords] = useState('');
+  // AHS-P06.3: the soft edge (on: the server's feather, as before) and "Keep unchanged".
+  const [editSoftEdge, setEditSoftEdge] = useState(true);
+  const [editKeep, setEditKeep] = useState<EditKeepSurface[]>([]);
   const [editRef, setEditRef] = useState<string | null>(null);
+  // AHS-P06.5: the collage box (null: not placing); acts only while the photo tools switch is on.
+  const [collage, setCollage] = useState<ReferencePlacement | null>(null);
   const [editSending, setEditSending] = useState(false);
   const [editRefusal, setEditRefusal] = useState<EditRefusal | null>(null);
   const [segmentsFailed, setSegmentsFailed] = useState(false);
@@ -690,6 +701,7 @@ export function ProjectWorkspace({
     .filter((v): v is RedesignVersion => !!v);
   const before = p.source_file_id ? fileSrc(p.source_file_id) : null;
   const sharingOn = featureState(features, 'sharing') === 'on';
+  const photoTools = featureState(features, 'ahs_photo_tools') === 'on';
   const exportsOn = featureState(features, 'design_exports') === 'on';
   // AI3-14: the Studio layout and the tabs and actions it may show (each behind its own switch).
   const studioUx = studioUxOn(features);
@@ -782,6 +794,11 @@ export function ProjectWorkspace({
       : null;
   const editSelection = opsToSelection(mask.present, segRunId);
   const hasSelection = editSelection !== null && opsPaint(mask.present);
+  const collageRef = photoTools
+    ? (p.references.find((r) => r.id === editRef && r.status === 'ready') ?? null)
+    : null;
+  const canPlace = collageRef !== null && (editKind === 'add' || editKind === 'replace');
+  const collageOn = canPlace && collage !== null;
   const editLimitAt = editRefusal?.kind === 'limit' ? editRefusal.resetAt : undefined;
   const editState = editBarState({
     editsState: p.edits_state === 'not_set_up' ? 'not_set_up' : 'on',
@@ -789,7 +806,7 @@ export function ProjectWorkspace({
     submitting: editSending,
     busy: activeEdit !== null,
     kind: editKind,
-    hasSelection,
+    hasSelection: hasSelection || collageOn,
     instruction: editWords,
     uses: p.edit_uses ?? null,
     ...(editLimitAt !== undefined ? { limitAt: editLimitAt } : {}),
@@ -826,8 +843,12 @@ export function ProjectWorkspace({
       base_version_id: editing.baseId,
       kind: editKind,
       instruction: editWords.trim(),
-      ...(selection && hasSelection ? { selection } : {}),
+      ...(selection && hasSelection && !collageOn ? { selection } : {}),
       ...(editRef && readyRefs.some((r) => r.id === editRef) ? { reference_ids: [editRef] } : {}),
+      ...(collageOn && collage ? { placement: collage } : {}),
+      ...(photoTools
+        ? { soft_edge: editSoftEdge, ...(editKeep.length ? { keep: editKeep } : {}) }
+        : {}),
     };
     // One nonce per press; the same nonce again only when this same edit is resent after a
     // network error (the server then answers with the edit it already started).
@@ -879,6 +900,11 @@ export function ProjectWorkspace({
         setEditing(null);
         setEditRefusal(null);
       }}
+      placeItem={
+        canPlace
+          ? { on: collage !== null, onChange: (on) => setCollage(on ? defaultPlacement() : null) }
+          : null
+      }
     />
   ) : null;
 
@@ -934,6 +960,7 @@ export function ProjectWorkspace({
           key="edit-done"
           tone="neutral"
           title={t('ws.edit.done')}
+          message={e.outside_mark ? <OutsideMarkNote mark={e.outside_mark} /> : undefined}
           action={
             base ? (
               <div>
@@ -994,11 +1021,57 @@ export function ProjectWorkspace({
       </button>
     ) : null;
 
-  async function keep() {
-    if (!conceptSelected) return;
-    const r = await ws.keep(conceptSelected.outputId);
+  async function keep(outputId = conceptSelected?.outputId) {
+    if (!outputId) return;
+    const r = await ws.keep(outputId);
     setNote(r.ok ? null : refusalOf(r).text);
   }
+
+  // AHS-P06.4: Save, Continue from this, Redo with changes under a Tatva AI picture (photo tools
+  // switch). They call the existing Keep, "Change one part" and the description; nothing new.
+  const saveOutput = conceptSelected
+    ? conceptSelected.outputId
+    : shownVersion
+      ? (conceptOfVersion(p, shownVersion)?.output_id ?? null)
+      : null;
+  const madeByEdit =
+    shownVersion?.kind === 'ai_edit'
+      ? ((p.edits ?? []).find((e) => e.result_version_id === shownVersion.id) ?? null)
+      : null;
+  const redoBase = madeByEdit?.base_version_id ?? shownVersion?.source_version_id ?? null;
+  const redo =
+    shownVersion?.kind === 'ai_edit'
+      ? editsOn && redoBase && p.versions.some((v) => v.id === redoBase)
+        ? () => {
+            openEdit(redoBase);
+            if (madeByEdit) {
+              setEditKind(madeByEdit.kind);
+              setEditWords(madeByEdit.instruction);
+            }
+          }
+        : null
+      : () => {
+          // A design keeps the settings it was made with: change them and press Generate.
+          const field = document.querySelector<HTMLTextAreaElement>('[data-ws-prompt]');
+          field?.scrollIntoView?.({ block: 'center' });
+          field?.focus();
+        };
+  const resultActions =
+    photoTools && sel.image?.ai ? (
+      <ResultActions
+        saved={
+          conceptSelected
+            ? conceptSelected.kept
+            : shownVersion
+              ? (versionKept(p, shownVersion) ?? true)
+              : false
+        }
+        disabled={!online}
+        onSave={saveOutput ? () => void keep(saveOutput) : null}
+        onContinue={editsOn && baseVersion ? () => openEdit(baseVersion.id) : null}
+        onRedo={redo}
+      />
+    ) : null;
 
   // ARD 13 (D-ARD-20): an image still being checked can be seen but not shared or downloaded.
   const review = reviewOf(p, {
@@ -1012,7 +1085,8 @@ export function ProjectWorkspace({
           {t('ws.review.checking')}
         </p>
       ) : null}
-      {conceptSelected ? (
+      {resultActions}
+      {conceptSelected && !resultActions ? (
         conceptSelected.kept ? (
           <span className={styles.badge}>{t('ws.canvas.kept')}</span>
         ) : (
@@ -1119,6 +1193,8 @@ export function ProjectWorkspace({
     <SettingsPanel
       // AHS-P06.1: the room state step, only while the photo tools switch is on.
       roomState={featureState(features, 'ahs_photo_tools') === 'on'}
+      // AHS-P06.5: role chips on each reference picture, same switch.
+      roleChips={featureState(features, 'ahs_photo_tools') === 'on'}
       draft={ws.draft}
       onChange={(next) => {
         setTitleSaved(false);
@@ -1353,9 +1429,21 @@ export function ProjectWorkspace({
         image={sel.image}
         before={before}
         compare={compare}
+        beforeAfter={photoTools}
         overlay={editStagePanel ?? overlay}
         editor={
-          editing && editBase ? (
+          editing && editBase && collageOn && collage && collageRef ? (
+            <CollagePlacer
+              src={fileSrc(editBase.file_id)}
+              alt={versionName(editBase)}
+              itemSrc={fileSrc(collageRef.file_id)}
+              itemAlt={t('ws.refs.alt', { n: readyRefs.indexOf(collageRef) + 1 })}
+              value={collage}
+              onChange={setCollage}
+              disabled={editSending}
+              note={narrowScreen ? editBar : null}
+            />
+          ) : editing && editBase ? (
             <MaskEditor
               key={editBase.id}
               src={fileSrc(editBase.file_id)}
@@ -1374,6 +1462,11 @@ export function ProjectWorkspace({
                 maskDispatch({ type: 'clear' });
               }}
               featherPx={p.limits.edit_feather_px}
+              photoTools={photoTools}
+              softEdge={editSoftEdge}
+              onSoftEdge={setEditSoftEdge}
+              keep={editKeep}
+              onKeep={setEditKeep}
               aiChip={
                 editBase.kind === 'ai_edit' ? 'ai_edit' : editBase.made_with_ai ? 'ai_image' : null
               }

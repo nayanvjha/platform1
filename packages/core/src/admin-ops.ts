@@ -389,6 +389,15 @@ export const ADMIN_OPS_ROUTES: readonly AdminRoute[] = [
     reason: 'R',
     audit: ['ai.provider_health'],
   },
+  // AHS-P11.3: the AHS health read (geometry jobs, part_model, envelope). Counts only, like queues.
+  {
+    row: 108,
+    method: 'GET',
+    path: '/admin/ops/geometry',
+    grants: { ops: 'A', support: 'D', super_admin: 'A' },
+    reason: 'none',
+    audit: [],
+  },
 ];
 
 export interface AdminCliCommand {

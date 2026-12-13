@@ -1,5 +1,7 @@
 import { ApprovalsModule } from '../projects/approvals.module';
 import { Module } from '@nestjs/common';
+import { ApprovalInboxController } from './approval-inbox.controller';
+import { ApprovalInboxService } from './approval-inbox.service';
 import { FilesModule } from '../files/files.module';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { ProjectActivityService } from './project-activity.service';
@@ -17,7 +19,7 @@ import { ProjectRecordService } from './project-record.service';
  * the staff read-only view ADM-PR-01 joined in PR1.4 (D-PR1-52). */
 @Module({
   imports: [NotificationsModule, ApprovalsModule, FilesModule],
-  controllers: [ProjectRecordController, ProjectRecordAdminController],
+  controllers: [ProjectRecordController, ProjectRecordAdminController, ApprovalInboxController],
   providers: [
     ProjectRecordService,
     ProjectMilestonesService,
@@ -27,6 +29,7 @@ import { ProjectRecordService } from './project-record.service';
     ProjectActivityService,
     ProjectRecordAdminService,
     ProjectHomeLinksAdminService,
+    ApprovalInboxService,
   ],
 })
 export class ProjectRecordModule {}

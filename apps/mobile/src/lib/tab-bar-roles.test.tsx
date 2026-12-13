@@ -132,3 +132,48 @@ describe('bottom bars per role (70.4)', () => {
     }
   });
 });
+
+/**
+ * Design parity P1.8, screen 125 ("new portfolio tab"). The audit read the reference as a universal
+ * fifth tab. The reference itself is the professional root (header avatar per D-70-2 and D-A1-08,
+ * "Add project", Published cards), and its bar is exactly the built professional bar with Ideas on.
+ * Portfolio stays professional only (prompt 70.4, PART-8 A0.5-1): a homeowner has no portfolio, so
+ * the slot is not filled with a dead tab. These cases pin that for every role and every switch.
+ */
+describe('Portfolio tab is professional only (screen 125, 70.4)', () => {
+  const allOn = { canvas: true, boards: true, canvas_prefs: true, ai: true };
+
+  it('the professional bar matches reference 125: Home, Discover, Ideas, Messages, Portfolio', () => {
+    mock.state = member('professional');
+    const shown = visible({ boards: true });
+    expect(shown.map((s) => s.title)).toEqual([
+      'Home',
+      'Discover',
+      'Ideas',
+      'Messages',
+      'Portfolio',
+    ]);
+    expect(propsOf(shown.find((s) => s.name === 'portfolio')!).icon).toBe('gallery');
+  });
+
+  it('a homeowner never sees Portfolio, with every switch off or on', () => {
+    mock.state = member('homeowner');
+    for (const flags of [{}, allOn]) {
+      expect(visible(flags).some((s) => s.name === 'portfolio')).toBe(false);
+      // The route stays registered (hidden) so a link never breaks the router.
+      expect(mockScreens.some((s) => s.name === 'portfolio' && s.hidden)).toBe(true);
+    }
+  });
+
+  it('a guest never sees Portfolio, with every switch off or on', () => {
+    mock.state = { kind: 'signed_out' };
+    for (const flags of [{}, allOn]) {
+      expect(visible(flags).some((s) => s.name === 'portfolio')).toBe(false);
+    }
+  });
+
+  it('the fifth homeowner slot is Account, not an empty Portfolio', () => {
+    mock.state = member('homeowner');
+    expect(titles({ boards: true })).toEqual(['Home', 'Discover', 'Ideas', 'Messages', 'Account']);
+  });
+});

@@ -3,7 +3,7 @@ import { AiRegistry, FAKE_FEATURES, FakeAdapter, resetFakeFailures } from '@tatv
 import type { ImageEditRequest } from '@tatva/contracts';
 import { createTempDatabase } from '@tatva/db/testing';
 import sharp from 'sharp';
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { runAiJob, type RunDeps } from '../src/ai/run';
 import { runAiRetention } from '../src/ai/retention';
 import { rgbOf } from '../src/media/composite';
@@ -545,5 +545,84 @@ describe('J-31 keeps masks (acceptance 10)', () => {
       { deleted: boolean }[]
     >`SELECT deleted_at IS NOT NULL AS deleted FROM files WHERE id = ${e!.mask_file_id}`;
     expect(f!.deleted).toBe(false);
+  });
+});
+
+describe('AHS-P06.7 structure preservation checks (report only)', () => {
+  const REPORT = {
+    mode: 'report',
+    thresholds_version: 'placeholder-p06.7-1',
+    i01_f1_min: 0.6,
+    i02_ssim_min: 0.85,
+    i03_mad_min: 2,
+  };
+  const stored = async (runId: string) => {
+    const [o] = await temp.sql<
+      { checks: unknown }[]
+    >`SELECT checks FROM ai_run_outputs WHERE run_id = ${runId}`;
+    return (typeof o!.checks === 'string' ? JSON.parse(o!.checks) : o!.checks) as Record<
+      string,
+      unknown
+    > & { preservation?: Record<string, unknown> };
+  };
+  const turnOn = async (mode: 'off' | 'report', photoTools: boolean) => {
+    await setting(temp.sql, 'ai.checks', { enabled: false, preservation: { ...REPORT, mode } });
+    await setting(temp.sql, 'features.ahs_photo_tools', { enabled: photoTools });
+  };
+  afterEach(async () => {
+    await setting(temp.sql, 'ai.checks', { enabled: false });
+    await setting(temp.sql, 'features.ahs_photo_tools', { enabled: false });
+  });
+
+  it('report mode with the switch on: values, method ids, pre- and post-composite I-02', async () => {
+    await turnOn('report', true);
+    const base = await photoVersion();
+    const { runId } = await edit(base);
+    // The fake repaints outside the mark: report mode still stores the result (never refuses).
+    expect((await runAiJob(deps(), runId)).status).toBe('done');
+    const c = await stored(runId);
+    const p = c.preservation!;
+    expect(p).toBeDefined();
+    expect(p.method).toMatchObject({
+      i01: 'edge_f1_v1',
+      i02: 'ssim_v1',
+      i03: 'mad_v1',
+      work_width: 512,
+    });
+    expect(p.thresholds_version).toBe('placeholder-p06.7-1');
+    expect(p.compared_with).toBe('base_master');
+    // Pre-composite I-02 is below the post-composite value, which is 1 by design or close to it.
+    expect(Number(p.i02_ssim)).toBeLessThan(Number(p.i02_ssim_final));
+    expect(Number(p.i02_ssim_final)).toBeGreaterThan(0.99);
+    expect(p.outside_mark).toBe('repainted');
+    expect(c.current_moved).toBe(false);
+  });
+
+  it('a whole edit gets I-01 only', async () => {
+    await turnOn('report', true);
+    const base = await photoVersion();
+    const { runId } = await edit(base, { kind: 'lighting', scope: 'whole' });
+    expect((await runAiJob(deps(), runId)).status).toBe('done');
+    const p = (await stored(runId)).preservation!;
+    expect(typeof p.i01_f1).toBe('number');
+    expect([p.i02_ssim, p.i02_ssim_final, p.i03_mad, p.outside_mark]).toEqual([
+      null,
+      null,
+      null,
+      null,
+    ]);
+  });
+
+  it('nothing is written while the mode is off or the photo switch is off', async () => {
+    for (const [mode, on] of [
+      ['off', true],
+      ['report', false],
+    ] as const) {
+      await turnOn(mode, on);
+      const base = await photoVersion();
+      const { runId } = await edit(base);
+      expect((await runAiJob(deps(), runId)).status).toBe('done');
+      expect((await stored(runId)).preservation).toBeUndefined();
+    }
   });
 });
