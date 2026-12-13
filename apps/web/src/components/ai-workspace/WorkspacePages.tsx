@@ -793,7 +793,6 @@ export function ProjectWorkspace({
       : null;
   const editSelection = opsToSelection(mask.present, segRunId);
   const hasSelection = editSelection !== null && opsPaint(mask.present);
-  const photoTools = featureState(features, 'ahs_photo_tools') === 'on';
   const collageRef = photoTools
     ? (p.references.find((r) => r.id === editRef && r.status === 'ready') ?? null)
     : null;
