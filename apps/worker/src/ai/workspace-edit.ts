@@ -26,7 +26,9 @@ import {
   toPortMask,
   type CanonicalMask,
 } from '../media/mask-raster';
+import { collageBase, editCopiesReference, placementFrom } from './collage';
 import { FitRefusal, fitImageRequest } from './fit-request';
+import { DEFAULT_REFERENCE_COPY_HAMMING } from './output-checks';
 import { resolveMemberReferences, type ReferenceRunContext } from './reference-analysis';
 import { moderateStored, RunFailure, toResolved } from './run';
 import { jsonValue } from './settings';
@@ -212,6 +214,32 @@ async function readOwnFile(
   return ctx.deps.storage.read(v.original ?? f.storage_key, MAX_READ);
 }
 
+/** AHS-P06.5: a reference picture's bytes, or null when it cannot be read. */
+async function readReference(ctx: EditRunContext, key: string): Promise<Buffer | null> {
+  try {
+    return await ctx.deps.storage.read(key, MAX_READ);
+  } catch {
+    return null;
+  }
+}
+
+/** `features.ahs_photo_tools` as stored (seed 156: off); the API checks the full registry. */
+async function photoToolsOn(ctx: EditRunContext): Promise<boolean> {
+  const [row] = await ctx.deps.sql<{ value: unknown }[]>`
+    SELECT value FROM settings WHERE key = 'features.ahs_photo_tools'`;
+  return jsonValue<{ enabled?: unknown }>(row?.value)?.enabled === true;
+}
+
+/** `ai.workspace.reference_copy_hamming` (seed 065), else the ARD 08 default. */
+async function copyHamming(ctx: EditRunContext): Promise<number> {
+  const [row] = await ctx.deps.sql<{ value: unknown }[]>`
+    SELECT value FROM settings WHERE key = 'ai.workspace'`;
+  const v = jsonValue<{ reference_copy_hamming?: unknown }>(row?.value)?.reference_copy_hamming;
+  return typeof v === 'number' && Number.isInteger(v) && v >= 0
+    ? v
+    : DEFAULT_REFERENCE_COPY_HAMMING;
+}
+
 export async function runRoomEdit(ctx: EditRunContext) {
   const { deps, runId, userId, params } = ctx;
   const { sql } = deps;
@@ -353,6 +381,23 @@ export async function runRoomEdit(ctx: EditRunContext) {
       if (!rows || !rows[0]) return await end('failed', 'INPUT_UNAVAILABLE');
       reference = toResolved(rows[0]);
     }
+    // AHS-P06.5: the reference picture's bytes (for the copy check) and, for a collage, the base
+    // with the item pasted at the placement box, built here from the base master (collage.ts).
+    // Off (`features.ahs_photo_tools`), an edit runs exactly as before: no read, no copy check.
+    const photoTools = reference ? await photoToolsOn(ctx) : false;
+    const refBytes = reference && photoTools ? await readReference(ctx, reference.key) : null;
+    const placement = reference && photoTools ? placementFrom(params.placement) : null;
+    let collage: { key: string; sha256: string } | null = null;
+    if (placement && reference) {
+      if (!refBytes) return await end('failed', 'INPUT_UNAVAILABLE');
+      const pasted = await collageBase({ base: baseBytes, item: refBytes, placement });
+      collage = {
+        key: `ai-runs/${runId}/collage-base.png`,
+        sha256: createHash('sha256').update(pasted.png).digest('hex'),
+      };
+      await deps.storage.write(collage.key, pasted.png, 'image/png');
+      tempKeys.push(collage.key);
+    }
 
     // ---- calling_provider ----------------------------------------------------------------------
     const [c] = await sql<{ cancel_requested_at: unknown }[]>`
@@ -395,6 +440,7 @@ export async function runRoomEdit(ctx: EditRunContext) {
             label,
             bounds,
             referenceRole: reference ? refRole : null,
+            ...(collage ? { collage: true } : {}),
             version: editVersion,
             // RR-5: the chat keep list (e3 states it; e1 and e2 ignore it).
             keepList: cleanKeepList(Array.isArray(params.keep_list) ? params.keep_list : []),
@@ -404,15 +450,25 @@ export async function runRoomEdit(ctx: EditRunContext) {
         compiledHash = compiled.instruction_hash;
         injection = compiled.injection_suspected;
         const images: ImageEditRequest['images'] = [
-          {
-            file_id: base.fileId,
-            url: await sign(base.key, base.mime),
-            mime: base.mime,
-            width: base.width,
-            height: base.height,
-            sha256: base.sha256,
-            role: 'base',
-          },
+          collage
+            ? {
+                file_id: base.fileId,
+                url: await sign(collage.key, 'image/png'),
+                mime: 'image/png' as const,
+                width: base.width,
+                height: base.height,
+                sha256: collage.sha256,
+                role: 'base' as const,
+              }
+            : {
+                file_id: base.fileId,
+                url: await sign(base.key, base.mime),
+                mime: base.mime,
+                width: base.width,
+                height: base.height,
+                sha256: base.sha256,
+                role: 'base' as const,
+              },
         ];
         if (reference) {
           images.push({
@@ -490,6 +546,17 @@ export async function runRoomEdit(ctx: EditRunContext) {
     }).paise;
     const concept = result.concepts[0];
     if (!concept) return await end('failed', 'EMPTY_OUTPUT');
+    // AHS-P06.5: every result with a reference picture runs ARD 08's copy check, before the
+    // composite. A copy fails the run; the detail goes in the event (EditChecks stays as it is).
+    if (refBytes) {
+      const copyAt = Date.now();
+      if (await editCopiesReference(concept.bytes, [refBytes], await copyHamming(ctx))) {
+        await ctx.event('checking', copyAt, 'CHECK_FAILED', {
+          detail: { copied_reference: true },
+        });
+        return await end('failed', 'CHECK_FAILED');
+      }
+    }
 
     // ---- compositing ---------------------------------------------------------------------------
     await ctx.progress({ stage: 'compositing' });
