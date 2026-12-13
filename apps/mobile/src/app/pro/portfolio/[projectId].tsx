@@ -1113,9 +1113,7 @@ export default function ProjectEditor() {
           <ProvenanceBadges requests={consent.data?.requests} unsaved={dirty > 0} />
         ) : null}
         {project.ai_edited ? (
-          <Row gap={8} wrap>
-            <StatusPill tone="info" icon="status-info" label={PUBLIC_PROJECT.aiLong} />
-          </Row>
+          <StatusPill tone="info" icon="status-info" label={PUBLIC_PROJECT.aiLong} />
         ) : null}
         {pro ? (
           <Row gap={12}>

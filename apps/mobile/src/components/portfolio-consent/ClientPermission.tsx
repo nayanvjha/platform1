@@ -61,10 +61,21 @@ export function useClientPermission(
   portfolioProjectId: string | null,
   version = '',
 ): ClientPermissionState {
-  return useLoad(
-    () => (portfolioProjectId ? load(portfolioProjectId) : Promise.resolve(null)),
-    `client-permission:${portfolioProjectId ?? ''}:${version}`,
+  const key = `client-permission:${portfolioProjectId ?? ''}:${version}`;
+  const state = useLoad(
+    async () =>
+      portfolioProjectId ? { key, loaded: await load(portfolioProjectId) } : { key, loaded: null },
+    key,
   );
+  // `useLoad` keeps the last answer while a new key reads, and when that read fails. A read made
+  // for an older version of the project could claim an agreement the saved edit made stale, so
+  // only an answer for this exact project and version counts (fails closed).
+  const current = state.data?.key === key ? state.data.loaded : null;
+  return {
+    data: current,
+    error: current ? null : state.error,
+    reload: state.reload,
+  };
 }
 
 /**

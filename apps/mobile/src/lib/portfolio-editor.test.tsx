@@ -1291,7 +1291,13 @@ describe('P2.16 provenance badges on Preview', () => {
 
   afterEach(() => resetFeatures());
 
-  async function openWith(on: boolean, requests: unknown[], p = full(), step = '4'): Promise<void> {
+  async function openWith(
+    on: boolean,
+    requests: unknown[],
+    p = full(),
+    step = '4',
+    extra: Record<string, Route> = {},
+  ): Promise<void> {
     mockParams = { projectId: PROJECT, step };
     serve({
       [P]: ok(p),
@@ -1300,6 +1306,7 @@ describe('P2.16 provenance badges on Preview', () => {
       }),
       [CONSENT]: ok({ data: requests }),
       '/projects?limit=20': ok({ data: [], next_cursor: null }),
+      ...extra,
     });
     await act(async () => {
       await refreshFeatures();
@@ -1359,6 +1366,51 @@ describe('P2.16 provenance badges on Preview', () => {
     fireEvent.changeText(screen.getByDisplayValue(TITLE), 'Modular kitchen, Sector 57');
     act(() => void fireEvent.press(tab('Preview')));
     await settle();
+    expect(screen.queryByText(ALLOWED)).toBeNull();
+  });
+
+  const LATER = '2026-12-15T05:00:00.000Z';
+  const saveEdit = async () => {
+    act(() => void fireEvent.press(tab('Details')));
+    fireEvent.changeText(screen.getByDisplayValue(DESC), 'Words added after agreeing.');
+    act(() => void fireEvent.press(tab('Preview')));
+    await press('Save draft');
+    await settle();
+  };
+
+  it('after a save the old agreement is not shown: the edit made it stale', async () => {
+    let saved = false;
+    await openWith(true, [], full(), '4', {
+      [CONSENT]: () => Promise.resolve({ data: [asked(saved ? { content_current: false } : {})] }),
+      [`PATCH ${P}`]: () => {
+        saved = true;
+        return Promise.resolve(
+          full({ description: 'Words added after agreeing.', updated_at: LATER }),
+        );
+      },
+    });
+    expect(screen.getByText(ALLOWED)).toBeTruthy();
+    await saveEdit();
+    expect(saved).toBe(true);
+    expect(screen.queryByText(ALLOWED)).toBeNull();
+  });
+
+  it('after a save, a failed re-read never falls back to the old agreement', async () => {
+    let saved = false;
+    await openWith(true, [], full(), '4', {
+      [CONSENT]: () =>
+        saved ? Promise.reject(new NetworkError('r', false)) : Promise.resolve({ data: [asked()] }),
+      [`PATCH ${P}`]: () => {
+        saved = true;
+        return Promise.resolve(
+          full({ description: 'Words added after agreeing.', updated_at: LATER }),
+        );
+      },
+    });
+    expect(screen.getByText(ALLOWED)).toBeTruthy();
+    await saveEdit();
+    expect(saved).toBe(true);
+    expect(calls(`GET ${CONSENT}`).length).toBeGreaterThanOrEqual(3);
     expect(screen.queryByText(ALLOWED)).toBeNull();
   });
 

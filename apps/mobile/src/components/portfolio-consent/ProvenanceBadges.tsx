@@ -1,6 +1,6 @@
 import type { PortfolioConsentOwn } from '@tatva/contracts';
 import { StatusPill } from '@/components/Display';
-import { Row, Stack } from '@/components/Layout';
+import { Stack } from '@/components/Layout';
 import { Text } from '@/components/Text';
 import { formatDay } from '@/lib/dates';
 import { provenanceOf } from '@/lib/portfolio-consent';
@@ -32,13 +32,11 @@ export function ProvenanceBadges({
           {PROVENANCE.from(provenance.projectTitle)}
         </Text>
       ) : null}
-      <Row gap={8} wrap>
-        <StatusPill
-          tone="success"
-          icon="status-success"
-          label={PROVENANCE.allowed(formatDay(provenance.grantedAt))}
-        />
-      </Row>
+      <StatusPill
+        tone="success"
+        icon="status-success"
+        label={PROVENANCE.allowed(formatDay(provenance.grantedAt))}
+      />
       <Text variant="caption" tone="tertiary">
         {PROVENANCE.onlyYou}
       </Text>
