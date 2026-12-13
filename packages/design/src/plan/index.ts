@@ -77,6 +77,7 @@ export * from './view-presets';
 export * from './scene-lines';
 export * from './picture-source';
 export * from './picture-prompt';
+export * from './picture-staleness';
 export * from './walk';
 export * from './finishes';
 export * from './surfaces';
