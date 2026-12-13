@@ -248,7 +248,7 @@ describe('the viewer (DS-041 items 5 to 13, BF-151 items 1 to 3, 10)', () => {
     expect(screen.getAllByText(PLAN_APP.notLinked)).toHaveLength(3);
   });
 
-  it('3D draws the orbit view, and the simpler view for a plan over the cap in full detail', async () => {
+  it('3D draws the massing view, and refuses a plan over the face cap with the message', async () => {
     viewer();
     const { unmount } = show(<PlanViewerScreen id={PLAN_ID} />);
     await flush();
@@ -256,15 +256,16 @@ describe('the viewer (DS-041 items 5 to 13, BF-151 items 1 to 3, 10)', () => {
     expect(screen.getByTestId('plan-iso')).toBeTruthy();
     expect(screen.getByText('Turn left')).toBeTruthy();
     unmount();
-    // Design parity P4.2: a plan over the cap in full detail draws the simpler view (solid walls
-    // only) when that fits under the same cap, with no way to ask for the full view.
-    const large = homeDetail(gridPlan(400));
-    serve({ [`/plans/${PLAN_ID}`]: () => Promise.resolve(large) });
+    const big = homeDetail(gridPlan(400));
+    serve({ [`/plans/${PLAN_ID}`]: () => Promise.resolve(big) });
     show(<PlanViewerScreen id={PLAN_ID} />);
     await flush();
     fireEvent.press(screen.getByText('3D'));
-    expect(screen.getByTestId('plan-3d-simpler-on')).toBeTruthy();
-    expect(screen.queryByTestId('plan-3d-detail')).toBeNull();
+    expect(
+      screen.getByText(
+        "This home is too large for the phone's 3D view. The 2D plan shows everything.",
+      ),
+    ).toBeTruthy();
   });
 
   it('Checks shows the BF-120 cards read-only under the screening line', async () => {

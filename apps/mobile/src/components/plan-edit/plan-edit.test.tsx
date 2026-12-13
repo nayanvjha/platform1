@@ -5,6 +5,7 @@ import {
   applyPlanCommand,
   applyPlanCommands,
   createBlankPlan,
+  gridPlan,
   lockFromRef,
   orbitProject,
   PLAN_ORBIT_DEFAULT,
@@ -572,6 +573,20 @@ describe('065 3D: orbit, zoom and edit in 3D on the phone (P4.2)', () => {
         .transform;
     await drag('plan-3d-move', 30, -20);
     expect(stage()).toEqual([{ translateX: 30 }, { translateY: -20 }, { scale: 2 }]);
+    // A move to the edge at zoom 2, then a pinch back to zoom 1, keeps the view on the frame.
+    await drag('plan-3d-move', 5_000, 0);
+    expect(stage()[0]).toEqual({ translateX: 360 });
+    await act(async () => {
+      fireGestureHandler(getByGestureTestId('plan-3d-pinch'), [
+        { state: State.BEGAN, scale: 1 },
+        { state: State.ACTIVE, scale: 0.75 },
+        { state: State.ACTIVE, scale: 0.5 },
+        { state: State.END, scale: 0.5 },
+      ]);
+      await Promise.resolve();
+    });
+    expect(stage()[0]).toEqual({ translateX: 180 });
+    expect(stage()[2]).toEqual({ scale: 1 });
     await press(screen.getByTestId('plan-3d-turn-left'));
     expect(viewValue()).toMatch(/^Turned 175 degrees/);
     await press(screen.getByTestId('plan-3d-reset'));
@@ -631,21 +646,9 @@ describe('065 3D: orbit, zoom and edit in 3D on the phone (P4.2)', () => {
     expect(screen.queryByTestId('plan-3d-simpler-on')).toBeNull();
   });
 
-  it('a plan over the face cap even in the simpler view says so instead of drawing', () => {
-    // 160 rooms apart from each other: 640 walls, over the cap with solid walls only.
-    const many = applyPlanCommands(
-      createBlankPlan('Many rooms'),
-      Array.from({ length: 160 }, (_, i) => ({
-        type: 'add_rect_room' as const,
-        x_mm: (i % 16) * 5_000,
-        y_mm: Math.floor(i / 16) * 5_000,
-        w_mm: 3_000,
-        h_mm: 3_000,
-        name: `Room ${i + 1}`,
-        room_type: 'bedroom' as const,
-        source: 'user' as const,
-      })),
-    );
+  it('a plan over the face cap says so instead of drawing (DS-041, unchanged)', () => {
+    // The DS-041 large fixture: 400 walls, over the cap in full detail.
+    const many = gridPlan(400);
     show(<PlanIso plan={many} levelId={many.levels[0]!.id} profile={recent} />);
     expect(screen.getByText(PLAN_APP.tooLarge)).toBeTruthy();
     expect(screen.queryByTestId('plan-iso')).toBeNull();

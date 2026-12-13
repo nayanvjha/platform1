@@ -48,8 +48,8 @@ import { PLAN_APP } from './copy';
  *
  * Detail: a low-end phone, a very large plan or slow frames during a drag open the simpler view
  * (solid walls only, drawn as outlines); a person can switch either way. The Turn buttons stay
- * as quarter turns for anyone who cannot drag. A plan over the face cap even in the simpler view
- * shows the "too large" message instead of drawing.
+ * as quarter turns for anyone who cannot drag. A plan over DS-041's face cap shows the "too large"
+ * message instead of drawing, as before.
  */
 export function PlanIso({
   plan,
@@ -78,7 +78,7 @@ export function PlanIso({
 
   const full = useMemo(() => planOrbitModel(plan, levelId), [plan, levelId]);
   const auto: Detail = slow ? 'reduced' : chooseDetail(profile, full.count);
-  const want: Detail = full.over_cap ? 'reduced' : (pick ?? auto);
+  const want: Detail = pick ?? auto;
   const reduced = useMemo(
     () => (want === 'reduced' ? planOrbitModel(plan, levelId, { reduced: true }) : null),
     [plan, levelId, want],
@@ -97,7 +97,10 @@ export function PlanIso({
   useEffect(() => {
     live.current = { view, screen, frame, model, want, pick };
   });
-  const start = useRef({ view, screen });
+  // Each gesture keeps its own start: a pinch and a two-finger move run together.
+  const orbitStart = useRef(view);
+  const pinchStart = useRef(screen.zoom);
+  const moveStart = useRef({ tx: screen.tx, ty: screen.ty });
   const timing = useRef<FrameClock>({ last: 0, gaps: [] });
 
   // The gesture callbacks below run on touch events, not during render; the React compiler rule
@@ -110,11 +113,11 @@ export function PlanIso({
     .maxPointers(1)
     .minDistance(8)
     .onStart(() => {
-      start.current = { ...start.current, view: live.current.view };
+      orbitStart.current = live.current.view;
       timing.current = startFrames();
     })
     .onUpdate((e) => {
-      const next = orbitAfterDrag(start.current.view, e.translationX, e.translationY);
+      const next = orbitAfterDrag(orbitStart.current, e.translationX, e.translationY);
       const now = live.current.view;
       if (next.yaw_deg !== now.yaw_deg || next.pitch_deg !== now.pitch_deg) setView(next);
       // Slow frames on the full view switch to the simpler view for the rest of the visit,
@@ -126,28 +129,40 @@ export function PlanIso({
     .runOnJS(true)
     .withTestId('plan-3d-pinch')
     .onStart(() => {
-      start.current = { ...start.current, screen: live.current.screen };
+      pinchStart.current = live.current.screen.zoom;
     })
-    .onUpdate((e) =>
-      setScreen((s) => ({ ...s, zoom: zoomAfterPinch(start.current.screen.zoom, e.scale) })),
-    );
+    .onUpdate((e) => {
+      const f = live.current.frame;
+      // Zooming out keeps the middle of the view on the frame (the move is clamped again).
+      setScreen((s) =>
+        panAfterDrag(
+          { ...s, zoom: zoomAfterPinch(pinchStart.current, e.scale) },
+          0,
+          0,
+          f.width,
+          f.height,
+        ),
+      );
+    });
   const move = Gesture.Pan()
     .runOnJS(true)
     .withTestId('plan-3d-move')
     .minPointers(2)
     .onStart(() => {
-      start.current = { ...start.current, screen: live.current.screen };
+      const s = live.current.screen;
+      moveStart.current = { tx: s.tx, ty: s.ty };
     })
     .onUpdate((e) => {
       const f = live.current.frame;
-      const next = panAfterDrag(
-        { ...start.current.screen, zoom: live.current.screen.zoom },
-        e.translationX,
-        e.translationY,
-        f.width,
-        f.height,
+      setScreen((s) =>
+        panAfterDrag(
+          { zoom: s.zoom, ...moveStart.current },
+          e.translationX,
+          e.translationY,
+          f.width,
+          f.height,
+        ),
       );
-      setScreen(next);
     });
   const tap = Gesture.Tap()
     .runOnJS(true)
@@ -160,7 +175,8 @@ export function PlanIso({
   const gesture = Gesture.Simultaneous(pinch, move, Gesture.Exclusive(orbit, tap));
   /* eslint-enable react-hooks/refs */
 
-  if (model.over_cap) return <Banner tone="info" title={PLAN_APP.tooLarge} />;
+  // DS-041's face cap stands: a plan over it shows the message in either detail.
+  if (full.over_cap) return <Banner tone="info" title={PLAN_APP.tooLarge} />;
   if (!faces.length)
     return (
       <Text variant="bodyLg" tone="secondary">
@@ -257,16 +273,14 @@ export function PlanIso({
           }}
           testID="plan-3d-reset"
         />
-        {full.over_cap ? null : (
-          <Button
-            label={outline ? PLAN_3D.fuller : PLAN_3D.simpler}
-            variant="tertiary"
-            size="md"
-            fullWidth={false}
-            onPress={() => setPick(outline ? 'full' : 'reduced')}
-            testID="plan-3d-detail"
-          />
-        )}
+        <Button
+          label={outline ? PLAN_3D.fuller : PLAN_3D.simpler}
+          variant="tertiary"
+          size="md"
+          fullWidth={false}
+          onPress={() => setPick(outline ? 'full' : 'reduced')}
+          testID="plan-3d-detail"
+        />
       </View>
     </View>
   );
