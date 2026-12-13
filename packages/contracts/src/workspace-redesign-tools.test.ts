@@ -15,7 +15,8 @@ describe('AHS-P06.5 part 2: the redesign tool and the base kind', () => {
     ]);
     expect(WorkspaceBaseKind.options).toEqual(['sketch', 'white_model']);
     expect(
-      WorkspaceSettings.safeParse({ photo_tool: 'furnish_with_items', base_kind: 'sketch' }).success,
+      WorkspaceSettings.safeParse({ photo_tool: 'furnish_with_items', base_kind: 'sketch' })
+        .success,
     ).toBe(true);
     expect(WorkspaceSettings.safeParse({}).success).toBe(true);
     expect(WorkspaceSettings.safeParse({ photo_tool: 'collage' }).success).toBe(false);

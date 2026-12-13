@@ -557,7 +557,11 @@ describe('workspace generate (ARD 06, compiler 2)', () => {
       const on = WorkspaceRun.parse(
         (
           await generate(ho.token, p.id, {
-            settings: { preservation: 'strict', photo_tool: 'soft_furnishing', base_kind: 'sketch' },
+            settings: {
+              preservation: 'strict',
+              photo_tool: 'soft_furnishing',
+              base_kind: 'sketch',
+            },
             concepts: 1,
           }).expect(202)
         ).body,
@@ -565,7 +569,10 @@ describe('workspace generate (ARD 06, compiler 2)', () => {
       const b = await controls(on.run_id);
       expect(b.version).toBe('c14');
       expect(b.params.compiler_version).toBe(14);
-      expect(b.params.controls).toMatchObject({ photo_tool: 'soft_furnishing', base_kind: 'sketch' });
+      expect(b.params.controls).toMatchObject({
+        photo_tool: 'soft_furnishing',
+        base_kind: 'sketch',
+      });
       await h.db.sql`UPDATE ai_runs SET status = 'cancelled' WHERE id = ${on.run_id}`;
     } finally {
       await setting('features.ahs_photo_tools', { enabled: false });

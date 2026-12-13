@@ -25,13 +25,13 @@ describe('redesign-side photo tools in the API (AHS-P06.5 part 2)', () => {
   it('drops the room state, tool and base kind while the switch is off, keeping the rest', () => {
     expect(
       withoutPhotoTools({
-        room_type: 'bedroom',
+        room_type: 'bedroom_master',
         room_state: 'old',
         photo_tool: 'furnish_with_items',
         base_kind: 'sketch',
         concepts: 2,
       }),
-    ).toEqual({ room_type: 'bedroom', concepts: 2 });
+    ).toEqual({ room_type: 'bedroom_master', concepts: 2 });
   });
 
   it('c14 is the compiler that states them', () => {
@@ -59,9 +59,9 @@ describe('redesign-side photo tools in the API (AHS-P06.5 part 2)', () => {
   it('needs the tool reference: a style picture, a furniture picture; soft furnishings none', () => {
     const bad = err(() => checkToolReferences('furnish_with_items', [{ role: 'style' }]));
     expect(bad?.code).toBe('VALIDATION_FAILED');
-    expect(err(() => checkToolReferences('style_from_reference', [{ role: 'material' }]))?.code).toBe(
-      'VALIDATION_FAILED',
-    );
+    expect(
+      err(() => checkToolReferences('style_from_reference', [{ role: 'material' }]))?.code,
+    ).toBe('VALIDATION_FAILED');
     expect(err(() => checkToolReferences('style_from_reference', [{ role: 'style' }]))).toBeNull();
     expect(err(() => checkToolReferences('soft_furnishing', []))).toBeNull();
     expect(err(() => checkToolReferences(undefined, []))).toBeNull();
