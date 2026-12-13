@@ -90,7 +90,10 @@ export async function tryPictureDrift(
   try {
     return await measurePictureDrift(deps.sql, input);
   } catch (e) {
-    deps.log.warn({ run_id: runId, err: { type: (e as Error).name } }, 'picture drift not computed');
+    deps.log.warn(
+      { run_id: runId, err: { type: (e as Error).name } },
+      'picture drift not computed',
+    );
     return null;
   }
 }

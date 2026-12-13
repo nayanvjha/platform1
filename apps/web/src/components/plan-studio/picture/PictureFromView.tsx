@@ -1,6 +1,12 @@
 'use client';
 
-import { PLAN_PICTURE_SIZE, PlanPictureResult, type PlanCamera } from '@tatva/contracts';
+import {
+  PLAN_PICTURE_SIZE,
+  PlanPictureList,
+  PlanPictureResult,
+  type PlanCamera,
+  type PlanPictureItem,
+} from '@tatva/contracts';
 import { Icon } from '@tatva/icons/web';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { readRun, uploadRoomPhoto } from '@/components/ai-helpers/ai-client';
@@ -61,11 +67,17 @@ async function capturePng(c: ViewCapture): Promise<{ file: File; fov_deg: number
 export function PictureFromView({
   picture,
   capture,
+  goTo,
 }: {
   picture: View3DPicture;
   capture: () => ViewCapture | null;
+  /** AHS-P07.3: moves the 3D view to a picture's camera (for "Make again from this view"). */
+  goTo?: (camera: PlanCamera) => void;
 }) {
   const [state, setState] = useState<PictureState>({ kind: 'idle' });
+  // AHS-P07.3: the shown picture's drift and staleness, read from the picture list.
+  const [item, setItem] = useState<PlanPictureItem | null>(null);
+  const readFor = useRef<{ runId: string; version: number | null } | null>(null);
   const live = useRef(true);
   useEffect(
     () => () => {
@@ -140,6 +152,41 @@ export function PictureFromView({
       void start();
   }, [state.kind, picture, start]);
 
+  // AHS-P07.3: read the shown picture's drift and staleness once it is done, and again each time
+  // the plan's saved version moves on while the card is open (staleness is computed on read).
+  const savedVersion = picture.savedVersion();
+  useEffect(() => {
+    if (state.kind !== 'done') {
+      readFor.current = null;
+      setItem(null);
+      return;
+    }
+    const last = readFor.current;
+    if (last && last.runId === state.runId && last.version === savedVersion) return;
+    readFor.current = { runId: state.runId, version: savedVersion };
+    const runId = state.runId;
+    void memberFetch(
+      `/plans/${encodeURIComponent(picture.planId)}/pictures`,
+      PlanPictureList,
+      undefined,
+      picture.fetcher,
+    ).then((r) => {
+      if (!live.current || !r.ok) return;
+      setItem(r.data.items.find((i) => i.run_id === runId) ?? null);
+    });
+  }, [state, savedVersion, picture.planId, picture.fetcher]);
+
+  const remake = () => {
+    const camera = item?.camera;
+    if (camera && goTo) {
+      goTo(camera);
+      // Two frames: the view draws at the picture's camera before it is taken.
+      requestAnimationFrame(() => requestAnimationFrame(() => void start()));
+    } else void start();
+  };
+  const loose = item?.drift?.verdict === 'loose';
+  const stale = item !== null && item.staleness !== 'current';
+
   const line =
     state.kind === 'saving'
       ? PICTURE_COPY.saving
@@ -182,7 +229,19 @@ export function PictureFromView({
       ) : null}
       {state.kind === 'done' ? (
         <figure className={styles.result} data-testid="picture-result">
-          <span className={styles.label}>{PICTURE_COPY.label}</span>
+          <span className={styles.label}>
+            {PICTURE_COPY.label}
+            {loose ? <span className={styles.qualifier}>{PICTURE_COPY.loose}</span> : null}
+          </span>
+          {stale ? (
+            <p className={styles.stale} data-testid="picture-stale">
+              <Icon name="status-warning" size={16} />
+              {PICTURE_COPY.stale}
+              <button type="button" className={styles.link} onClick={remake}>
+                {PICTURE_COPY.remake}
+              </button>
+            </p>
+          ) : null}
           {/* A private file through the session's own signed link (no image optimiser). */}
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img

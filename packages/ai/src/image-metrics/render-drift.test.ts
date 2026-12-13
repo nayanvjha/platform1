@@ -116,7 +116,13 @@ describe('AHS-P07.3: render drift', () => {
 
   it('is deterministic and scores a 1536 by 1024 drawing at the work width in time', () => {
     const { lines } = drawingOf('living_box');
-    const big = lines.map((l) => ({ ...l, x1: l.x1 * 6, y1: l.y1 * 6, x2: l.x2 * 6, y2: l.y2 * 6 }));
+    const big = lines.map((l) => ({
+      ...l,
+      x1: l.x1 * 6,
+      y1: l.y1 * 6,
+      x2: l.x2 * 6,
+      y2: l.y2 * 6,
+    }));
     const pic = rasteriseLines(lines, W, H);
     const opts = { reference_width_px: W * 6, reference_height_px: H * 6 };
     const started = performance.now();

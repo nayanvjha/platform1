@@ -2,6 +2,11 @@
 
 Records every contract change with date and reason (08 §1.18).
 
+## Unreleased (13 December 2026, AHS-P07.3, render drift and picture staleness; version bump at merge)
+
+- Additive, behind `plan_picture_from_view` (off everywhere). In `plan-pictures.ts`: `PICTURE_DRIFT_METHODS` (`line_align_v1`, `line_align_v2`), `PictureDriftVerdict` (`close`, `loose`, `not_scored`), `PictureDrift` (the `ai_run_outputs.checks.drift` block: method, `threshold_version`, tolerance, angle, `per_kind` wall, opening and optional furniture with samples, recall, shifted recall and gap, the wall `gap`, the verdict, an optional not-scored `reason` and `elapsed_ms`), `PictureStaleness` (`current`, `stale_version`, `stale_piece`), `PlanPictureItem` and `PlanPictureList`. `PlanPictureChecks` gains optional `drift`, so older outputs still parse.
+- New route `GET /plans/{id}/pictures` (read access; the caller's own pictures, newest first, at most 50, with drift and staleness computed on read; 404 while the switch is off). OpenAPI regenerated (one path, one schema). No migration, no seed, no settings key.
+
 ## Unreleased (13 December 2026, AHS-P06.7, structure preservation checks I-01 to I-03; version bump at merge)
 
 - Additive. New `preservation-checks.ts`: `PRESERVATION_METHODS` (`edge_f1_v1`, `ssim_v1`, `mad_v1`), `PRESERVATION_WORK_WIDTH` (512), `PRESERVATION_BAND_PX` (3), `PreservationSetting` (`mode` `off` or `report`, `thresholds_version`, `i01_f1_min`, `i02_ssim_min`, `i03_mad_min`), `PRESERVATION_PLACEHOLDER` (off; 0.6, 0.85 and 2, placeholders until AHS-P10.2), `PreservationVerdict` and `PreservationChecks` (the staff-only `ai_run_outputs.checks.preservation` block: pre- and post-composite I-01 and I-02, I-03, method ids, verdicts, `outside_mark`, `compared_with`, `elapsed_ms`, `computed_at`).

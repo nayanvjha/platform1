@@ -110,9 +110,7 @@ describe('AHS-P07.3: picture drift in the worker', () => {
         ...over,
       });
     expect((await run({ render_delivered: false })).reason).toBe('render_not_delivered');
-    expect((await run({ camera: { ...CAMERA, yaw_deg: 120 } })).reason).toBe(
-      'reference_mismatch',
-    );
+    expect((await run({ camera: { ...CAMERA, yaw_deg: 120 } })).reason).toBe('reference_mismatch');
     expect((await run({ camera: undefined })).reason).toBe('reference_mismatch');
     expect((await run({}, null)).reason).toBe('reference_mismatch');
     expect((await run({ picture: new Uint8Array([1, 2, 3]) })).reason).toBe('decode_failed');

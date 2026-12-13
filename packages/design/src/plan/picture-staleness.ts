@@ -1,9 +1,4 @@
-import type {
-  PictureStaleness,
-  PlanCamera,
-  PlanPictureSource,
-  PlanScene,
-} from '@tatva/contracts';
+import type { PictureStaleness, PlanCamera, PlanPictureSource, PlanScene } from '@tatva/contracts';
 import {
   pictureLevel,
   pictureLineReference,

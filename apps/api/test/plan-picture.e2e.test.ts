@@ -5,6 +5,7 @@ import {
   PlanDetail,
   type PlanCamera,
   type PlanFurniture,
+  PlanPictureList,
   PlanPictureResult,
   PlanPictureSource,
   PlanScene,
@@ -301,5 +302,71 @@ describe('POST /plans/:id/pictures (AHS-P07.1)', () => {
     expect(again.status).toBe(201);
     expect(PlanPictureResult.parse(again.body).run_id).toBe(r.run_id);
     expect(await runs()).toBe(n);
+  });
+});
+
+describe('GET /plans/:id/pictures (AHS-P07.3)', () => {
+  const list = (token: string, planId: string) =>
+    request(server()).get(`/api/v1/plans/${planId}/pictures`).set(bearer(token));
+  const apply = (id: string, base: number, width: number, type = 'edit_part_params') =>
+    request(server())
+      .post(`/api/v1/plans/${id}/parts/apply`)
+      .set(bearer(owner.token))
+      .set('Idempotency-Key', randomUUID())
+      .send({
+        base_version: base,
+        object_id: 'table_1',
+        commands: [
+          {
+            type,
+            furniture_id: 'table_1',
+            ...(type === 'set_part_spec' ? { family: 'table' } : {}),
+            params: { overall_width: width, overall_depth: 600, table_height: 450 },
+          },
+        ],
+      });
+
+  it('lists own pictures with staleness computed on read; a changed piece makes it stale_piece', async () => {
+    const id = await plan();
+    await setting('features.part_model', { enabled: true });
+    expect((await apply(id, 1, 1200, 'set_part_spec')).status).toBe(200);
+    const made = await post(owner.token, id, {
+      version: 2,
+      camera: CAMERA,
+      fov_deg: 45,
+      render_file_id: await render(owner.userId),
+    });
+    expect(made.status, JSON.stringify(made.body)).toBe(201);
+    const runId = PlanPictureResult.parse(made.body).run_id;
+
+    const first = PlanPictureList.parse((await list(owner.token, id).expect(200)).body);
+    expect(first.current_version).toBe(2);
+    expect(first.items).toHaveLength(1);
+    expect(first.items[0]).toMatchObject({
+      run_id: runId,
+      plan_version: 2,
+      label: 'Tatva AI visual idea',
+      staleness: 'current',
+      drift: null,
+      camera: CAMERA,
+    });
+
+    // edit_part_params on the table in view: a new version, and the picture is stale_piece.
+    expect((await apply(id, 2, 1400)).status).toBe(200);
+    const after = PlanPictureList.parse((await list(owner.token, id).expect(200)).body);
+    expect(after.current_version).toBe(3);
+    expect(after.items[0]!.staleness).toBe('stale_piece');
+    // Nothing was written: the run and its source are as they were.
+    const [run] = await h.db.sql<{ params: { source: { plan_version: number } } }[]>`
+      SELECT params FROM ai_runs WHERE id = ${runId}`;
+    expect(run!.params.source.plan_version).toBe(2);
+
+    // A viewer reads the plan but sees only their own pictures; a stranger gets 404.
+    expect(PlanPictureList.parse((await list(viewer.token, id).expect(200)).body).items).toEqual(
+      [],
+    );
+    expect((await list(stranger.token, id)).status).toBe(404);
+    await setting('features.plan_picture_from_view', { enabled: false });
+    expect((await list(owner.token, id)).status).toBe(404);
   });
 });
