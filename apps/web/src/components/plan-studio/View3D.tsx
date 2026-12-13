@@ -318,6 +318,7 @@ export function View3D({
   loadingText = VIEW3D_COPY['view3d.loading'],
   onUseIso,
   onFirstFrame,
+  onContextLost,
   extras = NO_EXTRAS,
   edit = null,
   pick = null,
@@ -355,6 +356,8 @@ export function View3D({
   onUseIso?: () => void;
   /** AHS-P08.2: the first frame of each build, with how long it took (ms); the phone viewer's timing. */
   onFirstFrame?: (ms: number) => void;
+  /** AHS-P08.2 step 3: the WebGL context was lost (the phone viewer falls back to its drawn view). */
+  onContextLost?: () => void;
   /** G-22: ceilings, door leaves, the sun by time of day and saved views (each behind its flag). */
   extras?: View3DExtras;
   /** AHS-P05.1: the 3D editor's edit channel (absent or null: today's view, nothing editable). */
@@ -484,6 +487,7 @@ export function View3D({
   const onCameraRef = useRef(onCameraChange);
   const onFailRef = useRef(onFail);
   const onFirstFrameRef = useRef(onFirstFrame);
+  const onContextLostRef = useRef(onContextLost);
   // The latest props for the scene's handlers, kept without rebuilding the scene.
   useLayoutEffect(() => {
     presetRef.current = preset;
@@ -519,6 +523,7 @@ export function View3D({
     onCameraRef.current = onCameraChange;
     onFailRef.current = onFail;
     onFirstFrameRef.current = onFirstFrame;
+    onContextLostRef.current = onContextLost;
   });
   const ctrl = useRef<{
     apply: (c: PresetCamera, animate: boolean) => void;
@@ -2004,6 +2009,7 @@ export function View3D({
     const lostCtx = (e: Event) => {
       e.preventDefault();
       setLost(true);
+      onContextLostRef.current?.();
     };
     canvas.addEventListener('pointerdown', down);
     canvas.addEventListener('pointermove', move);

@@ -28,10 +28,14 @@ describe('AHS-P08.2 phone 3D bridge', () => {
       { v: 1, type: 'listening' },
       { v: 1, type: 'drawn', ms: 412 },
       { v: 1, type: 'failed', reason: 'webgl' },
+      { v: 1, type: 'failed', reason: 'context_lost' },
       { v: 1, type: 'use_iso' },
     ])
       expect(readPhone3D(Phone3DToApp, JSON.stringify(m))).toEqual(m);
     expect(readPhone3D(Phone3DToApp, JSON.stringify({ v: 1, type: 'drawn', ms: -1 }))).toBeNull();
+    expect(
+      readPhone3D(Phone3DToApp, JSON.stringify({ v: 1, type: 'failed', reason: 'memory' })),
+    ).toBeNull();
   });
 
   it('the page address carries nothing but its path', () => {

@@ -1,6 +1,4 @@
 import { clampPitch, wrapYaw, type PlanOrbitView, type Point } from '@tatva/design';
-import * as Device from 'expo-device';
-import { Platform } from 'react-native';
 
 /**
  * Design parity P4.2 (065): the phone's orbit 3D view, as pure helpers. Drawn with the installed
@@ -13,10 +11,8 @@ import { Platform } from 'react-native';
  *   draws nothing new.
  * - Tap: the screen point is taken back through the zoom and move and the SVG fit to a point of
  *   the projected view, and the engine finds the floor under it (`orbitRoomAt`).
- * - Detail: a phone that looks low-end opens the reduced view (solid walls only, no shading,
- *   outlines). The check reads the installed `expo-device` (total memory and the year class) and
- *   the plan's size; a phone it cannot read opens the full view, and slow frames during a drag
- *   switch it to the reduced view for the rest of the visit.
+ * - Detail and device tier: `plan-3d-tier.ts` (AHS-P08.2 step 3 split this file in two, doc 08
+ *   section 3; the code moved unchanged).
  *
  * Every threshold below is an estimate, to be adjusted only from the founder's phone walk.
  */
@@ -27,17 +23,6 @@ export const PITCH_PER_PT = 0.3;
 
 /** Zoom limits for the pinch (1 is the whole floor). */
 export const ZOOM = { min: 1, max: 4 } as const;
-
-/** Under this much memory a phone is treated as low-end (estimate: 3 GiB). */
-export const LOW_MEMORY_BYTES = 3 * 1024 ** 3;
-/** A phone whose year class is older than this is treated as low-end (estimate). */
-export const OLD_YEAR_CLASS = 2018;
-/** Over this many faces the reduced view is used on every phone (estimate). */
-export const REDUCED_FACE_COUNT = 1_500;
-/** A drag whose middle frame gap is longer than this is too slow (estimate: about 20 frames a second). */
-export const SLOW_FRAME_MS = 50;
-/** Frame gaps measured before deciding. */
-export const FRAME_SAMPLES = 12;
 
 /** The view after a drag of (dx, dy) screen points from `start`. */
 export function orbitAfterDrag(start: PlanOrbitView, dx: number, dy: number): PlanOrbitView {
@@ -50,58 +35,6 @@ export function orbitAfterDrag(start: PlanOrbitView, dx: number, dy: number): Pl
 /** The zoom after a pinch of `scale` from `start`, inside the limits. */
 export const zoomAfterPinch = (start: number, scale: number): number =>
   Math.min(ZOOM.max, Math.max(ZOOM.min, start * scale));
-
-export interface DeviceProfile {
-  os: string;
-  /** Bytes, or null when the phone does not say. */
-  totalMemory: number | null;
-  yearClass: number | null;
-}
-
-/** What the installed `expo-device` reports about this phone. */
-export function readDeviceProfile(): DeviceProfile {
-  const mem = (Device as { totalMemory?: number | null }).totalMemory;
-  const year = (Device as { deviceYearClass?: number | null }).deviceYearClass;
-  return {
-    os: Platform.OS,
-    totalMemory: typeof mem === 'number' && mem > 0 ? mem : null,
-    yearClass: typeof year === 'number' && year > 0 ? year : null,
-  };
-}
-
-export type Detail = 'full' | 'reduced';
-
-/** The detail a fresh 3D view opens with: reduced on a low-end phone or for a very large plan. */
-export function chooseDetail(profile: DeviceProfile, faceCount: number): Detail {
-  if (faceCount > REDUCED_FACE_COUNT) return 'reduced';
-  if (profile.totalMemory !== null && profile.totalMemory < LOW_MEMORY_BYTES) return 'reduced';
-  if (profile.yearClass !== null && profile.yearClass < OLD_YEAR_CLASS) return 'reduced';
-  return 'full';
-}
-
-/** Gaps between drag frames, measured as a drag goes (touch time, never render time). */
-export interface FrameClock {
-  last: number;
-  gaps: number[];
-}
-
-/** A fresh clock at the start of a drag. */
-export const startFrames = (): FrameClock => ({ last: Date.now(), gaps: [] });
-
-/** Records one drag frame and says whether the frames so far are too slow. */
-export function recordFrame(clock: FrameClock): boolean {
-  const t = Date.now();
-  clock.gaps.push(t - clock.last);
-  clock.last = t;
-  return framesTooSlow(clock.gaps);
-}
-
-/** Whether the measured gaps between drag frames say the full view is too slow here. */
-export function framesTooSlow(gaps: readonly number[]): boolean {
-  if (gaps.length < FRAME_SAMPLES) return false;
-  const sorted = [...gaps].sort((a, b) => a - b);
-  return sorted[Math.floor(sorted.length / 2)]! > SLOW_FRAME_MS;
-}
 
 /** The screen side of the view: zoom about the frame's centre, then a move in screen points. */
 export interface Screen3D {

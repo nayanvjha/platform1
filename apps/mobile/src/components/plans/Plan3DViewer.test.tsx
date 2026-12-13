@@ -2,6 +2,9 @@ import { act, fireEvent, screen } from '@testing-library/react-native';
 import type { PlanScene } from '@tatva/contracts';
 import type * as ReactNS from 'react';
 import type * as RNNS from 'react-native';
+import { AppState } from 'react-native';
+import { track } from '@/lib/analytics';
+import { forget3dFallbacks, LOW_MEMORY_BYTES } from '@/lib/plan-3d-tier';
 import {
   allowedNavigation,
   pageSays,
@@ -39,6 +42,20 @@ function Harness({ initial }: { initial: ViewerProps }) {
 const ADDRESS = 'https://www.tatva.test/studio/plan/phone-3d';
 jest.mock('@/lib/links', () => ({
   websiteUrl: (p: string) => `https://www.tatva.test${p}`,
+}));
+
+jest.mock('@/lib/analytics', () => ({ track: jest.fn(), useScreenView: () => undefined }));
+const tracked = () => (track as jest.Mock).mock.calls as [string, Record<string, unknown>][];
+
+/** What the phone reports (expo-device), read through getters so each test sets its own. */
+const mockDevice: { mem: number | null; year: number | null } = { mem: null, year: null };
+jest.mock('expo-device', () => ({
+  get totalMemory() {
+    return mockDevice.mem;
+  },
+  get deviceYearClass() {
+    return mockDevice.year;
+  },
 }));
 
 const mockPosted: string[] = [];
@@ -82,6 +99,10 @@ beforeEach(() => {
   mockPosted.length = 0;
   mockProps.current = null;
   mockProps.mounts = 0;
+  mockDevice.mem = null;
+  mockDevice.year = null;
+  forget3dFallbacks();
+  (track as jest.Mock).mockClear();
   emitConnection(true, true);
 });
 
@@ -294,5 +315,109 @@ describe('Plan3DViewer (AHS-P08.2)', () => {
     show(<Plan3DViewer detail={withView} levelId={level} stale={false} />);
     fireEvent.press(screen.getByText('From the door'));
     expect(posted().at(-1)).toEqual({ v: 1, type: 'view', name: 'From the door' });
+  });
+});
+
+describe('Plan3DViewer primary and fallback (AHS-P08.2 step 3, D-AHS-16)', () => {
+  it('a low-end phone opens the drawn view with "Show in 3D", which opens the web 3D view', () => {
+    mockDevice.mem = LOW_MEMORY_BYTES - 1;
+    show(<Plan3DViewer detail={detail} levelId={level} stale={false} />);
+    expect(screen.getByTestId('plan-iso')).toBeTruthy();
+    expect(mockProps.current).toBeNull();
+    expect(tracked()).toContainEqual(['plan_3d_fallback', { reason: 'device_class' }]);
+    fireEvent.press(screen.getByTestId('plan-3d-show'));
+    expect(screen.getByTestId('plan-3d-webview')).toBeTruthy();
+  });
+
+  it('a strong phone, or one that says nothing, opens the web 3D view', () => {
+    mockDevice.mem = 8 * 1024 ** 3;
+    mockDevice.year = 2024;
+    show(<Plan3DViewer detail={detail} levelId={level} stale={false} />);
+    expect(screen.getByTestId('plan-3d-webview')).toBeTruthy();
+    expect(tracked()).toEqual([]);
+  });
+
+  it('an ended WebView process shows the drawn view and keeps it for the visit', () => {
+    show(<Plan3DViewer detail={detail} levelId={level} stale={false} />);
+    act(() => (mockProps.current!.onRenderProcessGone as () => void)());
+    expect(screen.getByText(PLAN_3D_COPY.failed)).toBeTruthy();
+    expect(screen.getByTestId('plan-iso')).toBeTruthy();
+    expect(screen.queryByTestId('plan-3d-webview')).toBeNull();
+    // No "Try 3D again": the same WebView could end the same way.
+    expect(screen.queryByTestId('plan-3d-retry')).toBeNull();
+    expect(tracked()).toContainEqual(['plan_3d_fallback', { reason: 'process_gone' }]);
+    // Opening the plan again in this visit keeps the drawn view.
+    mockProps.current = null;
+    show(<Plan3DViewer detail={detail} levelId={level} stale={false} />);
+    expect(screen.getByTestId('plan-iso')).toBeTruthy();
+    expect(mockProps.current).toBeNull();
+  });
+
+  it("iOS's ended content process is handled the same way", () => {
+    show(<Plan3DViewer detail={detail} levelId={level} stale={false} />);
+    act(() => (mockProps.current!.onContentProcessDidTerminate as () => void)());
+    expect(screen.queryByTestId('plan-3d-webview')).toBeNull();
+    expect(screen.getByTestId('plan-iso')).toBeTruthy();
+  });
+
+  it('a lost WebGL context on the page shows the drawn view and keeps it for the visit', () => {
+    show(<Plan3DViewer detail={detail} levelId={level} stale={false} />);
+    page({ v: 1, type: 'listening' });
+    page({ v: 1, type: 'failed', reason: 'context_lost' });
+    expect(screen.getByText(PLAN_3D_COPY.failed)).toBeTruthy();
+    expect(screen.queryByTestId('plan-3d-retry')).toBeNull();
+    expect(tracked()).toContainEqual(['plan_3d_fallback', { reason: 'context_lost' }]);
+    mockProps.current = null;
+    show(<Plan3DViewer detail={detail} levelId={level} stale={false} />);
+    expect(mockProps.current).toBeNull();
+  });
+
+  it('a memory warning while the WebView shows releases it for the visit', () => {
+    const handlers: (() => void)[] = [];
+    // Replaced and put back by hand: the React Native jest setup's own mock would lose its answer
+    // to a spy's restore.
+    // eslint-disable-next-line @typescript-eslint/unbound-method -- kept only to put it back
+    const original = AppState.addEventListener;
+    AppState.addEventListener = ((type: string, fn: () => void) => {
+      if (type === 'memoryWarning') handlers.push(fn);
+      return { remove: () => undefined };
+    }) as unknown as typeof AppState.addEventListener;
+    try {
+      show(<Plan3DViewer detail={detail} levelId={level} stale={false} />);
+      expect(handlers.length).toBeGreaterThan(0);
+      act(() => handlers.at(-1)!());
+      expect(screen.queryByTestId('plan-3d-webview')).toBeNull();
+      expect(screen.getByTestId('plan-iso')).toBeTruthy();
+      expect(tracked()).toContainEqual(['plan_3d_fallback', { reason: 'memory_warning' }]);
+    } finally {
+      AppState.addEventListener = original;
+    }
+  });
+
+  it('reports a WebGL failure, a timeout, a slow choice and the first frame, never plan content', () => {
+    jest.useFakeTimers();
+    try {
+      show(<Plan3DViewer detail={detail} levelId={level} stale={false} />);
+      act(() => jest.advanceTimersByTime(PLAN_3D_LOAD_TIMEOUT_MS + 1));
+      expect(tracked()).toContainEqual(['plan_3d_fallback', { reason: 'timeout' }]);
+      fireEvent.press(screen.getByTestId('plan-3d-retry'));
+      page({ v: 1, type: 'failed', reason: 'webgl' });
+      expect(tracked()).toContainEqual(['plan_3d_fallback', { reason: 'webgl' }]);
+      // A webgl failure can be tried again (it is not kept for the visit).
+      fireEvent.press(screen.getByTestId('plan-3d-retry'));
+      page({ v: 1, type: 'listening' });
+      page({ v: 1, type: 'drawn', ms: 812.4 });
+      expect(tracked()).toContainEqual(['plan_3d_drawn', { ms: 812 }]);
+      page({ v: 1, type: 'use_iso' });
+      expect(tracked()).toContainEqual(['plan_3d_fallback', { reason: 'slow_choice' }]);
+      for (const [, props] of tracked()) expect(Object.keys(props).sort()).not.toContain('plan_id');
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('offline counts as an offline fallback', () => {
+    show(<Plan3DViewer detail={detail} levelId={level} stale />);
+    expect(tracked()).toContainEqual(['plan_3d_fallback', { reason: 'offline' }]);
   });
 });

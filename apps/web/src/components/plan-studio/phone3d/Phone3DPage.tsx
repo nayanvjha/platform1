@@ -99,6 +99,9 @@ export function Phone3DPage({ testHook }: { testHook: boolean }) {
             loadingText={PHONE3D_PAGE_COPY.drawing}
             onFail={() => post({ v: PHONE_3D_BRIDGE_VERSION, type: 'failed', reason: 'webgl' })}
             onUseIso={() => post({ v: PHONE_3D_BRIDGE_VERSION, type: 'use_iso' })}
+            onContextLost={() =>
+              post({ v: PHONE_3D_BRIDGE_VERSION, type: 'failed', reason: 'context_lost' })
+            }
             onFirstFrame={(ms) => {
               // One report per plan and floor shown; "frame" rebuilds are not timed again.
               if (reported.current) return;

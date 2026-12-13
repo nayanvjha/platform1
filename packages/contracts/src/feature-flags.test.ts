@@ -446,7 +446,6 @@ describe('feature flag registry (EC-003)', () => {
     ).toMatchObject({ on: false });
   });
 
-
   it('EC-010: product matching is built and needs both the catalogue and Tatva AI redesign', () => {
     expect(resolveFeatureFlags(input()).product_matching).toMatchObject({ on: true });
     for (const off of ['catalogue', 'ai_redesign'] as const) {

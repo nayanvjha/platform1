@@ -48,8 +48,9 @@ export type Phone3DToPage = z.infer<typeof Phone3DToPage>;
 /**
  * Page to app. `listening`: the page is loaded and waits for `show`. `drawn`: the first frame,
  * with how long the 3D view took to build it (ms); the app judges slowness itself, from its own
- * clock, so a frame that never comes is slow too. `failed`: no WebGL, or a message meant for the
- * page that it could not read. `use_iso`: the person chose the lighter view from the 3D view's own
+ * clock, so a frame that never comes is slow too. `failed`: no WebGL, a message meant for the
+ * page that it could not read, or the WebGL context lost while drawing (`context_lost`, AHS-P08.2
+ * step 3; added before any installed app read v1, so the version stays 1). `use_iso`: the person chose the lighter view from the 3D view's own
  * slow note.
  */
 export const Phone3DToApp = z.discriminatedUnion('type', [
@@ -65,7 +66,7 @@ export const Phone3DToApp = z.discriminatedUnion('type', [
     .object({
       v: z.literal(PHONE_3D_BRIDGE_VERSION),
       type: z.literal('failed'),
-      reason: z.enum(['webgl', 'message']),
+      reason: z.enum(['webgl', 'message', 'context_lost']),
     })
     .strict(),
   z.object({ v: z.literal(PHONE_3D_BRIDGE_VERSION), type: z.literal('use_iso') }).strict(),

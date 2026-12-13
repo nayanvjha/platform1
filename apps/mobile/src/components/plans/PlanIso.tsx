@@ -17,20 +17,22 @@ import { Banner } from '@/components/States';
 import { Text } from '@/components/Text';
 import {
   chooseDetail,
-  orbitAfterDrag,
-  panAfterDrag,
   readDeviceProfile,
   recordFrame,
-  SCREEN_HOME,
-  screenToView,
   startFrames,
-  zoomAfterPinch,
   type DeviceProfile,
   type Detail,
   type FrameClock,
+} from '@/lib/plan-3d-tier';
+import {
+  orbitAfterDrag,
+  panAfterDrag,
+  SCREEN_HOME,
+  screenToView,
+  zoomAfterPinch,
   type Frame3D,
   type Screen3D,
-} from '@/lib/plan-3d';
+} from '@/lib/plan-orbit';
 import { color, radius, space } from '@/theme';
 import { PLAN_3D } from '../plan-edit/copy';
 import { PLAN_APP } from './copy';

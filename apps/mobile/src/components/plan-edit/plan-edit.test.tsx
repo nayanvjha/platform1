@@ -23,7 +23,8 @@ import { fireGestureHandler, getByGestureTestId } from 'react-native-gesture-han
 import { PlanEstimate } from '@/components/plans/PlanEstimate';
 import { PLAN_APP } from '@/components/plans/copy';
 import { PlanIso } from '@/components/plans/PlanIso';
-import { SCREEN_HOME, viewToScreen, type DeviceProfile } from '@/lib/plan-3d';
+import type { DeviceProfile } from '@/lib/plan-3d-tier';
+import { SCREEN_HOME, viewToScreen } from '@/lib/plan-orbit';
 import { defaultStep } from '@/lib/plan-edit';
 import { AT, homeDetail, homePlan, PLAN_ID } from '@/lib/plan-test-fixtures';
 import { planUnits } from '@/lib/plan-view-model';

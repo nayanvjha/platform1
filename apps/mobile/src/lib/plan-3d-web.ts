@@ -6,6 +6,7 @@ import {
   type PlanScene,
   type Phone3DToPage,
 } from '@tatva/contracts';
+import type { FallbackReason } from './plan-3d-tier';
 import { websiteUrl } from './links';
 
 /**
@@ -77,6 +78,8 @@ export interface Plan3DState {
   heard: boolean;
   /** The page's own first-frame time (ms), once drawn. */
   ms: number | null;
+  /** Why 3D did not open (`plan_3d_fallback`), once failed; null otherwise. */
+  reason: FallbackReason | null;
 }
 
 export type Plan3DEvent =
@@ -85,13 +88,16 @@ export type Plan3DEvent =
   | { type: 'reshow'; key: string }
   | { type: 'slow_timer'; key: string }
   | { type: 'load_timer'; key: string }
-  | { type: 'load_error'; key: string };
+  | { type: 'load_error'; key: string }
+  /** The WebView's own process ended (Android render process gone, iOS content process ended). */
+  | { type: 'gone'; key: string };
 
 export const plan3dStart = (key: string): Plan3DState => ({
   key,
   stage: 'getting',
   heard: false,
   ms: null,
+  reason: null,
 });
 
 /** The viewer's stage. Every event names its view; one for an older view changes nothing. */
@@ -105,7 +111,13 @@ export function plan3dReducer(s: Plan3DState, e: Plan3DEvent): Plan3DState {
       if (msg.type === 'listening')
         return { ...s, heard: true, stage: s.stage === 'getting' ? 'drawing' : s.stage };
       if (msg.type === 'drawn') return { ...s, stage: 'ready', ms: msg.ms };
-      if (msg.type === 'failed') return { ...s, stage: 'failed' };
+      // A message the page could not read counts as `webgl` (3D did not draw); see REPORT decision.
+      if (msg.type === 'failed')
+        return {
+          ...s,
+          stage: 'failed',
+          reason: msg.reason === 'context_lost' ? 'context_lost' : 'webgl',
+        };
       return s;
     }
     case 'reshow':
@@ -114,9 +126,12 @@ export function plan3dReducer(s: Plan3DState, e: Plan3DEvent): Plan3DState {
       return s.stage === 'getting' || s.stage === 'drawing' ? { ...s, stage: 'slow' } : s;
     case 'load_timer':
       // The page never loaded (slow or not): 3D did not open.
-      return s.heard || s.stage === 'ready' ? s : { ...s, stage: 'failed' };
+      return s.heard || s.stage === 'ready' ? s : { ...s, stage: 'failed', reason: 'timeout' };
     case 'load_error':
-      return { ...s, stage: 'failed' };
+      // The page itself did not load (network or HTTP error): counted with the timeout.
+      return { ...s, stage: 'failed', reason: 'timeout' };
+    case 'gone':
+      return { ...s, stage: 'failed', reason: 'process_gone' };
   }
 }
 

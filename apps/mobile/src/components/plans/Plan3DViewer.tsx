@@ -8,13 +8,22 @@ import {
   useRef,
   useState,
 } from 'react';
-import { Modal, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { AppState, Modal, StyleSheet, useWindowDimensions, View } from 'react-native';
 import type { WebView as WebViewType, WebViewProps } from 'react-native-webview';
 import { Button } from '@/components/Button';
 import { FilterChip } from '@/components/Display';
 import { Banner } from '@/components/States';
 import { Text } from '@/components/Text';
+import { track } from '@/lib/analytics';
 import { useIsOffline } from '@/lib/connection';
+import {
+  choose3dStart,
+  type FallbackReason,
+  readDeviceProfile,
+  recall3dFallback,
+  remember3dFallback,
+  type Start3D,
+} from '@/lib/plan-3d-tier';
 import {
   allowedNavigation,
   frameMessage,
@@ -24,6 +33,7 @@ import {
   plan3dKey,
   plan3dOrigin,
   plan3dReducer,
+  type Plan3DState,
   plan3dStart,
   showMessage,
   pageSays,
@@ -69,6 +79,22 @@ export function loadWebView(
   }
 }
 
+/** The start choice for this phone (D-AHS-16); a phone that cannot be read opens the web 3D view. */
+function startForThisPhone(): Start3D {
+  try {
+    return choose3dStart(readDeviceProfile());
+  } catch {
+    return 'web';
+  }
+}
+
+/** Reasons that keep the drawn view for the rest of the visit: retrying could end the same way. */
+const KEPT_FOR_VISIT: ReadonlySet<FallbackReason> = new Set([
+  'context_lost',
+  'process_gone',
+  'memory_warning',
+]);
+
 /**
  * AHS-P08.2: the plan viewer's 3D tab while `phone_3d` is on. Plan Studio's own 3D view in a
  * WebView, fed the plan this screen already holds (D-AHS-08, provisional). Falls back to the SVG
@@ -88,15 +114,41 @@ export function Plan3DViewer({
   const offline = useIsOffline();
   const WebView = useMemo(() => loadWebView(), []);
   const address = plan3dAddress();
-  const [iso, setIso] = useState(false);
+  const start = useMemo(() => startForThisPhone(), []);
+  const [iso, setIso] = useState(start === 'orbit');
   const [full, setFull] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const key = `${plan3dKey(detail.id, detail.current_version, detail.scene)}#${attempt}`;
   const [state, dispatch] = useReducer(plan3dReducer, key, plan3dStart);
   useEffect(() => dispatch({ type: 'open', key }), [key]);
+  // A WebView that ended for this plan in this visit stays closed; the re-render reads it back.
+  const [, setEnded] = useState(0);
+  const failedNow: Plan3DState['reason'] =
+    state.key === key && state.stage === 'failed' ? state.reason : null;
+  const kept =
+    recall3dFallback(detail.id) ?? (failedNow && KEPT_FOR_VISIT.has(failedNow) ? failedNow : null);
+  const could3d = !!WebView && !!address;
+
+  // Analytics (doc 08 section 4.2 item 4): why the drawn view shows, and the page's first frame.
+  const away = stale || offline;
+  useEffect(() => {
+    if (away && could3d) track('plan_3d_fallback', { reason: 'offline' });
+  }, [away, could3d]);
+  useEffect(() => {
+    if (start === 'orbit' && could3d) track('plan_3d_fallback', { reason: 'device_class' });
+  }, [start, could3d]);
+  useEffect(() => {
+    if (!failedNow) return;
+    if (KEPT_FOR_VISIT.has(failedNow)) remember3dFallback(detail.id, failedNow);
+    track('plan_3d_fallback', { reason: failedNow });
+  }, [failedNow, key, detail.id]);
+  const drawnMs = state.key === key ? state.ms : null;
+  useEffect(() => {
+    if (drawnMs !== null) track('plan_3d_drawn', { ms: Math.round(drawnMs) });
+  }, [drawnMs, key]);
 
   const plan = detail.scene;
-  if (stale || offline)
+  if (away)
     return (
       <View style={styles.block}>
         <Banner tone="info" title={PLAN_3D_COPY.offline(detail.current_version)} />
@@ -104,7 +156,14 @@ export function Plan3DViewer({
       </View>
     );
   if (!WebView || !address) return <PlanIso plan={plan} levelId={levelId} />;
-  if (state.key === key && state.stage === 'failed')
+  if (kept)
+    return (
+      <View style={styles.block}>
+        <Banner tone="warning" title={PLAN_3D_COPY.failed} />
+        <PlanIso plan={plan} levelId={levelId} />
+      </View>
+    );
+  if (failedNow)
     return (
       <View style={styles.block}>
         <Banner tone="warning" title={PLAN_3D_COPY.failed} />
@@ -139,11 +198,19 @@ export function Plan3DViewer({
       stage={state.key === key ? state.stage : 'getting'}
       dispatch={dispatch}
       full={full}
-      onIso={() => {
+      onIso={(slow) => {
+        if (slow) track('plan_3d_fallback', { reason: 'slow_choice' });
         setFull(false);
         setIso(true);
       }}
       onFull={setFull}
+      onEnd={(reason) => {
+        setFull(false);
+        if (reason === 'process_gone') return dispatch({ type: 'gone', key });
+        remember3dFallback(detail.id, reason);
+        track('plan_3d_fallback', { reason });
+        setEnded((n) => n + 1);
+      }}
     />
   );
   return full ? (
@@ -166,6 +233,7 @@ function Viewer3DBody({
   full,
   onIso,
   onFull,
+  onEnd,
 }: {
   WebView: WebViewComponent;
   address: string;
@@ -175,8 +243,11 @@ function Viewer3DBody({
   stage: ReturnType<typeof plan3dStart>['stage'];
   dispatch: (e: Parameters<typeof plan3dReducer>[1]) => void;
   full: boolean;
-  onIso: () => void;
+  /** `slow`: chosen from the slow note (the banner or the page's own), not the plain button. */
+  onIso: (slow: boolean) => void;
   onFull: (on: boolean) => void;
+  /** The WebView process ended or the phone warned of low memory: the drawn view for the visit. */
+  onEnd: (reason: 'process_gone' | 'memory_warning') => void;
 }) {
   const web = useRef<WebViewType | null>(null);
   const { height } = useWindowDimensions();
@@ -198,6 +269,18 @@ function Viewer3DBody({
       clearTimeout(load);
     };
   }, [viewKey, dispatch]);
+
+  // A memory warning while the WebView shows: release it and keep the drawn view (D-AHS-16).
+  const onEndRef = useRef(onEnd);
+  useEffect(() => {
+    onEndRef.current = onEnd;
+  });
+  useEffect(() => {
+    const sub = AppState.addEventListener('memoryWarning', () =>
+      onEndRef.current('memory_warning'),
+    );
+    return () => sub.remove();
+  }, []);
 
   // Another floor: the same page draws it (no reload).
   useEffect(() => {
@@ -230,10 +313,12 @@ function Viewer3DBody({
           style={styles.fill}
           onError={() => dispatch({ type: 'load_error', key: viewKey })}
           onHttpError={() => dispatch({ type: 'load_error', key: viewKey })}
+          onRenderProcessGone={() => onEnd('process_gone')}
+          onContentProcessDidTerminate={() => onEnd('process_gone')}
           onMessage={(e) => {
             const raw = e.nativeEvent.data;
             const says = pageSays(raw);
-            if (says === 'use_iso') return onIso();
+            if (says === 'use_iso') return onIso(true);
             dispatch({ type: 'page', key: viewKey, raw });
             if (!listening.current && says === 'listening') {
               listening.current = true;
@@ -259,7 +344,7 @@ function Viewer3DBody({
               label={PLAN_3D_COPY.useIso}
               variant="secondary"
               size="md"
-              onPress={onIso}
+              onPress={() => onIso(true)}
               testID="plan-3d-use-iso"
             />
           }
@@ -270,7 +355,7 @@ function Viewer3DBody({
           label={PLAN_3D_COPY.iso}
           variant="secondary"
           size="md"
-          onPress={onIso}
+          onPress={() => onIso(false)}
           testID="plan-3d-iso"
         />
         <Button

@@ -147,5 +147,19 @@ test.describe('phone 3D viewer page (AHS-P08.2)', () => {
     const note = `${drawn.ms} ms by the page's clock; ${Date.now() - t0} ms wall to "drawn" here (desktop CPU, not a phone figure)`;
     test.info().annotations.push({ type: 'first-frame', description: note });
     process.stdout.write(`AHS-P08.2 first frame: ${note}\n`);
+
+    // Step 3 (D-AHS-16): a lost WebGL context tells the app, which shows its drawn view instead.
+    await page.evaluate(() => {
+      const el = document.querySelector('[data-testid="phone-3d"] canvas') as HTMLCanvasElement;
+      const gl = el.getContext('webgl2') ?? el.getContext('webgl');
+      gl?.getExtension('WEBGL_lose_context')?.loseContext();
+    });
+    await expect
+      .poll(async () =>
+        (await said(page)).some(
+          (m) => m.type === 'failed' && (m as { reason?: string }).reason === 'context_lost',
+        ),
+      )
+      .toBe(true);
   });
 });
