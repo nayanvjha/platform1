@@ -23,6 +23,7 @@ import { useSaveToBoard } from '../canvas/SaveToBoard';
 import { PushedScreen } from '../PushedScreen';
 import { Banner, Skeleton, useOffline } from '../States';
 import { Text } from '../Text';
+import { CompareControl } from './CompareControl';
 import { AskSupplierSheet } from './AskSupplierSheet';
 import { ASK_APP, AVAILABILITY_APP, PRODUCTS_APP as C, PROVENANCE_APP } from './copy';
 import { ProductRail } from './ProductRail';
@@ -110,7 +111,7 @@ function ProductPage({ page }: { page: CatalogueItemPage }) {
   };
 
   return (
-    <PushedScreen title={c.name}>
+    <PushedScreen title={c.name} footer={<CompareControl id={c.id} name={c.name} />} footerEdge>
       <View style={styles.galleryBox} accessibilityLabel={C.gallery}>
         {p.gallery.length === 0 ? (
           <View style={[styles.photo, styles.noPhoto, { width: photo, height: photo * 0.75 }]}>
