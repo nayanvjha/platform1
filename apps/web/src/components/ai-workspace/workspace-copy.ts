@@ -385,7 +385,6 @@ export const WS = {
   'ws.edit.keep.walls': 'Walls',
   'ws.edit.keep.ceiling': 'Ceiling',
   'ws.edit.keep.floor': 'Floor',
-  'ws.edit.outside_unchanged': 'Outside your mark: unchanged',
   'ws.edit.outside_changed': 'Parts outside your mark changed. Try again or keep it.',
   'ws.edit.size_small': 'Small',
   'ws.edit.size_medium': 'Medium',
