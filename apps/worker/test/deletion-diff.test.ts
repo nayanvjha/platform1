@@ -55,7 +55,7 @@ const KEEP: Record<string, string> = {
   'project_issues.fixed_by_user_id': 'snag kept for the other side, shown as Former member (W4.01)',
   'project_issues.accepted_by_user_id':
     'snag kept for the other side, shown as Former member (W4.01)',
-  // P2.6 design parity (0142): portfolio consent proof, as `consents`; the agreement is withdrawn
+  // P2.6 design parity (0143): portfolio consent proof, as `consents`; the agreement is withdrawn
   // (account_closed) and the project hidden first. The rows hold ids, dates and a hash only.
   'portfolio_consents.homeowner_user_id':
     'proof of a portfolio permission, withdrawn as account_closed and the project hidden (P2.6, 07 section 9.1 KEEP)',
@@ -226,7 +226,7 @@ async function seedEverything(): Promise<void> {
             VALUES (${hoProject!.id}, 1, 'accepted', now(), now(), ${erased})`;
   await sql`INSERT INTO project_events (project_id, kind, actor_user_id)
             VALUES (${hoProject!.id}, 'estimate_accepted', ${erased})`;
-  // P2.6 design parity (0142): Ravi asked to show this job in his portfolio and the person agreed;
+  // P2.6 design parity (0143): Ravi asked to show this job in his portfolio and the person agreed;
   // the project is published. J-10 withdraws the agreement (account_closed) and hides the project;
   // the request and its proof stay (KEEP).
   const [raviPortfolio] = await sql<{ id: string }[]>`

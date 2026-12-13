@@ -3,12 +3,12 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 /**
- * P2.6 (seed 142), without a database: `features.portfolio_consent` is seeded off in every
+ * P2.6 (seed 143), without a database: `features.portfolio_consent` is seeded off in every
  * environment and a reseed never undoes a staff change. The migrator test counts the row.
  */
-const seed = readFileSync(join(__dirname, '..', 'seeds', '142_portfolio_consent.sql'), 'utf8');
+const seed = readFileSync(join(__dirname, '..', 'seeds', '143_portfolio_consent.sql'), 'utf8');
 
-describe('seed 142: the portfolio consent switch', () => {
+describe('seed 143: the portfolio consent switch', () => {
   it('stores features.portfolio_consent off, once, without overwriting', () => {
     const rows = [...seed.matchAll(/\('([a-z0-9_.]+)', '([^']*)'/g)].map((m) => [m[1], m[2]]);
     expect(rows).toEqual([['features.portfolio_consent', '{"enabled":false}']]);

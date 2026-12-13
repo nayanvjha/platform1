@@ -432,6 +432,79 @@ describe('workspace generate (ARD 06, compiler 2)', () => {
     }
   });
 
+  it('AHS-P06.1: room_state is dropped while ahs_photo_tools is off; on, c13 runs carry it', async () => {
+    const p = await newProject(ho);
+    const seeded = await h.db.sql<{ active: boolean }[]>`
+      SELECT active FROM ai_prompts WHERE capability = 'room_redesign' AND version = 'c13'`;
+    expect(seeded).toEqual([{ active: false }]);
+    const params = async (runId: string) => {
+      const [r] = await h.db.sql<{ prompt_version: string; params: unknown }[]>`
+        SELECT prompt_version, params FROM ai_runs WHERE id = ${runId}`;
+      const v = typeof r!.params === 'string' ? JSON.parse(r!.params) : r!.params;
+      return { version: r!.prompt_version, params: v as Record<string, unknown> };
+    };
+    const draft = async () => {
+      const [r] = await h.db.sql<{ s: Record<string, unknown> | string }[]>`
+        SELECT workspace_settings AS s FROM design_projects WHERE id = ${p.id}`;
+      return (typeof r!.s === 'string' ? JSON.parse(r!.s) : r!.s) as Record<string, unknown>;
+    };
+    // Off (seed 156): neither saved by PATCH nor sent by generate; nothing is refused.
+    await setting('features.ahs_photo_tools', { enabled: false });
+    await api('patch', `/workspace/projects/${p.id}`, ho.token)
+      .send({ settings: { room_state: 'bare_shell' } })
+      .expect(200);
+    expect(await draft()).not.toHaveProperty('room_state');
+    const off = WorkspaceRun.parse(
+      (
+        await generate(ho.token, p.id, {
+          settings: { preservation: 'strict', room_state: 'bare_shell' },
+          concepts: 1,
+        }).expect(202)
+      ).body,
+    );
+    const a = await params(off.run_id);
+    expect(a.params.controls).not.toHaveProperty('room_state');
+    await h.db.sql`UPDATE ai_runs SET status = 'cancelled' WHERE id = ${off.run_id}`;
+    // An unknown value is a validation failure either way.
+    const bad = await api('patch', `/workspace/projects/${p.id}`, ho.token)
+      .send({ settings: { room_state: 'shed' } })
+      .expect(400);
+    expect(code(bad.body).code).toBe('VALIDATION_FAILED');
+
+    const was = await h.db.sql<{ version: string }[]>`
+      SELECT version FROM ai_prompts WHERE capability = 'room_redesign' AND active`;
+    await setting('features.ahs_photo_tools', { enabled: true });
+    await h.db.sql.begin(async (tx) => {
+      await tx`UPDATE ai_prompts SET active = false WHERE capability = 'room_redesign' AND active`;
+      await tx`UPDATE ai_prompts SET active = true WHERE capability = 'room_redesign' AND version = 'c13'`;
+    });
+    try {
+      await api('patch', `/workspace/projects/${p.id}`, ho.token)
+        .send({ settings: { room_state: 'old' } })
+        .expect(200);
+      expect(await draft()).toMatchObject({ room_state: 'old' });
+      const on = WorkspaceRun.parse(
+        (
+          await generate(ho.token, p.id, {
+            settings: { preservation: 'strict', room_state: 'old' },
+            concepts: 1,
+          }).expect(202)
+        ).body,
+      );
+      const b = await params(on.run_id);
+      expect(b.version).toBe('c13');
+      expect(b.params.compiler_version).toBe(13);
+      expect(b.params.controls).toMatchObject({ room_state: 'old' });
+      await h.db.sql`UPDATE ai_runs SET status = 'cancelled' WHERE id = ${on.run_id}`;
+    } finally {
+      await setting('features.ahs_photo_tools', { enabled: false });
+      await h.db.sql`UPDATE ai_prompts SET active = false WHERE capability = 'room_redesign'`;
+      if (was[0])
+        await h.db.sql`UPDATE ai_prompts SET active = true
+                        WHERE capability = 'room_redesign' AND version = ${was[0].version}`;
+    }
+  });
+
   it('AIA-5: the design report of a concept, from the stored spec; 404 for another member', async () => {
     const p = await newProject(ho);
     const run = WorkspaceRun.parse(

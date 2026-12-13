@@ -14,7 +14,8 @@ import type { IconName } from '@tatva/icons';
  * "3D" is not a mode: it is the Plan viewer's own "3D" tab (`PlanScreens.tsx` renders `PlanIso`
  * under `tab === 'iso'`), so Plan opens it.
  */
-export type ProjectModeKey = 'brief' | 'board' | 'plan' | 'estimate' | 'files' | 'execution';
+export type ProjectModeKey =
+  'brief' | 'board' | 'plan' | 'rooms' | 'estimate' | 'files' | 'execution' | 'brain';
 
 export type ModeTarget = { kind: 'inline' } | { kind: 'route'; href: string };
 
@@ -54,6 +55,10 @@ export const MODE_COPY = {
   estimateSub: (name: string | null) => (name ? `From ${name}` : 'From your professional'),
   filesSub: 'Uploads, designs and photos',
   executionSub: 'The stages you agreed, with dates and photos',
+  brain: 'Project Brain',
+  brainSub: 'What this project knows, and where each fact came from',
+  rooms: 'Rooms',
+  roomsSub: 'The rooms on the current plan',
 } as const;
 
 const STATUS_RANK: Record<ProjectStatus, number> = {
@@ -116,6 +121,16 @@ export const PROJECT_MODES: readonly ProjectMode[] = [
     }),
   },
   {
+    // P2.9 (004, 005, 008 to 010, 014): the current plan's rooms, inside the hub. Offered once the
+    // project's plans are known; a project with no plan shows the Rooms view's own empty state.
+    key: 'rooms',
+    label: MODE_COPY.rooms,
+    icon: 'room-boundary',
+    placement: 'bar',
+    sub: () => MODE_COPY.roomsSub,
+    target: (c) => (c.planIds === null ? null : { kind: 'inline' }),
+  },
+  {
     key: 'estimate',
     label: 'Estimate',
     icon: 'estimate',
@@ -144,6 +159,16 @@ export const PROJECT_MODES: readonly ProjectMode[] = [
       const j = primaryJob(c.jobs, true);
       return j ? { kind: 'route', href: `/record/${enc(j.id)}/milestones` } : null;
     },
+  },
+  {
+    // P2.3 (027): a sheet over the hub, read by every member; always offered (a project with
+    // nothing yet shows the Brain's own empty state).
+    key: 'brain',
+    label: MODE_COPY.brain,
+    icon: 'project',
+    placement: 'more',
+    sub: () => MODE_COPY.brainSub,
+    target: () => ({ kind: 'inline' }),
   },
 ];
 

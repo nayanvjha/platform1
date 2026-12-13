@@ -192,8 +192,8 @@ describe('migrations', () => {
       '0140',
       // Design parity P1.3 board item likes uses the next free number.
       '0141',
-      // Design parity P2.6 portfolio consents uses the next free number.
-      '0142',
+      // Design parity P2.6 portfolio consents uses 0143 (0142 is reserved by the quotation studio, PR #151).
+      '0143',
     ]);
     expect((await status(temp.sql)).every((m) => m.applied)).toBe(true);
   });
@@ -311,8 +311,9 @@ describe('seeds', () => {
     // AHS-P02.9 adds `geometry.executor_enabled` (seed 129).
     // AHS-P05.1 adds `features.editor_3d` (seed 140).
     // P2.5 adds `features.enquiry_project_share` (seed 141).
-    // P2.6 adds `features.portfolio_consent` (seed 142).
-    expect(settingsCount?.n).toBe(184);
+    // P2.6 adds `features.portfolio_consent` (seed 143).
+    // AHS-P06.1 adds `features.ahs_photo_tools` (seed 156).
+    expect(settingsCount?.n).toBe(185);
     expect(noticeCount?.n).toBe(3);
     const [categories] = await temp.sql<{ active: number; total: number }[]>`
       SELECT count(*) FILTER (WHERE status = 'active')::int AS active, count(*)::int AS total FROM categories`;
@@ -342,6 +343,21 @@ describe('seeds', () => {
       { version: 'furniture_concept.p1', active: false },
       { version: 'wall_concept.p1', active: false },
     ]);
+  });
+
+  it('AHS-P06.1 seed 156: features.ahs_photo_tools off and room_redesign c13 inactive', async () => {
+    await seed(temp.sql);
+    const [flag] = await temp.sql<{ value: unknown }[]>`
+      SELECT value FROM settings WHERE key = 'features.ahs_photo_tools'`;
+    const value = typeof flag?.value === 'string' ? JSON.parse(flag.value) : flag?.value;
+    expect(value).toEqual({ enabled: false });
+    const [c13] = await temp.sql<{ active: boolean }[]>`
+      SELECT active FROM ai_prompts WHERE capability = 'room_redesign' AND version = 'c13'`;
+    expect(c13).toEqual({ active: false });
+    // The seed activates nothing: the live room_redesign row is still an older compiler's.
+    const live = await temp.sql<{ version: string }[]>`
+      SELECT version FROM ai_prompts WHERE capability = 'room_redesign' AND active`;
+    expect(live.map((r) => r.version)).not.toContain('c13');
   });
 
   it('AI3-14 seed 110: features.studio_ux is stored off and a reseed keeps a staff change', async () => {

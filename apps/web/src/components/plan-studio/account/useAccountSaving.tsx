@@ -112,6 +112,8 @@ export function useAccountSaving(input: {
    * `scene`, the editor loads it (one undo step).
    */
   adoptVersion: (version: number, scene?: PlanScene) => void;
+  /** AHS-P05.8: opens the saved versions (restore, compare); null when not an account plan. */
+  openVersions: (() => void) | null;
 } {
   const flag = useAccountFlag();
   const { planId, simple, doc, locks, requirements, savedOnDevice, onReplaceScene } = input;
@@ -275,6 +277,7 @@ export function useAccountSaving(input: {
       viewOnly: false,
       savedVersion,
       adoptVersion,
+      openVersions: null,
     };
 
   const offer = showAccountOffer({
@@ -437,5 +440,7 @@ export function useAccountSaving(input: {
     viewOnly: Boolean(viewOnly),
     savedVersion,
     adoptVersion,
+    // AHS-P05.8: the 3D editor's History tab opens the same saved versions (restore, compare).
+    openVersions: link && me ? () => setVersionsOpen(true) : null,
   };
 }

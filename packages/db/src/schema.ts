@@ -1929,7 +1929,7 @@ export const P2_5_ENQUIRY_SHARE_TABLES = [
   'enquiry_project_shares',
   'enquiry_project_share_items',
 ] as const;
-/** P2.6 design parity (0142): a homeowner's permission for a portfolio project, and its proof. */
+/** P2.6 design parity (0143): a homeowner's permission for a portfolio project, and its proof. */
 export const P2_6_PORTFOLIO_CONSENT_TABLES = [
   'portfolio_consents',
   'portfolio_consent_events',
@@ -5117,7 +5117,7 @@ export const enquiryProjectShareItems = pgTable('enquiry_project_share_items', {
 });
 
 /**
- * P2.6 design parity (0142): one request by a professional to show a portfolio project made from a
+ * P2.6 design parity (0143): one request by a professional to show a portfolio project made from a
  * job, and its state. `image_ids` and `content_sha256` freeze what was asked.
  */
 export const portfolioConsents = pgTable('portfolio_consents', {
@@ -5145,7 +5145,7 @@ export const portfolioConsents = pgTable('portfolio_consents', {
   cancelReason: text('cancel_reason'),
 });
 
-/** P2.6 (0142): the append-only proof of each act on a portfolio consent request. */
+/** P2.6 (0143): the append-only proof of each act on a portfolio consent request. */
 export const portfolioConsentEvents = pgTable('portfolio_consent_events', {
   id: uuid('id').primaryKey().defaultRandom(),
   consentId: uuid('consent_id')

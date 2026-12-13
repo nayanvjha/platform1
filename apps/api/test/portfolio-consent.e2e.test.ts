@@ -19,7 +19,7 @@ import { bearer } from './member';
  * agreement, then agrees, declines or withdraws. The properties under test: only that homeowner reads
  * the request; withdrawing or declining hides the project and blocks publishing; an edit after the
  * ask makes the request stale; a decision on old wording is refused; every act leaves an append-only
- * proof row; and with `features.portfolio_consent` off (seed 142) asking and agreeing answer 404
+ * proof row; and with `features.portfolio_consent` off (seed 143) asking and agreeing answer 404
  * while reading, taking back, declining and withdrawing stay open.
  */
 let h: Harness;
@@ -107,7 +107,7 @@ afterAll(async () => {
   await h?.close();
 });
 
-describe('switch off (seed 142)', () => {
+describe('switch off (seed 143)', () => {
   it('refuses to ask and stores nothing', async () => {
     const p = await draftPortfolio('Switch off room');
     await setFlag(false);

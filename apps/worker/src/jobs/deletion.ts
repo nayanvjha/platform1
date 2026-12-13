@@ -215,7 +215,7 @@ export async function keepProjects(
 }
 
 /**
- * P2.6 design parity (0142): portfolio consents. As a homeowner, the person's agreements end with the
+ * P2.6 design parity (0143): portfolio consents. As a homeowner, the person's agreements end with the
  * account: an agreed request becomes withdrawn (`account_closed`) and its portfolio project is hidden
  * if published; an unanswered one is cancelled. As a professional, their unanswered requests are
  * cancelled (their portfolio projects are deleted below; the request rows lose that link). Every row

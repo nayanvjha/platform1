@@ -2,6 +2,15 @@
 
 Records every contract change with date and reason (08 §1.18).
 
+## Unreleased (13 December 2026, AHS-P11.1, AHS switch consolidation; version bump at merge)
+
+- Additive. `FeatureFlagId` gains `part_model_ai` ("Tatva AI furniture part proposals"), the registry entry for the existing `ai.capabilities.part_model` switch (seed 120, false everywhere): `requires: ['ai', 'part_model']`, `needs: ['ai_key']`, `testingDefault: false`, so local and staging keep the stored switch and no environment's state changes. `GET /app/features` and `GET /admin/features` list it. `part_model`'s note now names every AHS part that rides on it; the stale enum comment ("not built") is corrected. No route, settings key, seed or migration. OpenAPI regenerated (one more optional `flags` key).
+
+## Unreleased (13 December 2026, AHS-P06.1, the photo tool map and the room state; version bump at merge)
+
+- Additive. New `WorkspaceRoomState` (`bare_shell`, `finished_empty`, `furnished`, `old`): "What is this room now?". `WorkspaceSettings` (and so `UpdateWorkspaceSettings` and `GenerateConceptsRequest`) gains optional `room_state`; an unknown value is `VALIDATION_FAILED`. `GenerationSpec` gains optional `room_state` (absent unless the member said it and the switch is on, so stored specs and nonces are unchanged). `ResolvedWorkspaceSettings` leaves it out; `TurnControlsPatch` omits it (a chat turn never sets it). The API drops it on save and on generate while `features.ahs_photo_tools` is off.
+- `feature-flags.ts`: new flag `ahs_photo_tools` ("Tatva AI photo tools", Room photo and Tatva AI), `built: true`, backed by `features.ahs_photo_tools#enabled` (seed 156, stored false), `requires: ['ai_workspace']`, `testingDefault: false`, so it resolves off in every environment until staff turn it on (a legal gate, D-AHS-06). OpenAPI regenerated (the flag in `GET /app/features` and the optional settings field).
+
 ## Unreleased (12 December 2026, AHS-P09.3, the cut list with spec-derived pieces; version bump at merge)
 
 - Additive. New `CutListQuery` (`CabinetsQuery` plus optional `scope` `runs` or `all`), used only by `GET /plans/{id}/cabinets/cut-list.csv`; `GET /plans/{id}/cabinets` and `hardware.csv` keep `CabinetsQuery` and refuse `scope`. The default `runs` is the W3.03 file byte for byte. `all` adds the modelled pieces only while `features.part_model` is on and no `family` is asked for (off, `all` answers the `runs` file), headed by the new `DRAFT_CUT_LIST_LABEL` ("Draft cut list, not production-approved"). `CUT_LIST_COLUMNS` and `CabinetPart` are unchanged. No machining field, no price. OpenAPI regenerated (one optional query parameter and the summary).

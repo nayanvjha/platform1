@@ -1,6 +1,6 @@
--- 0142 portfolio consents (P2.6 design parity, screens 092 and 093). A professional asks the homeowner of
+-- 0143 portfolio consents (P2.6 design parity, screens 092 and 093). A professional asks the homeowner of
 -- one of their jobs whether a portfolio project made from that job may be shown; the homeowner agrees,
--- declines, or later withdraws, which hides the project. Behind `features.portfolio_consent` (seed 142,
+-- declines, or later withdraws, which hides the project. Behind `features.portfolio_consent` (seed 143,
 -- off everywhere until counsel reads the wording). Additive only.
 --
 -- Why not the `consents` table (0002): that ledger is per member and per legal notice (privacy, terms,

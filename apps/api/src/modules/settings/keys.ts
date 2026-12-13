@@ -402,12 +402,15 @@ export const SETTING = {
     key: 'features.enquiry_project_share',
     schema: FeatureSwitchSetting,
   },
-  // P2.6 design parity (seed 142): a homeowner's permission for a portfolio project; off until
+  // P2.6 design parity (seed 143): a homeowner's permission for a portfolio project; off until
   // counsel reads the consent words (a legal gate, as `planSiteVisit`).
   portfolioConsentFeatures: {
     key: 'features.portfolio_consent',
     schema: FeatureSwitchSetting,
   },
+  // AHS-P06.1 (seed 156): the Tatva AI photo tools (room state first); off until counsel (D-AHS-06),
+  // a legal gate like `enquiryProjectShareFeatures`.
+  ahsPhotoToolsFeatures: { key: 'features.ahs_photo_tools', schema: FeatureSwitchSetting },
   // AHS-P02.4 (seed 119): geometry previews running at once across the workers.
   geometryEval: { key: 'geometry.eval', schema: GeometryEvalSetting },
   // AHS-P02.9 (seed 129): Manifold builds previews only while true; off builds them with ts-box.
