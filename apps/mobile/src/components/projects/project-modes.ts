@@ -1,5 +1,6 @@
 import type { HomeProjectJob, ProjectStatus } from '@tatva/contracts';
 import type { IconName } from '@tatva/icons';
+import { localised } from '@/lib/i18n';
 
 /**
  * P0.3 (design parity 006, 007): the home project's mode bar, as data. Each mode names an
@@ -46,7 +47,16 @@ export interface ProjectMode {
   target: (ctx: ProjectModeContext) => ModeTarget | null;
 }
 
-export const MODE_COPY = {
+const MODE_COPY_EN = {
+  /** The bar's mode names (P3.1: read through getters below so a locale change shows). */
+  labels: {
+    board: 'Board',
+    brief: 'Brief',
+    plan: 'Plan',
+    estimate: 'Estimate',
+    files: 'Files',
+    execution: 'Milestones',
+  },
   barLabel: 'Project modes',
   more: 'More',
   planSub: 'The plan and its 3D view',
@@ -60,6 +70,32 @@ export const MODE_COPY = {
   rooms: 'Rooms',
   roomsSub: 'The rooms on the current plan',
 } as const;
+
+/** P3.1 (115): Hindi needs a native speaker's review before it is switched on (TODO(P3.1-hi-review)). */
+export const MODE_COPY = localised({
+  en: MODE_COPY_EN,
+  hi: {
+    labels: {
+      board: 'बोर्ड',
+      brief: 'ज़रूरतें',
+      plan: 'नक्शा',
+      estimate: 'अनुमान',
+      files: 'फ़ाइलें',
+      execution: 'काम के चरण',
+    },
+    barLabel: 'प्रोजेक्ट के हिस्से',
+    more: 'और',
+    planSub: 'नक्शा और उसका 3D रूप',
+    boardSub: 'इस प्रोजेक्ट के लिए सहेजे गए आइडिया',
+    briefSub: 'घर को क्या चाहिए',
+    estimateSub: (name: string | null) => (name ? `${name} से` : 'आपके प्रोफ़ेशनल से'),
+    filesSub: 'अपलोड, डिज़ाइन और फ़ोटो',
+    executionSub: 'तय किए गए चरण, तारीख़ों और फ़ोटो के साथ',
+    brainSub: 'यह प्रोजेक्ट क्या जानता है, और हर बात कहाँ से आई',
+    rooms: 'कमरे',
+    roomsSub: 'मौजूदा नक्शे के कमरे',
+  },
+});
 
 const STATUS_RANK: Record<ProjectStatus, number> = {
   active: 0,
@@ -87,7 +123,9 @@ const enc = encodeURIComponent;
 export const PROJECT_MODES: readonly ProjectMode[] = [
   {
     key: 'board',
-    label: 'Board',
+    get label() {
+      return MODE_COPY.labels.board;
+    },
     icon: 'dashboard',
     placement: 'bar',
     sub: () => MODE_COPY.boardSub,
@@ -101,7 +139,9 @@ export const PROJECT_MODES: readonly ProjectMode[] = [
   },
   {
     key: 'brief',
-    label: 'Brief',
+    get label() {
+      return MODE_COPY.labels.brief;
+    },
     icon: 'document',
     placement: 'bar',
     sub: () => MODE_COPY.briefSub,
@@ -109,7 +149,9 @@ export const PROJECT_MODES: readonly ProjectMode[] = [
   },
   {
     key: 'plan',
-    label: 'Plan',
+    get label() {
+      return MODE_COPY.labels.plan;
+    },
     icon: 'plan-view',
     placement: 'bar',
     sub: () => MODE_COPY.planSub,
@@ -124,7 +166,9 @@ export const PROJECT_MODES: readonly ProjectMode[] = [
     // P2.9 (004, 005, 008 to 010, 014): the current plan's rooms, inside the hub. Offered once the
     // project's plans are known; a project with no plan shows the Rooms view's own empty state.
     key: 'rooms',
-    label: MODE_COPY.rooms,
+    get label() {
+      return MODE_COPY.rooms;
+    },
     icon: 'room-boundary',
     placement: 'bar',
     sub: () => MODE_COPY.roomsSub,
@@ -132,7 +176,9 @@ export const PROJECT_MODES: readonly ProjectMode[] = [
   },
   {
     key: 'estimate',
-    label: 'Estimate',
+    get label() {
+      return MODE_COPY.labels.estimate;
+    },
     icon: 'estimate',
     placement: 'more',
     sub: (c) => MODE_COPY.estimateSub(primaryJob(c.jobs)?.professional_name ?? null),
@@ -143,7 +189,9 @@ export const PROJECT_MODES: readonly ProjectMode[] = [
   },
   {
     key: 'files',
-    label: 'Files',
+    get label() {
+      return MODE_COPY.labels.files;
+    },
     icon: 'library',
     placement: 'more',
     sub: () => MODE_COPY.filesSub,
@@ -151,7 +199,9 @@ export const PROJECT_MODES: readonly ProjectMode[] = [
   },
   {
     key: 'execution',
-    label: 'Milestones',
+    get label() {
+      return MODE_COPY.labels.execution;
+    },
     icon: 'checklist',
     placement: 'more',
     sub: () => MODE_COPY.executionSub,
@@ -164,7 +214,9 @@ export const PROJECT_MODES: readonly ProjectMode[] = [
     // P2.3 (027): a sheet over the hub, read by every member; always offered (a project with
     // nothing yet shows the Brain's own empty state).
     key: 'brain',
-    label: MODE_COPY.brain,
+    get label() {
+      return MODE_COPY.brain;
+    },
     icon: 'project',
     placement: 'more',
     sub: () => MODE_COPY.brainSub,

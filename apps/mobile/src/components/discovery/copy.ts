@@ -1,7 +1,13 @@
 /**
  * Discovery copy (P8), exact from the main sheets (tatva-discover, tatva-professional-profile,
  * tatva-trust-safety). Lines the sheets mark PROPOSED are marked here too.
+ *
+ * P3.1 (design parity 114, 119): HOME, PROFILE, CONTACT and the reply-time line carry Hindi
+ * (P0.1 convention, `packages/core/src/i18n/README.md`). Every Hindi word here needs a native
+ * speaker's review before Hindi is switched on for real users (TODO(P3.1-hi-review)). Legal,
+ * privacy and verification wording stays English until counsel signs it off (TODO(P3.1-hi-legal)).
  */
+import { localised } from '@/lib/i18n';
 
 export const ANYWHERE = 'Anywhere in Gurugram';
 
@@ -57,13 +63,25 @@ export const FILTERS = {
   offline: 'Search needs a connection.',
 } as const;
 
-export const CONTACT = {
+const CONTACT_EN = {
   never: (first: string) => `Tatva never shares phone numbers. Message ${first} here to start.`,
   message: (first: string) => `Message ${first}`,
   offline: (first: string) => `Connect to contact ${first}.`,
   restricted: "Your account is restricted, so you can't send messages right now.", // PROPOSED
 } as const;
 
+export const CONTACT = localised({
+  en: CONTACT_EN,
+  hi: {
+    // TODO(P3.1-hi-legal): `never` is a privacy promise; it stays English until counsel signs off.
+    message: (first: string) => `${first} को संदेश भेजें`,
+    offline: (first: string) => `${first} से संपर्क करने के लिए इंटरनेट से जुड़ें।`,
+    restricted: 'आपके खाते पर रोक है, इसलिए आप अभी संदेश नहीं भेज सकते।',
+  },
+});
+
+// TODO(P3.1-hi-legal): what verification checks and does not guarantee stays English in Hindi
+// until counsel signs off the wording (reference 119 draws it in Hindi).
 export const FACTS = {
   title: 'What Tatva checked',
   intro: (first: string, month: string) =>
@@ -101,15 +119,29 @@ export function shortList(names: readonly string[], max = 2): string {
   return names.length > max ? `${shown} +${names.length - max}` : shown;
 }
 
+/** The reply-time line's words, one function per unit (P3.1). */
+export const REPLIES = localised({
+  en: {
+    minutes: (n: number) => `Usually replies in ${n} ${n === 1 ? 'minute' : 'minutes'}`,
+    hours: (n: number) => `Usually replies in ${n} ${n === 1 ? 'hour' : 'hours'}`,
+    days: (n: number) => `Usually replies in ${n} ${n === 1 ? 'day' : 'days'}`,
+  },
+  hi: {
+    minutes: (n: number) => `आम तौर पर ${n} मिनट में जवाब देते हैं`,
+    hours: (n: number) => `आम तौर पर ${n} ${n === 1 ? 'घंटे' : 'घंटों'} में जवाब देते हैं`,
+    days: (n: number) => `आम तौर पर ${n} ${n === 1 ? 'दिन' : 'दिनों'} में जवाब देते हैं`,
+  },
+});
+
 /** "Usually replies in 3 hours" only when the server sends a median (DISCOVERY-007). */
 export function repliesIn(seconds: number | null): string | null {
   if (seconds === null) return null;
   const minutes = Math.max(1, Math.round(seconds / 60));
-  if (minutes < 60) return `Usually replies in ${minutes} ${minutes === 1 ? 'minute' : 'minutes'}`;
+  if (minutes < 60) return REPLIES.minutes(minutes);
   const hours = Math.round(minutes / 60);
-  if (hours < 24) return `Usually replies in ${hours} ${hours === 1 ? 'hour' : 'hours'}`;
+  if (hours < 24) return REPLIES.hours(hours);
   const days = Math.round(hours / 24);
-  return `Usually replies in ${days} ${days === 1 ? 'day' : 'days'}`;
+  return REPLIES.days(days);
 }
 
 /** H-30 Discover (tatva-discover). */
@@ -171,7 +203,7 @@ export const RESULTS = {
 } as const;
 
 /** H-32 profile (tatva-professional-profile, tatva-global-states). */
-export const PROFILE = {
+const PROFILE_EN = {
   loading: 'Loading the profile',
   share: 'Share profile',
   back: 'Back',
@@ -205,7 +237,49 @@ export const PROFILE = {
   addAction: 'Add a homeowner profile',
   notNow: 'Not now',
   howItWorksOffline: 'Connect to open this page.', // PROPOSED
+  lastUpdated: (time: string) => `Last updated ${time}`,
 } as const;
+
+export const PROFILE = localised({
+  en: PROFILE_EN,
+  hi: {
+    loading: 'प्रोफ़ाइल खुल रही है',
+    share: 'प्रोफ़ाइल शेयर करें',
+    back: 'वापस',
+    worksIn: (names: string) => `${names} में काम करते हैं`,
+    andMore: (n: number) => `और ${n}`,
+    areasTitle: 'कहाँ काम करते हैं',
+    years: (n: number) => `${n} साल का अनुभव`,
+    team: (n: number) => `${n} लोगों की टीम`,
+    work: 'काम',
+    noWork: (first: string) => `${first} ने अभी कोई प्रोजेक्ट प्रकाशित नहीं किया है।`,
+    showAllProjects: (n: number) => `सभी ${n} प्रोजेक्ट देखें`,
+    photos: (n: number) => `${n} फ़ोटो`,
+    // A professional's own declaration about any AI tool, not Tatva AI, so the bare word stays.
+    aiShort: 'AI से एडिट किया या बनाया गया',
+    about: 'परिचय',
+    readMore: 'और पढ़ें',
+    services: 'सेवाएँ',
+    failed: 'यह प्रोफ़ाइल नहीं खुल सकी',
+    failedBody: 'अपना इंटरनेट कनेक्शन देखें और फिर कोशिश करें।',
+    goneTitle: 'यह प्रोफ़ेशनल अब उपलब्ध नहीं है',
+    goneBody: 'खोज में आपको दूसरे सत्यापित प्रोफ़ेशनल मिल सकते हैं।',
+    backToDiscover: 'खोज पर वापस जाएँ',
+    ownTitle: 'घर के मालिक आपकी प्रोफ़ाइल ऐसे देखते हैं',
+    editProfile: 'प्रोफ़ाइल बदलें',
+    messagingSoon: 'संदेश अगले अपडेट में शुरू होंगे।',
+    signInContext: (first: string) => `${first} को संदेश भेजने के लिए साइन इन करें`,
+    switchTitle: 'अपनी घर-मालिक प्रोफ़ाइल पर जाएँ',
+    switchBody: 'पूछताछ भेजने के लिए अपनी घर-मालिक प्रोफ़ाइल पर जाएँ।',
+    switchRole: 'भूमिका बदलें',
+    addTitle: 'घर-मालिक प्रोफ़ाइल जोड़ें',
+    addBody: 'आपकी अभी कोई घर-मालिक प्रोफ़ाइल नहीं है। बदलने के लिए एक जोड़ें।',
+    addAction: 'घर-मालिक प्रोफ़ाइल जोड़ें',
+    notNow: 'अभी नहीं',
+    howItWorksOffline: 'यह पेज खोलने के लिए इंटरनेट से जुड़ें।',
+    lastUpdated: (time: string) => `आख़िरी अपडेट ${time}`,
+  },
+});
 
 /** H-34 project (tatva-professional-profile). */
 export const PROJECT = {
@@ -225,7 +299,7 @@ export const PROJECT = {
 } as const;
 
 /** H-10 basic face (prompt 07.1; tatva-home-navigation shared parts). */
-export const HOME = {
+const HOME_EN = {
   hello: (first: string | null) => (first ? `Hello, ${first}` : 'Hello'),
   welcome: (first: string | null) => (first ? `Welcome to Tatva, ${first}.` : 'Welcome to Tatva.'), // PROPOSED
   line: 'Find a verified professional for your home in Gurugram.',
@@ -277,4 +351,60 @@ export const HOME = {
     'See their real work, then message them on Tatva.', // PROPOSED
   ],
   howLink: 'How verification works',
+  lastUpdated: (time: string) => `Last updated ${time}`,
 } as const;
+
+export const HOME = localised({
+  en: HOME_EN,
+  hi: {
+    hello: (first: string | null) => (first ? `नमस्ते, ${first}` : 'नमस्ते'),
+    welcome: (first: string | null) =>
+      first ? `Tatva में आपका स्वागत है, ${first}।` : 'Tatva में आपका स्वागत है।',
+    line: 'Gurugram में अपने घर के लिए सत्यापित प्रोफ़ेशनल खोजें।',
+    lineIdeas: 'Gurugram में अपने घर के लिए सत्यापित प्रोफ़ेशनल और आइडिया खोजें।',
+    tilesLabel: 'Tatva देखें',
+    tiles: {
+      professionals: {
+        title: 'प्रोफ़ेशनल',
+        body: 'आर्किटेक्ट, डिज़ाइनर और कारीगर, जिन्हें दिखने से पहले हमारी टीम जाँचती है।',
+      },
+      canvas: {
+        title: 'Canvas',
+        body: 'सत्यापित प्रोफ़ेशनल के बनाए असली कमरे। जो पसंद आए उसे बोर्ड में सहेजें।',
+      },
+      ai: {
+        title: 'Tatva AI से डिज़ाइन करें',
+        body: 'अपने कमरे की फ़ोटो लें और ऐसे आइडिया देखें जिन पर आप प्रोफ़ेशनल से बात कर सकें।',
+      },
+    },
+    aiUnavailable: 'अभी उपलब्ध नहीं है।',
+    aiNotSetUp: 'इस टेस्ट संस्करण में अभी शुरू नहीं हुआ है।',
+    aiLimit: (date: string) =>
+      `आपने इस महीने के डिज़ाइन इस्तेमाल कर लिए हैं। ये ${date} को फिर मिलेंगे।`,
+    aiOffline: 'इंटरनेट कनेक्शन चाहिए।',
+    welcomeLine: 'ये सत्यापित प्रोफ़ेशनल Gurugram में काम करते हैं।',
+    search: 'नाम, काम या सेवा से खोजें',
+    searchLabel: 'प्रोफ़ेशनल खोजें',
+    areaTitle: 'आपका घर कहाँ है?',
+    areaBody: 'अपना इलाका बताएँ, ताकि वहाँ काम करने वाले प्रोफ़ेशनल पहले दिखें।',
+    areaAction: 'अपना इलाका चुनें',
+    trades: 'काम के प्रकार',
+    near: (locality: string) => `${locality} के पास सत्यापित प्रोफ़ेशनल`,
+    inGurugram: 'Gurugram में सत्यापित प्रोफ़ेशनल',
+    reason: 'ये आपके इलाके में काम करते हैं।',
+    seeAll: 'सभी देखें',
+    empty: (locality: string) => `हम अभी ${locality} के पास के प्रोफ़ेशनल की जाँच कर रहे हैं।`,
+    seeAllGurugram: 'पूरा Gurugram देखें',
+    failed: 'आपके पास के प्रोफ़ेशनल नहीं दिख सके',
+    failedBody: 'आप फिर भी प्रोफ़ेशनल खोज सकते हैं।',
+    retry: 'फिर कोशिश करें',
+    loading: 'आपके पास के प्रोफ़ेशनल खुल रहे हैं',
+    howTitle: 'Tatva कैसे काम करता है',
+    how: [
+      'हमारी टीम हर प्रोफ़ेशनल को दिखने से पहले जाँचती है।',
+      'उनका असली काम देखें, फिर Tatva पर उन्हें संदेश भेजें।',
+    ],
+    howLink: 'सत्यापन कैसे होता है',
+    lastUpdated: (time: string) => `आख़िरी अपडेट ${time}`,
+  },
+});

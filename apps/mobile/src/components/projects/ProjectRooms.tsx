@@ -19,6 +19,7 @@ import { Banner, Skeleton, useOffline } from '../States';
 import { Text } from '../Text';
 import { TextField } from '../TextField';
 import { ROOMS } from './rooms-copy';
+import { useLocale } from '@/lib/i18n';
 
 const enc = encodeURIComponent;
 const ROOM_TYPES = Object.keys(ROOM_LABEL) as RoomType[];
@@ -70,6 +71,7 @@ export function ProjectRooms({
   plansFailed?: boolean;
   onRetryPlans?: () => void;
 }) {
+  useLocale(); // P3.1: re-render on a language change (Hindi, screens 114 to 119)
   const offline = useOffline();
   const planId = plans ? currentPlanId(plans) : null;
   const plan = useLoad(

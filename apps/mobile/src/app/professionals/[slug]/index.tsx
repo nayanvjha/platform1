@@ -39,6 +39,7 @@ import { onSafetyChange } from '@/lib/safety';
 import { signInFlow } from '@/lib/sign-in-flow';
 import { publicUrl, shareLink } from '@/lib/share';
 import { color, elevation, radius, size, space } from '@/theme';
+import { useLocale } from '@/lib/i18n';
 
 const SCREEN = 'H-32';
 /** Areas named before "and n more" (H-32 "Long content"). */
@@ -138,6 +139,7 @@ function ProjectCard({
  * cause of "not available" reads the same (PROFILE-017).
  */
 export default function ProfileScreen() {
+  useLocale(); // P3.1: re-render on a language change (Hindi, screens 114 to 119)
   const { slug = '', from } = useLocalSearchParams<{ slug: string; from?: string }>();
   const { state } = useAuth();
   const me = state.kind === 'signed_in' ? state.me : null;
@@ -395,7 +397,7 @@ export default function ProfileScreen() {
                 ) : null}
                 {(offline || read.fromCache) && read.loadedAt ? (
                   <Text variant="caption" tone="tertiary">
-                    {`Last updated ${formatTime(read.loadedAt)}`}
+                    {PROFILE.lastUpdated(formatTime(read.loadedAt))}
                   </Text>
                 ) : null}
               </View>

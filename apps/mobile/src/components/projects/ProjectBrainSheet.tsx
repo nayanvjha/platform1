@@ -13,7 +13,7 @@ import { StyleSheet, View } from 'react-native';
 import { api } from '@/lib/api';
 import { formatDay, formatTime } from '@/lib/dates';
 import { useLoad } from '@/lib/design';
-import { localised } from '@/lib/i18n';
+import { localised, useLocale } from '@/lib/i18n';
 import { space } from '@/theme';
 import { Button } from '../Button';
 import { ListRow, StatusPill } from '../Display';
@@ -79,6 +79,56 @@ export const BRAIN_COPY = localised({
     loadFailed: 'The Project Brain could not load. Try again.',
     offline: 'You are offline. Connect to read the Project Brain.',
     tryAgain: 'Try again',
+  },
+  // P3.1 (115): "Project Brain" stays the product's name, as reference 115 draws it. Hindi needs a
+  // native speaker's review before it is switched on (TODO(P3.1-hi-review)).
+  hi: {
+    sections: {
+      attention: 'किसी व्यक्ति का ध्यान चाहिए',
+      asked: 'आपने क्या माँगा',
+      decisions: 'फ़ैसले',
+      approvals: 'मंज़ूरियाँ',
+      finishes: 'चुनी गई फ़िनिश',
+      constraints: 'बजट और सीमाएँ',
+      rooms: 'कमरे',
+    },
+    kind: { conflict: 'टकराव', open: 'खुला', room_no_size: 'नाप नहीं' },
+    resolve: 'सुलझाएँ',
+    resolveLabel: (what: string) => `सुलझाएँ: ${what}`,
+    evidence: {
+      verified_source: 'सत्यापित स्रोत से',
+      project_provided: 'प्रोजेक्ट से मिला',
+      calculated: 'गणना से',
+      inferred: 'अंदाज़े से',
+      generated: 'बनाया गया',
+    },
+    size: {
+      estimated: 'अनुमानित नाप',
+      calibrated: 'अंशांकित नाप',
+      site_verified: 'साइट पर जाँचा गया नाप',
+    },
+    confirmed: (name: string, version: number, day: string) =>
+      `${name} ने नक्शे के संस्करण ${version} पर पुष्टि की, ${day}`,
+    remembered: (day: string) => `आपने Tatva AI से इसे याद रखने को कहा, ${day}`,
+    source: {
+      brief: 'ज़रूरतें',
+      requirements: 'माँगें',
+      decisions: 'फ़ैसले',
+      approvals: 'मंज़ूरियाँ',
+      plan: 'नक्शा',
+      rooms: 'कमरे',
+      finishes: 'फ़िनिश',
+      estimates: 'अनुमान',
+      remembered: 'जो आपने Tatva AI से याद रखने को कहा',
+    },
+    planVersion: (v: number) => `नक्शे का संस्करण ${v}`,
+    readFrom: (sources: string, time: string) => `इनसे पढ़ा गया: ${sources}। ${time} को अपडेट हुआ।`,
+    refresh: 'ताज़ा करें',
+    empty:
+      'अभी यहाँ कुछ नहीं है। अपनी ज़रूरतें लिखें या नक्शा शुरू करें, फिर यह प्रोजेक्ट जो जानता है वह यहाँ दिखेगा, और हर बात कहाँ से आई।',
+    loadFailed: 'Project Brain नहीं खुल सका। फिर कोशिश करें।',
+    offline: 'आप ऑफ़लाइन हैं। Project Brain पढ़ने के लिए इंटरनेट से जुड़ें।',
+    tryAgain: 'फिर कोशिश करें',
   },
 });
 
@@ -177,6 +227,7 @@ export function ProjectBrainSheet({
   /** The hub's own words for an approval row, so both read the same. */
   approvalLine: (a: Approval) => { title: string; detail: string };
 }) {
+  useLocale(); // P3.1: re-render on a language change (Hindi, screens 114 to 119)
   const offline = useOffline();
   const brain = useLoad(() => brainApi.read(projectId), `hp-brain:${projectId}`);
   const [open, setOpen] = useState<Record<string, boolean>>({ attention: true });
