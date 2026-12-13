@@ -89,7 +89,24 @@ export const PLAN_EDIT = localised({
     // Drawings (067)
     drawingsTitle: 'Drawings',
     issues: 'Issues',
-    noIssues: 'No drawings issued yet. Issue a set from the plan on a laptop or tablet.',
+    noIssues: "No drawings issued yet. The plan's owner issues them.",
+    noIssuesOwner: 'No drawings issued yet. Issue the first set below.',
+    // Issuing from the phone (P2.13, the web's `DrawingIssues` words where they exist)
+    issueAction: 'Issue drawings',
+    issueTitle: 'Issue drawings',
+    issueHint: (version: number) =>
+      `Issues saved version ${version} as the next revision. An issued drawing never changes.`,
+    issueSavedOnAction: 'Nothing is issued until you choose Issue drawings.',
+    purposeLabel: 'Purpose',
+    issueNoteLabel: 'Note on the sheets',
+    issuing: 'Issuing',
+    issuedLine: (letter: string) => `Revision ${letter} issued. Its drawing is being prepared.`,
+    issueFailed: 'The drawings could not be issued. Try again.',
+    issueConstruction: 'Drawings are issued for construction only after a professional review.',
+    issueArchived: 'This project is archived. Restore it to issue drawings.',
+    offlineTryAgain: 'You are offline. Connect and try again.',
+    drawAgain: 'Draw again',
+    drawAgainFailed: 'It could not be drawn again. Try again.',
     drawingsFailed: 'The drawings could not be loaded. Try again.',
     outOfDate: 'Out of date',
     outOfDateLine: (issued: number, current: number) =>

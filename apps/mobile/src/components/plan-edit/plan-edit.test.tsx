@@ -1,5 +1,11 @@
 import { act, fireEvent, screen } from '@testing-library/react-native';
-import { SavePlan, type PlanDetail, type PlanLockList, type PlanScene } from '@tatva/contracts';
+import {
+  SavePlan,
+  type DrawingIssue,
+  type PlanDetail,
+  type PlanLockList,
+  type PlanScene,
+} from '@tatva/contracts';
 import {
   analysePlan,
   applyPlanCommand,
@@ -24,6 +30,7 @@ import { PlanEstimate } from '@/components/plans/PlanEstimate';
 import { PLAN_APP } from '@/components/plans/copy';
 import { PlanIso } from '@/components/plans/PlanIso';
 import { SCREEN_HOME, viewToScreen, type DeviceProfile } from '@/lib/plan-3d';
+import { issuesDrawing } from '@/lib/plan-drawings';
 import { defaultStep } from '@/lib/plan-edit';
 import { AT, homeDetail, homePlan, PLAN_ID } from '@/lib/plan-test-fixtures';
 import { planUnits } from '@/lib/plan-view-model';
@@ -717,6 +724,127 @@ describe('067: drawing issues', () => {
     await flush();
     expect(screen.getByTestId('drawings-empty')).toBeTruthy();
     expect(screen.queryByTestId('drawings-out-of-date')).toBeNull();
+  });
+});
+
+describe('067: issuing drawings from the phone (P2.13)', () => {
+  jest.setTimeout(240_000);
+  beforeEach(() => {
+    mockCalls.length = 0;
+  });
+
+  it('the owner issues a set: one POST /plans/:id/issues with the web schedules', async () => {
+    const current = homeDetail(scene).current_version;
+    const made = issue(ISSUE_B, 'B', current, { render_status: 'queued', paper: 'A4' });
+    let listed: unknown[] = [issue(ISSUE_A, 'A', current)];
+    serve({
+      extra: {
+        [`GET /plans/${PLAN_ID}/issues`]: () => ({ status: 200, body: { items: listed } }),
+        [`GET /plans/${PLAN_ID}/issues/${ISSUE_A}`]: ok(issue(ISSUE_A, 'A', current)),
+        [`GET /plans/${PLAN_ID}/issues/${ISSUE_B}`]: ok(made),
+        [`POST /plans/${PLAN_ID}/issues`]: () => {
+          listed = [...listed, made];
+          return { status: 201, body: made };
+        },
+      },
+    });
+    show(<DrawingsScreen planId={PLAN_ID} />);
+    await flush();
+    await press(screen.getByTestId('drawings-issue'));
+    expect(screen.getByTestId('issue-sheet')).toBeTruthy();
+    expect(mockCalls.some((c) => c.method === 'POST')).toBe(false);
+    await press(screen.getByRole('radio', { name: 'A4' }));
+    fireEvent.changeText(screen.getByTestId('issue-note'), '  For the site meeting ');
+    await press(screen.getByTestId('issue-send'));
+    await flush();
+    const posts = mockCalls.filter((c) => c.method === 'POST');
+    expect(posts).toEqual([
+      {
+        method: 'POST',
+        path: `/plans/${PLAN_ID}/issues`,
+        body: {
+          purpose: 'client_approval',
+          paper: 'A4',
+          schedules: { doors: true, windows: true, furniture: true, materials: true },
+          note: 'For the site meeting',
+        },
+      },
+    ]);
+    expect(screen.queryByTestId('issue-sheet')).toBeNull();
+    expect(screen.getByTestId('drawings-notice')).toHaveTextContent(PLAN_EDIT.issuedLine('B'));
+    expect(screen.getByText('Revision B')).toBeTruthy();
+    expect(screen.getByTestId('drawing-not-ready')).toBeTruthy();
+  });
+
+  it('"For construction" before a professional review is refused in words', async () => {
+    serve({
+      extra: {
+        [`GET /plans/${PLAN_ID}/issues`]: ok({ items: [] }),
+        [`POST /plans/${PLAN_ID}/issues`]: apiError(422, 'ISSUE_PURPOSE_NOT_ALLOWED'),
+      },
+    });
+    show(<DrawingsScreen planId={PLAN_ID} />);
+    await flush();
+    expect(screen.getByTestId('drawings-empty')).toHaveTextContent(PLAN_EDIT.noIssuesOwner);
+    await press(screen.getByTestId('drawings-issue'));
+    await press(screen.getByRole('radio', { name: 'For construction' }));
+    await press(screen.getByTestId('issue-send'));
+    await flush();
+    expect(mockCalls.find((c) => c.method === 'POST')?.body).toMatchObject({
+      purpose: 'construction',
+      paper: 'A3',
+    });
+    expect(screen.getByText(PLAN_EDIT.issueConstruction)).toBeTruthy();
+    expect(screen.getByTestId('issue-sheet')).toBeTruthy();
+  });
+
+  it('an editor sees the issues but no issue action (the server requires the owner)', async () => {
+    serve({
+      detail: { ...homeDetail(scene), my_role: 'editor' },
+      extra: { [`GET /plans/${PLAN_ID}/issues`]: ok({ items: [] }) },
+    });
+    show(<DrawingsScreen planId={PLAN_ID} />);
+    await flush();
+    expect(screen.queryByTestId('drawings-issue')).toBeNull();
+    expect(screen.getByTestId('drawings-empty')).toHaveTextContent(PLAN_EDIT.noIssues);
+  });
+
+  it('the owner draws a failed issue again with POST .../retry', async () => {
+    const current = homeDetail(scene).current_version;
+    const failed = issue(ISSUE_A, 'A', current, { render_status: 'failed' });
+    let listed: unknown[] = [failed];
+    serve({
+      extra: {
+        [`GET /plans/${PLAN_ID}/issues`]: () => ({ status: 200, body: { items: listed } }),
+        [`GET /plans/${PLAN_ID}/issues/${ISSUE_A}`]: ok(failed),
+        [`POST /plans/${PLAN_ID}/issues/${ISSUE_A}/retry`]: () => {
+          listed = [{ ...failed, render_status: 'queued' }];
+          return { status: 200, body: listed[0] };
+        },
+      },
+    });
+    show(<DrawingsScreen planId={PLAN_ID} />);
+    await flush();
+    await press(screen.getByTestId('drawing-retry'));
+    await flush();
+    expect(mockCalls.filter((c) => c.method === 'POST').map((c) => c.path)).toEqual([
+      `/plans/${PLAN_ID}/issues/${ISSUE_A}/retry`,
+    ]);
+    expect(screen.queryByTestId('drawing-retry')).toBeNull();
+    expect(screen.getByTestId('drawing-not-ready')).toHaveTextContent(
+      new RegExp(`^${PLAN_EDIT.render.queued}\\.`),
+    );
+  });
+
+  it('issuesDrawing is true only while an issue is queued or being prepared', () => {
+    const c = homeDetail(scene).current_version;
+    expect(issuesDrawing([issue(ISSUE_A, 'A', c) as DrawingIssue])).toBe(false);
+    expect(
+      issuesDrawing([issue(ISSUE_A, 'A', c, { render_status: 'preparing' }) as DrawingIssue]),
+    ).toBe(true);
+    expect(
+      issuesDrawing([issue(ISSUE_A, 'A', c, { render_status: 'failed' }) as DrawingIssue]),
+    ).toBe(false);
   });
 });
 
