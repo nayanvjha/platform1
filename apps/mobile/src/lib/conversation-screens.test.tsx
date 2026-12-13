@@ -604,9 +604,7 @@ describe('M-02 homeowner', () => {
     await open();
     act(() => netinfo().__emit({ isConnected: false, isInternetReachable: false }));
     type('Message Ananya', 'Saved for later.');
-    expect(
-      screen.getByText("You're offline. Try again when connected."),
-    ).toBeTruthy();
+    expect(screen.getByText("You're offline. Try again when connected.")).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Send' })).toBeDisabled();
     expect([...mockFiles.values()]).toContain('Saved for later.');
   });

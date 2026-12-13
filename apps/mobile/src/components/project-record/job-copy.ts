@@ -29,14 +29,17 @@ export const JOB = {
   done: (n: number) => `${n} confirmed`,
   submittedOn: (day: string) => `Submitted for confirmation on ${day}`,
   movedFrom: (from: string, to: string, reason: string | null | undefined) =>
-    reason ? `Moved from ${short(from)} to ${short(to)}: ${reason}.` : `Moved from ${short(from)} to ${short(to)}.`,
+    reason
+      ? `Moved from ${short(from)} to ${short(to)}: ${reason}.`
+      : `Moved from ${short(from)} to ${short(to)}.`,
   movedTimes: (moves: number, days: number) =>
     `Moved ${moves} ${moves === 1 ? 'time' : 'times'}, ${Math.abs(days)} ${Math.abs(days) === 1 ? 'day' : 'days'} in all.`,
   raiseIssue: 'Raise an issue',
   confirm: 'Confirm',
   needsConnection: 'Needs a connection.',
   offlineTitle: "You're offline.",
-  offlineMilestones: 'Try again when connected. You can still read the milestones that were loaded.',
+  offlineMilestones:
+    'Try again when connected. You can still read the milestones that were loaded.',
   offlineHandover: 'Try again when connected. You can still read the handover that was loaded.',
   cancel: 'Cancel',
   workPhoto: (n: number, of: number) => `Work photo ${n} of ${of}`,
@@ -53,6 +56,19 @@ export const JOB = {
 /** "2026-12-12" to "12 Dec": the short form the moved line uses. */
 function short(date: string): string {
   const [, m, d] = date.split('-').map(Number);
-  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const months = [
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'May',
+    'Jun',
+    'Jul',
+    'Aug',
+    'Sep',
+    'Oct',
+    'Nov',
+    'Dec',
+  ];
   return `${d} ${months[(m ?? 1) - 1]}`;
 }

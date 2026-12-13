@@ -126,7 +126,12 @@ export function MilestonesScreen({ id }: { id: string }) {
 
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'bottom', 'left', 'right']}>
-      <JobAppBar title={p.title} subtitle={jobSubtitle(name, p.home_project_name)} projectId={p.id} onBack={back} />
+      <JobAppBar
+        title={p.title}
+        subtitle={jobSubtitle(name, p.home_project_name)}
+        projectId={p.id}
+        onBack={back}
+      />
       {offline ? <JobOfflineBanner message={JOB.offlineMilestones} /> : null}
       <JobTabs project={p} value="milestones" />
       <ScrollView contentContainerStyle={styles.scroll} testID="milestones-scroll">
@@ -223,7 +228,9 @@ function MilestoneRow({
   const done = m.status === 'confirmed';
   const pill = m.status === 'submitted' && act ? JOB.pillWaitingYou : status;
   const facts = [
-    m.agreed_amount_paise !== null ? `${MILESTONE.agreedAmount} ${inr(m.agreed_amount_paise)}` : null,
+    m.agreed_amount_paise !== null
+      ? `${MILESTONE.agreedAmount} ${inr(m.agreed_amount_paise)}`
+      : null,
     m.status === 'submitted' && m.submitted_at
       ? JOB.submittedOn(dayOf(m.submitted_at))
       : MILESTONE.planned(m.due_date),
@@ -308,7 +315,9 @@ function MilestoneRow({
 
 /** Loading (104): blocks shaped like the total, the counts and three milestone cards. */
 function MilestonesSkeleton() {
-  const bone = (w: `${number}%`, h: number) => <View style={[styles.bone, { width: w, height: h }]} />;
+  const bone = (w: `${number}%`, h: number) => (
+    <View style={[styles.bone, { width: w, height: h }]} />
+  );
   return (
     <View
       style={styles.scroll}

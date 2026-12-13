@@ -65,12 +65,37 @@ export function MilestoneDetailScreen({
   const [confirmError, setConfirmError] = useState<string | null>(null);
   const [raising, setRaising] = useState(0);
   const [rooms, setRooms] = useState<IssueRoom[]>([]);
+  // The card's action (095) runs once, on the first load. The sheet's own controls stay disabled
+  // offline, so no offline guard is needed here.
+  const acted = useRef(false);
 
   useEffect(() => {
     let live = true;
     Promise.all([projectRecordApi.get(id), milestoneApi.get(id, mid)]).then(
       ([project, milestone]) => {
-        if (live) setLoad({ kind: 'ready', project, milestone });
+        if (!live) return;
+        setLoad({ kind: 'ready', project, milestone });
+        // 095: the Milestones card asked for Confirm or Raise an issue. Once, on the first load,
+        // and only while the homeowner may still act on this milestone.
+        if (!acted.current && act) {
+          acted.current = true;
+          if (
+            project.my_side === 'homeowner' &&
+            !readOnlyOf(project) &&
+            milestone.status === 'submitted'
+          ) {
+            if (act === 'confirm') {
+              setConfirmError(null);
+              setConfirming(true);
+            } else {
+              setRaising((n) => n + 1);
+              issueApi.peek(id).then(
+                (l) => setRooms(l.rooms),
+                () => setRooms([]),
+              );
+            }
+          }
+        }
       },
       (err: unknown) => {
         if (!live) return;
@@ -82,28 +107,8 @@ export function MilestoneDetailScreen({
     return () => {
       live = false;
     };
-  }, [id, mid, attempt]);
+  }, [id, mid, attempt, act]);
   const reload = useCallback(() => setAttempt((a) => a + 1), []);
-
-  // The card's action runs once, on the first load, and only while the homeowner may still act.
-  const acted = useRef(false);
-  useEffect(() => {
-    if (acted.current || !act || load.kind !== 'ready' || offline) return;
-    acted.current = true;
-    const { project, milestone } = load;
-    if (project.my_side !== 'homeowner' || readOnlyOf(project) || milestone.status !== 'submitted')
-      return;
-    if (act === 'confirm') {
-      setConfirmError(null);
-      setConfirming(true);
-    } else {
-      setRaising((n) => n + 1);
-      issueApi.peek(id).then(
-        (l) => setRooms(l.rooms),
-        () => setRooms([]),
-      );
-    }
-  }, [act, load, offline, id]);
 
   const back = () =>
     router.canGoBack() ? router.back() : router.replace(`/record/${id}/milestones` as Href);

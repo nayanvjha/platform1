@@ -294,9 +294,7 @@ describe('Composer (51.5)', () => {
       />,
     );
     expect(screen.getByDisplayValue('Saturday morning works for us.')).toBeTruthy();
-    expect(
-      screen.getByText("You're offline. Try again when connected."),
-    ).toBeTruthy();
+    expect(screen.getByText("You're offline. Try again when connected.")).toBeTruthy();
   });
 });
 

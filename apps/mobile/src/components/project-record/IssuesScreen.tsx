@@ -163,7 +163,12 @@ export function IssuesScreen({ id }: { id: string }) {
 
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'bottom', 'left', 'right']}>
-      <JobAppBar title={p.title} subtitle={jobSubtitle(name, p.home_project_name)} projectId={p.id} onBack={back} />
+      <JobAppBar
+        title={p.title}
+        subtitle={jobSubtitle(name, p.home_project_name)}
+        projectId={p.id}
+        onBack={back}
+      />
       {offline ? <JobOfflineBanner message={JOB.offlineIssues} /> : null}
       <JobTabs project={p} value="issues" />
       <ScrollView contentContainerStyle={styles.scroll} testID="issues-scroll">
@@ -399,6 +404,11 @@ const styles = StyleSheet.create({
   },
   fact: { flexDirection: 'row', alignItems: 'center', gap: space[4] },
   thumbs: { flexDirection: 'row', gap: space[4] },
-  thumb: { width: space[64], height: space[64], borderRadius: radius.xs, backgroundColor: color.bgSunken },
+  thumb: {
+    width: space[64],
+    height: space[64],
+    borderRadius: radius.xs,
+    backgroundColor: color.bgSunken,
+  },
   overdue: { color: color.dangerText },
 });

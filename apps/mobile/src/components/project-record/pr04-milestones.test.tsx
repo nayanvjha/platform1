@@ -36,7 +36,7 @@ jest.mock('@/lib/api', () => {
 });
 const mockOffline = jest.fn(() => false);
 jest.mock('@/lib/connection', () => ({
-  ...jest.requireActual('@/lib/connection'),
+  ...jest.requireActual<object>('@/lib/connection'),
   useIsOffline: () => mockOffline(),
 }));
 jest.mock('expo-router', () => ({
@@ -92,7 +92,11 @@ const show = async (width = 390) => {
 
 describe('PR-04 milestones timeline', () => {
   it('draws each stage as a card with the agreed amount, the moved line and the state pill (095)', async () => {
-    list[1] = { ...list[1]!, submitted_at: '2026-12-14T05:00:00Z', last_move_reason: 'material delayed by supplier' };
+    list[1] = {
+      ...list[1]!,
+      submitted_at: '2026-12-14T05:00:00Z',
+      last_move_reason: 'material delayed by supplier',
+    };
     await show(360);
     expect(screen.getByTestId('milestones-total')).toHaveTextContent(/^Agreed total₹/);
     expect(screen.getByTestId('milestones-counts')).toHaveTextContent(/^1 waiting for you/);

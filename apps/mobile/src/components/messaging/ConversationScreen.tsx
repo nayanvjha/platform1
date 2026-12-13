@@ -444,7 +444,8 @@ function Loaded({
   // 079: the subtitle names the home project shared in this thread, newest first; otherwise the
   // professional's trade or the homeowner's area, as before.
   const sharedProject =
-    [...thread.messages].reverse().find((m) => m.project_share)?.project_share?.project_name ?? null;
+    [...thread.messages].reverse().find((m) => m.project_share)?.project_share?.project_name ??
+    null;
   const subtitle =
     sharedProject ??
     (cp.kind === 'professional' ? (d.category?.name ?? null) : (d.locality?.name ?? null));
@@ -845,7 +846,12 @@ function ThreadOfflineBanner() {
   useEffect(() => claimOfflineBanner(), []);
   return (
     <View style={styles.offline} testID="thread-offline">
-      <Banner tone="warning" icon="offline" title={THREAD.offlineTitle} message={THREAD.offlineBody} />
+      <Banner
+        tone="warning"
+        icon="offline"
+        title={THREAD.offlineTitle}
+        message={THREAD.offlineBody}
+      />
     </View>
   );
 }

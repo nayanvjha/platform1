@@ -541,7 +541,13 @@ export function AcceptSheet({
    * and subtitle), a large heading, `media` (the photo pair) above the body, the confirm pinned at
    * the foot and a quiet Cancel. The facts, approval record and fixed line are unchanged.
    */
-  fullScreen?: { barTitle: string; barSubtitle: string; heading: string; cancel: string; media?: ReactNode };
+  fullScreen?: {
+    barTitle: string;
+    barSubtitle: string;
+    heading: string;
+    cancel: string;
+    media?: ReactNode;
+  };
 }) {
   if (fullScreen) {
     return (
