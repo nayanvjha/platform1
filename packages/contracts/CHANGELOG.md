@@ -2,6 +2,10 @@
 
 Records every contract change with date and reason (08 §1.18).
 
+## Unreleased (13 December 2026, AHS-P08.2 step 1, the phone plan editing switch; version bump at merge)
+
+- Additive. `FeatureFlagId` gains `phone_plan_edit` and `FEATURE_FLAGS` its entry: "Plan editing on the phone", House plans, built, backing `features.phone_plan_edit#enabled`, `requires: ['plan_app_viewer']`, `testingDefault: false` (D-AHS-17: phone plan editing has its own switch that staff can turn off with no store release). Off everywhere (seed 165). No server gate: `PUT /plans/{id}` is shared with the web and keeps its write-access check. `GET /app/features` answers one more flag; installed apps ignore a flag they do not know. OpenAPI regenerated (one enum value, one property). No migration, no route.
+
 ## Unreleased (13 December 2026, AHS-P06.5 part 2, the redesign-side reference tools; version bump at merge)
 
 - Additive. New `WorkspaceRedesignTool` (`style_from_reference`, `furnish_with_items`, `soft_furnishing`) and `WorkspaceBaseKind` (`sketch`, `white_model`; absent means a photo). `WorkspaceSettings` and `GenerationSpec` gain optional `photo_tool` and `base_kind`; `ResolvedWorkspaceSettings` and `TurnControlsPatch` leave both out, so a chat turn can never set them. The API neither stores nor forwards them while `features.ahs_photo_tools` is off; while on it refuses them with 503 `AI_DISABLED` `not_set_up` unless `room_redesign c14` (seed 164, inactive) is the active row, and a tool that needs a picture without a ready one of that role (style from a picture: `style`; furnish with my items: `furniture`) with 400 `VALIDATION_FAILED` `reference_needed`. Absent fields leave the spec, nonce and instruction exactly as before. `SpecReference` and `ReferenceRole` are unchanged. OpenAPI regenerated (the two optional settings fields).

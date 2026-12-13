@@ -1,14 +1,20 @@
 import type { HomeProjectPlan, PlanDetail, RoomType } from '@tatva/contracts';
 import { ROOM_LABEL } from '@tatva/core';
-import { router } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { ApiError } from '@/lib/api';
 import { formatDay } from '@/lib/dates';
 import { useLoad } from '@/lib/design';
 import { addRoomToScene, currentPlanId, planRoomsApi, planShareUrl } from '@/lib/plan-rooms';
 import { planUnits, roomRows, type RoomRow } from '@/lib/plan-view-model';
-import { plansApi, PlanTooNewError, rememberedPlan, rememberPlan } from '@/lib/plans';
+import {
+  plansApi,
+  PlanTooNewError,
+  rememberedPlan,
+  rememberPlan,
+  usePhonePlanEdit,
+} from '@/lib/plans';
 import { shareLink } from '@/lib/share';
 import { color, space } from '@/theme';
 import { Button } from '../Button';
@@ -18,7 +24,9 @@ import { RoomEstimate } from '../plans/PlanEstimate';
 import { Banner, Skeleton, useOffline } from '../States';
 import { Text } from '../Text';
 import { TextField } from '../TextField';
+import { PLAN_EDIT } from '../plan-edit/copy';
 import { ROOMS } from './rooms-copy';
+import { useLocale } from '@/lib/i18n';
 
 const enc = encodeURIComponent;
 const ROOM_TYPES = Object.keys(ROOM_LABEL) as RoomType[];
@@ -70,6 +78,7 @@ export function ProjectRooms({
   plansFailed?: boolean;
   onRetryPlans?: () => void;
 }) {
+  useLocale(); // P3.1: re-render on a language change (Hindi, screens 114 to 119)
   const offline = useOffline();
   const planId = plans ? currentPlanId(plans) : null;
   const plan = useLoad(
@@ -86,6 +95,16 @@ export function ProjectRooms({
     () => (planId ? plansApi.roomLinks(planId).catch(() => null) : Promise.resolve(null)),
     `rooms-links:${planId ?? 'none'}`,
   );
+  // P4.1: back from the plan editor (or anywhere), read the plan again, so a version saved there
+  // is the one "Add room" builds on (never a stale `base_version`). The first focus is the load.
+  const focused = useRef(false);
+  const reloadPlan = plan.reload;
+  useFocusEffect(
+    useCallback(() => {
+      if (focused.current) reloadPlan();
+      focused.current = true;
+    }, [reloadPlan]),
+  );
   const [adding, setAdding] = useState(false);
   const [sharing, setSharing] = useState(false);
   const [roomId, setRoomId] = useState<string | null>(null);
@@ -100,6 +119,7 @@ export function ProjectRooms({
   // Read only from the hub role, or from a loaded plan's own role; never assumed while loading.
   const role = shown?.my_role ?? null;
   const readOnly = viewOnly || role === 'viewer' || role === 'commenter';
+  const phoneEdit = usePhonePlanEdit();
   const canAdd = !readOnly && (role === 'owner' || role === 'editor') && rows.length > 0;
   const canShare = role === 'owner' && planShareUrl('x') !== null;
   const room = rows.find((r) => r.id === roomId) ?? null;
@@ -214,6 +234,30 @@ export function ProjectRooms({
           ))}
         </View>
       )}
+      {/* Design parity P4.1 (066, 067): edit the plan (owner or editor) and its drawing issues.
+          AHS-P08.2 (D-AHS-17): both entries show only while `phone_plan_edit` is on. */}
+      {phoneEdit ? (
+        <View style={styles.planActions}>
+          {canAdd ? (
+            <Button
+              label={PLAN_EDIT.editPlan}
+              icon="edit"
+              variant="secondary"
+              fullWidth={false}
+              onPress={() => router.push(`/plans/edit/${enc(shown.id)}`)}
+              testID="rooms-edit-plan"
+            />
+          ) : null}
+          <Button
+            label={PLAN_EDIT.drawings}
+            icon="drawing-set"
+            variant="secondary"
+            fullWidth={false}
+            onPress={() => router.push(`/plans/drawings/${enc(shown.id)}`)}
+            testID="rooms-drawings"
+          />
+        </View>
+      ) : null}
       {canShare ? (
         <Button
           label={ROOMS.share}
@@ -588,6 +632,7 @@ function ShareSheet({ plan, onClose }: { plan: PlanDetail; onClose: () => void }
 
 const styles = StyleSheet.create({
   root: { gap: space[16] },
+  planActions: { flexDirection: 'row', flexWrap: 'wrap', gap: space[8] },
   heading: { flexDirection: 'row', alignItems: 'center', gap: space[8] },
   headingText: { flex: 1, gap: space[2] },
   viewOnly: {

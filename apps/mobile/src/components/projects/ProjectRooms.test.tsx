@@ -4,6 +4,7 @@ import type * as ReactModule from 'react';
 import type * as Zod from 'zod';
 import { HomeProjectScreen } from '@/components/plans/HomeProjectScreen';
 import { forgetPlans } from '@/lib/plans';
+import { resetLocale, setLocaleOverride } from '@/lib/i18n';
 import { emitConnection, show } from '@/lib/testing/fixtures';
 import { AT, homeDetail, homePlan, PLAN_ID, PROJECT_ID } from '@/lib/plan-test-fixtures';
 
@@ -50,9 +51,15 @@ jest.mock('expo-router', () => {
     useFocusEffect: (cb: () => void | (() => void)) => React.useEffect(cb, [cb]),
   };
 });
+// AHS-P08.2 (D-AHS-17): the edit and drawings entries need `phone_plan_edit` on.
+let mockPhoneEdit = true;
 jest.mock('@/lib/features', () => {
   const actual = jest.requireActual<Record<string, unknown>>('@/lib/features');
-  return { ...actual, useFeatures: () => ({}) };
+  return {
+    ...actual,
+    useFeatures: () => (mockPhoneEdit ? { phone_plan_edit: { state: 'on' } } : {}),
+    useFeaturesLoaded: () => true,
+  };
 });
 const mockShare = jest.fn<Promise<boolean>, [string, string]>(() => Promise.resolve(true));
 jest.mock('@/lib/share', () => ({
@@ -381,5 +388,54 @@ describe('Rooms in the project hub (P2.9)', () => {
     await flush();
     expect(mockCalls.some((c) => c.method === 'DELETE')).toBe(true);
     expect(screen.getByText('That link no longer opens the plan.')).toBeTruthy();
+  });
+
+  it('P4.1: the owner opens Edit plan and Drawings', async () => {
+    serve();
+    await openRooms();
+    await press(screen.getByTestId('rooms-edit-plan'));
+    expect(mockPush).toHaveBeenCalledWith(`/plans/edit/${PLAN_ID}`);
+    await press(screen.getByTestId('rooms-drawings'));
+    expect(mockPush).toHaveBeenCalledWith(`/plans/drawings/${PLAN_ID}`);
+  });
+
+  it('P4.1: a viewer has no Edit plan', async () => {
+    serve({ role: 'viewer', detail: { ...homeDetail(homePlan('user')), my_role: 'viewer' } });
+    await openRooms();
+    expect(screen.queryByTestId('rooms-edit-plan')).toBeNull();
+    expect(screen.getByTestId('rooms-drawings')).toBeTruthy();
+  });
+
+  it('AHS-P08.2: with phone_plan_edit off, the owner sees neither Edit plan nor Drawings', async () => {
+    mockPhoneEdit = false;
+    try {
+      serve();
+      await openRooms();
+      expect(screen.queryByTestId('rooms-edit-plan')).toBeNull();
+      expect(screen.queryByTestId('rooms-drawings')).toBeNull();
+    } finally {
+      mockPhoneEdit = true;
+    }
+  });
+});
+
+describe('Hindi (P3.1, screen 115): Rooms in the hub', () => {
+  jest.setTimeout(240_000);
+  beforeEach(() => {
+    mockCalls.length = 0;
+    forgetPlans();
+  });
+  afterEach(() => resetLocale());
+
+  it('the Rooms mode reads in Hindi; room names from the plan stay as written', async () => {
+    await setLocaleOverride('hi');
+    serve();
+    show(<HomeProjectScreen id={HP} name="TEST Rao residence" />);
+    await flush();
+    await press(screen.getByRole('tab', { name: 'कमरे' }));
+    await flush();
+    expect(screen.getByTestId('rooms-title').props.children).toBe('कमरे 4');
+    for (const n of ['Kitchen', 'Bedroom 1', 'Bedroom 2', 'Living room'])
+      expect(screen.getByText(n)).toBeTruthy();
   });
 });

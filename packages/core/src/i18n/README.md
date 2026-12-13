@@ -60,7 +60,19 @@ defaults to `en-IN`, so the server cannot yet tell "chose English" from "never c
 `UpdateMe.locale` and syncing the choice is a P3.1 follow-up. `apps/api/src/modules/settings/keys.ts`
 was checked and is not the home: it holds platform-wide settings and flags, not per-person ones.
 
-## For P3.1 (the Language row)
+## P3.1: Hindi on six screens (done, awaiting review)
 
-Call `setLocaleOverride(locale | null)` from the account screen and mount `useLocale()` near the
-app root (or key the root on it) so the whole tree re-renders on a change.
+- Hindi words exist for Home (114), the project hub's mode bar, Rooms and Project Brain (115),
+  Messages (117) and a professional's profile (119), plus the Start chooser and the Language row.
+  The hub shell and the Brief live in `components/plans` (owned by the plan work) and stay English
+  for now; room capture (118) has no screen yet.
+- **Not switched on.** A phone set to Hindi still opens in English: only locales in
+  `REVIEWED_LOCALES` (`apps/mobile/src/lib/i18n.ts`, today `['en']`) follow the phone. Hindi shows
+  after an explicit choice on the Account screen's Language row, and that row is drawn only in
+  preview builds (`hindiPreview()`: development, or `EXPO_PUBLIC_HINDI_PREVIEW=1`). Add `'hi'` to
+  `REVIEWED_LOCALES` once a native speaker's review is recorded (`TODO(P3.1-hi-review)`).
+- Legal, privacy, verification and money wording stays English (`TODO(P3.1-hi-legal)`).
+- `RootLayout` and each of the six screens call `useLocale()`, because a navigator does not
+  re-render a mounted screen when its parent does.
+- A value computed at module scope (a mode list's `label`) reads through a getter so it follows
+  the active locale.
