@@ -32,7 +32,6 @@ const TABLES = {
   REPLIES,
   INBOX,
   ROW,
-  PILL,
   H11,
   START_COPY,
   START_CHOICE_WORDS,
@@ -78,6 +77,12 @@ describe('the Hindi set', () => {
     expect(INBOX.errorCode).toBe('TVA-MSG-503');
     expect(BRAIN_COPY.title).toBe('Project Brain');
     expect(ROOMS.unitMm).toBe('mm');
+    // Keys other screens share stay English, so only the six screens change.
+    expect(PILL.newMessages(3)).toBe('3 new messages');
+    expect(INBOX.readMessages).toBe('Read your messages');
+    expect(CONTACT.restricted).toBe(
+      "Your account is restricted, so you can't send messages right now.",
+    );
     // Legal and privacy wording stays English (TODO(P3.1-hi-legal)).
     expect(CONTACT.never('Meera')).toBe(
       'Tatva never shares phone numbers. Message Meera here to start.',
@@ -99,14 +104,15 @@ describe('the Hindi set', () => {
     expect(PROFILE.noWork('Meera')).toBe('Meera ने अभी कोई प्रोजेक्ट प्रकाशित नहीं किया है।');
     expect(PROFILE.signInContext('Meera')).toBe('Meera को संदेश भेजने के लिए साइन इन करें');
     expect(PROFILE.showAllProjects(8)).toBe('सभी 8 प्रोजेक्ट देखें');
+    expect(`${PROFILE.worksIn('Sector 54, Sector 56')} ${PROFILE.andMore(3)}`).toBe(
+      'Sector 54, Sector 56 में काम करते हैं और 3 इलाकों में भी',
+    );
     expect(CONTACT.message('Meera')).toBe('Meera को संदेश भेजें');
     expect(repliesIn(60 * 60)).toBe('आम तौर पर 1 घंटे में जवाब देते हैं');
     expect(repliesIn(3 * 3600)).toBe('आम तौर पर 3 घंटों में जवाब देते हैं');
     expect(repliesIn(120)).toBe('आम तौर पर 2 मिनट में जवाब देते हैं');
     expect(INBOX.refreshFailedProBody('4:05 pm')).toBe('4:05 pm पर खुले संदेश दिख रहे हैं।');
     expect(INBOX.newEnquiries(120)).toBe('नई पूछताछ 99+');
-    expect(PILL.newMessages(1)).toBe('1 नया संदेश');
-    expect(PILL.newMessages(3)).toBe('3 नए संदेश');
     expect(ROW.a11y('Meera Nair', true, 2, '4:05 pm')).toBe(
       'Meera Nair, सत्यापित, 2 अनपढ़े, आख़िरी संदेश 4:05 pm',
     );

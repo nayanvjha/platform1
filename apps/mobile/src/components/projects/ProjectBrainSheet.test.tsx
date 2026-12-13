@@ -321,7 +321,7 @@ describe('Hindi (P3.1, screen 115): Project Brain', () => {
     expect(screen.getByText('टकराव')).toBeTruthy();
     expect(screen.getByText('Parking for 2 cars')).toBeTruthy();
     await press(screen.getByTestId('brain-toggle-rooms'));
-    expect(screen.getByText('गणना से. अनुमानित नाप')).toBeTruthy();
+    expect(screen.getByText('गणना से। अनुमानित नाप')).toBeTruthy();
     await press(screen.getByTestId('brain-toggle-decisions'));
     expect(screen.getByText(/Priya ने नक्शे के संस्करण 6 पर पुष्टि की/)).toBeTruthy();
     expect(screen.getByTestId('brain-read-from').props.children).toBe(

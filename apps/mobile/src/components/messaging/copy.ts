@@ -4,7 +4,7 @@
  * `phases/.p9-design-frames.txt`. Lines the sheets mark PROPOSED, and lines no frame draws, are
  * marked PROPOSED here.
  *
- * P3.1 (design parity 114, 117): ROW, PILL, INBOX and H11 carry Hindi (P0.1 convention). Every
+ * P3.1 (design parity 114, 117): ROW, INBOX and H11 carry Hindi (P0.1 convention). Every
  * Hindi word needs a native speaker's review before Hindi is switched on (TODO(P3.1-hi-review)).
  */
 import { DECLINE_REASON_CHOICE, DECLINE_REASON_LABEL, type DeclineReasonCode } from '@tatva/core';
@@ -242,14 +242,9 @@ export const JOIN = {
   copy: 'Copy link',
 } as const;
 
-const PILL_EN = {
+export const PILL = {
   newMessages: (n: number) => (n === 1 ? '1 new message' : `${n} new messages`),
 } as const;
-
-export const PILL = localised({
-  en: PILL_EN,
-  hi: { newMessages: (n: number) => (n === 1 ? '1 नया संदेश' : `${n} नए संदेश`) },
-});
 
 /** M-03 Start an enquiry (tatva-messaging-homeowner section m-03, prompt 14.1). */
 export const ENQUIRY = {
@@ -372,7 +367,6 @@ export const INBOX = localised({
     onHoldTitle: 'आपके खाते पर रोक लगी है',
     onHoldBody: 'आप संदेश पढ़ सकते हैं, पर जवाब नहीं दे सकते।',
     loadMore: 'और देखें',
-    readMessages: 'अपने संदेश पढ़ें',
   },
 });
 

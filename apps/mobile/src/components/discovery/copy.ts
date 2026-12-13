@@ -74,9 +74,9 @@ export const CONTACT = localised({
   en: CONTACT_EN,
   hi: {
     // TODO(P3.1-hi-legal): `never` is a privacy promise; it stays English until counsel signs off.
+    // `restricted` stays English too: the Idea screen shares it, and only the six screens change.
     message: (first: string) => `${first} को संदेश भेजें`,
     offline: (first: string) => `${first} से संपर्क करने के लिए इंटरनेट से जुड़ें।`,
-    restricted: 'आपके खाते पर रोक है, इसलिए आप अभी संदेश नहीं भेज सकते।',
   },
 });
 
@@ -247,7 +247,8 @@ export const PROFILE = localised({
     share: 'प्रोफ़ाइल शेयर करें',
     back: 'वापस',
     worksIn: (names: string) => `${names} में काम करते हैं`,
-    andMore: (n: number) => `और ${n}`,
+    // Follows the whole "... में काम करते हैं" line, so it is a clause of its own.
+    andMore: (n: number) => `और ${n} इलाकों में भी`,
     areasTitle: 'कहाँ काम करते हैं',
     years: (n: number) => `${n} साल का अनुभव`,
     team: (n: number) => `${n} लोगों की टीम`,

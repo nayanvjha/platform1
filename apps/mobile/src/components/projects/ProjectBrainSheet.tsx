@@ -79,6 +79,8 @@ export const BRAIN_COPY = localised({
     loadFailed: 'The Project Brain could not load. Try again.',
     offline: 'You are offline. Connect to read the Project Brain.',
     tryAgain: 'Try again',
+    /** Between two short facts on one line (P3.1: Hindi uses its own full stop). */
+    sep: '. ',
   },
   // P3.1 (115): "Project Brain" stays the product's name, as reference 115 draws it. Hindi needs a
   // native speaker's review before it is switched on (TODO(P3.1-hi-review)).
@@ -129,6 +131,7 @@ export const BRAIN_COPY = localised({
     loadFailed: 'Project Brain नहीं खुल सका। फिर कोशिश करें।',
     offline: 'आप ऑफ़लाइन हैं। Project Brain पढ़ने के लिए इंटरनेट से जुड़ें।',
     tryAgain: 'फिर कोशिश करें',
+    sep: '। ',
   },
 });
 
@@ -162,7 +165,7 @@ function Fact({
     <View
       style={styles.fact}
       accessible
-      accessibilityLabel={[text, ...shown].join('. ')}
+      accessibilityLabel={[text, ...shown].join(BRAIN_COPY.sep)}
       testID={testID}
     >
       <Text variant="body">{text}</Text>
@@ -415,7 +418,7 @@ export function ProjectBrainSheet({
                     r.detail,
                     [C.evidence[r.evidence], r.size ? C.size[r.size] : null]
                       .filter(Boolean)
-                      .join('. '),
+                      .join(C.sep),
                   ]}
                   testID={`brain-room-${r.key}`}
                 />
