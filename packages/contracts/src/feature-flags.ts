@@ -168,6 +168,8 @@ export const FeatureFlagId = z.enum([
   'plan_app_furniture',
   // AHS-P07.1: a Tatva AI visual idea made from a view of a saved plan version.
   'plan_picture_from_view',
+  // AHS-P08.2 (D-AHS-17): plan editing on the phone, its own switch; off everywhere (seed 165).
+  'phone_plan_edit',
   // BF-141 / DS-055 site visits and P2.10 design parity site capture (106 to 111): one legal gate.
   'plan_site_visit',
 ]);
@@ -1290,6 +1292,21 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     needs: ['ai_key'],
     testingDefault: false,
     note: "AHS-P07.1: in the web 3D view of a plan saved to the account, 'Picture from this view' captures the view at a saved camera and asks Tatva AI for a visual idea made from it (one plan_render run through J-30, the render as the base image of an edit, fixed keep-the-geometry words, no member text). POST /plans/{id}/pictures answers 404 while off. Every output carries checks.source (plan version, spec hashes, camera hash, render sha256, line reference sha256). A gate: D-AHS-06 (counsel on images leaving India) is not recorded, so local and staging keep the stored switch too. Off everywhere (seed 155).",
+  },
+  // AHS-P08.2 (D-AHS-17): phone plan editing gets its own switch, so staff can turn it off with no
+  // store release or app update. A scope gate the founder opens after the phone walk, so the stored
+  // switch decides in local and staging too (seed 165, off everywhere). Client-side only: the save
+  // route PUT /plans/{id} is shared with the web and keeps its own write-access check.
+  {
+    id: 'phone_plan_edit',
+    title: 'Plan editing on the phone',
+    area: 'House plans',
+    brief: false,
+    built: true,
+    backing: [feature('phone_plan_edit')],
+    requires: ['plan_app_viewer'],
+    testingDefault: false,
+    note: "AHS-P08.2 (D-AHS-17): plan editing in the phone app. It covers the plan editor's entry on the project rooms screen and the drawing-issues entry, the /plans/edit/[id] and /plans/drawings/[id] routes (an old deep link goes back to the viewer), and the editor's 3D tab. The phone reads it from GET /app/features at launch and on every return to the foreground; before the first answer, and when the first answer cannot be read, it is off (usePhonePlanEdit). No server gate: PUT /plans/{id} is shared with the web and is a write-access check, not a product switch. Requires the phone plan viewer. Off everywhere (seed 165) until the founder's phone walk; open item O-1 (whether it also gates Add a room) waits for the founder.",
   },
   // BF-141 / DS-055 (seed 050): `features.plan_site_visit` already gated the professional's site
   // visit on the API; P2.10 design parity puts it in the registry so the phone can hide site

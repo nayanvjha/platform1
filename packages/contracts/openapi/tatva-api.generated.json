@@ -3223,6 +3223,34 @@
                   "missing"
                 ]
               },
+              "phone_plan_edit": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "on",
+                      "off",
+                      "not_set_up"
+                    ]
+                  },
+                  "missing": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "ai_key",
+                        "rate_source",
+                        "vastu_source"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "state",
+                  "missing"
+                ]
+              },
               "plan_site_visit": {
                 "type": "object",
                 "properties": {
@@ -3376,6 +3404,7 @@
                     "ahs_photo_tools",
                     "plan_app_furniture",
                     "plan_picture_from_view",
+                    "phone_plan_edit",
                     "plan_site_visit"
                   ]
                 },
@@ -3504,6 +3533,7 @@
                     "ahs_photo_tools",
                     "plan_app_furniture",
                     "plan_picture_from_view",
+                    "phone_plan_edit",
                     "plan_site_visit",
                     null
                   ]
@@ -3611,6 +3641,7 @@
                       "ahs_photo_tools",
                       "plan_app_furniture",
                       "plan_picture_from_view",
+                      "phone_plan_edit",
                       "plan_site_visit"
                     ]
                   }

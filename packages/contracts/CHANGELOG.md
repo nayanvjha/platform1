@@ -2,6 +2,10 @@
 
 Records every contract change with date and reason (08 §1.18).
 
+## Unreleased (13 December 2026, AHS-P08.2 step 1, the phone plan editing switch; version bump at merge)
+
+- Additive. `FeatureFlagId` gains `phone_plan_edit` and `FEATURE_FLAGS` its entry: "Plan editing on the phone", House plans, built, backing `features.phone_plan_edit#enabled`, `requires: ['plan_app_viewer']`, `testingDefault: false` (D-AHS-17: phone plan editing has its own switch that staff can turn off with no store release). Off everywhere (seed 165). No server gate: `PUT /plans/{id}` is shared with the web and keeps its write-access check. `GET /app/features` answers one more flag; installed apps ignore a flag they do not know. OpenAPI regenerated (one enum value, one property). No migration, no route.
+
 ## Unreleased (13 December 2026, AHS-P07.3, render drift and picture staleness; version bump at merge)
 
 - Additive, behind `plan_picture_from_view` (off everywhere). In `plan-pictures.ts`: `PICTURE_DRIFT_METHODS` (`line_align_v1`, `line_align_v2`), `PictureDriftVerdict` (`close`, `loose`, `not_scored`), `PictureDrift` (the `ai_run_outputs.checks.drift` block: method, `threshold_version`, tolerance, angle, `per_kind` wall, opening and optional furniture with samples, recall, shifted recall and gap, the wall `gap`, the verdict, an optional not-scored `reason` and `elapsed_ms`), `PictureStaleness` (`current`, `stale_version`, `stale_piece`), `PlanPictureItem` and `PlanPictureList`. `PlanPictureChecks` gains optional `drift`, so older outputs still parse.

@@ -800,6 +800,14 @@
       "production": "off"
     },
     {
+      "id": "phone_plan_edit",
+      "title": "Plan editing on the phone",
+      "area": "House plans",
+      "own_switch": true,
+      "staging": "off",
+      "production": "off"
+    },
+    {
       "id": "plan_site_visit",
       "title": "Site visits and site capture",
       "area": "House plans",
