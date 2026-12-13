@@ -28,6 +28,7 @@ import type { WorkspaceProjectHook } from '@/lib/workspace';
 import { radius, size, space } from '@/theme';
 import { workspaceColor as c } from '@/theme/workspace';
 import { EditApplyBar, EditBar } from './EditBar';
+import { OutsideMarkLine } from './OutsideMarkLine';
 import {
   activeEditOf,
   editBarState,
@@ -77,7 +78,10 @@ export function useRegionEdit({
   askConsent,
   reloadAi,
   onCompare,
+  photoTools = false,
 }: {
+  /** AHS-P08.5: the outside-the-mark line on a finished edit (only while `ahs_photo_tools` is on). */
+  photoTools?: boolean;
   ws: Pick<WorkspaceProjectHook, 'startEdit' | 'startSegments' | 'select'>;
   online: boolean;
   withConsent: (run: () => void) => void;
@@ -292,6 +296,7 @@ export function useRegionEdit({
         overlay = watchedEdit.current_moved ? (
           <View style={s.panel} testID="ws-edit-ready">
             <WsText variant="body">{t('ws.edit.ready_not_current')}</WsText>
+            {photoTools ? <OutsideMarkLine mark={watchedEdit.outside_mark} /> : null}
             <WsButton
               testID="ws-edit-show"
               label={t('ws.edit.show_it')}
@@ -306,6 +311,7 @@ export function useRegionEdit({
         ) : (
           <View style={s.panel} testID="ws-edit-done">
             <WsText variant="body">{t('ws.edit.done')}</WsText>
+            {photoTools ? <OutsideMarkLine mark={watchedEdit.outside_mark} /> : null}
             <WsButton
               testID="ws-edit-compare"
               label={t('ws.edit.compare_previous')}

@@ -44,4 +44,5 @@ export {
   type SectionIdV14,
   type V14Options,
 } from './versions/v14';
+export { compileV15, type SectionIdV15, type V15Options } from './versions/v15';
 export * from './edit';

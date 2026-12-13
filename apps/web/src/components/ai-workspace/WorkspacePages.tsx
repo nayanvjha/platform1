@@ -18,6 +18,7 @@ import {
   type RedesignVersion,
   type ReferencePlacement,
   type SpineProject,
+  type WorkspacePhotoFlow,
   type WorkspaceProject,
   type WorkspaceSettings,
   type WorkspaceUses,
@@ -90,6 +91,14 @@ import { GenerateBar } from './GenerateBar';
 import { IntakeStatus, PhotoInput, PhotoIntake, SampleRooms, useIntake } from './PhotoIntake';
 import { ReadingPanel } from './ReadingPanel';
 import { ResultActions } from './ResultActions';
+import {
+  PassBar,
+  flowFromParam,
+  flowRequest,
+  generateStep,
+  isTwoPass,
+  type FlowStep,
+} from './PhotoFlows';
 import { SettingsPanel, type ImproveControl } from './SettingsPanel';
 import { ShareDialog } from './ShareDialog';
 import { StageIndicator } from './StageIndicator';
@@ -186,9 +195,12 @@ export function WorkspaceHomePage({
   fresh,
   plan = false,
   editor3d = false,
+  flow = null,
 }: {
   sample: string | null;
   fresh: boolean;
+  /** AHS-P06.6: the guided photo flow a Start link named (`?flow=`), used only with the switch on. */
+  flow?: string | null;
   /** AI3-14: Plan Studio's server switch, for the "From a floor plan" start. */
   plan?: boolean;
   /** AHS-P05.10: `editor_3d` as the page resolved it on the server (the dashboard rows). */
@@ -200,6 +212,7 @@ export function WorkspaceHomePage({
     : fresh
       ? `${WORKSPACE_PATH}?new=1`
       : WORKSPACE_PATH;
+  const photoFlow = flowFromParam(flow);
   return (
     <WorkspaceFrame title={t('ws.home.title')} here={here} allowGuest>
       {(ctx) => {
@@ -209,13 +222,27 @@ export function WorkspaceHomePage({
           ) : (
             <GuestHome />
           );
-        if (valid || fresh) return <StartWorkspace ctx={ctx} sample={valid} />;
+        if (valid || fresh)
+          return (
+            <StartWorkspace
+              ctx={ctx}
+              sample={valid}
+              flow={featureState(ctx.features, 'ahs_photo_tools') === 'on' ? photoFlow : null}
+            />
+          );
         // AI3-07: "Start from an idea" sits above the member's designs while its flag is not off.
         // AI3-14: with the Studio layout, "Start a design" lists the starts that exist.
         return (
           <WorkspaceHome
             idea={<IdeaEntry features={ctx.features} />}
-            start={studioUxOn(ctx.features) ? <StudioStart plan={plan} /> : null}
+            start={
+              studioUxOn(ctx.features) ? (
+                <StudioStart
+                  plan={plan}
+                  photoFlows={featureState(ctx.features, 'ahs_photo_tools') === 'on'}
+                />
+              ) : null
+            }
             dashboard={editor3d}
           />
         );
@@ -328,16 +355,23 @@ export function GuestWorkspace({
 export function StartWorkspace({
   ctx,
   sample,
+  flow = null,
 }: {
   ctx: Extract<WorkspaceCtx, { guest: false }>;
   sample: string | null;
+  /** AHS-P06.6: a guided photo flow chosen on Start (only passed while the switch is on). */
+  flow?: WorkspacePhotoFlow | null;
 }) {
   const { ai, features } = ctx;
   const router = useRouter();
   const online = useOnline();
   const { roomTypes, styleLoad, retryStyles } = useWorkspaceData();
   const stored = useMemo(() => readStoredDraft(), []);
-  const [draft, setDraft] = useState<WorkspaceSettings>(stored?.settings ?? {});
+  const [draft, setDraft] = useState<WorkspaceSettings>(() => ({
+    ...(stored?.settings ?? {}),
+    // AHS-P06.6: the flow the Start link named; saved with the first settings of the new design.
+    ...(flow ? { photo_flow: flow } : {}),
+  }));
   const [chosen, setChosen] = useState<string | null>(sample ?? stored?.sample ?? null);
   const [error, setError] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -427,6 +461,19 @@ export function StartWorkspace({
         <SettingsPanel
           draft={draft}
           onChange={setDraft}
+          // AHS-P06.6: the flow a Start link chose (only passed while the switch is on).
+          roomState={flow !== null}
+          photoFlow={
+            flow
+              ? {
+                  flow,
+                  concepts: generateRequest(draft, { cap, seedSupported: false, regenerate: false })
+                    .concepts,
+                  firstPass: true,
+                  onFirstPass: null,
+                }
+              : null
+          }
           roomTypes={roomTypes}
           styleLoad={styleLoad}
           onRetryStyles={retryStyles}
@@ -558,6 +605,10 @@ export function ProjectWorkspace({
   const [refusal, setRefusal] = useState<Refusal | null>(null);
   const [sending, setSending] = useState(false);
   const [compare, setCompare] = useState(false);
+  // AHS-P06.6: an old home's clean-up pass (on unless turned off), and whether the last press was a
+  // first pass (its pictures then offer "Continue from this" or "Skip"; nothing starts by itself).
+  const [firstPass, setFirstPass] = useState(true);
+  const [passStage, setPassStage] = useState<'none' | 'first'>('none');
   const [picked, setPicked] = useState<string[]>([]);
   const [compareTwo, setCompareTwo] = useState(false);
   const [versionBusy, setVersionBusy] = useState(false);
@@ -666,18 +717,33 @@ export function ProjectWorkspace({
     uses: p.uses,
   });
 
-  async function doGenerate(regenerate: boolean) {
+  // AHS-P06.6: the guided flow of this design, only while the photo tools switch is on.
+  const photoFlow: WorkspacePhotoFlow | null =
+    featureState(features, 'ahs_photo_tools') === 'on' ? (ws.draft.photo_flow ?? null) : null;
+
+  async function doGenerate(regenerate: boolean, step?: FlowStep) {
     if (!p || sending) return;
     setSending(true);
     setRefusal(null);
     // One key per press, held until the answer; the button stays busy until then.
     const key = newKey();
-    const body = generateRequest(ws.draft, { cap, seedSupported: p.seed_supported, regenerate });
+    // AHS-P06.6: Generate in a two-pass flow is the first pass; Continue and Skip are the design pass.
+    const flowStep =
+      step ??
+      (passStage === 'first' && regenerate
+        ? { kind: 'first' as const }
+        : generateStep(photoFlow, firstPass));
+    const body = flowRequest(
+      generateRequest(ws.draft, { cap, seedSupported: p.seed_supported, regenerate }),
+      photoFlow,
+      flowStep,
+    );
     const r = await ws.generate(body, key);
     setSending(false);
     if (r.ok) {
       setCompare(false);
       setCompareTwo(false);
+      if (isTwoPass(photoFlow)) setPassStage(flowStep.kind === 'first' ? 'first' : 'none');
       return;
     }
     const why = refusalOf(r);
@@ -1073,6 +1139,22 @@ export function ProjectWorkspace({
       />
     ) : null;
 
+  // AHS-P06.6: under the first pass's pictures, "Continue from this" (the picked picture's version)
+  // or "Skip" (the room photo). Shown only after a first-pass press in this two-pass flow.
+  const passBar =
+    photoFlow && isTwoPass(photoFlow) && passStage === 'first' ? (
+      <PassBar
+        flow={photoFlow}
+        running={active !== null || sending}
+        versionId={conceptSelected?.versionId ?? null}
+        disabled={!online || sending}
+        onContinue={(versionId) =>
+          ai.withConsent(() => void doGenerate(false, { kind: 'continue', versionId }))
+        }
+        onSkip={() => ai.withConsent(() => void doGenerate(false, { kind: 'skip' }))}
+      />
+    ) : null;
+
   // ARD 13 (D-ARD-20): an image still being checked can be seen but not shared or downloaded.
   const review = reviewOf(p, {
     outputId: conceptSelected?.outputId ?? null,
@@ -1085,6 +1167,7 @@ export function ProjectWorkspace({
           {t('ws.review.checking')}
         </p>
       ) : null}
+      {passBar}
       {resultActions}
       {conceptSelected && !resultActions ? (
         conceptSelected.kept ? (
@@ -1191,6 +1274,21 @@ export function ProjectWorkspace({
 
   const settingsPanel = (
     <SettingsPanel
+      // AHS-P06.6: the guided photo flow, same switch.
+      photoFlow={
+        photoFlow
+          ? {
+              flow: photoFlow,
+              concepts: generateRequest(ws.draft, {
+                cap,
+                seedSupported: p.seed_supported,
+                regenerate: false,
+              }).concepts,
+              firstPass,
+              onFirstPass: setFirstPass,
+            }
+          : null
+      }
       // AHS-P06.1: the room state step, only while the photo tools switch is on.
       roomState={featureState(features, 'ahs_photo_tools') === 'on'}
       // AHS-P06.5: role chips on each reference picture, same switch.

@@ -99,6 +99,35 @@ export type WorkspaceRedesignTool = z.infer<typeof WorkspaceRedesignTool>;
 export const WorkspaceBaseKind = z.enum(['sketch', 'white_model']);
 export type WorkspaceBaseKind = z.infer<typeof WorkspaceBaseKind>;
 
+/**
+ * AHS-P06.6: the guided photo flow the member started from "Start a design". `room_renovation`:
+ * renovate a bare-shell or finished-empty room, in two passes (empty the room first, then the
+ * design). `old_home_renewal`: renew an old room, with an optional clean-up pass first.
+ * `exterior_redesign`: redesign the front of a house from a photo, in one pass. Optional; absent is
+ * the plain redesign as before. Behind `features.ahs_photo_tools` and compiler c15; the API neither
+ * stores nor forwards it while the switch is off.
+ */
+export const WorkspacePhotoFlow = z.enum([
+  'room_renovation',
+  'old_home_renewal',
+  'exterior_redesign',
+]);
+export type WorkspacePhotoFlow = z.infer<typeof WorkspacePhotoFlow>;
+
+/** AHS-P06.6: the flows that run as two passes (a first pass, the person's choice, the design). */
+export const TWO_PASS_PHOTO_FLOWS: readonly WorkspacePhotoFlow[] = [
+  'room_renovation',
+  'old_home_renewal',
+];
+
+/**
+ * AHS-P06.6: the first pass of a two-pass flow (`clear`: empty the room, or clean up an old one).
+ * Request only (never a saved setting); absent is the design pass. The second pass starts only from
+ * a request a person makes after seeing the first pass's pictures ("Continue from this" or "Skip").
+ */
+export const WorkspacePhotoPass = z.enum(['clear']);
+export type WorkspacePhotoPass = z.infer<typeof WorkspacePhotoPass>;
+
 export const FurnishingLevel = z.enum(['auto', 'empty', 'minimal', 'moderate', 'full']);
 export type FurnishingLevel = z.infer<typeof FurnishingLevel>;
 export const PlantsLevel = z.enum(['auto', 'none', 'some', 'lush']);
@@ -602,6 +631,10 @@ export const GenerationSpec = z
     photo_tool: WorkspaceRedesignTool.optional(),
     /** AHS-P06.5 part 2: a sketch or white model base (compiler v14 says so); absent: a photo. */
     base_kind: WorkspaceBaseKind.optional(),
+    /** AHS-P06.6: the guided photo flow (compiler v15 states it); absent when none or off. */
+    photo_flow: WorkspacePhotoFlow.optional(),
+    /** AHS-P06.6: the first pass of a two-pass flow (compiler v15); absent: the design pass. */
+    photo_pass: WorkspacePhotoPass.optional(),
   })
   .strict();
 export type GenerationSpec = z.infer<typeof GenerationSpec>;
@@ -620,6 +653,8 @@ export const WorkspaceSettings = z
     photo_tool: WorkspaceRedesignTool.optional(),
     /** AHS-P06.5 part 2: what the base picture is when not a photo (behind the same switch). */
     base_kind: WorkspaceBaseKind.optional(),
+    /** AHS-P06.6: the guided photo flow (behind the same switch). */
+    photo_flow: WorkspacePhotoFlow.optional(),
     style_id: id.nullable().optional(),
     prompt: PromptText.optional(),
     preservation: PreservationMode.optional(),
@@ -665,6 +700,8 @@ export type ResolvedWorkspaceSettings = Omit<
   | 'room_state'
   | 'photo_tool'
   | 'base_kind'
+  | 'photo_flow'
+  | 'photo_pass'
 >;
 
 export const WORKSPACE_DEFAULT_CONCEPTS = 3;
@@ -1180,6 +1217,8 @@ export const TurnControlsPatch = WorkspaceSettings.omit({
   // (a model must never turn on "use the pictured items as given").
   photo_tool: true,
   base_kind: true,
+  // AHS-P06.6: the guided flow is the member's own start, never a chat turn's.
+  photo_flow: true,
   preferences: true,
   references: true,
   seed: true,
@@ -1804,6 +1843,17 @@ export const GenerateConceptsRequest = z
      * in the room options (none for a request from an older app); null asks for no band.
      */
     budget_band: WorkspaceBudgetBand.nullable().optional(),
+    /**
+     * AHS-P06.6 (optional, request only, behind `features.ahs_photo_tools`): the first pass of a
+     * two-pass flow. Absent is the design pass.
+     */
+    photo_pass: WorkspacePhotoPass.optional(),
+    /**
+     * AHS-P06.6 (optional, request only, behind the same switch): "Continue from this". The design
+     * pass starts from this version's picture, which must be a first-pass picture of the same
+     * flow in this project. Absent ("Skip", or a one-pass flow) starts from the room photo.
+     */
+    base_version_id: id.optional(),
   })
   .strict();
 export type GenerateConceptsRequest = z.infer<typeof GenerateConceptsRequest>;

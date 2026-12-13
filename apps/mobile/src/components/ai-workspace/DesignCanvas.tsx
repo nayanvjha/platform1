@@ -10,7 +10,7 @@
 import { AI_PICTURE_LEVEL } from '@tatva/contracts';
 import { useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { Gesture, GestureDetector } from 'react-native-gesture-handler';
+import { Directions, Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { BeforeAfter } from '@/components/ai/BeforeAfter';
 import { OutputLevelBadge } from '@/components/ai/OutputLevelBadge';
 import { PrivateImage } from '@/components/ai/PrivateImage';
@@ -40,7 +40,15 @@ export function DesignCanvas({
   empty,
   below,
   corner,
+  photo,
 }: {
+  /**
+   * AHS-P08.5 (only while `ahs_photo_tools` is on): the "Tatva AI visual idea" line under a Tatva
+   * AI picture, compare drawn once per frame with "Show original" (or "Show previous" when the
+   * picture is compared with the version it was edited from) and "Show idea", and a swipe left or
+   * right at fit size moving to the next or previous idea (`onSwipe`, absent when there is none).
+   */
+  photo?: { beforeIsOriginal: boolean; onSwipe?: (dir: 1 | -1) => void };
   image: CanvasImage | null;
   /** The member's photo, for compare. */
   beforeFileId: string | null;
@@ -89,7 +97,24 @@ export function DesignCanvas({
     .runOnJS(true)
     .numberOfTaps(2)
     .onEnd(() => setZoom(zoom.scale > 1 ? { scale: 1, x: 0, y: 0 } : bound(2, 0, 0)));
-  const gesture = Gesture.Simultaneous(pinch, pan, doubleTap);
+  // AHS-P08.5: a swipe at fit size moves between ideas (zoomed in, one finger pans as before).
+  const swipe = (direction: number, dir: 1 | -1) =>
+    Gesture.Fling()
+      .withTestId(dir === 1 ? 'ws-canvas-swipe-next' : 'ws-canvas-swipe-previous')
+      .runOnJS(true)
+      .direction(direction)
+      .onEnd(() => {
+        if (zoom.scale <= 1) photo?.onSwipe?.(dir);
+      });
+  const gesture = photo?.onSwipe
+    ? Gesture.Simultaneous(
+        pinch,
+        pan,
+        doubleTap,
+        swipe(Directions.LEFT, 1),
+        swipe(Directions.RIGHT, -1),
+      )
+    : Gesture.Simultaneous(pinch, pan, doubleTap);
 
   const zoomBy = (step: number) =>
     setZoom((z) => bound(clampZoom(Math.round((z.scale + step) * 2) / 2), z.x, z.y));
@@ -109,9 +134,17 @@ export function DesignCanvas({
               before: t('ws.compare.before'),
               after: t('ws.compare.after'),
               divider: t('ws.compare.slider'),
-              showBefore: t('ws.compare.before'),
-              showAfter: t('ws.compare.after'),
+              showBefore: photo
+                ? t(
+                    photo.beforeIsOriginal
+                      ? 'ws.compare.show_original'
+                      : 'ws.compare.show_previous',
+                  )
+                : t('ws.compare.before'),
+              showAfter: photo ? t('ws.compare.show_idea') : t('ws.compare.after'),
             }}
+            perFrame={!!photo}
+            ideaLabel={photo && image.ai ? t('ws.compare.idea_label') : undefined}
           />
         </View>
       ) : (
@@ -174,6 +207,16 @@ export function DesignCanvas({
           </View>
         </GestureDetector>
       )}
+      {photo && image?.ai && !compare ? (
+        <View style={s.idea} testID="ws-idea-label">
+          <WsText variant="caption">{t('ws.compare.idea_label')}</WsText>
+          {photo.onSwipe ? (
+            <WsText variant="caption" tone="secondary">
+              {t('ws.compare.swipe_hint')}
+            </WsText>
+          ) : null}
+        </View>
+      ) : null}
       {image?.ai ? (
         // W1.01: under the picture, never over the burned-in tag.
         <OutputLevelBadge level={1} reason={AI_PICTURE_LEVEL.output_level_reason} />
@@ -191,6 +234,7 @@ const s = StyleSheet.create({
   image: { width: '100%', height: '100%', backgroundColor: c.bgSunken },
   empty: { flex: 1, justifyContent: 'center', padding: space[16], gap: space[12] },
   compare: { flex: 1, justifyContent: 'center', padding: space[8] },
+  idea: { paddingHorizontal: space[8], paddingTop: space[4], gap: space[2] },
   chip: {
     position: 'absolute',
     top: space[8],
