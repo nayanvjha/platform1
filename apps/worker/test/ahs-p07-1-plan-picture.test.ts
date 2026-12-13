@@ -43,12 +43,13 @@ async function newRun(
   capability: string,
   params: Record<string, unknown>,
   inputs: string[],
+  promptVersion = 'picture.p1',
 ) {
   const hash = createHash('sha256').update(randomUUID()).digest('hex');
   const [r] = await temp.sql<{ id: string }[]>`
     INSERT INTO ai_runs (user_id, capability, provider, model_id, region, prompt_version, input_hash,
                          input_file_ids, params, consent_version, data_left_india)
-    VALUES (${userId}, ${capability}::ai_capability, 'fake', 'fake-image-1', 'local', 'picture.p1', ${hash},
+    VALUES (${userId}, ${capability}::ai_capability, 'fake', 'fake-image-1', 'local', ${promptVersion}, ${hash},
             ${`{${inputs.join(',')}}`}::uuid[], ${JSON.stringify(params)}::jsonb, 'ai-processing-0', false)
     RETURNING id`;
   return r!.id;
@@ -150,5 +151,61 @@ describe('AHS-P07.1: a picture from a 3D view on J-30', () => {
     ]);
     expect(await runAiJob(deps(), runId)).toMatchObject({ status: 'failed' });
     expect(edit).not.toHaveBeenCalled();
+  });
+});
+
+describe('AHS-P07.2: the compiled words of a picture run (picture.p2)', () => {
+  const words =
+    'This is a kitchen in an Indian home. In the middle, a kitchen run of three base cabinets, ' +
+    'about one point eight metres long.';
+  const params = (over: Record<string, unknown> = {}) => ({
+    kind: 'plan_picture',
+    source: source(),
+    prompt_compiler_version: 'pic-prompt@1',
+    picture_prompt: words,
+    facts: ['room:room1', 'run:k_base', 'size:k_base:length'],
+    ...over,
+  });
+
+  it("sends picture.p2's fixed words first, then the compiled words", async () => {
+    const edit = vi.spyOn(FakeAdapter.prototype, 'editImage');
+    const runId = await newRun(owner, 'plan_render', params(), [inputFile], 'picture.p2');
+    expect(await runAiJob(deps(), runId)).toMatchObject({ status: 'done' });
+    const [row] = await temp.sql<{ template: string }[]>`
+      SELECT template FROM ai_prompts WHERE capability = 'plan_render' AND version = 'picture.p2'`;
+    expect(edit.mock.calls[0]![0].instruction).toBe(`${row!.template.trim()} ${words}`);
+  });
+
+  it('a run naming another compiler fails before any call', async () => {
+    const edit = vi.spyOn(FakeAdapter.prototype, 'editImage');
+    const runId = await newRun(
+      owner,
+      'plan_render',
+      params({ prompt_compiler_version: 'pic-prompt@0' }),
+      [inputFile],
+      'picture.p2',
+    );
+    expect(await runAiJob(deps(), runId)).toMatchObject({ status: 'failed' });
+    expect(edit).not.toHaveBeenCalled();
+  });
+
+  it('compiled words with a measurement are blocked before any call', async () => {
+    const edit = vi.spyOn(FakeAdapter.prototype, 'editImage');
+    const runId = await newRun(
+      owner,
+      'plan_render',
+      params({ picture_prompt: 'A table 2 m long.' }),
+      [inputFile],
+      'picture.p2',
+    );
+    expect(await runAiJob(deps(), runId)).toMatchObject({ status: 'blocked_policy' });
+    expect(edit).not.toHaveBeenCalled();
+  });
+
+  it('a picture.p1 run ignores any compiled words', async () => {
+    const edit = vi.spyOn(FakeAdapter.prototype, 'editImage');
+    const runId = await newRun(owner, 'plan_render', params(), [inputFile]);
+    expect(await runAiJob(deps(), runId)).toMatchObject({ status: 'done' });
+    expect(edit.mock.calls[0]![0].instruction).not.toContain('kitchen run');
   });
 });
