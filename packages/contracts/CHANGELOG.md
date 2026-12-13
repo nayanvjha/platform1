@@ -2,6 +2,10 @@
 
 Records every contract change with date and reason (08 §1.18).
 
+## Unreleased (13 December 2026, AHS-P06.5, references in the photo tools; version bump at merge)
+
+- Additive. New `ReferencePlacement` (`x`, `y`, `w`, `h` in 0 to 1, `.strict()`, `w` and `h` at least `REFERENCE_PLACEMENT_MIN` 0.02, the box inside the picture) and `EditRegionRequest` gains optional `placement` (request only): the collage box for its one reference. It needs exactly one `reference_ids` entry, no `selection` and no `mask_file_id`, and `kind` `add` or `replace` (`placement_needs_one_reference`, `placement_kind`). The API ignores it while `features.ahs_photo_tools` is off and derives the box mask from it while on. `SpecReference` and `ReferenceRole` are unchanged: the server fills a spec's references from stored rows, so a placement there would be discarded, and a `product` role would need a migration and break installed phone apps. No response field, no OpenAPI change (the edits route is not in the document).
+
 ## Unreleased (13 December 2026, AHS-P06.7, structure preservation checks I-01 to I-03; version bump at merge)
 
 - Additive. New `preservation-checks.ts`: `PRESERVATION_METHODS` (`edge_f1_v1`, `ssim_v1`, `mad_v1`), `PRESERVATION_WORK_WIDTH` (512), `PRESERVATION_BAND_PX` (3), `PreservationSetting` (`mode` `off` or `report`, `thresholds_version`, `i01_f1_min`, `i02_ssim_min`, `i03_mad_min`), `PRESERVATION_PLACEHOLDER` (off; 0.6, 0.85 and 2, placeholders until AHS-P10.2), `PreservationVerdict` and `PreservationChecks` (the staff-only `ai_run_outputs.checks.preservation` block: pre- and post-composite I-01 and I-02, I-03, method ids, verdicts, `outside_mark`, `compared_with`, `elapsed_ms`, `computed_at`).

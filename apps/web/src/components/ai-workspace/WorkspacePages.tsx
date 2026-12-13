@@ -16,6 +16,7 @@ import {
   type EditKeepSurface,
   type EditRegionRequest,
   type RedesignVersion,
+  type ReferencePlacement,
   type SpineProject,
   type WorkspaceProject,
   type WorkspaceSettings,
@@ -113,6 +114,8 @@ import {
   readDesignStatus,
   updateProject,
 } from './workspace-client';
+import { CollagePlacer } from './CollagePlacer';
+import { defaultPlacement } from './collage-model';
 import { t } from './workspace-copy';
 import {
   activeRunOf,
@@ -580,6 +583,8 @@ export function ProjectWorkspace({
   const [editSoftEdge, setEditSoftEdge] = useState(true);
   const [editKeep, setEditKeep] = useState<EditKeepSurface[]>([]);
   const [editRef, setEditRef] = useState<string | null>(null);
+  // AHS-P06.5: the collage box (null: not placing); acts only while the photo tools switch is on.
+  const [collage, setCollage] = useState<ReferencePlacement | null>(null);
   const [editSending, setEditSending] = useState(false);
   const [editRefusal, setEditRefusal] = useState<EditRefusal | null>(null);
   const [segmentsFailed, setSegmentsFailed] = useState(false);
@@ -788,6 +793,11 @@ export function ProjectWorkspace({
       : null;
   const editSelection = opsToSelection(mask.present, segRunId);
   const hasSelection = editSelection !== null && opsPaint(mask.present);
+  const collageRef = photoTools
+    ? (p.references.find((r) => r.id === editRef && r.status === 'ready') ?? null)
+    : null;
+  const canPlace = collageRef !== null && (editKind === 'add' || editKind === 'replace');
+  const collageOn = canPlace && collage !== null;
   const editLimitAt = editRefusal?.kind === 'limit' ? editRefusal.resetAt : undefined;
   const editState = editBarState({
     editsState: p.edits_state === 'not_set_up' ? 'not_set_up' : 'on',
@@ -795,7 +805,7 @@ export function ProjectWorkspace({
     submitting: editSending,
     busy: activeEdit !== null,
     kind: editKind,
-    hasSelection,
+    hasSelection: hasSelection || collageOn,
     instruction: editWords,
     uses: p.edit_uses ?? null,
     ...(editLimitAt !== undefined ? { limitAt: editLimitAt } : {}),
@@ -832,8 +842,9 @@ export function ProjectWorkspace({
       base_version_id: editing.baseId,
       kind: editKind,
       instruction: editWords.trim(),
-      ...(selection && hasSelection ? { selection } : {}),
+      ...(selection && hasSelection && !collageOn ? { selection } : {}),
       ...(editRef && readyRefs.some((r) => r.id === editRef) ? { reference_ids: [editRef] } : {}),
+      ...(collageOn && collage ? { placement: collage } : {}),
       ...(photoTools
         ? { soft_edge: editSoftEdge, ...(editKeep.length ? { keep: editKeep } : {}) }
         : {}),
@@ -888,6 +899,11 @@ export function ProjectWorkspace({
         setEditing(null);
         setEditRefusal(null);
       }}
+      placeItem={
+        canPlace
+          ? { on: collage !== null, onChange: (on) => setCollage(on ? defaultPlacement() : null) }
+          : null
+      }
     />
   ) : null;
 
@@ -1129,6 +1145,8 @@ export function ProjectWorkspace({
     <SettingsPanel
       // AHS-P06.1: the room state step, only while the photo tools switch is on.
       roomState={featureState(features, 'ahs_photo_tools') === 'on'}
+      // AHS-P06.5: role chips on each reference picture, same switch.
+      roleChips={featureState(features, 'ahs_photo_tools') === 'on'}
       draft={ws.draft}
       onChange={(next) => {
         setTitleSaved(false);
@@ -1365,7 +1383,18 @@ export function ProjectWorkspace({
         compare={compare}
         overlay={editStagePanel ?? overlay}
         editor={
-          editing && editBase ? (
+          editing && editBase && collageOn && collage && collageRef ? (
+            <CollagePlacer
+              src={fileSrc(editBase.file_id)}
+              alt={versionName(editBase)}
+              itemSrc={fileSrc(collageRef.file_id)}
+              itemAlt={t('ws.refs.alt', { n: readyRefs.indexOf(collageRef) + 1 })}
+              value={collage}
+              onChange={setCollage}
+              disabled={editSending}
+              note={narrowScreen ? editBar : null}
+            />
+          ) : editing && editBase ? (
             <MaskEditor
               key={editBase.id}
               src={fileSrc(editBase.file_id)}
