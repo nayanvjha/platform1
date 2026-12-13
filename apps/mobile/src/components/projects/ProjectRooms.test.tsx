@@ -383,6 +383,22 @@ describe('Rooms in the project hub (P2.9)', () => {
     expect(mockCalls.some((c) => c.method === 'DELETE')).toBe(true);
     expect(screen.getByText('That link no longer opens the plan.')).toBeTruthy();
   });
+
+  it('P4.1: the owner opens Edit plan and Drawings', async () => {
+    serve();
+    await openRooms();
+    await press(screen.getByTestId('rooms-edit-plan'));
+    expect(mockPush).toHaveBeenCalledWith(`/plans/edit/${PLAN_ID}`);
+    await press(screen.getByTestId('rooms-drawings'));
+    expect(mockPush).toHaveBeenCalledWith(`/plans/drawings/${PLAN_ID}`);
+  });
+
+  it('P4.1: a viewer has no Edit plan', async () => {
+    serve({ role: 'viewer', detail: { ...homeDetail(homePlan('user')), my_role: 'viewer' } });
+    await openRooms();
+    expect(screen.queryByTestId('rooms-edit-plan')).toBeNull();
+    expect(screen.getByTestId('rooms-drawings')).toBeTruthy();
+  });
 });
 
 describe('Hindi (P3.1, screen 115): Rooms in the hub', () => {

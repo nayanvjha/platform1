@@ -16,6 +16,9 @@ import { StyleSheet, View } from 'react-native';
 import { api, ApiError } from '@/lib/api';
 import { useLoad } from '@/lib/design';
 import { space } from '@/theme';
+import { Tabs } from '../Display';
+import { PLAN_EDIT } from '../plan-edit/copy';
+import { MaterialQuantities, RoomQuantities } from '../plan-edit/EstimateViews';
 import { Banner } from '../States';
 import { Text } from '../Text';
 
@@ -135,6 +138,8 @@ export function PlanEstimate({ plan, rates }: { plan: PlanScene; rates?: RatesIn
     };
   }, [rates]);
   const bands = useMemo(() => viewBands(view, read ?? { state: 'off' }), [view, read]);
+  // Design parity P4.1 (068): By room and By material beside the EC-019 trade view (the default).
+  const [group, setGroup] = useState<'trade' | 'room' | 'material'>('trade');
 
   if (view.empty)
     return (
@@ -170,13 +175,40 @@ export function PlanEstimate({ plan, rates }: { plan: PlanScene; rates?: RatesIn
       <Text variant="small" tone="secondary">
         {view.budget.line}
       </Text>
-      <Groups title={ESTIMATE_COPY.building} groups={view.building} bands={bands} />
-      <Groups
-        title={ESTIMATE_COPY.interior}
-        groups={view.interior}
-        bands={bands}
-        empty={ESTIMATE_COPY.interior_empty}
+      <Tabs
+        tabs={[
+          { key: 'trade' as const, label: PLAN_EDIT.byTrade },
+          { key: 'room' as const, label: PLAN_EDIT.byRoom },
+          { key: 'material' as const, label: PLAN_EDIT.byMaterial },
+        ]}
+        value={group}
+        onChange={setGroup}
       />
+      {group === 'trade' ? (
+        <>
+          <Groups title={ESTIMATE_COPY.building} groups={view.building} bands={bands} />
+          <Groups
+            title={ESTIMATE_COPY.interior}
+            groups={view.interior}
+            bands={bands}
+            empty={ESTIMATE_COPY.interior_empty}
+          />
+        </>
+      ) : (
+        <View style={styles.block}>
+          <Text variant="title3" accessibilityRole="header">
+            {PLAN_EDIT.quantities}
+          </Text>
+          <Text variant="small" tone="secondary">
+            {PLAN_EDIT.quantitiesLine}
+          </Text>
+          {group === 'room' ? (
+            <RoomQuantities boq={view.boq} />
+          ) : (
+            <MaterialQuantities plan={plan} />
+          )}
+        </View>
+      )}
       {view.about.length ? (
         <View style={styles.block}>
           <Text variant="title3" accessibilityRole="header">

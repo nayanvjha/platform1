@@ -1,4 +1,5 @@
 import { AiCapability } from './ai';
+import { PreservationChecks } from './preservation-checks';
 import { PreservationMode } from './workspace';
 import { z } from './zod';
 
@@ -120,12 +121,17 @@ export type OutputQualityChecks = z.infer<typeof OutputQualityChecks>;
 
 /**
  * ARD 12: the member payloads parse `ai_run_outputs.checks` with strict schemas; J-43's `quality`
- * block is staff only, so the API drops it before parsing (members see nothing new).
+ * block and AHS-P06.7's `preservation` block are staff only, so the API drops both before parsing
+ * (members and installed phone apps see nothing new; a member reads only the worded result).
  */
 export function withoutQuality(checks: unknown): unknown {
   if (!checks || typeof checks !== 'object' || Array.isArray(checks)) return checks;
-  if (!('quality' in checks)) return checks;
-  const { quality: _quality, ...rest } = checks as Record<string, unknown>;
+  if (!('quality' in checks) && !('preservation' in checks)) return checks;
+  const {
+    quality: _quality,
+    preservation: _preservation,
+    ...rest
+  } = checks as Record<string, unknown>;
   return rest;
 }
 
@@ -257,6 +263,11 @@ export const RoomEvalCaseResult = z
     status: z.enum(['done', 'failed', 'check_failed']),
     error_code: z.string().max(60).nullable(),
     metrics: QualityMetrics.nullable(),
+    /**
+     * AHS-P06.7: I-01 to I-03 (`checks.preservation` shape), measured on the provider's picture
+     * before Tatva's composite; absent on results written before it.
+     */
+    preservation_checks: PreservationChecks.nullable().optional(),
     judge: RoomCheckJudgement.nullable(),
     judge_status: z.enum(['done', 'judge_failed', 'skipped']),
     failures: z.array(z.object({ code: FailureCode, source: FailureSource }).strict()).max(20),

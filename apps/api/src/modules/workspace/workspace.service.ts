@@ -86,7 +86,7 @@ import { RoomRedesignService } from '../ai/redesign.service';
 import { AI_REGISTRY } from '../ai/registry.token';
 import { RoomPhotosService } from '../ai/rooms.service';
 import { projectAccess } from '../projects/project-access';
-import { versionMeta, withMeta } from './version-meta';
+import { versionMeta, versionSources, withMeta, withSource } from './version-meta';
 import { iso, isoOrNull, pgArray } from '../ai/sql-values';
 import { FeatureFlagsService } from '../settings/feature-flags.service';
 import { WorkspaceSceneService } from './workspace-scene.service';
@@ -1208,6 +1208,7 @@ export class WorkspaceService {
     const [
       timeline,
       meta,
+      sources,
       runs,
       references,
       turns,
@@ -1230,6 +1231,11 @@ export class WorkspaceService {
       this.features
         .isOn('studio_workspace_v2')
         .then((on) => (on ? versionMeta(this.db.sql, row.id) : null)),
+      // AHS-P06.4: where each picture came from and whether it is out of date, only with the photo
+      // tools switch (installed phone apps read the project strictly).
+      this.features
+        .isOn('ahs_photo_tools')
+        .then((on) => (on ? versionSources(this.db.sql, row.id, actor.userId) : null)),
       this.runs(row.id),
       this.references.list(row.id),
       this.turns.list(row.id),
@@ -1251,12 +1257,13 @@ export class WorkspaceService {
       this.scenes.state(),
     ]);
     const sceneProjects = sceneState === 'on' ? await this.scenes.list(actor.userId, row.id) : [];
+    const versions = meta ? withMeta(timeline.items, meta) : timeline.items;
     return {
       ...this.summary(row),
       settings: this.draft(row),
       source_photo_set_id: row.source_photo_set_id,
       source_file_id: row.source_file_id,
-      versions: meta ? withMeta(timeline.items, meta) : timeline.items,
+      versions: sources ? withSource(versions, sources) : versions,
       runs,
       references: referencesState === 'off' ? [] : references.map(toWorkspaceReference),
       turns: chatState === 'off' ? [] : turns,

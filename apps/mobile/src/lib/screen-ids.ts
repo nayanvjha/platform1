@@ -141,10 +141,16 @@ export const ROUTE_SCREENS: Readonly<Record<string, string | null>> = {
   'plans/visit/[visitId]': null,
   // Scenario 2 W3.02: the plan's specification lines and their physical samples.
   'plans/samples/[id]': null,
+  // Design parity P4.1 (066, 067): plan editing and drawing issues; no analytics screen id yet
+  // (the ScreenId list is a contract).
+  'plans/edit/[id]': null,
+  'plans/drawings/[id]': null,
   // EC-019: a home project's people and checklist (EC-J-06); products (EC-P-02 to EC-P-06).
   'plans/project/[id]': null,
   'products/browse': null,
   'products/[id]': null,
+  // Design parity P2.14 (070): compare two or three products side by side.
+  'products/compare': null,
   'products/enquiries': null,
   'products/enquiries/[id]': null,
   // PR-1 project record (PR1.3, D-PR1-17, D-PR1-18, D-PR1-43).
