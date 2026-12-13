@@ -18,6 +18,7 @@ import { RoomEstimate } from '../plans/PlanEstimate';
 import { Banner, Skeleton, useOffline } from '../States';
 import { Text } from '../Text';
 import { TextField } from '../TextField';
+import { PLAN_EDIT } from '../plan-edit/copy';
 import { ROOMS } from './rooms-copy';
 
 const enc = encodeURIComponent;
@@ -214,6 +215,27 @@ export function ProjectRooms({
           ))}
         </View>
       )}
+      {/* Design parity P4.1 (066, 067): edit the plan (owner or editor) and its drawing issues. */}
+      <View style={styles.planActions}>
+        {canAdd ? (
+          <Button
+            label={PLAN_EDIT.editPlan}
+            icon="edit"
+            variant="secondary"
+            fullWidth={false}
+            onPress={() => router.push(`/plans/edit/${enc(shown.id)}`)}
+            testID="rooms-edit-plan"
+          />
+        ) : null}
+        <Button
+          label={PLAN_EDIT.drawings}
+          icon="drawing-set"
+          variant="secondary"
+          fullWidth={false}
+          onPress={() => router.push(`/plans/drawings/${enc(shown.id)}`)}
+          testID="rooms-drawings"
+        />
+      </View>
       {canShare ? (
         <Button
           label={ROOMS.share}
@@ -588,6 +610,7 @@ function ShareSheet({ plan, onClose }: { plan: PlanDetail; onClose: () => void }
 
 const styles = StyleSheet.create({
   root: { gap: space[16] },
+  planActions: { flexDirection: 'row', flexWrap: 'wrap', gap: space[8] },
   heading: { flexDirection: 'row', alignItems: 'center', gap: space[8] },
   headingText: { flex: 1, gap: space[2] },
   viewOnly: {
