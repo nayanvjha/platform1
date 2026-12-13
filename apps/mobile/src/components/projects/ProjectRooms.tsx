@@ -8,7 +8,13 @@ import { formatDay } from '@/lib/dates';
 import { useLoad } from '@/lib/design';
 import { addRoomToScene, currentPlanId, planRoomsApi, planShareUrl } from '@/lib/plan-rooms';
 import { planUnits, roomRows, type RoomRow } from '@/lib/plan-view-model';
-import { plansApi, PlanTooNewError, rememberedPlan, rememberPlan } from '@/lib/plans';
+import {
+  plansApi,
+  PlanTooNewError,
+  rememberedPlan,
+  rememberPlan,
+  usePhonePlanEdit,
+} from '@/lib/plans';
 import { shareLink } from '@/lib/share';
 import { color, space } from '@/theme';
 import { Button } from '../Button';
@@ -111,6 +117,7 @@ export function ProjectRooms({
   // Read only from the hub role, or from a loaded plan's own role; never assumed while loading.
   const role = shown?.my_role ?? null;
   const readOnly = viewOnly || role === 'viewer' || role === 'commenter';
+  const phoneEdit = usePhonePlanEdit();
   const canAdd = !readOnly && (role === 'owner' || role === 'editor') && rows.length > 0;
   const canShare = role === 'owner' && planShareUrl('x') !== null;
   const room = rows.find((r) => r.id === roomId) ?? null;
@@ -225,27 +232,30 @@ export function ProjectRooms({
           ))}
         </View>
       )}
-      {/* Design parity P4.1 (066, 067): edit the plan (owner or editor) and its drawing issues. */}
-      <View style={styles.planActions}>
-        {canAdd ? (
+      {/* Design parity P4.1 (066, 067): edit the plan (owner or editor) and its drawing issues.
+          AHS-P08.2 (D-AHS-17): both entries show only while `phone_plan_edit` is on. */}
+      {phoneEdit ? (
+        <View style={styles.planActions}>
+          {canAdd ? (
+            <Button
+              label={PLAN_EDIT.editPlan}
+              icon="edit"
+              variant="secondary"
+              fullWidth={false}
+              onPress={() => router.push(`/plans/edit/${enc(shown.id)}`)}
+              testID="rooms-edit-plan"
+            />
+          ) : null}
           <Button
-            label={PLAN_EDIT.editPlan}
-            icon="edit"
+            label={PLAN_EDIT.drawings}
+            icon="drawing-set"
             variant="secondary"
             fullWidth={false}
-            onPress={() => router.push(`/plans/edit/${enc(shown.id)}`)}
-            testID="rooms-edit-plan"
+            onPress={() => router.push(`/plans/drawings/${enc(shown.id)}`)}
+            testID="rooms-drawings"
           />
-        ) : null}
-        <Button
-          label={PLAN_EDIT.drawings}
-          icon="drawing-set"
-          variant="secondary"
-          fullWidth={false}
-          onPress={() => router.push(`/plans/drawings/${enc(shown.id)}`)}
-          testID="rooms-drawings"
-        />
-      </View>
+        </View>
+      ) : null}
       {canShare ? (
         <Button
           label={ROOMS.share}
