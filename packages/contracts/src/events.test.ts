@@ -206,6 +206,9 @@ const ADDITIONS = new Set([
   // Beginner-first BF-151 phone app plan viewer (D-BF-1515).
   'plan_app_viewer_opened',
   'plan_app_question_asked',
+  // AHS-P08.2 step 3 phone 3D viewer fallback and first frame (D-AHS-16).
+  'plan_3d_fallback',
+  'plan_3d_drawn',
   // Track G G-03 front door: web navigation and share links.
   'site_nav_clicked',
   'share_link_opened',

@@ -319,8 +319,8 @@ describe('seeds', () => {
     // AHS-P07.1 adds `features.plan_picture_from_view` (seed 155; its prompt row is not a setting).
     // AHS-P07.2 seed 158 adds only the inactive plan_render row picture.p2 (no setting).
     // AHS-P08.2 adds `features.phone_plan_edit` (seed 165, D-AHS-17).
-    // P2.18 adds `features.plan_app_review` (seed 146).
-    expect(settingsCount?.n).toBe(189);
+    // P2.18 adds `features.plan_app_review` (seed 146); AHS-P08.2 adds `features.phone_3d` (seed 153).
+    expect(settingsCount?.n).toBe(190);
     expect(noticeCount?.n).toBe(3);
     const [categories] = await temp.sql<{ active: number; total: number }[]>`
       SELECT count(*) FILTER (WHERE status = 'active')::int AS active, count(*)::int AS total FROM categories`;

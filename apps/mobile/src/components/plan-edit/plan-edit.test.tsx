@@ -29,7 +29,8 @@ import { fireGestureHandler, getByGestureTestId } from 'react-native-gesture-han
 import { PlanEstimate } from '@/components/plans/PlanEstimate';
 import { PLAN_APP } from '@/components/plans/copy';
 import { PlanIso } from '@/components/plans/PlanIso';
-import { SCREEN_HOME, viewToScreen, type DeviceProfile } from '@/lib/plan-3d';
+import type { DeviceProfile } from '@/lib/plan-3d-tier';
+import { SCREEN_HOME, viewToScreen } from '@/lib/plan-orbit';
 import { resetFeatures } from '@/lib/features';
 import { issuesDrawing } from '@/lib/plan-drawings';
 import { replaceCommands, replaceFit, replaceOptions } from '@/lib/plan-furniture';
