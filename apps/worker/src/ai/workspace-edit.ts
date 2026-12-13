@@ -267,6 +267,8 @@ export async function runRoomEdit(ctx: EditRunContext) {
   ) => {
     await failEdit(code);
     for (const k of storedKeys) await deps.storage.remove(k).catch(() => undefined);
+    // AHS-P06.5: run-scoped pictures (the port mask, the collage paste) never outlive a failed run.
+    for (const k of tempKeys) await deps.storage.remove(k).catch(() => undefined);
     return ctx.finish({
       status,
       error_code: code,

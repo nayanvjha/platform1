@@ -192,9 +192,13 @@ describe('copy check on reference edits (AHS-P06.5)', () => {
   it('fails CHECK_FAILED when the result is the reference picture', async () => {
     fake = new CopyFake(reader);
     const b = await setup();
-    const runId = await collageEdit(b, false);
+    // With a placement, so the run also holds the pasted picture (switch on, e8 active).
+    await activate('e8');
+    const runId = await collageEdit(b);
     const out = await runAiJob(deps(), runId);
     expect(out.status).toBe('failed');
+    // The pasted picture (the member's photo) does not outlive the failed run.
+    expect([...storage.objects.keys()].some((k) => k.startsWith(`ai-runs/${runId}/`))).toBe(false);
     const events = await temp.sql<{ step: string; outcome: string; detail: unknown }[]>`
       SELECT step, outcome, detail FROM ai_run_events WHERE run_id = ${runId}`;
     expect(
