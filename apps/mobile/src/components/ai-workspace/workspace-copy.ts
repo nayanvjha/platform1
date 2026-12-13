@@ -148,6 +148,33 @@ export const WS = {
   'ws.room_state.furnished': 'Furnished',
   'ws.room_state.old': 'Old, needs renewal',
   'ws.room_state.help': 'Tatva AI uses this to finish, furnish, restyle or renew the room.',
+  // AHS-P06.5 part 2 on the phone (AHS-P08.5b): the redesign tool picker, the web's words.
+  'ws.redesign.base_title': 'What is the picture?',
+  'ws.redesign.base_photo': 'A photo',
+  'ws.redesign.base_sketch': 'A hand sketch',
+  'ws.redesign.base_white_model': 'A white 3D model',
+  'ws.redesign.base_help':
+    'Tatva AI turns a sketch or a white model into a realistic Tatva AI visual idea of the same room.',
+  'ws.redesign.tool_title': 'What should Tatva AI do?',
+  'ws.redesign.tool_restyle': 'Restyle the whole room',
+  'ws.redesign.tool_style_from_reference': 'Take the style from my picture',
+  'ws.redesign.tool_furnish_with_items': 'Furnish with my items',
+  'ws.redesign.tool_soft_furnishing': 'Change soft furnishings only',
+  'ws.redesign.help_restyle': 'Tatva AI restyles the room with the style and settings below.',
+  'ws.redesign.help_style_from_reference':
+    'Add a picture with the Style role under Inspiration. Tatva AI takes its look, never its room.',
+  'ws.redesign.help_furnish_with_items':
+    'Add your item pictures with the Furniture role under Inspiration. Tatva AI shows them as given; the result is a Tatva AI visual idea, not a promise that an item fits.',
+  'ws.redesign.help_soft_furnishing':
+    'Curtains, cushions, rugs and bedding change; furniture and finishes stay. Add fabric pictures with the Material role if you have them.',
+  // AHS-P06.3 on the phone (AHS-P08.5b): keep unchanged and soft edge, the web's words.
+  'ws.edit.keep_title': 'Keep unchanged',
+  'ws.edit.keep.walls': 'Walls',
+  'ws.edit.keep.ceiling': 'Ceiling',
+  'ws.edit.keep.floor': 'Floor',
+  'ws.edit.soft_edge': 'Soft edge',
+  'ws.edit.soft_edge_on_help':
+    'The change blends into the rest at its edge. Turn it off for a sharp edge.',
   'ws.room.living': 'Living room',
   'ws.room.bedroom_master': 'Master bedroom',
   'ws.room.bedroom_kids': 'Kids bedroom',
