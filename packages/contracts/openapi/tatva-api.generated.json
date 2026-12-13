@@ -51947,6 +51947,17 @@
           "updated_at": {
             "type": "string",
             "format": "date-time"
+          },
+          "waiting_count": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "home_project_name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 80
           }
         },
         "required": [
@@ -53773,6 +53784,13 @@
                 "evidence_count": {
                   "type": "integer",
                   "minimum": 0
+                },
+                "last_move_reason": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "maxLength": 280
                 }
               },
               "required": [
@@ -53904,6 +53922,13 @@
           "evidence_count": {
             "type": "integer",
             "minimum": 0
+          },
+          "last_move_reason": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 280
           },
           "date_changes": {
             "type": "array",
@@ -54224,6 +54249,14 @@
                   "type": "integer",
                   "minimum": 0
                 },
+                "report_thumb_paths": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "maxLength": 400
+                  },
+                  "maxItems": 2
+                },
                 "started_at": {
                   "type": [
                     "string",
@@ -54479,6 +54512,14 @@
           "fix_photo_count": {
             "type": "integer",
             "minimum": 0
+          },
+          "report_thumb_paths": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 400
+            },
+            "maxItems": 2
           },
           "started_at": {
             "type": [
@@ -56413,6 +56454,13 @@
                   "type": "integer",
                   "minimum": 0
                 },
+                "last_move_reason": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "maxLength": 280
+                },
                 "date_changes": {
                   "type": "array",
                   "items": {
@@ -56619,6 +56667,14 @@
                 "fix_photo_count": {
                   "type": "integer",
                   "minimum": 0
+                },
+                "report_thumb_paths": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "maxLength": 400
+                  },
+                  "maxItems": 2
                 },
                 "started_at": {
                   "type": [
