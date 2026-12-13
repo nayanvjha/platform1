@@ -1,4 +1,5 @@
 import { useLocalSearchParams } from 'expo-router';
+import { PhonePlanEditGate } from '@/components/plan-edit/PhonePlanEditGate';
 import { PlanEditScreen } from '@/components/plan-edit/PlanEditScreen';
 
 /**
@@ -8,5 +9,9 @@ import { PlanEditScreen } from '@/components/plan-edit/PlanEditScreen';
  */
 export default function PlanEditRoute() {
   const { id = '' } = useLocalSearchParams<{ id: string }>();
-  return <PlanEditScreen id={id} />;
+  return (
+    <PhonePlanEditGate>
+      <PlanEditScreen id={id} />
+    </PhonePlanEditGate>
+  );
 }
