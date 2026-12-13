@@ -413,6 +413,9 @@ export const SETTING = {
   // AHS-P06.1 (seed 156): the Tatva AI photo tools (room state first); off until counsel (D-AHS-06),
   // a legal gate like `enquiryProjectShareFeatures`.
   ahsPhotoToolsFeatures: { key: 'features.ahs_photo_tools', schema: FeatureSwitchSetting },
+  // AHS-P08.2 (seed 165, D-AHS-17): plan editing on the phone, read only by the app through
+  // GET /app/features. No server gate: PUT /plans/{id} is shared with the web (write access decides).
+  phonePlanEditFeatures: { key: 'features.phone_plan_edit', schema: FeatureSwitchSetting },
   // AHS-P02.4 (seed 119): geometry previews running at once across the workers.
   geometryEval: { key: 'geometry.eval', schema: GeometryEvalSetting },
   // AHS-P02.9 (seed 129): Manifold builds previews only while true; off builds them with ts-box.
