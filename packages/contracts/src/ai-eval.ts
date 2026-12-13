@@ -1,4 +1,5 @@
 import { AiCapability } from './ai';
+import { PreservationChecks } from './preservation-checks';
 import { PreservationMode } from './workspace';
 import { z } from './zod';
 
@@ -262,6 +263,11 @@ export const RoomEvalCaseResult = z
     status: z.enum(['done', 'failed', 'check_failed']),
     error_code: z.string().max(60).nullable(),
     metrics: QualityMetrics.nullable(),
+    /**
+     * AHS-P06.7: I-01 to I-03 (`checks.preservation` shape), measured on the provider's picture
+     * before Tatva's composite; absent on results written before it.
+     */
+    preservation_checks: PreservationChecks.nullable().optional(),
     judge: RoomCheckJudgement.nullable(),
     judge_status: z.enum(['done', 'judge_failed', 'skipped']),
     failures: z.array(z.object({ code: FailureCode, source: FailureSource }).strict()).max(20),
