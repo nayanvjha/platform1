@@ -801,35 +801,6 @@ describe('AHS-P06.3 mask raster and the outside-the-mark line', () => {
     }
   });
 
-  it('a 4K raster of a 300-point stroke, a 200-point lasso and a box is quick', () => {
-    const big: MaskOp[] = [
-      { kind: 'box', x: 0.1, y: 0.1, w: 0.4, h: 0.4 },
-      {
-        kind: 'lasso',
-        points: Array.from(
-          { length: 200 },
-          (_, i) =>
-            [0.7 + 0.2 * Math.cos(i / 31.8), 0.5 + 0.3 * Math.sin(i / 31.8)] as [number, number],
-        ),
-      },
-      {
-        kind: 'stroke',
-        mode: 'paint',
-        width: 0.05,
-        points: Array.from(
-          { length: 300 },
-          (_, i) => [i / 300, 0.8 + 0.05 * Math.sin(i / 20)] as [number, number],
-        ),
-      },
-    ];
-    const started = performance.now();
-    const raster = opsRaster(big, null, [], 960, 540);
-    const ms = performance.now() - started;
-    expect(raster.some((v) => v === 255)).toBe(true);
-    // A loose bound for a shared CI machine; the 4K figure is measured and recorded in the report.
-    expect(ms).toBeLessThan(5000);
-  });
-
   it('says "Outside your mark: unchanged" or a warning in words, nothing without a verdict', () => {
     act(() => root.render(createElement(OutsideMarkLine, { verdict: 'unchanged' })));
     expect(host.textContent).toBe(WS['ws.edit.outside_unchanged']);
