@@ -21,7 +21,9 @@ import { space } from '@/theme';
 import { APPROVAL_FACTS_COPY } from '../ApprovalFacts';
 import { Button } from '../Button';
 import { Checkbox } from '../Choice';
+import { ProjectBrainSheet } from '../projects/ProjectBrainSheet';
 import { ProjectModeBar } from '../projects/ProjectModeBar';
+import { ProjectRooms } from '../projects/ProjectRooms';
 import type { ProjectModeContext, ProjectModeKey } from '../projects/project-modes';
 import { PushedScreen } from '../PushedScreen';
 import { Banner, Skeleton, useOffline } from '../States';
@@ -234,6 +236,8 @@ function stepLine(s: HomeProjectStep): string | undefined {
  * P0.3 (design parity 006, 007, 023): this is the home project hub, so it carries the mode bar
  * (`ProjectModeBar`, modes in `projects/project-modes.ts`). Brief shows inline (back returns to
  * this overview); Board, Plan, Estimate, Files and Milestones open their existing screens.
+ * P2.3: Brain opens the Project Brain sheet (027) over the overview.
+ * P2.9: Rooms shows the current plan's rooms inline (004, 005, 008 to 010, 014).
  */
 export function HomeProjectScreen({ id, name }: { id: string; name?: string }) {
   const offline = useOffline();
@@ -326,6 +330,28 @@ export function HomeProjectScreen({ id, name }: { id: string; name?: string }) {
     </>
   );
 
+  if (mode === 'rooms') {
+    const me = people.data?.people.find((p) => p.is_me);
+    const ownerName = people.data?.people.find((p) => p.role === 'owner')?.first_name ?? null;
+    return (
+      <PushedScreen
+        title={name ?? TEAM_APP.title}
+        onBack={() => setMode(null)}
+        footer={modeBar}
+        footerEdge
+      >
+        <ProjectRooms
+          projectName={name ?? detail.data?.name ?? TEAM_APP.title}
+          plans={detail.data?.plans ?? null}
+          plansFailed={!!detail.error && !detail.data}
+          onRetryPlans={detail.reload}
+          viewOnly={me?.role === 'viewer' || me?.role === 'commenter'}
+          ownerName={ownerName}
+        />
+      </PushedScreen>
+    );
+  }
+
   if (mode === 'brief') {
     return (
       <PushedScreen
@@ -353,6 +379,16 @@ export function HomeProjectScreen({ id, name }: { id: string; name?: string }) {
 
   return (
     <PushedScreen title={name ?? TEAM_APP.title} footer={modeBar} footerEdge>
+      {/* P2.3 (027): the Project Brain opens as a sheet over this overview. */}
+      {mode === 'brain' ? (
+        <ProjectBrainSheet
+          projectId={id}
+          name={name ?? detail.data?.name}
+          onClose={() => setMode(null)}
+          onResolveBrief={() => setMode('brief')}
+          approvalLine={approvalLine}
+        />
+      ) : null}
       <Text variant="title2" accessibilityRole="header">
         {TEAM_APP.title}
       </Text>

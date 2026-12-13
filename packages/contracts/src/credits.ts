@@ -178,6 +178,67 @@ export const AdminQueues = z
   .strict();
 export type AdminQueues = z.infer<typeof AdminQueues>;
 
+/**
+ * AHS-P11.3: `GET /admin/ops/geometry`, the AHS health read (Ops and super admin, read only).
+ * Counts of `geometry_jobs` by status in the last hour and day, the timeouts, the failure rate
+ * (failed over done plus failed), p95 wall time and p95 queue wait (`started_at - created_at`),
+ * error codes and executor versions over the day, `part_model` runs and repair events this month,
+ * and the Tatva AI envelope used this month. Counts, codes and numbers only: no spec, member,
+ * plan or job id. The same queries are in `docs/runbooks/sql/ahs-health.sql` for staff without
+ * the console.
+ */
+export const AdminGeometryWindow = z
+  .object({
+    window: z.enum(['1h', '24h']),
+    queued: z.number().int().min(0),
+    running: z.number().int().min(0),
+    done: z.number().int().min(0),
+    failed: z.number().int().min(0),
+    cancelled: z.number().int().min(0),
+    timed_out: z.number().int().min(0),
+    /** failed / (done + failed); null when neither happened. */
+    failure_rate: z.number().min(0).max(1).nullable(),
+    p95_wall_ms: z.number().int().min(0).nullable(),
+    p95_queue_wait_ms: z.number().int().min(0).nullable(),
+  })
+  .strict();
+export type AdminGeometryWindow = z.infer<typeof AdminGeometryWindow>;
+export const AdminGeometryHealth = z
+  .object({
+    windows: z.array(AdminGeometryWindow),
+    error_codes_24h: z.array(
+      z.object({ error_code: z.string().max(40), n: z.number().int().min(0) }).strict(),
+    ),
+    executors_24h: z.array(
+      z
+        .object({
+          executor_id: z.string().max(40),
+          executor_version: z.string().max(64),
+          runs: z.number().int().min(0),
+        })
+        .strict(),
+    ),
+    part_model_month: z
+      .object({
+        runs: z.number().int().min(0),
+        failed: z.number().int().min(0),
+        repair_events: z.number().int().min(0),
+      })
+      .strict(),
+    envelope: z
+      .object({
+        envelope_paise: z.number().int().min(0).nullable(),
+        spent_paise: z.number().int().min(0),
+        reserved_paise: z.number().int().min(0),
+        /** (spent + reserved) / envelope; null when no envelope is set. */
+        used_ratio: z.number().min(0).nullable(),
+      })
+      .strict(),
+    checked_at: z.string(),
+  })
+  .strict();
+export type AdminGeometryHealth = z.infer<typeof AdminGeometryHealth>;
+
 export const AdminAuditQuery = z
   .object({
     actor_id: z.uuid().optional(),

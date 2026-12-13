@@ -14,6 +14,7 @@ import { createWorkerExecutors, type WorkerExecutors } from '../src/geometry/exe
 import { runGeomEval, type GeomEvalDeps } from '../src/geometry/geom-eval';
 import { BackwardsMove, moveRows } from '../src/geometry/lifecycle';
 import { runGeomReaper } from '../src/geometry/reaper';
+import type { GeomFailureReport } from '../src/geometry/observe';
 
 /**
  * AHS-P02.4: the `geom-eval` job against a real database and object store, with the real Manifold
@@ -252,12 +253,89 @@ describe('geom-eval', () => {
     const planId = await planWith(s);
     const wrong = 'a'.repeat(64);
     const id = await queued(planId, wrong);
-    expect(await runGeomEval(deps(), payload(id, planId, wrong))).toBe('failed');
+    const reports: GeomFailureReport[] = [];
+    expect(
+      await runGeomEval({ ...deps(), report: (r) => reports.push(r) }, payload(id, planId, wrong)),
+    ).toBe('failed');
     expect(await row(id)).toMatchObject({
       status: 'failed',
       error_code: 'INTERNAL',
       glb_file_id: null,
     });
+    // AHS-P11.3: one report, a worker-side reason, no stderr class.
+    expect(reports).toHaveLength(1);
+    expect(reports[0]!.tags).toMatchObject({
+      job: 'geom-eval',
+      error_code: 'INTERNAL',
+      failure_class: 'internal',
+      timed_out: 'false',
+    });
+    expect(reports[0]!.context).toMatchObject({
+      geometry_job_id: id,
+      source: 'worker',
+      stderr_class: null,
+    });
+  });
+
+  it('AHS-P11.3: reports an executor failure by its error class, never the stderr text', async () => {
+    const s = scene(731);
+    const planId = await planWith(s);
+    const hash = await specHash(specOf(s));
+    const real = executors.get('manifold');
+    const failing: GeometryExecutor = {
+      id: 'manifold',
+      version: real.version,
+      capabilities: real.capabilities,
+      health: () => Promise.resolve({ ok: true }),
+      evaluate: () =>
+        Promise.resolve({
+          ok: false,
+          exit_code: 4,
+          error_code: 'GEOMETRY_FAILED',
+          error_message: 'GeometryRefused: table_1 Rahul wardrobe is not watertight',
+          outputs: {},
+          inspection: null,
+          metrics: { wall_ms: 42, cpu_ms: 30, peak_rss_kb: 2_048 },
+        }),
+    };
+    const id = await queued(planId, hash);
+    const reports: GeomFailureReport[] = [];
+    expect(
+      await runGeomEval(
+        { ...deps(), executors: { get: () => failing }, report: (r) => reports.push(r) },
+        payload(id, planId, hash),
+      ),
+    ).toBe('failed');
+    expect(reports).toHaveLength(1);
+    expect(reports[0]!.tags).toMatchObject({
+      error_code: 'GEOMETRY_FAILED',
+      failure_class: 'geometry',
+      executor_id: 'manifold',
+      executor_version: real.version,
+      capability: 'geom_eval',
+    });
+    expect(reports[0]!.context).toMatchObject({
+      exit_code: 4,
+      wall_ms: 42,
+      peak_rss_kb: 2_048,
+      source: 'executor',
+      stderr_class: 'GeometryRefused',
+    });
+    const text = JSON.stringify(reports);
+    expect(text).not.toContain('Rahul');
+    expect(text).not.toContain('table_1');
+  });
+
+  it('AHS-P11.3: a report that throws never changes the outcome', async () => {
+    const s = scene(732);
+    const planId = await planWith(s);
+    const wrong = 'b'.repeat(64);
+    const id = await queued(planId, wrong);
+    const report = () => {
+      throw new Error('sentry down');
+    };
+    expect(await runGeomEval({ ...deps(), report }, payload(id, planId, wrong))).toBe('failed');
+    expect(await row(id)).toMatchObject({ status: 'failed', error_code: 'INTERNAL' });
   });
 
   it('fails as INTERNAL when the payload does not match its row (a proposal run id)', async () => {
@@ -265,10 +343,17 @@ describe('geom-eval', () => {
     const planId = await planWith(s);
     const hash = await specHash(specOf(s));
     const id = await queued(planId, hash);
-    expect(await runGeomEval(deps(), payload(id, planId, hash, { run_id: randomUUID() }))).toBe(
-      'failed',
-    );
+    const reports: GeomFailureReport[] = [];
+    expect(
+      await runGeomEval(
+        { ...deps(), report: (r) => reports.push(r) },
+        payload(id, planId, hash, { run_id: randomUUID() }),
+      ),
+    ).toBe('failed');
     expect((await row(id)).error_code).toBe('INTERNAL');
+    // AHS-P11.3: this early failure is reported too.
+    expect(reports.map((r) => r.tags.error_code)).toEqual(['INTERNAL']);
+    expect(reports[0]!.context).toMatchObject({ geometry_job_id: id, rows: 1, source: 'worker' });
   });
 
   it('skips a row cancelled before pick-up', async () => {
@@ -554,10 +639,11 @@ describe('geom-eval lifecycle (AHS-P02.9)', () => {
     await temp.sql`UPDATE settings SET value = value || '{"geom_eval":1000}'::jsonb
                     WHERE key = 'ai.timeouts_ms'`;
     const started = Date.now();
+    const reports: GeomFailureReport[] = [];
     try {
       expect(
         await runGeomEval(
-          { ...deps(), executors: { get: () => stalled } },
+          { ...deps(), executors: { get: () => stalled }, report: (r) => reports.push(r) },
           payload(id, planId, hash),
         ),
       ).toBe('failed');
@@ -571,6 +657,10 @@ describe('geom-eval lifecycle (AHS-P02.9)', () => {
       error_code: 'TIMED_OUT',
       wall_ms: 1000,
     });
+    // AHS-P11.3: the timeout is one report, tagged timed out, with the measurements.
+    expect(reports).toHaveLength(1);
+    expect(reports[0]!.tags).toMatchObject({ error_code: 'TIMED_OUT', timed_out: 'true' });
+    expect(reports[0]!.context).toMatchObject({ wall_ms: 1000, peak_rss_kb: 1024 });
   });
 
   it('writes one preview event per run with the measurements, never the program', async () => {

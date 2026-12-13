@@ -438,7 +438,7 @@ describe('read-only by construction (DS-041 criterion, BF-151 section 13)', () =
       'components/plans/PlanIso.tsx',
       // AHS-P08.2: the 3D viewer reads only what the screen holds; no writes, no device storage.
       'components/plans/Plan3DViewer.tsx',
-      'lib/plan-3d.ts',
+      'lib/plan-3d-web.ts',
       'components/plans/RoomList.tsx',
       'components/plans/PlanChecks.tsx',
       'app/plans/_layout.tsx',

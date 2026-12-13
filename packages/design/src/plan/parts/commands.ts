@@ -25,6 +25,7 @@ import { freeCabinetFamily } from './families/free-cabinet';
 import { shelfUnitFamily, storageFamily } from './families/shelf-unit';
 import { tableFamily } from './families/table';
 import type { FamilyGenerator } from './families/types';
+import { withPartOps } from './part-ops';
 import { preserveViolations } from './preserve';
 
 /**
@@ -78,18 +79,18 @@ export const PLACEMENT_COMMAND_TYPES = [
 
 /**
  * Family generators that exist (AHS-P04.4 adds shelves, storage and free cabinets; AHS-P04.1 the
- * desk and the chair).
+ * desk and the chair). AHS-P05.6: each takes the modelling operations too (`withPartOps`).
  */
 export const PART_FAMILIES: ReadonlyMap<PartFamily, FamilyGenerator> = new Map<
   PartFamily,
   FamilyGenerator
 >([
-  ['table', tableFamily],
-  ['desk', deskFamily],
-  ['chair', chairFamily],
-  ['shelf_unit', shelfUnitFamily],
-  ['storage', storageFamily],
-  ['free_cabinet', freeCabinetFamily],
+  ['table', withPartOps(tableFamily)],
+  ['desk', withPartOps(deskFamily)],
+  ['chair', withPartOps(chairFamily)],
+  ['shelf_unit', withPartOps(shelfUnitFamily)],
+  ['storage', withPartOps(storageFamily)],
+  ['free_cabinet', withPartOps(freeCabinetFamily)],
 ]);
 
 /**
@@ -235,4 +236,35 @@ export function applyPartCommand(plan: PlanScene, c: PartCommand): PlanScene {
       return next;
     }
   }
+}
+
+/**
+ * AHS-P05.9: the one rule for turning a stored Tatva AI part proposal into a command on the piece
+ * as it is now (shared by the API's approve and the web 3D editor's preview and accept): a piece
+ * with no parts gets `set_part_spec`; a piece with parts of the same family gets `edit_part_params`
+ * (absolute values). Ids come from the plan: `missing` when the piece is not on it, `family_changed`
+ * when its parts are now another family. The proposal's own parts are never used (doc 19 rule 5).
+ */
+export function partProposalCommand(
+  scene: PlanScene,
+  p: { object_id: string; spec: PartSpec },
+): { ok: true; command: PartCommand } | { ok: false; reason: 'missing' | 'family_changed' } {
+  const piece = scene.furniture.find((f) => f.id === p.object_id);
+  if (!piece) return { ok: false, reason: 'missing' };
+  if (!piece.part_spec)
+    return {
+      ok: true,
+      command: {
+        type: 'set_part_spec',
+        furniture_id: piece.id,
+        family: p.spec.family,
+        params: p.spec.params,
+        family_version: p.spec.family_version,
+      },
+    };
+  if (piece.part_spec.family !== p.spec.family) return { ok: false, reason: 'family_changed' };
+  return {
+    ok: true,
+    command: { type: 'edit_part_params', furniture_id: piece.id, params: p.spec.params },
+  };
 }

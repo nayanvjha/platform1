@@ -13,6 +13,7 @@ import type { EditKind, WorkspaceReference, WorkspaceUses } from '@tatva/contrac
 import { useId } from 'react';
 import { EDIT_KINDS } from './mask-model';
 import { RadioGroup } from './RadioGroup';
+import { REFERENCE_TOOLS_COPY } from './reference-tools-copy';
 import { t, type WsKey } from './workspace-copy';
 import { shortDate } from './workspace-model';
 import styles from './workspace.module.css';
@@ -99,6 +100,7 @@ export function EditBar({
   error,
   onApply,
   onCancel,
+  placeItem = null,
 }: {
   state: EditBarState;
   kind: EditKind;
@@ -115,6 +117,11 @@ export function EditBar({
   error: string | null;
   onApply: () => void;
   onCancel: () => void;
+  /**
+   * AHS-P06.5: "Place the picture on the photo" (collage). Given only while `ahs_photo_tools` is on,
+   * a picture is chosen and the kind is Add or Replace.
+   */
+  placeItem?: { on: boolean; onChange: (on: boolean) => void } | null;
 }) {
   const id = useId();
   const kindLabelId = `${id}-kind`;
@@ -174,6 +181,17 @@ export function EditBar({
               </option>
             ))}
           </select>
+          {placeItem ? (
+            <label className={styles.help} data-edit-place="">
+              <input
+                type="checkbox"
+                checked={placeItem.on}
+                onChange={(e) => placeItem.onChange(e.target.checked)}
+              />{' '}
+              {REFERENCE_TOOLS_COPY.place_toggle}
+            </label>
+          ) : null}
+          {placeItem?.on ? <p className={styles.help}>{REFERENCE_TOOLS_COPY.place_hint}</p> : null}
         </div>
       ) : null}
       <p id={scopeId} className={styles.help} data-scope={state.scope}>

@@ -11,7 +11,7 @@ import {
   plan3dOrigin,
   plan3dReducer,
   plan3dStart,
-} from '@/lib/plan-3d';
+} from '@/lib/plan-3d-web';
 import { homeDetail, homePlan } from '@/lib/plan-test-fixtures';
 import { emitConnection, show } from '@/lib/testing/fixtures';
 import { loadWebView, PLAN_3D_COPY, Plan3DViewer } from './Plan3DViewer';

@@ -775,7 +775,8 @@ export const PART_SPEC_RULE_WORDS: Readonly<Record<string, string>> = Object.fre
   'PS-06': '{a} has a cut that ends exactly on a face, so the cut may not go through.',
   'PS-07': '{a} has a rounded edge that is too large for its size.',
   'PS-08': '{a} repeats past the edge of the piece.',
-  'PS-09': '{a} has a finish with no colour sample, so it is drawn in the default colour.',
+  'PS-09':
+    '{a} has a finish with no colour sample (or a colour value instead of a finish), so it is drawn in the default colour.',
   'PS-10': '{a} uses a board thickness that is not a common stock size.',
   'PS-12': 'A size of this piece is outside the usual range for this kind of piece.',
   'PS-13': 'The parts list names a part that holds another in the wrong order.',
@@ -783,6 +784,7 @@ export const PART_SPEC_RULE_WORDS: Readonly<Record<string, string>> = Object.fre
   'PS-15': 'Two parts of this piece are in the same place.',
   'PS-16': '{a} has a moulding or turned shape the 3D engine cannot draw yet.',
   'PS-17': '{a} has a moulding or turned shape that does not fit how it is laid out.',
+  'PS-18': 'A modelling operation on this piece (cut-out, mirror or array) does not fit it.',
   'G-12': 'Some parts of this piece would run into each other at these sizes.',
   'CAB-03': 'A cabinet in this run does not fit its place.',
   'CAB-06': 'A cabinet in this run does not fit its place.',

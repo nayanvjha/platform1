@@ -66,6 +66,16 @@ export const ColourMood = z.enum([
 ]);
 export type ColourMood = z.infer<typeof ColourMood>;
 
+/**
+ * AHS-P06.1 (doc 02 section 14, step 2 of the fixed settings order): what the room is now, so the
+ * picture instruction can say whether to finish a bare shell, furnish an empty finished room,
+ * restyle a furnished one or renew an old one. Optional; absent means not said (the instruction is
+ * then exactly what it was before). Behind `features.ahs_photo_tools`: the API neither stores nor
+ * forwards it while the switch is off.
+ */
+export const WorkspaceRoomState = z.enum(['bare_shell', 'finished_empty', 'furnished', 'old']);
+export type WorkspaceRoomState = z.infer<typeof WorkspaceRoomState>;
+
 export const FurnishingLevel = z.enum(['auto', 'empty', 'minimal', 'moderate', 'full']);
 export type FurnishingLevel = z.infer<typeof FurnishingLevel>;
 export const PlantsLevel = z.enum(['auto', 'none', 'some', 'lush']);
@@ -563,6 +573,8 @@ export const GenerationSpec = z
     style_slug: StyleRef.nullable().optional(),
     /** ARD 07: the project's preferences when the generation started (compiler v3 reads them). */
     preferences: SpecPreferences.optional(),
+    /** AHS-P06.1: what the room is now (compiler v13 states it); absent when not said or off. */
+    room_state: WorkspaceRoomState.optional(),
   })
   .strict();
 export type GenerationSpec = z.infer<typeof GenerationSpec>;
@@ -575,6 +587,8 @@ export type GenerationSpec = z.infer<typeof GenerationSpec>;
 export const WorkspaceSettings = z
   .object({
     room_type: WorkspaceRoomType.optional(),
+    /** AHS-P06.1: what the room is now (behind `features.ahs_photo_tools`). */
+    room_state: WorkspaceRoomState.optional(),
     style_id: id.nullable().optional(),
     prompt: PromptText.optional(),
     preservation: PreservationMode.optional(),
@@ -611,7 +625,7 @@ export type WorkspaceSettings = z.infer<typeof WorkspaceSettings>;
 /** The settings with every default filled in (Auto, Strict, 3 concepts, no seed). */
 export type ResolvedWorkspaceSettings = Omit<
   GenerationSpec,
-  'spec_version' | 'nonce' | 'directions' | 'flags' | 'style_slug' | 'preferences'
+  'spec_version' | 'nonce' | 'directions' | 'flags' | 'style_slug' | 'preferences' | 'room_state'
 >;
 
 export const WORKSPACE_DEFAULT_CONCEPTS = 3;
@@ -857,6 +871,33 @@ export type MaskSelection = z.infer<typeof MaskSelection>;
 export type MaskPart = z.infer<typeof MaskPart>;
 
 /**
+ * AHS-P06.5: where a collage item goes on the photo, as a box in 0 to 1 of the picture's width and
+ * height. Request only: the server re-checks the ranges, derives the box mask from it and builds the
+ * pasted picture itself (a picture pasted by the client is never the master). Placement on a photo
+ * is a Tatva AI visual idea, never a measured position.
+ */
+export const REFERENCE_PLACEMENT_MIN = 0.02;
+export const ReferencePlacement = z
+  .object({
+    x: z.number().min(0).max(1),
+    y: z.number().min(0).max(1),
+    w: z.number().min(REFERENCE_PLACEMENT_MIN).max(1),
+    h: z.number().min(REFERENCE_PLACEMENT_MIN).max(1),
+  })
+  .strict()
+  .refine((b) => b.x + b.w <= 1 + 1e-9 && b.y + b.h <= 1 + 1e-9, {
+    message: 'placement_outside_picture',
+  });
+export type ReferencePlacement = z.infer<typeof ReferencePlacement>;
+
+/**
+ * AHS-P06.3: the surfaces the member can ask a region edit to keep unchanged ("Keep unchanged"
+ * on the mask canvas). The API adds them to the edit's keep list (compiler e3 states it).
+ */
+export const EditKeepSurface = z.enum(['walls', 'ceiling', 'floor']);
+export type EditKeepSurface = z.infer<typeof EditKeepSurface>;
+
+/**
  * ARD 09: `POST /workspace/projects/:id/edits`. At most one of `selection` (vectors, the server
  * builds the mask) or `mask_file_id` (an uploaded canonical `ai_mask` PNG). Neither is allowed for
  * `lighting` (whole picture) and, in the API, when the instruction names a label of the current
@@ -870,12 +911,35 @@ export const EditRegionRequest = z
     selection: MaskSelection.optional(),
     mask_file_id: id.optional(),
     reference_ids: z.array(id).max(1).optional(),
+    /** AHS-P06.5 collage: the box for the one reference; it replaces `selection` and `mask_file_id`. */
+    placement: ReferencePlacement.optional(),
     nonce: z.string().min(16).max(64),
+    /**
+     * AHS-P06.3: surfaces to keep unchanged, added to the edit's keep list. The API ignores it
+     * while `features.ahs_photo_tools` is off.
+     */
+    keep: z.array(EditKeepSurface).max(3).optional(),
+    /**
+     * AHS-P06.3: the soft edge. `false` blends the edit with a hard edge (feather 0); absent or
+     * `true` uses `ai.workspace.edit_feather_px`. The API ignores it while
+     * `features.ahs_photo_tools` is off.
+     */
+    soft_edge: z.boolean().optional(),
   })
   .strict()
   .refine((b) => !(b.selection !== undefined && b.mask_file_id !== undefined), {
     message: 'one_mask_source',
     path: ['mask_file_id'],
+  })
+  .refine(
+    (b) =>
+      b.placement === undefined ||
+      (b.reference_ids?.length === 1 && b.selection === undefined && b.mask_file_id === undefined),
+    { message: 'placement_needs_one_reference', path: ['placement'] },
+  )
+  .refine((b) => b.placement === undefined || b.kind === 'add' || b.kind === 'replace', {
+    message: 'placement_kind',
+    path: ['kind'],
   });
 export type EditRegionRequest = z.infer<typeof EditRegionRequest>;
 
@@ -972,6 +1036,12 @@ export const WorkspaceEdit = z
     use_returned: z.boolean(),
     /** The edit finished but the current version had moved: "Your edit is ready" with "Show it". */
     current_moved: z.boolean(),
+    /**
+     * AHS-P06.7: the worded I-02 result of a marked edit (`checks.preservation.outside_mark`).
+     * Present only while `features.ahs_photo_tools` is on and the check ran; absent otherwise, so
+     * installed phone apps that parse strictly never see it while the switch is off.
+     */
+    outside_mark: z.enum(['unchanged', 'repainted']).optional(),
     created_at: isoInstant,
   })
   .strict();
@@ -1065,6 +1135,8 @@ export type TurnTarget = z.infer<typeof TurnTarget>;
  * not in it, so a model can never set them.
  */
 export const TurnControlsPatch = WorkspaceSettings.omit({
+  // AHS-P06.1: the room state is the member's own answer, never set by a chat turn.
+  room_state: true,
   preferences: true,
   references: true,
   seed: true,

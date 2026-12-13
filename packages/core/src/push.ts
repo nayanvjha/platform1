@@ -288,6 +288,8 @@ export const PUSH_LINK_ROUTES = [
   '/plans/visit/[visitId]',
   // BF-151 (D-BF-1518): a home plan in the read-only viewer (`tatva://plans/<id>`).
   '/plans/[id]',
+  // P2.6 design parity: NTF-68 opens the homeowner's portfolio request (screen 092).
+  '/account/portfolio-requests/[id]',
 ] as const;
 
 const routeRegex = (route: string) =>

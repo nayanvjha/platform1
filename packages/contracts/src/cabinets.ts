@@ -129,6 +129,20 @@ export const CabinetsQuery = z
   .strict();
 export type CabinetsQuery = z.infer<typeof CabinetsQuery>;
 
+/**
+ * AHS-P09.3: the cut list route's own query. `scope` `runs` (the default) is the W3.03 cut list,
+ * byte for byte; `all` adds the modelled pieces (spec-derived rows, a separate section for parts
+ * that are not sheet goods, notes and pieces not included), headed by `DRAFT_CUT_LIST_LABEL`.
+ * Pieces are added only while `part_model` is on and no `family` is asked for.
+ */
+export const CutListQuery = CabinetsQuery.extend({
+  scope: z.enum(['runs', 'all']).optional(),
+}).strict();
+export type CutListQuery = z.infer<typeof CutListQuery>;
+
+/** AHS-P09.3: the label every cut list with spec-derived pieces carries (a draft, never approved). */
+export const DRAFT_CUT_LIST_LABEL = 'Draft cut list, not production-approved';
+
 /** PUT: replaces every run; saved as a new plan version (409 when `base_version` is not current). */
 export const SaveCabinets = z
   .object({

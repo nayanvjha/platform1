@@ -53,6 +53,7 @@ import {
   type SelectionItem,
   type SelectionSet,
   singleItem,
+  pieceOf,
   statusLadder,
   validatePlan,
   defaultLevel,
@@ -62,11 +63,13 @@ import {
   type VastuEngineVersion,
   withActiveLevel,
   type DesignState,
+  type DesignHistory,
   type DesignStep,
   partChangeSummary,
   redoDesign,
   startDesignHistory,
   undoDesign,
+  pieceInspectionViews,
   resolveNorth,
   VASTU_VIEW_COPY,
   vastuArea,
@@ -98,14 +101,37 @@ import {
   useState,
 } from 'react';
 import { Canvas2D, type ChainInfo, type Tool } from './Canvas2D';
-import { PartModelFlag, useEditor3dOn, useFurnitureOn } from './furniture-flag';
+import {
+  PartModelFlag,
+  useEditor3dOn,
+  useEditor3dStart,
+  useFurnitureOn,
+  usePictureFromViewOn,
+} from './furniture-flag';
 import { InThisRoom, SceneTree } from './editor3d/SceneTree';
 import { shellWidth } from './editor3d/layout';
 import { buildSceneTree, roomPieces, selectionWords } from './editor3d/scene-tree';
 import editor3dStyles from './editor3d/editor3d.module.css';
 import { EditorShell3D } from './editor3d/EditorShell3DLazy';
 import { ObjectInspector3D, type ShowChecks } from './editor3d/ObjectInspector3D';
+import { ASSIST_COPY } from './editor3d/part-assistant';
+import { PartAssistant3D } from './editor3d/PartAssistant3D';
+import { usePartAssistant } from './editor3d/usePartAssistant';
+import {
+  FurnitureLibrary3D,
+  LIBRARY3D_COPY,
+  LIBRARY_DRAG_TYPE,
+  libraryDropCommands,
+} from './editor3d/FurnitureLibrary3D';
+import { opsPieceOf } from './editor3d/part-ops';
+import { PartOpsPanel } from './editor3d/PartOpsPanel';
 import { clearanceOverlay } from './editor3d/clearance-overlay';
+import { frameCamera } from './editor3d/frame';
+import { HistoryPanel } from './editor3d/HistoryPanel';
+import { entryBefore, historyRows, SIMPLE_HISTORY_ROWS, stepHistory } from './editor3d/history';
+import { JobsPanel } from './editor3d/JobsPanel';
+import { ValidationPanel } from './editor3d/ValidationPanel';
+import { countWords, validationGroups } from './editor3d/validation';
 import { TypedEntry } from './TypedEntry';
 import { ColumnSizeEntry, type ColumnSizeText, readColumnSize } from './ColumnSizeEntry';
 import { ExportDialog } from './ExportDialog';
@@ -275,6 +301,7 @@ export function Editor({
   const phone = useConversationLayout() === 'sheet';
   // AHS-P05.1 (`editor_3d`, off everywhere until AHS-P05.2 to P05.5 land): the 3D editor shell.
   const editor3d = useEditor3dOn();
+  const pictureOn = usePictureFromViewOn();
   // BF-073 (D-BF-0731): BF-070's design history: each entry is the plan and its locks, so Undo
   // and Redo restore both, and every edit (Simple or Advanced) is checked against the locks.
   const [history, setHistory] = useState(() => startDesignHistory(initial, readPlanLocks(planId)));
@@ -298,14 +325,17 @@ export function Editor({
   // DS-014: the Column tool's size, empty until the person types one (kept while the editor is open).
   const [columnText, setColumnText] = useState<ColumnSizeText>({ width: '', depth: '' });
   const [selectionState, setSelection] = useState<SelectionSet>(EMPTY_SELECTION);
-  const [view, setView] = useState<ViewMode>('2d');
+  // AHS-P05.10: the dashboard's "Open in 3D" (`?view=3d`) opens the plan in the 3D editor.
+  const start3d = useEditor3dStart();
+  const [view, setView] = useState<ViewMode>(() => (editor3d && start3d ? 'orbit' : '2d'));
   // BF-100: the 3D preset chosen (null: the mode's own view, as Advanced's buttons give).
   const [preset3d, setPreset3d] = useState<PresetChoice | null>(null);
-  const pickPreset = useCallback(
-    (id: ViewPresetId, roomId?: string) =>
-      setPreset3d((p) => ({ id, ...(roomId ? { roomId } : {}), key: (p?.key ?? 0) + 1 })),
-    [],
-  );
+  // AHS-P05.8: a finding row's camera in the 3D editor (negative keys, never a preset's own).
+  const [frame3d, setFrame3d] = useState<View3DPreset | null>(null);
+  const pickPreset = useCallback((id: ViewPresetId, roomId?: string) => {
+    setFrame3d(null);
+    setPreset3d((p) => ({ id, ...(roomId ? { roomId } : {}), key: (p?.key ?? 0) + 1 }));
+  }, []);
   // BF-120 "Show on plan": what the canvas outlines and pans to (cleared by the next pick).
   const [highlight, setHighlight] = useState<{ key: number; ids: readonly string[] } | null>(null);
   // DS-006: the plan's unit preference picks the first view; 'both' (every PS-1 plan) shows mm.
@@ -469,6 +499,29 @@ export function Editor({
     lastAction.current = 'redo';
     setHistory((h) => redoDesign(h));
   }, []);
+  // AHS-P05.8: the History tab's "Undo back to here" and "Redo up to here": that many steps of
+  // the one history at once (positive undoes, negative redoes).
+  const stepTo = useCallback((steps: number) => {
+    if (!steps) return;
+    lastAction.current = steps > 0 ? 'undo' : 'redo';
+    setHistory((h) => stepHistory(h, steps, undoDesign, redoDesign));
+  }, []);
+  // AHS-P05.8: when each entry of the history became the plan on screen, for the History tab's
+  // times. Kept beside the history (never in it), so the history itself is unchanged.
+  const [stamps] = useState(() => new WeakMap<DesignState, number>());
+  // Stamped while the rows are worked out, so the newest change has its time at once.
+  const stampNow = useCallback(
+    (h: DesignHistory) => {
+      if (!stamps.has(h.present)) stamps.set(h.present, Date.now());
+      return stamps;
+    },
+    [stamps],
+  );
+  // With the 3D editor on, every change is stamped as it happens (2D ones too).
+  const stamped = useMemo(
+    () => (editor3d ? stampNow(history) : stamps),
+    [editor3d, stampNow, history, stamps],
+  );
   const setSnapBack = useCallback((on: boolean) => {
     setSnapBackState(on);
     writeFlag(SNAP_BACK_KEY, on);
@@ -994,6 +1047,21 @@ export function Editor({
         return { ...h, past: h.past.map(add), present: add(h.present), future: h.future.map(add) };
       }),
   });
+  // AHS-P05.10 (doc 23 section 5.9): the furniture library, for a person who may edit, with the
+  // furniture switch on. Opened by "+ Add", the empty-room line or Shift+A; closing it gives focus
+  // back to whatever opened it.
+  const libraryAllowed = editor3d && furnitureOn && !account.viewOnly;
+  const [libraryOpen, setLibraryOpen] = useState(false);
+  const libraryOpener = useRef<HTMLElement | null>(null);
+  const openLibrary = useCallback(() => {
+    libraryOpener.current =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    setLibraryOpen(true);
+  }, []);
+  const closeLibrary = useCallback(() => {
+    setLibraryOpen(false);
+    requestAnimationFrame(() => libraryOpener.current?.focus());
+  }, []);
   // SI-003 server path: an uploaded account plan keeps its confirmations and image on the server.
   useServerCapture({
     accountPlanId: account.accountPlanId,
@@ -1081,6 +1149,26 @@ export function Editor({
       applyDesignStep({ commands: onLevel(commands), lock_changes: [] }, summary)?.plan ?? null,
     [applyDesignStep, onLevel],
   );
+  // AHS-P05.9: the 3D editor's Tatva AI panel for one selected piece (an account plan only). An
+  // accepted suggestion is the server's new version (recorded on the run) and the same command as
+  // one step of this history, so undo is a normal change saved as the next version.
+  const assistPieceId = pieceOf(singleItem(selection));
+  const assistPiece = assistPieceId ? doc.furniture.find((f) => f.id === assistPieceId) : undefined;
+  const partAssistant = usePartAssistant({
+    doc,
+    pieceId: assistPiece ? assistPiece.id : null,
+    pieceLabel: assistPiece?.item.label || 'Piece',
+    units,
+    account,
+    onApply: (command, summary) =>
+      applyDesignStep({ commands: [command], lock_changes: [] }, summary) !== null,
+  });
+  // While a suggestion is open, the 3D view shows it (the same engine on a copy); nothing is saved.
+  const assistPreview = editor3d && view !== '2d' ? partAssistant.preview : null;
+  const assistPreviewPlan = useMemo(
+    () => (assistPreview ? focusLevel(assistPreview, activeLevel) : null),
+    [assistPreview, activeLevel],
+  );
 
   useEffect(() => {
     if (!toast) return;
@@ -1159,6 +1247,22 @@ export function Editor({
         return;
       const in3d = view !== '2d' && el?.tagName === 'CANVAS';
       if (in3d && !editor3d) return;
+      // AHS-P05.10: Shift+A opens the furniture library anywhere in the 3D editor (not while typing),
+      // with the other character keys (off when the person turned them off).
+      if (
+        libraryAllowed &&
+        view !== '2d' &&
+        singleKeys &&
+        e.shiftKey &&
+        !e.metaKey &&
+        !e.ctrlKey &&
+        !e.altKey &&
+        e.key.toLowerCase() === 'a'
+      ) {
+        e.preventDefault();
+        openLibrary();
+        return;
+      }
       const has = selection.items.length > 0 && view === '2d';
       // BF-011 (D-BF-0114): single-key tool shortcuts are off in Simple mode.
       const s = matchShortcut(e, { selection: has, singleKeys: singleKeys && !simple });
@@ -1252,6 +1356,8 @@ export function Editor({
     stepLevel,
     pickTool,
     editor3d,
+    libraryAllowed,
+    openLibrary,
   ]);
 
   const applyCalibration = () => {
@@ -1759,11 +1865,11 @@ export function Editor({
         />
       ) : (
         <View3D
-          plan={plan}
+          plan={assistPreviewPlan ?? plan}
           mode={view}
-          doc={doc}
+          doc={assistPreview ?? doc}
           levelId={activeLevel}
-          preset={presetCamera}
+          preset={frame3d ?? presetCamera}
           labels={presets3d?.labels}
           // AHS-P05.2: the shared selection with the 3D editor on; else BF-100's rooms only.
           {...(pick3d
@@ -1780,6 +1886,17 @@ export function Editor({
               setHistory((h) => pushDesign(h, withCamera(h.present.plan, c), h.present.locks)),
             onDeleteCamera: (n) =>
               setHistory((h) => pushDesign(h, withoutCamera(h.present.plan, n), h.present.locks)),
+            // AHS-P07.1: "Picture from this view", on a plan saved to the account by someone who
+            // may edit it (the server checks again).
+            picture:
+              pictureOn && account.accountPlanId && !account.viewOnly
+                ? {
+                    planId: account.accountPlanId,
+                    savedVersion: account.savedVersion,
+                    unsaved: account.unsaved,
+                    saveNow: account.saveNow,
+                  }
+                : null,
           }}
           // EC-013 (D-EC-1304): a slow first frame offers the lighter Isometric view (Advanced
           // only: Simple has no Isometric view, so there the note says it without a button).
@@ -1798,21 +1915,34 @@ export function Editor({
           // turns and sizes). Single keys follow the shortcut sheet's switch.
           {...(editor3d
             ? {
-                edit: account.viewOnly
-                  ? null
-                  : {
-                      mode: simple ? ('simple' as const) : ('advanced' as const),
-                      onCommands: run,
-                      keys: singleKeys,
-                      // AHS-P05.5: Undo and Redo on the 3D toolbar (the same history as 2D).
-                      history: {
-                        canUndo: history.past.length > 0,
-                        canRedo: history.future.length > 0,
-                        undo,
-                        redo,
+                // AHS-P05.9: no handles on a Tatva AI preview (it is not the plan yet).
+                edit:
+                  account.viewOnly || assistPreview
+                    ? null
+                    : {
+                        mode: simple ? ('simple' as const) : ('advanced' as const),
+                        onCommands: run,
+                        keys: singleKeys,
+                        // AHS-P05.5: Undo and Redo on the 3D toolbar (the same history as 2D).
+                        history: {
+                          canUndo: history.past.length > 0,
+                          canRedo: history.future.length > 0,
+                          undo,
+                          redo,
+                        },
                       },
-                    },
                 overlay: overlay3d,
+                // AHS-P05.10: a library item dropped on the view, placed by the engine there.
+                drop: libraryAllowed
+                  ? {
+                      type: LIBRARY_DRAG_TYPE,
+                      onDrop: (raw: string, at: { x_mm: number; y_mm: number }) => {
+                        const r = libraryDropCommands(plan, raw, activeLevel, at);
+                        if (r.ok) run(r.commands);
+                        else fail(r.message);
+                      },
+                    }
+                  : null,
               }
             : {})}
         />
@@ -2016,6 +2146,8 @@ export function Editor({
         sheets={account.sheets}
         // AHS-P03.5: the selected piece's exports, while `part_model` is on and it has a part spec.
         piece={exportPiece}
+        // AHS-P05.8: from the 3D editor, file names carry the saved version (account plans).
+        fileVersion={editor3d && view !== '2d' ? (account.sheets?.savedVersion ?? null) : null}
         // BF-060: in the simple workspace the project entries are in the project menu instead.
         planId={simple ? undefined : planId}
         onOpenProject={simple ? undefined : onOpenProject}
@@ -2225,6 +2357,68 @@ export function Editor({
     modules: spatial.modules === true,
     readOnly: !!account.viewOnly,
   };
+  const addButton = libraryAllowed ? (
+    <div className={editor3dStyles.addRow}>
+      <button
+        type="button"
+        className={styles.btn}
+        aria-haspopup="true"
+        aria-expanded={libraryOpen}
+        aria-keyshortcuts="Shift+A"
+        title={`${LIBRARY3D_COPY.openLong} (Shift+A)`}
+        data-testid="library-open"
+        onClick={openLibrary}
+      >
+        {LIBRARY3D_COPY.open}
+      </button>
+    </div>
+  ) : null;
+  // AHS-P05.8: the dock's History, Validation and Jobs tabs. History reads the one design
+  // history; Validation the checks view and each modelled piece's part checks (no new checks);
+  // Jobs the account plan's detailed 3D previews. Worked out only while the workspace shows.
+  const pro3d = !simple && !narrow3d;
+  const rows3d = useMemo(
+    () =>
+      shellOn ? historyRows(history, units, stamped, pro3d ? Infinity : SIMPLE_HISTORY_ROWS) : [],
+    [shellOn, history, units, pro3d, stamped],
+  );
+  const { groups: groups3d, partsVersion } = useMemo(() => {
+    if (!shellOn) return { groups: [], partsVersion: null };
+    const modelled = partModel ? doc.furniture.filter((f) => f.part_spec) : [];
+    const views = modelled.length
+      ? pieceInspectionViews(
+          doc,
+          modelled.map((f) => f.id),
+        )
+      : new Map<string, never>();
+    const pieces = modelled.flatMap((f) => {
+      const view = views.get(f.id);
+      return view ? [{ label: f.item.label, level_id: f.level_id, view }] : [];
+    });
+    return {
+      groups: validationGroups(checks, pieces),
+      partsVersion: pieces[0]?.view.checks_version ?? null,
+    };
+  }, [shellOn, partModel, doc, checks]);
+  /** A finding row: select what it names on its floor and bring it into view in 3D. */
+  const showIn3d = (ids: string[], levelId: string | null) => {
+    const level = multi && levelId ? levelId : activeLevel;
+    if (level !== activeLevel) goToLevel(level);
+    const onFloor = multi ? focusLevel(doc, level) : plan;
+    const sel = selectionFromIds(onFloor, ids);
+    if (sel.items.length) setSelection(sel);
+    const above = presets3d?.above;
+    const yaw = above && 'camera' in above ? above.camera.yaw : 0;
+    const cam = frameCamera(
+      onFloor,
+      level === activeLevel ? analysis : analysePlan(onFloor),
+      ids,
+      yaw,
+    );
+    if (cam) setFrame3d((f) => ({ camera: cam, key: Math.min(-1, (f?.key ?? 0) - 1) }));
+    const name = ids.map((id) => elementNames[id]).find(Boolean);
+    if (name) announcer.say(`Shown in 3D: ${name}.`);
+  };
   const shell = shellOn ? (
     <EditorShell3D
       mode={simple ? 'simple' : 'advanced'}
@@ -2238,31 +2432,43 @@ export function Editor({
           {toastNode}
         </>
       }
-      hud={hudItems}
+      hud={
+        <>
+          {hudItems}
+          {assistPreview ? (
+            <p className={editor3dStyles.selectionLine} role="status" data-testid="assist3d-hud">
+              {ASSIST_COPY.previewNote}
+            </p>
+          ) : null}
+        </>
+      }
       // AHS-P05.2: the scene hierarchy (Professional only; Simple lists "In this room" instead).
       {...(simple
         ? {}
         : {
             scene: (
-              <SceneTree
-                tree={sceneTree}
-                selection={selection}
-                onSelect={pick3dSelect}
-                hidden={hidden3d}
-                onToggleHidden={toggleHidden3d}
-                locked={lockedPieces}
-                {...(account.viewOnly
-                  ? {}
-                  : {
-                      onToggleLock: (id: string) =>
-                        run({
-                          type: 'set_furniture_lock',
-                          id,
-                          locked: !lockedPieces.has(id),
-                        }),
-                    })}
-                onOpenLevel={goToLevel}
-              />
+              <>
+                <SceneTree
+                  tree={sceneTree}
+                  selection={selection}
+                  onSelect={pick3dSelect}
+                  hidden={hidden3d}
+                  onToggleHidden={toggleHidden3d}
+                  locked={lockedPieces}
+                  {...(account.viewOnly
+                    ? {}
+                    : {
+                        onToggleLock: (id: string) =>
+                          run({
+                            type: 'set_furniture_lock',
+                            id,
+                            locked: !lockedPieces.has(id),
+                          }),
+                      })}
+                  onOpenLevel={goToLevel}
+                />
+                {narrow3d ? null : addButton}
+              </>
             ),
           })}
       selected={
@@ -2277,6 +2483,7 @@ export function Editor({
               onSelect={pick3dSelect}
             />
           ) : null}
+          {simple || narrow3d ? addButton : null}
         </>
       }
       inspector={
@@ -2294,15 +2501,104 @@ export function Editor({
           showChecks={showChecks}
         />
       }
+      assistant={
+        <PartAssistant3D
+          assistant={partAssistant}
+          available={partModel}
+          viewOnly={!!account.viewOnly}
+          accountPlanId={account.accountPlanId}
+          piece={
+            partAssistant.state.kind === 'proposal'
+              ? {
+                  id: partAssistant.state.shown.result.proposal.object_id,
+                  label:
+                    doc.furniture.find(
+                      (f) =>
+                        partAssistant.state.kind === 'proposal' &&
+                        f.id === partAssistant.state.shown.result.proposal.object_id,
+                    )?.item.label || 'Piece',
+                }
+              : assistPiece
+                ? { id: assistPiece.id, label: assistPiece.item.label || 'Piece' }
+                : null
+          }
+          pro={!simple && !narrow3d}
+          onStartSave={account.active ? account.startSave : null}
+          onBack={() => setView('2d')}
+        />
+      }
+      library={
+        libraryAllowed && libraryOpen ? (
+          <FurnitureLibrary3D
+            plan={plan}
+            levelId={activeLevel}
+            roomId={roomPieces(plan, analysis, selection)?.roomId ?? null}
+            units={units}
+            run={run}
+            pro={!simple && !narrow3d}
+            onClose={closeLibrary}
+          />
+        ) : null
+      }
+      // AHS-P05.6: the modelling operations (the shell shows the tab in Professional only).
+      operations={
+        <PartOpsPanel
+          plan={plan}
+          furnitureId={opsPieceOf(selection)}
+          units={units}
+          run={run}
+          viewOnly={!!account.viewOnly}
+        />
+      }
+      history={
+        <HistoryPanel
+          rows={rows3d}
+          pro={pro3d}
+          viewOnly={!!account.viewOnly}
+          canUndo={history.past.length > 0}
+          canRedo={history.future.length > 0}
+          onUndo={undo}
+          onRedo={redo}
+          onSteps={stepTo}
+          beforeOf={(i) => entryBefore(history, i)?.plan ?? null}
+          now={doc}
+          levelId={activeLevel}
+          onVersions={account.openVersions}
+        />
+      }
+      validation={
+        <ValidationPanel
+          groups={groups3d}
+          pro={pro3d}
+          partsVersion={partsVersion}
+          onShow={showIn3d}
+        />
+      }
+      jobs={<JobsPanel on={!!partModel} accountPlanId={account.accountPlanId} plan={doc} />}
+      checksSummary={countWords(groups3d)}
+      // AHS-P05.8 (doc 23 section 5.14): Simple gets the picture and PDF; Professional every
+      // format, named with the saved version on an account plan.
+      onExport={() => (simple ? setDrawingsOpen(true) : setExportOpen(true))}
     />
   ) : null;
   // The wrapper is there whenever the switch is on (in 2D too), so entering 3D never changes the
   // layout's place in the tree (a change there would remount it and lose its state). In 2D it is
   // `display: contents`, so it adds no box.
+  // AHS-P05.8: the dialogs (export, saved versions, shortcuts) sit outside the hidden 2D layout
+  // while the workspace shows, so Export and Saved versions open from 3D too. One copy each.
+  const allDialogs = (
+    <>
+      {dialogs}
+      {account.dialogs}
+      {shareDialogs}
+    </>
+  );
+  const dialogsIn2d = shellOn ? null : allDialogs;
   const keep2d = (layout: ReactNode) =>
     editor3d ? (
       <>
         {shell}
+        {shellOn ? allDialogs : null}
         <div
           hidden={shellOn}
           className={shellOn ? undefined : editor3dStyles.keep2d}
@@ -2464,9 +2760,7 @@ export function Editor({
             {onOpenProject ? (
               <OpenProjectFile inputRef={openFileRef} onOpened={onOpenProject} />
             ) : null}
-            {dialogs}
-            {account.dialogs}
-            {shareDialogs}
+            {dialogsIn2d}
           </>
         }
       />,
@@ -2986,10 +3280,8 @@ export function Editor({
         </span>
       </footer>
 
-      {dialogs}
       {account.notices}
-      {account.dialogs}
-      {shareDialogs}
+      {dialogsIn2d}
     </div>,
   );
 }

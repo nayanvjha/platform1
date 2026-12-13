@@ -2,6 +2,7 @@ import { planWorkflowById, runEngineSteps, type WorkflowStepEvent } from '@tatva
 import {
   ApplyPartCommandsResult,
   PartSpecProposal,
+  PART_QUANTITY_LABEL,
   PartsView,
   PlanScene,
   type ApplyPartCommands,
@@ -640,6 +641,68 @@ describe('AHS-P03.3 GET /plans/{id}/parts carries the checks', () => {
     expect(built.pieces[0]!.checks!.layers).toEqual([1, 2, 3]);
     // A plan with no modelled piece lists nothing.
     expect(PlanPartsService.view(PLAN_ID, 1, scene()).pieces).toEqual([]);
+  });
+
+  it("AHS-P09.1: adds each part's material links only when asked, and they parse", () => {
+    const next = modelled();
+    const plain = PlanPartsService.view(PLAN_ID, 2, next);
+    expect('materials' in plain.pieces[0]!).toBe(false);
+    const line = '00000000-0000-4000-8000-0000000000c1';
+    const view = PartsView.parse(
+      PlanPartsService.view(
+        PLAN_ID,
+        2,
+        next,
+        {},
+        {
+          spec_lines: [{ subject_id: 'table_1:top', line_id: line, code: 'VEN-07' }],
+          textures: [],
+        },
+      ),
+    );
+    const parts = next.furniture[0]!.part_spec!.parts;
+    const links = view.pieces[0]!.materials!;
+    expect(links.map((l) => l.part_id)).toEqual(parts.map((p) => p.id));
+    expect(links.find((l) => l.part_id === 'top')).toMatchObject({
+      face_code: 'VEN-07',
+      spec_line_id: line,
+      edge_band: { kind: 'match_face', from: 'default' },
+      rights_state: 'no_texture',
+    });
+  });
+
+  it('AHS-P09.2: adds quantity lines only with the materials and the spec hash; every line an estimate', async () => {
+    const next = modelled();
+    const spec = next.furniture[0]!.part_spec!;
+    const hash = await specHash(spec);
+    // Without the hash (or without materials), no quantities: the key is absent.
+    expect('quantities' in PlanPartsService.view(PLAN_ID, 2, next, {}, {}).pieces[0]!).toBe(false);
+    expect(
+      'quantities' in
+        PlanPartsService.view(PLAN_ID, 2, next, {}, undefined, { table_1: hash }).pieces[0]!,
+    ).toBe(false);
+    const view = PartsView.parse(
+      PlanPartsService.view(PLAN_ID, 2, next, {}, {}, { table_1: hash }),
+    );
+    const lines = view.pieces[0]!.quantities!;
+    expect(lines.length).toBeGreaterThan(0);
+    for (const l of lines) {
+      expect(l).toMatchObject({
+        plan_version: 2,
+        spec_hash: hash,
+        label: PART_QUANTITY_LABEL,
+      });
+      expect(l.status === 'to_be_sourced').toBe(l.quantity === null);
+    }
+    expect(lines.map((l) => l.formula_id)).toContain('Q-BOARD-AREA');
+    // MAT-05: a preview built by another executor (id and version) changes no line.
+    const job = compilePart({ kind: 'spec', spec }, 'manifold').job!;
+    const byA = inspectBoxes(job.expected, { id: 'fake', version: 'fake@1' });
+    const byB = inspectBoxes(job.expected, { id: 'ts-box', version: 'ts-box@9' });
+    const a = PlanPartsService.view(PLAN_ID, 2, next, { table_1: byA }, {}, { table_1: hash });
+    const b = PlanPartsService.view(PLAN_ID, 2, next, { table_1: byB }, {}, { table_1: hash });
+    expect(a.pieces[0]!.quantities).toEqual(lines);
+    expect(b.pieces[0]!.quantities).toEqual(lines);
   });
 
   it("reads each piece's newest preview of its own spec in one query, never another spec's", async () => {

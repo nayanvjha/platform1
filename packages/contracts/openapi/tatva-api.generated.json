@@ -3055,6 +3055,34 @@
                   "missing"
                 ]
               },
+              "part_model_ai": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "on",
+                      "off",
+                      "not_set_up"
+                    ]
+                  },
+                  "missing": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "ai_key",
+                        "rate_source",
+                        "vastu_source"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "state",
+                  "missing"
+                ]
+              },
               "enquiry_project_share": {
                 "type": "object",
                 "properties": {
@@ -3083,7 +3111,91 @@
                   "missing"
                 ]
               },
-              "phone_3d": {
+              "portfolio_consent": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "on",
+                      "off",
+                      "not_set_up"
+                    ]
+                  },
+                  "missing": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "ai_key",
+                        "rate_source",
+                        "vastu_source"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "state",
+                  "missing"
+                ]
+              },
+              "ahs_photo_tools": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "on",
+                      "off",
+                      "not_set_up"
+                    ]
+                  },
+                  "missing": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "ai_key",
+                        "rate_source",
+                        "vastu_source"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "state",
+                  "missing"
+                ]
+              },
+              "plan_picture_from_view": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "on",
+                      "off",
+                      "not_set_up"
+                    ]
+                  },
+                  "missing": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "ai_key",
+                        "rate_source",
+                        "vastu_source"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "state",
+                  "missing"
+                ]
+              },
+              "phone_plan_edit": {
                 "type": "object",
                 "properties": {
                   "state": {
@@ -3230,8 +3342,12 @@
                     "admin_job_failures",
                     "board_brief",
                     "part_model",
+                    "part_model_ai",
                     "enquiry_project_share",
-                    "phone_3d"
+                    "portfolio_consent",
+                    "ahs_photo_tools",
+                    "plan_picture_from_view",
+                    "phone_plan_edit"
                   ]
                 },
                 "title": {
@@ -3353,8 +3469,12 @@
                     "admin_job_failures",
                     "board_brief",
                     "part_model",
+                    "part_model_ai",
                     "enquiry_project_share",
-                    "phone_3d",
+                    "portfolio_consent",
+                    "ahs_photo_tools",
+                    "plan_picture_from_view",
+                    "phone_plan_edit",
                     null
                   ]
                 },
@@ -3455,8 +3575,12 @@
                       "admin_job_failures",
                       "board_brief",
                       "part_model",
+                      "part_model_ai",
                       "enquiry_project_share",
-                      "phone_3d"
+                      "portfolio_consent",
+                      "ahs_photo_tools",
+                      "plan_picture_from_view",
+                      "phone_plan_edit"
                     ]
                   }
                 },
@@ -4902,6 +5026,462 @@
         },
         "required": [
           "images"
+        ],
+        "additionalProperties": false
+      },
+      "PortfolioConsentOwn": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "portfolio_project_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "project_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "project_title": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 80
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "granted",
+              "declined",
+              "revoked",
+              "cancelled"
+            ]
+          },
+          "content_current": {
+            "type": "boolean"
+          },
+          "requested_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "granted_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "declined_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "revoked_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "cancelled_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "portfolio_project_id",
+          "project_id",
+          "project_title",
+          "status",
+          "content_current",
+          "requested_at",
+          "granted_at",
+          "declined_at",
+          "revoked_at",
+          "cancelled_at"
+        ],
+        "additionalProperties": false
+      },
+      "PortfolioConsentOwnList": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "portfolio_project_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "project_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "uuid"
+                },
+                "project_title": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "maxLength": 80
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "pending",
+                    "granted",
+                    "declined",
+                    "revoked",
+                    "cancelled"
+                  ]
+                },
+                "content_current": {
+                  "type": "boolean"
+                },
+                "requested_at": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "granted_at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "date-time"
+                },
+                "declined_at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "date-time"
+                },
+                "revoked_at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "date-time"
+                },
+                "cancelled_at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "date-time"
+                }
+              },
+              "required": [
+                "id",
+                "portfolio_project_id",
+                "project_id",
+                "project_title",
+                "status",
+                "content_current",
+                "requested_at",
+                "granted_at",
+                "declined_at",
+                "revoked_at",
+                "cancelled_at"
+              ],
+              "additionalProperties": false
+            },
+            "maxItems": 50
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "additionalProperties": false
+      },
+      "PortfolioConsentList": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "pending",
+                    "granted",
+                    "declined",
+                    "revoked",
+                    "cancelled"
+                  ]
+                },
+                "professional_name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 120
+                },
+                "title": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "maxLength": 80
+                },
+                "requested_at": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              },
+              "required": [
+                "id",
+                "status",
+                "professional_name",
+                "title",
+                "requested_at"
+              ],
+              "additionalProperties": false
+            },
+            "maxItems": 50
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "additionalProperties": false
+      },
+      "PortfolioConsentDetail": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "granted",
+              "declined",
+              "revoked",
+              "cancelled"
+            ]
+          },
+          "professional_name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "content": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "title": {
+                "type": "string",
+                "maxLength": 80
+              },
+              "room_type": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "enum": [
+                  "living",
+                  "bedroom",
+                  "master_bedroom",
+                  "kids_bedroom",
+                  "kitchen",
+                  "dining",
+                  "bathroom",
+                  "balcony",
+                  "study",
+                  "pooja",
+                  "foyer",
+                  "utility",
+                  "other",
+                  null
+                ]
+              },
+              "year": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "locality": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 120
+              },
+              "description": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 600
+              },
+              "ai_edited": {
+                "type": "boolean"
+              },
+              "images": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "thumb_url": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "display_url": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "caption": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "maxLength": 300
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "thumb_url",
+                    "display_url",
+                    "caption"
+                  ],
+                  "additionalProperties": false
+                },
+                "maxItems": 20
+              }
+            },
+            "required": [
+              "title",
+              "room_type",
+              "year",
+              "locality",
+              "description",
+              "ai_edited",
+              "images"
+            ],
+            "additionalProperties": false
+          },
+          "agreement": {
+            "type": "object",
+            "properties": {
+              "version": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64
+              },
+              "text": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "version",
+              "text"
+            ],
+            "additionalProperties": false
+          },
+          "can": {
+            "type": "object",
+            "properties": {
+              "grant": {
+                "type": "boolean"
+              },
+              "decline": {
+                "type": "boolean"
+              },
+              "withdraw": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "grant",
+              "decline",
+              "withdraw"
+            ],
+            "additionalProperties": false
+          },
+          "requested_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "granted_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "declined_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "revoked_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "cancelled_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "professional_name",
+          "content",
+          "agreement",
+          "can",
+          "requested_at",
+          "granted_at",
+          "declined_at",
+          "revoked_at",
+          "cancelled_at"
         ],
         "additionalProperties": false
       },
@@ -22879,6 +23459,30 @@
               "model_id"
             ],
             "additionalProperties": false
+          },
+          "source": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "plan_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "plan_version": {
+                "type": "integer",
+                "minimum": 1
+              }
+            },
+            "required": [
+              "plan_id",
+              "plan_version"
+            ],
+            "additionalProperties": false
+          },
+          "stale": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -23018,6 +23622,30 @@
                     "model_id"
                   ],
                   "additionalProperties": false
+                },
+                "source": {
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "properties": {
+                    "plan_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "plan_version": {
+                      "type": "integer",
+                      "minimum": 1
+                    }
+                  },
+                  "required": [
+                    "plan_id",
+                    "plan_version"
+                  ],
+                  "additionalProperties": false
+                },
+                "stale": {
+                  "type": "boolean"
                 }
               },
               "required": [
@@ -26020,6 +26648,201 @@
           "message_key",
           "starts_at",
           "ends_at"
+        ],
+        "additionalProperties": false
+      },
+      "AdminGeometryHealth": {
+        "type": "object",
+        "properties": {
+          "windows": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "window": {
+                  "type": "string",
+                  "enum": [
+                    "1h",
+                    "24h"
+                  ]
+                },
+                "queued": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "running": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "done": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "failed": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "cancelled": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "timed_out": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "failure_rate": {
+                  "type": [
+                    "number",
+                    "null"
+                  ],
+                  "minimum": 0,
+                  "maximum": 1
+                },
+                "p95_wall_ms": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 0
+                },
+                "p95_queue_wait_ms": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "window",
+                "queued",
+                "running",
+                "done",
+                "failed",
+                "cancelled",
+                "timed_out",
+                "failure_rate",
+                "p95_wall_ms",
+                "p95_queue_wait_ms"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "error_codes_24h": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "error_code": {
+                  "type": "string",
+                  "maxLength": 40
+                },
+                "n": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "error_code",
+                "n"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "executors_24h": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "executor_id": {
+                  "type": "string",
+                  "maxLength": 40
+                },
+                "executor_version": {
+                  "type": "string",
+                  "maxLength": 64
+                },
+                "runs": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "executor_id",
+                "executor_version",
+                "runs"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "part_model_month": {
+            "type": "object",
+            "properties": {
+              "runs": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "failed": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "repair_events": {
+                "type": "integer",
+                "minimum": 0
+              }
+            },
+            "required": [
+              "runs",
+              "failed",
+              "repair_events"
+            ],
+            "additionalProperties": false
+          },
+          "envelope": {
+            "type": "object",
+            "properties": {
+              "envelope_paise": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 0
+              },
+              "spent_paise": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "reserved_paise": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "used_ratio": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "minimum": 0
+              }
+            },
+            "required": [
+              "envelope_paise",
+              "spent_paise",
+              "reserved_paise",
+              "used_ratio"
+            ],
+            "additionalProperties": false
+          },
+          "checked_at": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "windows",
+          "error_codes_24h",
+          "executors_24h",
+          "part_model_month",
+          "envelope",
+          "checked_at"
         ],
         "additionalProperties": false
       },
@@ -56083,6 +56906,15 @@
                   "multi_purpose"
                 ]
               },
+              "room_state": {
+                "type": "string",
+                "enum": [
+                  "bare_shell",
+                  "finished_empty",
+                  "furnished",
+                  "old"
+                ]
+              },
               "style_id": {
                 "type": [
                   "string",
@@ -56693,6 +57525,30 @@
                     "model_id"
                   ],
                   "additionalProperties": false
+                },
+                "source": {
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "properties": {
+                    "plan_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "plan_version": {
+                      "type": "integer",
+                      "minimum": 1
+                    }
+                  },
+                  "required": [
+                    "plan_id",
+                    "plan_version"
+                  ],
+                  "additionalProperties": false
+                },
+                "stale": {
+                  "type": "boolean"
                 }
               },
               "required": [
@@ -59541,6 +60397,13 @@
                 },
                 "current_moved": {
                   "type": "boolean"
+                },
+                "outside_mark": {
+                  "type": "string",
+                  "enum": [
+                    "unchanged",
+                    "repainted"
+                  ]
                 },
                 "created_at": {
                   "type": "string",
@@ -64402,6 +65265,802 @@
         },
         "required": [
           "data"
+        ],
+        "additionalProperties": false
+      },
+      "ApprovalInbox": {
+        "type": "object",
+        "properties": {
+          "side": {
+            "type": "string",
+            "enum": [
+              "homeowner",
+              "professional"
+            ]
+          },
+          "waiting": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "estimate",
+                    "milestone"
+                  ]
+                },
+                "job_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "job_title": {
+                  "type": "string",
+                  "maxLength": 80
+                },
+                "counterpart_name": {
+                  "type": "string",
+                  "maxLength": 120
+                },
+                "version": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "change": {
+                  "type": "boolean"
+                },
+                "total_paise": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 0
+                },
+                "milestone_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "uuid"
+                },
+                "milestone_title": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "maxLength": 80
+                },
+                "at": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              },
+              "required": [
+                "kind",
+                "job_id",
+                "job_title",
+                "counterpart_name",
+                "version",
+                "change",
+                "total_paise",
+                "milestone_id",
+                "milestone_title",
+                "at"
+              ],
+              "additionalProperties": false
+            },
+            "maxItems": 100
+          },
+          "open": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "estimate",
+                    "milestone"
+                  ]
+                },
+                "job_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "job_title": {
+                  "type": "string",
+                  "maxLength": 80
+                },
+                "counterpart_name": {
+                  "type": "string",
+                  "maxLength": 120
+                },
+                "version": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "change": {
+                  "type": "boolean"
+                },
+                "total_paise": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 0
+                },
+                "milestone_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "uuid"
+                },
+                "milestone_title": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "maxLength": 80
+                },
+                "at": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              },
+              "required": [
+                "kind",
+                "job_id",
+                "job_title",
+                "counterpart_name",
+                "version",
+                "change",
+                "total_paise",
+                "milestone_id",
+                "milestone_title",
+                "at"
+              ],
+              "additionalProperties": false
+            },
+            "maxItems": 100
+          },
+          "history": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "subject_kind": {
+                  "type": "string",
+                  "enum": [
+                    "estimate",
+                    "plan_quote",
+                    "execution",
+                    "redesign",
+                    "plan_version",
+                    "design_version",
+                    "drawing_issue",
+                    "sample",
+                    "milestone",
+                    "handover"
+                  ]
+                },
+                "subject_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "subject_version": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "scope": {
+                  "type": "string",
+                  "enum": [
+                    "commercial",
+                    "design",
+                    "execution",
+                    "material"
+                  ]
+                },
+                "decision": {
+                  "type": "string",
+                  "enum": [
+                    "approved",
+                    "rejected",
+                    "withdrawn"
+                  ]
+                },
+                "approver_name": {
+                  "type": "string",
+                  "maxLength": 120
+                },
+                "approver_role": {
+                  "type": "string",
+                  "enum": [
+                    "homeowner",
+                    "professional"
+                  ]
+                },
+                "decided_at": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "title": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "maxLength": 200
+                },
+                "place": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "maxLength": 200
+                },
+                "job_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "uuid"
+                },
+                "milestone_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "uuid"
+                }
+              },
+              "required": [
+                "id",
+                "subject_kind",
+                "subject_id",
+                "subject_version",
+                "scope",
+                "decision",
+                "approver_name",
+                "approver_role",
+                "decided_at",
+                "title",
+                "place",
+                "job_id",
+                "milestone_id"
+              ],
+              "additionalProperties": false
+            },
+            "maxItems": 50
+          }
+        },
+        "required": [
+          "side",
+          "waiting",
+          "open",
+          "history"
+        ],
+        "additionalProperties": false
+      },
+      "ProjectBrain": {
+        "type": "object",
+        "properties": {
+          "project_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "project_name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "generated_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "plan_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "plan_version": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1
+          },
+          "plan_title": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 120
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "brief",
+                "requirements",
+                "decisions",
+                "approvals",
+                "plan",
+                "rooms",
+                "finishes",
+                "estimates",
+                "remembered"
+              ]
+            },
+            "maxItems": 12
+          },
+          "attention": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 120
+                },
+                "text": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 300
+                },
+                "detail": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "maxLength": 300
+                },
+                "evidence": {
+                  "type": "string",
+                  "enum": [
+                    "verified_source",
+                    "project_provided",
+                    "calculated",
+                    "inferred",
+                    "generated"
+                  ]
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "conflict",
+                    "open",
+                    "room_no_size"
+                  ]
+                },
+                "resolve": {
+                  "type": "string",
+                  "enum": [
+                    "brief",
+                    "plan"
+                  ]
+                }
+              },
+              "required": [
+                "key",
+                "text",
+                "detail",
+                "evidence",
+                "kind",
+                "resolve"
+              ],
+              "additionalProperties": false
+            },
+            "maxItems": 400
+          },
+          "asked": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 120
+                },
+                "text": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 300
+                },
+                "detail": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "maxLength": 300
+                },
+                "evidence": {
+                  "type": "string",
+                  "enum": [
+                    "verified_source",
+                    "project_provided",
+                    "calculated",
+                    "inferred",
+                    "generated"
+                  ]
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "met",
+                    "open",
+                    "conflict"
+                  ]
+                }
+              },
+              "required": [
+                "key",
+                "text",
+                "detail",
+                "evidence",
+                "status"
+              ],
+              "additionalProperties": false
+            },
+            "maxItems": 40
+          },
+          "decisions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80
+                },
+                "source": {
+                  "type": "string",
+                  "enum": [
+                    "confirmation",
+                    "remembered"
+                  ]
+                },
+                "label": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 300
+                },
+                "by_name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "maxLength": 120
+                },
+                "version": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 1
+                },
+                "at": {
+                  "type": "string",
+                  "maxLength": 40
+                },
+                "evidence": {
+                  "type": "string",
+                  "enum": [
+                    "project_provided"
+                  ]
+                }
+              },
+              "required": [
+                "key",
+                "source",
+                "label",
+                "by_name",
+                "version",
+                "at",
+                "evidence"
+              ],
+              "additionalProperties": false
+            },
+            "maxItems": 60
+          },
+          "approvals": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "home_project_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "uuid"
+                },
+                "subject_kind": {
+                  "type": "string",
+                  "enum": [
+                    "estimate",
+                    "plan_quote",
+                    "execution",
+                    "redesign",
+                    "plan_version",
+                    "design_version",
+                    "drawing_issue",
+                    "sample",
+                    "milestone",
+                    "handover"
+                  ]
+                },
+                "subject_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "subject_version": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "scope": {
+                  "type": "string",
+                  "enum": [
+                    "commercial",
+                    "design",
+                    "execution",
+                    "material"
+                  ]
+                },
+                "decision": {
+                  "type": "string",
+                  "enum": [
+                    "approved",
+                    "rejected",
+                    "withdrawn",
+                    "superseded"
+                  ]
+                },
+                "approver_name": {
+                  "type": "string",
+                  "maxLength": 120
+                },
+                "approver_role": {
+                  "type": "string",
+                  "enum": [
+                    "homeowner",
+                    "professional"
+                  ]
+                },
+                "wording_version": {
+                  "type": "string",
+                  "maxLength": 40
+                },
+                "content_hash": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$"
+                },
+                "supersedes_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "uuid"
+                },
+                "backfilled": {
+                  "type": "boolean"
+                },
+                "decided_at": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              },
+              "required": [
+                "id",
+                "home_project_id",
+                "subject_kind",
+                "subject_id",
+                "subject_version",
+                "scope",
+                "decision",
+                "approver_name",
+                "approver_role",
+                "wording_version",
+                "content_hash",
+                "supersedes_id",
+                "backfilled",
+                "decided_at"
+              ],
+              "additionalProperties": false
+            },
+            "maxItems": 200
+          },
+          "finishes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 120
+                },
+                "text": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 300
+                },
+                "detail": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "maxLength": 300
+                },
+                "evidence": {
+                  "type": "string",
+                  "enum": [
+                    "verified_source",
+                    "project_provided",
+                    "calculated",
+                    "inferred",
+                    "generated"
+                  ]
+                }
+              },
+              "required": [
+                "key",
+                "text",
+                "detail",
+                "evidence"
+              ],
+              "additionalProperties": false
+            },
+            "maxItems": 100
+          },
+          "constraints": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 120
+                },
+                "text": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 300
+                },
+                "detail": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "maxLength": 300
+                },
+                "evidence": {
+                  "type": "string",
+                  "enum": [
+                    "verified_source",
+                    "project_provided",
+                    "calculated",
+                    "inferred",
+                    "generated"
+                  ]
+                }
+              },
+              "required": [
+                "key",
+                "text",
+                "detail",
+                "evidence"
+              ],
+              "additionalProperties": false
+            },
+            "maxItems": 40
+          },
+          "rooms": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 120
+                },
+                "text": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 300
+                },
+                "detail": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "maxLength": 300
+                },
+                "evidence": {
+                  "type": "string",
+                  "enum": [
+                    "verified_source",
+                    "project_provided",
+                    "calculated",
+                    "inferred",
+                    "generated"
+                  ]
+                },
+                "floor_area_mm2": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 0
+                },
+                "size": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "enum": [
+                    "estimated",
+                    "calibrated",
+                    "site_verified",
+                    null
+                  ]
+                }
+              },
+              "required": [
+                "key",
+                "text",
+                "detail",
+                "evidence",
+                "floor_area_mm2",
+                "size"
+              ],
+              "additionalProperties": false
+            },
+            "maxItems": 300
+          }
+        },
+        "required": [
+          "project_id",
+          "project_name",
+          "generated_at",
+          "plan_id",
+          "plan_version",
+          "plan_title",
+          "sources",
+          "attention",
+          "asked",
+          "decisions",
+          "approvals",
+          "finishes",
+          "constraints",
+          "rooms"
         ],
         "additionalProperties": false
       },
@@ -73667,6 +75326,42 @@
                               "width",
                               "none"
                             ]
+                          },
+                          "edge_band": {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "type": "string",
+                                "enum": [
+                                  "match_face",
+                                  "pvc",
+                                  "abs",
+                                  "veneer_tape"
+                                ]
+                              },
+                              "thickness_um": {
+                                "type": [
+                                  "integer",
+                                  "null"
+                                ],
+                                "minimum": 100,
+                                "maximum": 5000
+                              },
+                              "code": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "minLength": 1,
+                                "maxLength": 80
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "thickness_um",
+                              "code"
+                            ],
+                            "additionalProperties": false
                           }
                         },
                         "required": [
@@ -74040,6 +75735,309 @@
                     "findings"
                   ],
                   "additionalProperties": false
+                },
+                "materials": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "part_id": {
+                        "type": "string",
+                        "pattern": "^[a-z][a-z0-9_]{0,39}$"
+                      },
+                      "role": {
+                        "type": "string",
+                        "enum": [
+                          "top",
+                          "leg",
+                          "side",
+                          "bottom",
+                          "back",
+                          "shelf",
+                          "rail",
+                          "front",
+                          "drawer_box",
+                          "handle",
+                          "plinth",
+                          "door",
+                          "hanging_rod",
+                          "hinge",
+                          "slide",
+                          "dowel",
+                          "glass",
+                          "other"
+                        ]
+                      },
+                      "board": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "enum": [
+                          "bwp_ply",
+                          "mr_ply",
+                          "hdhmr",
+                          "particle_board",
+                          "mdf",
+                          null
+                        ]
+                      },
+                      "board_label": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "maxLength": 120
+                      },
+                      "board_mm": {
+                        "type": [
+                          "integer",
+                          "null"
+                        ]
+                      },
+                      "board_stock": {
+                        "type": [
+                          "boolean",
+                          "null"
+                        ]
+                      },
+                      "face_state": {
+                        "type": "string",
+                        "enum": [
+                          "finish",
+                          "code",
+                          "choose"
+                        ]
+                      },
+                      "face_finish": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "maxLength": 80
+                      },
+                      "face_label": {
+                        "type": "string",
+                        "maxLength": 200
+                      },
+                      "face_code": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "maxLength": 120
+                      },
+                      "spec_line_id": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "format": "uuid"
+                      },
+                      "edge_band": {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "match_face",
+                              "pvc",
+                              "abs",
+                              "veneer_tape"
+                            ]
+                          },
+                          "thickness_um": {
+                            "type": [
+                              "integer",
+                              "null"
+                            ],
+                            "minimum": 100,
+                            "maximum": 5000
+                          },
+                          "code": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "minLength": 1,
+                            "maxLength": 80
+                          },
+                          "from": {
+                            "type": "string",
+                            "enum": [
+                              "default",
+                              "part"
+                            ]
+                          },
+                          "finish_id": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "maxLength": 80
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "thickness_um",
+                          "code",
+                          "from",
+                          "finish_id"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "texture_asset_id": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "format": "uuid"
+                      },
+                      "rights_state": {
+                        "type": "string",
+                        "enum": [
+                          "shown",
+                          "expired",
+                          "not_permitted",
+                          "no_texture"
+                        ]
+                      },
+                      "rights_note": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "maxLength": 200
+                      }
+                    },
+                    "required": [
+                      "part_id",
+                      "role",
+                      "board",
+                      "board_label",
+                      "board_mm",
+                      "board_stock",
+                      "face_state",
+                      "face_finish",
+                      "face_label",
+                      "face_code",
+                      "spec_line_id",
+                      "edge_band",
+                      "texture_asset_id",
+                      "rights_state",
+                      "rights_note"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "maxItems": 120
+                },
+                "quantities": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 120
+                      },
+                      "formula_id": {
+                        "type": "string",
+                        "enum": [
+                          "Q-BOARD-AREA",
+                          "Q-SHEETS",
+                          "Q-EDGE-LEN",
+                          "Q-LAM-AREA",
+                          "Q-VENEER-AREA",
+                          "Q-HINGE",
+                          "Q-SLIDE",
+                          "Q-HANDLE",
+                          "Q-LEG",
+                          "Q-FASTENER",
+                          "Q-GLASS-AREA",
+                          "Q-SOLID-VOL"
+                        ]
+                      },
+                      "formula_version": {
+                        "type": "integer",
+                        "minimum": 1
+                      },
+                      "subject": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200
+                      },
+                      "quantity": {
+                        "type": [
+                          "number",
+                          "null"
+                        ],
+                        "minimum": 0
+                      },
+                      "unit": {
+                        "type": "string",
+                        "enum": [
+                          "sq_m",
+                          "sheet",
+                          "running_m",
+                          "nos",
+                          "pair",
+                          "cu_m"
+                        ]
+                      },
+                      "basis": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 600
+                      },
+                      "inputs": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 80
+                        },
+                        "maxItems": 500
+                      },
+                      "plan_version": {
+                        "type": "integer",
+                        "minimum": 1
+                      },
+                      "spec_hash": {
+                        "type": "string",
+                        "pattern": "^[0-9a-f]{64}$"
+                      },
+                      "status": {
+                        "type": "string",
+                        "enum": [
+                          "estimate",
+                          "to_be_sourced"
+                        ]
+                      },
+                      "label": {
+                        "type": "string",
+                        "enum": [
+                          "Estimate from the design, not a supplier's count"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "formula_id",
+                      "formula_version",
+                      "subject",
+                      "quantity",
+                      "unit",
+                      "basis",
+                      "inputs",
+                      "plan_version",
+                      "spec_hash",
+                      "status",
+                      "label"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "maxItems": 200
                 }
               },
               "required": [
@@ -75187,6 +77185,42 @@
                                 "width",
                                 "none"
                               ]
+                            },
+                            "edge_band": {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "type": "string",
+                                  "enum": [
+                                    "match_face",
+                                    "pvc",
+                                    "abs",
+                                    "veneer_tape"
+                                  ]
+                                },
+                                "thickness_um": {
+                                  "type": [
+                                    "integer",
+                                    "null"
+                                  ],
+                                  "minimum": 100,
+                                  "maximum": 5000
+                                },
+                                "code": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ],
+                                  "minLength": 1,
+                                  "maxLength": 80
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "thickness_um",
+                                "code"
+                              ],
+                              "additionalProperties": false
                             }
                           },
                           "required": [
@@ -75876,6 +77910,407 @@
             "additionalProperties": false
           }
         ]
+      },
+      "PlanPictureRequest": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "camera": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 40
+              },
+              "level_id": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "pattern": "^[a-z0-9_-]{1,40}$"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "orbit",
+                  "walk"
+                ]
+              },
+              "target": {
+                "type": "object",
+                "properties": {
+                  "x_mm": {
+                    "type": "integer",
+                    "minimum": -200000,
+                    "maximum": 200000
+                  },
+                  "y_mm": {
+                    "type": "integer",
+                    "minimum": -200000,
+                    "maximum": 200000
+                  },
+                  "z_mm": {
+                    "type": "number",
+                    "minimum": -10000,
+                    "maximum": 200000
+                  }
+                },
+                "required": [
+                  "x_mm",
+                  "y_mm",
+                  "z_mm"
+                ],
+                "additionalProperties": false
+              },
+              "yaw_deg": {
+                "type": "number",
+                "minimum": -3600,
+                "maximum": 3600
+              },
+              "pitch_deg": {
+                "type": "number",
+                "minimum": -90,
+                "maximum": 90
+              },
+              "distance_mm": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "minimum": 0,
+                "maximum": 2000000
+              },
+              "eye": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "x_mm": {
+                    "type": "integer",
+                    "minimum": -200000,
+                    "maximum": 200000
+                  },
+                  "y_mm": {
+                    "type": "integer",
+                    "minimum": -200000,
+                    "maximum": 200000
+                  },
+                  "z_mm": {
+                    "type": "number",
+                    "minimum": -10000,
+                    "maximum": 200000
+                  }
+                },
+                "required": [
+                  "x_mm",
+                  "y_mm",
+                  "z_mm"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "name",
+              "level_id",
+              "kind",
+              "target",
+              "yaw_deg",
+              "pitch_deg",
+              "distance_mm",
+              "eye"
+            ],
+            "additionalProperties": false
+          },
+          "fov_deg": {
+            "type": "number",
+            "minimum": 10,
+            "maximum": 120
+          },
+          "render_file_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "version",
+          "camera",
+          "fov_deg",
+          "render_file_id"
+        ],
+        "additionalProperties": false
+      },
+      "PlanPictureResult": {
+        "type": "object",
+        "properties": {
+          "run_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "queued",
+              "running",
+              "partial",
+              "done",
+              "failed",
+              "cancelled",
+              "blocked_policy",
+              "unclear_photo"
+            ]
+          },
+          "replayed": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "run_id",
+          "status",
+          "replayed"
+        ],
+        "additionalProperties": false
+      },
+      "PlanPictureList": {
+        "type": "object",
+        "properties": {
+          "current_version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "run_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "queued",
+                    "running",
+                    "partial",
+                    "done",
+                    "failed",
+                    "cancelled",
+                    "blocked_policy",
+                    "unclear_photo"
+                  ]
+                },
+                "created_at": {
+                  "type": "string"
+                },
+                "file_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "uuid"
+                },
+                "plan_version": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "camera": {
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "properties": {
+                    "name": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 40
+                    },
+                    "level_id": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "pattern": "^[a-z0-9_-]{1,40}$"
+                    },
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "orbit",
+                        "walk"
+                      ]
+                    },
+                    "target": {
+                      "type": "object",
+                      "properties": {
+                        "x_mm": {
+                          "type": "integer",
+                          "minimum": -200000,
+                          "maximum": 200000
+                        },
+                        "y_mm": {
+                          "type": "integer",
+                          "minimum": -200000,
+                          "maximum": 200000
+                        },
+                        "z_mm": {
+                          "type": "number",
+                          "minimum": -10000,
+                          "maximum": 200000
+                        }
+                      },
+                      "required": [
+                        "x_mm",
+                        "y_mm",
+                        "z_mm"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "yaw_deg": {
+                      "type": "number",
+                      "minimum": -3600,
+                      "maximum": 3600
+                    },
+                    "pitch_deg": {
+                      "type": "number",
+                      "minimum": -90,
+                      "maximum": 90
+                    },
+                    "distance_mm": {
+                      "type": [
+                        "number",
+                        "null"
+                      ],
+                      "minimum": 0,
+                      "maximum": 2000000
+                    },
+                    "eye": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "x_mm": {
+                          "type": "integer",
+                          "minimum": -200000,
+                          "maximum": 200000
+                        },
+                        "y_mm": {
+                          "type": "integer",
+                          "minimum": -200000,
+                          "maximum": 200000
+                        },
+                        "z_mm": {
+                          "type": "number",
+                          "minimum": -10000,
+                          "maximum": 200000
+                        }
+                      },
+                      "required": [
+                        "x_mm",
+                        "y_mm",
+                        "z_mm"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "level_id",
+                    "kind",
+                    "target",
+                    "yaw_deg",
+                    "pitch_deg",
+                    "distance_mm",
+                    "eye"
+                  ],
+                  "additionalProperties": false
+                },
+                "label": {
+                  "type": "string",
+                  "enum": [
+                    "Tatva AI visual idea"
+                  ]
+                },
+                "render_delivered": {
+                  "type": [
+                    "boolean",
+                    "null"
+                  ]
+                },
+                "drift": {
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "properties": {
+                    "verdict": {
+                      "type": "string",
+                      "enum": [
+                        "close",
+                        "loose",
+                        "not_scored"
+                      ]
+                    },
+                    "gap": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "method": {
+                      "type": "string",
+                      "enum": [
+                        "line_align_v1",
+                        "line_align_v2"
+                      ]
+                    },
+                    "threshold_version": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "verdict",
+                    "gap",
+                    "method",
+                    "threshold_version"
+                  ],
+                  "additionalProperties": false
+                },
+                "staleness": {
+                  "type": "string",
+                  "enum": [
+                    "current",
+                    "stale_version",
+                    "stale_piece"
+                  ]
+                }
+              },
+              "required": [
+                "run_id",
+                "status",
+                "created_at",
+                "file_id",
+                "plan_version",
+                "camera",
+                "label",
+                "render_delivered",
+                "drift",
+                "staleness"
+              ],
+              "additionalProperties": false
+            },
+            "maxItems": 50
+          }
+        },
+        "required": [
+          "current_version",
+          "items"
+        ],
+        "additionalProperties": false
       },
       "PanelsView": {
         "type": "object",
@@ -78427,6 +80862,662 @@
           },
           "429": {
             "description": "Rate limited (L-29)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/professionals/me/portfolio-projects/{id}/consent-requests": {
+      "get": {
+        "operationId": "listPortfolioConsentRequests",
+        "summary": "The consent requests on one of my portfolio projects, newest first (P2.6)",
+        "tags": [
+          "Portfolio consent"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PortfolioConsentOwnList"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Signed out",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found, not yours, or features.portfolio_consent is off",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "requestPortfolioConsent",
+        "summary": "Ask the homeowner of one of my jobs to agree to this portfolio project (P2.6)",
+        "tags": [
+          "Portfolio consent"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "project_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                },
+                "required": [
+                  "project_id"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Asked; the homeowner gets an in-app notice",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PortfolioConsentOwn"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Signed out",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ROLE_REQUIRED, ACCOUNT_SUSPENDED or DELETION_PENDING",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found, not yours, or features.portfolio_consent is off; or the job is not one of mine",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "INVALID_STATE: already asked or agreed, no ready photo, job not started, or blocked",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/professionals/me/portfolio-projects/{id}/consent-requests/{requestId}/cancel": {
+      "post": {
+        "operationId": "cancelPortfolioConsentRequest",
+        "summary": "Take back an unanswered request (P2.6)",
+        "tags": [
+          "Portfolio consent"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "requestId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Cancelled",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PortfolioConsentOwn"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Signed out",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found, not yours, or features.portfolio_consent is off",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "INVALID_STATE: already answered",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/me/portfolio-consents": {
+      "get": {
+        "operationId": "listMyPortfolioConsents",
+        "summary": "Portfolio requests professionals sent me, newest first (P2.6)",
+        "tags": [
+          "Portfolio consent"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PortfolioConsentList"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Signed out",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found, not yours, or features.portfolio_consent is off",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/me/portfolio-consents/{id}": {
+      "get": {
+        "operationId": "getMyPortfolioConsent",
+        "summary": "One portfolio request: the photos, the words and the agreement (screens 092, 093)",
+        "tags": [
+          "Portfolio consent"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PortfolioConsentDetail"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Signed out",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found, not yours, or features.portfolio_consent is off",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/me/portfolio-consents/{id}/decision": {
+      "post": {
+        "operationId": "decideMyPortfolioConsent",
+        "summary": "Agree, decline, or withdraw an earlier agreement, which hides the project (P2.6)",
+        "tags": [
+          "Portfolio consent"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "decision": {
+                    "type": "string",
+                    "enum": [
+                      "grant",
+                      "decline",
+                      "withdraw"
+                    ]
+                  },
+                  "wording_version": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  }
+                },
+                "required": [
+                  "decision",
+                  "wording_version"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The request after the decision",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PortfolioConsentDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Signed out",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ACCOUNT_SUSPENDED or DELETION_PENDING",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found, not yours, or features.portfolio_consent is off",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "INVALID_STATE: wording_changed, content_changed or not allowed in this state",
             "headers": {
               "X-Request-Id": {
                 "schema": {
@@ -82080,6 +85171,7 @@
               "enum": [
                 "all",
                 "new",
+                "needs_reply",
                 "consultations"
               ]
             },
@@ -82109,7 +85201,7 @@
         ],
         "responses": {
           "200": {
-            "description": "One page, newest activity first (New enquiries: oldest first)",
+            "description": "One page, newest activity first (New enquiries and needs_reply: oldest wait first)",
             "headers": {
               "X-Request-Id": {
                 "schema": {
@@ -82127,7 +85219,7 @@
             }
           },
           "400": {
-            "description": "VALIDATION_FAILED (filter new for a homeowner, filter consultations) or INVALID_CURSOR",
+            "description": "VALIDATION_FAILED (filter new or needs_reply for a homeowner, filter consultations) or INVALID_CURSOR",
             "headers": {
               "X-Request-Id": {
                 "schema": {
@@ -97460,6 +100552,94 @@
           },
           "409": {
             "description": "INVALID_STATE",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/ops/geometry": {
+      "get": {
+        "operationId": "getAdminGeometryHealth",
+        "summary": "AHS health: geometry jobs by status (1 h, 24 h), timeouts, p95 wall and queue wait, error codes, executor versions, part_model runs and repairs this month, Tatva AI envelope use (Ops, super admin)",
+        "tags": [
+          "Admin operations"
+        ],
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminGeometryHealth"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No staff session, or it ended",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "STAFF_ROLE_REQUIRED or CSRF_REJECTED",
             "headers": {
               "X-Request-Id": {
                 "schema": {
@@ -133866,6 +137046,15 @@
                           "multi_purpose"
                         ]
                       },
+                      "room_state": {
+                        "type": "string",
+                        "enum": [
+                          "bare_shell",
+                          "finished_empty",
+                          "furnished",
+                          "old"
+                        ]
+                      },
                       "style_id": {
                         "type": [
                           "string",
@@ -134626,6 +137815,15 @@
                           "bathroom",
                           "foyer",
                           "multi_purpose"
+                        ]
+                      },
+                      "room_state": {
+                        "type": "string",
+                        "enum": [
+                          "bare_shell",
+                          "finished_empty",
+                          "furnished",
+                          "old"
                         ]
                       },
                       "style_id": {
@@ -137021,6 +140219,15 @@
                           "bathroom",
                           "foyer",
                           "multi_purpose"
+                        ]
+                      },
+                      "room_state": {
+                        "type": "string",
+                        "enum": [
+                          "bare_shell",
+                          "finished_empty",
+                          "furnished",
+                          "old"
                         ]
                       },
                       "style_id": {
@@ -140777,6 +143984,157 @@
           },
           "409": {
             "description": "APPROVAL_CONFLICT, APPROVAL_STALE",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/me/approvals": {
+      "get": {
+        "operationId": "readApprovalInbox",
+        "summary": "Design parity P2.17 (screen 073): one inbox over the existing approval sources, across every job and project of the caller, sides by the active role. Waiting (decisions that are the caller's: sent estimates, submitted milestones), open requests (the same, waiting on the other side) and recorded decisions from the approvals record. A list is null while its source switch is off (features.project_record for waiting and open, features.project_spine for history); both off is 404 NOT_FOUND",
+        "tags": [
+          "Projects"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The approvals inbox",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalInbox"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/home-projects/{id}/brain": {
+      "get": {
+        "operationId": "readProjectBrain",
+        "summary": "P2.3: the Project Brain, a read-only synthesis computed on read from the requirement list, confirmations, approvals, the current plan, its rooms and finishes, and accepted estimates; every fact carries an evidence label. Any member (view); a stranger gets 404 NOT_FOUND. Approvals and estimates drop out while features.project_spine is off",
+        "tags": [
+          "Projects"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Project Brain",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectBrain"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND",
             "headers": {
               "X-Request-Id": {
                 "schema": {
@@ -151335,39 +154693,6 @@
             "required": false,
             "name": "version",
             "in": "query"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "enum": [
-                "full",
-                "phone"
-              ],
-              "default": "full"
-            },
-            "required": false,
-            "name": "profile",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 60
-            },
-            "required": false,
-            "name": "level_id",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 60
-            },
-            "required": false,
-            "name": "room_id",
-            "in": "query"
           }
         ],
         "responses": {
@@ -155272,7 +158597,7 @@
     "/plans/{id}/cabinets/cut-list.csv": {
       "get": {
         "operationId": "planCabinetCutListCsv",
-        "summary": "The cut list in the Tatva generic columns (no machine code)",
+        "summary": "The cut list in the Tatva generic columns (no machine code); scope all adds modelled pieces as a draft",
         "tags": [
           "Plans"
         ],
@@ -155310,6 +158635,18 @@
             },
             "required": false,
             "name": "family",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "runs",
+                "all"
+              ]
+            },
+            "required": false,
+            "name": "scope",
             "in": "query"
           }
         ],
@@ -158692,6 +162029,266 @@
           },
           "429": {
             "description": "RATE_LIMITED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/plans/{id}/pictures": {
+      "post": {
+        "operationId": "createPlanPicture",
+        "summary": "Queue one Tatva AI visual idea made from a view of the current saved plan version (owner or editor; Idempotency-Key required); poll GET /ai/runs/{id}",
+        "tags": [
+          "Plans"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlanPictureRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The queued run (a repeat with the same key answers the same run)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanPictureResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "IDEMPOTENCY_KEY_REQUIRED or VALIDATION_FAILED (a render of the wrong size)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (a viewer or commenter of the plan) or AI_CONSENT_REQUIRED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND (no such plan or render, no access, or the switch is off)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "INVALID_STATE (not the current saved version, render not ready or older than the version) or AI_RUN_IN_PROGRESS",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED or AI_LIMIT_REACHED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "AI_DISABLED (ai.capabilities.plan_render off, no route, or paused)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "operationId": "listPlanPictures",
+        "summary": "The caller's own Tatva AI visual ideas of this plan, newest first, with the drift verdict and staleness computed on read (AHS-P07.3)",
+        "tags": [
+          "Plans"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Up to 50 pictures",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanPictureList"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND (no such plan, no access, or the switch is off)",
             "headers": {
               "X-Request-Id": {
                 "schema": {

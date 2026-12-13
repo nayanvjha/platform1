@@ -8,6 +8,72 @@ Records every contract change with date and reason (08 §1.18).
 - New `phone-3d.ts`: the versioned WebView bridge between the phone app and the web page `/studio/plan/phone-3d` (`PHONE_3D_PATH`, `PHONE_3D_BRIDGE_VERSION` 1). App to page `Phone3DToPage`: `show` (the plan scene and a floor), `frame`, `view` (a saved view by name). Page to app `Phone3DToApp`: `listening`, `drawn` (first-frame ms), `failed` (`webgl` or `message`), `use_iso`. `readPhone3D` parses one JSON string. No route, nothing in OpenAPI.
 - `feature-flags.ts`: new `phone_3d` ("Phone 3D plan viewer", House plans; checkpoint 11 C9: its own switch, not `editor_3d`). `built: true`, backed by `features.phone_3d#enabled` (seed 153, stored false), `requires: ['plan_app_viewer']`, `testingDefault: false`, so it resolves off in every environment until staff turn it on.
 
+## Unreleased (13 December 2026, AHS-P08.2 step 1, the phone plan editing switch; version bump at merge)
+
+- Additive. `FeatureFlagId` gains `phone_plan_edit` and `FEATURE_FLAGS` its entry: "Plan editing on the phone", House plans, built, backing `features.phone_plan_edit#enabled`, `requires: ['plan_app_viewer']`, `testingDefault: false` (D-AHS-17: phone plan editing has its own switch that staff can turn off with no store release). Off everywhere (seed 165). No server gate: `PUT /plans/{id}` is shared with the web and keeps its write-access check. `GET /app/features` answers one more flag; installed apps ignore a flag they do not know. OpenAPI regenerated (one enum value, one property). No migration, no route.
+
+## Unreleased (13 December 2026, AHS-P07.3, render drift and picture staleness; version bump at merge)
+
+- Additive, behind `plan_picture_from_view` (off everywhere). In `plan-pictures.ts`: `PICTURE_DRIFT_METHODS` (`line_align_v1`, `line_align_v2`), `PictureDriftVerdict` (`close`, `loose`, `not_scored`), `PictureDrift` (the `ai_run_outputs.checks.drift` block: method, `threshold_version`, tolerance, angle, `per_kind` wall, opening and optional furniture with samples, recall, shifted recall and gap, the wall `gap`, the verdict, an optional not-scored `reason` and `elapsed_ms`), `PictureStaleness` (`current`, `stale_version`, `stale_piece`), `PlanPictureItem` and `PlanPictureList`. `PlanPictureChecks` gains optional `drift`, so older outputs still parse.
+- New route `GET /plans/{id}/pictures` (read access; the caller's own pictures, newest first, at most 50, with drift and staleness computed on read; 404 while the switch is off). OpenAPI regenerated (one path, one schema). No migration, no seed, no settings key.
+
+## Unreleased (13 December 2026, AHS-P06.4, before and after, result actions and one history; version bump at merge)
+
+- Additive. New `RedesignVersionSource` (`plan_id`, `plan_version`). `RedesignVersion` gains optional `source` (that object or null) and optional `stale` (boolean). Only the workspace payload (`GET /workspace/projects/{id}`) fills them, and only while `features.ahs_photo_tools` is on, so installed phone apps, which read the project strictly, see the same payload while the switch is off. `source` comes from `ai_run_outputs.checks.source` of the output that made the version; it is null when the caller can no longer read the plan. `stale` is true when the plan has a newer saved version. `GET /rooms/projects/{projectId}/versions` is unchanged. The history is the existing timeline, which already spans the redesign and edit tools and has no page limit, so no cursor was added (no `INVALID_CURSOR`). No migration, seed or settings key. OpenAPI regenerated (the two optional version fields wherever `RedesignVersion` appears).
+
+## Unreleased (13 December 2026, AHS-P06.5, references in the photo tools; version bump at merge)
+
+- Additive. New `ReferencePlacement` (`x`, `y`, `w`, `h` in 0 to 1, `.strict()`, `w` and `h` at least `REFERENCE_PLACEMENT_MIN` 0.02, the box inside the picture) and `EditRegionRequest` gains optional `placement` (request only): the collage box for its one reference. It needs exactly one `reference_ids` entry, no `selection` and no `mask_file_id`, and `kind` `add` or `replace` (`placement_needs_one_reference`, `placement_kind`). The API ignores it while `features.ahs_photo_tools` is off and derives the box mask from it while on. `SpecReference` and `ReferenceRole` are unchanged: the server fills a spec's references from stored rows, so a placement there would be discarded, and a `product` role would need a migration and break installed phone apps. No response field, no OpenAPI change (the edits route is not in the document).
+
+## Unreleased (13 December 2026, AHS-P06.7, structure preservation checks I-01 to I-03; version bump at merge)
+
+- Additive. New `preservation-checks.ts`: `PRESERVATION_METHODS` (`edge_f1_v1`, `ssim_v1`, `mad_v1`), `PRESERVATION_WORK_WIDTH` (512), `PRESERVATION_BAND_PX` (3), `PreservationSetting` (`mode` `off` or `report`, `thresholds_version`, `i01_f1_min`, `i02_ssim_min`, `i03_mad_min`), `PRESERVATION_PLACEHOLDER` (off; 0.6, 0.85 and 2, placeholders until AHS-P10.2), `PreservationVerdict` and `PreservationChecks` (the staff-only `ai_run_outputs.checks.preservation` block: pre- and post-composite I-01 and I-02, I-03, method ids, verdicts, `outside_mark`, `compared_with`, `elapsed_ms`, `computed_at`).
+- `AiChecksSetting` (`ai.checks`) gains optional `preservation`; absent means off, so the seeded `{"enabled": false}` is unchanged and no seed or migration is needed.
+- `withoutQuality` now also drops `preservation`, so the strict member schemas (`ConceptChecks`, `EditChecks`) and installed phone apps never meet it.
+- `WorkspaceEdit` gains optional `outside_mark` (`unchanged` or `repainted`), sent only while `features.ahs_photo_tools` is on. `RoomEvalCaseResult` gains optional `preservation_checks`. OpenAPI regenerated (one optional field).
+
+## Unreleased (13 December 2026, AHS-P06.3, the mask canvas: keep unchanged and soft edge; version bump at merge)
+
+- Additive. New `EditKeepSurface` (`walls`, `ceiling`, `floor`). `EditRegionRequest` (`POST /workspace/projects/{id}/edits`) gains optional `keep` (up to three surfaces, added to the edit's keep list, which compiler e3 states) and optional `soft_edge` (`false` blends with feather 0; absent or `true` keeps `ai.workspace.edit_feather_px`). The API ignores both while `features.ahs_photo_tools` is off, so an edit sent without them is unchanged. Request only: no response field changes. OpenAPI regenerated with no change (`POST /workspace/projects/{id}/edits` is not in the OpenAPI document).
+
+## Unreleased (13 December 2026, AHS-P07.2, the picture prompt compiler; version bump at merge)
+
+- Additive constants in `plan-pictures.ts`: `PLAN_PICTURE_COMPILER_VERSION` (`pic-prompt@1`) and `PLAN_PICTURE_PROMPT_VERSION_P1` (`picture.p1`). `PLAN_PICTURE_PROMPT_VERSION` is now `picture.p2` (seed 158, inactive; its `schema.compiler` names the compiler); the `picture.p1` row is unchanged. No schema, route or OpenAPI change: a picture run's `params` gains `prompt_compiler_version`, `picture_prompt` (the compiled words, no digits, no member text) and `facts` (fact ids only), all written by the server.
+
+## Unreleased (13 December 2026, AHS-P11.3, the AHS health read; version bump at merge)
+
+- Additive. New `AdminGeometryWindow` and `AdminGeometryHealth` for `GET /admin/ops/geometry` (Ops and super admin, row 108 of the console matrix beside the queues read; read only, no reason, no audit): `geometry_jobs` counts by status in the last hour and day, timeouts, failure rate, p95 wall ms and p95 queue wait ms, error codes and executor versions over the day, `part_model` runs, failed runs and repair events this month, and the Tatva AI envelope (limit, spent, reserved, share used). Counts, codes and numbers only. No settings key, seed or migration. OpenAPI regenerated (one path, two schemas).
+
+## Unreleased (13 December 2026, AHS-P07.1, a Tatva AI visual idea from a 3D view; version bump at merge)
+
+- Additive, behind the new switch `plan_picture_from_view` (`FeatureFlagId`; `features.plan_picture_from_view`, seed 155, off everywhere; requires `plan_ai` and `ai`; `testingDefault: false` because D-AHS-06 is not recorded). New `plan-pictures.ts`: `PLAN_PICTURE_SIZE` (1536 by 1024), `PLAN_PICTURE_KIND`, `PLAN_PICTURE_PROMPT_VERSION` (`picture.p1`), `PLAN_PICTURE_LABEL` ("Tatva AI visual idea"), `PlanPictureRequest` (`version`, `camera` as `PlanCamera`, `fov_deg`, `render_file_id`), `PlanPictureSource` (`plan_id`, `plan_version`, `spec_hashes`, `camera_hash`, `render_sha256`, `line_ref_sha256`, `width_px`, `height_px`, `fov_deg`), `PlanPictureChecks` (`source`, `render_delivered`) and `PlanPictureResult` (`run_id`, `status`, `replayed`).
+- New route `POST /plans/{id}/pictures` (OpenAPI regenerated, additions only). Results are read through the existing `GET /ai/runs/{id}`; no database change (the source goes in `ai_runs.params.source` and `ai_run_outputs.checks`).
+
+## Unreleased (13 December 2026, AHS-P11.1, AHS switch consolidation; version bump at merge)
+
+- Additive. `FeatureFlagId` gains `part_model_ai` ("Tatva AI furniture part proposals"), the registry entry for the existing `ai.capabilities.part_model` switch (seed 120, false everywhere): `requires: ['ai', 'part_model']`, `needs: ['ai_key']`, `testingDefault: false`, so local and staging keep the stored switch and no environment's state changes. `GET /app/features` and `GET /admin/features` list it. `part_model`'s note now names every AHS part that rides on it; the stale enum comment ("not built") is corrected. No route, settings key, seed or migration. OpenAPI regenerated (one more optional `flags` key).
+
+## Unreleased (13 December 2026, AHS-P06.1, the photo tool map and the room state; version bump at merge)
+
+- Additive. New `WorkspaceRoomState` (`bare_shell`, `finished_empty`, `furnished`, `old`): "What is this room now?". `WorkspaceSettings` (and so `UpdateWorkspaceSettings` and `GenerateConceptsRequest`) gains optional `room_state`; an unknown value is `VALIDATION_FAILED`. `GenerationSpec` gains optional `room_state` (absent unless the member said it and the switch is on, so stored specs and nonces are unchanged). `ResolvedWorkspaceSettings` leaves it out; `TurnControlsPatch` omits it (a chat turn never sets it). The API drops it on save and on generate while `features.ahs_photo_tools` is off.
+- `feature-flags.ts`: new flag `ahs_photo_tools` ("Tatva AI photo tools", Room photo and Tatva AI), `built: true`, backed by `features.ahs_photo_tools#enabled` (seed 156, stored false), `requires: ['ai_workspace']`, `testingDefault: false`, so it resolves off in every environment until staff turn it on (a legal gate, D-AHS-06). OpenAPI regenerated (the flag in `GET /app/features` and the optional settings field).
+
+## Unreleased (12 December 2026, AHS-P09.3, the cut list with spec-derived pieces; version bump at merge)
+
+- Additive. New `CutListQuery` (`CabinetsQuery` plus optional `scope` `runs` or `all`), used only by `GET /plans/{id}/cabinets/cut-list.csv`; `GET /plans/{id}/cabinets` and `hardware.csv` keep `CabinetsQuery` and refuse `scope`. The default `runs` is the W3.03 file byte for byte. `all` adds the modelled pieces only while `features.part_model` is on and no `family` is asked for (off, `all` answers the `runs` file), headed by the new `DRAFT_CUT_LIST_LABEL` ("Draft cut list, not production-approved"). `CUT_LIST_COLUMNS` and `CabinetPart` are unchanged. No machining field, no price. OpenAPI regenerated (one optional query parameter and the summary).
+
+## Unreleased (12 December 2026, AHS-P09.2, quantity estimate from specs; version bump at merge)
+
+- Additive, behind `features.part_model`. New `PART_QUANTITY_FORMULAS` / `PartQuantityFormula` (the twelve doc 22 section 3 formulas, Q-BOARD-AREA to Q-SOLID-VOL), `PartQuantityUnit` (`sq_m`, `sheet`, `running_m`, `nos`, `pair`, `cu_m`), `PART_QUANTITY_LABEL` ("Estimate from the design, not a supplier's count") and `PartQuantityLine` (`id`, `formula_id`, `formula_version`, `subject`, `quantity`, `unit`, `basis`, `inputs`, `plan_version`, `spec_hash`, `status` `estimate` or `to_be_sourced`, `label`). `quantity` is null exactly when the line is `to_be_sourced`.
+- `PartsView.pieces[]` gains optional `quantities` (`GET /plans/{id}/parts`), computed on read, never stored. No price, no new route. OpenAPI regenerated (additions only).
+
+## Unreleased (12 December 2026, AHS-P09.1, part material and edge-band links; version bump at merge)
+
+- Additive, behind `features.part_model`; still `part-spec-1`. `PartSpecPart` gains optional `edge_band` (`PartEdgeBand`: `kind` `match_face`, `pvc`, `abs` or `veneer_tape`; `thickness_um` whole micrometres or null; `code` W3.01 code text or null, never a colour). Absent means the band follows the face finish; older specs parse and hash unchanged. New `isColourText`.
+- New `PART_BOARD_KINDS` / `PartBoardKind` (the four `CabinetCarcass` kinds plus `mdf`; `CabinetCarcass` itself is unchanged), `PartFaceState`, `PartTextureRights` and `PartMaterialLink`. `PartsView.pieces[]` gains optional `materials` (`GET /plans/{id}/parts`). `FinishSchedule` gains optional `furniture` (`FinishScheduleFurnitureRow`), filled only while `part_model` is on and the plan has a modelled piece.
+- W3.01: an `element` subject id may be `<furnitureId>:<partId>` (`elementSubjectId`, `parseElementSubjectId`); the API accepts it only while `part_model` is on. No database change (the subject id check is length only).
+- OpenAPI regenerated; the file also picks up earlier main changes that had not been regenerated (board likes, enquiry project shares).
+
 ## Unreleased (12 December 2026, AHS-P05.1, the web 3D editor switch; version bump at merge)
 
 - Conflict C9, option A (12 Dec 2026): `feature-flags.ts` redefines `editor_3d` as the web 3D editor switch (title "Web 3D editor", area House plans). It is now `built: true`, backed by `features.editor_3d#enabled` (seed 140, stored false), `requires: ['plan_generation']` and `testingDefault: false`, so local and staging keep the stored switch too and it resolves off in every environment until staff turn it on. No route, nothing in OpenAPI. Phone 3D gets its own switch in AHS-P08.2. `FeatureFlagDef.testingDefault`'s comment now also names a scope gate.

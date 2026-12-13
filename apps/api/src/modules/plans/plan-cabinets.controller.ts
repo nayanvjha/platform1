@@ -13,6 +13,7 @@ import {
 } from '@nestjs/common';
 import {
   CabinetsQuery,
+  CutListQuery,
   CreateCabinetScheduleExport,
   FillCabinetRun,
   SaveCabinets,
@@ -93,7 +94,11 @@ export class PlanCabinetsController {
     return this.cabinets.fill(actor, id, body);
   }
 
-  /** The cut list in the Tatva generic columns (no machine code). */
+  /**
+   * The cut list in the Tatva generic columns (no machine code). AHS-P09.3: `scope=all` adds the
+   * modelled pieces as a draft ("Draft cut list, not production-approved") while `part_model` is
+   * on; the default `runs` is the W3.03 file, byte for byte.
+   */
   @Get(':id/cabinets/cut-list.csv')
   @Access(READ)
   @Header('Content-Type', 'text/csv; charset=utf-8')
@@ -101,10 +106,10 @@ export class PlanCabinetsController {
   async cutList(
     @CurrentUser() actor: UserActor,
     @Param('id', uuid) id: string,
-    @Query(new ZodPipe(CabinetsQuery)) q: CabinetsQuery,
+    @Query(new ZodPipe(CutListQuery)) q: CutListQuery,
     @Res({ passthrough: true }) res: Response,
   ): Promise<string> {
-    const text = await this.cabinets.cutList(actor, id, q.version, q.family);
+    const text = await this.cabinets.cutList(actor, id, q.version, q.family, q.scope);
     res.setHeader('Content-Disposition', 'attachment; filename="cut-list.csv"');
     return text;
   }

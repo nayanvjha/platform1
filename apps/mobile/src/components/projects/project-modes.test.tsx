@@ -4,6 +4,7 @@ import type * as ReactModule from 'react';
 import type * as Zod from 'zod';
 import { HomeProjectScreen } from '@/components/plans/HomeProjectScreen';
 import type * as ApiModule from '@/lib/api';
+import { resetLocale, setLocaleOverride } from '@/lib/i18n';
 import { show } from '@/lib/testing/fixtures';
 import {
   PROJECT_MODES,
@@ -87,16 +88,31 @@ const hrefs = (r: { target: { kind: string; href?: string } }[]) =>
   r.map((x) => (x.target.kind === 'route' ? x.target.href : 'inline'));
 
 describe('project modes (data)', () => {
-  it('spine off and no job: only Brief (inline) and Plan (the plans list) are offered', () => {
+  it('spine off and no job: Brief (inline), Plan (the plans list) and Rooms (inline) in the bar, Brain in More', () => {
     const { bar, more } = resolveModes(ctx());
-    expect(keys(bar)).toEqual(['brief', 'plan']);
-    expect(hrefs(bar)).toEqual(['inline', '/plans']);
-    expect(more).toEqual([]);
+    expect(keys(bar)).toEqual(['brief', 'plan', 'rooms']);
+    expect(hrefs(bar)).toEqual(['inline', '/plans', 'inline']);
+    // P2.3: the Project Brain is always offered (it has its own empty state).
+    expect(keys(more)).toEqual(['brain']);
+    expect(hrefs(more)).toEqual(['inline']);
   });
 
   it('opens the only plan directly, and the list when there are several', () => {
-    expect(hrefs(resolveModes(ctx({ planIds: [PLAN] })).bar)).toEqual(['inline', `/plans/${PLAN}`]);
-    expect(hrefs(resolveModes(ctx({ planIds: [PLAN, PLAN2] })).bar)).toEqual(['inline', '/plans']);
+    expect(hrefs(resolveModes(ctx({ planIds: [PLAN] })).bar)).toEqual([
+      'inline',
+      `/plans/${PLAN}`,
+      'inline',
+    ]);
+    expect(hrefs(resolveModes(ctx({ planIds: [PLAN, PLAN2] })).bar)).toEqual([
+      'inline',
+      '/plans',
+      'inline',
+    ]);
+  });
+
+  it('P2.9: Rooms is offered once the plans are known, never while they load', () => {
+    expect(keys(resolveModes(ctx({ planIds: null })).bar)).toEqual(['brief', 'plan']);
+    expect(keys(resolveModes(ctx({ planIds: [] })).bar)).toContain('rooms');
   });
 
   it('with the spine, boards and an accepted job: Board in the bar, Estimate, Files, Milestones in More', () => {
@@ -107,19 +123,20 @@ describe('project modes (data)', () => {
         jobs: [job({ status: 'active', accepted_estimate_version: 2 })],
       }),
     );
-    expect(keys(bar)).toEqual(['board', 'brief', 'plan']);
+    expect(keys(bar)).toEqual(['board', 'brief', 'plan', 'rooms']);
     expect(hrefs(bar)[0]).toBe(`/boards/${BOARD}`);
-    expect(keys(more)).toEqual(['estimate', 'files', 'execution']);
+    expect(keys(more)).toEqual(['estimate', 'files', 'execution', 'brain']);
     expect(hrefs(more)).toEqual([
       `/record/${JOB_A}`,
       `/home-projects/${HP}`,
       `/record/${JOB_A}/milestones`,
+      'inline',
     ]);
   });
 
   it('Milestones needs an accepted estimate; Estimate does not', () => {
     const { more } = resolveModes(ctx({ jobs: [job({})] }));
-    expect(keys(more)).toEqual(['estimate']);
+    expect(keys(more)).toEqual(['estimate', 'brain']);
   });
 
   it('the Estimate mode opens the live job first, then the most recently changed', () => {
@@ -132,16 +149,16 @@ describe('project modes (data)', () => {
   });
 
   it('adding a mode is one entry in the list', () => {
-    const rooms: ProjectMode = {
-      key: 'rooms' as ProjectMode['key'],
-      label: 'Rooms',
+    const extra: ProjectMode = {
+      key: 'activity' as ProjectMode['key'],
+      label: 'TEST Activity',
       icon: 'layers',
       placement: 'bar',
       sub: () => 'TEST',
-      target: () => ({ kind: 'route', href: '/rooms' }),
+      target: () => ({ kind: 'route', href: '/activity' }),
     };
-    const { bar } = resolveModes(ctx(), [...PROJECT_MODES, rooms]);
-    expect(bar.map((r) => r.mode.label)).toEqual(['Brief', 'Plan', 'Rooms']);
+    const { bar } = resolveModes(ctx(), [...PROJECT_MODES, extra]);
+    expect(bar.map((r) => r.mode.label)).toEqual(['Brief', 'Plan', 'Rooms', 'TEST Activity']);
   });
 });
 
@@ -278,11 +295,14 @@ describe('HomeProjectScreen mode bar', () => {
     expect(mockPush).toHaveBeenCalledWith(`/record/${JOB_A}/milestones`);
   });
 
-  it('no job: no More item, since nothing in it could open', async () => {
+  it('no job: More holds only the Project Brain (no Estimate or Milestones to open)', async () => {
     serve(routes({ [`/home-projects/${HP}/jobs`]: () => Promise.resolve({ data: [] }) }));
     show(<HomeProjectScreen id={HP} name="TEST Rao residence" />);
     await flush();
-    expect(screen.queryByRole('tab', { name: 'More' })).toBeNull();
+    await press(screen.getByRole('tab', { name: 'More' }));
+    expect(screen.getByTestId('mode-more-brain')).toBeTruthy();
+    expect(screen.queryByTestId('mode-more-estimate')).toBeNull();
+    expect(screen.queryByTestId('mode-more-execution')).toBeNull();
   });
 
   it('with the project spine on, a saved board adds Board and the project files', async () => {
@@ -311,5 +331,45 @@ describe('HomeProjectScreen mode bar', () => {
     await press(screen.getByRole('tab', { name: 'More' }));
     await press(screen.getByTestId('mode-more-files'));
     expect(mockPush).toHaveBeenCalledWith(`/home-projects/${HP}`);
+  });
+});
+
+describe('Hindi (P3.1, screen 115): the hub mode bar', () => {
+  jest.setTimeout(180_000);
+  beforeEach(() => {
+    mockRequest.mockReset();
+    mockSpine.on = false;
+  });
+  afterEach(() => resetLocale());
+
+  it('the bar names its modes in Hindi; Project Brain keeps its name', async () => {
+    await setLocaleOverride('hi');
+    serve(routes());
+    show(<HomeProjectScreen id={HP} name="TEST Rao residence" />);
+    await flush();
+    expect(screen.getByRole('tab', { name: 'ज़रूरतें' })).toBeTruthy();
+    expect(screen.getByRole('tab', { name: 'नक्शा' })).toBeTruthy();
+    expect(screen.getByRole('tab', { name: 'कमरे' })).toBeTruthy();
+    expect(screen.getByRole('tab', { name: 'और' })).toBeTruthy();
+    expect(screen.getByLabelText('प्रोजेक्ट के हिस्से')).toBeTruthy();
+    expect(screen.queryByRole('tab', { name: 'Brief' })).toBeNull();
+    await act(async () => {
+      fireEvent.press(screen.getByRole('tab', { name: 'और' }));
+      await Promise.resolve();
+    });
+    expect(screen.getByText('Project Brain')).toBeTruthy();
+    expect(screen.getByText('यह प्रोजेक्ट क्या जानता है, और हर बात कहाँ से आई')).toBeTruthy();
+  });
+
+  it('the Estimate line puts the name before "से" in Hindi', () => {
+    // Read through the real mode list, as the More sheet does.
+    const estimate = PROJECT_MODES.find((m) => m.key === 'estimate')!;
+    const jobsCtx = { ...ctx(), jobs: [job({ professional_name: 'Meera Nair' })] };
+    void setLocaleOverride('hi');
+    expect(estimate.label).toBe('अनुमान');
+    expect(estimate.sub(jobsCtx)).toBe('Meera Nair से');
+    void setLocaleOverride('en');
+    expect(estimate.label).toBe('Estimate');
+    expect(estimate.sub(jobsCtx)).toBe('From Meera Nair');
   });
 });

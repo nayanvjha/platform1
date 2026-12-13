@@ -28,7 +28,7 @@ import {
   showMessage,
   pageSays,
   viewMessage,
-} from '@/lib/plan-3d';
+} from '@/lib/plan-3d-web';
 import { color, space } from '@/theme';
 import { PlanIso } from './PlanIso';
 

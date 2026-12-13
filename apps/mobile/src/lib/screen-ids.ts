@@ -28,6 +28,9 @@ export const ROUTE_SCREENS: Readonly<Record<string, string | null>> = {
   'account/details': 'A-09',
   'account/notifications': 'A-19',
   'account/privacy': 'A-18',
+  // P2.6 portfolio consent (092-093): no analytics screen id yet (the ScreenId list is a contract).
+  'account/portfolio-requests': null,
+  'account/portfolio-requests/[id]': null,
   // TC-6a (D-TC-95): ST-05 Interests.
   'account/interests': 'ST-05',
   ai: 'AI-01',
@@ -138,10 +141,16 @@ export const ROUTE_SCREENS: Readonly<Record<string, string | null>> = {
   'plans/visit/[visitId]': null,
   // Scenario 2 W3.02: the plan's specification lines and their physical samples.
   'plans/samples/[id]': null,
+  // Design parity P4.1 (066, 067): plan editing and drawing issues; no analytics screen id yet
+  // (the ScreenId list is a contract).
+  'plans/edit/[id]': null,
+  'plans/drawings/[id]': null,
   // EC-019: a home project's people and checklist (EC-J-06); products (EC-P-02 to EC-P-06).
   'plans/project/[id]': null,
   'products/browse': null,
   'products/[id]': null,
+  // Design parity P2.14 (070): compare two or three products side by side.
+  'products/compare': null,
   'products/enquiries': null,
   'products/enquiries/[id]': null,
   // PR-1 project record (PR1.3, D-PR1-17, D-PR1-18, D-PR1-43).
@@ -158,10 +167,15 @@ export const ROUTE_SCREENS: Readonly<Record<string, string | null>> = {
   // screen id pattern (two digits) cannot carry, so it records none, as the milestone page.
   'record/[id]/issues': 'PR-05',
   'record/[id]/issues/[issueId]': null,
+  // Design parity P2.4 (screens 026, 028): the job's activity feed over P0.2.
+  'record/[id]/activity': 'PR-15',
   // Scenario 2 W4.02: structured handover, both seats.
   'record/[id]/handover': 'PR-06',
   'pro/records': 'PR-13',
   record: 'PR-14',
+  // Design parity P2.17 (screen 073): the approvals inbox. No analytics screen id yet (the ScreenId
+  // list is a contract), as the credits ledger.
+  approvals: null,
 };
 
 /** The route key for a segments list: `['boards', '[id]', 'index']` is `boards/[id]`. */

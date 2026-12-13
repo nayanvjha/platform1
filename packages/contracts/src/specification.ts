@@ -9,7 +9,7 @@ import { z } from 'zod';
  *
  * Subject ids: `room_floor` and `ceiling` take the room id; `wall_face` takes
  * `<roomId>:<face_ref>` where `face_ref` is the W2.08 `<wallId>:<piece>`; `element` takes the
- * furniture id.
+ * furniture id, or (AHS-P09.1) `<furnitureId>:<partId>` for one part of a modelled piece.
  */
 
 const id = z.uuid();
@@ -28,6 +28,24 @@ export const SPEC_SUBJECT_SURFACE: Record<
   ceiling: 'ceiling',
   element: 'furniture',
 };
+
+/**
+ * AHS-P09.1: an `element` subject id for a whole piece (`<furnitureId>`) or one of its parts
+ * (`<furnitureId>:<partId>`). A furniture id never holds a colon (`PlanId`), so the split is exact.
+ */
+export function elementSubjectId(furnitureId: string, partId?: string | null): string {
+  return partId ? `${furnitureId}:${partId}` : furnitureId;
+}
+
+const ELEMENT_SUBJECT_RE = /^([a-z0-9_-]{1,40})(?::([a-z][a-z0-9_]{0,39}))?$/;
+
+/** The piece and part an `element` subject id names, or null when it is not one. */
+export function parseElementSubjectId(
+  id: string,
+): { furniture_id: string; part_id: string | null } | null {
+  const m = ELEMENT_SUBJECT_RE.exec(id);
+  return m ? { furniture_id: m[1]!, part_id: m[2] ?? null } : null;
+}
 
 export const SpecColourSystem = z.enum(['maker', 'ral', 'ncs']);
 export type SpecColourSystem = z.infer<typeof SpecColourSystem>;

@@ -1,4 +1,4 @@
-import type { PartSpec, PartSpecPart } from '@tatva/contracts';
+import type { PartSpec, PartSpecPart, PlanCabinetRun } from '@tatva/contracts';
 import { CODE_FINISHES } from '../finishes';
 import { canonicalJson } from '../generate-v2/rng';
 
@@ -46,3 +46,11 @@ export function specHash(spec: PartSpec, v: SpecHashVersions = {}): Promise<stri
  */
 export const partGeometryKey = (p: PartSpecPart): string =>
   canonicalJson({ frame: p.frame, ops: p.ops });
+
+/**
+ * AHS-P09.2: the content address of a stored cabinet or wardrobe run (it has no part spec), for
+ * its quantity lines: sha256 of the run's canonical JSON. No executor or compiler version enters it.
+ */
+export function runHash(run: PlanCabinetRun): Promise<string> {
+  return sha256Hex(canonicalJson({ cabinet_run: run }));
+}

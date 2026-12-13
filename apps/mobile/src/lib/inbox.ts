@@ -10,7 +10,8 @@ import { api, NetworkError } from './api';
  * message text (MSG-018).
  */
 
-export type InboxFilter = 'all' | 'new';
+/** `needs_reply` (P2.11): every open enquiry waiting on the professional, oldest wait first. */
+export type InboxFilter = 'all' | 'new' | 'needs_reply';
 
 /** Inbox page size (D-P9-33): 20 per page, the API caps it at 50. */
 export const INBOX_PAGE = 20;
@@ -123,7 +124,11 @@ export interface Inbox {
  * return to the foreground; rows on screen stay while it loads, and never reorder under the finger
  * except on those refreshes (M-01 "Returning, row read").
  */
-export function useInbox(owner: string | null, filter: InboxFilter): Inbox {
+export function useInbox(
+  owner: string | null,
+  filter: InboxFilter,
+  limit: number = INBOX_PAGE,
+): Inbox {
   const key = owner ? `${owner}|${filter}` : null;
   const [snap, setSnap] = useState<{ key: string | null; value: Snapshot | null }>(() => ({
     key,
@@ -142,7 +147,7 @@ export function useInbox(owner: string | null, filter: InboxFilter): Inbox {
       const mine = ++run.current;
       if (pull) setRefreshing(true);
       try {
-        const page = await inboxApi.list(filter);
+        const page = await inboxApi.list(filter, null, limit);
         if (mine !== run.current) return;
         const value: Snapshot = {
           rows: page.data,
@@ -164,7 +169,7 @@ export function useInbox(owner: string | null, filter: InboxFilter): Inbox {
         }
       }
     },
-    [key, filter],
+    [key, filter, limit],
   );
 
   useFocusEffect(
@@ -187,7 +192,7 @@ export function useInbox(owner: string | null, filter: InboxFilter): Inbox {
     const cursor = value.nextCursor;
     setLoadingMore(true);
     inboxApi
-      .list(filter, cursor)
+      .list(filter, cursor, limit)
       .then((page) => {
         const current = snapshots.get(key);
         if (!current || current.nextCursor !== cursor) return;
@@ -202,7 +207,7 @@ export function useInbox(owner: string | null, filter: InboxFilter): Inbox {
       })
       .catch(() => setProblem('failed'))
       .finally(() => setLoadingMore(false));
-  }, [key, filter, value, loadingMore]);
+  }, [key, filter, limit, value, loadingMore]);
 
   return {
     rows: value?.rows ?? [],

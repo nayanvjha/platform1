@@ -65,6 +65,8 @@ import { installPlan3dHook, usePlan3dTestHook } from './plan3d-test-hook';
 import type { PlanMode } from './prefs';
 import styles from './studio.module.css';
 import { fromPlanCamera, toPlanCamera, View3DTools } from './3d/View3DTools';
+import { viewFov } from './picture/picture-capture';
+import { PictureFromView, type View3DPicture } from './picture/PictureFromView';
 import { spread } from './touch';
 import { setWalkFloor, useWalkFloor, VIEW3D_COPY } from './View3DPresets';
 import { PieceGizmo } from './editor3d/gizmo';
@@ -148,6 +150,8 @@ export interface View3DExtras {
   saved?: readonly PlanCamera[];
   onSaveCamera?: (c: PlanCamera) => void;
   onDeleteCamera?: (name: string) => void;
+  /** AHS-P07.1: "Picture from this view" (only with `plan_picture_from_view` on and a saved plan). */
+  picture?: View3DPicture | null;
 }
 const NO_EXTRAS: View3DExtras = { ceilings: false, cameras: false };
 
@@ -224,6 +228,17 @@ interface PickTag {
   kind: 'furniture' | 'part';
   id: string;
   part_id?: string;
+}
+
+/**
+ * AHS-P05.10 (doc 23 section 5.9): a library item dragged onto the view. The drop point is where
+ * the pointer meets the floor plane, in plan millimetres; the editor asks the placement engine for
+ * the free spot there (the view itself places nothing).
+ */
+export interface View3DDrop {
+  /** The drag data type accepted (other drags are ignored). */
+  type: string;
+  onDrop(data: string, point: { x_mm: number; y_mm: number }): void;
 }
 
 export interface LinkedCamera {
@@ -307,6 +322,7 @@ export function View3D({
   edit = null,
   pick = null,
   overlay = null,
+  drop = null,
 }: {
   plan: PlanScene;
   mode: Mode3D;
@@ -343,6 +359,8 @@ export function View3D({
   extras?: View3DExtras;
   /** AHS-P05.1: the 3D editor's edit channel (absent or null: today's view, nothing editable). */
   edit?: View3DEdit | null;
+  /** AHS-P05.10: library items dropped on the view (the 3D editor, for a person who may edit). */
+  drop?: View3DDrop | null;
   /** AHS-P05.2: the shared selection while the 3D editor is on (absent: BF-100 rooms only). */
   pick?: View3DPick | null;
   /** AHS-P05.5: measure and clearances (with the 3D editor on; absent: neither). */
@@ -459,6 +477,7 @@ export function View3D({
   const tagLayer = useRef<HTMLDivElement>(null);
   const toggleMeasureRef = useRef<(on?: boolean) => void>(() => undefined);
   const editRef = useRef(edit);
+  const dropRef = useRef(drop);
   const builds = useRef(0);
   const labelsRef = useRef(shownLabels);
   const cameraRef = useRef(camera);
@@ -472,6 +491,7 @@ export function View3D({
     onSelectRef.current = onSelectRoom;
     pickRef.current = pick;
     editRef.current = edit;
+    dropRef.current = drop;
     gizmoModeRef.current = gizmoMode;
     typingRef.current = typing;
     boxModeRef.current = boxMode;
@@ -1994,6 +2014,31 @@ export function View3D({
     canvas.addEventListener('keydown', kd);
     canvas.addEventListener('keyup', ku);
     canvas.addEventListener('webglcontextlost', lostCtx);
+    // AHS-P05.10: a library item dropped on the view, at the floor plane under the pointer.
+    const floorPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+    const dropWanted = (e: globalThis.DragEvent) => {
+      const d = dropRef.current;
+      return d && e.dataTransfer?.types.includes(d.type) ? d : null;
+    };
+    const dragOver = (e: globalThis.DragEvent) => {
+      if (!dropWanted(e)) return;
+      e.preventDefault();
+      if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy';
+    };
+    const dropped = (e: globalThis.DragEvent) => {
+      const d = dropWanted(e);
+      if (!d) return;
+      e.preventDefault();
+      ray.setFromCamera(ndcOf(e.clientX, e.clientY), camera);
+      const hit = ray.ray.intersectPlane(floorPlane, new THREE.Vector3());
+      if (!hit) return;
+      d.onDrop(e.dataTransfer?.getData(d.type) ?? '', {
+        x_mm: Math.round(hit.x / k),
+        y_mm: Math.round(hit.z / k),
+      });
+    };
+    canvas.addEventListener('dragover', dragOver);
+    canvas.addEventListener('drop', dropped);
 
     // G-22: the sun at an hour of today for this plan (null puts the mood's own sun back).
     const moodSun = sun.position.clone();
@@ -2225,6 +2270,8 @@ export function View3D({
       canvas.removeEventListener('keydown', kd);
       canvas.removeEventListener('keyup', ku);
       canvas.removeEventListener('webglcontextlost', lostCtx);
+      canvas.removeEventListener('dragover', dragOver);
+      canvas.removeEventListener('drop', dropped);
       removeHook();
       for (const d of zoneParts) d.dispose();
       measureLine?.dispose();
@@ -2386,6 +2433,24 @@ export function View3D({
       onDelete={(n) => extras.onDeleteCamera?.(n)}
     />
   );
+  // AHS-P07.1: the view at the current camera, for a Tatva AI visual idea (the canvas keeps its
+  // drawing buffer, so it can be read between frames).
+  const picture = extras.picture ? (
+    <PictureFromView
+      picture={extras.picture}
+      capture={() => {
+        const c = ctrl.current?.snapshot();
+        const canvas = mount.current?.querySelector('canvas');
+        if (!c || !canvas) return null;
+        return {
+          canvas,
+          camera: toPlanCamera('Picture', shownLevel ?? null, c),
+          fov_deg: viewFov(c.kind),
+        };
+      }}
+      goTo={(c) => ctrl.current?.apply(fromPlanCamera(c), false)}
+    />
+  ) : null;
   /**
    * AHS-P05.3 (closes the P05.2 overlap): in the 3D editor every viewport control sits in one
    * column at the top left, in the page's flow, so nothing overlaps at any width. One row holds the
@@ -2552,6 +2617,9 @@ export function View3D({
           {tools3d}
         </div>
       ) : null}
+      {/* AHS-P07.1: in the column's flow (never inside the View menu, which closes), so a picture
+          being made keeps its progress and nothing overlaps. */}
+      {picture}
       {editStatus ? (
         <p className={vp.status} role="status" data-testid="view3d-edit-status">
           {selPiece?.locked && edit ? (
@@ -2696,6 +2764,7 @@ export function View3D({
         </ul>
       ) : null}
       {error || editorUi ? null : tools3d}
+      {error || editorUi ? null : picture}
       {/* AHS-P05.5: the clearance tags (icon and words; a press selects the piece and shows its
           finding) and the measured length, placed over the view after each camera move. */}
       {overlay && !error && mode !== 'walk' ? (

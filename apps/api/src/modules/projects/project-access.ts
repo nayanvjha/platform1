@@ -98,6 +98,8 @@ export const PROJECT_ROUTE_NEEDS: Record<
   // professional itself (any other member gets 404).
   'GET /home-projects/:id/approvals': 'view',
   'POST /home-projects/:id/approvals': 'view',
+  // P2.3: the Project Brain, a read-only synthesis for every member (the brief's need).
+  'GET /home-projects/:id/brain': 'view',
   'GET /home-projects/:id/people': 'view',
   'GET /home-projects/:id/steps': 'view',
   'POST /home-projects/:id/steps': 'job',
@@ -109,6 +111,8 @@ export const PROJECT_ROUTE_NEEDS: Record<
   'POST /me/project-invites/:id/accept': 'invitee',
   'POST /me/project-invites/:id/decline': 'invitee',
   'GET /me/projects': 'member',
+  // Design parity P2.17: the approvals inbox reads only what the caller can view or holds a seat on.
+  'GET /me/approvals': 'member',
   'GET /me/library': 'member',
   'POST /collections/items/:id/save-to-project': 'edit',
 };

@@ -214,9 +214,45 @@ export async function keepProjects(
   }
 }
 
+/**
+ * P2.6 design parity (0143): portfolio consents. As a homeowner, the person's agreements end with the
+ * account: an agreed request becomes withdrawn (`account_closed`) and its portfolio project is hidden
+ * if published; an unanswered one is cancelled. As a professional, their unanswered requests are
+ * cancelled (their portfolio projects are deleted below; the request rows lose that link). Every row
+ * stays as proof (07 §9.1 KEEP, as `consents`) with an appended system event; none holds anything the
+ * person wrote, only ids, dates, a wording version and a content hash.
+ */
+export async function closePortfolioConsents(tx: TransactionSql, userId: string): Promise<void> {
+  const revoked = await tx<{ id: string; portfolio_project_id: string | null }[]>`
+    UPDATE portfolio_consents SET status = 'revoked', revoked_at = now(), revoke_reason = 'account_closed'
+     WHERE homeowner_user_id = ${userId} AND status = 'granted'
+     RETURNING id, portfolio_project_id`;
+  const hide = revoked.map((r) => r.portfolio_project_id).filter((id): id is string => id !== null);
+  if (hide.length > 0) {
+    await tx`UPDATE portfolio_projects SET status = 'hidden' WHERE id IN ${tx(hide)} AND status = 'published'`;
+  }
+  const cancelled = await tx<{ id: string }[]>`
+    UPDATE portfolio_consents SET status = 'cancelled', cancelled_at = now(), cancel_reason = 'account_closed'
+     WHERE status = 'pending'
+       AND (homeowner_user_id = ${userId}
+            OR professional_id IN (SELECT id FROM professionals WHERE user_id = ${userId}))
+     RETURNING id`;
+  const events = [
+    ...revoked.map((r) => ({ id: r.id, action: 'withdrawn' })),
+    ...cancelled.map((r) => ({ id: r.id, action: 'cancelled' })),
+  ];
+  for (const e of events) {
+    await tx`
+      INSERT INTO portfolio_consent_events (consent_id, action, actor_user_id, wording_version, content_sha256, channel)
+      SELECT id, ${e.action}, NULL, wording_version, content_sha256, 'system'
+        FROM portfolio_consents WHERE id = ${e.id}`;
+  }
+}
+
 /** 07 §9.2 steps 2 to 7 and 9 for the tables built so far; consents stay as proof (07 §9.1 KEEP). */
 async function eraseUser(tx: TransactionSql, userId: string): Promise<void> {
   await closeConversations(tx, userId);
+  await closePortfolioConsents(tx, userId);
   // Step 3 (P4 part): the professional row becomes a tombstone (07 §3.5.2: id, user, primary
   // category and verification state kept; display name literally "Former member"); the slug was
   // built from the person's name, so it is replaced. Links to categories, services and localities

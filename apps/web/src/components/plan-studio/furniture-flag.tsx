@@ -38,6 +38,17 @@ export function useEditor3dOn(): boolean {
 }
 
 /**
+ * AHS-P05.10: `?view=3d` from the Tatva AI dashboard's "Open in 3D": the first plan the editor
+ * opens in the 3D editor. Only while `editor_3d` is on; without the switch the address part does
+ * nothing. A plain value (no state), so React's double render in development reads the same.
+ */
+export const Editor3DStart = createContext(false);
+
+export function useEditor3dStart(): boolean {
+  return useContext(Editor3DStart);
+}
+
+/**
  * IE-M1c/d/e: the placement rules from `PLAN_STUDIO_PLACEMENT` (a comma list of `clearance`,
  * `free_standing`, `bathroom_set`), read on the server by the page and passed down like the
  * furniture switch. All off unless named, so the browser cannot turn a rule on by itself. Every
@@ -47,4 +58,15 @@ export const PlacementFlag = createContext<PlacementConfig>(PLACEMENT_OFF);
 
 export function useFurniturePlacement(): PlacementConfig {
   return useContext(PlacementFlag);
+}
+
+/**
+ * AHS-P07.1 (`features.plan_picture_from_view`, web `PLAN_PICTURE_FROM_VIEW`): "Picture from this
+ * view" in the 3D view. Read on the server by the page (off everywhere unless switched on) and
+ * provided here; off, the button is never drawn.
+ */
+export const PictureFromViewFlag = createContext(false);
+
+export function usePictureFromViewOn(): boolean {
+  return useContext(PictureFromViewFlag);
 }

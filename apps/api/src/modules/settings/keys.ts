@@ -396,6 +396,8 @@ export const SETTING = {
   partModelFeatures: { key: 'features.part_model', schema: FeatureSwitchSetting },
   // AHS-P05.1 (seed 140): the web 3D editor (C9 option A); the web reads its own `EDITOR_3D`.
   editor3dFeatures: { key: 'features.editor_3d', schema: FeatureSwitchSetting },
+  // AHS-P07.1 (seed 155): a Tatva AI visual idea from a 3D view; off until D-AHS-06 is recorded.
+  planPictureFeatures: { key: 'features.plan_picture_from_view', schema: FeatureSwitchSetting },
   // P2.5 design parity (seed 141): share parts of a home project with an enquiry; off until
   // counsel reads the sharing words (a legal gate, as `planSiteVisit`).
   enquiryProjectShareFeatures: {
@@ -404,6 +406,18 @@ export const SETTING = {
   },
   // AHS-P08.2 (seed 153, C9): the phone 3D plan viewer; the web embed page reads it too.
   phone3dFeatures: { key: 'features.phone_3d', schema: FeatureSwitchSetting },
+  // P2.6 design parity (seed 143): a homeowner's permission for a portfolio project; off until
+  // counsel reads the consent words (a legal gate, as `planSiteVisit`).
+  portfolioConsentFeatures: {
+    key: 'features.portfolio_consent',
+    schema: FeatureSwitchSetting,
+  },
+  // AHS-P06.1 (seed 156): the Tatva AI photo tools (room state first); off until counsel (D-AHS-06),
+  // a legal gate like `enquiryProjectShareFeatures`.
+  ahsPhotoToolsFeatures: { key: 'features.ahs_photo_tools', schema: FeatureSwitchSetting },
+  // AHS-P08.2 (seed 165, D-AHS-17): plan editing on the phone, read only by the app through
+  // GET /app/features. No server gate: PUT /plans/{id} is shared with the web (write access decides).
+  phonePlanEditFeatures: { key: 'features.phone_plan_edit', schema: FeatureSwitchSetting },
   // AHS-P02.4 (seed 119): geometry previews running at once across the workers.
   geometryEval: { key: 'geometry.eval', schema: GeometryEvalSetting },
   // AHS-P02.9 (seed 129): Manifold builds previews only while true; off builds them with ts-box.

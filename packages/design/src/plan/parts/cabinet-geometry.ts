@@ -7,6 +7,13 @@ import { moduleSolidParts } from './cabinet';
 import { finding } from './errors';
 import { DRAWER_TOP_CLEAR_MM, DRAWER_WALL_MM, openTrayOps } from './families/shelf-unit';
 import type { PartJoin } from './families/types';
+import {
+  hardwareCounts,
+  moduleHardware,
+  type HardwareCount,
+  type HardwareFinding,
+  type PlacedHardware,
+} from './hardware-placement';
 
 /**
  * AHS-P04.2: the geometry layer over the W3.03 cabinet modules. No new cabinet spec: every panel
@@ -81,6 +88,11 @@ export interface CabinetGeometryOptions {
   visual?: boolean;
   /** Bevel radius in mm, 0 to 3 (default `shutter_bevel_mm`); 0 draws no bevel. */
   bevel_mm?: number;
+  /**
+   * AHS-P04.5: draw the hardware (`moduleHardware`) on a run, with the visual items on. Off by
+   * default, so every existing run output is unchanged.
+   */
+  hardware?: boolean;
 }
 
 const FRONT_ROLES = new Set(['door', 'front']);
@@ -195,6 +207,8 @@ export interface CabinetRunGeometry {
   modules: { prefix: string; module_id: string; start_mm: number; width_mm: number }[];
   joins: PartJoin[];
   findings: PartCheckFinding[];
+  /** AHS-P04.5, only with `hardware: true`: the hardware findings and the counts drawn. */
+  hardware?: { findings: HardwareFinding[]; counts: HardwareCount[] };
 }
 
 const COUNTER_TOP = F.leg_height_mm.value + F.base_height_mm.value;
@@ -224,7 +238,16 @@ export function cabinetRunGeometry(
   const joins: PartJoin[] = [];
   const findings: PartCheckFinding[] = [];
   const modules: CabinetRunGeometry['modules'] = [];
+  const withHardware = opts.hardware === true && opts.visual !== false;
+  const hwPlaced: PlacedHardware[] = [];
+  const hwFindings: HardwareFinding[] = [];
   const placed = placeModules(run, null);
+  // The plinth back face (below) is in line with the shallowest legged carcass front less the
+  // shutter board; the run's shallowest one keeps every module's legs behind any plinth.
+  const legged = placed.filter((p) => MODULE_LIBRARY[p.module.kind].carcass && p.bottom_mm > 0);
+  const plinthBack = legged.length
+    ? BACK + Math.min(...legged.map((p) => p.depth_mm)) - F.shutter_mm.value
+    : undefined;
   for (const pm of placed) {
     const prefix = `m${pm.index + 1}_`;
     modules.push({
@@ -239,7 +262,17 @@ export function cabinetRunGeometry(
     for (const f of g.findings ?? [])
       findings.push({ ...f, part_id: f.part_id === null ? null : prefix + f.part_id });
     if (!g.parts) continue;
-    for (const p of g.parts)
+    const hw = withHardware
+      ? moduleHardware(run, pm.module.id, g.parts, pm.bottom_mm, plinthBack)
+      : null;
+    if (hw) {
+      hwPlaced.push(...hw.placed);
+      for (const f of hw.findings)
+        hwFindings.push({ ...f, part_id: f.part_id === null ? null : prefix + f.part_id });
+      for (const j of hw.joins)
+        joins.push({ ...j, a: `^${prefix}${j.a.slice(1)}`, b: `^${prefix}${j.b.slice(1)}` });
+    }
+    for (const p of hw ? [...g.parts, ...hw.parts] : g.parts)
       parts.push({
         ...p,
         id: prefix + p.id,
@@ -356,7 +389,14 @@ export function cabinetRunGeometry(
         ),
       ],
     };
-  return { parts, modules, joins, findings };
+  if (!withHardware) return { parts, modules, joins, findings };
+  return {
+    parts,
+    modules,
+    joins,
+    findings,
+    hardware: { findings: hwFindings, counts: hardwareCounts(run, hwPlaced, parts) },
+  };
 }
 
 const range = (s: number, e: number) => Array.from({ length: e - s + 1 }, (_, i) => s + i);

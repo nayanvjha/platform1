@@ -75,6 +75,9 @@ export * from './rule-set-view';
 export * from './furniture';
 export * from './view-presets';
 export * from './scene-lines';
+export * from './picture-source';
+export * from './picture-prompt';
+export * from './picture-staleness';
 export * from './walk';
 export * from './finishes';
 export * from './surfaces';
@@ -87,6 +90,7 @@ export * from './report';
 export * from './site-visit';
 export * from './review-words';
 export * from './iso';
+export * from './orbit';
 export * from './room-apply';
 export * from './requirement-status';
 export * from './board-start';
@@ -110,6 +114,9 @@ export * from './parts/diff';
 export * from './parts/summary';
 export * from './parts/dimension';
 export * from './parts/param-fields';
+// AHS-P05.10: the furniture library's parametric families.
+export * from './parts/library';
+export * from './parts/part-ops';
 export * from './parts/errors';
 export * from './parts/families/table';
 export * from './parts/families/types';
@@ -120,12 +127,27 @@ export * from './parts/profiles';
 export { PROFILE_SAMPLER, PROFILE_SAMPLER_PARTS } from './parts/__fixtures__/profile-sampler';
 // AHS-P05.5: the bench-ie-v0 rooms, so the web 3D clearance overlay is checked on the same set.
 export { BENCH_IE_HOME, BENCH_IE_ROOMS, BENCH_IE_SET, buildBenchPlan } from './bench-ie';
+// AHS-P07.2: the picture prompt goldens' rooms, so the worker checks the same words with the hooks.
+export { PICTURE_BENCH_CASES, PICTURE_BENCH_FRAME } from './bench-ie/picture-cases';
 export * from './parts/checks';
 export * from './parts/contacts';
 export * from './parts/assembly-checks';
 export * from './parts/inspection-view';
 export * from './parts/cabinet';
 export * from './parts/cabinet-geometry';
+export * from './parts/board-data';
+export * from './parts/material-links';
+export * from './parts/hardware-placement';
+export * from './parts/quantities';
+export {
+  EDGES_NOT_RECORDED_NOTE,
+  specCutList,
+  specToCabinetParts,
+  type SpecCutList,
+  type SpecOtherPart,
+  type SpecPartNote,
+} from './parts/spec-parts';
+export * from './parts/plan-cut-list';
 export * from './parts/wardrobe-geometry';
 export * from './parts/name-map';
 export * from './parts/glb-guard';

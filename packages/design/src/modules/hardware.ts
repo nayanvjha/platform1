@@ -1,6 +1,6 @@
-import type { CabinetHardwareLine, PlanCabinetRun } from '@tatva/contracts';
+import type { CabinetHardwareLine, PlanCabinetModule, PlanCabinetRun } from '@tatva/contracts';
 import { CABINET_FIGURES as F, MODULE_LIBRARY, moduleSize } from './library';
-import { moduleFronts } from './parts';
+import { moduleFronts, type ModuleSizeOverride } from './parts';
 import { wardrobeHardware } from './wardrobe';
 
 /**
@@ -23,7 +23,15 @@ export function drawerRunnerLengthMm(D: number): number {
   return Math.floor((D - 50) / 50) * 50;
 }
 
-export function cabinetHardware(runs: readonly PlanCabinetRun[]): CabinetHardwareLine[] {
+/**
+ * `size` (AHS-P09.2) gives a module's typed carcass height and depth in place of the library size,
+ * as `moduleParts` takes it, so a free-standing cabinet (`free_cabinet@1`) counts hinges and
+ * runners for its own height and depth. Absent, nothing changes.
+ */
+export function cabinetHardware(
+  runs: readonly PlanCabinetRun[],
+  size?: (run: PlanCabinetRun, m: PlanCabinetModule) => ModuleSizeOverride | undefined,
+): CabinetHardwareLine[] {
   const lines = new Map<string, CabinetHardwareLine>();
   const add = (item: CabinetHardwareLine['item'], description: string, quantity: number) => {
     if (quantity <= 0) return;
@@ -41,7 +49,7 @@ export function cabinetHardware(runs: readonly PlanCabinetRun[]): CabinetHardwar
     for (const m of run.modules) {
       const spec = MODULE_LIBRARY[m.kind];
       if (!spec.carcass) continue;
-      const { height_mm: H, depth_mm: D } = moduleSize(m.kind, run.tier, run);
+      const { height_mm: H, depth_mm: D } = size?.(run, m) ?? moduleSize(m.kind, run.tier, run);
       for (const f of moduleFronts(m.kind, m.width_mm, H)) {
         add('handle', 'Handle', f.n);
         if (f.name === 'Drawer front') {

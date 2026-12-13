@@ -9,7 +9,13 @@ import { PlanStudio } from '@/components/plan-studio/PlanStudioClient';
 import { planVastuEngine } from '@/components/plan-studio/vastu-engine';
 import { NotAvailable } from '@/components/states/NotAvailable';
 import { readAppFeatures } from '@/lib/site-features';
-import { editor3dOn, NOT_AVAILABLE_COPY, webFlagOn, memberSignInOn } from '@/lib/web-features';
+import {
+  editor3dOn,
+  NOT_AVAILABLE_COPY,
+  pictureFromViewOn,
+  webFlagOn,
+  memberSignInOn,
+} from '@/lib/web-features';
 
 /**
  * Plan Studio (PS-1, TATVA-DOCS/32-AI-DESIGN-STUDIO/03). Behind the `plan_generation` flag (EC-003):
@@ -121,6 +127,14 @@ export default async function PlanStudioPage({
       // AHS-P05.1, P05.2: the web 3D editor workspace. The stored `editor_3d` switch from the API
       // decides; EDITOR_3D=on or off on this server overrides it (precedence in `editor3dOn`).
       editor3d={editor3dOn((await readAppFeatures())?.flags.editor_3d?.state ?? null, process.env)}
+      // AHS-P07.1: "Picture from this view"; the stored switch decides (precedence in
+      // `pictureFromViewOn`).
+      pictureFromView={pictureFromViewOn(
+        (await readAppFeatures())?.flags.plan_picture_from_view?.state ?? null,
+        process.env,
+      )}
+      // AHS-P05.10: `?view=3d` (the Tatva AI dashboard's "Open in 3D"); nothing without the switch.
+      start3d={query.view === '3d'}
       // BF-100 (D-BF-1004): the read-only 3D test hook, only in the Playwright test server.
       testHook={process.env.APP_ENV === 'test'}
       account={account}

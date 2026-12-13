@@ -86,7 +86,7 @@ import { RoomRedesignService } from '../ai/redesign.service';
 import { AI_REGISTRY } from '../ai/registry.token';
 import { RoomPhotosService } from '../ai/rooms.service';
 import { projectAccess } from '../projects/project-access';
-import { versionMeta, withMeta } from './version-meta';
+import { versionMeta, versionSources, withMeta, withSource } from './version-meta';
 import { iso, isoOrNull, pgArray } from '../ai/sql-values';
 import { FeatureFlagsService } from '../settings/feature-flags.service';
 import { WorkspaceSceneService } from './workspace-scene.service';
@@ -168,12 +168,24 @@ export const WORKSPACE_COMPILER_VERSION_V11 = 11;
 /** T2 lock elements: c11 plus the locks block (with no locks it sends exactly what c11 sends). */
 export const WORKSPACE_PROMPT_VERSION_V12 = 'c12';
 export const WORKSPACE_COMPILER_VERSION_V12 = 12;
+/**
+ * AHS-P06.1: compiler 13 (c12 plus the "What is this room now?" sentence), used only while
+ * `room_redesign c13` is the active prompt row (seed 156 leaves it inactive; switching c12 back on
+ * is the undo). With no room state it sends exactly what c12 sends.
+ */
+export const WORKSPACE_PROMPT_VERSION_V13 = 'c13';
+export const WORKSPACE_COMPILER_VERSION_V13 = 13;
 
 /** The prompt and compiler a new workspace generation records, from the active prompt row. */
 export function workspaceCompiler(activePrompt: string | null): {
   promptVersion: string;
-  compilerVersion: 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12;
+  compilerVersion: 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13;
 } {
+  if (activePrompt === WORKSPACE_PROMPT_VERSION_V13)
+    return {
+      promptVersion: WORKSPACE_PROMPT_VERSION_V13,
+      compilerVersion: WORKSPACE_COMPILER_VERSION_V13,
+    };
   if (activePrompt === WORKSPACE_PROMPT_VERSION_V12)
     return {
       promptVersion: WORKSPACE_PROMPT_VERSION_V12,
@@ -530,6 +542,8 @@ export class WorkspaceService {
     await this.assertWorkspaceOn();
     await this.own(actor, projectId);
     const body = parseBody(UpdateWorkspaceSettings, rawBody);
+    // AHS-P06.1: the room state is not stored while `ahs_photo_tools` is off.
+    if (body.settings) body.settings = await this.photoToolSettings(body.settings);
     if (body.settings) await this.checkDraft(body.settings, body.settings.concepts);
     await this.db.sql.begin(async (tx) => {
       if (body.title !== undefined) {
@@ -581,6 +595,8 @@ export class WorkspaceService {
     // the gateway, so no use is spent on a lock list that cannot run).
     const lockBase = opts.locked ? await this.lockBase(project) : null;
     await this.gateway.preflight(actor, 'room_redesign');
+    // AHS-P06.1: the room state is neither stored nor sent while `ahs_photo_tools` is off.
+    body.settings = await this.photoToolSettings(body.settings);
     await this.checkDraft(body.settings, body.concepts);
     if (!project.source_photo_set_id) {
       throw new ApiError('VALIDATION_FAILED', {
@@ -633,6 +649,9 @@ export class WorkspaceService {
       references: refs.references,
       style_slug: styleSlug,
       preferences: storedPreferences(json(project.workspace_settings)),
+      // AHS-P06.1: only when the member said it (and the switch is on); absent keeps the spec,
+      // the nonce and the instruction exactly as before.
+      ...(body.settings.room_state ? { room_state: body.settings.room_state } : {}),
     };
     // RR-5: the chat keep list rides in the run params (not the spec); an empty list changes nothing.
     const keepList = cleanKeepList(opts.keepList);
@@ -1008,6 +1027,18 @@ export class WorkspaceService {
     if (issues.length > 0) throw new ApiError('VALIDATION_FAILED', { issues });
   }
 
+  /**
+   * AHS-P06.1: the draft without `room_state` while `features.ahs_photo_tools` is off, so a client
+   * that sends it early changes nothing (turning the switch off is a clean rollback, and installed
+   * phones that parse the project strictly never see the field while it is off).
+   */
+  private async photoToolSettings(settings: WorkspaceSettings): Promise<WorkspaceSettings> {
+    if (settings.room_state === undefined) return settings;
+    if (await this.features.isOn('ahs_photo_tools')) return settings;
+    const { room_state: _off, ...rest } = settings;
+    return rest;
+  }
+
   /** Replaces the draft whole; the project's room type follows the draft's (nearest stored value). */
   private async saveDraft(
     tx: TransactionSql,
@@ -1177,6 +1208,7 @@ export class WorkspaceService {
     const [
       timeline,
       meta,
+      sources,
       runs,
       references,
       turns,
@@ -1199,6 +1231,11 @@ export class WorkspaceService {
       this.features
         .isOn('studio_workspace_v2')
         .then((on) => (on ? versionMeta(this.db.sql, row.id) : null)),
+      // AHS-P06.4: where each picture came from and whether it is out of date, only with the photo
+      // tools switch (installed phone apps read the project strictly).
+      this.features
+        .isOn('ahs_photo_tools')
+        .then((on) => (on ? versionSources(this.db.sql, row.id, actor.userId) : null)),
       this.runs(row.id),
       this.references.list(row.id),
       this.turns.list(row.id),
@@ -1220,12 +1257,13 @@ export class WorkspaceService {
       this.scenes.state(),
     ]);
     const sceneProjects = sceneState === 'on' ? await this.scenes.list(actor.userId, row.id) : [];
+    const versions = meta ? withMeta(timeline.items, meta) : timeline.items;
     return {
       ...this.summary(row),
       settings: this.draft(row),
       source_photo_set_id: row.source_photo_set_id,
       source_file_id: row.source_file_id,
-      versions: meta ? withMeta(timeline.items, meta) : timeline.items,
+      versions: sources ? withSource(versions, sources) : versions,
       runs,
       references: referencesState === 'off' ? [] : references.map(toWorkspaceReference),
       turns: chatState === 'off' ? [] : turns,

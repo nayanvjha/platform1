@@ -1,6 +1,7 @@
 import {
   PART_SPEC_SCHEMA,
   type PartCheckFinding,
+  type PartEdgeBand,
   PartSpec,
   type PartSpecParams,
   partSpecUnionMm,
@@ -25,18 +26,25 @@ export function refusePart(findings: readonly PartCheckFinding[]): never {
 
 /**
  * Builds and checks a spec with one generator; refuses with the findings when any is an error.
- * `finishes` carries per-part overrides by id (AHS-P03.1); PS-14 runs on the result.
+ * `finishes` carries per-part overrides by id (AHS-P03.1), and `bands` the per-part edge band
+ * overrides (AHS-P09.1); PS-14 runs on the result.
  */
 export function buildWithGenerator(
   gen: FamilyGenerator,
   params: PartSpecParams,
   finishes: ReadonlyMap<string, string | null> = new Map(),
+  bands: ReadonlyMap<string, PartEdgeBand> = new Map(),
 ): { spec: PartSpec; warnings: PartCheckFinding[] } {
   const { params: resolved, findings } = gen.resolve(params);
   if (!resolved) refusePart(findings);
-  const parts = gen
-    .parts(resolved)
-    .map((p) => ({ ...p, finish_id: finishes.get(p.id) ?? p.finish_id }));
+  const parts = gen.parts(resolved).map((p) => {
+    const band = bands.get(p.id) ?? p.edge_band;
+    return {
+      ...p,
+      finish_id: finishes.get(p.id) ?? p.finish_id,
+      ...(band ? { edge_band: band } : {}),
+    };
+  });
   // The envelope is the union of the part boxes, computed once, by the contract's own rule.
   const u = partSpecUnionMm(parts);
   const draft = {
@@ -63,7 +71,8 @@ export function buildWithGenerator(
 }
 
 /**
- * AHS-P03.1: regenerates a spec after a params change. Per-part overrides (`finish_id`) move from
+ * AHS-P03.1: regenerates a spec after a params change. Per-part overrides (`finish_id`, and since
+ * AHS-P09.1 `edge_band`) move from
  * the old spec to the new one by part id; a part that disappears takes its override with it, and
  * that is reported as a PS-15 warning, never silently. `params` are merged over the stored ones.
  */
@@ -73,14 +82,17 @@ export function regenerate(
   gen: FamilyGenerator,
 ): { spec: PartSpec; warnings: PartCheckFinding[]; dropped: PartCheckFinding[] } {
   const finishes = new Map(spec.parts.map((p) => [p.id, p.finish_id]));
-  const built = buildWithGenerator(gen, { ...spec.params, ...params }, finishes);
+  const bands = new Map(spec.parts.flatMap((p) => (p.edge_band ? [[p.id, p.edge_band]] : [])));
+  const built = buildWithGenerator(gen, { ...spec.params, ...params }, finishes, bands);
   const kept = new Set(built.spec.parts.map((p) => p.id));
   const dropped = spec.parts
-    .filter((p) => !kept.has(p.id) && p.finish_id !== null)
+    .filter((p) => !kept.has(p.id) && (p.finish_id !== null || p.edge_band))
     .map((p) =>
       finding(
         'PS-15',
-        `part ${p.id} is no longer in the piece, so its finish ${p.finish_id} is dropped`,
+        p.finish_id !== null
+          ? `part ${p.id} is no longer in the piece, so its finish ${p.finish_id} is dropped`
+          : `part ${p.id} is no longer in the piece, so its edge band is dropped`,
         'warning',
         p.id,
       ),

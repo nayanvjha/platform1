@@ -55,6 +55,12 @@ const KEEP: Record<string, string> = {
   'project_issues.fixed_by_user_id': 'snag kept for the other side, shown as Former member (W4.01)',
   'project_issues.accepted_by_user_id':
     'snag kept for the other side, shown as Former member (W4.01)',
+  // P2.6 design parity (0143): portfolio consent proof, as `consents`; the agreement is withdrawn
+  // (account_closed) and the project hidden first. The rows hold ids, dates and a hash only.
+  'portfolio_consents.homeowner_user_id':
+    'proof of a portfolio permission, withdrawn as account_closed and the project hidden (P2.6, 07 section 9.1 KEEP)',
+  'portfolio_consent_events.actor_user_id':
+    'append-only proof of a portfolio permission act (P2.6, 07 section 9.1 KEEP)',
 };
 
 async function userColumns(): Promise<string[]> {
@@ -220,6 +226,22 @@ async function seedEverything(): Promise<void> {
             VALUES (${hoProject!.id}, 1, 'accepted', now(), now(), ${erased})`;
   await sql`INSERT INTO project_events (project_id, kind, actor_user_id)
             VALUES (${hoProject!.id}, 'estimate_accepted', ${erased})`;
+  // P2.6 design parity (0143): Ravi asked to show this job in his portfolio and the person agreed;
+  // the project is published. J-10 withdraws the agreement (account_closed) and hides the project;
+  // the request and its proof stay (KEEP).
+  const [raviPortfolio] = await sql<{ id: string }[]>`
+    INSERT INTO portfolio_projects (professional_id, title, category_id, status, rights_confirmed_at, published_at)
+    SELECT ${otherPro}, 'Kitchen for a client', primary_category_id, 'published', now(), now()
+      FROM professionals WHERE id = ${otherPro}
+    RETURNING id`;
+  const [portfolioConsent] = await sql<{ id: string }[]>`
+    INSERT INTO portfolio_consents (portfolio_project_id, project_id, professional_id, homeowner_user_id, status,
+                                    wording_version, image_ids, content_sha256, granted_at)
+    VALUES (${raviPortfolio!.id}, ${hoProject!.id}, ${otherPro}, ${erased}, 'granted', 'draft-counsel-2026-12-13',
+            ARRAY[${randomUUID()}]::uuid[], ${'e'.repeat(64)}, now())
+    RETURNING id`;
+  await sql`INSERT INTO portfolio_consent_events (consent_id, action, actor_user_id, wording_version, content_sha256)
+            VALUES (${portfolioConsent!.id}, 'given', ${erased}, 'draft-counsel-2026-12-13', ${'e'.repeat(64)})`;
   // Scenario 2 W4.04 (0116): a milestone on that job with the person's photo and a date move by them.
   const [hoMilestone] = await sql<{ id: string }[]>`
     INSERT INTO project_milestones (project_id, milestone_key, seq, title, planned_date, due_date,
@@ -679,6 +701,21 @@ describe('the deletion diff (D-TC-111)', () => {
 
   it('keeps the kept rows free of what the person wrote or who they are', async () => {
     const sql = temp.sql;
+    // P2.6: the person's portfolio agreement ended with the account and the project is hidden.
+    const consentsLeft = await sql`
+      SELECT c.status, c.revoke_reason, pp.status::text AS project_status,
+             (SELECT array_agg(e.action ORDER BY e.created_at) FROM portfolio_consent_events e
+               WHERE e.consent_id = c.id) AS actions
+        FROM portfolio_consents c JOIN portfolio_projects pp ON pp.id = c.portfolio_project_id
+       WHERE c.homeowner_user_id = ${erased}`;
+    expect(consentsLeft).toEqual([
+      {
+        status: 'revoked',
+        revoke_reason: 'account_closed',
+        project_status: 'hidden',
+        actions: ['given', 'withdrawn'],
+      },
+    ]);
     const [u] = await sql`SELECT status, phone, name, email FROM users WHERE id = ${erased}`;
     expect(u).toEqual({ status: 'deleted', phone: null, name: null, email: null });
     // W4.05: no email row of the erased person is left to send (queued ones went with the notices).

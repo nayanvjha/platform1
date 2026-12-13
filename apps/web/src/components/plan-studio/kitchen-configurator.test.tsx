@@ -1,9 +1,16 @@
 // @vitest-environment jsdom
-import type { PlanScene } from '@tatva/contracts';
-import { analysePlan, applyPlanCommand, createBlankPlan, type PlanCommand } from '@tatva/design';
+import { DRAFT_CUT_LIST_LABEL, type PlanFurniture, type PlanScene } from '@tatva/contracts';
+import {
+  analysePlan,
+  applyPlanCommand,
+  buildPartSpec,
+  createBlankPlan,
+  type PlanCommand,
+} from '@tatva/design';
 import { act, useState } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { PartModelFlag } from './furniture-flag';
 import { CABINET_COPY, KitchenConfigurator } from './KitchenConfigurator';
 
 /** Scenario 2 W3.03: design cabinets from a layout, swap a module, see findings; viewers read. */
@@ -103,5 +110,49 @@ describe('KitchenConfigurator', () => {
     expect(button(CABINET_COPY.fill)).toBeUndefined();
     expect(button(CABINET_COPY.design)).toBeUndefined();
     expect(host.textContent).toMatch(/Sink unit, \d+ mm wide/);
+  });
+
+  it('AHS-P09.3: with part_model on and a modelled piece, a plan cut list with pieces is offered as a draft', () => {
+    const table: PlanFurniture = {
+      id: 'table_1',
+      level_id: kitchen.levels[0]!.id,
+      item: { kind: 'generic', ref: 'dining_table', variant_ref: null, label: 'Table' },
+      category: 'dining_table',
+      x_mm: 1_800,
+      y_mm: 1_200,
+      rotation_deg: 0,
+      size: {
+        width_mm: 1_200,
+        depth_mm: 600,
+        height_mm: 750,
+        source: 'generic_standard',
+        note: null,
+      },
+      elevation_mm: 0,
+      front_access: 'none',
+      floor_layer: false,
+      layer_id: null,
+      locked: false,
+      part_spec: buildPartSpec('table', {
+        overall_width: 1200,
+        overall_depth: 600,
+        table_height: 750,
+      }).spec,
+    };
+    const start = { ...kitchen, furniture: [table] };
+    for (const on of [false, true]) {
+      act(() =>
+        root.render(
+          <PartModelFlag.Provider value={on}>
+            <Harness start={start} />
+          </PartModelFlag.Provider>,
+        ),
+      );
+      act(() => button(CABINET_COPY.design).click());
+      expect(button(CABINET_COPY.cutList)).toBeDefined();
+      expect(button(CABINET_COPY.cutListPieces) !== undefined, String(on)).toBe(on);
+      expect(host.textContent?.includes(DRAFT_CUT_LIST_LABEL), String(on)).toBe(on);
+      act(() => root.render(<></>));
+    }
   });
 });

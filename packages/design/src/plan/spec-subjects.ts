@@ -1,4 +1,5 @@
-import type { PlanScene } from '@tatva/contracts';
+import { elementSubjectId, type PlanScene } from '@tatva/contracts';
+import { partDisplayName } from './parts/name-map';
 import { surfaceAreas } from './surfaces';
 
 /**
@@ -44,4 +45,21 @@ export function specSubjects(scene: PlanScene): SpecSubject[] {
   for (const f of scene.furniture)
     push({ kind: 'element', id: f.id, room_id: null, label: f.item.label });
   return out;
+}
+
+/**
+ * AHS-P09.1: the per-part `element` subjects (`<furnitureId>:<partId>`) of every modelled piece,
+ * so one table can carry a veneer top and painted legs. Kept apart from `specSubjects` (the
+ * picker's list stays one entry per piece, under its 2,000 cap); the specification service adds
+ * these to its subject check only while `features.part_model` is on.
+ */
+export function partSubjects(scene: Pick<PlanScene, 'furniture'>): SpecSubject[] {
+  return scene.furniture.flatMap((f) =>
+    (f.part_spec?.parts ?? []).map((p) => ({
+      kind: 'element' as const,
+      id: elementSubjectId(f.id, p.id),
+      room_id: null,
+      label: `${f.item.label || 'Piece'}, ${partDisplayName(p.id)}`,
+    })),
+  );
 }

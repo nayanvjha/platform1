@@ -110,8 +110,14 @@ export const ReadOnlyReason = z.enum([
 ]);
 export type ReadOnlyReason = z.infer<typeof ReadOnlyReason>;
 
-/** `consultations` is cut and answers 400 (D-P9-09); `new` is for professionals only. */
-export const ConversationFilter = z.enum(['all', 'new']);
+/**
+ * `consultations` is cut and answers 400 (D-P9-09); `new` and `needs_reply` are for professionals
+ * only. `needs_reply` (design parity P2.11, P-10 screens 088 and 089) is every open enquiry that
+ * waits on the professional: a new one, or an active one whose latest message from a person came
+ * from the homeowner. Blocked pairs and homeowners who cannot read a reply are left out. Oldest
+ * wait first.
+ */
+export const ConversationFilter = z.enum(['all', 'new', 'needs_reply']);
 export type ConversationFilter = z.infer<typeof ConversationFilter>;
 
 // ---------------------------------------------------------------------------------------------
@@ -175,7 +181,7 @@ export type ConversationSummary = z.infer<typeof ConversationSummary>;
 
 export const ConversationsQuery = z
   .object({
-    filter: z.enum(['all', 'new', 'consultations']).optional(),
+    filter: z.enum(['all', 'new', 'needs_reply', 'consultations']).optional(),
     cursor: z.string().max(400).optional(),
     limit: z.coerce.number().int().min(1).max(50).optional(),
   })

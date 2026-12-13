@@ -3,10 +3,14 @@
  * tatva-messaging-professional, tatva-components-content 51.x) and the frames file
  * `phases/.p9-design-frames.txt`. Lines the sheets mark PROPOSED, and lines no frame draws, are
  * marked PROPOSED here.
+ *
+ * P3.1 (design parity 114, 117): ROW, INBOX and H11 carry Hindi (P0.1 convention). Every
+ * Hindi word needs a native speaker's review before Hindi is switched on (TODO(P3.1-hi-review)).
  */
 import { DECLINE_REASON_CHOICE, DECLINE_REASON_LABEL, type DeclineReasonCode } from '@tatva/core';
+import { localised } from '@/lib/i18n';
 
-export const ROW = {
+const ROW_EN = {
   you: 'You: ',
   formerMember: 'Former member',
   declined: 'Declined',
@@ -34,6 +38,36 @@ export const ROW = {
       .filter(Boolean)
       .join(', '),
 } as const;
+
+export const ROW = localised({
+  en: ROW_EN,
+  hi: {
+    you: 'आप: ',
+    formerMember: 'पूर्व सदस्य',
+    declined: 'मना किया',
+    closed: 'बंद',
+    blocked: 'ब्लॉक किया गया',
+    newEnquiry: 'पूछताछ',
+    waiting: (age: string) => `इंतज़ार: ${age}`,
+    callLink: 'कॉल लिंक',
+    a11y: (
+      name: string,
+      verified: boolean,
+      unread: number,
+      time: string,
+      tag: string | null = null,
+    ) =>
+      [
+        name,
+        verified ? 'सत्यापित' : null,
+        tag,
+        unread > 0 ? `${unread} अनपढ़े` : null,
+        `आख़िरी संदेश ${time}`,
+      ]
+        .filter(Boolean)
+        .join(', '),
+  },
+});
 
 export const DELIVERY = {
   sending: 'Sending',
@@ -268,7 +302,7 @@ export const CONTACT_P9 = {
 } as const;
 
 /** M-01 Inbox, both faces (tatva-messaging-homeowner, tatva-messaging-professional, global states). */
-export const INBOX = {
+const INBOX_EN = {
   title: 'Messages',
   all: 'All',
   newEnquiries: (n: number | null) => (n ? `New enquiries ${n > 99 ? '99+' : n}` : 'New enquiries'),
@@ -302,17 +336,71 @@ export const INBOX = {
   readMessages: 'Read your messages',
 } as const;
 
+export const INBOX = localised({
+  en: INBOX_EN,
+  hi: {
+    title: 'संदेश',
+    all: 'सभी',
+    newEnquiries: (n: number | null) => (n ? `नई पूछताछ ${n > 99 ? '99+' : n}` : 'नई पूछताछ'),
+    emptyHomeTitle: 'अभी कोई संदेश नहीं',
+    emptyHomeBody: 'कोई प्रोफ़ेशनल खोजें और उनकी प्रोफ़ाइल से उन्हें संदेश भेजें।',
+    discover: 'प्रोफ़ेशनल खोजें',
+    emptyProTitle: 'अभी कोई बातचीत नहीं',
+    emptyProVerified: 'घर के मालिकों की पूछताछ यहाँ दिखेगी।',
+    improvePortfolio: 'अपना पोर्टफ़ोलियो बेहतर करें',
+    emptyProUnverified: 'सत्यापन के बाद घर के मालिक आपको संदेश भेज सकेंगे।',
+    checkVerification: 'सत्यापन देखें',
+    newEmpty: 'कोई नई पूछताछ नहीं। आपने सब देख लिया है।',
+    showAll: 'सभी देखें',
+    refreshFailedHome: 'आपके संदेश ताज़ा नहीं हो सके',
+    refreshFailedHomeBody: 'पिछली बार खुले संदेश दिख रहे हैं।',
+    tryAgain: 'फिर कोशिश करें',
+    refreshFailedPro: 'ताज़ा नहीं हो सका।',
+    refreshFailedProBody: (time: string) => `${time} पर खुले संदेश दिख रहे हैं।`,
+    retry: 'फिर कोशिश करें',
+    errorHome: 'आपके संदेश नहीं खुल सके',
+    errorPro: 'आपके संदेश नहीं खुल सके',
+    errorBody: 'अपना इंटरनेट कनेक्शन देखें और फिर कोशिश करें।',
+    offlineTitle: 'आप ऑफ़लाइन हैं',
+    offlineBody: 'इंटरनेट से जुड़ते ही आपके संदेश यहाँ दिखेंगे।',
+    lastUpdated: (time: string) => `आख़िरी अपडेट ${time}`,
+    onHoldTitle: 'आपके खाते पर रोक लगी है',
+    onHoldBody: 'आप संदेश पढ़ सकते हैं, पर जवाब नहीं दे सकते।',
+    loadMore: 'और देखें',
+  },
+});
+
 /** P-10 "New enquiries" block (tatva-messaging-professional). */
-export const P10_ENQUIRIES = {
-  title: 'New enquiries',
-  waiting: (n: number) => `${n} waiting for your reply`,
-  oldest: (age: string) => `Oldest: ${age}`,
-  reply: 'Reply',
-  offline: 'Connect to the internet to continue.',
-} as const;
+/**
+ * P-10 enquiries block. Design parity P2.11 (088, 089) adds the filter tabs, the per-row status
+ * and the order line. The reference draws "Leads"; the sheet's rule "No money, lead or score
+ * language" (tatva-messaging-professional, P-10) keeps the word "enquiries" here.
+ */
+export const P10_ENQUIRIES = localised({
+  en: {
+    title: 'Enquiries',
+    count: (n: number, more: boolean) => (more ? `${n}+` : String(n)),
+    waiting: (n: number) => `${n} waiting for your reply`,
+    all: 'All enquiries',
+    tabAll: 'All',
+    tabNew: 'New',
+    tabWaiting: 'Waiting on you',
+    pillNew: 'New',
+    pillWaiting: 'Waiting on you',
+    age: (age: string) => `Waiting ${age}`,
+    sharedProject: 'Shared a project',
+    order: 'The enquiry waiting on you longest is first.',
+    emptyNew: 'No new enquiries right now.',
+    emptyWaiting: 'Nothing is waiting on your reply.',
+    loadFailed: 'Enquiries could not load. Pull down to try again.',
+    offlineNone: 'You are offline. Your enquiries show once you connect.',
+    reply: 'Reply',
+    offline: 'Connect to the internet to continue.',
+  } as const,
+});
 
 /** H-11 conversations slot (tatva-home-navigation; heading PROPOSED in the sheet). */
-export const H11 = {
+const H11_EN = {
   title: 'Pick up where you left off',
   allMessages: 'All messages',
   /** One line in place of a source that failed (tatva-home-navigation "Partial data", D-A1-14). */
@@ -329,6 +417,24 @@ export const H11 = {
   aiGenerating: 'Generating',
   aiFailed: "Didn't finish. Try again.",
 } as const;
+
+export const H11 = localised({
+  en: H11_EN,
+  hi: {
+    title: 'जहाँ छोड़ा था, वहीं से शुरू करें',
+    allMessages: 'सभी संदेश',
+    sourceFailed: {
+      conversations: 'संदेश नहीं खुल सके। फिर कोशिश करें।',
+      boards: 'बोर्ड नहीं खुल सके। फिर कोशिश करें।',
+      ai_designs: 'Tatva AI डिज़ाइन नहीं खुल सके। फिर कोशिश करें।',
+    },
+    tryAgain: 'फिर कोशिश करें',
+    refreshFailed: 'ताज़ा नहीं हो सका। फिर कोशिश करें।',
+    aiSaved: (date: string) => `${date} को सहेजा गया`,
+    aiGenerating: 'बन रहा है',
+    aiFailed: 'पूरा नहीं हुआ। फिर कोशिश करें।',
+  },
+});
 
 /** M-02 Conversation, both faces (tatva-messaging-homeowner m-02, tatva-messaging-professional). */
 export const THREAD = {

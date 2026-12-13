@@ -1,9 +1,11 @@
 import { z } from 'zod';
 import { GeometryErrorCode, InspectionReport, MAX_GEOMETRY_PARTS } from './geometry';
 import {
+  PartEdgeBand,
   PartFamily,
   PartId,
   PartRole,
+  PART_SPEC_MAX_PARTS,
   PartSpec,
   PartSpecParams,
   PlanFindingSeverity,
@@ -391,6 +393,129 @@ export const PartInspectionView = z
 export type PartInspectionView = z.infer<typeof PartInspectionView>;
 
 /**
+ * AHS-P09.1: the board kinds a part may be cut from. The four `CabinetCarcass` kinds plus `mdf`.
+ * The sizes and labels are Tatva's generic data (`boards@1` in `@tatva/design`, D-AHS-12): every
+ * value an estimate from common practice, no maker's catalogue. `CabinetCarcass` itself does not
+ * gain `mdf` (an older app build would refuse a stored run carrying it).
+ */
+export const PART_BOARD_KINDS = ['bwp_ply', 'mr_ply', 'hdhmr', 'particle_board', 'mdf'] as const;
+export const PartBoardKind = z.enum(PART_BOARD_KINDS);
+export type PartBoardKind = z.infer<typeof PartBoardKind>;
+
+/**
+ * How a part's face is known: `finish` (a finish id in the finish list), `code` (a W3.01 code text,
+ * from the part's `finish_id` or its specification line) or `choose` (no finish yet: "Choose a
+ * finish").
+ */
+export const PartFaceState = z.enum(['finish', 'code', 'choose']);
+export type PartFaceState = z.infer<typeof PartFaceState>;
+
+/**
+ * Whether a texture may be shown on the part: `shown` (a material asset that is approved or
+ * published, its right allows display and is in force), `expired` (the right ran out: the flat
+ * finish colour and "Image right expired" are shown), `not_permitted` (no right allows display),
+ * `no_texture` (no material asset is linked to the finish). Checked on every read.
+ */
+export const PartTextureRights = z.enum(['shown', 'expired', 'not_permitted', 'no_texture']);
+export type PartTextureRights = z.infer<typeof PartTextureRights>;
+
+/**
+ * AHS-P09.1: one part's board, face and edge band (doc 22 section 4), computed by code on read
+ * from the part spec, the finish list and the W3.01 lines. No colour value: the display colour is
+ * the finish's own. No price, no order, never a manufacturing claim.
+ */
+export const PartMaterialLink = z
+  .object({
+    part_id: PartId,
+    role: PartRole,
+    /** The board kind, or null when not known (a free-standing piece does not name one yet). */
+    board: PartBoardKind.nullable(),
+    board_label: z.string().max(120).nullable(),
+    board_mm: z.number().int().nullable(),
+    /** True when `board_mm` is a stock thickness of the board (or of any board when not known). */
+    board_stock: z.boolean().nullable(),
+    face_state: PartFaceState,
+    /** A finish id from the finish list (only when `face_state` is `finish`). */
+    face_finish: z.string().max(80).nullable(),
+    face_label: z.string().max(200),
+    /** W3.01 code text: the part's own code, or the code of its specification line. */
+    face_code: z.string().max(120).nullable(),
+    /** The W3.01 line naming this part (`<furnitureId>:<partId>`), else the piece's own line. */
+    spec_line_id: z.string().uuid().nullable(),
+    edge_band: PartEdgeBand.extend({
+      /** `part` when the part overrides it, `default` when it follows the face finish. */
+      from: z.enum(['default', 'part']),
+      /** The finish the band follows (only for `match_face`). */
+      finish_id: z.string().max(80).nullable(),
+    }).strict(),
+    texture_asset_id: z.string().uuid().nullable(),
+    rights_state: PartTextureRights,
+    /** Plain words when a texture is not shown for a reason a person should know. */
+    rights_note: z.string().max(200).nullable(),
+  })
+  .strict();
+export type PartMaterialLink = z.infer<typeof PartMaterialLink>;
+
+/**
+ * AHS-P09.2: the quantity formulas of doc 22 section 3, each with its version. Computed by code from
+ * the part spec or the cabinet cut list, never from the executor mesh.
+ */
+export const PART_QUANTITY_FORMULAS = [
+  'Q-BOARD-AREA',
+  'Q-SHEETS',
+  'Q-EDGE-LEN',
+  'Q-LAM-AREA',
+  'Q-VENEER-AREA',
+  'Q-HINGE',
+  'Q-SLIDE',
+  'Q-HANDLE',
+  'Q-LEG',
+  'Q-FASTENER',
+  'Q-GLASS-AREA',
+  'Q-SOLID-VOL',
+] as const;
+export const PartQuantityFormula = z.enum(PART_QUANTITY_FORMULAS);
+export type PartQuantityFormula = z.infer<typeof PartQuantityFormula>;
+
+/** Units of a quantity line: square metres, sheets, running metres, pieces, pairs, cubic metres. */
+export const PartQuantityUnit = z.enum(['sq_m', 'sheet', 'running_m', 'nos', 'pair', 'cu_m']);
+export type PartQuantityUnit = z.infer<typeof PartQuantityUnit>;
+
+/** The words every quantity line carries, wherever a person reads it. */
+export const PART_QUANTITY_LABEL = "Estimate from the design, not a supplier's count" as const;
+
+/**
+ * AHS-P09.2: one quantity line. `estimate` lines carry a number; `to_be_sourced` lines need a figure
+ * Tatva has not sourced (an edge allowance, a waste factor, a fastener count per joint), so their
+ * quantity is null and no total counts them. Never a price, never a supplier's count.
+ */
+export const PartQuantityLine = z
+  .object({
+    /** Stable for the plan version: `q|<object>|<formula>@<version>|<subject key>`. */
+    id: z.string().min(1).max(120),
+    formula_id: PartQuantityFormula,
+    formula_version: z.number().int().min(1),
+    /** What the line counts, in plain words (a board and thickness, a band, a finish). */
+    subject: z.string().min(1).max(200),
+    quantity: z.number().min(0).nullable(),
+    unit: PartQuantityUnit,
+    basis: z.string().min(1).max(600),
+    /** The part ids (a piece) or module ids (a run) the line rests on. */
+    inputs: z.array(z.string().min(1).max(80)).max(500),
+    plan_version: z.number().int().min(1),
+    /** The piece's `specHash` (a run: the hash of its stored record); no executor version. */
+    spec_hash: z.string().regex(/^[0-9a-f]{64}$/),
+    status: z.enum(['estimate', 'to_be_sourced']),
+    label: z.literal(PART_QUANTITY_LABEL),
+  })
+  .strict()
+  .refine((l) => (l.quantity === null) === (l.status === 'to_be_sourced'), {
+    error: 'a quantity is null exactly when the line is to be sourced',
+    path: ['quantity'],
+  });
+export type PartQuantityLine = z.infer<typeof PartQuantityLine>;
+
+/**
  * The pieces of one plan version that carry a part spec, in plan order. AHS-P03.3: each carries
  * its `checks` (the newest built preview of the same spec for layer 2, else `could_not_check`).
  */
@@ -405,6 +530,10 @@ export const PartsView = z
             object_id: PlanId,
             part_spec: PartSpec,
             checks: PartInspectionView.nullable(),
+            /** AHS-P09.1: each part's board, face and edge band, in part order (additive). */
+            materials: z.array(PartMaterialLink).max(PART_SPEC_MAX_PARTS).optional(),
+            /** AHS-P09.2: the piece's quantity lines, all estimates (additive). */
+            quantities: z.array(PartQuantityLine).max(200).optional(),
           })
           .strict(),
       )

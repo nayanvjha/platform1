@@ -1,0 +1,650 @@
+import type { HomeProjectPlan, PlanDetail, RoomType } from '@tatva/contracts';
+import { ROOM_LABEL } from '@tatva/core';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useMemo, useRef, useState } from 'react';
+import { StyleSheet, View } from 'react-native';
+import { ApiError } from '@/lib/api';
+import { formatDay } from '@/lib/dates';
+import { useLoad } from '@/lib/design';
+import { addRoomToScene, currentPlanId, planRoomsApi, planShareUrl } from '@/lib/plan-rooms';
+import { planUnits, roomRows, type RoomRow } from '@/lib/plan-view-model';
+import {
+  plansApi,
+  PlanTooNewError,
+  rememberedPlan,
+  rememberPlan,
+  usePhonePlanEdit,
+} from '@/lib/plans';
+import { shareLink } from '@/lib/share';
+import { color, space } from '@/theme';
+import { Button } from '../Button';
+import { FilterChip, ListRow } from '../Display';
+import { BottomSheet } from '../Overlays';
+import { RoomEstimate } from '../plans/PlanEstimate';
+import { Banner, Skeleton, useOffline } from '../States';
+import { Text } from '../Text';
+import { TextField } from '../TextField';
+import { PLAN_EDIT } from '../plan-edit/copy';
+import { ROOMS } from './rooms-copy';
+import { useLocale } from '@/lib/i18n';
+
+const enc = encodeURIComponent;
+const ROOM_TYPES = Object.keys(ROOM_LABEL) as RoomType[];
+
+/** Why the plan could not be shown, in the words the person reads. */
+function loadProblem(err: unknown, offline: boolean): string {
+  if (err instanceof PlanTooNewError) return ROOMS.tooNew;
+  if (err instanceof ApiError && err.status === 404) return ROOMS.notAvailable;
+  return offline ? ROOMS.offlineNoCache : ROOMS.loadFailed;
+}
+
+/** A refused save, in words. */
+function saveProblem(err: unknown): string {
+  if (err instanceof ApiError) {
+    if (err.code === 'DESIGN_VERSION_CONFLICT') return ROOMS.conflict;
+    if (err.code === 'PLAN_LOCKED') return ROOMS.locked;
+    if (err.code === 'DESIGN_LIMIT_REACHED') return ROOMS.limit;
+    if (err.code === 'PROJECT_ARCHIVED') return ROOMS.archived;
+  }
+  return ROOMS.failed;
+}
+
+/**
+ * Design parity P2.9: the hub's Rooms view (004), with "Add a room" (005), a room's sheet with its
+ * size and the lines counted for it (008 to 010), and the plan's view-only link and banner (014).
+ *
+ * Every room is the current plan's (`GET /plans/:id`, the project's most recently updated plan,
+ * as the Project Brain reads it); sizes are the plan viewer's own rows (`roomRows`, SD-29 units).
+ * Adding a room runs the engine's guided `add_room` flow and saves a new version with
+ * `PUT /plans/:id` (owner and editor only, online only). The view-only link is the plan's own
+ * (`POST /plans/:id/shares`, owner only): plans are shared, not home projects (BF-140 / DS-059).
+ */
+export function ProjectRooms({
+  projectName,
+  plans,
+  viewOnly,
+  ownerName,
+  plansFailed = false,
+  onRetryPlans,
+}: {
+  projectName: string;
+  /** The project's plans (`GET /home-projects/:id`), null while they load. */
+  plans: HomeProjectPlan[] | null;
+  /** The caller can only view or comment on this project (hub role). */
+  viewOnly: boolean;
+  /** The project owner's first name, for "Shared by", when known. */
+  ownerName: string | null;
+  /** The project read failed, so its plans are not known. */
+  plansFailed?: boolean;
+  onRetryPlans?: () => void;
+}) {
+  useLocale(); // P3.1: re-render on a language change (Hindi, screens 114 to 119)
+  const offline = useOffline();
+  const planId = plans ? currentPlanId(plans) : null;
+  const plan = useLoad(
+    () =>
+      planId
+        ? plansApi.get(planId).then((p) => {
+            rememberPlan(p);
+            return p;
+          })
+        : Promise.resolve(null),
+    `rooms-plan:${planId ?? 'none'}`,
+  );
+  const links = useLoad(
+    () => (planId ? plansApi.roomLinks(planId).catch(() => null) : Promise.resolve(null)),
+    `rooms-links:${planId ?? 'none'}`,
+  );
+  // P4.1: back from the plan editor (or anywhere), read the plan again, so a version saved there
+  // is the one "Add room" builds on (never a stale `base_version`). The first focus is the load.
+  const focused = useRef(false);
+  const reloadPlan = plan.reload;
+  useFocusEffect(
+    useCallback(() => {
+      if (focused.current) reloadPlan();
+      focused.current = true;
+    }, [reloadPlan]),
+  );
+  const [adding, setAdding] = useState(false);
+  const [sharing, setSharing] = useState(false);
+  const [roomId, setRoomId] = useState<string | null>(null);
+  const [notice, setNotice] = useState<{ tone: 'neutral' | 'danger'; text: string } | null>(null);
+
+  const shown: PlanDetail | null =
+    plan.data ?? (plan.error && planId ? rememberedPlan(planId) : null);
+  const rows = useMemo(
+    () => (shown ? roomRows(shown.scene, planUnits(shown.scene), links.data?.items ?? []) : []),
+    [shown, links.data],
+  );
+  // Read only from the hub role, or from a loaded plan's own role; never assumed while loading.
+  const role = shown?.my_role ?? null;
+  const readOnly = viewOnly || role === 'viewer' || role === 'commenter';
+  const phoneEdit = usePhonePlanEdit();
+  const canAdd = !readOnly && (role === 'owner' || role === 'editor') && rows.length > 0;
+  const canShare = role === 'owner' && planShareUrl('x') !== null;
+  const room = rows.find((r) => r.id === roomId) ?? null;
+
+  const banner = readOnly ? (
+    <View style={styles.viewOnly} testID="rooms-view-only" accessible>
+      <Text variant="body">
+        <Text variant="label">{ROOMS.viewOnly}</Text>{' '}
+        {ownerName ? ROOMS.sharedBy(ownerName) : ROOMS.sharedByOwner}
+      </Text>
+    </View>
+  ) : null;
+
+  if (plans === null && plansFailed) {
+    return (
+      <View style={styles.root} testID="mode-body-rooms">
+        {banner}
+        <Banner tone="neutral" title={offline ? ROOMS.offlineNoCache : ROOMS.loadFailed} />
+        {onRetryPlans ? (
+          <Button label={ROOMS.tryAgain} variant="secondary" onPress={onRetryPlans} />
+        ) : null}
+      </View>
+    );
+  }
+  if (plans === null || (planId && !shown && !plan.error)) {
+    return (
+      <View style={styles.root} testID="mode-body-rooms">
+        {banner}
+        <Skeleton preset="row" />
+      </View>
+    );
+  }
+  if (!planId) {
+    return (
+      <View style={styles.root} testID="mode-body-rooms">
+        {banner}
+        <Text variant="title3" accessibilityRole="header">
+          {ROOMS.mode}
+        </Text>
+        <Text variant="body" tone="secondary" testID="rooms-no-plan">
+          {ROOMS.noPlan}
+        </Text>
+        <Button
+          label={ROOMS.openPlans}
+          variant="secondary"
+          fullWidth={false}
+          onPress={() => router.push('/plans')}
+        />
+      </View>
+    );
+  }
+  if (!shown) {
+    const tooNew = plan.error instanceof PlanTooNewError;
+    const gone = plan.error instanceof ApiError && plan.error.status === 404;
+    return (
+      <View style={styles.root} testID="mode-body-rooms">
+        {banner}
+        <Banner tone="neutral" title={loadProblem(plan.error, offline)} />
+        {!tooNew && !gone ? (
+          <Button label={ROOMS.tryAgain} variant="secondary" onPress={plan.reload} />
+        ) : null}
+      </View>
+    );
+  }
+
+  return (
+    <View style={styles.root} testID="mode-body-rooms">
+      {banner}
+      {plan.error && offline ? <Banner tone="neutral" title={ROOMS.offlineRemembered} /> : null}
+      <View style={styles.heading}>
+        <View style={styles.headingText}>
+          <Text variant="title2" accessibilityRole="header" testID="rooms-title">
+            {ROOMS.title(rows.length)}
+          </Text>
+          <Text variant="caption" tone="tertiary">
+            {ROOMS.planLine(shown.title, shown.current_version)}
+          </Text>
+        </View>
+        {canAdd ? (
+          <Button
+            label={ROOMS.add}
+            icon="add"
+            variant="tertiary"
+            size="md"
+            fullWidth={false}
+            disabled={offline}
+            reason={offline ? ROOMS.offline : undefined}
+            onPress={() => {
+              setNotice(null);
+              setAdding(true);
+            }}
+            testID="rooms-add"
+          />
+        ) : null}
+      </View>
+      {notice ? <Banner tone={notice.tone} title={notice.text} /> : null}
+      {rows.length === 0 ? (
+        <Text variant="body" tone="secondary" testID="rooms-empty">
+          {ROOMS.noRooms}
+        </Text>
+      ) : (
+        <View testID="rooms-list">
+          {rows.map((r) => (
+            <ListRow
+              key={r.id}
+              title={r.name}
+              supporting={[r.size ?? ROOMS.sizeUnknown, r.kind].join(', ')}
+              accessibilityLabel={r.a11y}
+              onPress={() => setRoomId(r.id)}
+              testID={`rooms-row-${r.id}`}
+            />
+          ))}
+        </View>
+      )}
+      {/* Design parity P4.1 (066, 067): edit the plan (owner or editor) and its drawing issues.
+          AHS-P08.2 (D-AHS-17): both entries show only while `phone_plan_edit` is on. */}
+      {phoneEdit ? (
+        <View style={styles.planActions}>
+          {canAdd ? (
+            <Button
+              label={PLAN_EDIT.editPlan}
+              icon="edit"
+              variant="secondary"
+              fullWidth={false}
+              onPress={() => router.push(`/plans/edit/${enc(shown.id)}`)}
+              testID="rooms-edit-plan"
+            />
+          ) : null}
+          <Button
+            label={PLAN_EDIT.drawings}
+            icon="drawing-set"
+            variant="secondary"
+            fullWidth={false}
+            onPress={() => router.push(`/plans/drawings/${enc(shown.id)}`)}
+            testID="rooms-drawings"
+          />
+        </View>
+      ) : null}
+      {canShare ? (
+        <Button
+          label={ROOMS.share}
+          icon="share"
+          variant="secondary"
+          disabled={offline}
+          reason={offline ? ROOMS.offline : undefined}
+          onPress={() => setSharing(true)}
+          testID="rooms-share"
+        />
+      ) : null}
+
+      {adding ? (
+        <AddRoomSheet
+          plan={shown}
+          rows={rows}
+          projectName={projectName}
+          onClose={() => setAdding(false)}
+          onSaved={(next, name) => {
+            rememberPlan(next);
+            plan.setData(next);
+            setAdding(false);
+            setNotice({ tone: 'neutral', text: ROOMS.added(name) });
+          }}
+          onConflict={() => {
+            setAdding(false);
+            setNotice({ tone: 'danger', text: ROOMS.conflict });
+            plan.reload();
+          }}
+        />
+      ) : null}
+      {room ? (
+        <RoomSheet
+          plan={shown}
+          room={room}
+          projectName={projectName}
+          onClose={() => setRoomId(null)}
+        />
+      ) : null}
+      {sharing ? <ShareSheet plan={shown} onClose={() => setSharing(false)} /> : null}
+    </View>
+  );
+}
+
+/** 005: the room's name, kind, the room it goes beside and, optionally, its size. */
+function AddRoomSheet({
+  plan,
+  rows,
+  projectName,
+  onClose,
+  onSaved,
+  onConflict,
+}: {
+  plan: PlanDetail;
+  rows: RoomRow[];
+  projectName: string;
+  onClose: () => void;
+  onSaved: (next: PlanDetail, name: string) => void;
+  onConflict: () => void;
+}) {
+  const offline = useOffline();
+  const units = planUnits(plan.scene);
+  const unitWord = units === 'metric' ? ROOMS.unitMm : ROOMS.unitFt;
+  const [name, setName] = useState('');
+  const [type, setType] = useState<RoomType>('bedroom');
+  const [near, setNear] = useState<string>(rows[0]!.id);
+  const [width, setWidth] = useState('');
+  const [depth, setDepth] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const num = (t: string): number | null => {
+    const clean = t.replace(/[\s,]/g, '');
+    if (!clean) return null;
+    const n = Number(clean);
+    return Number.isFinite(n) && n > 0 ? n : NaN;
+  };
+
+  const save = async () => {
+    setError(null);
+    const w = num(width);
+    const d = num(depth);
+    if (Number.isNaN(w) || Number.isNaN(d)) return setError(ROOMS.sizeNumber);
+    if ((w === null) !== (d === null)) return setError(ROOMS.sizeBoth);
+    setBusy(true);
+    try {
+      const locks = await planRoomsApi
+        .locks(plan.id)
+        .then((l) => l.items.map((i) => i.lock))
+        .catch(() => []);
+      const result = addRoomToScene(
+        plan.scene,
+        { name, type, nearRoomId: near, width: w, depth: d, units },
+        locks,
+      );
+      if (!result.ok) {
+        setError(result.detail);
+        return;
+      }
+      const next = await planRoomsApi.save(plan.id, {
+        base_version: plan.current_version,
+        scene: result.scene,
+        kind: 'save',
+      });
+      const added = next.scene.rooms.find((r) => r.id === result.roomId);
+      onSaved(next, added?.name ?? (name.trim() || ROOM_LABEL[type]));
+    } catch (e) {
+      if (e instanceof ApiError && e.code === 'DESIGN_VERSION_CONFLICT') return onConflict();
+      setError(saveProblem(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <BottomSheet
+      visible
+      onClose={onClose}
+      dismissible={!busy}
+      title={ROOMS.addTitle}
+      footer={
+        <Button
+          label={ROOMS.save}
+          loading={busy}
+          loadingLabel={ROOMS.saving}
+          disabled={offline}
+          reason={offline ? ROOMS.offline : undefined}
+          onPress={() => void save()}
+          testID="add-room-save"
+        />
+      }
+    >
+      <View style={styles.form} testID="add-room-sheet">
+        <TextField
+          label={ROOMS.roomName}
+          helper={ROOMS.roomNameHelp}
+          value={name}
+          onChangeText={setName}
+          placeholder={ROOM_LABEL[type]}
+          maxLength={40}
+          testID="add-room-name"
+        />
+        <View style={styles.group}>
+          <Text variant="label">{ROOMS.roomType}</Text>
+          <View style={styles.chips} accessibilityRole="radiogroup">
+            {ROOM_TYPES.map((t) => (
+              <FilterChip
+                key={t}
+                single
+                label={ROOM_LABEL[t]}
+                selected={type === t}
+                onPress={() => setType(t)}
+                testID={`add-room-type-${t}`}
+              />
+            ))}
+          </View>
+        </View>
+        <View style={styles.group}>
+          <Text variant="label">{ROOMS.nextTo}</Text>
+          <View style={styles.chips} accessibilityRole="radiogroup">
+            {rows.map((r) => (
+              <FilterChip
+                key={r.id}
+                single
+                label={r.name}
+                selected={near === r.id}
+                onPress={() => setNear(r.id)}
+                testID={`add-room-near-${r.id}`}
+              />
+            ))}
+          </View>
+          <Text variant="caption" tone="tertiary">
+            {ROOMS.nextToHelp}
+          </Text>
+        </View>
+        <View style={styles.sizes}>
+          <View style={styles.size}>
+            <TextField
+              label={ROOMS.width}
+              value={width}
+              onChangeText={setWidth}
+              keyboardType="decimal-pad"
+              suffix={unitWord}
+              optional
+              testID="add-room-width"
+            />
+          </View>
+          <View style={styles.size}>
+            <TextField
+              label={ROOMS.depth}
+              value={depth}
+              onChangeText={setDepth}
+              keyboardType="decimal-pad"
+              suffix={unitWord}
+              optional
+              testID="add-room-depth"
+            />
+          </View>
+        </View>
+        <Text variant="caption" tone="tertiary">
+          {ROOMS.sizeHelp}
+        </Text>
+        <TextField
+          label={ROOMS.project}
+          value={projectName}
+          readOnly
+          helper={ROOMS.readOnly}
+          testID="add-room-project"
+        />
+        {error ? <Banner tone="danger" title={error} /> : null}
+      </View>
+    </BottomSheet>
+  );
+}
+
+/** 008 to 010: one room, its size facts and the lines the estimate counted for it. */
+function RoomSheet({
+  plan,
+  room,
+  projectName,
+  onClose,
+}: {
+  plan: PlanDetail;
+  room: RoomRow;
+  projectName: string;
+  onClose: () => void;
+}) {
+  const go = (href: string) => {
+    onClose();
+    router.push(href);
+  };
+  return (
+    <BottomSheet
+      visible
+      onClose={onClose}
+      title={room.name}
+      footer={
+        room.design_project_id ? (
+          <Button
+            label={ROOMS.openDesign}
+            icon="edit"
+            variant="secondary"
+            onPress={() => go(`/design/${enc(room.design_project_id!)}`)}
+            testID="room-sheet-design"
+          />
+        ) : (
+          <Button
+            label={ROOMS.openPlan}
+            icon="plan-view"
+            variant="secondary"
+            onPress={() => go(`/plans/${enc(plan.id)}`)}
+            testID="room-sheet-plan"
+          />
+        )
+      }
+    >
+      <View style={styles.form} testID="room-sheet">
+        <Text variant="small" tone="secondary">
+          {ROOMS.sheetSub(projectName, plan.title, plan.current_version)}
+        </Text>
+        <View>
+          <ListRow dense title={ROOMS.size} value={room.size ?? ROOMS.sizeUnknown} />
+          {room.area ? <ListRow dense title={ROOMS.area} value={room.area} /> : null}
+          {room.provenance ? (
+            <ListRow dense title={ROOMS.sizeFrom} value={room.provenance} />
+          ) : null}
+        </View>
+        <RoomEstimate
+          plan={plan.scene}
+          roomId={room.id}
+          title={ROOMS.items(room.name)}
+          empty={ROOMS.itemsNone}
+          unmeasured={ROOMS.unmeasured}
+        />
+      </View>
+    </BottomSheet>
+  );
+}
+
+/** 014: the plan's view-only links, owner only. The token is shown once, inside the shared link. */
+function ShareSheet({ plan, onClose }: { plan: PlanDetail; onClose: () => void }) {
+  const offline = useOffline();
+  const list = useLoad(() => planRoomsApi.shares(plan.id), `plan-shares:${plan.id}`);
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState<{ tone: 'neutral' | 'danger'; text: string } | null>(null);
+
+  const run = async (fn: () => Promise<void>) => {
+    setBusy(true);
+    setNotice(null);
+    try {
+      await fn();
+    } catch (e) {
+      setNotice({
+        tone: 'danger',
+        text:
+          e instanceof ApiError && e.code === 'PLAN_SHARE_LIMIT_REACHED'
+            ? ROOMS.shareLimit
+            : ROOMS.shareFailed,
+      });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const make = () =>
+    run(async () => {
+      const link = await planRoomsApi.createShare(plan.id, '30_days');
+      list.reload();
+      const url = planShareUrl(link.token);
+      if (url) await shareLink(ROOMS.linkTitle(plan.title), url).catch(() => false);
+    });
+  const stop = (shareId: string) =>
+    run(async () => {
+      await planRoomsApi.stopShare(plan.id, shareId);
+      list.reload();
+      setNotice({ tone: 'neutral', text: ROOMS.stopped });
+    });
+
+  const links = list.data?.links ?? [];
+  return (
+    <BottomSheet
+      visible
+      onClose={onClose}
+      dismissible={!busy}
+      title={ROOMS.shareTitle}
+      footer={<Button label={ROOMS.done} variant="secondary" onPress={onClose} />}
+    >
+      <View style={styles.form} testID="rooms-share-sheet">
+        <Text variant="body" tone="secondary">
+          {ROOMS.shareLede}
+        </Text>
+        {notice ? <Banner tone={notice.tone} title={notice.text} /> : null}
+        <Button
+          label={ROOMS.makeLink}
+          icon="link"
+          loading={busy}
+          loadingLabel={ROOMS.making}
+          disabled={offline}
+          reason={offline ? ROOMS.offline : undefined}
+          onPress={() => void make()}
+          testID="rooms-share-make"
+        />
+        {list.error && !list.data ? (
+          <Banner tone="neutral" title={ROOMS.shareLoadFailed} />
+        ) : !list.data ? (
+          <Skeleton preset="row" />
+        ) : (
+          <View style={styles.group}>
+            <Text variant="label">{links.length ? ROOMS.links(links.length) : ROOMS.noLinks}</Text>
+            {links.map((l) => (
+              <View key={l.id} style={styles.linkRow}>
+                <Text variant="small" tone="secondary" style={styles.headingText}>
+                  {ROOMS.linkLine(l.expires_at ? formatDay(l.expires_at) : null)}
+                </Text>
+                <Button
+                  label={ROOMS.stop}
+                  variant="tertiary"
+                  size="sm"
+                  fullWidth={false}
+                  disabled={busy || offline}
+                  onPress={() => void stop(l.id)}
+                  testID={`rooms-share-stop-${l.id}`}
+                />
+              </View>
+            ))}
+          </View>
+        )}
+      </View>
+    </BottomSheet>
+  );
+}
+
+const styles = StyleSheet.create({
+  root: { gap: space[16] },
+  planActions: { flexDirection: 'row', flexWrap: 'wrap', gap: space[8] },
+  heading: { flexDirection: 'row', alignItems: 'center', gap: space[8] },
+  headingText: { flex: 1, gap: space[2] },
+  viewOnly: {
+    padding: space[12],
+    backgroundColor: color.bgSubtle,
+    borderBottomWidth: 1,
+    borderBottomColor: color.borderSubtle,
+  },
+  form: { gap: space[16] },
+  group: { gap: space[8] },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space[8] },
+  sizes: { flexDirection: 'row', gap: space[12] },
+  size: { flex: 1 },
+  linkRow: { flexDirection: 'row', alignItems: 'center', gap: space[8] },
+});

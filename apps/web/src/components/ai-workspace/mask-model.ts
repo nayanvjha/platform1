@@ -9,9 +9,12 @@
 import {
   decodeHitGrid,
   hitTest,
+  selectionCovers,
+  type EditKeepSurface,
   type EditKind,
   type MaskPart,
   type MaskSelection,
+  type SegmentLookup,
   type WorkspaceEdit,
   type WorkspaceSegment,
 } from '@tatva/contracts';
@@ -205,6 +208,159 @@ export function hitRects(seg: WorkspaceSegment): { x: number; y: number; w: numb
     }
   }
   return out;
+}
+
+// ---- AHS-P06.3: the mask as a raster, its coverage and the outside-the-mark line ---------------
+
+/** The segment hit grids a selection's `segment` parts read (by label, this run only). */
+export function segmentLookup(items: readonly WorkspaceSegment[]): SegmentLookup {
+  return {
+    hit: (p, x, y) => {
+      const s = items.find((i) => i.label === p.label);
+      return s ? hitTest(s.hit_grid, x, y) : false;
+    },
+    bounds: (p) => items.find((i) => i.label === p.label)?.bounds ?? null,
+  };
+}
+
+/** One piece to test: a single part in paint mode, its real mode, and where it can reach. */
+interface Piece {
+  part: MaskPart;
+  paint: boolean;
+  box: { x0: number; y0: number; x1: number; y1: number };
+}
+
+/**
+ * The parts in paint order, split so each piece has a tight box: every brush stroke becomes its
+ * two-point steps (the union of the steps is the stroke), each tested in paint mode with its own
+ * mode applied after. The last piece that covers a point decides it, as in `selectionCovers`.
+ */
+function pieces(parts: readonly MaskPart[], aspect: number, minHalf: number): Piece[] {
+  const sx = aspect >= 1 ? aspect : 1;
+  const sy = aspect >= 1 ? 1 : 1 / aspect;
+  const all = { x0: 0, y0: 0, x1: 1, y1: 1 };
+  const out: Piece[] = [];
+  for (const part of parts) {
+    if (part.kind === 'brush') {
+      for (const st of part.strokes) {
+        const half = Math.max(st.width / 2, minHalf);
+        const hx = half / sx;
+        const hy = half / sy;
+        for (let k = 0; k < st.points.length - 1; k++) {
+          const a = st.points[k]!;
+          const b = st.points[k + 1]!;
+          out.push({
+            part: { kind: 'brush', strokes: [{ mode: 'paint', width: st.width, points: [a, b] }] },
+            paint: st.mode === 'paint',
+            box: {
+              x0: Math.min(a[0], b[0]) - hx,
+              y0: Math.min(a[1], b[1]) - hy,
+              x1: Math.max(a[0], b[0]) + hx,
+              y1: Math.max(a[1], b[1]) + hy,
+            },
+          });
+        }
+      }
+    } else if (part.kind === 'box') {
+      out.push({
+        part: { ...part, mode: 'paint' },
+        paint: part.mode === 'paint',
+        box: { x0: part.x, y0: part.y, x1: part.x + part.w, y1: part.y + part.h },
+      });
+    } else if (part.kind === 'lasso') {
+      const xs = part.points.map((q) => q[0]);
+      const ys = part.points.map((q) => q[1]);
+      out.push({
+        part: { ...part, mode: 'paint' },
+        paint: part.mode === 'paint',
+        box: { x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys) },
+      });
+    } else {
+      out.push({ part, paint: true, box: all });
+    }
+  }
+  return out;
+}
+
+/**
+ * The marks as a `cols` x `rows` raster (255 = change, 0 = keep, the stored `ai_mask` convention),
+ * sampled at cell centres with the API's own rule (`selectionCovers`: parts in paint order, brush
+ * widths a share of the short edge), but only inside each piece's box, so a long stroke costs its
+ * own area, not the whole picture per point. The worker draws the real mask at the picture's size
+ * from the same geometry; this raster is the canvas's own view of it. `aspect` defaults to
+ * `cols / rows`; `minHalfWidth` widens thin strokes as `coverageEstimate` does.
+ */
+export function opsRaster(
+  ops: readonly MaskOp[],
+  segmentRunId: string | null,
+  items: readonly WorkspaceSegment[],
+  cols: number,
+  rows: number,
+  opts: { aspect?: number; minHalfWidth?: number } = {},
+): Uint8Array {
+  const out = new Uint8Array(cols * rows);
+  const sel = opsToSelection(ops, segmentRunId);
+  if (!sel) return out;
+  const aspect = opts.aspect ?? cols / rows;
+  const minHalf = opts.minHalfWidth ?? 0;
+  const test = { aspect, lookup: segmentLookup(items), minHalfWidth: minHalf };
+  const parts = sel.kind === 'composite' ? sel.parts : [sel];
+  for (const pc of pieces(parts, aspect, minHalf)) {
+    // Cell centres (c + 0.5) / cols inside the box, one cell of margin each side.
+    const c0 = Math.max(0, Math.floor(pc.box.x0 * cols) - 1);
+    const c1 = Math.min(cols - 1, Math.ceil(pc.box.x1 * cols) + 1);
+    const r0 = Math.max(0, Math.floor(pc.box.y0 * rows) - 1);
+    const r1 = Math.min(rows - 1, Math.ceil(pc.box.y1 * rows) + 1);
+    const v = pc.paint ? 255 : 0;
+    for (let r = r0; r <= r1; r++)
+      for (let c = c0; c <= c1; c++)
+        if (selectionCovers(pc.part, (c + 0.5) / cols, (r + 0.5) / rows, test))
+          out[r * cols + c] = v;
+  }
+  return out;
+}
+
+/** `coverageEstimate`'s lattice and its thin-stroke widening (half a cell and a half). */
+const COVERAGE_GRID = 96;
+
+/**
+ * The share of the picture the marks cover (0 to 1): the API's own estimate (the same 96 x 96
+ * lattice and rule as `coverageEstimate`), so the line agrees with the API's "whole picture" rule.
+ */
+export function opsCoverage(
+  ops: readonly MaskOp[],
+  segmentRunId: string | null,
+  items: readonly WorkspaceSegment[],
+  aspect: number,
+): number {
+  const g = COVERAGE_GRID;
+  const cell = 1 / g / Math.min(aspect >= 1 ? 1 : aspect, aspect >= 1 ? aspect : 1);
+  const raster = opsRaster(ops, segmentRunId, items, g, g, { aspect, minHalfWidth: cell * 0.75 });
+  let n = 0;
+  for (const v of raster) if (v) n += 1;
+  return n / (g * g);
+}
+
+/** "Mask: n percent of the picture" (a mark under half a percent reads "less than 1 percent"). */
+export function coverageLine(share: number): string {
+  const n = Math.round(share * 100);
+  return share > 0 && n === 0
+    ? t('ws.edit.coverage_tiny')
+    : t('ws.edit.coverage', { n: String(Math.min(100, n)) });
+}
+
+export const KEEP_SURFACES: readonly EditKeepSurface[] = ['walls', 'ceiling', 'floor'];
+
+/**
+ * After an edit: what happened outside the mark, in words. `unchanged` reads "Outside your mark:
+ * unchanged"; `changed` warns. Null (no check values yet, or a whole-picture edit) shows nothing.
+ * The verdict comes from the preservation checks (AHS-P06.7) when they reach the screen.
+ */
+export type OutsideVerdict = 'unchanged' | 'changed' | null;
+export function outsideMarkLine(verdict: OutsideVerdict): string | null {
+  if (verdict === 'unchanged') return t('ws.edit.outside_unchanged');
+  if (verdict === 'changed') return t('ws.edit.outside_changed');
+  return null;
 }
 
 // ---- history ------------------------------------------------------------------------------------

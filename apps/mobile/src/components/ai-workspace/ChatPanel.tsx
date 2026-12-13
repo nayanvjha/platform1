@@ -15,6 +15,10 @@
  * version shows its thumbnail (tap shows it on the canvas); one progress bubble follows the real run
  * or edit stage; a failed turn whose use was given back offers Try again (a new turn, so nothing is
  * charged twice). `ChatPanel` keeps the earlier one-piece layout for every other caller.
+ *
+ * Design parity P1.7 (054 to 056): a "Working on" tag above the thread while a turn's image step
+ * runs, and each reply's planned changes and keeps as "Will change, N" and "Stays the same, N"
+ * groups with the real state of the change (`chat-diff.ts` says what is left out and why).
  */
 
 import { Icon } from '@tatva/icons/native';
@@ -28,7 +32,7 @@ import {
   type WorkspaceTurnList,
 } from '@tatva/contracts';
 import { uuidV4 } from '@tatva/core';
-import { useRef, useState } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { PrivateImage } from '@/components/ai/PrivateImage';
 import { withTurns, type Selection, type WsResult } from '@/lib/workspace';
@@ -46,11 +50,13 @@ import {
   type ChatAction,
   type ChatRefusal,
 } from './chat-model';
+import { CHAT_DIFF } from './chat-diff-copy';
+import { chatDiff, workingOnLine, type ChatDiff, type DiffState } from './chat-diff';
 import { editStageLine } from './edit-model';
 import { FigureList, MemoryList, type MemoryState } from './MemoryList';
 import { StageIndicator } from './StageIndicator';
 import { t } from './workspace-copy';
-import { WsButton, WsNote, WsText } from './ws-kit';
+import { WsButton, WsNote, WsTag, WsText } from './ws-kit';
 
 export interface ChatPanelProps {
   project: WorkspaceProject;
@@ -255,8 +261,11 @@ export function ChatThread({
 }) {
   const { turns, pending, refusal, offline } = chat;
   const working = workingTurnId(turns, p);
+  // P1.7 (054): what the running image step is about, from the turn's own intent.
+  const workingOn = workingOnLine(turns, p);
   return (
     <View style={s.wrap} testID="ws-chat-thread">
+      {workingOn ? <WsTag testID="ws-chat-working-on" label={workingOn} live /> : null}
       {memory ? <MemoryList memory={memory} /> : null}
       {chat.showEarlier ? (
         <WsButton
@@ -485,6 +494,137 @@ function ProgressBubble({ action }: { action: ChatAction }) {
   );
 }
 
+const STATE_TAG: Record<
+  DiffState,
+  { label: () => string; tone: 'neutral' | 'success' | 'info' | 'danger' } | null
+> = {
+  applied: { label: () => CHAT_DIFF.applied, tone: 'success' },
+  designs: { label: () => CHAT_DIFF.designs, tone: 'success' },
+  making: { label: () => CHAT_DIFF.making, tone: 'info' },
+  saved: { label: () => CHAT_DIFF.saved, tone: 'neutral' },
+  not_made: { label: () => CHAT_DIFF.notMade, tone: 'danger' },
+  planned: null,
+};
+
+/**
+ * P1.7 (054 to 056): "Will change, N" and "Stays the same, N" under a reply, each a group that
+ * opens and closes. The lines are the turn's own planned changes and keeps; a tick shows only once
+ * the edit or generation finished, and "New version N" only for the version an edit really made.
+ * Open while the change is planned or being made, closed once applied (the reference's accepted
+ * state), until the member opens or closes it.
+ */
+function ChangeList({ diff }: { diff: ChatDiff }) {
+  const applied = diff.state === 'applied';
+  const tag = STATE_TAG[diff.state];
+  const changeCount = diff.changes.length + (diff.newVersion !== null ? 1 : 0);
+  return (
+    <View style={s.diff}>
+      {changeCount > 0 ? (
+        <ChangeGroup
+          testID="ws-chat-changes"
+          title={CHAT_DIFF.willChange(changeCount)}
+          defaultOpen={!applied}
+          tag={
+            tag ? (
+              <WsTag
+                testID="ws-chat-changes-state"
+                label={tag.label()}
+                tone={tag.tone}
+                icon={applied ? 'check' : undefined}
+              />
+            ) : null
+          }
+        >
+          {diff.changes.map((x, i) => (
+            <View
+              key={`${i}-${x}`}
+              style={s.diffRow}
+              accessible
+              accessibilityLabel={applied ? CHAT_DIFF.itemApplied(x) : x}
+              testID="ws-chat-change-item"
+            >
+              {applied ? (
+                <Icon name="check" size={size.iconSm} color={c.successText} />
+              ) : (
+                <WsText variant="small" tone="secondary">{`${i + 1}.`}</WsText>
+              )}
+              <View style={s.diffText}>
+                <WsText variant="small">{x}</WsText>
+              </View>
+            </View>
+          ))}
+          {diff.newVersion !== null ? (
+            <View style={s.diffRow} testID="ws-chat-change-version">
+              <Icon name="check" size={size.iconSm} color={c.successText} />
+              <View style={s.diffText}>
+                <WsText variant="small">{CHAT_DIFF.newVersion(diff.newVersion)}</WsText>
+              </View>
+              <WsTag label={CHAT_DIFF.newTag} />
+            </View>
+          ) : null}
+        </ChangeGroup>
+      ) : null}
+      {diff.keep.length > 0 ? (
+        <ChangeGroup
+          testID="ws-chat-keep"
+          title={CHAT_DIFF.staysSame(diff.keep.length)}
+          defaultOpen={!applied}
+        >
+          {diff.keep.map((x, i) => (
+            <View key={`${i}-${x}`} style={s.diffRow} testID="ws-chat-keep-item">
+              <Icon name="minus" size={size.iconSm} color={c.textTertiary} />
+              <View style={s.diffText}>
+                <WsText variant="small">{x}</WsText>
+              </View>
+            </View>
+          ))}
+        </ChangeGroup>
+      ) : null}
+    </View>
+  );
+}
+
+function ChangeGroup({
+  title,
+  defaultOpen,
+  tag,
+  testID,
+  children,
+}: {
+  title: string;
+  defaultOpen: boolean;
+  tag?: ReactNode;
+  testID: string;
+  children: ReactNode;
+}) {
+  // Null until the member presses the header, so the default follows the turn's state as it moves.
+  const [chosen, setChosen] = useState<boolean | null>(null);
+  const open = chosen ?? defaultOpen;
+  return (
+    <View style={s.group} testID={testID}>
+      <View style={s.groupHead}>
+        <Pressable
+          testID={`${testID}-toggle`}
+          accessibilityRole="button"
+          accessibilityLabel={open ? CHAT_DIFF.hide(title) : CHAT_DIFF.show(title)}
+          accessibilityState={{ expanded: open }}
+          onPress={() => setChosen(!open)}
+          style={s.groupToggle}
+        >
+          <Icon
+            name={open ? 'chevron-down' : 'chevron-right'}
+            size={size.iconSm}
+            color={c.textSecondary}
+          />
+          <WsText variant="label">{title}</WsText>
+        </Pressable>
+        {tag}
+      </View>
+      {open ? <View style={s.points}>{children}</View> : null}
+    </View>
+  );
+}
+
 function AssistantReply({
   turn,
   project,
@@ -512,8 +652,7 @@ function AssistantReply({
 }) {
   const action = chatAction(turn, project);
   const options = latest ? askOptions(turn) : [];
-  const changes = turn.planned_changes ?? [];
-  const keep = turn.keep ?? [];
+  const diff = chatDiff(turn, project);
   return (
     <View style={s.reply} testID={`ws-chat-reply-${turn.id}`}>
       <WsText variant="caption" tone="secondary">
@@ -521,26 +660,7 @@ function AssistantReply({
       </WsText>
       <WsText variant="body">{turn.text}</WsText>
       {turn.figures?.length ? <FigureList figures={turn.figures} /> : null}
-      {changes.length > 0 ? (
-        <View style={s.points} testID="ws-chat-changes">
-          <WsText variant="label">{t('ws.chat.what_changes')}</WsText>
-          {changes.map((x) => (
-            <WsText key={x} variant="small">
-              {`• ${x}`}
-            </WsText>
-          ))}
-        </View>
-      ) : null}
-      {keep.length > 0 ? (
-        <View style={s.points} testID="ws-chat-keep">
-          <WsText variant="label">{t('ws.chat.what_stays')}</WsText>
-          {keep.map((x) => (
-            <WsText key={x} variant="small">
-              {`• ${x}`}
-            </WsText>
-          ))}
-        </View>
-      ) : null}
+      {diff ? <ChangeList diff={diff} /> : null}
       {options.length > 0 ? (
         <View style={s.points}>
           <WsText variant="caption" tone="secondary">
@@ -672,6 +792,28 @@ const s = StyleSheet.create({
     borderColor: c.borderSubtle,
   },
   points: { gap: space[4] },
+  diff: { gap: space[4] },
+  group: {
+    gap: space[4],
+    paddingTop: space[4],
+    borderTopWidth: size.hairline,
+    borderTopColor: c.borderSubtle,
+  },
+  groupHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: space[8],
+  },
+  groupToggle: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space[8],
+    minHeight: size.target,
+    flexShrink: 1,
+  },
+  diffRow: { flexDirection: 'row', alignItems: 'flex-start', gap: space[8] },
+  diffText: { flex: 1 },
   progress: {
     padding: space[8],
     borderRadius: radius.tile,

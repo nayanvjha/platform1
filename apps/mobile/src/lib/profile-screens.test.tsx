@@ -11,6 +11,7 @@ import { ToastProvider } from '@/components/Overlays';
 import type * as ApiModule from '@/lib/api';
 import { flushEvents, resetAnalytics } from '@/lib/analytics';
 import { peekCard, resetDiscoveryCache } from '@/lib/discovery';
+import { resetLocale, setLocaleOverride } from '@/lib/i18n';
 import { routeFor } from '@/lib/routing';
 import { isReturnPath, signInFlow } from '@/lib/sign-in-flow';
 
@@ -882,5 +883,52 @@ describe('H-32 and H-34 block and report (P10, phase 5.6)', () => {
     expect(
       screen.getByText("You reported this on Thu 1 Oct 2026. It's being reviewed."),
     ).toBeTruthy();
+  });
+});
+
+describe('Hindi (P3.1, screen 119)', () => {
+  afterEach(() => resetLocale());
+
+  it('profile facts and the Message action read in Hindi, with names and counts in Hindi order', async () => {
+    await setLocaleOverride('hi');
+    show(<ProfileScreen />);
+    await flush();
+    expect(screen.getByRole('header', { name: 'Kavya Rao' })).toBeTruthy();
+    for (const line of [
+      'DLF Phase 2, Golf Course Road, Sector 56 में काम करते हैं',
+      '9 साल का अनुभव',
+      '6 लोगों की टीम',
+      'आम तौर पर 3 घंटों में जवाब देते हैं',
+    ])
+      expect(screen.getByText(line)).toBeTruthy();
+    expect(
+      screen.getByRole('link', {
+        name: 'Project 1, Kitchen · 4 फ़ोटो, AI से एडिट किया या बनाया गया',
+      }),
+    ).toBeTruthy();
+    // Verification and the privacy promise stay English until counsel signs off (TODO(P3.1-hi-legal)).
+    expect(
+      screen.getByText('Verified by Tatva: identity and business checked, Aug 2026'),
+    ).toBeTruthy();
+    expect(
+      screen.getByText('Tatva never shares phone numbers. Message Kavya here to start.'),
+    ).toBeTruthy();
+    await press('Kavya को संदेश भेजें');
+    expect(mockPush).toHaveBeenCalledWith('/messages/new/kavya-rao');
+  });
+
+  it('no projects: the name leads the Hindi sentence', async () => {
+    await setLocaleOverride('hi');
+    onProfile = () => ({
+      ...PROFILE,
+      projects: [],
+      team_size: null,
+      business_name: null,
+      first_reply_median_s: null,
+      is_sample: false,
+    });
+    show(<ProfileScreen />);
+    await flush();
+    expect(screen.getByText('Kavya ने अभी कोई प्रोजेक्ट प्रकाशित नहीं किया है।')).toBeTruthy();
   });
 });

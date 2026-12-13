@@ -1,11 +1,12 @@
 'use client';
 
-import type {
-  CabinetCarcass,
-  CabinetModuleKind,
-  PlanCabinetRun,
-  PlanFinding,
-  PlanScene,
+import {
+  DRAFT_CUT_LIST_LABEL,
+  type CabinetCarcass,
+  type CabinetModuleKind,
+  type PlanCabinetRun,
+  type PlanFinding,
+  type PlanScene,
 } from '@tatva/contracts';
 import {
   CARCASS_LABEL,
@@ -19,6 +20,8 @@ import {
   findingStatus,
   hardwareCsv,
   kitchenLayoutCandidates,
+  materialLinks,
+  planCutListCsv,
   runKinds,
   runParts,
   runsFromCandidate,
@@ -31,6 +34,7 @@ import {
 } from '@tatva/design';
 import { useMemo, useState } from 'react';
 import { FindingCard } from './FindingCard';
+import { usePartModelOn } from './furniture-flag';
 import { len, type Units } from './format';
 import styles from './studio.module.css';
 
@@ -63,6 +67,7 @@ export const CABINET_COPY = {
   hardware: 'Hardware',
   schedule: 'Download the cabinet schedule (CSV)',
   cutList: 'Download the cut list (CSV)',
+  cutListPieces: 'Download the plan cut list with pieces (CSV)',
   hardwareCsv: 'Download the hardware list (CSV)',
   cutPreview: 'Cut list',
   review: 'Needs professional review',
@@ -203,6 +208,15 @@ export function KitchenConfigurator({
   );
   const runsView = check.runs.filter((v) => v.run.id.startsWith(`${prefix}-`));
   const parts = mine.flatMap(runParts);
+  // AHS-P09.3: with `part_model` on, one plan-level cut list adds the modelled pieces as a draft.
+  const partModel = usePartModelOn();
+  const pieces = partModel
+    ? plan.furniture.flatMap((f) =>
+        f.part_spec
+          ? [{ object_id: f.id, spec: f.part_spec, links: materialLinks(f.part_spec) }]
+          : [],
+      )
+    : [];
   const first = mine[0];
 
   return (
@@ -410,6 +424,17 @@ export function KitchenConfigurator({
             >
               {CABINET_COPY.cutList}
             </button>
+            {pieces.length ? (
+              <button
+                type="button"
+                className={styles.btn}
+                onClick={() =>
+                  download('cut-list-with-pieces.csv', planCutListCsv(all, pieces, 'all'))
+                }
+              >
+                {CABINET_COPY.cutListPieces}
+              </button>
+            ) : null}
             <button
               type="button"
               className={styles.btn}
@@ -418,6 +443,11 @@ export function KitchenConfigurator({
               {CABINET_COPY.hardwareCsv}
             </button>
           </p>
+          {pieces.length ? (
+            <p className={styles.caption} data-testid="cut-list-draft">
+              {DRAFT_CUT_LIST_LABEL}
+            </p>
+          ) : null}
           <div className={styles.tableScroll}>
             <table className={styles.table} aria-label={CABINET_COPY.cutPreview}>
               <caption>{`${CABINET_COPY.cutPreview}: ${parts.length} part lines`}</caption>
