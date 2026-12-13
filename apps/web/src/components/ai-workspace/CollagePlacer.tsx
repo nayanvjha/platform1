@@ -56,11 +56,11 @@ export function CollagePlacer({
   // The typed fields keep what the person is typing until it is a number.
   const [typed, setTyped] = useState<Partial<Record<keyof ReferencePlacement, string>>>({});
 
-  const begin = (mode: 'move' | 'resize') => (e: PointerEvent<HTMLElement>) => {
+  const begin = (mode: 'move' | 'resize', e: PointerEvent<HTMLElement>) => {
     if (disabled) return;
     e.preventDefault();
     e.stopPropagation();
-    (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
+    e.currentTarget.setPointerCapture?.(e.pointerId);
     drag.current = { mode, x: e.clientX, y: e.clientY, start: value };
   };
   const onMove = (e: PointerEvent<HTMLElement>) => {
@@ -132,7 +132,7 @@ export function CollagePlacer({
           aria-describedby={`${id}-where`}
           aria-disabled={disabled || undefined}
           data-collage-box=""
-          onPointerDown={begin('move')}
+          onPointerDown={(e) => begin('move', e)}
           onKeyDown={onKey}
         >
           {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -141,7 +141,7 @@ export function CollagePlacer({
             className={styles.handle}
             aria-hidden="true"
             data-collage-handle=""
-            onPointerDown={begin('resize')}
+            onPointerDown={(e) => begin('resize', e)}
           />
         </div>
       </div>
