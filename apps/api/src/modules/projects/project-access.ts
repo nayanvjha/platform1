@@ -111,6 +111,8 @@ export const PROJECT_ROUTE_NEEDS: Record<
   'POST /me/project-invites/:id/accept': 'invitee',
   'POST /me/project-invites/:id/decline': 'invitee',
   'GET /me/projects': 'member',
+  // Design parity P2.17: the approvals inbox reads only what the caller can view or holds a seat on.
+  'GET /me/approvals': 'member',
   'GET /me/library': 'member',
   'POST /collections/items/:id/save-to-project': 'edit',
 };

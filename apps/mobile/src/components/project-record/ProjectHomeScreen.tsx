@@ -31,6 +31,7 @@ import {
 } from '@/lib/project-record';
 import { color, size, space } from '@/theme';
 import { ACTIVITY } from './activity-copy';
+import { APPROVALS } from './approvals-copy';
 import { EDITOR, HEAD, HOME_SCREEN, START } from './copy';
 import { HANDOVER } from './handover-copy';
 import { issueApi } from './issue-api';
@@ -340,6 +341,14 @@ export function ProjectHomeScreen({ id }: { id: string }) {
           supporting={ACTIVITY.openSub}
           onPress={() => go(`/record/${p.id}/activity`)}
           testID="activity-row"
+        />
+        {/* Design parity P2.17 (073): what waits for a decision across every project. */}
+        <ListRow
+          icon="checklist"
+          title={APPROVALS.entry}
+          supporting={APPROVALS.entrySub}
+          onPress={() => go('/approvals')}
+          testID="approvals-row"
         />
         {!pro && (p.design || (writable && designs && designs.length > 0)) ? (
           p.design ? (
