@@ -250,37 +250,32 @@ export function HomeProjectsSection({ refreshKey = 0 }: { refreshKey?: number })
   const rows = visibleSummaries(load.data)
     .sort((a, b) => Number(b.needs_me.length > 0) - Number(a.needs_me.length > 0))
     .slice(0, 3);
-  const needsHomeowner = rows.some((s) => s.needs_me.length > 0);
   return (
     <View style={styles.section} testID="home-projects">
       <Text variant="title2" accessibilityRole="header">
         {LIST.homeTitle}
       </Text>
       <Rows rows={rows} />
-      {load.more || needsHomeowner ? (
-        <View style={[styles.more, styles.links]}>
-          {load.more ? (
-            <Button
-              label={LIST.seeAll}
-              variant="tertiary"
-              size="sm"
-              fullWidth={false}
-              onPress={() => router.push('/record')}
-            />
-          ) : null}
-          {/* Design parity P2.17: the approvals inbox, when something waits on the homeowner. */}
-          {needsHomeowner ? (
-            <Button
-              label={APPROVALS.entry}
-              variant="tertiary"
-              size="sm"
-              fullWidth={false}
-              onPress={() => router.push('/approvals')}
-              testID="home-open-approvals"
-            />
-          ) : null}
-        </View>
-      ) : null}
+      <View style={[styles.more, styles.links]}>
+        {load.more ? (
+          <Button
+            label={LIST.seeAll}
+            variant="tertiary"
+            size="sm"
+            fullWidth={false}
+            onPress={() => router.push('/record')}
+          />
+        ) : null}
+        {/* Design parity P2.17: the approvals inbox (milestones to confirm are not in needs_me). */}
+        <Button
+          label={APPROVALS.entry}
+          variant="tertiary"
+          size="sm"
+          fullWidth={false}
+          onPress={() => router.push('/approvals')}
+          testID="home-open-approvals"
+        />
+      </View>
     </View>
   );
 }

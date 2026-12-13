@@ -1,5 +1,6 @@
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import type { ApprovalInbox, ApprovalInboxHistoryItem, ApprovalInboxItem } from '@tatva/contracts';
+import type * as React from 'react';
 import type * as Zod from 'zod';
 import type * as ApiModule from '@/lib/api';
 import type * as ClientModule from '@/lib/api/client';
@@ -49,14 +50,23 @@ jest.mock('@/lib/api', () => {
 });
 
 const mockPush = jest.fn<void, unknown[]>();
-jest.mock('expo-router', () => ({
-  router: {
-    push: (...a: unknown[]) => mockPush(...a),
-    replace: jest.fn(),
-    back: jest.fn(),
-    canGoBack: () => true,
-  },
-}));
+/** The screen's latest focus callback, so a test can bring the screen back into focus. */
+const mockFocus: { current: (() => void) | null } = { current: null };
+jest.mock('expo-router', () => {
+  const { useEffect } = jest.requireActual<typeof React>('react');
+  return {
+    router: {
+      push: (...a: unknown[]) => mockPush(...a),
+      replace: jest.fn(),
+      back: jest.fn(),
+      canGoBack: () => true,
+    },
+    useFocusEffect: (cb: () => void) => {
+      mockFocus.current = cb;
+      useEffect(() => cb(), [cb]);
+    },
+  };
+});
 
 jest.mock('@/lib/auth', () => {
   const { z } = jest.requireActual<typeof Zod>('zod');
@@ -219,6 +229,19 @@ describe('P2.17 approvals inbox (screen 073)', () => {
     expect(screen.getByText('Sent to Meera Nair 14 Dec')).toBeTruthy();
     expect(screen.queryByText('Review')).toBeNull();
     expect(screen.queryByTestId('approvals-waiting')).toBeNull();
+  });
+
+  it('back from the job after accepting: the inbox reads again and the item leaves', async () => {
+    await show();
+    expect(paths()).toHaveLength(1);
+    inbox = { ...inbox, waiting: [MILESTONE] };
+    act(() => {
+      mockFocus.current?.();
+    });
+    await flush();
+    expect(paths()).toEqual(['/me/approvals', '/me/approvals']);
+    expect(screen.queryByText('Estimate for Kitchen and living room, version 3')).toBeNull();
+    expect(screen.getByText('Carcass installed, Kitchen and living room')).toBeTruthy();
   });
 
   it('a switched-off source leaves its section out', async () => {

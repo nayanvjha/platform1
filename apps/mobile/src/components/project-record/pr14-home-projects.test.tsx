@@ -108,16 +108,15 @@ describe('PR-14 Your projects', () => {
     expect(router.push).toHaveBeenCalledWith('/approvals');
   });
 
-  it('P2.17: Home links to Approvals only when a project needs the homeowner', async () => {
-    mockRequest.mockResolvedValue({ data: [summary()], next_cursor: null });
-    const view = wrap(<HomeProjectsSection />);
+  it('P2.17: Home links to Approvals even when nothing is in needs_me (a milestone to confirm)', async () => {
+    mockRequest.mockResolvedValue({
+      data: [summary({ status: 'active', needs_me: [] })],
+      next_cursor: null,
+    });
+    wrap(<HomeProjectsSection />);
     await flush();
+    expect(screen.queryByRole('button', { name: 'See all projects' })).toBeNull();
     fireEvent.press(screen.getByTestId('home-open-approvals'));
     expect(router.push).toHaveBeenCalledWith('/approvals');
-    view.unmount();
-    mockRequest.mockResolvedValue({ data: [summary({ needs_me: [] })], next_cursor: null });
-    wrap(<HomeProjectsSection refreshKey={1} />);
-    await flush();
-    expect(screen.queryByTestId('home-open-approvals')).toBeNull();
   });
 });

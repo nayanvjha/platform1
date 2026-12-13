@@ -1,7 +1,7 @@
 import type { ApprovalInboxHistoryItem, ApprovalInboxItem } from '@tatva/contracts';
 import { Icon, type IconName } from '@tatva/icons/native';
-import { router, type Href } from 'expo-router';
-import type { ReactNode } from 'react';
+import { router, useFocusEffect, type Href } from 'expo-router';
+import { useCallback, useRef, type ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppBar } from '@/components/AppBar';
@@ -62,6 +62,15 @@ export function ApprovalsInboxScreen() {
   const { data, error, reload } = useLoad(
     () => loadApprovalsInbox(userId),
     `${userId}:${offline ? 'off' : 'on'}`,
+  );
+  // Back from a job's estimate or milestone page (an accept or confirm there): read again, so a
+  // decided item leaves "Waiting for you". The first focus is the first read already.
+  const focusedOnce = useRef(false);
+  useFocusEffect(
+    useCallback(() => {
+      if (focusedOnce.current) reload();
+      focusedOnce.current = true;
+    }, [reload]),
   );
   const back = () => (router.canGoBack() ? router.back() : router.replace('/home'));
 

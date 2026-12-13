@@ -54,6 +54,7 @@ export const APPROVALS = localised({
     nothingLoadedBody: 'Connect to the internet to see your approvals.',
     offlineAction: 'Connect to the internet to open this.',
     entry: 'Approvals',
+    entrySub: 'What waits for a decision, across all your projects',
   } as const,
 });
 

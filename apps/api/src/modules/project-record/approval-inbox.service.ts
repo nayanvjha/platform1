@@ -66,7 +66,7 @@ export class ApprovalInboxService {
                NULL::text AS milestone_title, ${sql.raw(isoSql('e.sent_at'))} AS at
         ${PROJECT_JOINS}
         JOIN project_estimates e ON e.project_id = p.id AND e.status = 'sent'
-         WHERE ${mine}
+         WHERE ${mine} AND p.status IN ('proposed', 'active')
          ORDER BY e.sent_at DESC
          LIMIT ${APPROVAL_INBOX_MAX}`),
       this.db.db.execute(sql`
@@ -75,7 +75,7 @@ export class ApprovalInboxService {
                ${sql.raw(isoSql('m.submitted_at'))} AS at
         ${PROJECT_JOINS}
         JOIN project_milestones m ON m.project_id = p.id AND m.status = 'submitted'
-         WHERE ${mine}
+         WHERE ${mine} AND p.status IN ('proposed', 'active')
          ORDER BY m.submitted_at DESC
          LIMIT ${APPROVAL_INBOX_MAX}`),
     ]);
