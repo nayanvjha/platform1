@@ -27,7 +27,7 @@ export async function preservationSetting(sql: Sql): Promise<PreservationSetting
     if (!p || p.mode !== 'report') return null;
     const [row] = await sql<{ value: unknown }[]>`
       SELECT value FROM settings WHERE key = 'features.ahs_photo_tools'`;
-    const raw = typeof row?.value === 'string' ? JSON.parse(row.value) : row?.value;
+    const raw: unknown = typeof row?.value === 'string' ? JSON.parse(row.value) : row?.value;
     const flag = FeatureSwitchSetting.safeParse(raw);
     return flag.success && flag.data.enabled ? p : null;
   } catch {

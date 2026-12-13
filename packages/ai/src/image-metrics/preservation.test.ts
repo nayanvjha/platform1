@@ -147,6 +147,7 @@ describe('preservation timing at 512 px (local estimate, not a staging figure)',
       times.push(performance.now() - t);
     }
     times.sort((a, b) => a - b);
+    // eslint-disable-next-line no-console -- the measured timing is the point of this test
     console.info(
       `preservation 512x384: median ${times[2]!.toFixed(1)} ms, slowest ${times[4]!.toFixed(1)} ms`,
     );
