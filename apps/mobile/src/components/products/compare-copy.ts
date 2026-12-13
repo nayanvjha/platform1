@@ -36,6 +36,16 @@ export const COMPARE = localised({
     supplier: 'Supplier',
     dataState: 'Data state',
     price: 'Price',
+    // Values built from the record's own fields.
+    sizeLine: (label: string | null, w: string, d: string, h: string) =>
+      `${label ? `${label}: ` : ''}W ${w} × D ${d} × H ${h} mm`,
+    availabilityLine: (
+      status: string,
+      city: string,
+      sizeLabel: string | null,
+      day: string,
+      source: string,
+    ) => `${status} in ${city}${sizeLabel ? ` (${sizeLabel})` : ''}, as of ${day}, from ${source}`,
     // Values for a field the record leaves empty.
     noMaterials: 'Not tagged yet',
     noFinishes: 'None listed',

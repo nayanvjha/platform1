@@ -48,7 +48,24 @@ const uniq = (xs: string[]) => [...new Set(xs)];
 
 /** "Queen: W 1,620 × D 2,100 × H 900 mm", one line per size the record holds. */
 const sizeLine = (v: CatalogueVariant, many: boolean) =>
-  `${many ? `${v.label}: ` : ''}W ${mm(v.width_mm)} × D ${mm(v.depth_mm)} × H ${mm(v.height_mm)} mm`;
+  COMPARE.sizeLine(many ? v.label : null, mm(v.width_mm), mm(v.depth_mm), mm(v.height_mm));
+
+/** One line per availability row, naming the size when the product has more than one. */
+const availabilityLines = (p: CatalogueItemPage) => {
+  const many = p.variants.length > 1;
+  const label = (vid: string) => p.variants.find((v) => v.id === vid)?.label ?? null;
+  return uniq(
+    p.availability.map((a) =>
+      COMPARE.availabilityLine(
+        AVAILABILITY_APP[a.status],
+        cityName(a.city),
+        many ? label(a.variant_id) : null,
+        formatDay(a.as_of),
+        a.source,
+      ),
+    ),
+  );
+};
 
 type Row = { key: string; label: string; value: (p: CatalogueItemPage) => string };
 
@@ -88,14 +105,7 @@ function rows(): Row[] {
       key: 'availability',
       label: COMPARE.availability,
       value: (p) =>
-        p.availability.length
-          ? uniq(
-              p.availability.map(
-                (a) =>
-                  `${AVAILABILITY_APP[a.status]} in ${cityName(a.city)}, as of ${formatDay(a.as_of)}`,
-              ),
-            ).join('\n')
-          : COMPARE.noAvailability,
+        p.availability.length ? availabilityLines(p).join('\n') : COMPARE.noAvailability,
     },
     {
       key: 'supplier',
@@ -177,7 +187,6 @@ export function ProductCompareScreen({ ids }: { ids: string[] }) {
   const columns = shown
     .map((id) => data.find((c) => c.id === id))
     .filter((c): c is CompareColumn => c !== undefined);
-  const letterOf = (id: string) => LETTERS[ids.indexOf(id)] ?? '';
   const listed = columns.filter((c) => c.page !== null);
 
   return (
@@ -192,7 +201,7 @@ export function ProductCompareScreen({ ids }: { ids: string[] }) {
             <HeaderCell
               key={col.id}
               col={col}
-              letter={letterOf(col.id)}
+              letter={LETTERS[i] ?? ''}
               first={i === 0}
               onRemove={() => remove(col.id)}
             />

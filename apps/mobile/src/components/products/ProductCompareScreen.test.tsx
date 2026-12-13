@@ -216,7 +216,11 @@ describe('070 Compare products', () => {
     // Values straight from the record, the same in both columns.
     expect(screen.getAllByText('Beds')).toHaveLength(2);
     expect(screen.getAllByText('W 1,620 × D 2,100 × H 900 mm')).toHaveLength(2);
-    expect(screen.getAllByText('Made to order in Gurugram, as of Mon 2 Nov 2026')).toHaveLength(2);
+    expect(
+      screen.getAllByText(
+        'Made to order in Gurugram, as of Mon 2 Nov 2026, from TEST FIXTURE supplier sheet',
+      ),
+    ).toHaveLength(2);
     expect(screen.getAllByText('TEST FIXTURE supplier, Gurugram')).toHaveLength(2);
     expect(screen.getAllByText(CATALOGUE_DATA_STATE_LABEL.verified)).toHaveLength(2);
     expect(screen.getAllByText(PRODUCTS_APP.price)).toHaveLength(2);
@@ -272,6 +276,54 @@ describe('070 Compare products', () => {
     expect(screen.getByText(COMPARE.empty)).toBeTruthy();
     fireEvent.press(screen.getByText(COMPARE.browse));
     expect(mockPush).toHaveBeenCalledWith('/products/browse');
+  });
+
+  it('names each size on availability for a product with more than one size, and re-letters after a removal', async () => {
+    const q = '00000000-0000-4000-8000-000000214111';
+    const k = '00000000-0000-4000-8000-000000214112';
+    const two = item(B, 'TEST Two size bed', 'Matte', {
+      variants: [
+        { ...variant(q, 'Matte'), label: 'TEST Queen' },
+        { ...variant(k, 'Matte'), code: 'v-k', label: 'TEST King', width_mm: 1930 },
+      ],
+      availability: [
+        {
+          variant_id: q,
+          city: 'gurugram',
+          status: 'available',
+          as_of: '2026-11-02',
+          source: 'TEST sheet',
+        },
+        {
+          variant_id: k,
+          city: 'gurugram',
+          status: 'not_available',
+          as_of: '2026-11-02',
+          source: 'TEST sheet',
+        },
+      ],
+    });
+    serve({
+      [`GET /catalogue/items/${A}`]: ok(item(A, 'TEST Matte bed', 'Matte')),
+      [`GET /catalogue/items/${B}`]: ok(two),
+    });
+    show(<ProductCompareScreen ids={[A, B]} />);
+    await flush();
+    expect(
+      screen.getByText(
+        'Available in Gurugram (TEST Queen), as of Mon 2 Nov 2026, from TEST sheet\n' +
+          'Not available in Gurugram (TEST King), as of Mon 2 Nov 2026, from TEST sheet',
+      ),
+    ).toBeTruthy();
+    expect(
+      screen.getByText(
+        'TEST Queen: W 1,620 × D 2,100 × H 900 mm\nTEST King: W 1,930 × D 2,100 × H 900 mm',
+      ),
+    ).toBeTruthy();
+    expect(screen.getByTestId('compare-diff-sizes')).toBeTruthy();
+    expect(screen.getByLabelText(COMPARE.column('B', 'TEST Two size bed'))).toBeTruthy();
+    await press(`compare-remove-${A}`);
+    expect(screen.getByLabelText(COMPARE.column('A', 'TEST Two size bed'))).toBeTruthy();
   });
 
   it('a product that is no longer listed keeps its column; the rest still compare', async () => {
@@ -344,9 +396,12 @@ describe('069 the product page compare control', () => {
     compareStore.add({ id: A.replace('1', '9'), name: 'd' });
     show(<ProductScreen id={A} />);
     await flush();
-    expect(screen.getByText(COMPARE.inCompare(3))).toBeTruthy();
     expect(screen.getByText(COMPARE.full)).toBeTruthy();
     await press('product-compare');
+    expect(compareStore.has(A)).toBe(false);
+    // No dead end: the three picked can still be compared from this page.
+    await press('product-compare-now');
+    expect(mockPush).toHaveBeenCalledWith(comparePath([B, C, A.replace('1', '9')]));
     expect(compareStore.has(A)).toBe(false);
   });
 });

@@ -15,65 +15,62 @@ import { COMPARE } from './compare-copy';
 export function CompareControl({ id, name }: { id: string; name: string }) {
   const picks = useComparePicks();
   const here = picks.some((p) => p.id === id);
+  const full = picks.length >= COMPARE_MAX;
+  const ready = picks.length >= 2;
 
-  if (!here) {
-    const full = picks.length >= COMPARE_MAX;
-    return (
-      <View style={styles.bar} testID="compare-control">
-        <Text variant="small" tone="secondary" style={styles.line}>
-          {picks.length ? COMPARE.inCompare(picks.length) : COMPARE.addHelp}
-        </Text>
-        <Button
-          label={COMPARE.add}
-          icon="add"
-          variant="secondary"
-          size="md"
-          fullWidth={false}
-          disabled={full}
-          reason={full ? COMPARE.full : undefined}
-          onPress={() => compareStore.add({ id, name })}
-          testID="product-compare"
-        />
-      </View>
-    );
-  }
-
-  if (picks.length < 2) {
-    return (
-      <View style={styles.bar} testID="compare-control">
-        <Text variant="small" tone="secondary" style={styles.line}>
-          {COMPARE.added}
-        </Text>
-        <Button
-          label={COMPARE.takeOut}
-          variant="tertiary"
-          size="md"
-          fullWidth={false}
-          onPress={() => compareStore.remove(id)}
-          testID="product-compare-remove"
-        />
-      </View>
-    );
-  }
+  // Whatever product is open, two or more picks can always be compared from here.
+  const line = ready
+    ? COMPARE.and(picks.map((p) => p.name))
+    : here
+      ? COMPARE.added
+      : picks.length
+        ? COMPARE.inCompare(picks.length)
+        : COMPARE.addHelp;
 
   return (
     <View style={styles.bar} testID="compare-control">
-      <Text variant="small" style={styles.line} numberOfLines={2}>
-        {COMPARE.and(picks.map((p) => p.name))}
+      <Text variant="small" tone={ready ? 'primary' : 'secondary'} numberOfLines={2}>
+        {line}
       </Text>
-      <Button
-        label={COMPARE.compareNow}
-        variant="secondary"
-        size="md"
-        fullWidth={false}
-        onPress={() => router.push(comparePath(picks.map((p) => p.id)))}
-        testID="product-compare-now"
-      />
+      <View style={styles.buttons}>
+        {here ? (
+          <Button
+            label={COMPARE.takeOut}
+            variant="tertiary"
+            size="md"
+            fullWidth={false}
+            onPress={() => compareStore.remove(id)}
+            testID="product-compare-remove"
+          />
+        ) : (
+          <Button
+            label={COMPARE.add}
+            icon="add"
+            variant="secondary"
+            size="md"
+            fullWidth={false}
+            disabled={full}
+            reason={full ? COMPARE.full : undefined}
+            onPress={() => compareStore.add({ id, name })}
+            testID="product-compare"
+          />
+        )}
+        {ready ? (
+          <Button
+            label={COMPARE.compareNow}
+            variant="secondary"
+            size="md"
+            fullWidth={false}
+            onPress={() => router.push(comparePath(picks.map((p) => p.id)))}
+            testID="product-compare-now"
+          />
+        ) : null}
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  bar: { flexDirection: 'row', alignItems: 'center', gap: space[12] },
-  line: { flex: 1 },
+  bar: { gap: space[8] },
+  buttons: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', gap: space[12] },
 });
