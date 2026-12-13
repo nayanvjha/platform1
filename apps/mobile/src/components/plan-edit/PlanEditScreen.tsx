@@ -9,6 +9,7 @@ import { Dialog } from '@/components/Overlays';
 import { PushedScreen } from '@/components/PushedScreen';
 import { Banner, Skeleton, useOffline } from '@/components/States';
 import { Text } from '@/components/Text';
+import { PlanIso } from '@/components/plans/PlanIso';
 import { PlanView2D } from '@/components/plans/PlanView2D';
 import { ApiError } from '@/lib/api';
 import { useLoad } from '@/lib/design';
@@ -35,7 +36,7 @@ import { planRoomsApi } from '@/lib/plan-rooms';
 import { planUnits, roomRows } from '@/lib/plan-view-model';
 import { plansApi, PlanTooNewError, rememberPlan } from '@/lib/plans';
 import { space } from '@/theme';
-import { PLAN_EDIT } from './copy';
+import { PLAN_3D, PLAN_EDIT } from './copy';
 import { FinishesSheet } from './FinishesSheet';
 
 /** A refused save, in words. */
@@ -283,6 +284,9 @@ function EditBody({
   const [wallId, setWallId] = useState<string | null>(null);
   const [step, setStep] = useState(() => defaultStep(units));
   const [finishes, setFinishes] = useState(false);
+  // Design parity P4.2 (065): the same plan, history and selection seen in 3D. The 3D view only
+  // picks the room; every change still goes through `run` and the one Save.
+  const [mode, setMode] = useState<'2d' | '3d'>('2d');
   const rows = useMemo(() => roomRows(scene, units), [scene, units]);
   const levelRows = rows.filter((r) => r.level_id === levelId);
   const an = useMemo(() => analysePlan(scene, levelId), [scene, levelId]);
@@ -303,16 +307,17 @@ function EditBody({
     return true;
   };
 
-  const view = (
+  const selectRoom = (id: string | null) => {
+    setRoomId(id);
+    setWallId(null);
+  };
+  const plan2d = (
     <PlanView2D
       plan={scene}
       levelId={levelId}
       rows={levelRows}
       selectedRoomId={roomId}
-      onSelectRoom={(id) => {
-        setRoomId(id);
-        setWallId(null);
-      }}
+      onSelectRoom={selectRoom}
       edit={
         canEdit
           ? {
@@ -333,6 +338,37 @@ function EditBody({
       }
     />
   );
+  const view = (
+    <View style={styles.group}>
+      <View
+        style={styles.chips}
+        accessibilityRole="radiogroup"
+        accessibilityLabel={PLAN_3D.viewChoice}
+      >
+        {(['2d', '3d'] as const).map((m) => (
+          <FilterChip
+            key={m}
+            single
+            label={m === '2d' ? PLAN_3D.view2d : PLAN_3D.view3d}
+            selected={mode === m}
+            onPress={() => setMode(m)}
+            testID={`plan-edit-view-${m}`}
+          />
+        ))}
+      </View>
+      {mode === '3d' ? (
+        <PlanIso
+          plan={scene}
+          levelId={levelId}
+          selectedRoomId={roomId}
+          onSelectRoom={selectRoom}
+          editing={canEdit}
+        />
+      ) : (
+        plan2d
+      )}
+    </View>
+  );
 
   if (!canEdit) {
     return (
@@ -352,9 +388,11 @@ function EditBody({
 
   return (
     <View style={styles.block}>
-      <Text variant="small" tone="secondary">
-        {PLAN_EDIT.howTo}
-      </Text>
+      {mode === '2d' ? (
+        <Text variant="small" tone="secondary">
+          {PLAN_EDIT.howTo}
+        </Text>
+      ) : null}
       {levels.length > 1 ? (
         <View style={styles.chips}>
           {levels.map((l) => (

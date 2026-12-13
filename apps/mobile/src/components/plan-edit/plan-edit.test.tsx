@@ -5,20 +5,30 @@ import {
   applyPlanCommand,
   applyPlanCommands,
   createBlankPlan,
+  gridPlan,
   lockFromRef,
+  orbitProject,
+  PLAN_ORBIT_DEFAULT,
+  planOrbitFit,
+  planOrbitModel,
   roomSides,
   setRoomFinishCommands,
   type PlanCommand,
 } from '@tatva/design';
 import type * as ReactModule from 'react';
 import { Linking } from 'react-native';
+import { Polygon } from 'react-native-svg';
 import { State } from 'react-native-gesture-handler';
 import { fireGestureHandler, getByGestureTestId } from 'react-native-gesture-handler/jest-utils';
 import { PlanEstimate } from '@/components/plans/PlanEstimate';
+import { PLAN_APP } from '@/components/plans/copy';
+import { PlanIso } from '@/components/plans/PlanIso';
+import { SCREEN_HOME, viewToScreen, type DeviceProfile } from '@/lib/plan-3d';
 import { defaultStep } from '@/lib/plan-edit';
 import { AT, homeDetail, homePlan, PLAN_ID } from '@/lib/plan-test-fixtures';
 import { planUnits } from '@/lib/plan-view-model';
 import { show } from '@/lib/testing/fixtures';
+import { PLAN_EDIT } from './copy';
 import { DrawingsScreen } from './DrawingsScreen';
 import { PlanEditScreen } from './PlanEditScreen';
 
@@ -442,6 +452,227 @@ const issue = (id: string, revision: string, version: number, over: object = {})
   superseded_by: null,
   created_at: AT,
   ...over,
+});
+
+describe('065 3D: orbit, zoom and edit in 3D on the phone (P4.2)', () => {
+  jest.setTimeout(240_000);
+  beforeEach(() => {
+    mockCalls.length = 0;
+  });
+
+  /** Lays out the 3D view at the test's 360 pt width. */
+  const layout3d = async () => {
+    await act(async () => {
+      fireEvent(screen.getByTestId('plan-iso'), 'layout', {
+        nativeEvent: { layout: { width: 360, height: 360, x: 0, y: 0 } },
+      });
+      await Promise.resolve();
+    });
+  };
+  const open3d = async () => {
+    await openEditor();
+    await press(screen.getByTestId('plan-edit-view-3d'));
+    await layout3d();
+  };
+  /** The screen point over a room's floor at the opening view (the engine's own projection). */
+  const floorPoint = (p: PlanScene, id: string) => {
+    const lv = p.levels[0]!.id;
+    const model = planOrbitModel(p, lv);
+    const poly = analysePlan(p, lv).rooms.find((r) => r.room.id === id)!.polygon!;
+    const c = {
+      x: poly.reduce((a, q) => a + q.x, 0) / poly.length,
+      y: poly.reduce((a, q) => a + q.y, 0) / poly.length,
+    };
+    const fit = planOrbitFit(model);
+    const height = Math.min((360 * fit.h) / fit.w, 360 * 1.2);
+    return viewToScreen(
+      { fit, width: 360, height },
+      SCREEN_HOME,
+      orbitProject(model, PLAN_ORBIT_DEFAULT, c),
+    );
+  };
+  const tapAt = async (pt: { x: number; y: number }) => {
+    await act(async () => {
+      fireGestureHandler(getByGestureTestId('plan-3d-tap'), [
+        { state: State.BEGAN, x: pt.x, y: pt.y },
+        { state: State.ACTIVE, x: pt.x, y: pt.y },
+        { state: State.END, x: pt.x, y: pt.y },
+      ]);
+      await Promise.resolve();
+    });
+  };
+  const drag = async (id: string, x: number, y: number, extra: object = {}) => {
+    await act(async () => {
+      fireGestureHandler(getByGestureTestId(id), [
+        { state: State.BEGAN, translationX: 0, translationY: 0, ...extra },
+        { state: State.ACTIVE, translationX: x / 2, translationY: y / 2, ...extra },
+        { state: State.ACTIVE, translationX: x, translationY: y, ...extra },
+        { state: State.END, translationX: x, translationY: y, ...extra },
+      ]);
+      await Promise.resolve();
+    });
+  };
+  const viewValue = () =>
+    (screen.getByTestId('plan-iso').props as { accessibilityValue: { text: string } })
+      .accessibilityValue.text;
+
+  it('a tap on a floor in 3D selects it; Grow and Save send the same command as the 2D edit', async () => {
+    serve({
+      extra: {
+        [`PUT /plans/${PLAN_ID}`]: (b) => ok(nextDetail((b as SavePlan).scene as PlanScene))(),
+      },
+    });
+    await open3d();
+    expect(screen.queryByTestId('plan-2d')).toBeNull();
+    expect(screen.getByTestId('plan-edit-none')).toBeTruthy();
+    await tapAt(floorPoint(scene, LIVING));
+    expect(screen.getByTestId('plan-edit-room')).toBeTruthy();
+    expect(screen.getByText(PLAN_EDIT.roomSelected('Living room'))).toBeTruthy();
+    const side = roomSides(analysePlan(scene, level), LIVING)[0]!;
+    await press(screen.getByTestId(`plan-edit-grow-${side.index}`));
+    await press(screen.getByTestId('plan-edit-save'));
+    await flush();
+    const body = saved();
+    // The very command the 2D test sends for the same edit (one shared pipeline, one Save).
+    const web: PlanCommand = {
+      type: 'move_room_edge',
+      id: LIVING,
+      wall_id: side.wall_id,
+      delta_mm: STEP,
+    };
+    expect(body.base_version).toBe(homeDetail(scene).current_version);
+    expect(body.scene).toEqual(applyPlanCommand(scene, web));
+  });
+
+  it('drag turns and tilts, a pinch zooms, two fingers move, Reset view goes back', async () => {
+    serve();
+    await open3d();
+    expect(viewValue()).toBe('Turned 45 degrees, tilted 35 degrees, zoom 1.0');
+    const floor = () =>
+      (
+        screen
+          .UNSAFE_queryAllByType(Polygon)
+          .find((n) => n.props.testID === `plan-3d-floor-${LIVING}`)!.props as { points: string }
+      ).points;
+    const before = floor();
+    await drag('plan-3d-orbit', -100, 20);
+    expect(viewValue()).toBe('Turned 85 degrees, tilted 41 degrees, zoom 1.0');
+    expect(floor()).not.toBe(before);
+    await act(async () => {
+      fireGestureHandler(getByGestureTestId('plan-3d-pinch'), [
+        { state: State.BEGAN, scale: 1 },
+        { state: State.ACTIVE, scale: 1.5 },
+        { state: State.ACTIVE, scale: 2 },
+        { state: State.END, scale: 2 },
+      ]);
+      await Promise.resolve();
+    });
+    expect(viewValue()).toBe('Turned 85 degrees, tilted 41 degrees, zoom 2.0');
+    const stage = () =>
+      (screen.getByTestId('plan-3d-stage').props as { style: { transform: object[] } }).style
+        .transform;
+    await drag('plan-3d-move', 30, -20);
+    expect(stage()).toEqual([{ translateX: 30 }, { translateY: -20 }, { scale: 2 }]);
+    // A move to the edge at zoom 2, then a pinch back to zoom 1, keeps the view on the frame.
+    await drag('plan-3d-move', 5_000, 0);
+    expect(stage()[0]).toEqual({ translateX: 360 });
+    await act(async () => {
+      fireGestureHandler(getByGestureTestId('plan-3d-pinch'), [
+        { state: State.BEGAN, scale: 1 },
+        { state: State.ACTIVE, scale: 0.75 },
+        { state: State.ACTIVE, scale: 0.5 },
+        { state: State.END, scale: 0.5 },
+      ]);
+      await Promise.resolve();
+    });
+    expect(stage()[0]).toEqual({ translateX: 180 });
+    expect(stage()[2]).toEqual({ scale: 1 });
+    await press(screen.getByTestId('plan-3d-turn-left'));
+    expect(viewValue()).toMatch(/^Turned 175 degrees/);
+    await press(screen.getByTestId('plan-3d-reset'));
+    expect(viewValue()).toBe('Turned 45 degrees, tilted 35 degrees, zoom 1.0');
+    expect(floor()).toBe(before);
+    expect(stage()).toEqual([{ translateX: 0 }, { translateY: 0 }, { scale: 1 }]);
+    // Nothing is written by looking around.
+    expect(mockCalls.some((c) => c.method !== 'GET')).toBe(false);
+  });
+
+  it('back to 2D keeps the selected room and the unsaved change', async () => {
+    serve();
+    await open3d();
+    await tapAt(floorPoint(scene, LIVING));
+    const side = roomSides(analysePlan(scene, level), LIVING)[0]!;
+    await press(screen.getByTestId(`plan-edit-grow-${side.index}`));
+    expect(screen.getByTestId('plan-edit-unsaved').props.children).toBe('1 change not saved yet');
+    await press(screen.getByTestId('plan-edit-view-2d'));
+    await act(async () => {
+      fireEvent(screen.getByTestId('plan-2d'), 'layout', {
+        nativeEvent: { layout: { width: 360, height: 360, x: 0, y: 0 } },
+      });
+      await Promise.resolve();
+    });
+    expect(screen.queryByTestId('plan-iso')).toBeNull();
+    expect(screen.getByTestId('plan-handle-room')).toBeTruthy();
+    expect(screen.getByTestId('plan-edit-unsaved').props.children).toBe('1 change not saved yet');
+  });
+
+  it('a kept room selected in 3D offers no step buttons', async () => {
+    const r = lockFromRef(scene, { id: KITCHEN }, null, { id: 'lock-1', created_at: AT });
+    if (!r.ok) throw new Error('fixture lock');
+    serve({ locks: [{ lock: r.lock, added_by: 'You', can_remove: true, added_at: AT }] });
+    await open3d();
+    await tapAt(floorPoint(scene, KITCHEN));
+    expect(screen.getByTestId('plan-edit-room-locked')).toBeTruthy();
+    expect(screen.queryByTestId('plan-edit-nudge-up')).toBeNull();
+  });
+
+  const lowEnd: DeviceProfile = { os: 'android', totalMemory: 2 * 1024 ** 3, yearClass: null };
+  const recent: DeviceProfile = { os: 'ios', totalMemory: 6 * 1024 ** 3, yearClass: 2023 };
+  /** Faces on screen: the polygons of the 3D view. */
+  const facesDrawn = () => screen.UNSAFE_queryAllByType(Polygon).length;
+
+  it('a low-end phone opens the simpler view (fewer faces, outlines); a person can switch', async () => {
+    show(<PlanIso plan={scene} levelId={level} profile={recent} />);
+    await layout3d();
+    expect(screen.queryByTestId('plan-3d-simpler-on')).toBeNull();
+    const fullCount = facesDrawn();
+    screen.unmount();
+    show(<PlanIso plan={scene} levelId={level} profile={lowEnd} />);
+    await layout3d();
+    expect(screen.getByTestId('plan-3d-simpler-on')).toBeTruthy();
+    // The fixture has windows and doors, so the simpler view (solid walls only) draws fewer faces.
+    expect(facesDrawn()).toBeLessThan(fullCount);
+    await press(screen.getByTestId('plan-3d-detail'));
+    expect(screen.queryByTestId('plan-3d-simpler-on')).toBeNull();
+  });
+
+  it('a plan over the face cap says so instead of drawing (DS-041, unchanged)', () => {
+    // The DS-041 large fixture: 400 walls, over the cap in full detail.
+    const many = gridPlan(400);
+    show(<PlanIso plan={many} levelId={many.levels[0]!.id} profile={recent} />);
+    expect(screen.getByText(PLAN_APP.tooLarge)).toBeTruthy();
+    expect(screen.queryByTestId('plan-iso')).toBeNull();
+  });
+
+  it('slow frames during a drag switch a phone that looked fine to the simpler view', async () => {
+    show(<PlanIso plan={scene} levelId={level} profile={recent} />);
+    await layout3d();
+    let t = 1_000;
+    const now = jest.spyOn(Date, 'now').mockImplementation(() => (t += 90));
+    try {
+      await act(async () => {
+        const events: object[] = [{ state: State.BEGAN, translationX: 0, translationY: 0 }];
+        for (let i = 1; i <= 16; i += 1)
+          events.push({ state: State.ACTIVE, translationX: i * 5, translationY: 0 });
+        events.push({ state: State.END, translationX: 80, translationY: 0 });
+        fireGestureHandler(getByGestureTestId('plan-3d-orbit'), events);
+        await Promise.resolve();
+      });
+    } finally {
+      now.mockRestore();
+    }
+    expect(screen.getByTestId('plan-3d-simpler-on')).toBeTruthy();
+  });
 });
 
 describe('067: drawing issues', () => {
