@@ -243,7 +243,12 @@ describe('plan GLB export (W2.09, AC-06, AC-07, AC-08)', () => {
   });
 
   it('AHS-P08.2: the phone profile sends boxes, and real models only for one room', async () => {
-    await model(variants[4]!, await permission({ redistribute: true }));
+    // The test above may already have published a redistributable model for this variant (one per
+    // slot, design_assets_slot_uq); add one only when the variant has none.
+    const [held] = await h.db.sql<{ id: string }[]>`
+      SELECT id FROM design_assets
+      WHERE variant_id = ${variants[4]!.id} AND variant_slot = 'model_glb' AND status = 'published'`;
+    if (!held) await model(variants[4]!, await permission({ redistribute: true }));
     const scene = furnished([variants[4]!]);
     const created = await request(server())
       .post('/api/v1/plans')

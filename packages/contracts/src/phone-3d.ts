@@ -78,7 +78,7 @@ export function readPhone3D<T extends z.ZodType>(schema: T, raw: unknown): z.inf
   if (typeof raw !== 'string') return null;
   try {
     const r = schema.safeParse(JSON.parse(raw));
-    return r.success ? (r.data as z.infer<T>) : null;
+    return r.success ? r.data : null;
   } catch {
     return null;
   }

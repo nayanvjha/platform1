@@ -142,6 +142,6 @@ staff override in the console, with a reason and an audit row (registry rule 3).
 | `plan_app_furniture` | Furniture in the phone plan editor | House plans | yes | off | off |
 | `plan_picture_from_view` | Picture from a 3D view | Tatva AI helpers | yes | off | off |
 | `phone_plan_edit` | Plan editing on the phone | House plans | yes | off | off |
+| `phone_3d` | Phone 3D plan viewer | House plans | yes | off | off |
 | `plan_app_review` | Plan review on the phone | House plans | yes | off | off |
 | `plan_site_visit` | Site visits and site capture | House plans | yes | off | off |
-| `phone_3d` | Phone 3D plan viewer | House plans | yes | off | off |
