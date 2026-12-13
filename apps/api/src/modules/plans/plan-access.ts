@@ -208,6 +208,13 @@ export const PLAN_ROUTE_NEEDS: Record<
   'POST /plans/:id/reviews/:reviewId/withdraw': 'owner',
   'POST /plans/:id/reviews/:reviewId/remove': 'owner',
   // BF-141 / DS-055: site visits and the owner's half of execution approval.
+  // Design parity P2.10 (106 to 111): site capture over the plan's own rooms; members read, owners
+  // and editors write.
+  'GET /plans/:id/site-capture': 'read',
+  'GET /plans/:id/site-capture/rooms/:roomId': 'read',
+  'POST /plans/:id/site-capture/rooms/:roomId/measurements': 'write',
+  'POST /plans/:id/site-capture/rooms/:roomId/photos': 'write',
+  'PUT /plans/:id/site-capture/rooms/:roomId/note': 'write',
   'POST /plans/:id/site-visits': 'owner',
   'GET /plans/:id/site-visits': 'owner',
   'POST /plans/:id/site-visits/:visitId/withdraw': 'owner',
