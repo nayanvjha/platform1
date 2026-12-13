@@ -10,22 +10,24 @@ import { ApiError } from '@/lib/api';
 import { formatDay } from '@/lib/dates';
 import { useLoad } from '@/lib/design';
 import { useFeatures } from '@/lib/features';
-import { portfolioConsentApi, portfolioConsentOn, refusalRule } from '@/lib/portfolio-consent';
+import {
+  latestOpen,
+  portfolioConsentApi,
+  portfolioConsentOn,
+  refusalRule,
+} from '@/lib/portfolio-consent';
 import { projectRecordApi } from '@/lib/project-record';
 import { ASK } from './copy';
 
 /** Jobs whose work was agreed: the ones the server lets a professional ask about. */
 const ASKABLE = new Set<ProjectSummary['status']>(['active', 'handover', 'closed']);
 
-interface Loaded {
+export interface ClientPermissionLoaded {
   requests: PortfolioConsentOwn[];
   jobs: ProjectSummary[];
 }
 
-/** The latest request decides what the professional sees, as it decides publishing on the server. */
-function latestOpen(requests: PortfolioConsentOwn[]): PortfolioConsentOwn | null {
-  return requests.find((r) => r.status !== 'cancelled') ?? null;
-}
+type Loaded = ClientPermissionLoaded;
 
 async function load(portfolioProjectId: string): Promise<Loaded> {
   const [own, jobs] = await Promise.all([
@@ -42,13 +44,37 @@ async function load(portfolioProjectId: string): Promise<Loaded> {
   };
 }
 
+export interface ClientPermissionState {
+  data: ClientPermissionLoaded | null;
+  error: unknown;
+  reload: () => void;
+}
+
+/**
+ * The professional's requests on one portfolio project and their agreed jobs, loaded once and
+ * shared by the "Client permission" section and the provenance badges (P2.16), so the two never
+ * disagree. `portfolioProjectId` null loads nothing (the switch is off, or not on Preview).
+ * `version` (the project's `updated_at`) reads again after a save, since an edit can make a
+ * request stale.
+ */
+export function useClientPermission(
+  portfolioProjectId: string | null,
+  version = '',
+): ClientPermissionState {
+  return useLoad(
+    () => (portfolioProjectId ? load(portfolioProjectId) : Promise.resolve(null)),
+    `client-permission:${portfolioProjectId ?? ''}:${version}`,
+  );
+}
+
 /**
  * P2.6 design parity: the professional's side of portfolio consent, in the portfolio editor's
  * preview step. Shows the latest request on this project (from
  * `GET /professionals/me/portfolio-projects/{id}/consent-requests`); "Ask your client" lists the
  * professional's agreed jobs (`GET /projects`) and asks the homeowner of the chosen one
  * (`POST .../consent-requests`); an unanswered request can be taken back (`POST .../cancel`).
- * Not drawn at all while `portfolio_consent` is off.
+ * Not drawn at all while `portfolio_consent` is off. The editor shares its load with the
+ * provenance badges through `useClientPermission` and `ClientPermissionView`.
  */
 export function ClientPermission({
   portfolioProjectId,
@@ -69,10 +95,22 @@ function ClientPermissionBody({
   portfolioProjectId: string;
   offline: boolean;
 }) {
-  const { data, error, reload } = useLoad(
-    () => load(portfolioProjectId),
-    `client-permission:${portfolioProjectId}`,
+  const state = useClientPermission(portfolioProjectId);
+  return (
+    <ClientPermissionView portfolioProjectId={portfolioProjectId} offline={offline} state={state} />
   );
+}
+
+export function ClientPermissionView({
+  portfolioProjectId,
+  offline,
+  state,
+}: {
+  portfolioProjectId: string;
+  offline: boolean;
+  state: ClientPermissionState;
+}) {
+  const { data, error, reload } = state;
   const [choosing, setChoosing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);

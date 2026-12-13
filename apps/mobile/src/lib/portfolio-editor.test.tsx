@@ -21,6 +21,7 @@ import ProjectEditor, {
 import { ToastProvider } from '@/components/Overlays';
 import { canNudge, cropFor, nudgeCrop } from '@/components/pro/CropSheet';
 import type * as ApiModule from '@/lib/api';
+import { refreshFeatures, resetFeatures } from '@/lib/features';
 import { resetProjectsCache } from '@/lib/portfolio';
 import { resetUploadSession } from '@/lib/portfolio-uploads';
 
@@ -1262,5 +1263,110 @@ describe('P-14 overflow', () => {
     await press('Delete project');
     expect(await screen.findByText('Project deleted.')).toBeTruthy();
     expect(mockBack).toHaveBeenCalled();
+  });
+});
+
+/* -------------------------------------------------------------------------------------------- */
+/* P2.16 provenance badges (screen 094)                                                           */
+/* -------------------------------------------------------------------------------------------- */
+
+describe('P2.16 provenance badges on Preview', () => {
+  const JOB = uuid(0xb1);
+  const asked = (over: Record<string, unknown> = {}) => ({
+    id: uuid(0xc1),
+    portfolio_project_id: PROJECT,
+    project_id: JOB,
+    project_title: 'Rao residence',
+    status: 'granted',
+    content_current: true,
+    requested_at: '2026-12-12T05:00:00.000Z',
+    granted_at: '2026-12-14T05:00:00.000Z',
+    declined_at: null,
+    revoked_at: null,
+    cancelled_at: null,
+    ...over,
+  });
+  const CONSENT = `${P}/consent-requests`;
+  const ALLOWED = 'Allowed by the homeowner on Mon 14 Dec 2026';
+
+  afterEach(() => resetFeatures());
+
+  async function openWith(on: boolean, requests: unknown[], p = full(), step = '4'): Promise<void> {
+    mockParams = { projectId: PROJECT, step };
+    serve({
+      [P]: ok(p),
+      '/app/features': ok({
+        flags: { portfolio_consent: { state: on ? 'on' : 'off', missing: [] } },
+      }),
+      [CONSENT]: ok({ data: requests }),
+      '/projects?limit=20': ok({ data: [], next_cursor: null }),
+    });
+    await act(async () => {
+      await refreshFeatures();
+    });
+    show();
+    await screen.findAllByText(p.title);
+    await settle();
+  }
+
+  it('agreed and unchanged: the job and the day, read from the consent requests', async () => {
+    await openWith(true, [asked()]);
+    expect(screen.getByText('From Rao residence')).toBeTruthy();
+    expect(screen.getByText(ALLOWED)).toBeTruthy();
+    expect(screen.getByText(/Only you see where this project came from/)).toBeTruthy();
+    expect(calls(`GET ${CONSENT}`)).toHaveLength(1);
+  });
+
+  it('switch off: no badge and the consent requests are never read', async () => {
+    await openWith(false, [asked()]);
+    expect(screen.queryByTestId('portfolio-provenance')).toBeNull();
+    expect(screen.queryByText(ALLOWED)).toBeNull();
+    expect(calls(`GET ${CONSENT}`)).toHaveLength(0);
+  });
+
+  it('not on Preview: the consent requests are not read', async () => {
+    await openWith(true, [asked()], full(), '3');
+    expect(calls(`GET ${CONSENT}`)).toHaveLength(0);
+  });
+
+  it('changed after agreeing, pending, declined or withdrawn: no badge', async () => {
+    for (const over of [
+      { content_current: false },
+      { status: 'pending', granted_at: null },
+      { status: 'declined', granted_at: null, declined_at: '2026-12-14T05:00:00.000Z' },
+      { status: 'revoked', revoked_at: '2026-12-15T05:00:00.000Z' },
+    ]) {
+      await openWith(true, [asked(over)]);
+      expect(calls(`GET ${CONSENT}`)).toHaveLength(1);
+      expect(screen.getByTestId('client-permission')).toBeTruthy();
+      expect(screen.queryByTestId('portfolio-provenance')).toBeNull();
+      screen.unmount();
+      resetFeatures();
+      mockRequest.mockReset();
+    }
+  });
+
+  it('only the latest request counts: an older agreement does not show under a newer ask', async () => {
+    await openWith(true, [asked({ id: uuid(0xc2), status: 'pending', granted_at: null }), asked()]);
+    expect(screen.getByTestId('client-permission')).toBeTruthy();
+    expect(screen.queryByTestId('portfolio-provenance')).toBeNull();
+  });
+
+  it('unsaved edits hide the badge, since the homeowner never saw them', async () => {
+    await openWith(true, [asked()]);
+    expect(screen.getByText(ALLOWED)).toBeTruthy();
+    act(() => void fireEvent.press(tab('Details')));
+    fireEvent.changeText(screen.getByDisplayValue(TITLE), 'Modular kitchen, Sector 57');
+    act(() => void fireEvent.press(tab('Preview')));
+    await settle();
+    expect(screen.queryByText(ALLOWED)).toBeNull();
+  });
+
+  it("the professional's own AI statement shows as homeowners see it, never as Tatva AI", async () => {
+    await openWith(false, [], full({ ai_edited: true }));
+    expect(
+      screen.getByText('Edited or created with AI, as declared by the professional'),
+    ).toBeTruthy();
+    expect(screen.queryByText(/Tatva AI/)).toBeNull();
   });
 });

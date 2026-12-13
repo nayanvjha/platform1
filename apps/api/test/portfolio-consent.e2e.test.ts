@@ -231,6 +231,36 @@ describe('ask, read, agree, withdraw', () => {
   });
 });
 
+describe('provenance read (P2.16, screen 094)', () => {
+  it('the own list carries what the badge needs, and an edit makes the agreement stale', async () => {
+    const p = await draftPortfolio('Provenance room');
+    const asked = PortfolioConsentOwn.parse((await ask(pro.token, p.id, jobId).expect(201)).body);
+    await decide(ho.token, asked.id, 'grant').expect(200);
+    const ownList = async () =>
+      PortfolioConsentOwnList.parse(
+        (
+          await request(server())
+            .get(`${PRO_BASE}/${p.id}/consent-requests`)
+            .set(bearer(pro.token))
+            .expect(200)
+        ).body,
+      ).data;
+    const [agreed] = await ownList();
+    expect(agreed).toMatchObject({
+      id: asked.id,
+      status: 'granted',
+      project_id: jobId,
+      project_title: 'Kitchen',
+      content_current: true,
+    });
+    expect(agreed!.granted_at).not.toBeNull();
+
+    await k.kit.patch(pro.token, p.id, { description: 'Words added after agreeing.' }).expect(200);
+    const [stale] = await ownList();
+    expect(stale).toMatchObject({ id: asked.id, status: 'granted', content_current: false });
+  });
+});
+
 describe('what was asked is what is agreed', () => {
   it('refuses to agree after the professional edits the words, and on old wording', async () => {
     const p = await draftPortfolio('Edited room');
