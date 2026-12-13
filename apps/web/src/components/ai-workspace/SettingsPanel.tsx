@@ -26,6 +26,8 @@ import { Icon } from '@tatva/icons/web';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { PreferencesSection, VastuSection } from './FineTuneMemory';
 import { RadioGroup, type Choice } from './RadioGroup';
+import { BaseKindPicker, RedesignToolPicker, redesignToolHelp } from './RedesignToolPicker';
+import { REDESIGN_TOOLS_COPY } from './reference-tools-copy';
 import { ReferenceSlots, type ReferenceControl } from './ReferenceSlots';
 import { RoomStatePicker, RoomTypePicker } from './RoomTypePicker';
 import { StylePicker, type StyleLoad } from './StylePicker';
@@ -313,6 +315,41 @@ export function SettingsPanel({
           disabled={disabled}
         />
       </Section>
+
+      {/* AHS-P06.5 part 2: the base picture and the redesign tool, after the style (the fixed
+          order keeps photo, room type, room state, style first), behind the same switch. */}
+      {roomState ? (
+        <>
+          <Section title={REDESIGN_TOOLS_COPY.base_title} id={`${ids}-base-kind`}>
+            <BaseKindPicker
+              value={draft.base_kind ?? null}
+              onChange={(v) => {
+                const { base_kind: _was, ...rest } = draft;
+                onChange(v ? { ...rest, base_kind: v } : rest);
+              }}
+              disabled={disabled}
+              describedBy={`${ids}-base-kind-help`}
+            />
+            <p id={`${ids}-base-kind-help`} className={styles.help}>
+              {REDESIGN_TOOLS_COPY.base_help}
+            </p>
+          </Section>
+          <Section title={REDESIGN_TOOLS_COPY.tool_title} id={`${ids}-photo-tool`}>
+            <RedesignToolPicker
+              value={draft.photo_tool ?? null}
+              onChange={(v) => {
+                const { photo_tool: _was, ...rest } = draft;
+                onChange(v ? { ...rest, photo_tool: v } : rest);
+              }}
+              disabled={disabled}
+              describedBy={`${ids}-photo-tool-help`}
+            />
+            <p id={`${ids}-photo-tool-help`} className={styles.help}>
+              {redesignToolHelp(draft.photo_tool ?? null)}
+            </p>
+          </Section>
+        </>
+      ) : null}
 
       <Section title={t('ws.describe.title')} id={`${ids}-describe`}>
         <label htmlFor={`${ids}-prompt`} className="visually-hidden">

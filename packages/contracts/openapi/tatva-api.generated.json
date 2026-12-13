@@ -56977,6 +56977,21 @@
                   "old"
                 ]
               },
+              "photo_tool": {
+                "type": "string",
+                "enum": [
+                  "style_from_reference",
+                  "furnish_with_items",
+                  "soft_furnishing"
+                ]
+              },
+              "base_kind": {
+                "type": "string",
+                "enum": [
+                  "sketch",
+                  "white_model"
+                ]
+              },
               "style_id": {
                 "type": [
                   "string",
@@ -137117,6 +137132,21 @@
                           "old"
                         ]
                       },
+                      "photo_tool": {
+                        "type": "string",
+                        "enum": [
+                          "style_from_reference",
+                          "furnish_with_items",
+                          "soft_furnishing"
+                        ]
+                      },
+                      "base_kind": {
+                        "type": "string",
+                        "enum": [
+                          "sketch",
+                          "white_model"
+                        ]
+                      },
                       "style_id": {
                         "type": [
                           "string",
@@ -137886,6 +137916,21 @@
                           "finished_empty",
                           "furnished",
                           "old"
+                        ]
+                      },
+                      "photo_tool": {
+                        "type": "string",
+                        "enum": [
+                          "style_from_reference",
+                          "furnish_with_items",
+                          "soft_furnishing"
+                        ]
+                      },
+                      "base_kind": {
+                        "type": "string",
+                        "enum": [
+                          "sketch",
+                          "white_model"
                         ]
                       },
                       "style_id": {
@@ -140290,6 +140335,21 @@
                           "finished_empty",
                           "furnished",
                           "old"
+                        ]
+                      },
+                      "photo_tool": {
+                        "type": "string",
+                        "enum": [
+                          "style_from_reference",
+                          "furnish_with_items",
+                          "soft_furnishing"
+                        ]
+                      },
+                      "base_kind": {
+                        "type": "string",
+                        "enum": [
+                          "sketch",
+                          "white_model"
                         ]
                       },
                       "style_id": {

@@ -76,6 +76,29 @@ export type ColourMood = z.infer<typeof ColourMood>;
 export const WorkspaceRoomState = z.enum(['bare_shell', 'finished_empty', 'furnished', 'old']);
 export type WorkspaceRoomState = z.infer<typeof WorkspaceRoomState>;
 
+/**
+ * AHS-P06.5 part 2: the redesign-side photo tool the member chose, when it changes what the extra
+ * pictures are for. `style_from_reference`: the style picture leads the design. `furnish_with_items`:
+ * the furniture pictures are the member's own pieces, used as given. `soft_furnishing`: only the
+ * soft furnishings change, with the furniture and material pictures as the member's own items and
+ * fabrics. Optional; absent is the whole-room restyle as before. Behind `features.ahs_photo_tools`
+ * and compiler c14; the API neither stores nor forwards it while the switch is off.
+ */
+export const WorkspaceRedesignTool = z.enum([
+  'style_from_reference',
+  'furnish_with_items',
+  'soft_furnishing',
+]);
+export type WorkspaceRedesignTool = z.infer<typeof WorkspaceRedesignTool>;
+
+/**
+ * AHS-P06.5 part 2: what the base picture is when it is not a photograph: a hand `sketch` of the room
+ * or a plain `white_model` (an untextured 3D view). Absent means a photograph, as before. Words only:
+ * the picture still arrives as the project's room photo. Behind `features.ahs_photo_tools` and c14.
+ */
+export const WorkspaceBaseKind = z.enum(['sketch', 'white_model']);
+export type WorkspaceBaseKind = z.infer<typeof WorkspaceBaseKind>;
+
 export const FurnishingLevel = z.enum(['auto', 'empty', 'minimal', 'moderate', 'full']);
 export type FurnishingLevel = z.infer<typeof FurnishingLevel>;
 export const PlantsLevel = z.enum(['auto', 'none', 'some', 'lush']);
@@ -575,6 +598,10 @@ export const GenerationSpec = z
     preferences: SpecPreferences.optional(),
     /** AHS-P06.1: what the room is now (compiler v13 states it); absent when not said or off. */
     room_state: WorkspaceRoomState.optional(),
+    /** AHS-P06.5 part 2: the redesign tool (compiler v14 states it); absent when not chosen or off. */
+    photo_tool: WorkspaceRedesignTool.optional(),
+    /** AHS-P06.5 part 2: a sketch or white model base (compiler v14 says so); absent: a photo. */
+    base_kind: WorkspaceBaseKind.optional(),
   })
   .strict();
 export type GenerationSpec = z.infer<typeof GenerationSpec>;
@@ -589,6 +616,10 @@ export const WorkspaceSettings = z
     room_type: WorkspaceRoomType.optional(),
     /** AHS-P06.1: what the room is now (behind `features.ahs_photo_tools`). */
     room_state: WorkspaceRoomState.optional(),
+    /** AHS-P06.5 part 2: the redesign tool (behind `features.ahs_photo_tools`). */
+    photo_tool: WorkspaceRedesignTool.optional(),
+    /** AHS-P06.5 part 2: what the base picture is when not a photo (behind the same switch). */
+    base_kind: WorkspaceBaseKind.optional(),
     style_id: id.nullable().optional(),
     prompt: PromptText.optional(),
     preservation: PreservationMode.optional(),
@@ -625,7 +656,15 @@ export type WorkspaceSettings = z.infer<typeof WorkspaceSettings>;
 /** The settings with every default filled in (Auto, Strict, 3 concepts, no seed). */
 export type ResolvedWorkspaceSettings = Omit<
   GenerationSpec,
-  'spec_version' | 'nonce' | 'directions' | 'flags' | 'style_slug' | 'preferences' | 'room_state'
+  | 'spec_version'
+  | 'nonce'
+  | 'directions'
+  | 'flags'
+  | 'style_slug'
+  | 'preferences'
+  | 'room_state'
+  | 'photo_tool'
+  | 'base_kind'
 >;
 
 export const WORKSPACE_DEFAULT_CONCEPTS = 3;
@@ -1137,6 +1176,10 @@ export type TurnTarget = z.infer<typeof TurnTarget>;
 export const TurnControlsPatch = WorkspaceSettings.omit({
   // AHS-P06.1: the room state is the member's own answer, never set by a chat turn.
   room_state: true,
+  // AHS-P06.5 part 2: the tool and the base kind are the member's own choice, never a chat turn's
+  // (a model must never turn on "use the pictured items as given").
+  photo_tool: true,
+  base_kind: true,
   preferences: true,
   references: true,
   seed: true,

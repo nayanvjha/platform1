@@ -76,6 +76,7 @@ import type { TransactionSql } from 'postgres';
 import type { ZodType } from 'zod';
 import type { UserActor } from '../../common/access/current-user.decorator';
 import { ApiError } from '../../common/errors/api-error';
+import { checkRedesignTools, withoutPhotoTools } from './redesign-tools';
 import { IdempotencyService } from '../../common/idempotency/idempotency.service';
 import { ZodPipe } from '../../common/validation/zod.pipe';
 import { DB } from '../../infra/infra.module';
@@ -175,12 +176,25 @@ export const WORKSPACE_COMPILER_VERSION_V12 = 12;
  */
 export const WORKSPACE_PROMPT_VERSION_V13 = 'c13';
 export const WORKSPACE_COMPILER_VERSION_V13 = 13;
+/**
+ * AHS-P06.5 part 2: compiler 14 (c13 plus the redesign-side reference tools: a sketch or white
+ * model base, style from a picture, furnish with my items and soft furnishings only), used only
+ * while `room_redesign c14` is the active prompt row (seed 164 leaves it inactive; switching c13
+ * back on is the undo). With no tool and no base kind it sends exactly what c13 sends.
+ */
+export const WORKSPACE_PROMPT_VERSION_V14 = 'c14';
+export const WORKSPACE_COMPILER_VERSION_V14 = 14;
 
 /** The prompt and compiler a new workspace generation records, from the active prompt row. */
 export function workspaceCompiler(activePrompt: string | null): {
   promptVersion: string;
-  compilerVersion: 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13;
+  compilerVersion: 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14;
 } {
+  if (activePrompt === WORKSPACE_PROMPT_VERSION_V14)
+    return {
+      promptVersion: WORKSPACE_PROMPT_VERSION_V14,
+      compilerVersion: WORKSPACE_COMPILER_VERSION_V14,
+    };
   if (activePrompt === WORKSPACE_PROMPT_VERSION_V13)
     return {
       promptVersion: WORKSPACE_PROMPT_VERSION_V13,
@@ -652,6 +666,9 @@ export class WorkspaceService {
       // AHS-P06.1: only when the member said it (and the switch is on); absent keeps the spec,
       // the nonce and the instruction exactly as before.
       ...(body.settings.room_state ? { room_state: body.settings.room_state } : {}),
+      // AHS-P06.5 part 2: the same rule for the redesign tool and the base kind.
+      ...(body.settings.photo_tool ? { photo_tool: body.settings.photo_tool } : {}),
+      ...(body.settings.base_kind ? { base_kind: body.settings.base_kind } : {}),
     };
     // RR-5: the chat keep list rides in the run params (not the spec); an empty list changes nothing.
     const keepList = cleanKeepList(opts.keepList);
@@ -694,6 +711,9 @@ export class WorkspaceService {
     // T2: only compiler 12 states the locks; with c11 or older active the run would ignore them.
     if (lockBase && compiler.compilerVersion < WORKSPACE_COMPILER_VERSION_V12)
       throw new ApiError('AI_DISABLED', { reason: 'not_set_up' });
+    // AHS-P06.5 part 2: only compiler 14 states the tool and the base kind (the switch is on here,
+    // or `photoToolSettings` dropped both).
+    checkRedesignTools(content, compiler.compilerVersion);
     const started = await this.redesigns.startForWorkspace(actor, {
       projectId,
       setId: project.source_photo_set_id,
@@ -1033,10 +1053,15 @@ export class WorkspaceService {
    * phones that parse the project strictly never see the field while it is off).
    */
   private async photoToolSettings(settings: WorkspaceSettings): Promise<WorkspaceSettings> {
-    if (settings.room_state === undefined) return settings;
+    // AHS-P06.5 part 2: the redesign tool and the base kind follow the same rule.
+    if (
+      settings.room_state === undefined &&
+      settings.photo_tool === undefined &&
+      settings.base_kind === undefined
+    )
+      return settings;
     if (await this.features.isOn('ahs_photo_tools')) return settings;
-    const { room_state: _off, ...rest } = settings;
-    return rest;
+    return withoutPhotoTools(settings);
   }
 
   /** Replaces the draft whole; the project's room type follows the draft's (nearest stored value). */

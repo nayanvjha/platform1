@@ -130,6 +130,11 @@ export function referenceImageRoles(
     .map((r) => `reference_${r.role}` as ImageRole);
 }
 
+/** How the provider format names one inspiration picture (c14 renames the member's own items). */
+export function inspirationLabel(position: number, role: ReferenceRole): string {
+  return `image ${position} is inspiration for ${ROLE_WORD[role]} only`;
+}
+
 /** v3's provider format plus a sentence naming each inspiration picture by position and role. */
 export function providerFormatV4(
   f: CompilerFragmentsV4,
@@ -144,7 +149,7 @@ export function providerFormatV4(
   const first = 2 + productCount;
   const named = refRoles.map((r, i) => {
     const role = r.replace('reference_', '') as ReferenceRole;
-    return `image ${first + i} is inspiration for ${ROLE_WORD[role]} only`;
+    return inspirationLabel(first + i, role);
   });
   return `${base} Then ${named.join('; ')}.`;
 }
