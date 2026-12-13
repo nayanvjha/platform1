@@ -49,6 +49,7 @@ export interface PhotoTool {
   part: PhotoToolPart;
   /**
    * The prompt row the tool's words live in. `c13` (seed 156, inactive) states the room state;
+   * `e8` (seed 162, inactive, AHS-P06.5) states what a reference picture is for in an edit;
    * null: the tool uses the capability's active row and its part seeds its own version when it is
    * built (an unconsumed prompt row would be a trap for whoever activates it).
    */
@@ -204,7 +205,7 @@ export const PHOTO_TOOLS: readonly PhotoTool[] = [
     needs_mask: true,
     needs_reference: false,
     part: 'AHS-P06.5',
-    prompt_version: null,
+    prompt_version: 'e8',
   },
   {
     id: 'add_item',
@@ -214,7 +215,7 @@ export const PHOTO_TOOLS: readonly PhotoTool[] = [
     needs_mask: true,
     needs_reference: true,
     part: 'AHS-P06.5',
-    prompt_version: null,
+    prompt_version: 'e8',
   },
   {
     id: 'material_swap',
@@ -224,7 +225,7 @@ export const PHOTO_TOOLS: readonly PhotoTool[] = [
     needs_mask: true,
     needs_reference: false,
     part: 'AHS-P06.3',
-    prompt_version: null,
+    prompt_version: 'e8',
   },
   {
     id: 'redraw_area',
