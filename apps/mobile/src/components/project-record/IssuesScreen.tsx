@@ -163,7 +163,7 @@ export function IssuesScreen({ id }: { id: string }) {
 
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'bottom', 'left', 'right']}>
-      <JobAppBar title={p.title} subtitle={jobSubtitle(name)} projectId={p.id} onBack={back} />
+      <JobAppBar title={p.title} subtitle={jobSubtitle(name, p.home_project_name)} projectId={p.id} onBack={back} />
       {offline ? <JobOfflineBanner message={JOB.offlineIssues} /> : null}
       <JobTabs project={p} value="issues" />
       <ScrollView contentContainerStyle={styles.scroll} testID="issues-scroll">

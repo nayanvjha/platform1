@@ -126,7 +126,7 @@ export function MilestonesScreen({ id }: { id: string }) {
 
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'bottom', 'left', 'right']}>
-      <JobAppBar title={p.title} subtitle={jobSubtitle(name)} projectId={p.id} onBack={back} />
+      <JobAppBar title={p.title} subtitle={jobSubtitle(name, p.home_project_name)} projectId={p.id} onBack={back} />
       {offline ? <JobOfflineBanner message={JOB.offlineMilestones} /> : null}
       <JobTabs project={p} value="milestones" />
       <ScrollView contentContainerStyle={styles.scroll} testID="milestones-scroll">
@@ -141,7 +141,12 @@ export function MilestonesScreen({ id }: { id: string }) {
         {chips.length > 0 ? (
           <View style={styles.chips} testID="milestones-counts">
             {chips.map((c, i) => (
-              <StatusPill key={c} tone={i === 0 && count('submitted') > 0 ? 'warning' : 'neutral'} label={c} />
+              <StatusPill
+                key={c}
+                tone={i === 0 && count('submitted') > 0 ? 'warning' : 'neutral'}
+                icon={i === 0 && count('submitted') > 0 ? 'status-attention' : 'schedule'}
+                label={c}
+              />
             ))}
           </View>
         ) : null}

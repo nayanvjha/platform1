@@ -92,8 +92,14 @@ export function jobSubtitle(counterpart: string, home?: string | null): string {
  * The job tab strip shared by the execution screens: Needs you (with the count of what waits on the
  * viewer), Milestones, Issues, Handover, Files. Tabs swap in place (replace), so back leaves the job.
  */
-export function JobTabs({ project, value }: { project: Pick<Project, 'id' | 'needs_me'>; value: JobTab }) {
-  const count = project.needs_me.length;
+export function JobTabs({
+  project,
+  value,
+}: {
+  project: Pick<Project, 'id' | 'needs_me' | 'waiting_count'>;
+  value: JobTab;
+}) {
+  const count = project.waiting_count ?? project.needs_me.length;
   return (
     <View style={styles.strip}>
       <ScrollView
