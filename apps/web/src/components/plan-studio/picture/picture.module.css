@@ -99,3 +99,25 @@
   font-size: var(--tv-type-caption-size);
   line-height: var(--tv-type-caption-line);
 }
+
+/* AHS-P07.3: "loose interpretation" beside the label, and the out-of-date line with its action. */
+.qualifier::before {
+  content: ', ';
+}
+
+.qualifier {
+  font-weight: var(--tv-font-weight-regular);
+}
+
+.stale {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--tv-space-4);
+  margin: 0;
+  padding: var(--tv-space-2) var(--tv-space-8);
+  border-radius: var(--tv-radius-xs);
+  background: var(--tv-status-warning-bg);
+  color: var(--tv-status-warning-text);
+  font-size: var(--tv-type-small-size);
+}

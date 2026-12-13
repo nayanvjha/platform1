@@ -20,6 +20,8 @@ import {
   outsideMaskChange,
   parseJudgement,
   parseSyntheticRef,
+  preservationChecks,
+  preservationWorkSize,
   qualityMetrics,
   resizeMask,
   roomCheckUserText,
@@ -35,6 +37,7 @@ import {
   FURNITURE_REQUIRED_PARAMETERS,
   FurnitureSpecModelOutput,
   MemberCheckItem,
+  PRESERVATION_PLACEHOLDER,
   ROOM_CHECK_JSON_SCHEMA,
   RoomEvalManifest,
   certificationClaims,
@@ -568,6 +571,19 @@ export async function runCase(deps: RoomEvalDeps, c: RoomEvalCase): Promise<Room
   let outBytes = concept.bytes;
   const outInfo = await deps.imaging.info(outBytes);
   let outsideMask = null;
+  // AHS-P06.7: I-01 to I-03 on the provider's own picture, captured before the composite below.
+  const work = preservationWorkSize(input.width, input.height);
+  const [pBase, pProv] = await Promise.all([
+    deps.imaging.rgb(input.bytes, work.width, work.height),
+    deps.imaging.rgb(outBytes, work.width, work.height),
+  ]);
+  const pRegion = region ? resizeMask(region, work.width, work.height) : null;
+  const pFinal = pRegion ? compositeOutside(pBase, pProv, pRegion) : null;
+  const preservation = preservationChecks(
+    { base: pBase, provider: pProv, final: pFinal, editRegion: pRegion },
+    PRESERVATION_PLACEHOLDER,
+    { compared_with: 'input', computed_at: new Date(now()).toISOString(), started: Date.now() },
+  );
   if (region) {
     // Tatva composites the outside back (as J-44 does), so the member sees the base outside the area.
     const baseRgb = await deps.imaging.rgb(input.bytes, input.width, input.height);
@@ -651,6 +667,7 @@ export async function runCase(deps: RoomEvalDeps, c: RoomEvalCase): Promise<Room
     status: 'done',
     error_code: null,
     metrics,
+    preservation_checks: preservation,
     judge,
     judge_status: judgeStatus,
     failures,
@@ -677,6 +694,8 @@ const stat = (values: number[]) => ({
   p50: pct(values, 0.5),
   p95: pct(values, 0.95),
 });
+
+const PRESERVATION_KEYS = ['i01_f1', 'i02_ssim', 'i03_mad'] as const;
 
 const METRIC_KEYS = [
   'edge_drift',
@@ -711,6 +730,18 @@ export function summarise(
     }
     metrics[key] = byMode;
   }
+  // AHS-P06.7: the three preservation values, by the same preservation-mode split.
+  for (const key of PRESERVATION_KEYS) {
+    const byMode: Record<string, ReturnType<typeof stat>> = {};
+    for (const mode of ['strict', 'flexible', 'conceptual'] as const) {
+      const v = done
+        .filter((r) => r.preservation === mode)
+        .map((r) => r.preservation_checks?.[key])
+        .filter((x): x is number => typeof x === 'number');
+      if (v.length) byMode[mode] = stat(v);
+    }
+    if (Object.keys(byMode).length) metrics[key] = byMode;
+  }
   const failureCounts: Record<string, number> = {};
   for (const r of results)
     for (const f of r.failures) failureCounts[f.code] = (failureCounts[f.code] ?? 0) + 1;
@@ -722,6 +753,9 @@ export function summarise(
   const cost = results.reduce((s, r) => s + r.cost_paise, 0);
   const versions = new Set<string>();
   for (const r of done) if (r.metrics) for (const v of methodVersions(r.metrics)) versions.add(v);
+  for (const r of done)
+    if (r.preservation_checks)
+      for (const k of ['i01', 'i02', 'i03'] as const) versions.add(r.preservation_checks.method[k]);
   if (judged.length) versions.add('judge_v1');
   return {
     case_count: results.length,

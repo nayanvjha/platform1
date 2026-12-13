@@ -91,8 +91,11 @@ describe('AHS-P06.1 photo tool map', () => {
       if (t.capability === 'room_redesign') {
         expect(t.settings_order.slice(0, 3), t.id).toEqual(['photo', 'room_type', 'room_state']);
         expect(t.prompt_version).toBe('c13');
-      } else {
+      } else if (t.id === 'redraw_area') {
         expect(t.prompt_version).toBeNull();
+      } else {
+        // AHS-P06.5: the reference edits name the e8 row (seed 162, inactive).
+        expect(t.prompt_version, t.id).toBe('e8');
       }
     }
     expect(photoTool('redraw_area')?.capability).toBe('room_edit');

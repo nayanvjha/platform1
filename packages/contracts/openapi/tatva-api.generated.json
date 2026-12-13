@@ -23806,6 +23806,30 @@
               "model_id"
             ],
             "additionalProperties": false
+          },
+          "source": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "plan_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "plan_version": {
+                "type": "integer",
+                "minimum": 1
+              }
+            },
+            "required": [
+              "plan_id",
+              "plan_version"
+            ],
+            "additionalProperties": false
+          },
+          "stale": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -23945,6 +23969,30 @@
                     "model_id"
                   ],
                   "additionalProperties": false
+                },
+                "source": {
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "properties": {
+                    "plan_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "plan_version": {
+                      "type": "integer",
+                      "minimum": 1
+                    }
+                  },
+                  "required": [
+                    "plan_id",
+                    "plan_version"
+                  ],
+                  "additionalProperties": false
+                },
+                "stale": {
+                  "type": "boolean"
                 }
               },
               "required": [
@@ -57824,6 +57872,30 @@
                     "model_id"
                   ],
                   "additionalProperties": false
+                },
+                "source": {
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "properties": {
+                    "plan_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "plan_version": {
+                      "type": "integer",
+                      "minimum": 1
+                    }
+                  },
+                  "required": [
+                    "plan_id",
+                    "plan_version"
+                  ],
+                  "additionalProperties": false
+                },
+                "stale": {
+                  "type": "boolean"
                 }
               },
               "required": [
@@ -60672,6 +60744,13 @@
                 },
                 "current_moved": {
                   "type": "boolean"
+                },
+                "outside_mark": {
+                  "type": "string",
+                  "enum": [
+                    "unchanged",
+                    "repainted"
+                  ]
                 },
                 "created_at": {
                   "type": "string",
@@ -78340,6 +78419,243 @@
           "run_id",
           "status",
           "replayed"
+        ],
+        "additionalProperties": false
+      },
+      "PlanPictureList": {
+        "type": "object",
+        "properties": {
+          "current_version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "run_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "queued",
+                    "running",
+                    "partial",
+                    "done",
+                    "failed",
+                    "cancelled",
+                    "blocked_policy",
+                    "unclear_photo"
+                  ]
+                },
+                "created_at": {
+                  "type": "string"
+                },
+                "file_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "uuid"
+                },
+                "plan_version": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "camera": {
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "properties": {
+                    "name": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 40
+                    },
+                    "level_id": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "pattern": "^[a-z0-9_-]{1,40}$"
+                    },
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "orbit",
+                        "walk"
+                      ]
+                    },
+                    "target": {
+                      "type": "object",
+                      "properties": {
+                        "x_mm": {
+                          "type": "integer",
+                          "minimum": -200000,
+                          "maximum": 200000
+                        },
+                        "y_mm": {
+                          "type": "integer",
+                          "minimum": -200000,
+                          "maximum": 200000
+                        },
+                        "z_mm": {
+                          "type": "number",
+                          "minimum": -10000,
+                          "maximum": 200000
+                        }
+                      },
+                      "required": [
+                        "x_mm",
+                        "y_mm",
+                        "z_mm"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "yaw_deg": {
+                      "type": "number",
+                      "minimum": -3600,
+                      "maximum": 3600
+                    },
+                    "pitch_deg": {
+                      "type": "number",
+                      "minimum": -90,
+                      "maximum": 90
+                    },
+                    "distance_mm": {
+                      "type": [
+                        "number",
+                        "null"
+                      ],
+                      "minimum": 0,
+                      "maximum": 2000000
+                    },
+                    "eye": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "x_mm": {
+                          "type": "integer",
+                          "minimum": -200000,
+                          "maximum": 200000
+                        },
+                        "y_mm": {
+                          "type": "integer",
+                          "minimum": -200000,
+                          "maximum": 200000
+                        },
+                        "z_mm": {
+                          "type": "number",
+                          "minimum": -10000,
+                          "maximum": 200000
+                        }
+                      },
+                      "required": [
+                        "x_mm",
+                        "y_mm",
+                        "z_mm"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "level_id",
+                    "kind",
+                    "target",
+                    "yaw_deg",
+                    "pitch_deg",
+                    "distance_mm",
+                    "eye"
+                  ],
+                  "additionalProperties": false
+                },
+                "label": {
+                  "type": "string",
+                  "enum": [
+                    "Tatva AI visual idea"
+                  ]
+                },
+                "render_delivered": {
+                  "type": [
+                    "boolean",
+                    "null"
+                  ]
+                },
+                "drift": {
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "properties": {
+                    "verdict": {
+                      "type": "string",
+                      "enum": [
+                        "close",
+                        "loose",
+                        "not_scored"
+                      ]
+                    },
+                    "gap": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "method": {
+                      "type": "string",
+                      "enum": [
+                        "line_align_v1",
+                        "line_align_v2"
+                      ]
+                    },
+                    "threshold_version": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "verdict",
+                    "gap",
+                    "method",
+                    "threshold_version"
+                  ],
+                  "additionalProperties": false
+                },
+                "staleness": {
+                  "type": "string",
+                  "enum": [
+                    "current",
+                    "stale_version",
+                    "stale_piece"
+                  ]
+                }
+              },
+              "required": [
+                "run_id",
+                "status",
+                "created_at",
+                "file_id",
+                "plan_version",
+                "camera",
+                "label",
+                "render_delivered",
+                "drift",
+                "staleness"
+              ],
+              "additionalProperties": false
+            },
+            "maxItems": 50
+          }
+        },
+        "required": [
+          "current_version",
+          "items"
         ],
         "additionalProperties": false
       },
@@ -162990,6 +163306,85 @@
           },
           "503": {
             "description": "AI_DISABLED (ai.capabilities.plan_render off, no route, or paused)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "operationId": "listPlanPictures",
+        "summary": "The caller's own Tatva AI visual ideas of this plan, newest first, with the drift verdict and staleness computed on read (AHS-P07.3)",
+        "tags": [
+          "Plans"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Up to 50 pictures",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanPictureList"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND (no such plan, no access, or the switch is off)",
             "headers": {
               "X-Request-Id": {
                 "schema": {

@@ -1,12 +1,17 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
   PLAN_PICTURE_KIND,
+  PLAN_PICTURE_LABEL,
   PLAN_PICTURE_PROMPT_VERSION,
   PLAN_PICTURE_SIZE,
   UUID_PATTERN,
+  PlanCamera,
+  PlanPictureChecks,
+  PlanPictureSource,
+  type PlanPictureItem,
+  type PlanPictureList,
   type PlanPictureRequest,
   type PlanPictureResult,
-  type PlanPictureSource,
 } from '@tatva/contracts';
 import type { DbHandle } from '@tatva/db';
 import {
@@ -15,7 +20,10 @@ import {
   pictureLevel,
   pictureInstruction,
   pictureLineReference,
+  pictureNow,
   pictureSpecHashes,
+  pictureStaleness,
+  type PictureNow,
 } from '@tatva/design';
 import type { UserActor } from '../../common/access/current-user.decorator';
 import { ApiError } from '../../common/errors/api-error';
@@ -25,6 +33,19 @@ import { FeatureFlagsService } from '../settings/feature-flags.service';
 import { planAccess, roleCan } from './plan-access';
 import { readStoredPlan } from './plan-store';
 import { PlansService } from './plans.service';
+
+interface PictureRow {
+  id: string;
+  status: PlanPictureItem['status'];
+  created_at: Date | string;
+  camera: unknown;
+  source: unknown;
+  file_id: string | null;
+  checks: unknown;
+}
+
+/** Pictures listed per read (newest first). */
+export const PLAN_PICTURE_LIST_MAX = 50;
 
 interface RenderRow {
   id: string;
@@ -150,5 +171,77 @@ export class PlanPictureService {
     const [row] = await this.handle.sql<{ status: PlanPictureResult['status'] }[]>`
       SELECT status::text AS status FROM ai_runs WHERE id = ${run.runId}`;
     return { run_id: run.runId, status: row?.status ?? 'queued', replayed: run.replayed };
+  }
+
+  /**
+   * AHS-P07.3: the caller's own pictures of this plan, newest first, each with its drift verdict
+   * (`checks.drift`, written by the worker) and its staleness, computed now from the stored
+   * `checks.source` and the plan's current version (`pictureStaleness`; nothing is stored or
+   * changed). Read access to the plan; only the caller's own runs (a picture is a private file).
+   * 404 while `plan_picture_from_view` is off.
+   */
+  async list(actor: UserActor, planId: string): Promise<PlanPictureList> {
+    await this.plans.assertOn();
+    await this.flags.assertOn('plan_picture_from_view', () => new ApiError('NOT_FOUND'));
+    const { plan } = await planAccess(this.handle.db, actor.userId, planId, 'read');
+    const rows = await this.handle.sql<PictureRow[]>`
+      SELECT r.id, r.status::text AS status, r.created_at, r.params->'camera' AS camera,
+             r.params->'source' AS source, o.file_id, o.checks
+        FROM ai_runs r
+        LEFT JOIN ai_run_outputs o ON o.run_id = r.id AND o.variant_index = 0
+       WHERE r.user_id = ${actor.userId} AND r.capability = 'plan_render'
+         AND r.params->>'kind' = ${PLAN_PICTURE_KIND} AND r.params->>'plan_id' = ${planId}
+         AND r.deleted_at IS NULL
+       ORDER BY r.created_at DESC, r.id
+       LIMIT ${PLAN_PICTURE_LIST_MAX}`;
+    const scene = rows.length ? readStoredPlan(planId, plan.scene) : null;
+    // One set of current hashes per camera and frame (pictures of one view share it).
+    const nows = new Map<string, Promise<PictureNow>>();
+    const items: PlanPictureItem[] = [];
+    for (const r of rows) {
+      const json = (v: unknown): unknown => (typeof v === 'string' ? JSON.parse(v) : v);
+      const parsed = PlanPictureChecks.safeParse(json(r.checks));
+      const checks = parsed.success ? parsed.data : null;
+      // The run's own source (the output's `checks.source` is a copy of it).
+      const srcParsed = PlanPictureSource.safeParse(json(r.source));
+      const src = srcParsed.success ? srcParsed.data : (checks?.source ?? null);
+      const cam = PlanCamera.safeParse(json(r.camera));
+      const camera = cam.success ? cam.data : null;
+      let staleness: PlanPictureItem['staleness'] = 'current';
+      if (src && scene) {
+        const frame = { width_px: src.width_px, height_px: src.height_px, fov_deg: src.fov_deg };
+        const camHash = camera ? await cameraHash(camera) : 'none';
+        const k = PictureLineCache.key(planId, plan.current_version, camHash, frame);
+        let now = nows.get(k);
+        if (!now) {
+          now = pictureNow(scene, plan.current_version, camera, frame, (c) =>
+            this.lines.get(k, () => pictureLineReference(scene, c, frame)),
+          );
+          nows.set(k, now);
+        }
+        staleness = pictureStaleness(src, await now);
+      }
+      const d = checks?.drift;
+      items.push({
+        run_id: r.id,
+        status: r.status,
+        created_at: new Date(r.created_at).toISOString(),
+        file_id: r.file_id,
+        plan_version: src?.plan_version ?? plan.current_version,
+        camera,
+        label: PLAN_PICTURE_LABEL,
+        render_delivered: checks?.render_delivered ?? null,
+        drift: d
+          ? {
+              verdict: d.verdict,
+              gap: d.gap,
+              method: d.method,
+              threshold_version: d.threshold_version,
+            }
+          : null,
+        staleness,
+      });
+    }
+    return { current_version: plan.current_version, items };
   }
 }

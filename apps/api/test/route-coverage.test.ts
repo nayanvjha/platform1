@@ -315,6 +315,7 @@ describe('route coverage', () => {
       'GET /api/v1/plans/:id/parts session',
       'GET /api/v1/plans/:id/parts/:objectId/preview.glb session',
       'GET /api/v1/plans/:id/parts/proposals/:pid session',
+      'GET /api/v1/plans/:id/pictures session',
       'GET /api/v1/plans/:id/quotes session',
       'GET /api/v1/plans/:id/quotes/compare session',
       'GET /api/v1/plans/:id/report session',

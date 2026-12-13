@@ -268,6 +268,46 @@ export function WsNote({
   );
 }
 
+/**
+ * Design parity P1.7: a small status tag that does nothing when pressed (the chat's "Working on"
+ * chip, "Applied", "New"). Status roles only, so it keeps the workspace theme's colours.
+ */
+export function WsTag({
+  label,
+  tone = 'neutral',
+  icon,
+  live,
+  testID,
+}: {
+  label: string;
+  tone?: 'neutral' | 'success' | 'info' | 'danger';
+  icon?: IconName;
+  live?: boolean;
+  testID?: string;
+}) {
+  const colours = {
+    neutral: { bg: c.neutralBg, text: c.neutralText },
+    success: { bg: c.successBg, text: c.successText },
+    info: { bg: c.infoBg, text: c.infoText },
+    danger: { bg: c.dangerBg, text: c.dangerText },
+  }[tone];
+  return (
+    <View
+      style={[k.tag, { backgroundColor: colours.bg, borderColor: c.borderSubtle }]}
+      accessible
+      accessibilityRole="text"
+      accessibilityLabel={label}
+      accessibilityLiveRegion={live ? 'polite' : undefined}
+      testID={testID}
+    >
+      {icon ? <Icon name={icon} size={size.iconSm} color={colours.text} /> : null}
+      <Text variant="caption" style={{ color: colours.text }}>
+        {label}
+      </Text>
+    </View>
+  );
+}
+
 export const wsStyles = StyleSheet.create({
   gutter: { paddingHorizontal: space[16] },
   row: { flexDirection: 'row', alignItems: 'center', gap: space[8] },
@@ -299,6 +339,16 @@ const k = StyleSheet.create({
   },
   chipOn: { backgroundColor: c.selectedBg, borderColor: c.borderSelected },
   chipOff: { opacity: 0.6 },
+  tag: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    gap: space[4],
+    paddingHorizontal: space[8],
+    paddingVertical: space[2],
+    borderRadius: radius.ctl,
+    borderWidth: size.hairline,
+  },
   track: {
     flexDirection: 'row',
     borderRadius: radius.ctl,

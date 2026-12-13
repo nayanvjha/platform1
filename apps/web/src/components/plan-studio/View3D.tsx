@@ -2442,6 +2442,7 @@ export function View3D({
           fov_deg: viewFov(c.kind),
         };
       }}
+      goTo={(c) => ctrl.current?.apply(fromPlanCamera(c), false)}
     />
   ) : null;
   /**

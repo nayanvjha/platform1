@@ -1,7 +1,7 @@
 import type { HomeProjectPlan, PlanDetail, RoomType } from '@tatva/contracts';
 import { ROOM_LABEL } from '@tatva/core';
-import { router } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { ApiError } from '@/lib/api';
 import { formatDay } from '@/lib/dates';
@@ -19,7 +19,9 @@ import { RoomEstimate } from '../plans/PlanEstimate';
 import { Banner, Skeleton, useOffline } from '../States';
 import { Text } from '../Text';
 import { TextField } from '../TextField';
+import { PLAN_EDIT } from '../plan-edit/copy';
 import { ROOMS } from './rooms-copy';
+import { useLocale } from '@/lib/i18n';
 
 const enc = encodeURIComponent;
 const ROOM_TYPES = Object.keys(ROOM_LABEL) as RoomType[];
@@ -71,6 +73,7 @@ export function ProjectRooms({
   plansFailed?: boolean;
   onRetryPlans?: () => void;
 }) {
+  useLocale(); // P3.1: re-render on a language change (Hindi, screens 114 to 119)
   const offline = useOffline();
   // P2.10: site capture, behind `plan_site_visit` (off until counsel reads the wording).
   const captureOn = useSiteCaptureOn();
@@ -88,6 +91,16 @@ export function ProjectRooms({
   const links = useLoad(
     () => (planId ? plansApi.roomLinks(planId).catch(() => null) : Promise.resolve(null)),
     `rooms-links:${planId ?? 'none'}`,
+  );
+  // P4.1: back from the plan editor (or anywhere), read the plan again, so a version saved there
+  // is the one "Add room" builds on (never a stale `base_version`). The first focus is the load.
+  const focused = useRef(false);
+  const reloadPlan = plan.reload;
+  useFocusEffect(
+    useCallback(() => {
+      if (focused.current) reloadPlan();
+      focused.current = true;
+    }, [reloadPlan]),
   );
   const [adding, setAdding] = useState(false);
   const [sharing, setSharing] = useState(false);
@@ -226,6 +239,27 @@ export function ProjectRooms({
           testID="rooms-capture"
         />
       ) : null}
+      {/* Design parity P4.1 (066, 067): edit the plan (owner or editor) and its drawing issues. */}
+      <View style={styles.planActions}>
+        {canAdd ? (
+          <Button
+            label={PLAN_EDIT.editPlan}
+            icon="edit"
+            variant="secondary"
+            fullWidth={false}
+            onPress={() => router.push(`/plans/edit/${enc(shown.id)}`)}
+            testID="rooms-edit-plan"
+          />
+        ) : null}
+        <Button
+          label={PLAN_EDIT.drawings}
+          icon="drawing-set"
+          variant="secondary"
+          fullWidth={false}
+          onPress={() => router.push(`/plans/drawings/${enc(shown.id)}`)}
+          testID="rooms-drawings"
+        />
+      </View>
       {canShare ? (
         <Button
           label={ROOMS.share}
@@ -600,6 +634,7 @@ function ShareSheet({ plan, onClose }: { plan: PlanDetail; onClose: () => void }
 
 const styles = StyleSheet.create({
   root: { gap: space[16] },
+  planActions: { flexDirection: 'row', flexWrap: 'wrap', gap: space[8] },
   heading: { flexDirection: 'row', alignItems: 'center', gap: space[8] },
   headingText: { flex: 1, gap: space[2] },
   viewOnly: {

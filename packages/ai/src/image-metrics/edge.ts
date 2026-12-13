@@ -18,7 +18,7 @@ export interface Gradients {
   mag: Float32Array;
 }
 
-/** 3x3 Sobel with edge replication. */
+/** 3x3 Sobel with edge replication. Interior pixels read the raster directly (same values). */
 export function sobel(r: GreyRaster): Gradients {
   const { width: w, height: h, data } = r;
   const gx = new Float32Array(w * h);
@@ -27,21 +27,34 @@ export function sobel(r: GreyRaster): Gradients {
   const at = (x: number, y: number) =>
     data[Math.min(h - 1, Math.max(0, y)) * w + Math.min(w - 1, Math.max(0, x))]!;
   for (let y = 0; y < h; y++) {
+    const border = y === 0 || y === h - 1;
     for (let x = 0; x < w; x++) {
-      const tl = at(x - 1, y - 1);
-      const tc = at(x, y - 1);
-      const tr = at(x + 1, y - 1);
-      const ml = at(x - 1, y);
-      const mr = at(x + 1, y);
-      const bl = at(x - 1, y + 1);
-      const bc = at(x, y + 1);
-      const br = at(x + 1, y + 1);
+      const p = y * w + x;
+      let tl, tc, tr, ml, mr, bl, bc, br;
+      if (border || x === 0 || x === w - 1) {
+        tl = at(x - 1, y - 1);
+        tc = at(x, y - 1);
+        tr = at(x + 1, y - 1);
+        ml = at(x - 1, y);
+        mr = at(x + 1, y);
+        bl = at(x - 1, y + 1);
+        bc = at(x, y + 1);
+        br = at(x + 1, y + 1);
+      } else {
+        tl = data[p - w - 1]!;
+        tc = data[p - w]!;
+        tr = data[p - w + 1]!;
+        ml = data[p - 1]!;
+        mr = data[p + 1]!;
+        bl = data[p + w - 1]!;
+        bc = data[p + w]!;
+        br = data[p + w + 1]!;
+      }
       const sx = tr + 2 * mr + br - tl - 2 * ml - bl;
       const sy = bl + 2 * bc + br - tl - 2 * tc - tr;
-      const p = y * w + x;
       gx[p] = sx;
       gy[p] = sy;
-      mag[p] = Math.hypot(sx, sy);
+      mag[p] = Math.sqrt(sx * sx + sy * sy);
     }
   }
   return { gx, gy, mag };
@@ -53,29 +66,62 @@ function percentile(values: Float32Array, q: number): number {
   return sorted[Math.min(sorted.length - 1, Math.floor(q * sorted.length))]!;
 }
 
+/**
+ * Square dilation by `radius` (a pixel is 1 when any pixel within `radius` in x and y is 1), as two
+ * separable passes (rows, then columns), so the cost does not grow with the square's area.
+ */
 export function dilate(map: Uint8Array, w: number, h: number, radius: number): Uint8Array {
   if (radius <= 0) return map;
-  const out = new Uint8Array(w * h);
-  for (let y = 0; y < h; y++)
+  const rows = new Uint8Array(w * h);
+  for (let y = 0; y < h; y++) {
+    const o = y * w;
+    // Distance to the last 1 seen from the left, then from the right.
+    let last = -Infinity;
     for (let x = 0; x < w; x++) {
-      if (!map[y * w + x]) continue;
-      for (let dy = -radius; dy <= radius; dy++)
-        for (let dx = -radius; dx <= radius; dx++) {
-          const yy = y + dy;
-          const xx = x + dx;
-          if (yy >= 0 && yy < h && xx >= 0 && xx < w) out[yy * w + xx] = 1;
-        }
+      if (map[o + x]) last = x;
+      if (x - last <= radius) rows[o + x] = 1;
     }
+    last = Infinity;
+    for (let x = w - 1; x >= 0; x--) {
+      if (map[o + x]) last = x;
+      if (last - x <= radius) rows[o + x] = 1;
+    }
+  }
+  const out = new Uint8Array(w * h);
+  for (let x = 0; x < w; x++) {
+    let last = -Infinity;
+    for (let y = 0; y < h; y++) {
+      if (rows[y * w + x]) last = y;
+      if (y - last <= radius) out[y * w + x] = 1;
+    }
+    last = Infinity;
+    for (let y = h - 1; y >= 0; y--) {
+      if (rows[y * w + x]) last = y;
+      if (last - y <= radius) out[y * w + x] = 1;
+    }
+  }
   return out;
 }
 
-/** The binary (0 or 1) dilated edge map of a raster. */
-export function edgeMap(r: GreyRaster): Uint8Array {
+/**
+ * The binary (0 or 1) dilated edge map of a raster and the threshold it was cut at. `threshold`
+ * defaults to the raster's own (`edge_v1`); AHS-P06.7 `edge_f1_v1` passes the reference's, so a
+ * change elsewhere in the output cannot move the edges of an unchanged region.
+ */
+export function edgeMapWithThreshold(
+  r: GreyRaster,
+  threshold?: number,
+): { map: Uint8Array; threshold: number } {
   const { mag } = sobel(r);
-  const threshold = Math.max(EDGE_MIN_MAGNITUDE, percentile(mag, EDGE_PERCENTILE));
+  const t = threshold ?? Math.max(EDGE_MIN_MAGNITUDE, percentile(mag, EDGE_PERCENTILE));
   const map = new Uint8Array(mag.length);
-  for (let p = 0; p < mag.length; p++) map[p] = mag[p]! > threshold ? 1 : 0;
-  return dilate(map, r.width, r.height, EDGE_DILATE_PX);
+  for (let p = 0; p < mag.length; p++) map[p] = mag[p]! > t ? 1 : 0;
+  return { map: dilate(map, r.width, r.height, EDGE_DILATE_PX), threshold: t };
+}
+
+/** The binary (0 or 1) dilated edge map of a raster (`edge_v1`). */
+export function edgeMap(r: GreyRaster, threshold?: number): Uint8Array {
+  return edgeMapWithThreshold(r, threshold).map;
 }
 
 /**

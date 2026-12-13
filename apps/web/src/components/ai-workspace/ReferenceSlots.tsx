@@ -34,6 +34,8 @@ import {
   type ReferenceUpload,
   type UploadReference,
 } from './reference-upload';
+import { RadioGroup } from './RadioGroup';
+import { REFERENCE_TOOLS_COPY } from './reference-tools-copy';
 import { t, type WsKey } from './workspace-copy';
 import { errorLine, slugWords } from './workspace-model';
 import styles from './workspace.module.css';
@@ -57,6 +59,18 @@ export interface ReferenceControl {
 type Uploading = { key: string; percent: number | null; ctrl: AbortController };
 
 const DEFAULT_ROLE: ReferenceRole = 'style';
+/**
+ * AHS-P06.5: the chip order. The three photo-tool roles first (style transfer, material swap, and
+ * the item for a furniture swap or a collage), then the other existing roles; no new role.
+ */
+const CHIP_ROLES: readonly ReferenceRole[] = [
+  'style',
+  'material',
+  'furniture',
+  'colour',
+  'lighting',
+  'layout',
+];
 
 const REFUSAL_KEYS: Record<string, WsKey> = {
   person: 'ws.refs.refused_person',
@@ -138,11 +152,14 @@ export function ReferenceSlots({
   control,
   disabled,
   online,
+  roleChips = false,
 }: {
   control: ReferenceControl;
   /** The panel's controls are read-only (offline). */
   disabled: boolean;
   online: boolean;
+  /** AHS-P06.5: role chips per picture (only while `ahs_photo_tools` is on). */
+  roleChips?: boolean;
 }) {
   const ids = useId();
   const input = useRef<HTMLInputElement | null>(null);
@@ -258,6 +275,7 @@ export function ReferenceSlots({
                 n={i + 1}
                 busy={busy.includes(ref.id)}
                 disabled={disabled || !online}
+                chips={roleChips}
                 onRole={(role) => void act(ref.id, () => control.patch(ref.id, { role }))}
                 onRetry={() => void act(ref.id, () => control.patch(ref.id, { retry: true }))}
                 onRemove={() => void act(ref.id, () => control.remove(ref.id))}
@@ -342,11 +360,13 @@ function ReferenceRow({
   onRole,
   onRetry,
   onRemove,
+  chips = false,
 }: {
   refItem: WorkspaceReference;
   n: number;
   busy: boolean;
   disabled: boolean;
+  chips?: boolean;
   onRole: (role: ReferenceRole) => void;
   onRetry: () => void;
   onRemove: () => void;
@@ -407,7 +427,21 @@ function ReferenceRow({
             {words.join(', ')}
           </p>
         ) : null}
-        {!refused ? (
+        {!refused && chips ? (
+          <RadioGroup
+            label={`${REFERENCE_TOOLS_COPY.roles}, ${alt}`}
+            choices={CHIP_ROLES.map((role) => ({
+              value: role,
+              label: t(`ws.refs.role_${role}` as WsKey),
+            }))}
+            value={ref.role}
+            onChange={(role) => {
+              if (role !== ref.role) onRole(role);
+            }}
+            disabled={off}
+          />
+        ) : null}
+        {!refused && !chips ? (
           <div className={styles.fineRow}>
             <label htmlFor={`${id}-role`} className={styles.help}>
               {t('ws.refs.role')}

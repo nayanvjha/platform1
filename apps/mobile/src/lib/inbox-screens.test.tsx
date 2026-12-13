@@ -8,6 +8,7 @@ import MessagesTab from '@/app/(tabs)/messages';
 import { EnquiryBlock } from '@/components/messaging/EnquiryBlock';
 import { ToastProvider } from '@/components/Overlays';
 import type * as ApiModule from '@/lib/api';
+import { resetLocale, setLocaleOverride } from '@/lib/i18n';
 import { refreshBadge, resetInbox, useUnreadBadge } from '@/lib/inbox';
 
 /**
@@ -540,5 +541,42 @@ describe('P-10 enquiries block (P9.13, design parity P2.11: 088, 089)', () => {
     expect(screen.getByText('Waiting 5 h')).toBeTruthy();
     await press('Waiting on you', 'radio');
     expect(screen.getByText('Ananya Rao')).toBeTruthy();
+  });
+});
+
+describe('Hindi (P3.1, screen 117)', () => {
+  afterEach(() => resetLocale());
+
+  it('homeowner, first run: the title, empty state and action read in Hindi', async () => {
+    await setLocaleOverride('hi');
+    show();
+    await flush();
+    expect(screen.getByText('संदेश')).toBeTruthy();
+    expect(screen.getByText('अभी कोई संदेश नहीं')).toBeTruthy();
+    await press('प्रोफ़ेशनल खोजें');
+    expect(mockNavigate).toHaveBeenCalledWith('/');
+  });
+
+  it('professional: counts and waits keep Hindi word order', async () => {
+    mockAuth.state = { kind: 'signed_in', me: PRO };
+    await setLocaleOverride('hi');
+    onList = () => page([enquiry(1, 5), enquiry(2, 2)], { newTotal: 2 });
+    show();
+    await flush();
+    expect(screen.getByRole('radio', { name: 'सभी', checked: true })).toBeTruthy();
+    expect(screen.getByRole('radio', { name: 'नई पूछताछ 2' })).toBeTruthy();
+    expect(screen.getAllByText('पूछताछ')).toHaveLength(2);
+  });
+
+  it('switching back to English re-renders the mounted screen in English', async () => {
+    await setLocaleOverride('hi');
+    show();
+    await flush();
+    expect(screen.getByText('संदेश')).toBeTruthy();
+    await act(async () => {
+      await setLocaleOverride('en');
+    });
+    expect(screen.getByText('Messages')).toBeTruthy();
+    expect(screen.getByText('No messages yet')).toBeTruthy();
   });
 });

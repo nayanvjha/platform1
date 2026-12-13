@@ -51,6 +51,11 @@ export const PICTURE_COPY = {
   done: 'Your Tatva AI visual idea is ready. It is an idea, not the plan: sizes and positions come from the plan.',
   alt: 'Tatva AI visual idea made from this 3D view',
   again: 'Try again',
+  /** AHS-P07.3: added to the label when the picture follows the plan's lines no better than chance. */
+  loose: 'loose interpretation',
+  /** AHS-P07.3: the plan changed in this view since the picture was made. */
+  stale: 'Made from an older design',
+  remake: 'Make again from this view',
   close: 'Close',
   errors: {
     capture: 'The 3D view could not be captured in this browser.',

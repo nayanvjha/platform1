@@ -1171,3 +1171,41 @@ describe('ARD 06: concepts, why, stages and Improve', () => {
     expect(text()).toContain(WS['ws.describe.improve_error']);
   });
 });
+
+describe('AHS-P06.4: result actions and before and after (photo tools switch)', () => {
+  const PHOTO = features({
+    ...Object.fromEntries(Object.entries(ON.flags).map(([k, v]) => [k, v.state])),
+    ahs_photo_tools: 'on',
+  });
+
+  it('switch off: the old Keep button, no result actions', async () => {
+    await open(project({ runs: [run()] }));
+    expect(button(WS['ws.canvas.keep'])).toBeTruthy();
+    expect(host.querySelector('[data-result-action]')).toBeNull();
+  });
+
+  it('switch on: Save keeps the concept; Redo with changes goes to the description', async () => {
+    const f = await open(project({ runs: [run()] }), {
+      features: PHOTO,
+      extra: (u) =>
+        u.endsWith(`/versions/${OUT1}/keep`) ? json(200, project({ runs: [run()] })) : null,
+    });
+    expect(button(WS['ws.canvas.keep'])).toBeFalsy();
+    const save = host.querySelector<HTMLButtonElement>('[data-result-action="save"]')!;
+    expect(save.textContent).toBe('Save');
+    // "Change one part" is off in this payload, so "Continue from this" is left out.
+    expect(host.querySelector('[data-result-action="continue"]')).toBeNull();
+    click(save);
+    await flush();
+    expect(f.mock.calls.some((c) => String(c[0]).endsWith(`/versions/${OUT1}/keep`))).toBe(true);
+    click(host.querySelector('[data-result-action="redo"]'));
+    expect(document.activeElement?.hasAttribute('data-ws-prompt')).toBe(true);
+  });
+
+  it('switch on: Compare shows the before and after viewer with the label', async () => {
+    await open(project({ runs: [run()] }), { features: PHOTO });
+    click(button(WS['ws.canvas.compare']));
+    expect(host.querySelector('[data-before-after]')).not.toBeNull();
+    expect(host.querySelector('[data-idea-label]')?.textContent).toBe('Tatva AI visual idea');
+  });
+});

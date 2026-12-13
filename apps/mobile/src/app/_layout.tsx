@@ -23,6 +23,7 @@ import { SystemNotices } from '@/components/SystemNotices';
 import { AppStatusProvider } from '@/lib/app-status';
 import { AuthProvider } from '@/lib/auth';
 import { useAppFlags } from '@/lib/boards';
+import { useLocale } from '@/lib/i18n';
 import { color, FONT } from '@/theme';
 
 void SplashScreen.preventAutoHideAsync();
@@ -56,6 +57,9 @@ function RootLayout() {
   // ANALYTICS-005: one screen view per route, and the queue sent when the app goes to the background.
   useRouteScreenViews();
   useFlushOnBackground();
+  // P3.1: a language choice re-renders the root; the six Hindi screens also subscribe themselves,
+  // since a navigator does not re-render a mounted screen when its parent does.
+  useLocale();
 
   useEffect(() => {
     if (ready) void SplashScreen.hideAsync();
