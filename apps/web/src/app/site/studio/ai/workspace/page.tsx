@@ -6,7 +6,7 @@ import { editor3dOn, memberSignInOn, webFlagOn } from '@/lib/web-features';
 
 /**
  * AI Redesign workspace home (D-ARD-01, screen 1): a member's designs; `?new=1` a new design;
- * `?sample=<file>` a sample room on the canvas. Signed out it is the guest preview (D-ARD-14).
+ * `?sample=<file>` a sample room on the canvas; `?flow=<id>` a guided photo flow (AHS-P06.6). Signed out it is the guest preview (D-ARD-14).
  * Exists only with `WEB_MEMBER_SIGNIN=on`; never indexed.
  */
 export const metadata: Metadata = {
@@ -27,6 +27,8 @@ export default async function Page({
     <WorkspaceHomePage
       sample={one(q.sample)}
       fresh={one(q.new) === '1'}
+      // AHS-P06.6: a guided photo flow from "Start a design" (used only with the switch on).
+      flow={one(q.flow)}
       plan={webFlagOn('plan_generation', process.env)}
       // AHS-P05.10: the dashboard rows only where the web 3D editor is on (same precedence as the
       // plan page: Plan Studio on, then EDITOR_3D on this server, then the stored switch).

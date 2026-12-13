@@ -69,6 +69,17 @@ describe('AI3-05 workflow registry', () => {
         'approve:human',
       ],
       geometry_preview: ['compile:engine', 'preview:engine', 'checks:engine'],
+      // AHS-P06.6: gemini, human, then the redesign steps ending at the second human step.
+      two_pass_renovation: [
+        'clear:gemini',
+        'clear_checks:engine',
+        'choose_base:human',
+        'brief:claude',
+        'knowledge:retrieval',
+        'generate:gemini',
+        'output_checks:engine',
+        'pick:human',
+      ],
     });
   });
 
@@ -506,5 +517,70 @@ describe('AHS-P02.6 part model workflows', () => {
       const a = planWorkflow({ intent, state, ...input })!;
       expect(planWorkflowById(a.workflow, input)).toEqual(a);
     }
+  });
+});
+
+describe('AHS-P06.6 two-pass renovation plans', () => {
+  const state = { hasPhoto: true, hasVersion: false };
+
+  it('the renovate intent picks the two-pass workflow only with a photo', () => {
+    expect(pickWorkflow('renovate', state)).toBe('two_pass_renovation');
+    expect(pickWorkflow('renovate', { hasPhoto: false, hasVersion: false })).toBeNull();
+  });
+
+  it('pass 1 runs and stops at the choice: the design pass is never planned without a person', () => {
+    const plan = planWorkflow({ intent: 'renovate', state, inputHash: 'h' })!;
+    expect(plan.stopped_at).toBe('choose_base');
+    expect(stepsToRun(plan)).toEqual(['clear', 'clear_checks']);
+    expect(plan.steps.map((s) => s.step.id)).not.toContain('generate');
+  });
+
+  it('with the choice made ("Continue from this"), pass 1 is reused and the plan stops at pick', () => {
+    const plan = planWorkflowById('two_pass_renovation', {
+      inputHash: 'h',
+      existing: [{ step_id: 'clear', input_hash: 'h' }],
+      chosen: { choose_base: 'version-1' },
+    });
+    expect(plan.stopped_at).toBe('pick');
+    expect(plan.steps.find((s) => s.step.id === 'clear')?.action).toBe('reuse');
+    expect(plan.steps.find((s) => s.step.id === 'choose_base')?.action).toBe('chosen');
+    expect(stepsToRun(plan)).toEqual([
+      'clear_checks',
+      'brief',
+      'knowledge',
+      'generate',
+      'output_checks',
+    ]);
+  });
+
+  it('"Skip" is a choice too: the design pass starts from the room photo, stopping at pick', () => {
+    const plan = planWorkflowById('two_pass_renovation', {
+      inputHash: 'h',
+      existing: [{ step_id: 'clear', input_hash: 'h' }],
+      chosen: { choose_base: 'skip' },
+    });
+    expect(plan.stopped_at).toBe('pick');
+    expect(stepsToRun(plan)).toContain('generate');
+  });
+
+  it('an old home without the clean-up pass leaves out pass 1 and its choice', () => {
+    const plan = planWorkflowById('two_pass_renovation', {
+      inputHash: 'h',
+      omit: ['clear', 'clear_checks', 'choose_base'],
+    });
+    expect(plan.stopped_at).toBe('pick');
+    expect(stepsToRun(plan)).toEqual(['brief', 'knowledge', 'generate', 'output_checks']);
+  });
+
+  it('a choice for an unknown step, or an empty choice, never lets the plan past choose_base', () => {
+    for (const chosen of [{ pick: 'x' }, { choose_base: '' }]) {
+      const plan = planWorkflowById('two_pass_renovation', { inputHash: 'h', chosen });
+      expect(plan.stopped_at).toBe('choose_base');
+    }
+  });
+
+  it('a required human step is never left out by an omit', () => {
+    const plan = planWorkflowById('room_redesign', { inputHash: 'h', omit: ['pick'] });
+    expect(plan.stopped_at).toBe('pick');
   });
 });

@@ -56992,6 +56992,14 @@
                   "white_model"
                 ]
               },
+              "photo_flow": {
+                "type": "string",
+                "enum": [
+                  "room_renovation",
+                  "old_home_renewal",
+                  "exterior_redesign"
+                ]
+              },
               "style_id": {
                 "type": [
                   "string",
@@ -137147,6 +137155,14 @@
                           "white_model"
                         ]
                       },
+                      "photo_flow": {
+                        "type": "string",
+                        "enum": [
+                          "room_renovation",
+                          "old_home_renewal",
+                          "exterior_redesign"
+                        ]
+                      },
                       "style_id": {
                         "type": [
                           "string",
@@ -137933,6 +137949,14 @@
                           "white_model"
                         ]
                       },
+                      "photo_flow": {
+                        "type": "string",
+                        "enum": [
+                          "room_renovation",
+                          "old_home_renewal",
+                          "exterior_redesign"
+                        ]
+                      },
                       "style_id": {
                         "type": [
                           "string",
@@ -138446,6 +138470,16 @@
                       "premium",
                       null
                     ]
+                  },
+                  "photo_pass": {
+                    "type": "string",
+                    "enum": [
+                      "clear"
+                    ]
+                  },
+                  "base_version_id": {
+                    "type": "string",
+                    "format": "uuid"
                   }
                 },
                 "required": [
@@ -140352,6 +140386,14 @@
                           "white_model"
                         ]
                       },
+                      "photo_flow": {
+                        "type": "string",
+                        "enum": [
+                          "room_renovation",
+                          "old_home_renewal",
+                          "exterior_redesign"
+                        ]
+                      },
                       "style_id": {
                         "type": [
                           "string",
@@ -140865,6 +140907,16 @@
                       "premium",
                       null
                     ]
+                  },
+                  "photo_pass": {
+                    "type": "string",
+                    "enum": [
+                      "clear"
+                    ]
+                  },
+                  "base_version_id": {
+                    "type": "string",
+                    "format": "uuid"
                   }
                 },
                 "required": [

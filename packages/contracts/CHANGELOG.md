@@ -2,6 +2,10 @@
 
 Records every contract change with date and reason (08 §1.18).
 
+## Unreleased (13 December 2026, AHS-P06.6, the guided photo flows; version bump at merge)
+
+- Additive. New `WorkspacePhotoFlow` (`room_renovation`, `old_home_renewal`, `exterior_redesign`), `TWO_PASS_PHOTO_FLOWS` (the first two) and `WorkspacePhotoPass` (`clear`, the first pass of a two-pass flow). `WorkspaceSettings` gains optional `photo_flow`; `GenerationSpec` gains optional `photo_flow` and `photo_pass` (compiler c15 states them). Both are left out of `ResolvedWorkspaceSettings`, and `photo_flow` out of `TurnControlsPatch` (a chat turn can never set it). `GenerateConceptsRequest` gains optional, request-only `photo_pass` and `base_version_id` ("Continue from this": the design pass starts from a kept first-pass picture of the same flow). The API drops all of them while `features.ahs_photo_tools` is off, refuses a flow unless `room_redesign c15` is active (503 `not_set_up`), and refuses a pass or a base version outside a two-pass flow or from a picture that is not a first-pass picture of that flow in the project (400). OpenAPI regenerated (additions only). No migration; seed 167 adds the inactive c15 row.
+
 ## Unreleased (13 December 2026, AHS-P08.2 step 1, the phone plan editing switch; version bump at merge)
 
 - Additive. `FeatureFlagId` gains `phone_plan_edit` and `FEATURE_FLAGS` its entry: "Plan editing on the phone", House plans, built, backing `features.phone_plan_edit#enabled`, `requires: ['plan_app_viewer']`, `testingDefault: false` (D-AHS-17: phone plan editing has its own switch that staff can turn off with no store release). Off everywhere (seed 165). No server gate: `PUT /plans/{id}` is shared with the web and keeps its write-access check. `GET /app/features` answers one more flag; installed apps ignore a flag they do not know. OpenAPI regenerated (one enum value, one property). No migration, no route.

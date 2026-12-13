@@ -1,4 +1,9 @@
-import { DEFAULT_FRAGMENTS_V14, fragmentsV14FromSchema } from '@tatva/ai';
+import {
+  DEFAULT_FRAGMENTS_V14,
+  DEFAULT_FRAGMENTS_V15,
+  fragmentsV14FromSchema,
+  fragmentsV15FromSchema,
+} from '@tatva/ai';
 import { describe, expect, it } from 'vitest';
 import { WORKSPACE_COMPILER_VERSIONS } from './run';
 
@@ -13,5 +18,14 @@ describe('workspace compilers the worker runs (AHS-P06.5 part 2)', () => {
     expect(fragmentsV14FromSchema(c14)).toEqual(DEFAULT_FRAGMENTS_V14);
     const { 'tool.furnish_with_items': _gone, ...c13ish } = DEFAULT_FRAGMENTS_V14;
     expect(fragmentsV14FromSchema({ kind: 'compiler_fragments', fragments: c13ish })).toBeNull();
+  });
+
+  it('AHS-P06.6: runs compiler 15 and refuses a c14 row as a c15 map', () => {
+    expect(WORKSPACE_COMPILER_VERSIONS.has(15)).toBe(true);
+    const c15 = { kind: 'compiler_fragments', fragments: DEFAULT_FRAGMENTS_V15 };
+    expect(fragmentsV15FromSchema(c15)).toEqual(DEFAULT_FRAGMENTS_V15);
+    expect(
+      fragmentsV15FromSchema({ kind: 'compiler_fragments', fragments: DEFAULT_FRAGMENTS_V14 }),
+    ).toBeNull();
   });
 });

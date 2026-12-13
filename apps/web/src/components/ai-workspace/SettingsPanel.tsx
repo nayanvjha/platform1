@@ -25,6 +25,8 @@ import {
 import { Icon } from '@tatva/icons/web';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { PreferencesSection, VastuSection } from './FineTuneMemory';
+import { BuildingStatePicker, FlowIntro, type FlowControl } from './PhotoFlows';
+import { PHOTO_FLOWS_COPY } from './photo-flows-copy';
 import { RadioGroup, type Choice } from './RadioGroup';
 import { BaseKindPicker, RedesignToolPicker, redesignToolHelp } from './RedesignToolPicker';
 import { REDESIGN_TOOLS_COPY } from './reference-tools-copy';
@@ -170,6 +172,7 @@ export function SettingsPanel({
   references = null,
   roomState = false,
   roleChips = false,
+  photoFlow = null,
 }: {
   draft: WorkspaceSettings;
   onChange: (next: WorkspaceSettings) => void;
@@ -202,6 +205,8 @@ export function SettingsPanel({
   roomState?: boolean;
   /** AHS-P06.5: role chips on each reference picture (only while `ahs_photo_tools` is on). */
   roleChips?: boolean;
+  /** AHS-P06.6: the guided photo flow of this design (only while `ahs_photo_tools` is on). */
+  photoFlow?: FlowControl | null;
 }) {
   const ids = useId();
   const [improving, setImproving] = useState(false);
@@ -264,6 +269,8 @@ export function SettingsPanel({
     setImproveSaid(null);
   };
 
+  // AHS-P06.6: the front of a house asks "What is this building now?" and no room type or tool.
+  const exterior = photoFlow?.flow === 'exterior_redesign';
   const empty = prompt.trim().length === 0;
   const improveOff = empty || improving || disabled;
 
@@ -271,24 +278,45 @@ export function SettingsPanel({
     <div>
       <Section title={t('ws.photo.title')} id={`${ids}-photo`}>
         {photo}
+        {photoFlow ? <FlowIntro control={photoFlow} disabled={disabled} /> : null}
       </Section>
 
-      <Section title={t('ws.room.title')} id={`${ids}-room`}>
-        <RoomTypePicker
-          items={roomTypes}
-          value={draft.room_type ?? 'auto'}
-          onChange={(v) => set({ room_type: v })}
-          disabled={disabled}
-          describedBy={`${ids}-room-help`}
-        />
-        {(draft.room_type ?? 'auto') === 'auto' ? (
-          <p id={`${ids}-room-help`} className={styles.help}>
-            {t('ws.room.auto_help')}
+      {/* AHS-P06.6: the front of a house has no room type. */}
+      {exterior ? null : (
+        <Section title={t('ws.room.title')} id={`${ids}-room`}>
+          <RoomTypePicker
+            items={roomTypes}
+            value={draft.room_type ?? 'auto'}
+            onChange={(v) => set({ room_type: v })}
+            disabled={disabled}
+            describedBy={`${ids}-room-help`}
+          />
+          {(draft.room_type ?? 'auto') === 'auto' ? (
+            <p id={`${ids}-room-help`} className={styles.help}>
+              {t('ws.room.auto_help')}
+            </p>
+          ) : null}
+        </Section>
+      )}
+
+      {roomState && exterior ? (
+        <Section title={PHOTO_FLOWS_COPY.building_state_title} id={`${ids}-building-state`}>
+          <BuildingStatePicker
+            value={draft.room_state ?? null}
+            onChange={(v) => {
+              const { room_state: _was, ...rest } = draft;
+              onChange(v ? { ...rest, room_state: v } : rest);
+            }}
+            disabled={disabled}
+            describedBy={`${ids}-building-state-help`}
+          />
+          <p id={`${ids}-building-state-help`} className={styles.help}>
+            {PHOTO_FLOWS_COPY.building_state_help}
           </p>
-        ) : null}
-      </Section>
+        </Section>
+      ) : null}
 
-      {roomState ? (
+      {roomState && !exterior ? (
         <Section title={t('ws.room_state.title')} id={`${ids}-room-state`}>
           <RoomStatePicker
             value={draft.room_state ?? null}
@@ -318,7 +346,7 @@ export function SettingsPanel({
 
       {/* AHS-P06.5 part 2: the base picture and the redesign tool, after the style (the fixed
           order keeps photo, room type, room state, style first), behind the same switch. */}
-      {roomState ? (
+      {roomState && !exterior ? (
         <>
           <Section title={REDESIGN_TOOLS_COPY.base_title} id={`${ids}-base-kind`}>
             <BaseKindPicker

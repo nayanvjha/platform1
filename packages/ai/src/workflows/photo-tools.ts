@@ -51,6 +51,8 @@ export interface PhotoTool {
    * The prompt row the tool's words live in. `c13` (seed 156, inactive) states the room state;
    * `c14` (seed 164, inactive, AHS-P06.5 part 2) states the redesign tool, the base kind and the
    * member's own item pictures;
+   * `c15` (seed 167, inactive, AHS-P06.6) states the guided flows: room renovation and old home
+   * renewal in two passes, and the front of a house;
    * `e8` (seed 162, inactive, AHS-P06.5) states what a reference picture is for in an edit;
    * null: the tool uses the capability's active row and its part seeds its own version when it is
    * built (an unconsumed prompt row would be a trap for whoever activates it).
@@ -59,6 +61,8 @@ export interface PhotoTool {
 }
 
 const REDESIGN = { capability: 'room_redesign', workflow: 'room_redesign' } as const;
+/** AHS-P06.6: both picture passes run on `room_redesign`; the workflow adds the person's choice. */
+const TWO_PASS = { capability: 'room_redesign', workflow: 'two_pass_renovation' } as const;
 const EDIT = { capability: 'room_edit', workflow: 'region_edit' } as const;
 
 export const PHOTO_TOOLS: readonly PhotoTool[] = [
@@ -83,12 +87,13 @@ export const PHOTO_TOOLS: readonly PhotoTool[] = [
   {
     id: 'room_renovation',
     ai_houses_name: 'Real-Room Renovation',
-    ...REDESIGN,
+    ...TWO_PASS,
     settings_order: [
       'photo',
       'room_type',
       'room_state',
       'style',
+      'reference',
       'keep_unchanged',
       'note',
       'generate',
@@ -96,17 +101,18 @@ export const PHOTO_TOOLS: readonly PhotoTool[] = [
     needs_mask: false,
     needs_reference: false,
     part: 'AHS-P06.6',
-    prompt_version: 'c13',
+    prompt_version: 'c15',
   },
   {
     id: 'old_home_renewal',
     ai_houses_name: 'Old House Renovation',
-    ...REDESIGN,
+    ...TWO_PASS,
     settings_order: [
       'photo',
       'room_type',
       'room_state',
       'style',
+      'reference',
       'keep_unchanged',
       'note',
       'generate',
@@ -114,7 +120,29 @@ export const PHOTO_TOOLS: readonly PhotoTool[] = [
     needs_mask: false,
     needs_reference: false,
     part: 'AHS-P06.6',
-    prompt_version: 'c13',
+    prompt_version: 'c15',
+  },
+  {
+    // AHS-P06.6: the outside of Old House Renovation (doc 01 section 6.1). A photo of the front of a
+    // house on the existing `room_redesign` capability: an edit of a member's own photo carries an
+    // outside view as well as a room (P06.1's table records no capability that cannot). It asks no
+    // room type; "What is this building now?" reuses the room state. One pass.
+    id: 'exterior_redesign',
+    ai_houses_name: 'Old House Renovation (exterior side)',
+    ...REDESIGN,
+    settings_order: [
+      'photo',
+      'room_state',
+      'style',
+      'reference',
+      'keep_unchanged',
+      'note',
+      'generate',
+    ],
+    needs_mask: false,
+    needs_reference: false,
+    part: 'AHS-P06.6',
+    prompt_version: 'c15',
   },
   {
     id: 'style_from_reference',

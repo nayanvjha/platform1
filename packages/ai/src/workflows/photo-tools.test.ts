@@ -89,12 +89,21 @@ describe('AHS-P06.1 photo tool map', () => {
       expect(t.needs_mask, t.id).toBe(t.workflow === 'region_edit');
       // The room state is a whole-room setting: every whole-room tool asks it, as step 3.
       if (t.capability === 'room_redesign') {
-        expect(t.settings_order.slice(0, 3), t.id).toEqual(['photo', 'room_type', 'room_state']);
-        // AHS-P06.5 part 2: the three redesign-side reference tools name the c14 row (seed 164).
+        // AHS-P06.6: the front of a house asks no room type; "What is this building now?" follows
+        // the photo.
+        expect(t.settings_order.slice(0, 3), t.id).toEqual(
+          t.id === 'exterior_redesign'
+            ? ['photo', 'room_state', 'style']
+            : ['photo', 'room_type', 'room_state'],
+        );
+        // AHS-P06.5 part 2: the three redesign-side reference tools name the c14 row (seed 164);
+        // AHS-P06.6: the three guided flows name the c15 row (seed 167).
         expect(t.prompt_version, t.id).toBe(
           ['style_from_reference', 'furnish_with_items', 'soft_furnishing'].includes(t.id)
             ? 'c14'
-            : 'c13',
+            : ['room_renovation', 'old_home_renewal', 'exterior_redesign'].includes(t.id)
+              ? 'c15'
+              : 'c13',
         );
       } else if (t.id === 'redraw_area') {
         expect(t.prompt_version).toBeNull();
@@ -116,7 +125,8 @@ describe('AHS-P06.1 photo tool map', () => {
     for (const name of SECTION_6_1) expect(mapped.has(name), name).toBe(true);
     for (const e of PHOTO_TOOL_EXCLUSIONS)
       expect(e.note.length, e.ai_houses_name).toBeGreaterThan(10);
-    expect(PHOTO_TOOLS).toHaveLength(12);
+    // AHS-P06.6 adds the outside of Old House Renovation (exterior_redesign).
+    expect(PHOTO_TOOLS).toHaveLength(13);
     expect(PHOTO_TOOL_EXCLUSIONS).toHaveLength(11);
   });
 
@@ -125,5 +135,20 @@ describe('AHS-P06.1 photo tool map', () => {
       expect(e.note, e.ai_houses_name).not.toMatch(/\bAI\b/);
       expect(e.note).not.toMatch(/\d+\s?(mm|cm|m|ft|in|%)\b|₹|Rs\b/);
     }
+  });
+});
+
+describe('AHS-P06.6 guided photo flows in the tool map', () => {
+  it('runs renovation and old home renewal in the two-pass workflow, the exterior in one pass', () => {
+    expect(photoTool('room_renovation')?.workflow).toBe('two_pass_renovation');
+    expect(photoTool('old_home_renewal')?.workflow).toBe('two_pass_renovation');
+    expect(photoTool('exterior_redesign')).toMatchObject({
+      capability: 'room_redesign',
+      workflow: 'room_redesign',
+      part: 'AHS-P06.6',
+    });
+    // No second entry for the same feature (one name per feature, doc 02 section 14).
+    for (const id of ['renovate_two_pass', 'old_house_renovation'])
+      expect(photoTool(id)).toBeNull();
   });
 });
