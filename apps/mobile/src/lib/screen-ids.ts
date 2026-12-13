@@ -167,6 +167,9 @@ export const ROUTE_SCREENS: Readonly<Record<string, string | null>> = {
   'record/[id]/handover': 'PR-06',
   'pro/records': 'PR-13',
   record: 'PR-14',
+  // Design parity P2.17 (screen 073): the approvals inbox. No analytics screen id yet (the ScreenId
+  // list is a contract), as the credits ledger.
+  approvals: null,
 };
 
 /** The route key for a segments list: `['boards', '[id]', 'index']` is `boards/[id]`. */

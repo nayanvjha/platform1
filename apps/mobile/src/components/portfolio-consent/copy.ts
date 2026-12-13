@@ -1,4 +1,5 @@
 import type { PortfolioConsentStatus } from '@tatva/contracts';
+import { localised } from '@/lib/i18n';
 
 /**
  * P2.6 design parity (screens 092 and 093): the words of the portfolio consent screens. The
@@ -92,3 +93,16 @@ export const ASK = {
     already_answered: 'Your client has already answered.',
   } as Record<string, string>,
 } as const;
+
+/**
+ * P2.16 design parity (screen 094): provenance badges in the portfolio editor's preview. Each one
+ * is read from the homeowner's real answer (P2.6), never asserted; behind the same switch.
+ */
+export const PROVENANCE = localised({
+  en: {
+    from: (title: string) => `From ${title}`,
+    allowed: (day: string) => `Allowed by the homeowner on ${day}`,
+    onlyYou:
+      "Only you see where this project came from. Homeowners browsing your portfolio do not, and the homeowner's name and address are never shown.",
+  },
+} as const);

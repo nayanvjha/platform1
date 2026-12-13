@@ -299,6 +299,7 @@ describe('openapi', () => {
       '/ideas/{id}/hide',
       '/ideas/{id}/related',
       '/leads',
+      '/me/approvals',
       '/me/badges',
       '/me/devices',
       '/me/devices/{id}',
