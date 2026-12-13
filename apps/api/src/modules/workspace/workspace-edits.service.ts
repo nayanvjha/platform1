@@ -26,6 +26,7 @@ import {
   type WorkspaceSegments,
   type WorkspaceUses,
 } from '@tatva/contracts';
+import { outsideMark } from './outside-mark';
 import { type DbHandle } from '@tatva/db';
 import type { UserActor } from '../../common/access/current-user.decorator';
 import { ApiError } from '../../common/errors/api-error';
@@ -37,6 +38,7 @@ import { FeatureFlagsService } from '../settings/feature-flags.service';
 import { SETTING } from '../settings/keys';
 import { SettingsService } from '../settings/settings.service';
 import { collagePlacement, collageSelection } from './edit-references';
+import { photoToolsEditOptions } from './edit-photo-tools';
 
 /** A mask at or above this share of the picture is the whole picture (prompt 09 H.4). */
 export const FULL_FRAME_COVERAGE = 0.98;
@@ -148,8 +150,15 @@ export class WorkspaceEditsService {
     opts: { keepList?: string[] } = {},
   ): Promise<{ edit_id: string; run_id: string; replayed: boolean }> {
     await this.features.assertOn('ai_workspace_edits');
-    const keepList = cleanKeepList(opts.keepList);
     const body = new ZodPipe(EditRegionRequest).transform(rawBody ?? {});
+    // AHS-P06.3: "Keep unchanged" and the soft edge count only while `ahs_photo_tools` is on.
+    const photoTools =
+      (body.keep !== undefined || body.soft_edge !== undefined) &&
+      (await this.features.isOn('ahs_photo_tools'));
+    const { keepList, featherPx } = photoToolsEditOptions(body, photoTools, {
+      keepList: cleanKeepList(opts.keepList),
+      featherPx: await this.feather(),
+    });
     // A double press with the same nonce answers the same edit.
     const [prior] = await this.db.sql<{ edit_id: string; run_id: string }[]>`
       SELECT e.id AS edit_id, e.run_id FROM workspace_edits e JOIN ai_runs r ON r.id = e.run_id
@@ -271,7 +280,7 @@ export class WorkspaceEditsService {
             ? { reference_file_id: reference.file_id, reference_role: reference.role }
             : {}),
           ...(placement && scope === 'local' ? { placement } : {}),
-          feather_px: await this.feather(),
+          feather_px: featherPx,
           ...(keepList.length ? { keep_list: keepList } : {}),
         },
         nonce: body.nonce,
@@ -414,6 +423,9 @@ export class WorkspaceEditsService {
        WHERE e.project_id = ${projectId}
        ORDER BY e.created_at DESC
        LIMIT ${EDITS_IN_PAYLOAD}`;
+    // AHS-P06.7: the worded preservation result only while the photo tools switch is on, so an
+    // installed phone app that parses strictly never meets the new field while it is off.
+    const photoTools = rows.length > 0 && (await this.features.isOn('ahs_photo_tools'));
     return rows.map((r) => {
       const progress = json<Record<string, unknown>>(r.progress) ?? {};
       const runStatus = AiRunStatus.safeParse(r.run_status);
@@ -450,6 +462,7 @@ export class WorkspaceEditsService {
         failure_code: failure ? failure.slice(0, 64) : null,
         use_returned: progress.use_returned === true,
         current_moved: checks.success ? checks.data.current_moved : false,
+        ...(photoTools ? outsideMark(r.checks) : {}),
         created_at: iso(r.created_at),
       };
     });

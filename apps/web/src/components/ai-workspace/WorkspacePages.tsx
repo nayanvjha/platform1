@@ -13,6 +13,7 @@ import {
   type AiCapabilityStatus,
   type AppFeatures,
   type EditKind,
+  type EditKeepSurface,
   type EditRegionRequest,
   type RedesignVersion,
   type ReferencePlacement,
@@ -36,6 +37,7 @@ import { featureState, needsConsent } from '@/components/ai-helpers/ai-model';
 import { signInHref } from '@/components/sharing/return-path';
 import { Button } from '@/components/ui/Button';
 import { Banner } from '@/components/ui/Status';
+import { OutsideMarkNote } from './OutsideMarkNote';
 import { toastAfterNavigation, useToast } from '@/components/ui/Toast';
 import { useOnline } from '@/components/ui/useOnline';
 import { Skeleton } from '@/components/ui/Skeleton';
@@ -577,6 +579,9 @@ export function ProjectWorkspace({
   const [mask, maskDispatch] = useReducer(historyReducer, undefined, emptyHistory);
   const [editKind, setEditKind] = useState<EditKind>('material');
   const [editWords, setEditWords] = useState('');
+  // AHS-P06.3: the soft edge (on: the server's feather, as before) and "Keep unchanged".
+  const [editSoftEdge, setEditSoftEdge] = useState(true);
+  const [editKeep, setEditKeep] = useState<EditKeepSurface[]>([]);
   const [editRef, setEditRef] = useState<string | null>(null);
   // AHS-P06.5: the collage box (null: not placing); acts only while the photo tools switch is on.
   const [collage, setCollage] = useState<ReferencePlacement | null>(null);
@@ -695,6 +700,7 @@ export function ProjectWorkspace({
     .filter((v): v is RedesignVersion => !!v);
   const before = p.source_file_id ? fileSrc(p.source_file_id) : null;
   const sharingOn = featureState(features, 'sharing') === 'on';
+  const photoTools = featureState(features, 'ahs_photo_tools') === 'on';
   const exportsOn = featureState(features, 'design_exports') === 'on';
   // AI3-14: the Studio layout and the tabs and actions it may show (each behind its own switch).
   const studioUx = studioUxOn(features);
@@ -840,6 +846,9 @@ export function ProjectWorkspace({
       ...(selection && hasSelection && !collageOn ? { selection } : {}),
       ...(editRef && readyRefs.some((r) => r.id === editRef) ? { reference_ids: [editRef] } : {}),
       ...(collageOn && collage ? { placement: collage } : {}),
+      ...(photoTools
+        ? { soft_edge: editSoftEdge, ...(editKeep.length ? { keep: editKeep } : {}) }
+        : {}),
     };
     // One nonce per press; the same nonce again only when this same edit is resent after a
     // network error (the server then answers with the edit it already started).
@@ -951,6 +960,7 @@ export function ProjectWorkspace({
           key="edit-done"
           tone="neutral"
           title={t('ws.edit.done')}
+          message={e.outside_mark ? <OutsideMarkNote mark={e.outside_mark} /> : undefined}
           action={
             base ? (
               <div>
@@ -1404,6 +1414,11 @@ export function ProjectWorkspace({
                 maskDispatch({ type: 'clear' });
               }}
               featherPx={p.limits.edit_feather_px}
+              photoTools={photoTools}
+              softEdge={editSoftEdge}
+              onSoftEdge={setEditSoftEdge}
+              keep={editKeep}
+              onKeep={setEditKeep}
               aiChip={
                 editBase.kind === 'ai_edit' ? 'ai_edit' : editBase.made_with_ai ? 'ai_image' : null
               }

@@ -30,6 +30,7 @@ import { collageBase, editCopiesReference, placementFrom } from './collage';
 import { FitRefusal, fitImageRequest } from './fit-request';
 import { DEFAULT_REFERENCE_COPY_HAMMING } from './output-checks';
 import { resolveMemberReferences, type ReferenceRunContext } from './reference-analysis';
+import { tryPreservation } from './preservation-checks';
 import { moderateStored, RunFailure, toResolved } from './run';
 import { jsonValue } from './settings';
 
@@ -605,7 +606,34 @@ export async function runRoomEdit(ctx: EditRunContext) {
       await ctx.event('checking', at, 'CHECK_FAILED', { detail: { outside_mask: outsideMask } });
       return await end('failed', 'CHECK_FAILED');
     }
-    await ctx.event('checking', at, 'ok', { detail: { outside_mask: outsideMask } });
+    // AHS-P06.7: I-01 to I-03 (report only, never a refusal; off unless the mode and switch are on).
+    const preservation = await tryPreservation(
+      deps,
+      {
+        base: baseBytes,
+        provider: Buffer.from(concept.bytes),
+        final: mask ? finalPng : null,
+        mask: mask ? mask.png : null,
+        compared_with: 'base_master',
+      },
+      runId,
+    );
+    await ctx.event('checking', at, 'ok', {
+      detail: {
+        outside_mask: outsideMask,
+        ...(preservation
+          ? {
+              preservation: {
+                i01_f1: preservation.i01_f1,
+                i02_ssim: preservation.i02_ssim,
+                i03_mad: preservation.i03_mad,
+                verdict: preservation.verdict,
+                elapsed_ms: preservation.elapsed_ms,
+              },
+            }
+          : {}),
+      },
+    });
 
     // ---- saving --------------------------------------------------------------------------------
     await ctx.progress({ stage: 'saving' });
@@ -638,8 +666,10 @@ export async function runRoomEdit(ctx: EditRunContext) {
         RETURNING id`;
       const currentMoved = moved.length === 0;
       const checks: EditChecks = { scope, outside_mask: outsideMask, current_moved: currentMoved };
+      // `preservation` (AHS-P06.7) is staff only: stored beside the member checks, never in the output.
+      const withStaff = preservation ? { ...checks, preservation } : checks;
       await tx`
-        UPDATE ai_run_outputs SET checks = ${JSON.stringify(checks)}::jsonb, kept = true, kept_at = now(),
+        UPDATE ai_run_outputs SET checks = ${JSON.stringify(withStaff)}::jsonb, kept = true, kept_at = now(),
                seed_used = ${result.seed_used}
          WHERE id = ${stored.outputId}`;
       await tx`

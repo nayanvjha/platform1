@@ -891,6 +891,13 @@ export const ReferencePlacement = z
 export type ReferencePlacement = z.infer<typeof ReferencePlacement>;
 
 /**
+ * AHS-P06.3: the surfaces the member can ask a region edit to keep unchanged ("Keep unchanged"
+ * on the mask canvas). The API adds them to the edit's keep list (compiler e3 states it).
+ */
+export const EditKeepSurface = z.enum(['walls', 'ceiling', 'floor']);
+export type EditKeepSurface = z.infer<typeof EditKeepSurface>;
+
+/**
  * ARD 09: `POST /workspace/projects/:id/edits`. At most one of `selection` (vectors, the server
  * builds the mask) or `mask_file_id` (an uploaded canonical `ai_mask` PNG). Neither is allowed for
  * `lighting` (whole picture) and, in the API, when the instruction names a label of the current
@@ -907,6 +914,17 @@ export const EditRegionRequest = z
     /** AHS-P06.5 collage: the box for the one reference; it replaces `selection` and `mask_file_id`. */
     placement: ReferencePlacement.optional(),
     nonce: z.string().min(16).max(64),
+    /**
+     * AHS-P06.3: surfaces to keep unchanged, added to the edit's keep list. The API ignores it
+     * while `features.ahs_photo_tools` is off.
+     */
+    keep: z.array(EditKeepSurface).max(3).optional(),
+    /**
+     * AHS-P06.3: the soft edge. `false` blends the edit with a hard edge (feather 0); absent or
+     * `true` uses `ai.workspace.edit_feather_px`. The API ignores it while
+     * `features.ahs_photo_tools` is off.
+     */
+    soft_edge: z.boolean().optional(),
   })
   .strict()
   .refine((b) => !(b.selection !== undefined && b.mask_file_id !== undefined), {
@@ -1018,6 +1036,12 @@ export const WorkspaceEdit = z
     use_returned: z.boolean(),
     /** The edit finished but the current version had moved: "Your edit is ready" with "Show it". */
     current_moved: z.boolean(),
+    /**
+     * AHS-P06.7: the worded I-02 result of a marked edit (`checks.preservation.outside_mark`).
+     * Present only while `features.ahs_photo_tools` is on and the check ran; absent otherwise, so
+     * installed phone apps that parse strictly never see it while the switch is off.
+     */
+    outside_mark: z.enum(['unchanged', 'repainted']).optional(),
     created_at: isoInstant,
   })
   .strict();
