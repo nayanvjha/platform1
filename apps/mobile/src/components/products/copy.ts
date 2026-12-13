@@ -1,4 +1,5 @@
 import { SUPPLIER_ENQUIRY_CONSENT_TEXT } from '@tatva/contracts';
+import { localised } from '@/lib/i18n';
 
 /**
  * EC-019 words for the phone's product screens (EC-P-01 to EC-P-06 on the phone). They follow the
@@ -108,3 +109,37 @@ export const ASK_APP = {
   threadFailed: 'This enquiry could not be opened. Try again.',
   product: 'Product',
 } as const;
+
+/**
+ * Design parity P2.15 (screens 071, 072): "Ask for a sample". The size and finish come from the
+ * product's own sizes and finishes; the project is named only when the member ticks it, and only
+ * its name goes in the message they read before sending. Nothing here promises that a sample will
+ * be sent, a price or a date: the supplier decides and answers in the member's enquiries (D-EC-12).
+ */
+export const SAMPLE_APP = localised({
+  en: {
+    button: 'Ask for a sample',
+    title: (s: string) => `Ask ${s} for a sample`,
+    size: 'Size',
+    finish: 'Finish',
+    mentionProject: 'Name my project in the message',
+    mentionProjectHelp:
+      'Only the project name is written in. The supplier cannot open your project.',
+    project: 'Project',
+    note: 'Anything the supplier should know',
+    noteHelp: 'For example, how many pieces or where it will go.',
+    preview: 'The supplier will read',
+    decides: 'The supplier decides whether they can send a sample and replies in your enquiries.',
+    send: 'Send request',
+    sent: 'Sent. The supplier’s answer will show in your enquiries.',
+    offline: 'Connect to send your request.',
+    failed: 'Your request could not be sent. Try again.',
+    // The message lines. Plain words the supplier reads; no price, quantity promise or date.
+    line: (product: string) => `Please could you send a sample of ${product}?`,
+    sizeLine: (label: string, dims: string) => `Size: ${label} (${dims}).`,
+    finishLine: (label: string) => `Finish: ${label}.`,
+    projectLine: (name: string) => `It is for my project: ${name}.`,
+    // 072: the product page while the phone is offline (the app-wide strip says "You are offline").
+    pageOffline: 'Saving needs a connection. You can still read this page and write a request.',
+  },
+});
