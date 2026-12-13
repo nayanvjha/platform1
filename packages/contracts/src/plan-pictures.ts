@@ -74,14 +74,111 @@ export const PlanPictureSource = z
 export type PlanPictureSource = z.infer<typeof PlanPictureSource>;
 
 /**
+ * AHS-P07.3: the drift methods a stored result may carry. `line_align_v1` (wall and opening) stays
+ * readable; `line_align_v2` adds furniture with the same constants.
+ */
+export const PICTURE_DRIFT_METHODS = ['line_align_v1', 'line_align_v2'] as const;
+/** The verdict of a drift score: `loose` adds the words "loose interpretation" to the label. */
+export const PictureDriftVerdict = z.enum(['close', 'loose', 'not_scored']);
+export type PictureDriftVerdict = z.infer<typeof PictureDriftVerdict>;
+
+const DriftKind = z
+  .object({
+    samples: z.number().int().min(0),
+    recall: z.number().min(0).max(1),
+    shifted_recall: z.number().min(0).max(1),
+    gap: z.number().min(-1).max(1),
+  })
+  .strict()
+  .nullable();
+
+/**
+ * AHS-P07.3: `ai_run_outputs.checks.drift` of a picture made from a view, computed in the worker
+ * on the stored private picture. The verdict reads the wall gap (recall minus shifted recall):
+ * `loose` when it is zero or below (placeholder rule `threshold_version`, until AHS-P10.2). A
+ * report only: it never accepts geometry and never changes a spec.
+ */
+export const PictureDrift = z
+  .object({
+    method: z.enum(PICTURE_DRIFT_METHODS),
+    threshold_version: z.string().min(1).max(64),
+    tolerance_px: z.number().min(0),
+    angle_deg: z.number().min(0).max(90),
+    per_kind: z
+      .object({ wall: DriftKind, opening: DriftKind, furniture: DriftKind.optional() })
+      .strict(),
+    gap: z.number().min(-1).max(1).nullable(),
+    verdict: PictureDriftVerdict,
+    reason: z
+      .enum([
+        'no_edges',
+        'no_wall_lines',
+        'aspect_mismatch',
+        'render_not_delivered',
+        'reference_mismatch',
+        'decode_failed',
+      ])
+      .optional(),
+    elapsed_ms: z.number().int().min(0).optional(),
+  })
+  .strict();
+export type PictureDrift = z.infer<typeof PictureDrift>;
+
+/**
  * The checks a picture output carries. `render_delivered` is false when the adapter reported that
  * the render was dropped (`guide_dropped` or `reference_dropped`): the output is kept but is never
  * scored as made from the view.
  */
 export const PlanPictureChecks = z
-  .object({ source: PlanPictureSource, render_delivered: z.boolean() })
+  .object({
+    source: PlanPictureSource,
+    render_delivered: z.boolean(),
+    /** AHS-P07.3: drift from the line drawing of the same camera; absent on older outputs. */
+    drift: PictureDrift.optional(),
+  })
   .strict();
 export type PlanPictureChecks = z.infer<typeof PlanPictureChecks>;
+
+/**
+ * AHS-P07.3: is a picture still made from the plan as it is now? Computed on read, never stored.
+ * `stale_piece`: a modelled piece on the camera's floor changed (a source spec hash is gone).
+ * `stale_version`: a newer version changed what the same camera sees (its line drawing differs).
+ * `current`: the same version, or a newer one that changed nothing the camera sees.
+ */
+export const PictureStaleness = z.enum(['current', 'stale_version', 'stale_piece']);
+export type PictureStaleness = z.infer<typeof PictureStaleness>;
+
+/** AHS-P07.3: one picture in `GET /plans/{id}/pictures` (the caller's own, newest first). */
+export const PlanPictureItem = z
+  .object({
+    run_id: z.uuid(),
+    status: AiRunStatus,
+    created_at: z.string(),
+    /** The picture's private file (read through `GET /files/{id}`); null until it is stored. */
+    file_id: z.uuid().nullable(),
+    plan_version: z.number().int().min(1),
+    /** The camera the picture was made from ("Make again from this view" goes back to it). */
+    camera: PlanCamera.nullable(),
+    label: z.literal(PLAN_PICTURE_LABEL),
+    render_delivered: z.boolean().nullable(),
+    drift: z
+      .object({
+        verdict: PictureDriftVerdict,
+        gap: z.number().nullable(),
+        method: z.enum(PICTURE_DRIFT_METHODS),
+        threshold_version: z.string(),
+      })
+      .strict()
+      .nullable(),
+    staleness: PictureStaleness,
+  })
+  .strict();
+export type PlanPictureItem = z.infer<typeof PlanPictureItem>;
+
+export const PlanPictureList = z
+  .object({ current_version: z.number().int().min(1), items: z.array(PlanPictureItem).max(50) })
+  .strict();
+export type PlanPictureList = z.infer<typeof PlanPictureList>;
 
 export const PlanPictureResult = z
   .object({ run_id: z.uuid(), status: AiRunStatus, replayed: z.boolean() })

@@ -16,6 +16,7 @@ import {
   RoomFindingDetails,
   RoomReadingV3,
   deriveRoomFindings,
+  type PlanPictureChecks,
 } from '@tatva/contracts';
 import {
   appendWorkflowContext,
@@ -50,6 +51,7 @@ import { JSON_ONLY, malformedReason, runWorkspaceGeneration } from './workspace-
 import { resolveMemberReferences, runReferenceAnalysis } from './reference-analysis';
 import { runRoomEdit, runRoomSegment } from './workspace-edit';
 import { isPlanPicture, pictureChecks, pictureInstructionFor, pictureSource } from './plan-picture';
+import { tryPictureDrift } from './picture-drift';
 import {
   aiSettings,
   DEFAULT_CONCURRENCY,
@@ -987,7 +989,19 @@ export async function runAiJob(deps: RunDeps, runId: string): Promise<RunOutcome
           });
           await moderateStored(deps, runId, savedOut, `moderating:${i + 1}`, event);
           if (source) {
-            const checks = pictureChecks(source, result.notes);
+            const checks: PlanPictureChecks = pictureChecks(source, result.notes);
+            // AHS-P07.3: drift from the plan's line drawing of the same camera (report only).
+            const drift = await tryPictureDrift(
+              deps,
+              {
+                source,
+                camera: params.camera,
+                picture: concept.bytes,
+                render_delivered: checks.render_delivered,
+              },
+              runId,
+            );
+            if (drift) checks.drift = drift;
             await sql`UPDATE ai_run_outputs SET checks = ${JSON.stringify(checks)}::jsonb
                        WHERE run_id = ${runId} AND variant_index = ${i}`;
           }

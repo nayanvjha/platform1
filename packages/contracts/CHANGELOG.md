@@ -2,6 +2,11 @@
 
 Records every contract change with date and reason (08 §1.18).
 
+## Unreleased (13 December 2026, AHS-P07.3, render drift and picture staleness; version bump at merge)
+
+- Additive, behind `plan_picture_from_view` (off everywhere). In `plan-pictures.ts`: `PICTURE_DRIFT_METHODS` (`line_align_v1`, `line_align_v2`), `PictureDriftVerdict` (`close`, `loose`, `not_scored`), `PictureDrift` (the `ai_run_outputs.checks.drift` block: method, `threshold_version`, tolerance, angle, `per_kind` wall, opening and optional furniture with samples, recall, shifted recall and gap, the wall `gap`, the verdict, an optional not-scored `reason` and `elapsed_ms`), `PictureStaleness` (`current`, `stale_version`, `stale_piece`), `PlanPictureItem` and `PlanPictureList`. `PlanPictureChecks` gains optional `drift`, so older outputs still parse.
+- New route `GET /plans/{id}/pictures` (read access; the caller's own pictures, newest first, at most 50, with drift and staleness computed on read; 404 while the switch is off). OpenAPI regenerated (one path, one schema). No migration, no seed, no settings key.
+
 ## Unreleased (13 December 2026, AHS-P06.4, before and after, result actions and one history; version bump at merge)
 
 - Additive. New `RedesignVersionSource` (`plan_id`, `plan_version`). `RedesignVersion` gains optional `source` (that object or null) and optional `stale` (boolean). Only the workspace payload (`GET /workspace/projects/{id}`) fills them, and only while `features.ahs_photo_tools` is on, so installed phone apps, which read the project strictly, see the same payload while the switch is off. `source` comes from `ai_run_outputs.checks.source` of the output that made the version; it is null when the caller can no longer read the plan. `stale` is true when the plan has a newer saved version. `GET /rooms/projects/{projectId}/versions` is unchanged. The history is the existing timeline, which already spans the redesign and edit tools and has no page limit, so no cursor was added (no `INVALID_CURSOR`). No migration, seed or settings key. OpenAPI regenerated (the two optional version fields wherever `RedesignVersion` appears).
