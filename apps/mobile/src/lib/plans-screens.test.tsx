@@ -248,6 +248,22 @@ describe('the viewer (DS-041 items 5 to 13, BF-151 items 1 to 3, 10)', () => {
     expect(screen.getAllByText(PLAN_APP.notLinked)).toHaveLength(3);
   });
 
+  it('AHS-P08.2: with phone_3d on, 3D opens the 3D viewer (Isometric while the app has no site address)', async () => {
+    serve(
+      {
+        [`/plans/${PLAN_ID}`]: () => Promise.resolve(detail),
+        [`/plans/${PLAN_ID}/room-links`]: () => Promise.resolve({ items: [] }),
+      },
+      ['plan_app_viewer', 'phone_3d'],
+    );
+    show(<PlanViewerScreen id={PLAN_ID} />);
+    await flush();
+    fireEvent.press(screen.getByText('3D'));
+    // No EXPO_PUBLIC_SITE_URL in tests: the viewer falls back to the Isometric view by itself.
+    expect(screen.getByTestId('plan-iso')).toBeTruthy();
+    expect(screen.queryByTestId('plan-3d-webview')).toBeNull();
+  });
+
   it('3D draws the massing view, and refuses a plan over the face cap with the message', async () => {
     viewer();
     const { unmount } = show(<PlanViewerScreen id={PLAN_ID} />);
@@ -420,6 +436,9 @@ describe('read-only by construction (DS-041 criterion, BF-151 section 13)', () =
       'components/plans/ConversationSheet.tsx',
       'components/plans/PlanView2D.tsx',
       'components/plans/PlanIso.tsx',
+      // AHS-P08.2: the 3D viewer reads only what the screen holds; no writes, no device storage.
+      'components/plans/Plan3DViewer.tsx',
+      'lib/plan-3d-web.ts',
       'components/plans/RoomList.tsx',
       'components/plans/PlanChecks.tsx',
       'app/plans/_layout.tsx',

@@ -404,6 +404,8 @@ export const SETTING = {
     key: 'features.enquiry_project_share',
     schema: FeatureSwitchSetting,
   },
+  // AHS-P08.2 (seed 153, C9): the phone 3D plan viewer; the web embed page reads it too.
+  phone3dFeatures: { key: 'features.phone_3d', schema: FeatureSwitchSetting },
   // P2.6 design parity (seed 143): a homeowner's permission for a portfolio project; off until
   // counsel reads the consent words (a legal gate, as `planSiteVisit`).
   portfolioConsentFeatures: {

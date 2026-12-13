@@ -1,0 +1,48 @@
+/*
+ * AHS-P08.2: the phone 3D viewer's page fills the WebView. Semantic tokens only, no new colours or
+ * radii (CLAUDE.md theme rule).
+ */
+.page {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--tv-bg-page);
+  color: var(--tv-text-primary);
+  font-family: var(--tv-font-family-text);
+  font-size: var(--tv-type-body-size);
+  line-height: var(--tv-type-body-line);
+  touch-action: none;
+}
+
+.page > * {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.note {
+  flex: none;
+  margin: auto;
+  padding: var(--tv-space-16);
+  color: var(--tv-text-secondary);
+  text-align: center;
+}
+
+/*
+ * The 3D view's own piece list sits bottom left and its controls bottom right, which overlap on a
+ * phone. Here the piece list becomes one row along the top that scrolls sideways, so every piece
+ * and every control stays reachable (the attribute is the list's accessible name).
+ */
+.page ul[aria-label='Furniture in 3D'] {
+  top: var(--tv-space-8);
+  right: var(--tv-space-8);
+  bottom: auto;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  z-index: 1;
+}
+
+.page ul[aria-label='Furniture in 3D'] > li {
+  flex: none;
+}

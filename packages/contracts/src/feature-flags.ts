@@ -170,6 +170,8 @@ export const FeatureFlagId = z.enum([
   'plan_picture_from_view',
   // AHS-P08.2 (D-AHS-17): plan editing on the phone, its own switch; off everywhere (seed 165).
   'phone_plan_edit',
+  // AHS-P08.2 (C9): the phone 3D viewer of a home plan (WebView over the web 3D view, D-AHS-08).
+  'phone_3d',
   // P2.18 design parity (076, 077): plan review with pin comments on the phone; off (seed 146).
   'plan_app_review',
   // BF-141 / DS-055 site visits and P2.10 design parity site capture (106 to 111): one legal gate.
@@ -1309,6 +1311,20 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     requires: ['plan_app_viewer'],
     testingDefault: false,
     note: "AHS-P08.2 (D-AHS-17): plan editing in the phone app. It covers the plan editor's entry on the project rooms screen and the drawing-issues entry, the /plans/edit/[id] and /plans/drawings/[id] routes (an old deep link goes back to the viewer), and the editor's 3D tab. The phone reads it from GET /app/features at launch and on every return to the foreground; before the first answer, and when the first answer cannot be read, it is off (usePhonePlanEdit). No server gate: PUT /plans/{id} is shared with the web and is a write-access check, not a product switch. Requires the phone plan viewer. Off everywhere (seed 165) until the founder's phone walk; open item O-1 (whether it also gates Add a room) waits for the founder.",
+  },
+  {
+    // AHS-P08.2 (checkpoint 11 C9): the phone gets its own 3D switch, separate from `editor_3d`.
+    id: 'phone_3d',
+    title: 'Phone 3D plan viewer',
+    area: 'House plans',
+    brief: false,
+    built: true,
+    backing: [feature('phone_3d')],
+    requires: ['plan_app_viewer'],
+    // Kept by its stored switch in local and staging too (a scope gate): the founder's phone walk
+    // (AHS-P08.1 numbers) decides D-AHS-08 before anyone sees it.
+    testingDefault: false,
+    note: "AHS-P08.2 (D-AHS-08, D-AHS-16): the phone plan viewer's 3D tab, the web 3D view of Plan Studio running in a WebView at /studio/plan/phone-3d (PHONE_3D_PATH); the app hands it the plan it already holds, so no sign-in token reaches the page. The WebView is primary; the phone's own drawn 3D view (PlanIso, design parity P4.2) is the fallback on a low-end phone (choose3dStart), a WebGL failure or lost context, a WebView process that ends, a memory warning, a slow first frame, offline or an older app build. Needs the phone plan viewer (plan_app_viewer). The web page answers 404 while off. Off everywhere (seed 153) until the founder's phone walk. Needs a new TestFlight and Play build (app 0.4.0, react-native-webview, D-AHS-20).",
   },
   // P2.18 design parity (076, 077): the phone review screen reads and writes plan comment threads
   // and records project approvals, not the plan scene, so it is not behind phone_plan_edit; it has
