@@ -10,7 +10,12 @@ import {
   catalogueLabel,
   furnitureBadge,
   GENERIC_FURNITURE,
+  FURNITURE_RESIZE_MAX_MM,
+  FURNITURE_RESIZE_MIN_MM,
+  FURNITURE_SNAP_MM,
+  isFixedSize,
   isLayerLocked,
+  nextQuarterTurn,
   pieceRoom,
   pieceSide,
   placeFurniture,
@@ -148,4 +153,91 @@ export async function readCatalogueFurniture(
     schema: CatalogueProductList,
   });
   return catalogueEntries(res.data);
+}
+
+// ---------------------------------------------------------------------------------------------
+// AHS-P08.3: what a person does to one selected piece, in the engine's own furniture commands.
+
+/** The nudge a piece takes: 50 mm, the plan's own snap step (`FURNITURE_SNAP_MM`, in millimetres). */
+export const PIECE_NUDGE_MM = FURNITURE_SNAP_MM;
+export const PIECE_SIZE_RANGE_MM = { min: FURNITURE_RESIZE_MIN_MM, max: FURNITURE_RESIZE_MAX_MM };
+
+/** The piece, by id, on this plan. */
+export const pieceById = (plan: PlanScene, id: string): PlanFurniture | undefined =>
+  plan.furniture.find((f) => f.id === id);
+
+/** `move_furniture` by a relative step: the engine keeps it inside its room and off other pieces. */
+export function pieceNudgeCommand(id: string, dx_mm: number, dy_mm: number): PlanCommand {
+  return { type: 'move_furniture', id, by: { dx_mm, dy_mm } };
+}
+
+/** `rotate_furniture` to the next quarter turn clockwise. */
+export function pieceTurnCommand(f: PlanFurniture): PlanCommand {
+  return { type: 'rotate_furniture', id: f.id, rotation_deg: nextQuarterTurn(f.rotation_deg) };
+}
+
+export const pieceSizeCommand = (
+  f: PlanFurniture,
+  width_mm: number,
+  depth_mm: number,
+): PlanCommand => ({
+  type: 'resize_furniture',
+  id: f.id,
+  width_mm,
+  depth_mm,
+});
+
+export const pieceRemoveCommand = (id: string): PlanCommand => ({ type: 'remove_furniture', id });
+
+/**
+ * Why the size cannot be typed: a maker's size or a measurement is a fact the plan keeps, and a
+ * piece made of parts changes its size through its parts (web). Null when width and depth can be
+ * typed. The engine refuses the same cases with its own words; this says so before the attempt.
+ */
+export function sizeLock(f: PlanFurniture): 'catalogue' | 'measured' | 'parts' | null {
+  if (f.part_spec) return 'parts';
+  if (!isFixedSize(f)) return null;
+  return f.size.source === 'site_verified' ? 'measured' : 'catalogue';
+}
+
+/** A piece that can be copied from what the plan holds: a generic piece or the person's own item. */
+export const canDuplicate = (f: PlanFurniture): boolean =>
+  !f.part_spec && (f.item.kind === 'generic' || f.item.kind === 'own');
+
+/** A new piece id that is not on the plan. Chosen once and kept in the log, so a redo repeats it. */
+export function newPieceId(plan: PlanScene, random: () => number = Math.random): string {
+  for (;;) {
+    const id = `cp-${Math.floor(random() * 36 ** 6)
+      .toString(36)
+      .padStart(6, '0')}`;
+    if (!plan.furniture.some((f) => f.id === id)) return id;
+  }
+}
+
+/**
+ * The copy of a piece: `add_furniture` in the same room with a fresh id; the engine finds free
+ * floor near it (`no_space` and `no_room` come back as words). Null for a piece that cannot be
+ * copied from what the plan holds (a catalogue product, a template, a piece made of parts).
+ */
+export function pieceDuplicateCommand(
+  plan: PlanScene,
+  f: PlanFurniture,
+  id: string,
+): PlanCommand | null {
+  const room = pieceRoom(plan, f);
+  if (!room || !canDuplicate(f)) return null;
+  if (f.item.kind === 'generic')
+    return { type: 'add_furniture', key: f.item.ref, room_id: room, id };
+  return {
+    type: 'add_furniture',
+    own: {
+      label: f.item.label,
+      category: f.category,
+      width_mm: f.size.width_mm,
+      depth_mm: f.size.depth_mm,
+      height_mm: f.size.height_mm,
+    },
+    room_id: room,
+    id,
+  };
 }

@@ -3,10 +3,8 @@ import {
   benchSpanFinding,
   DEMO_LIBRARY,
   DEMO_MATERIALS,
-  formatMm,
   libraryItem,
   parseEdit,
-  parseLength,
   type DesignCommand,
 } from '@tatva/design';
 import { useState } from 'react';
@@ -17,46 +15,9 @@ import { TextField } from '@/components/TextField';
 import { Text } from '@/components/Text';
 import { color, radius, size, space } from '@/theme';
 import { DS } from './copy';
+import { SizeField } from './SizeField';
 
 const NUDGE = 50;
-
-function SizeField({
-  label,
-  value,
-  disabled,
-  onCommit,
-}: {
-  label: string;
-  value: number;
-  disabled: boolean;
-  onCommit: (mm: number) => void;
-}) {
-  const [text, setText] = useState(String(value));
-  const [error, setError] = useState<string | null>(null);
-  const commit = () => {
-    const mm = parseLength(text);
-    if (mm === null || mm < 10 || mm > 20_000) {
-      setError('Enter a size like 1200, 120 cm or 4 ft');
-      return;
-    }
-    setError(null);
-    if (mm !== value) onCommit(mm);
-  };
-  return (
-    <TextField
-      label={label}
-      value={text}
-      onChangeText={setText}
-      onBlur={commit}
-      onSubmitEditing={commit}
-      helper={formatMm(value, true)}
-      error={error}
-      disabled={disabled}
-      returnKeyType="done"
-      testID={`size-${label.toLowerCase()}`}
-    />
-  );
-}
 
 /** EC-012 stage 3 (D-EC-1210): a free angle, behind "More options". Whole degrees, 0 to 359. */
 function AngleField({

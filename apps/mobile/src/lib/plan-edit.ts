@@ -1,9 +1,16 @@
-import { CatalogueFinishList, type Lock, type PlanScene } from '@tatva/contracts';
 import {
+  CatalogueFinishList,
+  PlanScene as PlanSceneSchema,
+  type Lock,
+  type PlanScene,
+} from '@tatva/contracts';
+import {
+  carryPartSpecs,
   CODE_FINISHES,
   feetInches,
   finishesFromCatalogue,
   isLayerLocked,
+  normalisePlanProvenance,
   redoDesign,
   runDesign,
   setAllRoomsFinishCommands,
@@ -218,5 +225,141 @@ export async function readFinishes(): Promise<readonly FinishInfo[]> {
     return res.data.length === 0 ? CODE_FINISHES : finishesFromCatalogue(res.data);
   } catch {
     return CODE_FINISHES;
+  }
+}
+
+// ---------------------------------------------------------------------------------------------
+// AHS-P08.3 (D-AHS-18): the command log, and the redo of it on a newer version.
+
+/**
+ * P4.1 kept only scene snapshots (`DesignHistory`: plan and locks per step), which cannot be
+ * replayed on another base. The session below keeps, next to the history, one entry per undo step:
+ * the `PlanCommand` batch and its words, written when the edit was made (after a conflict the
+ * thing it named may be gone, so the words cannot be worked out later). Undo moves an entry to the
+ * redo side, redo moves it back, a step that changed nothing adds no entry.
+ */
+export interface EditStep {
+  commands: PlanCommand[];
+  /** The edit in words, for the list of refused changes ("Move Sofa"). */
+  label: string;
+}
+
+export interface EditSession {
+  history: EditHistory;
+  done: EditStep[];
+  undone: EditStep[];
+  /**
+   * The last Save on this base got no answer from the server (offline, timed out), so it may have
+   * gone through. Only then can a conflict be the person's own save.
+   */
+  unsure: boolean;
+}
+
+export const startSession = (plan: PlanScene, locks: readonly Lock[]): EditSession => ({
+  history: startEdit(plan, locks),
+  done: [],
+  undone: [],
+  unsure: false,
+});
+
+export type SessionResult = { ok: true; session: EditSession } | { ok: false; message: string };
+
+/** One step through the engine and the kept locks; on success it is logged. */
+export function runStep(
+  s: EditSession,
+  commands: readonly PlanCommand[],
+  label: string,
+): SessionResult {
+  const res = applyEdit(s.history, commands);
+  if (!res.ok) return res;
+  if (res.history === s.history) return { ok: true, session: s };
+  return {
+    ok: true,
+    session: {
+      ...s,
+      history: res.history,
+      done: [...s.done, { commands: [...commands], label }],
+      undone: [],
+    },
+  };
+}
+
+export function undoSession(s: EditSession): EditSession {
+  const last = s.done[s.done.length - 1];
+  if (!last || !canUndo(s.history)) return s;
+  return {
+    ...s,
+    history: undoEdit(s.history),
+    done: s.done.slice(0, -1),
+    undone: [last, ...s.undone],
+  };
+}
+
+export function redoSession(s: EditSession): EditSession {
+  const [next, ...rest] = s.undone;
+  if (!next || !canRedo(s.history)) return s;
+  return { ...s, history: redoEdit(s.history), done: [...s.done, next], undone: rest };
+}
+
+export interface Refused {
+  label: string;
+  message: string;
+}
+
+/**
+ * Someone saved a newer version: run the person's steps again, in order, on that version (one
+ * undo step each, through `runDesign`, so the engine's refusals and the kept locks apply as
+ * before). A step that no longer applies is listed, not forced; a step that changes nothing on the
+ * newer scene (someone made the same edit) is neither applied nor refused. Never saves.
+ */
+export function replaySteps(
+  newest: PlanScene,
+  locks: readonly Lock[],
+  steps: readonly EditStep[],
+): { session: EditSession; refused: Refused[] } {
+  let session = startSession(newest, locks);
+  const refused: Refused[] = [];
+  for (const step of steps) {
+    const res = runStep(session, step.commands, step.label);
+    if (res.ok) session = res.session;
+    else refused.push({ label: step.label, message: res.message });
+  }
+  return { session, refused };
+}
+
+/** Key-stable JSON, so two scenes with the same content compare equal whatever their key order. */
+function canonical(v: unknown): string {
+  if (Array.isArray(v)) return `[${v.map(canonical).join(',')}]`;
+  if (v && typeof v === 'object') {
+    const o = v as Record<string, unknown>;
+    return `{${Object.keys(o)
+      .filter((k) => o[k] !== undefined)
+      .sort()
+      .map((k) => `${JSON.stringify(k)}:${canonical(o[k])}`)
+      .join(',')}}`;
+  }
+  return JSON.stringify(v);
+}
+
+/**
+ * Is the newest saved scene the scene we sent? The server does not store what it is sent: `saveIn`
+ * carries the stored part specs and `preparePlan` keeps the stored reviews, re-reads every
+ * provenance claim for the new version and parses the result. So the sent scene goes through the
+ * same steps that need no database (`carryPartSpecs`, the stored reviews, `normalisePlanProvenance`
+ * with no site-verified walls, the contract parse) before a key-stable comparison. A catalogue
+ * size the server re-checks against the catalogue is the one step the phone cannot repeat: a piece
+ * with such a size reads as "different", which is the safe direction (conflict, never a false
+ * "Saved"). Equal content is the only way this says yes.
+ */
+export function sameAsSaved(sent: PlanScene, newest: PlanScene, version: number): boolean {
+  try {
+    const read = normalisePlanProvenance(
+      { ...carryPartSpecs(newest, sent), reviews: newest.reviews },
+      version,
+      new Set(),
+    );
+    return canonical(PlanSceneSchema.parse(read)) === canonical(newest);
+  } catch {
+    return false;
   }
 }

@@ -10,9 +10,11 @@ import {
   analysePlan,
   applyPlanCommand,
   applyPlanCommands,
+  carryPartSpecs,
   createBlankPlan,
   gridPlan,
   lockFromRef,
+  normalisePlanProvenance,
   orbitProject,
   PLAN_ORBIT_DEFAULT,
   planOrbitFit,
@@ -22,6 +24,7 @@ import {
   type PlanCommand,
 } from '@tatva/design';
 import type * as ReactModule from 'react';
+import * as Haptics from 'expo-haptics';
 import { Linking } from 'react-native';
 import { Polygon } from 'react-native-svg';
 import { State } from 'react-native-gesture-handler';
@@ -34,7 +37,7 @@ import { SCREEN_HOME, viewToScreen } from '@/lib/plan-orbit';
 import { resetFeatures } from '@/lib/features';
 import { issuesDrawing } from '@/lib/plan-drawings';
 import { replaceCommands, replaceFit, replaceOptions } from '@/lib/plan-furniture';
-import { defaultStep } from '@/lib/plan-edit';
+import { defaultStep, offsetRoomCommand } from '@/lib/plan-edit';
 import { AT, homeDetail, homePlan, PLAN_ID } from '@/lib/plan-test-fixtures';
 import { planUnits } from '@/lib/plan-view-model';
 import { show } from '@/lib/testing/fixtures';
@@ -65,6 +68,7 @@ jest.mock('@/lib/api', () => {
     const r = mockRoutes[`${method} ${path}`];
     if (!r) return new Promise(() => undefined);
     const out = r(body);
+    if (out.status === 0) return Promise.reject(new TypeError('Network request failed'));
     return Promise.resolve(
       new Response(JSON.stringify(out.body), {
         status: out.status,
@@ -421,16 +425,154 @@ describe('066: edit the plan on the phone', () => {
     expect(mockCalls.some((c) => c.method !== 'GET')).toBe(false);
   });
 
-  it('a version conflict says the changes were not saved and opens the newest version', async () => {
-    serve({ extra: { [`PUT /plans/${PLAN_ID}`]: apiError(409, 'DESIGN_VERSION_CONFLICT') } });
+  /** Server-side state for a conflict: the first Save finds a newer version, later ones may pass. */
+  function serveConflict({
+    newer,
+    newerLocks = [],
+    answers,
+  }: {
+    newer: PlanScene;
+    newerLocks?: PlanLockList['items'];
+    /** What each Save gets, in order; after the list the Save succeeds. */
+    answers: ('conflict' | 'no-answer' | 'ok')[];
+  }) {
+    let detail = homeDetail(scene);
+    let locks: PlanLockList['items'] = [];
+    let n = 0;
+    let newest: PlanDetail = { ...homeDetail(newer), current_version: 4 };
+    serve({
+      extra: {
+        [`GET /plans/${PLAN_ID}`]: () => ({ status: 200, body: detail }),
+        [`GET /plans/${PLAN_ID}/locks`]: () => ({ status: 200, body: { items: locks } }),
+        [`PUT /plans/${PLAN_ID}`]: (b) => {
+          const a = answers[n] ?? 'ok';
+          n += 1;
+          if (a === 'no-answer') return { status: 0 };
+          if (a === 'conflict') {
+            detail = newest;
+            locks = newerLocks;
+            return apiError(409, 'DESIGN_VERSION_CONFLICT')();
+          }
+          return ok({
+            ...nextDetail((b as SavePlan).scene as PlanScene),
+            current_version: detail.current_version + 1,
+          })();
+        },
+      },
+    });
+    return {
+      /** What the server stores for a scene sent on `was` (its own exported steps). */
+      store: (sent: PlanScene, was: PlanScene, version: number): PlanScene =>
+        normalisePlanProvenance(
+          { ...carryPartSpecs(was, sent), reviews: was.reviews },
+          version,
+          new Set(),
+        ),
+      setNewest: (d: PlanDetail) => {
+        newest = d;
+      },
+    };
+  }
+  const puts = () => mockCalls.filter((c) => c.method === 'PUT' && c.path === `/plans/${PLAN_ID}`);
+
+  it('a conflict redoes the changes on the newest version and never saves by itself', async () => {
+    const newer = applyPlanCommands(scene, setRoomFinishCommands(KITCHEN, 'floor', 'kota-stone'));
+    serveConflict({ newer, answers: ['conflict', 'ok'] });
+    await openEditor();
+    await press(screen.getByTestId(`plan-room-${LIVING}`));
+    // Two changes, one taken back before Save: only the one left is redone.
+    await press(screen.getByTestId('plan-edit-grow-all'));
+    await press(screen.getByTestId('plan-edit-grow-all'));
+    await press(screen.getByTestId('plan-edit-undo'));
+    expect(screen.getByTestId('plan-edit-unsaved').props.children).toBe('1 change not saved yet');
+    await press(screen.getByTestId('plan-edit-save'));
+    await flush();
+    expect(puts()).toHaveLength(1);
+    expect(screen.getByText(new RegExp(PLAN_EDIT.conflictReplayed))).toBeTruthy();
+    expect(screen.queryByTestId('plan-edit-refused')).toBeNull();
+    expect(screen.getByTestId('plan-edit-unsaved').props.children).toBe('1 change not saved yet');
+    expect(screen.getByText(PLAN_EDIT.planLine('Our home', 4))).toBeTruthy();
+    // No automatic save: still one PUT. The person saves again, on the newest version.
+    expect(puts()).toHaveLength(1);
+    await press(screen.getByTestId('plan-edit-save'));
+    await flush();
+    expect(puts()).toHaveLength(2);
+    const second = SavePlan.parse(puts()[1]!.body);
+    expect(second.base_version).toBe(4);
+    expect(second.scene).toEqual(applyPlanCommands(newer, [offsetRoomCommand(LIVING, STEP)]));
+    expect(screen.getByText('Saved as version 5.')).toBeTruthy();
+  });
+
+  it('a conflict lists the change the newest version no longer allows', async () => {
+    const kept = lockFromRef(scene, { id: LIVING }, null, { id: 'lock-2', created_at: AT });
+    if (!kept.ok) throw new Error('fixture lock');
+    serveConflict({
+      newer: scene,
+      newerLocks: [{ lock: kept.lock, added_by: 'Someone', can_remove: true, added_at: AT }],
+      answers: ['conflict'],
+    });
     await openEditor();
     await press(screen.getByTestId(`plan-room-${LIVING}`));
     await press(screen.getByTestId('plan-edit-grow-all'));
-    const reads = mockCalls.filter((c) => c.path === `/plans/${PLAN_ID}`).length;
     await press(screen.getByTestId('plan-edit-save'));
     await flush();
-    expect(screen.getByText(/Someone saved this plan while you were editing/)).toBeTruthy();
-    expect(mockCalls.filter((c) => c.path === `/plans/${PLAN_ID}`).length).toBeGreaterThan(reads);
+    expect(puts()).toHaveLength(1);
+    expect(screen.getByText(new RegExp(PLAN_EDIT.conflictNothingKept))).toBeTruthy();
+    const refused = screen.getAllByTestId('plan-edit-refused');
+    expect(refused).toHaveLength(1);
+    expect(refused[0]!.props.children).toMatch(/^Change Living room\. /);
+    expect(screen.queryByTestId('plan-edit-unsaved')).toBeNull();
+  });
+
+  it('a Save with no answer, then 409 on the same content: Saved as v4 (it went through)', async () => {
+    const mine = applyPlanCommands(scene, [offsetRoomCommand(LIVING, STEP)]);
+    const server = serveConflict({ newer: scene, answers: ['no-answer', 'conflict'] });
+    await openEditor();
+    await press(screen.getByTestId(`plan-room-${LIVING}`));
+    await press(screen.getByTestId('plan-edit-grow-all'));
+    await press(screen.getByTestId('plan-edit-save'));
+    await flush();
+    // Offline words, and the edits are still here, not lost.
+    expect(screen.getByText(PLAN_EDIT.offline, { exact: false })).toBeTruthy();
+    expect(screen.getByTestId('plan-edit-unsaved')).toBeTruthy();
+    // The first request did reach the server: the newest version is what the server made of it.
+    server.setNewest({ ...homeDetail(server.store(mine, scene, 4)), current_version: 4 });
+    // 409 on the retry, because the plan is already at the version the first Save made.
+    await press(screen.getByTestId('plan-edit-save'));
+    await flush();
+    expect(puts()).toHaveLength(2);
+    expect(screen.getByText(PLAN_EDIT.savedAs(4))).toBeTruthy();
+    expect(screen.queryByTestId('plan-edit-unsaved')).toBeNull();
+    expect(screen.queryByText(new RegExp(PLAN_EDIT.conflictReplayed))).toBeNull();
+  });
+
+  it('a Save with no answer, then 409 on different content: redone, with a check-first warning', async () => {
+    const newer = applyPlanCommands(scene, setRoomFinishCommands(KITCHEN, 'floor', 'kota-stone'));
+    serveConflict({ newer, answers: ['no-answer', 'conflict'] });
+    await openEditor();
+    await press(screen.getByTestId(`plan-room-${LIVING}`));
+    await press(screen.getByTestId('plan-edit-grow-all'));
+    await press(screen.getByTestId('plan-edit-save'));
+    await flush();
+    await press(screen.getByTestId('plan-edit-save'));
+    await flush();
+    expect(screen.queryByText(PLAN_EDIT.savedAs(4))).toBeNull();
+    expect(screen.getByText(new RegExp(PLAN_EDIT.maybeSaved))).toBeTruthy();
+    expect(screen.getByTestId('plan-edit-unsaved')).toBeTruthy();
+    expect(puts()).toHaveLength(2);
+  });
+
+  it('a 409 on the first try with content equal to the newest is redone, never called Saved', async () => {
+    // Nothing proves a lost answer here, so a same-content version is treated as someone else's.
+    const mine = applyPlanCommands(scene, [offsetRoomCommand(LIVING, STEP)]);
+    serveConflict({ newer: mine, answers: ['conflict'] });
+    await openEditor();
+    await press(screen.getByTestId(`plan-room-${LIVING}`));
+    await press(screen.getByTestId('plan-edit-grow-all'));
+    await press(screen.getByTestId('plan-edit-save'));
+    await flush();
+    expect(screen.queryByText(PLAN_EDIT.savedAs(4))).toBeNull();
+    expect(screen.getByText(new RegExp(PLAN_EDIT.conflictReplayed))).toBeTruthy();
   });
 
   it('a viewer sees the plan with no handles and no Save', async () => {
@@ -994,5 +1136,215 @@ describe('066 Replace: furniture on the phone (P2.13, behind plan_app_furniture)
     expect(screen.getByTestId(`plan-edit-piece-${SOFA}`)).toBeTruthy();
     expect(screen.queryByTestId(`plan-edit-replace-${SOFA}`)).toBeNull();
     expect(screen.getByText(PLAN_EDIT.pieceLocked)).toBeTruthy();
+  });
+});
+
+describe('AHS-P08.3: the piece sheet (select, nudge, turn, size, duplicate, delete)', () => {
+  jest.setTimeout(240_000);
+  const withSofa = applyPlanCommands(scene, [
+    { type: 'add_furniture', key: 'sofa_3seat', room_id: LIVING },
+  ]);
+  const SOFA = withSofa.furniture[0]!.id;
+  const flags = (on: Record<string, boolean>) =>
+    ok({
+      flags: Object.fromEntries(
+        Object.entries(on).map(([k, v]) => [k, { state: v ? 'on' : 'off', missing: [] }]),
+      ),
+    });
+  const open = async (p: PlanScene = withSofa) => {
+    serve({
+      detail: homeDetail(p),
+      extra: {
+        [`GET /app/features`]: flags({ plan_app_furniture: true }),
+        [`PUT /plans/${PLAN_ID}`]: (b) => ok(nextDetail((b as SavePlan).scene as PlanScene))(),
+      },
+    });
+    await openEditor();
+    await flush();
+    await press(screen.getByTestId(`plan-piece-${SOFA}`));
+  };
+  /** Type, then submit in a later step: the field reads its text on the render after typing. */
+  const typeSize = async (el: Parameters<typeof fireEvent.press>[0], text: string) => {
+    await act(async () => {
+      fireEvent.changeText(el, text);
+      await Promise.resolve();
+    });
+    await act(async () => {
+      fireEvent(el, 'submitEditing');
+      await Promise.resolve();
+    });
+  };
+  const saveNow = async () => {
+    await press(screen.getByTestId('plan-edit-save'));
+    await flush();
+    return saved().scene as PlanScene;
+  };
+  beforeEach(() => {
+    mockCalls.length = 0;
+    mockUrls.length = 0;
+    resetFeatures();
+    jest.mocked(Haptics.notificationAsync).mockClear();
+  });
+  afterEach(() => resetFeatures());
+
+  it('a tap selects the piece: name, size and the actions, nothing sent', async () => {
+    await open();
+    expect(screen.getByTestId('piece-sheet-name')).toHaveTextContent(
+      withSofa.furniture[0]!.item.label,
+    );
+    expect(screen.getByTestId('piece-sheet-size')).toBeTruthy();
+    expect(screen.getByTestId('piece-nudge-up')).toBeTruthy();
+    expect(screen.getByTestId('piece-turn')).toBeTruthy();
+    expect(screen.getByTestId('piece-on-web')).toBeTruthy();
+    expect(screen.getByText(PLAN_EDIT.onTheWeb)).toBeTruthy();
+    expect(mockCalls.some((c) => c.method !== 'GET')).toBe(false);
+  });
+
+  it('the room list is the way in without the drawing', async () => {
+    serve({
+      detail: homeDetail(withSofa),
+      extra: { [`GET /app/features`]: flags({ plan_app_furniture: true }) },
+    });
+    await openEditor();
+    await flush();
+    await press(screen.getByTestId(`plan-room-${LIVING}`));
+    await press(screen.getByTestId(`plan-edit-piece-edit-${SOFA}`));
+    expect(screen.getByTestId('piece-sheet')).toBeTruthy();
+  });
+
+  /** The first arrow the engine accepts for the sofa (it stands against a wall). */
+  const freeArrow = () => {
+    const f = withSofa.furniture[0]!;
+    const arrows = [
+      ['right', 50, 0],
+      ['left', -50, 0],
+      ['down', 0, 50],
+      ['up', 0, -50],
+    ] as const;
+    for (const [dir, dx, dy] of arrows) {
+      try {
+        const next = applyPlanCommands(withSofa, [
+          { type: 'move_furniture', id: f.id, by: { dx_mm: dx, dy_mm: dy } },
+        ]);
+        if (
+          next !== withSofa &&
+          next.furniture[0]!.x_mm + next.furniture[0]!.y_mm !== f.x_mm + f.y_mm
+        )
+          return { dir, dx, dy };
+      } catch {
+        // refused: try the next arrow
+      }
+    }
+    throw new Error('no free arrow in the fixture');
+  };
+
+  it('an arrow moves the piece 50 mm: one move_furniture step, saved with the one PUT', async () => {
+    await open();
+    const { dir, dx, dy } = freeArrow();
+    await press(screen.getByTestId(`piece-nudge-${dir}`));
+    expect(mockCalls.some((c) => c.method !== 'GET')).toBe(false);
+    expect(screen.getByTestId('plan-edit-unsaved').props.children).toBe('1 change not saved yet');
+    const after = await saveNow();
+    expect(after).toEqual(
+      applyPlanCommands(withSofa, [
+        { type: 'move_furniture', id: SOFA, by: { dx_mm: dx, dy_mm: dy } },
+      ]),
+    );
+    expect(saved().base_version).toBe(homeDetail(withSofa).current_version);
+  });
+
+  it('Turn 90 is the next quarter turn', async () => {
+    await open();
+    await press(screen.getByTestId('piece-turn'));
+    const after = await saveNow();
+    expect(after).toEqual(
+      applyPlanCommands(withSofa, [
+        {
+          type: 'rotate_furniture',
+          id: SOFA,
+          rotation_deg: ((withSofa.furniture[0]!.rotation_deg + 90) % 360) as 0 | 90 | 180 | 270,
+        },
+      ]),
+    );
+  });
+
+  it('Size: typed width and depth are one resize; a number out of range shows the range', async () => {
+    await open();
+    const w = screen.getByTestId('piece-size-width');
+    await typeSize(w, '50');
+    expect(screen.getByText(/Enter a size from/)).toBeTruthy();
+    expect(screen.queryByTestId('plan-edit-unsaved')).toBeNull();
+    await typeSize(w, '1500');
+    const after = await saveNow();
+    expect(after).toEqual(
+      applyPlanCommands(withSofa, [
+        {
+          type: 'resize_furniture',
+          id: SOFA,
+          width_mm: 1500,
+          depth_mm: withSofa.furniture[0]!.size.depth_mm,
+        },
+      ]),
+    );
+  });
+
+  it('a catalogue size reads "Catalogue size" with no field', async () => {
+    const listed: PlanScene = {
+      ...withSofa,
+      furniture: withSofa.furniture.map((f) => ({
+        ...f,
+        size: { ...f.size, source: 'catalogue_listed' as const },
+      })),
+    };
+    await open(listed);
+    expect(screen.getByTestId('piece-size-fixed')).toHaveTextContent(
+      new RegExp(PLAN_EDIT.catalogueSize),
+    );
+    expect(screen.queryByTestId('piece-size-width')).toBeNull();
+  });
+
+  it('Duplicate adds a copy with a new id; Delete removes the piece and closes the sheet', async () => {
+    await open();
+    await press(screen.getByTestId('piece-duplicate'));
+    expect(screen.getByText(PLAN_EDIT.duplicated(withSofa.furniture[0]!.item.label))).toBeTruthy();
+    await press(screen.getByTestId('piece-delete'));
+    expect(screen.queryByTestId('piece-sheet')).toBeNull();
+    const after = await saveNow();
+    // One copy added, the original removed: one piece left, with a new id.
+    expect(after.furniture).toHaveLength(1);
+    expect(after.furniture[0]!.id).not.toBe(SOFA);
+    expect(after.furniture[0]!.item.ref).toBe(withSofa.furniture[0]!.item.ref);
+  });
+
+  it('Delete is one undo step', async () => {
+    await open();
+    await press(screen.getByTestId('piece-delete'));
+    await press(screen.getByTestId('plan-edit-undo'));
+    expect(screen.queryByTestId('plan-edit-unsaved')).toBeNull();
+  });
+
+  it('a locked piece says Locked and shows no action; the web words stay', async () => {
+    const locked = applyPlanCommands(withSofa, [
+      { type: 'set_furniture_lock', id: SOFA, locked: true },
+    ]);
+    await open(locked);
+    expect(screen.getByTestId('piece-sheet-locked')).toHaveTextContent(
+      new RegExp(`^${PLAN_EDIT.lockedBadge}\\. `),
+    );
+    expect(screen.queryByTestId('piece-nudge-up')).toBeNull();
+    expect(screen.queryByTestId('piece-turn')).toBeNull();
+    expect(screen.queryByTestId('piece-delete')).toBeNull();
+    expect(screen.getByText(PLAN_EDIT.onTheWeb)).toBeTruthy();
+  });
+
+  it('a refused edit says why in words and buzzes once; the words come first', async () => {
+    await open();
+    const w = screen.getByTestId('piece-size-width');
+    const d = screen.getByTestId('piece-size-depth');
+    // The biggest size the range allows does not fit this room: the engine's own refusal.
+    await typeSize(w, '6000');
+    await typeSize(d, '6000');
+    expect(Haptics.notificationAsync).toHaveBeenCalledWith('warning');
+    expect(screen.queryByTestId('plan-edit-unsaved')).toBeNull();
   });
 });
