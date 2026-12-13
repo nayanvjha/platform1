@@ -330,6 +330,10 @@ describe('GET /plans/:id/pictures (AHS-P07.3)', () => {
     const id = await plan();
     await setting('features.part_model', { enabled: true });
     expect((await apply(id, 1, 1200, 'set_part_spec')).status).toBe(200);
+    // Earlier tests leave the owner's plan_render runs queued (one active run per capability).
+    await h.db.sql`UPDATE ai_runs SET status = 'done', finished_at = now()
+                    WHERE user_id = ${owner.userId} AND capability = 'plan_render'
+                      AND status IN ('queued', 'running', 'partial')`;
     const made = await post(owner.token, id, {
       version: 2,
       camera: CAMERA,
