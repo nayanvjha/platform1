@@ -45,8 +45,18 @@ export interface RenderDrift {
   /** The wall gap the verdict reads; null when not scored. */
   gap: number | null;
   verdict: RenderDriftVerdict;
-  /** Why a picture was not scored (absent when scored). */
-  reason?: 'no_edges' | 'no_wall_lines' | 'aspect_mismatch';
+  /**
+   * Why a picture was not scored (absent when scored). The last three are the worker's: the render
+   * never reached the model, the stored line drawing could not be made again byte for byte, or the
+   * picture did not decode.
+   */
+  reason?:
+    | 'no_edges'
+    | 'no_wall_lines'
+    | 'aspect_mismatch'
+    | 'render_not_delivered'
+    | 'reference_mismatch'
+    | 'decode_failed';
 }
 
 export interface RenderDriftOptions {

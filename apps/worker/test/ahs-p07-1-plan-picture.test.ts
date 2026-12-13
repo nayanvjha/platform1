@@ -122,7 +122,12 @@ describe('AHS-P07.1: a picture from a 3D view on J-30', () => {
     expect(outs).toHaveLength(1);
     const checks =
       typeof outs[0]!.checks === 'string' ? JSON.parse(outs[0]!.checks) : outs[0]!.checks;
-    expect(checks).toEqual({ source: src, render_delivered: true });
+    // AHS-P07.3: no camera and no stored version here, so drift is recorded as not scored.
+    expect(checks).toEqual({
+      source: src,
+      render_delivered: true,
+      drift: expect.objectContaining({ verdict: 'not_scored', reason: 'reference_mismatch' }),
+    });
   });
 
   it('a guide_dropped note keeps the output and marks the render not delivered', async () => {
@@ -141,6 +146,7 @@ describe('AHS-P07.1: a picture from a 3D view on J-30', () => {
       SELECT checks FROM ai_run_outputs WHERE run_id = ${runId}`;
     const checks = typeof out!.checks === 'string' ? JSON.parse(out!.checks) : out!.checks;
     expect(checks.render_delivered).toBe(false);
+    expect(checks.drift).toMatchObject({ verdict: 'not_scored', reason: 'render_not_delivered' });
   });
 
   it('a picture run without a complete source fails before any call', async () => {
