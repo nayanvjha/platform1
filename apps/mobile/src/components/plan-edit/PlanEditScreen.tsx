@@ -1,5 +1,6 @@
 import type { Lock, PlanScene } from '@tatva/contracts';
-import { analysePlan, pieceRoom, roomSides, type PlanCommand } from '@tatva/design';
+import { analysePlan, isLayerLocked, pieceRoom, roomSides, type PlanCommand } from '@tatva/design';
+import * as Haptics from 'expo-haptics';
 import { router, useNavigation } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -11,11 +12,10 @@ import { Banner, Skeleton, useOffline } from '@/components/States';
 import { Text } from '@/components/Text';
 import { PlanIso } from '@/components/plans/PlanIso';
 import { PlanView2D } from '@/components/plans/PlanView2D';
-import { ApiError } from '@/lib/api';
+import { ApiError, NetworkError } from '@/lib/api';
 import { useLoad } from '@/lib/design';
 import { featureOn, useFeatures } from '@/lib/features';
 import {
-  applyEdit,
   canRedo,
   canUndo,
   defaultStep,
@@ -25,21 +25,25 @@ import {
   moveWallCommand,
   nudgeDelta,
   offsetRoomCommand,
-  redoEdit,
+  redoSession,
+  replaySteps,
   roomEdgeCommand,
-  startEdit,
+  runStep,
+  sameAsSaved,
+  startSession,
   stepText,
-  undoEdit,
-  type EditHistory,
+  undoSession,
+  type EditSession,
   type Nudge,
 } from '@/lib/plan-edit';
-import { canReplace, pieceBadge, piecesInRoom } from '@/lib/plan-furniture';
+import { canReplace, pieceBadge, pieceById, piecesInRoom } from '@/lib/plan-furniture';
 import { planRoomsApi } from '@/lib/plan-rooms';
 import { planUnits, roomRows } from '@/lib/plan-view-model';
 import { plansApi, PlanTooNewError, rememberPlan } from '@/lib/plans';
 import { color, size, space } from '@/theme';
 import { PLAN_3D, PLAN_EDIT } from './copy';
 import { FinishesSheet } from './FinishesSheet';
+import { PieceSheet } from './PieceSheet';
 import { ReplaceSheet } from './ReplaceSheet';
 
 /** A refused save, in words. */
@@ -53,14 +57,15 @@ export function editSaveProblem(err: unknown): string {
   return PLAN_EDIT.failed;
 }
 
-type Notice = { tone: 'neutral' | 'danger'; text: string };
+type Notice = { tone: 'neutral' | 'danger'; text: string; lines?: string[] };
 
 /**
  * Design parity P4.1 (066, 068 entry): edit a plan on the phone. `GET /plans/:id` and
  * `GET /plans/:id/locks` to open; every change is a `PlanCommand` run through the shared design
  * history (`lib/plan-edit.ts`); Save writes one new version with `PUT /plans/:id` and the
  * version it started from (`planRoomsApi.save`), owner and editor only, online only. A version
- * conflict reloads the newest version and says the changes were not saved.
+ * conflict (AHS-P08.3, D-AHS-18) fetches the newest version, redoes the logged steps on it through
+ * `runDesign`, lists the ones the engine refused and waits for the person to Save again.
  */
 export function PlanEditScreen({ id }: { id: string }) {
   const offline = useOffline();
@@ -71,7 +76,7 @@ export function PlanEditScreen({ id }: { id: string }) {
     () => planRoomsApi.locks(id).then((l) => l.items.map((i) => i.lock)),
     `plan-edit-locks:${id}`,
   );
-  const [edits, setEdits] = useState<{ key: string; history: EditHistory } | null>(null);
+  const [edits, setEdits] = useState<{ key: string; session: EditSession } | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
   const [saving, setSaving] = useState(false);
   const [confirm, setConfirm] = useState<'discard' | 'leave' | null>(null);
@@ -92,7 +97,7 @@ export function PlanEditScreen({ id }: { id: string }) {
   );
   const changesNow =
     edits && plan.data && edits.key === `${plan.data.id}:${plan.data.current_version}`
-      ? edits.history.past.length
+      ? edits.session.history.past.length
       : 0;
   useEffect(() => {
     unsavedRef.current = changesNow;
@@ -140,8 +145,58 @@ export function PlanEditScreen({ id }: { id: string }) {
   const detail = plan.data;
   // The history belongs to the version it started from; a save or a reload starts a fresh one.
   const key = `${detail.id}:${detail.current_version}`;
-  const history = edits?.key === key ? edits.history : startEdit(detail.scene, locks.data);
+  const session = edits?.key === key ? edits.session : startSession(detail.scene, locks.data);
+  const history = session.history;
   const changes = history.past.length;
+
+  /**
+   * 409 `DESIGN_VERSION_CONFLICT` (D-AHS-18): someone saved a newer version. Nothing is sent
+   * again here. If this phone's own last Save went unanswered and the newest version is exactly
+   * the next one with the same content, that save went through ("Saved as vN"). Otherwise the
+   * logged steps are redone on the newest version and the refused ones are listed; the person
+   * saves again by hand.
+   */
+  const onConflict = async () => {
+    let newest;
+    try {
+      newest = await plansApi.get(detail.id);
+    } catch {
+      // The newest version could not be read: keep the edits and let Save try again.
+      setNotice({ tone: 'danger', text: PLAN_EDIT.failed });
+      return;
+    }
+    let keptLocks = locks.data ?? [];
+    try {
+      keptLocks = (await planRoomsApi.locks(detail.id)).items.map((i) => i.lock);
+    } catch {
+      // The locks we already hold stand in; the server checks the kept locks again on Save.
+    }
+    rememberPlan(newest);
+    plan.setData(newest);
+    locks.setData(keptLocks);
+    if (
+      session.unsure &&
+      newest.current_version === detail.current_version + 1 &&
+      sameAsSaved(history.present.plan, newest.scene, newest.current_version)
+    ) {
+      setEdits(null);
+      setNotice({ tone: 'neutral', text: PLAN_EDIT.savedAs(newest.current_version) });
+      return;
+    }
+    const again = replaySteps(newest.scene, keptLocks, session.done);
+    setEdits({ key: `${newest.id}:${newest.current_version}`, session: again.session });
+    const lines = again.refused.map((r) => PLAN_EDIT.refusedLine(r.label, r.message));
+    const kept = again.session.done.length > 0 || session.done.length === 0;
+    setNotice({
+      tone: 'neutral',
+      text: [
+        kept ? PLAN_EDIT.conflictReplayed : PLAN_EDIT.conflictNothingKept,
+        ...(session.unsure ? [PLAN_EDIT.maybeSaved] : []),
+        ...(lines.length ? [PLAN_EDIT.refusedHeading(lines.length)] : []),
+      ].join(' '),
+      lines,
+    });
+  };
 
   const save = async () => {
     setNotice(null);
@@ -157,10 +212,16 @@ export function PlanEditScreen({ id }: { id: string }) {
       setEdits(null);
       setNotice({ tone: 'neutral', text: PLAN_EDIT.saved(next.current_version) });
     } catch (e) {
-      setNotice({ tone: 'danger', text: editSaveProblem(e) });
       if (e instanceof ApiError && e.code === 'DESIGN_VERSION_CONFLICT') {
-        setEdits(null);
-        plan.reload();
+        await onConflict();
+      } else {
+        // No answer (offline, timed out) or a server fault: the save may have gone through.
+        const unanswered = !(e instanceof ApiError) || e.status >= 500;
+        if (unanswered) setEdits({ key, session: { ...session, unsure: true } });
+        setNotice({
+          tone: 'danger',
+          text: e instanceof NetworkError ? PLAN_EDIT.offline : editSaveProblem(e),
+        });
       }
     } finally {
       setSaving(false);
@@ -190,7 +251,7 @@ export function PlanEditScreen({ id }: { id: string }) {
                 size="md"
                 fullWidth={false}
                 disabled={!canUndo(history) || saving}
-                onPress={() => setEdits({ key, history: undoEdit(history) })}
+                onPress={() => setEdits({ key, session: undoSession(session) })}
                 testID="plan-edit-undo"
               />
               <Button
@@ -200,7 +261,7 @@ export function PlanEditScreen({ id }: { id: string }) {
                 size="md"
                 fullWidth={false}
                 disabled={!canRedo(history) || saving}
-                onPress={() => setEdits({ key, history: redoEdit(history) })}
+                onPress={() => setEdits({ key, session: redoSession(session) })}
                 testID="plan-edit-redo"
               />
               {changes > 0 ? (
@@ -231,13 +292,22 @@ export function PlanEditScreen({ id }: { id: string }) {
       <Text variant="caption" tone="tertiary">
         {PLAN_EDIT.planLine(detail.title, detail.current_version)}
       </Text>
-      {notice ? <Banner tone={notice.tone} title={notice.text} /> : null}
+      {notice ? (
+        <View style={styles.group}>
+          <Banner tone={notice.tone} title={notice.text} />
+          {notice.lines?.map((line) => (
+            <Text key={line} variant="small" tone="secondary" testID="plan-edit-refused">
+              {line}
+            </Text>
+          ))}
+        </View>
+      ) : null}
       <EditBody
         scene={history.present.plan}
-        history={history}
+        session={session}
         locks={locks.data}
         canEdit={canEdit}
-        onHistory={(h) => setEdits({ key, history: h })}
+        onSession={(next) => setEdits({ key, session: next })}
         onNotice={setNotice}
       />
       <Dialog
@@ -266,17 +336,17 @@ export function PlanEditScreen({ id }: { id: string }) {
 
 function EditBody({
   scene,
-  history,
+  session,
   locks,
   canEdit,
-  onHistory,
+  onSession,
   onNotice,
 }: {
   scene: PlanScene;
-  history: EditHistory;
+  session: EditSession;
   locks: readonly Lock[];
   canEdit: boolean;
-  onHistory: (h: EditHistory) => void;
+  onSession: (s: EditSession) => void;
   onNotice: (n: Notice | null) => void;
 }) {
   const units = planUnits(scene);
@@ -306,15 +376,41 @@ function EditBody({
   const t = (mm: number) => stepText(mm, units);
 
   /** One undo step through the shared design history; the engine's refusal is shown as is. */
-  const run = (cmds: PlanCommand[]): boolean => {
-    const res = applyEdit(history, cmds);
+  const run = (cmds: PlanCommand[], label: string, done?: string): boolean => {
+    const res = runStep(session, cmds, label);
     if (!res.ok) {
       onNotice({ tone: 'danger', text: res.message });
       return false;
     }
-    onNotice(null);
-    onHistory(res.history);
+    onNotice(done ? { tone: 'neutral', text: done } : null);
+    onSession(res.session);
     return true;
+  };
+  /** The words of one step, for the list of refused changes after a conflict. */
+  const named = (c: PlanCommand): string => {
+    if ('id' in c && 'dx_mm' in c) {
+      const r = scene.rooms.find((x) => x.id === c.id);
+      if (r) return PLAN_EDIT.labelMove(r.name);
+    }
+    if (c.type === 'move_room_edge' || c.type === 'offset_room') {
+      const r = scene.rooms.find((x) => x.id === c.id);
+      if (r) return PLAN_EDIT.labelChange(r.name);
+    }
+    return c.type === 'move_wall' ? PLAN_EDIT.labelWall : PLAN_EDIT.labelAChange;
+  };
+  /** A refused piece edit says why in words and buzzes once (never the buzz alone). */
+  const runPiece = (cmds: PlanCommand[], label: string, done?: string): boolean => {
+    const ok = run(cmds, label, done);
+    if (!ok) {
+      try {
+        void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning).catch(
+          () => undefined,
+        );
+      } catch {
+        // No haptic engine: the words above already say it.
+      }
+    }
+    return ok;
   };
 
   const selectRoom = (id: string | null) => {
@@ -332,6 +428,7 @@ function EditBody({
     }
     setPieceId(id);
   };
+  const piece = pieceId ? pieceById(scene, pieceId) : undefined;
   const replacingPiece = replacing ? scene.furniture.find((x) => x.id === replacing) : undefined;
   const plan2d = (
     <PlanView2D
@@ -354,7 +451,7 @@ function EditBody({
               stepMm: step,
               units,
               onCommand: (c) => {
-                run([c]);
+                run([c], named(c));
               },
             }
           : undefined
@@ -434,6 +531,16 @@ function EditBody({
         </View>
       ) : null}
       {view}
+      {furnitureOn && piece ? (
+        <PieceSheet
+          scene={scene}
+          piece={piece}
+          units={units}
+          layerLocked={isLayerLocked(scene, 'furniture')}
+          onRun={runPiece}
+          onClose={() => setPieceId(null)}
+        />
+      ) : null}
       <View style={styles.group}>
         <Text variant="label">{PLAN_EDIT.step}</Text>
         <View style={styles.chips} accessibilityRole="radiogroup">
@@ -475,7 +582,7 @@ function EditBody({
                     accessibilityLabel={PLAN_EDIT.moveA11y(n.label, t(step))}
                     onPress={() => {
                       const d = nudgeDelta(n.dir, step);
-                      run([moveRoomCommand(room.id, d.dx, d.dy)]);
+                      run([moveRoomCommand(room.id, d.dx, d.dy)], PLAN_EDIT.labelMove(room.name));
                     }}
                     testID={`plan-edit-nudge-${n.dir}`}
                   />
@@ -499,7 +606,12 @@ function EditBody({
                         size="md"
                         fullWidth={false}
                         accessibilityLabel={PLAN_EDIT.growA11y(s.index, t(step))}
-                        onPress={() => run([roomEdgeCommand(room.id, s.wall_id, step)])}
+                        onPress={() =>
+                          run(
+                            [roomEdgeCommand(room.id, s.wall_id, step)],
+                            PLAN_EDIT.labelChange(room.name),
+                          )
+                        }
                         testID={`plan-edit-grow-${s.index}`}
                       />
                       <Button
@@ -508,7 +620,12 @@ function EditBody({
                         size="md"
                         fullWidth={false}
                         accessibilityLabel={PLAN_EDIT.shrinkA11y(s.index, t(step))}
-                        onPress={() => run([roomEdgeCommand(room.id, s.wall_id, -step)])}
+                        onPress={() =>
+                          run(
+                            [roomEdgeCommand(room.id, s.wall_id, -step)],
+                            PLAN_EDIT.labelChange(room.name),
+                          )
+                        }
                         testID={`plan-edit-shrink-${s.index}`}
                       />
                       <Button
@@ -535,7 +652,9 @@ function EditBody({
                       variant="secondary"
                       size="md"
                       fullWidth={false}
-                      onPress={() => run([offsetRoomCommand(room.id, step)])}
+                      onPress={() =>
+                        run([offsetRoomCommand(room.id, step)], PLAN_EDIT.labelChange(room.name))
+                      }
                       testID="plan-edit-grow-all"
                     />
                     <Button
@@ -543,7 +662,9 @@ function EditBody({
                       variant="secondary"
                       size="md"
                       fullWidth={false}
-                      onPress={() => run([offsetRoomCommand(room.id, -step)])}
+                      onPress={() =>
+                        run([offsetRoomCommand(room.id, -step)], PLAN_EDIT.labelChange(room.name))
+                      }
                       testID="plan-edit-shrink-all"
                     />
                   </View>
@@ -589,6 +710,15 @@ function EditBody({
                         {`${pieceBadge(f)}, ${PLAN_EDIT.pieceSize(t(f.size.width_mm), t(f.size.depth_mm))}`}
                       </Text>
                     </View>
+                    <Button
+                      label={PLAN_EDIT.editPiece}
+                      accessibilityLabel={PLAN_EDIT.editPieceA11y(f.item.label)}
+                      variant="tertiary"
+                      size="md"
+                      fullWidth={false}
+                      onPress={() => setPieceId(f.id)}
+                      testID={`plan-edit-piece-edit-${f.id}`}
+                    />
                     {canReplace(scene, f) ? (
                       <Button
                         label={PLAN_EDIT.replace}
@@ -637,7 +767,7 @@ function EditBody({
                   accessibilityLabel={PLAN_EDIT.wallA11y(b.label, t(step))}
                   onPress={() => {
                     const c = moveWallCommand(an, wall.wall.id, b.along, step);
-                    if (c) run([c]);
+                    if (c) run([c], PLAN_EDIT.labelWall);
                   }}
                   testID={`plan-edit-wall-${b.key}`}
                 />
@@ -659,7 +789,8 @@ function EditBody({
           onClose={() => setFinishes(false)}
           onApply={(cmds) => {
             setFinishes(false);
-            if (run(cmds)) onNotice({ tone: 'neutral', text: PLAN_EDIT.finishApplied });
+            if (run(cmds, PLAN_EDIT.finishesTitle(room.name)))
+              onNotice({ tone: 'neutral', text: PLAN_EDIT.finishApplied });
           }}
         />
       ) : null}
@@ -674,7 +805,8 @@ function EditBody({
           onClose={() => setReplacing(null)}
           onApply={(cmds, label) => {
             setReplacing(null);
-            if (run(cmds)) onNotice({ tone: 'neutral', text: PLAN_EDIT.replaced(label) });
+            if (run(cmds, PLAN_EDIT.replaceTitle(replacingPiece.item.label)))
+              onNotice({ tone: 'neutral', text: PLAN_EDIT.replaced(label) });
           }}
         />
       ) : null}

@@ -3,7 +3,9 @@ import {
   analysePlan,
   applyPlanCommand,
   applyPlanCommands,
+  carryPartSpecs,
   lockFromRef,
+  normalisePlanProvenance,
   roomSides,
   setAllRoomsFinishCommands,
   setRoomFinishCommands,
@@ -19,12 +21,18 @@ import {
   nudgeDelta,
   offsetRoomCommand,
   redoEdit,
+  redoSession,
+  replaySteps,
   roomEdgeCommand,
   roomFinishCommands,
+  runStep,
+  sameAsSaved,
   snapToStep,
   startEdit,
+  startSession,
   stepText,
   undoEdit,
+  undoSession,
 } from './plan-edit';
 import { AT, homePlan } from './plan-test-fixtures';
 
@@ -175,5 +183,156 @@ describe('locked things show no handle and cannot change', () => {
     };
     const may = editability(plan, [outer]);
     for (const w of plan.walls) expect(may.wall(w.id)).toBe(w.kind !== 'exterior');
+  });
+});
+
+/**
+ * AHS-P08.3 (D-AHS-18): the command log, the redo on a newer version and the "is it my own save"
+ * comparison. Step 0 found that P4.1 kept only scene snapshots; these are the commands.
+ */
+describe('AHS-P08.3: the command log and the replay', () => {
+  const base = applyPlanCommands(homePlan('user'), [
+    { type: 'add_furniture', key: 'sofa_3seat', room_id: homePlan('user').rooms[0]!.id },
+    { type: 'add_furniture', key: 'bed_double', room_id: homePlan('user').rooms[1]!.id },
+  ]);
+  const [SOFA, BED] = base.furniture.map((f) => f.id) as [string, string];
+  const nudge = (id: string, dx: number): PlanCommand => ({
+    type: 'move_furniture',
+    id,
+    by: { dx_mm: dx, dy_mm: 0 },
+  });
+
+  it('logs one entry per undo step; a no-op step and a refused step add none', () => {
+    let s = startSession(base, []);
+    const a = runStep(s, [nudge(SOFA, 50)], 'Move Sofa');
+    expect(a.ok).toBe(true);
+    if (!a.ok) return;
+    s = a.session;
+    expect(s.done.map((d) => d.label)).toEqual(['Move Sofa']);
+    const same = runStep(s, [nudge(SOFA, 0)], 'Move Sofa');
+    expect(same.ok && same.session.done.length).toBe(1);
+    const refused = runStep(s, [{ type: 'rotate_furniture', id: 'nope', rotation_deg: 90 }], 'x');
+    expect(refused.ok).toBe(false);
+    expect(s.done).toHaveLength(1);
+  });
+
+  it('undo moves the entry to the redo side and redo puts it back', () => {
+    let s = startSession(base, []);
+    for (const [id, dx] of [
+      [SOFA, 50],
+      [BED, 50],
+    ] as const) {
+      const r = runStep(s, [nudge(id, dx)], `Move ${id}`);
+      if (!r.ok) throw new Error(r.message);
+      s = r.session;
+    }
+    s = undoSession(s);
+    expect(s.done).toHaveLength(1);
+    expect(s.undone).toHaveLength(1);
+    expect(s.history.past).toHaveLength(1);
+    s = redoSession(s);
+    expect(s.done).toHaveLength(2);
+    expect(s.undone).toHaveLength(0);
+    // A new step after an undo clears what could be redone.
+    s = undoSession(s);
+    const r = runStep(s, [nudge(SOFA, -50)], 'again');
+    expect(r.ok && r.session.undone).toHaveLength(0);
+  });
+
+  it('replays the logged steps on a newer version and lists the one the engine refuses', () => {
+    let s = startSession(base, []);
+    for (const [id, dx, label] of [
+      [SOFA, 50, 'Move Sofa'],
+      [BED, 50, 'Move Bed'],
+    ] as const) {
+      const r = runStep(s, [nudge(id, dx)], label);
+      if (!r.ok) throw new Error(r.message);
+      s = r.session;
+    }
+    // Someone else locked the bed and moved the sofa meanwhile.
+    const newest = applyPlanCommands(base, [
+      { type: 'set_furniture_lock', id: BED, locked: true },
+      nudge(SOFA, 100),
+    ]);
+    const again = replaySteps(newest, [], s.done);
+    expect(again.refused.map((r) => r.label)).toEqual(['Move Bed']);
+    expect(again.refused[0]!.message).toMatch(/locked/i);
+    expect(again.session.done.map((d) => d.label)).toEqual(['Move Sofa']);
+    // The sofa moved from where the newer version had it, by the same 50 mm.
+    const sofaNow = again.session.history.present.plan.furniture.find((f) => f.id === SOFA)!;
+    const sofaWas = newest.furniture.find((f) => f.id === SOFA)!;
+    expect(sofaNow.x_mm).toBe(sofaWas.x_mm + 50);
+    // Nothing is saved or sent from here: the result is a fresh, unsaved history.
+    expect(again.session.history.past).toHaveLength(1);
+  });
+
+  it('a step that changes nothing on the newer scene is neither applied nor refused', () => {
+    let s = startSession(base, []);
+    const r = runStep(s, [{ type: 'set_furniture_lock', id: SOFA, locked: true }], 'Lock');
+    if (!r.ok) throw new Error(r.message);
+    s = r.session;
+    const newest = applyPlanCommands(base, [
+      { type: 'set_furniture_lock', id: SOFA, locked: true },
+    ]);
+    const again = replaySteps(newest, [], s.done);
+    expect(again.refused).toEqual([]);
+    expect(again.session.done).toEqual([]);
+  });
+});
+
+describe('AHS-P08.3: is the newest version my own save', () => {
+  const sent0 = applyPlanCommands(homePlan('user'), [
+    { type: 'add_furniture', key: 'sofa_3seat', room_id: homePlan('user').rooms[0]!.id },
+  ]);
+  /** What the server stores, using its own exported steps (`saveIn` then `preparePlan`). */
+  const stored = (sent: PlanScene, was: PlanScene, version: number): PlanScene =>
+    normalisePlanProvenance(
+      {
+        ...carryPartSpecs(was, sent),
+        reviews: [
+          {
+            step: 'professionally_reviewed',
+            by_user_id: null,
+            by_name: 'Test reviewer',
+            at: AT,
+            version: 1,
+            note: null,
+          },
+        ],
+      },
+      version,
+      new Set(),
+    );
+  const claim = (p: PlanScene): PlanScene => ({
+    ...p,
+    walls: p.walls.map((w, i) =>
+      i === 0 ? { ...w, length: { ...w.length, source: 'site_verified' as const } } : w,
+    ),
+  });
+
+  it('matches when the server only changed what it owns (reviews, provenance claims)', () => {
+    const sent = claim(
+      applyPlanCommands(sent0, [
+        { type: 'move_furniture', id: sent0.furniture[0]!.id, by: { dx_mm: 50, dy_mm: 0 } },
+      ]),
+    );
+    const newest = stored(sent, sent0, 4);
+    // The two are not equal as sent: a plain hash of the sent scene would miss.
+    expect(JSON.stringify(newest)).not.toBe(JSON.stringify(sent));
+    expect(sameAsSaved(sent, newest, 4)).toBe(true);
+  });
+
+  it('does not match a different scene, a different edit, or a lone review', () => {
+    const id = sent0.furniture[0]!.id;
+    const mine = applyPlanCommands(sent0, [
+      { type: 'move_furniture', id, by: { dx_mm: 50, dy_mm: 0 } },
+    ]);
+    const theirs = applyPlanCommands(sent0, [
+      { type: 'move_furniture', id, by: { dx_mm: 100, dy_mm: 0 } },
+    ]);
+    expect(sameAsSaved(mine, stored(theirs, sent0, 4), 4)).toBe(false);
+    expect(sameAsSaved(mine, stored(sent0, sent0, 4), 4)).toBe(false);
+    const renamed = { ...mine, name: 'Another name' };
+    expect(sameAsSaved(mine, stored(renamed, sent0, 4), 4)).toBe(false);
   });
 });
