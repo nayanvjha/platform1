@@ -14,11 +14,30 @@ import { useSyncExternalStore } from 'react';
  * Convention: `packages/core/src/i18n/README.md`.
  *
  * The active locale is the person's own choice on this phone when they have made one, else the
- * phone's language. It is kept on the device only: `PATCH /me` accepts `locale: 'en-IN'` and
+ * phone's language when that locale's words are reviewed (`REVIEWED_LOCALES`), else English. It is kept on the device only: `PATCH /me` accepts `locale: 'en-IN'` and
  * nothing else today (SC-32 gates Hindi there), so a server-side preference waits for P3.1.
  */
 
 export const LOCALE_OVERRIDE_KEY = 'tatva.locale.override.v1';
+
+/**
+ * P3.1: locales whose words a native speaker has reviewed. Only these follow the phone's language
+ * on their own. Hindi (screens 114 to 119) is written but not yet reviewed, so a phone set to
+ * Hindi still opens in English; Hindi shows only after an explicit choice on the Language row,
+ * which itself shows only in preview builds (`HINDI_PREVIEW`). Add 'hi' here once the review is
+ * recorded (TODO(P3.1-hi-review)).
+ */
+export const REVIEWED_LOCALES: readonly Locale[] = ['en'];
+
+/**
+ * P3.1: the Language row (and so the Hindi preview) shows in development builds, or in a build made
+ * with EXPO_PUBLIC_HINDI_PREVIEW=1. Read at call time so tests can set it.
+ */
+export function hindiPreview(): boolean {
+  return (
+    (typeof __DEV__ !== 'undefined' && __DEV__) || process.env.EXPO_PUBLIC_HINDI_PREVIEW === '1'
+  );
+}
 
 /** The phone's language, from the JS engine's Intl (Hermes has it on both platforms). */
 export function deviceLocale(): Locale {
@@ -48,7 +67,10 @@ const listeners = new Set<() => void>();
 export function activeLocale(): Locale {
   if (override === undefined) override = readOverride();
   if (override) return override;
-  if (device === undefined) device = deviceLocale();
+  if (device === undefined) {
+    const phone = deviceLocale();
+    device = REVIEWED_LOCALES.includes(phone) ? phone : 'en';
+  }
   return device;
 }
 

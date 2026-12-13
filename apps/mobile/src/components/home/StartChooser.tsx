@@ -3,12 +3,17 @@ import { View } from 'react-native';
 import { ListRow } from '@/components/Display';
 import { BottomSheet } from '@/components/Overlays';
 import { useFeatures } from '@/lib/features';
+import { localised } from '@/lib/i18n';
 import { startChoices, type StartChoice } from '@/lib/start-choices';
 
-export const START_COPY = {
-  title: 'What would you like to design today?',
-  button: 'Start designing',
-} as const;
+/** P3.1 (114): Hindi needs a native speaker's review before it is switched on (TODO(P3.1-hi-review)). */
+export const START_COPY = localised({
+  en: {
+    title: 'What would you like to design today?',
+    button: 'Start designing',
+  } as const,
+  hi: { title: 'आज आप क्या डिज़ाइन करना चाहेंगे?', button: 'डिज़ाइन शुरू करें' },
+});
 
 /**
  * EC-S-06 Start chooser (spec 3.1, EC-003): the start choices as a bottom sheet, from any "Start

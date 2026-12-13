@@ -5,6 +5,7 @@ import type * as Zod from 'zod';
 import { HomeProjectScreen } from '@/components/plans/HomeProjectScreen';
 import { SHEET_CLOSE_MS } from '@/components/projects/ProjectModeBar';
 import { show } from '@/lib/testing/fixtures';
+import { resetLocale, setLocaleOverride } from '@/lib/i18n';
 
 /**
  * P2.3 (design parity 027): the Project Brain sheet over the home project hub. The real API client
@@ -300,5 +301,31 @@ describe('Project Brain sheet (027)', () => {
     await press(screen.getByTestId('brain-refresh'));
     await flush();
     expect(mockCalls.filter((p) => p.endsWith('/brain')).length).toBe(before + 1);
+  });
+});
+
+describe('Hindi (P3.1, screen 115): Project Brain', () => {
+  jest.setTimeout(180_000);
+  beforeEach(() => {
+    mockCalls.length = 0;
+  });
+  afterEach(() => resetLocale());
+
+  it('labels, evidence and the confirmed line read in Hindi order; server text stays as written', async () => {
+    serve(ok(fullBrain));
+    await openBrain();
+    // Switched while the sheet is open: the mounted sheet re-renders in Hindi.
+    await act(async () => {
+      await setLocaleOverride('hi');
+    });
+    expect(screen.getByText('टकराव')).toBeTruthy();
+    expect(screen.getByText('Parking for 2 cars')).toBeTruthy();
+    await press(screen.getByTestId('brain-toggle-rooms'));
+    expect(screen.getByText('गणना से। अनुमानित नाप')).toBeTruthy();
+    await press(screen.getByTestId('brain-toggle-decisions'));
+    expect(screen.getByText(/Priya ने नक्शे के संस्करण 6 पर पुष्टि की/)).toBeTruthy();
+    expect(screen.getByTestId('brain-read-from').props.children).toBe(
+      'इनसे पढ़ा गया: ज़रूरतें, माँगें, फ़ैसले, मंज़ूरियाँ, नक्शे का संस्करण 7, कमरे, फ़िनिश। 2:05 pm को अपडेट हुआ।',
+    );
   });
 });

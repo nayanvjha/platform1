@@ -10,6 +10,7 @@ import { AiProcessingReview } from '@/components/ai/AiProcessingReview';
 import { ACCOUNT_ROWS } from '@/components/ai/copy';
 import { CanvasPrefsRow } from '@/components/canvas/CanvasPrefsRow';
 import { InterestsRow } from '@/components/community/InterestsRow';
+import { LanguageRow } from '@/components/LanguageRow';
 import { AppBar } from '@/components/AppBar';
 import { Button } from '@/components/Button';
 import { Avatar, ListRow, STATUS, StatusPill, Tag } from '@/components/Display';
@@ -504,6 +505,7 @@ function AccountSettings({ me }: { me: Me }) {
           {aiProcessingRow}
           {blockedRow}
         </RowGroup>
+        <LanguageRow dense={pro} />
         {helpGroup}
         {accountGroup}
       </>
@@ -554,6 +556,7 @@ function AccountSettings({ me }: { me: Me }) {
           {aiProcessingRow}
           {blockedRow}
         </RowGroup>
+        <LanguageRow dense={pro} />
         {helpGroup}
         {accountGroup}
       </>
