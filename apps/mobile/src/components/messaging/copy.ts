@@ -5,6 +5,7 @@
  * marked PROPOSED here.
  */
 import { DECLINE_REASON_CHOICE, DECLINE_REASON_LABEL, type DeclineReasonCode } from '@tatva/core';
+import { localised } from '@/lib/i18n';
 
 export const ROW = {
   you: 'You: ',
@@ -303,13 +304,33 @@ export const INBOX = {
 } as const;
 
 /** P-10 "New enquiries" block (tatva-messaging-professional). */
-export const P10_ENQUIRIES = {
-  title: 'New enquiries',
-  waiting: (n: number) => `${n} waiting for your reply`,
-  oldest: (age: string) => `Oldest: ${age}`,
-  reply: 'Reply',
-  offline: 'Connect to the internet to continue.',
-} as const;
+/**
+ * P-10 enquiries block. Design parity P2.11 (088, 089) adds the filter tabs, the per-row status
+ * and the order line. The reference draws "Leads"; the sheet's rule "No money, lead or score
+ * language" (tatva-messaging-professional, P-10) keeps the word "enquiries" here.
+ */
+export const P10_ENQUIRIES = localised({
+  en: {
+    title: 'Enquiries',
+    count: (n: number, more: boolean) => (more ? `${n}+` : String(n)),
+    waiting: (n: number) => `${n} waiting for your reply`,
+    all: 'All enquiries',
+    tabAll: 'All',
+    tabNew: 'New',
+    tabWaiting: 'Waiting on you',
+    pillNew: 'New',
+    pillWaiting: 'Waiting on you',
+    age: (age: string) => `Waiting ${age}`,
+    sharedProject: 'Shared a project',
+    order: 'The enquiry waiting on you longest is first.',
+    emptyNew: 'No new enquiries right now.',
+    emptyWaiting: 'Nothing is waiting on your reply.',
+    loadFailed: 'Enquiries could not load. Pull down to try again.',
+    offlineNone: 'You are offline. Your enquiries show once you connect.',
+    reply: 'Reply',
+    offline: 'Connect to the internet to continue.',
+  } as const,
+});
 
 /** H-11 conversations slot (tatva-home-navigation; heading PROPOSED in the sheet). */
 export const H11 = {

@@ -118,20 +118,24 @@ const PRO = {
   profile_missing_items: [],
 };
 
-/** New enquiries for the P-10 block (P9.13); the New filter answers oldest first. */
+/** Enquiries for the P-10 block (P9.13, P2.11); needs_reply answers oldest wait first. */
 let mockEnquiries: unknown[] = [];
+let mockEnquiriesOffline = false;
+const { NetworkError: mockNetworkError } = jest.requireActual<typeof ApiModule>('@/lib/api');
 type Route = (opts?: RequestOpts) => Promise<unknown>;
 function serve(d: ProfessionalDashboard | Route, pro: Record<string, unknown> = PRO) {
   mockRequest.mockImplementation((path, opts) => {
     if (path === '/professionals/me/dashboard')
       return typeof d === 'function' ? d(opts) : Promise.resolve(d);
     if (path === '/professionals/me') return Promise.resolve(pro);
-    if (path.startsWith('/conversations?filter=new'))
+    if (path.startsWith('/conversations?filter=needs_reply')) {
+      if (mockEnquiriesOffline) return Promise.reject(new mockNetworkError('r', false));
       return Promise.resolve({
         data: mockEnquiries,
         next_cursor: null,
         meta: { unread_conversations: mockEnquiries.length, new_total: mockEnquiries.length },
       });
+    }
     if (path === '/me/active-role' && opts?.method === 'PATCH')
       return Promise.resolve({ ...mockMe, active_role: 'professional' });
     return Promise.reject(new Error(`unexpected ${opts?.method ?? 'GET'} ${path}`));
@@ -199,6 +203,7 @@ beforeEach(async () => {
   mockParams = {};
   mockMe = { ...ME };
   mockEnquiries = [];
+  mockEnquiriesOffline = false;
   resetInbox();
   resetVerificationCache();
   await SecureStore.deleteItemAsync('tatva.pro.p06-draft');
@@ -484,14 +489,80 @@ describe('P-10 professional home', () => {
       verification_status: 'verified',
     });
     expect(screen.queryByText('No enquiries yet.')).toBeNull();
+    // The real client asked the server for what waits on the professional.
+    const asked = mockRequest.mock.calls
+      .map(([p]) => p)
+      .filter((p) => p.startsWith('/conversations?'));
+    expect(asked[0]).toBe('/conversations?filter=needs_reply&limit=20');
     expect(screen.getByText('3 waiting for your reply')).toBeTruthy();
-    expect(screen.getByText('Oldest: 5 h')).toBeTruthy();
+    expect(screen.getByText('Waiting 5 h')).toBeTruthy();
     expect(screen.getByText('We have a 3 BHK 1')).toBeTruthy();
     expect(screen.getByText('We have a 3 BHK 2')).toBeTruthy();
     expect(screen.queryByText('We have a 3 BHK 3')).toBeNull();
     expect(slots()[0]).toBe('enquiries');
     await press('Reply');
     expect(mockNavigate).toHaveBeenCalledWith({ pathname: '/messages', params: { filter: 'new' } });
+  });
+
+  it('enquiry tabs over the real list; offline keeps the session answer for every tab (088, 089)', async () => {
+    const at = (hours: number) => new Date(Date.now() - hours * 3_600_000).toISOString();
+    const base = (n: number, hours: number, status: 'new' | 'active', name: string) => ({
+      id: `00000000-0000-4000-8000-00000000020${n}`,
+      status,
+      origin: 'enquiry',
+      counterpart: { kind: 'homeowner', name, is_former_member: false },
+      category: null,
+      locality: null,
+      last_message: {
+        snippet: `Note ${n}`,
+        kind: 'text',
+        sender_is_me: false,
+        created_at: at(hours),
+      },
+      last_message_at: at(hours),
+      unread_count: 0,
+      can_send: true,
+      read_only_reason: null,
+      has_open_consultation: false,
+      created_at: at(hours + 1),
+      enquiry_at: at(hours),
+    });
+    mockEnquiries = [base(1, 48, 'active', 'Ananya Rao'), base(2, 5, 'new', 'Vikram Mehta')];
+    await open(dash('verified', { counts: { profile_views_7d: 1, enquiries_7d: 1 } }), {
+      ...PRO,
+      verification_status: 'verified',
+    });
+    const radio = async (name: string) => {
+      await act(async () => {
+        fireEvent.press(screen.getByRole('radio', { name }));
+        await Promise.resolve();
+      });
+      await flush();
+    };
+    expect(screen.getByText('Ananya Rao')).toBeTruthy();
+    expect(screen.getByText('Vikram Mehta')).toBeTruthy();
+    await radio('New');
+    expect(screen.queryByText('Ananya Rao')).toBeNull();
+    expect(screen.getByText('Vikram Mehta')).toBeTruthy();
+
+    // 089: the connection drops and a refresh fails; the rows already read stay, every tab works.
+    mockEnquiriesOffline = true;
+    act(() => netinfo().__emit({ isConnected: false, isInternetReachable: false }));
+    await flush();
+    await radio('Waiting on you');
+    expect(screen.getByText('Ananya Rao')).toBeTruthy();
+    expect(screen.queryByText('Vikram Mehta')).toBeNull();
+    expect(screen.getByRole('button', { name: /^Reply/ })).toBeDisabled();
+  });
+
+  it('offline with nothing read this session: says so, never "No enquiries yet."', async () => {
+    mockEnquiriesOffline = true;
+    await open(dash('verified', { counts: { profile_views_7d: 1, enquiries_7d: 0 } }), {
+      ...PRO,
+      verification_status: 'verified',
+    });
+    expect(screen.getByText('You are offline. Your enquiries show once you connect.')).toBeTruthy();
+    expect(screen.queryByText('No enquiries yet.')).toBeNull();
   });
 
   it('verified, no enquiries yet, later session: the wordmark alone, no chip', async () => {

@@ -444,22 +444,47 @@ describe('the tab badge', () => {
   });
 });
 
-describe('P-10 New enquiries block', () => {
-  const rows = [enquiry(1, 5), enquiry(2, 2), enquiry(3, 1)];
+describe('P-10 enquiries block (P9.13, design parity P2.11: 088, 089)', () => {
+  // The API's needs_reply order: oldest wait first.
+  const rows = [
+    row(4, {
+      status: 'active',
+      counterpart: { kind: 'homeowner', name: 'Ananya Rao', is_former_member: false },
+      category: { id: id(301), slug: 'interior-design', name: 'Interior design' },
+      locality: { id: id(302), slug: 'sector-54', name: 'Sector 54' },
+      last_message: {
+        snippet: 'Shared a project: Rao residence',
+        kind: 'project_share',
+        sender_is_me: false,
+        created_at: ago(48 * H),
+      },
+    }),
+    enquiry(1, 5, {
+      counterpart: { kind: 'homeowner', name: 'Vikram Mehta', is_former_member: false },
+    }),
+    enquiry(2, 2),
+  ];
 
-  it('the count, the oldest, two rows that open M-02, and Reply to New enquiries', async () => {
-    show(<EnquiryBlock rows={rows} total={3} offline={false} />);
-    expect(screen.getByText('New enquiries')).toBeTruthy();
+  it('All: count, two rows with status and wait, the order line, rows open M-02, Reply', async () => {
+    show(<EnquiryBlock rows={rows} more={false} offline={false} />);
+    expect(screen.getByRole('header', { name: 'Enquiries' })).toBeTruthy();
+    expect(screen.getByText('3')).toBeTruthy();
     expect(screen.getByText('3 waiting for your reply')).toBeTruthy();
-    expect(screen.getByText('Oldest: 5 h')).toBeTruthy();
+    expect(screen.getByRole('radio', { name: 'All' }).props.accessibilityState).toEqual({
+      checked: true,
+    });
+    expect(screen.getByText('Interior design, Sector 54')).toBeTruthy();
+    expect(screen.getByText('Shared a project')).toBeTruthy();
+    expect(screen.getByText('Waiting 2 d')).toBeTruthy();
     expect(screen.getByText('Waiting 5 h')).toBeTruthy();
-    expect(screen.getByText('Waiting 2 h')).toBeTruthy();
-    expect(screen.queryByText('Waiting 1 h')).toBeNull();
-    expect(screen.queryByText('Enquiry')).toBeNull();
-    await press(/^Homeowner 1/);
+    expect(screen.queryByText('Waiting 2 h')).toBeNull();
+    expect(screen.getAllByText('Waiting on you')).toHaveLength(2); // the tab and the pill
+    expect(screen.getAllByText('New').length).toBeGreaterThan(1); // the tab and the pill
+    expect(screen.getByText('The enquiry waiting on you longest is first.')).toBeTruthy();
+    await press(/^Ananya Rao/);
     expect(mockPush).toHaveBeenCalledWith({
       pathname: '/messages/[id]',
-      params: { id: id(101), from: 'P-10' },
+      params: { id: id(104), from: 'P-10' },
     });
     await press('Reply');
     expect(mockNavigate).toHaveBeenCalledWith({
@@ -468,10 +493,52 @@ describe('P-10 New enquiries block', () => {
     });
   });
 
-  it('offline: Reply waits with its caption, rows stay readable', () => {
-    show(<EnquiryBlock rows={rows} total={3} offline />);
+  it('the tabs filter the same list: New and Waiting on you, each with its empty line', async () => {
+    show(<EnquiryBlock rows={rows} more={false} offline={false} />);
+    await press('New', 'radio');
+    expect(screen.queryByText(/^Ananya Rao/)).toBeNull();
+    expect(screen.getByText('Vikram Mehta')).toBeTruthy();
+    expect(screen.getByText('Homeowner 2')).toBeTruthy();
+    await press('All enquiries');
+    expect(mockNavigate).toHaveBeenLastCalledWith({
+      pathname: '/messages',
+      params: { filter: 'new' },
+    });
+    await press('Waiting on you', 'radio');
+    expect(screen.getByText('Ananya Rao')).toBeTruthy();
+    expect(screen.queryByText('Vikram Mehta')).toBeNull();
+    await press('All enquiries');
+    expect(mockNavigate).toHaveBeenLastCalledWith({ pathname: '/messages', params: {} });
+
+    screen.unmount();
+    show(<EnquiryBlock rows={[rows[0]!]} more={false} offline={false} />);
+    await press('New', 'radio');
+    expect(screen.getByText('No new enquiries right now.')).toBeTruthy();
+    expect(screen.getByRole('radio', { name: 'Waiting on you' })).toBeTruthy();
+  });
+
+  it('a further page on the server reads "{n}+"', () => {
+    show(<EnquiryBlock rows={rows} more offline={false} />);
+    expect(screen.getByText('3+')).toBeTruthy();
+  });
+
+  it('never uses lead, score or money words (sheet rule kept over the reference)', async () => {
+    show(<EnquiryBlock rows={rows} more={false} offline={false} />);
+    for (const t of ['all', 'new', 'waiting'] as const) {
+      if (t !== 'all') await press(t === 'new' ? 'New' : 'Waiting on you', 'radio');
+      const words = screen.UNSAFE_root.findAll((x) => typeof x.props.children === 'string')
+        .map((x) => x.props.children as string)
+        .join(' ');
+      expect(words).not.toMatch(/\blead|score|₹|rupee/i);
+    }
+  });
+
+  it('offline: Reply waits with its caption, rows and tabs stay readable', async () => {
+    show(<EnquiryBlock rows={rows} more={false} offline />);
     expect(screen.getByRole('button', { name: /^Reply/ })).toBeDisabled();
     expect(screen.getByText('Connect to the internet to continue.')).toBeTruthy();
     expect(screen.getByText('Waiting 5 h')).toBeTruthy();
+    await press('Waiting on you', 'radio');
+    expect(screen.getByText('Ananya Rao')).toBeTruthy();
   });
 });
