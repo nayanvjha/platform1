@@ -86,10 +86,48 @@ export const PLAN_EDIT = localised({
     pickFinish: 'Choose a finish first.',
     demoSwatch: 'Swatch colours are demo colours, not products or prices.',
     finishApplied: 'Finish changed. Save to keep it.',
+    // Furniture and Replace (066, P2.13; behind plan_app_furniture)
+    furnitureHeading: 'Furniture in this room',
+    noPieces: 'No furniture in this room yet.',
+    replace: 'Replace',
+    replaceA11y: (label: string) => `Replace ${label}`,
+    pieceLocked: 'Locked, so it cannot be replaced.',
+    pieceSize: (w: string, d: string) => `W ${w} by D ${d}`,
+    replaceTitle: (label: string) => `Replace ${label}`,
+    searchLibrary: 'Search library',
+    searchPlaceholder: 'Search',
+    fitsHere: 'Fits here',
+    noOptions: 'Nothing else of this kind to offer.',
+    noFitting: 'Nothing of this kind fits here. Switch off Fits here to see every piece.',
+    catalogueFailed: 'Real products could not be loaded. Generic pieces are shown.',
+    pickPiece: 'Choose a piece first.',
+    checkFit: 'Check fit',
+    fitsLine: (room: string) => `It fits in ${room}, near where the old piece stands.`,
+    replaceApply: 'Apply to this room',
+    replaced: (label: string) => `Replaced with ${label}. Save to keep it.`,
+    sizeNoteGeneric: 'Tatva standard size, estimate',
+    sizeNoteMaker: 'Size confirmed by the maker',
     // Drawings (067)
     drawingsTitle: 'Drawings',
     issues: 'Issues',
-    noIssues: 'No drawings issued yet. Issue a set from the plan on a laptop or tablet.',
+    noIssues: "No drawings issued yet. The plan's owner issues them.",
+    noIssuesOwner: 'No drawings issued yet. Issue the first set below.',
+    // Issuing from the phone (P2.13, the web's `DrawingIssues` words where they exist)
+    issueAction: 'Issue drawings',
+    issueTitle: 'Issue drawings',
+    issueHint: (version: number) =>
+      `Issues saved version ${version} as the next revision. An issued drawing never changes.`,
+    issueSavedOnAction: 'Nothing is issued until you choose Issue drawings.',
+    purposeLabel: 'Purpose',
+    issueNoteLabel: 'Note on the sheets',
+    issuing: 'Issuing',
+    issuedLine: (letter: string) => `Revision ${letter} issued. Its drawing is being prepared.`,
+    issueFailed: 'The drawings could not be issued. Try again.',
+    issueConstruction: 'Drawings are issued for construction only after a professional review.',
+    issueArchived: 'This project is archived. Restore it to issue drawings.',
+    offlineTryAgain: 'You are offline. Connect and try again.',
+    drawAgain: 'Draw again',
+    drawAgainFailed: 'It could not be drawn again. Try again.',
     drawingsFailed: 'The drawings could not be loaded. Try again.',
     outOfDate: 'Out of date',
     outOfDateLine: (issued: number, current: number) =>
@@ -138,5 +176,28 @@ export const PLAN_EDIT = localised({
     materialEmpty: 'No closed rooms to measure yet.',
     notMeasured: 'Not measured',
     fromRooms: (n: number) => (n === 1 ? 'From 1 room' : `From ${n} rooms`),
+  },
+});
+
+/**
+ * Design parity P4.2 (065): the words of the orbit 3D view, in the viewer and in the editor. The
+ * editor's step buttons, finishes and Save keep their own words (`PLAN_EDIT`): the 3D view only
+ * picks the room they act on.
+ */
+export const PLAN_3D = localised({
+  en: {
+    view2d: '2D',
+    view3d: '3D',
+    viewChoice: 'View',
+    howTo:
+      'Drag to turn and tilt. Pinch to zoom, drag with two fingers to move. Tap a floor to select that room.',
+    howToEdit:
+      'Drag to turn and tilt. Pinch to zoom, drag with two fingers to move. Tap a floor to select that room, then use the step buttons below.',
+    a11y: (name: string, room: string | null) =>
+      `3D view of ${name}${room ? `, ${room} selected` : ''}. The room list has every room in words.`,
+    simpler: 'Simpler view',
+    fuller: 'Full view',
+    simplerOn: 'Simpler view: walls as outlines, so it stays smooth on this phone.',
+    resetView: 'Reset view',
   },
 });

@@ -1,24 +1,43 @@
 import { act, fireEvent, screen } from '@testing-library/react-native';
-import { SavePlan, type PlanDetail, type PlanLockList, type PlanScene } from '@tatva/contracts';
+import {
+  SavePlan,
+  type DrawingIssue,
+  type PlanDetail,
+  type PlanLockList,
+  type PlanScene,
+} from '@tatva/contracts';
 import {
   analysePlan,
   applyPlanCommand,
   applyPlanCommands,
   createBlankPlan,
+  gridPlan,
   lockFromRef,
+  orbitProject,
+  PLAN_ORBIT_DEFAULT,
+  planOrbitFit,
+  planOrbitModel,
   roomSides,
   setRoomFinishCommands,
   type PlanCommand,
 } from '@tatva/design';
 import type * as ReactModule from 'react';
 import { Linking } from 'react-native';
+import { Polygon } from 'react-native-svg';
 import { State } from 'react-native-gesture-handler';
 import { fireGestureHandler, getByGestureTestId } from 'react-native-gesture-handler/jest-utils';
 import { PlanEstimate } from '@/components/plans/PlanEstimate';
+import { PLAN_APP } from '@/components/plans/copy';
+import { PlanIso } from '@/components/plans/PlanIso';
+import { SCREEN_HOME, viewToScreen, type DeviceProfile } from '@/lib/plan-3d';
+import { resetFeatures } from '@/lib/features';
+import { issuesDrawing } from '@/lib/plan-drawings';
+import { replaceCommands, replaceFit, replaceOptions } from '@/lib/plan-furniture';
 import { defaultStep } from '@/lib/plan-edit';
 import { AT, homeDetail, homePlan, PLAN_ID } from '@/lib/plan-test-fixtures';
 import { planUnits } from '@/lib/plan-view-model';
 import { show } from '@/lib/testing/fixtures';
+import { PLAN_EDIT } from './copy';
 import { DrawingsScreen } from './DrawingsScreen';
 import { PlanEditScreen } from './PlanEditScreen';
 
@@ -33,8 +52,11 @@ type Reply = { status: number; body?: unknown };
 type Route = (body: unknown) => Reply;
 const mockRoutes: Record<string, Route> = {};
 const mockCalls: { method: string; path: string; body: unknown }[] = [];
+/** Every requested URL with its query (P2.13 checks the catalogue query). */
+const mockUrls: string[] = [];
 jest.mock('@/lib/api', () => {
   global.fetch = ((input: string, init?: { method?: string; body?: string }) => {
+    mockUrls.push(input);
     const path = new URL(input).pathname.replace('/api/v1', '');
     const method = init?.method ?? 'GET';
     const body: unknown = init?.body ? JSON.parse(init.body) : undefined;
@@ -444,6 +466,227 @@ const issue = (id: string, revision: string, version: number, over: object = {})
   ...over,
 });
 
+describe('065 3D: orbit, zoom and edit in 3D on the phone (P4.2)', () => {
+  jest.setTimeout(240_000);
+  beforeEach(() => {
+    mockCalls.length = 0;
+  });
+
+  /** Lays out the 3D view at the test's 360 pt width. */
+  const layout3d = async () => {
+    await act(async () => {
+      fireEvent(screen.getByTestId('plan-iso'), 'layout', {
+        nativeEvent: { layout: { width: 360, height: 360, x: 0, y: 0 } },
+      });
+      await Promise.resolve();
+    });
+  };
+  const open3d = async () => {
+    await openEditor();
+    await press(screen.getByTestId('plan-edit-view-3d'));
+    await layout3d();
+  };
+  /** The screen point over a room's floor at the opening view (the engine's own projection). */
+  const floorPoint = (p: PlanScene, id: string) => {
+    const lv = p.levels[0]!.id;
+    const model = planOrbitModel(p, lv);
+    const poly = analysePlan(p, lv).rooms.find((r) => r.room.id === id)!.polygon!;
+    const c = {
+      x: poly.reduce((a, q) => a + q.x, 0) / poly.length,
+      y: poly.reduce((a, q) => a + q.y, 0) / poly.length,
+    };
+    const fit = planOrbitFit(model);
+    const height = Math.min((360 * fit.h) / fit.w, 360 * 1.2);
+    return viewToScreen(
+      { fit, width: 360, height },
+      SCREEN_HOME,
+      orbitProject(model, PLAN_ORBIT_DEFAULT, c),
+    );
+  };
+  const tapAt = async (pt: { x: number; y: number }) => {
+    await act(async () => {
+      fireGestureHandler(getByGestureTestId('plan-3d-tap'), [
+        { state: State.BEGAN, x: pt.x, y: pt.y },
+        { state: State.ACTIVE, x: pt.x, y: pt.y },
+        { state: State.END, x: pt.x, y: pt.y },
+      ]);
+      await Promise.resolve();
+    });
+  };
+  const drag = async (id: string, x: number, y: number, extra: object = {}) => {
+    await act(async () => {
+      fireGestureHandler(getByGestureTestId(id), [
+        { state: State.BEGAN, translationX: 0, translationY: 0, ...extra },
+        { state: State.ACTIVE, translationX: x / 2, translationY: y / 2, ...extra },
+        { state: State.ACTIVE, translationX: x, translationY: y, ...extra },
+        { state: State.END, translationX: x, translationY: y, ...extra },
+      ]);
+      await Promise.resolve();
+    });
+  };
+  const viewValue = () =>
+    (screen.getByTestId('plan-iso').props as { accessibilityValue: { text: string } })
+      .accessibilityValue.text;
+
+  it('a tap on a floor in 3D selects it; Grow and Save send the same command as the 2D edit', async () => {
+    serve({
+      extra: {
+        [`PUT /plans/${PLAN_ID}`]: (b) => ok(nextDetail((b as SavePlan).scene as PlanScene))(),
+      },
+    });
+    await open3d();
+    expect(screen.queryByTestId('plan-2d')).toBeNull();
+    expect(screen.getByTestId('plan-edit-none')).toBeTruthy();
+    await tapAt(floorPoint(scene, LIVING));
+    expect(screen.getByTestId('plan-edit-room')).toBeTruthy();
+    expect(screen.getByText(PLAN_EDIT.roomSelected('Living room'))).toBeTruthy();
+    const side = roomSides(analysePlan(scene, level), LIVING)[0]!;
+    await press(screen.getByTestId(`plan-edit-grow-${side.index}`));
+    await press(screen.getByTestId('plan-edit-save'));
+    await flush();
+    const body = saved();
+    // The very command the 2D test sends for the same edit (one shared pipeline, one Save).
+    const web: PlanCommand = {
+      type: 'move_room_edge',
+      id: LIVING,
+      wall_id: side.wall_id,
+      delta_mm: STEP,
+    };
+    expect(body.base_version).toBe(homeDetail(scene).current_version);
+    expect(body.scene).toEqual(applyPlanCommand(scene, web));
+  });
+
+  it('drag turns and tilts, a pinch zooms, two fingers move, Reset view goes back', async () => {
+    serve();
+    await open3d();
+    expect(viewValue()).toBe('Turned 45 degrees, tilted 35 degrees, zoom 1.0');
+    const floor = () =>
+      (
+        screen
+          .UNSAFE_queryAllByType(Polygon)
+          .find((n) => n.props.testID === `plan-3d-floor-${LIVING}`)!.props as { points: string }
+      ).points;
+    const before = floor();
+    await drag('plan-3d-orbit', -100, 20);
+    expect(viewValue()).toBe('Turned 85 degrees, tilted 41 degrees, zoom 1.0');
+    expect(floor()).not.toBe(before);
+    await act(async () => {
+      fireGestureHandler(getByGestureTestId('plan-3d-pinch'), [
+        { state: State.BEGAN, scale: 1 },
+        { state: State.ACTIVE, scale: 1.5 },
+        { state: State.ACTIVE, scale: 2 },
+        { state: State.END, scale: 2 },
+      ]);
+      await Promise.resolve();
+    });
+    expect(viewValue()).toBe('Turned 85 degrees, tilted 41 degrees, zoom 2.0');
+    const stage = () =>
+      (screen.getByTestId('plan-3d-stage').props as { style: { transform: object[] } }).style
+        .transform;
+    await drag('plan-3d-move', 30, -20);
+    expect(stage()).toEqual([{ translateX: 30 }, { translateY: -20 }, { scale: 2 }]);
+    // A move to the edge at zoom 2, then a pinch back to zoom 1, keeps the view on the frame.
+    await drag('plan-3d-move', 5_000, 0);
+    expect(stage()[0]).toEqual({ translateX: 360 });
+    await act(async () => {
+      fireGestureHandler(getByGestureTestId('plan-3d-pinch'), [
+        { state: State.BEGAN, scale: 1 },
+        { state: State.ACTIVE, scale: 0.75 },
+        { state: State.ACTIVE, scale: 0.5 },
+        { state: State.END, scale: 0.5 },
+      ]);
+      await Promise.resolve();
+    });
+    expect(stage()[0]).toEqual({ translateX: 180 });
+    expect(stage()[2]).toEqual({ scale: 1 });
+    await press(screen.getByTestId('plan-3d-turn-left'));
+    expect(viewValue()).toMatch(/^Turned 175 degrees/);
+    await press(screen.getByTestId('plan-3d-reset'));
+    expect(viewValue()).toBe('Turned 45 degrees, tilted 35 degrees, zoom 1.0');
+    expect(floor()).toBe(before);
+    expect(stage()).toEqual([{ translateX: 0 }, { translateY: 0 }, { scale: 1 }]);
+    // Nothing is written by looking around.
+    expect(mockCalls.some((c) => c.method !== 'GET')).toBe(false);
+  });
+
+  it('back to 2D keeps the selected room and the unsaved change', async () => {
+    serve();
+    await open3d();
+    await tapAt(floorPoint(scene, LIVING));
+    const side = roomSides(analysePlan(scene, level), LIVING)[0]!;
+    await press(screen.getByTestId(`plan-edit-grow-${side.index}`));
+    expect(screen.getByTestId('plan-edit-unsaved').props.children).toBe('1 change not saved yet');
+    await press(screen.getByTestId('plan-edit-view-2d'));
+    await act(async () => {
+      fireEvent(screen.getByTestId('plan-2d'), 'layout', {
+        nativeEvent: { layout: { width: 360, height: 360, x: 0, y: 0 } },
+      });
+      await Promise.resolve();
+    });
+    expect(screen.queryByTestId('plan-iso')).toBeNull();
+    expect(screen.getByTestId('plan-handle-room')).toBeTruthy();
+    expect(screen.getByTestId('plan-edit-unsaved').props.children).toBe('1 change not saved yet');
+  });
+
+  it('a kept room selected in 3D offers no step buttons', async () => {
+    const r = lockFromRef(scene, { id: KITCHEN }, null, { id: 'lock-1', created_at: AT });
+    if (!r.ok) throw new Error('fixture lock');
+    serve({ locks: [{ lock: r.lock, added_by: 'You', can_remove: true, added_at: AT }] });
+    await open3d();
+    await tapAt(floorPoint(scene, KITCHEN));
+    expect(screen.getByTestId('plan-edit-room-locked')).toBeTruthy();
+    expect(screen.queryByTestId('plan-edit-nudge-up')).toBeNull();
+  });
+
+  const lowEnd: DeviceProfile = { os: 'android', totalMemory: 2 * 1024 ** 3, yearClass: null };
+  const recent: DeviceProfile = { os: 'ios', totalMemory: 6 * 1024 ** 3, yearClass: 2023 };
+  /** Faces on screen: the polygons of the 3D view. */
+  const facesDrawn = () => screen.UNSAFE_queryAllByType(Polygon).length;
+
+  it('a low-end phone opens the simpler view (fewer faces, outlines); a person can switch', async () => {
+    show(<PlanIso plan={scene} levelId={level} profile={recent} />);
+    await layout3d();
+    expect(screen.queryByTestId('plan-3d-simpler-on')).toBeNull();
+    const fullCount = facesDrawn();
+    screen.unmount();
+    show(<PlanIso plan={scene} levelId={level} profile={lowEnd} />);
+    await layout3d();
+    expect(screen.getByTestId('plan-3d-simpler-on')).toBeTruthy();
+    // The fixture has windows and doors, so the simpler view (solid walls only) draws fewer faces.
+    expect(facesDrawn()).toBeLessThan(fullCount);
+    await press(screen.getByTestId('plan-3d-detail'));
+    expect(screen.queryByTestId('plan-3d-simpler-on')).toBeNull();
+  });
+
+  it('a plan over the face cap says so instead of drawing (DS-041, unchanged)', () => {
+    // The DS-041 large fixture: 400 walls, over the cap in full detail.
+    const many = gridPlan(400);
+    show(<PlanIso plan={many} levelId={many.levels[0]!.id} profile={recent} />);
+    expect(screen.getByText(PLAN_APP.tooLarge)).toBeTruthy();
+    expect(screen.queryByTestId('plan-iso')).toBeNull();
+  });
+
+  it('slow frames during a drag switch a phone that looked fine to the simpler view', async () => {
+    show(<PlanIso plan={scene} levelId={level} profile={recent} />);
+    await layout3d();
+    let t = 1_000;
+    const now = jest.spyOn(Date, 'now').mockImplementation(() => (t += 90));
+    try {
+      await act(async () => {
+        const events: object[] = [{ state: State.BEGAN, translationX: 0, translationY: 0 }];
+        for (let i = 1; i <= 16; i += 1)
+          events.push({ state: State.ACTIVE, translationX: i * 5, translationY: 0 });
+        events.push({ state: State.END, translationX: 80, translationY: 0 });
+        fireGestureHandler(getByGestureTestId('plan-3d-orbit'), events);
+        await Promise.resolve();
+      });
+    } finally {
+      now.mockRestore();
+    }
+    expect(screen.getByTestId('plan-3d-simpler-on')).toBeTruthy();
+  });
+});
+
 describe('067: drawing issues', () => {
   jest.setTimeout(240_000);
   beforeEach(() => {
@@ -489,6 +732,127 @@ describe('067: drawing issues', () => {
   });
 });
 
+describe('067: issuing drawings from the phone (P2.13)', () => {
+  jest.setTimeout(240_000);
+  beforeEach(() => {
+    mockCalls.length = 0;
+  });
+
+  it('the owner issues a set: one POST /plans/:id/issues with the web schedules', async () => {
+    const current = homeDetail(scene).current_version;
+    const made = issue(ISSUE_B, 'B', current, { render_status: 'queued', paper: 'A4' });
+    let listed: unknown[] = [issue(ISSUE_A, 'A', current)];
+    serve({
+      extra: {
+        [`GET /plans/${PLAN_ID}/issues`]: () => ({ status: 200, body: { items: listed } }),
+        [`GET /plans/${PLAN_ID}/issues/${ISSUE_A}`]: ok(issue(ISSUE_A, 'A', current)),
+        [`GET /plans/${PLAN_ID}/issues/${ISSUE_B}`]: ok(made),
+        [`POST /plans/${PLAN_ID}/issues`]: () => {
+          listed = [...listed, made];
+          return { status: 201, body: made };
+        },
+      },
+    });
+    show(<DrawingsScreen planId={PLAN_ID} />);
+    await flush();
+    await press(screen.getByTestId('drawings-issue'));
+    expect(screen.getByTestId('issue-sheet')).toBeTruthy();
+    expect(mockCalls.some((c) => c.method === 'POST')).toBe(false);
+    await press(screen.getByRole('radio', { name: 'A4' }));
+    fireEvent.changeText(screen.getByTestId('issue-note'), '  For the site meeting ');
+    await press(screen.getByTestId('issue-send'));
+    await flush();
+    const posts = mockCalls.filter((c) => c.method === 'POST');
+    expect(posts).toEqual([
+      {
+        method: 'POST',
+        path: `/plans/${PLAN_ID}/issues`,
+        body: {
+          purpose: 'client_approval',
+          paper: 'A4',
+          schedules: { doors: true, windows: true, furniture: true, materials: true },
+          note: 'For the site meeting',
+        },
+      },
+    ]);
+    expect(screen.queryByTestId('issue-sheet')).toBeNull();
+    expect(screen.getByTestId('drawings-notice')).toHaveTextContent(PLAN_EDIT.issuedLine('B'));
+    expect(screen.getByText('Revision B')).toBeTruthy();
+    expect(screen.getByTestId('drawing-not-ready')).toBeTruthy();
+  });
+
+  it('"For construction" before a professional review is refused in words', async () => {
+    serve({
+      extra: {
+        [`GET /plans/${PLAN_ID}/issues`]: ok({ items: [] }),
+        [`POST /plans/${PLAN_ID}/issues`]: apiError(422, 'ISSUE_PURPOSE_NOT_ALLOWED'),
+      },
+    });
+    show(<DrawingsScreen planId={PLAN_ID} />);
+    await flush();
+    expect(screen.getByTestId('drawings-empty')).toHaveTextContent(PLAN_EDIT.noIssuesOwner);
+    await press(screen.getByTestId('drawings-issue'));
+    await press(screen.getByRole('radio', { name: 'For construction' }));
+    await press(screen.getByTestId('issue-send'));
+    await flush();
+    expect(mockCalls.find((c) => c.method === 'POST')?.body).toMatchObject({
+      purpose: 'construction',
+      paper: 'A3',
+    });
+    expect(screen.getByText(PLAN_EDIT.issueConstruction)).toBeTruthy();
+    expect(screen.getByTestId('issue-sheet')).toBeTruthy();
+  });
+
+  it('an editor sees the issues but no issue action (the server requires the owner)', async () => {
+    serve({
+      detail: { ...homeDetail(scene), my_role: 'editor' },
+      extra: { [`GET /plans/${PLAN_ID}/issues`]: ok({ items: [] }) },
+    });
+    show(<DrawingsScreen planId={PLAN_ID} />);
+    await flush();
+    expect(screen.queryByTestId('drawings-issue')).toBeNull();
+    expect(screen.getByTestId('drawings-empty')).toHaveTextContent(PLAN_EDIT.noIssues);
+  });
+
+  it('the owner draws a failed issue again with POST .../retry', async () => {
+    const current = homeDetail(scene).current_version;
+    const failed = issue(ISSUE_A, 'A', current, { render_status: 'failed' });
+    let listed: unknown[] = [failed];
+    serve({
+      extra: {
+        [`GET /plans/${PLAN_ID}/issues`]: () => ({ status: 200, body: { items: listed } }),
+        [`GET /plans/${PLAN_ID}/issues/${ISSUE_A}`]: ok(failed),
+        [`POST /plans/${PLAN_ID}/issues/${ISSUE_A}/retry`]: () => {
+          listed = [{ ...failed, render_status: 'queued' }];
+          return { status: 200, body: listed[0] };
+        },
+      },
+    });
+    show(<DrawingsScreen planId={PLAN_ID} />);
+    await flush();
+    await press(screen.getByTestId('drawing-retry'));
+    await flush();
+    expect(mockCalls.filter((c) => c.method === 'POST').map((c) => c.path)).toEqual([
+      `/plans/${PLAN_ID}/issues/${ISSUE_A}/retry`,
+    ]);
+    expect(screen.queryByTestId('drawing-retry')).toBeNull();
+    expect(screen.getByTestId('drawing-not-ready')).toHaveTextContent(
+      new RegExp(`^${PLAN_EDIT.render.queued}\\.`),
+    );
+  });
+
+  it('issuesDrawing is true only while an issue is queued or being prepared', () => {
+    const c = homeDetail(scene).current_version;
+    expect(issuesDrawing([issue(ISSUE_A, 'A', c) as DrawingIssue])).toBe(false);
+    expect(
+      issuesDrawing([issue(ISSUE_A, 'A', c, { render_status: 'preparing' }) as DrawingIssue]),
+    ).toBe(true);
+    expect(
+      issuesDrawing([issue(ISSUE_A, 'A', c, { render_status: 'failed' }) as DrawingIssue]),
+    ).toBe(false);
+  });
+});
+
 describe('068: the estimate by room and by material', () => {
   jest.setTimeout(240_000);
 
@@ -503,5 +867,131 @@ describe('068: the estimate by room and by material', () => {
     expect(screen.getByTestId('estimate-by-material')).toBeTruthy();
     // No rupee figure appears in these views.
     expect(screen.queryByText(/₹|Rs\b/)).toBeNull();
+  });
+});
+
+describe('066 Replace: furniture on the phone (P2.13, behind plan_app_furniture)', () => {
+  jest.setTimeout(240_000);
+  const withSofa = applyPlanCommands(scene, [
+    { type: 'add_furniture', key: 'sofa_3seat', room_id: LIVING },
+  ]);
+  const SOFA = withSofa.furniture[0]!.id;
+  const VARIANT = '00000000-0000-4000-8000-0000000000b1';
+  const PRODUCT = '00000000-0000-4000-8000-0000000000c1';
+  const product = {
+    id: PRODUCT,
+    maker: 'Test Maker',
+    maker_slug: 'test-maker',
+    name: 'Compact sofa',
+    slug: 'compact-sofa',
+    category: 'sofa',
+    styles: [],
+    demo: false,
+    variants: [
+      {
+        id: VARIANT,
+        code: 'CS-2',
+        label: 'Two seat',
+        width_mm: 1_500,
+        depth_mm: 850,
+        height_mm: 800,
+        front_access: 'seat',
+        size_provenance: 'manufacturer_confirmed',
+        legacy_library_id: null,
+        finishes: [],
+      },
+    ],
+  };
+  const flags = (on: Record<string, boolean>) =>
+    ok({
+      flags: Object.fromEntries(
+        Object.entries(on).map(([k, v]) => [k, { state: v ? 'on' : 'off', missing: [] }]),
+      ),
+    });
+  beforeEach(() => {
+    mockCalls.length = 0;
+    mockUrls.length = 0;
+    resetFeatures();
+  });
+  afterEach(() => resetFeatures());
+
+  it('the engine replace: remove then add with the same id, near the old piece', () => {
+    const f = withSofa.furniture[0]!;
+    const opts = replaceOptions(f, []);
+    expect(opts.every((o) => o.kind === 'generic' && o.item.category === 'sofa')).toBe(true);
+    expect(opts.some((o) => o.key === 'generic:sofa_3seat')).toBe(false);
+    expect(replaceOptions(f, [], 'two').map((o) => o.key)).toEqual(['generic:sofa_2seat']);
+    const two = opts.find((o) => o.key === 'generic:sofa_2seat')!;
+    const at = replaceFit(withSofa, f, LIVING, two);
+    if (!at.ok) throw new Error(at.message);
+    const cmds = replaceCommands(f, LIVING, two, at);
+    expect(cmds.map((c) => c.type)).toEqual(['remove_furniture', 'add_furniture']);
+    const next = applyPlanCommands(withSofa, cmds);
+    expect(next.furniture).toHaveLength(1);
+    expect(next.furniture[0]).toMatchObject({
+      id: SOFA,
+      item: { kind: 'generic', ref: 'sofa_2seat' },
+    });
+  });
+
+  it('switch off: no furniture drawn or listed (P4.1 unchanged)', async () => {
+    serve({
+      detail: homeDetail(withSofa),
+      extra: { [`GET /app/features`]: flags({ plan_app_furniture: false }) },
+    });
+    await openEditor();
+    expect(screen.queryByTestId(`plan-piece-${SOFA}`)).toBeNull();
+    await press(screen.getByTestId(`plan-room-${LIVING}`));
+    expect(screen.queryByTestId('plan-edit-furniture')).toBeNull();
+  });
+
+  it('replace a sofa with a verified product: one undo step, saved with the one PUT', async () => {
+    serve({
+      detail: homeDetail(withSofa),
+      extra: {
+        [`GET /app/features`]: flags({ plan_app_furniture: true, catalogue: true }),
+        [`GET /catalogue/products`]: ok({ data: [product], page: 1, total: 1 }),
+        [`PUT /plans/${PLAN_ID}`]: (b) => ok(nextDetail((b as SavePlan).scene as PlanScene))(),
+      },
+    });
+    await openEditor();
+    await flush();
+    await press(screen.getByTestId(`plan-piece-${SOFA}`));
+    expect(screen.getByTestId(`plan-edit-piece-${SOFA}`)).toBeTruthy();
+    await press(screen.getByTestId(`plan-edit-replace-${SOFA}`));
+    await flush();
+    expect(
+      mockUrls.some((u) => u.includes('/catalogue/products?category=sofa&verified=true')),
+    ).toBe(true);
+    expect(screen.getByTestId('replace-sheet')).toBeTruthy();
+    await press(screen.getByTestId(`replace-option-catalogue:${VARIANT}`));
+    await press(screen.getByTestId('replace-check'));
+    expect(screen.getByTestId('replace-fit')).toHaveTextContent(PLAN_EDIT.fitsLine('Living room'));
+    await press(screen.getByTestId('replace-apply'));
+    expect(screen.queryByTestId('replace-sheet')).toBeNull();
+    await press(screen.getByTestId('plan-edit-save'));
+    await flush();
+    const after = saved().scene as PlanScene;
+    expect(after.furniture).toHaveLength(1);
+    expect(after.furniture[0]).toMatchObject({
+      id: SOFA,
+      item: { kind: 'catalogue', ref: PRODUCT, variant_ref: VARIANT },
+    });
+  });
+
+  it('a locked piece offers no Replace', async () => {
+    const locked = applyPlanCommands(withSofa, [
+      { type: 'set_furniture_lock', id: SOFA, locked: true },
+    ]);
+    serve({
+      detail: homeDetail(locked),
+      extra: { [`GET /app/features`]: flags({ plan_app_furniture: true }) },
+    });
+    await openEditor();
+    await flush();
+    await press(screen.getByTestId(`plan-room-${LIVING}`));
+    expect(screen.getByTestId(`plan-edit-piece-${SOFA}`)).toBeTruthy();
+    expect(screen.queryByTestId(`plan-edit-replace-${SOFA}`)).toBeNull();
+    expect(screen.getByText(PLAN_EDIT.pieceLocked)).toBeTruthy();
   });
 });
