@@ -505,6 +505,84 @@ describe('workspace generate (ARD 06, compiler 2)', () => {
     }
   });
 
+  it('AHS-P06.5 part 2: tool and base kind dropped while off; on, only c14 runs them', async () => {
+    const p = await newProject(ho);
+    const seeded = await h.db.sql<{ active: boolean }[]>`
+      SELECT active FROM ai_prompts WHERE capability = 'room_redesign' AND version = 'c14'`;
+    expect(seeded).toEqual([{ active: false }]);
+    const controls = async (runId: string) => {
+      const [r] = await h.db.sql<{ prompt_version: string; params: unknown }[]>`
+        SELECT prompt_version, params FROM ai_runs WHERE id = ${runId}`;
+      const v = typeof r!.params === 'string' ? JSON.parse(r!.params) : r!.params;
+      return { version: r!.prompt_version, params: v as Record<string, unknown> };
+    };
+    // Off (seed 156): dropped by generate, nothing refused.
+    await setting('features.ahs_photo_tools', { enabled: false });
+    const off = WorkspaceRun.parse(
+      (
+        await generate(ho.token, p.id, {
+          settings: { preservation: 'strict', photo_tool: 'soft_furnishing', base_kind: 'sketch' },
+          concepts: 1,
+        }).expect(202)
+      ).body,
+    );
+    const a = await controls(off.run_id);
+    expect(a.params.controls).not.toHaveProperty('photo_tool');
+    expect(a.params.controls).not.toHaveProperty('base_kind');
+    await h.db.sql`UPDATE ai_runs SET status = 'cancelled' WHERE id = ${off.run_id}`;
+
+    const was = await h.db.sql<{ version: string }[]>`
+      SELECT version FROM ai_prompts WHERE capability = 'room_redesign' AND active`;
+    await setting('features.ahs_photo_tools', { enabled: true });
+    const activate = (version: string) =>
+      h.db.sql.begin(async (tx) => {
+        await tx`UPDATE ai_prompts SET active = false WHERE capability = 'room_redesign' AND active`;
+        await tx`UPDATE ai_prompts SET active = true WHERE capability = 'room_redesign' AND version = ${version}`;
+      });
+    try {
+      // On with c13 active: a tool or base kind is refused before any run starts.
+      await activate('c13');
+      const old = await generate(ho.token, p.id, {
+        settings: { preservation: 'strict', base_kind: 'white_model' },
+        concepts: 1,
+      }).expect(503);
+      expect(code(old.body).code).toBe('AI_DISABLED');
+      await activate('c14');
+      // Furnish with my items needs a ready furniture picture of the project's own.
+      const none = await generate(ho.token, p.id, {
+        settings: { preservation: 'strict', photo_tool: 'furnish_with_items' },
+        concepts: 1,
+      }).expect(400);
+      expect(code(none.body).code).toBe('VALIDATION_FAILED');
+      const on = WorkspaceRun.parse(
+        (
+          await generate(ho.token, p.id, {
+            settings: {
+              preservation: 'strict',
+              photo_tool: 'soft_furnishing',
+              base_kind: 'sketch',
+            },
+            concepts: 1,
+          }).expect(202)
+        ).body,
+      );
+      const b = await controls(on.run_id);
+      expect(b.version).toBe('c14');
+      expect(b.params.compiler_version).toBe(14);
+      expect(b.params.controls).toMatchObject({
+        photo_tool: 'soft_furnishing',
+        base_kind: 'sketch',
+      });
+      await h.db.sql`UPDATE ai_runs SET status = 'cancelled' WHERE id = ${on.run_id}`;
+    } finally {
+      await setting('features.ahs_photo_tools', { enabled: false });
+      await h.db.sql`UPDATE ai_prompts SET active = false WHERE capability = 'room_redesign'`;
+      if (was[0])
+        await h.db.sql`UPDATE ai_prompts SET active = true
+                        WHERE capability = 'room_redesign' AND version = ${was[0].version}`;
+    }
+  });
+
   it('AIA-5: the design report of a concept, from the stored spec; 404 for another member', async () => {
     const p = await newProject(ho);
     const run = WorkspaceRun.parse(

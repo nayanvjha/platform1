@@ -367,6 +367,16 @@ describe('seeds', () => {
     expect(live.map((r) => r.version)).not.toContain('c13');
   });
 
+  it('AHS-P06.5 part 2 seed 164: room_redesign c14 inactive, nothing activated', async () => {
+    await seed(temp.sql);
+    const [c14] = await temp.sql<{ active: boolean }[]>`
+      SELECT active FROM ai_prompts WHERE capability = 'room_redesign' AND version = 'c14'`;
+    expect(c14).toEqual({ active: false });
+    const live = await temp.sql<{ version: string }[]>`
+      SELECT version FROM ai_prompts WHERE capability = 'room_redesign' AND active`;
+    expect(live.map((r) => r.version)).not.toContain('c14');
+  });
+
   it('AHS-P08.2 seed 165: features.phone_plan_edit stored off', async () => {
     await seed(temp.sql);
     const [flag] = await temp.sql<{ value: unknown }[]>`

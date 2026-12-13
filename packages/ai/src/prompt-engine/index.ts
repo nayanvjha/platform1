@@ -34,4 +34,14 @@ export { compileV10, type V10Options } from './versions/v10';
 export { compileV11, MATERIAL_DETAIL_LEVELS_V11, type V11Options } from './versions/v11';
 export { compileV12, type SectionIdV12, type V12Options } from './versions/v12';
 export { compileV13, type SectionIdV13, type V13Options } from './versions/v13';
+export {
+  compileV14,
+  ITEM_ROLES_V14,
+  NEEDED_ROLES_V14,
+  itemPictures,
+  providerFormatV14,
+  referenceGuidanceV14,
+  type SectionIdV14,
+  type V14Options,
+} from './versions/v14';
 export * from './edit';

@@ -90,7 +90,12 @@ describe('AHS-P06.1 photo tool map', () => {
       // The room state is a whole-room setting: every whole-room tool asks it, as step 3.
       if (t.capability === 'room_redesign') {
         expect(t.settings_order.slice(0, 3), t.id).toEqual(['photo', 'room_type', 'room_state']);
-        expect(t.prompt_version).toBe('c13');
+        // AHS-P06.5 part 2: the three redesign-side reference tools name the c14 row (seed 164).
+        expect(t.prompt_version, t.id).toBe(
+          ['style_from_reference', 'furnish_with_items', 'soft_furnishing'].includes(t.id)
+            ? 'c14'
+            : 'c13',
+        );
       } else if (t.id === 'redraw_area') {
         expect(t.prompt_version).toBeNull();
       } else {
