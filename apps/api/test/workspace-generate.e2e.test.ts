@@ -583,6 +583,91 @@ describe('workspace generate (ARD 06, compiler 2)', () => {
     }
   });
 
+  it('AHS-P06.6: flows dropped while off; on, only c15 runs them; the design pass needs a first-pass picture', async () => {
+    const p = await newProject(ho);
+    const seeded = await h.db.sql<{ active: boolean }[]>`
+      SELECT active FROM ai_prompts WHERE capability = 'room_redesign' AND version = 'c15'`;
+    expect(seeded).toEqual([{ active: false }]);
+    const controls = async (runId: string) => {
+      const [r] = await h.db.sql<{ prompt_version: string; params: unknown }[]>`
+        SELECT prompt_version, params FROM ai_runs WHERE id = ${runId}`;
+      const v = typeof r!.params === 'string' ? JSON.parse(r!.params) : r!.params;
+      return { version: r!.prompt_version, params: v as Record<string, unknown> };
+    };
+    // Off (seed 156): the flow, the pass and the base version are dropped, nothing refused.
+    await setting('features.ahs_photo_tools', { enabled: false });
+    const off = WorkspaceRun.parse(
+      (
+        await generate(ho.token, p.id, {
+          settings: { preservation: 'strict', photo_flow: 'room_renovation' },
+          concepts: 1,
+          photo_pass: 'clear',
+        }).expect(202)
+      ).body,
+    );
+    const a = await controls(off.run_id);
+    expect(a.params.controls).not.toHaveProperty('photo_flow');
+    expect(a.params.controls).not.toHaveProperty('photo_pass');
+    await h.db.sql`UPDATE ai_runs SET status = 'cancelled' WHERE id = ${off.run_id}`;
+
+    const was = await h.db.sql<{ version: string }[]>`
+      SELECT version FROM ai_prompts WHERE capability = 'room_redesign' AND active`;
+    await setting('features.ahs_photo_tools', { enabled: true });
+    const activate = (version: string) =>
+      h.db.sql.begin(async (tx) => {
+        await tx`UPDATE ai_prompts SET active = false WHERE capability = 'room_redesign' AND active`;
+        await tx`UPDATE ai_prompts SET active = true WHERE capability = 'room_redesign' AND version = ${version}`;
+      });
+    try {
+      // On with c14 active: a flow is refused before any run starts.
+      await activate('c14');
+      const old = await generate(ho.token, p.id, {
+        settings: { preservation: 'strict', photo_flow: 'exterior_redesign' },
+        concepts: 1,
+      }).expect(503);
+      expect(code(old.body).code).toBe('AI_DISABLED');
+      await activate('c15');
+      // The front of a house has no first pass.
+      const onePass = await generate(ho.token, p.id, {
+        settings: { preservation: 'strict', photo_flow: 'exterior_redesign' },
+        concepts: 1,
+        photo_pass: 'clear',
+      }).expect(400);
+      expect(code(onePass.body).code).toBe('VALIDATION_FAILED');
+      // The design pass never starts from a picture that is not a first-pass picture of the flow.
+      const notFirst = await generate(ho.token, p.id, {
+        settings: { preservation: 'strict', photo_flow: 'room_renovation' },
+        concepts: 1,
+        base_version_id: '0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b',
+      }).expect(400);
+      expect(code(notFirst.body).code).toBe('VALIDATION_FAILED');
+      const first = WorkspaceRun.parse(
+        (
+          await generate(ho.token, p.id, {
+            settings: { preservation: 'strict', photo_flow: 'room_renovation' },
+            concepts: 1,
+            photo_pass: 'clear',
+          }).expect(202)
+        ).body,
+      );
+      const b = await controls(first.run_id);
+      expect(b.version).toBe('c15');
+      expect(b.params.compiler_version).toBe(15);
+      expect(b.params.controls).toMatchObject({
+        photo_flow: 'room_renovation',
+        photo_pass: 'clear',
+        references: [],
+      });
+      await h.db.sql`UPDATE ai_runs SET status = 'cancelled' WHERE id = ${first.run_id}`;
+    } finally {
+      await setting('features.ahs_photo_tools', { enabled: false });
+      await h.db.sql`UPDATE ai_prompts SET active = false WHERE capability = 'room_redesign'`;
+      if (was[0])
+        await h.db.sql`UPDATE ai_prompts SET active = true
+                        WHERE capability = 'room_redesign' AND version = ${was[0].version}`;
+    }
+  });
+
   it('AIA-5: the design report of a concept, from the stored spec; 404 for another member', async () => {
     const p = await newProject(ho);
     const run = WorkspaceRun.parse(

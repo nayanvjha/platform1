@@ -573,7 +573,7 @@ describe('AHS-P06.6 two-pass renovation plans', () => {
   });
 
   it('a choice for an unknown step, or an empty choice, never lets the plan past choose_base', () => {
-    for (const chosen of [{ pick: 'x' }, { choose_base: '' }]) {
+    for (const chosen of [{ pick: 'x' }, { choose_base: '' }] as Record<string, string>[]) {
       const plan = planWorkflowById('two_pass_renovation', { inputHash: 'h', chosen });
       expect(plan.stopped_at).toBe('choose_base');
     }

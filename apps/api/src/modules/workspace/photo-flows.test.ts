@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ApiError } from '../../common/errors/api-error';
+import type { ApiError } from '../../common/errors/api-error';
 import {
   PHOTO_FLOWS_MIN_COMPILER,
   checkPhotoFlow,
