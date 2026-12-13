@@ -18,6 +18,7 @@ import {
   type ProjectsLoad,
 } from '@/lib/project-record';
 import { color, size, space } from '@/theme';
+import { APPROVALS } from './approvals-copy';
 import { LIST } from './copy';
 import { ProjectRow, ProjectRowSkeleton, RoomHeading, summaryPill } from './parts';
 
@@ -190,9 +191,20 @@ export function ProjectsListScreen({ seat }: { seat: 'homeowner' | 'professional
     <SafeAreaView style={styles.safe} edges={['top', 'bottom', 'left', 'right']}>
       <AppBar variant="back" title={LIST.title} onBack={back} />
       <ScrollView contentContainerStyle={styles.scroll}>
-        <Text variant="title2" accessibilityRole="header">
-          {seat === 'professional' ? LIST.title : LIST.homeTitle}
-        </Text>
+        <View style={styles.head}>
+          <Text variant="title2" accessibilityRole="header" style={styles.flex}>
+            {seat === 'professional' ? LIST.title : LIST.homeTitle}
+          </Text>
+          {/* Design parity P2.17: the approvals inbox across every project. */}
+          <Button
+            label={APPROVALS.entry}
+            variant="tertiary"
+            size="sm"
+            fullWidth={false}
+            onPress={() => router.push('/approvals')}
+            testID="open-approvals"
+          />
+        </View>
         <View style={styles.body}>{body}</View>
       </ScrollView>
     </SafeAreaView>
@@ -244,8 +256,8 @@ export function HomeProjectsSection({ refreshKey = 0 }: { refreshKey?: number })
         {LIST.homeTitle}
       </Text>
       <Rows rows={rows} />
-      {load.more ? (
-        <View style={styles.more}>
+      <View style={[styles.more, styles.links]}>
+        {load.more ? (
           <Button
             label={LIST.seeAll}
             variant="tertiary"
@@ -253,8 +265,17 @@ export function HomeProjectsSection({ refreshKey = 0 }: { refreshKey?: number })
             fullWidth={false}
             onPress={() => router.push('/record')}
           />
-        </View>
-      ) : null}
+        ) : null}
+        {/* Design parity P2.17: the approvals inbox (milestones to confirm are not in needs_me). */}
+        <Button
+          label={APPROVALS.entry}
+          variant="tertiary"
+          size="sm"
+          fullWidth={false}
+          onPress={() => router.push('/approvals')}
+          testID="home-open-approvals"
+        />
+      </View>
     </View>
   );
 }
@@ -297,4 +318,5 @@ const styles = StyleSheet.create({
   section: { gap: space[4] },
   head: { flexDirection: 'row', alignItems: 'center', gap: space[8] },
   flex: { flex: 1 },
+  links: { flexDirection: 'row', gap: space[8] },
 });

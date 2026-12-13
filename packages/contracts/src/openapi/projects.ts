@@ -18,6 +18,7 @@ import {
 } from '../project-spine';
 import { HomeProjectJobList } from '../project-record';
 import { Approval, ApprovalCreate, ApprovalList } from '../approvals';
+import { ApprovalInbox } from '../approval-inbox';
 import { ProjectBrain } from '../project-brain';
 import { z } from '../zod';
 
@@ -188,6 +189,20 @@ export function registerProjects(registry: OpenAPIRegistry, { error, requestIdHe
     responses: {
       200: ok('Approvals', registry.register('ApprovalList', ApprovalList)),
       404: missing,
+      429: limited,
+    },
+  });
+  registry.registerPath({
+    method: 'get',
+    path: '/me/approvals',
+    operationId: 'readApprovalInbox',
+    summary:
+      "Design parity P2.17 (screen 073): one inbox over the existing approval sources, across every job and project of the caller, sides by the active role. Waiting (decisions that are the caller's: sent estimates, submitted milestones), open requests (the same, waiting on the other side) and recorded decisions from the approvals record. A list is null while its source switch is off (features.project_record for waiting and open, features.project_spine for history); both off is 404 NOT_FOUND",
+    tags,
+    security,
+    responses: {
+      200: ok('The approvals inbox', registry.register('ApprovalInbox', ApprovalInbox)),
+      404: error('NOT_FOUND'),
       429: limited,
     },
   });

@@ -103,5 +103,20 @@ describe('PR-14 Your projects', () => {
     await flush();
     expect(screen.getByText('Your projects')).toBeTruthy();
     expect(screen.getByText('Needs you')).toBeTruthy();
+    // Design parity P2.17: the approvals inbox opens from the list.
+    fireEvent.press(screen.getByTestId('open-approvals'));
+    expect(router.push).toHaveBeenCalledWith('/approvals');
+  });
+
+  it('P2.17: Home links to Approvals even when nothing is in needs_me (a milestone to confirm)', async () => {
+    mockRequest.mockResolvedValue({
+      data: [summary({ status: 'active', needs_me: [] })],
+      next_cursor: null,
+    });
+    wrap(<HomeProjectsSection />);
+    await flush();
+    expect(screen.queryByRole('button', { name: 'See all projects' })).toBeNull();
+    fireEvent.press(screen.getByTestId('home-open-approvals'));
+    expect(router.push).toHaveBeenCalledWith('/approvals');
   });
 });
