@@ -2,6 +2,10 @@
 
 Records every contract change with date and reason (08 §1.18).
 
+## Unreleased (13 December 2026, AHS-P06.5, references in the photo tools; version bump at merge)
+
+- Additive. New `ReferencePlacement` (`x`, `y`, `w`, `h` in 0 to 1, `.strict()`, `w` and `h` at least `REFERENCE_PLACEMENT_MIN` 0.02, the box inside the picture) and `EditRegionRequest` gains optional `placement` (request only): the collage box for its one reference. It needs exactly one `reference_ids` entry, no `selection` and no `mask_file_id`, and `kind` `add` or `replace` (`placement_needs_one_reference`, `placement_kind`). The API ignores it while `features.ahs_photo_tools` is off and derives the box mask from it while on. `SpecReference` and `ReferenceRole` are unchanged: the server fills a spec's references from stored rows, so a placement there would be discarded, and a `product` role would need a migration and break installed phone apps. No response field, no OpenAPI change (the edits route is not in the document).
+
 ## Unreleased (13 December 2026, AHS-P07.2, the picture prompt compiler; version bump at merge)
 
 - Additive constants in `plan-pictures.ts`: `PLAN_PICTURE_COMPILER_VERSION` (`pic-prompt@1`) and `PLAN_PICTURE_PROMPT_VERSION_P1` (`picture.p1`). `PLAN_PICTURE_PROMPT_VERSION` is now `picture.p2` (seed 158, inactive; its `schema.compiler` names the compiler); the `picture.p1` row is unchanged. No schema, route or OpenAPI change: a picture run's `params` gains `prompt_compiler_version`, `picture_prompt` (the compiled words, no digits, no member text) and `facts` (fact ids only), all written by the server.

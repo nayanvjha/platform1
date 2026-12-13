@@ -871,6 +871,26 @@ export type MaskSelection = z.infer<typeof MaskSelection>;
 export type MaskPart = z.infer<typeof MaskPart>;
 
 /**
+ * AHS-P06.5: where a collage item goes on the photo, as a box in 0 to 1 of the picture's width and
+ * height. Request only: the server re-checks the ranges, derives the box mask from it and builds the
+ * pasted picture itself (a picture pasted by the client is never the master). Placement on a photo
+ * is a Tatva AI visual idea, never a measured position.
+ */
+export const REFERENCE_PLACEMENT_MIN = 0.02;
+export const ReferencePlacement = z
+  .object({
+    x: z.number().min(0).max(1),
+    y: z.number().min(0).max(1),
+    w: z.number().min(REFERENCE_PLACEMENT_MIN).max(1),
+    h: z.number().min(REFERENCE_PLACEMENT_MIN).max(1),
+  })
+  .strict()
+  .refine((b) => b.x + b.w <= 1 + 1e-9 && b.y + b.h <= 1 + 1e-9, {
+    message: 'placement_outside_picture',
+  });
+export type ReferencePlacement = z.infer<typeof ReferencePlacement>;
+
+/**
  * ARD 09: `POST /workspace/projects/:id/edits`. At most one of `selection` (vectors, the server
  * builds the mask) or `mask_file_id` (an uploaded canonical `ai_mask` PNG). Neither is allowed for
  * `lighting` (whole picture) and, in the API, when the instruction names a label of the current
@@ -884,12 +904,24 @@ export const EditRegionRequest = z
     selection: MaskSelection.optional(),
     mask_file_id: id.optional(),
     reference_ids: z.array(id).max(1).optional(),
+    /** AHS-P06.5 collage: the box for the one reference; it replaces `selection` and `mask_file_id`. */
+    placement: ReferencePlacement.optional(),
     nonce: z.string().min(16).max(64),
   })
   .strict()
   .refine((b) => !(b.selection !== undefined && b.mask_file_id !== undefined), {
     message: 'one_mask_source',
     path: ['mask_file_id'],
+  })
+  .refine(
+    (b) =>
+      b.placement === undefined ||
+      (b.reference_ids?.length === 1 && b.selection === undefined && b.mask_file_id === undefined),
+    { message: 'placement_needs_one_reference', path: ['placement'] },
+  )
+  .refine((b) => b.placement === undefined || b.kind === 'add' || b.kind === 'replace', {
+    message: 'placement_kind',
+    path: ['kind'],
   });
 export type EditRegionRequest = z.infer<typeof EditRegionRequest>;
 
