@@ -121,6 +121,9 @@ describe('GenerationSpec v1', () => {
           // AHS-P06.5 part 2: so are the redesign tool and the base kind.
           'photo_tool',
           'base_kind',
+          // AHS-P06.6: and the guided flow and its first pass.
+          'photo_flow',
+          'photo_pass',
         ].includes(k),
     );
     expect(content.sort()).toEqual(

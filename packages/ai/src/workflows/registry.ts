@@ -332,6 +332,73 @@ export const WORKFLOWS: Readonly<Record<WorkflowId, WorkflowDefinition>> = {
       { id: 'approve', executor: 'human', optional: false, produces: 'approval' },
     ],
   },
+  // AHS-P06.6 (doc 03 section 2, the two-pass pipeline): the first pass empties the room (room
+  // renovation) or cleans it up (old home renewal), the person picks one first-pass picture or skips
+  // it, then the design pass runs from that picture (or the room photo) as `room_redesign` does. The
+  // first pass and its choice are optional (the old home clean-up is), so leaving out `clear`,
+  // `clear_checks` and `choose_base` is the one-pass redesign. `planWorkflowById` plans past
+  // `choose_base` only with the person's choice, so the design pass never starts on its own.
+  two_pass_renovation: {
+    id: 'two_pass_renovation',
+    title: 'Renovate a room photo in two passes',
+    domains: [
+      'architecture',
+      'interior',
+      'furniture',
+      'wall',
+      'ceiling',
+      'lighting',
+      'decor',
+      'materials',
+    ],
+    knowledgeKinds: DESIGN_KINDS,
+    steps: [
+      {
+        id: 'clear',
+        executor: 'gemini',
+        capability: 'room_redesign',
+        optional: true,
+        produces: 'cleared_photo',
+      },
+      {
+        id: 'clear_checks',
+        executor: 'engine',
+        tool: 'output_checks',
+        optional: true,
+        produces: 'check_results',
+      },
+      { id: 'choose_base', executor: 'human', optional: true, produces: 'chosen_base' },
+      {
+        id: 'brief',
+        executor: 'claude',
+        capability: 'design_spec',
+        optional: false,
+        produces: 'generation_spec',
+      },
+      {
+        id: 'knowledge',
+        executor: 'retrieval',
+        tool: 'lookup_knowledge',
+        optional: true,
+        produces: 'knowledge_items',
+      },
+      {
+        id: 'generate',
+        executor: 'gemini',
+        capability: 'room_redesign',
+        optional: false,
+        produces: 'concepts',
+      },
+      {
+        id: 'output_checks',
+        executor: 'engine',
+        tool: 'output_checks',
+        optional: false,
+        produces: 'check_results',
+      },
+      { id: 'pick', executor: 'human', optional: false, produces: 'chosen_version' },
+    ],
+  },
   // AHS-P02.6: a stored piece's preview and checks; no model step and no human step.
   geometry_preview: {
     id: 'geometry_preview',

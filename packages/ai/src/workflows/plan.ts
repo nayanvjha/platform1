@@ -20,7 +20,9 @@ export type WorkflowIntent =
   | 'wall'
   | 'exterior'
   // AHS-P02.6: model or change a piece of furniture (a part spec proposal, then its preview).
-  | 'model';
+  | 'model'
+  // AHS-P06.6: renovate a room photo in two passes (room renovation, old home renewal).
+  | 'renovate';
 
 export interface WorkflowProjectState {
   /** A room photo is on the project. */
@@ -63,6 +65,8 @@ export function pickWorkflow(
       return 'exterior_concept';
     case 'model':
       return 'furniture_model_edit';
+    case 'renovate':
+      return state.hasPhoto ? 'two_pass_renovation' : null;
     case 'set_controls':
       return null;
   }
@@ -85,6 +89,11 @@ export interface WorkflowPlanInput {
   existing?: readonly ExistingOutput[];
   /** Optional steps the caller leaves out (a required step here is ignored). */
   omit?: readonly string[];
+  /**
+   * AHS-P06.6: the choice a person made at a human step (a version id, or `skip`). Only a human step
+   * with a choice here lets the plan go past it; with none the run stops there, as before.
+   */
+  chosen?: Readonly<Record<string, string>>;
 }
 
 /**
@@ -92,8 +101,9 @@ export interface WorkflowPlanInput {
  * * `reuse`: a provider step whose output already exists for the same inputs (no second call).
  * * `omitted`: an optional step the caller left out.
  * * `await_human`: the run stops here until a person chooses.
+ * * `chosen`: a human step the person already answered (AHS-P06.6); the plan goes on past it.
  */
-export type PlannedStepAction = 'run' | 'reuse' | 'omitted' | 'await_human';
+export type PlannedStepAction = 'run' | 'reuse' | 'omitted' | 'await_human' | 'chosen';
 
 export interface PlannedStep {
   step: WorkflowStep;
@@ -103,7 +113,7 @@ export interface PlannedStep {
 
 export interface WorkflowPlan {
   workflow: WorkflowId;
-  /** The steps up to and including the first human step; nothing after it is planned. */
+  /** The steps up to and including the first unanswered human step; nothing after it is planned. */
   steps: PlannedStep[];
   /** The human step the run stops at, or null when the run goes to the end. */
   stopped_at: string | null;
@@ -136,6 +146,16 @@ export function planWorkflowById(
   for (const step of WORKFLOWS[id].steps) {
     const hash = input.stepInputHashes?.[step.id] ?? input.inputHash;
     if (step.executor === 'human') {
+      // AHS-P06.6: an optional human step the caller left out (no first pass to choose from), or one
+      // the person answered, lets the plan go on; any other human step stops the run.
+      if (step.optional && omit.has(step.id)) {
+        steps.push({ step, action: 'omitted', input_hash: hash });
+        continue;
+      }
+      if (input.chosen?.[step.id]) {
+        steps.push({ step, action: 'chosen', input_hash: hash });
+        continue;
+      }
       steps.push({ step, action: 'await_human', input_hash: hash });
       return { workflow: id, steps, stopped_at: step.id };
     }

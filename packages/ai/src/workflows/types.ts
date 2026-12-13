@@ -30,6 +30,9 @@ export const WORKFLOW_IDS = [
   // engine-only 3D preview of a stored piece. The first workflows the engine-step executor runs.
   'furniture_model_edit',
   'geometry_preview',
+  // AHS-P06.6: renovate a room photo in two passes (empty or clean up the room, the person's choice,
+  // then the design). Both picture steps run on `room_redesign`; no capability is added.
+  'two_pass_renovation',
 ] as const;
 export type WorkflowId = (typeof WORKFLOW_IDS)[number];
 
