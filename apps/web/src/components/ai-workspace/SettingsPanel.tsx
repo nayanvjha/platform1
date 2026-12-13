@@ -320,6 +320,7 @@ export function SettingsPanel({
         </label>
         <textarea
           id={`${ids}-prompt`}
+          data-ws-prompt=""
           className={styles.textarea}
           value={prompt}
           maxLength={promptMax}

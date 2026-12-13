@@ -6,6 +6,8 @@
  * Zoom 1x to 4x (buttons, `+`, `-`, `0`, Ctrl plus wheel), pan by drag or arrow keys while zoomed,
  * double click fits. Compare shows `CompareSlider` (imported from Wall Studio) with the original
  * photo as before. Each image has its own loading skeleton, error note and "Load again".
+ * AHS-P06.4: with `beforeAfter` (the photo tools switch) compare is the `BeforeAfter` viewer, with
+ * "Show original", "Show idea" and the "Tatva AI visual idea" label; without it nothing changes.
  */
 
 import { AI_PICTURE_LEVEL } from '@tatva/contracts';
@@ -14,6 +16,7 @@ import { OutputLevelBadge } from '@tatva/ui-web';
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { CompareSlider } from '@/components/wall-studio/CompareSlider';
+import { BeforeAfter } from './BeforeAfter';
 import { t } from './workspace-copy';
 import styles from './workspace.module.css';
 
@@ -39,6 +42,7 @@ export function DesignCanvas({
   overlay,
   below,
   editor,
+  beforeAfter = false,
 }: {
   image: CanvasImage | null;
   /** The original photo, for compare. */
@@ -55,6 +59,8 @@ export function DesignCanvas({
    * layer) and its tools in place of the zoomable picture.
    */
   editor?: ReactNode;
+  /** AHS-P06.4: compare shows the `BeforeAfter` viewer (only while `ahs_photo_tools` is on). */
+  beforeAfter?: boolean;
 }) {
   if (editor) return <>{editor}</>;
   if (!image)
@@ -70,7 +76,9 @@ export function DesignCanvas({
   return (
     <>
       <div className={styles.stage}>
-        {compare && before ? (
+        {compare && before && beforeAfter && image.ai ? (
+          <BeforeAfter before={before} after={image.src} afterAlt={image.alt} />
+        ) : compare && before ? (
           <CompareSlider
             before={before}
             after={image.src}

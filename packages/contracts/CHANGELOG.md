@@ -2,6 +2,10 @@
 
 Records every contract change with date and reason (08 §1.18).
 
+## Unreleased (13 December 2026, AHS-P06.4, before and after, result actions and one history; version bump at merge)
+
+- Additive. New `RedesignVersionSource` (`plan_id`, `plan_version`). `RedesignVersion` gains optional `source` (that object or null) and optional `stale` (boolean). Only the workspace payload (`GET /workspace/projects/{id}`) fills them, and only while `features.ahs_photo_tools` is on, so installed phone apps, which read the project strictly, see the same payload while the switch is off. `source` comes from `ai_run_outputs.checks.source` of the output that made the version; it is null when the caller can no longer read the plan. `stale` is true when the plan has a newer saved version. `GET /rooms/projects/{projectId}/versions` is unchanged. The history is the existing timeline, which already spans the redesign and edit tools and has no page limit, so no cursor was added (no `INVALID_CURSOR`). No migration, seed or settings key. OpenAPI regenerated (the two optional version fields wherever `RedesignVersion` appears).
+
 ## Unreleased (13 December 2026, AHS-P06.5, references in the photo tools; version bump at merge)
 
 - Additive. New `ReferencePlacement` (`x`, `y`, `w`, `h` in 0 to 1, `.strict()`, `w` and `h` at least `REFERENCE_PLACEMENT_MIN` 0.02, the box inside the picture) and `EditRegionRequest` gains optional `placement` (request only): the collage box for its one reference. It needs exactly one `reference_ids` entry, no `selection` and no `mask_file_id`, and `kind` `add` or `replace` (`placement_needs_one_reference`, `placement_kind`). The API ignores it while `features.ahs_photo_tools` is off and derives the box mask from it while on. `SpecReference` and `ReferenceRole` are unchanged: the server fills a spec's references from stored rows, so a placement there would be discarded, and a `product` role would need a migration and break installed phone apps. No response field, no OpenAPI change (the edits route is not in the document).

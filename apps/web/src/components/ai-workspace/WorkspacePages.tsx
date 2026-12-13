@@ -89,6 +89,7 @@ import { useCreditLine } from '../credits/credits-client';
 import { GenerateBar } from './GenerateBar';
 import { IntakeStatus, PhotoInput, PhotoIntake, SampleRooms, useIntake } from './PhotoIntake';
 import { ReadingPanel } from './ReadingPanel';
+import { ResultActions } from './ResultActions';
 import { SettingsPanel, type ImproveControl } from './SettingsPanel';
 import { ShareDialog } from './ShareDialog';
 import { StageIndicator } from './StageIndicator';
@@ -1020,11 +1021,57 @@ export function ProjectWorkspace({
       </button>
     ) : null;
 
-  async function keep() {
-    if (!conceptSelected) return;
-    const r = await ws.keep(conceptSelected.outputId);
+  async function keep(outputId = conceptSelected?.outputId) {
+    if (!outputId) return;
+    const r = await ws.keep(outputId);
     setNote(r.ok ? null : refusalOf(r).text);
   }
+
+  // AHS-P06.4: Save, Continue from this, Redo with changes under a Tatva AI picture (photo tools
+  // switch). They call the existing Keep, "Change one part" and the description; nothing new.
+  const saveOutput = conceptSelected
+    ? conceptSelected.outputId
+    : shownVersion
+      ? (conceptOfVersion(p, shownVersion)?.output_id ?? null)
+      : null;
+  const madeByEdit =
+    shownVersion?.kind === 'ai_edit'
+      ? ((p.edits ?? []).find((e) => e.result_version_id === shownVersion.id) ?? null)
+      : null;
+  const redoBase = madeByEdit?.base_version_id ?? shownVersion?.source_version_id ?? null;
+  const redo =
+    shownVersion?.kind === 'ai_edit'
+      ? editsOn && redoBase && p.versions.some((v) => v.id === redoBase)
+        ? () => {
+            openEdit(redoBase);
+            if (madeByEdit) {
+              setEditKind(madeByEdit.kind);
+              setEditWords(madeByEdit.instruction);
+            }
+          }
+        : null
+      : () => {
+          // A design keeps the settings it was made with: change them and press Generate.
+          const field = document.querySelector<HTMLTextAreaElement>('[data-ws-prompt]');
+          field?.scrollIntoView?.({ block: 'center' });
+          field?.focus();
+        };
+  const resultActions =
+    photoTools && sel.image?.ai ? (
+      <ResultActions
+        saved={
+          conceptSelected
+            ? conceptSelected.kept
+            : shownVersion
+              ? (versionKept(p, shownVersion) ?? true)
+              : false
+        }
+        disabled={!online}
+        onSave={saveOutput ? () => void keep(saveOutput) : null}
+        onContinue={editsOn && baseVersion ? () => openEdit(baseVersion.id) : null}
+        onRedo={redo}
+      />
+    ) : null;
 
   // ARD 13 (D-ARD-20): an image still being checked can be seen but not shared or downloaded.
   const review = reviewOf(p, {
@@ -1038,7 +1085,8 @@ export function ProjectWorkspace({
           {t('ws.review.checking')}
         </p>
       ) : null}
-      {conceptSelected ? (
+      {resultActions}
+      {conceptSelected && !resultActions ? (
         conceptSelected.kept ? (
           <span className={styles.badge}>{t('ws.canvas.kept')}</span>
         ) : (
@@ -1381,6 +1429,7 @@ export function ProjectWorkspace({
         image={sel.image}
         before={before}
         compare={compare}
+        beforeAfter={photoTools}
         overlay={editStagePanel ?? overlay}
         editor={
           editing && editBase && collageOn && collage && collageRef ? (
