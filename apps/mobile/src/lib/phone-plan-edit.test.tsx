@@ -32,8 +32,8 @@ beforeEach(() => {
   mockRequest.mockReset();
   foreground = null;
   jest.spyOn(AppState, 'addEventListener').mockImplementation((_type, cb) => {
-    foreground = cb as (s: AppStateStatus) => void;
-    return { remove: jest.fn() } as never;
+    foreground = cb;
+    return { remove: jest.fn() };
   });
 });
 
@@ -62,6 +62,7 @@ describe('usePhonePlanEdit (AHS-P08.2, D-AHS-17)', () => {
     expect(mockRequest).toHaveBeenCalledWith('/app/features', expect.anything());
     await act(async () => {
       answer({ flags: editOn });
+      await Promise.resolve();
     });
     expect(result.current).toBe(true);
   });
