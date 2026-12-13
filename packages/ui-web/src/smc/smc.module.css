@@ -1,0 +1,418 @@
+/* SMC-17: the shared Studio, moodboard and community layer. Semantic tokens only: no colour value,
+   radius or length of its own (founder colour rule, 30 Nov 2026). Both themes resolve through the
+   same variables, so the Tatva AI workspace theme needs no branch here. */
+
+/* Label chips: words first, a hairline, the control radius. Never colour alone. */
+.label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--tv-space-4);
+  min-height: var(--tv-space-24);
+  padding: var(--tv-space-2) var(--tv-space-8);
+  border: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
+  border-radius: var(--tv-radius-ctl);
+  background: var(--tv-surface-card);
+  color: var(--tv-text-primary);
+  font-family: var(--tv-type-caption-family);
+  font-size: var(--tv-type-caption-size);
+  line-height: var(--tv-type-caption-line);
+  letter-spacing: var(--tv-type-caption-tracking);
+}
+button.label {
+  min-height: var(--tv-target-min);
+  cursor: pointer;
+}
+.label[data-kind='tatva_ai'],
+.label[data-kind='provider_ai'] {
+  border-color: var(--tv-border-strong);
+}
+.label[data-kind='real_project'] {
+  background: var(--tv-surface-raised);
+}
+.label:focus-visible,
+.textButton:focus-visible,
+.priceAsk:focus-visible,
+.cardLink:focus-visible,
+.createDisc:focus-visible,
+.createTile:focus-visible,
+.railItem:focus-visible,
+.creditLink:focus-visible {
+  outline: var(--tv-border-width-focus) solid var(--tv-focus-ring);
+  outline-offset: var(--tv-border-focus-offset);
+}
+
+.credit {
+  margin: 0;
+  color: var(--tv-text-secondary);
+  font-family: var(--tv-type-credit-family);
+  font-size: var(--tv-type-credit-size);
+  line-height: var(--tv-type-credit-line);
+  letter-spacing: var(--tv-type-credit-tracking);
+}
+.creditLink {
+  color: inherit;
+}
+
+.reason {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tv-space-24);
+  padding: var(--tv-space-2) var(--tv-space-8);
+  border-radius: var(--tv-radius-ctl);
+  background: var(--tv-bg-subtle);
+  color: var(--tv-text-secondary);
+  font-size: var(--tv-type-caption-size);
+  line-height: var(--tv-type-caption-line);
+}
+
+/* Price and band chips. Amounts come from data; the words around them are fixed. */
+.price,
+.band {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--tv-space-4);
+  padding: var(--tv-space-4) var(--tv-space-8);
+  border-radius: var(--tv-radius-ctl);
+  background: var(--tv-bg-subtle);
+  color: var(--tv-text-primary);
+  font-size: var(--tv-type-small-size);
+  line-height: var(--tv-type-small-line);
+  font-variant-numeric: tabular-nums;
+}
+.band[data-state='pending'],
+.band[data-state='hidden'] {
+  color: var(--tv-text-secondary);
+}
+.priceAsk {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tv-target-min);
+  padding: 0 var(--tv-space-8);
+  border: 0;
+  background: none;
+  color: var(--tv-text-link);
+  font: inherit;
+  font-size: var(--tv-type-small-size);
+  text-decoration: underline;
+  cursor: pointer;
+}
+span.priceAsk {
+  color: var(--tv-text-secondary);
+  text-decoration: none;
+  cursor: default;
+}
+
+/* Tatva AI suggestion card: a card, never inside another card. */
+.suggestion {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tv-space-8);
+  padding: var(--tv-space-16);
+  border: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
+  border-radius: var(--tv-radius-ctl);
+  background: var(--tv-surface-card);
+  color: var(--tv-text-primary);
+}
+.suggestionEyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--tv-space-4);
+  margin: 0;
+  color: var(--tv-text-secondary);
+  font-size: var(--tv-type-eyebrow-size);
+  line-height: var(--tv-type-eyebrow-line);
+  letter-spacing: var(--tv-type-eyebrow-tracking);
+  text-transform: uppercase;
+}
+.suggestionTitle {
+  margin: 0;
+  font-size: var(--tv-type-body-size);
+  line-height: var(--tv-type-body-line);
+  font-weight: var(--tv-font-weight-medium);
+}
+.suggestionWhy {
+  margin: 0;
+  color: var(--tv-text-secondary);
+  font-size: var(--tv-type-small-size);
+  line-height: var(--tv-type-small-line);
+}
+.suggestionActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--tv-space-8);
+}
+.suggestionDone {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--tv-space-4);
+  color: var(--tv-status-success-text);
+}
+.suggestionFailed {
+  color: var(--tv-status-danger-text);
+  font-size: var(--tv-type-small-size);
+}
+.textButton {
+  align-self: flex-start;
+  min-height: var(--tv-target-min);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--tv-text-link);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* State block (S-25): inside the region that failed. */
+.state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--tv-space-8);
+  padding: var(--tv-space-32) var(--tv-space-16);
+  text-align: center;
+  color: var(--tv-text-primary);
+}
+.stateIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--tv-space-64);
+  height: var(--tv-space-64);
+  border-radius: var(--tv-radius-round);
+  background: var(--tv-bg-sunken);
+  color: var(--tv-text-secondary);
+}
+.state[data-state='error'] .stateIcon {
+  color: var(--tv-status-danger-text);
+}
+.stateTitle {
+  margin: 0;
+  font-family: var(--tv-type-title-2-family);
+  font-size: var(--tv-type-title-2-size);
+  line-height: var(--tv-type-title-2-line);
+}
+.stateBody,
+.stateRef {
+  max-width: var(--tv-layout-measure);
+  margin: 0;
+  color: var(--tv-text-secondary);
+  font-size: var(--tv-type-body-size);
+  line-height: var(--tv-type-body-line);
+}
+.stateRef {
+  font-size: var(--tv-type-caption-size);
+}
+
+/* Skeletons: static, real shapes, no shimmer. */
+.skeletonList,
+.skeletonPanel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tv-space-8);
+}
+.skeletonMasonryCols {
+  columns: 2;
+  column-gap: var(--tv-space-8);
+}
+@media (min-width: 768px) {
+  .skeletonMasonryCols {
+    columns: 3;
+  }
+}
+@media (min-width: 1280px) {
+  .skeletonMasonryCols {
+    columns: 5;
+  }
+}
+.skeletonTile {
+  display: block;
+  break-inside: avoid;
+  margin-bottom: var(--tv-space-8);
+  border-radius: var(--tv-radius-ctl);
+  background: var(--tv-bg-sunken);
+  aspect-ratio: 4 / 5;
+}
+.skeletonTile[data-ratio='square'] {
+  aspect-ratio: 1 / 1;
+}
+.skeletonTile[data-ratio='tall'] {
+  aspect-ratio: 3 / 4;
+}
+
+/* Community cards (S-18, S-19). */
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tv-space-8);
+  padding: var(--tv-space-16);
+  border: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
+  border-radius: var(--tv-radius-ctl);
+  background: var(--tv-surface-card);
+  color: var(--tv-text-primary);
+}
+.cardMeta {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--tv-space-4);
+  margin: 0;
+  color: var(--tv-text-secondary);
+  font-size: var(--tv-type-small-size);
+  line-height: var(--tv-type-small-line);
+}
+.cardStrong {
+  color: var(--tv-text-primary);
+  font-weight: var(--tv-font-weight-medium);
+}
+.cardTitle {
+  margin: 0;
+  font-family: var(--tv-type-title-3-family);
+  font-size: var(--tv-type-title-3-size);
+  line-height: var(--tv-type-title-3-line);
+}
+.cardLink {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.cardBody {
+  margin: 0;
+  font-size: var(--tv-type-body-size);
+  line-height: var(--tv-type-body-line);
+}
+.cardPhoto {
+  overflow: hidden;
+  border-radius: var(--tv-radius-ctl);
+}
+.cardFoot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--tv-space-8);
+}
+.tagRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--tv-space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tag {
+  padding: var(--tv-space-2) var(--tv-space-8);
+  border-radius: var(--tv-radius-ctl);
+  background: var(--tv-bg-subtle);
+  color: var(--tv-text-secondary);
+  font-size: var(--tv-type-caption-size);
+  line-height: var(--tv-type-caption-line);
+}
+.photoRow {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--tv-space-4);
+}
+.verified {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--tv-space-2);
+  padding: var(--tv-space-2) var(--tv-space-4);
+  border-radius: var(--tv-radius-ctl);
+  background: var(--tv-verified-bg);
+  color: var(--tv-verified-text);
+  font-size: var(--tv-type-caption-size);
+  line-height: var(--tv-type-caption-line);
+}
+
+/* Shell visuals (doc 19 section 3a; SMC-16 owns the shell). */
+.createDisc {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--tv-target-min);
+  height: var(--tv-target-min);
+  border: 0;
+  border-radius: var(--tv-radius-ctl);
+  background: var(--tv-action-primary-bg);
+  color: var(--tv-action-primary-text);
+  cursor: pointer;
+  transition: background-color var(--tv-motion-duration-colour) var(--tv-motion-easing-micro);
+}
+.createDisc:hover {
+  background: var(--tv-action-primary-bg-hover);
+}
+.createDisc:active {
+  background: var(--tv-action-primary-bg-pressed);
+}
+.createTile {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  grid-template-rows: auto auto;
+  column-gap: var(--tv-space-12);
+  align-items: center;
+  min-height: var(--tv-row-min-height);
+  padding: var(--tv-space-12);
+  border: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
+  border-radius: var(--tv-radius-ctl);
+  background: var(--tv-surface-card);
+  color: var(--tv-text-primary);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.createTile:hover {
+  background: var(--tv-surface-raised);
+}
+.createTileIcon {
+  grid-row: 1 / span 2;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--tv-icon-tile-size);
+  height: var(--tv-icon-tile-size);
+  border-radius: var(--tv-radius-ctl);
+  background: var(--tv-bg-subtle);
+}
+.createTileLabel {
+  font-weight: var(--tv-font-weight-medium);
+}
+.createTileLine {
+  color: var(--tv-text-secondary);
+  font-size: var(--tv-type-small-size);
+  line-height: var(--tv-type-small-line);
+}
+.railItem {
+  display: flex;
+  align-items: center;
+  gap: var(--tv-space-12);
+  min-height: var(--tv-target-min);
+  padding: 0 var(--tv-space-12);
+  border-radius: var(--tv-radius-ctl);
+  color: var(--tv-text-secondary);
+  text-decoration: none;
+}
+.railItem[aria-current='page'] {
+  background: var(--tv-surface-selected);
+  color: var(--tv-text-primary);
+}
+.railBadge {
+  margin-inline-start: auto;
+  padding: 0 var(--tv-space-4);
+  border-radius: var(--tv-radius-round);
+  background: var(--tv-action-primary-bg);
+  color: var(--tv-action-primary-text);
+  font-size: var(--tv-type-caption-size);
+  line-height: var(--tv-type-caption-line);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .createDisc {
+    transition: none;
+  }
+}
