@@ -871,6 +871,13 @@ export type MaskSelection = z.infer<typeof MaskSelection>;
 export type MaskPart = z.infer<typeof MaskPart>;
 
 /**
+ * AHS-P06.3: the surfaces the member can ask a region edit to keep unchanged ("Keep unchanged"
+ * on the mask canvas). The API adds them to the edit's keep list (compiler e3 states it).
+ */
+export const EditKeepSurface = z.enum(['walls', 'ceiling', 'floor']);
+export type EditKeepSurface = z.infer<typeof EditKeepSurface>;
+
+/**
  * ARD 09: `POST /workspace/projects/:id/edits`. At most one of `selection` (vectors, the server
  * builds the mask) or `mask_file_id` (an uploaded canonical `ai_mask` PNG). Neither is allowed for
  * `lighting` (whole picture) and, in the API, when the instruction names a label of the current
@@ -885,6 +892,17 @@ export const EditRegionRequest = z
     mask_file_id: id.optional(),
     reference_ids: z.array(id).max(1).optional(),
     nonce: z.string().min(16).max(64),
+    /**
+     * AHS-P06.3: surfaces to keep unchanged, added to the edit's keep list. The API ignores it
+     * while `features.ahs_photo_tools` is off.
+     */
+    keep: z.array(EditKeepSurface).max(3).optional(),
+    /**
+     * AHS-P06.3: the soft edge. `false` blends the edit with a hard edge (feather 0); absent or
+     * `true` uses `ai.workspace.edit_feather_px`. The API ignores it while
+     * `features.ahs_photo_tools` is off.
+     */
+    soft_edge: z.boolean().optional(),
   })
   .strict()
   .refine((b) => !(b.selection !== undefined && b.mask_file_id !== undefined), {

@@ -80,7 +80,8 @@ describe('admin RBAC matrix (P14.7-1)', () => {
     // Scenario 2 W4.01 adds the overdue issues list (row 115).
     // MVP-T34 adds the weekly KPI funnel read (row 116).
     // MVP-T17 adds the console project list (row 117).
-    expect(staffRoutes().length).toBe(210);
+    // AHS-P11.3 adds the AHS health read (row 108 beside queues; ops and super admin, support refused).
+    expect(staffRoutes().length).toBe(211);
   });
 
   it('answers 401 with no session, and 401 for a member app session, on every staff route', async () => {

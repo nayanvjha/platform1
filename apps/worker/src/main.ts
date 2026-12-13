@@ -138,6 +138,9 @@ import { runGeomExport } from './exports/geom-export';
 import { createWorkerExecutors } from './geometry/executor/registry';
 import { runGeomCacheSweep } from './geometry/cache-sweep';
 import { runGeomEval } from './geometry/geom-eval';
+import { manifoldWasmSha256 } from './geometry/executor/manifold';
+import { executorStartupReport } from './geometry/observe';
+import { MANIFOLD_EXECUTOR_VERSION, MANIFOLD_WASM_SHA256 } from '@tatva/design';
 import { GEOM_REAPER_PATTERN, runGeomReaper } from './geometry/reaper';
 import {
   AI_QUALITY_CHECK_JOB,
@@ -692,6 +695,23 @@ async function main(): Promise<void> {
   // AHS-P02.4: geometry executors (Manifold in a sandboxed child process; `fake` never outside
   // local and test). Nothing queues `geom-eval` while `features.part_model` is off.
   const geometryExecutors = createWorkerExecutors(env.APP_ENV);
+  // AHS-P11.3 (doc 27 section 10): the executor's id, version and wasm SHA-256 at start-up, as a
+  // log line and Sentry context; a mismatch is a fatal-level report (the executor refuses every job).
+  const executorStart = executorStartupReport({
+    executor_id: 'manifold',
+    executor_version: MANIFOLD_EXECUTOR_VERSION,
+    wasm_sha256: await manifoldWasmSha256(),
+    expected_sha256: MANIFOLD_WASM_SHA256,
+  });
+  Sentry.setContext('geometry_executor', executorStart.context);
+  if (executorStart.ok) log.info(executorStart.context, executorStart.message);
+  else {
+    log.fatal(executorStart.context, executorStart.message);
+    Sentry.withScope((scope) => {
+      scope.setTags({ job: 'worker-start', failure_class: 'checksum' });
+      Sentry.captureMessage(executorStart.message, 'fatal');
+    });
+  }
   const ai = new Worker<
     | AiRunData
     | AiRetentionData
@@ -774,6 +794,13 @@ async function main(): Promise<void> {
               await job.moveToDelayed(Date.now() + ms, token);
               throw new DelayedError();
             },
+            // AHS-P11.3: one Sentry event per failed job, ids, codes and numbers only.
+            report: (r) =>
+              Sentry.withScope((scope) => {
+                scope.setTags(r.tags);
+                scope.setContext('geometry', r.context);
+                Sentry.captureMessage(r.message, 'error');
+              }),
           },
           job.data,
         );

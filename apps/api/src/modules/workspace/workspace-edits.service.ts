@@ -36,6 +36,7 @@ import { iso } from '../ai/sql-values';
 import { FeatureFlagsService } from '../settings/feature-flags.service';
 import { SETTING } from '../settings/keys';
 import { SettingsService } from '../settings/settings.service';
+import { photoToolsEditOptions } from './edit-photo-tools';
 
 /** A mask at or above this share of the picture is the whole picture (prompt 09 H.4). */
 export const FULL_FRAME_COVERAGE = 0.98;
@@ -147,8 +148,15 @@ export class WorkspaceEditsService {
     opts: { keepList?: string[] } = {},
   ): Promise<{ edit_id: string; run_id: string; replayed: boolean }> {
     await this.features.assertOn('ai_workspace_edits');
-    const keepList = cleanKeepList(opts.keepList);
     const body = new ZodPipe(EditRegionRequest).transform(rawBody ?? {});
+    // AHS-P06.3: "Keep unchanged" and the soft edge count only while `ahs_photo_tools` is on.
+    const photoTools =
+      (body.keep !== undefined || body.soft_edge !== undefined) &&
+      (await this.features.isOn('ahs_photo_tools'));
+    const { keepList, featherPx } = photoToolsEditOptions(body, photoTools, {
+      keepList: cleanKeepList(opts.keepList),
+      featherPx: await this.feather(),
+    });
     // A double press with the same nonce answers the same edit.
     const [prior] = await this.db.sql<{ edit_id: string; run_id: string }[]>`
       SELECT e.id AS edit_id, e.run_id FROM workspace_edits e JOIN ai_runs r ON r.id = e.run_id
@@ -260,7 +268,7 @@ export class WorkspaceEditsService {
           ...(reference
             ? { reference_file_id: reference.file_id, reference_role: reference.role }
             : {}),
-          feather_px: await this.feather(),
+          feather_px: featherPx,
           ...(keepList.length ? { keep_list: keepList } : {}),
         },
         nonce: body.nonce,

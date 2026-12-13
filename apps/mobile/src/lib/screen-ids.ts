@@ -145,6 +145,8 @@ export const ROUTE_SCREENS: Readonly<Record<string, string | null>> = {
   'plans/project/[id]': null,
   'products/browse': null,
   'products/[id]': null,
+  // Design parity P2.14 (070): compare two or three products side by side.
+  'products/compare': null,
   'products/enquiries': null,
   'products/enquiries/[id]': null,
   // PR-1 project record (PR1.3, D-PR1-17, D-PR1-18, D-PR1-43).

@@ -13,6 +13,7 @@ import {
   cameraHash,
   PictureLineCache,
   pictureLevel,
+  pictureInstruction,
   pictureLineReference,
   pictureSpecHashes,
 } from '@tatva/design';
@@ -43,7 +44,8 @@ interface RenderRow {
  * render, works out every source hash itself (never from the request), keeps the line drawing of
  * the same camera as the drift reference (AHS-P07.3), and queues one `plan_render` run through the
  * gateway (consent, the capability switch, limits, the envelope, dedupe) and J-30. The instruction is
- * the fixed `picture.p1` prompt row; nothing the person typed enters it. Behind
+ * the fixed words of the pinned `picture.p2` prompt row followed by the room description AHS-P07.2's
+ * compiler writes from the plan (`pictureInstruction`); nothing the person typed enters it. Behind
  * `plan_picture_from_view` (404 while off).
  *
  * "Approved version" is the plan's current saved version (decision 2 of the P07.1 report): the
@@ -103,11 +105,15 @@ export class PlanPictureService {
     const camera = body.camera;
     const frame = { ...PLAN_PICTURE_SIZE, fov_deg: body.fov_deg };
     const camHash = await cameraHash(camera);
-    const [specHashes, lineRef] = await Promise.all([
+    const [specHashes, lineRef, words] = await Promise.all([
       pictureSpecHashes(scene, pictureLevel(scene, camera)),
       this.lines.get(PictureLineCache.key(planId, body.version, camHash, frame), () =>
         pictureLineReference(scene, camera, frame),
       ),
+      // AHS-P07.2: the room description compiled by code from the same stored version and camera.
+      this.plans
+        .finishList()
+        .then((finishes) => pictureInstruction(scene, camera, { frame, finishes })),
     ]);
     const source: PlanPictureSource = {
       plan_id: planId,
@@ -131,6 +137,12 @@ export class PlanPictureService {
         aspect: '3:2',
         camera,
         source,
+        // AHS-P07.2: the compiler version, its words (no digit, no member text) and the fact ids
+        // each phrase traces to. The worker sends the pinned row's fixed words, then these words.
+        prompt_compiler_version: words.compiler_version,
+        picture_prompt: words.text,
+        prompt_trimmed: words.trimmed,
+        facts: words.facts.map((f) => f.id),
       },
       nonce: key.trim(),
       projectId: plan.project_id ?? undefined,
