@@ -18,6 +18,7 @@ import {
 import { shareLink } from '@/lib/share';
 import { color, space } from '@/theme';
 import { Button } from '../Button';
+import { useSiteCaptureOn } from '../capture/SiteCaptureGate';
 import { FilterChip, ListRow } from '../Display';
 import { BottomSheet } from '../Overlays';
 import { RoomEstimate } from '../plans/PlanEstimate';
@@ -80,6 +81,8 @@ export function ProjectRooms({
 }) {
   useLocale(); // P3.1: re-render on a language change (Hindi, screens 114 to 119)
   const offline = useOffline();
+  // P2.10: site capture, behind `plan_site_visit` (off until counsel reads the wording).
+  const captureOn = useSiteCaptureOn();
   const planId = plans ? currentPlanId(plans) : null;
   const plan = useLoad(
     () =>
@@ -234,6 +237,15 @@ export function ProjectRooms({
           ))}
         </View>
       )}
+      {captureOn ? (
+        <Button
+          label={ROOMS.capture}
+          icon="camera"
+          variant="secondary"
+          onPress={() => router.push(`/plans/capture/${enc(shown.id)}` as never)}
+          testID="rooms-capture"
+        />
+      ) : null}
       {/* Design parity P4.1 (066, 067): edit the plan (owner or editor) and its drawing issues.
           AHS-P08.2 (D-AHS-17): both entries show only while `phone_plan_edit` is on. */}
       {phoneEdit ? (
@@ -303,7 +315,7 @@ export function ProjectRooms({
 }
 
 /** 005: the room's name, kind, the room it goes beside and, optionally, its size. */
-function AddRoomSheet({
+export function AddRoomSheet({
   plan,
   rows,
   projectName,

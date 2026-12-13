@@ -194,6 +194,8 @@ describe('migrations', () => {
       '0141',
       // Design parity P2.6 portfolio consents uses 0143 (0142 is reserved by the quotation studio, PR #151).
       '0143',
+      // Design parity P2.10 site capture uses the next free number.
+      '0144',
     ]);
     expect((await status(temp.sql)).every((m) => m.applied)).toBe(true);
   });

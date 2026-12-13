@@ -20,6 +20,7 @@ import { registerStudioAdmin } from './studio-admin';
 import { registerNotifications } from './notifications';
 import { registerPortfolio } from './portfolio';
 import { registerPortfolioConsent } from './portfolio-consent';
+import { registerSiteCapture } from './site-capture';
 import { registerSafety } from './safety';
 import { registerVerification } from './verification';
 import { registerCommunity } from './community';
@@ -203,6 +204,7 @@ export function buildOpenApiDocument(version = '0.1.0') {
 
   registerPortfolio(registry, { error, requestIdHeader });
   registerPortfolioConsent(registry, { error, requestIdHeader });
+  registerSiteCapture(registry, { error, requestIdHeader });
   registerVerification(registry, { error, requestIdHeader });
   registerDiscovery(registry, { error, requestIdHeader });
   registerConversations(registry, { error, requestIdHeader });

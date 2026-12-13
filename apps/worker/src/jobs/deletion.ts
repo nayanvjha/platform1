@@ -431,6 +431,22 @@ async function eraseUser(tx: TransactionSql, userId: string): Promise<void> {
                     JOIN site_visits v ON v.id = m.visit_id
                     JOIN home_plans p ON p.id = v.plan_id
                    WHERE p.owner_user_id = ${userId})`;
+  // Design parity P2.10 (0144): site capture. As the owner, a plan's captured readings, photo links
+  // and notes cascade with the plan below, and the room photos on it are marked deleted for J-15
+  // first. As an editor on someone else's plan, the readings and notes stay in that owner's record
+  // with no person named ("a former member"); the photos they took are their own files and are
+  // marked deleted with their other files below.
+  await tx`
+    UPDATE files SET deleted_at = coalesce(deleted_at, now())
+     WHERE id IN (SELECT ph.file_id FROM site_capture_photos ph
+                    JOIN home_plans p ON p.id = ph.plan_id
+                   WHERE p.owner_user_id = ${userId})`;
+  await tx`
+    UPDATE site_capture_measurements SET measured_by_user_id = NULL
+     WHERE measured_by_user_id = ${userId}`;
+  await tx`UPDATE site_capture_photos SET added_by_user_id = NULL WHERE added_by_user_id = ${userId}`;
+  await tx`
+    UPDATE site_capture_notes SET updated_by_user_id = NULL WHERE updated_by_user_id = ${userId}`;
   await tx`
     UPDATE plan_reviews SET reviewer_user_id = NULL, reviewer_name_snapshot = 'Former Tatva professional',
                             registration_body = NULL, registration_no_snapshot = NULL,

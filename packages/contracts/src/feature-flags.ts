@@ -172,6 +172,8 @@ export const FeatureFlagId = z.enum([
   'phone_plan_edit',
   // P2.18 design parity (076, 077): plan review with pin comments on the phone; off (seed 146).
   'plan_app_review',
+  // BF-141 / DS-055 site visits and P2.10 design parity site capture (106 to 111): one legal gate.
+  'plan_site_visit',
 ]);
 export type FeatureFlagId = z.infer<typeof FeatureFlagId>;
 
@@ -1321,6 +1323,20 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     requires: ['plan_app_viewer'],
     testingDefault: false,
     note: 'P2.18 design parity (screens 076, 077): "Review and comment" in the phone plan viewer opens /plans/review/[id]: the current version with numbered pin comments (the existing plan comment threads, point and plan anchors), reply, resolve and reopen, and for the project owner or professional Approve or Ask for changes through the existing project approvals (design-approve-v1 wording, only while project_spine is on). No new route or table. Off everywhere (seed 146) until staff switch it on; an old deep link shows Not available.',
+  },
+  // BF-141 / DS-055 (seed 050): `features.plan_site_visit` already gated the professional's site
+  // visit on the API; P2.10 design parity puts it in the registry so the phone can hide site
+  // capture behind the same switch. A legal gate: off until counsel reads the wording, so local
+  // and staging keep the stored switch too.
+  {
+    id: 'plan_site_visit',
+    title: 'Site visits and site capture',
+    area: 'House plans',
+    brief: false,
+    built: true,
+    backing: [feature('plan_site_visit')],
+    testingDefault: false,
+    note: "BF-141 / DS-055 site visits (a plan's reviewing professional measures walls on site; only the visit submit writes site_verified lengths) and P2.10 design parity site capture (screens 106 to 111: each plan room's photos, measured sizes with their method and on-site confirmation, and a note, in site_capture_measurements, site_capture_photos and site_capture_notes). Capture never changes the plan. Every /site-visits and /plans/{id}/site-capture route answers 404 while off. A legal gate: the wording waits for counsel, so local and staging keep the stored switch too. Off everywhere (seed 050).",
   },
 ];
 
