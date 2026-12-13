@@ -79,6 +79,8 @@ export interface IntakeOptions {
   onChecking?: () => void;
   /** Test seam: how long to wait before the one re-check. */
   retryMs?: number;
+  /** AHS-P08.5: the long edge the photo is resized to before it is sent (default 3,000 px). */
+  maxEdge?: number;
 }
 
 /** Upload, check and save one photo. The steps and their order are AI-02's, unchanged. */
@@ -92,6 +94,7 @@ export async function intakePhoto(
   try {
     const up = await uploadFile(picked, 'ai_input', {
       signal,
+      ...(o.maxEdge ? { maxEdge: o.maxEdge } : {}),
       onCreated: o.onCreated,
       onProgress: (p) => {
         progress = p;

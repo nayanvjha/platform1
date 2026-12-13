@@ -8,6 +8,7 @@
  * the member has agreed (TB2.4 rule).
  */
 
+import NetInfo from '@react-native-community/netinfo';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { PHOTO, type PhotoResult } from '@/components/ai/room-copy';
@@ -18,13 +19,15 @@ import { pickRoomPhoto } from '@/lib/room-photo';
 import type { PickedImage } from '@/lib/upload';
 import { radius, size, space } from '@/theme';
 import { workspaceColor as c } from '@/theme/workspace';
+import { PHOTO_TOOLS_MAX_EDGE } from './photo-tools';
 import { WORKSPACE_SAMPLES, sampleFallbackUrl, sampleLabel, type WorkspaceSample } from './samples';
 import { t, type WsKey } from './workspace-copy';
 import { WsButton, WsNote, WsText } from './ws-kit';
 
 export type IntakeState =
   | { k: 'idle' }
-  | { k: 'queued'; picked: PickedImage }
+  /** Offline before sending, or (AHS-P08.5, photo tools on) a transfer the lost connection stopped. */
+  | { k: 'queued'; picked: PickedImage; paused?: boolean }
   | { k: 'uploading'; percent: number }
   | { k: 'checking' }
   | { k: 'warn'; room: SavedRoom; warning: PhotoResult }
@@ -43,14 +46,36 @@ const refusalText = (r: PhotoResult) => {
   return key in WARN_KEYS ? t('ws.err.ai_photo_unclear') : t(key as WsKey);
 };
 
+/** AHS-P08.5: how long a paused transfer waits once the phone reads as online again. */
+export const RESUME_DELAY_MS = 2_000;
+
+/** AHS-P08.5: whether the phone has no connection now (a failed read counts as connected). */
+async function offlineNow(): Promise<boolean> {
+  try {
+    const n = await NetInfo.fetch();
+    return n.isConnected === false || n.isInternetReachable === false;
+  } catch {
+    return false;
+  }
+}
+
 /** The intake steps as state. `onReady` gets the saved room's id (the project's source). */
 export function usePhotoIntake(
   /** Gets the saved room's id; answers an error line when the next step failed. */
   onReady: (setId: string) => Promise<string | void> | string | void,
   /** RR-2: back to the start once `onReady` succeeded (the home screen stays mounted under the project). */
-  opts: { idleAfterReady?: boolean } = {},
+  opts: {
+    idleAfterReady?: boolean;
+    /**
+     * AHS-P08.5 (only while `ahs_photo_tools` is on): the photo is resized to 2,048 px before it
+     * is sent, the stages read "Sending photo" and "Reading the room", and a transfer stopped by a
+     * lost connection pauses and starts again once the phone is back online.
+     */
+    photoTools?: boolean;
+  } = {},
 ) {
   const idleAfterReady = opts.idleAfterReady ?? false;
+  const photoTools = opts.photoTools ?? false;
   const offline = useIsOffline();
   const [state, setState] = useState<IntakeState>({ k: 'idle' });
   const ctrl = useRef<AbortController | null>(null);
@@ -76,7 +101,9 @@ export function usePhotoIntake(
       ctrl.current = cc;
       created.current = null;
       setState({ k: 'uploading', percent: 0 });
+      const edge = photoTools ? { maxEdge: PHOTO_TOOLS_MAX_EDGE } : {};
       let out = await intakePhoto(picked, {
+        ...edge,
         signal: cc.signal,
         onCreated: (id) => {
           created.current = id;
@@ -91,6 +118,7 @@ export function usePhotoIntake(
           try {
             const again = await sampleAsPicked(sample.asset, sample.file, url, true);
             out = await intakePhoto(again, {
+              ...edge,
               signal: cc.signal,
               onCreated: (id) => {
                 created.current = id;
@@ -104,6 +132,12 @@ export function usePhotoIntake(
         }
       }
       if (cc.signal.aborted || out.kind === 'aborted') return;
+      // AHS-P08.5: a transfer the lost connection stopped waits for the connection (the upload
+      // starts again from the start; a presigned POST cannot carry on part way).
+      if (out.kind === 'failed' && photoTools && !sample && (await offlineNow())) {
+        if (cc.signal.aborted) return;
+        return setState({ k: 'queued', picked, paused: true });
+      }
       switch (out.kind) {
         case 'refused':
           return setState({ k: 'refused', text: refusalText(out.reason) });
@@ -120,7 +154,7 @@ export function usePhotoIntake(
           return handOn(out.room.setId);
       }
     },
-    [handOn],
+    [handOn, photoTools],
   );
 
   const start = useCallback(
@@ -134,11 +168,12 @@ export function usePhotoIntake(
     [offline, upload],
   );
 
-  // Back online: a photo the member already chose uploads now.
+  // Back online: a photo the member already chose uploads now. A paused transfer waits a little
+  // longer, so a connection that is still settling is not asked again at once.
   useEffect(() => {
     if (offline || state.k !== 'queued') return;
     const picked = state.picked;
-    const id = setTimeout(() => void upload(picked), 0);
+    const id = setTimeout(() => void upload(picked), state.paused ? RESUME_DELAY_MS : 0);
     return () => clearTimeout(id);
   }, [offline, state, upload]);
 
@@ -179,7 +214,7 @@ export function usePhotoIntake(
 
   const fail = useCallback((text: string) => setState({ k: 'error', text }), []);
 
-  return { state, start, pick, sample, accept, cancel, fail };
+  return { state, start, pick, sample, accept, cancel, fail, photoTools };
 }
 
 export type Intake = ReturnType<typeof usePhotoIntake>;
@@ -270,6 +305,12 @@ export function PhotoIntake({
           onPress={() => withConsent(() => void intake.pick('camera'))}
         />
       </View>
+      {intake.photoTools ? (
+        // AHS-P08.5: what the upload takes, before anything is chosen.
+        <WsText variant="small" tone="secondary" testID="ws-intake-types">
+          {`${t('ws.photo.hint')} ${t('ws.photo.types')}`}
+        </WsText>
+      ) : null}
       <SampleRooms
         title={t('ws.start.examples')}
         disabled={disabled}
@@ -283,28 +324,32 @@ export function PhotoIntake({
 export function IntakeStatus({ intake }: { intake: Intake }) {
   const st = intake.state;
   switch (st.k) {
-    case 'uploading':
+    case 'uploading': {
+      const line = intake.photoTools
+        ? t('ws.photo.sending', { percent: st.percent })
+        : t('ws.photo.uploading', { percent: st.percent });
       return (
         <View style={s.status} testID="ws-intake-uploading">
           <View
             accessible
             accessibilityRole="progressbar"
-            accessibilityLabel={t('ws.photo.uploading', { percent: st.percent })}
+            accessibilityLabel={line}
             accessibilityValue={{ min: 0, max: 100, now: st.percent }}
             style={s.track}
           >
             <View style={[s.fill, { width: `${st.percent}%` }]} />
           </View>
           <WsText variant="small" live>
-            {t('ws.photo.uploading', { percent: st.percent })}
+            {line}
           </WsText>
           <WsButton label={t('ws.photo.cancel')} variant="tertiary" small onPress={intake.cancel} />
         </View>
       );
+    }
     case 'queued':
       return (
         <View style={s.status} testID="ws-intake-queued">
-          <WsNote title={t('ws.state.offline')} />
+          <WsNote title={st.paused ? t('ws.photo.paused') : t('ws.state.offline')} />
           <WsButton label={t('ws.photo.cancel')} variant="tertiary" small onPress={intake.cancel} />
         </View>
       );
@@ -313,7 +358,7 @@ export function IntakeStatus({ intake }: { intake: Intake }) {
       return (
         <View style={s.status} testID="ws-intake-checking">
           <WsText variant="small" live>
-            {t('ws.photo.checking')}
+            {intake.photoTools ? t('ws.photo.reading') : t('ws.photo.checking')}
           </WsText>
         </View>
       );
