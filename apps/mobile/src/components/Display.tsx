@@ -564,7 +564,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 0,
     justifyContent: 'center',
   },
-  pillText: { fontFamily: FONT.textMedium, fontVariant: ['tabular-nums'] },
+  pillText: { fontFamily: FONT.textMedium, fontVariant: ['tabular-nums'], flexShrink: 1 },
   avatarImg: { backgroundColor: color.bgSunken },
   avatarLoading: { backgroundColor: color.bgSunken },
   avatarInitials: {

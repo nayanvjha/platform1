@@ -11,8 +11,10 @@ import type * as ClientModule from '@/lib/api/client';
 import { refreshFeatures, resetFeatures } from '@/lib/features';
 import { emitConnection } from '@/lib/testing/fixtures';
 import { flush, isDisabled, wrap } from '../project-record/testing';
-import { ClientPermission } from './ClientPermission';
-import { CONSENT, ASK } from './copy';
+import { provenanceOf } from '@/lib/portfolio-consent';
+import { ClientPermission, ClientPermissionView, useClientPermission } from './ClientPermission';
+import { CONSENT, ASK, PROVENANCE } from './copy';
+import { ProvenanceBadges } from './ProvenanceBadges';
 import { PortfolioConsentScreen } from './PortfolioConsentScreen';
 import { PortfolioRequestsScreen } from './PortfolioRequestsScreen';
 
@@ -393,5 +395,98 @@ describe('the professional asks (portfolio editor)', () => {
     wrap(<ClientPermission portfolioProjectId={PORTFOLIO} offline={false} />);
     await flush();
     expect(screen.getByText(ASK.declined)).toBeTruthy();
+  });
+});
+
+describe('P2.16 provenance badges (094)', () => {
+  const GRANTED_AT = '2026-12-14T05:00:00.000Z';
+  const own = (over: Partial<PortfolioConsentOwn> = {}): PortfolioConsentOwn => ({
+    id: ID,
+    portfolio_project_id: PORTFOLIO,
+    project_id: JOB,
+    project_title: 'Rao residence',
+    status: 'granted',
+    content_current: true,
+    requested_at: NOW,
+    granted_at: GRANTED_AT,
+    declined_at: null,
+    revoked_at: null,
+    cancelled_at: null,
+    ...over,
+  });
+
+  /** The editor's wiring: one shared read feeds the badges and the Client permission section. */
+  function Preview({ unsaved = false }: { unsaved?: boolean }) {
+    const state = useClientPermission(PORTFOLIO, 'v1');
+    return (
+      <>
+        <ProvenanceBadges requests={state.data?.requests} unsaved={unsaved} />
+        <ClientPermissionView portfolioProjectId={PORTFOLIO} offline={false} state={state} />
+      </>
+    );
+  }
+
+  function routes(reply: () => Promise<unknown>) {
+    mockRequest.mockImplementation((path) => {
+      if (path === `/professionals/me/portfolio-projects/${PORTFOLIO}/consent-requests`)
+        return reply();
+      if (path.startsWith('/projects')) return Promise.resolve({ data: [], next_cursor: null });
+      return Promise.reject(httpError(404, 'NOT_FOUND'));
+    });
+  }
+
+  it('provenanceOf fails closed: only the latest request, agreed and unchanged', () => {
+    expect(provenanceOf([own()])).toEqual({
+      projectTitle: 'Rao residence',
+      grantedAt: GRANTED_AT,
+    });
+    expect(provenanceOf([])).toBeNull();
+    expect(provenanceOf([own({ content_current: false })])).toBeNull();
+    expect(provenanceOf([own({ status: 'pending', granted_at: null })])).toBeNull();
+    expect(provenanceOf([own({ status: 'revoked', revoked_at: NOW })])).toBeNull();
+    expect(provenanceOf([own({ status: 'declined', granted_at: null })])).toBeNull();
+    expect(provenanceOf([own({ status: 'cancelled', cancelled_at: NOW }), own()])).not.toBeNull();
+    expect(provenanceOf([own({ status: 'pending', granted_at: null }), own()])).toBeNull();
+    expect(provenanceOf([own({ project_title: null })])?.projectTitle).toBeNull();
+  });
+
+  it('reads the real client once and agrees with the Client permission line', async () => {
+    routes(() => Promise.resolve({ data: [own()] }));
+    wrap(<Preview />);
+    await flush();
+    expect(screen.getByText(PROVENANCE.from('Rao residence'))).toBeTruthy();
+    expect(screen.getByText(PROVENANCE.allowed('Mon 14 Dec 2026'))).toBeTruthy();
+    expect(screen.getByTestId('client-permission-line').props.children).toBe(
+      ASK.granted('Mon 14 Dec 2026'),
+    );
+    const reads = mockRequest.mock.calls.filter(([p]) => p.endsWith('/consent-requests'));
+    expect(reads).toHaveLength(1);
+  });
+
+  it('a job that is gone: the day without a job name', async () => {
+    routes(() => Promise.resolve({ data: [own({ project_id: null, project_title: null })] }));
+    wrap(<Preview />);
+    await flush();
+    expect(screen.queryByTestId('portfolio-provenance-from')).toBeNull();
+    expect(screen.getByText(PROVENANCE.allowed('Mon 14 Dec 2026'))).toBeTruthy();
+  });
+
+  it('pending or a failed read: no badge', async () => {
+    routes(() => Promise.resolve({ data: [own({ status: 'pending', granted_at: null })] }));
+    wrap(<Preview />);
+    await flush();
+    expect(screen.queryByTestId('portfolio-provenance')).toBeNull();
+    screen.unmount();
+    routes(() => Promise.reject(httpError(500, 'INTERNAL_ERROR')));
+    wrap(<Preview />);
+    await flush();
+    expect(screen.queryByTestId('portfolio-provenance')).toBeNull();
+  });
+
+  it('unsaved edits: no badge', async () => {
+    routes(() => Promise.resolve({ data: [own()] }));
+    wrap(<Preview unsaved />);
+    await flush();
+    expect(screen.queryByTestId('portfolio-provenance')).toBeNull();
   });
 });
