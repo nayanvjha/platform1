@@ -2,10 +2,12 @@ import * as SecureStore from 'expo-secure-store';
 import {
   activeLocale,
   deviceLocale,
+  hindiPreview,
   localeOverride,
   LOCALE_OVERRIDE_KEY,
   localised,
   resetLocale,
+  REVIEWED_LOCALES,
   setLocaleOverride,
 } from './i18n';
 
@@ -32,13 +34,42 @@ afterEach(() => {
 });
 
 describe('active locale', () => {
-  it('follows the phone language when no choice is stored', () => {
+  it('reads the phone language, but follows it only for a reviewed locale (P3.1)', () => {
     jest
       .spyOn(Intl, 'DateTimeFormat')
       .mockReturnValue({ resolvedOptions: () => ({ locale: 'hi-IN' }) } as Intl.DateTimeFormat);
     expect(deviceLocale()).toBe('hi');
-    expect(activeLocale()).toBe('hi');
+    // Hindi awaits a native speaker's review, so a Hindi phone still opens in English.
+    expect(REVIEWED_LOCALES).not.toContain('hi');
+    expect(activeLocale()).toBe('en');
     expect(localeOverride()).toBeNull();
+  });
+
+  it('follows an English phone with no choice stored', () => {
+    jest
+      .spyOn(Intl, 'DateTimeFormat')
+      .mockReturnValue({ resolvedOptions: () => ({ locale: 'en-IN' }) } as Intl.DateTimeFormat);
+    expect(activeLocale()).toBe('en');
+  });
+
+  it('shows the Hindi preview in development or with EXPO_PUBLIC_HINDI_PREVIEW=1 only', () => {
+    const before = process.env.EXPO_PUBLIC_HINDI_PREVIEW;
+    const g = globalThis as unknown as { __DEV__: boolean };
+    const dev = g.__DEV__;
+    try {
+      g.__DEV__ = false;
+      delete process.env.EXPO_PUBLIC_HINDI_PREVIEW;
+      expect(hindiPreview()).toBe(false);
+      process.env.EXPO_PUBLIC_HINDI_PREVIEW = '1';
+      expect(hindiPreview()).toBe(true);
+      delete process.env.EXPO_PUBLIC_HINDI_PREVIEW;
+      g.__DEV__ = true;
+      expect(hindiPreview()).toBe(true);
+    } finally {
+      g.__DEV__ = dev;
+      if (before === undefined) delete process.env.EXPO_PUBLIC_HINDI_PREVIEW;
+      else process.env.EXPO_PUBLIC_HINDI_PREVIEW = before;
+    }
   });
 
   it('uses English when the phone language is unknown or Intl fails', () => {

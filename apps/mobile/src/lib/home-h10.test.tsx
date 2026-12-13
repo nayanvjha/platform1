@@ -9,6 +9,7 @@ import type * as ApiModule from '@/lib/api';
 import { resetAnalytics } from '@/lib/analytics';
 import { resetAppFlags } from '@/lib/boards';
 import { resetDiscoveryCache } from '@/lib/discovery';
+import { resetLocale, setLocaleOverride } from '@/lib/i18n';
 import { signInFlow } from '@/lib/sign-in-flow';
 
 type RequestOpts = { method?: string; body?: unknown };
@@ -429,5 +430,52 @@ describe('H-30 opened from Home', () => {
     expect(
       mockRequest.mock.calls.some(([p]) => p.startsWith(`/professionals?category=${id(102)}`)),
     ).toBe(true);
+  });
+});
+
+describe('Hindi (P3.1, screen 114)', () => {
+  afterEach(() => resetLocale());
+
+  it('greeting, purpose line, tiles, rail and How Tatva works read in Hindi', async () => {
+    await setLocaleOverride('hi');
+    show(<HomeownerHome />);
+    await flush();
+    // The name keeps its place after the greeting; the locality before "के पास" (Hindi order).
+    expect(screen.getByRole('header', { name: 'नमस्ते, Ananya' })).toBeTruthy();
+    expect(screen.getByText('Gurugram में अपने घर के लिए सत्यापित प्रोफ़ेशनल खोजें।')).toBeTruthy();
+    expect(screen.getByLabelText('Tatva देखें')).toBeTruthy();
+    expect(screen.getByRole('link', { name: /^प्रोफ़ेशनल\. आर्किटेक्ट/ })).toBeTruthy();
+    expect(screen.getByText('Sector 56 के पास सत्यापित प्रोफ़ेशनल')).toBeTruthy();
+    expect(screen.getByText('ये आपके इलाके में काम करते हैं।')).toBeTruthy();
+    expect(screen.getByText('Tatva कैसे काम करता है')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'सत्यापन कैसे होता है' })).toBeTruthy();
+    // Server data (names, trades) is never translated.
+    expect(
+      screen.getAllByRole('link', { name: /^Pro \d, Interior Designer, verified$/ }),
+    ).toHaveLength(5);
+    await press('सभी देखें');
+    expect(mockNavigate).toHaveBeenLastCalledWith({ pathname: '/', params: {} });
+  });
+
+  it('offline: "Last updated" puts the time after the words in Hindi', async () => {
+    await setLocaleOverride('hi');
+    const first = show(<HomeownerHome />);
+    await flush();
+    first.unmount();
+    onHome = () => Promise.reject(new NetworkError('r', false));
+    show(<HomeownerHome />);
+    act(() => netinfo().__emit({ isConnected: false, isInternetReachable: false }));
+    await flush();
+    expect(screen.getByText(/^आख़िरी अपडेट \d{1,2}:\d{2} (am|pm)$/)).toBeTruthy();
+  });
+
+  it('a language change re-renders a mounted Home', async () => {
+    show(<HomeownerHome />);
+    await flush();
+    expect(screen.getByRole('header', { name: 'Hello, Ananya' })).toBeTruthy();
+    await act(async () => {
+      await setLocaleOverride('hi');
+    });
+    expect(screen.getByRole('header', { name: 'नमस्ते, Ananya' })).toBeTruthy();
   });
 });

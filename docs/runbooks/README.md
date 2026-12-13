@@ -16,6 +16,7 @@ These are for the person running Tatva day to day, not for a developer. Each ste
 | [maintenance.md](maintenance.md) | Turning maintenance mode on and off, reading and changing settings | Super admin |
 | [studio-curation.md](studio-curation.md) | Studio designs and categories, the content library, rights, takedown of library images, the switch-on gates (added TC3.7, 6 Nov 2026) | Ops, Super admin |
 | [security-review.md](security-review.md) | The Track C security review: each item with its test and result, and the accepted risks awaiting initials (added TC14.4, 6 Nov 2026) | Founder, developer |
+| [geometry-executor.md](geometry-executor.md) | 3D preview jobs, the Manifold engine, Tatva AI furniture part proposals and the monthly Tatva AI limit: the switches, signals, prepared alerts, checksum mismatch, engine bump and rollback (added AHS-P11.3, 13 Dec 2026; alerts not created) | Ops, developer |
 
 ## Before you start
 
@@ -32,3 +33,5 @@ These are for the person running Tatva day to day, not for a developer. Each ste
 - **Never** ask a member for their sign-in code, a password or an ID number, and never change an account because an email asked you to.
 
 G-26 (26 Nov 2026) added: `queue-failure.md`, `provider-outage.md`, `key-rotation.md` (the staging Anthropic key expires 20 Dec 2026), `storage-restore.md`, and `pre-merge-checklist.md` (while CI is off).
+
+AHS-P11.3 (13 Dec 2026) added `geometry-executor.md` and `sql/ahs-health.sql` (the AHS health numbers for staff without the console), and AHS sections in `queue-failure.md`, `provider-outage.md` and `security-review.md`.

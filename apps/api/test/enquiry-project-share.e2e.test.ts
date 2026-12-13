@@ -179,7 +179,12 @@ describe('sharing a project with an enquiry (083 to 087)', () => {
     });
     shareId = card.project_share!.share_id;
     // No phone number or email travels in the card.
-    expect(JSON.stringify(card)).not.toMatch(/\+91|@|9431/);
+    // Ids are random hex and can contain the digits 9431 by chance: drop them first.
+    const cardText = JSON.stringify(card).replace(
+      /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi,
+      '',
+    );
+    expect(cardText).not.toMatch(/\+91|@|9431/);
   });
 
   it('an app that does not draw the card reads the plain line', async () => {

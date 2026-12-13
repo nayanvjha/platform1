@@ -1250,3 +1250,147 @@ test.describe('3D editor dock: history and validation (AHS-P05.8)', () => {
     expect(crashes).toEqual([]);
   });
 });
+
+// AHS-P07.1: "Picture from this view" in a real browser, same server and widths, on an account
+// plan whose API the spec answers in the browser. The press takes the 3D canvas, uploads it as a
+// private file (the stub's storage POST), posts the picture request once with an Idempotency-Key and the
+// saved version, the camera and the field of view, polls the run and shows the result labelled
+// "Tatva AI visual idea". No model is called: the run is a stub. Screenshots go to AHS-P07.1.
+const SHOTS_P071 =
+  process.env.PLAN_3D_EDITOR_OUT ??
+  '../../../TATVA-AI-HOUSES-SCULTA-RESEARCH/BENCHMARK-OUTPUTS/AHS-P07.1';
+const PIC_FILE = '77777777-7777-4777-8777-777777777777';
+const PIC_RUN = '66666666-6666-4666-8666-666666666666';
+const PIC_OUT = '88888888-8888-4888-8888-888888888888';
+const PIC_OUT_FILE = '99999999-9999-4999-8999-999999999999';
+
+test.describe('3D view picture (AHS-P07.1)', () => {
+  test('take a picture from this view and see the labelled Tatva AI visual idea', async ({
+    page,
+  }) => {
+    test.setTimeout(120_000);
+    mkdirSync(SHOTS_P071, { recursive: true });
+    const w = page.viewportSize()?.width ?? 0;
+    const crashes: string[] = [];
+    page.on('pageerror', (e) => crashes.push(e.message));
+    const shot = (name: string) => page.screenshot({ path: `${SHOTS_P071}/${w}-${name}.png` });
+    await stubAccount(page);
+    const posts: { body: Record<string, unknown>; key: string | null }[] = [];
+    let uploads = 0;
+    let reads = 0;
+    const json = (route: Route, status: number, body: unknown) =>
+      route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
+    // A 1 by 1 PNG for the result picture.
+    const png = Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8/5+hHgAHggJ/PchI7wAAAABJRU5ErkJggg==',
+      'base64',
+    );
+    await page.route('**/api/v1/**', async (route) => {
+      const req = route.request();
+      const path = new URL(req.url()).pathname.replace('/api/v1', '');
+      const method = req.method();
+      if (path === '/files' && method === 'POST') {
+        uploads += 1;
+        return json(route, 201, {
+          file_id: PIC_FILE,
+          upload: {
+            url: 'http://127.0.0.1:4100/upload',
+            fields: { key: 'x' },
+            expires_at: AI_NOW,
+          },
+        });
+      }
+      if (path === `/files/${PIC_FILE}/complete` && method === 'POST')
+        return json(route, 200, {
+          file_id: PIC_FILE,
+          purpose: 'ai_input',
+          scan_status: 'clean',
+          moderation_status: 'not_applicable',
+          exif_stripped: true,
+          ready: true,
+          width: 1536,
+          height: 1024,
+        });
+      if (path === `/plans/${AI_PLAN}/pictures` && method === 'POST') {
+        posts.push({
+          body: req.postDataJSON() as Record<string, unknown>,
+          key: req.headers()['idempotency-key'] ?? null,
+        });
+        return json(route, 201, { run_id: PIC_RUN, status: 'queued', replayed: false });
+      }
+      if (path === `/ai/runs/${PIC_RUN}`) {
+        reads += 1;
+        const done = reads > 1;
+        return json(route, 200, {
+          id: PIC_RUN,
+          capability: 'plan_render',
+          status: done ? 'done' : 'running',
+          created_at: AI_NOW,
+          kept_count: 0,
+          cover_output_id: null,
+          progress: { stage: 'generating' },
+          output: null,
+          outputs: done
+            ? [
+                {
+                  id: PIC_OUT,
+                  variant_index: 0,
+                  file_id: PIC_OUT_FILE,
+                  kept: false,
+                  feedback: null,
+                  feedback_text: null,
+                },
+              ]
+            : [],
+          provenance: {
+            provider: 'fake',
+            model_id: 'fake-image-1',
+            region: 'local',
+            prompt_version: 'picture.p1',
+            data_left_india: false,
+          },
+          error_code: null,
+          finished_at: done ? AI_NOW : null,
+        });
+      }
+      if (path === `/files/${PIC_OUT_FILE}`)
+        return route.fulfill({ status: 200, contentType: 'image/png', body: png });
+      return route.fallback();
+    });
+    await page.goto(`${BASE}/studio/plan?plan=${AI_PLAN}`, { waitUntil: 'load' });
+    await expect(page.locator('svg[role="application"]')).toBeVisible();
+    await page
+      .getByRole('group', { name: 'View' })
+      .getByRole('button', { name: '3D', exact: true })
+      .click();
+    const shell = page.getByTestId('editor3d-shell');
+    await expect(shell).toBeVisible({ timeout: 30_000 });
+    await page.waitForFunction(
+      () => !!(window as unknown as { __plan3d?: Hook }).__plan3d?.screenPointOfObject,
+    );
+    const box = page.getByTestId('picture-from-view');
+    const button = box.getByRole('button', { name: 'Picture from this view' });
+    await expect(button).toBeVisible();
+    // The button sits in the controls column; no viewport control overlaps another.
+    expect(await overlaps(page)).toEqual([]);
+    await shot('1-button');
+    await button.click();
+    const result = box.getByTestId('picture-result');
+    await expect(result).toBeVisible({ timeout: 30_000 });
+    await expect(result).toContainText('Tatva AI visual idea');
+    await expect(result.getByRole('img', { name: /Tatva AI visual idea/ })).toBeVisible();
+    expect(uploads).toBe(1);
+    expect(posts).toHaveLength(1);
+    expect(posts[0]!.key).toMatch(/^[0-9a-f-]{36}$/);
+    expect(posts[0]!.body).toMatchObject({ version: 1, render_file_id: PIC_FILE });
+    const camera = posts[0]!.body.camera as { kind: string };
+    expect(['orbit', 'walk']).toContain(camera.kind);
+    expect(typeof posts[0]!.body.fov_deg).toBe('number');
+    await shot('2-result');
+    writeFileSync(
+      `${SHOTS_P071}/${w}-record.json`,
+      JSON.stringify({ width: w, uploads, posts, run_reads: reads }, null, 2),
+    );
+    expect(crashes).toEqual([]);
+  });
+});

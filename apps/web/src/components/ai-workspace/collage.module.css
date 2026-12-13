@@ -1,0 +1,94 @@
+/* AHS-P06.5: the collage placer. Semantic tokens only; no new colours. */
+.stage {
+  position: relative;
+  display: inline-block;
+  max-width: 100%;
+  touch-action: none;
+  user-select: none;
+}
+
+.photo {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+
+.box {
+  position: absolute;
+  box-sizing: border-box;
+  border: var(--tv-border-width-focus) dashed var(--tv-focus-ring);
+  cursor: move;
+}
+
+.box:focus-visible {
+  outline: var(--tv-border-width-focus) solid var(--tv-focus-ring);
+  outline-offset: var(--tv-border-focus-offset);
+}
+
+.box[aria-disabled='true'] {
+  cursor: default;
+}
+
+.item {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+}
+
+.handle {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: var(--tv-space-24);
+  height: var(--tv-space-24);
+  transform: translate(50%, 50%);
+  border: var(--tv-border-width-hairline) solid var(--tv-border-control);
+  border-radius: var(--tv-radius-xs);
+  background: var(--tv-surface-card);
+  cursor: nwse-resize;
+}
+
+.fields {
+  margin-inline: 0;
+  padding: 0;
+  border: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--tv-space-12);
+  margin-top: var(--tv-space-12);
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tv-space-4);
+  font-family: var(--tv-font-family-text);
+  font-size: var(--tv-type-small-size);
+  line-height: var(--tv-type-small-line);
+  color: var(--tv-text-secondary);
+}
+
+.field input {
+  width: calc(var(--tv-target-min) * 1.75);
+  min-height: var(--tv-target-min);
+  padding: 0 var(--tv-space-8);
+  border: var(--tv-border-width-hairline) solid var(--tv-border-control);
+  border-radius: var(--tv-radius-ctl);
+  background: var(--tv-surface-card);
+  color: var(--tv-text-primary);
+  font: inherit;
+}
+
+.field input:focus-visible {
+  outline: var(--tv-border-width-focus) solid var(--tv-focus-ring);
+  outline-offset: var(--tv-border-focus-offset);
+}
+
+.note {
+  margin-top: var(--tv-space-8);
+  font-family: var(--tv-font-family-text);
+  font-size: var(--tv-type-caption-size);
+  line-height: var(--tv-type-caption-line);
+  color: var(--tv-text-secondary);
+}

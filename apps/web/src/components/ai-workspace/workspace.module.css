@@ -1955,3 +1955,65 @@ span.readingChip {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* AHS-P06.3: the mask canvas with the photo tools (`ahs_photo_tools`): the toolbar above the
+   picture at 48 px, wrapping on a narrow screen; the dashed outline of the painted region; the
+   "Keep unchanged" boxes. Existing tokens only. */
+.maskToolbarTop {
+  min-height: var(--tv-space-48);
+  align-items: center;
+}
+
+.maskDash {
+  fill: var(--tv-focus-ring);
+}
+
+.maskKeep {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--tv-space-12);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.maskKeep > legend {
+  padding: 0;
+  margin-bottom: var(--tv-space-4);
+}
+
+.maskKeepItem {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--tv-space-4);
+  min-height: var(--tv-target-min);
+}
+
+/* AHS-P06.4: the before and after viewer, and a picture made from an older plan version. */
+.beforeAfter {
+  display: grid;
+  gap: var(--tv-space-8);
+  width: 100%;
+}
+
+.beforeAfterBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--tv-space-8);
+}
+
+.beforeAfterLabel {
+  margin: 0;
+  font-size: var(--tv-type-caption-size);
+  line-height: var(--tv-type-caption-line);
+  font-weight: 600;
+  color: var(--tv-text-secondary);
+}
+
+.versionThumb[data-stale='true'] {
+  opacity: 0.4;
+  filter: grayscale(1);
+}
