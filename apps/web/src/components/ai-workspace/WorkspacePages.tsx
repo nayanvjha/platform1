@@ -1035,7 +1035,7 @@ export function ProjectWorkspace({
       : () => {
           // A design keeps the settings it was made with: change them and press Generate.
           const field = document.querySelector<HTMLTextAreaElement>('[data-ws-prompt]');
-          field?.scrollIntoView({ block: 'center' });
+          field?.scrollIntoView?.({ block: 'center' });
           field?.focus();
         };
   const resultActions =
