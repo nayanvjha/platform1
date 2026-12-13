@@ -70,16 +70,22 @@ const flush = async (n = 6) => {
 };
 
 function control(items: WorkspaceReference[]) {
+  const ok: MemberResult<WorkspaceProject> = {
+    ok: true,
+    status: 200,
+    data: {} as WorkspaceProject,
+  };
+  const gone: MemberResult<unknown> = { ok: true, status: 204, data: undefined };
   const patch = vi.fn((_id: string, _body: unknown): Promise<MemberResult<WorkspaceProject>> =>
-    Promise.resolve({ ok: true, status: 200, data: {} as WorkspaceProject }),
+    Promise.resolve(ok),
   );
   const c: ReferenceControl = {
     items,
     state: 'on',
     max: 3,
-    add: vi.fn(() => Promise.resolve({ ok: true, status: 200, data: {} as WorkspaceProject })),
+    add: vi.fn(() => Promise.resolve(ok)),
     patch,
-    remove: vi.fn(() => Promise.resolve({ ok: true, status: 204, data: undefined })),
+    remove: vi.fn(() => Promise.resolve(gone)),
   };
   return { c, patch };
 }
