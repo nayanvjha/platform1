@@ -1,4 +1,5 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
+import * as Sentry from '@sentry/node';
 import {
   PartProposalResult,
   UUID_PATTERN,
@@ -32,6 +33,7 @@ import {
   type RepairStop,
 } from './plan-part-ai';
 import { storedPartProposal } from './plan-part-proposal-store';
+import { partModelSignal, type PartModelSignalInput } from './part-model-signal';
 import { readStoredPlan } from './plan-store';
 import { PlansService } from './plans.service';
 
@@ -130,12 +132,19 @@ export class PlanPartAiService {
     };
     // A refused or failed run does not record the key, so a retry with the same key runs again
     // (a failed run is never replayed by dedupe either); its run still answers the question on read.
-    if (!res.ok)
-      return {
-        status: 201,
-        body: await partProposalResult({ ...ctx, runId: res.run_id, step: null }),
-        replayed: false,
-      };
+    if (!res.ok) {
+      const body = await partProposalResult({ ...ctx, runId: res.run_id, step: null });
+      await this.signal(res.run_id, {
+        result: body,
+        firstCallFailed: true,
+        refusal: res.refusal,
+        errorCode: res.error_code,
+        repairs: 0,
+        stop: null,
+        geometryFindings: 0,
+      });
+      return { status: 201, body, replayed: false };
+    }
 
     // AHS-P02.8: the part checks and at most two automatic repairs (doc 20 section 7). The answer
     // is stored on the last run that was checked; each attempt is an event on the first run.
@@ -152,6 +161,13 @@ export class PlanPartAiService {
       );
     const result = repaired.result;
     const finalRun = repaired.runId;
+    await this.signal(finalRun, {
+      result,
+      firstCallFailed: false,
+      repairs: repaired.repairs,
+      stop: repaired.stop,
+      geometryFindings: repaired.geometry.length,
+    });
 
     const out = await this.db.transaction((tx) =>
       this.idempotency.run(
@@ -174,6 +190,28 @@ export class PlanPartAiService {
     );
     if (!out.replayed && out.body.kind === 'proposal') await this.preview(actor, out.body.proposal);
     return out;
+  }
+
+  /**
+   * AHS-P11.3: one Sentry event for a turn that failed (`part-model-signal.ts`): capability,
+   * repair count, failure class and model id as tags, nothing the person wrote. The model id is
+   * read only on this path. Never throws: a reporting fault never changes the answer.
+   */
+  private async signal(runId: string, input: Omit<PartModelSignalInput, 'modelId'>): Promise<void> {
+    try {
+      if (!partModelSignal({ ...input, modelId: null })) return;
+      const rows = (await this.db.execute(
+        sql`SELECT model_id FROM ai_runs WHERE id = ${runId}`,
+      )) as unknown as { model_id: string | null }[];
+      const s = partModelSignal({ ...input, modelId: rows[0]?.model_id ?? null });
+      if (!s) return;
+      Sentry.withScope((scope) => {
+        scope.setTags({ ...s.tags, ai_run_id: runId });
+        Sentry.captureMessage(s.message, 'warning');
+      });
+    } catch {
+      this.log.warn(`part_model signal not sent (run ${runId})`);
+    }
   }
 
   /**

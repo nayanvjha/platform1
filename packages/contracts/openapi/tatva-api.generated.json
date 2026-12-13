@@ -26541,6 +26541,201 @@
         ],
         "additionalProperties": false
       },
+      "AdminGeometryHealth": {
+        "type": "object",
+        "properties": {
+          "windows": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "window": {
+                  "type": "string",
+                  "enum": [
+                    "1h",
+                    "24h"
+                  ]
+                },
+                "queued": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "running": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "done": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "failed": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "cancelled": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "timed_out": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "failure_rate": {
+                  "type": [
+                    "number",
+                    "null"
+                  ],
+                  "minimum": 0,
+                  "maximum": 1
+                },
+                "p95_wall_ms": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 0
+                },
+                "p95_queue_wait_ms": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "window",
+                "queued",
+                "running",
+                "done",
+                "failed",
+                "cancelled",
+                "timed_out",
+                "failure_rate",
+                "p95_wall_ms",
+                "p95_queue_wait_ms"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "error_codes_24h": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "error_code": {
+                  "type": "string",
+                  "maxLength": 40
+                },
+                "n": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "error_code",
+                "n"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "executors_24h": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "executor_id": {
+                  "type": "string",
+                  "maxLength": 40
+                },
+                "executor_version": {
+                  "type": "string",
+                  "maxLength": 64
+                },
+                "runs": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "executor_id",
+                "executor_version",
+                "runs"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "part_model_month": {
+            "type": "object",
+            "properties": {
+              "runs": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "failed": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "repair_events": {
+                "type": "integer",
+                "minimum": 0
+              }
+            },
+            "required": [
+              "runs",
+              "failed",
+              "repair_events"
+            ],
+            "additionalProperties": false
+          },
+          "envelope": {
+            "type": "object",
+            "properties": {
+              "envelope_paise": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 0
+              },
+              "spent_paise": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "reserved_paise": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "used_ratio": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "minimum": 0
+              }
+            },
+            "required": [
+              "envelope_paise",
+              "spent_paise",
+              "reserved_paise",
+              "used_ratio"
+            ],
+            "additionalProperties": false
+          },
+          "checked_at": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "windows",
+          "error_codes_24h",
+          "executors_24h",
+          "part_model_month",
+          "envelope",
+          "checked_at"
+        ],
+        "additionalProperties": false
+      },
       "StudioStatus": {
         "type": "object",
         "properties": {
@@ -99529,6 +99724,94 @@
           },
           "409": {
             "description": "INVALID_STATE",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/ops/geometry": {
+      "get": {
+        "operationId": "getAdminGeometryHealth",
+        "summary": "AHS health: geometry jobs by status (1 h, 24 h), timeouts, p95 wall and queue wait, error codes, executor versions, part_model runs and repairs this month, Tatva AI envelope use (Ops, super admin)",
+        "tags": [
+          "Admin operations"
+        ],
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminGeometryHealth"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No staff session, or it ended",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "STAFF_ROLE_REQUIRED or CSRF_REJECTED",
             "headers": {
               "X-Request-Id": {
                 "schema": {

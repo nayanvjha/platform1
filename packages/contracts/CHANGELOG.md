@@ -2,6 +2,10 @@
 
 Records every contract change with date and reason (08 §1.18).
 
+## Unreleased (13 December 2026, AHS-P11.3, the AHS health read; version bump at merge)
+
+- Additive. New `AdminGeometryWindow` and `AdminGeometryHealth` for `GET /admin/ops/geometry` (Ops and super admin, row 108 of the console matrix beside the queues read; read only, no reason, no audit): `geometry_jobs` counts by status in the last hour and day, timeouts, failure rate, p95 wall ms and p95 queue wait ms, error codes and executor versions over the day, `part_model` runs, failed runs and repair events this month, and the Tatva AI envelope (limit, spent, reserved, share used). Counts, codes and numbers only. No settings key, seed or migration. OpenAPI regenerated (one path, two schemas).
+
 ## Unreleased (13 December 2026, AHS-P11.1, AHS switch consolidation; version bump at merge)
 
 - Additive. `FeatureFlagId` gains `part_model_ai` ("Tatva AI furniture part proposals"), the registry entry for the existing `ai.capabilities.part_model` switch (seed 120, false everywhere): `requires: ['ai', 'part_model']`, `needs: ['ai_key']`, `testingDefault: false`, so local and staging keep the stored switch and no environment's state changes. `GET /app/features` and `GET /admin/features` list it. `part_model`'s note now names every AHS part that rides on it; the stale enum comment ("not built") is corrected. No route, settings key, seed or migration. OpenAPI regenerated (one more optional `flags` key).
