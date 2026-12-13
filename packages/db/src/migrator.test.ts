@@ -314,6 +314,7 @@ describe('seeds', () => {
     // P2.6 adds `features.portfolio_consent` (seed 143).
     // AHS-P06.1 adds `features.ahs_photo_tools` (seed 156).
     // AHS-P07.1 adds `features.plan_picture_from_view` (seed 155; its prompt row is not a setting).
+    // AHS-P07.2 seed 158 adds only the inactive plan_render row picture.p2 (no setting).
     expect(settingsCount?.n).toBe(186);
     expect(noticeCount?.n).toBe(3);
     const [categories] = await temp.sql<{ active: number; total: number }[]>`
@@ -359,6 +360,20 @@ describe('seeds', () => {
     const live = await temp.sql<{ version: string }[]>`
       SELECT version FROM ai_prompts WHERE capability = 'room_redesign' AND active`;
     expect(live.map((r) => r.version)).not.toContain('c13');
+  });
+
+  it('AHS-P07.2 seed 158: plan_render picture.p2 inactive, naming the compiler; p1 kept', async () => {
+    await seed(temp.sql);
+    const rows = await temp.sql<{ version: string; active: boolean; schema: unknown }[]>`
+      SELECT version, active, schema FROM ai_prompts
+       WHERE capability = 'plan_render' AND version IN ('picture.p1', 'picture.p2')
+       ORDER BY version`;
+    const schemaOf = (v: unknown): unknown =>
+      typeof v === 'string' ? (JSON.parse(v) as unknown) : v;
+    expect(rows.map((r) => [r.version, r.active, schemaOf(r.schema)])).toEqual([
+      ['picture.p1', false, {}],
+      ['picture.p2', false, { compiler: 'pic-prompt@1' }],
+    ]);
   });
 
   it('AI3-14 seed 110: features.studio_ux is stored off and a reseed keeps a staff change', async () => {

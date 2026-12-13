@@ -27,6 +27,7 @@ import {
   SuspendResult,
   SuspendUser,
 } from '../admin-ops';
+import { AdminGeometryHealth } from '../credits';
 import { MaintenanceSetting } from '../platform';
 import { z } from '../zod';
 
@@ -57,6 +58,7 @@ export function registerAdminOps(registry: OpenAPIRegistry, { error, requestIdHe
   const hidden = registry.register('AdminHideResult', AdminHideResult);
   const restored = registry.register('AdminRestoreResult', AdminRestoreResult);
   const maintenance = registry.register('MaintenanceSetting', MaintenanceSetting);
+  const geometryHealth = registry.register('AdminGeometryHealth', AdminGeometryHealth);
 
   const tags = ['Admin operations'];
   const staff = [{ staffSession: [] }];
@@ -313,5 +315,17 @@ export function registerAdminOps(registry: OpenAPIRegistry, { error, requestIdHe
     security: staff,
     request: { headers: actionReason, body: json(MaintenanceSetting) },
     responses: { 200: ok('Saved', maintenance), ...write },
+  });
+
+  // AHS-P11.3: the AHS health read (counts, codes and numbers only; Ops and super admin).
+  registry.registerPath({
+    method: 'get',
+    path: '/admin/ops/geometry',
+    operationId: 'getAdminGeometryHealth',
+    summary:
+      'AHS health: geometry jobs by status (1 h, 24 h), timeouts, p95 wall and queue wait, error codes, executor versions, part_model runs and repairs this month, Tatva AI envelope use (Ops, super admin)',
+    tags,
+    security: staff,
+    responses: { 200: ok('OK', geometryHealth), ...common },
   });
 }

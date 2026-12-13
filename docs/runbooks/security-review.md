@@ -59,3 +59,20 @@ Link preview SSRF, post and comment exposure and enumeration, captions, bios and
 | TC14-Q3: accept no virus scanner and no CDN until OD-04? | Accepted risk, awaiting initials | Awaiting |
 | TC14-Q4: screen board names, notes and labels for phone numbers and links, as the description is? | Finding only (C-BL-06) | Awaiting |
 | TC14-Q7: accept `audit_log` keeping IP and user agent as today? | Accepted risk, awaiting initials | Awaiting |
+
+## Geometry executor checklist (AHS-P11.3, from the AHS-P10.4 abuse review, 12 Dec 2026)
+
+Run before switching the Manifold engine on in any environment and after every engine bump. Each line names its test or check; none needs initials unless marked.
+
+| # | Check | How | Source |
+|---|---|---|---|
+| G1 | The installed `manifold.wasm` matches the pinned checksum | worker start-up log `checksum ok`; `observe.test.ts` "the installed wasm hashes to the pinned build" | doc 27 section 10 |
+| G2 | The child runs with rlimits on Linux | `sandbox.abuse.test.ts` guard (fails on Linux without `prlimit`) | P10.4 finding 2 |
+| G3 | Outputs are read only as plain single-link files | `sandbox.abuse.test.ts` link cases | P10.4 finding 3 |
+| G4 | The child's process group is killed on exit | `sandbox.abuse.test.ts` background-process case | P10.4 finding 4 |
+| G5 | One run per artefact counts once against concurrency | `geom-eval.test.ts` flood cases | P10.4 finding 1 |
+| G6 | The payload refuses program, spec, file and image keys | `geom-eval.test.ts` "refuses a payload that carries a program or a spec" | T4, T9 |
+| G7 | `sculta-cli` refused; `fake` refused outside local and test | `registry.ts`, `executorAllowedIn` | T7, D-AHS-11 |
+| G8 | Sentry gets codes and numbers only, never spec, part names or stderr text | `observe.test.ts`, `geom-eval.test.ts` "reports an executor failure by its error class" | AHS-P11.3 |
+| G9 | Network egress from the child | **Not enforced** by Node's permission model; the runner's import list is the only control | P10.4 T5, open finding for the founder (not accepted) |
+| G10 | Prompt injection into `part_model` (T2) | Not built in P10.4 | Open |
