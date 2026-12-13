@@ -41,6 +41,8 @@ export function useProjectActions(onChanged: () => void) {
   const [menu, setMenu] = useState<Manageable | null>(null);
   const [renaming, setRenaming] = useState<{ p: Manageable; name: string } | null>(null);
   const [deleting, setDeleting] = useState<Manageable | null>(null);
+  // 021: the delete button turns on only once the project's name is typed exactly.
+  const [typed, setTyped] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const gate = useOfflineGate();
@@ -132,6 +134,7 @@ export function useProjectActions(onChanged: () => void) {
           disabledReason={gate.reason}
           onPress={() => {
             setError(null);
+            setTyped('');
             setDeleting(menu);
           }}
           testID="project-delete"
@@ -201,8 +204,15 @@ export function useProjectActions(onChanged: () => void) {
             variant="destructive-confirm"
             loading={busy}
             loadingLabel={SPINE_COPY.deleting}
-            disabled={gate.disabled}
-            reason={gate.disabled ? gate.reason : undefined}
+            icon="delete"
+            disabled={gate.disabled || typed.trim() !== (deleting?.name ?? '')}
+            reason={
+              gate.disabled
+                ? gate.reason
+                : typed.trim() !== (deleting?.name ?? '')
+                  ? SPINE_COPY.deleteTypeHelp
+                  : undefined
+            }
             onPress={() =>
               deleting &&
               void run(
@@ -219,7 +229,19 @@ export function useProjectActions(onChanged: () => void) {
     >
       {error ? <Banner tone="danger" title={error} /> : null}
       {deleting ? (
-        <Text variant="body">{SPINE_COPY.deleteConfirm(deleting.name, deleting.plan_count)}</Text>
+        <View style={styles.body}>
+          <Text variant="body">{SPINE_COPY.deleteConfirm(deleting.name, deleting.plan_count)}</Text>
+          <Text variant="label">{SPINE_COPY.deleteUndo}</Text>
+          <TextField
+            testID="project-delete-name"
+            label={SPINE_COPY.deleteTypeLabel}
+            placeholder={deleting.name}
+            value={typed}
+            onChangeText={setTyped}
+            maxLength={80}
+            autoFocus
+          />
+        </View>
       ) : null}
     </BottomSheet>
   );

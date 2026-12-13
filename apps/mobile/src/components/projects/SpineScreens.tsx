@@ -189,6 +189,16 @@ export function SpineProjectsScreen() {
           icon="project"
           title={SPINE_COPY.emptyProjects}
           body={SPINE_COPY.emptyProjectsBody}
+          action={
+            canCreate ? (
+              <Button
+                label={SPINE_COPY.newProject}
+                icon="add"
+                onPress={newProject.open}
+                testID="projects-empty-new"
+              />
+            ) : undefined
+          }
         />
       ) : null}
       {state.kind === 'ready'
