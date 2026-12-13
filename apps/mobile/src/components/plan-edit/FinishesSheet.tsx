@@ -20,10 +20,10 @@ type Surface = 'floor' | 'wall';
  * `GET /catalogue/finishes`. "Apply to this room" and "Apply to all rooms" are the web's DS-033
  * commands (`update_room` with `finishes`), one undo step each; nothing is saved until Save.
  * The swatch colour is catalogue data (a demo colour), never a theme colour; there is no price.
- * The reference's Products tab (replace a piece of furniture, "Fits here", "Check fit") is not
- * built: the engine's furniture commands are add, move, turn, resize, remove and lock (no
- * replace), and the web's own furniture panel says "Replace and Change material wait for BF-091
- * and BF-092", so the phone would be first, not at parity.
+ * The reference's Products tab is `ReplaceSheet` (P2.13), opened per piece from the room's
+ * furniture list behind `plan_app_furniture`: a piece belongs to one room, so it is its own sheet
+ * rather than a tab of this room-wide one. It uses the engine's own replace (BF-091 `tool-ops.ts`:
+ * `remove_furniture` then `add_furniture`), since there is no single replace command.
  */
 export function FinishesSheet({
   scene,
