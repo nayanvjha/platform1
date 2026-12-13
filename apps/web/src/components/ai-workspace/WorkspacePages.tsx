@@ -13,6 +13,7 @@ import {
   type AiCapabilityStatus,
   type AppFeatures,
   type EditKind,
+  type EditKeepSurface,
   type EditRegionRequest,
   type RedesignVersion,
   type SpineProject,
@@ -574,6 +575,9 @@ export function ProjectWorkspace({
   const [mask, maskDispatch] = useReducer(historyReducer, undefined, emptyHistory);
   const [editKind, setEditKind] = useState<EditKind>('material');
   const [editWords, setEditWords] = useState('');
+  // AHS-P06.3: the soft edge (on: the server's feather, as before) and "Keep unchanged".
+  const [editSoftEdge, setEditSoftEdge] = useState(true);
+  const [editKeep, setEditKeep] = useState<EditKeepSurface[]>([]);
   const [editRef, setEditRef] = useState<string | null>(null);
   const [editSending, setEditSending] = useState(false);
   const [editRefusal, setEditRefusal] = useState<EditRefusal | null>(null);
@@ -690,6 +694,7 @@ export function ProjectWorkspace({
     .filter((v): v is RedesignVersion => !!v);
   const before = p.source_file_id ? fileSrc(p.source_file_id) : null;
   const sharingOn = featureState(features, 'sharing') === 'on';
+  const photoTools = featureState(features, 'ahs_photo_tools') === 'on';
   const exportsOn = featureState(features, 'design_exports') === 'on';
   // AI3-14: the Studio layout and the tabs and actions it may show (each behind its own switch).
   const studioUx = studioUxOn(features);
@@ -828,6 +833,9 @@ export function ProjectWorkspace({
       instruction: editWords.trim(),
       ...(selection && hasSelection ? { selection } : {}),
       ...(editRef && readyRefs.some((r) => r.id === editRef) ? { reference_ids: [editRef] } : {}),
+      ...(photoTools
+        ? { soft_edge: editSoftEdge, ...(editKeep.length ? { keep: editKeep } : {}) }
+        : {}),
     };
     // One nonce per press; the same nonce again only when this same edit is resent after a
     // network error (the server then answers with the edit it already started).
@@ -1374,6 +1382,11 @@ export function ProjectWorkspace({
                 maskDispatch({ type: 'clear' });
               }}
               featherPx={p.limits.edit_feather_px}
+              photoTools={photoTools}
+              softEdge={editSoftEdge}
+              onSoftEdge={setEditSoftEdge}
+              keep={editKeep}
+              onKeep={setEditKeep}
               aiChip={
                 editBase.kind === 'ai_edit' ? 'ai_edit' : editBase.made_with_ai ? 'ai_image' : null
               }

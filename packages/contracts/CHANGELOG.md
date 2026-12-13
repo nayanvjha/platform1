@@ -2,6 +2,10 @@
 
 Records every contract change with date and reason (08 §1.18).
 
+## Unreleased (13 December 2026, AHS-P06.3, the mask canvas: keep unchanged and soft edge; version bump at merge)
+
+- Additive. New `EditKeepSurface` (`walls`, `ceiling`, `floor`). `EditRegionRequest` (`POST /workspace/projects/{id}/edits`) gains optional `keep` (up to three surfaces, added to the edit's keep list, which compiler e3 states) and optional `soft_edge` (`false` blends with feather 0; absent or `true` keeps `ai.workspace.edit_feather_px`). The API ignores both while `features.ahs_photo_tools` is off, so an edit sent without them is unchanged. Request only: no response field changes. OpenAPI regenerated with no change (`POST /workspace/projects/{id}/edits` is not in the OpenAPI document).
+
 ## Unreleased (13 December 2026, AHS-P07.2, the picture prompt compiler; version bump at merge)
 
 - Additive constants in `plan-pictures.ts`: `PLAN_PICTURE_COMPILER_VERSION` (`pic-prompt@1`) and `PLAN_PICTURE_PROMPT_VERSION_P1` (`picture.p1`). `PLAN_PICTURE_PROMPT_VERSION` is now `picture.p2` (seed 158, inactive; its `schema.compiler` names the compiler); the `picture.p1` row is unchanged. No schema, route or OpenAPI change: a picture run's `params` gains `prompt_compiler_version`, `picture_prompt` (the compiled words, no digits, no member text) and `facts` (fact ids only), all written by the server.
