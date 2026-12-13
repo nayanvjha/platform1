@@ -26,6 +26,7 @@ import {
   type WorkspaceSegments,
   type WorkspaceUses,
 } from '@tatva/contracts';
+import { outsideMark } from './outside-mark';
 import { type DbHandle } from '@tatva/db';
 import type { UserActor } from '../../common/access/current-user.decorator';
 import { ApiError } from '../../common/errors/api-error';
@@ -403,6 +404,9 @@ export class WorkspaceEditsService {
        WHERE e.project_id = ${projectId}
        ORDER BY e.created_at DESC
        LIMIT ${EDITS_IN_PAYLOAD}`;
+    // AHS-P06.7: the worded preservation result only while the photo tools switch is on, so an
+    // installed phone app that parses strictly never meets the new field while it is off.
+    const photoTools = rows.length > 0 && (await this.features.isOn('ahs_photo_tools'));
     return rows.map((r) => {
       const progress = json<Record<string, unknown>>(r.progress) ?? {};
       const runStatus = AiRunStatus.safeParse(r.run_status);
@@ -439,6 +443,7 @@ export class WorkspaceEditsService {
         failure_code: failure ? failure.slice(0, 64) : null,
         use_returned: progress.use_returned === true,
         current_moved: checks.success ? checks.data.current_moved : false,
+        ...(photoTools ? outsideMark(r.checks) : {}),
         created_at: iso(r.created_at),
       };
     });
