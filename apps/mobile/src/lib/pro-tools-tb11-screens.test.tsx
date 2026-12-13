@@ -6,7 +6,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import type * as Zod from 'zod';
 import { ComposerMenu } from '@/components/messaging/ComposerMenu';
 import { ToastProvider } from '@/components/Overlays';
-import { DOC_CARD, PRO, REVIEW, TOOLS_MENU } from '@/components/pro-tools/copy';
+import { DOC_CARD, PRO, REVIEW, TOOLS_MENU, UNAVAILABLE } from '@/components/pro-tools/copy';
 import { DocumentMessageCard } from '@/components/pro-tools/DocumentMessageCard';
 import { ProToolScreen } from '@/components/pro-tools/ProToolScreen';
 import { ApiError } from '@/lib/api';
@@ -174,6 +174,7 @@ function routes(extra: Record<string, unknown> = {}) {
 beforeEach(() => {
   mockRequest.mockReset();
   jest.mocked(router.back).mockClear();
+  jest.mocked(router.push).mockClear();
 });
 
 describe('composer Tools menu (67.4, D-TB-99)', () => {
@@ -332,6 +333,118 @@ describe('quotation (AI-08)', () => {
       (screen.getByTestId('pro-send').props as { accessibilityState?: { disabled?: boolean } })
         .accessibilityState?.disabled,
     ).toBe(true);
+  });
+});
+
+/**
+ * P2.12 (screens 090, 091): the showcase puts notes, the review tick and Send on one page. The
+ * shipped flow is file 67.2 Stages A to D (start from, generating, price it, preview), adopted as
+ * the TB-11 design source, and D-TB-105 keeps Send off until every line is priced or "To be
+ * confirmed", a GST choice and a valid-until date are set; so the stages stay and are pinned here.
+ */
+describe('P2.12 quotation stages (67.2 Stages A to D, D-TB-105)', () => {
+  const sentBrief: ProDocument = { ...briefDoc, sent_at: AT, sent_message_id: RUN };
+  const disabled = (id: string) =>
+    (screen.getByTestId(id).props as { accessibilityState?: { disabled?: boolean } })
+      .accessibilityState?.disabled;
+
+  it('runs start from, generating, price it, then preview, in that order', async () => {
+    routes({
+      [`GET /conversations/${CONV}/pro-documents`]: { data: [sentBrief] },
+      [`POST /conversations/${CONV}/pro-tools/quotation/drafts`]: {
+        id: RUN,
+        status: 'queued',
+        progress: { stage: 'queued' },
+      },
+      [`POST /conversations/${CONV}/pro-documents`]: quoteDoc,
+      [`PATCH /pro-documents/${DOC}`]: quoteDoc,
+    });
+    wrap(<ProToolScreen conversationId={CONV} tool="quotation" />);
+    await flush();
+
+    // Stage A: the start-from choice and the scope line; no tick and no Send yet.
+    expect(screen.getByTestId('pro-input')).toBeTruthy();
+    expect(screen.getByText(PRO.scopeQuotation)).toBeTruthy();
+    expect(screen.queryByTestId('pro-send')).toBeNull();
+    expect(screen.queryByLabelText(REVIEW.tick.quotation)).toBeNull();
+    // Boards are a client brief input (D-TB-98); the quotation never offers them.
+    expect(screen.queryByText('Kitchen ideas')).toBeNull();
+
+    fireEvent.press(screen.getByText(PRO.fromBrief(sentBrief.title)));
+    fireEvent.press(screen.getByTestId('pro-draft'));
+    await flush();
+    const draft = mockRequest.mock.calls.find(([p]) => p.endsWith('/quotation/drafts'));
+    expect(draft?.[1]?.body).toEqual({ source_document_id: DOC });
+    await flush();
+
+    // Stage C: the professional prices every line; Tatva AI fills no quantity or rate (D-TB-102).
+    expect(screen.getByTestId('pro-editing')).toBeTruthy();
+    expect(screen.queryByTestId('pro-input')).toBeNull();
+    expect(screen.getByTestId('line-qty-0').props.value).toBe('');
+    expect(screen.getByTestId('line-rate-0').props.value).toBe('');
+    expect(screen.queryByTestId('pro-send')).toBeNull();
+
+    // Stage D: the preview with the tick; Send stays off while the gaps remain.
+    fireEvent.press(screen.getByTestId('pro-review'));
+    await flush();
+    expect(screen.queryByTestId('pro-editing')).toBeNull();
+    expect(disabled('pro-send')).toBe(true);
+    fireEvent.press(screen.getByLabelText(REVIEW.tick.quotation));
+    expect(disabled('pro-send')).toBe(true);
+    expect(mockRequest.mock.calls.some(([p]) => p.endsWith('/send'))).toBe(false);
+  });
+
+  it('negative: starting from notes sends only the notes, never boards or a brief', async () => {
+    routes({
+      [`POST /conversations/${CONV}/pro-tools/quotation/drafts`]: {
+        id: RUN,
+        status: 'queued',
+        progress: { stage: 'queued' },
+      },
+      [`POST /conversations/${CONV}/pro-documents`]: quoteDoc,
+    });
+    wrap(<ProToolScreen conversationId={CONV} tool="quotation" />);
+    await flush();
+    expect(disabled('pro-draft')).toBe(true);
+    fireEvent.changeText(screen.getByTestId('pro-notes'), 'Kitchen base units and a wardrobe.');
+    fireEvent.press(screen.getByTestId('pro-draft'));
+    await flush();
+    const draft = mockRequest.mock.calls.find(([p]) => p.endsWith('/quotation/drafts'));
+    expect(draft?.[1]?.body).toEqual({ notes: 'Kitchen base units and a wardrobe.' });
+  });
+});
+
+describe('P2.12 drafting not available (screen 091, D-TB-99)', () => {
+  const gated = (reason: ProToolsStatus['reason']) =>
+    routes({
+      [`GET /conversations/${CONV}/pro-tools`]: { ...tools, available: false, reason },
+    });
+
+  it('shows an empty state with the next step for a professional not yet verified', async () => {
+    gated('not_verified');
+    wrap(<ProToolScreen conversationId={CONV} tool="quotation" />);
+    await flush();
+    expect(screen.getByTestId('pro-unavailable-not_verified')).toBeTruthy();
+    expect(screen.getByText(UNAVAILABLE.title.not_verified)).toBeTruthy();
+    expect(screen.getByText(PRO.unavailable.not_verified)).toBeTruthy();
+    expect(screen.queryByTestId('pro-input')).toBeNull();
+    fireEvent.press(screen.getByTestId('pro-verify'));
+    expect(router.push).toHaveBeenCalledWith('/pro/verification');
+    expect(
+      mockRequest.mock.calls.some(
+        ([p, o]) => p.includes('/drafts') || (p.endsWith('/pro-documents') && o?.method === 'POST'),
+      ),
+    ).toBe(false);
+  });
+
+  it('negative: a closed conversation explains itself and offers no action', async () => {
+    gated('conversation_closed');
+    wrap(<ProToolScreen conversationId={CONV} tool="quotation" />);
+    await flush();
+    expect(screen.getByText(UNAVAILABLE.title.conversation_closed)).toBeTruthy();
+    expect(screen.getByText(PRO.unavailable.conversation_closed)).toBeTruthy();
+    expect(screen.queryByTestId('pro-verify')).toBeNull();
+    expect(screen.queryByTestId('pro-draft')).toBeNull();
   });
 });
 

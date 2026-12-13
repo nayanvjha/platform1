@@ -1,4 +1,5 @@
-import type { ProTool, QuotationGap } from '@tatva/contracts';
+import type { ProTool, ProToolsUnavailable, QuotationGap } from '@tatva/contracts';
+import { localised } from '@/lib/i18n';
 
 /**
  * Copy for the professional tools (TB-11; prompt 67). Lines from file 67 where it draws them; the
@@ -77,6 +78,24 @@ export const PRO = {
     blocked: "This conversation is closed, so this can't be sent.",
   },
 };
+
+/**
+ * P2.12 (screen 091): the gate (D-TB-99) shown as an empty state with the next step, as file 67
+ * row 1 asks ("explanation with the next step"). The body lines are the TB-11 lines above.
+ * The server says `not_verified` for every status but verified (pending, rejected, suspended),
+ * so the words do not say "finish": the showcase line would be untrue for a suspended account.
+ */
+export const UNAVAILABLE = localised({
+  en: {
+    title: {
+      not_professional: 'Drafting is for the professional',
+      not_verified: 'Verification needed to use drafting',
+      conversation_closed: 'This conversation is closed',
+      blocked: 'This conversation is closed',
+    } satisfies Record<ProToolsUnavailable, string>,
+    verify: 'Check your verification',
+  },
+});
 
 export const BRIEF_FIELDS = [
   { key: 'client', title: 'Client', list: false },
