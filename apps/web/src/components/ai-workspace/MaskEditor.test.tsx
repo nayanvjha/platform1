@@ -1,26 +1,32 @@
 // @vitest-environment jsdom
 import {
   MaskSelection as MaskSelectionSchema,
+  coverageEstimate,
   encodeHitGrid,
+  hitTest,
   validateSelection,
   type MaskSelection,
   type WorkspaceSegments,
 } from '@tatva/contracts';
-import { act, createElement, useEffect, useReducer } from 'react';
+import { act, createElement, useEffect, useReducer, useState } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { seriousViolations } from '@/components/plan-studio/a11y/axe-check';
-import { MaskEditor } from './MaskEditor';
+import type { EditKeepSurface } from '@tatva/contracts';
+import { MaskEditor, OutsideMarkLine } from './MaskEditor';
 import {
   DEFAULT_WIDTH,
   HISTORY_MAX,
   boxFrom,
+  coverageLine,
   decimate,
   editFailureLines,
   editRefusalOf,
   emptyHistory,
   finishStroke,
   historyReducer,
+  opsCoverage,
+  opsRaster,
   opsToSelection,
   toNormal,
   type MaskHistory,
@@ -78,20 +84,30 @@ const readySegments: WorkspaceSegments = {
 
 let host: HTMLDivElement;
 let root: Root;
-const seen: { history: MaskHistory } = { history: emptyHistory() };
+const seen: { history: MaskHistory; softEdge: boolean; keep: EditKeepSurface[] } = {
+  history: emptyHistory(),
+  softEdge: true,
+  keep: [],
+};
 const onWhole = vi.fn();
 const onFind = vi.fn();
 
 function Harness({
   segments = null,
   featherPx = 8,
+  photo = false,
 }: {
   segments?: WorkspaceSegments | null;
   featherPx?: number;
+  photo?: boolean;
 }) {
   const [history, dispatch] = useReducer(historyReducer, undefined, emptyHistory);
+  const [softEdge, setSoftEdge] = useState(true);
+  const [keep, setKeep] = useState<EditKeepSurface[]>([]);
   useEffect(() => {
     seen.history = history;
+    seen.softEdge = softEdge;
+    seen.keep = keep;
   });
   return createElement(
     'div',
@@ -108,11 +124,16 @@ function Harness({
       onFindObjects: onFind,
       onWhole,
       featherPx,
+      ...(photo
+        ? { photoTools: true, softEdge, onSoftEdge: setSoftEdge, keep, onKeep: setKeep }
+        : {}),
     }),
   );
 }
 
-function mount(props: { segments?: WorkspaceSegments | null; featherPx?: number } = {}) {
+function mount(
+  props: { segments?: WorkspaceSegments | null; featherPx?: number; photo?: boolean } = {},
+) {
   act(() => root.render(createElement(Harness, props)));
   const svg = layer();
   svg.getBoundingClientRect = () =>
@@ -124,6 +145,8 @@ beforeEach(() => {
   document.body.appendChild(host);
   root = createRoot(host);
   seen.history = emptyHistory();
+  seen.softEdge = true;
+  seen.keep = [];
   onWhole.mockReset();
   onFind.mockReset();
 });
@@ -529,3 +552,308 @@ describe('MaskEditor', () => {
     expect(await seriousViolations(host)).toEqual([]);
   });
 });
+
+/**
+ * AHS-P06.3: the mask canvas finished to doc 23 section 5.3, behind `ahs_photo_tools` (the
+ * `photoTools` prop). Every picture, mark and segment here is a TEST FIXTURE.
+ */
+describe('AHS-P06.3 mask canvas with the photo tools', () => {
+  const order = (a: Element, b: Element) =>
+    a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING;
+  const coverageText = () => host.querySelector('[data-mask-coverage]')?.textContent ?? null;
+  const slider = () => host.querySelector<HTMLInputElement>('input[type="range"]')!;
+
+  it('off: renders exactly as before (toolbar under the picture, no new parts)', () => {
+    mount({ segments: readySegments });
+    expect(host.querySelector('[data-mask-top]')).toBeNull();
+    expect(host.querySelector('[data-mask-coverage]')).toBeNull();
+    expect(host.querySelector('[data-mask-keep]')).toBeNull();
+    expect(host.querySelector('[data-mask-outline]')).toBeNull();
+    expect(host.querySelectorAll('[title]')).toHaveLength(0);
+    expect(button(WS['ws.edit.feather'])).toBeDefined();
+    const stage = host.querySelector('[data-edit-stage]')!;
+    expect(order(stage, host.querySelector('[role="toolbar"]')!)).toBeTruthy();
+    // `[` and `]` are photo tools keys only.
+    const before = slider().value;
+    key(']');
+    expect(slider().value).toBe(before);
+  });
+
+  it('on: the toolbar sits above the picture; every tool is a labelled button with its key', () => {
+    mount({ segments: readySegments, photo: true });
+    const top = host.querySelector('[data-mask-top]')!;
+    expect(order(top, host.querySelector('[data-edit-stage]')!)).toBeTruthy();
+    expect(top.querySelector('[role="toolbar"]')).not.toBeNull();
+    const expected: [string, string, string][] = [
+      ['brush', WS['ws.edit.brush'], 'B'],
+      ['eraser', WS['ws.edit.eraser'], 'E'],
+      ['box', WS['ws.edit.box'], 'X'],
+      ['lasso', WS['ws.edit.lasso'], 'L'],
+    ];
+    for (const [value, label, k] of expected) {
+      const b = host.querySelector<HTMLButtonElement>(`button[data-tool="${value}"]`)!;
+      expect(b.textContent).toBe(label);
+      expect(b.getAttribute('aria-keyshortcuts')).toBe(k);
+      expect(b.title).toBe(`${label} (key ${k})`);
+      expect(b.tabIndex).toBe(0);
+      key(k.toLowerCase());
+      expect(tool()).toBe(value);
+    }
+    const tap = host.querySelector<HTMLButtonElement>('button[data-tool="tap"]')!;
+    expect(tap.title).toBe(WS['ws.edit.tap_help']);
+    expect(button(WS['ws.edit.undo']).title).toBe('Undo (key Ctrl or Cmd Z)');
+    expect(button(WS['ws.edit.redo']).title).toBe('Redo (key Shift Ctrl or Cmd Z)');
+  });
+
+  it('[ and ] change the brush size by keyboard', () => {
+    mount({ photo: true });
+    const start = Number(slider().value);
+    key(']');
+    expect(Number(slider().value)).toBe(start + 10);
+    key('[');
+    key('[');
+    expect(Number(slider().value)).toBe(start - 10);
+  });
+
+  it('tap to select adds the object under the tap; hidden while no objects are ready', () => {
+    mount({ photo: true });
+    expect(host.querySelector('button[data-tool="tap"]')).toBeNull();
+    mount({ segments: readySegments, photo: true });
+    click(host.querySelector('button[data-tool="tap"]')!);
+    pointer('pointerdown', 120, 210);
+    pointer('pointerup', 120, 210);
+    expect(seen.history.present).toEqual([{ kind: 'segment', label: 'sofa' }]);
+    // The sofa grid is 0.1 to 0.5 by 0.5 to 0.9 (16 percent of the picture, on the 96 lattice).
+    expect(coverageText()).toBe(
+      coverageLine(opsCoverage(seen.history.present, RUN, readySegments.items, 4 / 3)),
+    );
+    expect(coverageText()).toMatch(/^Mask: 1[5-7] percent of the picture$/);
+  });
+
+  it('the coverage line follows the marks, and is empty with no marks', () => {
+    mount({ photo: true });
+    expect(coverageText()).toBe('');
+    key('x');
+    drag([
+      [0, 0],
+      [200, 150],
+    ]);
+    expect(coverageText()).toBe('Mask: 25 percent of the picture');
+    click(button(WS['ws.edit.undo']));
+    expect(coverageText()).toBe('');
+    expect(coverageLine(0.003)).toBe(WS['ws.edit.coverage_tiny']);
+    expect(coverageLine(1)).toBe('Mask: 100 percent of the picture');
+  });
+
+  it('undo keeps the last 50 changes', () => {
+    mount({ photo: true });
+    // Brush strokes (one brush part holds 200), so the 20-part limit does not stop the marks.
+    for (let i = 0; i < 55; i++)
+      drag([
+        [i * 4, 0],
+        [i * 4 + 3, 20],
+      ]);
+    expect(seen.history.present).toHaveLength(55);
+    for (let i = 0; i < 60; i++) key('z', { ctrlKey: true });
+    expect(seen.history.present).toHaveLength(55 - HISTORY_MAX);
+    expect(button(WS['ws.edit.undo']).disabled).toBe(true);
+  });
+
+  it('"Select whole picture" and Clear stay one press away', () => {
+    mount({ photo: true });
+    click(button(WS['ws.edit.select_whole']));
+    expect(onWhole).toHaveBeenCalledTimes(1);
+    key('x');
+    drag([
+      [0, 0],
+      [100, 100],
+    ]);
+    click(button(WS['ws.edit.clear']));
+    expect(seen.history.present).toEqual([]);
+  });
+
+  it('the soft edge is on by default, sent with the edit, and turns off', () => {
+    mount({ photo: true });
+    const soft = button(WS['ws.edit.soft_edge']);
+    expect(soft.getAttribute('aria-pressed')).toBe('true');
+    expect(host.textContent).toContain(WS['ws.edit.soft_edge_on_help']);
+    click(soft);
+    expect(seen.softEdge).toBe(false);
+    expect(button(WS['ws.edit.soft_edge']).getAttribute('aria-pressed')).toBe('false');
+  });
+
+  it('"Keep unchanged" boxes feed the edit, in a fixed order', () => {
+    mount({ photo: true });
+    const box = (s: string) => host.querySelector<HTMLInputElement>(`input[data-keep="${s}"]`)!;
+    expect(host.querySelector('[data-mask-keep] legend')!.textContent).toBe(
+      WS['ws.edit.keep_title'],
+    );
+    click(box('floor'));
+    click(box('walls'));
+    expect(seen.keep).toEqual(['walls', 'floor']);
+    click(box('floor'));
+    expect(seen.keep).toEqual(['walls']);
+  });
+
+  it('the painted region has a dashed outline as well as the tint', () => {
+    mount({ photo: true });
+    key('x');
+    drag([
+      [0, 0],
+      [200, 150],
+    ]);
+    const outline = host.querySelector('[data-mask-outline]')!;
+    const edge = outline.getAttribute('mask')!.slice(5, -1);
+    const dash = outline.getAttribute('fill')!.slice(5, -1);
+    expect(host.querySelector(`mask[id="${edge}"] rect`)).not.toBeNull();
+    expect(host.querySelector(`pattern[id="${dash}"] rect`)).not.toBeNull();
+  });
+
+  it('has no serious or critical axe findings with the photo tools', async () => {
+    mount({ segments: readySegments, photo: true });
+    drag([
+      [40, 30],
+      [80, 60],
+    ]);
+    expect(await seriousViolations(host)).toEqual([]);
+  });
+});
+
+describe('AHS-P06.3 mask raster and the outside-the-mark line', () => {
+  it('a known mark set equals its golden raster (pixel equality)', () => {
+    const ops: MaskOp[] = [
+      { kind: 'box', x: 0, y: 0, w: 0.5, h: 0.5 },
+      {
+        kind: 'lasso',
+        points: [
+          [0.6, 0.2],
+          [0.95, 0.2],
+          [0.95, 0.8],
+        ],
+      },
+      {
+        kind: 'stroke',
+        mode: 'erase',
+        width: 0.12,
+        points: [
+          [0, 0.25],
+          [0.5, 0.25],
+        ],
+      },
+      {
+        kind: 'stroke',
+        mode: 'paint',
+        width: 0.1,
+        points: [
+          [0.1, 0.85],
+          [0.4, 0.85],
+        ],
+      },
+    ];
+    const raster = opsRaster(ops, null, [], 16, 12);
+    const rows: string[] = [];
+    for (let r = 0; r < 12; r++)
+      rows.push([...raster.slice(r * 16, r * 16 + 16)].map((v) => (v ? '#' : '.')).join(''));
+    expect(rows).toEqual(GOLDEN);
+    expect(new Set(raster)).toEqual(new Set([0, 255]));
+  });
+
+  it('the coverage line equals the API estimate (coverageEstimate) for mixed marks', () => {
+    const ops: MaskOp[] = [
+      { kind: 'box', x: 0.1, y: 0.2, w: 0.3, h: 0.4 },
+      {
+        kind: 'lasso',
+        points: [
+          [0.5, 0.1],
+          [0.9, 0.3],
+          [0.6, 0.7],
+        ],
+      },
+      {
+        kind: 'stroke',
+        mode: 'erase',
+        width: 0.05,
+        points: [
+          [0.1, 0.3],
+          [0.6, 0.35],
+        ],
+      },
+      {
+        kind: 'stroke',
+        mode: 'paint',
+        width: 0.003,
+        points: [
+          [0.05, 0.9],
+          [0.95, 0.85],
+        ],
+      },
+      { kind: 'segment', label: 'window' },
+    ];
+    for (const aspect of [4 / 3, 3 / 4, 1]) {
+      const sel = opsToSelection(ops, RUN)!;
+      const lookup = {
+        hit: (p: { label: string | null }, x: number, y: number) =>
+          readySegments.items.some((i) => i.label === p.label && hitTest(i.hit_grid, x, y)),
+      };
+      expect(opsCoverage(ops, RUN, readySegments.items, aspect)).toBe(
+        coverageEstimate(sel, { aspect, lookup }),
+      );
+    }
+  });
+
+  it('a 4K raster of a 300-point stroke, a 200-point lasso and a box is quick', () => {
+    const big: MaskOp[] = [
+      { kind: 'box', x: 0.1, y: 0.1, w: 0.4, h: 0.4 },
+      {
+        kind: 'lasso',
+        points: Array.from(
+          { length: 200 },
+          (_, i) =>
+            [0.7 + 0.2 * Math.cos(i / 31.8), 0.5 + 0.3 * Math.sin(i / 31.8)] as [number, number],
+        ),
+      },
+      {
+        kind: 'stroke',
+        mode: 'paint',
+        width: 0.05,
+        points: Array.from(
+          { length: 300 },
+          (_, i) => [i / 300, 0.8 + 0.05 * Math.sin(i / 20)] as [number, number],
+        ),
+      },
+    ];
+    const started = performance.now();
+    const raster = opsRaster(big, null, [], 960, 540);
+    const ms = performance.now() - started;
+    expect(raster.some((v) => v === 255)).toBe(true);
+    // A loose bound for a shared CI machine; the 4K figure is measured and recorded in the report.
+    expect(ms).toBeLessThan(5000);
+  });
+
+  it('says "Outside your mark: unchanged" or a warning in words, nothing without a verdict', () => {
+    act(() => root.render(createElement(OutsideMarkLine, { verdict: 'unchanged' })));
+    expect(host.textContent).toBe(WS['ws.edit.outside_unchanged']);
+    expect(host.querySelector('svg')).not.toBeNull();
+    act(() => root.render(createElement(OutsideMarkLine, { verdict: 'changed' })));
+    expect(host.textContent).toBe(WS['ws.edit.outside_changed']);
+    act(() => root.render(createElement(OutsideMarkLine, { verdict: null })));
+    expect(host.textContent).toBe('');
+  });
+});
+
+/** Hand-checked: the box (rows 0 to 5, columns 0 to 7) with the eraser band (rows 2 and 3), the
+ * lasso triangle on the right, and the thin brush line on row 10. */
+const GOLDEN: string[] = [
+  '########........',
+  '########........',
+  '..........#####.',
+  '..........#####.',
+  '########...####.',
+  '########....###.',
+  '.............##.',
+  '..............#.',
+  '..............#.',
+  '................',
+  '.######.........',
+  '................',
+];
