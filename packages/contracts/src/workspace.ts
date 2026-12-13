@@ -1850,7 +1850,7 @@ export const GenerateConceptsRequest = z
     photo_pass: WorkspacePhotoPass.optional(),
     /**
      * AHS-P06.6 (optional, request only, behind the same switch): "Continue from this". The design
-     * pass starts from this version's picture, which must be a kept first-pass picture of the same
+     * pass starts from this version's picture, which must be a first-pass picture of the same
      * flow in this project. Absent ("Skip", or a one-pass flow) starts from the room photo.
      */
     base_version_id: id.optional(),

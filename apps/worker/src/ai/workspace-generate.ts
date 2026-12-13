@@ -298,6 +298,9 @@ async function briefStep(
       ...spent,
     };
   };
+  // AHS-P06.6: a two-pass flow's first pass only empties or cleans up the room; compiler 15 uses
+  // no direction for it, so no design_spec call is spent.
+  if (base.photo_pass === 'clear') return fallback('first_pass');
   const caps = await readSetting(sql, 'ai.capabilities', AiCapabilitiesSetting).catch(
     () => undefined,
   );

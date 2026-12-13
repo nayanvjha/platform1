@@ -658,7 +658,45 @@ describe('workspace generate (ARD 06, compiler 2)', () => {
         photo_pass: 'clear',
         references: [],
       });
-      await h.db.sql`UPDATE ai_runs SET status = 'cancelled' WHERE id = ${first.run_id}`;
+      // The first pass finishes; its picture's version carries the first-pass spec.
+      await workerResult(ho.userId, p.id, first.run_id, ['Empty room']);
+      const [made] = await h.db.sql<{ id: string; file_id: string }[]>`
+        SELECT id, file_id FROM redesign_versions WHERE run_id = ${first.run_id}`;
+      // Another flow cannot continue from it.
+      const otherFlow = await generate(ho.token, p.id, {
+        settings: { preservation: 'strict', photo_flow: 'old_home_renewal' },
+        concepts: 1,
+        base_version_id: made!.id,
+      }).expect(400);
+      expect(code(otherFlow.body).code).toBe('VALIDATION_FAILED');
+      // "Continue from this": the design pass starts from the chosen first-pass picture.
+      const second = WorkspaceRun.parse(
+        (
+          await generate(ho.token, p.id, {
+            settings: { preservation: 'strict', photo_flow: 'room_renovation' },
+            concepts: 1,
+            base_version_id: made!.id,
+          }).expect(202)
+        ).body,
+      );
+      const c = await controls(second.run_id);
+      expect(c.params.base_version_id).toBe(made!.id);
+      expect(c.params.controls).toMatchObject({ photo_flow: 'room_renovation' });
+      expect(c.params.controls).not.toHaveProperty('photo_pass');
+      const [input] = await h.db.sql<{ file_ids: unknown }[]>`
+        SELECT input_file_ids AS file_ids FROM ai_runs WHERE id = ${second.run_id}`;
+      expect(JSON.stringify(input?.file_ids ?? null)).toContain(made!.file_id);
+      await h.db.sql`UPDATE ai_runs SET status = 'cancelled' WHERE id = ${second.run_id}`;
+      // A design-pass picture is not a first-pass picture.
+      await workerResult(ho.userId, p.id, second.run_id, ['Renovated']);
+      const [designed] = await h.db.sql<{ id: string }[]>`
+        SELECT id FROM redesign_versions WHERE run_id = ${second.run_id}`;
+      const fromDesign = await generate(ho.token, p.id, {
+        settings: { preservation: 'strict', photo_flow: 'room_renovation' },
+        concepts: 1,
+        base_version_id: designed!.id,
+      }).expect(400);
+      expect(code(fromDesign.body).code).toBe('VALIDATION_FAILED');
     } finally {
       await setting('features.ahs_photo_tools', { enabled: false });
       await h.db.sql`UPDATE ai_prompts SET active = false WHERE capability = 'room_redesign'`;
