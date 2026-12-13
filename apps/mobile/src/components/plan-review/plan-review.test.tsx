@@ -189,8 +189,18 @@ const comparison: PlanComparison = {
   status_after: null,
 };
 
+const person = (role: 'owner' | 'professional' | 'editor', isMe: boolean) => ({
+  role,
+  status: role === 'owner' ? 'owner' : 'active',
+  first_name: role,
+  phone_last4: null,
+  is_me: isMe,
+  plans: [],
+});
+
 function serve({
   detail = homeDetail(scene),
+  myProjectRole = 'owner',
   threads = [thread(T1), thread(T2, { anchor: { kind: 'plan' }, x_mm: null, y_mm: null })],
   approvals = [approval()],
   spine = true,
@@ -200,8 +210,13 @@ function serve({
   threads?: PlanThread[];
   approvals?: Approval[];
   spine?: boolean;
+  myProjectRole?: 'owner' | 'professional' | 'editor';
   extra?: Record<string, Route>;
 } = {}) {
+  const people =
+    myProjectRole === 'owner'
+      ? [person('owner', true)]
+      : [person('owner', false), person(myProjectRole, true)];
   for (const k of Object.keys(mockRoutes)) delete mockRoutes[k];
   Object.assign(mockRoutes, {
     [`GET /app/features`]: flags({ project_spine: spine }),
@@ -210,6 +225,7 @@ function serve({
     [`GET /plans/${PLAN_ID}/versions`]: ok({ items: [version3], next_cursor: null }),
     [`GET /plans/${PLAN_ID}/compare`]: ok(comparison),
     [`GET /home-projects/${PROJECT_ID}/approvals`]: ok({ data: approvals }),
+    [`GET /home-projects/${PROJECT_ID}/people`]: ok({ project_id: PROJECT_ID, people }),
     ...extra,
   });
 }
@@ -276,6 +292,17 @@ describe('P2.18 helpers', () => {
     expect(lastApprovedBefore(rows, PLAN_ID, 3)).toBe(2);
     expect(lastApprovedBefore(rows, PLAN_ID, 1)).toBeNull();
     expect(decisionsOn(rows, PLAN_ID, 3).map((r) => r.approver_name)).toEqual(['Rohit']);
+    // Version 2's approval later withdrawn: version 1 is the last one still approved.
+    const withdrawn = [
+      ...rows,
+      approval({
+        id: '00000000-0000-4000-8000-0000000c21a5',
+        subject_version: 2,
+        decision: 'withdrawn',
+        decided_at: '2026-11-17T08:00:00.000Z',
+      }),
+    ];
+    expect(lastApprovedBefore(withdrawn, PLAN_ID, 3)).toBe(1);
   });
 
   it('says what changed in plain lines', () => {
@@ -459,6 +486,7 @@ describe('076 and 077: review a plan version on the phone', () => {
     });
     expect(screen.getByText(PLAN_REVIEW.approvedNotice(3))).toBeTruthy();
     expect(screen.getByTestId('review-decisions')).toBeTruthy();
+    expect(screen.queryByTestId('review-approve')).toBeNull();
   });
 
   it('ask for changes: posts the words on the whole plan, then records rejected', async () => {
@@ -511,6 +539,63 @@ describe('076 and 077: review a plan version on the phone', () => {
     expect(screen.queryByTestId('review-changes')).toBeNull();
     // Comments still work: they belong to the plan, not the project record.
     expect(screen.getByTestId('review-comment-spot')).toBeTruthy();
+  });
+
+  it('ask for changes, decision fails once: the retry sends only the decision', async () => {
+    let fail = true;
+    serve({
+      extra: {
+        [`POST /plans/${PLAN_ID}/threads`]: ok(
+          thread(T3, { anchor: { kind: 'plan' }, x_mm: null, y_mm: null }),
+          201,
+        ),
+        [`POST /home-projects/${PROJECT_ID}/approvals`]: () => {
+          if (fail) {
+            fail = false;
+            return apiError(503, 'SERVICE_UNAVAILABLE')();
+          }
+          return ok(approval({ subject_version: 3, decision: 'rejected' }), 201)();
+        },
+      },
+    });
+    await open();
+    await press(screen.getByTestId('review-ask-changes'));
+    fireEvent.changeText(screen.getByTestId('review-compose'), 'Move the puja door');
+    await press(screen.getByText(PLAN_REVIEW.changesSend));
+    expect(screen.getByText(PLAN_REVIEW.decideFailed)).toBeTruthy();
+    await press(screen.getByText(PLAN_REVIEW.changesSend));
+    expect(calls('POST', `/plans/${PLAN_ID}/threads`)).toHaveLength(1);
+    expect(calls('POST', `/home-projects/${PROJECT_ID}/approvals`)).toHaveLength(2);
+    expect(screen.getByText(PLAN_REVIEW.changesNotice)).toBeTruthy();
+  });
+
+  it('a project editor comments but is not offered the decision', async () => {
+    serve({ detail: { ...homeDetail(scene), my_role: 'editor' }, myProjectRole: 'editor' });
+    await open();
+    expect(screen.getByTestId('review-comment-spot')).toBeTruthy();
+    expect(screen.queryByTestId('review-approve')).toBeNull();
+    expect(calls('GET', `/home-projects/${PROJECT_ID}/approvals`)).toHaveLength(0);
+  });
+
+  it('the project professional is offered the decision', async () => {
+    serve({ detail: { ...homeDetail(scene), my_role: 'editor' }, myProjectRole: 'professional' });
+    await open();
+    expect(screen.getByTestId('review-approve')).toBeTruthy();
+  });
+
+  it('the current version is an autosave: its author line still shows', async () => {
+    serve({
+      extra: {
+        [`GET /plans/${PLAN_ID}/versions`]: ok({
+          items: [{ ...version3, kind: 'autosave', note: null }],
+          next_cursor: null,
+        }),
+      },
+    });
+    await open();
+    expect(screen.getByTestId('review-note')).toBeTruthy();
+    const v = calls('GET', `/plans/${PLAN_ID}/versions`);
+    expect(new URL(v[0]!.url).searchParams.get('autosaves')).toBeNull();
   });
 
   it('a viewer: no comments read, no comment or decision buttons', async () => {

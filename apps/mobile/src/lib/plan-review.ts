@@ -1,6 +1,7 @@
 import {
   Approval,
   ApprovalList,
+  HomeProjectPeople,
   PlanComparison,
   PlanThread,
   PlanThreadList,
@@ -20,6 +21,8 @@ import { api } from './api';
  *   `GET/POST /plans/:id/threads`, `POST .../threads/:threadId/comments|resolve|reopen`. Only the
  *   people on the plan (owner, editor, commenter) read or write them; anyone else gets 404.
  * - the version's author, note and date come from `GET /plans/:id/versions`;
+ * - whether the caller may decide comes from `GET /home-projects/:projectId/people` (the project's
+ *   owner or professional, as `ApprovalsService.create` checks);
  * - "What changed" is `GET /plans/:id/compare?a=&b=` (DS-011), from the last approved version;
  * - the decision is the unified approvals record (Scenario 2 W0.04):
  *   `POST /home-projects/:projectId/approvals` with `subject_kind: 'plan_version'` and the generic
@@ -47,11 +50,12 @@ export const planReviewApi = {
       method: 'POST',
       schema: PlanThread,
     }),
-  /** The newest saves, autosaves left out (the version under review is the current one). */
+  /** The newest versions, newest first (the version under review is the current one). */
   versions: (planId: string) =>
-    api.request(`/plans/${enc(planId)}/versions?limit=10&autosaves=false`, {
-      schema: PlanVersionList,
-    }),
+    api.request(`/plans/${enc(planId)}/versions?limit=5`, { schema: PlanVersionList }),
+  /** Who is on the project, with the caller marked: only its owner or professional may decide. */
+  people: (projectId: string) =>
+    api.request(`/home-projects/${enc(projectId)}/people`, { schema: HomeProjectPeople }),
   compare: (planId: string, a: number, b: number) =>
     api.request(`/plans/${enc(planId)}/compare?a=${a}&b=${b}`, { schema: PlanComparison }),
   approvals: (projectId: string) =>
@@ -105,19 +109,33 @@ export function pinsOnLevel(items: readonly NumberedThread[], levelId: string): 
   );
 }
 
-/** The newest version of this plan approved in the project before `current`, or null. */
+/**
+ * The newest version of this plan still approved before `current`, or null. Only each approver
+ * role's newest row on a version counts, so an approval later withdrawn or reversed does not.
+ */
 export function lastApprovedBefore(
   rows: readonly Approval[],
   planId: string,
   current: number,
 ): number | null {
-  let best: number | null = null;
-  for (const r of rows) {
+  const newest = new Map<string, Approval>();
+  const sorted = [...rows].sort((a, b) => b.decided_at.localeCompare(a.decided_at));
+  for (const r of sorted) {
     if (r.subject_kind !== 'plan_version' || r.subject_id !== planId) continue;
+    const key = `${r.subject_version}:${r.approver_role}`;
+    if (!newest.has(key)) newest.set(key, r);
+  }
+  let best: number | null = null;
+  for (const r of newest.values()) {
     if (r.decision !== 'approved' || r.subject_version >= current) continue;
     if (best === null || r.subject_version > best) best = r.subject_version;
   }
   return best;
+}
+
+/** The caller is the project's owner or professional, the people who may decide on a version. */
+export function mayDecide(p: HomeProjectPeople): boolean {
+  return p.people.some((x) => x.is_me && (x.role === 'owner' || x.role === 'professional'));
 }
 
 /** The decisions already made on this version, newest first (one per approver role). */

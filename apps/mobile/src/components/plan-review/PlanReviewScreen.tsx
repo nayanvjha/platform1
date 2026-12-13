@@ -1,7 +1,7 @@
 import type { PlanCommentAnchor, PlanDetail, PlanThread } from '@tatva/contracts';
 import { designApprovalWording } from '@tatva/core';
 import type { Point } from '@tatva/design';
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Button } from '@/components/Button';
 import { FilterChip, StatusPill } from '@/components/Display';
@@ -17,6 +17,7 @@ import {
   changeLines,
   decisionsOn,
   lastApprovedBefore,
+  mayDecide,
   numberThreads,
   pinsOnLevel,
   planReviewApi,
@@ -52,7 +53,8 @@ export function decisionProblem(e: unknown): string {
  * shape of what is coming (077). Every action is an existing route (see `lib/plan-review.ts`):
  * comments for the people on the plan, the decision for the project's homeowner or professional.
  * The decision is shown only where the server can take it: the project record switch on, a plan in
- * a home project, a role that may comment, and the project's approvals readable.
+ * a home project, the caller its owner or professional (`/home-projects/:id/people`), and the
+ * project's approvals readable; once this session records a decision the buttons go.
  */
 export function PlanReviewScreen({ id }: { id: string }) {
   const plan = useLoad(() => plansApi.get(id), `plan-review:${id}`);
@@ -103,10 +105,17 @@ function Review({ detail, reloadPlan }: { detail: PlanDetail; reloadPlan: () => 
   );
   const versions = useLoad(() => planReviewApi.versions(planId), `plan-review-versions:${planId}`);
   const projectId = detail.project_id ?? null;
-  const decidable =
+  // The project's owner and professional are plan editors at least (`plan-access.ts`), so a lower
+  // plan role never asks who is on the project.
+  const spine =
     featureOn(features, 'project_spine') &&
     projectId !== null &&
     (detail.my_role === 'owner' || detail.my_role === 'editor');
+  const people = useLoad(
+    () => (spine && projectId ? planReviewApi.people(projectId) : Promise.resolve(null)),
+    `plan-review-people:${projectId}:${spine}`,
+  );
+  const decidable = spine && people.data !== null && mayDecide(people.data);
   const approvals = useLoad(
     () => (decidable && projectId ? planReviewApi.approvals(projectId) : Promise.resolve(null)),
     `plan-review-approvals:${projectId}:${decidable}`,
@@ -124,6 +133,10 @@ function Review({ detail, reloadPlan }: { detail: PlanDetail; reloadPlan: () => 
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  /** This session recorded a decision on the version: the buttons go (a second is a conflict). */
+  const [decided, setDecided] = useState(false);
+  /** "Ask for changes" posted its comment; a retry after a failed decision sends only the decision. */
+  const changesPosted = useRef(false);
 
   const numbered = useMemo(() => numberThreads(threads.data?.items ?? []), [threads.data]);
   const pins = pinsOnLevel(numbered, levelId);
@@ -175,6 +188,7 @@ function Review({ detail, reloadPlan }: { detail: PlanDetail; reloadPlan: () => 
     setProblem(null);
     try {
       await planReviewApi.decide(projectId, planId, version, true);
+      setDecided(true);
       setDeciding(null);
       setNotice(PLAN_REVIEW.approvedNotice(version));
       approvals.reload();
@@ -187,27 +201,37 @@ function Review({ detail, reloadPlan }: { detail: PlanDetail; reloadPlan: () => 
   };
 
   // "Ask for changes": the words go on the plan as a whole-plan comment, then the version is
-  // recorded as `rejected` in the approvals record. If the second write fails, the comment stays.
+  // recorded as `rejected` in the approvals record. If the decision fails, the comment stays and
+  // the dialog stays open; sending again records only the decision.
   const askChanges = async (text: string): Promise<string | null> => {
     if (!projectId) return null;
-    try {
-      upsert(await planReviewApi.createThread(planId, { kind: 'plan' }, text));
-    } catch (e) {
-      return commentProblem(e, PLAN_REVIEW.sendFailed);
+    if (!changesPosted.current) {
+      try {
+        upsert(await planReviewApi.createThread(planId, { kind: 'plan' }, text));
+        changesPosted.current = true;
+      } catch (e) {
+        return commentProblem(e, PLAN_REVIEW.sendFailed);
+      }
     }
     try {
       await planReviewApi.decide(projectId, planId, version, false);
-      setDeciding(null);
-      setNotice(PLAN_REVIEW.changesNotice);
-      approvals.reload();
     } catch (e) {
-      setDeciding(null);
-      setProblem(decisionProblem(e));
+      const p = decisionProblem(e);
+      if (p === PLAN_REVIEW.decideStale || p === PLAN_REVIEW.decideConflict) {
+        setDeciding(null);
+        setProblem(p);
+        return null;
+      }
+      return p;
     }
+    setDecided(true);
+    setDeciding(null);
+    setNotice(PLAN_REVIEW.changesNotice);
+    approvals.reload();
     return null;
   };
 
-  const showDecision = decidable && approvals.data !== null;
+  const showDecision = decidable && approvals.data !== null && !decided;
   const stale = problem === PLAN_REVIEW.decideStale;
 
   return (
