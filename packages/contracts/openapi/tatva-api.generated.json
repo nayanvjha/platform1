@@ -84148,6 +84148,7 @@
               "enum": [
                 "all",
                 "new",
+                "needs_reply",
                 "consultations"
               ]
             },
@@ -84177,7 +84178,7 @@
         ],
         "responses": {
           "200": {
-            "description": "One page, newest activity first (New enquiries: oldest first)",
+            "description": "One page, newest activity first (New enquiries and needs_reply: oldest wait first)",
             "headers": {
               "X-Request-Id": {
                 "schema": {
@@ -84195,7 +84196,7 @@
             }
           },
           "400": {
-            "description": "VALIDATION_FAILED (filter new for a homeowner, filter consultations) or INVALID_CURSOR",
+            "description": "VALIDATION_FAILED (filter new or needs_reply for a homeowner, filter consultations) or INVALID_CURSOR",
             "headers": {
               "X-Request-Id": {
                 "schema": {
