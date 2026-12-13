@@ -1,6 +1,7 @@
 import type { PlanScene } from '@tatva/contracts';
 import {
   analysePlan,
+  furnitureFootprint,
   pointAt,
   roomSides,
   type PlanCommand,
@@ -22,6 +23,7 @@ import {
   snapToStep,
   stepText,
 } from '@/lib/plan-edit';
+import { piecesOnLevel } from '@/lib/plan-furniture';
 import type { RoomRow } from '@/lib/plan-view-model';
 import { PLAN_EDIT } from '../plan-edit/copy';
 import { PLAN_APP } from './copy';
@@ -59,6 +61,16 @@ export interface PlanEditing {
   onCommand: (cmd: PlanCommand) => void;
 }
 
+/**
+ * Design parity P2.13 (066): furniture on the floor, behind `plan_app_furniture`. Each piece is its
+ * footprint; a tap selects it (the editor also lists the room's pieces in 44 pt rows, so a small
+ * piece never needs a precise tap). Left out, no furniture is drawn, as before.
+ */
+export interface PlanFurnitureView {
+  selectedId: string | null;
+  onSelect: (id: string | null) => void;
+}
+
 type HandleKind =
   | { kind: 'room'; roomId: string; name: string }
   | { kind: 'side'; roomId: string; wallId: string; index: number; normal: Point }
@@ -71,6 +83,8 @@ const ROOM_FILL_SELECTED = color.surfaceSelected;
 const WALL = color.textPrimary;
 const WINDOW = color.infoText;
 const SELECTED = color.actionPrimary;
+const PIECE_FILL = color.surfaceCard;
+const PIECE_LINE = color.textSecondary;
 const PAD_MM = 600;
 const MIN_SCALE = 1;
 const MAX_SCALE = 6;
@@ -85,6 +99,7 @@ export function PlanView2D({
   selectedRoomId,
   onSelectRoom,
   edit,
+  furniture,
 }: {
   plan: PlanScene;
   levelId: string;
@@ -92,6 +107,7 @@ export function PlanView2D({
   selectedRoomId: string | null;
   onSelectRoom: (id: string | null) => void;
   edit?: PlanEditing;
+  furniture?: PlanFurnitureView;
 }) {
   const [width, setWidth] = useState(0);
   const [view, setView] = useState<View2>(FIT);
@@ -264,6 +280,22 @@ export function PlanView2D({
                     />
                   ) : null,
                 )}
+                {furniture
+                  ? piecesOnLevel(plan, levelId).map((f) => {
+                      const on = f.id === furniture.selectedId;
+                      return (
+                        <Polygon
+                          key={`piece-${f.id}`}
+                          points={pts(furnitureFootprint(f))}
+                          fill={on ? ROOM_FILL_SELECTED : PIECE_FILL}
+                          stroke={on ? SELECTED : PIECE_LINE}
+                          strokeWidth={mmPerPx * (on ? 3 : 1.5)}
+                          onPress={() => furniture.onSelect(on ? null : f.id)}
+                          testID={`plan-piece-${f.id}`}
+                        />
+                      );
+                    })
+                  : null}
                 {[...an.walls.values()].map((g) => (
                   <Line
                     key={g.wall.id}

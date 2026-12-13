@@ -784,6 +784,14 @@
       "production": "off"
     },
     {
+      "id": "plan_app_furniture",
+      "title": "Furniture in the phone plan editor",
+      "area": "House plans",
+      "own_switch": true,
+      "staging": "off",
+      "production": "off"
+    },
+    {
       "id": "plan_picture_from_view",
       "title": "Picture from a 3D view",
       "area": "Tatva AI helpers",
