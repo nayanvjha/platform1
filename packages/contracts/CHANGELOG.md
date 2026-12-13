@@ -2,6 +2,10 @@
 
 Records every contract change with date and reason (08 §1.18).
 
+## Unreleased (13 December 2026, AHS-P06.4, before and after, result actions and one history; version bump at merge)
+
+- Additive. New `RedesignVersionSource` (`plan_id`, `plan_version`). `RedesignVersion` gains optional `source` (that object or null) and optional `stale` (boolean). Only the workspace payload (`GET /workspace/projects/{id}`) fills them, and only while `features.ahs_photo_tools` is on, so installed phone apps, which read the project strictly, see the same payload while the switch is off. `source` comes from `ai_run_outputs.checks.source` of the output that made the version; it is null when the caller can no longer read the plan. `stale` is true when the plan has a newer saved version. `GET /rooms/projects/{projectId}/versions` is unchanged. The history is the existing timeline, which already spans the redesign and edit tools and has no page limit, so no cursor was added (no `INVALID_CURSOR`). No migration, seed or settings key.
+
 ## Unreleased (13 December 2026, AHS-P06.3, the mask canvas: keep unchanged and soft edge; version bump at merge)
 
 - Additive. New `EditKeepSurface` (`walls`, `ceiling`, `floor`). `EditRegionRequest` (`POST /workspace/projects/{id}/edits`) gains optional `keep` (up to three surfaces, added to the edit's keep list, which compiler e3 states) and optional `soft_edge` (`false` blends with feather 0; absent or `true` keeps `ai.workspace.edit_feather_px`). The API ignores both while `features.ahs_photo_tools` is off, so an edit sent without them is unchanged. Request only: no response field changes. OpenAPI regenerated with no change (`POST /workspace/projects/{id}/edits` is not in the OpenAPI document).

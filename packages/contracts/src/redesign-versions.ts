@@ -27,6 +27,12 @@ const Note = z
   .max(REDESIGN_NOTE_MAX)
   .refine((s) => !/[<>]/.test(s), { message: 'no_markup' });
 
+/** AHS-P06.4: the plan version a picture was made from (a subset of `PlanPictureSource`). */
+export const RedesignVersionSource = z
+  .object({ plan_id: id, plan_version: z.number().int().min(1) })
+  .strict();
+export type RedesignVersionSource = z.infer<typeof RedesignVersionSource>;
+
 export const RedesignVersion = z
   .object({
     id,
@@ -63,6 +69,17 @@ export const RedesignVersion = z
       .strict()
       .nullable()
       .optional(),
+    /**
+     * AHS-P06.4 (workspace payload only, while `ahs_photo_tools` is on): the saved plan version a
+     * picture was made from (`ai_run_outputs.checks.source` of the output that made it), null when
+     * it was not made from a plan or the caller can no longer read that plan.
+     */
+    source: RedesignVersionSource.nullable().optional(),
+    /**
+     * AHS-P06.4: true when `source` names a plan version older than the plan's current one ("Out
+     * of date, made from v12"). Computed on read; nothing stored changes.
+     */
+    stale: z.boolean().optional(),
   })
   .strict();
 export type RedesignVersion = z.infer<typeof RedesignVersion>;
