@@ -659,7 +659,11 @@ describe('W4.03 accept handover and the closed job', () => {
     expect(open.props.accessibilityLabel).toBe(HANDOVER.acceptA11y);
     expect(isDisabled(open)).toBe(false);
     fireEvent.press(open);
+    // 102: a full screen with the heading, the fixed line and a quiet Cancel.
+    expect(screen.getByTestId('accept-screen')).toBeTruthy();
+    expect(screen.getByTestId('accept-cancel')).toBeTruthy();
     const sheet = screen.getByTestId('accept-sheet');
+    expect(within(sheet).getByText(HANDOVER.acceptA11y)).toBeTruthy();
     expect(within(sheet).getByTestId('fixed-line')).toHaveTextContent(NO_MONEY);
     expect(within(sheet).getByTestId('accept-not-done')).toHaveTextContent(
       'Two lines are marked not done. By accepting, you agree to close with them as they are.',
