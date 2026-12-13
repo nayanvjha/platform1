@@ -76,7 +76,7 @@ export function PictureFromView({
 }) {
   const [state, setState] = useState<PictureState>({ kind: 'idle' });
   // AHS-P07.3: the shown picture's drift and staleness, read from the picture list.
-  const [item, setItem] = useState<PlanPictureItem | null>(null);
+  const [read, setRead] = useState<{ runId: string; item: PlanPictureItem | null } | null>(null);
   const readFor = useRef<{ runId: string; version: number | null } | null>(null);
   const live = useRef(true);
   useEffect(
@@ -158,7 +158,6 @@ export function PictureFromView({
   useEffect(() => {
     if (state.kind !== 'done') {
       readFor.current = null;
-      setItem(null);
       return;
     }
     const last = readFor.current;
@@ -172,10 +171,12 @@ export function PictureFromView({
       picture.fetcher,
     ).then((r) => {
       if (!live.current || !r.ok) return;
-      setItem(r.data.items.find((i) => i.run_id === runId) ?? null);
+      setRead({ runId, item: r.data.items.find((i) => i.run_id === runId) ?? null });
     });
   }, [state, savedVersion, picture.planId, picture.fetcher]);
 
+  // Only the shown picture's own read counts (a new picture starts with none).
+  const item = state.kind === 'done' && read?.runId === state.runId ? read.item : null;
   const remake = () => {
     const camera = item?.camera;
     if (camera && goTo) {

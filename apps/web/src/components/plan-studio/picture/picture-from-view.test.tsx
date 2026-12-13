@@ -230,7 +230,9 @@ describe('PictureFromView', () => {
       (b) => b.textContent === PICTURE_COPY.remake,
     )!;
     listed = item('current', 'close');
-    act(() => remake.dispatchEvent(new MouseEvent('click', { bubbles: true })));
+    act(() => {
+      remake.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    });
     await flush();
     expect(goTo).toHaveBeenCalledWith(CAMERA);
     expect(posts).toBe(2);
