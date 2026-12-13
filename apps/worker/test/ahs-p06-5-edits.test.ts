@@ -39,7 +39,7 @@ class CopyFake extends SpyFake {
     const m = await sharp(Buffer.from(bytes)).metadata();
     return {
       ...res,
-      concepts: [{ bytes, mime: 'image/png' as const, width: m.width!, height: m.height! }],
+      concepts: [{ bytes, mime: 'image/png' as const, width: m.width, height: m.height }],
     };
   }
 }
