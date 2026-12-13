@@ -150,6 +150,9 @@ export default defineConfig({
                     // `part_model` switch the panel sits behind.
                     WEB_MEMBER_SIGNIN: 'on',
                     PART_MODEL: 'on',
+                    // AHS-P07.1: "Picture from this view" (the spec answers the picture API in the
+                    // browser); off on every other test server.
+                    PLAN_PICTURE_FROM_VIEW: 'on',
                   },
                 },
               ]

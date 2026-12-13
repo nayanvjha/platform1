@@ -164,6 +164,8 @@ export const FeatureFlagId = z.enum([
   'portfolio_consent',
   // AHS-P06.1: the AI Houses photo tool set (room state first); off everywhere until counsel.
   'ahs_photo_tools',
+  // AHS-P07.1: a Tatva AI visual idea made from a view of a saved plan version.
+  'plan_picture_from_view',
 ]);
 export type FeatureFlagId = z.infer<typeof FeatureFlagId>;
 
@@ -1256,6 +1258,20 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     requires: ['ai_workspace'],
     testingDefault: false,
     note: 'AHS-P06.1: the photo tool map (PHOTO_TOOLS in @tatva/ai) and the "What is this room now?" step (WorkspaceSettings.room_state: bare shell, finished empty, furnished, old). While off the API neither stores nor forwards room_state and the web hides the step. Compiler v13 (room_redesign c13, seed 156, inactive) states the room state; with none it sends exactly what c12 sends. Waits on D-AHS-06 (counsel); never on in production before D-SB-07 is reopened. Off everywhere (seed 156).',
+  },
+  // AHS-P07.1: the render leaves India as the base image of a plan_render edit, so the switch waits
+  // for D-AHS-06 (counsel on images abroad) and the stored switch decides everywhere (seed 155, off).
+  {
+    id: 'plan_picture_from_view',
+    title: 'Picture from a 3D view',
+    area: 'Tatva AI helpers',
+    brief: false,
+    built: true,
+    backing: [feature('plan_picture_from_view')],
+    requires: ['plan_ai', 'ai'],
+    needs: ['ai_key'],
+    testingDefault: false,
+    note: "AHS-P07.1: in the web 3D view of a plan saved to the account, 'Picture from this view' captures the view at a saved camera and asks Tatva AI for a visual idea made from it (one plan_render run through J-30, the render as the base image of an edit, fixed keep-the-geometry words, no member text). POST /plans/{id}/pictures answers 404 while off. Every output carries checks.source (plan version, spec hashes, camera hash, render sha256, line reference sha256). A gate: D-AHS-06 (counsel on images leaving India) is not recorded, so local and staging keep the stored switch too. Off everywhere (seed 155).",
   },
 ];
 

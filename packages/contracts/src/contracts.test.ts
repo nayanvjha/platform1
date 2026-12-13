@@ -339,6 +339,7 @@ describe('openapi', () => {
       '/plans/{id}/parts/proposals/{pid}/approve',
       '/plans/{id}/parts/proposals/{pid}/reject',
       '/plans/{id}/parts/{objectId}/preview.glb',
+      '/plans/{id}/pictures',
       '/plans/{id}/specification',
       '/plans/{id}/specification.csv',
       '/plans/{id}/specification/lines/{lineId}',

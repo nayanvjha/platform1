@@ -2,6 +2,11 @@
 
 Records every contract change with date and reason (08 §1.18).
 
+## Unreleased (13 December 2026, AHS-P07.1, a Tatva AI visual idea from a 3D view; version bump at merge)
+
+- Additive, behind the new switch `plan_picture_from_view` (`FeatureFlagId`; `features.plan_picture_from_view`, seed 155, off everywhere; requires `plan_ai` and `ai`; `testingDefault: false` because D-AHS-06 is not recorded). New `plan-pictures.ts`: `PLAN_PICTURE_SIZE` (1536 by 1024), `PLAN_PICTURE_KIND`, `PLAN_PICTURE_PROMPT_VERSION` (`picture.p1`), `PLAN_PICTURE_LABEL` ("Tatva AI visual idea"), `PlanPictureRequest` (`version`, `camera` as `PlanCamera`, `fov_deg`, `render_file_id`), `PlanPictureSource` (`plan_id`, `plan_version`, `spec_hashes`, `camera_hash`, `render_sha256`, `line_ref_sha256`, `width_px`, `height_px`, `fov_deg`), `PlanPictureChecks` (`source`, `render_delivered`) and `PlanPictureResult` (`run_id`, `status`, `replayed`).
+- New route `POST /plans/{id}/pictures` (OpenAPI regenerated, additions only). Results are read through the existing `GET /ai/runs/{id}`; no database change (the source goes in `ai_runs.params.source` and `ai_run_outputs.checks`).
+
 ## Unreleased (13 December 2026, AHS-P11.1, AHS switch consolidation; version bump at merge)
 
 - Additive. `FeatureFlagId` gains `part_model_ai` ("Tatva AI furniture part proposals"), the registry entry for the existing `ai.capabilities.part_model` switch (seed 120, false everywhere): `requires: ['ai', 'part_model']`, `needs: ['ai_key']`, `testingDefault: false`, so local and staging keep the stored switch and no environment's state changes. `GET /app/features` and `GET /admin/features` list it. `part_model`'s note now names every AHS part that rides on it; the stale enum comment ("not built") is corrected. No route, settings key, seed or migration. OpenAPI regenerated (one more optional `flags` key).
