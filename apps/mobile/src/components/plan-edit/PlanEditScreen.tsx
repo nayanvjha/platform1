@@ -1,5 +1,5 @@
 import type { Lock, PlanScene } from '@tatva/contracts';
-import { analysePlan, roomSides, type PlanCommand } from '@tatva/design';
+import { analysePlan, pieceRoom, roomSides, type PlanCommand } from '@tatva/design';
 import { router, useNavigation } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -13,6 +13,7 @@ import { PlanIso } from '@/components/plans/PlanIso';
 import { PlanView2D } from '@/components/plans/PlanView2D';
 import { ApiError } from '@/lib/api';
 import { useLoad } from '@/lib/design';
+import { featureOn, useFeatures } from '@/lib/features';
 import {
   applyEdit,
   canRedo,
@@ -32,12 +33,14 @@ import {
   type EditHistory,
   type Nudge,
 } from '@/lib/plan-edit';
+import { canReplace, pieceBadge, piecesInRoom } from '@/lib/plan-furniture';
 import { planRoomsApi } from '@/lib/plan-rooms';
 import { planUnits, roomRows } from '@/lib/plan-view-model';
 import { plansApi, PlanTooNewError, rememberPlan } from '@/lib/plans';
-import { space } from '@/theme';
+import { color, size, space } from '@/theme';
 import { PLAN_3D, PLAN_EDIT } from './copy';
 import { FinishesSheet } from './FinishesSheet';
+import { ReplaceSheet } from './ReplaceSheet';
 
 /** A refused save, in words. */
 export function editSaveProblem(err: unknown): string {
@@ -284,6 +287,13 @@ function EditBody({
   const [wallId, setWallId] = useState<string | null>(null);
   const [step, setStep] = useState(() => defaultStep(units));
   const [finishes, setFinishes] = useState(false);
+  // Design parity P2.13 (066): furniture, behind `plan_app_furniture` (off everywhere, seed 145);
+  // real products in Replace also need the catalogue (`catalogue`, `features.plan_catalogue`).
+  const features = useFeatures();
+  const furnitureOn = featureOn(features, 'plan_app_furniture');
+  const catalogueOn = featureOn(features, 'catalogue');
+  const [pieceId, setPieceId] = useState<string | null>(null);
+  const [replacing, setReplacing] = useState<string | null>(null);
   // Design parity P4.2 (065): the same plan, history and selection seen in 3D. The 3D view only
   // picks the room; every change still goes through `run` and the one Save.
   const [mode, setMode] = useState<'2d' | '3d'>('2d');
@@ -310,7 +320,19 @@ function EditBody({
   const selectRoom = (id: string | null) => {
     setRoomId(id);
     setWallId(null);
+    setPieceId(null);
   };
+  /** A tapped piece selects its room too, so its row (and Replace) shows below the plan. */
+  const selectPiece = (id: string | null) => {
+    const f = id ? scene.furniture.find((x) => x.id === id) : undefined;
+    const r = f ? pieceRoom(scene, f) : null;
+    if (r) {
+      setRoomId(r);
+      setWallId(null);
+    }
+    setPieceId(id);
+  };
+  const replacingPiece = replacing ? scene.furniture.find((x) => x.id === replacing) : undefined;
   const plan2d = (
     <PlanView2D
       plan={scene}
@@ -318,6 +340,7 @@ function EditBody({
       rows={levelRows}
       selectedRoomId={roomId}
       onSelectRoom={selectRoom}
+      furniture={furnitureOn ? { selectedId: pieceId, onSelect: selectPiece } : undefined}
       edit={
         canEdit
           ? {
@@ -544,6 +567,51 @@ function EditBody({
               {PLAN_EDIT.finishesLocked}
             </Text>
           )}
+          {furnitureOn ? (
+            <View style={styles.group} testID="plan-edit-furniture">
+              <Text variant="label" accessibilityRole="header">
+                {PLAN_EDIT.furnitureHeading}
+              </Text>
+              {piecesInRoom(scene, room.id).length === 0 ? (
+                <Text variant="small" tone="secondary">
+                  {PLAN_EDIT.noPieces}
+                </Text>
+              ) : (
+                piecesInRoom(scene, room.id).map((f) => (
+                  <View
+                    key={f.id}
+                    style={[styles.piece, f.id === pieceId && styles.pieceOn]}
+                    testID={`plan-edit-piece-${f.id}`}
+                  >
+                    <View style={styles.pieceText}>
+                      <Text variant="body">{f.item.label}</Text>
+                      <Text variant="caption" tone="secondary">
+                        {`${pieceBadge(f)}, ${PLAN_EDIT.pieceSize(t(f.size.width_mm), t(f.size.depth_mm))}`}
+                      </Text>
+                    </View>
+                    {canReplace(scene, f) ? (
+                      <Button
+                        label={PLAN_EDIT.replace}
+                        accessibilityLabel={PLAN_EDIT.replaceA11y(f.item.label)}
+                        variant="secondary"
+                        size="md"
+                        fullWidth={false}
+                        onPress={() => {
+                          setPieceId(f.id);
+                          setReplacing(f.id);
+                        }}
+                        testID={`plan-edit-replace-${f.id}`}
+                      />
+                    ) : (
+                      <Text variant="caption" tone="secondary">
+                        {PLAN_EDIT.pieceLocked}
+                      </Text>
+                    )}
+                  </View>
+                ))
+              )}
+            </View>
+          ) : null}
         </View>
       ) : null}
 
@@ -595,6 +663,21 @@ function EditBody({
           }}
         />
       ) : null}
+      {furnitureOn && replacingPiece && room ? (
+        <ReplaceSheet
+          scene={scene}
+          piece={replacingPiece}
+          roomId={room.id}
+          roomName={room.name}
+          units={units}
+          catalogueOn={catalogueOn}
+          onClose={() => setReplacing(null)}
+          onApply={(cmds, label) => {
+            setReplacing(null);
+            if (run(cmds)) onNotice({ tone: 'neutral', text: PLAN_EDIT.replaced(label) });
+          }}
+        />
+      ) : null}
     </View>
   );
 }
@@ -606,4 +689,20 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: space[8] },
   side: { gap: space[4] },
   footer: { gap: space[8] },
+  piece: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space[8],
+    minHeight: size.target,
+    paddingVertical: space[8],
+    paddingHorizontal: space[8],
+    borderBottomWidth: size.hairline,
+    borderBottomColor: color.borderSubtle,
+  },
+  pieceOn: {
+    backgroundColor: color.surfaceSelected,
+    borderLeftWidth: size.indicator,
+    borderLeftColor: color.actionPrimary,
+  },
+  pieceText: { flex: 1, gap: space[4] },
 });

@@ -164,6 +164,8 @@ export const FeatureFlagId = z.enum([
   'portfolio_consent',
   // AHS-P06.1: the AI Houses photo tool set (room state first); off everywhere until counsel.
   'ahs_photo_tools',
+  // P2.13 design parity (066): furniture on the phone plan editor (draw, select, replace).
+  'plan_app_furniture',
 ]);
 export type FeatureFlagId = z.infer<typeof FeatureFlagId>;
 
@@ -1256,6 +1258,20 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     requires: ['ai_workspace'],
     testingDefault: false,
     note: 'AHS-P06.1: the photo tool map (PHOTO_TOOLS in @tatva/ai) and the "What is this room now?" step (WorkspaceSettings.room_state: bare shell, finished empty, furnished, old). While off the API neither stores nor forwards room_state and the web hides the step. Compiler v13 (room_redesign c13, seed 156, inactive) states the room state; with none it sends exactly what c12 sends. Waits on D-AHS-06 (counsel); never on in production before D-SB-07 is reopened. Off everywhere (seed 156).',
+  },
+  // P2.13 design parity (066): the web shows plan furniture only with its own server switch
+  // (PLAN_STUDIO_FURNITURE, a web environment value the phone cannot read), so the phone gets its
+  // own stored switch, kept in every environment (seed 145, off) until staff turn it on.
+  {
+    id: 'plan_app_furniture',
+    title: 'Furniture in the phone plan editor',
+    area: 'House plans',
+    brief: false,
+    built: true,
+    backing: [feature('plan_app_furniture')],
+    requires: ['plan_app_viewer'],
+    testingDefault: false,
+    note: 'P2.13 design parity (screen 066): the phone plan editor draws the furniture on each floor and lists the pieces of the selected room; "Replace" offers pieces of the same kind (generic pieces, and verified catalogue products while the catalogue is on), with "Fits here" and "Check fit" from the plan engine, and swaps the piece in place (remove_furniture then add_furniture, one undo step) through the same applyPlanCommand path and the one PUT /plans/{id} save. No new route. The web shows furniture only with PLAN_STUDIO_FURNITURE on (SD-28 decided A). Off everywhere (seed 145) until staff switch it on.',
   },
 ];
 
