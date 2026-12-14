@@ -98,11 +98,14 @@ async function join(who: Member, role: string) {
  * and prove nothing more about the count.
  */
 async function fixedSnag(raisedBy: string, ownerUserId: string) {
+  // `project_issues_started_ck` requires `started_at` for any status but open, and
+  // `project_issues_fixed_ck` requires `fixed_at` and `fixed_by_user_id` once it is fixed.
   await h.db.sql`
     INSERT INTO project_issues (project_id, kind, title, severity, owner_user_id,
-                                raised_by_user_id, due_date, status, fixed_at, fixed_by_user_id)
+                                raised_by_user_id, due_date, status, started_at, fixed_at,
+                                fixed_by_user_id)
     VALUES (${jobId}, 'snag', 'Chipped laminate', 'minor', ${ownerUserId},
-            ${raisedBy}, current_date, 'fixed', now(), ${ownerUserId})`;
+            ${raisedBy}, current_date, 'fixed', now(), now(), ${ownerUserId})`;
 }
 
 const jobsFor = async (token: string) =>
