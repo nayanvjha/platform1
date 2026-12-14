@@ -7,7 +7,10 @@ import { describe, expect, it } from 'vitest';
  * in tatva-tokens.json is pinned in a committed snapshot, so adding a colour fails here. Sizes,
  * densities and aliases may still be added. Changing the snapshot is a founder brand decision.
  */
-type Node = { [k: string]: Node | unknown } & { $type?: string };
+interface Node {
+  [k: string]: unknown;
+  $type?: string;
+}
 const tokens = JSON.parse(readFileSync(join(__dirname, 'tatva-tokens.json'), 'utf8')) as Node;
 const snapshot = JSON.parse(
   readFileSync(join(__dirname, 'colour-keys.snapshot.json'), 'utf8'),
