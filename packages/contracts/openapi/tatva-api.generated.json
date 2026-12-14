@@ -66860,6 +66860,13 @@
                 "updated_at": {
                   "type": "string",
                   "format": "date-time"
+                },
+                "waiting_count": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 0
                 }
               },
               "required": [
