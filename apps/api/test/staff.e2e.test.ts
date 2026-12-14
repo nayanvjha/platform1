@@ -48,12 +48,17 @@ async function onboard(email: string, role: 'ops' | 'support' | 'super_admin' = 
   const enrolment = AdminEnrolment.parse(
     (await post('/auth/2fa/enrol', { challenge_id: challenge.challenge_id }).expect(200)).body,
   );
+  // The exact code the enrolment used, so a replay test sends this code and not a
+  // recomputed one: recomputing from the clock gives a genuinely fresh code if a 30 s
+  // step boundary passes in between, which the server rightly accepts.
+  const enrolmentCode = code(enrolment.secret_base32);
   const res = await post('/auth/2fa/enrol/confirm', {
     challenge_id: challenge.challenge_id,
-    code: code(enrolment.secret_base32),
+    code: enrolmentCode,
   }).expect(200);
   return {
     secret: enrolment.secret_base32,
+    enrolmentCode,
     cookie: sessionCookie(res),
     me: AdminMe.parse(res.body),
   };
@@ -72,7 +77,7 @@ describe('staff sign-in (ADM-01, ADM-23)', () => {
   });
 
   it('signs in with password then a fresh code; a replayed code is refused', async () => {
-    const { secret } = await onboard('ops1@tatva.test');
+    const { secret, enrolmentCode } = await onboard('ops1@tatva.test');
     const ch = AdminChallenge.parse(
       (
         await post('/auth/login', {
@@ -82,23 +87,24 @@ describe('staff sign-in (ADM-01, ADM-23)', () => {
       ).body,
     );
     expect(ch.enrolment_required).toBe(false);
-    // The enrolment already used this step: the same code is a replay.
+    // The enrolment already used this code: sending it again is a replay.
     const replay = await post('/auth/2fa', {
       challenge_id: ch.challenge_id,
-      code: code(secret),
+      code: enrolmentCode,
     }).expect(401);
     expect(replay.body.error).toMatchObject({
       code: 'TOTP_INVALID',
       details: { attempts_left: 4 },
     });
+    const fresh = code(secret, 1);
     const ok = await post('/auth/2fa', {
       challenge_id: ch.challenge_id,
-      code: code(secret, 1),
+      code: fresh,
     }).expect(200);
     expect(ok.headers['set-cookie']?.[0]).toMatch(/HttpOnly/i);
     expect(ok.headers['set-cookie']?.[0]).toMatch(/SameSite=Strict/i);
     expect(ok.headers['set-cookie']?.[0]).toMatch(/Secure/i);
-    await post('/auth/2fa', { challenge_id: ch.challenge_id, code: code(secret, 1) }).expect(401);
+    await post('/auth/2fa', { challenge_id: ch.challenge_id, code: fresh }).expect(401);
   });
 
   it('answers the same for an unknown email and a wrong password', async () => {
