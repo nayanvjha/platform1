@@ -1,4 +1,4 @@
-import { File, Paths } from 'expo-file-system';
+import { Directory, File, Paths } from 'expo-file-system';
 import type { ZodType } from 'zod';
 
 /**
@@ -14,17 +14,55 @@ interface Entry {
   value: unknown;
 }
 
+/** Every file this module writes starts with this, so a wipe never touches another library's. */
+const PREFIX = 'tatva-discovery-';
+
+/**
+ * Whose cache is being read and written. Set on sign-in and cleared on sign-out, so one account's
+ * copy can never be served to the next person on the same phone even if a wipe fails: the key, and
+ * so the file name, differs. Null before sign-in, which keeps the signed-out reads separate again.
+ */
+let scope: string | null = null;
+
+/** R-06: called by the auth provider on sign-in, on restore and on sign-out (with null). */
+export function setCacheScope(userId: string | null): void {
+  scope = userId;
+}
+
 /** A short stable name for a cache key (FNV-1a), so file names stay plain. */
 export function cacheFileName(key: string): string {
+  const scoped = `${scope ?? 'anon'}\u0000${key}`;
   let h = 0x811c9dc5;
-  for (let i = 0; i < key.length; i++) {
-    h ^= key.charCodeAt(i);
+  for (let i = 0; i < scoped.length; i++) {
+    h ^= scoped.charCodeAt(i);
     h = Math.imul(h, 0x01000193);
   }
-  return `tatva-discovery-${(h >>> 0).toString(16)}.json`;
+  return `${PREFIX}${(h >>> 0).toString(16)}.json`;
 }
 
 const fileFor = (key: string) => new File(Paths.cache, cacheFileName(key));
+
+/**
+ * R-06: deletes every offline copy this module wrote, for every account. Called on sign-out and
+ * when a session is refused, because the copies carry job titles, milestone and snag titles,
+ * people's names and dates, and those must not outlive the session that fetched them.
+ */
+export function wipeCache(): void {
+  try {
+    for (const entry of new Directory(Paths.cache).list()) {
+      const name = entry.name;
+      if (entry instanceof File && name.startsWith(PREFIX)) {
+        try {
+          entry.delete();
+        } catch {
+          // One stubborn file must not stop the rest being removed.
+        }
+      }
+    }
+  } catch {
+    // No cache directory means nothing to wipe.
+  }
+}
 
 export async function readCache<T>(
   key: string,
