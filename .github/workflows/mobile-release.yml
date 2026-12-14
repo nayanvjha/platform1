@@ -1,0 +1,127 @@
+name: mobile-release
+
+# The one pipeline for Tatva's mobile releases. Policy and tracker live outside this
+# repository (it is public): MOBILE-RELEASE-MANAGEMENT.md at the Tatva root.
+#
+# Three ways to ship, cheapest first:
+#   1. ota-update    JS and asset changes to phones already carrying a matching build. Minutes, no store.
+#   2. native-build  A real build. Queues for hours and consumes EAS build quota.
+#   3. a mobile-v* tag  A milestone internal build, so merges batch instead of building one by one.
+#
+# Deliberately NOT triggered on push to main or on pull requests: a native build per change
+# would burn quota for no gain, and most mobile changes ship over the air.
+#
+# Inert until the founder sets, once:
+#   vars.EAS_ENABLED = true
+#   secrets.EXPO_TOKEN  (Expo access token for the account owning @nayanvjha/tatva)
+# Submitting to TestFlight from CI needs more than that: see the policy document.
+
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: What to ship
+        required: true
+        default: ota-update
+        type: choice
+        options: [ota-update, native-build]
+      platform:
+        description: Platform (native-build only)
+        required: true
+        default: android
+        type: choice
+        options: [android, ios, all]
+      profile:
+        description: eas.json build profile (native-build only)
+        required: true
+        default: preview
+        type: choice
+        options: [preview, testflight, android-internal, development, production]
+      message:
+        description: Why this release exists (recorded on the update or build)
+        required: false
+        type: string
+  push:
+    tags:
+      - 'mobile-v*'
+
+permissions:
+  contents: read
+
+concurrency:
+  # One release action at a time. Never cancel a run in progress: a cancelled
+  # native build still consumes quota and leaves the tracker ambiguous.
+  group: mobile-release
+  cancel-in-progress: false
+
+jobs:
+  ota:
+    name: over-the-air update (channel preview)
+    if: vars.EAS_ENABLED == 'true' && github.event_name == 'workflow_dispatch' && inputs.action == 'ota-update'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: apps/mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+        working-directory: .
+      - uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+      - name: Publish the update
+        env:
+          EAS_PROJECT_ID: ${{ vars.EAS_PROJECT_ID }}
+        # --environment preview loads EXPO_PUBLIC_* from EAS, so the bundle points at the
+        # same API as the build it is updating. Without it the update would carry whatever
+        # the runner's environment happened to hold.
+        run: |
+          eas update --channel preview \
+            --environment preview \
+            --message "${{ inputs.message || format('{0} ({1})', github.ref_name, github.sha) }}" \
+            --non-interactive
+
+  native:
+    name: native build
+    if: >-
+      vars.EAS_ENABLED == 'true' &&
+      ((github.event_name == 'workflow_dispatch' && inputs.action == 'native-build') ||
+       github.event_name == 'push')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: apps/mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+        working-directory: .
+      - uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+      - name: Queue the build (does not wait; follow the link in the log)
+        env:
+          EAS_PROJECT_ID: ${{ vars.EAS_PROJECT_ID }}
+        # A tag build is an internal testing build: Android APK on the preview profile.
+        # Store submission is never automatic. It is a release gate the founder opens by
+        # running the submit step themselves, or by dispatching with the testflight profile
+        # once the ASC credentials below are in place.
+        run: |
+          eas build \
+            --profile "${{ github.event_name == 'push' && 'preview' || inputs.profile }}" \
+            --platform "${{ github.event_name == 'push' && 'android' || inputs.platform }}" \
+            --message "${{ inputs.message || format('{0} ({1})', github.ref_name, github.sha) }}" \
+            --non-interactive --no-wait
