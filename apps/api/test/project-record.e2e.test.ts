@@ -10,6 +10,7 @@ import {
   Project,
   ProjectEventCardPayload,
   ProjectList,
+  ConversationDetail,
   projectEventFallbackText,
   EstimateStaleness,
   FillFromPlanResult,
@@ -1583,5 +1584,68 @@ describe('MVP-T28: the homeowner reads the estimate on the web', () => {
     // With the web switch off the cookie is not a session on the staleness read either.
     await setWebSignin(h, false);
     await get('/estimates/1/staleness', web.cookie).expect(401);
+  });
+});
+
+/**
+ * Design-parity R-01b: three reads added for the record screens, none of which had a test and none
+ * of which can run on a machine without Postgres, so they are covered here.
+ */
+describe('design parity R-01b reads', () => {
+  it('095 V3: the agreed total is the accepted version and survives a newer one being sent', async () => {
+    const { project, v1 } = await sentProject();
+    await accept(project.id, 1, v1.total_paise).expect(200);
+    const afterAccept = Project.parse(
+      (await call('get', `/projects/${project.id}`, ho.token).expect(200)).body,
+    );
+    expect(afterAccept.accepted_total_paise).toBe(v1.total_paise);
+
+    // A newer version is drafted and sent. The agreed total must not follow it.
+    await putDraft(project.id, draftBody([line({ rate_paise: 99_000, quantity: 3 })])).expect(200);
+    const v2 = Estimate.parse(
+      (await send(project.id, { change_reason: 'More cabinets' }).expect(200)).body,
+    );
+    expect(v2.total_paise).not.toBe(v1.total_paise);
+    const afterNewer = Project.parse(
+      (await call('get', `/projects/${project.id}`, ho.token).expect(200)).body,
+    );
+    expect(afterNewer.current_estimate?.version).toBe(2);
+    expect(afterNewer.accepted_total_paise).toBe(v1.total_paise);
+  });
+
+  it('075 D2: the accepted estimate carries the approval record, and an undecided one carries none', async () => {
+    const { project, v1 } = await sentProject();
+    const before = Estimate.parse(
+      (await call('get', `/projects/${project.id}/estimates/1`, ho.token).expect(200)).body,
+    );
+    expect(before.approval ?? null).toBeNull();
+
+    await accept(project.id, 1, v1.total_paise).expect(200);
+    for (const token of [ho.token, pro.token]) {
+      const after = Estimate.parse(
+        (await call('get', `/projects/${project.id}/estimates/1`, token).expect(200)).body,
+      );
+      expect(after.approval).toMatchObject({ approver_role: 'homeowner', scope: 'commercial' });
+      expect(after.approval?.approver_name.length).toBeGreaterThan(0);
+      expect(after.approval?.decided_at).toBeTruthy();
+    }
+  });
+
+  it('079 D1 and FC-17: the thread names the home project to the homeowner and never to the professional', async () => {
+    const p = await newProject();
+    const [home] = await h.db.sql<{ id: string }[]>`
+      INSERT INTO home_projects (owner_user_id, name) VALUES (${ho.userId}, 'Rao residence') RETURNING id`;
+    await h.db.sql`UPDATE projects SET home_project_id = ${home!.id} WHERE id = ${p.id}`;
+
+    const forHomeowner = ConversationDetail.parse(
+      (await call('get', `/conversations/${conv}`, ho.token).expect(200)).body,
+    );
+    expect(forHomeowner.project_name).toBe('Rao residence');
+
+    // The gate: the professional must not receive the homeowner's own label for their home.
+    const forPro = ConversationDetail.parse(
+      (await call('get', `/conversations/${conv}`, pro.token).expect(200)).body,
+    );
+    expect(forPro.project_name ?? null).toBeNull();
   });
 });

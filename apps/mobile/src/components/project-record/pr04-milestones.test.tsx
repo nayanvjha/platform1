@@ -192,6 +192,26 @@ describe('PR-04 milestones timeline', () => {
     expect(MILESTONE.slip(1, 1)).toBe('Moved 1 time, 1 day later in all');
     expect(MILESTONE.slip(3, -4)).toBe('Moved 3 times, 4 days earlier in all');
     expect(dateInWords('2026-12-03')).toBe('3 Dec 2026');
+    // Every month, because a length test once left June and July written out in full while the
+    // rest abbreviated, and a two-month test did not show it.
+    expect(
+      ['01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11', '12'].map((mm) =>
+        dateInWords(`2027-${mm}-05`),
+      ),
+    ).toEqual([
+      '5 Jan 2027',
+      '5 Feb 2027',
+      '5 Mar 2027',
+      '5 Apr 2027',
+      '5 May 2027',
+      '5 Jun 2027',
+      '5 Jul 2027',
+      '5 Aug 2027',
+      '5 Sep 2027',
+      '5 Oct 2027',
+      '5 Nov 2027',
+      '5 Dec 2027',
+    ]);
     expect(isoFromParts('31', '2', '2027')).toBeNull();
     expect(isoFromParts('29', '2', '2028')).toBe('2028-02-29');
   });

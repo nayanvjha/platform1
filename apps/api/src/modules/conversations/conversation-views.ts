@@ -113,7 +113,7 @@ export function conversationColumns(me: string): SQL {
     -- ("Kitchen and living room"); 095 V1 shows both and keeps them apart.
     (SELECT hp.name FROM projects p
        JOIN home_projects hp ON hp.id = p.home_project_id AND hp.deleted_at IS NULL
-      WHERE p.conversation_id = c.id AND p.status IN ('proposed', 'active')
+      WHERE p.conversation_id = c.id AND p.status IN ('proposed', 'active', 'handover')
       ORDER BY p.created_at DESC LIMIT 1) AS project_name,
     (SELECT json_build_object('id', cat.id, 'slug', cat.slug, 'name', cat.name)
        FROM categories cat WHERE cat.id = c.category_id) AS category,

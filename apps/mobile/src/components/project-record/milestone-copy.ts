@@ -26,7 +26,9 @@ const MONTHS = [
  * writes dates this way and none spells the month out, so this is the record's date form, not one
  * screen's preference (DEV-02, narrowed 14 Dec 2026). The month picker below keeps the full names.
  */
-const SHORT_MONTHS = MONTHS.map((m) => (m.length > 4 ? m.slice(0, 3) : m));
+// Three letters for every month: "June" and "July" are four letters, so a length test left them
+// written out while the rest abbreviated. "May" is three letters already and is unchanged.
+const SHORT_MONTHS = MONTHS.map((m) => m.slice(0, 3));
 
 /** "12 Dec 2026" from "2026-12-12"; the text as given when it is not a calendar date. */
 export function dateInWords(iso: string): string {

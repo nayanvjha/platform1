@@ -7,7 +7,13 @@
  * Hindi waits on the Hindi decision.
  */
 
-/** The fixed line on every accept sheet, verbatim (D-PR1-23). */
+/**
+ * The fixed line on every accept sheet, verbatim (D-PR1-23). The name is passed WHOLE and must stay
+ * whole: its sibling `handoverNoMoneyLine` carries "F-PR-3 counsel" and goes on every page of the
+ * handover pack, and the name here can be a business ("Ankit Interiors"), which shortening would
+ * turn into "Ankit" and misname a party in a sentence about what was agreed. The reference shows a
+ * first name only because its sample professional is a person; see FC-18.
+ */
 export const FIXED_LINE = (professional: string) =>
   `Tatva records what you and ${professional} agreed. Tatva does not collect, hold or release money.`;
 
