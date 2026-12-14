@@ -42,7 +42,10 @@ export function dayLabel(value: string | Date, now: Date = new Date()): string {
   const today = ist(now);
   if (sameIstDay(d, today)) return 'Today';
   if (sameIstDay(d, new Date(today.getTime() - 86_400_000))) return 'Yesterday';
-  return formatDay(value);
+  // Design parity R-01b (079 V2): an older day in a thread reads "12 Nov", not the full
+  // "Sat 12 Nov 2026". The year is kept only when it is not this one, so an old thread stays clear.
+  const short = `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}`;
+  return d.getUTCFullYear() === today.getUTCFullYear() ? short : `${short} ${d.getUTCFullYear()}`;
 }
 
 /** An inbox row's time (51.1): "4:12 pm" today, "Yesterday", then "Sat 3 Oct" (the year when it differs). */

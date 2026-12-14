@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
 import { color, radius, size, space, typography } from '@/theme';
+import { Button } from '../Button';
 import { IconButton } from '../IconButton';
 import { Text } from '../Text';
 import { COMPOSER } from './copy';
@@ -56,6 +57,7 @@ export function Composer({
   leading,
   placeholder,
   focusSignal = 0,
+  actionsBelow = false,
 }: {
   value: string;
   onChange: (text: string) => void;
@@ -69,6 +71,11 @@ export function Composer({
   placeholder?: string;
   /** Each new value focuses the field (B-06 "Message {owner}" returning here). */
   focusSignal?: number;
+  /**
+   * 079 V7: the thread puts a labelled "Send" button on its own row under the field, instead of the
+   * 44 point icon beside it. Other composers (the enquiry and the kit page) keep the icon row.
+   */
+  actionsBelow?: boolean;
 }) {
   const input = useRef<TextInput>(null);
   useEffect(() => {
@@ -118,14 +125,28 @@ export function Composer({
           dataDetectorTypes="none"
           style={styles.field}
         />
-        <IconButton
-          icon="send"
-          label={COMPOSER.send}
-          variant="filled"
-          onPress={send}
-          disabled={sendDisabled}
-        />
+        {actionsBelow ? null : (
+          <IconButton
+            icon="send"
+            label={COMPOSER.send}
+            variant="filled"
+            onPress={send}
+            disabled={sendDisabled}
+          />
+        )}
       </View>
+      {actionsBelow ? (
+        <View style={styles.actions}>
+          <Button
+            label={COMPOSER.send}
+            icon="send"
+            onPress={send}
+            disabled={sendDisabled}
+            fullWidth={false}
+            testID="composer-send"
+          />
+        </View>
+      ) : null}
       {length >= COUNTER_FROM ? (
         <Text variant="caption" tone="secondary" style={styles.counter}>
           {COMPOSER.counter(length)}
@@ -147,6 +168,8 @@ const styles = StyleSheet.create({
     backgroundColor: color.surfaceRaised,
   },
   row: { flexDirection: 'row', alignItems: 'flex-end', gap: space[8] },
+  // 079 V7: the action row sits under the field; the send button is pushed to the right.
+  actions: { flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'center' },
   field: {
     ...typography.body,
     flex: 1,

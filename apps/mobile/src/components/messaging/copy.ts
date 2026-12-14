@@ -84,10 +84,18 @@ export const BUBBLE = {
   copyText: 'Copy text', // PROPOSED
   copied: 'Copied', // PROPOSED
   enquirySent: (first: string) => `Enquiry sent. ${first} has been notified.`,
+  /** 079 V5: a plan sent into the thread, shown as the version that was sent. */
+  planTitle: (title: string, version: number) => `Plan ${title}, version ${version}`,
+  planOpen: 'Open',
+  planOpenA11y: (title: string, version: number) => `Open plan ${title}, version ${version}`,
+  planStopped: 'The homeowner stopped sharing this plan.',
+  planUpdated: 'Updated since it was sent.',
 } as const;
 
 export const COMPOSER = {
   placeholder: (first: string) => `Message ${first}`,
+  /** 079 V6: the thread's own field says what to do rather than naming the person again. */
+  threadPlaceholder: 'Write a message',
   send: 'Send',
   empty: 'Write a message.',
   limit: 'Messages can be up to 4,000 characters.',

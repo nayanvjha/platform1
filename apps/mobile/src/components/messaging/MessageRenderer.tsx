@@ -7,6 +7,7 @@ import { DocumentMessageCard } from '../pro-tools/DocumentMessageCard';
 import { BoardMessageCard } from '../canvas/BoardMessageCard';
 import { CallLinkCard } from './CallLink';
 import { ProjectEventCard } from './ProjectEventCard';
+import { PlanMessageCard } from './PlanMessageCard';
 import { ProjectShareCard } from './ProjectShareCard';
 import { BUBBLE, SYSTEM } from './copy';
 import { DeliveryLine, MessageBubble, SystemLine, type Delivery } from './ThreadParts';
@@ -36,6 +37,8 @@ export interface RenderContext {
   onOpenProject?: (href: string) => void;
   /** P2.5: a shared-project card opens the Shared project screen (087). */
   onOpenProjectShare?: (shareId: string) => void;
+  /** 079 I2: the plan card opens the version that was sent, not the newest one. */
+  onOpenPlan?: (planId: string, version: number) => void;
 }
 
 type Renderer = (message: Message, ctx: RenderContext) => ReactNode;
@@ -208,6 +211,21 @@ const projectEvent: Renderer = (m, ctx) => {
 };
 
 /** P2.5 (087): parts of a home project shared with the enquiry, read from the card's snapshot. */
+/**
+ * 079 V5: a plan the homeowner sent. The payload is a snapshot, so an older app that does not know
+ * the kind still falls back to the neutral line rather than showing a wrong version.
+ */
+const plan: Renderer = (m, ctx) => {
+  if (m.hidden || !m.plan) return <SystemLine text={BUBBLE.unknown} />;
+  const card = m.plan;
+  return (
+    <PlanMessageCard
+      card={card}
+      onOpen={ctx.onOpenPlan ? () => ctx.onOpenPlan!(card.plan_id, card.version) : undefined}
+    />
+  );
+};
+
 const projectShare: Renderer = (m, ctx) => {
   if (!m.project_share && !m.hidden) {
     return m.body ? text({ ...m, kind: 'text' }, ctx) : <SystemLine text={BUBBLE.unknown} />;
@@ -239,6 +257,7 @@ export const MESSAGE_RENDERERS: Record<string, Renderer> = {
   document,
   project_event: projectEvent,
   project_share: projectShare,
+  plan,
 };
 
 export function renderMessage(message: Message, ctx: RenderContext): ReactNode {
