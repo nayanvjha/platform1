@@ -814,7 +814,9 @@ describe('104 D1 and 095: the handover tab while its body loads', () => {
     wrap(<HandoverScreen id={PID} pollMs={5} />, 360);
 
     expect(screen.getByTestId('job-tabs')).toBeTruthy();
-    expect(within(screen.getByTestId('handover-loading-body')).queryByTestId('job-tabs')).toBeNull();
+    expect(
+      within(screen.getByTestId('handover-loading-body')).queryByTestId('job-tabs'),
+    ).toBeNull();
     await flush();
   });
 });
