@@ -1,0 +1,237 @@
+{
+  "schema": "plan-2",
+  "units": "mm",
+  "name": "Staging walk",
+  "display_units": "both",
+  "plot": null,
+  "facing": null,
+  "north": null,
+  "wall_height": {
+    "value_mm": 3000,
+    "provenance": {
+      "source": "user",
+      "confidence": null,
+      "uncertainty_mm": 60,
+      "note": null
+    }
+  },
+  "levels": [
+    {
+      "id": "l1",
+      "name": "Ground floor",
+      "order": 0,
+      "elevation": {
+        "value_mm": 0,
+        "provenance": null
+      },
+      "wall_height": null,
+      "slab_mm": null,
+      "underlay": null
+    }
+  ],
+  "nodes": [
+    {
+      "id": "n1",
+      "level_id": "l1",
+      "x_mm": 0,
+      "y_mm": 0
+    },
+    {
+      "id": "n2",
+      "level_id": "l1",
+      "x_mm": 5000,
+      "y_mm": 0
+    },
+    {
+      "id": "n3",
+      "level_id": "l1",
+      "x_mm": 5000,
+      "y_mm": 4000
+    },
+    {
+      "id": "n4",
+      "level_id": "l1",
+      "x_mm": 0,
+      "y_mm": 4000
+    }
+  ],
+  "walls": [
+    {
+      "id": "w1",
+      "a": "n1",
+      "b": "n2",
+      "thickness_mm": 115,
+      "kind": "interior",
+      "length": {
+        "source": "user",
+        "confidence": null,
+        "uncertainty_mm": 100,
+        "note": null
+      }
+    },
+    {
+      "id": "w2",
+      "a": "n2",
+      "b": "n3",
+      "thickness_mm": 115,
+      "kind": "interior",
+      "length": {
+        "source": "user",
+        "confidence": null,
+        "uncertainty_mm": 80,
+        "note": null
+      }
+    },
+    {
+      "id": "w3",
+      "a": "n3",
+      "b": "n4",
+      "thickness_mm": 115,
+      "kind": "interior",
+      "length": {
+        "source": "user",
+        "confidence": null,
+        "uncertainty_mm": 100,
+        "note": null
+      }
+    },
+    {
+      "id": "w4",
+      "a": "n4",
+      "b": "n1",
+      "thickness_mm": 115,
+      "kind": "interior",
+      "length": {
+        "source": "user",
+        "confidence": null,
+        "uncertainty_mm": 80,
+        "note": null
+      }
+    }
+  ],
+  "openings": [],
+  "rooms": [
+    {
+      "id": "room1",
+      "level_id": "l1",
+      "name": "Dining",
+      "type": "living",
+      "anchor": {
+        "x_mm": 2500,
+        "y_mm": 2000
+      },
+      "finishes": null
+    }
+  ],
+  "columns": [],
+  "stairs": [],
+  "voids": [],
+  "furniture": [
+    {
+      "id": "table_1",
+      "level_id": "l1",
+      "item": {
+        "kind": "generic",
+        "ref": "dining_table",
+        "variant_ref": null,
+        "label": "Table"
+      },
+      "category": "dining_table",
+      "x_mm": 2500,
+      "y_mm": 2000,
+      "rotation_deg": 0,
+      "size": {
+        "width_mm": 1200,
+        "depth_mm": 600,
+        "height_mm": 750,
+        "source": "generic_standard",
+        "note": null
+      },
+      "elevation_mm": 0,
+      "front_access": "none",
+      "floor_layer": false,
+      "layer_id": null,
+      "locked": false
+    }
+  ],
+  "annotations": [],
+  "dimensions": [],
+  "layers": [
+    {
+      "id": "ly-walls",
+      "name": "Walls",
+      "kind": "system",
+      "system_key": "walls",
+      "visible": true,
+      "locked": false
+    },
+    {
+      "id": "ly-openings",
+      "name": "Doors and windows",
+      "kind": "system",
+      "system_key": "openings",
+      "visible": true,
+      "locked": false
+    },
+    {
+      "id": "ly-rooms",
+      "name": "Rooms",
+      "kind": "system",
+      "system_key": "rooms",
+      "visible": true,
+      "locked": false
+    },
+    {
+      "id": "ly-stairs",
+      "name": "Stairs",
+      "kind": "system",
+      "system_key": "stairs",
+      "visible": true,
+      "locked": false
+    },
+    {
+      "id": "ly-furniture",
+      "name": "Furniture",
+      "kind": "system",
+      "system_key": "furniture",
+      "visible": true,
+      "locked": false
+    },
+    {
+      "id": "ly-annotations",
+      "name": "Notes",
+      "kind": "system",
+      "system_key": "annotations",
+      "visible": true,
+      "locked": false
+    },
+    {
+      "id": "ly-dimensions",
+      "name": "Dimensions",
+      "kind": "system",
+      "system_key": "dimensions",
+      "visible": true,
+      "locked": false
+    },
+    {
+      "id": "ly-underlay",
+      "name": "Plan image",
+      "kind": "system",
+      "system_key": "underlay",
+      "visible": true,
+      "locked": false
+    }
+  ],
+  "brief": null,
+  "origin": {
+    "kind": "blank",
+    "variant": null,
+    "seed": null,
+    "edited": true
+  },
+  "style": {
+    "floor": "tile-vitrified-ivory",
+    "wall": "paint-ivory"
+  },
+  "reviews": []
+}
