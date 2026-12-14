@@ -13,6 +13,7 @@ import {
 import { api, ApiError } from './api';
 import { unregisterDevice } from './push';
 import { forgetJobHeaders } from '@/components/project-record/job-header-cache';
+import { setCacheScope, wipeCache } from './offline-cache';
 import { sessionStore } from './session/store';
 import { signInFlow } from './sign-in-flow';
 
@@ -46,6 +47,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
       try {
         const me = await api.request('/me', { schema: Me });
+        // R-06: the offline copies are keyed per account, so the scope is set before any read.
+        setCacheScope(me.id);
         if (active) setState({ kind: 'signed_in', me });
       } catch (err) {
         if (
@@ -53,6 +56,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           (err.code === 'SESSION_EXPIRED' || err.code === 'UNAUTHENTICATED')
         ) {
           await sessionStore.clear();
+          // R-06: a refused session ends it just as sign-out does, and this path does NOT run
+          // forget(), so the copies have to be dropped here too.
+          wipeCache();
+          setCacheScope(null);
+          forgetJobHeaders();
           // A-03 / Session expired: the next sign-in screen says so once.
           if (err.code === 'SESSION_EXPIRED') signInFlow.set({ sessionExpired: true });
           if (active) setState({ kind: 'signed_out' });
@@ -69,6 +77,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signIn = useCallback(async (token: string, me: Me) => {
     await sessionStore.set(token);
+    // R-06: a fresh sign-in must never read the previous account's copies, so the scope moves
+    // before anything is read, and the wipe below covers a sign-in that followed a crash.
+    wipeCache();
+    setCacheScope(me.id);
     setState({ kind: 'signed_in', me });
   }, []);
 
@@ -88,6 +100,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // 104: the in-memory job headers go with the session, so a second account on this phone never
     // sees the first one's job titles in a loading bar.
     forgetJobHeaders();
+    // R-06: the copies on disk carry job titles, milestone and snag titles, people's names and
+    // dates. They must not outlive the session, so they go too, and the scope is cleared.
+    wipeCache();
+    setCacheScope(null);
     setState({ kind: 'signed_out' });
   }, []);
 
