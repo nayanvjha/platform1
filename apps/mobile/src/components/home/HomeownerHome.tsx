@@ -58,7 +58,7 @@ const H11_ROWS = 2;
 
 /** One block of Home. A1 (hub redesign) replaces or adds slots without rewriting the screen. */
 export interface HomeSlot {
-  key: 'projects' | 'conversations' | 'area' | 'tiles' | 'near_you' | 'how_it_works';
+  key: 'blocks' | 'projects' | 'conversations' | 'area' | 'tiles' | 'near_you' | 'how_it_works';
   node: ReactNode;
 }
 
