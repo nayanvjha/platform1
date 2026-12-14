@@ -63,7 +63,7 @@
   "apps/web/src/components/plan-studio/BriefWizard.tsx::bare-ai": 1,
   "apps/web/src/components/plan-studio/conversation/copy.ts::bare-ai": 1,
   "apps/web/src/components/plan-studio/Editor.tsx::bare-ai": 1,
-  "apps/web/src/components/plan-studio/editor3d/part-assistant.ts::bare-ai": 5,
+  "apps/web/src/components/plan-studio/editor3d/part-assistant.ts::bare-ai": 1,
   "apps/web/src/components/plan-studio/format.ts::bare-ai": 1,
   "apps/web/src/components/plan-studio/HomeAsk.tsx::bare-ai": 1,
   "apps/web/src/components/plan-studio/honesty.ts::bare-ai": 4,
