@@ -520,7 +520,20 @@ describe('R-05-home: the Home blocks from GET /me/home (015, 017)', () => {
   const meHome = {
     face: 'homeowner',
     order: ['continue', 'projects', 'waiting', 'saved'],
-    continue: { status: 'ok', items: [] },
+    // A Continue item, so the new block has something to show and H-11 gives way to it.
+    continue: {
+      status: 'ok',
+      items: [
+        {
+          kind: 'plan',
+          id: '44444444-4444-4444-8444-444444444444',
+          title: 'Kitchen plan',
+          updated_at: new Date().toISOString(),
+          home_project: { id: P, name: 'Rao residence' },
+          image: null,
+        },
+      ],
+    },
     projects: {
       status: 'ok',
       total: 1,
