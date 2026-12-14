@@ -35,6 +35,7 @@ import { APPROVALS } from './approvals-copy';
 import { EDITOR, HEAD, HOME_SCREEN, START } from './copy';
 import { HANDOVER } from './handover-copy';
 import { issueApi } from './issue-api';
+import { rememberJobHeader } from './job-header-cache';
 import { ISSUE } from './issue-copy';
 import { MILESTONE } from './milestone-copy';
 import { dayOf, LinesCard, ProjectHead, projectPill, VersionRow } from './parts';
@@ -97,7 +98,12 @@ export function ProjectHomeScreen({
     let live = true;
     Promise.all([projectRecordApi.get(id), projectRecordApi.estimates(id)]).then(
       ([project, list]) => {
-        if (live) setLoad({ kind: 'ready', project, estimates: list.data });
+        if (!live) return;
+        // 104 V1: the overview is the usual way into a job's tabs, and it already holds the title,
+        // the counterpart and the waiting count. Writing them here means a tab opened from the
+        // overview draws its real bar and strip at once instead of the plain tab word.
+        rememberJobHeader(project, counterpartOf(project));
+        setLoad({ kind: 'ready', project, estimates: list.data });
       },
       (err: unknown) => {
         if (!live) return;
