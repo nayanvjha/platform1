@@ -2,7 +2,9 @@ import type {
   HomeBlockId,
   MeHome,
   MeHomeContinueItem,
+  MeHomeJob,
   MeHomeProject,
+  MeHomeSaved,
   MeHomeWaitingItem,
 } from '@tatva/contracts';
 import { Icon, type IconName } from '@tatva/icons/native';
@@ -15,7 +17,7 @@ import { Text } from '@/components/Text';
 import { API_BASE_URL } from '@/lib/config';
 import { formatTime } from '@/lib/dates';
 import { localised } from '@/lib/i18n';
-import { activeWhen, editedAgo, lastLoaded, roleWord } from '@/lib/me-home';
+import { activeWhen, editedAgo, lastLoaded, roleWord, shortDate } from '@/lib/me-home';
 import { inr } from '@/lib/project-record';
 import { sessionStore } from '@/lib/session/store';
 import { color, radius, size, space } from '@/theme';
@@ -47,6 +49,16 @@ export const HOME_BLOCKS_COPY = localised({
     offlineBody: 'Showing what was loaded. Changes need a connection.',
     // A copy shown while online because the last read failed: never passed off as live.
     lastUpdated: (time: string) => `Last updated ${time}`,
+    // 016 V4, V5, V6.
+    jobs: 'Jobs in progress',
+    saved: 'Recently saved',
+    jobStatus: { proposed: 'Proposed', active: 'Active', handover: 'Handover' },
+    nextMilestone: (title: string, date: string | null) =>
+      date ? `Next: ${title}, ${date}` : `Next: ${title}`,
+    nextAccept: (client: string | null) =>
+      client ? `Next: Waiting for ${client} to accept` : 'Next: Waiting for the client to accept',
+    clientUnknown: 'Client',
+    savedUntitled: 'Saved item',
   },
 });
 
@@ -107,6 +119,17 @@ export function waitingHref(w: MeHomeWaitingItem): Href {
     case 'plan_approval':
       return '/approvals';
   }
+}
+
+/** 016 V5: "Next: Site visit with Rohit Sethi, 14 Dec 2026"; a proposed job waits for the client. */
+export function jobNext(j: MeHomeJob): string | null {
+  if (j.status === 'proposed') return HOME_BLOCKS_COPY.nextAccept(j.client_first_name);
+  if (j.status === 'active' && j.next)
+    return HOME_BLOCKS_COPY.nextMilestone(
+      j.next.title,
+      j.next.due_date ? shortDate(`${j.next.due_date}T00:00:00Z`) : null,
+    );
+  return null;
 }
 
 /**
@@ -205,18 +228,29 @@ function SectionHead({
   );
 }
 
-function ContinueCard({ item, offline }: { item: MeHomeContinueItem; offline: boolean }) {
+function ContinueCard({
+  item,
+  offline,
+  professional,
+}: {
+  item: MeHomeContinueItem;
+  offline: boolean;
+  professional: boolean;
+}) {
   const [failed, setFailed] = useState(false);
   const picture = item.image && !failed;
+  // 015 V4 the edit time; 016 V3 the home project's name, and no line when there is none.
   const sub =
     item.image && failed && offline
       ? HOME_BLOCKS_COPY.pictureNotLoaded
-      : editedAgo(item.updated_at);
+      : professional
+        ? (item.home_project?.name ?? null)
+        : editedAgo(item.updated_at);
   return (
     <Pressable
       style={styles.card}
       accessibilityRole="button"
-      accessibilityLabel={`${item.title}, ${sub}`}
+      accessibilityLabel={sub ? `${item.title}, ${sub}` : item.title}
       onPress={() => router.push(continueHref(item))}
     >
       <View style={styles.cardImage}>
@@ -236,8 +270,71 @@ function ContinueCard({ item, offline }: { item: MeHomeContinueItem; offline: bo
       <Text variant="body" numberOfLines={1}>
         {item.title}
       </Text>
+      {sub ? (
+        <Text variant="caption" tone="secondary" numberOfLines={1}>
+          {sub}
+        </Text>
+      ) : null}
+    </Pressable>
+  );
+}
+
+function JobRow({ job, offline }: { job: MeHomeJob; offline: boolean }) {
+  const who = job.client_first_name ?? HOME_BLOCKS_COPY.clientUnknown;
+  const status = HOME_BLOCKS_COPY.jobStatus[job.status];
+  const next = jobNext(job);
+  return (
+    <Pressable
+      style={styles.row}
+      accessibilityRole="button"
+      accessibilityLabel={[who, status, job.title, next].filter(Boolean).join(', ')}
+      onPress={() => router.push({ pathname: '/record/[id]', params: { id: job.id } })}
+    >
+      <View style={styles.flex}>
+        <View style={styles.jobHead}>
+          <Text variant="body" numberOfLines={1}>
+            {who}
+          </Text>
+          <View style={styles.pill}>
+            <Text variant="caption">{status}</Text>
+          </View>
+        </View>
+        {/* DEV-04: the job title only; the home project is never named on the professional side. */}
+        <Text variant="caption" tone="secondary" numberOfLines={1}>
+          {job.title}
+        </Text>
+        {next ? (
+          <Text variant="caption" tone="secondary" numberOfLines={2}>
+            {next}
+          </Text>
+        ) : null}
+      </View>
+      {offline ? null : (
+        <Icon name="chevron-right" size={size.iconSm} color={color.textSecondary} />
+      )}
+    </Pressable>
+  );
+}
+
+function SavedCard({ item }: { item: MeHomeSaved }) {
+  const title = item.title ?? HOME_BLOCKS_COPY.savedUntitled;
+  return (
+    <Pressable
+      style={styles.card}
+      accessibilityRole="button"
+      accessibilityLabel={`${title}, ${item.home_project.name}`}
+      onPress={() =>
+        router.push({ pathname: '/home-projects/[id]', params: { id: item.home_project.id } })
+      }
+    >
+      <View style={styles.cardImage}>
+        <Icon name="saved" size={size.iconLg} color={color.textSecondary} />
+      </View>
+      <Text variant="body" numberOfLines={1}>
+        {title}
+      </Text>
       <Text variant="caption" tone="secondary" numberOfLines={1}>
-        {sub}
+        {item.home_project.name}
       </Text>
     </Pressable>
   );
@@ -278,6 +375,7 @@ export function HomeBlocks({
   stale?: boolean;
 }) {
   const token = useToken();
+  const professional = home.face === 'professional';
   const drawn = (id: HomeBlockId) => homeBlockDrawn(home, id, offline);
   const blocks = home.order.map((id) => {
     if (id === 'continue' && drawn(id) && home.continue.status === 'ok')
@@ -293,7 +391,53 @@ export function HomeBlocks({
             accessibilityLabel={HOME_BLOCKS_COPY.continue}
           >
             {home.continue.items.map((c) => (
-              <ContinueCard key={`${c.kind}:${c.id}`} item={c} offline={offline} />
+              <ContinueCard
+                key={`${c.kind}:${c.id}`}
+                item={c}
+                offline={offline}
+                professional={professional}
+              />
+            ))}
+          </ScrollView>
+        </View>
+      );
+    if (id === 'jobs' && drawn(id) && home.jobs.status === 'ok')
+      return (
+        <View key={id} style={styles.section} testID="home-jobs">
+          <SectionHead
+            title={HOME_BLOCKS_COPY.jobs}
+            count={home.jobs.total}
+            chevron={!offline}
+            onSeeAll={() => router.push('/pro/records')}
+          />
+          <View accessibilityRole="list">
+            {home.jobs.items.map((j) => (
+              <View key={j.id}>
+                <JobRow job={j} offline={offline} />
+                <Divider />
+              </View>
+            ))}
+          </View>
+        </View>
+      );
+    if (id === 'saved' && drawn(id) && home.saved.status === 'ok')
+      return (
+        <View key={id} style={styles.section} testID="home-saved">
+          <SectionHead
+            title={HOME_BLOCKS_COPY.saved}
+            chevron={!offline}
+            onSeeAll={() => router.push('/home-projects')}
+          />
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            style={styles.bleed}
+            contentContainerStyle={styles.rail}
+            accessibilityRole="list"
+            accessibilityLabel={HOME_BLOCKS_COPY.saved}
+          >
+            {home.saved.items.map((a) => (
+              <SavedCard key={a.asset_id} item={a} />
             ))}
           </ScrollView>
         </View>
@@ -437,6 +581,7 @@ const styles = StyleSheet.create({
   },
   flex: { flex: 1, gap: space[2] },
   stale: { paddingTop: space[16] },
+  jobHead: { flexDirection: 'row', alignItems: 'center', gap: space[8] },
   pill: {
     backgroundColor: color.surfaceSelected,
     borderRadius: radius.ctl,

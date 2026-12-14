@@ -734,3 +734,163 @@ describe('P-10 active role is homeowner', () => {
     );
   });
 });
+
+describe('R-05-home: the professional Home blocks from GET /me/home (016)', () => {
+  const RAO = { id: '77777777-7777-4777-8777-777777777771', name: 'Rao residence' };
+  const now = new Date().toISOString();
+  const job = (n: number, extra: Record<string, unknown>) => ({
+    id: `88888888-8888-4888-8888-88888888888${n}`,
+    title: 'Kitchen',
+    status: 'active',
+    client_first_name: 'Ananya',
+    next: null,
+    updated_at: now,
+    ...extra,
+  });
+  const PRO_HOME = {
+    face: 'professional',
+    order: ['continue', 'jobs', 'projects', 'waiting', 'saved'],
+    continue: {
+      status: 'ok',
+      items: [
+        {
+          kind: 'plan',
+          id: '99999999-9999-4999-8999-999999999991',
+          title: 'Kitchen plan',
+          updated_at: now,
+          home_project: RAO,
+          image: null,
+        },
+        {
+          kind: 'board',
+          id: '99999999-9999-4999-8999-999999999992',
+          title: 'Loose ideas',
+          updated_at: now,
+          home_project: null,
+          image: null,
+        },
+      ],
+    },
+    jobs: {
+      status: 'ok',
+      total: 4,
+      items: [
+        job(1, { next: { title: 'Site visit with Rohit Sethi', due_date: '2026-12-14' } }),
+        job(2, {
+          status: 'proposed',
+          client_first_name: 'Kavya',
+          title: 'Wardrobes, master bedroom',
+        }),
+        job(3, { status: 'handover', client_first_name: 'Rahul', title: 'Puja unit' }),
+      ],
+    },
+    projects: { status: 'ok', total: 0, items: [] },
+    waiting: {
+      status: 'ok',
+      total: 1,
+      items: [
+        {
+          kind: 'plan_review',
+          id: '66666666-6666-4666-8666-666666666661',
+          subject_id: '66666666-6666-4666-8666-666666666662',
+          count: 1,
+          actor_first_name: 'Rohit',
+          job_title: null,
+          home_project: null,
+          amount_paise: null,
+          created_at: now,
+        },
+      ],
+    },
+    saved: {
+      status: 'ok',
+      items: [
+        {
+          asset_id: '55555555-5555-4555-8555-555555555551',
+          kind: 'library_asset',
+          title: 'Teak media unit',
+          home_project: RAO,
+          created_at: now,
+        },
+      ],
+    },
+  };
+  async function openWith(d: ProfessionalDashboard, home: unknown = PRO_HOME) {
+    serve(d, { ...PRO, verification_status: d.banner.state });
+    const base = mockRequest.getMockImplementation()!;
+    mockRequest.mockImplementation((path, opts) =>
+      path === '/me/home' ? Promise.resolve(home) : base(path, opts),
+    );
+    show();
+    await flush();
+  }
+  const VERIFIED = dash('verified', { counts: { profile_views_7d: 3, enquiries_7d: 0 } });
+
+  it('verified: "Hello", Start, Continue named by project, Jobs in progress with Next lines', async () => {
+    await openWith(VERIFIED);
+    expect(screen.getByRole('header', { name: 'Hello, Meera' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Start' })).toBeTruthy();
+    // 016 V3: the sub line is the home project; a card with none has no line.
+    expect(screen.getByRole('button', { name: 'Kitchen plan, Rao residence' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Loose ideas' })).toBeTruthy();
+    // 016 V4, V5.
+    expect(screen.getByText('Jobs in progress')).toBeTruthy();
+    expect(screen.getByLabelText('4 items')).toBeTruthy();
+    expect(
+      screen.getByRole('button', {
+        name: 'Ananya, Active, Kitchen, Next: Site visit with Rohit Sethi, 14 Dec 2026',
+      }),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole('button', {
+        name: 'Kavya, Proposed, Wardrobes, master bedroom, Next: Waiting for Kavya to accept',
+      }),
+    ).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Rahul, Handover, Puja unit' })).toBeTruthy();
+    // DEV-04: no job row names the home project.
+    const jobs = within(screen.getByTestId('home-jobs'));
+    expect(jobs.queryByText(/Rao residence/)).toBeNull();
+    // 016 V6: the plan ask and Recently saved.
+    expect(screen.getByText('Rohit asked you to review a plan')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Teak media unit, Rao residence' })).toBeTruthy();
+    // The older P-10 sections stay below the blocks.
+    expect(slots().indexOf('blocks')).toBeLessThan(slots().indexOf('enquiries'));
+  });
+
+  it('job rows open the job; See all opens the jobs list; Review opens the plan review', async () => {
+    await openWith(VERIFIED);
+    await press('Rahul, Handover, Puja unit');
+    expect(mockPush).toHaveBeenLastCalledWith({
+      pathname: '/record/[id]',
+      params: { id: '88888888-8888-4888-8888-888888888883' },
+    });
+    await act(async () => {
+      fireEvent.press(
+        within(screen.getByTestId('home-jobs')).getByRole('button', { name: 'See all' }),
+      );
+      await Promise.resolve();
+    });
+    expect(mockPush).toHaveBeenLastCalledWith('/pro/records');
+    await press('Review: Rohit asked you to review a plan');
+    expect(mockPush).toHaveBeenLastCalledWith({
+      pathname: '/plans/review/[id]',
+      params: { id: '66666666-6666-4666-8666-666666666662' },
+    });
+  });
+
+  it('not verified: the verification banner stays above the blocks (G3)', async () => {
+    await openWith(dash('in_review'));
+    const order = slots();
+    expect(order.indexOf('verification')).toBeGreaterThanOrEqual(0);
+    expect(order.indexOf('verification')).toBeLessThan(order.indexOf('blocks'));
+  });
+
+  it('without an answer from /me/home, the professional Home stays as it was', async () => {
+    serve(VERIFIED, { ...PRO, verification_status: 'verified' });
+    show();
+    await flush();
+    expect(slots()).not.toContain('blocks');
+    expect(screen.queryByRole('button', { name: 'Start' })).toBeNull();
+    expect(screen.queryByText('Jobs in progress')).toBeNull();
+  });
+});
