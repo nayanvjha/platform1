@@ -24,7 +24,6 @@ export interface MeHomeRead {
   fromCache: boolean;
   /** The last read failed; `data` (if any) is older. */
   failed: boolean;
-  loading: boolean;
   retry: () => void;
 }
 
@@ -33,14 +32,12 @@ export function useMeHome(enabled: boolean, refreshKey = 0): MeHomeRead {
   const [loadedAt, setLoadedAt] = useState<string | null>(null);
   const [fromCache, setFromCache] = useState(false);
   const [failed, setFailed] = useState(false);
-  const [loading, setLoading] = useState(enabled);
   const [attempt, setAttempt] = useState(0);
   const haveLive = useRef(false);
 
   useEffect(() => {
     if (!enabled) return;
     let live = true;
-    setLoading(true);
     // The copy first, so an offline open shows the last home at once (017); a live answer wins.
     void readCache(CACHE_KEY, MeHome).then((c) => {
       if (!live || !c || haveLive.current) return;
@@ -48,8 +45,9 @@ export function useMeHome(enabled: boolean, refreshKey = 0): MeHomeRead {
       setLoadedAt(c.savedAt);
       setFromCache(true);
     });
-    meHomeApi
-      .read()
+    // Through a resolved promise, so a stubbed client that returns nothing only means no answer.
+    Promise.resolve()
+      .then(() => meHomeApi.read())
       .then((home) => {
         if (!live) return;
         haveLive.current = true;
@@ -60,15 +58,14 @@ export function useMeHome(enabled: boolean, refreshKey = 0): MeHomeRead {
         setFromCache(false);
         setFailed(false);
       })
-      .catch(() => live && setFailed(true))
-      .finally(() => live && setLoading(false));
+      .catch(() => live && setFailed(true));
     return () => {
       live = false;
     };
   }, [enabled, refreshKey, attempt]);
 
   const retry = useCallback(() => setAttempt((n) => n + 1), []);
-  return { data, loadedAt, fromCache, failed, loading, retry };
+  return { data, loadedAt, fromCache, failed, retry };
 }
 
 // ---------------------------------------------------------------------------------------------

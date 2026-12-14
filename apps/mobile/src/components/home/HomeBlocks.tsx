@@ -194,6 +194,7 @@ function ContinueCard({ item, offline }: { item: MeHomeContinueItem; offline: bo
             style={StyleSheet.absoluteFill}
             resizeMode="cover"
             accessibilityIgnoresInvertColors
+            testID={`continue-image-${item.id}`}
             onError={() => setFailed(true)}
           />
         ) : item.image ? null : (

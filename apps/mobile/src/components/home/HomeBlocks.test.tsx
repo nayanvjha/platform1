@@ -10,7 +10,7 @@ import { HomeBlocks, waitingHref, waitingSub, waitingTitle } from './HomeBlocks'
  * counted) are tested in the API's `me-home` tests.
  */
 
-const mockPush = jest.fn();
+const mockPush = jest.fn<void, unknown[]>();
 jest.mock('expo-router', () => ({ router: { push: (...a: unknown[]) => mockPush(...a) } }));
 jest.mock('@/lib/session/store', () => ({
   sessionStore: { get: () => Promise.resolve('token') },
@@ -184,7 +184,7 @@ describe('017 offline', () => {
 
   it('says "Picture not loaded" for a picture that failed offline', () => {
     render(<HomeBlocks home={home()} offline loadedAt={ago(H)} />);
-    fireEvent(screen.UNSAFE_getByProps({ source: { uri: 'https://img.test/board.jpg' } }), 'error');
+    fireEvent(screen.getByTestId(`continue-image-${BOARD}`), 'error');
     expect(screen.getByText('Picture not loaded')).toBeTruthy();
   });
 });
