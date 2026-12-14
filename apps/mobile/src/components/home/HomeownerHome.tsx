@@ -180,7 +180,7 @@ export function HomeownerHome() {
   const askSwitch = params.as === 'professional' && me.roles.includes('professional') && !stayed;
 
   const feed = read.data;
-  const blocks = home.data;
+  const blocks = null as typeof home.data; // TEMPORARY removal check
   // Each older section gives way only when the block that replaces it has something to show, so a
   // failed, switched-off or empty source never leaves Home without a way to projects or messages.
   const projectsDrawn = !!blocks && homeBlockDrawn(blocks, 'projects', offline);
