@@ -11626,6 +11626,13 @@
             "type": "string",
             "format": "date-time"
           },
+          "project_name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 80
+          },
           "declined": {
             "type": [
               "object",
@@ -11966,6 +11973,13 @@
               "enquiry_at": {
                 "type": "string",
                 "format": "date-time"
+              },
+              "project_name": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 80
               },
               "declined": {
                 "type": [

@@ -98,6 +98,8 @@ export function IssuesScreen({ id }: { id: string }) {
     };
   }, [id, filter, attempt]);
   const reload = useCallback(() => setAttempt((a) => a + 1), []);
+  // The viewer's own name, read before the early returns so the hook order never changes.
+  const myName = useSignedInName();
 
   const back = () => (router.canGoBack() ? router.back() : router.replace(`/record/${id}` as Href));
 
@@ -125,7 +127,6 @@ export function IssuesScreen({ id }: { id: string }) {
   }
 
   const p = load.project;
-  const myName = useSignedInName();
   const name = counterpartOf(p);
   const first = firstOf(name);
   // W4.02 (D-S2-4202): while the job waits for handover the homeowner may still add a snag, which

@@ -112,6 +112,8 @@ export function EstimateScreen({ id, version }: { id: string; version: number })
     };
   }, [id, version, attempt]);
   const reload = useCallback(() => setAttempt((a) => a + 1), []);
+  // The viewer's own name, read before the early returns so the hook order never changes.
+  const myName = useSignedInName();
   const back = () => (router.canGoBack() ? router.back() : router.replace(`/record/${id}` as Href));
 
   if (load.kind !== 'ready') {
@@ -148,7 +150,6 @@ export function EstimateScreen({ id, version }: { id: string; version: number })
   }
 
   const { project: p, estimate: e } = load;
-  const myName = useSignedInName();
   const name = counterpartOf(p);
   const first = firstOf(name);
   const homeowner = p.my_side === 'homeowner';
