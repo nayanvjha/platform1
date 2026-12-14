@@ -264,4 +264,37 @@ describe('PR-01 project home (professional)', () => {
     expect(jobHeader(PID)).toMatchObject({ title: 'Kitchen and living room' });
     expect(jobHeader(PID)?.counterpart.length).toBeGreaterThan(0);
   });
+
+  it('104 D1: a sheet that returns a changed job refreshes the cached header', async () => {
+    // adopt() in ProjectHomeScreen. Without it the cache keeps the job as it was before the sheet,
+    // so the next tab opened draws a stale title and a stale waiting badge. The design sheet is
+    // the case that isolates it: unlike cancel, it does not reload afterwards, so only adopt can
+    // put the new project in the cache.
+    forgetJobHeaders();
+    const before = project({ my_side: 'homeowner', needs_me: ['review_estimate'] });
+    const after: Project = {
+      ...before,
+      title: 'Kitchen only',
+      needs_me: [],
+      design: { design_project_id: DESIGN, version: 3 },
+    };
+    serve(before);
+    mockRequest.mockImplementation((path, opts) => {
+      if (path === `/projects/${PID}` && !opts?.method) return Promise.resolve(current);
+      if (path === `/projects/${PID}/estimates`) return Promise.resolve({ data: versions });
+      if (path === '/design/projects')
+        return Promise.resolve({ items: [{ id: DESIGN, title: 'Living room', version: 3 }] });
+      if (path.startsWith('/shared-boards/')) return Promise.resolve({ name: 'Warm wood kitchen' });
+      if (path === `/projects/${PID}/design`) return Promise.resolve(after);
+      return Promise.reject(new Error(`unexpected ${path}`));
+    });
+    await show();
+    expect(jobHeader(PID)).toMatchObject({ title: 'Kitchen and living room', waiting: 1 });
+
+    fireEvent.press(screen.getByTestId('design-row'));
+    fireEvent.press(within(screen.getByTestId('design-sheet')).getByText('Living room'));
+    await flush();
+
+    expect(jobHeader(PID)).toMatchObject({ title: 'Kitchen only', waiting: 0 });
+  });
 });
