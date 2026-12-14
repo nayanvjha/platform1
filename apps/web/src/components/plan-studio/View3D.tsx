@@ -2175,9 +2175,12 @@ export function View3D({
       if (first) {
         first = false;
         setReady(true);
-        onFirstFrameRef.current?.(now - startedAt);
+        // Real clock, not the rAF timestamp: that is the frame's start time and can be earlier
+        // than `startedAt`, which gave a negative value the phone bridge rejects (AHS-P08.2).
+        const firstFrameMs = Math.max(0, performance.now() - startedAt);
+        onFirstFrameRef.current?.(firstFrameMs);
         // EC-013 (D-EC-1304): a slow first frame on this device offers the lighter view.
-        if (mode !== 'iso' && now - startedAt > SLOW_FIRST_FRAME_MS) setTooSlow(true);
+        if (mode !== 'iso' && firstFrameMs > SLOW_FIRST_FRAME_MS) setTooSlow(true);
       }
       raf = requestAnimationFrame(tick);
     };
