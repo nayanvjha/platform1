@@ -180,7 +180,9 @@ export function HomeownerHome() {
   const askSwitch = params.as === 'professional' && me.roles.includes('professional') && !stayed;
 
   const feed = read.data;
-  const blocks = home.data;
+  // The face follows the active role, and the offline copy is per account: after a switch from
+  // professional, a saved professional copy must not draw here (it carries Jobs in progress).
+  const blocks = home.data?.face === 'homeowner' ? home.data : null;
   // Each older section gives way only when the block that replaces it has something to show, so a
   // failed, switched-off or empty source never leaves Home without a way to projects or messages.
   const projectsDrawn = !!blocks && homeBlockDrawn(blocks, 'projects', offline);
