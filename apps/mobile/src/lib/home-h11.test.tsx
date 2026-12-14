@@ -585,18 +585,22 @@ describe('R-05-home: the Home blocks from GET /me/home (015, 017)', () => {
     expect(screen.getByText('Your projects')).toBeTruthy();
     expect(screen.getByText('3 waiting')).toBeTruthy();
     expect(screen.getByText('Estimate to review')).toBeTruthy();
-    // On failure this prints what was drawn and read: CI failed here once at 41cbe2a0 (run
-    // 49337193221) and the cause was not found; it passed in every run and locally since.
-    const ids = screen.UNSAFE_root.findAll((x) => typeof x.props.testID === 'string').map(
-      (x) => x.props.testID as string,
-    );
-    expect({
-      h11: screen.queryByText('Pick up where you left off') !== null,
-      ids: [...new Set(ids)],
-      calls: mockRequest.mock.calls.map(([p]) => p),
-    }).toEqual(expect.objectContaining({ h11: false }));
+    expect(screen.queryByText('Pick up where you left off')).toBeNull();
     expect(screen.getByLabelText('Search')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Start' })).toBeTruthy();
+  });
+
+  it('a professional face answer (after a role switch) is not drawn on the homeowner Home', async () => {
+    const base = mockRequest.getMockImplementation()!;
+    mockRequest.mockImplementation((path, opts) =>
+      path === '/me/home' ? Promise.resolve({ ...meHome, face: 'professional' }) : base(path, opts),
+    );
+    onContinue = () => continueOf({ boards: { status: 'ok', items: [board(1)] } });
+    show(<HomeownerHome />);
+    await flush();
+    expect(screen.queryByText('Three things are waiting for you.')).toBeNull();
+    expect(screen.queryByTestId('home-blocks')).toBeNull();
+    expect(screen.getByText('Pick up where you left off')).toBeTruthy();
   });
 
   it('without an answer from /me/home, Home stays as it was', async () => {
