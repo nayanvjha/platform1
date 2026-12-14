@@ -79,7 +79,7 @@ export function SiteHeader({ features }: { features: SiteFeatures }) {
                 item="help"
                 placement="header"
                 href={HELP_ITEM.href}
-                className={styles.narrowIcon}
+                className={styles.link}
               >
                 <Icon name="help" size={20} aria-hidden="true" />
                 <span className="visually-hidden">{HELP_ITEM.label}</span>

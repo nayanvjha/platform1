@@ -35,7 +35,14 @@ async function serious(page: Page, label: string) {
 
 const signInMember = (page: Page) =>
   page.context().addCookies([
-    { name: '__Host-tatva_csrf', value: 'e2e-csrf', url: 'http://localhost:3000', secure: true },
+    {
+      name: '__Host-tatva_csrf',
+      value: 'e2e-csrf',
+      domain: 'localhost',
+      path: '/',
+      secure: true,
+      sameSite: 'Lax',
+    },
   ]);
 
 test.describe('SMC-16 navigation V3 (web)', () => {

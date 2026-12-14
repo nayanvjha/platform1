@@ -113,6 +113,10 @@
   line-height: var(--tv-type-small-line);
 }
 
+.tag {
+  align-self: flex-start;
+}
+
 .more {
   display: inline-flex;
   align-items: center;

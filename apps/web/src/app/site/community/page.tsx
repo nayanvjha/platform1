@@ -114,7 +114,11 @@ export default async function CommunityPage({
                 <span className={styles.meta}>
                   {[projectSummaryMeta(project), `by ${pro.business_name ?? pro.display_name}`].join(' · ')}
                 </span>
-                {project.ai_edited ? <AiTag /> : null}
+                {project.ai_edited ? (
+                  <span className={styles.tag}>
+                    <AiTag />
+                  </span>
+                ) : null}
               </Link>
             </li>
           ))}
