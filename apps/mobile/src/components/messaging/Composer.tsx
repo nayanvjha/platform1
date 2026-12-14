@@ -95,7 +95,7 @@ export function Composer({
   };
   return (
     <View style={styles.wrap}>
-      {notice ? (
+      {notice && !actionsBelow ? (
         <Text variant="small" tone="secondary" accessibilityLiveRegion="polite">
           {notice}
         </Text>
@@ -135,6 +135,19 @@ export function Composer({
           />
         )}
       </View>
+      {notice && actionsBelow ? (
+        // 080 V6: in the thread the reason sits under the field, aligned with the Send button it
+        // explains, so the field never moves down when the connection drops.
+        <Text
+          variant="small"
+          tone="secondary"
+          style={styles.notice}
+          accessibilityLiveRegion="polite"
+          testID="composer-notice"
+        >
+          {notice}
+        </Text>
+      ) : null}
       {actionsBelow ? (
         <View style={styles.actions}>
           <Button
@@ -170,6 +183,7 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'flex-end', gap: space[8] },
   // 079 V7: the action row sits under the field; the send button is pushed to the right.
   actions: { flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'center' },
+  notice: { textAlign: 'right' },
   field: {
     ...typography.body,
     flex: 1,

@@ -447,12 +447,14 @@ function Loaded({
       }),
   };
 
-  // 079: the subtitle names the home project shared in this thread, newest first; otherwise the
-  // professional's trade or the homeowner's area, as before.
+  // 079 D1: the subtitle names the job these two have open together, which the server supplies with
+  // the conversation. A plan or project shared in the thread is the fallback for an older server,
+  // and the professional's trade or the homeowner's area the fallback after that.
   const sharedProject =
     [...thread.messages].reverse().find((m) => m.project_share)?.project_share?.project_name ??
     null;
   const subtitle =
+    d.project_name ??
     sharedProject ??
     (cp.kind === 'professional' ? (d.category?.name ?? null) : (d.locality?.name ?? null));
   const banner = bannerFor(d, viewer, first, thread.messages);

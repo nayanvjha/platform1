@@ -217,6 +217,11 @@ export type DeclineInfo = z.infer<typeof DeclineInfo>;
  * null (D-P9-08); consultations are cut, so `consultations` is empty (D-P9-09).
  */
 export const ConversationDetail = ConversationSummary.extend({
+  /**
+   * Design parity R-01b (079 D1): the open project of this conversation, for the thread's subtitle.
+   * Null when the pair have no open job. Optional so an older app still parses the read.
+   */
+  project_name: z.string().max(80).nullable().optional(),
   declined: DeclineInfo.nullable(),
   reenquiry_after: isoInstant.nullable(),
   can_decline: z.boolean(),
