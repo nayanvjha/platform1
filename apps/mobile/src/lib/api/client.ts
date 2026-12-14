@@ -14,6 +14,13 @@ export const APP_MESSAGE_KINDS = EXTRA_MESSAGE_KINDS.filter((k) => k !== 'plan')
 export const SCENE_VERSIONS = '1,2';
 
 /**
+ * Extra job-row fields this build reads (104 V1 option 1, `x-tatva-job-fields`). The server leaves
+ * a field off unless the client names it here, because a job row is parsed with `.strict()` and an
+ * unknown key fails the whole read, not just that field.
+ */
+export const APP_JOB_FIELDS = ['waiting_count'] as const;
+
+/**
  * Bearer-session API client (ported from Rapidry customer-app/src/services/api.ts with its
  * defects fixed): a cryptographic X-Request-Id that stays the same across the one retry,
  * a retry only for GET after a connection failure (never after a timeout, never for writes),
@@ -110,6 +117,10 @@ export function createApiClient(options: ApiClientOptions) {
       // TB-8 (D-TB-56): this build reads and edits scene v2 (L-shaped rooms, columns, beams,
       // service points, overrides); without this header the server sends v1 scenes only.
       [HEADER.sceneVersions]: SCENE_VERSIONS,
+      // 104 V1 (option 1): this build reads `waiting_count` on a job row, so the project hub can
+      // draw the job's badge before the job read returns. Without this header the server leaves the
+      // key off, which is what keeps already-installed builds parsing the jobs list at all.
+      [HEADER.jobFields]: APP_JOB_FIELDS.join(','),
     };
     if (token) headers.Authorization = `Bearer ${token}`;
     if (req.idempotencyKey) headers[HEADER.idempotencyKey] = req.idempotencyKey;

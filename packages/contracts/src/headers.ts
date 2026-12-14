@@ -11,6 +11,12 @@ export const HEADER = {
   messageKinds: 'x-tatva-message-kinds',
   /** Comma list of design scene schema versions the app can draw beyond 1, e.g. `2` (TB-8, D-TB-56). */
   sceneVersions: 'x-tatva-scene-versions',
+  /**
+   * Comma list of extra fields on a job row the app can read, e.g. `waiting_count` (104 V1,
+   * option 1). Absent means none: an installed build parses a job row with `.strict()`, so a key
+   * it has never heard of fails the whole read.
+   */
+  jobFields: 'x-tatva-job-fields',
 } as const;
 
 export const API_PREFIX = '/api/v1';

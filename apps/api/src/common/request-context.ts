@@ -13,6 +13,12 @@ export interface RequestContext {
    * (`x-tatva-scene-versions`). Absent means version 1 only: installed apps parse v1 strictly.
    */
   sceneVersions?: readonly number[];
+  /**
+   * 104 V1 (option 1): the extra job-row fields this client can read (`x-tatva-job-fields`).
+   * Absent means none: an installed build parses a job row with `.strict()`, so sending it a key
+   * it does not know fails the whole read rather than being ignored.
+   */
+  jobFields?: readonly string[];
 }
 
 const storage = new AsyncLocalStorage<RequestContext>();
@@ -28,6 +34,16 @@ export function currentRequestId(): string | undefined {
 /** True only when this request's client listed `kind` in `x-tatva-message-kinds` (D-TB-31). */
 export function clientDrawsKind(kind: string): boolean {
   return storage.getStore()?.messageKinds?.includes(kind) === true;
+}
+
+/** The job-row fields this request's client named, for tests and for `clientReadsJobField`. */
+export function currentJobFields(): readonly string[] | undefined {
+  return storage.getStore()?.jobFields;
+}
+
+/** True only when this request's client listed `field` in `x-tatva-job-fields` (104 V1). */
+export function clientReadsJobField(field: string): boolean {
+  return storage.getStore()?.jobFields?.includes(field) === true;
 }
 
 /** True only when this request's client listed 2 in `x-tatva-scene-versions` (D-TB-56). */

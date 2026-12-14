@@ -1827,6 +1827,24 @@ export const HomeProjectJob = z
     professional_name: z.string().max(PROJECT_NAME_MAX).nullable(),
     accepted_estimate_version: z.number().int().min(1).nullable(),
     updated_at: isoInstant,
+    /**
+     * 104 V1 (option 1): how many things wait on the viewer for this job, so the project hub can
+     * write a complete job header before the job read returns.
+     *
+     * It is viewer-specific, and this list is not homeowner-only: `professional` passes `view` in
+     * the project CAN table, as do `editor`, `commenter` and `viewer`. A member who is neither
+     * party to the job gets **null**, not 0, because stating that nothing waits on you is a claim,
+     * and the honest answer there is that there is no count to give. The server resolves the side
+     * per row from `projects.homeowner_user_id` and the professional's `user_id`.
+     *
+     * Optional as well as nullable, the same shape `Project.waiting_count` took, so a newer client
+     * still parses an older server's rows. That is **not** what protects an already-installed
+     * build: both clients parse this list with `.strict()`, and an installed build carries its own
+     * copy of this schema with no such key, so a row bearing it fails the whole read. The server
+     * therefore sends the key only to a client that named `waiting_count` in `x-tatva-job-fields`
+     * (`HEADER.jobFields`), which no build before this one sends.
+     */
+    waiting_count: z.number().int().min(0).nullable().optional(),
   })
   .strict();
 export type HomeProjectJob = z.infer<typeof HomeProjectJob>;
