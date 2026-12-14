@@ -14,6 +14,7 @@ import { AT, PLAN_ID } from '@/lib/plan-test-fixtures';
 import { show } from '@/lib/testing/fixtures';
 import { PLAN_EDIT } from '../plan-edit/copy';
 import { PART_PROPOSAL } from './copy';
+import { ContinueStart } from './ContinueStart';
 import { PartProposalGate } from './PartProposalGate';
 import { ProposalReviewScreen } from './ProposalReviewScreen';
 import { WaitingForYou } from './WaitingForYou';
@@ -568,5 +569,106 @@ describe('Waiting for you', () => {
     await flush();
     expect(screen.getByTestId('waiting-saved')).toHaveTextContent(/Saved on this phone/);
     expect(screen.getAllByText(/^Change /)).toHaveLength(2);
+  });
+});
+
+describe('Continue and Start on the Tatva AI home (section 15.3)', () => {
+  const PICS = {
+    items: [
+      {
+        id: '00000000-0000-4000-8000-0000000000c1',
+        title: 'Living room',
+        room_type: 'living',
+        thumbnail_file_id: null,
+        current_version_id: null,
+        updated_at: AT,
+        last_opened_at: null,
+        active_run: true,
+      },
+    ],
+    next: null,
+  };
+  const serveHome = (over: Record<string, Route> = {}) =>
+    serve(
+      {
+        'GET /plans': ok({
+          items: [
+            {
+              id: PLAN_ID,
+              title: 'Dining flat',
+              current_version: 14,
+              status: 'rule_checked',
+              errors: 0,
+              warnings: 0,
+              updated_at: AT,
+            },
+          ],
+        }),
+        [`GET /plans/${PLAN_ID}/pictures`]: ok({
+          current_version: 14,
+          items: [
+            {
+              run_id: PID,
+              status: 'done',
+              created_at: AT,
+              file_id: null,
+              plan_version: 12,
+              camera: null,
+              label: 'Tatva AI visual idea',
+              render_delivered: null,
+              drift: null,
+              staleness: 'stale_version',
+            },
+          ],
+        }),
+        'GET /workspace/projects': ok(PICS),
+        ...over,
+      },
+      {
+        plan_app_viewer: true,
+        phone_3d: true,
+        ai_workspace: true,
+        plan_picture_from_view: true,
+      },
+    );
+
+  it('shows Continue (plan in 3D with its stale mark, picture runs) and the three Start actions', async () => {
+    serveHome();
+    show(<ContinueStart />);
+    await flush();
+    expect(screen.getByText('Plan v14 in 3D')).toBeTruthy();
+    expect(screen.getByText('Out of date, from v12')).toBeTruthy();
+    expect(screen.getByText('Tatva AI is making pictures now')).toBeTruthy();
+    expect(screen.getByText('Redesign a room photo')).toBeTruthy();
+    expect(screen.getByText('See my home in 3D')).toBeTruthy();
+    expect(screen.getByText('Ask Tatva AI')).toBeTruthy();
+    await press(screen.getByTestId('continue-plan'));
+    expect(mockPush).toHaveBeenCalledWith(`/plans/${PLAN_ID}`);
+    await press(screen.getByTestId('start-ask'));
+    expect(mockPush).toHaveBeenCalledWith(`/plans/${PLAN_ID}?ask=1`);
+  });
+
+  it('offline keeps the cached plan and says Saved on this phone', async () => {
+    serveHome();
+    const first = show(<ContinueStart />);
+    await flush();
+    first.unmount();
+    serveHome({
+      'GET /plans': () => ({ status: 0 }),
+      'GET /workspace/projects': () => ({ status: 0 }),
+    });
+    show(<ContinueStart />);
+    await flush();
+    expect(screen.getByText('Plan v14 in 3D')).toBeTruthy();
+    expect(screen.getByTestId('continue-saved')).toHaveTextContent(/Saved on this phone/);
+  });
+
+  it('draws no plan row while the plan viewer switch is off', async () => {
+    serveHome();
+    serve({ 'GET /workspace/projects': ok({ items: [], next: null }) }, { plan_app_viewer: false });
+    show(<ContinueStart />);
+    await flush();
+    expect(screen.queryByTestId('continue-plan')).toBeNull();
+    expect(mockCalls.some((c) => c.path === '/plans')).toBe(false);
   });
 });

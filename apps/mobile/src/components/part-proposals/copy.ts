@@ -84,3 +84,20 @@ export const PART_PROPOSAL = localised({
     } satisfies Record<PartAssistError, string>,
   },
 });
+
+/** AHS-P08.4 (section 15.3): the Tatva AI home's other two groups. */
+export const HOME = localised({
+  en: {
+    continue: 'Continue',
+    start: 'Start',
+    savedOnPhone: (when: string) => `Saved on this phone, ${when}`,
+    plan: (version: number, in3d: boolean) =>
+      in3d ? `Plan v${version} in 3D` : `Plan v${version}`,
+    stale: (version: number) => `Out of date, from v${version}`,
+    making: 'Tatva AI is making pictures now',
+    picture: 'Room pictures',
+    redesign: 'Redesign a room photo',
+    see3d: 'See my home in 3D',
+    ask: 'Ask Tatva AI',
+  },
+});

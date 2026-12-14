@@ -11,6 +11,7 @@ import { useAiStatus } from '@/lib/ai';
 import { useAuth } from '@/lib/auth';
 import { useIsOffline } from '@/lib/connection';
 import { space } from '@/theme';
+import { ContinueStart } from '@/components/part-proposals/ContinueStart';
 import { WaitingForYou } from '@/components/part-proposals/WaitingForYou';
 import { AIConsentSheet } from './AIConsentSheet';
 import { AIStatePanel } from './AIStatePanel';
@@ -123,6 +124,7 @@ export function AiHub() {
     if (needsConsent) consent.openFirstUse();
     else router.push({ pathname: '/ai/room-photo', params: { intent: 'redesign' } });
   }
+  const offlinePanelOnly = panel === 'account_restricted';
   const designsTitle = role === 'professional' ? HUB.myDesignsPro : HUB.myDesigns;
 
   return (
@@ -159,6 +161,7 @@ export function AiHub() {
 
       {/* AHS-P08.4: Tatva AI changes to a piece that wait for the person, first on the home. */}
       {!suspended ? <WaitingForYou /> : null}
+      {!suspended && !offlinePanelOnly ? <ContinueStart /> : null}
 
       {showWorkspace ? (
         <RoomStartCard
