@@ -164,6 +164,13 @@ export interface EstimateRow {
   line_count: number;
   sent_at: string | null;
   decided_at: string | null;
+  /** 075 D2: the recorded approval of this version, when there is one. */
+  approval?: {
+    approver_name: string;
+    approver_role: 'homeowner' | 'professional';
+    scope: 'commercial' | 'design' | 'execution';
+    decided_at: string;
+  } | null;
   created_at: string;
   updated_at: string;
 }
@@ -188,6 +195,18 @@ const ESTIMATE_COLUMNS = sql`
   (SELECT count(*)::int FROM project_estimate_lines l
     WHERE l.project_id = e.project_id AND l.version = e.version) AS line_count,
   ${iso('e.sent_at')} AS sent_at, ${iso('e.decided_at')} AS decided_at,
+  -- 075 D2: the approval as it was recorded (who, which role, which scope, when), so the stamp
+  -- names the person the record names instead of the app guessing from who is reading. An
+  -- estimate's approvals row carries the job id as its subject and the version alongside.
+  (SELECT json_build_object(
+            'approver_name', a.approver_name_snapshot,
+            'approver_role', a.approver_role,
+            'scope', a.scope,
+            'decided_at', ${iso('a.decided_at')})
+     FROM approvals a
+    WHERE a.subject_kind = 'estimate' AND a.subject_id = e.project_id
+      AND a.subject_version = e.version AND a.decision = 'approved'
+    ORDER BY a.decided_at DESC LIMIT 1) AS approval,
   ${iso('e.created_at')} AS created_at, ${iso('e.updated_at')} AS updated_at`;
 
 /** Every version, oldest first; the draft is left out for the homeowner. */
@@ -295,6 +314,7 @@ export function toEstimate(
     milestones,
     sent_at: isoOrNull(e.sent_at),
     decided_at: isoOrNull(e.decided_at),
+    approval: e.approval ?? null,
     created_at: e.created_at,
     updated_at: e.updated_at,
   };

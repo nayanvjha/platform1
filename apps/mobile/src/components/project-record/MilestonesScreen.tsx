@@ -27,7 +27,6 @@ import { jobHeader, rememberJobHeader } from './job-header-cache';
 import { JOB } from './job-copy';
 import { MilestonePill } from './MilestoneParts';
 import { counterpartOf } from './ProjectHomeScreen';
-import { dayOf } from './parts';
 
 type Load =
   | { kind: 'loading' }
@@ -263,10 +262,14 @@ function MilestoneRow({
   return (
     <View style={styles.row} testID={`milestone-row-${m.seq}`}>
       <View style={styles.rail}>
-        <View
-          style={[styles.dot, done && styles.dotDone, !done && active && styles.dotActive]}
-          testID={`milestone-dot-${m.seq}`}
-        />
+        {/* 095 V5 (corrected CC-05): the active dot is an outlined ring inside a soft halo, not a
+            solid fill. The halo is a ring behind the dot, so the dot keeps its own size. */}
+        <View style={!done && active ? styles.halo : undefined}>
+          <View
+            style={[styles.dot, done && styles.dotDone, !done && active && styles.dotActive]}
+            testID={`milestone-dot-${m.seq}`}
+          />
+        </View>
         {last ? null : <View style={styles.line} />}
       </View>
       <View style={styles.cardWrap}>
@@ -421,6 +424,12 @@ const styles = StyleSheet.create({
   },
   dotDone: { backgroundColor: color.actionPrimary },
   dotActive: { borderWidth: space[4], width: space[16], height: space[16], marginTop: space[16] },
+  halo: {
+    borderRadius: radius.round,
+    backgroundColor: color.surfaceRaised,
+    padding: space[4],
+    marginTop: -space[4],
+  },
   line: { flex: 1, width: size.hairline * 2, backgroundColor: color.borderSubtle },
   boneRule: {
     height: size.hairline,

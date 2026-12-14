@@ -165,6 +165,10 @@ export const ESTIMATE = {
   recordBy: (who: string, day: string) => `Accepted by ${who}, ${day}`,
   /** 075 V5: the record names the approver and their role. */
   recordWho: (name: string) => `${name}, homeowner`,
+  /** 075 D2: the role as the approvals record holds it, not an assumption about who approves. */
+  withRole: (name: string, role: 'homeowner' | 'professional') => `${name}, ${role}`,
+  scopeOf: (scope: 'commercial' | 'design' | 'execution') =>
+    scope === 'commercial' ? 'Commercial' : scope === 'design' ? 'Design' : 'Execution',
   recordAccepted: 'Accepted',
   stampByYou: 'Approved by you',
   stampByHomeowner: (name: string) => `Approved by ${name}, homeowner`,

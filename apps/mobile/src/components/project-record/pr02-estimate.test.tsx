@@ -194,6 +194,36 @@ describe('PR-02 estimate', () => {
     expect(within(record).getByText('Accepted')).toBeTruthy();
   });
 
+  it('075 D2: the stamp follows the approvals record, not who is reading', async () => {
+    // The record is the authority. If it names someone other than either current display name, the
+    // screen must still show the recorded approver: this is a register, not a guess.
+    e = estimate({
+      status: 'accepted',
+      decided_at: LATER,
+      approval: {
+        approver_name: 'Rohit Nair',
+        approver_role: 'homeowner',
+        scope: 'commercial',
+        decided_at: LATER,
+      },
+    });
+    p = project({
+      status: 'active',
+      needs_me: [],
+      accepted_estimate_version: 1,
+      accepted_at: LATER,
+    });
+    await show();
+    const stamp = screen.getByTestId('estimate-stamp');
+    expect(within(stamp).getByText('Rohit Nair, homeowner')).toBeTruthy();
+    expect(within(stamp).queryByText('Priya Sharma, homeowner')).toBeNull();
+    expect(
+      within(screen.getByTestId('approval-record')).getByText(
+        'Accepted by Rohit Nair, homeowner, 7 Nov 2026',
+      ),
+    ).toBeTruthy();
+  });
+
   it('Accepted, the professional reads it: the stamp names the homeowner who approved', async () => {
     e = estimate({ status: 'accepted', decided_at: LATER });
     p = project({

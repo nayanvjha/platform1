@@ -296,19 +296,27 @@ export function EstimateScreen({ id, version }: { id: string; version: number })
   // status line. `name` is the counterpart, so it is only the approver when a professional reads
   // it; a homeowner whose own name has not loaded falls back to the older "you" wording, never to
   // the counterpart's name.
-  // The approver's name when it is known: the viewer's own for a homeowner, the counterpart's for
-  // a professional. Null only when a homeowner's own name has not loaded yet.
-  const approverName = homeowner ? myName : name;
-  const stampBy = homeowner
-    ? myName
-      ? ESTIMATE.stampBy(myName)
-      : ESTIMATE.stampByYou
-    : ESTIMATE.stampBy(name);
-  const recordWho = homeowner
-    ? myName
-      ? ESTIMATE.recordWho(myName)
-      : ESTIMATE.byYou
-    : ESTIMATE.recordWho(name);
+  // 075 D2: prefer the approvals record, which names the person and the role as they were written
+  // at the time. The inferred wording below is the fallback for a version decided before the record
+  // was served, and for a homeowner whose own name has not loaded it says "you" rather than risk
+  // naming the counterpart as the approver.
+  const rec = e.approval ?? null;
+  const approverName = rec ? rec.approver_name : homeowner ? myName : name;
+  const stampBy = rec
+    ? ESTIMATE.withRole(rec.approver_name, rec.approver_role)
+    : homeowner
+      ? myName
+        ? ESTIMATE.stampBy(myName)
+        : ESTIMATE.stampByYou
+      : ESTIMATE.stampBy(name);
+  const recordWho = rec
+    ? ESTIMATE.withRole(rec.approver_name, rec.approver_role)
+    : homeowner
+      ? myName
+        ? ESTIMATE.recordWho(myName)
+        : ESTIMATE.byYou
+      : ESTIMATE.recordWho(name);
+  const scopeLabel = rec ? ESTIMATE.scopeOf(rec.scope) : ESTIMATE.scopeCommercial;
   const showBar = waiting && !accepted;
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'bottom', 'left', 'right']}>
@@ -371,19 +379,15 @@ export function EstimateScreen({ id, version }: { id: string; version: number })
             <EstimateStamp
               by={stampBy}
               day={recordDay(e.decided_at)}
-              scope={ESTIMATE.scopeCommercial}
+              scope={scopeLabel}
               a11y={
                 approverName
-                  ? ESTIMATE.stampA11y(
-                      approverName,
-                      recordDay(e.decided_at),
-                      ESTIMATE.scopeCommercial,
-                    )
+                  ? ESTIMATE.stampA11y(approverName, recordDay(e.decided_at), scopeLabel)
                   : undefined
               }
             />
             <ApprovalRecord
-              subject={ESTIMATE.recordSubject(e.version, ESTIMATE.scopeCommercial)}
+              subject={ESTIMATE.recordSubject(e.version, scopeLabel)}
               by={ESTIMATE.recordBy(recordWho, recordDay(e.decided_at))}
               state={ESTIMATE.recordAccepted}
             />

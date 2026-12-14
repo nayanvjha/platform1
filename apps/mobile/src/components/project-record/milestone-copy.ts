@@ -21,11 +21,18 @@ const MONTHS = [
   'December',
 ];
 
-/** "12 December 2026" from "2026-12-12"; the text as given when it is not a calendar date. */
+/**
+ * The short month a written date uses: "12 Dec 2026". Every reference PNG in the design-parity set
+ * writes dates this way and none spells the month out, so this is the record's date form, not one
+ * screen's preference (DEV-02, narrowed 14 Dec 2026). The month picker below keeps the full names.
+ */
+const SHORT_MONTHS = MONTHS.map((m) => (m.length > 4 ? m.slice(0, 3) : m));
+
+/** "12 Dec 2026" from "2026-12-12"; the text as given when it is not a calendar date. */
 export function dateInWords(iso: string): string {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
   if (!m) return iso;
-  const month = MONTHS[Number(m[2]) - 1];
+  const month = SHORT_MONTHS[Number(m[2]) - 1];
   return month ? `${Number(m[3])} ${month} ${m[1]}` : iso;
 }
 

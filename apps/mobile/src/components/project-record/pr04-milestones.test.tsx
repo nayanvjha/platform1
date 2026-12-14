@@ -103,7 +103,7 @@ describe('PR-04 milestones timeline', () => {
     expect(screen.getByTestId('job-tabs')).toBeTruthy();
     const one = screen.getByTestId('milestone-row-1');
     expect(within(one).getByText('Kitchen cabinets installed')).toBeTruthy();
-    expect(within(one).getByText('Planned 12 December 2026')).toBeTruthy();
+    expect(within(one).getByText('Planned 12 Dec 2026')).toBeTruthy();
     expect(within(one).getByText('Confirmed')).toBeTruthy();
     expect(within(one).getByText('Agreed amount ₹40,000')).toBeTruthy();
     expect(within(one).queryByTestId('milestone-moved-1')).toBeNull();
@@ -111,7 +111,9 @@ describe('PR-04 milestones timeline', () => {
 
     const two = screen.getByTestId('milestone-row-2');
     expect(within(two).getByText('Waiting for you')).toBeTruthy();
-    expect(within(two).getByText(/^Submitted for confirmation on /)).toBeTruthy();
+    // 095 V7: the reference spells this out in full, "Submitted for confirmation on 14 Dec 2026".
+    // A loose prefix match let the year go missing once already.
+    expect(within(two).getByText('Submitted for confirmation on 14 Dec 2026')).toBeTruthy();
     expect(within(two).getByTestId('milestone-moved-2')).toHaveTextContent(
       /Moved from 12 Dec to 3 Jan: material delayed by supplier\. Moved 2 times, 22 days in all\./,
     );
@@ -189,7 +191,7 @@ describe('PR-04 milestones timeline', () => {
   it('reads slips in words, singular and earlier', () => {
     expect(MILESTONE.slip(1, 1)).toBe('Moved 1 time, 1 day later in all');
     expect(MILESTONE.slip(3, -4)).toBe('Moved 3 times, 4 days earlier in all');
-    expect(dateInWords('2026-12-03')).toBe('3 December 2026');
+    expect(dateInWords('2026-12-03')).toBe('3 Dec 2026');
     expect(isoFromParts('31', '2', '2027')).toBeNull();
     expect(isoFromParts('29', '2', '2028')).toBe('2028-02-29');
   });
@@ -237,7 +239,7 @@ describe('PR-02 milestones under the payment terms', () => {
     const terms = screen.getByTestId('milestone-terms');
     expect(within(terms).getByText('Milestones')).toBeTruthy();
     expect(within(terms).getByText('Stage 1')).toBeTruthy();
-    expect(within(terms).getByText('Planned 12 December 2026')).toBeTruthy();
+    expect(within(terms).getByText('Planned 12 Dec 2026')).toBeTruthy();
     expect(within(terms).getByText('All shutters aligned')).toBeTruthy();
     expect(within(terms).getByText('Agreed amount')).toBeTruthy();
     expect(within(terms).getByText('₹40,000')).toBeTruthy();
@@ -307,7 +309,7 @@ describe('PR-11 milestones section', () => {
     fireEvent.press(within(sheet).getByRole('button', { name: /^Month:/ }));
     fireEvent.press(screen.getByRole('radio', { name: 'January' }));
     fireEvent.changeText(screen.getByTestId('milestone-date-year'), '2030');
-    expect(screen.getByText('Reads as 5 January 2030')).toBeTruthy();
+    expect(screen.getByText('Reads as 5 Jan 2030')).toBeTruthy();
     fireEvent.changeText(screen.getByTestId('milestone-amount'), '25,000');
     fireEvent.press(screen.getByTestId('milestone-save'));
     await wait(900);

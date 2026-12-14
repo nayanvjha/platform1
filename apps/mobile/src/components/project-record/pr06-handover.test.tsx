@@ -286,7 +286,7 @@ describe('PR-06 handover, professional', () => {
     expect(screen.getByTestId('handover-request-open')).toBeTruthy();
     expect(
       screen.getByText(
-        'Handover was asked for on 9 November 2026, then the job went back to in progress.',
+        'Handover was asked for on 9 Nov 2026, then the job went back to in progress.',
       ),
     ).toBeTruthy();
   });
@@ -480,7 +480,7 @@ describe('PR-06 helpers', () => {
   });
 
   it('writes an instant as a date in India time', () => {
-    expect(dayInWords('2026-11-09T20:00:00.000Z')).toBe('10 November 2026');
+    expect(dayInWords('2026-11-09T20:00:00.000Z')).toBe('10 Nov 2026');
   });
 });
 

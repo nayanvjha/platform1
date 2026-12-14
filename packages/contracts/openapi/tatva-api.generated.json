@@ -52492,6 +52492,44 @@
             ],
             "format": "date-time"
           },
+          "approval": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "approver_name": {
+                "type": "string",
+                "maxLength": 120
+              },
+              "approver_role": {
+                "type": "string",
+                "enum": [
+                  "homeowner",
+                  "professional"
+                ]
+              },
+              "scope": {
+                "type": "string",
+                "enum": [
+                  "commercial",
+                  "design",
+                  "execution"
+                ]
+              },
+              "decided_at": {
+                "type": "string",
+                "format": "date-time"
+              }
+            },
+            "required": [
+              "approver_name",
+              "approver_role",
+              "scope",
+              "decided_at"
+            ],
+            "additionalProperties": false
+          },
           "created_at": {
             "type": "string",
             "format": "date-time"
@@ -56339,6 +56377,44 @@
                     "null"
                   ],
                   "format": "date-time"
+                },
+                "approval": {
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "properties": {
+                    "approver_name": {
+                      "type": "string",
+                      "maxLength": 120
+                    },
+                    "approver_role": {
+                      "type": "string",
+                      "enum": [
+                        "homeowner",
+                        "professional"
+                      ]
+                    },
+                    "scope": {
+                      "type": "string",
+                      "enum": [
+                        "commercial",
+                        "design",
+                        "execution"
+                      ]
+                    },
+                    "decided_at": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  },
+                  "required": [
+                    "approver_name",
+                    "approver_role",
+                    "scope",
+                    "decided_at"
+                  ],
+                  "additionalProperties": false
                 },
                 "created_at": {
                   "type": "string",
@@ -132320,6 +132396,44 @@
                             "null"
                           ],
                           "format": "date-time"
+                        },
+                        "approval": {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "properties": {
+                            "approver_name": {
+                              "type": "string",
+                              "maxLength": 120
+                            },
+                            "approver_role": {
+                              "type": "string",
+                              "enum": [
+                                "homeowner",
+                                "professional"
+                              ]
+                            },
+                            "scope": {
+                              "type": "string",
+                              "enum": [
+                                "commercial",
+                                "design",
+                                "execution"
+                              ]
+                            },
+                            "decided_at": {
+                              "type": "string",
+                              "format": "date-time"
+                            }
+                          },
+                          "required": [
+                            "approver_name",
+                            "approver_role",
+                            "scope",
+                            "decided_at"
+                          ],
+                          "additionalProperties": false
                         },
                         "created_at": {
                           "type": "string",

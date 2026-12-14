@@ -368,7 +368,11 @@ export async function toDetail(
     declined,
     reenquiry_after: after,
     // 079 D1: the thread's subtitle names the job these two have open together.
-    project_name: row.project_name ?? null,
+    // The home project is the homeowner's own label for their property, and DEV-04 keeps it from
+    // the professional on the job screens. The same gate applies here: a thread must not be the
+    // way round it. 079 V1 draws it on what reads as the professional's side, so the reference and
+    // that privacy decision disagree; raised as FC-17 and left closed until the founder answers.
+    project_name: viewer.side === 'homeowner' ? (row.project_name ?? null) : null,
     can_decline: canDecline(row.status, viewer.side) && viewer.state === 'active' && !row.blocked,
     counterpart_last_read_at: null,
     consultations: [],
