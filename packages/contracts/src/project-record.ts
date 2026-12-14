@@ -1415,6 +1415,12 @@ export const Project = z
     cancel_reason: z.string().max(REASON_MAX).nullable(),
     /** The newest version the viewer may see (drafts only to the professional). */
     current_estimate: EstimateSummary.nullable(),
+    /**
+     * Design-parity R-01b (095 V3): the total of the ACCEPTED estimate, which stays put when a
+     * newer version is sent. `current_estimate` is the newest, so it cannot stand in for this.
+     * Null until a version is accepted. Optional so an older app still parses the read.
+     */
+    accepted_total_paise: z.number().int().nullable().optional(),
     needs_me: z.array(ProjectNeed).max(ProjectNeed.options.length),
     /** A block between the pair freezes the project: readable, no new actions. */
     frozen: z.boolean(),

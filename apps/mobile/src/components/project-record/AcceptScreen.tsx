@@ -74,6 +74,9 @@ export function AcceptScreen({
       <SafeAreaView style={styles.safe} testID="accept-screen">
         <AppBar
           variant="back"
+          // 102 V1: this bar keeps its divider at rest, not only once the body scrolls, because
+          // the screen is a confirmation and the line separates it from what is being accepted.
+          scrolled
           onBack={() => !busy && onClose()}
           title={
             <View style={styles.flex}>

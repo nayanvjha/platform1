@@ -109,7 +109,10 @@ export function conversationColumns(me: string): SQL {
       WHERE cf.id = pr.cover_file_id AND cf.scan_status = 'clean' AND cf.exif_stripped
         AND cf.moderation_status = 'approved' AND cf.deleted_at IS NULL
         AND pr.deleted_at IS NULL) AS cover,
-    (SELECT p.title FROM projects p
+    -- 079 D1: the thread's subtitle names the HOME PROJECT ("Rao residence"), not the job title
+    -- ("Kitchen and living room"); 095 V1 shows both and keeps them apart.
+    (SELECT hp.name FROM projects p
+       JOIN home_projects hp ON hp.id = p.home_project_id AND hp.deleted_at IS NULL
       WHERE p.conversation_id = c.id AND p.status IN ('proposed', 'active')
       ORDER BY p.created_at DESC LIMIT 1) AS project_name,
     (SELECT json_build_object('id', cat.id, 'slug', cat.slug, 'name', cat.name)

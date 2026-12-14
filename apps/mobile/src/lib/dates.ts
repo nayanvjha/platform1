@@ -35,15 +35,28 @@ function sameIstDay(a: Date, b: Date): boolean {
 }
 
 /**
- * The thread's day separator (51.4): "Today", "Yesterday", then the full date "Fri 2 Oct 2026".
+ * A day separator with the full date (51.4): "Today", "Yesterday", then "Fri 2 Oct 2026". Used by
+ * the activity list (026), which shows it uppercased and needs the year. The thread uses
+ * `threadDayLabel`.
  */
 export function dayLabel(value: string | Date, now: Date = new Date()): string {
   const d = ist(value);
   const today = ist(now);
   if (sameIstDay(d, today)) return 'Today';
   if (sameIstDay(d, new Date(today.getTime() - 86_400_000))) return 'Yesterday';
-  // Design parity R-01b (079 V2): an older day in a thread reads "12 Nov", not the full
-  // "Sat 12 Nov 2026". The year is kept only when it is not this one, so an old thread stays clear.
+  return formatDay(value);
+}
+
+/**
+ * A thread's day separator (design parity R-01b, 079 V2): "Today", "Yesterday", then "12 Nov",
+ * keeping the year only when it is not this one. Separate from `dayLabel`, which the activity list
+ * (026) also uses and which must keep its full form there.
+ */
+export function threadDayLabel(value: string | Date, now: Date = new Date()): string {
+  const d = ist(value);
+  const today = ist(now);
+  if (sameIstDay(d, today)) return 'Today';
+  if (sameIstDay(d, new Date(today.getTime() - 86_400_000))) return 'Yesterday';
   const short = `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}`;
   return d.getUTCFullYear() === today.getUTCFullYear() ? short : `${short} ${d.getUTCFullYear()}`;
 }

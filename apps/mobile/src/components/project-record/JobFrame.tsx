@@ -1,10 +1,10 @@
 import type { Project } from '@tatva/contracts';
 import { router, type Href } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { AppBar } from '@/components/AppBar';
 import { OverflowMenu } from '@/components/safety/OverflowMenu';
-import { Banner } from '@/components/States';
+import { Banner, claimOfflineBanner } from '@/components/States';
 import { Text } from '@/components/Text';
 import { color, radius, size, space } from '@/theme';
 import { JOB } from './job-copy';
@@ -154,6 +154,9 @@ export function JobTabs({
 
 /** The screen's own offline banner (105): what is off and what can still be read. */
 export function JobOfflineBanner({ message }: { message: string }) {
+  // 105 V1: this banner stands in place of the app-wide offline strip. Without the claim both are
+  // drawn and the screen says it twice.
+  useEffect(() => claimOfflineBanner(), []);
   return (
     <View style={styles.offline} testID="job-offline">
       <Banner tone="warning" icon="offline" title={JOB.offlineTitle} message={message} />

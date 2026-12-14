@@ -122,10 +122,14 @@ export function MilestonesScreen({ id }: { id: string }) {
   const readOnly = readOnlyOf(p);
   const list = [...load.milestones].sort((a, b) => a.seq - b.seq);
   const home = p.my_side === 'homeowner';
+  // 095 V3: the agreed total is the accepted version's and does not change when a newer estimate
+  // is sent. The server supplies it; the newest estimate is only a fallback for an older server,
+  // and then only while it is itself the accepted one.
   const agreed =
-    p.current_estimate && p.current_estimate.version === p.accepted_estimate_version
+    p.accepted_total_paise ??
+    (p.current_estimate && p.current_estimate.version === p.accepted_estimate_version
       ? p.current_estimate.total_paise
-      : null;
+      : null);
   const count = (s: Milestone['status']) => list.filter((m) => m.status === s).length;
   const chips = [
     count('submitted') > 0

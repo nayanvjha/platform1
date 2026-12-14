@@ -57,5 +57,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  action: { marginTop: space[8] },
+  // The action keeps the width its caller gave it: centring the block must not shrink a
+  // full-width button, which EmptyState's 35 call sites rely on.
+  action: { marginTop: space[8], alignSelf: 'stretch' },
 });

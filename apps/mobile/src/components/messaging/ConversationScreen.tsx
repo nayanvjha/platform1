@@ -23,7 +23,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { track } from '@/lib/analytics';
 import { useAuth, useSignedInName } from '@/lib/auth';
 import { useAppFlags } from '@/lib/boards';
-import { dayLabel, formatDay, formatTime } from '@/lib/dates';
+import { formatDay, formatTime, threadDayLabel } from '@/lib/dates';
 import { drafts, phoneNotice } from '@/lib/messaging';
 import { proToolsApi } from '@/lib/pro-tools';
 import { projectRecordApi } from '@/lib/project-record';
@@ -771,7 +771,7 @@ function withDays(
   let sender: Message['sender'] | null = null;
   const now = new Date();
   messages.forEach((m, i) => {
-    const label = dayLabel(m.created_at, now);
+    const label = threadDayLabel(m.created_at, now);
     if (label !== day) {
       day = label;
       sender = null;

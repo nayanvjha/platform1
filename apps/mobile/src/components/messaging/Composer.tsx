@@ -135,19 +135,6 @@ export function Composer({
           />
         )}
       </View>
-      {notice && actionsBelow ? (
-        // 080 V6: in the thread the reason sits under the field, aligned with the Send button it
-        // explains, so the field never moves down when the connection drops.
-        <Text
-          variant="small"
-          tone="secondary"
-          style={styles.notice}
-          accessibilityLiveRegion="polite"
-          testID="composer-notice"
-        >
-          {notice}
-        </Text>
-      ) : null}
       {actionsBelow ? (
         <View style={styles.actions}>
           <Button
@@ -159,6 +146,19 @@ export function Composer({
             testID="composer-send"
           />
         </View>
+      ) : null}
+      {notice && actionsBelow ? (
+        // 080 V6: the reason sits below the Attach and Send row, right aligned under the button it
+        // explains, so the field and the actions never move when the connection drops.
+        <Text
+          variant="small"
+          tone="secondary"
+          style={styles.notice}
+          accessibilityLiveRegion="polite"
+          testID="composer-notice"
+        >
+          {notice}
+        </Text>
       ) : null}
       {length >= COUNTER_FROM ? (
         <Text variant="caption" tone="secondary" style={styles.counter}>

@@ -320,7 +320,9 @@ export function EstimateScreen({ id, version }: { id: string; version: number })
               {ESTIMATE.barTitle(e.version, ESTIMATE.scopeCommercial)}
             </Text>
             <Text variant="caption" tone="secondary" numberOfLines={1}>
-              {p.title}
+              {/* 075 V1: the subtitle is the home project ("Rao residence"), not the job title.
+                  The professional's read carries no home project (DEV-04), so it falls back. */}
+              {p.home_project_name ?? p.title}
             </Text>
           </View>
         }

@@ -42,6 +42,7 @@ export interface ProjectRow {
   design_version: number | null;
   board_id: string | null;
   accepted_estimate_version: number | null;
+  accepted_total_paise?: string | number | null;
   accepted_at: string | null;
   closed_at: string | null;
   cancelled_at: string | null;
@@ -68,6 +69,10 @@ export const PROJECT_COLUMNS = sql`
   p.id, p.conversation_id, c.status::text AS conversation_status, p.homeowner_user_id, p.professional_id,
   pr.user_id AS pro_user_id, p.professional_name, p.title, p.status::text AS status, p.design_project_id,
   p.design_version, p.board_id, p.accepted_estimate_version,
+  -- 095 V3: the agreed total, which is the accepted version's, not the newest one's. Without it
+  -- the job's agreed total disappears the moment the professional sends a newer estimate.
+  (SELECT ae.total_paise FROM project_estimates ae
+    WHERE ae.project_id = p.id AND ae.version = p.accepted_estimate_version) AS accepted_total_paise,
   ${iso('p.accepted_at')} AS accepted_at, ${iso('p.closed_at')} AS closed_at,
   ${iso('p.cancelled_at')} AS cancelled_at, p.cancel_reason, p.cancel_code,
   ${iso('p.created_at')} AS created_at, ${iso('p.updated_at')} AS updated_at,
@@ -355,6 +360,10 @@ export function toProject(row: ProjectRow, me: string, estimates: EstimateRow[])
         : null,
     board_id: row.board_id,
     accepted_estimate_version: row.accepted_estimate_version,
+    accepted_total_paise:
+      row.accepted_total_paise === null || row.accepted_total_paise === undefined
+        ? null
+        : Number(row.accepted_total_paise),
     accepted_at: row.accepted_at,
     closed_at: row.closed_at,
     cancelled_at: row.cancelled_at,

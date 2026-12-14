@@ -51939,6 +51939,12 @@
             ],
             "additionalProperties": false
           },
+          "accepted_total_paise": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
           "needs_me": {
             "type": "array",
             "items": {
