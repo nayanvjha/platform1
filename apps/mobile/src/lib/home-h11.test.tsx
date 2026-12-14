@@ -513,3 +513,88 @@ describe('H-11 continue rows (70.2, D-70-3, D-A1-03)', () => {
     expect(screen.queryByRole('link', { name: /^Design with Tatva AI\./ })).toBeNull();
   });
 });
+
+describe('R-05-home: the Home blocks from GET /me/home (015, 017)', () => {
+  const J = '33333333-3333-4333-8333-333333333333';
+  const P = '11111111-1111-4111-8111-111111111111';
+  const meHome = {
+    face: 'homeowner',
+    order: ['continue', 'projects', 'waiting', 'saved'],
+    continue: { status: 'ok', items: [] },
+    projects: {
+      status: 'ok',
+      total: 1,
+      items: [
+        {
+          id: P,
+          name: 'Rao residence',
+          role: 'owner',
+          has_cover: false,
+          asset_count: 2,
+          last_activity_at: new Date().toISOString(),
+          waiting_count: 3,
+        },
+      ],
+    },
+    waiting: {
+      status: 'ok',
+      total: 3,
+      items: [
+        {
+          kind: 'review_estimate',
+          id: `${J}:review_estimate`,
+          subject_id: J,
+          count: 1,
+          actor_first_name: 'Meera',
+          job_title: 'Kitchen',
+          home_project: { id: P, name: 'Rao residence' },
+          amount_paise: 124_000_000,
+          created_at: new Date().toISOString(),
+        },
+      ],
+    },
+    jobs: { status: 'off' },
+    saved: { status: 'ok', items: [] },
+  };
+  const answer = () => {
+    const base = mockRequest.getMockImplementation()!;
+    mockRequest.mockImplementation((path, opts) =>
+      path === '/me/home' ? Promise.resolve(meHome) : base(path, opts),
+    );
+  };
+
+  it('draws the blocks, spells out the waiting count, and replaces H-11', async () => {
+    answer();
+    onContinue = () => continueOf({ boards: { status: 'ok', items: [board(1)] } });
+    show(<HomeownerHome />);
+    await flush();
+    expect(screen.getByText('Three things are waiting for you.')).toBeTruthy();
+    expect(screen.getByText('Your projects')).toBeTruthy();
+    expect(screen.getByText('3 waiting')).toBeTruthy();
+    expect(screen.getByText('Estimate to review')).toBeTruthy();
+    expect(screen.queryByText('Pick up where you left off')).toBeNull();
+    expect(screen.getByLabelText('Search')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Start' })).toBeTruthy();
+  });
+
+  it('without an answer from /me/home, Home stays as it was', async () => {
+    onContinue = () => continueOf({ boards: { status: 'ok', items: [board(1)] } });
+    show(<HomeownerHome />);
+    await flush();
+    expect(screen.getByText('Pick up where you left off')).toBeTruthy();
+    expect(screen.queryByText('Waiting on you')).toBeNull();
+  });
+
+  it('017 offline: its own banner wording, no waiting count, the copy still shows', async () => {
+    answer();
+    show(<HomeownerHome />);
+    await flush();
+    act(() => netinfo().__emit({ isConnected: false, isInternetReachable: false }));
+    await flush();
+    expect(screen.getByText("You're offline.")).toBeTruthy();
+    expect(screen.getByText('Showing what was loaded. Changes need a connection.')).toBeTruthy();
+    expect(screen.queryByText('Three things are waiting for you.')).toBeNull();
+    expect(screen.queryByText('Waiting on you')).toBeNull();
+    expect(screen.getByText('Rao residence')).toBeTruthy();
+  });
+});

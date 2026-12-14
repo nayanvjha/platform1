@@ -157,7 +157,7 @@ describe('English is unchanged (regression)', () => {
     );
     expect(PILL.newMessages(1)).toBe('1 new message');
     expect(H11.title).toBe('Pick up where you left off');
-    expect(START_COPY.button).toBe('Start designing');
+    expect(START_COPY.button).toBe('Start');
     expect(MODE_COPY.labels.execution).toBe('Milestones');
     expect(MODE_COPY.estimateSub('Meera')).toBe('From Meera');
     const all = { catalogue: 'on', room_upload: 'on' } as unknown as Features;

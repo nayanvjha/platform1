@@ -22,7 +22,8 @@ import { Dialog } from '@/components/Overlays';
 import { Bones } from '@/components/pro/parts';
 import { useBellAction } from '@/components/notifications/useBellAction';
 import { Screen } from '@/components/Screen';
-import { ErrorState, useOffline } from '@/components/States';
+import { Banner, claimOfflineBanner, ErrorState, useOffline } from '@/components/States';
+import { HomeBlocks, HOME_BLOCKS_COPY } from '@/components/home/HomeBlocks';
 import { Text } from '@/components/Text';
 import { aiApi } from '@/lib/ai';
 import { useScreenViewed } from '@/lib/analytics';
@@ -33,6 +34,7 @@ import { startChoices } from '@/lib/start-choices';
 import { SPINE_COPY, spineOn } from '@/lib/project-spine';
 import { P10_COPY } from '@/lib/dashboard';
 import { formatDay, formatTime } from '@/lib/dates';
+import { useMeHome, waitingLine } from '@/lib/me-home';
 import { discoveryApi, usePublicRead } from '@/lib/discovery';
 import { siteUrl } from '@/lib/links';
 import { useProfessionalRole } from '@/lib/pro-onboarding';
@@ -131,12 +133,19 @@ export function HomeownerHome() {
   const bell = useBellAction();
   const [focusCount, setFocusCount] = useState(0);
   const aiStatus = useAiBandStatus(aiDoor && !aiNotSetUp, focusCount);
+  // R-05-home (015, 017): the signed-in Home's own blocks, one read with an offline copy.
+  // Refreshed by `retry` (pull to refresh, and coming back to Home).
+  const home = useMeHome(state.kind === 'signed_in');
+  // 017 V2: Home says what offline means here, in place of the shell's general strip.
+  useFocusEffect(useCallback(() => claimOfflineBanner(), []));
   const retryHome = read.retry;
   const retryContinue = cont.retry;
+  const retryBlocks = home.retry;
   const retry = useCallback(() => {
     retryHome();
     retryContinue();
-  }, [retryHome, retryContinue]);
+    retryBlocks();
+  }, [retryHome, retryContinue, retryBlocks]);
   // Back on Home (after H-04 saved an area): read again; the cards on screen stay meanwhile.
   const focused = useRef(false);
   useFocusEffect(
@@ -171,6 +180,17 @@ export function HomeownerHome() {
   const askSwitch = params.as === 'professional' && me.roles.includes('professional') && !stayed;
 
   const feed = read.data;
+  const blocks = home.data;
+  // 015 V2: the waiting count spelled out; offline (017 V3) the count is dropped, never guessed.
+  const waitingTotal =
+    blocks && !offline && blocks.waiting.status === 'ok' ? blocks.waiting.total : 0;
+  const heroLine = welcome
+    ? HOME.welcomeLine
+    : blocks
+      ? waitingLine(waitingTotal)
+      : flags.canvas || flags.boards
+        ? HOME.lineIdeas
+        : HOME.line;
   const locality = feed?.near_you.locality ?? null;
   const cards = feed?.near_you.professionals ?? [];
   const heading = locality ? HOME.near(locality.name) : HOME.inGurugram;
@@ -240,8 +260,15 @@ export function HomeownerHome() {
   const staleContinue = !!cont.data && !!cont.problem && cont.problem.kind !== 'offline';
   const slots: HomeSlot[] = [];
   // PR-14 (PR1.3, D-PR1-16): "Your projects" above Continue, from its own GET /projects; it hides itself.
-  slots.push({ key: 'projects', node: <HomeProjectsSection refreshKey={focusCount} /> });
-  if (active && cont.data)
+  if (blocks)
+    slots.push({
+      key: 'blocks',
+      node: <HomeBlocks home={blocks} offline={offline} loadedAt={home.loadedAt} />,
+    });
+  else slots.push({ key: 'projects', node: <HomeProjectsSection refreshKey={focusCount} /> });
+  if (blocks) {
+    // The Continue and Waiting blocks above stand in for H-11 (R-05-home).
+  } else if (active && cont.data)
     // H-11 "Pick up where you left off" (70.2, A1): conversations, boards and AI designs from
     // GET /home/continue, ordered needs-you first (D-A1-03), each source failing on its own line.
     slots.push({
@@ -409,28 +436,46 @@ export function HomeownerHome() {
     <Screen
       title={welcome ? HOME.welcome(first) : HOME.hello(first)}
       titleVariant={active ? 'title1' : 'display'}
-      appBar={{ variant: 'root', actions: [bell] }}
+      appBar={{
+        variant: 'root',
+        actions: [
+          { icon: 'search', label: HOME_BLOCKS_COPY.search, onPress: () => router.push('/search') },
+          bell,
+        ],
+      }}
+      banner={
+        offline ? (
+          <Banner
+            global
+            tone="neutral"
+            icon="offline"
+            title={HOME_BLOCKS_COPY.offlineTitle}
+            message={HOME_BLOCKS_COPY.offlineBody}
+          />
+        ) : undefined
+      }
       refreshing={read.status === 'loading' && !!feed}
       onRefresh={offline ? undefined : retry}
     >
-      <Text variant="bodyLg" tone="secondary" style={styles.line}>
-        {welcome ? HOME.welcomeLine : flags.canvas || flags.boards ? HOME.lineIdeas : HOME.line}
-      </Text>
-      {/* EC-S-06: the start choices as a sheet, offered once there is more than one to pick. */}
-      {choices.length > 1 ? (
-        <View style={styles.start}>
+      {heroLine ? (
+        <Text variant="bodyLg" tone="secondary" style={styles.line}>
+          {heroLine}
+        </Text>
+      ) : null}
+      {/* 015 V3: "Start" at full width; EC-S-06's sheet holds the choices. */}
+      {choices.length > 0 ? (
+        <View style={styles.startFull}>
           <Button
             label={START_COPY.button}
-            variant="secondary"
-            size="sm"
-            fullWidth={false}
+            variant="primary"
+            icon="add"
             onPress={() => setChooser(true)}
           />
         </View>
       ) : null}
       <StartChooser visible={chooser} onClose={() => setChooser(false)} />
       {/* G-10: Projects and Library rows, behind `features.project_spine`. */}
-      {spineOn(features) ? (
+      {spineOn(features) && !blocks ? (
         <View style={styles.start} testID="home-spine-rows">
           <ListRow
             icon="project"
@@ -539,6 +584,7 @@ const styles = StyleSheet.create({
   line: { marginTop: -space[16] },
   areaCard: { gap: space[8], backgroundColor: color.surfaceSelected, borderWidth: 0 },
   start: { alignSelf: 'flex-start', marginTop: space[4] },
+  startFull: { marginTop: space[8] },
   section: { gap: space[16], paddingTop: space[16] },
   conversations: {
     marginHorizontal: -size.gutter,
