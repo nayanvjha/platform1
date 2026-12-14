@@ -105,7 +105,10 @@ export function JobTabs({
   waiting?: number;
 }) {
   const projectId = project?.id ?? id ?? '';
-  const count = project ? (project.waiting_count ?? project.needs_me.length) : (waiting ?? 0);
+  // undefined means "not known yet", which is not the same as zero: a partial header draws the
+  // strip with no badge rather than asserting that nothing waits on the viewer.
+  const count = project ? (project.waiting_count ?? project.needs_me.length) : waiting;
+  const hasBadge = count !== undefined && count > 0;
   return (
     <View style={styles.strip}>
       <ScrollView
@@ -124,7 +127,7 @@ export function JobTabs({
               key={key}
               accessibilityRole="tab"
               accessibilityState={{ selected: active }}
-              accessibilityLabel={key === 'needs' && count > 0 ? JOB.needsCount(count) : label}
+              accessibilityLabel={key === 'needs' && hasBadge ? JOB.needsCount(count) : label}
               onPress={() => {
                 if (!active) router.replace(jobTabHref(projectId, key));
               }}
@@ -135,7 +138,7 @@ export function JobTabs({
                 <Text variant="label" tone={active ? 'primary' : 'secondary'}>
                   {label}
                 </Text>
-                {key === 'needs' && count > 0 ? (
+                {key === 'needs' && hasBadge ? (
                   <View style={styles.badge} testID="job-needs-count">
                     <Text variant="caption" style={styles.badgeText}>
                       {String(count)}

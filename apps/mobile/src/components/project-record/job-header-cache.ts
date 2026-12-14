@@ -21,7 +21,13 @@ export interface JobHeader {
   title: string;
   counterpart: string;
   homeProject: string | null;
-  waiting: number;
+  /**
+   * 104 V1: how many things wait on the viewer, or **undefined when that is not yet known**.
+   * Undefined is not zero. A partial header written by a screen that holds no count leaves this
+   * unset, and `JobTabs` then draws the strip with no badge rather than a badge reading "0", which
+   * would state as fact that nothing waits on you.
+   */
+  waiting?: number;
 }
 
 const headers = new Map<string, JobHeader>();
@@ -33,6 +39,19 @@ export function rememberJobHeader(project: Project, counterpart: string): void {
     homeProject: project.my_side === 'homeowner' ? (project.home_project_name ?? null) : null,
     waiting: project.waiting_count ?? project.needs_me.length,
   });
+}
+
+/**
+ * 104 V1: what a screen holding only a job summary can offer, such as the project hub's execution
+ * shortcut, which pushes straight into a tab. Title and counterpart only, no count.
+ *
+ * It never replaces a header that already carries a count, so arriving from the hub after a real
+ * read does not throw away the better header and lose the badge.
+ */
+export function rememberPartialJobHeader(id: string, title: string, counterpart: string): void {
+  const held = headers.get(id);
+  if (held && held.waiting !== undefined) return;
+  headers.set(id, { title, counterpart, homeProject: null, waiting: undefined });
 }
 
 export function jobHeader(id: string): JobHeader | null {

@@ -222,6 +222,15 @@ export function ProjectHomeScreen({
   const open = p.status === 'proposed' || p.status === 'active';
   const writable = open && !p.frozen;
   const pro = p.my_side === 'professional';
+  /**
+   * Adopt a project a sheet just changed. The header goes with it: these sites used to replace the
+   * project without refreshing the cache, so a tab opened afterwards could show a waiting count
+   * from before the change.
+   */
+  const adopt = (next: Project) => {
+    rememberJobHeader(next, counterpartOf(next));
+    setLoad({ kind: 'ready', project: next, estimates: load.estimates });
+  };
   const ests = [...load.estimates].sort((a, b) => b.version - a.version);
   const current = ests.find((e) => e.status !== 'draft') ?? null;
   const draft = ests.find((e) => e.status === 'draft') ?? null;
@@ -569,7 +578,7 @@ export function ProjectHomeScreen({
         onClose={() => setSheet(null)}
         onDone={(next) => {
           setSheet(null);
-          setLoad({ kind: 'ready', project: next, estimates: load.estimates });
+          adopt(next);
           reload();
         }}
       />
@@ -582,7 +591,7 @@ export function ProjectHomeScreen({
           onClose={() => setSheet(null)}
           onDone={(next) => {
             setSheet(null);
-            setLoad({ kind: 'ready', project: next, estimates: load.estimates });
+            adopt(next);
           }}
         />
       ) : null}
