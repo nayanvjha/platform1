@@ -135,39 +135,46 @@ export function HandoverScreen({ id, pollMs = PACK_POLL_MS }: { id: string; poll
           projectId={cachedHeader ? id : null}
           onBack={back}
         />
-        <View style={load.kind === 'loading' ? styles.pad : styles.center}>
-          {load.kind === 'loading' ? (
-            <>
-              {/* 104 V1: the strip stays live while the body loads, so a tab tap is never lost. It
-                  sits outside the labelled loading view, as on the milestones tab, so a screen
-                  reader announces the tabs as tabs and not as part of "Loading". */}
-              {cachedHeader ? (
-                <JobTabs value="handover" id={id} waiting={cachedHeader.waiting} />
-              ) : null}
+        {load.kind === 'loading' ? (
+          <>
+            {/* 104 V1: the strip stays live while the body loads, so a tab tap is never lost. It
+                sits outside the labelled loading view, as on the milestones tab, so a screen
+                reader announces the tabs as tabs and not as part of "Loading".
+                095: and outside the padded body, so it spans the full width under the app bar
+                exactly as the milestones reference draws it. Inside the padding it was inset by
+                one gutter and did not line up with the loaded screen's own strip. */}
+            {cachedHeader ? (
+              <JobTabs value="handover" id={id} waiting={cachedHeader.waiting} />
+            ) : null}
+            <View style={styles.pad} testID="handover-loading-body">
               <View accessibilityLabel={HANDOVER.loading}>
                 <Skeleton preset="lines" lines={6} />
               </View>
-            </>
-          ) : load.problem.kind === 'not_found' ? (
-            <ErrorState
-              variant="not-available"
-              title={HANDOVER.notFoundTitle}
-              message={HANDOVER.notFoundBody}
-            />
-          ) : notYet ? (
-            <ErrorState
-              variant="not-available"
-              title={HANDOVER.notYetTitle}
-              message={HANDOVER.notYetBody}
-            />
-          ) : (
-            <ErrorState
-              title={HANDOVER.failedTitle}
-              message={HANDOVER.failedBody}
-              onRetry={reload}
-            />
-          )}
-        </View>
+            </View>
+          </>
+        ) : (
+          <View style={styles.center}>
+            {load.problem.kind === 'not_found' ? (
+              <ErrorState
+                variant="not-available"
+                title={HANDOVER.notFoundTitle}
+                message={HANDOVER.notFoundBody}
+              />
+            ) : notYet ? (
+              <ErrorState
+                variant="not-available"
+                title={HANDOVER.notYetTitle}
+                message={HANDOVER.notYetBody}
+              />
+            ) : (
+              <ErrorState
+                title={HANDOVER.failedTitle}
+                message={HANDOVER.failedBody}
+                onRetry={reload}
+              />
+            )}
+          </View>
+        )}
       </SafeAreaView>
     );
   }
