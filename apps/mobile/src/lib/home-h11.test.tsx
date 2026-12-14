@@ -585,7 +585,8 @@ describe('R-05-home: the Home blocks from GET /me/home (015, 017)', () => {
     expect(screen.getByText('Your projects')).toBeTruthy();
     expect(screen.getByText('3 waiting')).toBeTruthy();
     expect(screen.getByText('Estimate to review')).toBeTruthy();
-    // TEMPORARY diagnostic (CI only failed here at 41cbe2a0): on failure, print what was drawn.
+    // On failure this prints what was drawn and read: CI failed here once at 41cbe2a0 (run
+    // 49337193221) and the cause was not found; it passed in every run and locally since.
     const ids = screen.UNSAFE_root.findAll((x) => typeof x.props.testID === 'string').map(
       (x) => x.props.testID as string,
     );
