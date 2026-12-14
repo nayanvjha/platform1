@@ -10,6 +10,7 @@ import { EmptyState } from '@/components/EmptyState';
 import { useToast } from '@/components/Overlays';
 import { Banner, ErrorState, Skeleton } from '@/components/States';
 import { Text } from '@/components/Text';
+import { useSignedInName } from '@/lib/auth';
 import { useIsOffline } from '@/lib/connection';
 import {
   firstOf,
@@ -19,9 +20,10 @@ import {
 } from '@/lib/project-record';
 import { color, radius, size, space } from '@/theme';
 import { AddSnagSheet } from './AddSnagSheet';
-import { issueApi, placeOf, sideWords } from './issue-api';
+import { issueApi, placeOf, sideName } from './issue-api';
 import { ISSUE } from './issue-copy';
 import { IssueStatusPill, SeverityPill } from './IssueParts';
+import { jobHeader, rememberJobHeader } from './job-header-cache';
 import { JobAppBar, JobOfflineBanner, JobTabs, jobSubtitle } from './JobFrame';
 import { JOB } from './job-copy';
 import { photoSource } from './milestone-api';
@@ -72,7 +74,10 @@ export function IssuesScreen({ id }: { id: string }) {
     let live = true;
     Promise.all([projectRecordApi.get(id), issueApi.list(id, filter)]).then(
       ([project, list]) => {
-        if (live)
+        if (live) {
+          // 104 D1: any job tab that loads warms the shared header, so moving between the tabs
+          // shows the real bar and strip instead of a bare title.
+          rememberJobHeader(project, counterpartOf(project));
           setLoad({
             kind: 'ready',
             project,
@@ -82,6 +87,7 @@ export function IssuesScreen({ id }: { id: string }) {
             rooms: list.rooms,
             cursor: list.next_cursor,
           });
+        }
       },
       (err: unknown) => {
         if (!live) return;
@@ -97,13 +103,27 @@ export function IssuesScreen({ id }: { id: string }) {
     };
   }, [id, filter, attempt]);
   const reload = useCallback(() => setAttempt((a) => a + 1), []);
+  // The viewer's own name, read before the early returns so the hook order never changes.
+  const myName = useSignedInName();
+  // 104 D1: the header this session already saw, so the bar and strip are not bare while loading.
+  const cachedHeader = jobHeader(id);
 
   const back = () => (router.canGoBack() ? router.back() : router.replace(`/record/${id}` as Href));
 
   if (load.kind !== 'ready') {
     return (
       <SafeAreaView style={styles.safe}>
-        <JobAppBar title={ISSUE.title} subtitle={null} projectId={null} onBack={back} />
+        <JobAppBar
+          title={cachedHeader?.title ?? ISSUE.title}
+          subtitle={
+            cachedHeader ? jobSubtitle(cachedHeader.counterpart, cachedHeader.homeProject) : null
+          }
+          projectId={cachedHeader ? id : null}
+          onBack={back}
+        />
+        {load.kind === 'loading' && cachedHeader ? (
+          <JobTabs value="issues" id={id} waiting={cachedHeader.waiting} />
+        ) : null}
         <View style={load.kind === 'loading' ? styles.pad : styles.center}>
           {load.kind === 'loading' ? (
             <View accessibilityLabel={ISSUE.loading}>
@@ -236,7 +256,7 @@ export function IssuesScreen({ id }: { id: string }) {
               <IssueRow
                 key={i.id}
                 i={i}
-                owner={sideWords(i.owner, p.my_side, first)}
+                owner={sideName(i.owner, p.my_side, name, myName)}
                 onPress={() => router.push(`/record/${p.id}/issues/${i.id}` as Href)}
               />
             ))}

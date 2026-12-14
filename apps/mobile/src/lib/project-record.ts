@@ -245,6 +245,15 @@ export function shortDay(iso: string): string {
   return `${day} ${month}`;
 }
 
+/**
+ * "2 Dec 2026": a record's date, in India time. A stamp or an approval record keeps the year,
+ * because it is read long after the day it was made (design parity R-01b, 075 V3 and V5).
+ */
+export function recordDay(iso: string): string {
+  const [, day, month, year] = formatDay(iso).split(' ');
+  return `${day} ${month} ${year}`;
+}
+
 export function unitLabel(unit: QuotationUnit): string {
   return QUOTATION_UNIT_LABEL[unit];
 }

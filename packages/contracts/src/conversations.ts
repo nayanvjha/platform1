@@ -217,6 +217,13 @@ export type DeclineInfo = z.infer<typeof DeclineInfo>;
  * null (D-P9-08); consultations are cut, so `consultations` is empty (D-P9-09).
  */
 export const ConversationDetail = ConversationSummary.extend({
+  /**
+   * Design parity R-01b (079 D1): the HOME PROJECT of this conversation's open job ("Rao
+   * residence"), for the thread's subtitle. Not the job title ("Kitchen and living room"): 095 V1
+   * shows both and keeps them apart. Null when there is no open job or it has no home project.
+   * Optional so an older app still parses the read.
+   */
+  project_name: z.string().max(80).nullable().optional(),
   declined: DeclineInfo.nullable(),
   reenquiry_after: isoInstant.nullable(),
   can_decline: z.boolean(),

@@ -49,6 +49,7 @@ import { MILESTONE } from './milestone-copy';
 import { JobAppBar, JobOfflineBanner, JobTabs, jobSubtitle } from './JobFrame';
 import { JOB } from './job-copy';
 import { milestoneApi, photoSource } from './milestone-api';
+import { rememberJobHeader } from './job-header-cache';
 import { counterpartOf } from './ProjectHomeScreen';
 import { AcceptScreen } from './AcceptScreen';
 
@@ -102,8 +103,12 @@ export function HandoverScreen({ id, pollMs = PACK_POLL_MS }: { id: string; poll
       handoverApi.get(id),
       handoverApi.closure(id).catch(() => null),
     ]).then(
-      ([project, summary, closure]) =>
-        live && setLoad({ kind: 'ready', project, summary, closure }),
+      ([project, summary, closure]) => {
+        if (!live) return;
+        // 104 D1: warm the shared job header, so moving between the tabs keeps the real bar.
+        rememberJobHeader(project, counterpartOf(project));
+        setLoad({ kind: 'ready', project, summary, closure });
+      },
       (err: unknown) => live && setLoad({ kind: 'problem', problem: recordProblemOf(err) }),
     );
     return () => {

@@ -202,8 +202,12 @@ export const SPINE_COPY = {
   restore: 'Restore',
   delete: 'Delete',
   deleteTitle: (name: string) => `Delete ${name}?`,
-  deleteConfirm: (name: string, n: number) =>
-    `Delete "${name}" and its ${n === 1 ? '1 design' : `${n} designs`}? Its plans, canvases and saved items will no longer open for you or the people on it. Jobs with professionals keep their own record.`,
+  /**
+   * 021 V3: the body says what is lost, in the reference's words. The title already asks the
+   * question and names the project, so the body does not ask it again.
+   */
+  deleteConfirm: () =>
+    'Its plans, canvases and saved items will no longer open for you or the people on it. Jobs with professionals keep their own record.',
   /** 021: said on its own line, in bold, above the type-the-name field. */
   deleteUndo: 'You cannot undo this here.',
   deleteTypeLabel: 'Type the project name to confirm',

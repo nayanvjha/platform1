@@ -136,8 +136,9 @@ describe('PR-05 snags and issues', () => {
     expect(within(row).getByText('Shutter hinge loose')).toBeTruthy();
     expect(within(row).getByText('Kitchen')).toBeTruthy();
     expect(within(row).getByText('Major')).toBeTruthy();
-    expect(within(row).getByText('Ankit')).toBeTruthy();
-    expect(within(row).getByText('Due 10 January 2030')).toBeTruthy();
+    // 097 D2: the list names the assignee in full, because it is scanned to see who owes what.
+    expect(within(row).getByText('Ankit Mehra')).toBeTruthy();
+    expect(within(row).getByText('Due 10 Jan 2030')).toBeTruthy();
     expect(row.props.accessibilityLabel).toContain('Snag');
     expect(within(row).queryByTestId('issue-overdue')).toBeNull();
     expect(mockRequest).toHaveBeenCalledWith(
@@ -152,7 +153,7 @@ describe('PR-05 snags and issues', () => {
     expect(within(row).getByText('Bathroom floor')).toBeTruthy();
     expect(within(row).getByText('Critical')).toBeTruthy();
     expect(within(row).getByText('You')).toBeTruthy();
-    expect(row.props.accessibilityLabel).toContain('Due 1 November 2026');
+    expect(row.props.accessibilityLabel).toContain('Due 1 Nov 2026');
     const late = within(row).getByTestId('issue-overdue');
     expect(late).toHaveTextContent('3 days overdue');
     expect(flat(late.props.style).color).toBe(color.dangerText);

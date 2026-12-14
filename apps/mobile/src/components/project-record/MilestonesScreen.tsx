@@ -14,6 +14,7 @@ import {
   firstOf,
   inr,
   projectRecordApi,
+  recordDay,
   recordProblemOf,
   type RecordProblem,
 } from '@/lib/project-record';
@@ -22,10 +23,10 @@ import { milestoneApi, statusText } from './milestone-api';
 import { MILESTONE } from './milestone-copy';
 import { FIXED_LINE } from './copy';
 import { JobAppBar, JobOfflineBanner, JobTabs, jobSubtitle } from './JobFrame';
+import { jobHeader, rememberJobHeader } from './job-header-cache';
 import { JOB } from './job-copy';
 import { MilestonePill } from './MilestoneParts';
 import { counterpartOf } from './ProjectHomeScreen';
-import { dayOf } from './parts';
 
 type Load =
   | { kind: 'loading' }
@@ -58,7 +59,9 @@ export function MilestonesScreen({ id }: { id: string }) {
     let live = true;
     Promise.all([projectRecordApi.get(id), milestoneApi.list(id)]).then(
       ([project, list]) => {
-        if (live) setLoad({ kind: 'ready', project, milestones: list.data });
+        if (!live) return;
+        rememberJobHeader(project, counterpartOf(project));
+        setLoad({ kind: 'ready', project, milestones: list.data });
       },
       (err: unknown) => {
         if (!live) return;
@@ -72,15 +75,26 @@ export function MilestonesScreen({ id }: { id: string }) {
     };
   }, [id, attempt]);
   const reload = useCallback(() => setAttempt((a) => a + 1), []);
+  // 104 D1: the header this session already saw, so the bar and tabs are not empty while loading.
+  const cached = jobHeader(id);
 
   const back = () => (router.canGoBack() ? router.back() : router.replace(`/record/${id}` as Href));
 
   if (load.kind !== 'ready') {
     return (
       <SafeAreaView style={styles.safe}>
-        <JobAppBar title={MILESTONE.title} subtitle={null} projectId={null} onBack={back} />
+        <JobAppBar
+          title={cached?.title ?? MILESTONE.title}
+          subtitle={cached ? jobSubtitle(cached.counterpart, cached.homeProject) : null}
+          projectId={cached ? id : null}
+          onBack={back}
+        />
         {load.kind === 'loading' ? (
-          <MilestonesSkeleton />
+          <>
+            {/* 104 V1: the strip stays live while the body loads, so a tab tap is never lost. */}
+            {cached ? <JobTabs value="milestones" id={id} waiting={cached.waiting} /> : null}
+            <MilestonesSkeleton />
+          </>
         ) : (
           <View style={styles.center}>
             {load.problem.kind === 'not_found' ? (
@@ -108,10 +122,14 @@ export function MilestonesScreen({ id }: { id: string }) {
   const readOnly = readOnlyOf(p);
   const list = [...load.milestones].sort((a, b) => a.seq - b.seq);
   const home = p.my_side === 'homeowner';
+  // 095 V3: the agreed total is the accepted version's and does not change when a newer estimate
+  // is sent. The server supplies it; the newest estimate is only a fallback for an older server,
+  // and then only while it is itself the accepted one.
   const agreed =
-    p.current_estimate && p.current_estimate.version === p.accepted_estimate_version
+    p.accepted_total_paise ??
+    (p.current_estimate && p.current_estimate.version === p.accepted_estimate_version
       ? p.current_estimate.total_paise
-      : null;
+      : null);
   const count = (s: Milestone['status']) => list.filter((m) => m.status === s).length;
   const chips = [
     count('submitted') > 0
@@ -226,13 +244,16 @@ function MilestoneRow({
 }) {
   const moved = m.slip.moves > 0 || m.due_date !== m.planned_date;
   const done = m.status === 'confirmed';
+  // 095 V5: the stage being worked on gets an emphasised ring, so the eye lands on where the job
+  // is now; a confirmed stage is filled and a planned one is a plain ring.
+  const active = m.status === 'submitted' || m.status === 'in_progress';
   const pill = m.status === 'submitted' && act ? JOB.pillWaitingYou : status;
   const facts = [
     m.agreed_amount_paise !== null
       ? `${MILESTONE.agreedAmount} ${inr(m.agreed_amount_paise)}`
       : null,
     m.status === 'submitted' && m.submitted_at
-      ? JOB.submittedOn(dayOf(m.submitted_at))
+      ? JOB.submittedOn(recordDay(m.submitted_at))
       : MILESTONE.planned(m.due_date),
     moved ? JOB.movedFrom(m.planned_date, m.due_date, m.last_move_reason) : null,
     moved ? JOB.movedTimes(Math.max(m.slip.moves, 1), m.slip.days) : null,
@@ -241,7 +262,14 @@ function MilestoneRow({
   return (
     <View style={styles.row} testID={`milestone-row-${m.seq}`}>
       <View style={styles.rail}>
-        <View style={[styles.dot, done && styles.dotDone]} />
+        {/* 095 V5 (corrected CC-05): the active dot is an outlined ring inside a soft halo, not a
+            solid fill. The halo is a ring behind the dot, so the dot keeps its own size. */}
+        <View style={!done && active ? styles.halo : undefined}>
+          <View
+            style={[styles.dot, done && styles.dotDone, !done && active && styles.dotActive]}
+            testID={`milestone-dot-${m.seq}`}
+          />
+        </View>
         {last ? null : <View style={styles.line} />}
       </View>
       <View style={styles.cardWrap}>
@@ -263,7 +291,7 @@ function MilestoneRow({
           ) : null}
           {m.status === 'submitted' && m.submitted_at ? (
             <Text variant="caption" tone="secondary">
-              {JOB.submittedOn(dayOf(m.submitted_at))}
+              {JOB.submittedOn(recordDay(m.submitted_at))}
             </Text>
           ) : (
             <Text variant="body">{MILESTONE.planned(m.due_date)}</Text>
@@ -347,6 +375,9 @@ function MilestonesSkeleton() {
                   <View style={styles.flex} />
                   {bone('25%', space[20])}
                 </View>
+                {/* 104 V4 to V6: each card has the shape of the real one it stands for, so the
+                    screen does not jump when the content arrives. Card 1 is the one with actions,
+                    card 2 carries a divider and its moved line, card 3 is the plain one. */}
                 {bone('60%', space[12])}
                 {i === 0 ? bone('75%', space[12]) : null}
                 {i === 0 ? (
@@ -354,6 +385,13 @@ function MilestonesSkeleton() {
                     <View style={[styles.flex, styles.bone, { height: space[40] }]} />
                     <View style={[styles.flex, styles.bone, { height: space[40] }]} />
                   </View>
+                ) : null}
+                {i === 1 ? (
+                  <>
+                    <View style={styles.boneRule} />
+                    {bone('70%', space[12])}
+                    {bone('45%', space[12])}
+                  </>
                 ) : null}
               </View>
             </View>
@@ -385,7 +423,19 @@ const styles = StyleSheet.create({
     backgroundColor: color.bgPage,
   },
   dotDone: { backgroundColor: color.actionPrimary },
+  dotActive: { borderWidth: space[4], width: space[16], height: space[16], marginTop: space[16] },
+  halo: {
+    borderRadius: radius.round,
+    backgroundColor: color.surfaceRaised,
+    padding: space[4],
+    marginTop: -space[4],
+  },
   line: { flex: 1, width: size.hairline * 2, backgroundColor: color.borderSubtle },
+  boneRule: {
+    height: size.hairline,
+    backgroundColor: color.borderSubtle,
+    marginVertical: space[4],
+  },
   cardWrap: { flex: 1, minWidth: 0, marginBottom: space[16] },
   card: {
     gap: space[4],

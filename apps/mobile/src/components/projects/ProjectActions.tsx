@@ -230,7 +230,7 @@ export function useProjectActions(onChanged: () => void) {
       {error ? <Banner tone="danger" title={error} /> : null}
       {deleting ? (
         <View style={styles.body}>
-          <Text variant="body">{SPINE_COPY.deleteConfirm(deleting.name, deleting.plan_count)}</Text>
+          <Text variant="body">{SPINE_COPY.deleteConfirm()}</Text>
           <Text variant="label">{SPINE_COPY.deleteUndo}</Text>
           <TextField
             testID="project-delete-name"

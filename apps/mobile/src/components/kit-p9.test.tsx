@@ -189,6 +189,8 @@ describe('the renderer registry (P9.10-5)', () => {
       'brief',
       'call_link',
       'document',
+      // 079 V5: a plan sent into the thread draws its own card.
+      'plan',
       'project_event',
       'project_share',
       'system',

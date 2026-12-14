@@ -31,10 +31,10 @@ export function EmptyState({
           color={tone === 'danger' ? color.dangerText : color.textSecondary}
         />
       </View>
-      <Text variant="title2" accessibilityRole="header">
+      <Text variant="title2" accessibilityRole="header" style={styles.text}>
         {title}
       </Text>
-      <Text variant="body" tone="secondary">
+      <Text variant="body" tone="secondary" style={styles.text}>
         {body}
       </Text>
       {action && <View style={styles.action}>{action}</View>}
@@ -43,7 +43,10 @@ export function EmptyState({
 }
 
 const styles = StyleSheet.create({
-  root: { gap: space[12], maxWidth: size.readingMax, width: '100%' },
+  // Design parity R-01b (019 V2): an empty state is centred. Every checklist that names its
+  // alignment asks for centred, and nothing asks for left.
+  root: { gap: space[12], maxWidth: size.readingMax, width: '100%', alignItems: 'center' },
+  text: { textAlign: 'center' },
   icon: {
     width: size.emptyIconCircle,
     height: size.emptyIconCircle,
@@ -54,5 +57,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  action: { marginTop: space[8] },
+  // The action keeps the width its caller gave it: centring the block must not shrink a
+  // full-width button, which EmptyState's 35 call sites rely on.
+  action: { marginTop: space[8], alignSelf: 'stretch' },
 });

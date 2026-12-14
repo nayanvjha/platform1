@@ -12,6 +12,7 @@ import {
 } from 'react';
 import { api, ApiError } from './api';
 import { unregisterDevice } from './push';
+import { forgetJobHeaders } from '@/components/project-record/job-header-cache';
 import { sessionStore } from './session/store';
 import { signInFlow } from './sign-in-flow';
 
@@ -84,6 +85,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const deletionOn = was.kind === 'signed_in' ? was.me.deletion?.execute_after : null;
     if (deletionOn) signInFlow.set({ deletionOn });
     await sessionStore.clear();
+    // 104: the in-memory job headers go with the session, so a second account on this phone never
+    // sees the first one's job titles in a loading bar.
+    forgetJobHeaders();
     setState({ kind: 'signed_out' });
   }, []);
 

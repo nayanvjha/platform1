@@ -48,6 +48,8 @@ export interface Viewer {
 /** One conversation as the views need it, for one viewer. Instants are ISO strings. */
 export interface ConversationRow {
   id: string;
+  /** 079 D1: the open project's title for this conversation, null when there is none. */
+  project_name?: string | null;
   status: ConversationStatus;
   origin: 'enquiry' | 'consultation';
   homeowner_user_id: string;
@@ -107,6 +109,12 @@ export function conversationColumns(me: string): SQL {
       WHERE cf.id = pr.cover_file_id AND cf.scan_status = 'clean' AND cf.exif_stripped
         AND cf.moderation_status = 'approved' AND cf.deleted_at IS NULL
         AND pr.deleted_at IS NULL) AS cover,
+    -- 079 D1: the thread's subtitle names the HOME PROJECT ("Rao residence"), not the job title
+    -- ("Kitchen and living room"); 095 V1 shows both and keeps them apart.
+    (SELECT hp.name FROM projects p
+       JOIN home_projects hp ON hp.id = p.home_project_id AND hp.deleted_at IS NULL
+      WHERE p.conversation_id = c.id AND p.status IN ('proposed', 'active', 'handover')
+      ORDER BY p.created_at DESC LIMIT 1) AS project_name,
     (SELECT json_build_object('id', cat.id, 'slug', cat.slug, 'name', cat.name)
        FROM categories cat WHERE cat.id = c.category_id) AS category,
     (SELECT json_build_object('id', loc.id, 'slug', loc.slug, 'name', loc.name)
@@ -359,6 +367,12 @@ export async function toDetail(
     ...(await toSummary(row, viewer, storage)),
     declined,
     reenquiry_after: after,
+    // 079 D1: the thread's subtitle names the job these two have open together.
+    // The home project is the homeowner's own label for their property, and DEV-04 keeps it from
+    // the professional on the job screens. The same gate applies here: a thread must not be the
+    // way round it. 079 V1 draws it on what reads as the professional's side, so the reference and
+    // that privacy decision disagree; raised as FC-17 and left closed until the founder answers.
+    project_name: viewer.side === 'homeowner' ? (row.project_name ?? null) : null,
     can_decline: canDecline(row.status, viewer.side) && viewer.state === 'active' && !row.blocked,
     counterpart_last_read_at: null,
     consultations: [],

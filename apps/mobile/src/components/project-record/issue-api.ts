@@ -128,6 +128,21 @@ export function sideWords(side: ProjectSide | null, me: ProjectSide, first: stri
   return side === me ? ISSUE.you : first;
 }
 
+/**
+ * 097 D2: the snag list names the person a snag sits with, rather than saying "You" or a first
+ * name only, because the list is scanned to see who owes what. Falls back to the short form when
+ * the viewer's own name is not loaded.
+ */
+export function sideName(
+  side: ProjectSide | null,
+  me: ProjectSide,
+  counterpart: string,
+  mine: string | null,
+): string {
+  if (side === null) return ISSUE.formerMember;
+  return side === me ? (mine ?? ISSUE.you) : counterpart;
+}
+
 /** Where the snag is: the plan room, the typed place, or null. */
 export const placeOf = (i: Pick<ProjectIssue, 'room' | 'location_note'>) =>
   i.room?.name || i.location_note || null;

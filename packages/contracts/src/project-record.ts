@@ -1344,6 +1344,22 @@ export const Estimate = z
     milestones: z.array(EstimateMilestone).max(MILESTONES_MAX),
     sent_at: isoInstant.nullable(),
     decided_at: isoInstant.nullable(),
+    /**
+     * Design-parity R-01b (075 D2): who approved this version, as the approvals record holds it,
+     * rather than the app inferring it from who is reading. The stamp names a person and a role, so
+     * it must come from the record that was written at the time. Null until a decision is recorded.
+     * Optional so an older app still parses the read.
+     */
+    approval: z
+      .object({
+        approver_name: z.string().max(PROJECT_NAME_MAX),
+        approver_role: ProjectSide,
+        scope: z.enum(['commercial', 'design', 'execution']),
+        decided_at: isoInstant,
+      })
+      .strict()
+      .nullable()
+      .optional(),
     created_at: isoInstant,
     updated_at: isoInstant,
   })
@@ -1415,6 +1431,12 @@ export const Project = z
     cancel_reason: z.string().max(REASON_MAX).nullable(),
     /** The newest version the viewer may see (drafts only to the professional). */
     current_estimate: EstimateSummary.nullable(),
+    /**
+     * Design-parity R-01b (095 V3): the total of the ACCEPTED estimate, which stays put when a
+     * newer version is sent. `current_estimate` is the newest, so it cannot stand in for this.
+     * Null until a version is accepted. Optional so an older app still parses the read.
+     */
+    accepted_total_paise: z.number().int().nullable().optional(),
     needs_me: z.array(ProjectNeed).max(ProjectNeed.options.length),
     /** A block between the pair freezes the project: readable, no new actions. */
     frozen: z.boolean(),
