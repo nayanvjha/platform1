@@ -155,7 +155,9 @@ export class MeHomeService {
          sql`, `,
        )})
          AND hp.deleted_at IS NULL
-         AND ${me}::uuid IS NOT NULL -- REMOVAL CHECK: owner/member gate removed`);
+         AND (hp.owner_user_id = ${me}
+              OR EXISTS (SELECT 1 FROM project_members m
+                          WHERE m.project_id = hp.id AND m.user_id = ${me} AND m.status = 'active'))`);
     return new Map(rows.map((r) => [r.id, { id: r.id, name: r.name }]));
   }
 
