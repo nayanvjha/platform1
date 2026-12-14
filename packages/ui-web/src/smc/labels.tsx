@@ -1,49 +1,19 @@
 import { Icon } from '@tatva/icons/web';
+import { labelWords, type ProvenanceKind } from '@tatva/contracts';
 import styles from './smc.module.css';
+
+export {
+  labelWords,
+  provenanceKind,
+  type ProvenanceFields,
+  type ProvenanceKind,
+} from '@tatva/contracts';
 
 /**
  * SMC-17 label chips (doc 19 section 2 "Label chip"; P4 honest labels). Words always, the icon is
  * optional and decorative, colour is never the only cue. The kind comes from server fields only
  * (`provenanceKind`); a screen never decides a label from what a picture looks like.
- */
-export type ProvenanceKind =
-  'real_project' | 'tatva_ai' | 'provider_ai' | 'licensed' | 'catalogue_item' | 'sample';
-
-/** The server fields a label is read from. */
-export interface ProvenanceFields {
-  made_with_ai: boolean;
-  /** The named third-party provider when the picture was made by one; null for Tatva AI. */
-  ai_provider?: string | null;
-  source_kind: 'real_project' | 'licensed' | 'catalogue' | 'sample' | 'tatva_owned';
-}
-
-export function provenanceKind(f: ProvenanceFields): ProvenanceKind {
-  if (f.made_with_ai) return f.ai_provider ? 'provider_ai' : 'tatva_ai';
-  if (f.source_kind === 'sample') return 'sample';
-  if (f.source_kind === 'catalogue') return 'catalogue_item';
-  if (f.source_kind === 'licensed') return 'licensed';
-  if (f.source_kind === 'real_project') return 'real_project';
-  return 'licensed';
-}
-
-export function labelWords(kind: ProvenanceKind, provider?: string | null): string {
-  switch (kind) {
-    case 'real_project':
-      return 'Real project';
-    case 'tatva_ai':
-      return 'Made with Tatva AI';
-    case 'provider_ai':
-      return `Made with ${provider ?? 'another provider'}`;
-    case 'licensed':
-      return 'Licensed';
-    case 'catalogue_item':
-      return 'Catalogue item';
-    case 'sample':
-      return 'Sample';
-  }
-}
-
-/**
+ *
  * One label chip. "Sample" is staff-only: it renders nothing unless `staffView` is set, so a sample
  * never reaches a member through this component. `onExplain` opens the source and licence sheet
  * (S-27); without it the chip is static text.
