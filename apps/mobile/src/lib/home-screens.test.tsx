@@ -10,6 +10,7 @@ import type { VerificationBannerInput } from '@/components/verification/Verifica
 import type * as ApiModule from '@/lib/api';
 import { bannerInput, bannerRoute, greeting, homeChecklist, P10_SLOTS } from '@/lib/dashboard';
 import { resetInbox } from '@/lib/inbox';
+import { dropCache } from '@/lib/offline-cache';
 import { resetVerificationCache, verificationDraft } from '@/lib/verification';
 
 // Tests live outside src/app so expo-router never treats them as routes.
@@ -825,6 +826,8 @@ describe('R-05-home: the professional Home blocks from GET /me/home (016)', () =
     await flush();
   }
   const VERIFIED = dash('verified', { counts: { profile_views_7d: 3, enquiries_7d: 0 } });
+  // Each test starts with no offline copy of /me/home from the one before.
+  beforeEach(() => dropCache('me-home'));
 
   it('verified: "Hello", Start, Continue named by project, Jobs in progress with Next lines', async () => {
     await openWith(VERIFIED);
@@ -879,7 +882,7 @@ describe('R-05-home: the professional Home blocks from GET /me/home (016)', () =
   });
 
   it('not verified: the verification banner stays above the blocks (G3)', async () => {
-    await openWith(dash('in_review'));
+    await openWith(dash('pending'));
     const order = slots();
     expect(order.indexOf('verification')).toBeGreaterThanOrEqual(0);
     expect(order.indexOf('verification')).toBeLessThan(order.indexOf('blocks'));
