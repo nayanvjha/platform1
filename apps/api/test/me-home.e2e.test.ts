@@ -41,6 +41,7 @@ let stranger: Member;
 let homeId: string;
 let jobId: string;
 let estimateTotal: number;
+let planId: string;
 
 const server = () => h.app.getHttpServer();
 const API = '/api/v1';
@@ -166,6 +167,21 @@ beforeAll(async () => {
     INSERT INTO home_plans (owner_user_id, title, project_id, updated_at)
     VALUES (${ho.userId}, 'Kitchen plan', ${homeId}, now()),
            (${stranger.userId}, 'My flat', ${homeId}, now())`;
+
+  // 016's Waiting on you is mostly plan asks: the homeowner asks the professional to review the
+  // Kitchen plan. The professional is an active member of the project, so this row may name it.
+  const [plan] = await h.db.sql<{ id: string }[]>`
+    SELECT id FROM home_plans WHERE owner_user_id = ${ho.userId} AND title = 'Kitchen plan'`;
+  planId = plan!.id;
+  await h.db.sql`
+    INSERT INTO home_plan_versions (plan_id, version, scene, findings, errors, warnings, status, created_by)
+    VALUES (${planId}, 1, '{}'::jsonb, '[]'::jsonb, 0, 0, 'user_edited', ${ho.userId})`;
+  await h.db.sql`
+    INSERT INTO plan_reviews (plan_id, version, owner_user_id, reviewer_user_id,
+                              reviewer_professional_id, scope, reviewer_name_snapshot,
+                              geometry_fingerprint, request_expires_at)
+    VALUES (${planId}, 1, ${ho.userId}, ${pro.userId}, ${pro.proId}, ARRAY['layout'],
+            'Meera Nair', 'e2e', now() + interval '7 days')`;
 }, 90_000);
 
 afterAll(async () => {
@@ -239,18 +255,33 @@ describe('GET /me/home, professional face (016)', () => {
   it("totals the professional's own side, which differs from the homeowner's", async () => {
     const b = await home(pro.token);
     const job = Project.parse((await as(pro.token).get(`/projects/${jobId}`).expect(200)).body);
-    expect(ok(b.waiting).total).toBe(job.waiting_count);
+    // The job's own badge, plus the one plan review asked of the professional.
+    expect(ok(b.waiting).total).toBe(job.waiting_count + 1);
     expect(job.waiting_count).not.toBe(ok((await home(ho.token)).waiting).total);
+  });
+
+  it('lists the plan review asked of the professional, opening the plan', async () => {
+    const waiting = ok((await home(pro.token)).waiting);
+    expect(waiting.items).toContainEqual(
+      expect.objectContaining({
+        kind: 'plan_review',
+        // The phone opens /plans/review/[id] with this: the plan, not the review.
+        subject_id: planId,
+        actor_first_name: 'Priya',
+        job_title: null,
+        home_project: { id: homeId, name: 'Rao residence' },
+        amount_paise: null,
+      }),
+    );
   });
 
   it('never names the home project on a job or waiting row (DEV-04)', async () => {
     const b = await home(pro.token);
     expect(JSON.stringify(ok(b.jobs))).not.toContain('Rao residence');
-    const waiting = ok(b.waiting);
-    expect(waiting.items.length).toBeGreaterThan(0);
-    expect(waiting.items.every((i) => i.home_project === null && i.amount_paise === null)).toBe(
-      true,
-    );
+    // Job rows only: a plan ask may name a project the professional is a member of (above).
+    const jobRows = ok(b.waiting).items.filter((i) => i.job_title !== null);
+    expect(jobRows.length).toBeGreaterThan(0);
+    expect(jobRows.every((i) => i.home_project === null && i.amount_paise === null)).toBe(true);
   });
 });
 
