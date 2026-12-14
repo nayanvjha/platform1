@@ -256,7 +256,7 @@ describe('GET /me/home, professional face (016)', () => {
     const b = await home(pro.token);
     const job = Project.parse((await as(pro.token).get(`/projects/${jobId}`).expect(200)).body);
     // The job's own badge, plus the one plan review asked of the professional.
-    expect(ok(b.waiting).total).toBe(job.waiting_count + 1);
+    expect(ok(b.waiting).total - 1).toBe(job.waiting_count);
     expect(job.waiting_count).not.toBe(ok((await home(ho.token)).waiting).total);
   });
 
