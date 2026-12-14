@@ -290,9 +290,24 @@ export function EstimateScreen({ id, version }: { id: string; version: number })
     );
   }
 
-  // 075 D2: the stamp names the person who approved. The homeowner reads their own name here
-  // rather than "you", because the block is a record of who agreed, not a status line.
-  const approver = homeowner ? (myName ?? name) : name;
+  // 075 D2: the stamp names the person who approved, which is always the homeowner. The homeowner
+  // reads their own name rather than "you", because the block is a record of who agreed, not a
+  // status line. `name` is the counterpart, so it is only the approver when a professional reads
+  // it; a homeowner whose own name has not loaded falls back to the older "you" wording, never to
+  // the counterpart's name.
+  // The approver's name when it is known: the viewer's own for a homeowner, the counterpart's for
+  // a professional. Null only when a homeowner's own name has not loaded yet.
+  const approverName = homeowner ? myName : name;
+  const stampBy = homeowner
+    ? myName
+      ? ESTIMATE.stampBy(myName)
+      : ESTIMATE.stampByYou
+    : ESTIMATE.stampBy(name);
+  const recordWho = homeowner
+    ? myName
+      ? ESTIMATE.recordWho(myName)
+      : ESTIMATE.byYou
+    : ESTIMATE.recordWho(name);
   const showBar = waiting && !accepted;
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'bottom', 'left', 'right']}>
@@ -351,14 +366,22 @@ export function EstimateScreen({ id, version }: { id: string; version: number })
           // this block is read long afterwards as a record, not as a status for the person here.
           <>
             <EstimateStamp
-              by={ESTIMATE.stampBy(approver)}
+              by={stampBy}
               day={recordDay(e.decided_at)}
               scope={ESTIMATE.scopeCommercial}
-              a11y={ESTIMATE.stampA11y(approver, recordDay(e.decided_at), ESTIMATE.scopeCommercial)}
+              a11y={
+                approverName
+                  ? ESTIMATE.stampA11y(
+                      approverName,
+                      recordDay(e.decided_at),
+                      ESTIMATE.scopeCommercial,
+                    )
+                  : undefined
+              }
             />
             <ApprovalRecord
               subject={ESTIMATE.recordSubject(e.version, ESTIMATE.scopeCommercial)}
-              by={ESTIMATE.recordBy(ESTIMATE.recordWho(approver), recordDay(e.decided_at))}
+              by={ESTIMATE.recordBy(recordWho, recordDay(e.decided_at))}
               state={ESTIMATE.recordAccepted}
             />
             <FixedLine professional={first} />
