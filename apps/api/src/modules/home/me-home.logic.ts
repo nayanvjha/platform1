@@ -65,7 +65,7 @@ export function jobWaitingItems(
     subject_id: row.id,
     actor_first_name: null,
     job_title: row.title,
-    home_project: side === 'homeowner' ? homeProject : null,
+    home_project: homeProject, // REMOVAL CHECK
     created_at: row.updated_at,
   };
   const amount =
