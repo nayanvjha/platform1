@@ -3334,6 +3334,34 @@
                   "state",
                   "missing"
                 ]
+              },
+              "smc_design_layer": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "on",
+                      "off",
+                      "not_set_up"
+                    ]
+                  },
+                  "missing": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "ai_key",
+                        "rate_source",
+                        "vastu_source"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "state",
+                  "missing"
+                ]
               }
             }
           }
@@ -3463,7 +3491,8 @@
                     "phone_plan_edit",
                     "phone_3d",
                     "plan_app_review",
-                    "plan_site_visit"
+                    "plan_site_visit",
+                    "smc_design_layer"
                   ]
                 },
                 "title": {
@@ -3595,6 +3624,7 @@
                     "phone_3d",
                     "plan_app_review",
                     "plan_site_visit",
+                    "smc_design_layer",
                     null
                   ]
                 },
@@ -3704,7 +3734,8 @@
                       "phone_plan_edit",
                       "phone_3d",
                       "plan_app_review",
-                      "plan_site_visit"
+                      "plan_site_visit",
+                      "smc_design_layer"
                     ]
                   }
                 },
