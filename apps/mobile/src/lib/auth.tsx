@@ -84,7 +84,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setState({ kind: 'signed_in', me });
   }, []);
 
-  const setMe = useCallback((me: Me) => setState({ kind: 'signed_in', me }), []);
+  const setMe = useCallback((me: Me) => {
+    // R-06, belt and braces: every caller today refreshes the same account after a consent, name,
+    // role, locality or privacy change, so the scope is already right. Setting it anyway means a
+    // future caller that swaps accounts cannot leave the cache pointed at the previous one.
+    setCacheScope(me.id);
+    setState({ kind: 'signed_in', me });
+  }, []);
 
   const current = useRef(state);
   useEffect(() => {
