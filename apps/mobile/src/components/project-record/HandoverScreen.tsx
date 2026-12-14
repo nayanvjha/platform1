@@ -49,7 +49,7 @@ import { MILESTONE } from './milestone-copy';
 import { JobAppBar, JobOfflineBanner, JobTabs, jobSubtitle } from './JobFrame';
 import { JOB } from './job-copy';
 import { milestoneApi, photoSource } from './milestone-api';
-import { rememberJobHeader } from './job-header-cache';
+import { jobHeader, rememberJobHeader } from './job-header-cache';
 import { counterpartOf } from './ProjectHomeScreen';
 import { AcceptScreen } from './AcceptScreen';
 
@@ -116,6 +116,9 @@ export function HandoverScreen({ id, pollMs = PACK_POLL_MS }: { id: string; poll
     };
   }, [id, attempt]);
   const reload = useCallback(() => setAttempt((a) => a + 1), []);
+  // 104 D1: the header this session already saw, read before the early returns so the hook order
+  // never changes.
+  const cachedHeader = jobHeader(id);
 
   const back = () => (router.canGoBack() ? router.back() : router.replace(`/record/${id}` as Href));
   const go = (href: string) => router.push(href);
@@ -124,12 +127,27 @@ export function HandoverScreen({ id, pollMs = PACK_POLL_MS }: { id: string; poll
     const notYet = load.kind === 'problem' && load.problem.kind === 'state';
     return (
       <SafeAreaView style={styles.safe}>
-        <JobAppBar title={HANDOVER.title} subtitle={null} projectId={null} onBack={back} />
+        <JobAppBar
+          title={cachedHeader?.title ?? HANDOVER.title}
+          subtitle={
+            cachedHeader ? jobSubtitle(cachedHeader.counterpart, cachedHeader.homeProject) : null
+          }
+          projectId={cachedHeader ? id : null}
+          onBack={back}
+        />
         <View style={load.kind === 'loading' ? styles.pad : styles.center}>
           {load.kind === 'loading' ? (
-            <View accessibilityLabel={HANDOVER.loading}>
-              <Skeleton preset="lines" lines={6} />
-            </View>
+            <>
+              {/* 104 V1: the strip stays live while the body loads, so a tab tap is never lost. It
+                  sits outside the labelled loading view, as on the milestones tab, so a screen
+                  reader announces the tabs as tabs and not as part of "Loading". */}
+              {cachedHeader ? (
+                <JobTabs value="handover" id={id} waiting={cachedHeader.waiting} />
+              ) : null}
+              <View accessibilityLabel={HANDOVER.loading}>
+                <Skeleton preset="lines" lines={6} />
+              </View>
+            </>
           ) : load.problem.kind === 'not_found' ? (
             <ErrorState
               variant="not-available"

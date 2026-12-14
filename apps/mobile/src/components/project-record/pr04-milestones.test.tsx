@@ -21,6 +21,7 @@ import {
   summaryOf,
   V1_LINES,
 } from './fixtures';
+import { forgetJobHeaders, rememberPartialJobHeader } from './job-header-cache';
 import { flush, isDisabled, wait, wrap } from './testing';
 
 /**
@@ -130,6 +131,23 @@ describe('PR-04 milestones timeline', () => {
     expect(router.push).toHaveBeenCalledWith(`/record/${PID}/milestones/${M2}?act=confirm`);
     fireEvent.press(screen.getByTestId('milestone-raise-2'));
     expect(router.push).toHaveBeenCalledWith(`/record/${PID}/milestones/${M2}?act=issue`);
+  });
+
+  it('104 V1: a partial header draws the strip with no badge, then the read supplies it', async () => {
+    // The project hub's execution shortcut writes title and counterpart but holds no waiting
+    // count. The strip must be usable at once without claiming a number it does not have.
+    forgetJobHeaders();
+    rememberPartialJobHeader(PID, 'Kitchen and living room', 'Meera Nair');
+    p = active({ waiting_count: 1 });
+    wrap(<MilestonesScreen id={PID} />, 390);
+
+    expect(screen.getByTestId('job-tabs')).toBeTruthy();
+    expect(screen.getByText('Kitchen and living room')).toBeTruthy();
+    // No badge: "not known" must not be drawn as "nothing waits on you".
+    expect(screen.queryByTestId('job-needs-count')).toBeNull();
+
+    await flush();
+    expect(screen.getByTestId('job-needs-count')).toHaveTextContent('1');
   });
 
   it('switches job tabs in place and counts what waits on the viewer', async () => {

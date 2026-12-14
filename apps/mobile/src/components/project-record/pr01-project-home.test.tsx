@@ -4,6 +4,7 @@ import { router } from 'expo-router';
 import type * as ApiModule from '@/lib/api';
 import { ApiError } from '@/lib/api';
 import { DESIGN, BOARD, LATER, NINTH, PID, estimate, project, summaryOf } from './fixtures';
+import { forgetJobHeaders, jobHeader } from './job-header-cache';
 import { ProjectHomeScreen } from './ProjectHomeScreen';
 import { flush, wrap } from './testing';
 
@@ -250,5 +251,17 @@ describe('PR-01 project home (professional)', () => {
     fireEvent.press(screen.getByRole('button', { name: 'Remind Priya' }));
     await flush();
     expect(mockRequest).toHaveBeenCalledWith(`/projects/${PID}/nudge`, expect.anything());
+  });
+
+  it('104 V1: fills the job header, so a tab opened from here is not bare', async () => {
+    // The overview is the usual way into a job's tabs. Before this, only the tabs themselves wrote
+    // the header, so arriving from the overview drew the plain tab word with no strip. DEV-10
+    // described that wrongly twice because nothing tested it.
+    forgetJobHeaders();
+    expect(jobHeader(PID)).toBeNull();
+    serve(project({ my_side: 'homeowner' }));
+    await show();
+    expect(jobHeader(PID)).toMatchObject({ title: 'Kitchen and living room' });
+    expect(jobHeader(PID)?.counterpart.length).toBeGreaterThan(0);
   });
 });

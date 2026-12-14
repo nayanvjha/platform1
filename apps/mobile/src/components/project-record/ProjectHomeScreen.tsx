@@ -35,6 +35,7 @@ import { APPROVALS } from './approvals-copy';
 import { EDITOR, HEAD, HOME_SCREEN, START } from './copy';
 import { HANDOVER } from './handover-copy';
 import { issueApi } from './issue-api';
+import { rememberJobHeader } from './job-header-cache';
 import { ISSUE } from './issue-copy';
 import { MILESTONE } from './milestone-copy';
 import { dayOf, LinesCard, ProjectHead, projectPill, VersionRow } from './parts';
@@ -97,7 +98,12 @@ export function ProjectHomeScreen({
     let live = true;
     Promise.all([projectRecordApi.get(id), projectRecordApi.estimates(id)]).then(
       ([project, list]) => {
-        if (live) setLoad({ kind: 'ready', project, estimates: list.data });
+        if (!live) return;
+        // 104 V1: the overview is the usual way into a job's tabs, and it already holds the title,
+        // the counterpart and the waiting count. Writing them here means a tab opened from the
+        // overview draws its real bar and strip at once instead of the plain tab word.
+        rememberJobHeader(project, counterpartOf(project));
+        setLoad({ kind: 'ready', project, estimates: list.data });
       },
       (err: unknown) => {
         if (!live) return;
@@ -216,6 +222,15 @@ export function ProjectHomeScreen({
   const open = p.status === 'proposed' || p.status === 'active';
   const writable = open && !p.frozen;
   const pro = p.my_side === 'professional';
+  /**
+   * Adopt a project a sheet just changed. The header goes with it: these sites used to replace the
+   * project without refreshing the cache, so a tab opened afterwards could show a waiting count
+   * from before the change.
+   */
+  const adopt = (next: Project) => {
+    rememberJobHeader(next, counterpartOf(next));
+    setLoad({ kind: 'ready', project: next, estimates: load.estimates });
+  };
   const ests = [...load.estimates].sort((a, b) => b.version - a.version);
   const current = ests.find((e) => e.status !== 'draft') ?? null;
   const draft = ests.find((e) => e.status === 'draft') ?? null;
@@ -563,7 +578,7 @@ export function ProjectHomeScreen({
         onClose={() => setSheet(null)}
         onDone={(next) => {
           setSheet(null);
-          setLoad({ kind: 'ready', project: next, estimates: load.estimates });
+          adopt(next);
           reload();
         }}
       />
@@ -576,7 +591,7 @@ export function ProjectHomeScreen({
           onClose={() => setSheet(null)}
           onDone={(next) => {
             setSheet(null);
-            setLoad({ kind: 'ready', project: next, estimates: load.estimates });
+            adopt(next);
           }}
         />
       ) : null}

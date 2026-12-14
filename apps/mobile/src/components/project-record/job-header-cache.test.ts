@@ -1,4 +1,9 @@
-import { forgetJobHeaders, jobHeader, rememberJobHeader } from './job-header-cache';
+import {
+  forgetJobHeaders,
+  jobHeader,
+  rememberJobHeader,
+  rememberPartialJobHeader,
+} from './job-header-cache';
 
 /**
  * 104 V1 and D1. This exists because DEV-10 described the job header wrongly twice in one day, the
@@ -58,6 +63,31 @@ describe('the job header cache (104)', () => {
   it('holds one header per job and does not leak between jobs', () => {
     rememberJobHeader(project(), 'Meera Nair');
     expect(jobHeader(OTHER)).toBeNull();
+  });
+
+  it('a partial header carries no count, which is not a count of zero (104 V1)', () => {
+    // The project hub's execution shortcut holds a job summary with no waiting count. It may say
+    // so, but it must not say "nothing waits on you": undefined and 0 are different claims.
+    rememberPartialJobHeader(JOB, 'Kitchen and living room', 'Meera Nair');
+    const h = jobHeader(JOB);
+    expect(h?.title).toBe('Kitchen and living room');
+    expect(h?.counterpart).toBe('Meera Nair');
+    expect(h?.waiting).toBeUndefined();
+    expect(h?.homeProject).toBeNull();
+  });
+
+  it('a partial header never replaces a full one, so the badge is not thrown away', () => {
+    rememberJobHeader(project(), 'Meera Nair');
+    rememberPartialJobHeader(JOB, 'Kitchen and living room', 'Meera Nair');
+    // Still the full header from the real read, count and home project intact.
+    expect(jobHeader(JOB)?.waiting).toBe(2);
+    expect(jobHeader(JOB)?.homeProject).toBe('Rao residence');
+  });
+
+  it('a real read upgrades a partial header', () => {
+    rememberPartialJobHeader(JOB, 'Kitchen and living room', 'Meera Nair');
+    rememberJobHeader(project(), 'Meera Nair');
+    expect(jobHeader(JOB)?.waiting).toBe(2);
   });
 
   it('forgets everything on sign-out, so a second account reads no job titles', () => {

@@ -1,6 +1,8 @@
+import type { HomeProjectJob } from '@tatva/contracts';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
+import { rememberPartialJobHeader } from '@/components/project-record/job-header-cache';
 import { color, size, space } from '@/theme';
 import { ListRow } from '../Display';
 import { BottomSheet } from '../Overlays';
@@ -25,6 +27,14 @@ import { useLocale } from '@/lib/i18n';
 /** The More sheet's slide-out time (React Native Modal `slide`), plus a margin. */
 export const SHEET_CLOSE_MS = 350;
 
+/** The job a `/record/<id>/<tab>` route points at, when the hub already holds it. */
+function jobOfHref(href: string, jobs: HomeProjectJob[] | null): HomeProjectJob | null {
+  const id = /^\/record\/([^/]+)\//.exec(href)?.[1];
+  if (!id) return null;
+  const want = decodeURIComponent(id);
+  return (jobs ?? []).find((j) => j.id === want) ?? null;
+}
+
 export function ProjectModeBar({
   ctx,
   active,
@@ -43,6 +53,11 @@ export function ProjectModeBar({
 
   const open = (r: ResolvedMode) => {
     if (r.target.kind === 'route') {
+      // 104 V1: the execution shortcut pushes straight into a job tab, skipping the job overview,
+      // so without this the tab opens on a bare bar. The hub holds a job summary with no waiting
+      // count, so the header is partial and the strip draws no badge until the read lands.
+      const job = jobOfHref(r.target.href, ctx.jobs);
+      if (job) rememberPartialJobHeader(job.id, job.title, job.professional_name ?? '');
       router.push(r.target.href);
       return;
     }
