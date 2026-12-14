@@ -110,7 +110,7 @@ span.priceAsk {
   gap: var(--tv-space-8);
   padding: var(--tv-space-16);
   border: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
-  border-radius: var(--tv-radius-ctl);
+  border-radius: var(--tv-radius-card);
   background: var(--tv-surface-card);
   color: var(--tv-text-primary);
 }
@@ -209,6 +209,7 @@ span.priceAsk {
 /* Skeletons: static, real shapes, no shimmer. */
 .skeletonList,
 .skeletonPanel {
+  max-inline-size: var(--tv-layout-measure);
   display: flex;
   flex-direction: column;
   gap: var(--tv-space-8);
@@ -231,7 +232,7 @@ span.priceAsk {
   display: block;
   break-inside: avoid;
   margin-bottom: var(--tv-space-8);
-  border-radius: var(--tv-radius-ctl);
+  border-radius: var(--tv-radius-tile);
   background: var(--tv-bg-sunken);
   aspect-ratio: 4 / 5;
 }
@@ -249,7 +250,7 @@ span.priceAsk {
   gap: var(--tv-space-8);
   padding: var(--tv-space-16);
   border: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
-  border-radius: var(--tv-radius-ctl);
+  border-radius: var(--tv-radius-card);
   background: var(--tv-surface-card);
   color: var(--tv-text-primary);
 }
@@ -289,7 +290,7 @@ span.priceAsk {
 }
 .cardPhoto {
   overflow: hidden;
-  border-radius: var(--tv-radius-ctl);
+  border-radius: var(--tv-radius-img);
 }
 .cardFoot {
   display: flex;
@@ -320,6 +321,7 @@ span.priceAsk {
 }
 .verified {
   display: inline-flex;
+  align-self: center;
   align-items: center;
   gap: var(--tv-space-2);
   padding: var(--tv-space-2) var(--tv-space-4);
@@ -359,7 +361,7 @@ span.priceAsk {
   min-height: var(--tv-row-min-height);
   padding: var(--tv-space-12);
   border: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
-  border-radius: var(--tv-radius-ctl);
+  border-radius: var(--tv-radius-card);
   background: var(--tv-surface-card);
   color: var(--tv-text-primary);
   font: inherit;
@@ -376,7 +378,7 @@ span.priceAsk {
   justify-content: center;
   width: var(--tv-icon-tile-size);
   height: var(--tv-icon-tile-size);
-  border-radius: var(--tv-radius-ctl);
+  border-radius: var(--tv-radius-tile);
   background: var(--tv-bg-subtle);
 }
 .createTileLabel {
