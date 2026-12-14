@@ -211,6 +211,14 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      # The web build is replayed from Turborepo's cache when its inputs are unchanged.
+      - uses: actions/cache@v4
+        with:
+          path: .turbo/cache
+          key: turbo-web-e2e-${{ github.sha }}
+          restore-keys: |
+            turbo-web-e2e-
+            turbo-static-
       - run: pnpm turbo run build --filter=@tatva/web
       - name: Install Chromium for Playwright, retried because apt mirrors fail now and then
         run: for i in 1 2 3; do pnpm --filter @tatva/web exec playwright install --with-deps chromium && exit 0; sleep $((i * 15)); done; exit 1
@@ -219,6 +227,41 @@ jobs:
           CI: 'true'
       # BF-170 (D-BF-1702): the beginner suite, rule-based path only, at laptop, tablet and phone
       # widths. No secrets; the test server talks only to the stub API.
+      # MVP-T16: the homeowner's decisions on a job on the web (accept an estimate, confirm a
+      # milestone, reopen a snag). MVP-T28: the estimate itself (lines by room, GST, terms, earlier
+      # versions; accept, decline, plan changed). Spine on; the specs answer the job's reads
+      # themselves. No secrets.
+      - name: Job decisions on the web
+        run: pnpm --filter @tatva/web exec playwright test e2e/job-decisions.spec.ts e2e/job-estimate.spec.ts --project=desktop
+        env:
+          CI: 'true'
+          SPINE_E2E: 'on'
+
+  # The Plan Studio suites run beside the smoke suite rather than after it (dev speed policy,
+  # 14 Dec 2026): the same tests, in two runners, so the slowest job is roughly halved.
+  web-e2e-plan:
+    name: web Plan Studio (Playwright)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # The web build is replayed from Turborepo's cache when its inputs are unchanged.
+      - uses: actions/cache@v4
+        with:
+          path: .turbo/cache
+          key: turbo-web-e2e-plan-${{ github.sha }}
+          restore-keys: |
+            turbo-web-e2e-plan-
+            turbo-web-e2e-
+            turbo-static-
+      - run: pnpm turbo run build --filter=@tatva/web
+      - name: Install Chromium for Playwright, retried because apt mirrors fail now and then
+        run: for i in 1 2 3; do pnpm --filter @tatva/web exec playwright install --with-deps chromium && exit 0; sleep $((i * 15)); done; exit 1
       - name: Beginner suite (Plan Studio)
         run: pnpm --filter @tatva/web exec playwright test --project=plan-beginner-desktop --project=plan-beginner-tablet --project=plan-beginner-phone
         env:
@@ -245,6 +288,31 @@ jobs:
       # inspector, measure and clearances) at 1440, 1024 and 768, on the third test server (port
       # 3011, `editor_3d` on from the stub's stored switch). Stub API only; no secrets. Screenshots
       # go under test-results, uploaded on failure.
+
+  # The 3D editor suite (about 8 min) runs in its own runner too (dev speed policy, 14 Dec 2026).
+  web-e2e-3d:
+    name: web 3D editor (Playwright)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # The web build is replayed from Turborepo's cache when its inputs are unchanged.
+      - uses: actions/cache@v4
+        with:
+          path: .turbo/cache
+          key: turbo-web-e2e-3d-${{ github.sha }}
+          restore-keys: |
+            turbo-web-e2e-3d-
+            turbo-web-e2e-
+            turbo-static-
+      - run: pnpm turbo run build --filter=@tatva/web
+      - name: Install Chromium for Playwright, retried because apt mirrors fail now and then
+        run: for i in 1 2 3; do pnpm --filter @tatva/web exec playwright install --with-deps chromium && exit 0; sleep $((i * 15)); done; exit 1
       - name: 3D editor (Plan Studio)
         run: pnpm --filter @tatva/web exec playwright test --project=plan-3d-editor --project=plan-3d-editor-1024 --project=plan-3d-editor-768
         env:
@@ -262,15 +330,6 @@ jobs:
             apps/web/test-results
             apps/web/playwright-report
           if-no-files-found: ignore
-      # MVP-T16: the homeowner's decisions on a job on the web (accept an estimate, confirm a
-      # milestone, reopen a snag). MVP-T28: the estimate itself (lines by room, GST, terms, earlier
-      # versions; accept, decline, plan changed). Spine on; the specs answer the job's reads
-      # themselves. No secrets.
-      - name: Job decisions on the web
-        run: pnpm --filter @tatva/web exec playwright test e2e/job-decisions.spec.ts e2e/job-estimate.spec.ts --project=desktop
-        env:
-          CI: 'true'
-          SPINE_E2E: 'on'
 
   # W0.07: the four canvas UI specs, which skip unless CANVAS_E2E=on. The stub serves the canvas
   # from memory and starts the realtime service (apps/realtime) on 4101, so that is built too.
