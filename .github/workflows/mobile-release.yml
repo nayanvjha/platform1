@@ -92,6 +92,13 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
         working-directory: .
+      - name: Build the workspace packages the bundle imports
+        working-directory: .
+        # eas update bundles locally, here on the runner, and there is no equivalent of the
+        # eas-build-post-install hook that does this on EAS servers for native builds. Without
+        # it Metro cannot resolve @tatva/contracts, whose main field points at dist/, and the
+        # export fails after about 40 seconds. Verified by hitting exactly that failure.
+        run: pnpm turbo run build --filter=@tatva/mobile^...
       - uses: expo/expo-github-action@v8
         with:
           eas-version: latest
