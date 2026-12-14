@@ -14,6 +14,7 @@ import {
   firstOf,
   inr,
   projectRecordApi,
+  recordDay,
   recordProblemOf,
   type RecordProblem,
 } from '@/lib/project-record';
@@ -253,7 +254,7 @@ function MilestoneRow({
       ? `${MILESTONE.agreedAmount} ${inr(m.agreed_amount_paise)}`
       : null,
     m.status === 'submitted' && m.submitted_at
-      ? JOB.submittedOn(dayOf(m.submitted_at))
+      ? JOB.submittedOn(recordDay(m.submitted_at))
       : MILESTONE.planned(m.due_date),
     moved ? JOB.movedFrom(m.planned_date, m.due_date, m.last_move_reason) : null,
     moved ? JOB.movedTimes(Math.max(m.slip.moves, 1), m.slip.days) : null,
@@ -287,7 +288,7 @@ function MilestoneRow({
           ) : null}
           {m.status === 'submitted' && m.submitted_at ? (
             <Text variant="caption" tone="secondary">
-              {JOB.submittedOn(dayOf(m.submitted_at))}
+              {JOB.submittedOn(recordDay(m.submitted_at))}
             </Text>
           ) : (
             <Text variant="body">{MILESTONE.planned(m.due_date)}</Text>
