@@ -57,8 +57,13 @@ const AHS_STAGING_SPEC = /ahs-staging\.spec\.ts$/;
 const ahsStagingBase = ahsStaging ? stagingBase(process.env.AHS_STAGING_BASE_URL) : undefined;
 if (ahsStaging) {
   stagingPhones(process.env.AHS_STAGING_PHONES);
-  stagingOut(process.env.AHS_STAGING_OUT, repoRootFrom(process.cwd()));
 }
+// A trace would hold the sign-in body (the test code) and the session cookies, and its default
+// folder is inside the repository, so staging mode keeps traces off and writes its own artefacts
+// next to the screenshots, outside the repository.
+const ahsStagingOut = ahsStaging
+  ? stagingOut(process.env.AHS_STAGING_OUT, repoRootFrom(process.cwd()))
+  : undefined;
 const REAL_API_SPECS = /real-api\/.*\.spec\.ts$/;
 // A failed real-API flow keeps its trace beside the API and worker logs (the local-ci report).
 const realApiOut = process.env.REAL_API_LOG_DIR
@@ -77,7 +82,7 @@ export default defineConfig({
   use: { trace: 'retain-on-failure' },
   ...(realApi ? { workers: 1, ...(realApiOut ? { outputDir: realApiOut } : {}) } : {}),
   // One worker on staging: a few people's worth of load, never a burst (sign-in limits are per number).
-  ...(ahsStaging ? { workers: 1 } : {}),
+  ...(ahsStaging ? { workers: 1, outputDir: `${ahsStagingOut}/playwright` } : {}),
   webServer:
     ahsStaging || remoteBase
       ? []
@@ -221,7 +226,7 @@ export default defineConfig({
             viewport: { width, height },
             ...(name === 'ahs-staging-desktop' ? {} : { hasTouch: true }),
             ...(name === 'ahs-staging-phone' ? { isMobile: true } : {}),
-            trace: 'retain-on-failure' as const,
+            trace: 'off' as const,
           },
         };
       })

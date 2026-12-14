@@ -130,8 +130,10 @@ export function skipReason(
   if (!flags) return 'GET /api/v1/app/features could not be read, so the switches are unknown.';
   const state = (id: string) => flags[id]?.state ?? 'off';
   if (journey === 'W7') {
-    return state('part_model') === 'on'
-      ? 'W7 walks the switch-off state; part_model reads on, so there is nothing to see gone.'
+    // W7 walks a switched-off state: part_model off (routes and piece screens gone) or editor_3d
+    // off (no 3D editor). With both on there is nothing gone to see.
+    return state('part_model') === 'on' && state('editor_3d') === 'on'
+      ? 'W7 walks a switch-off state; part_model and editor_3d both read on, so nothing is gone.'
       : null;
   }
   const off = JOURNEY_NEEDS[journey].filter((id) => state(id) !== 'on');

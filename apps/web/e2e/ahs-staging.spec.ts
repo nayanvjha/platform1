@@ -226,6 +226,44 @@ async function readPlan(page: Page, id: string) {
   return { version: r.body.current_version, width: table?.size.width_mm ?? null };
 }
 
+/**
+ * Starts the detailed 3D preview of the table at a saved version (geometry only: no Tatva AI, no
+ * model call) and polls until it ends, as the load harness does. Returns what the server said.
+ */
+async function buildPreview(page: Page, id: string, version: number) {
+  const started = await browserApi<{ job_id?: string; status?: string; simplified?: boolean }>(
+    page,
+    'POST',
+    `/plans/${id}/geometry-jobs`,
+    { version, object_id: TABLE },
+  );
+  expect([200, 202], `start preview: ${started.status}`).toContain(started.status);
+  const jobId = started.body.job_id;
+  expect(jobId, 'a preview job id').toBeTruthy();
+  let job = started.body;
+  const t0 = Date.now();
+  while (!['done', 'failed', 'cancelled'].includes(job.status ?? '') && Date.now() - t0 < 60_000) {
+    await page.waitForTimeout(500);
+    const r = await browserApi<typeof job>(page, 'GET', `/plans/${id}/geometry-jobs/${jobId}`);
+    expect(r.status, 'poll preview').toBe(200);
+    job = r.body;
+  }
+  return {
+    status: job.status ?? 'unknown',
+    simplified: job.simplified ?? null,
+    ms: Date.now() - t0,
+  };
+}
+
+/** Below 1024 the Tatva AI panel is a sheet; it closes with its own button (Escape would clear the pick). */
+async function closeSheet(page: Page) {
+  if (widthOf(page) >= 1024) return;
+  await page
+    .getByRole('dialog', { name: 'Tatva AI' })
+    .getByRole('button', { name: 'Close' })
+    .click();
+}
+
 /** Opens the plan from its address in Professional (or the stored mode), and reaches the 3D editor. */
 async function open3d(page: Page, id: string, mode: 'advanced' | 'simple' = 'advanced') {
   await page.addInitScript(([k, v]) => window.localStorage.setItem(k, v), [
@@ -294,7 +332,11 @@ test.describe('AHS staging walk', () => {
     skipIf('W1', project);
     const w = watch(page, 'W1', project);
     await openSession(page, project);
-    const { id } = await newPlan(page, true);
+    const { id, version } = await newPlan(page, true);
+    const preview = await buildPreview(page, id, version);
+    w.rec.notes.push(`preview job: ${JSON.stringify(preview)}`);
+    w.rec.timings_ms.preview_job = preview.ms;
+    expect(preview.status, 'the detailed 3D preview ends done').toBe('done');
     const three = await open3d(page, id);
     const pieces2d = page.locator('polygon[data-kind="furniture"]');
     await expect(pieces2d).toHaveCount(1);
@@ -382,6 +424,7 @@ test.describe('AHS staging walk', () => {
     await proposal.getByRole('button', { name: ASSIST_COPY.accept }).click();
     await expect(panel.getByTestId('assist3d-done')).toContainText('Change accepted');
     await expect(page.getByTestId('undo-toast')).toContainText('Changed: Table');
+    await closeSheet(page);
     await expect(line).toHaveText(/Table selected, 1500 by 600 by 750 millimetres/);
     await w.shot('2-accepted');
 
@@ -463,7 +506,10 @@ test.describe('AHS staging walk', () => {
     expect(PART_EXPORT_LABELS.part_glb).toBe('Geometry preview, not manufacturing-ready');
     expect(PART_EXPORT_LABELS.step_draft).toBe('Draft solid, not engineering-approved');
     await openSession(page, project);
-    const { id } = await newPlan(page, true);
+    const { id, version } = await newPlan(page, true);
+    const preview = await buildPreview(page, id, version);
+    w.rec.notes.push(`preview job: ${JSON.stringify(preview)}`);
+    expect(preview.status, 'the export needs a finished preview').toBe('done');
     const three = await open3d(page, id);
     const { shell } = await selectTable(page, three);
     const exportButton = shell.getByRole('button', { name: WORDS.exportButton }).first();
@@ -485,14 +531,35 @@ test.describe('AHS staging walk', () => {
     await w.shot('1-export-card');
     await card.getByRole('button', { name: WORDS.makeGlb }).click();
     const done = card.getByRole('link', { name: /^Download \(/ });
-    const refused = card.getByRole('status').filter({ hasText: /\S/ });
-    await expect(done.or(refused).first()).toBeVisible({ timeout: 90_000 });
+    const again = card.getByRole('button', { name: WORDS.makeGlb });
+    const status = card.getByRole('status');
+    // The status line also holds the working words, so wait for the file, or for the Make button
+    // to come back with a refusal in the status line (the button is hidden while it works).
+    await expect
+      .poll(
+        async () => {
+          if (await done.isVisible()) return 'ready';
+          if (
+            (await again.isVisible()) &&
+            /not ready|Another piece|did not pass|could not be made|not offered|not switched on|cannot export/i.test(
+              await status.innerText(),
+            )
+          )
+            return 'refused';
+          return 'waiting';
+        },
+        { timeout: 90_000, intervals: [500, 1_000, 2_000] },
+      )
+      .not.toBe('waiting');
     if (await done.isVisible()) {
       await expect(done).toHaveText(`Download (${PART_EXPORT_LABELS.part_glb})`);
       w.rec.notes.push('GLB made; the download link carries the honest label.');
     } else {
       w.rec.notes.push(
-        `No file yet; the card said: ${(await refused.innerText()).replace(/\s+/g, ' ').slice(0, 200)}`,
+        `No file; the card said: ${(await status.innerText()).replace(/\s+/g, ' ').slice(0, 200)}`,
+      );
+      expect(false, 'the GLB export was refused after a finished preview (see the note)').toBe(
+        true,
       );
     }
     await w.shot('2-after-make');
@@ -549,37 +616,41 @@ test.describe('AHS staging walk', () => {
     const w = watch(page, 'W7', project);
     await openSession(page, project);
     const { id } = await newPlan(page, false);
+    const partOff = (flags?.part_model?.state ?? 'off') !== 'on';
+    const editorOff = (flags?.editor_3d?.state ?? 'off') !== 'on';
     // Routes: with part_model off the three part routes answer 404, as if they did not exist.
-    for (const [method, p, body] of [
-      ['GET', `/plans/${id}/geometry-jobs`, undefined],
-      ['POST', `/plans/${id}/geometry-jobs`, { version: 1, object_id: TABLE }],
-      ['POST', `/plans/${id}/parts/proposals`, { base_version: 1, object_id: TABLE, message: 'x' }],
-    ] as const) {
-      const r = await browserApi(page, method, p, body);
-      expect(r.status, `${method} ${p}`).toBe(404);
-    }
-    // Screens: the Tatva AI panel says it is off and the piece export card is not there.
+    if (partOff)
+      for (const [method, p, body] of [
+        ['GET', `/plans/${id}/geometry-jobs`, undefined],
+        ['POST', `/plans/${id}/geometry-jobs`, { version: 1, object_id: TABLE }],
+        [
+          'POST',
+          `/plans/${id}/parts/proposals`,
+          { base_version: 1, object_id: TABLE, message: 'x' },
+        ],
+      ] as const) {
+        const r = await browserApi(page, method, p, body);
+        expect(r.status, `${method} ${p}`).toBe(404);
+      }
+    else w.rec.notes.push('part_model reads on: the three part routes were not checked.');
+    // Screens.
     const three = await open3d(page, id);
-    if ((flags?.editor_3d?.state ?? 'off') !== 'on') {
+    if (editorOff) {
       await three.click();
       await expect(page.getByTestId('editor3d-shell')).toHaveCount(0);
-      w.rec.notes.push('editor_3d is off too: no 3D editor shell at all.');
-    } else {
+      w.rec.notes.push('editor_3d reads off: there is no 3D editor shell.');
+    } else if (partOff) {
       const { shell } = await selectTable(page, three);
-      await expect(shell.getByTestId('assist3d'))
-        .toHaveAttribute('data-state', 'off')
-        .catch(() => {
-          w.rec.notes.push('The Tatva AI panel is not shown at this width.');
-        });
+      const panel = shell.getByTestId('assist3d');
+      if (await panel.isVisible().catch(() => false))
+        await expect(panel).toContainText(WORDS.assistOff);
+      else w.rec.notes.push('The Tatva AI panel is not shown at this width.');
       if (widthOf(page) >= 1024) {
         await shell.getByRole('tab', { name: 'Jobs' }).click();
         await expect(shell.getByTestId('editor3d-jobs-panel')).toContainText(WORDS.jobsOff);
       }
-      await shell
-        .getByRole('button', { name: WORDS.exportButton })
-        .first()
-        .click()
-        .catch(() => {});
+      const exportButton = shell.getByRole('button', { name: WORDS.exportButton }).first();
+      if (await exportButton.isVisible().catch(() => false)) await exportButton.click();
       await expect(page.getByTestId('part-export-card')).toHaveCount(0);
     }
     await w.shot('1-switched-off');

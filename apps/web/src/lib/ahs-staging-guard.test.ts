@@ -97,9 +97,14 @@ describe('skipReason', () => {
     for (const j of ['W1', 'W5', 'W6'] as const)
       expect(skipReason(j, all, { modelCalls: false })).toBeNull();
   });
-  it('W7 runs only while part_model reads off', () => {
-    expect(skipReason('W7', all, { modelCalls: false })).toMatch(/reads on/);
-    expect(skipReason('W7', { part_model: { state: 'off' } }, { modelCalls: false })).toBeNull();
+  it('W7 runs while part_model or editor_3d reads off', () => {
+    expect(skipReason('W7', all, { modelCalls: false })).toMatch(/both read on/);
+    expect(
+      skipReason('W7', { part_model: { state: 'off' }, editor_3d: on }, { modelCalls: false }),
+    ).toBeNull();
+    expect(
+      skipReason('W7', { part_model: on, editor_3d: { state: 'off' } }, { modelCalls: false }),
+    ).toBeNull();
     expect(skipReason('W7', {}, { modelCalls: false })).toBeNull();
   });
   it('model calls need the exact value 1', () => {
