@@ -22,6 +22,7 @@ import { milestoneApi, statusText } from './milestone-api';
 import { MILESTONE } from './milestone-copy';
 import { FIXED_LINE } from './copy';
 import { JobAppBar, JobOfflineBanner, JobTabs, jobSubtitle } from './JobFrame';
+import { jobHeader, rememberJobHeader } from './job-header-cache';
 import { JOB } from './job-copy';
 import { MilestonePill } from './MilestoneParts';
 import { counterpartOf } from './ProjectHomeScreen';
@@ -58,7 +59,9 @@ export function MilestonesScreen({ id }: { id: string }) {
     let live = true;
     Promise.all([projectRecordApi.get(id), milestoneApi.list(id)]).then(
       ([project, list]) => {
-        if (live) setLoad({ kind: 'ready', project, milestones: list.data });
+        if (!live) return;
+        rememberJobHeader(project, counterpartOf(project));
+        setLoad({ kind: 'ready', project, milestones: list.data });
       },
       (err: unknown) => {
         if (!live) return;
@@ -72,15 +75,26 @@ export function MilestonesScreen({ id }: { id: string }) {
     };
   }, [id, attempt]);
   const reload = useCallback(() => setAttempt((a) => a + 1), []);
+  // 104 D1: the header this session already saw, so the bar and tabs are not empty while loading.
+  const cached = jobHeader(id);
 
   const back = () => (router.canGoBack() ? router.back() : router.replace(`/record/${id}` as Href));
 
   if (load.kind !== 'ready') {
     return (
       <SafeAreaView style={styles.safe}>
-        <JobAppBar title={MILESTONE.title} subtitle={null} projectId={null} onBack={back} />
+        <JobAppBar
+          title={cached?.title ?? MILESTONE.title}
+          subtitle={cached ? jobSubtitle(cached.counterpart, cached.homeProject) : null}
+          projectId={cached ? id : null}
+          onBack={back}
+        />
         {load.kind === 'loading' ? (
-          <MilestonesSkeleton />
+          <>
+            {/* 104 V1: the strip stays live while the body loads, so a tab tap is never lost. */}
+            {cached ? <JobTabs value="milestones" id={id} waiting={cached.waiting} /> : null}
+            <MilestonesSkeleton />
+          </>
         ) : (
           <View style={styles.center}>
             {load.problem.kind === 'not_found' ? (
@@ -226,6 +240,9 @@ function MilestoneRow({
 }) {
   const moved = m.slip.moves > 0 || m.due_date !== m.planned_date;
   const done = m.status === 'confirmed';
+  // 095 V5: the stage being worked on gets an emphasised ring, so the eye lands on where the job
+  // is now; a confirmed stage is filled and a planned one is a plain ring.
+  const active = m.status === 'submitted' || m.status === 'in_progress';
   const pill = m.status === 'submitted' && act ? JOB.pillWaitingYou : status;
   const facts = [
     m.agreed_amount_paise !== null
@@ -241,7 +258,10 @@ function MilestoneRow({
   return (
     <View style={styles.row} testID={`milestone-row-${m.seq}`}>
       <View style={styles.rail}>
-        <View style={[styles.dot, done && styles.dotDone]} />
+        <View
+          style={[styles.dot, done && styles.dotDone, !done && active && styles.dotActive]}
+          testID={`milestone-dot-${m.seq}`}
+        />
         {last ? null : <View style={styles.line} />}
       </View>
       <View style={styles.cardWrap}>
@@ -347,6 +367,9 @@ function MilestonesSkeleton() {
                   <View style={styles.flex} />
                   {bone('25%', space[20])}
                 </View>
+                {/* 104 V4 to V6: each card has the shape of the real one it stands for, so the
+                    screen does not jump when the content arrives. Card 1 is the one with actions,
+                    card 2 carries a divider and its moved line, card 3 is the plain one. */}
                 {bone('60%', space[12])}
                 {i === 0 ? bone('75%', space[12]) : null}
                 {i === 0 ? (
@@ -354,6 +377,13 @@ function MilestonesSkeleton() {
                     <View style={[styles.flex, styles.bone, { height: space[40] }]} />
                     <View style={[styles.flex, styles.bone, { height: space[40] }]} />
                   </View>
+                ) : null}
+                {i === 1 ? (
+                  <>
+                    <View style={styles.boneRule} />
+                    {bone('70%', space[12])}
+                    {bone('45%', space[12])}
+                  </>
                 ) : null}
               </View>
             </View>
@@ -385,7 +415,13 @@ const styles = StyleSheet.create({
     backgroundColor: color.bgPage,
   },
   dotDone: { backgroundColor: color.actionPrimary },
+  dotActive: { borderWidth: space[4], width: space[16], height: space[16], marginTop: space[16] },
   line: { flex: 1, width: size.hairline * 2, backgroundColor: color.borderSubtle },
+  boneRule: {
+    height: size.hairline,
+    backgroundColor: color.borderSubtle,
+    marginVertical: space[4],
+  },
   cardWrap: { flex: 1, minWidth: 0, marginBottom: space[16] },
   card: {
     gap: space[4],

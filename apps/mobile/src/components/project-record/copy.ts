@@ -163,9 +163,18 @@ export const ESTIMATE = {
   recordTitle: 'Record',
   recordSubject: (version: number, scope: string) => `Estimate version ${version}, ${scope}`,
   recordBy: (who: string, day: string) => `Accepted by ${who}, ${day}`,
+  /** 075 V5: the record names the approver and their role. */
+  recordWho: (name: string) => `${name}, homeowner`,
   recordAccepted: 'Accepted',
   stampByYou: 'Approved by you',
   stampByHomeowner: (name: string) => `Approved by ${name}, homeowner`,
+  /** 075 V3: the stamp names the approver and their role, whoever is reading it. */
+  stampBy: (name: string) => `${name}, homeowner`,
+  /** 075 V4: how the stamp is read out. */
+  stampA11y: (name: string, day: string, scope: string) =>
+    `Approved by ${name}, homeowner, on ${day}, ${scope}`,
+  /** 075 V1: the bar names the version and the scope it covers. */
+  barTitle: (version: number, scope: string) => `Estimate version ${version}, ${scope}`,
   staleTitle: 'A newer estimate arrived',
   // Scenario 2 W3.07: the plan changed after this estimate was filled from it.
   planChangedTitle: 'Plan changed since this estimate',

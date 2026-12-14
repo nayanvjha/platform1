@@ -95,11 +95,17 @@ export function jobSubtitle(counterpart: string, home?: string | null): string {
 export function JobTabs({
   project,
   value,
+  id,
+  waiting,
 }: {
-  project: Pick<Project, 'id' | 'needs_me' | 'waiting_count'>;
+  project?: Pick<Project, 'id' | 'needs_me' | 'waiting_count'>;
   value: JobTab;
+  /** 104 V1: the strip stays usable while the body loads, from the id and the cached count. */
+  id?: string;
+  waiting?: number;
 }) {
-  const count = project.waiting_count ?? project.needs_me.length;
+  const projectId = project?.id ?? id ?? '';
+  const count = project ? (project.waiting_count ?? project.needs_me.length) : (waiting ?? 0);
   return (
     <View style={styles.strip}>
       <ScrollView
@@ -120,7 +126,7 @@ export function JobTabs({
               accessibilityState={{ selected: active }}
               accessibilityLabel={key === 'needs' && count > 0 ? JOB.needsCount(count) : label}
               onPress={() => {
-                if (!active) router.replace(jobTabHref(project.id, key));
+                if (!active) router.replace(jobTabHref(projectId, key));
               }}
               style={styles.tab}
               testID={`job-tab-${key}`}

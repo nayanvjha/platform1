@@ -10,6 +10,7 @@ import { EmptyState } from '@/components/EmptyState';
 import { useToast } from '@/components/Overlays';
 import { Banner, ErrorState, Skeleton } from '@/components/States';
 import { Text } from '@/components/Text';
+import { useSignedInName } from '@/lib/auth';
 import { useIsOffline } from '@/lib/connection';
 import {
   firstOf,
@@ -19,7 +20,7 @@ import {
 } from '@/lib/project-record';
 import { color, radius, size, space } from '@/theme';
 import { AddSnagSheet } from './AddSnagSheet';
-import { issueApi, placeOf, sideWords } from './issue-api';
+import { issueApi, placeOf, sideName } from './issue-api';
 import { ISSUE } from './issue-copy';
 import { IssueStatusPill, SeverityPill } from './IssueParts';
 import { JobAppBar, JobOfflineBanner, JobTabs, jobSubtitle } from './JobFrame';
@@ -124,6 +125,7 @@ export function IssuesScreen({ id }: { id: string }) {
   }
 
   const p = load.project;
+  const myName = useSignedInName();
   const name = counterpartOf(p);
   const first = firstOf(name);
   // W4.02 (D-S2-4202): while the job waits for handover the homeowner may still add a snag, which
@@ -236,7 +238,7 @@ export function IssuesScreen({ id }: { id: string }) {
               <IssueRow
                 key={i.id}
                 i={i}
-                owner={sideWords(i.owner, p.my_side, first)}
+                owner={sideName(i.owner, p.my_side, name, myName)}
                 onPress={() => router.push(`/record/${p.id}/issues/${i.id}` as Href)}
               />
             ))}

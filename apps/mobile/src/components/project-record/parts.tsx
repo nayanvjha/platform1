@@ -588,13 +588,26 @@ export function dayOf(iso: string | null): string {
  * Tokens only (no new colour): the accent border and check reuse the same semantic roles the
  * rest of the screen already draws from, success for the mark, action for the frame.
  */
-export function EstimateStamp({ by, day, scope }: { by: string; day: string; scope?: string }) {
+export function EstimateStamp({
+  by,
+  day,
+  scope,
+  a11y,
+}: {
+  by: string;
+  day: string;
+  scope?: string;
+  /** 075 V4: the whole stamp read as one sentence, when the caller knows the approver's name. */
+  a11y?: string;
+}) {
   return (
     <View
       style={styles.stamp}
       testID="estimate-stamp"
       accessible
-      accessibilityLabel={[ESTIMATE.stampApproved, by, day, scope].filter(Boolean).join(', ')}
+      accessibilityLabel={
+        a11y ?? [ESTIMATE.stampApproved, by, day, scope].filter(Boolean).join(', ')
+      }
     >
       <View style={styles.stampInner}>
         <View style={styles.stampMark}>

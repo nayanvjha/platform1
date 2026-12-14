@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppBar } from '@/components/AppBar';
+import { useSignedInName } from '@/lib/auth';
 import { Button } from '@/components/Button';
 import { requestComposerText } from '@/components/messaging/Composer';
 import { Dialog, useToast } from '@/components/Overlays';
@@ -14,6 +15,7 @@ import { useIsOffline } from '@/lib/connection';
 import {
   firstOf,
   projectRecordApi,
+  recordDay,
   RECORD_SCREEN,
   recordProblemOf,
   type RecordProblem,
@@ -27,6 +29,7 @@ import {
   dayOf,
   ApprovalRecord,
   EstimateStamp,
+  FixedLine,
   ProjectHead,
   projectPill,
   RoomGroups,
@@ -145,6 +148,7 @@ export function EstimateScreen({ id, version }: { id: string; version: number })
   }
 
   const { project: p, estimate: e } = load;
+  const myName = useSignedInName();
   const name = counterpartOf(p);
   const first = firstOf(name);
   const homeowner = p.my_side === 'homeowner';
@@ -286,12 +290,24 @@ export function EstimateScreen({ id, version }: { id: string; version: number })
     );
   }
 
+  // 075 D2: the stamp names the person who approved. The homeowner reads their own name here
+  // rather than "you", because the block is a record of who agreed, not a status line.
+  const approver = homeowner ? (myName ?? name) : name;
   const showBar = waiting && !accepted;
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'bottom', 'left', 'right']}>
       <AppBar
         variant="back"
-        title={ESTIMATE.title}
+        title={
+          <View style={styles.flex}>
+            <Text variant="title3" accessibilityRole="header" numberOfLines={1}>
+              {ESTIMATE.barTitle(e.version, ESTIMATE.scopeCommercial)}
+            </Text>
+            <Text variant="caption" tone="secondary" numberOfLines={1}>
+              {p.title}
+            </Text>
+          </View>
+        }
         onBack={back}
         actions={
           canAct ? [{ icon: 'more', label: HOME_SCREEN.more, onPress: () => setMenu(true) }] : []
@@ -307,23 +323,6 @@ export function EstimateScreen({ id, version }: { id: string; version: number })
           meta={meta}
         />
         {top ? <View style={styles.block}>{top}</View> : null}
-        {e.status === 'accepted' && e.decided_at ? (
-          <>
-            <EstimateStamp
-              by={homeowner ? ESTIMATE.stampByYou : ESTIMATE.stampByHomeowner(name)}
-              day={dayOf(e.decided_at)}
-              scope={ESTIMATE.scopeCommercial}
-            />
-            <ApprovalRecord
-              subject={ESTIMATE.recordSubject(e.version, ESTIMATE.scopeCommercial)}
-              by={ESTIMATE.recordBy(
-                homeowner ? ESTIMATE.stampByYou.replace(/^Approved by /, '') : `${name}, homeowner`,
-                dayOf(e.decided_at),
-              )}
-              state={ESTIMATE.recordAccepted}
-            />
-          </>
-        ) : null}
         {planStale?.stale ? (
           <View style={styles.block} testID="plan-stale">
             <Text variant="label">{ESTIMATE.planChangedTitle}</Text>
@@ -346,6 +345,25 @@ export function EstimateScreen({ id, version }: { id: string; version: number })
         <TotalsBand totals={totalsOf(e)} gst={e} by={homeowner ? first : ESTIMATE.byYou} />
         <TermsBox terms={e.payment_terms} by={homeowner ? name : undefined} />
         <MilestoneTerms milestones={e.milestones} />
+        {e.status === 'accepted' && e.decided_at ? (
+          // 075: the seal sits at the foot of the document it approves, then the record of the
+          // approval, then the fixed no-money line. The approver is named for both sides, because
+          // this block is read long afterwards as a record, not as a status for the person here.
+          <>
+            <EstimateStamp
+              by={ESTIMATE.stampBy(approver)}
+              day={recordDay(e.decided_at)}
+              scope={ESTIMATE.scopeCommercial}
+              a11y={ESTIMATE.stampA11y(approver, recordDay(e.decided_at), ESTIMATE.scopeCommercial)}
+            />
+            <ApprovalRecord
+              subject={ESTIMATE.recordSubject(e.version, ESTIMATE.scopeCommercial)}
+              by={ESTIMATE.recordBy(ESTIMATE.recordWho(approver), recordDay(e.decided_at))}
+              state={ESTIMATE.recordAccepted}
+            />
+            <FixedLine professional={first} />
+          </>
+        ) : null}
       </ScrollView>
       {showBar ? (
         <View style={styles.footer} testID="accept-bar">
@@ -424,6 +442,7 @@ const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: color.bgPage },
   pad: { padding: size.gutter },
   center: { flex: 1, justifyContent: 'center', padding: size.gutter },
+  flex: { flex: 1, minWidth: 0 },
   scroll: { paddingHorizontal: size.gutter, paddingTop: space[8], paddingBottom: space[32] },
   block: { marginTop: space[12] },
   footer: {
