@@ -288,6 +288,31 @@ jobs:
       # inspector, measure and clearances) at 1440, 1024 and 768, on the third test server (port
       # 3011, `editor_3d` on from the stub's stored switch). Stub API only; no secrets. Screenshots
       # go under test-results, uploaded on failure.
+
+  # The 3D editor suite (about 8 min) runs in its own runner too (dev speed policy, 14 Dec 2026).
+  web-e2e-3d:
+    name: web 3D editor (Playwright)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # The web build is replayed from Turborepo's cache when its inputs are unchanged.
+      - uses: actions/cache@v4
+        with:
+          path: .turbo/cache
+          key: turbo-web-e2e-3d-${{ github.sha }}
+          restore-keys: |
+            turbo-web-e2e-3d-
+            turbo-web-e2e-
+            turbo-static-
+      - run: pnpm turbo run build --filter=@tatva/web
+      - name: Install Chromium for Playwright, retried because apt mirrors fail now and then
+        run: for i in 1 2 3; do pnpm --filter @tatva/web exec playwright install --with-deps chromium && exit 0; sleep $((i * 15)); done; exit 1
       - name: 3D editor (Plan Studio)
         run: pnpm --filter @tatva/web exec playwright test --project=plan-3d-editor --project=plan-3d-editor-1024 --project=plan-3d-editor-768
         env:
