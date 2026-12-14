@@ -123,6 +123,35 @@ export type PartSpecProposal = z.infer<typeof PartSpecProposal>;
 export const ApprovePartProposal = z.object({ base_version: z.number().int().min(1) }).strict();
 export type ApprovePartProposal = z.infer<typeof ApprovePartProposal>;
 
+/**
+ * AHS-P08.4: `GET /plans/{id}/parts/proposals?status=pending`, the caller's own Tatva AI part
+ * proposals on this plan that are still waiting for them: kind `proposal`, not yet accepted or
+ * turned down, not expired, made on the plan's current version, newest first and one per piece.
+ * Read only; the proposal itself is read with `GET .../proposals/{pid}`.
+ */
+export const PartProposalsQuery = z
+  .object({ status: z.literal('pending').default('pending') })
+  .strict();
+export type PartProposalsQuery = z.infer<typeof PartProposalsQuery>;
+
+export const PendingPartProposal = z
+  .object({
+    proposal_id: z.string().uuid(),
+    object_id: PlanId,
+    base_version: z.number().int().min(1),
+    /** Written by code on the server, never a model's own words. */
+    summary: z.string().min(1).max(300),
+    created_at: z.string().datetime(),
+    expires_at: z.string().datetime(),
+  })
+  .strict();
+export type PendingPartProposal = z.infer<typeof PendingPartProposal>;
+
+export const PendingPartProposalList = z
+  .object({ items: z.array(PendingPartProposal).max(20) })
+  .strict();
+export type PendingPartProposalList = z.infer<typeof PendingPartProposalList>;
+
 /** AHS-P02.6: `POST /plans/{id}/parts/proposals/{pid}/reject` (204). Kept for AHS-P10.3. */
 export const RejectPartProposal = z
   .object({ reason: z.string().trim().max(200).nullable() })

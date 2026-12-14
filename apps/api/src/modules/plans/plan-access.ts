@@ -288,6 +288,7 @@ export const PLAN_ROUTE_NEEDS: Record<
   // AHS-P02.7: Tatva AI part proposals (load with read, refuse a viewer with 403; the read is
   // the caller's own run only).
   'POST /plans/:id/parts/proposals': 'write',
+  'GET /plans/:id/parts/proposals': 'read',
   'GET /plans/:id/parts/proposals/:pid': 'read',
   // AHS-P07.1: a Tatva AI visual idea from a 3D view (loads with read, refuses a viewer with 403).
   'POST /plans/:id/pictures': 'write',

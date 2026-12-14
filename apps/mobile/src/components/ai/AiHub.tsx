@@ -11,6 +11,7 @@ import { useAiStatus } from '@/lib/ai';
 import { useAuth } from '@/lib/auth';
 import { useIsOffline } from '@/lib/connection';
 import { space } from '@/theme';
+import { WaitingForYou } from '@/components/part-proposals/WaitingForYou';
 import { AIConsentSheet } from './AIConsentSheet';
 import { AIStatePanel } from './AIStatePanel';
 import { WALL_START, WORKSPACE_START } from './redesign-copy';
@@ -155,6 +156,9 @@ export function AiHub() {
         />
       ) : null}
       {panel ? <AIStatePanel state={panel} role={role} onAction={onAction} /> : null}
+
+      {/* AHS-P08.4: Tatva AI changes to a piece that wait for the person, first on the home. */}
+      {!suspended ? <WaitingForYou /> : null}
 
       {showWorkspace ? (
         <RoomStartCard
