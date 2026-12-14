@@ -181,6 +181,10 @@ export function HomeownerHome() {
 
   const feed = read.data;
   const blocks = home.data;
+  // Each older section gives way only when the block that replaces it has something to show, so a
+  // failed, switched-off or empty source never leaves Home without a way to projects or messages.
+  const projectsDrawn = blocks?.projects.status === 'ok' && blocks.projects.items.length > 0;
+  const continueDrawn = blocks?.continue.status === 'ok' && blocks.continue.items.length > 0;
   // 015 V2: the waiting count spelled out; offline (017 V3) the count is dropped, never guessed.
   const waitingTotal =
     blocks && !offline && blocks.waiting.status === 'ok' ? blocks.waiting.total : 0;
@@ -265,8 +269,9 @@ export function HomeownerHome() {
       key: 'blocks',
       node: <HomeBlocks home={blocks} offline={offline} loadedAt={home.loadedAt} />,
     });
-  else slots.push({ key: 'projects', node: <HomeProjectsSection refreshKey={focusCount} /> });
-  if (blocks) {
+  if (!projectsDrawn)
+    slots.push({ key: 'projects', node: <HomeProjectsSection refreshKey={focusCount} /> });
+  if (continueDrawn) {
     // The Continue and Waiting blocks above stand in for H-11 (R-05-home).
   } else if (active && cont.data)
     // H-11 "Pick up where you left off" (70.2, A1): conversations, boards and AI designs from
@@ -475,7 +480,7 @@ export function HomeownerHome() {
       ) : null}
       <StartChooser visible={chooser} onClose={() => setChooser(false)} />
       {/* G-10: Projects and Library rows, behind `features.project_spine`. */}
-      {spineOn(features) && !blocks ? (
+      {spineOn(features) && !projectsDrawn ? (
         <View style={styles.start} testID="home-spine-rows">
           <ListRow
             icon="project"

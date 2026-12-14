@@ -598,3 +598,27 @@ describe('R-05-home: the Home blocks from GET /me/home (015, 017)', () => {
     expect(screen.getByText('Rao residence')).toBeTruthy();
   });
 });
+
+describe('R-05-home: empty or failed blocks never strand Home', () => {
+  it('with no projects and a failed Continue, the older sections stay', async () => {
+    const empty = {
+      face: 'homeowner',
+      order: ['continue', 'projects', 'waiting', 'saved'],
+      continue: { status: 'failed' },
+      projects: { status: 'failed' },
+      waiting: { status: 'ok', total: 0, items: [] },
+      jobs: { status: 'off' },
+      saved: { status: 'ok', items: [] },
+    };
+    const base = mockRequest.getMockImplementation()!;
+    mockRequest.mockImplementation((path, opts) =>
+      path === '/me/home' ? Promise.resolve(empty) : base(path, opts),
+    );
+    onContinue = () => continueOf({ boards: { status: 'ok', items: [board(1)] } });
+    show(<HomeownerHome />);
+    await flush();
+    expect(screen.getByText('Pick up where you left off')).toBeTruthy();
+    expect(screen.queryByText('Your projects')).toBeNull();
+    expect(screen.queryByText('Waiting on you')).toBeNull();
+  });
+});
