@@ -2,7 +2,8 @@ import { Icon } from '@tatva/icons/web';
 import { buttonClass } from '@tatva/ui-web';
 import Link from 'next/link';
 import type { SiteFeatures } from '@/lib/site-features';
-import { navItems, signInItem, START_DESIGNING } from '@/lib/site-nav';
+import { createItems, HELP_ITEM, navItems, signInItem, START_DESIGNING } from '@/lib/site-nav';
+import { HeaderCreate } from './HeaderCreate';
 import { AiNavLink } from '../ai-helpers/AiNavLink';
 import { Wordmark } from '../Wordmark';
 import { SiteNavSheet } from './SiteNavSheet';
@@ -17,6 +18,19 @@ import styles from './site-nav.module.css';
 export function SiteHeader({ features }: { features: SiteFeatures }) {
   const items = navItems(features);
   const signIn = signInItem(features);
+  // SMC-16: with navigation V3 on, Help leaves the bar for a "?" icon but stays in the menu sheet.
+  const v3 = features.navV3 === true;
+  const sheetItems = v3 ? [...items, HELP_ITEM] : items;
+  const start = (
+    <SiteNavLink
+      item="start_designing"
+      placement="header"
+      href={START_DESIGNING.href}
+      className={buttonClass('primary', 'md')}
+    >
+      {START_DESIGNING.label}
+    </SiteNavLink>
+  );
   return (
     <header className={styles.header}>
       <div className={styles.inner}>
@@ -59,15 +73,21 @@ export function SiteHeader({ features }: { features: SiteFeatures }) {
               </SiteNavLink>
             </span>
           ) : null}
+          {v3 ? (
+            <span className={styles.wide}>
+              <SiteNavLink
+                item="help"
+                placement="header"
+                href={HELP_ITEM.href}
+                className={styles.narrowIcon}
+              >
+                <Icon name="help" size={20} aria-hidden="true" />
+                <span className="visually-hidden">{HELP_ITEM.label}</span>
+              </SiteNavLink>
+            </span>
+          ) : null}
           <span className={styles.wide}>
-            <SiteNavLink
-              item="start_designing"
-              placement="header"
-              href={START_DESIGNING.href}
-              className={buttonClass('primary', 'md')}
-            >
-              {START_DESIGNING.label}
-            </SiteNavLink>
+            {v3 ? <HeaderCreate items={createItems(features)} signedOut={start} /> : start}
           </span>
           {features.editorial || features.productSearch ? (
             <Link
@@ -88,7 +108,7 @@ export function SiteHeader({ features }: { features: SiteFeatures }) {
                   : styles.narrow
             }
           >
-            <SiteNavSheet items={items} signIn={signIn} start={START_DESIGNING} />
+            <SiteNavSheet items={sheetItems} signIn={signIn} start={START_DESIGNING} />
           </span>
         </div>
       </div>

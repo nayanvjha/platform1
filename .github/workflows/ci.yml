@@ -354,6 +354,13 @@ jobs:
         env:
           CI: 'true'
           CANVAS_E2E: 'on'
+      # SMC-16: navigation V3 (`smc_nav_v3` on in the stub): header, Create, /community, axe at
+      # 1440, 834 and 390. Rides this job because it already builds the web.
+      - name: Navigation V3 specs (NAV_V3_E2E=on)
+        run: pnpm --filter @tatva/web exec playwright test e2e/nav-v3.spec.ts --project=desktop
+        env:
+          CI: 'true'
+          NAV_V3_E2E: 'on'
       - name: Upload the canvas report
         if: failure()
         uses: actions/upload-artifact@v4
