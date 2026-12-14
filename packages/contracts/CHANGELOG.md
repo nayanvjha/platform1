@@ -2,6 +2,10 @@
 
 Records every contract change with date and reason (08 §1.18).
 
+## Unreleased (14 December 2026, AHS-P08.4, phone review of Tatva AI part proposals; version bump at merge)
+
+- Additive. New route `GET /plans/{id}/parts/proposals?status=pending` (`PartProposalsQuery`, `PendingPartProposalList`, `PendingPartProposal`): the caller's own Tatva AI part proposals on one plan that still wait for them (kind `proposal`, not accepted or turned down, not expired, made on the plan's current version; newest first, one per piece, at most 20). Read access for any reader of the plan; 404 while `features.part_model` is off, like the other part routes. It returns the proposal id, piece id, base version, the code-written summary and two times, never the spec; the proposal is read with `GET .../proposals/{pid}`. The phone's "Waiting for you" is built on it (P05.10 did not add one: its web "Waiting for you" lists plan checks). OpenAPI regenerated (one path, three schemas). No migration, no seed, no switch.
+
 ## Unreleased (12 December 2026, AHS-P08.2, the phone 3D viewer; version bump at merge)
 
 - `GET /plans/{id}/exports/glb`: `PlanGlbQuery` gains `profile` (`full` default, or `phone`; new `PlanGlbProfile`), and `level_id` and `room_id`, which need `profile=phone` (400 otherwise). The phone profile is one floor (the lowest by default) as true-size boxes, with real models and part assemblies only for a single-room view (models at most three) under a 10 MB budget (estimates, doc 24 section 4.6). An unknown floor or room answers 400 `VALIDATION_FAILED`. The response is unchanged in shape; the download name gains `-phone`. OpenAPI regenerated.

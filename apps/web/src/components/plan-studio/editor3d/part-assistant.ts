@@ -6,10 +6,11 @@ import type {
   PlanScene,
 } from '@tatva/contracts';
 import {
-  applyPlanCommands,
-  partChangeSummary,
-  partProposalCommand,
-  type PartCommand,
+  partAssistError,
+  safePartQuestion,
+  showPartProposal,
+  type PartAssistError,
+  type ShownPartProposal,
 } from '@tatva/design';
 import type { IconName } from '@tatva/icons/web';
 import type { Units } from '../format';
@@ -98,15 +99,7 @@ export function assistBlock(input: {
 }
 
 /** An answer from the API that is not a success, in the panel's words. */
-export type AssistError =
-  | 'offline'
-  | 'unavailable'
-  | 'limit'
-  | 'conflict'
-  | 'expired'
-  | 'checks_failed'
-  | 'failed'
-  | 'no_longer_fits';
+export type AssistError = PartAssistError;
 
 export const ERROR_COPY: Readonly<Record<AssistError, string>> = {
   offline: ASSIST_COPY.offline,
@@ -123,31 +116,16 @@ export const ERROR_COPY: Readonly<Record<AssistError, string>> = {
  * The API's error (status and code) in the panel's words. 404 is the route while `part_model` is
  * off on the server; 503 `AI_DISABLED` is the capability switched off (or no model key).
  */
-export function assistError(status: number, code: string): AssistError {
-  if (status === 0) return 'offline';
-  if (code === 'DESIGN_VERSION_CONFLICT' || code === 'PLAN_VERSION_NOT_FOUND') return 'conflict';
-  if (code === 'PART_PROPOSAL_EXPIRED') return 'expired';
-  if (code === 'PART_CHECKS_FAILED') return 'checks_failed';
-  if (code === 'AI_LIMIT_REACHED' || code === 'RATE_LIMITED' || status === 429) return 'limit';
-  if (
-    code === 'AI_DISABLED' ||
-    code === 'AI_PAUSED' ||
-    code === 'AI_CONSENT_REQUIRED' ||
-    status === 404 ||
-    status === 503
-  )
-    return 'unavailable';
-  return 'failed';
-}
+export const assistError = (status: number, code: string): AssistError =>
+  partAssistError(status, code);
 
 /**
  * A question is written by code on the server, and a Tatva AI question has its measurements
  * stripped there. The panel checks again: a question with any digit in it is not shown; a fixed
  * question is, so no number from Tatva AI ever reaches the screen uncited.
  */
-export function safeQuestion(text: string): string {
-  return /\d/.test(text) ? ASSIST_COPY.questionFallback : text;
-}
+export const safeQuestion = (text: string): string =>
+  safePartQuestion(text, ASSIST_COPY.questionFallback);
 
 export interface Finding {
   id: string;
@@ -186,44 +164,15 @@ export function checkLine(report: PartCheckReport | undefined): {
   return { icon: 'status-danger', text: ASSIST_COPY.checkFail };
 }
 
-/** A proposal ready to show: its command, the plan with it applied, and the change in words. */
-export interface ShownProposal {
-  result: Extract<PartProposalResult, { kind: 'proposal' }>;
-  command: PartCommand;
-  preview: PlanScene;
-  /** Code-written change lines ("Table length 1,200 mm to 1,500 mm"); empty when nothing moves. */
-  lines: string[];
-}
+/** A proposal ready to show (the rule is shared with the phone: `@tatva/design`). */
+export type ShownProposal = ShownPartProposal;
 
-/**
- * The proposal on a copy of the plan as it is now. Null when it no longer applies (the piece is
- * gone, its family changed, or the engine refuses it): the plan is never changed here.
- */
-export function showProposal(
+/** The proposal on a copy of the plan as it is now; null when it no longer applies. */
+export const showProposal = (
   doc: PlanScene,
   result: Extract<PartProposalResult, { kind: 'proposal' }>,
   units: Units = 'metric',
-): ShownProposal | null {
-  const r = partProposalCommand(doc, result.proposal);
-  if (!r.ok) return null;
-  let preview: PlanScene;
-  try {
-    preview = applyPlanCommands(doc, [r.command]);
-  } catch {
-    return null;
-  }
-  // The lines in the person's units (the editor's), not the plan file's.
-  const said = partChangeSummary(
-    { ...doc, display_units: units },
-    { ...preview, display_units: units },
-  );
-  return {
-    result,
-    command: r.command,
-    preview,
-    lines: said ? said.split('; ') : [],
-  };
-}
+): ShownProposal | null => showPartProposal(doc, result, units);
 
 /** What the panel shows now. One proposal at a time. */
 export type AssistState =

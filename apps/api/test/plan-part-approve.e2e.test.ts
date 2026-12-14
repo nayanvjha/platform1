@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import {
   ApplyPartCommandsResult,
+  PendingPartProposalList,
   PartSpecProposal,
   PartsView,
   PlanDetail,
@@ -388,5 +389,57 @@ describe('part proposal approve and reject (AHS-P02.6)', () => {
       await setSwitch('features.part_model', { enabled: true });
     }
     expect((await run(pid)).reviewed_at).toBeNull();
+  });
+});
+
+describe('GET /plans/{id}/parts/proposals?status=pending (AHS-P08.4)', () => {
+  const pending = (token: string, planId: string) =>
+    request(server())
+      .get(`/api/v1/plans/${planId}/parts/proposals?status=pending`)
+      .set(bearer(token));
+
+  it('lists the caller own waiting proposal and drops it once accepted; nothing is written by the read', async () => {
+    const id = await plan();
+    const pid = await proposalRun(id, owner.userId);
+    const before = await head(id);
+    const res = await pending(owner.token, id);
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    const list = PendingPartProposalList.parse(res.body);
+    expect(list.items.map((i) => i.proposal_id)).toEqual([pid]);
+    expect(list.items[0]).toMatchObject({ object_id: 'table_1', base_version: 2 });
+    expect(list.items[0]!.summary).toBe('Table: adds a drawer.');
+    expect(await head(id)).toBe(before);
+    expect((await run(pid)).reviewed_at).toBeNull();
+    await approve(owner.token, id, pid, { base_version: 2 }).expect(200);
+    expect(PendingPartProposalList.parse((await pending(owner.token, id)).body).items).toEqual([]);
+  });
+
+  it('drops a turned-down and an expired proposal; one per piece, newest first', async () => {
+    const id = await plan();
+    const rejected = await proposalRun(id, owner.userId);
+    await reject(owner.token, id, rejected, { reason: null }).expect(204);
+    await proposalRun(id, owner.userId, new Date(Date.now() - 60_000));
+    const older = await proposalRun(id, owner.userId);
+    const newer = await proposalRun(id, owner.userId);
+    const items = PendingPartProposalList.parse((await pending(owner.token, id)).body).items;
+    expect(items.map((i) => i.proposal_id)).toEqual([newer]);
+    expect(older).not.toBe(newer);
+  });
+
+  it('is the caller own only: a viewer sees none of the owner proposals, a stranger gets 404', async () => {
+    const id = await plan();
+    await proposalRun(id, owner.userId);
+    expect(PendingPartProposalList.parse((await pending(viewer.token, id)).body).items).toEqual([]);
+    expect((await pending(stranger.token, id)).status).toBe(404);
+  });
+
+  it('is 404 while features.part_model is off', async () => {
+    const id = await plan();
+    await setSwitch('features.part_model', { enabled: false });
+    try {
+      expect((await pending(owner.token, id)).status).toBe(404);
+    } finally {
+      await setSwitch('features.part_model', { enabled: true });
+    }
   });
 });
