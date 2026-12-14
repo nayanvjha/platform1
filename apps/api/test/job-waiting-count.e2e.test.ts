@@ -123,7 +123,9 @@ beforeAll(async () => {
   stranger = await k.homeowner('Neha Jain', 'homeowner');
   pro = await k.verifiedPro('Meera Nair');
   await h.valkey.flushdb();
-  for (const f of ['features.project_spine', 'features.project_record'])
+  // `POST /home-projects` is behind `features.plan_studio` (`settings/keys.ts` `planFeatures`), and
+  // answers 404 without it, which is how the first CI run failed in this beforeAll.
+  for (const f of ['features.plan_studio', 'features.project_spine', 'features.project_record'])
     await setting(f, { enabled: true });
   await h.db.sql`UPDATE settings SET value = '10'::jsonb WHERE key = 'projects.max_members'`;
   await h.db.sql`
