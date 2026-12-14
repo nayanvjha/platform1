@@ -1,4 +1,5 @@
 import {
+  HomeBlocksSetting,
   JobFailuresSetting,
   NoticeChannelsSetting,
   ProjectJobBackfillSetting,
@@ -355,6 +356,11 @@ export const SETTING = {
     key: 'features.design_collections_app',
     schema: FeatureSwitchSetting,
   },
+  /**
+   * R-05-home (015, 016, 017): the block order of the signed-in Home per face. No seed row: a
+   * missing or invalid row uses `HOME_BLOCKS_DEFAULT` from the contract (D-NS-01 stays open).
+   */
+  homeBlocks: { key: 'home.blocks', schema: HomeBlocksSetting },
   /** G-10 (seed 072): the project spine; off in production, on in local and staging. */
   projectSpineFeatures: { key: 'features.project_spine', schema: FeatureSwitchSetting },
   /** G-10 (seed 072): people on one project besides the owner; a target. */
