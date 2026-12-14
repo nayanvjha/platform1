@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
 import type { Me } from '@tatva/contracts';
 import type * as ReactModule from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -585,7 +585,15 @@ describe('R-05-home: the Home blocks from GET /me/home (015, 017)', () => {
     expect(screen.getByText('Your projects')).toBeTruthy();
     expect(screen.getByText('3 waiting')).toBeTruthy();
     expect(screen.getByText('Estimate to review')).toBeTruthy();
-    expect(screen.queryByText('Pick up where you left off')).toBeNull();
+    // TEMPORARY diagnostic (CI only failed here at 41cbe2a0): on failure, print what was drawn.
+    const ids = screen.UNSAFE_root.findAll((x) => typeof x.props.testID === 'string').map(
+      (x) => x.props.testID as string,
+    );
+    expect({
+      h11: screen.queryByText('Pick up where you left off') !== null,
+      ids: [...new Set(ids)],
+      calls: mockRequest.mock.calls.map(([p]) => p),
+    }).toEqual(expect.objectContaining({ h11: false }));
     expect(screen.getByLabelText('Search')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Start' })).toBeTruthy();
   });
@@ -633,5 +641,47 @@ describe('R-05-home: empty or failed blocks never strand Home', () => {
     expect(screen.getByText('Pick up where you left off')).toBeTruthy();
     expect(screen.queryByText('Your projects')).toBeNull();
     expect(screen.queryByText('Waiting on you')).toBeNull();
+  });
+});
+
+describe('R-05-home: an older copy shown online says so', () => {
+  it('the live read failing after a copy was saved: the blocks show with "Last updated"', async () => {
+    const copy = {
+      face: 'homeowner',
+      order: ['continue', 'projects', 'waiting', 'saved'],
+      continue: { status: 'failed' },
+      projects: {
+        status: 'ok',
+        total: 1,
+        items: [
+          {
+            id: '55555555-5555-4555-8555-555555555555',
+            name: 'Kasauli cottage',
+            role: 'owner',
+            has_cover: false,
+            asset_count: 0,
+            last_activity_at: new Date().toISOString(),
+            waiting_count: 0,
+          },
+        ],
+      },
+      waiting: { status: 'ok', total: 0, items: [] },
+      jobs: { status: 'off' },
+      saved: { status: 'ok', items: [] },
+    };
+    const base = mockRequest.getMockImplementation()!;
+    mockRequest.mockImplementation((path, opts) =>
+      path === '/me/home' ? Promise.resolve(copy) : base(path, opts),
+    );
+    const first = show(<HomeownerHome />);
+    await flush();
+    expect(within(screen.getByTestId('home-blocks')).queryByText(/^Last updated /)).toBeNull();
+    first.unmount();
+    // Online, but the next read fails: the saved copy shows, dated, never as live.
+    mockRequest.mockImplementation(base);
+    show(<HomeownerHome />);
+    await flush();
+    expect(screen.getByText('Kasauli cottage')).toBeTruthy();
+    expect(within(screen.getByTestId('home-blocks')).getByText(/^Last updated /)).toBeTruthy();
   });
 });

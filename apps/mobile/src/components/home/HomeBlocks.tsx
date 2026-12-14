@@ -1,4 +1,5 @@
 import type {
+  HomeBlockId,
   MeHome,
   MeHomeContinueItem,
   MeHomeProject,
@@ -12,6 +13,8 @@ import { Button } from '@/components/Button';
 import { Divider } from '@/components/Display';
 import { Text } from '@/components/Text';
 import { API_BASE_URL } from '@/lib/config';
+import { formatTime } from '@/lib/dates';
+import { localised } from '@/lib/i18n';
 import { activeWhen, editedAgo, lastLoaded, roleWord } from '@/lib/me-home';
 import { inr } from '@/lib/project-record';
 import { sessionStore } from '@/lib/session/store';
@@ -26,21 +29,26 @@ import { color, radius, size, space } from '@/theme';
  * and chevrons, and actions that need the server are disabled.
  */
 
-export const HOME_BLOCKS_COPY = {
-  continue: 'Continue',
-  projects: 'Your projects',
-  waiting: 'Waiting on you',
-  seeAll: 'See all',
-  pictureNotLoaded: 'Picture not loaded',
-  waitingPill: (n: number) => `${n} waiting`,
-  review: 'Review',
-  answer: 'Answer',
-  open: 'Open',
-  search: 'Search',
-  // 017 V2, PROPOSED wording from the reference.
-  offlineTitle: "You're offline.",
-  offlineBody: 'Showing what was loaded. Changes need a connection.',
-} as const;
+/** English only until P3.1's Hindi review (TODO(P3.1-hi-review)); read inside render. */
+export const HOME_BLOCKS_COPY = localised({
+  en: {
+    continue: 'Continue',
+    projects: 'Your projects',
+    waiting: 'Waiting on you',
+    seeAll: 'See all',
+    pictureNotLoaded: 'Picture not loaded',
+    waitingPill: (n: number) => `${n} waiting`,
+    review: 'Review',
+    answer: 'Answer',
+    open: 'Open',
+    search: 'Search',
+    // 017 V2, PROPOSED wording from the reference.
+    offlineTitle: "You're offline.",
+    offlineBody: 'Showing what was loaded. Changes need a connection.',
+    // A copy shown while online because the last read failed: never passed off as live.
+    lastUpdated: (time: string) => `Last updated ${time}`,
+  },
+});
 
 export function waitingTitle(w: MeHomeWaitingItem): string {
   const who = w.actor_first_name;
@@ -98,6 +106,30 @@ export function waitingHref(w: MeHomeWaitingItem): Href {
       return { pathname: '/plans/visit/[visitId]', params: { visitId: w.id } };
     case 'plan_approval':
       return '/approvals';
+  }
+}
+
+/**
+ * Whether a block draws: its source answered `ok` with something in it (Waiting also needs a
+ * connection; Jobs and Recently saved are the professional face's, 016). The older sections a
+ * block stands in for give way only when this is true.
+ */
+export function homeBlockDrawn(home: MeHome, id: HomeBlockId, offline: boolean): boolean {
+  switch (id) {
+    case 'continue':
+      return home.continue.status === 'ok' && home.continue.items.length > 0;
+    case 'projects':
+      return home.projects.status === 'ok' && home.projects.items.length > 0;
+    case 'waiting':
+      return !offline && home.waiting.status === 'ok' && home.waiting.items.length > 0;
+    case 'jobs':
+      return (
+        home.face === 'professional' && home.jobs.status === 'ok' && home.jobs.items.length > 0
+      );
+    case 'saved':
+      return (
+        home.face === 'professional' && home.saved.status === 'ok' && home.saved.items.length > 0
+      );
   }
 }
 
@@ -237,14 +269,18 @@ export function HomeBlocks({
   home,
   offline,
   loadedAt,
+  stale = false,
 }: {
   home: MeHome;
   offline: boolean;
   loadedAt: string | null;
+  /** Online, but the last read failed: what shows is an older copy, so it says when it is from. */
+  stale?: boolean;
 }) {
   const token = useToken();
+  const drawn = (id: HomeBlockId) => homeBlockDrawn(home, id, offline);
   const blocks = home.order.map((id) => {
-    if (id === 'continue' && home.continue.status === 'ok' && home.continue.items.length > 0)
+    if (id === 'continue' && drawn(id) && home.continue.status === 'ok')
       return (
         <View key={id} style={styles.section} testID="home-continue">
           <SectionHead title={HOME_BLOCKS_COPY.continue} chevron={false} />
@@ -262,7 +298,7 @@ export function HomeBlocks({
           </ScrollView>
         </View>
       );
-    if (id === 'projects' && home.projects.status === 'ok' && home.projects.items.length > 0)
+    if (id === 'projects' && drawn(id) && home.projects.status === 'ok')
       return (
         <View key={id} style={styles.section} testID="home-projects-block">
           <SectionHead
@@ -314,12 +350,7 @@ export function HomeBlocks({
           </View>
         </View>
       );
-    if (
-      id === 'waiting' &&
-      !offline &&
-      home.waiting.status === 'ok' &&
-      home.waiting.items.length > 0
-    )
+    if (id === 'waiting' && drawn(id) && home.waiting.status === 'ok')
       return (
         <View key={id} style={styles.section} testID="home-waiting">
           <SectionHead
@@ -360,7 +391,16 @@ export function HomeBlocks({
       );
     return null;
   });
-  return <View testID="home-blocks">{blocks}</View>;
+  return (
+    <View testID="home-blocks">
+      {stale && loadedAt ? (
+        <Text variant="caption" tone="tertiary" style={styles.stale}>
+          {HOME_BLOCKS_COPY.lastUpdated(formatTime(loadedAt))}
+        </Text>
+      ) : null}
+      {blocks}
+    </View>
+  );
 }
 
 const styles = StyleSheet.create({
@@ -396,6 +436,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   flex: { flex: 1, gap: space[2] },
+  stale: { paddingTop: space[16] },
   pill: {
     backgroundColor: color.surfaceSelected,
     borderRadius: radius.ctl,

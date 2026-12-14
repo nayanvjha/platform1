@@ -23,7 +23,7 @@ import { Bones } from '@/components/pro/parts';
 import { useBellAction } from '@/components/notifications/useBellAction';
 import { Screen } from '@/components/Screen';
 import { Banner, claimOfflineBanner, ErrorState, useOffline } from '@/components/States';
-import { HomeBlocks, HOME_BLOCKS_COPY } from '@/components/home/HomeBlocks';
+import { HomeBlocks, HOME_BLOCKS_COPY, homeBlockDrawn } from '@/components/home/HomeBlocks';
 import { Text } from '@/components/Text';
 import { aiApi } from '@/lib/ai';
 import { useScreenViewed } from '@/lib/analytics';
@@ -183,8 +183,8 @@ export function HomeownerHome() {
   const blocks = home.data;
   // Each older section gives way only when the block that replaces it has something to show, so a
   // failed, switched-off or empty source never leaves Home without a way to projects or messages.
-  const projectsDrawn = blocks?.projects.status === 'ok' && blocks.projects.items.length > 0;
-  const continueDrawn = blocks?.continue.status === 'ok' && blocks.continue.items.length > 0;
+  const projectsDrawn = !!blocks && homeBlockDrawn(blocks, 'projects', offline);
+  const continueDrawn = !!blocks && homeBlockDrawn(blocks, 'continue', offline);
   // 015 V2: the waiting count spelled out; offline (017 V3) the count is dropped, never guessed.
   const waitingTotal =
     blocks && !offline && blocks.waiting.status === 'ok' ? blocks.waiting.total : 0;
@@ -267,7 +267,14 @@ export function HomeownerHome() {
   if (blocks)
     slots.push({
       key: 'blocks',
-      node: <HomeBlocks home={blocks} offline={offline} loadedAt={home.loadedAt} />,
+      node: (
+        <HomeBlocks
+          home={blocks}
+          offline={offline}
+          loadedAt={home.loadedAt}
+          stale={!offline && (home.fromCache || home.failed)}
+        />
+      ),
     });
   if (!projectsDrawn)
     slots.push({ key: 'projects', node: <HomeProjectsSection refreshKey={focusCount} /> });
