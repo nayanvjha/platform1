@@ -14,12 +14,14 @@ import {
   ApplyPartCommands,
   PartChecksRequest,
   PartProposalRequest,
+  PartProposalsQuery,
   ApprovePartProposal,
   PartsQuery,
   RejectPartProposal,
   type ApplyPartCommandsResult,
   type PartCheckReport,
   type PartProposalResult,
+  type PendingPartProposalList,
   type PartsView,
 } from '@tatva/contracts';
 import type { Response } from 'express';
@@ -132,6 +134,20 @@ export class PlanPartsController {
     if (result.replayed) res.setHeader('Idempotent-Replayed', 'true');
     res.status(result.status);
     return result.body;
+  }
+
+  /**
+   * AHS-P08.4: the caller's own Tatva AI part proposals on this plan that still wait for them
+   * (`status=pending`, the only status). Any reader; 404 while `features.part_model` is off.
+   */
+  @Get(':id/parts/proposals')
+  @Access(READ)
+  pending(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+    @Query(new ZodPipe(PartProposalsQuery)) _q: PartProposalsQuery,
+  ): Promise<PendingPartProposalList> {
+    return this.partAi.pending(actor, id);
   }
 
   /** AHS-P02.7: the caller's own stored proposal answer for this plan (404 for anyone else's). */

@@ -112,6 +112,7 @@ export * from './parts/hierarchy';
 export * from './parts/proposal';
 export * from './parts/diff';
 export * from './parts/summary';
+export * from './parts/proposal-review';
 export * from './parts/dimension';
 export * from './parts/param-fields';
 // AHS-P05.10: the furniture library's parametric families.

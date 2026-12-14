@@ -95,7 +95,7 @@ export const PLAN_EDIT = localised({
     applyRoom: 'Apply to this room',
     applyAll: (n: number) => (n === 1 ? 'Apply to the 1 room' : `Apply to all ${n} rooms`),
     pickFinish: 'Choose a finish first.',
-    demoSwatch: 'Swatch colours are demo colours, not products or prices.',
+    demoSwatch: 'Colour sample. Swatch colours are demo colours, not products or prices.',
     finishApplied: 'Finish changed. Save to keep it.',
     // Furniture and Replace (066, P2.13; behind plan_app_furniture)
     furnitureHeading: 'Furniture in this room',
