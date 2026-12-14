@@ -1,0 +1,173 @@
+import { act, render, screen, waitFor } from '@testing-library/react-native';
+import { useEffect } from 'react';
+import { Text } from 'react-native';
+import { z } from 'zod';
+import { baseMe } from '@/lib/testing/fixtures';
+import { AuthProvider, useAuth } from './auth';
+import { readCache, setCacheScope, writeCache } from './offline-cache';
+
+/**
+ * R-06, the wiring. `offline-cache.test.ts` proves `wipeCache()` empties the cache; it does not
+ * prove anything ever calls it. I checked: with the wipe deleted from `forget()` outright, all 3520
+ * tests still passed, so the fix was only as good as my reading of the code. These tests fail if
+ * either path that ends a session stops wiping.
+ *
+ * Both paths matter. `forget()` is sign-out. The other is the session-restore path, which clears
+ * the token itself when the server refuses it and never calls `forget()`.
+ */
+
+const mockFiles = new Map<string, string>();
+jest.mock('expo-file-system', () => {
+  class File {
+    name: string;
+    constructor(_d: unknown, name: string) {
+      this.name = name;
+    }
+    get exists() {
+      return mockFiles.has(this.name);
+    }
+    create() {
+      mockFiles.set(this.name, '');
+    }
+    write(s: string) {
+      mockFiles.set(this.name, s);
+    }
+    text() {
+      return Promise.resolve(mockFiles.get(this.name) ?? '');
+    }
+    delete() {
+      mockFiles.delete(this.name);
+    }
+  }
+  class Directory {
+    list() {
+      return [...mockFiles.keys()].map((n) => new File(null, n));
+    }
+  }
+  return { Paths: { cache: {} }, File, Directory };
+});
+
+const stored = { token: null as string | null };
+jest.mock('@/lib/session/store', () => ({
+  sessionStore: {
+    get: () => Promise.resolve(stored.token),
+    set: (t: string) => {
+      stored.token = t;
+      return Promise.resolve();
+    },
+    clear: () => {
+      stored.token = null;
+      return Promise.resolve();
+    },
+  },
+}));
+
+jest.mock('@/lib/push', () => ({ unregisterDevice: () => Promise.resolve() }));
+
+const meResult = { fail: null as string | null, me: null as unknown };
+/** jest allows a `mock`-prefixed name inside a factory; api.request is mocked, so this is unused. */
+const mockNoContent = { parse: () => undefined };
+jest.mock('@/lib/api', () => {
+  class ApiError extends Error {
+    code: string;
+    status: number;
+    details: Record<string, unknown> = {};
+    constructor(code: string) {
+      super(code);
+      this.code = code;
+      this.status = 401;
+    }
+  }
+  return {
+    ApiError,
+    api: {
+      request: () =>
+        meResult.fail ? Promise.reject(new ApiError(meResult.fail)) : Promise.resolve(meResult.me),
+    },
+    NoContent: mockNoContent,
+  };
+});
+
+const Snapshot = z.object({ title: z.string() });
+const KEY = 'activity:00000000-0000-4000-8000-000000000001';
+const B = '00000000-0000-4000-8000-00000000000b';
+
+/** Hands the provider's own `forget` out to the test, since it only exists inside the context. */
+let signOut: (() => Promise<void>) | null = null;
+function Probe() {
+  const { state, forget } = useAuth();
+  useEffect(() => {
+    signOut = forget;
+  }, [forget]);
+  return <Text>{state.kind}</Text>;
+}
+
+/** A copy on disk belonging to the signed-in account, as `loadActivity` would write it. */
+function writeOneCopy(userId: string) {
+  setCacheScope(userId);
+  writeCache(KEY, { title: 'Kitchen and living room' });
+  expect(mockFiles.size).toBe(1);
+}
+
+beforeEach(() => {
+  mockFiles.clear();
+  stored.token = null;
+  meResult.fail = null;
+  meResult.me = baseMe;
+  setCacheScope(null);
+});
+
+describe('ending a session wipes the offline copies (R-06)', () => {
+  it('sign-out empties the cache', async () => {
+    stored.token = 'tok';
+    render(
+      <AuthProvider>
+        <Probe />
+      </AuthProvider>,
+    );
+    await waitFor(() => expect(screen.getByText('signed_in')).toBeTruthy());
+
+    writeOneCopy(baseMe.id);
+    await act(async () => {
+      await signOut!();
+    });
+
+    // Fails if forget() stops wiping.
+    expect(mockFiles.size).toBe(0);
+    expect(stored.token).toBeNull();
+  });
+
+  it('a refused session empties the cache, and that path never calls forget()', async () => {
+    stored.token = 'stale';
+    writeOneCopy(baseMe.id);
+    meResult.fail = 'SESSION_EXPIRED';
+
+    render(
+      <AuthProvider>
+        <Probe />
+      </AuthProvider>,
+    );
+    await waitFor(() => expect(screen.getByText('signed_out')).toBeTruthy());
+
+    // Fails if only forget() wipes: this path clears the token on its own.
+    expect(mockFiles.size).toBe(0);
+  });
+
+  it('signing in as someone else cannot read the first account’s copy', async () => {
+    stored.token = 'tok';
+    render(
+      <AuthProvider>
+        <Probe />
+      </AuthProvider>,
+    );
+    await waitFor(() => expect(screen.getByText('signed_in')).toBeTruthy());
+    writeOneCopy(baseMe.id);
+    await act(async () => {
+      await signOut!();
+    });
+
+    // The second account signs in on the same phone and asks for the same job.
+    setCacheScope(B);
+    expect(await readCache(KEY, Snapshot)).toBeNull();
+  });
+});
