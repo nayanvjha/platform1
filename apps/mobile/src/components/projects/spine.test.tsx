@@ -233,9 +233,33 @@ describe('HP-02 a project', () => {
     expect(screen.getByText('Ground floor')).toBeTruthy();
     expect(screen.getByText('All (2)')).toBeTruthy();
     expect(screen.getByText('Ravi')).toBeTruthy();
-    expect(screen.getByText('Can edit')).toBeTruthy();
+    // Ravi's role, and the same words as a choice in the owner's invite form.
+    expect(screen.getAllByText('Can edit')).toHaveLength(2);
     expect(screen.queryByText('Leave this project')).toBeNull();
     expect(screen.queryByText(/Open in Studio|Send to Canvas|Animate/)).toBeNull();
+  });
+
+  it('the owner invites someone by number, and a member is never offered that', async () => {
+    routes();
+    const first = wrap(<SpineProjectScreen id={PID} />);
+    await flush();
+    fireEvent.changeText(screen.getByTestId('invite-phone'), '+91 98765 43210');
+    fireEvent.press(screen.getByText('Can comment'));
+    fireEvent.press(screen.getByText('Invite'));
+    await flush();
+    expect(mockRequest).toHaveBeenCalledWith(
+      `/home-projects/${PID}/members`,
+      expect.objectContaining({
+        method: 'POST',
+        body: { phone: '9876543210', role: 'commenter' },
+      }),
+    );
+    expect(screen.getByText(/^Invitation added\./)).toBeTruthy();
+    first.unmount();
+    routes({ projects: [project({ role: 'viewer' })] });
+    wrap(<SpineProjectScreen id={PID} />);
+    await flush();
+    expect(screen.queryByTestId('invite-person')).toBeNull();
   });
 
   it('a member can leave', async () => {

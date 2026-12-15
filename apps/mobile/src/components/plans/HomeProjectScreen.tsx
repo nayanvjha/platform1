@@ -10,6 +10,7 @@ import {
   type HomeProjectStep,
   type ProjectStatus,
 } from '@tatva/contracts';
+import { router } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { api, ApiError } from '@/lib/api';
@@ -25,6 +26,7 @@ import { ProjectBrainSheet } from '../projects/ProjectBrainSheet';
 import { ProjectModeBar } from '../projects/ProjectModeBar';
 import { ProjectRooms } from '../projects/ProjectRooms';
 import type { ProjectModeContext, ProjectModeKey } from '../projects/project-modes';
+import { DateField } from '../project-record/MilestoneParts';
 import { PushedScreen } from '../PushedScreen';
 import { Banner, Skeleton, useOffline } from '../States';
 import { Text } from '../Text';
@@ -61,7 +63,7 @@ export const homeProjectApi = {
       schema: HomeProjectSteps,
       screenId: 'EC-J-06',
     }),
-  addStep: (id: string, body: { title: string; who?: string | null }) =>
+  addStep: (id: string, body: { title: string; who?: string | null; due_on?: string }) =>
     api.request(`/home-projects/${enc(id)}/steps`, {
       method: 'POST',
       body,
@@ -93,8 +95,8 @@ export const TEAM_APP = {
   numberEnding: (last4: string) => `Number ending ${last4}`,
   someone: 'Tatva member',
   onPlans: (titles: string[]) => `On: ${titles.join(', ')}`,
-  peopleHelp:
-    "Invite people from a plan's Share button on a laptop or tablet. Each person sees only the plans they are on.",
+  peopleHelp: 'Each person sees only the plans they are on.',
+  invitePeople: 'Invite people to this project',
   checklist: 'Checklist',
   checklistEmpty: 'No steps yet. Add the things to do, who does them and a date if you have one.',
   stepTitle: 'Step',
@@ -104,7 +106,9 @@ export const TEAM_APP = {
   due: (d: string) => `By ${d}`,
   doneBy: (name: string | null, d: string) => (name ? `Done by ${name} on ${d}` : `Done on ${d}`),
   noDateNote: 'Tatva never sets dates for you. Only the dates you type are shown.',
-  datesOnComputer: 'Add a date to a step from a laptop or tablet for now.',
+  stepDate: 'Date (optional)',
+  stepDateClear: 'Clear the date',
+  stepDateHalf: 'Finish the date, or clear it.',
   readOnly: 'Only the project owner and the professional change the checklist.',
   brief: 'Brief',
   briefNone: 'No brief written yet.',
@@ -248,6 +252,15 @@ export function HomeProjectScreen({ id, name }: { id: string; name?: string }) {
   const approvals = useLoad(() => homeProjectApi.approvals(id), `hp-approvals:${id}`);
   const [title, setTitle] = useState('');
   const [who, setWho] = useState('');
+  const [due, setDue] = useState<string | null>(null);
+  const [dueBlank, setDueBlank] = useState(true);
+  /** A new key empties the date's three parts. */
+  const [dueKey, setDueKey] = useState(0);
+  const clearDue = () => {
+    setDue(null);
+    setDueBlank(true);
+    setDueKey((n) => n + 1);
+  };
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   // P0.3: the mode bar. `mode` is the inline mode shown in place of the overview (null: overview).
@@ -280,10 +293,15 @@ export function HomeProjectScreen({ id, name }: { id: string; name?: string }) {
     setBusy('add');
     setError(null);
     try {
-      const next = await homeProjectApi.addStep(id, { title: t, who: who.trim() || null });
+      const next = await homeProjectApi.addStep(id, {
+        title: t,
+        who: who.trim() || null,
+        ...(due ? { due_on: due } : {}),
+      });
       steps.setData(next);
       setTitle('');
       setWho('');
+      clearDue();
     } catch (e) {
       setError(stepError(e));
     } finally {
@@ -335,7 +353,7 @@ export function HomeProjectScreen({ id, name }: { id: string; name?: string }) {
     const ownerName = people.data?.people.find((p) => p.role === 'owner')?.first_name ?? null;
     return (
       <PushedScreen
-        title={name ?? TEAM_APP.title}
+        title={name ?? detail.data?.name ?? TEAM_APP.title}
         onBack={() => setMode(null)}
         footer={modeBar}
         footerEdge
@@ -356,7 +374,7 @@ export function HomeProjectScreen({ id, name }: { id: string; name?: string }) {
   if (mode === 'brief') {
     return (
       <PushedScreen
-        title={name ?? TEAM_APP.title}
+        title={name ?? detail.data?.name ?? TEAM_APP.title}
         onBack={() => setMode(null)}
         footer={modeBar}
         footerEdge
@@ -379,7 +397,7 @@ export function HomeProjectScreen({ id, name }: { id: string; name?: string }) {
   }
 
   return (
-    <PushedScreen title={name ?? TEAM_APP.title} footer={modeBar} footerEdge>
+    <PushedScreen title={name ?? detail.data?.name ?? TEAM_APP.title} footer={modeBar} footerEdge>
       {/* P2.3 (027): the Project Brain opens as a sheet over this overview. */}
       {mode === 'brain' ? (
         <ProjectBrainSheet
@@ -479,6 +497,15 @@ export function HomeProjectScreen({ id, name }: { id: string; name?: string }) {
           <Text variant="caption" tone="tertiary">
             {TEAM_APP.peopleHelp}
           </Text>
+          {owner && spine ? (
+            <Button
+              label={TEAM_APP.invitePeople}
+              variant="secondary"
+              onPress={() =>
+                router.push({ pathname: '/home-projects/[id]', params: { id, view: 'files' } })
+              }
+            />
+          ) : null}
         </View>
       ) : null}
       {steps.data ? (
@@ -518,15 +545,24 @@ export function HomeProjectScreen({ id, name }: { id: string; name?: string }) {
                 maxLength={60}
                 testID="step-who"
               />
-              <Text variant="caption" tone="tertiary">
-                {TEAM_APP.datesOnComputer}
-              </Text>
+              <DateField
+                key={dueKey}
+                label={TEAM_APP.stepDate}
+                initial={null}
+                onChange={setDue}
+                onBlank={setDueBlank}
+                error={!due && !dueBlank ? TEAM_APP.stepDateHalf : null}
+                testID="step-due"
+              />
+              {dueBlank ? null : (
+                <Button label={TEAM_APP.stepDateClear} variant="tertiary" onPress={clearDue} />
+              )}
               <Button
                 label={TEAM_APP.add}
                 variant="secondary"
                 loading={busy === 'add'}
                 loadingLabel={TEAM_APP.adding}
-                disabled={offline || !title.trim()}
+                disabled={offline || !title.trim() || (!due && !dueBlank)}
                 reason={offline ? TEAM_APP.offline : undefined}
                 onPress={() => void add()}
                 testID="step-add"

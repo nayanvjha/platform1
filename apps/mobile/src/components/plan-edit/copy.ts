@@ -47,7 +47,8 @@ export const PLAN_EDIT = localised({
     allSides: 'All sides',
     growAll: 'Grow all',
     shrinkAll: 'Shrink all',
-    notClosed: 'Close this room with walls on a laptop or tablet to stretch its sides.',
+    notClosed:
+      'The walls around this room do not meet, so its sides cannot be stretched. Move its walls one at a time instead: tap a wall on the plan.',
     selectWall: 'Select this wall',
     wallOut: 'Move out',
     wallIn: 'Move in',

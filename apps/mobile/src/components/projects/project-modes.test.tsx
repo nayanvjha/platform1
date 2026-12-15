@@ -128,7 +128,7 @@ describe('project modes (data)', () => {
     expect(keys(more)).toEqual(['estimate', 'files', 'execution', 'brain']);
     expect(hrefs(more)).toEqual([
       `/record/${JOB_A}`,
-      `/home-projects/${HP}`,
+      `/home-projects/${HP}?view=files`,
       `/record/${JOB_A}/milestones`,
       'inline',
     ]);
@@ -330,7 +330,7 @@ describe('HomeProjectScreen mode bar', () => {
     expect(mockPush).toHaveBeenCalledWith(`/boards/${BOARD}`);
     await press(screen.getByRole('tab', { name: 'More' }));
     await press(screen.getByTestId('mode-more-files'));
-    expect(mockPush).toHaveBeenCalledWith(`/home-projects/${HP}`);
+    expect(mockPush).toHaveBeenCalledWith(`/home-projects/${HP}?view=files`);
   });
 });
 

@@ -4,6 +4,7 @@ import {
   ProjectAsset,
   ProjectAssetList,
   ProjectMember,
+  type ProjectMemberInvite,
   ProjectMemberList,
   SaveToProjectResult,
   SpineProjectList,
@@ -104,6 +105,14 @@ export const spineApi = {
       schema: ProjectMemberList,
       screenId: 'HP-02',
     }),
+  invite: (id: string, body: ProjectMemberInvite) =>
+    api.request(`/home-projects/${enc(id)}/members`, {
+      method: 'POST',
+      body,
+      schema: ProjectMember,
+      screenId: 'HP-02',
+    }),
+  /** Leaves a project (the member's own row), or takes back an invitation (the owner). */
   leave: (id: string, memberId: string) =>
     api.request(`/home-projects/${enc(id)}/members/${enc(memberId)}`, {
       method: 'DELETE',
@@ -159,6 +168,15 @@ export const SPINE_COPY = {
   decline: 'Decline',
   people: 'People',
   leave: 'Leave this project',
+  invitePerson: 'Invite someone',
+  inviteRole: 'What they can do',
+  invite: 'Invite',
+  inviting: 'Inviting',
+  inviteDone: 'Invitation added. They will see it in Projects when they sign in with that number.',
+  inviteOwn: 'That is your own number.',
+  inviteFull: 'This project already has as many people as it can hold.',
+  inviteFailed: 'That invitation could not be added. Check the number and try again.',
+  inviteCancel: 'Cancel invitation',
   all: (n: number) => `All (${n})`,
   madeWithAi: 'Made with Tatva AI',
   saveToProject: 'Save to project',

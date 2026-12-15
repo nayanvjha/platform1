@@ -30,6 +30,7 @@ import { EmptyState } from '../EmptyState';
 import { PushedScreen } from '../PushedScreen';
 import { ErrorState, Skeleton } from '../States';
 import { Text } from '../Text';
+import { InvitePerson } from './InvitePerson';
 import { useNewProject } from './NewProjectSheet';
 import { ProjectMenuButton, useProjectActions } from './ProjectActions';
 
@@ -315,6 +316,11 @@ export function SpineProjectScreen({ id }: { id: string }) {
     };
   }, [id, kind, tick]);
 
+  const cancelInvite = (memberId: string) => {
+    const again = () => setTick((n) => n + 1);
+    spineApi.leave(id, memberId).then(again, again);
+  };
+
   const leave = useCallback(() => {
     if (!people?.viewer_member_id) return;
     spineApi.leave(id, people.viewer_member_id).then(
@@ -364,16 +370,29 @@ export function SpineProjectScreen({ id }: { id: string }) {
         </Text>
         <ListRow title={people?.owner_first_name ?? ROLE_LABEL.owner} value={ROLE_LABEL.owner} />
         {(people?.data ?? []).map((m) => (
-          <ListRow
-            key={m.id}
-            title={
-              m.first_name ??
-              (m.phone_last4 ? SPINE_COPY.numberEnding(m.phone_last4) : SPINE_COPY.invitedNotJoined)
-            }
-            supporting={m.status === 'invited' ? SPINE_COPY.invitedNotJoined : undefined}
-            value={ROLE_LABEL[m.role]}
-          />
+          <View key={m.id}>
+            <ListRow
+              title={
+                m.first_name ??
+                (m.phone_last4
+                  ? SPINE_COPY.numberEnding(m.phone_last4)
+                  : SPINE_COPY.invitedNotJoined)
+              }
+              supporting={m.status === 'invited' ? SPINE_COPY.invitedNotJoined : undefined}
+              value={ROLE_LABEL[m.role]}
+            />
+            {p.role === 'owner' && m.status === 'invited' ? (
+              <Button
+                label={SPINE_COPY.inviteCancel}
+                variant="tertiary"
+                onPress={() => cancelInvite(m.id)}
+              />
+            ) : null}
+          </View>
         ))}
+        {p.role === 'owner' && people ? (
+          <InvitePerson projectId={id} onInvited={() => setTick((n) => n + 1)} />
+        ) : null}
         {people?.viewer_member_id ? (
           <Button label={SPINE_COPY.leave} variant="secondary" onPress={leave} />
         ) : null}

@@ -195,7 +195,8 @@ export const PROJECT_MODES: readonly ProjectMode[] = [
     icon: 'library',
     placement: 'more',
     sub: () => MODE_COPY.filesSub,
-    target: (c) => (c.spine ? { kind: 'route', href: `/home-projects/${enc(c.projectId)}` } : null),
+    target: (c) =>
+      c.spine ? { kind: 'route', href: `/home-projects/${enc(c.projectId)}?view=files` } : null,
   },
   {
     key: 'execution',
