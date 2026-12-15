@@ -29,7 +29,6 @@
   "apps/mobile/src/lib/design-assistant.ts::bare-ai": 1,
   "apps/mobile/src/lib/photo-intake.ts::bare-ai": 3,
   "apps/mobile/src/lib/pro-tools.ts::bare-ai": 3,
-  "apps/mobile/src/lib/pro-tools.ts::rupee-figure": 1,
   "apps/mobile/src/lib/project-record.ts::rupee-figure": 3,
   "apps/mobile/src/lib/redesign.ts::bare-ai": 1,
   "apps/mobile/src/lib/rooms.ts::bare-ai": 6,

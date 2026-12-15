@@ -1,4 +1,5 @@
 import {
+  RUPEES_PREFIX,
   CATALOGUE_COLOUR_LABEL,
   CATALOGUE_MATERIAL_LABEL,
   CatalogueColour,
@@ -323,7 +324,7 @@ export default async function CatalogueProductPage({
                       fields={[
                         {
                           name: 'amount_paise',
-                          label: 'Amount in paise (₹1 = 100 paise)',
+                          label: 'Amount in paise (one rupee is 100 paise)',
                           kind: 'number',
                           required: true,
                         },
@@ -404,7 +405,8 @@ export default async function CatalogueProductPage({
         <ul>
           {p.prices.map((pr, i) => (
             <li key={`${pr.variant_id}-${i}`}>
-              ₹{(pr.amount_paise / 100).toLocaleString('en-IN')}: {priceLine(pr)}
+              {RUPEES_PREFIX}
+              {(pr.amount_paise / 100).toLocaleString('en-IN')}: {priceLine(pr)}
             </li>
           ))}
         </ul>

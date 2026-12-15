@@ -250,7 +250,7 @@ describe('PR-06 handover, professional', () => {
     expect(within(second).getByText('Note: Handles changed to brass')).toBeTruthy();
     expect(screen.getByText('1 of 3 lines checked', { exact: false })).toBeTruthy();
     // No amount on the page.
-    expect(screen.queryByText(/₹/)).toBeNull();
+    expect(screen.queryByText(/₹|\bRs\b/)).toBeNull();
 
     fireEvent.press(screen.getByTestId(`handover-check-${L1}`));
     fireEvent.press(screen.getByTestId('check-save'));

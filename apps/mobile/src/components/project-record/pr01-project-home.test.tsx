@@ -120,7 +120,9 @@ describe('PR-01 project home (homeowner)', () => {
     );
     await show();
     expect(screen.getByText('Ankit changed the estimate')).toBeTruthy();
-    expect(screen.getByText('New total ₹1,29,824. Nothing changes until you accept.')).toBeTruthy();
+    expect(
+      screen.getByText('New total Rs 1,29,824. Nothing changes until you accept.'),
+    ).toBeTruthy();
     expect(screen.getByText('Sent 9 Nov. Waiting for you')).toBeTruthy();
     expect(screen.getByText('Agreed amount. Accepted 7 Nov')).toBeTruthy();
     fireEvent.press(screen.getByRole('button', { name: 'See the changes' }));

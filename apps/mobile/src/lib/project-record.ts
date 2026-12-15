@@ -1,4 +1,5 @@
 import {
+  RUPEES_PREFIX,
   Estimate,
   EstimateDiff,
   EstimateList,
@@ -223,17 +224,17 @@ export function recordProblemOf(err: unknown): RecordProblem {
 // ---------------------------------------------------------------------------------------------
 // Formatting (sheet "Money" and "Copy" spec notes)
 
-/** "₹1,26,378": whole rupees in the Indian grouping, paise only when not zero. */
+/** "Rs 1,26,378": whole rupees in the Indian grouping, paise only when not zero (R-07-money). */
 export function inr(paise: number): string {
   const r = paise / 100;
   const whole = Number.isInteger(r);
-  return `₹${r.toLocaleString('en-IN', {
+  return `${RUPEES_PREFIX}${r.toLocaleString('en-IN', {
     minimumFractionDigits: whole ? 0 : 2,
     maximumFractionDigits: 2,
   })}`;
 }
 
-/** "+₹3,446" or "−₹1,200": a computed difference, never typed. */
+/** "+Rs 3,446" or "-Rs 1,200": a computed difference, never typed. */
 export function signedInr(paise: number): string {
   if (paise === 0) return inr(0);
   return `${paise > 0 ? '+' : '-'}${inr(Math.abs(paise))}`;

@@ -1878,7 +1878,7 @@ describe('RR-6, RR-7, RR-8 on the project screen', () => {
     await openProject();
     await openMore();
     expect(screen.getByText('Budget (optional)')).toBeTruthy();
-    expect(screen.queryByText(/₹|rupee|lakh/i)).toBeNull();
+    expect(screen.queryByText(/₹|\bRs\b|rupee|lakh/i)).toBeNull();
     await press(screen.getByRole('radio', { name: 'Mid' }));
     expect(calls('PATCH', `/workspace/projects/${WS_PROJECT}/room-options`)[0]![1]!.body).toEqual({
       budget_band: 'mid',
