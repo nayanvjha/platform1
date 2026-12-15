@@ -4,11 +4,19 @@ import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { AppModule } from './app.module';
 import { configureApp } from './app.factory';
-import { EnvError, loadEnv } from './config/env';
+import { EnvError, loadEnv, productionTestSignInExpired } from './config/env';
 
 async function bootstrap(): Promise<void> {
   // Validate before anything connects, so a bad environment never half-starts.
   const env = loadEnv();
+  if (
+    env.APP_ENV === 'production' &&
+    productionTestSignInExpired(env.OTP_TEST_PRODUCTION_UNTIL, Date.now())
+  ) {
+    process.stderr.write(
+      'OTP_TEST_PRODUCTION_UNTIL has passed: production test sign-in is off. Remove OTP_TEST_NUMBERS, OTP_TEST_CODE and OTP_TEST_PRODUCTION_UNTIL.\n',
+    );
+  }
   const app = await NestFactory.create<NestExpressApplication>(AppModule.register(), {
     bodyParser: false,
     bufferLogs: true,
