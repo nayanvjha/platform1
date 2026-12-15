@@ -1,4 +1,10 @@
-import { EXTRA_MESSAGE_KINDS, ErrorEnvelope, HEADER, type ErrorCode } from '@tatva/contracts';
+import {
+  CLIENT_FEATURE,
+  EXTRA_MESSAGE_KINDS,
+  ErrorEnvelope,
+  HEADER,
+  type ErrorCode,
+} from '@tatva/contracts';
 
 import { uuidV4 } from '@tatva/core';
 import type { ZodType } from 'zod';
@@ -12,6 +18,9 @@ export const APP_MESSAGE_KINDS = EXTRA_MESSAGE_KINDS.filter((k) => k !== 'plan')
 
 /** Design scene versions this build reads (TB-8, `x-tatva-scene-versions`). */
 export const SCENE_VERSIONS = '1,2';
+
+/** Newer response shapes this build understands (`x-tatva-client-features`). */
+export const CLIENT_FEATURES = [CLIENT_FEATURE.snagNoDue].join(',');
 
 /**
  * Extra job-row fields this build reads (104 V1 option 1, `x-tatva-job-fields`). The server leaves
@@ -121,6 +130,7 @@ export function createApiClient(options: ApiClientOptions) {
       // draw the job's badge before the job read returns. Without this header the server leaves the
       // key off, which is what keeps already-installed builds parsing the jobs list at all.
       [HEADER.jobFields]: APP_JOB_FIELDS.join(','),
+      [HEADER.clientFeatures]: CLIENT_FEATURES,
     };
     if (token) headers.Authorization = `Bearer ${token}`;
     if (req.idempotencyKey) headers[HEADER.idempotencyKey] = req.idempotencyKey;

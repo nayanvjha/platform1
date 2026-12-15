@@ -617,8 +617,9 @@ export const ProjectIssue = z
     owner: ProjectSide.nullable(),
     raised_by: ProjectSide.nullable(),
     fixed_by: ProjectSide.nullable(),
-    due_date: isoDate,
-    /** Due before today in India and not accepted. */
+    /** Optional since R-05-snag (migration 0180): null when the raiser set no date. */
+    due_date: isoDate.nullable(),
+    /** Due before today in India and not accepted; always false with no due date. */
     overdue: z.boolean(),
     /** Whole days past the due date; 0 when not overdue. */
     days_overdue: z.number().int().min(0),
@@ -691,7 +692,8 @@ export const RaiseIssueBody = z
     detail: z.string().trim().max(ISSUE_DETAIL_MAX).optional(),
     severity: IssueSeverity,
     owner: ProjectSide,
-    due_date: isoDate,
+    /** Optional (R-05-snag): leave it out for a snag with no due date. */
+    due_date: isoDate.optional(),
     milestone_id: id.optional(),
     plan_id: id.optional(),
     plan_version: z.number().int().min(1).optional(),
@@ -723,7 +725,8 @@ export const PatchIssueBody = z
     detail: z.string().trim().max(ISSUE_DETAIL_MAX).optional(),
     severity: IssueSeverity.optional(),
     owner: ProjectSide.optional(),
-    due_date: isoDate.optional(),
+    /** A date sets or moves it; null clears it (R-05-snag); left out, it stays. */
+    due_date: isoDate.nullable().optional(),
   })
   .strict()
   .refine((b) => Object.keys(b).length > 0, { message: 'empty', path: [] });

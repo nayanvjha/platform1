@@ -50,19 +50,22 @@ function partsOf(iso: string | null): { day: string; month: string; year: string
 
 /**
  * A date as day, month and year (no native picker in the kit). Reports the date as `YYYY-MM-DD`, or
- * null while it is not a real calendar date, and reads a valid one back in words.
+ * null while it is not a real calendar date, and reads a valid one back in words. `onBlank` says
+ * whether all three parts are empty, so an optional date can tell "none" from "half typed".
  */
 export function DateField({
   label,
   initial,
   onChange,
   error,
+  onBlank,
   testID = 'date',
 }: {
   label: string;
   initial: string | null;
   onChange: (iso: string | null) => void;
   error?: string | null;
+  onBlank?: (blank: boolean) => void;
   testID?: string;
 }) {
   const [parts, setParts] = useState(() => partsOf(initial));
@@ -71,6 +74,7 @@ export function DateField({
     const p = { ...parts, ...next };
     setParts(p);
     onChange(isoFromParts(p.day, p.month, p.year));
+    onBlank?.(!p.day && !p.month && !p.year);
   };
   return (
     <View style={styles.date} testID={testID}>

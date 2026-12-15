@@ -189,9 +189,11 @@ export function IssueDetailScreen({ id, issueId }: { id: string; issueId: string
             <IssueStatusPill status={i.status} />
           </View>
           <Text variant="small">{ISSUE.owner(sideWords(i.owner, me, first))}</Text>
-          <Text variant="small" tone="secondary">
-            {ISSUE.due(i.due_date)}
-          </Text>
+          {i.due_date ? (
+            <Text variant="small" tone="secondary">
+              {ISSUE.due(i.due_date)}
+            </Text>
+          ) : null}
           {i.overdue ? (
             <Text variant="small" style={styles.overdue} testID="issue-overdue">
               {ISSUE.overdue(i.days_overdue)}
@@ -665,17 +667,20 @@ function EditSheet({
   const [severity, setSeverity] = useState<IssueSeverity>(i.severity);
   const [owner, setOwner] = useState<ProjectSide>(i.owner ?? otherSide(me));
   const [due, setDue] = useState<string | null>(i.due_date);
+  const [dueBlank, setDueBlank] = useState(i.due_date === null);
   const [tried, setTried] = useState(false);
 
   const titleOk = title.trim().length > 0;
-  const dueChanged = due !== i.due_date;
+  // Optional (R-05-snag): emptying all three parts clears the date; a half-typed one is refused.
+  const dueHalf = !due && !dueBlank;
+  const dueChanged = !dueHalf && due !== i.due_date;
   const past = !!due && dueChanged && due < todayIst();
-  const dueError = !tried ? null : !due || past ? ISSUE.datePast : null;
+  const dueError = !tried ? null : dueHalf ? ISSUE.dateIncomplete : past ? ISSUE.datePast : null;
 
   const save = () => {
     setTried(true);
     onError(null);
-    if (!titleOk || !due || past) return;
+    if (!titleOk || dueHalf || past) return;
     const body: PatchIssueBody = {
       ...(title.trim() !== i.title ? { title: title.trim() } : {}),
       ...(detail.trim() !== i.detail ? { detail: detail.trim() } : {}),
@@ -749,6 +754,7 @@ function EditSheet({
           label={ISSUE.fieldDue}
           initial={i.due_date}
           onChange={setDue}
+          onBlank={setDueBlank}
           error={dueError}
           testID="edit-due"
         />

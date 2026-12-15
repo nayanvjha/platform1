@@ -321,7 +321,7 @@ export function IssueRow({
     ISSUE.severityLabel(i.severity),
     ISSUE.status[i.status],
     ISSUE.owner(owner),
-    ISSUE.due(i.due_date),
+    i.due_date ? ISSUE.due(i.due_date) : null,
     i.overdue ? ISSUE.overdue(i.days_overdue) : null,
     i.report_photo_count > 0 ? JOB.snagPhotos(i.report_photo_count) : null,
   ].filter((t): t is string => !!t);
@@ -364,14 +364,14 @@ export function IssueRow({
           <Text variant="small" style={styles.overdue} testID="issue-overdue">
             {ISSUE.overdue(i.days_overdue)}
           </Text>
-        ) : (
+        ) : i.due_date ? (
           <View style={styles.fact}>
             <Icon name="schedule" size={size.iconSm} color={color.textSecondary} />
             <Text variant="small" tone="secondary">
               {ISSUE.due(i.due_date)}
             </Text>
           </View>
-        )}
+        ) : null}
       </View>
       {thumbs.length > 0 ? (
         <View style={styles.thumbs} testID={`issue-thumbs-${i.id}`}>

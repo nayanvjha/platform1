@@ -54263,7 +54263,10 @@
                   ]
                 },
                 "due_date": {
-                  "type": "string",
+                  "type": [
+                    "string",
+                    "null"
+                  ],
                   "format": "date"
                 },
                 "overdue": {
@@ -54527,7 +54530,10 @@
             ]
           },
           "due_date": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "date"
           },
           "overdue": {
@@ -56720,7 +56726,10 @@
                   ]
                 },
                 "due_date": {
-                  "type": "string",
+                  "type": [
+                    "string",
+                    "null"
+                  ],
                   "format": "date"
                 },
                 "overdue": {
@@ -135364,8 +135373,7 @@
                   "kind",
                   "title",
                   "severity",
-                  "owner",
-                  "due_date"
+                  "owner"
                 ],
                 "additionalProperties": false
               }
@@ -135671,7 +135679,10 @@
                     ]
                   },
                   "due_date": {
-                    "type": "string",
+                    "type": [
+                      "string",
+                      "null"
+                    ],
                     "format": "date"
                   }
                 },

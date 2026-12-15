@@ -19,6 +19,11 @@ export interface RequestContext {
    * it does not know fails the whole read rather than being ignored.
    */
   jobFields?: readonly string[];
+  /**
+   * R-05-snag: the newer response shapes this client understands (`x-tatva-client-features`).
+   * Absent means none: an installed build that predates a shape change still parses its answers.
+   */
+  clientFeatures?: readonly string[];
 }
 
 const storage = new AsyncLocalStorage<RequestContext>();
@@ -49,4 +54,9 @@ export function clientReadsJobField(field: string): boolean {
 /** True only when this request's client listed 2 in `x-tatva-scene-versions` (D-TB-56). */
 export function clientAcceptsSceneV2(): boolean {
   return storage.getStore()?.sceneVersions?.includes(2) === true;
+}
+
+/** True only when this request's client listed `feature` in `x-tatva-client-features`. */
+export function clientHasFeature(feature: string): boolean {
+  return storage.getStore()?.clientFeatures?.includes(feature) === true;
 }
