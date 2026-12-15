@@ -170,7 +170,7 @@ export function PlanPictures({
                 key={i.run_id}
                 accessibilityRole="button"
                 accessibilityLabel={PICTURE_COPY.open(i.plan_version)}
-                onPress={() => router.push(`/ai/workspace/idea/${i.run_id}`)}
+                onPress={() => router.push(`/ai/workspace/idea/${i.run_id}?from=plan`)}
                 style={s.item}
                 testID={`plan-picture-${i.run_id}`}
               >

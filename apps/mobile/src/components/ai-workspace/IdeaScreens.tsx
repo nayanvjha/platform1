@@ -232,13 +232,18 @@ function useIdeaRun(runId: string): Load {
   return valid ? load : { k: 'missing' };
 }
 
-export function IdeaRunScreen({ runId }: { runId: string }) {
+/** `fromPlan`: the run is a "Picture from this view" of a home plan, a wide picture with no category. */
+export function IdeaRunScreen({ runId, fromPlan = false }: { runId: string; fromPlan?: boolean }) {
   const load = useIdeaRun(runId);
   const offline = useIsOffline();
   const run = load.k === 'ready' ? load.run : null;
   const state = run ? runState(run) : 'working';
   const category = run?.concept_category;
-  const subject = category ? CATEGORY_WORDS[category].title : IDEA_COPY.title;
+  const subject = fromPlan
+    ? IDEA_COPY.planTitle
+    : category
+      ? CATEGORY_WORDS[category].title
+      : IDEA_COPY.title;
   const line =
     load.k === 'ready' && load.stalled
       ? IDEA_COPY.stalled
@@ -268,7 +273,7 @@ export function IdeaRunScreen({ runId }: { runId: string }) {
                 <View key={o.output_id} style={s.picture}>
                   <PrivateImage
                     fileId={o.file_id}
-                    style={s.image}
+                    style={[s.image, fromPlan && s.planImage]}
                     label={IDEA_COPY.pictureLabel(i + 1, subject)}
                     states={{ failed: IDEA_COPY.imageFailed, retry: IDEA_COPY.imageRetry }}
                     resizeMode="cover"
@@ -282,7 +287,7 @@ export function IdeaRunScreen({ runId }: { runId: string }) {
             {run && state !== 'working' && run.outputs.some((o) => o.file_id) ? (
               <IdeaKeep run={run} offline={offline} />
             ) : null}
-            {state !== 'working' ? (
+            {state !== 'working' && !fromPlan ? (
               <WsButton
                 label={IDEA_COPY.another}
                 variant="secondary"
@@ -312,4 +317,5 @@ const s = StyleSheet.create({
   inputTall: { minHeight: size.textArea, paddingTop: space[8], textAlignVertical: 'top' },
   picture: { gap: space[4] },
   image: { width: '100%', aspectRatio: 1, borderRadius: radius.img, backgroundColor: c.bgSunken },
+  planImage: { aspectRatio: 3 / 2 },
 });

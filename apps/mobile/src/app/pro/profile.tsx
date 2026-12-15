@@ -2,7 +2,7 @@ import { ProfessionalUpdateResult, ServiceList, type ProfessionalSelf } from '@t
 import type { Href } from 'expo-router';
 import { router, useFocusEffect, useNavigation } from 'expo-router';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { StyleSheet, View, type TextInput } from 'react-native';
+import { StyleSheet, View, type ScrollView, TextInput } from 'react-native';
 import { Button } from '@/components/Button';
 import { ListRow } from '@/components/Display';
 import { EmptyState } from '@/components/EmptyState';
@@ -129,6 +129,7 @@ export default function EditProfile() {
   const pending = useRef<(() => void) | null>(null);
   const changedRef = useRef(0);
   const refs = useRef<Partial<Record<Key, TextInput | null>>>({});
+  const scroll = useRef<ScrollView>(null);
 
   if (pro && form === null) {
     setForm(formOf(pro));
@@ -225,6 +226,7 @@ export default function EditProfile() {
       });
       setSaved(form);
       toast('Saved');
+      refresh(); // "Finish your profile" lists what is still missing
     } catch (err) {
       if (err instanceof ApiError && err.code === 'COA_REQUIRED') {
         setErrors({ coa_registration_no: MSG.coa_registration_no });
@@ -238,7 +240,11 @@ export default function EditProfile() {
         else if (problem.kind === 'session') {
           await forget();
           router.replace('/sign-in');
-        } else setFailed(true);
+        } else {
+          // The message is at the top of a long form: bring it into view, or Save seems to do nothing.
+          setFailed(true);
+          scroll.current?.scrollTo({ y: 0, animated: true });
+        }
       }
     } finally {
       setSaving(false);
@@ -292,6 +298,7 @@ export default function EditProfile() {
           ? undefined
           : { label: 'Preview', onPress: () => go('/onboarding/pro/preview') }
       }
+      scrollRef={scroll}
       footer={
         <StepAction
           label="Save"

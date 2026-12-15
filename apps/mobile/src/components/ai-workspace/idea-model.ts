@@ -15,6 +15,7 @@ export const IDEA_COPY = {
   entryBody:
     'No photo needed. Describe a piece of furniture, a ceiling, a wall or a facade and Tatva AI pictures it.',
   title: 'Start from an idea',
+  planTitle: 'Picture from your plan',
   lede: 'Pick what to picture and describe it in a few words. Tatva AI makes pictures to explore a look; sizes and safety are not checked.',
   category: 'What to picture',
   subject: 'Which one',
