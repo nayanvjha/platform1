@@ -99,16 +99,19 @@ describe('smc_nav_v3 on', () => {
       'plan_studio',
       'library',
     ]);
-    expect(memberRailV3({ ...V3, ideas: false, products: false, plan: false }).map((i) => i.key)).toEqual([
-      'home',
-      'projects',
-      'community',
-      'library',
-    ]);
+    expect(
+      memberRailV3({ ...V3, ideas: false, products: false, plan: false }).map((i) => i.key),
+    ).toEqual(['home', 'projects', 'community', 'library']);
   });
 
   it('compact member bar mirrors the phone: five slots, Create in the centre', () => {
-    expect(memberBarV3(V3).map((i) => i.key)).toEqual(['home', 'ideas', 'create', 'projects', 'community']);
+    expect(memberBarV3(V3).map((i) => i.key)).toEqual([
+      'home',
+      'ideas',
+      'create',
+      'projects',
+      'community',
+    ]);
   });
 });
 
@@ -130,7 +133,12 @@ describe('Community page data', () => {
     first_published_at: at,
   });
   const pro = (slug: string, ps: ReturnType<typeof project>[]) =>
-    ({ slug, display_name: slug, business_name: null, projects: ps }) as unknown as ProfessionalProfile;
+    ({
+      slug,
+      display_name: slug,
+      business_name: null,
+      projects: ps,
+    }) as unknown as ProfessionalProfile;
 
   it('projects: newest first, at most two per professional, real data only', () => {
     const out = communityProjects([
@@ -147,8 +155,13 @@ describe('Community page data', () => {
   });
 
   it('a professional line says Sample only for a labelled sample, and never a count', () => {
-    const card = { primary_category: { name: 'Interior designer' }, localities: [{ name: 'DLF Phase 5' }] };
+    const card = {
+      primary_category: { name: 'Interior designer' },
+      localities: [{ name: 'DLF Phase 5' }],
+    };
     expect(proMeta({ ...card, is_sample: false } as never)).toBe('Interior designer · DLF Phase 5');
-    expect(proMeta({ ...card, is_sample: true } as never)).toBe('Interior designer · DLF Phase 5 · Sample');
+    expect(proMeta({ ...card, is_sample: true } as never)).toBe(
+      'Interior designer · DLF Phase 5 · Sample',
+    );
   });
 });

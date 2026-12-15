@@ -50,7 +50,12 @@ export default async function CommunityPage({
   const projects = communityProjects(profiles);
 
   const prosSection = (
-    <section key="professionals" id="professionals" className={styles.section} aria-labelledby="c-pros">
+    <section
+      key="professionals"
+      id="professionals"
+      className={styles.section}
+      aria-labelledby="c-pros"
+    >
       <div className={styles.sectionHead}>
         <h2 id="c-pros" className="t-title-2">
           Verified professionals
@@ -69,7 +74,12 @@ export default async function CommunityPage({
             <li key={p.id}>
               <Link href={profilePath(p.slug)} className={styles.card}>
                 {p.cover ? (
-                  <SiteImage fileId={p.cover.file_id} alt={p.cover.alt} ratio="landscape" sizes={SIZES.third} />
+                  <SiteImage
+                    fileId={p.cover.file_id}
+                    alt={p.cover.alt}
+                    ratio="landscape"
+                    sizes={SIZES.third}
+                  />
                 ) : (
                   <span className={styles.noCover} aria-hidden="true" />
                 )}
@@ -112,7 +122,10 @@ export default async function CommunityPage({
                 )}
                 <span className="t-title-3">{project.title}</span>
                 <span className={styles.meta}>
-                  {[projectSummaryMeta(project), `by ${pro.business_name ?? pro.display_name}`].join(' · ')}
+                  {[
+                    projectSummaryMeta(project),
+                    `by ${pro.business_name ?? pro.display_name}`,
+                  ].join(' · ')}
                 </span>
                 {project.ai_edited ? (
                   <span className={styles.tag}>
@@ -139,10 +152,16 @@ export default async function CommunityPage({
         <h1 className="t-title-1">Ask, learn and plan with people who build homes</h1>
         <p className={styles.lede}>Homeowners and verified professionals in Gurugram.</p>
         <nav aria-label="Community sections" className={styles.segments}>
-          <a href="?segment=professionals#professionals" aria-current={segment === 'professionals' ? 'true' : undefined}>
+          <a
+            href="?segment=professionals#professionals"
+            aria-current={segment === 'professionals' ? 'true' : undefined}
+          >
             Professionals
           </a>
-          <a href="?segment=projects#projects" aria-current={segment === 'projects' ? 'true' : undefined}>
+          <a
+            href="?segment=projects#projects"
+            aria-current={segment === 'projects' ? 'true' : undefined}
+          >
             Projects
           </a>
         </nav>
