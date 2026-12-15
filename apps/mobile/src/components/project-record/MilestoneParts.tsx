@@ -294,9 +294,9 @@ const styles = StyleSheet.create({
   tabular: { fontVariant: ['tabular-nums', 'lining-nums'], flexShrink: 0 },
   date: { gap: space[8] },
   dateRow: { flexDirection: 'row', flexWrap: 'wrap', gap: space[8] },
-  dateDay: { flexGrow: 1, flexBasis: space[64], minWidth: space[64] },
+  dateDay: { flexGrow: 0, flexBasis: space[64], minWidth: space[64] },
   dateMonth: { flexGrow: 2, flexBasis: space[80] + space[48], minWidth: space[80] + space[48] },
-  dateYear: { flexGrow: 1, flexBasis: space[80], minWidth: space[80] },
+  dateYear: { flexGrow: 0, flexBasis: space[80], minWidth: space[80] },
   section: { gap: space[8], marginTop: space[16] },
   card: {
     backgroundColor: color.surfaceCard,

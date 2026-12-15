@@ -161,7 +161,7 @@ export const MILESTONE = {
   remove: 'Remove milestone',
   save: 'Save milestone',
   fieldTitle: 'What is done at this stage',
-  fieldTitleHint: 'For example, kitchen cabinets installed',
+  fieldTitleHint: 'Kitchen cabinets installed',
   fieldTitleNeeded: 'Say what this stage is.',
   fieldDate: 'Planned date',
   fieldCondition: 'Agreed condition (optional)',

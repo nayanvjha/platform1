@@ -324,7 +324,13 @@ export function EstimateScreen({ id, version }: { id: string; version: number })
         variant="back"
         title={
           <View style={styles.flex}>
-            <Text variant="title3" accessibilityRole="header" numberOfLines={1}>
+            <Text
+              variant="title3"
+              accessibilityRole="header"
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.8}
+            >
               {ESTIMATE.barTitle(e.version, ESTIMATE.scopeCommercial)}
             </Text>
             <Text variant="caption" tone="secondary" numberOfLines={1}>
