@@ -14,6 +14,7 @@ import { VerificationBanner } from '@/components/verification/VerificationBanner
 import { VerificationChip } from '@/components/verification/VerificationChip';
 import { EnquiryBlock } from '@/components/messaging/EnquiryBlock';
 import { P10_ENQUIRIES } from '@/components/messaging/copy';
+import { HOME } from '@/components/discovery/copy';
 import { useAuth } from '@/lib/auth';
 import { useInbox } from '@/lib/inbox';
 import {
@@ -37,6 +38,11 @@ import { useAccountAvatar } from '../AccountAvatar';
 import { proBoardShown, ProBoardsBlock, useProBoard } from './ProBoardsBlock';
 import { ProProjectsSection, proProjectsShown } from '../project-record/ProjectsList';
 import { useProjects } from '@/lib/project-record';
+import { useFeatures } from '@/lib/features';
+import { useMeHome } from '@/lib/me-home';
+import { startChoices } from '@/lib/start-choices';
+import { HomeBlocks, homeBlockDrawn } from './HomeBlocks';
+import { START_COPY, StartChooser } from './StartChooser';
 
 function openSupport() {
   const url = supportMailto('Verification') ?? websiteUrl('/help');
@@ -64,6 +70,11 @@ export function ProfessionalHome() {
   // P-10 enquiries (P9.13, design parity P2.11): everything waiting on the professional, oldest
   // wait first, one read for the All, New and Waiting on you tabs.
   const enquiries = useInbox(me ? `${me.id}|professional` : null, 'needs_reply');
+  // R-05-home (016): the same `GET /me/home` read as the homeowner Home, professional face.
+  const home = useMeHome(!!me);
+  const blocks = home.data?.face === 'professional' ? home.data : null;
+  const choices = startChoices(useFeatures());
+  const [chooser, setChooser] = useState(false);
 
   // The "Finish later" draft lives on this phone only; there is no draft state on the server.
   const owner = me?.id ?? null;
@@ -89,8 +100,9 @@ export function ProfessionalHome() {
       refresh();
       refreshPro();
       readDraft();
+      home.retry();
       setBoardsKey((k) => k + 1);
-    }, [refresh, refreshPro, readDraft]),
+    }, [refresh, refreshPro, readDraft, home.retry]),
   );
 
   function pull() {
@@ -99,6 +111,7 @@ export function ProfessionalHome() {
     refreshPro();
     readDraft();
     enquiries.refresh();
+    home.retry();
     setBoardsKey((k) => k + 1);
     // The page re-reads in place; the spinner only acknowledges the gesture.
     setTimeout(() => setRefreshing(false), 600);
@@ -107,6 +120,8 @@ export function ProfessionalHome() {
   const chip = chipState(pro?.verification_status, dash);
   const name = me?.name ?? pro?.display_name ?? null;
   const go = (href: Href) => router.push(href);
+  // An older section gives way only when the block that replaces it draws (as the homeowner Home).
+  const jobsDrawn = !!blocks && homeBlockDrawn(blocks, 'jobs', offline);
 
   let body: ReactNode;
   if (!dash && error) {
@@ -240,7 +255,8 @@ export function ProfessionalHome() {
             </View>
           </Card>
         ) : null,
-      projects: () => (proProjectsShown(projects) ? <ProProjectsSection load={projects} /> : null),
+      projects: () =>
+        !jobsDrawn && proProjectsShown(projects) ? <ProProjectsSection load={projects} /> : null,
       counts: () => (
         <WeekCounts
           counts={
@@ -273,14 +289,28 @@ export function ProfessionalHome() {
             Last updated {formatTime(new Date(at))}
           </Text>
         ) : null}
-        {P10_SLOTS.map((key) => {
-          const node = slot[key]();
-          return node ? (
-            <View key={key} testID={`p10-${key}`}>
-              {node}
-            </View>
-          ) : null;
-        })}
+        {P10_SLOTS.flatMap((key) => (key === 'enquiries' ? (['blocks', key] as const) : [key])).map(
+          (key) => {
+            // 016: the blocks follow the status banners (verification stays for anyone not
+            // verified, G3) and come before the older P-10 sections, which stay below them.
+            const node =
+              key === 'blocks'
+                ? blocks && (
+                    <HomeBlocks
+                      home={blocks}
+                      offline={offline}
+                      loadedAt={home.loadedAt}
+                      stale={!offline && (home.fromCache || home.failed)}
+                    />
+                  )
+                : slot[key]();
+            return node ? (
+              <View key={key} testID={`p10-${key}`}>
+                {node}
+              </View>
+            ) : null;
+          },
+        )}
       </>
     );
   }
@@ -310,11 +340,21 @@ export function ProfessionalHome() {
       >
         <Stack gap={16} style={styles.column}>
           <Text variant="title1" accessibilityRole="header">
-            {greeting(name)}
+            {/* 016 V2: "Hello, Meera" with no sub line where the blocks draw. */}
+            {blocks ? HOME.hello(name?.trim().split(/\s+/)[0] ?? null) : greeting(name)}
           </Text>
+          {blocks && choices.length > 0 ? (
+            <Button
+              label={START_COPY.button}
+              variant="primary"
+              icon="add"
+              onPress={() => setChooser(true)}
+            />
+          ) : null}
           {body}
         </Stack>
       </ScrollView>
+      <StartChooser visible={chooser} onClose={() => setChooser(false)} />
     </SafeAreaView>
   );
 }

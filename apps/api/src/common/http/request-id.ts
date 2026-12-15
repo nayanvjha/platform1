@@ -27,7 +27,15 @@ export function requestIdMiddleware(req: Request, res: Response, next: NextFunct
     .filter((v) => /^[0-9]{1,3}$/.test(v))
     .map(Number)
     .slice(0, 10);
-  runWithContext({ requestId, messageKinds, sceneVersions }, () => next());
+  // 104 V1 (option 1): a short comma list of extra job-row fields the app can read, e.g.
+  // "waiting_count". Absent means none, which is what every build before this one sends.
+  const jobFields = (req.get(HEADER.jobFields) ?? '')
+    .slice(0, 200)
+    .split(',')
+    .map((f) => f.trim().toLowerCase())
+    .filter((f) => /^[a-z_]{1,30}$/.test(f))
+    .slice(0, 10);
+  runWithContext({ requestId, messageKinds, sceneVersions, jobFields }, () => next());
 }
 
 export function requestIdOf(req: Request): string {
