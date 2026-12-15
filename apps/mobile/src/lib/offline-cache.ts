@@ -29,6 +29,11 @@ export function setCacheScope(userId: string | null): void {
   scope = userId;
 }
 
+/** Whose session this is, for lists kept in memory that must not outlive it (session-recents). */
+export function cacheScope(): string | null {
+  return scope;
+}
+
 /** A short stable name for a cache key (FNV-1a), so file names stay plain. */
 export function cacheFileName(key: string): string {
   const scoped = `${scope ?? 'anon'}\u0000${key}`;
