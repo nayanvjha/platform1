@@ -23,11 +23,12 @@ import {
   Keyboard,
   Platform,
   Pressable,
+  ScrollView,
   StyleSheet,
   View,
   useWindowDimensions,
 } from 'react-native';
-import { Gesture, GestureDetector, ScrollView } from 'react-native-gesture-handler';
+import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useReducedMotion } from '@/lib/use-reduced-motion';
 import { motion, radius, size, space } from '@/theme';
@@ -92,8 +93,9 @@ export function WorkspaceSheet({
   /** Pinned under the content at every snap point (the Generate bar). */
   footer: ReactNode;
   /**
-   * RR-5: the footer is a text box (the chat composer). On iOS it rises by the keyboard height while
-   * the keyboard shows; Android resizes the window itself (`softwareKeyboardLayoutMode` resize).
+   * RR-5: the footer is a text box (the chat composer). It rises by the keyboard height while the
+   * keyboard shows, on both platforms: Android draws edge to edge, so the window no longer shrinks
+   * for the keyboard by itself.
    */
   footerAvoidsKeyboard?: boolean;
   testID?: string;
@@ -109,19 +111,23 @@ export function WorkspaceSheet({
   const reduceMotion = useReducedMotion();
 
   const [keyboardShown, setKeyboard] = useState(0);
-  const lift = footerAvoidsKeyboard && Platform.OS === 'ios';
-  const keyboard = lift ? keyboardShown : 0;
+  const keyboard = footerAvoidsKeyboard ? keyboardShown : 0;
+  // A box in the content: iOS scrolls it clear itself (`automaticallyAdjustKeyboardInsets`); on
+  // Android the content gets shorter, and the scroll view brings the focused box into view.
+  const bodyLift = Platform.OS === 'android' ? keyboardShown : 0;
   useEffect(() => {
-    if (!lift) return;
-    const show = Keyboard.addListener('keyboardWillShow', (e) =>
+    const ios = Platform.OS === 'ios';
+    const show = Keyboard.addListener(ios ? 'keyboardWillShow' : 'keyboardDidShow', (e) =>
       setKeyboard(Math.round(e.endCoordinates.height)),
     );
-    const hide = Keyboard.addListener('keyboardWillHide', () => setKeyboard(0));
+    const hide = Keyboard.addListener(ios ? 'keyboardWillHide' : 'keyboardDidHide', () =>
+      setKeyboard(0),
+    );
     return () => {
       show.remove();
       hide.remove();
     };
-  }, [lift]);
+  }, []);
 
   const [y] = useState(() => new Animated.Value(offsetFor(snap)));
   useEffect(() => {
@@ -147,7 +153,9 @@ export function WorkspaceSheet({
 
   // A drag starts from the sheet's resting place, the current snap point.
   const start = offsetFor(snap);
-  // The inner scroll view's own gesture, so a drag on the content can move the sheet with it.
+  // The inner scroll view's own gesture, so a drag on the content can move the sheet with it. The
+  // scroll view is React Native's: gesture-handler's brings a second native gesture of its own, and
+  // on Android the two cancelled each other, so the content never scrolled.
   const scroll = Gesture.Native();
   const drag = (enabled: boolean) =>
     Gesture.Pan()
@@ -210,7 +218,7 @@ export function WorkspaceSheet({
         </View>
       </GestureDetector>
       <GestureDetector gesture={bodyDrag}>
-        <View style={s.bodyWrap}>
+        <View style={[s.bodyWrap, bodyLift > 0 && { marginBottom: bodyLift }]}>
           <GestureDetector gesture={scroll}>
             <ScrollView
               testID="ws-sheet-scroll"
