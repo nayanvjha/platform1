@@ -5,6 +5,7 @@ import {
   CANVAS_EDIT_WORDS,
   ErrorEnvelope,
   OUTPUT_LEVEL_LABELS,
+  pasteName,
   pasteRefusedLine,
   type CanvasElement,
   type CanvasImport,
@@ -30,14 +31,6 @@ import {
 } from './canvas-client';
 import { CommentsPanel, type Anchor } from './CommentsPanel';
 import { BoardBriefPanel, COPIED_WARNING, GENERATED_LABEL } from './BoardBriefPanel';
-import {
-  canFade,
-  flipProps,
-  hasPicture,
-  pasteName,
-  startCrop,
-  type CropStart,
-} from './canvas-edit';
 import { CropOverlay, type CropPlace } from './CropOverlay';
 import { ExportDialog } from './ExportDialog';
 import { ImportPanel, importFailureWords, type PlaceFailure } from './ImportPanel';
@@ -254,7 +247,7 @@ export function CanvasEditor({
   const [cropping, setCropping] = useState<{
     id: string;
     src: string;
-    start: CropStart;
+    start: scene.CropStart;
     place: CropPlace;
     focus: scene.FocusBox | null;
   } | null>(null);
@@ -920,7 +913,7 @@ export function CanvasEditor({
       g.on('dblclick dbltap', () => {
         if (canEdit && (e.type === 'text' || e.type === 'sticky'))
           setEditing({ id: e.id, text: typeof p.text === 'string' ? p.text : '' });
-        else if (hasPicture(e)) void openCrop.current(e.id);
+        else if (scene.hasPicture(e)) void openCrop.current(e.id);
       });
     }
     const chosen = selected.map((s) => nodes.get(s)).filter((n): n is Konva.Group => !!n);
@@ -1362,7 +1355,7 @@ export function CanvasEditor({
     async (elementId: string) => {
       const e = docRef.current?.scene.get(elementId);
       const st = stageRef.current;
-      if (!features.edit || !canEdit || !st || !hasPicture(e) || e.locked) return;
+      if (!features.edit || !canEdit || !st || !scene.hasPicture(e) || e.locked) return;
       const fileId = e.props.file_id as string;
       const src = canvasFileSrc(id, fileId);
       const img = new window.Image();
@@ -1375,9 +1368,8 @@ export function CanvasEditor({
         pictureFocus(id, fileId),
       ]);
       const now = docRef.current?.scene.get(elementId);
-      if (!loaded || !hasPicture(now))
-        return setPasteNote('This picture could not be opened. Try again.');
-      const start = startCrop(now, { w: img.naturalWidth, h: img.naturalHeight });
+      if (!loaded || !scene.hasPicture(now)) return setPasteNote(CANVAS_EDIT_WORDS.pictureFailed);
+      const start = scene.startCrop(now, { w: img.naturalWidth, h: img.naturalHeight });
       const at = scene.absoluteRect(docRef.current!.scene, elementId)!;
       const full = { ...start.full, x: at.x + start.full.x, y: at.y + start.full.y };
       const v = viewport();
@@ -1486,8 +1478,10 @@ export function CanvasEditor({
           const top = scene.childrenOf(d.scene, null).at(-1)?.z ?? 0;
           const ops = scene.pasteOps(data, () => crypto.randomUUID(), 16, top);
           if (features.edit && data.from_document_id && data.from_document_id !== id) {
-            // SMC-04: from another canvas, so the server checks every picture again.
-            const elements = ops.flatMap((o) => (o.op === 'create' ? [o.element] : []));
+            // SMC-04: from another canvas, so the server checks every picture again, and the items
+            // land in view instead of where they were over there.
+            const v = viewport();
+            const elements = scene.pasteAt(ops, { x: v.x + v.w / 2, y: v.y + v.h / 2 });
             setPasteNote(null);
             const r = await pasteInto(id, { from_document_id: data.from_document_id, elements });
             if (!r.ok) return setPasteNote(CANVAS_EDIT_WORDS.pasteFailed);
@@ -1632,8 +1626,10 @@ export function CanvasEditor({
           return sel.length === 1 ? void openCrop.current(sel[0]!) : undefined;
         case 'flip': {
           const el = sel.length === 1 ? d.scene.get(sel[0]!) : undefined;
-          if (!write || !features.edit || !hasPicture(el) || el.locked) return;
-          return apply([{ op: 'update', id: el.id, fields: { props: flipProps(el, c.axis) } }]);
+          if (!write || !features.edit || !scene.hasPicture(el) || el.locked) return;
+          return apply([
+            { op: 'update', id: el.id, fields: { props: scene.flipProps(el, c.axis) } },
+          ]);
         }
         case 'palette': {
           // G-14: 3 to 7 named colours from the picture, placed to its right.
@@ -1726,7 +1722,11 @@ export function CanvasEditor({
   // SMC-04: the bar is for one unlocked item whose look it can change.
   const only = selected.length === 1 ? doc?.scene.get(selected[0]!) : undefined;
   const single =
-    features.edit && canEdit && only && !only.locked && (hasPicture(only) || canFade(only))
+    features.edit &&
+    canEdit &&
+    only &&
+    !only.locked &&
+    (scene.hasPicture(only) || scene.canFade(only))
       ? only
       : null;
   const cropEl = cropping ? doc?.scene.get(cropping.id) : undefined;
@@ -2337,7 +2337,7 @@ export function menuItems(
     ...(t?.type === 'image' && typeof t.props.file_id === 'string' && canEdit
       ? [{ label: 'Make a palette', command: { kind: 'palette' } as CanvasCommand }]
       : []),
-    ...(ctx.edit && canEdit && hasPicture(ctx.target) && !ctx.target.locked
+    ...(ctx.edit && canEdit && scene.hasPicture(ctx.target) && !ctx.target.locked
       ? [
           { label: CANVAS_EDIT_WORDS.crop, command: { kind: 'crop' } as CanvasCommand },
           {

@@ -1,17 +1,9 @@
 // @vitest-environment jsdom
-import { pasteRefusedLine } from '@tatva/contracts';
+import { pasteName, pasteRefusedLine } from '@tatva/contracts';
 import { scene } from '@tatva/core';
 import { act, type ReactElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import {
-  fadeProps,
-  flipProps,
-  pasteName,
-  shapeWindow,
-  startCrop,
-  suggestedWindow,
-} from './canvas-edit';
 import { menuItems } from './CanvasEditor';
 import { CropOverlay } from './CropOverlay';
 import { SelectionBar } from './SelectionBar';
@@ -70,7 +62,7 @@ function overlay(e = el(), box: scene.FocusBox | null = focus) {
   render(
     <CropOverlay
       src="x.jpg"
-      start={startCrop(e, { w: 800, h: 400 })}
+      start={scene.startCrop(e, { w: 800, h: 400 })}
       place={{ x: 0, y: 0, rotation: 0, scale: 1 }}
       flip={scene.flipOf(e.props)}
       focus={box}
@@ -129,7 +121,7 @@ describe('crop overlay', () => {
 describe('what the window starts from', () => {
   it('a stored crop opens where it was, as a flipped picture is seen', () => {
     const crop = { t: 0, r: 0, b: 0, l: 0.5 };
-    const s = startCrop(el({ w: 200, props: { file_id: 'f', crop, flip_x: true } }), {
+    const s = scene.startCrop(el({ w: 200, props: { file_id: 'f', crop, flip_x: true } }), {
       w: 800,
       h: 400,
     });
@@ -137,19 +129,19 @@ describe('what the window starts from', () => {
     expect(s.full).toEqual({ x: 0, y: 0, w: 400, h: 200 });
   });
   it('a product starts from what its card can show, in the picture’s own proportions', () => {
-    const s = startCrop(el({ type: 'product', w: 240, h: 320 }), { w: 800, h: 400 });
+    const s = scene.startCrop(el({ type: 'product', w: 240, h: 320 }), { w: 800, h: 400 });
     expect(s.full.w / s.full.h).toBeCloseTo(2);
     const seen =
       (s.full.w * (1 - s.shown.l - s.shown.r)) / (s.full.h * (1 - s.shown.t - s.shown.b));
     expect(seen).toBeCloseTo(240 / (320 * 0.66), 2);
   });
   it('the same picture gives the same suggestion, mirrored when it is flipped', () => {
-    const s = startCrop(el(), { w: 800, h: 400 });
-    const at = (x: boolean) => suggestedWindow(s, '1:1', focus, { x, y: false });
+    const s = scene.startCrop(el(), { w: 800, h: 400 });
+    const at = (x: boolean) => scene.suggestedWindow(s, '1:1', focus, { x, y: false });
     expect(at(false)).toEqual(at(false));
     expect(at(false)).toEqual({ t: 0, r: 0, b: 0, l: 0.5 });
     expect(at(true)).toEqual({ t: 0, r: 0.5, b: 0, l: 0 });
-    expect(shapeWindow(s, s.shown, 'free')).toEqual(s.shown);
+    expect(scene.shapeWindow(s, s.shown, 'free')).toEqual(s.shown);
   });
 });
 
@@ -163,7 +155,9 @@ describe('selection bar', () => {
     const on = bar(el({ props: { file_id: 'f', decor: true } }));
     click(button('Flip horizontally'));
     expect(on.onProps).toHaveBeenCalledWith({ file_id: 'f', decor: true, flip_x: true });
-    expect(flipProps(el({ props: { file_id: 'f', flip_x: true } }), 'x')).toEqual({ file_id: 'f' });
+    expect(scene.flipProps(el({ props: { file_id: 'f', flip_x: true } }), 'x')).toEqual({
+      file_id: 'f',
+    });
   });
   it('opacity shows while it moves and is kept once, when let go', () => {
     const on = bar(el({ type: 'shape', props: { shape: 'rectangle' } }));
@@ -183,7 +177,7 @@ describe('selection bar', () => {
     act(() => void slider.dispatchEvent(new FocusEvent('focusout', { bubbles: true })));
     expect(on.onProps).toHaveBeenCalledTimes(1);
     expect(on.onProps).toHaveBeenCalledWith({ shape: 'rectangle', opacity: 0.4 });
-    expect(fadeProps(el({ props: { opacity: 0.4 } }), 1)).toEqual({});
+    expect(scene.fadeProps(el({ props: { opacity: 0.4 } }), 1)).toEqual({});
   });
 });
 

@@ -60,6 +60,7 @@ export const CANVAS_EDIT_WORDS = {
   copied: 'Copied',
   pasted: 'Pasted',
   pasteFailed: 'This could not be pasted. Try again.',
+  pictureFailed: 'This picture could not be opened. Try again.',
 } as const;
 
 export const CANVAS_CROP_SHAPES = [
@@ -93,4 +94,20 @@ export function pasteRefusedLine(
         .replace(/\bit is\b/, 'they are')
         .replace(/\buse it\b/, 'use them')}.`
     : `${refused.length} items were not pasted, because you do not have the rights to use them here.`;
+}
+
+const KIND: Record<string, string> = {
+  image: 'A picture',
+  product: 'A product',
+  plan_snapshot: 'A plan',
+  video: 'A video',
+  frame: 'A frame',
+};
+/** What a person calls a pasted item: its own words first. */
+export function pasteName(e: Pick<CanvasElementCreate, 'type' | 'props'> | undefined): string {
+  const p = e?.props ?? {};
+  const words = [p.name, p.title, p.alt].find(
+    (v): v is string => typeof v === 'string' && v.trim().length > 0,
+  );
+  return words ? words.trim().slice(0, 60) : (KIND[e?.type ?? ''] ?? 'An item');
 }

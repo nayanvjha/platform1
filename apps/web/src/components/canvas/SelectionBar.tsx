@@ -4,7 +4,6 @@ import { CANVAS_EDIT_WORDS as W } from '@tatva/contracts';
 import { scene } from '@tatva/core';
 import { Icon } from '@tatva/icons/web';
 import { useState } from 'react';
-import { canFade, fadeProps, flipProps, hasPicture } from './canvas-edit';
 import styles from './canvas-edit.module.css';
 
 /**
@@ -28,7 +27,7 @@ export function SelectionBar({
   const shown = moving ?? stored;
   const keep = () => {
     if (moving === null) return;
-    if (moving !== stored) onProps(fadeProps(el, moving));
+    if (moving !== stored) onProps(scene.fadeProps(el, moving));
     setMoving(null);
   };
   const flip = scene.flipOf(el.props);
@@ -40,7 +39,7 @@ export function SelectionBar({
       data-testid="canvas-selection-bar"
       onKeyDown={(e) => e.stopPropagation()}
     >
-      {hasPicture(el) ? (
+      {scene.hasPicture(el) ? (
         <>
           <button type="button" className={styles.button} onClick={onCrop}>
             <Icon name="crop" size={16} /> {W.crop}
@@ -49,7 +48,7 @@ export function SelectionBar({
             type="button"
             className={styles.button}
             aria-pressed={flip.x}
-            onClick={() => onProps(flipProps(el, 'x'))}
+            onClick={() => onProps(scene.flipProps(el, 'x'))}
           >
             {W.flipX}
           </button>
@@ -57,18 +56,18 @@ export function SelectionBar({
             type="button"
             className={styles.button}
             aria-pressed={flip.y}
-            onClick={() => onProps(flipProps(el, 'y'))}
+            onClick={() => onProps(scene.flipProps(el, 'y'))}
           >
             {W.flipY}
           </button>
         </>
       ) : null}
-      {canFade(el) ? (
+      {scene.canFade(el) ? (
         <label className={styles.fade}>
           {W.opacity}
           <input
             type="range"
-            min={0}
+            min={10}
             max={100}
             step={5}
             value={Math.round(shown * 100)}

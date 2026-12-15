@@ -1,16 +1,12 @@
 'use client';
 
-import { CANVAS_EDIT_WORDS as W, type CanvasCropShape } from '@tatva/contracts';
+import {
+  CANVAS_CROP_SHAPES as SHAPES,
+  CANVAS_EDIT_WORDS as W,
+  type CanvasCropShape,
+} from '@tatva/contracts';
 import { scene, type CropInsets } from '@tatva/core';
 import { useRef, useState } from 'react';
-import {
-  lockFor,
-  sameWindow,
-  SHAPES,
-  shapeWindow,
-  suggestedWindow,
-  type CropStart,
-} from './canvas-edit';
 import styles from './canvas-edit.module.css';
 
 /** Where the item's top left corner is on the page, how it is turned, and the zoom. */
@@ -105,7 +101,7 @@ export function CropOverlay({
   onCancel,
 }: {
   src: string;
-  start: CropStart;
+  start: scene.CropStart;
   place: CropPlace;
   flip: { x: boolean; y: boolean };
   focus: scene.FocusBox | null;
@@ -117,9 +113,9 @@ export function CropOverlay({
   /** The window when the pointer went down; a drag is always measured from there. */
   const [from, setFrom] = useState<CropInsets | null>(null);
 
-  const lock = lockFor(start, shape);
-  const suggestion = suggestedWindow(start, shape, focus, flip);
-  const offer = suggestion && !sameWindow(suggestion, shown) ? suggestion : null;
+  const lock = scene.lockFor(start, shape);
+  const suggestion = scene.suggestedWindow(start, shape, focus, flip);
+  const offer = suggestion && !scene.sameWindow(suggestion, shown) ? suggestion : null;
   const w = start.full.w * place.scale;
   const h = start.full.h * place.scale;
   const turn = (place.rotation * Math.PI) / 180;
@@ -251,7 +247,7 @@ export function CropOverlay({
                   checked={shape === s.aspect}
                   onChange={() => {
                     setShape(s.aspect);
-                    setShown((c) => shapeWindow(start, c, s.aspect));
+                    setShown((c) => scene.shapeWindow(start, c, s.aspect));
                   }}
                 />
                 <span>{s.label}</span>

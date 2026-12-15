@@ -6,6 +6,7 @@ import {
   cropOf,
   cropPixels,
   insetsFor,
+  MIN_WINDOW,
   mirrorInsets,
   moveInsets,
   opacityOf,
@@ -13,12 +14,14 @@ import {
   pictureKey,
   resizeInsets,
 } from './crop';
+import { editFields, scaleInsets } from './crop-edit';
 import {
   applyOps,
   canvasSvg,
   conflicts,
   copyToClipboard,
   inverseOps,
+  pasteAt,
   sceneFrom,
   sceneToYDoc,
   textRuns,
@@ -221,5 +224,43 @@ describe('drawing', () => {
   it('faded words keep their opacity in a PDF', () => {
     const t = el({ type: 'text', props: { text: 'Sofa', opacity: 0.3 } });
     expect(textRuns([t], { x: 0, y: 0, w: 800, h: 600 })[0]!.opacity).toBe(0.3);
+  });
+});
+
+describe('one crop in progress', () => {
+  const box = (c: { t: number; r: number; b: number; l: number }) => [1 - c.l - c.r, 1 - c.t - c.b];
+  it('scales about the middle, stops at the picture and at the smallest window', () => {
+    const c = { t: 0.25, r: 0.25, b: 0.25, l: 0.25 };
+    expect(scaleInsets(c, 0.5)).toEqual({ t: 0.375, r: 0.375, b: 0.375, l: 0.375 });
+    expect(scaleInsets(c, 10)).toEqual({ t: 0, r: 0, b: 0, l: 0 });
+    expect(Math.min(...box(scaleInsets(c, 0)))).toBeCloseTo(MIN_WINDOW);
+    // In a corner it grows away from the edge and keeps its shape.
+    expect(scaleInsets({ t: 0, r: 0.8, b: 0.6, l: 0 }, 2)).toEqual({ t: 0, r: 0.6, b: 0.2, l: 0 });
+  });
+  it('sends nothing when nothing changed, and only the flip when only that did', () => {
+    const crop = { t: 0, r: 0, b: 0, l: 0.5 };
+    const e = { ...el(), w: 200.4, props: { file_id: 'f', crop } };
+    expect(editFields(e, crop, { x: false, y: false })).toBeNull();
+    expect(editFields(e, { t: 0, r: 0.5, b: 0, l: 0 }, { x: true, y: false })).toEqual({
+      props: { file_id: 'f', crop, flip_x: true },
+    });
+    const both = editFields(e, { t: 0, r: 0.75, b: 0, l: 0 }, { x: true, y: false })!;
+    expect(both.props).toMatchObject({ flip_x: true, crop: { t: 0, r: 0, b: 0, l: 0.75 } });
+    expect(both.w).toBeCloseTo(100.2);
+  });
+  it('a paste lands in the middle of the view with its layout and nesting kept', () => {
+    const at = pasteAt(
+      [
+        { op: 'create', element: { ...el(), id: 'f', x: 5000, y: 5000, w: 100, h: 100 } },
+        { op: 'create', element: { ...el(), id: 'c', parent_id: 'f', x: 10, y: 10 } },
+        { op: 'create', element: { ...el(), id: 'g', x: 5200, y: 5000, w: 100, h: 100 } },
+      ],
+      { x: 0, y: 0 },
+    );
+    expect(at.map((e) => [e.id, e.x, e.y])).toEqual([
+      ['f', -150, -50],
+      ['c', 10, 10],
+      ['g', 50, -50],
+    ]);
   });
 });

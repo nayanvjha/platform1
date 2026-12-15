@@ -493,6 +493,21 @@ export function pasteOps(
   });
 }
 
+/** What a paste creates, with its outermost items centred on `at` and their layout kept. */
+export function pasteAt(
+  ops: readonly SceneOp[],
+  at: { x: number; y: number },
+): Extract<SceneOp, { op: 'create' }>['element'][] {
+  const all = ops.flatMap((o) => (o.op === 'create' ? [o.element] : []));
+  const box = unionRect(
+    all.filter((e) => !e.parent_id).map((e) => ({ x: e.x, y: e.y, w: e.w, h: e.h })),
+  );
+  if (!box) return all;
+  const dx = Math.round(at.x - box.x - box.w / 2);
+  const dy = Math.round(at.y - box.y - box.h / 2);
+  return all.map((e) => (e.parent_id ? e : { ...e, x: e.x + dx, y: e.y + dy }));
+}
+
 export function isClipboardData(v: unknown): v is ClipboardData {
   return (
     !!v &&
@@ -624,6 +639,7 @@ export function boardToElements(
 }
 
 export * from './crop';
+export * from './crop-edit';
 export * from './interior';
 export * from './svg';
 export * from './ydoc';

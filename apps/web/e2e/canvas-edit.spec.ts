@@ -221,3 +221,56 @@ test('a picture that cannot be read does not stop the rest of the canvas', async
   );
   expect({ dark, errors }).toEqual({ dark: true, errors: [] });
 });
+
+test('a crop, a flip and an opacity are drawn as they are stored', async ({
+  page,
+  request,
+}, info) => {
+  test.skip(info.project.name !== 'desktop', 'one run');
+  // A picture that is red on the left and blue on the right.
+  await page.route('**/canvas/documents/*/files/*', (route) =>
+    route.fulfill({
+      contentType: 'image/svg+xml',
+      body: '<svg xmlns="http://www.w3.org/2000/svg" width="400" height="200"><rect width="200" height="200" fill="#f00"/><rect x="200" width="200" height="200" fill="#00f"/></svg>',
+    }),
+  );
+  const id = await newCanvas(page);
+  const looks = [{}, { crop: { t: 0, r: 0, b: 0, l: 0.5 } }, { flip_x: true }, { opacity: 0.5 }];
+  await request.post(`${STUB}/canvas/documents/${id}/ops`, {
+    data: {
+      base_version: 1,
+      ops: looks.map((look, i) => ({
+        op: 'create',
+        element: item('image', 40 + i * 220, 200, 100, {
+          file_id: crypto.randomUUID(),
+          status: 'ready',
+          ...look,
+        }),
+      })),
+    },
+  });
+  await page.reload();
+  await expect(page.getByTestId('canvas-stage')).toHaveAttribute('data-ready', 'true');
+  await page.waitForTimeout(800);
+  // The colour a quarter and three quarters of the way across each picture.
+  const seen = await page
+    .getByTestId('canvas-stage')
+    .locator('canvas')
+    .evaluateAll((layers) => {
+      const at = (x: number) => {
+        for (const c of layers as HTMLCanvasElement[]) {
+          const k = c.width / c.clientWidth;
+          const [r, , b, a] = c.getContext('2d')!.getImageData(x * k, 170 * k, 1, 1).data;
+          if (a) return `${r! > b! ? 'red' : 'blue'}${a < 200 ? ' faint' : ''}`;
+        }
+        return 'empty';
+      };
+      return [0, 1, 2, 3].map((i) => [at(90 + i * 220), at(190 + i * 220)]);
+    });
+  expect(seen).toEqual([
+    ['red', 'blue'],
+    ['blue', 'blue'],
+    ['blue', 'red'],
+    ['red faint', 'blue faint'],
+  ]);
+});
