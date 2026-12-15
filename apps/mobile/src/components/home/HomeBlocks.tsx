@@ -87,7 +87,7 @@ export function waitingTitle(w: MeHomeWaitingItem): string {
   }
 }
 
-/** "Rao residence, Rs 12,40,000": the project (homeowner side only) or the job, then the amount. */
+/** The project (homeowner side only) or the job, then the amount as `inr()` writes it. */
 export function waitingSub(w: MeHomeWaitingItem): string | null {
   const where = w.home_project?.name ?? w.job_title;
   const money = w.amount_paise != null ? inr(w.amount_paise) : null;
