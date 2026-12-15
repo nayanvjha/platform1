@@ -192,7 +192,7 @@ describe('P2.17 approvals inbox (screen 073)', () => {
     expect(screen.getAllByText('Waiting for you')).toHaveLength(3);
     expect(screen.getByText('Estimate for Kitchen and living room, version 3')).toBeTruthy();
     expect(screen.getByText('Meera Nair, sent 14 Dec')).toBeTruthy();
-    expect(screen.getByText('Estimate total ₹4,85,000')).toBeTruthy();
+    expect(screen.getByText('Estimate total Rs 4,85,000')).toBeTruthy();
     expect(screen.getByText('Carcass installed, Kitchen and living room')).toBeTruthy();
     expect(screen.getByText('Meera Nair asks you to confirm, 13 Dec')).toBeTruthy();
     // The homeowner has no open requests of their own: the section is not drawn.

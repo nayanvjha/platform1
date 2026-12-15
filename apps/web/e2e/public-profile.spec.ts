@@ -58,7 +58,7 @@ test.describe('WEB-PROFILE (P8 phase 3.9)', () => {
     ).toHaveAttribute('href', PROJECT_PATH);
     await expect(page.getByRole('heading', { name: 'What Tatva verified' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Contact in the app' })).toBeVisible();
-    await expect(page.getByText(/\+91|₹|rating/i)).toHaveCount(0);
+    await expect(page.getByText(/\+91|₹|\bRs\b|rating/i)).toHaveCount(0);
   });
 
   test('the action fits the device: a phone opens the app, a computer is told to use a phone', async ({

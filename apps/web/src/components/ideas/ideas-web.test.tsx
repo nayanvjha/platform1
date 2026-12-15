@@ -36,7 +36,7 @@ describe('EC-I-10 web Ideas (EC-007)', () => {
     expect(out).toContain('alt="Living room by Meera Shah"');
     expect(out).toContain('By Meera Shah');
     expect(out).toContain(WEB_IDEAS_COPY.sample);
-    expect(out).not.toMatch(/₹|price|buy/i);
+    expect(out).not.toMatch(/₹|\bRs\b|price|buy/i);
   });
 
   it('reads only known tags from the address and builds the API path', () => {

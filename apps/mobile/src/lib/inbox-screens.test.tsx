@@ -530,7 +530,7 @@ describe('P-10 enquiries block (P9.13, design parity P2.11: 088, 089)', () => {
       const words = screen.UNSAFE_root.findAll((x) => typeof x.props.children === 'string')
         .map((x) => x.props.children as string)
         .join(' ');
-      expect(words).not.toMatch(/\blead|score|₹|rupee/i);
+      expect(words).not.toMatch(/\blead|score|₹|\bRs\b|rupee/i);
     }
   });
 

@@ -190,7 +190,7 @@ beforeEach(() => {
 afterEach(() => {
   // Nothing the phone sent or showed carries a price (D-EC-0601).
   for (const [, opts] of mockRequest.mock.calls)
-    expect(JSON.stringify(opts?.body ?? {})).not.toMatch(/price|paise|₹/i);
+    expect(JSON.stringify(opts?.body ?? {})).not.toMatch(/price|paise|₹|\bRs\b/i);
 });
 
 describe('helpers', () => {
@@ -297,7 +297,7 @@ describe('EC-P-04 product page', () => {
     expect(screen.getByText(/TEST FIXTURE supplier sheet/)).toBeTruthy();
     expect(screen.getByTestId('rail-similar')).toBeTruthy();
     expect(screen.queryByTestId('rail-related')).toBeNull();
-    expect(screen.queryByText(/₹|add to cart|buy now/i)).toBeNull();
+    expect(screen.queryByText(/₹|\bRs\b|add to cart|buy now/i)).toBeNull();
   });
 
   it('a product that is no longer listed says so', async () => {
@@ -481,7 +481,7 @@ describe('EC-C-01 the plan estimate tab', () => {
     expect(screen.getByText('What it takes to build your home')).toBeTruthy();
     expect(screen.getByText('Rupee estimates arrive once rate data is approved')).toBeTruthy();
     expect(screen.getAllByText(/Rule-calculated quantity/).length).toBeGreaterThan(0);
-    expect(screen.queryByText(/₹/)).toBeNull();
+    expect(screen.queryByText(/₹|\bRs\b/)).toBeNull();
     expect(screen.queryByTestId('estimate-band')).toBeNull();
   });
 

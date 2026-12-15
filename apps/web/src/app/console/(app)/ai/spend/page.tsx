@@ -1,4 +1,4 @@
-import { AdminAiSpend } from '@tatva/contracts';
+import { AdminAiSpend, RUPEES_PREFIX } from '@tatva/contracts';
 import type { Metadata } from 'next';
 import styles from '@/components/admin/console.module.css';
 import { PageHeader } from '@/components/admin/PageHeader';
@@ -11,7 +11,7 @@ export const metadata: Metadata = { title: 'Tatva AI spend' };
 export const dynamic = 'force-dynamic';
 
 const rupees = (paise: number) =>
-  `₹${(paise / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
+  `${RUPEES_PREFIX}${(paise / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
 
 /**
  * G-25: AI spend this month by capability (`GET /admin/ai/spend`): runs, done, failed, estimated

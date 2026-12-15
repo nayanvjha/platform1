@@ -99,14 +99,14 @@ describe('PR-04 milestones timeline', () => {
       last_move_reason: 'material delayed by supplier',
     };
     await show(360);
-    expect(screen.getByTestId('milestones-total')).toHaveTextContent(/^Agreed total₹/);
+    expect(screen.getByTestId('milestones-total')).toHaveTextContent(/^Agreed totalRs\s/);
     expect(screen.getByTestId('milestones-counts')).toHaveTextContent(/^1 waiting for you/);
     expect(screen.getByTestId('job-tabs')).toBeTruthy();
     const one = screen.getByTestId('milestone-row-1');
     expect(within(one).getByText('Kitchen cabinets installed')).toBeTruthy();
     expect(within(one).getByText('Planned 12 Dec 2026')).toBeTruthy();
     expect(within(one).getByText('Confirmed')).toBeTruthy();
-    expect(within(one).getByText('Agreed amount ₹40,000')).toBeTruthy();
+    expect(within(one).getByText('Agreed amount Rs 40,000')).toBeTruthy();
     expect(within(one).queryByTestId('milestone-moved-1')).toBeNull();
     expect(within(one).queryByTestId('milestone-confirm-1')).toBeNull();
 
@@ -280,7 +280,7 @@ describe('PR-02 milestones under the payment terms', () => {
     expect(within(terms).getByText('Planned 12 Dec 2026')).toBeTruthy();
     expect(within(terms).getByText('All shutters aligned')).toBeTruthy();
     expect(within(terms).getByText('Agreed amount')).toBeTruthy();
-    expect(within(terms).getByText('₹40,000')).toBeTruthy();
+    expect(within(terms).getByText('Rs 40,000')).toBeTruthy();
   });
 });
 

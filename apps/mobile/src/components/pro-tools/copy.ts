@@ -117,7 +117,7 @@ export const BRIEF_HINT = {
 export const QUOTE = {
   rule: 'Quantities and rates are empty until you enter them.',
   qty: 'Qty',
-  rate: 'Rate ₹',
+  rate: 'Rate (Rs)',
   amount: 'Amount',
   amountEmpty: 'Add quantity and rate',
   tbc: 'To be confirmed',
