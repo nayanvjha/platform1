@@ -199,6 +199,8 @@ describe('migrations', () => {
       // Design parity R-05-snag (optional snag due date) uses this programme's claimed 0180.
       '0180',
       '0181',
+      // Grants 0140 left out (a project shared with an enquiry).
+      '0182',
     ]);
     expect((await status(temp.sql)).every((m) => m.applied)).toBe(true);
   });
