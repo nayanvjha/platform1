@@ -330,7 +330,9 @@ export function UploadTile({
   const ground = !showImage ? styles.noImage : null;
   const GroundIcon = NoImage ?? 'image';
   return (
-    <View style={[styles.tile, ground]}>
+    // Android stops drawing what is inside a clipped view when its border goes away in place, which
+    // left the tile blank as a photo arrived: a new view for the photo, not the same one restyled.
+    <View key={ground ? 'ground' : 'photo'} style={[styles.tile, ground]}>
       <View
         accessible
         accessibilityLabel={name}

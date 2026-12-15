@@ -116,14 +116,17 @@ export default function ProfessionalIntro() {
       {photoFailed || busy ? (
         <View style={[styles.hero, styles.heroEmpty]} />
       ) : (
-        <Image
-          source={heroPhoto}
-          accessibilityIgnoresInvertColors
-          accessible={false}
-          onError={() => setPhotoFailed(true)}
-          style={styles.hero}
-          resizeMode="cover"
-        />
+        // The frame sets the size: a bundled picture brings its own, which ignores an aspect ratio.
+        <View style={styles.hero}>
+          <Image
+            source={heroPhoto}
+            accessibilityIgnoresInvertColors
+            accessible={false}
+            onError={() => setPhotoFailed(true)}
+            style={styles.heroPhoto}
+            resizeMode="cover"
+          />
+        </View>
       )}
       {busy ? (
         <Bones label="Loading">
@@ -195,7 +198,9 @@ const styles = StyleSheet.create({
     borderRadius: radius.img,
     backgroundColor: color.bgSunken,
     marginBottom: space[8],
+    overflow: 'hidden',
   },
+  heroPhoto: { width: '100%', height: '100%' },
   heroEmpty: { backgroundColor: color.bgSunken },
   skRow: { flexDirection: 'row', alignItems: 'center', gap: space[16], minHeight: size.row },
   line: { flexDirection: 'row', gap: space[8], alignItems: 'flex-start' },
