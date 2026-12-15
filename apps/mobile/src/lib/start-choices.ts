@@ -90,5 +90,13 @@ const CHOICES: readonly (Omit<StartChoice, 'title' | 'body'> & {
 export function startChoices(features: Features): StartChoice[] {
   return CHOICES.filter(
     (c) => c.onPhone && (c.needs.length === 0 || c.needs.some((id) => featureOn(features, id))),
-  ).map(({ id, route }) => ({ id, ...START_CHOICE_WORDS[id], route }));
+  ).map(({ id, route }) => ({
+    id,
+    ...START_CHOICE_WORDS[id],
+    // SMC-16: with navigation V3, professionals are a segment of Community.
+    route:
+      id === 'professional' && featureOn(features, 'smc_nav_v3')
+        ? '/community?segment=professionals'
+        : route,
+  }));
 }

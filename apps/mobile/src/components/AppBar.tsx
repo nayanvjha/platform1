@@ -1,9 +1,10 @@
 import { router } from 'expo-router';
 import { BrandMark, type IconName } from '@tatva/icons/native';
-import type { ReactNode } from 'react';
+import { useContext, type ReactNode } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import { color, size, space } from '@/theme';
 import { IconButton } from './IconButton';
+import { RootBarContext } from './nav/RootBarContext';
 import { Text } from './Text';
 
 const WORDMARK_HEIGHT = space[16] + space[2];
@@ -82,11 +83,16 @@ export function AppBar({
   onClose = goBack,
   actions = [],
   action,
-  trailing,
+  trailing: ownTrailing,
   scrolled = false,
-  avatar,
+  avatar: ownAvatar,
   status,
 }: AppBarProps) {
+  // SMC-16: with navigation V3 the tabs layout adds the avatar, Search and Messages to every root bar.
+  const shell = useContext(RootBarContext);
+  const extras = variant === 'root' ? shell : null;
+  const avatar = ownAvatar ?? extras?.avatar;
+  const trailing = ownTrailing ?? extras?.trailing;
   const icons = actions.slice(0, 2);
   const mark = (
     <BrandMark

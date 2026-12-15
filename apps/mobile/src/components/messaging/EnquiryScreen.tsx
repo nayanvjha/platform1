@@ -17,6 +17,7 @@ import {
 } from '@/lib/enquiry-share';
 import { useFeatures } from '@/lib/features';
 import { ideasApi } from '@/lib/ideas';
+import { discoverHref } from '@/lib/nav-v3';
 import { studioApi } from '@/lib/studio';
 import {
   drafts,
@@ -220,7 +221,9 @@ export function EnquiryScreen({
           icon="search-empty"
           title={ENQUIRY.notFoundTitle(business ?? (name || first))}
           body={ENQUIRY.notFoundBody}
-          action={<Button label={ENQUIRY.backToDiscover} onPress={() => router.replace('/')} />}
+          action={
+            <Button label={ENQUIRY.backToDiscover} onPress={() => router.replace(discoverHref())} />
+          }
         />
       </PushedScreen>
     );

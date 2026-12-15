@@ -9,6 +9,7 @@ import { BoardCard } from '@/components/canvas/BoardCard';
 import { ROOM_LABEL } from '@tatva/core';
 import { coverOf, loadBoardList, useAppFlags } from '@/lib/boards';
 import { P10_COPY } from '@/lib/dashboard';
+import { boardsHref } from '@/lib/nav-v3';
 import { space } from '@/theme';
 
 type Load =
@@ -91,7 +92,7 @@ export function ProBoardsBlock({ load, onRetry }: { load: ProBoardLoad; onRetry:
           variant="tertiary"
           size="sm"
           fullWidth={false}
-          onPress={() => router.navigate('/canvas')}
+          onPress={() => router.navigate(boardsHref('professional'))}
         />
       </View>
     </Card>

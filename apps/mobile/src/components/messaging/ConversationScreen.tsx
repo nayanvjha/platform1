@@ -26,6 +26,7 @@ import { useAppFlags } from '@/lib/boards';
 import { formatDay, formatTime, threadDayLabel } from '@/lib/dates';
 import { drafts, phoneNotice } from '@/lib/messaging';
 import { proToolsApi } from '@/lib/pro-tools';
+import { discoverHref } from '@/lib/nav-v3';
 import { projectRecordApi } from '@/lib/project-record';
 import { onSafetyChange } from '@/lib/safety';
 import { useThread, type Pending, type Thread } from '@/lib/thread';
@@ -583,7 +584,7 @@ function Loaded({
             offline={offline}
             onAction={
               footer.kind === 'declined'
-                ? () => router.navigate('/')
+                ? () => router.navigate(discoverHref())
                 : footer.kind === 'reenquiry' && cp.kind === 'professional'
                   ? () => router.push(`/messages/new/${encodeURIComponent(cp.slug)}`)
                   : undefined

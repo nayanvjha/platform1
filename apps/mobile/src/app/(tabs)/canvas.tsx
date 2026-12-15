@@ -18,8 +18,10 @@ import { collectionsAppOn } from '@/lib/collections';
 import { Screen } from '@/components/Screen';
 import { StudioEntry } from '@/components/studio/StudioEntry';
 import { Text } from '@/components/Text';
+import { useAuth } from '@/lib/auth';
 import { useAppFlags } from '@/lib/boards';
 import { featureOn, useFeatures } from '@/lib/features';
+import { boardsHref, navV3On } from '@/lib/nav-v3';
 import { color, space } from '@/theme';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -36,6 +38,8 @@ export default function CanvasTab() {
   const flags = useAppFlags();
   const features = useFeatures();
   const rootBar = useRootBar();
+  const { state } = useAuth();
+  const v3 = navV3On(features);
   const products = featureOn(features, 'catalogue');
   // G-08: order Collections, Ideas, Products, Boards (no founder order recorded); guests see
   // Collections and Products too.
@@ -43,10 +47,13 @@ export default function CanvasTab() {
     ...(collectionsAppOn(features) ? (['collections'] as const) : []),
     ...(flags.canvas ? (['ideas'] as const) : []),
     ...(products ? (['products'] as const) : []),
-    ...(flags.boards ? (['boards'] as const) : []),
+    // SMC-16: with navigation V3, boards live in Projects (or a professional's Portfolio).
+    ...(flags.boards && !v3 ? (['boards'] as const) : []),
   ];
   const [segment, setSegment] = useState<CanvasSegment>(() => takeCanvasSegment() ?? 'ideas');
   const [stuck, setStuck] = useState(false);
+  if (v3 && segment === 'boards' && flags.boards && state.kind === 'signed_in')
+    return <Redirect href={boardsHref(state.me.active_role)} />;
   if (on.length === 0) return <Redirect href="/" />;
   const shown: CanvasSegment = on.includes(segment) ? segment : on[0]!;
   const segments =
