@@ -37,10 +37,13 @@ import {
   plan3dStart,
   showMessage,
   pageSays,
+  pictureMessage,
+  takenView,
   viewMessage,
 } from '@/lib/plan-3d-web';
 import { color, space } from '@/theme';
 import { PlanIso } from './PlanIso';
+import { PlanPictures, useTakenView } from './PlanPictures';
 
 /** Every word of the phone 3D viewer (AHS-P08.2; doc 24 section 6). No em dashes. */
 export const PLAN_3D_COPY = {
@@ -105,9 +108,12 @@ export function Plan3DViewer({
   detail,
   levelId,
   stale,
+  pictures = false,
 }: {
   detail: PlanDetail;
   levelId: string;
+  /** "Picture from this view": `plan_picture_from_view` is on and the person may change the plan. */
+  pictures?: boolean;
   /** The screen is showing the copy kept from the last time the plan opened (offline). */
   stale: boolean;
 }) {
@@ -198,6 +204,7 @@ export function Plan3DViewer({
       stage={state.key === key ? state.stage : 'getting'}
       dispatch={dispatch}
       full={full}
+      pictures={pictures}
       onIso={(slow) => {
         if (slow) track('plan_3d_fallback', { reason: 'slow_choice' });
         setFull(false);
@@ -231,6 +238,7 @@ function Viewer3DBody({
   stage,
   dispatch,
   full,
+  pictures,
   onIso,
   onFull,
   onEnd,
@@ -243,6 +251,7 @@ function Viewer3DBody({
   stage: ReturnType<typeof plan3dStart>['stage'];
   dispatch: (e: Parameters<typeof plan3dReducer>[1]) => void;
   full: boolean;
+  pictures: boolean;
   /** `slow`: chosen from the slow note (the banner or the page's own), not the plain button. */
   onIso: (slow: boolean) => void;
   onFull: (on: boolean) => void;
@@ -292,6 +301,7 @@ function Viewer3DBody({
 
   const send = (data: string) => web.current?.postMessage(data);
   const origin = plan3dOrigin(address);
+  const view = useTakenView(() => send(pictureMessage()));
   return (
     <View style={full ? styles.fullBody : styles.block}>
       <View
@@ -319,6 +329,8 @@ function Viewer3DBody({
             const raw = e.nativeEvent.data;
             const says = pageSays(raw);
             if (says === 'use_iso') return onIso(true);
+            const taken = takenView(raw);
+            if (taken !== undefined) return view.answer(taken);
             dispatch({ type: 'page', key: viewKey, raw });
             if (!listening.current && says === 'listening') {
               listening.current = true;
@@ -384,6 +396,14 @@ function Viewer3DBody({
             />
           ))}
         </View>
+      ) : null}
+      {pictures && !full ? (
+        <PlanPictures
+          planId={detail.id}
+          version={detail.current_version}
+          ready={stage === 'ready' || stage === 'slow'}
+          take={view.take}
+        />
       ) : null}
     </View>
   );

@@ -6,6 +6,8 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'reac
 import { fromPlanCamera } from '../3d/View3DTools';
 import { FurnitureFlag } from '../furniture-flag';
 import { Plan3dTestHook } from '../plan3d-test-hook';
+import { viewJpeg, type ViewCapture } from '../picture/picture-capture';
+import type { View3DExtras } from '../View3D';
 import { View3D } from '../View3DLazy';
 import { EMPTY_PAGE, nativeBridge, onAppMessage, toApp, type NativeBridge } from './bridge';
 import styles from './phone3d.module.css';
@@ -35,6 +37,35 @@ export function Phone3DPage({ testHook }: { testHook: boolean }) {
   );
   const native = useRef<NativeBridge | null>(null);
   const reported = useRef(false);
+  // "Picture from this view": the 3D view hands over how to take itself as it stands.
+  const take = useRef<(() => ViewCapture | null) | null>(null);
+  const extras = useMemo<View3DExtras>(
+    () => ({
+      ceilings: false,
+      cameras: false,
+      onCaptureReady: (t) => {
+        take.current = t;
+      },
+    }),
+    [],
+  );
+  useEffect(() => {
+    if (page.picture === 0) return;
+    let made: ReturnType<typeof viewJpeg> = null;
+    const view = take.current?.() ?? null;
+    try {
+      made = view ? viewJpeg(view) : null;
+    } catch {
+      made = null;
+    }
+    native.current?.postMessage(
+      toApp(
+        view && made
+          ? { v: PHONE_3D_BRIDGE_VERSION, type: 'picture', camera: view.camera, ...made }
+          : { v: PHONE_3D_BRIDGE_VERSION, type: 'picture_failed' },
+      ),
+    );
+  }, [page.picture]);
 
   useEffect(() => {
     const rn = nativeBridge(window);
@@ -97,6 +128,7 @@ export function Phone3DPage({ testHook }: { testHook: boolean }) {
             ariaLabel={PHONE3D_PAGE_COPY.aria(levelName)}
             testName="phone"
             compact
+            extras={extras}
             loadingText={PHONE3D_PAGE_COPY.drawing}
             onFail={() => post({ v: PHONE_3D_BRIDGE_VERSION, type: 'failed', reason: 'webgl' })}
             onUseIso={() => post({ v: PHONE_3D_BRIDGE_VERSION, type: 'use_iso' })}

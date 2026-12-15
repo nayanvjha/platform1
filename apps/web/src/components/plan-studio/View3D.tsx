@@ -66,7 +66,7 @@ import type { PlanMode } from './prefs';
 import styles from './studio.module.css';
 import { fromPlanCamera, toPlanCamera, View3DTools } from './3d/View3DTools';
 import { viewFov } from './picture/picture-capture';
-import { PictureFromView, type View3DPicture } from './picture/PictureFromView';
+import { PictureFromView, type View3DPicture, type ViewCapture } from './picture/PictureFromView';
 import { spread } from './touch';
 import { setWalkFloor, useWalkFloor, VIEW3D_COPY } from './View3DPresets';
 import { PieceGizmo } from './editor3d/gizmo';
@@ -152,6 +152,8 @@ export interface View3DExtras {
   onDeleteCamera?: (name: string) => void;
   /** AHS-P07.1: "Picture from this view" (only with `plan_picture_from_view` on and a saved plan). */
   picture?: View3DPicture | null;
+  /** The phone's 3D page: hands over how to take the view as it stands (null once it is gone). */
+  onCaptureReady?: (take: (() => ViewCapture | null) | null) => void;
 }
 const NO_EXTRAS: View3DExtras = { ceilings: false, cameras: false };
 
@@ -2447,19 +2449,26 @@ export function View3D({
   );
   // AHS-P07.1: the view at the current camera, for a Tatva AI visual idea (the canvas keeps its
   // drawing buffer, so it can be read between frames).
+  const capture = (): ViewCapture | null => {
+    const c = ctrl.current?.snapshot();
+    const canvas = mount.current?.querySelector('canvas');
+    if (!c || !canvas) return null;
+    return {
+      canvas,
+      camera: toPlanCamera('Picture', shownLevel ?? null, c),
+      fov_deg: viewFov(c.kind),
+    };
+  };
+  const onCaptureReady = extras.onCaptureReady;
+  useEffect(() => {
+    if (!onCaptureReady) return;
+    onCaptureReady(capture);
+    return () => onCaptureReady(null);
+  });
   const picture = extras.picture ? (
     <PictureFromView
       picture={extras.picture}
-      capture={() => {
-        const c = ctrl.current?.snapshot();
-        const canvas = mount.current?.querySelector('canvas');
-        if (!c || !canvas) return null;
-        return {
-          canvas,
-          camera: toPlanCamera('Picture', shownLevel ?? null, c),
-          fov_deg: viewFov(c.kind),
-        };
-      }}
+      capture={capture}
       goTo={(c) => ctrl.current?.apply(fromPlanCamera(c), false)}
     />
   ) : null;

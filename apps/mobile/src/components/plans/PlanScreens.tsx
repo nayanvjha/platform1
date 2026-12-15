@@ -311,7 +311,15 @@ function PlanViewer({
       ) : null}
       {tab === 'iso' ? (
         phone3dOn ? (
-          <Plan3DViewer detail={detail} levelId={levelId} stale={stale} />
+          <Plan3DViewer
+            detail={detail}
+            levelId={levelId}
+            stale={stale}
+            pictures={
+              featureState(features, 'plan_picture_from_view') === 'on' &&
+              (detail.my_role === 'owner' || detail.my_role === 'editor')
+            }
+          />
         ) : (
           <PlanIso plan={plan} levelId={levelId} />
         )
