@@ -12,7 +12,6 @@ import { offerPushPrompt, setOpenThread } from '@/lib/push';
 import {
   KeyboardAvoidingView,
   Linking,
-  Platform,
   ScrollView,
   StyleSheet,
   View,
@@ -484,7 +483,8 @@ function Loaded({
     <SafeAreaView style={styles.safe} edges={['top', 'bottom', 'left', 'right']}>
       <KeyboardAvoidingView
         style={styles.flex}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        // Android draws edge to edge, so the window no longer shrinks for the keyboard by itself.
+        behavior="padding"
       >
         <ConversationHeader
           counterpart={cp}

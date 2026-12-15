@@ -82,8 +82,14 @@ describe('start choices honour the flags (spec 3.1, 12.1)', () => {
   it('choices with no phone flow yet have no entry point (spec 7.7)', () => {
     const all = only(['plan_generation', 'catalogue', 'product_search', 'room_upload']);
     const ids = startChoices(all).map((c) => c.id);
-    expect(ids).not.toContain('plan');
     expect(ids).not.toContain('products');
+  });
+
+  it('"Plan a new house" needs the engine and the viewer its plan opens in', () => {
+    expect(startChoices(only(['plan_generation'])).map((c) => c.id)).not.toContain('plan');
+    expect(startChoices(only(['plan_generation', 'plan_app_viewer']))).toContainEqual(
+      expect.objectContaining({ id: 'plan', route: '/plans/new' }),
+    );
   });
 
   it('the chooser sheet lists the same choices and opens the picked one', async () => {

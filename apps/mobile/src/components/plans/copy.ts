@@ -13,6 +13,7 @@ export const PLAN_APP = {
   /** Followed by the web address when the app knows it (EXPO_PUBLIC_SITE_URL). */
   empty: 'Your home plans appear here. Make one on a laptop or tablet at',
   emptyNoSite: 'Your home plans appear here. Make one on a laptop or tablet.',
+  emptyCreate: 'Your home plans appear here once you make one.',
   loading: 'Opening your plan',
   listLoading: 'Loading your home plans',
   error: 'Your plan could not be opened. Try again.',
@@ -113,3 +114,74 @@ export type PhoneHonestyLabel = (typeof HONESTY_LABELS)['ruleReader' | 'ruleTabl
 
 export const fill = (s: string, vars: Record<string, string>): string =>
   s.replace(/\{(\w+)\}/g, (m, k: string) => vars[k] ?? m);
+
+/** "Plan a new house" on the phone (15 Dec 2026). The engine makes the layouts, so only the reading
+ * of the person's words is named as Tatva AI. */
+export const NEW_PLAN = {
+  entry: 'Plan a new house',
+  title: 'Plan a new house',
+  defaultName: 'My home',
+  wordsTitle: 'Describe the home you want',
+  wordsLede:
+    'Tatva AI reads your words and fills in the details. You check them before anything is made.',
+  wordsLabel: 'Your home, in your own words',
+  wordsExample:
+    'For example: a 30 by 50 ft plot facing east, three bedrooms, a closed kitchen, a pooja room and parking for one car.',
+  readWords: 'Continue',
+  reading: 'Reading your words',
+  readFailed: 'Your words could not be read. Try again, or fill in the details yourself.',
+  fillIn: 'Fill in the details myself',
+  detailsTitle: 'Check the details',
+  detailsLede: 'Only the plot size is needed. Everything else can stay as it is.',
+  readByTatvaAi: 'Filled in by Tatva AI from your words. Please check each one.',
+  readByRules:
+    'Filled in from your words by simple rules, without Tatva AI. Please check each one.',
+  name: 'Project name',
+  width: 'Plot width, ft',
+  depth: 'Plot depth, ft',
+  sideError: 'Enter 10 to 196',
+  home: 'Kind of home',
+  homes: {
+    independent_house: 'Independent house',
+    row_house: 'Row house',
+    villa: 'Villa',
+    apartment: 'Apartment',
+  },
+  facing: 'Which way the plot faces',
+  facings: { north: 'North', east: 'East', south: 'South', west: 'West' },
+  facingUnknown: 'Not sure',
+  floors: 'Floors',
+  floorWords: { 1: 'One floor', 2: 'Two floors, one home' },
+  bedrooms: 'Bedrooms',
+  bathrooms: 'Bathrooms',
+  cars: 'Car parking',
+  kitchen: 'Kitchen',
+  kitchens: { closed: 'Closed', open: 'Open' },
+  extras: 'Also include',
+  extraWords: {
+    pooja: 'Pooja room',
+    study: 'Study',
+    utility: 'Utility',
+    store: 'Store',
+    balcony: 'Balcony',
+    foyer: 'Foyer',
+  },
+  vastu: 'Follow Vastu',
+  vastuNeedsFacing: 'Choose which way the plot faces, so Vastu can be followed.',
+  make: 'Show layouts',
+  making: 'Making layouts',
+  makeFailed: 'The layouts could not be made. Try again.',
+  layoutsTitle: (n: number) =>
+    n === 1 ? 'One layout for your plot' : `${n} layouts for your plot`,
+  layoutsLede:
+    'These are early designs, not drawings to build from. You can change the one you pick.',
+  noneTitle: 'No layout fits yet',
+  noneBody: 'Try a larger plot or fewer rooms.',
+  change: 'Change the details',
+  use: 'Use this layout',
+  saving: 'Saving your home',
+  saveFailed: 'Your home could not be saved. Try again.',
+  limit: 'You have reached the number of plans you can keep. Delete one, then try again.',
+  toImprove: (text: string) => `To improve: ${text}`,
+  pictureOf: (title: string, floor: string) => `${title}, ${floor}`,
+} as const;

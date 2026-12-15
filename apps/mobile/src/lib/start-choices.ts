@@ -5,8 +5,9 @@ import { localised } from './i18n';
 /**
  * Spec 3.1 (EC-003): "What would you like to design today?" choices. A choice whose feature is OFF
  * is absent, not greyed; a choice that is ON but not set up shows, and its first screen explains.
- * A choice with no working phone flow yet has no entry point (spec 7.7): "Plan a new house" waits
- * for the phone plan list (Prompts 014 and 019), "Find products" for the catalogue (004 to 006).
+ * A choice with no working phone flow yet has no entry point (spec 7.7): "Find products" waits for
+ * the catalogue (004 to 006). "Plan a new house" (15 Dec 2026) needs the viewer too, where the
+ * new plan opens.
  */
 export type StartChoiceId = 'redesign' | 'plan' | 'room' | 'ideas' | 'products' | 'professional';
 
@@ -46,6 +47,8 @@ export const START_CHOICE_WORDS = localised({
 const CHOICES: readonly (Omit<StartChoice, 'title' | 'body'> & {
   /** Shown when any of these is on; `[]` means always. */
   needs: readonly FeatureFlagId[];
+  /** And all of these, when given. */
+  also?: readonly FeatureFlagId[];
   /** False while the phone has no working flow for it. */
   onPhone: boolean;
 })[] = [
@@ -57,9 +60,10 @@ const CHOICES: readonly (Omit<StartChoice, 'title' | 'body'> & {
   },
   {
     id: 'plan',
-    route: '/',
+    route: '/plans/new',
     needs: ['plan_generation'],
-    onPhone: false,
+    also: ['plan_app_viewer'],
+    onPhone: true,
   },
   {
     id: 'room',
@@ -89,6 +93,9 @@ const CHOICES: readonly (Omit<StartChoice, 'title' | 'body'> & {
 
 export function startChoices(features: Features): StartChoice[] {
   return CHOICES.filter(
-    (c) => c.onPhone && (c.needs.length === 0 || c.needs.some((id) => featureOn(features, id))),
+    (c) =>
+      c.onPhone &&
+      (c.needs.length === 0 || c.needs.some((id) => featureOn(features, id))) &&
+      (c.also ?? []).every((id) => featureOn(features, id)),
   ).map(({ id, route }) => ({ id, ...START_CHOICE_WORDS[id], route }));
 }

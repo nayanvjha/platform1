@@ -1,7 +1,7 @@
 import type { PlanDetail, PlanRoomLink } from '@tatva/contracts';
 import { SAMPLE_COPY } from '@/lib/spec-samples';
-import { router } from 'expo-router';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Button } from '@/components/Button';
 import { FilterChip, ListRow, Tabs } from '@/components/Display';
@@ -15,12 +15,20 @@ import { formatDay } from '@/lib/dates';
 import { useLoad } from '@/lib/design';
 import { websiteUrl } from '@/lib/links';
 import { groupPlans, planUnits, roomRows } from '@/lib/plan-view-model';
-import { PlanTooNewError, plansApi, rememberedPlan, rememberPlan } from '@/lib/plans';
+import {
+  PlanTooNewError,
+  plansApi,
+  rememberedPlan,
+  rememberPlan,
+  usePhonePlanEdit,
+} from '@/lib/plans';
 import { space } from '@/theme';
 import { ConversationSheet } from './ConversationSheet';
 import { featureOn, featureState, useFeatures } from '@/lib/features';
+import { PLAN_EDIT } from '../plan-edit/copy';
 import { PLAN_REVIEW } from '../plan-review/copy';
-import { PLAN_APP, STEP_WORDS } from './copy';
+import { planOnPhoneOn } from '@/lib/plan-create';
+import { NEW_PLAN, PLAN_APP, STEP_WORDS } from './copy';
 import { PlanChecks } from './PlanChecks';
 import { SpatialPanel } from './SpatialPanel';
 import { PlanEstimate } from './PlanEstimate';
@@ -40,11 +48,21 @@ export function PlanListScreen() {
   );
   const groups = useMemo(() => (data ? groupPlans(data[0].items, data[1].items) : []), [data]);
   const site = planStudioWebAddress();
+  const canCreate = planOnPhoneOn(useFeatures());
   return (
     <PushedScreen title={PLAN_APP.listTitle}>
-      <Text variant="eyebrow" tone="tertiary">
-        {PLAN_APP.viewOnly}
-      </Text>
+      {canCreate ? (
+        <Button
+          label={NEW_PLAN.entry}
+          icon="add"
+          onPress={() => router.push('/plans/new')}
+          testID="plans-new"
+        />
+      ) : (
+        <Text variant="eyebrow" tone="tertiary">
+          {PLAN_APP.viewOnly}
+        </Text>
+      )}
       {error ? (
         <View style={styles.block}>
           <Text variant="bodyLg">{PLAN_APP.listError}</Text>
@@ -58,7 +76,11 @@ export function PlanListScreen() {
       ) : null}
       {data && groups.length === 0 ? (
         <Text variant="bodyLg" tone="secondary" testID="plans-empty">
-          {site ? `${PLAN_APP.empty} ${site}` : PLAN_APP.emptyNoSite}
+          {canCreate
+            ? PLAN_APP.emptyCreate
+            : site
+              ? `${PLAN_APP.empty} ${site}`
+              : PLAN_APP.emptyNoSite}
         </Text>
       ) : null}
       {groups.map((g) => (
@@ -115,6 +137,14 @@ export function PlanViewerScreen({
   useEffect(() => {
     if (data) rememberPlan(data);
   }, [data]);
+  // Back from the editor: read the plan again, so the version saved there is the one shown.
+  const focused = useRef(false);
+  useFocusEffect(
+    useCallback(() => {
+      if (focused.current) reload();
+      focused.current = true;
+    }, [reload]),
+  );
   // Offline (or the request could not reach the server): the last plan opened this session.
   const unreachable = offline || error instanceof NetworkError;
   const cached = data ?? (error && unreachable ? rememberedPlan(id) : null);
@@ -188,6 +218,9 @@ function PlanViewer({
     track('plan_app_viewer_opened', { plan_id: detail.id, from, ask });
   }, [detail.id, from, ask]);
   const levelRows = rows.filter((r) => r.level_id === levelId);
+  // The editor opens from the plan itself too, not only from a project's Rooms (P4.1, AHS-P08.2).
+  const canEdit =
+    usePhonePlanEdit() && !stale && (detail.my_role === 'owner' || detail.my_role === 'editor');
   return (
     <PushedScreen
       title={detail.title}
@@ -200,28 +233,16 @@ function PlanViewer({
         tone="secondary"
         accessibilityLabel={`${detail.title}. ${STEP_WORDS[detail.status]}`}
       >
-        {STEP_WORDS[detail.status]}. {PLAN_APP.viewOnly}.
+        {STEP_WORDS[detail.status]}.{canEdit ? '' : ` ${PLAN_APP.viewOnly}.`}
       </Text>
       {stale ? <Banner tone="warning" title={PLAN_APP.offline} /> : null}
-      {/* W3.02: the specification lines and their physical samples (hidden screen answers 404). */}
-      <Button
-        label={SAMPLE_COPY.open}
-        variant="secondary"
-        onPress={() => router.push(`/plans/samples/${detail.id}`)}
-        testID="open-samples"
-      />
-      {/* Design parity P2.18 (076): review the current version, with pin comments. Only for the
-          people on the plan who may comment (owner, editor, commenter); a viewer has neither.
-          Shown only while `plan_app_review` is on (seed 146, off). */}
-      {featureState(features, 'plan_app_review') === 'on' &&
-      detail.my_role &&
-      detail.my_role !== 'viewer' ? (
+      {canEdit ? (
         <Button
-          label={PLAN_REVIEW.open}
+          label={PLAN_EDIT.editPlan}
+          icon="edit"
           variant="secondary"
-          icon="comment"
-          onPress={() => router.push(`/plans/review/${detail.id}`)}
-          testID="open-review"
+          onPress={() => router.push(`/plans/edit/${detail.id}`)}
+          testID="viewer-edit-plan"
         />
       ) : null}
       <Tabs
@@ -272,6 +293,27 @@ function PlanViewer({
       {tab === 'checks' ? <PlanChecks plan={plan} findings={detail.findings} /> : null}
       {tab === 'estimate' ? <PlanEstimate plan={plan} /> : null}
       {tab === 'spatial' ? <SpatialPanel planId={detail.id} /> : null}
+      {/* W3.02: the specification lines and their physical samples (hidden screen answers 404). */}
+      <Button
+        label={SAMPLE_COPY.open}
+        variant="secondary"
+        onPress={() => router.push(`/plans/samples/${detail.id}`)}
+        testID="open-samples"
+      />
+      {/* Design parity P2.18 (076): review the current version, with pin comments. Only for the
+          people on the plan who may comment (owner, editor, commenter); a viewer has neither.
+          Shown only while `plan_app_review` is on (seed 146, off). */}
+      {featureState(features, 'plan_app_review') === 'on' &&
+      detail.my_role &&
+      detail.my_role !== 'viewer' ? (
+        <Button
+          label={PLAN_REVIEW.open}
+          variant="secondary"
+          icon="comment"
+          onPress={() => router.push(`/plans/review/${detail.id}`)}
+          testID="open-review"
+        />
+      ) : null}
       <ConversationSheet
         visible={sheet}
         onClose={() => setSheet(false)}

@@ -1,14 +1,6 @@
 import type { PlanFinding, PlanScene } from '@tatva/contracts';
 import { useRef, useState } from 'react';
-import {
-  KeyboardAvoidingView,
-  Modal,
-  Platform,
-  ScrollView,
-  StyleSheet,
-  TextInput,
-  View,
-} from 'react-native';
+import { KeyboardAvoidingView, Modal, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button } from '@/components/Button';
 import { Text } from '@/components/Text';
@@ -58,7 +50,8 @@ export function ConversationSheet({
       <View style={styles.scrim}>
         <KeyboardAvoidingView
           style={styles.flex}
-          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+          // Android draws edge to edge, so the window no longer shrinks for the keyboard by itself.
+          behavior="padding"
         >
           <SafeAreaView style={styles.sheet} edges={['bottom', 'left', 'right']}>
             <View style={styles.head}>

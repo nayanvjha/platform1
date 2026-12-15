@@ -13,7 +13,6 @@ import {
   Animated,
   KeyboardAvoidingView,
   Modal,
-  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -74,7 +73,8 @@ export function BottomSheet({
       {/* The sheet rides above the keyboard on iOS, so a field and its action stay visible
           (P-13 name sheet, found on the simulator in phase 1.8, D-P6-115). */}
       <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        // Android draws edge to edge, so the window no longer shrinks for the keyboard by itself.
+        behavior="padding"
         style={[styles.sheetHost, panel && styles.panelHost]}
       >
         <Pressable

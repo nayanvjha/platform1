@@ -341,6 +341,7 @@ export function HomeProjectScreen({ id, name }: { id: string; name?: string }) {
         footerEdge
       >
         <ProjectRooms
+          projectId={me?.role === 'owner' ? id : undefined}
           projectName={name ?? detail.data?.name ?? TEAM_APP.title}
           plans={detail.data?.plans ?? null}
           plansFailed={!!detail.error && !detail.data}

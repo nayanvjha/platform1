@@ -6,6 +6,7 @@ import { StyleSheet, View } from 'react-native';
 import { ApiError } from '@/lib/api';
 import { formatDay } from '@/lib/dates';
 import { useLoad } from '@/lib/design';
+import { useFeatures } from '@/lib/features';
 import { addRoomToScene, currentPlanId, planRoomsApi, planShareUrl } from '@/lib/plan-rooms';
 import { planUnits, roomRows, type RoomRow } from '@/lib/plan-view-model';
 import {
@@ -15,6 +16,7 @@ import {
   rememberPlan,
   usePhonePlanEdit,
 } from '@/lib/plans';
+import { planOnPhoneOn } from '@/lib/plan-create';
 import { shareLink } from '@/lib/share';
 import { color, space } from '@/theme';
 import { Button } from '../Button';
@@ -26,6 +28,7 @@ import { Banner, Skeleton, useOffline } from '../States';
 import { Text } from '../Text';
 import { TextField } from '../TextField';
 import { PLAN_EDIT } from '../plan-edit/copy';
+import { NEW_PLAN } from '../plans/copy';
 import { ROOMS } from './rooms-copy';
 import { useLocale } from '@/lib/i18n';
 
@@ -61,6 +64,7 @@ function saveProblem(err: unknown): string {
  * (`POST /plans/:id/shares`, owner only): plans are shared, not home projects (BF-140 / DS-059).
  */
 export function ProjectRooms({
+  projectId,
   projectName,
   plans,
   viewOnly,
@@ -68,6 +72,8 @@ export function ProjectRooms({
   plansFailed = false,
   onRetryPlans,
 }: {
+  /** Given to its owner only: a project with no plan then offers "Plan a new house" into it. */
+  projectId?: string;
   projectName: string;
   /** The project's plans (`GET /home-projects/:id`), null while they load. */
   plans: HomeProjectPlan[] | null;
@@ -81,6 +87,7 @@ export function ProjectRooms({
 }) {
   useLocale(); // P3.1: re-render on a language change (Hindi, screens 114 to 119)
   const offline = useOffline();
+  const canCreate = planOnPhoneOn(useFeatures()) && !!projectId && !viewOnly;
   // P2.10: site capture, behind `plan_site_visit` (off until counsel reads the wording).
   const captureOn = useSiteCaptureOn();
   const planId = plans ? currentPlanId(plans) : null;
@@ -165,12 +172,22 @@ export function ProjectRooms({
         <Text variant="body" tone="secondary" testID="rooms-no-plan">
           {ROOMS.noPlan}
         </Text>
-        <Button
-          label={ROOMS.openPlans}
-          variant="secondary"
-          fullWidth={false}
-          onPress={() => router.push('/plans')}
-        />
+        {canCreate && projectId ? (
+          <Button
+            label={NEW_PLAN.entry}
+            icon="add"
+            fullWidth={false}
+            onPress={() => router.push(`/plans/new?project=${enc(projectId)}`)}
+            testID="rooms-new-plan"
+          />
+        ) : (
+          <Button
+            label={ROOMS.openPlans}
+            variant="secondary"
+            fullWidth={false}
+            onPress={() => router.push('/plans')}
+          />
+        )}
       </View>
     );
   }
