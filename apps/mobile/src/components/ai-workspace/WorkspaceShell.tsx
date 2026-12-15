@@ -7,7 +7,7 @@
  */
 
 import { Icon } from '@tatva/icons/native';
-import { useCallback, useMemo, useState, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -28,6 +28,8 @@ const SIDE_COLUMN = 360;
 export interface ShellControls {
   /** Opens the sheet to full (the describe box took focus). */
   openFull: () => void;
+  /** Rests the sheet (Generate was pressed), so the picture being made is in view. */
+  rest: () => void;
 }
 
 export function WorkspaceTopBar({
@@ -89,11 +91,14 @@ export function WorkspaceShell({
   const [peek, setPeek] = useState(SHEET_PEEK);
   const [locked, setLocked] = useState(false);
   const page = useMemo(() => ({ gesture: Gesture.Native(), lock: setLocked }), []);
-  const openFull = useCallback(() => setSnap('full'), []);
+  const controls = useMemo<ShellControls>(
+    () => ({ openFull: () => setSnap('full'), rest: () => setSnap('peek') }),
+    [],
+  );
   const tablet = width >= breakpoint.md;
   const canvasHeight = Math.round((height - insets.top - insets.bottom) * canvasShare);
-  const stripNode = typeof strip === 'function' ? strip({ openFull }) : strip;
-  const generateNode = typeof generate === 'function' ? generate({ openFull }) : generate;
+  const stripNode = typeof strip === 'function' ? strip(controls) : strip;
+  const generateNode = typeof generate === 'function' ? generate(controls) : generate;
 
   if (tablet)
     return (
@@ -106,7 +111,7 @@ export function WorkspaceShell({
               keyboardShouldPersistTaps="handled"
               automaticallyAdjustKeyboardInsets
             >
-              {settings({ openFull })}
+              {settings(controls)}
             </ScrollView>
             <View style={[s.sideFooter, { paddingBottom: Math.max(space[16], insets.bottom) }]}>
               {generateNode}
@@ -135,7 +140,7 @@ export function WorkspaceShell({
             contentContainerStyle={{ paddingBottom: peek + space[16] }}
             keyboardShouldPersistTaps="handled"
           >
-            <View style={{ height: canvasHeight }}>{canvas}</View>
+            <View style={{ minHeight: canvasHeight }}>{canvas}</View>
             {stripNode ? <View style={s.strip}>{stripNode}</View> : null}
             {notes ? <View style={s.notes}>{notes}</View> : null}
           </ScrollView>
@@ -148,7 +153,7 @@ export function WorkspaceShell({
         footer={generateNode}
         footerAvoidsKeyboard={footerAvoidsKeyboard}
       >
-        {settings({ openFull })}
+        {settings(controls)}
       </WorkspaceSheet>
     </View>
   );

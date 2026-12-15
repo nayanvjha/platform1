@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
 import { Text, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { ApiError } from '@/lib/api';
 import { IdeaEntry } from './IdeaEntry';
 import { IdeaRunScreen, IdeaStartScreen } from './IdeaScreens';
 
@@ -32,6 +33,14 @@ jest.mock('@/lib/workspace', () => ({
   },
 }));
 const mockWithConsent = jest.fn((run: () => void) => run());
+const mockKeepRun = jest.fn<Promise<void>, unknown[]>();
+const mockSaveToBoard = jest.fn<Promise<unknown>, unknown[]>();
+jest.mock('@/lib/ai', () => ({
+  keepRun: (...a: unknown[]) => mockKeepRun(...a),
+  aiApi: { saveToBoard: (...a: unknown[]) => mockSaveToBoard(...a) },
+}));
+const mockBoards = jest.fn<Promise<unknown>, unknown[]>();
+jest.mock('@/lib/boards', () => ({ boardsApi: { list: (...a: unknown[]) => mockBoards(...a) } }));
 jest.mock('./WorkspaceScreens', () => ({
   leave: jest.fn(),
   useWorkspaceAi: () => ({ withConsent: mockWithConsent, sheet: { visible: false } }),
@@ -158,6 +167,36 @@ describe('AI3-07 the results', () => {
     expect(screen.getByText('Made with Tatva AI')).toBeTruthy();
     expect(screen.getByText('Tatva AI concept 1: Exterior')).toBeTruthy();
     expect(screen.getByTestId('ws-design-status')).toBeTruthy();
+  });
+
+  it('keeps the pictures and saves them to the one Tatva AI moodboard', async () => {
+    mockImageRun.mockResolvedValue({ ok: true, data: run() });
+    mockKeepRun.mockResolvedValue(undefined);
+    mockBoards.mockResolvedValue({ data: [{ id: 'b1', name: 'My Tatva AI designs' }] });
+    mockSaveToBoard.mockResolvedValue({ board_id: 'b1', item_id: 'i1' });
+    render(wrap(<IdeaRunScreen runId={RUN} />));
+    await act(async () => {});
+    fireEvent.press(screen.getByTestId('ws-idea-save'));
+    await act(async () => {});
+    expect(mockKeepRun).toHaveBeenCalledWith(RUN);
+    expect(mockSaveToBoard).toHaveBeenCalledWith(RUN, expect.objectContaining({ board_id: 'b1' }));
+    fireEvent.press(screen.getByTestId('ws-idea-open-board'));
+    expect(mockPush).toHaveBeenCalledWith({ pathname: '/boards/[id]', params: { id: 'b1' } });
+  });
+
+  it('a picture staff have not checked yet is kept, and the screen says why it is not saved', async () => {
+    mockImageRun.mockResolvedValue({ ok: true, data: run() });
+    mockKeepRun.mockResolvedValue(undefined);
+    mockBoards.mockResolvedValue({ data: [] });
+    mockSaveToBoard.mockRejectedValue(
+      new ApiError('AI_OUTPUT_UNDER_REVIEW', 409, 'r', { state: 'checking' }),
+    );
+    render(wrap(<IdeaRunScreen runId={RUN} />));
+    await act(async () => {});
+    fireEvent.press(screen.getByTestId('ws-idea-save'));
+    await act(async () => {});
+    expect(screen.getByText(/being checked.*Kept in My Tatva AI designs/)).toBeTruthy();
+    expect(screen.queryByTestId('ws-idea-open-board')).toBeNull();
   });
 
   it("a run that is not the caller's reads as not found", async () => {

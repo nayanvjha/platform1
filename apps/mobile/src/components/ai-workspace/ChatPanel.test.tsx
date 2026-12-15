@@ -9,6 +9,7 @@ import type {
   WorkspaceTurnList,
 } from '@tatva/contracts';
 import { useState } from 'react';
+import { StyleSheet } from 'react-native';
 import type * as ApiModule from '@/lib/api';
 import {
   WS_PROJECT,
@@ -19,6 +20,7 @@ import {
   wsTurn,
   wsVersion,
 } from '@/lib/testing/workspace-fixtures';
+import { workspaceColor } from '@/theme/workspace';
 import { useWorkspaceProject, withTurns, type WsResult } from '@/lib/workspace';
 import { ChatPanel, type ChatPanelProps } from './ChatPanel';
 import { chatDiff, workingOnLine } from './chat-diff';
@@ -297,6 +299,14 @@ describe('ChatPanel', () => {
     );
     fireEvent.press(screen.getByRole('button', { name: 'See version 2' }));
     expect(onSeeVersion).toHaveBeenCalledWith(v3.id);
+  });
+
+  it("the member's own words are light on the dark bubble", () => {
+    render(<Harness start={project({ turns: [member(1, 'Warmer light')] })} send={jest.fn()} />);
+    const colour = (
+      StyleSheet.flatten(screen.getByText('Warmer light').props.style) as { color: string }
+    ).color;
+    expect(colour).toBe(workspaceColor.textOnInverse);
   });
 
   it('ask options are buttons that send the option as the next message', async () => {

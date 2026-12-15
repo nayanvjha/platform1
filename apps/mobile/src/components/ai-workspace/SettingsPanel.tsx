@@ -985,7 +985,7 @@ const k = StyleSheet.create({
     backgroundColor: c.surfaceCard,
   },
   ideaOff: { opacity: 0.6 },
-  ideaPressed: { backgroundColor: c.selectedBg, borderColor: c.borderSelected },
+  ideaPressed: { backgroundColor: c.bgSunken, borderColor: c.borderSelected },
   assume: { gap: space[8], paddingVertical: space[4] },
   assumeRow: { flexDirection: 'row', alignItems: 'center', gap: space[12], minHeight: size.target },
   assumeText: { flex: 1 },

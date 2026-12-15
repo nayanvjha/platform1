@@ -465,9 +465,11 @@ export function ChatComposer({
 function MemberBubble({ text, note }: { text: string; note?: string }) {
   return (
     <View style={s.member} accessibilityLabel={`${t('ws.chat.you')}: ${text}`}>
-      <WsText variant="body">{text}</WsText>
+      <WsText variant="body" tone="onInverse">
+        {text}
+      </WsText>
       {note ? (
-        <WsText variant="caption" tone="secondary">
+        <WsText variant="caption" tone="onInverse">
           {note}
         </WsText>
       ) : null}

@@ -25,6 +25,7 @@ import { radius, size, space, typography } from '@/theme';
 import { workspaceColor as c } from '@/theme/workspace';
 import { DesignStatusChip } from './DesignStatusChip';
 import { ideaHref, ideaRunHref } from './IdeaEntry';
+import { IdeaKeep } from './IdeaKeep';
 import {
   CATEGORY_WORDS,
   IDEA_COPY,
@@ -233,6 +234,7 @@ function useIdeaRun(runId: string): Load {
 
 export function IdeaRunScreen({ runId }: { runId: string }) {
   const load = useIdeaRun(runId);
+  const offline = useIsOffline();
   const run = load.k === 'ready' ? load.run : null;
   const state = run ? runState(run) : 'working';
   const category = run?.concept_category;
@@ -277,6 +279,9 @@ export function IdeaRunScreen({ runId }: { runId: string }) {
                 </View>
               ) : null,
             )}
+            {run && state !== 'working' && run.outputs.some((o) => o.file_id) ? (
+              <IdeaKeep run={run} offline={offline} />
+            ) : null}
             {state !== 'working' ? (
               <WsButton
                 label={IDEA_COPY.another}

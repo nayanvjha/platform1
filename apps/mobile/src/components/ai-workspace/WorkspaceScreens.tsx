@@ -1245,7 +1245,7 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
             {note ? <WsNote title={note} /> : null}
           </>
         }
-        settings={({ openFull }) =>
+        settings={({ openFull, rest }) =>
           editPieces.open ? (
             editPieces.settings(openFull)
           ) : (
@@ -1297,8 +1297,14 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
                   target={chatTarget}
                   refine={refineFirst}
                   memory={memory}
-                  onSeeVersion={seeVersion}
-                  onSeeDesigns={seeDesigns}
+                  onSeeVersion={(id) => {
+                    rest();
+                    seeVersion(id);
+                  }}
+                  onSeeDesigns={() => {
+                    rest();
+                    seeDesigns();
+                  }}
                   onSelect={(next) => {
                     setCompare(false);
                     ws.select(next);
@@ -1317,8 +1323,14 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
                     loadEarlier={ws.olderTurns}
                     askConsent={ai.askConsent}
                     onFocus={openFull}
-                    onSeeVersion={seeVersion}
-                    onSeeDesigns={seeDesigns}
+                    onSeeVersion={(id) => {
+                      rest();
+                      seeVersion(id);
+                    }}
+                    onSeeDesigns={() => {
+                      rest();
+                      seeDesigns();
+                    }}
                   />
                 </View>
               ) : null}
@@ -1428,7 +1440,7 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
             </>
           )
         }
-        generate={({ openFull }) =>
+        generate={({ openFull, rest }) =>
           editPieces.open ? (
             editPieces.footer
           ) : chatFooter ? (
@@ -1441,7 +1453,10 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
           ) : (
             <GenerateBar
               state={gen}
-              onPress={press}
+              onPress={() => {
+                rest();
+                press();
+              }}
               wordsOnly={newest?.references_as_words}
               changePhoto={
                 photoTools

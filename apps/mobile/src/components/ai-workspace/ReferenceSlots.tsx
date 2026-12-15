@@ -560,8 +560,10 @@ export function RoleSheet({
                 onPress={busy ? undefined : () => onPick(role)}
                 style={[s.roleRow, on && s.roleOn]}
               >
-                <WsText variant="label">{roleLabel(role)}</WsText>
-                <WsText variant="small" tone="secondary">
+                <WsText variant="label" tone={on ? 'onInverse' : 'primary'}>
+                  {roleLabel(role)}
+                </WsText>
+                <WsText variant="small" tone={on ? 'onInverse' : 'secondary'}>
                   {roleHint(role)}
                 </WsText>
               </Pressable>

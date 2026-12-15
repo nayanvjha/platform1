@@ -1781,6 +1781,18 @@ describe('RR-5: chat first on the phone', () => {
     expect(screen.queryByTestId('ws-chat-composer')).toBeNull();
   });
 
+  it('pressing Generate rests the sheet, so the picture being made is in view', async () => {
+    serve({ project: wsProject({ chat_state: 'on' }) });
+    await openProject();
+    const handle = () =>
+      (screen.getByTestId('ws-sheet-handle').props as { accessibilityValue: { text: string } })
+        .accessibilityValue.text;
+    await press(screen.getByTestId('ws-sheet-handle'));
+    expect(handle()).not.toBe('Settings, closed');
+    await press(screen.getByTestId('ws-generate'));
+    expect(handle()).toBe('Settings, closed');
+  });
+
   it('before any result the sheet opens on Settings (today)', async () => {
     serve({ project: wsProject({ chat_state: 'on' }) });
     await openProject();

@@ -57,6 +57,13 @@ export function historyGroups(runs: AiRunSummary[], filter: Filter = 'all') {
   };
 }
 
+const PICTURE_RUNS: readonly AiRunSummary['capability'][] = [
+  'image_generate',
+  'image_outpaint',
+  'image_enhance',
+  'image_upscale',
+];
+
 function statusLine(run: AiRunSummary): string {
   const parts: string[] = [run.kept_count > 0 ? HISTORY.kept : HISTORY.notKept];
   if (isAiRunReported(run.id)) parts.push(HISTORY.underReview);
@@ -75,6 +82,8 @@ export function openHref(run: AiRunSummary): string | null {
   if (run.capability === 'design_brief') return `/ai/brief/${run.id}`;
   if (run.capability === 'moodboard') return `/ai/moodboard/${run.id}`;
   if (run.capability === 'room_analysis') return `/ai/room/${run.id}`;
+  // "Start from an idea" (AI3-07) and the picture tools: the pictures screen reads all of them.
+  if (PICTURE_RUNS.includes(run.capability)) return `/ai/workspace/idea/${run.id}`;
   return null;
 }
 
@@ -148,47 +157,50 @@ function HistoryRow({
           )}
         </View>
       </Pressable>
-      {onFeedback ? (
-        <Button
-          label={FEEDBACK.useful}
-          accessibilityLabel={`${FEEDBACK.usefulTitle} ${what}`}
-          variant="tertiary"
-          size="sm"
-          fullWidth={false}
-          disabled={offline}
-          onPress={onFeedback}
-        />
-      ) : null}
-      {kept ? (
-        <IconButton
-          icon="delete"
-          label={`${HISTORY.delete} ${what}`}
-          disabled={offline || busy}
-          onPress={onDelete}
-        />
-      ) : (
-        <View style={styles.rowActions}>
+      {/* Their own line: beside the name they left it no width on a phone. */}
+      <View style={styles.rowActions}>
+        {onFeedback ? (
           <Button
-            label={HISTORY.keep}
-            accessibilityLabel={`${HISTORY.keep} ${what}`}
+            label={FEEDBACK.useful}
+            accessibilityLabel={`${FEEDBACK.usefulTitle} ${what}`}
             variant="tertiary"
             size="sm"
             fullWidth={false}
             disabled={offline}
-            loading={busy}
-            onPress={onKeep}
+            onPress={onFeedback}
           />
-          <Button
-            label={HISTORY.discard}
-            accessibilityLabel={`${HISTORY.discard} ${what}`}
-            variant="tertiary"
-            size="sm"
-            fullWidth={false}
+        ) : null}
+        {kept ? (
+          <IconButton
+            icon="delete"
+            label={`${HISTORY.delete} ${what}`}
             disabled={offline || busy}
-            onPress={onDiscard}
+            onPress={onDelete}
           />
-        </View>
-      )}
+        ) : (
+          <>
+            <Button
+              label={HISTORY.keep}
+              accessibilityLabel={`${HISTORY.keep} ${what}`}
+              variant="tertiary"
+              size="sm"
+              fullWidth={false}
+              disabled={offline}
+              loading={busy}
+              onPress={onKeep}
+            />
+            <Button
+              label={HISTORY.discard}
+              accessibilityLabel={`${HISTORY.discard} ${what}`}
+              variant="tertiary"
+              size="sm"
+              fullWidth={false}
+              disabled={offline || busy}
+              onPress={onDiscard}
+            />
+          </>
+        )}
+      </View>
     </View>
   );
 }
@@ -536,18 +548,16 @@ const styles = StyleSheet.create({
     padding: space[12],
   },
   row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space[8],
+    gap: space[4],
     minHeight: size.row,
     borderBottomWidth: size.hairline,
     borderBottomColor: color.borderSubtle,
     paddingVertical: space[8],
   },
   rowFocused: { backgroundColor: color.surfaceSelected, borderRadius: radius.tile },
-  rowMain: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: space[12] },
+  rowMain: { flexDirection: 'row', alignItems: 'center', gap: space[12] },
   rowText: { flex: 1, gap: space[2], alignItems: 'flex-start' },
-  rowActions: { flexDirection: 'row', alignItems: 'center' },
+  rowActions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space[8] },
   thumb: {
     width: space[56],
     height: space[56],
