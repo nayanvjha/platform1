@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import {
   ErrorEnvelope,
   HEADER,
@@ -237,6 +237,36 @@ describe('GET /me/home, homeowner face (015)', () => {
         home_project: { id: homeId, name: 'Rao residence' },
       }),
     );
+  });
+});
+
+describe('GET /me/home, the picture on a Continue card', () => {
+  const file = async (moderation: 'approved' | 'removed') => {
+    const id = randomUUID();
+    const key = `e2e/${id}.jpg`;
+    await h.db.sql`
+      INSERT INTO files (id, owner_user_id, purpose, visibility, storage_key, mime, size_bytes, width, height, sha256,
+                         variants, scan_status, moderation_status, exif_stripped, upload_completed_at, source_kind)
+      VALUES (${id}, ${ho.userId}, 'ai_input', 'private', ${key}, 'image/jpeg', 2048, 2000, 1500,
+              ${createHash('sha256').update(id).digest('hex')},
+              ${h.db.sql.json({ original: key, display: key, thumb: key })}, 'clean', ${moderation}, true, now(), 'user_upload')`;
+    return id;
+  };
+
+  it('shows the photo a room design started from, and none that moderation removed', async () => {
+    await setting('features.design_studio', { enabled: true });
+    const [good, bad] = [await file('approved'), await file('removed')];
+    const made = await h.db.sql<{ id: string }[]>`
+      INSERT INTO design_projects (owner_user_id, title, room_type, kind, source_file_id, updated_at)
+      VALUES (${ho.userId}, 'Seen', 'living', 'workspace', ${good}, now() + interval '2 minutes'),
+             (${ho.userId}, 'Held', 'living', 'workspace', ${bad}, now() + interval '1 minute')
+      RETURNING id`;
+    const items = ok((await home(ho.token)).continue).items;
+    const of = (title: string) => items.find((i) => i.title === title)!;
+    expect(of('Seen').image).toMatchObject({ file_id: good });
+    expect(of('Held').image).toBeNull();
+    await h.db.sql`DELETE FROM design_projects WHERE id = ANY(${made.map((m) => m.id)})`;
+    await setting('features.design_studio', { enabled: false });
   });
 });
 

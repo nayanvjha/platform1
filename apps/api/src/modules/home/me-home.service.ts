@@ -1,6 +1,8 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import {
   ME_HOME_LIMITS,
+  NEVER_SERVED_PURPOSES,
+  PLAN_PICTURE_KIND,
   type HomeProjectRef,
   type MeHome,
   type MeHomeContinueItem,
@@ -11,10 +13,12 @@ import {
   type ProjectAssetKind,
 } from '@tatva/contracts';
 import { type DbHandle, blockedBetweenSql } from '@tatva/db';
+import type { Storage } from '@tatva/storage';
 import { type SQL, sql } from 'drizzle-orm';
 import type { UserActor } from '../../common/access/current-user.decorator';
-import { DB } from '../../infra/infra.module';
+import { DB, STORAGE } from '../../infra/infra.module';
 import { BoardsService } from '../boards/boards.service';
+import { type PublicFile, publicImage } from '../discovery/images';
 import { WAITING_COUNT_COLUMNS, jobSideOf } from '../project-record/project-record.views';
 import { ProjectAssetsService } from '../projects/project-assets.service';
 import { FeatureFlagsService } from '../settings/feature-flags.service';
@@ -33,6 +37,44 @@ import {
 const iso = (v: string | Date) => new Date(v).toISOString().replace(/\.\d{3}Z$/, '.000Z');
 const isoDay = (v: string | Date) =>
   typeof v === 'string' ? v.slice(0, 10) : v.toISOString().slice(0, 10);
+
+/** What `FilesService.servable` asks of a file before its owner sees it, for `f`. */
+const SERVABLE = sql`f.deleted_at IS NULL AND f.scan_status = 'clean' AND f.exif_stripped
+  AND f.moderation_status NOT IN ('flagged', 'removed') AND f.variants ? 'thumb'
+  AND f.purpose::text NOT IN (${sql.join(
+    [...NEVER_SERVED_PURPOSES, 'data_export'].map((x) => sql`${x}`),
+    sql`, `,
+  )})`;
+
+/**
+ * The picture on a room design's Continue card, for its owner only: the version they kept or last
+ * worked on, else the newest picture made for it, else the photo it started from. Their own file
+ * each time (an AI picture still being checked is shown to its owner, D-ARD-20), never one that
+ * moderation removed.
+ */
+const DESIGN_PICTURE = sql`
+  SELECT jsonb_build_object('id', f.id, 'variants', f.variants, 'variants_meta', f.variants_meta) AS picture
+    FROM files f
+    JOIN (SELECT v.file_id, 0 AS pick, v.created_at FROM redesign_versions v
+           WHERE v.id = d.current_redesign_version_id
+          UNION ALL
+          SELECT v.file_id, 1, v.created_at FROM redesign_versions v WHERE v.project_id = d.id
+          UNION ALL
+          SELECT d.source_file_id, 2, d.created_at) c ON c.file_id = f.id
+   WHERE f.owner_user_id = d.owner_user_id AND ${SERVABLE}
+   ORDER BY c.pick, c.created_at DESC
+   LIMIT 1`;
+
+/** The same for a plan: the newest Tatva AI picture its owner made from a view of it. */
+const PLAN_PICTURE = sql`
+  SELECT jsonb_build_object('id', f.id, 'variants', f.variants, 'variants_meta', f.variants_meta) AS picture
+    FROM ai_runs r
+    JOIN ai_run_outputs o ON o.run_id = r.id AND o.variant_index = 0
+    JOIN files f ON f.id = o.file_id AND f.owner_user_id = r.user_id AND ${SERVABLE}
+   WHERE r.user_id = p.owner_user_id AND r.capability = 'plan_render' AND r.deleted_at IS NULL
+     AND r.params->>'kind' = ${PLAN_PICTURE_KIND} AND r.params->>'plan_id' = p.id::text
+   ORDER BY r.created_at DESC
+   LIMIT 1`;
 
 type Read<T> = { status: 'ok'; value: T } | { status: 'failed' };
 type Off = { status: 'off' };
@@ -58,6 +100,7 @@ export class MeHomeService {
     private readonly settings: SettingsService,
     private readonly assets: ProjectAssetsService,
     private readonly boards: BoardsService,
+    @Inject(STORAGE) private readonly storage: Storage,
   ) {}
 
   private get db() {
@@ -177,10 +220,12 @@ export class MeHomeService {
     };
     const [plans, canvases, designs, boards] = await Promise.all([
       on.planOn
-        ? this.rows<Row>(sql`
-            SELECT id, title, updated_at, project_id AS home_project_id FROM home_plans
-             WHERE owner_user_id = ${me} AND deleted_at IS NULL
-             ORDER BY updated_at DESC, id DESC LIMIT ${n}`)
+        ? this.rows<Row & { picture: PublicFile | null }>(sql`
+            SELECT p.id, p.title, p.updated_at, p.project_id AS home_project_id, pic.picture
+              FROM home_plans p
+              LEFT JOIN LATERAL (${PLAN_PICTURE}) pic ON true
+             WHERE p.owner_user_id = ${me} AND p.deleted_at IS NULL
+             ORDER BY p.updated_at DESC, p.id DESC LIMIT ${n}`)
         : [],
       on.canvasOn
         ? this.rows<Row>(sql`
@@ -189,10 +234,12 @@ export class MeHomeService {
              ORDER BY updated_at DESC, id DESC LIMIT ${n}`)
         : [],
       on.designOn
-        ? this.rows<Row>(sql`
-            SELECT id, title, updated_at, home_project_id FROM design_projects
-             WHERE owner_user_id = ${me} AND deleted_at IS NULL
-             ORDER BY updated_at DESC, id DESC LIMIT ${n}`)
+        ? this.rows<Row & { picture: PublicFile | null }>(sql`
+            SELECT d.id, d.title, d.updated_at, d.home_project_id, pic.picture
+              FROM design_projects d
+              LEFT JOIN LATERAL (${DESIGN_PICTURE}) pic ON true
+             WHERE d.owner_user_id = ${me} AND d.deleted_at IS NULL
+             ORDER BY d.updated_at DESC, d.id DESC LIMIT ${n}`)
         : [],
       on.boardsOn ? this.boards.recentWithItems(me, n) : [],
     ]);
@@ -214,6 +261,17 @@ export class MeHomeService {
       ...boardProjects.map((r) => r.project_id),
     ]);
     const ref = (id: string | null | undefined) => (id ? (refs.get(id) ?? null) : null);
+    const pictures = new Map(
+      await Promise.all(
+        [...plans, ...designs].map(
+          async (d) =>
+            [
+              d.id,
+              d.picture ? await publicImage(this.storage, d.picture, 'thumb', d.title) : null,
+            ] as const,
+        ),
+      ),
+    );
     const items: MeHomeContinueItem[] = [
       ...plans.map((r) => ({ kind: 'plan' as const, r })),
       ...canvases.map((r) => ({ kind: 'canvas' as const, r })),
@@ -224,7 +282,7 @@ export class MeHomeService {
       title: r.title.slice(0, 200) || 'Untitled',
       updated_at: iso(r.updated_at),
       home_project: ref(r.home_project_id),
-      image: null,
+      image: pictures.get(r.id) ?? null,
     }));
     for (const b of boards)
       items.push({
