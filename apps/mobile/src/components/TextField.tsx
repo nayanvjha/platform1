@@ -94,6 +94,8 @@ export const TextField = forwardRef<TextInput, TextFieldProps>(function TextFiel
         {optional ? ' (optional)' : ''}
       </Text>
       <View
+        // See PhoneField: without this, Android closes the keyboard as it opens.
+        collapsable={false}
         style={[
           styles.field,
           multiline && styles.multiline,

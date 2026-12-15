@@ -77,6 +77,8 @@ export function SearchField({
   }
   const field = (
     <View
+      // See PhoneField: without this, Android closes the keyboard as it opens.
+      collapsable={false}
       style={[styles.field, focused && styles.focused, disabled && styles.disabled]}
       accessibilityRole="search"
     >
