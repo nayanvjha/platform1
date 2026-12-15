@@ -196,6 +196,7 @@ describe('migrations', () => {
       '0143',
       // Design parity P2.10 site capture uses the next free number.
       '0144',
+      '0181',
     ]);
     expect((await status(temp.sql)).every((m) => m.applied)).toBe(true);
   });
