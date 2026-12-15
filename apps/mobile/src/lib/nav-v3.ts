@@ -80,7 +80,7 @@ export function createChoices(f: Features, boards: boolean, role: UserRole): Cre
   for (const c of startChoices(f)) {
     const icon = START_ICON[c.id];
     if (icon && wanted.includes(c.id))
-      out.push({ id: c.id, icon, title: c.title, body: c.body, route: c.route as Href });
+      out.push({ id: c.id, icon, title: c.title, body: c.body, route: c.route });
   }
   return out;
 }

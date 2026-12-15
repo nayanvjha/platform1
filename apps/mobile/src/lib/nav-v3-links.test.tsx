@@ -1,3 +1,5 @@
+import type * as FeaturesModule from '@/lib/features';
+import type * as ReactNative from 'react-native';
 import { act, render, screen } from '@testing-library/react-native';
 import { router, Tabs } from 'expo-router';
 import { renderRouter } from 'expo-router/testing-library';
@@ -12,13 +14,13 @@ import { boardsHref, createChoices, discoverHref, discoverTarget } from './nav-v
 const on = { state: 'on' as const, missing: [] };
 const mock: { features: object; state: unknown } = { features: {}, state: { kind: 'signed_out' } };
 jest.mock('@/lib/features', () => ({
-  ...jest.requireActual('@/lib/features'),
+  ...jest.requireActual<typeof FeaturesModule>('@/lib/features'),
   currentFeatures: () => mock.features,
   useFeatureSnapshot: () => mock.features,
 }));
 jest.mock('@/lib/auth', () => ({ useAuth: () => ({ state: mock.state }) }));
 jest.mock('@/components/discovery/DiscoverView', () => {
-  const { Text: T } = jest.requireActual('react-native');
+  const { Text: T } = jest.requireActual<typeof ReactNative>('react-native');
   return { DiscoverView: () => <T>Discover list</T> };
 });
 
@@ -99,6 +101,14 @@ describe('the old Discover root (real router)', () => {
     expect(view.getPathname()).toBe('/canvas');
     act(() => router.back());
     expect(view.getPathname()).toBe('/home');
+    expect(router.canGoBack()).toBe(false);
+  });
+  it('an old "/" link opened mid-session: back returns to where the person was', () => {
+    const view = app('/canvas');
+    act(() => router.navigate('/'));
+    expect(view.getPathname()).toBe('/home');
+    act(() => router.back());
+    expect(view.getPathname()).toBe('/canvas');
     expect(router.canGoBack()).toBe(false);
   });
   it('a guest lands on Community, Professionals', () => {

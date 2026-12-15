@@ -1,5 +1,5 @@
-import { ProfessionalProfile, type PublicProjectSummary } from '@tatva/contracts';
-import { istMonth, profilePhotoOf, ROOM_LABEL } from '@tatva/core';
+import { ProfessionalProfile } from '@tatva/contracts';
+import { istMonth, profilePhotoOf } from '@tatva/core';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Icon, type IconName } from '@tatva/icons/native';
 import { useEffect, useRef, useState } from 'react';

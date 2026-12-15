@@ -1,3 +1,6 @@
+import type * as FeaturesModule from '@/lib/features';
+import type * as ReactNative from 'react-native';
+import type * as DiscoveryModule from '@/lib/discovery';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
 import { CommunityScreen } from './CommunityScreen';
@@ -10,8 +13,8 @@ const mock = {
   flags: {} as Record<string, boolean>,
   signedIn: true,
 };
-const mockSetParams = jest.fn();
-const mockPush = jest.fn();
+const mockSetParams = jest.fn<void, unknown[]>();
+const mockPush = jest.fn<void, unknown[]>();
 const mockRedirect = jest.fn();
 jest.mock('expo-router', () => ({
   router: {
@@ -31,7 +34,7 @@ jest.mock('@/lib/auth', () => ({
 }));
 jest.mock('@/components/AccountAvatar', () => ({ useRootBar: () => ({ variant: 'root' }) }));
 jest.mock('@/lib/features', () => ({
-  ...jest.requireActual('@/lib/features'),
+  ...jest.requireActual<typeof FeaturesModule>('@/lib/features'),
   useFeatures: () => mock.features,
 }));
 jest.mock('@/lib/boards', () => ({ useAppFlags: () => mock.flags }));
@@ -40,10 +43,10 @@ jest.mock('@/lib/offline-cache', () => ({
   readCache: jest.fn(() => Promise.resolve(null)),
   writeCache: jest.fn(),
 }));
-const mockList = jest.fn();
-const mockProfile = jest.fn();
+const mockList = jest.fn<Promise<unknown>, []>();
+const mockProfile = jest.fn<Promise<unknown>, [string]>();
 jest.mock('@/lib/discovery', () => {
-  const real = jest.requireActual('@/lib/discovery');
+  const real = jest.requireActual<typeof DiscoveryModule>('@/lib/discovery');
   return {
     ...real,
     discoveryApi: {
@@ -53,7 +56,7 @@ jest.mock('@/lib/discovery', () => {
     },
   };
 });
-const { Text: mockText, View: mockView } = jest.requireActual('react-native');
+const { Text: mockText, View: mockView } = jest.requireActual<typeof ReactNative>('react-native');
 jest.mock('@/components/discovery/DiscoverView', () => ({
   DiscoverView: ({ title, header }: { title: string; header: ReactNode }) => {
     const T = mockText;
@@ -137,6 +140,7 @@ describe('Community', () => {
   it('Projects: newest first, two per firm, credited, and one lost profile is left out', async () => {
     mock.segment = 'projects';
     await show(<CommunityScreen />);
+    expect(mockList).toHaveBeenCalledTimes(1); // one load, never a loop
     const titles = screen.getAllByRole('link').map((n) => n.props.accessibilityLabel as string);
     expect(titles).toHaveLength(2);
     expect(titles[0]).toMatch(/^Newest bedroom, .*by Studio Aangan/);

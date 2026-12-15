@@ -9,6 +9,10 @@ import { discoveryApi, NO_FILTERS, usePublicRead } from '@/lib/discovery';
 import { space } from '@/theme';
 import { COMMUNITY } from './community-tab-copy';
 
+/** One schema for the life of the app: `usePublicRead` reads again whenever its schema changes, so
+ * building it inside the component would load the section in an endless loop. */
+const PROFILES = ProfessionalProfile.array();
+
 /** The newest verified professionals' profiles, which carry their published projects. One profile
  * that fails is left out; the section only fails when none of them loads. */
 async function loadProfiles(): Promise<ProfessionalProfile[]> {
@@ -22,7 +26,7 @@ async function loadProfiles(): Promise<ProfessionalProfile[]> {
 
 /** SMC-16 S-18m Projects: published work of verified professionals, as on the web's /community. */
 export function CommunityProjects() {
-  const read = usePublicRead('community-projects', loadProfiles, ProfessionalProfile.array());
+  const read = usePublicRead('community-projects', loadProfiles, PROFILES);
   if (!read.data) {
     if (read.status === 'failed')
       return (

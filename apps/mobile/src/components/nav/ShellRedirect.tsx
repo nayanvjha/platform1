@@ -26,7 +26,7 @@ export function ShellRedirect({
   category?: string;
   area?: string;
 }) {
-  const navigation = useNavigation() as unknown as TabNavigation;
+  const navigation = useNavigation<TabNavigation>();
   useFocusEffect(
     useCallback(() => {
       navigation.dispatch((state) => {

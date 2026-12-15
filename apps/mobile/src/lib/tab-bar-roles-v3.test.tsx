@@ -1,3 +1,4 @@
+import type * as FeaturesModule from '@/lib/features';
 import { act, render } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
 import { Dimensions } from 'react-native';
@@ -53,7 +54,7 @@ jest.mock('@/lib/sign-in-flow', () => ({
   homeFor: () => '/',
 }));
 jest.mock('@/lib/features', () => ({
-  ...jest.requireActual('@/lib/features'),
+  ...jest.requireActual<typeof FeaturesModule>('@/lib/features'),
   useFeatures: () => mock.features,
 }));
 jest.mock('@/lib/boards', () => ({ useAppFlags: () => mock.flags }));
