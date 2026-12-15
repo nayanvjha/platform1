@@ -11,6 +11,17 @@ export const HEADER = {
   messageKinds: 'x-tatva-message-kinds',
   /** Comma list of design scene schema versions the app can draw beyond 1, e.g. `2` (TB-8, D-TB-56). */
   sceneVersions: 'x-tatva-scene-versions',
+  /**
+   * Comma list of response shapes this app build understands beyond the first release, e.g.
+   * `snag_no_due` (R-05-snag). Absent means none: the server answers in the older shape.
+   */
+  clientFeatures: 'x-tatva-client-features',
+} as const;
+
+/** Feature names a client may list in `x-tatva-client-features`. */
+export const CLIENT_FEATURE = {
+  /** R-05-snag: a snag's `due_date` may be null. Older builds parse it as a required date. */
+  snagNoDue: 'snag_no_due',
 } as const;
 
 export const API_PREFIX = '/api/v1';

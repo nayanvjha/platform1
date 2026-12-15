@@ -27,7 +27,14 @@ export function requestIdMiddleware(req: Request, res: Response, next: NextFunct
     .filter((v) => /^[0-9]{1,3}$/.test(v))
     .map(Number)
     .slice(0, 10);
-  runWithContext({ requestId, messageKinds, sceneVersions }, () => next());
+  // R-05-snag: a short comma list of newer response shapes the app understands, e.g. "snag_no_due".
+  const clientFeatures = (req.get(HEADER.clientFeatures) ?? '')
+    .slice(0, 300)
+    .split(',')
+    .map((f) => f.trim().toLowerCase())
+    .filter((f) => /^[a-z_]{1,30}$/.test(f))
+    .slice(0, 20);
+  runWithContext({ requestId, messageKinds, sceneVersions, clientFeatures }, () => next());
 }
 
 export function requestIdOf(req: Request): string {

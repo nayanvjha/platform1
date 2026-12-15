@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
 import {
+  CLIENT_FEATURE,
   type FixIssueBody,
   type IssueDetail,
   type IssueList,
@@ -21,6 +22,7 @@ import { sql } from 'drizzle-orm';
 import type { UserActor } from '../../common/access/current-user.decorator';
 import { ServerEventsService } from '../../common/analytics/server-events.service';
 import type { Tx } from '../../common/database/transaction';
+import { clientHasFeature } from '../../common/request-context';
 import { ApiError } from '../../common/errors/api-error';
 import { DB } from '../../infra/infra.module';
 import type { Runner } from '../conversations/conversation-views';
@@ -91,6 +93,20 @@ function sideOf(row: Pick<ProjectRow, 'homeowner_user_id' | 'pro_user_id'>, u: s
   if (u === row.homeowner_user_id) return 'homeowner' as const;
   if (u === row.pro_user_id) return 'professional' as const;
   return null;
+}
+
+/**
+ * R-05-snag compatibility: the date an app build without `snag_no_due` sees for a snag with no due
+ * date. Builds from before R-05-snag parse `due_date` as a required date and drop the whole list on
+ * a null. The date is far enough ahead never to read as overdue, and one of those builds only sends
+ * `due_date` when the person changes it; a save that echoes this date back is read as unchanged.
+ */
+export const LEGACY_NO_DUE_DATE = '2099-12-31';
+
+/** The issue as this request's client can read it: a null due date only for builds that know it. */
+function forClient<T extends ProjectIssue>(issue: T): T {
+  if (issue.due_date !== null || clientHasFeature(CLIENT_FEATURE.snagNoDue)) return issue;
+  return { ...issue, due_date: LEGACY_NO_DUE_DATE };
 }
 
 function toIssue(
@@ -242,7 +258,7 @@ export class ProjectIssuesService {
       }
     };
     const out: IssueDetail = {
-      ...toIssue(r, row),
+      ...forClient(toIssue(r, row)),
       photos: await Promise.all(
         ev.map(async (e) => ({
           id: e.id,
@@ -344,7 +360,7 @@ export class ProjectIssuesService {
     );
     return {
       data: page.map((r) => {
-        const issue = toIssue(r, row);
+        const issue = forClient(toIssue(r, row));
         const paths = thumbs.get(r.id);
         return paths && paths.length > 0 ? { ...issue, report_thumb_paths: paths } : issue;
       }),
@@ -560,16 +576,18 @@ export class ProjectIssuesService {
       if (r.raised_by_user_id !== me) throw state('not_raiser');
       if (r.status !== 'open') throw state(r.status);
       screen(body.title, body.detail);
-      if (typeof body.due_date === 'string' && body.due_date < (await this.today(tx))) {
+      // An older build echoing the stand-in date it was shown: the snag keeps no due date.
+      const echo =
+        body.due_date === LEGACY_NO_DUE_DATE &&
+        r.due_date === null &&
+        !clientHasFeature(CLIENT_FEATURE.snagNoDue);
+      const due = echo ? undefined : body.due_date;
+      if (typeof due === 'string' && due < (await this.today(tx))) {
         throw invalid([{ path: '$.due_date', rule: 'date_in_past' }]);
       }
       // Left out keeps the date; null clears it (R-05-snag); a date sets it.
       const dueSql =
-        body.due_date === undefined
-          ? sql`due_date`
-          : body.due_date === null
-            ? sql`NULL`
-            : sql`${body.due_date}::date`;
+        due === undefined ? sql`due_date` : due === null ? sql`NULL` : sql`${due}::date`;
       await tx.execute(sql`
         UPDATE project_issues
            SET title = coalesce(${body.title ?? null}, title),

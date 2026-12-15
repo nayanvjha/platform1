@@ -41,6 +41,7 @@ describe('api client', () => {
     expect(headers['x-tatva-message-kinds']).toBe('brief,document,project_event,project_share');
     // TB-8 (D-TB-56): this build reads scene v2.
     expect(headers['x-tatva-scene-versions']).toBe('1,2');
+    expect(headers['x-tatva-client-features']).toBe('snag_no_due');
   });
 
   it('sends the idempotency key and the screen id only when given', async () => {
