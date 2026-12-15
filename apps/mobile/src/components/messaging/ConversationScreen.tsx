@@ -262,6 +262,8 @@ function Loaded({
   const first = firstName(cp.kind === 'professional' ? cp.display_name : (cp.name ?? ''));
   const scroll = useRef<ScrollView>(null);
   const [atBottom, setAtBottom] = useState(true);
+  /** Just sent: stay at the end while the new card lays out, until the reader drags the thread. */
+  const stick = useRef(false);
   const [unseen, setUnseen] = useState(0);
   const [text, setText] = useState('');
   const [sheet, setSheet] = useState<
@@ -391,6 +393,7 @@ function Loaded({
     if (bottom) setUnseen(0);
   };
   const toEnd = () => {
+    stick.current = true;
     scroll.current?.scrollToEnd({ animated: false });
     setUnseen(0);
     setAtBottom(true);
@@ -521,10 +524,13 @@ function Loaded({
           style={styles.flex}
           contentContainerStyle={styles.list}
           onScroll={onScroll}
+          onScrollBeginDrag={() => {
+            stick.current = false;
+          }}
           scrollEventThrottle={64}
           maintainVisibleContentPosition={{ minIndexForVisible: 0 }}
           onContentSizeChange={() => {
-            if (atBottom) scroll.current?.scrollToEnd({ animated: false });
+            if (atBottom || stick.current) scroll.current?.scrollToEnd({ animated: false });
           }}
           accessibilityRole="list"
           accessibilityLiveRegion="polite"

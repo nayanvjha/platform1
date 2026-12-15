@@ -130,7 +130,8 @@ export const BRIEF_SECTIONS = [
 export const BRIEF_CARD = {
   title: 'Design brief',
   open: 'Open brief',
-  tag: 'Made with Tatva AI, edited by the homeowner',
+  /** The card cannot tell whether the words were edited, so it claims only who sent it. */
+  tag: 'Sent by the homeowner',
   deleted: 'You deleted this brief. The professional still has the copy you sent.',
   hidden: 'This brief is hidden while it is reviewed.',
   report: 'Report this brief',

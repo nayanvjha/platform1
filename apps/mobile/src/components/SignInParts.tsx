@@ -128,6 +128,13 @@ export function RolePanel({
           testID="role-photo"
         />
       )}
+      {/* A title on two lines reaches above the copy's own fade, so the panel carries one too. */}
+      {imageFailed ? null : (
+        <View
+          pointerEvents="none"
+          style={[StyleSheet.absoluteFill, { experimental_backgroundImage: IMAGE_GRADIENT }]}
+        />
+      )}
       <View
         pointerEvents="none"
         style={[styles.roleEdge, selected && styles.roleEdgeOn]}
