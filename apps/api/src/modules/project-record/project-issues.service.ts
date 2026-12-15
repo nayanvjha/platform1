@@ -52,7 +52,8 @@ interface IssueRow {
   owner_user_id: string;
   raised_by_user_id: string;
   fixed_by_user_id: string | null;
-  due_date: string;
+  /** Null when the raiser set no date (R-05-snag, migration 0180). */
+  due_date: string | null;
   days_overdue: number;
   milestone_id: string | null;
   plan_id: string | null;
@@ -453,7 +454,7 @@ export class ProjectIssuesService {
       if (returning) this.records.assertLive(row);
       else this.assertActive(row);
       screen(body.title, body.detail, body.location_note);
-      if (body.due_date < (await this.today(tx))) {
+      if (body.due_date !== undefined && body.due_date < (await this.today(tx))) {
         throw invalid([{ path: '$.due_date', rule: 'date_in_past' }]);
       }
       const limit = await this.records.limit('issue_raise_per_day');
@@ -489,7 +490,7 @@ export class ProjectIssuesService {
                                     raised_by_user_id, due_date, plan_id, plan_version, plan_room_id,
                                     room_name, location_note)
         VALUES (${row.id}, ${body.milestone_id ?? null}, ${body.kind}, ${body.title}, ${body.detail ?? ''},
-                ${body.severity}, ${this.userOf(row, body.owner)}, ${me}, ${body.due_date},
+                ${body.severity}, ${this.userOf(row, body.owner)}, ${me}, ${body.due_date ?? null},
                 ${roomName ? body.plan_id! : null}, ${roomName ? body.plan_version! : null},
                 ${roomName ? body.plan_room_id! : null}, ${roomName}, ${body.location_note ?? null})
         RETURNING id`)) as unknown as { id: string }[];
@@ -559,16 +560,23 @@ export class ProjectIssuesService {
       if (r.raised_by_user_id !== me) throw state('not_raiser');
       if (r.status !== 'open') throw state(r.status);
       screen(body.title, body.detail);
-      if (body.due_date !== undefined && body.due_date < (await this.today(tx))) {
+      if (typeof body.due_date === 'string' && body.due_date < (await this.today(tx))) {
         throw invalid([{ path: '$.due_date', rule: 'date_in_past' }]);
       }
+      // Left out keeps the date; null clears it (R-05-snag); a date sets it.
+      const dueSql =
+        body.due_date === undefined
+          ? sql`due_date`
+          : body.due_date === null
+            ? sql`NULL`
+            : sql`${body.due_date}::date`;
       await tx.execute(sql`
         UPDATE project_issues
            SET title = coalesce(${body.title ?? null}, title),
                detail = coalesce(${body.detail ?? null}, detail),
                severity = coalesce(${body.severity ?? null}, severity),
                owner_user_id = coalesce(${body.owner ? this.userOf(row, body.owner) : null}::uuid, owner_user_id),
-               due_date = coalesce(${body.due_date ?? null}::date, due_date),
+               due_date = ${dueSql},
                updated_at = now()
          WHERE id = ${iid}`);
       await this.records.history(tx, row.id, 'issue_updated', me, {

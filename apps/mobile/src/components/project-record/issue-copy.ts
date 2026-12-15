@@ -103,6 +103,8 @@ export const ISSUE = {
   added: 'Snag added',
   addedIssue: 'Issue added',
   datePast: 'Pick today or a later date.',
+  /** R-05-snag: the due date is optional, but a half-typed one is not a date. */
+  dateIncomplete: 'Enter the whole date, or leave it empty for no due date.',
   // PR-05a
   photosReport: 'Photos of the snag',
   photosFix: 'Photos of the fix',

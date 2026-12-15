@@ -361,6 +361,48 @@ describe('the state machine', () => {
     ).toBe(409);
   });
 
+  it('R-05-snag: a snag may have no due date; it is never overdue, and the raiser can set or clear one', async () => {
+    const { project } = await active();
+    // JSON drops undefined, so the body has no due_date at all.
+    const s = IssueDetail.parse((await snag(project.id, { due_date: undefined })).body);
+    expect(s).toMatchObject({ due_date: null, overdue: false, days_overdue: 0 });
+    const open = IssueList.parse(
+      (await call('get', `/projects/${project.id}/issues?filter=open`, pro.token).expect(200)).body,
+    );
+    expect(open.data.find((i) => i.id === s.id)).toMatchObject({ due_date: null, overdue: false });
+    const overdue = IssueList.parse(
+      (await call('get', `/projects/${project.id}/issues?filter=overdue`, pro.token).expect(200))
+        .body,
+    );
+    expect(overdue.data.map((i) => i.id)).not.toContain(s.id);
+    const due = await day(5);
+    const dated = IssueDetail.parse(
+      (
+        await call('patch', `/projects/${project.id}/issues/${s.id}`, ho.token, {
+          due_date: due,
+        }).expect(200)
+      ).body,
+    );
+    expect(dated.due_date).toBe(due);
+    // Left out keeps the date.
+    const kept = IssueDetail.parse(
+      (
+        await call('patch', `/projects/${project.id}/issues/${s.id}`, ho.token, {
+          severity: 'minor',
+        }).expect(200)
+      ).body,
+    );
+    expect(kept.due_date).toBe(due);
+    const cleared = IssueDetail.parse(
+      (
+        await call('patch', `/projects/${project.id}/issues/${s.id}`, ho.token, {
+          due_date: null,
+        }).expect(200)
+      ).body,
+    );
+    expect(cleared).toMatchObject({ due_date: null, overdue: false });
+  });
+
   it('an issue on a submitted milestone holds it back until the issue is accepted', async () => {
     const { project, milestoneId } = await active();
     await call(

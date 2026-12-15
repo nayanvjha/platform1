@@ -196,6 +196,8 @@ describe('migrations', () => {
       '0143',
       // Design parity P2.10 site capture uses the next free number.
       '0144',
+      // Design parity R-05-snag (optional snag due date) uses this programme's claimed 0180.
+      '0180',
     ]);
     expect((await status(temp.sql)).every((m) => m.applied)).toBe(true);
   });

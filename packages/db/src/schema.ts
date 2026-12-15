@@ -4969,7 +4969,7 @@ export const projectIssues = pgTable('project_issues', {
   raisedByUserId: uuid('raised_by_user_id')
     .notNull()
     .references(() => users.id, { onDelete: 'restrict' }),
-  dueDate: date('due_date', { mode: 'string' }).notNull(),
+  dueDate: date('due_date', { mode: 'string' }), // optional since 0180 (R-05-snag)
   status: text('status').notNull().default('open'),
   planId: uuid('plan_id'),
   planVersion: integer('plan_version'),
