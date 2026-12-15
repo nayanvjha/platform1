@@ -520,7 +520,13 @@ export const PROJECT_SHARE = {
   briefRow: (project: string) => `Brief, ${project}`,
   boardRow: (title: string) => `Board, ${title}`,
   planRow: (v: number, title: string) => `Plan version ${v}, ${title}`,
-  planOnWeb: 'Plans open on the web for now.',
+  planTitle: 'Shared plan',
+  planGone: 'This plan is no longer shared with you.',
+  /** The share shows the plan as it is now, so it says when that is newer than what was sent. */
+  planFrom: (first: string | null, version: number, sent: number, step: string) =>
+    `Shared by ${first ?? 'the homeowner'}. Version ${version}${
+      version > sent ? ` (version ${sent} was sent)` : ''
+    }. ${step}. View only.`,
   noLongerShared: 'No longer shared',
   readFailed: "We couldn't load what was shared",
   notFound: 'This share is no longer available.',

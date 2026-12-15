@@ -1,4 +1,5 @@
 import {
+  ConversationPlan,
   EnquiryProjectShare,
   HomeProjectDetail,
   type EnquiryProjectShareInput,
@@ -128,6 +129,12 @@ export const enquiryShareApi = {
   read: (conversationId: string, shareId: string) =>
     api.request(`/conversations/${enc(conversationId)}/project-shares/${enc(shareId)}`, {
       schema: EnquiryProjectShare,
+      screenId: 'M-02',
+    }),
+  /** DS-061: the current version of a plan sent into this conversation, to look at only. */
+  plan: (conversationId: string, planId: string) =>
+    api.request(`/plans/by-conversation/${enc(conversationId)}/${enc(planId)}`, {
+      schema: ConversationPlan,
       screenId: 'M-02',
     }),
 };

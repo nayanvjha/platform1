@@ -441,7 +441,13 @@ function Loaded({
     onOpenProject: (href) => router.push(href),
     // 079 I2: the plan card opens the plan. The share read carries the current shared version only
     // (no history), so the card names the version that was sent and says when it has moved on.
-    onOpenPlan: (planId) => router.push(`/plans/${encodeURIComponent(planId)}`),
+    onOpenPlan: (planId, _version, mine) =>
+      mine
+        ? router.push(`/plans/${encodeURIComponent(planId)}`)
+        : router.push({
+            pathname: '/messages/plan/[planId]',
+            params: { planId, conversationId: d.id },
+          }),
     onOpenProjectShare: (shareId) =>
       router.push({
         pathname: '/messages/shared/[shareId]',
