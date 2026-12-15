@@ -46,6 +46,7 @@ import { radius, size, space, typography } from '@/theme';
 import { workspaceAccent, workspaceColor as c } from '@/theme/workspace';
 import { PreferencesSection, VastuSection, type VastuFacingControl } from './DesignMemory';
 import { NeedsToKnow } from './NeedsToKnow';
+import { BuildingStatePicker, FLOW_COPY, FlowIntro, type FlowControl } from './PhotoFlows';
 import { RedesignToolSections } from './RedesignToolPicker';
 import { RoomStatePicker, RoomTypePicker, roomChoices } from './RoomTypePicker';
 import { StylePicker } from './StylePicker';
@@ -213,7 +214,10 @@ export function SettingsPanel({
   budget,
   vastuFacing,
   roomState = false,
+  flow = null,
 }: {
+  /** AHS-P06.6: the guided photo design this is (only while `ahs_photo_tools` is on). */
+  flow?: FlowControl | null;
   /** AHS-P08.5: show "What is this room now?" (only while `ahs_photo_tools` is on). */
   roomState?: boolean;
   /**
@@ -287,6 +291,12 @@ export function SettingsPanel({
     draft.seed === undefined || draft.seed === null ? '' : String(draft.seed),
   );
   const set = (patch: Partial<WorkspaceSettings>) => onChange({ ...draft, ...patch });
+  const setRoomState = (v: WorkspaceSettings['room_state']) => {
+    const { room_state: _was, ...rest } = draft;
+    onChange(v ? { ...rest, room_state: v } : rest);
+  };
+  // The front of a house has no room type, and its own words for the state of the building.
+  const exterior = flow?.flow === 'exterior_redesign';
   const preservation = draft.preservation ?? 'strict';
   const camera = draft.camera ?? { mode: 'auto' };
   const changed = overrideCount(draft, cap, seedShown);
@@ -301,6 +311,7 @@ export function SettingsPanel({
     room: (v) => roomChoices(roomTypes).find((o) => o.value === v)?.label ?? null,
     style: (id) => styleLoad.items.find((st) => st.id === id)?.display_name ?? null,
     reading,
+    exterior,
   });
   const moreChanged =
     changed + (preservation === 'strict' ? 0 : 1) + (draft.vastu === 'on' ? 1 : 0);
@@ -352,6 +363,9 @@ export function SettingsPanel({
 
   return (
     <View testID="ws-settings">
+      {flow ? (
+        <FlowIntro control={flow} disabled={disabled} named={flow.onFirstPass !== null} />
+      ) : null}
       <View style={k.ask}>
         <WsText variant="title3" header>
           {t('ws.ask.title')}
@@ -461,14 +475,16 @@ export function SettingsPanel({
         </Pressable>
         {assumeOpen ? (
           <View testID="ws-assume-pickers">
-            <WsSection title={t('ws.room.title')}>
-              <RoomTypePicker
-                roomTypes={roomTypes}
-                value={draft.room_type}
-                onChange={(v) => set({ room_type: v })}
-                disabled={disabled}
-              />
-            </WsSection>
+            {exterior ? null : (
+              <WsSection title={t('ws.room.title')}>
+                <RoomTypePicker
+                  roomTypes={roomTypes}
+                  value={draft.room_type}
+                  onChange={(v) => set({ room_type: v })}
+                  disabled={disabled}
+                />
+              </WsSection>
+            )}
 
             <WsSection title={t('ws.style.title')}>
               <StylePicker
@@ -485,19 +501,20 @@ export function SettingsPanel({
 
       {roomState ? (
         // AHS-P08.5: "What is this room now?" in the open after the room and style line.
-        <WsSection title={t('ws.room_state.title')}>
-          <RoomStatePicker
-            value={draft.room_state}
-            onChange={(v) => {
-              const { room_state: _was, ...rest } = draft;
-              onChange(v ? { ...rest, room_state: v } : rest);
-            }}
-            disabled={disabled}
-          />
+        <WsSection title={exterior ? FLOW_COPY.buildingTitle : t('ws.room_state.title')}>
+          {exterior ? (
+            <BuildingStatePicker
+              value={draft.room_state}
+              onChange={setRoomState}
+              disabled={disabled}
+            />
+          ) : (
+            <RoomStatePicker value={draft.room_state} onChange={setRoomState} disabled={disabled} />
+          )}
         </WsSection>
       ) : null}
 
-      {roomState && draft.photo_flow !== 'exterior_redesign' ? (
+      {roomState && !exterior ? (
         // AHS-P08.5b: "What is the picture?" and "What should Tatva AI do?" (the web's order).
         <RedesignToolSections draft={draft} onChange={onChange} disabled={disabled} />
       ) : null}

@@ -64,6 +64,7 @@ export const WS = {
   'ws.ask.idea_label': 'Use this idea: {idea}',
   'ws.assume.line': '{room}, {style}.',
   'ws.assume.room_auto': 'Room type read from your photo',
+  'ws.assume.exterior': 'The outside of a house',
   'ws.assume.style_auto': 'style chosen from your words',
   'ws.assume.style_set': '{style} style',
   'ws.assume.change': 'Change',
