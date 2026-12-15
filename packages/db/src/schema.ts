@@ -1214,6 +1214,15 @@ export const fileFeatures = pgTable('file_features', {
   taggerModel: text('tagger_model'),
   taggerPromptVersion: text('tagger_prompt_version'),
   taggedAt: tstz('tagged_at'),
+  /** 0190 (SMC-04): the part worth keeping, as shares of the picture; null: not worked out. */
+  focusBox: jsonb('focus_box').$type<{
+    x: number;
+    y: number;
+    w: number;
+    h: number;
+    method: string;
+    version: number;
+  }>(),
   computedAt: tstz('computed_at').notNull().defaultNow(),
   updatedAt: tstz('updated_at').notNull().defaultNow(),
 });

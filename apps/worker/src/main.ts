@@ -132,6 +132,7 @@ import { runRemovalPurge } from './content/removal-purge';
 import { REMOVAL_SLA_SWEEP_JOB, runRemovalSlaSweep } from './content/removal-sla';
 import { PORTFOLIO_PURGE_JOB, runPortfolioPurge } from './media/purge-portfolio';
 import { FEATURES_BACKFILL_JOB, runFeaturesBackfill } from './media/backfill-features';
+import { runFocusBackfill } from './media/focus';
 import { runSizesBackfill, SIZES_BACKFILL_JOB } from './media/sizes-backfill';
 import { createAiRegistry } from '@tatva/ai';
 import { runGeomExport } from './exports/geom-export';
@@ -438,6 +439,9 @@ async function main(): Promise<void> {
       if (job.name === FEATURES_BACKFILL_JOB) {
         const result = await runFeaturesBackfill({ sql: db.sql, storage, log });
         log.info({ job: job.name, ...result }, 'image features backfilled');
+        // SMC-04: does nothing while features.smc_canvas_edit is off.
+        const focus = await runFocusBackfill({ sql: db.sql, storage, log });
+        if (!focus.disabled) log.info({ job: job.name, ...focus }, 'picture focus backfilled');
         return result;
       }
       if (job.name === REMOVAL_SLA_SWEEP_JOB) {

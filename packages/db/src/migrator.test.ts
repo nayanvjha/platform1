@@ -196,6 +196,8 @@ describe('migrations', () => {
       '0143',
       // Design parity P2.10 site capture uses the next free number.
       '0144',
+      // SMC-04: a nullable column, file_features.focus_box.
+      '0190',
     ]);
     expect((await status(temp.sql)).every((m) => m.applied)).toBe(true);
   });
@@ -321,7 +323,8 @@ describe('seeds', () => {
     // AHS-P08.2 adds `features.phone_plan_edit` (seed 165, D-AHS-17).
     // P2.18 adds `features.plan_app_review` (seed 146); AHS-P08.2 adds `features.phone_3d` (seed 153).
     // SMC-17 adds `features.smc_design_layer` (seed 168).
-    expect(settingsCount?.n).toBe(191);
+    // SMC-04 adds `features.smc_canvas_edit` (seed 193).
+    expect(settingsCount?.n).toBe(192);
     expect(noticeCount?.n).toBe(3);
     const [categories] = await temp.sql<{ active: number; total: number }[]>`
       SELECT count(*) FILTER (WHERE status = 'active')::int AS active, count(*)::int AS total FROM categories`;

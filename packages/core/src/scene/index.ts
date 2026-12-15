@@ -444,15 +444,22 @@ export function redo(h: History): { history: History; ops: SceneOp[] } | null {
 export interface ClipboardData {
   kind: 'tatva-canvas';
   version: 1;
+  /** SMC-04: the canvas it was copied from, so a paste into another one can be checked. */
+  from_document_id?: string;
   elements: Omit<SceneElement, 'version'>[];
 }
 
-export function copyToClipboard(scene: Scene, ids: readonly string[]): ClipboardData {
+export function copyToClipboard(
+  scene: Scene,
+  ids: readonly string[],
+  fromDocumentId?: string,
+): ClipboardData {
   const all = new Set<string>();
   for (const id of ids) for (const x of [id, ...descendantsOf(scene, id)]) all.add(x);
   return {
     kind: 'tatva-canvas',
     version: 1,
+    ...(fromDocumentId ? { from_document_id: fromDocumentId } : {}),
     elements: [...all].map((id) => strip(scene.get(id)!)),
   };
 }
@@ -616,6 +623,7 @@ export function boardToElements(
   return { elements, skipped };
 }
 
+export * from './crop';
 export * from './interior';
 export * from './svg';
 export * from './ydoc';

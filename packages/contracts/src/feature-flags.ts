@@ -177,6 +177,8 @@ export const FeatureFlagId = z.enum([
   // BF-141 / DS-055 site visits and P2.10 design parity site capture (106 to 111): one legal gate.
   'plan_site_visit',
   // SMC-17: the shared Studio, moodboard and community design layer; off everywhere (seed 168).
+  // SMC-04: crop, flip, opacity and paste between canvases; off everywhere (seed 193).
+  'smc_canvas_edit',
   'smc_design_layer',
 ]);
 export type FeatureFlagId = z.infer<typeof FeatureFlagId>;
@@ -1359,6 +1361,17 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
   // SMC-17: the shared design layer (labels, price and band chips, suggestion card, state blocks,
   // skeletons, motion). Inert until a screen uses it; a screen uses it when its own flag is on AND
   // this one is on.
+  {
+    id: 'smc_canvas_edit',
+    title: 'Crop, flip and paste on the canvas',
+    area: 'Ideas and boards',
+    brief: false,
+    built: true,
+    backing: [feature('smc_canvas_edit')],
+    requires: ['canvas_web'],
+    testingDefault: false,
+    note: 'SMC-04 (TATVA-DOCS/50): crop, flip and opacity on canvas items, a suggested crop worked out by code and applied only on a tap, and paste between canvases with every picture checked again by the server. The phone also needs canvas_phone. Off: the paste and focus routes answer 404, no control shows and no focus box is worked out; values already stored are still drawn. Off everywhere (seed 193) until the founder walk.',
+  },
   {
     id: 'smc_design_layer',
     title: 'Studio and community design layer',
