@@ -265,6 +265,9 @@ export function EnquiryScreen({
       onBack={back}
       footer={
         <View style={styles.footer}>
+          {/* Why a send did not go, beside the button just pressed: at the top of a long form it
+              was out of sight and Send seemed to do nothing. */}
+          {problem ? banner : null}
           <Text variant="small" tone="secondary">
             {localityId ? ENQUIRY.privacyArea(first) : ENQUIRY.privacy(first)}
           </Text>
@@ -279,7 +282,7 @@ export function EnquiryScreen({
         </View>
       }
     >
-      {banner}
+      {problem ? null : banner}
       {p || peek ? (
         <View
           style={styles.strip}
