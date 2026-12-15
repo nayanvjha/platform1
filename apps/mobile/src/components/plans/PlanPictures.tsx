@@ -3,6 +3,7 @@ import { router } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { AIConsentSheet } from '@/components/ai/AIConsentSheet';
+import { aiFailureLine } from '@/components/ai/copy';
 import { PrivateImage } from '@/components/ai/PrivateImage';
 import { useWorkspaceAi } from '@/components/ai-workspace/WorkspaceScreens';
 import { Button } from '@/components/Button';
@@ -33,7 +34,6 @@ export const PICTURE_COPY = {
     capture: 'The 3D view could not be taken. Try again.',
     upload: 'The view could not be sent. Check the connection and try again.',
     old: 'The plan changed. Open it again, then try once more.',
-    limit: 'You have used your Tatva AI pictures for now. Try again later.',
     disabled: 'Tatva AI pictures are not available right now.',
     consent: 'Turn on Tatva AI processing in your settings first.',
     failed: 'Tatva AI could not make a picture this time. Try again.',
@@ -48,11 +48,11 @@ export function pictureProblem(err: unknown): string {
   if (err instanceof UploadFailed || err instanceof NetworkError) return e.upload;
   if (err instanceof ApiError) {
     if (err.code === 'INVALID_STATE' && err.details.reason === 'not_current_version') return e.old;
-    if (err.code === 'AI_LIMIT_REACHED') return e.limit;
-    if (err.code === 'AI_DISABLED' || err.code === 'NOT_FOUND') return e.disabled;
-    if (err.code === 'AI_CONSENT_REQUIRED') return e.consent;
+    if (err.code === 'NOT_FOUND') return e.disabled;
+    // Only the plan's owner and editors see the button, so a 403 is the missing permission to send.
+    if (err.status === 403) return e.consent;
   }
-  return e.failed;
+  return aiFailureLine(err) ?? e.failed;
 }
 
 /**

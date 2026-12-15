@@ -30,12 +30,14 @@ export function IdeaKeep({ run, offline }: { run: AiImageRun; offline: boolean }
       setKept(true);
       if (what === 'save') setBoardId(await saveRun(run));
     } catch (err) {
+      // `details.state` is there only when the picture waits for, or failed, a person's check.
+      const state = err instanceof ApiError ? err.details.state : undefined;
       setProblem(
-        err instanceof ApiError && err.code === 'AI_OUTPUT_UNDER_REVIEW'
-          ? err.details.state === 'held'
-            ? underReviewLine(err.details)
-            : IDEA_COPY.checking
-          : IDEA_COPY.actionFailed,
+        state === 'held' && err instanceof ApiError
+          ? underReviewLine(err.details)
+          : state === 'checking'
+            ? IDEA_COPY.checking
+            : IDEA_COPY.actionFailed,
       );
     } finally {
       setBusy(null);
