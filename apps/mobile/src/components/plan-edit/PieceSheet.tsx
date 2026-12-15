@@ -46,6 +46,7 @@ export function PieceSheet({
   saved,
   onRun,
   onClose,
+  onReplace,
 }: {
   scene: PlanScene;
   piece: PlanFurniture;
@@ -56,6 +57,8 @@ export function PieceSheet({
   saved?: { planId: string; version: number; unsaved: boolean };
   /** One undo step; false when the engine or a kept lock refused it (the editor shows why). */
   onRun: (cmds: PlanCommand[], label: string, done?: string) => boolean;
+  /** Opens Replace for this piece; left out when nothing may replace it. */
+  onReplace?: () => void;
   onClose: () => void;
 }) {
   const t = (mm: number) => stepText(mm, units);
@@ -164,6 +167,17 @@ export function PieceSheet({
           )}
 
           <View style={styles.row}>
+            {onReplace ? (
+              <Button
+                label={PLAN_EDIT.replace}
+                variant="secondary"
+                size="md"
+                fullWidth={false}
+                accessibilityLabel={PLAN_EDIT.replaceA11y(name)}
+                onPress={onReplace}
+                testID="piece-replace"
+              />
+            ) : null}
             {canDuplicate(piece) ? (
               <Button
                 label={PLAN_EDIT.duplicate}

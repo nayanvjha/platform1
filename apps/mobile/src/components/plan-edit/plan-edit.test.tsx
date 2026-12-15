@@ -1306,6 +1306,14 @@ describe('AHS-P08.3: the piece sheet (select, nudge, turn, size, duplicate, dele
     expect(screen.queryByTestId('piece-size-width')).toBeNull();
   });
 
+  it("Replace is on the piece's own card and opens the sheet", async () => {
+    await open();
+    await press(screen.getByTestId('piece-replace'));
+    expect(
+      screen.getByText(PLAN_EDIT.replaceTitle(withSofa.furniture[0]!.item.label)),
+    ).toBeTruthy();
+  });
+
   it('Duplicate adds a copy with a new id; Delete removes the piece and closes the sheet', async () => {
     await open();
     await press(screen.getByTestId('piece-duplicate'));

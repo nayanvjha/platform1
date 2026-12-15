@@ -59,6 +59,24 @@ describe('labelBox', () => {
     expect(labelBox(bedroom)).toEqual({ cx: 50, cy: 30, w: 100, h: 60 });
   });
 
+  it('keeps off the furniture, and takes the whole room when there is none', () => {
+    const room = [
+      { x: 0, y: 0 },
+      { x: 4000, y: 0 },
+      { x: 4000, y: 3000 },
+      { x: 0, y: 3000 },
+    ];
+    // A bed across the top left, reaching past the wall line.
+    const bed = [
+      { x: -50, y: 0 },
+      { x: 1900, y: 0 },
+      { x: 1900, y: 2000 },
+      { x: -50, y: 2000 },
+    ];
+    expect(labelBox(room, [bed])).toEqual({ cx: 2950, cy: 1500, w: 2100, h: 3000 });
+    expect(labelBox(room, [])).toEqual({ cx: 2000, cy: 1500, w: 4000, h: 3000 });
+  });
+
   it('uses the outer box when a wall slants', () => {
     const room = [
       { x: 0, y: 0 },

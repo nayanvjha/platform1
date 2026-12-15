@@ -77,12 +77,27 @@ function inside(p: Pt, poly: readonly Pt[]): boolean {
 /**
  * Where a room's label goes: the largest rectangle inside it, so an L-shaped room is named in its
  * main part and not across the wall of the room in its corner. A room with a slanting wall, or with
- * very many corners, uses its outer box.
+ * very many corners, uses its outer box. `keepClear` holds the outlines of the room's furniture: the
+ * label then goes on open floor. The caller falls back to the plain box when nothing fits there.
  */
-export function labelBox(polygon: readonly Pt[]): LabelBox {
+export function labelBox(
+  polygon: readonly Pt[],
+  keepClear: readonly (readonly Pt[])[] = [],
+): LabelBox {
   const sorted = (vs: number[]) => [...new Set(vs)].sort((a, b) => a - b);
-  const xs = sorted(polygon.map((p) => p.x));
-  const ys = sorted(polygon.map((p) => p.y));
+  const rx = polygon.map((p) => p.x);
+  const ry = polygon.map((p) => p.y);
+  const within = (v: number, vs: number[]) =>
+    Math.min(Math.max(v, Math.min(...vs)), Math.max(...vs));
+  // Each piece by its outer box, cut to the room.
+  const taken = keepClear.map((o) => ({
+    x0: within(Math.min(...o.map((p) => p.x)), rx),
+    x1: within(Math.max(...o.map((p) => p.x)), rx),
+    y0: within(Math.min(...o.map((p) => p.y)), ry),
+    y1: within(Math.max(...o.map((p) => p.y)), ry),
+  }));
+  const xs = sorted([...rx, ...taken.flatMap((t) => [t.x0, t.x1])]);
+  const ys = sorted([...ry, ...taken.flatMap((t) => [t.y0, t.y1])]);
   const box = (x0: number, x1: number, y0: number, y1: number): LabelBox => ({
     cx: (x0 + x1) / 2,
     cy: (y0 + y1) / 2,
@@ -94,9 +109,13 @@ export function labelBox(polygon: readonly Pt[]): LabelBox {
     const q = polygon[(i + 1) % polygon.length]!;
     return p.x === q.x || p.y === q.y;
   });
-  if (!square || xs.length * ys.length > 144) return outer;
-  const open = (i: number, j: number) =>
-    inside({ x: (xs[i]! + xs[i + 1]!) / 2, y: (ys[j]! + ys[j + 1]!) / 2 }, polygon);
+  if (!square || xs.length * ys.length > 400) return outer;
+  const open = (i: number, j: number) => {
+    const p = { x: (xs[i]! + xs[i + 1]!) / 2, y: (ys[j]! + ys[j + 1]!) / 2 };
+    return (
+      inside(p, polygon) && !taken.some((t) => p.x > t.x0 && p.x < t.x1 && p.y > t.y0 && p.y < t.y1)
+    );
+  };
   let best: LabelBox | null = null;
   for (let i = 0; i < xs.length - 1; i++)
     for (let j = 0; j < ys.length - 1; j++) {

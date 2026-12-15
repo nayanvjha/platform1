@@ -583,6 +583,7 @@ function EditBody({
           saved={saved}
           onRun={runPiece}
           onClose={() => setPieceId(null)}
+          onReplace={canReplace(scene, piece) ? () => setReplacing(piece.id) : undefined}
         />
       ) : null}
       <View style={styles.group}>

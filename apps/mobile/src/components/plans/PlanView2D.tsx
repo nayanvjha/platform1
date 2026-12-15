@@ -23,8 +23,8 @@ import {
   snapToStep,
   stepText,
 } from '@/lib/plan-edit';
-import { piecesOnLevel } from '@/lib/plan-furniture';
-import { AREA_EM, labelBox, LINE_EM, roomLabel } from '@/lib/plan-label';
+import { piecesInRoom, piecesOnLevel } from '@/lib/plan-furniture';
+import { AREA_EM, labelBox, type LabelBox, LINE_EM, roomLabel } from '@/lib/plan-label';
 import type { RoomRow } from '@/lib/plan-view-model';
 import { PLAN_EDIT } from '../plan-edit/copy';
 import { PLAN_APP } from './copy';
@@ -189,6 +189,17 @@ export function PlanView2D({
     () => new Map(an.rooms.flatMap((g) => (g.polygon ? [[g.room.id, labelBox(g.polygon)]] : []))),
     [an],
   );
+  // The same room with its drawn furniture kept clear, so a name does not run across a bed.
+  const drawsFurniture = furniture !== undefined;
+  const clearBoxes = useMemo(() => {
+    const out = new Map<string, LabelBox>();
+    if (!drawsFurniture) return out;
+    for (const g of an.rooms) {
+      const own = piecesInRoom(plan, g.room.id).map((f) => furnitureFootprint(f));
+      if (g.polygon && own.length) out.set(g.room.id, labelBox(g.polygon, own));
+    }
+    return out;
+  }, [an, plan, drawsFurniture]);
   const height = box && width ? Math.min((width * box.h) / box.w, width * 1.4) : space[80] * 3;
   const mmPerPx = box && width ? Math.max(box.w / width, box.h / height) : 1;
   // Labels keep one size on screen, so zooming in makes room for more of them.
@@ -449,11 +460,15 @@ export function PlanView2D({
                 {an.rooms.map((g) => {
                   if (!g.polygon) return null;
                   const row = rows.find((r) => r.id === g.room.id);
-                  const at = boxes.get(g.room.id)!;
                   const area = row?.area ? (row.estimated ? `${row.area} est.` : row.area) : null;
                   // A label is drawn only where it fits; the room list always has it.
-                  const words = roomLabel(g.room.name, area, at.w, at.h, font);
-                  if (!words) return null;
+                  const fit = (b: LabelBox | undefined) => {
+                    const words = b && roomLabel(g.room.name, area, b.w, b.h, font);
+                    return words ? { at: b, words } : null;
+                  };
+                  const placed = fit(clearBoxes.get(g.room.id)) ?? fit(boxes.get(g.room.id));
+                  if (!placed) return null;
+                  const { at, words } = placed;
                   const line = font * LINE_EM;
                   // The first baseline, so the whole label sits in the middle of the room.
                   const top =
