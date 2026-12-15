@@ -150,6 +150,25 @@ describe('part_model proposals (recorded steps)', () => {
     expect(out).toMatchObject({ kind: 'question', reason: 'validation_failed', rule: 'PS-03' });
   });
 
+  it('a size the person did not name stays as the piece is drawn, so one size is enough', () => {
+    const plan = planWithTable();
+    const { width_mm, depth_mm, height_mm } = plan.furniture.find((f) => f.id === 'table_1')!.size;
+    const out = partProposalFromCall(
+      PlanToolCall_(NL[0]![1], [{ param: 'overall_width', value: mm(1500, '1500 mm wide') }]),
+      plan,
+      'Make it 1500 mm wide',
+    );
+    expect(width_mm).not.toBe(1500);
+    expect(out).toMatchObject({
+      kind: 'proposal',
+      command: {
+        params: { overall_width: 1500, overall_depth: depth_mm, table_height: height_mm },
+      },
+    });
+    // The summary names only what the person asked for.
+    expect((out as { summary: string }).summary).toContain('sets overall width 1500 mm;');
+  });
+
   it('an unquoted length goes to missing; with nothing quoted it is a question', () => {
     let plan = planWithTable();
     plan = applyPlanCommands(plan, [

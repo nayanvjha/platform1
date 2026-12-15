@@ -1,8 +1,8 @@
 import type { Lock, PlanScene } from '@tatva/contracts';
 import { analysePlan, isLayerLocked, pieceRoom, roomSides, type PlanCommand } from '@tatva/design';
 import * as Haptics from 'expo-haptics';
-import { router, useNavigation } from 'expo-router';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { router, useFocusEffect, useNavigation } from 'expo-router';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Button } from '@/components/Button';
 import { FilterChip } from '@/components/Display';
@@ -36,12 +36,19 @@ import {
   type EditSession,
   type Nudge,
 } from '@/lib/plan-edit';
-import { canReplace, pieceBadge, pieceById, piecesInRoom } from '@/lib/plan-furniture';
+import {
+  canReplace,
+  furnishCommands,
+  pieceBadge,
+  pieceById,
+  piecesInRoom,
+} from '@/lib/plan-furniture';
 import { planRoomsApi } from '@/lib/plan-rooms';
 import { planUnits, roomRows } from '@/lib/plan-view-model';
 import { plansApi, PlanTooNewError, rememberPlan } from '@/lib/plans';
 import { color, size, space } from '@/theme';
 import { PLAN_3D, PLAN_EDIT } from './copy';
+import { AddPieceSheet } from './AddPieceSheet';
 import { FinishesSheet } from './FinishesSheet';
 import { PieceSheet } from './PieceSheet';
 import { ReplaceSheet } from './ReplaceSheet';
@@ -56,6 +63,9 @@ export function editSaveProblem(err: unknown): string {
   }
   return PLAN_EDIT.failed;
 }
+
+/** How long a notice that asks for nothing stays up. */
+const NOTICE_MS = 6000;
 
 type Notice = { tone: 'neutral' | 'danger'; text: string; lines?: string[] };
 
@@ -99,9 +109,27 @@ export function PlanEditScreen({ id }: { id: string }) {
     edits && plan.data && edits.key === `${plan.data.id}:${plan.data.current_version}`
       ? edits.session.history.past.length
       : 0;
+  // Good news steps aside on its own: beside Save it would cover a third of the plan.
+  useEffect(() => {
+    if (!notice || notice.tone !== 'neutral' || notice.lines?.length) return;
+    const timer = setTimeout(() => setNotice(null), NOTICE_MS);
+    return () => clearTimeout(timer);
+  }, [notice]);
+
   useEffect(() => {
     unsavedRef.current = changesNow;
   });
+
+  // Back from a Tatva AI change that was accepted (a new version): read the plan again, unless
+  // there is unsaved work here, which Save already knows how to carry over.
+  const { reload } = plan;
+  const focused = useRef(false);
+  useFocusEffect(
+    useCallback(() => {
+      if (focused.current && unsavedRef.current === 0) reload();
+      focused.current = true;
+    }, [reload]),
+  );
 
   if (!plan.data || locks.error) {
     const failed = plan.error ?? locks.error;
@@ -241,9 +269,21 @@ export function PlanEditScreen({ id }: { id: string }) {
             {/* Beside Save, so it is seen however far the plan is scrolled. */}
             {notice ? <Banner tone={notice.tone} title={notice.text} /> : null}
             {changes > 0 ? (
-              <Text variant="caption" tone="secondary" testID="plan-edit-unsaved">
-                {PLAN_EDIT.unsaved(changes)}
-              </Text>
+              <View style={styles.unsaved}>
+                <Text variant="caption" tone="secondary" testID="plan-edit-unsaved">
+                  {PLAN_EDIT.unsaved(changes)}
+                </Text>
+                <Button
+                  label={PLAN_EDIT.discardShort}
+                  accessibilityLabel={PLAN_EDIT.discard}
+                  variant="tertiary"
+                  size="md"
+                  fullWidth={false}
+                  disabled={saving}
+                  onPress={() => setConfirm('discard')}
+                  testID="plan-edit-discard"
+                />
+              </View>
             ) : null}
             <View style={styles.row}>
               <Button
@@ -266,17 +306,6 @@ export function PlanEditScreen({ id }: { id: string }) {
                 onPress={() => setEdits({ key, session: redoSession(session) })}
                 testID="plan-edit-redo"
               />
-              {changes > 0 ? (
-                <Button
-                  label={PLAN_EDIT.discard}
-                  variant="tertiary"
-                  size="md"
-                  fullWidth={false}
-                  disabled={saving}
-                  onPress={() => setConfirm('discard')}
-                  testID="plan-edit-discard"
-                />
-              ) : null}
             </View>
             <Button
               label={PLAN_EDIT.save}
@@ -308,6 +337,7 @@ export function PlanEditScreen({ id }: { id: string }) {
         session={session}
         locks={locks.data}
         canEdit={canEdit}
+        saved={{ planId: detail.id, version: detail.current_version, unsaved: changes > 0 }}
         onSession={(next) => setEdits({ key, session: next })}
         onNotice={setNotice}
       />
@@ -340,6 +370,7 @@ function EditBody({
   session,
   locks,
   canEdit,
+  saved,
   onSession,
   onNotice,
 }: {
@@ -347,6 +378,7 @@ function EditBody({
   session: EditSession;
   locks: readonly Lock[];
   canEdit: boolean;
+  saved: { planId: string; version: number; unsaved: boolean };
   onSession: (s: EditSession) => void;
   onNotice: (n: Notice | null) => void;
 }) {
@@ -358,6 +390,7 @@ function EditBody({
   const [wallId, setWallId] = useState<string | null>(null);
   const [step, setStep] = useState(() => defaultStep(units));
   const [finishes, setFinishes] = useState(false);
+  const [adding, setAdding] = useState(false);
   // Design parity P2.13 (066): furniture, behind `plan_app_furniture` (off everywhere, seed 145);
   // real products in Replace also need the catalogue (`catalogue`, `features.plan_catalogue`).
   const features = useFeatures();
@@ -429,6 +462,14 @@ function EditBody({
     }
     setPieceId(id);
   };
+  const furnish = () => {
+    if (!room) return;
+    const { commands, placed, note } = furnishCommands(scene, room.id, units);
+    if (!commands.length)
+      return onNotice({ tone: 'neutral', text: note ?? PLAN_EDIT.furnishNothing });
+    const said = [PLAN_EDIT.furnished(placed), note].filter(Boolean).join(' ');
+    run(commands, `${PLAN_EDIT.furnish}: ${room.name}`, said);
+  };
   const piece = pieceId ? pieceById(scene, pieceId) : undefined;
   const replacingPiece = replacing ? scene.furniture.find((x) => x.id === replacing) : undefined;
   const plan2d = (
@@ -447,7 +488,8 @@ function EditBody({
                 setWallId(id);
                 setRoomId(null);
               },
-              canEditRoom: (id) => may.room(id).geometry,
+              // A chosen piece has the plan to itself: the room's handles would sit on top of it.
+              canEditRoom: (id) => !pieceId && may.room(id).geometry,
               canEditWall: (id) => may.wall(id),
               stepMm: step,
               units,
@@ -538,6 +580,7 @@ function EditBody({
           piece={piece}
           units={units}
           layerLocked={isLayerLocked(scene, 'furniture')}
+          saved={saved}
           onRun={runPiece}
           onClose={() => setPieceId(null)}
         />
@@ -569,6 +612,93 @@ function EditBody({
           <Text variant="title3" accessibilityRole="header">
             {PLAN_EDIT.roomSelected(room.name)}
           </Text>
+          {furnitureOn ? (
+            <View style={styles.group} testID="plan-edit-furniture">
+              <Text variant="label" accessibilityRole="header">
+                {PLAN_EDIT.furnitureHeading}
+              </Text>
+              {piecesInRoom(scene, room.id).length === 0 ? (
+                <Text variant="small" tone="secondary">
+                  {PLAN_EDIT.noPieces}
+                </Text>
+              ) : (
+                piecesInRoom(scene, room.id).map((f) => (
+                  <View
+                    key={f.id}
+                    style={[styles.piece, f.id === pieceId && styles.pieceOn]}
+                    testID={`plan-edit-piece-${f.id}`}
+                  >
+                    <View style={styles.pieceText}>
+                      <Text variant="body">{f.item.label}</Text>
+                      <Text variant="caption" tone="secondary">
+                        {`${pieceBadge(f)}, ${PLAN_EDIT.pieceSize(t(f.size.width_mm), t(f.size.depth_mm))}`}
+                      </Text>
+                    </View>
+                    <Button
+                      label={PLAN_EDIT.editPiece}
+                      accessibilityLabel={PLAN_EDIT.editPieceA11y(f.item.label)}
+                      variant="tertiary"
+                      size="md"
+                      fullWidth={false}
+                      onPress={() => setPieceId(f.id)}
+                      testID={`plan-edit-piece-edit-${f.id}`}
+                    />
+                    {canReplace(scene, f) ? (
+                      <Button
+                        label={PLAN_EDIT.replace}
+                        accessibilityLabel={PLAN_EDIT.replaceA11y(f.item.label)}
+                        variant="secondary"
+                        size="md"
+                        fullWidth={false}
+                        onPress={() => {
+                          setPieceId(f.id);
+                          setReplacing(f.id);
+                        }}
+                        testID={`plan-edit-replace-${f.id}`}
+                      />
+                    ) : (
+                      <Text variant="caption" tone="secondary">
+                        {PLAN_EDIT.pieceLocked}
+                      </Text>
+                    )}
+                  </View>
+                ))
+              )}
+              {canEdit && !isLayerLocked(scene, 'furniture') ? (
+                <View style={styles.row}>
+                  <Button
+                    label={PLAN_EDIT.furnish}
+                    variant="secondary"
+                    size="md"
+                    fullWidth={false}
+                    onPress={furnish}
+                    testID="plan-edit-furnish"
+                  />
+                  <Button
+                    label={PLAN_EDIT.addPiece}
+                    variant="secondary"
+                    size="md"
+                    icon="add"
+                    fullWidth={false}
+                    onPress={() => setAdding(true)}
+                    testID="plan-edit-add-piece"
+                  />
+                </View>
+              ) : null}
+            </View>
+          ) : null}
+          {may.room(room.id).finishes ? (
+            <Button
+              label={PLAN_EDIT.finishes}
+              variant="secondary"
+              onPress={() => setFinishes(true)}
+              testID="plan-edit-finishes"
+            />
+          ) : (
+            <Text variant="small" tone="secondary">
+              {PLAN_EDIT.finishesLocked}
+            </Text>
+          )}
           {may.room(room.id).geometry ? (
             <>
               <Text variant="label">{PLAN_EDIT.move}</Text>
@@ -677,72 +807,6 @@ function EditBody({
               {PLAN_EDIT.roomLocked}
             </Text>
           )}
-          {may.room(room.id).finishes ? (
-            <Button
-              label={PLAN_EDIT.finishes}
-              variant="secondary"
-              onPress={() => setFinishes(true)}
-              testID="plan-edit-finishes"
-            />
-          ) : (
-            <Text variant="small" tone="secondary">
-              {PLAN_EDIT.finishesLocked}
-            </Text>
-          )}
-          {furnitureOn ? (
-            <View style={styles.group} testID="plan-edit-furniture">
-              <Text variant="label" accessibilityRole="header">
-                {PLAN_EDIT.furnitureHeading}
-              </Text>
-              {piecesInRoom(scene, room.id).length === 0 ? (
-                <Text variant="small" tone="secondary">
-                  {PLAN_EDIT.noPieces}
-                </Text>
-              ) : (
-                piecesInRoom(scene, room.id).map((f) => (
-                  <View
-                    key={f.id}
-                    style={[styles.piece, f.id === pieceId && styles.pieceOn]}
-                    testID={`plan-edit-piece-${f.id}`}
-                  >
-                    <View style={styles.pieceText}>
-                      <Text variant="body">{f.item.label}</Text>
-                      <Text variant="caption" tone="secondary">
-                        {`${pieceBadge(f)}, ${PLAN_EDIT.pieceSize(t(f.size.width_mm), t(f.size.depth_mm))}`}
-                      </Text>
-                    </View>
-                    <Button
-                      label={PLAN_EDIT.editPiece}
-                      accessibilityLabel={PLAN_EDIT.editPieceA11y(f.item.label)}
-                      variant="tertiary"
-                      size="md"
-                      fullWidth={false}
-                      onPress={() => setPieceId(f.id)}
-                      testID={`plan-edit-piece-edit-${f.id}`}
-                    />
-                    {canReplace(scene, f) ? (
-                      <Button
-                        label={PLAN_EDIT.replace}
-                        accessibilityLabel={PLAN_EDIT.replaceA11y(f.item.label)}
-                        variant="secondary"
-                        size="md"
-                        fullWidth={false}
-                        onPress={() => {
-                          setPieceId(f.id);
-                          setReplacing(f.id);
-                        }}
-                        testID={`plan-edit-replace-${f.id}`}
-                      />
-                    ) : (
-                      <Text variant="caption" tone="secondary">
-                        {PLAN_EDIT.pieceLocked}
-                      </Text>
-                    )}
-                  </View>
-                ))
-              )}
-            </View>
-          ) : null}
         </View>
       ) : null}
 
@@ -795,6 +859,18 @@ function EditBody({
           }}
         />
       ) : null}
+      {furnitureOn && adding && room ? (
+        <AddPieceSheet
+          scene={scene}
+          roomId={room.id}
+          units={units}
+          onClose={() => setAdding(false)}
+          onAdd={(cmd, id, label) => {
+            setAdding(false);
+            if (run([cmd], PLAN_EDIT.labelAdd(label), PLAN_EDIT.pieceAdded(label))) setPieceId(id);
+          }}
+        />
+      ) : null}
       {furnitureOn && replacingPiece && room ? (
         <ReplaceSheet
           scene={scene}
@@ -822,6 +898,7 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: space[8] },
   side: { gap: space[4] },
   footer: { gap: space[8] },
+  unsaved: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   piece: {
     flexDirection: 'row',
     alignItems: 'center',

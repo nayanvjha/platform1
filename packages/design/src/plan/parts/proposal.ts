@@ -13,6 +13,7 @@ import { quoteStatesLength, statedLengthMm } from '../tools';
 import { applyPartCommand, type PartCommand } from './commands';
 import { diffPartSpecs } from './diff';
 import { PartSpecError } from './errors';
+import { sizeParamsOf } from './param-fields';
 
 /**
  * AHS-P02.7: what code makes of one Tatva AI `part_model` step. A model names a family and
@@ -115,7 +116,8 @@ export function partProposalFromCall(
       type: 'set_part_spec',
       furniture_id: piece.id,
       family: call.args.family,
-      params,
+      // What the person did not name stays as the piece is drawn now.
+      params: { ...sizeParamsOf(call.args.family, piece.size), ...params },
     };
   } else {
     if (!piece.part_spec)

@@ -457,7 +457,8 @@ export function PlanView2D({
                     ((words.name.length + (words.area ? 1 : 0) - 1) * line) / 2 +
                     font * 0.35;
                   return (
-                    <G key={`${g.room.id}-label`}>
+                    // A tap on the name is a tap on the room.
+                    <G key={`${g.room.id}-label`} pointerEvents="none">
                       {words.name.map((text, i) => (
                         <SvgText
                           key={text}

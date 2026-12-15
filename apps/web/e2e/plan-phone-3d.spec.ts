@@ -103,7 +103,7 @@ test.describe('phone 3D viewer page (AHS-P08.2)', () => {
     await expect(controls.getByRole('button')).toHaveText(['View', 'Reset view']);
     await controls.getByRole('button', { name: 'View', exact: true }).click();
     await expect(controls.getByRole('button', { name: 'Turn left' })).toBeVisible();
-    await expect(controls.getByRole('group', { name: 'Lighting' })).toBeVisible();
+    await expect(controls.getByRole('group', { name: 'Light' })).toBeVisible();
     await controls.getByRole('button', { name: 'View', exact: true }).click();
     await expect(controls.getByRole('button')).toHaveCount(2);
 

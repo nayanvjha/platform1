@@ -13,6 +13,7 @@ import { orderWaiting, type WaitingProposal } from '@/lib/part-proposals';
 import { AT, PLAN_ID } from '@/lib/plan-test-fixtures';
 import { show } from '@/lib/testing/fixtures';
 import { PLAN_EDIT } from '../plan-edit/copy';
+import { AskPiece } from './AskPiece';
 import { PART_PROPOSAL } from './copy';
 import { ContinueStart } from './ContinueStart';
 import { PartProposalGate } from './PartProposalGate';
@@ -670,5 +671,64 @@ describe('Continue and Start on the Tatva AI home (section 15.3)', () => {
     await flush();
     expect(screen.queryByTestId('continue-plan')).toBeNull();
     expect(mockCalls.some((c) => c.path === '/plans')).toBe(false);
+  });
+});
+
+describe('ask about a piece from the piece itself', () => {
+  const URL_ = `POST /plans/${PLAN_ID}/parts/proposals`;
+  const openAsk = async (route?: Route, on = ALL_ON, unsaved = false) => {
+    serve(route ? { [URL_]: route } : {}, on);
+    show(<AskPiece planId={PLAN_ID} version={2} pieceId="table_1" unsaved={unsaved} />);
+    await flush();
+  };
+  const ask = async (words: string) => {
+    await act(async () => {
+      fireEvent.changeText(screen.getByTestId('ask-piece-field'), words);
+      await Promise.resolve();
+    });
+    await press(screen.getByTestId('ask-piece-send'));
+  };
+
+  it('a proposal opens its own review; nothing is accepted here', async () => {
+    const answer = await proposalAnswer();
+    await openAsk(ok(answer));
+    await ask('make it 1500 mm wide');
+    expect(writes().map((c) => c.body)).toEqual([
+      { base_version: 2, object_id: 'table_1', message: 'make it 1500 mm wide' },
+    ]);
+    expect(mockPush).toHaveBeenCalledWith(`/ai/proposal/${PLAN_ID}/${PID}`);
+  });
+
+  it('a question is shown, and the answer goes back with the request it answers', async () => {
+    await openAsk(
+      ok({
+        kind: 'question',
+        run_id: PID2,
+        reason: 'ask_user',
+        question: 'Which size should change?',
+        rule: null,
+      }),
+    );
+    await ask('make it bigger');
+    expect(screen.getByText(PART_PROPOSAL.question)).toBeTruthy();
+    await ask('the width');
+    expect((writes()[1]!.body as { message: string }).message).toBe('make it bigger. the width');
+  });
+
+  it('a refused call says so in words and keeps what was typed', async () => {
+    await openAsk(apiError(503, 'AI_DISABLED'));
+    await ask('make it wider');
+    expect(screen.getByText(PART_PROPOSAL.errors.unavailable)).toBeTruthy();
+    expect(screen.getByTestId('ask-piece-field').props.value).toBe('make it wider');
+  });
+
+  it('unsaved edits are saved first; switched off draws nothing', async () => {
+    await openAsk(undefined, ALL_ON, true);
+    expect(screen.getByTestId('ask-piece-save-first')).toBeTruthy();
+    expect(screen.queryByTestId('ask-piece-send')).toBeNull();
+    screen.unmount();
+    resetFeatures();
+    await openAsk(undefined, { ...ALL_ON, part_model_ai: false });
+    expect(screen.queryByTestId('ask-piece-field')).toBeNull();
   });
 });
