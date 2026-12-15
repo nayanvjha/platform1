@@ -56,7 +56,8 @@
     "./kit/Tooltip.module.css": "./src/kit/Tooltip.module.css",
     "./kit/Tooltip": "./src/kit/Tooltip.tsx",
     "./kit/place": "./src/kit/place.ts",
-    "./kit/icon-slot": "./src/kit/icon-slot.tsx"
+    "./kit/icon-slot": "./src/kit/icon-slot.tsx",
+    "./smc": "./src/smc/index.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
