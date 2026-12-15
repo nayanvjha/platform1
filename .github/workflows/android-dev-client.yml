@@ -36,11 +36,18 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: pnpm
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
-          cache: gradle
+      # setup-java's own Gradle cache needs Gradle files in the checkout; here prebuild makes them.
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-dev-client-${{ hashFiles('pnpm-lock.yaml', 'apps/mobile/app.config.ts') }}
+          restore-keys: gradle-dev-client-
       - run: pnpm install --frozen-lockfile
       - name: Generate the native project
         working-directory: apps/mobile
