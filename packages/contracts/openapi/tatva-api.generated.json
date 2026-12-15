@@ -3362,6 +3362,34 @@
                   "state",
                   "missing"
                 ]
+              },
+              "smc_board_check": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "on",
+                      "off",
+                      "not_set_up"
+                    ]
+                  },
+                  "missing": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "ai_key",
+                        "rate_source",
+                        "vastu_source"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "state",
+                  "missing"
+                ]
               }
             }
           }
@@ -3492,7 +3520,8 @@
                     "phone_3d",
                     "plan_app_review",
                     "plan_site_visit",
-                    "smc_design_layer"
+                    "smc_design_layer",
+                    "smc_board_check"
                   ]
                 },
                 "title": {
@@ -3625,6 +3654,7 @@
                     "plan_app_review",
                     "plan_site_visit",
                     "smc_design_layer",
+                    "smc_board_check",
                     null
                   ]
                 },
@@ -3735,7 +3765,8 @@
                       "phone_3d",
                       "plan_app_review",
                       "plan_site_visit",
-                      "smc_design_layer"
+                      "smc_design_layer",
+                      "smc_board_check"
                     ]
                   }
                 },
@@ -67740,6 +67771,155 @@
         "required": [
           "document",
           "elements"
+        ],
+        "additionalProperties": false
+      },
+      "BoardCheckResult": {
+        "type": "object",
+        "properties": {
+          "findings": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "off_palette",
+                    "duplicate_image",
+                    "missing_essential",
+                    "cannot_check_essential",
+                    "no_credit",
+                    "tatva_ai_unlabelled",
+                    "declared_ai_unlabelled",
+                    "product_unavailable"
+                  ]
+                },
+                "element_ids": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                },
+                "facts": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "number"
+                      }
+                    ]
+                  }
+                }
+              },
+              "required": [
+                "id",
+                "kind",
+                "element_ids",
+                "facts"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "left_out": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "palette": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "hex": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "hex",
+                "name"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "palette_source": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "swatches",
+              "images",
+              null
+            ]
+          },
+          "room_type": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "living",
+              "bedroom",
+              "master_bedroom",
+              "kids_bedroom",
+              "kitchen",
+              "dining",
+              "bathroom",
+              "balcony",
+              "study",
+              "pooja",
+              "foyer",
+              "utility",
+              "other",
+              null
+            ]
+          },
+          "counted": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "not_counted": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "checked": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "colours",
+                "duplicates",
+                "essentials",
+                "credits",
+                "tatva_ai_labels",
+                "catalogue"
+              ]
+            }
+          },
+          "rules_version": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "findings",
+          "left_out",
+          "palette",
+          "palette_source",
+          "room_type",
+          "counted",
+          "not_counted",
+          "checked",
+          "rules_version"
         ],
         "additionalProperties": false
       },
@@ -149164,6 +149344,117 @@
           },
           "404": {
             "description": "FEATURE_OFF, NOT_FOUND",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/canvas/documents/{id}/check": {
+      "post": {
+        "operationId": "checkCanvasBoard",
+        "summary": "Named findings about a board, worked out by code; changes nothing (SMC-09)",
+        "tags": [
+          "Canvas"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "room_type": {
+                    "type": "string",
+                    "enum": [
+                      "living",
+                      "bedroom",
+                      "master_bedroom",
+                      "kids_bedroom",
+                      "kitchen",
+                      "dining",
+                      "bathroom",
+                      "balcony",
+                      "study",
+                      "pooja",
+                      "foyer",
+                      "utility",
+                      "other"
+                    ]
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Findings",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BoardCheckResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND, FEATURE_OFF",
             "headers": {
               "X-Request-Id": {
                 "schema": {

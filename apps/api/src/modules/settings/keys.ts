@@ -53,6 +53,7 @@ import {
   ProjectMembersSetting,
   AiEditSetting,
   CanvasLimitsSetting,
+  BoardCheckEssentialsSetting,
   CanvasCollabSetting,
   RealtimeSetting,
   CanvasExportFeatureSetting,
@@ -424,6 +425,13 @@ export const SETTING = {
   planAppReviewFeatures: { key: 'features.plan_app_review', schema: FeatureSwitchSetting },
   // SMC-17 (seed 168): the shared Studio and community design layer; read by screens, no route.
   smcDesignLayerFeatures: { key: 'features.smc_design_layer', schema: FeatureSwitchSetting },
+  // SMC-09 (seed 192): Check this board. The essentials table is not seeded: the code default
+  // (`BOARD_ESSENTIALS_DEFAULT`, PROPOSED) applies until staff store their own.
+  smcBoardCheckFeatures: { key: 'features.smc_board_check', schema: FeatureSwitchSetting },
+  boardCheckEssentials: {
+    key: 'canvas.board_check_essentials',
+    schema: BoardCheckEssentialsSetting,
+  },
   // AHS-P02.4 (seed 119): geometry previews running at once across the workers.
   geometryEval: { key: 'geometry.eval', schema: GeometryEvalSetting },
   // AHS-P02.9 (seed 129): Manifold builds previews only while true; off builds them with ts-box.

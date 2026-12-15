@@ -178,6 +178,8 @@ export const FeatureFlagId = z.enum([
   'plan_site_visit',
   // SMC-17: the shared Studio, moodboard and community design layer; off everywhere (seed 168).
   'smc_design_layer',
+  // SMC-09: Check this board on the canvas, read only; off everywhere (seed 192).
+  'smc_board_check',
 ]);
 export type FeatureFlagId = z.infer<typeof FeatureFlagId>;
 
@@ -1368,6 +1370,17 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     backing: [feature('smc_design_layer')],
     testingDefault: false,
     note: 'SMC-17 (TATVA-DOCS/50): the shared components the Studio, moodboard and community screens use (label chips in words, verified price chip, estimate band chip, Tatva AI suggestion card, state blocks, skeletons, named motions with reduced motion). No route, table or API of its own; a screen switches to the layer only when its own flag and this flag are both on. Off everywhere (seed 168) until the founder walk.',
+  },
+  {
+    id: 'smc_board_check',
+    title: 'Check this board',
+    area: 'Ideas and boards',
+    brief: false,
+    built: true,
+    backing: [feature('smc_board_check')],
+    requires: ['canvas_web'],
+    testingDefault: false,
+    note: 'SMC-09 (TATVA-DOCS/50): a panel on the web canvas and a sheet on the phone canvas that list named findings from code (colours, duplicate pictures, room essentials, credits, labels, catalogue). It reads the canvas and never changes it. The phone also needs canvas_phone. Off: POST /canvas/documents/{id}/check answers 404 and no control shows. Off everywhere (seed 192) until the founder walk.',
   },
 ];
 

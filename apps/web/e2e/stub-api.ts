@@ -4,6 +4,7 @@
 // with fixed rows. The real endpoints are covered by apps/api/test. The cookie value picks the
 // staff role; an "expired" value answers 401 SESSION_EXPIRED with its reason, anything else 401.
 // Browser-side writes are intercepted per test with page.route (see the specs).
+import { scene } from '@tatva/core';
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
@@ -1473,6 +1474,7 @@ export function ecPublicRoute(path: string, res: ServerResponse): boolean {
             canvas_comments: { state: 'on', missing: [] },
             canvas_sharing: { state: 'on', missing: [] },
             canvas_realtime: { state: 'on', missing: [] },
+            smc_board_check: { state: 'on', missing: [] },
           },
         }),
         true
@@ -4077,6 +4079,42 @@ function canvasStub(
       els: new Map(),
     });
     return { status: 201, body: canvasDocView(id, canvasDocs.get(id)!) };
+  }
+  // SMC-09: Check this board. The real rules on the stub's own elements (the API gathers more facts).
+  const chk = /^\/canvas\/documents\/([0-9a-f-]{36})\/check$/.exec(p);
+  const cd = chk ? canvasDocs.get(chk[1]!) : undefined;
+  if (chk && cd && method === 'POST') {
+    const room = (body as { room_type?: string } | null)?.room_type ?? null;
+    const prop = (e: StubEl, k: string) => {
+      const v = (e.props as Record<string, unknown> | undefined)?.[k];
+      return typeof v === 'string' ? v : null;
+    };
+    return {
+      status: 200,
+      body: {
+        ...scene.checkBoard(
+          {
+            elements: [...cd.els.values()].map((e) => ({
+              id: e.id,
+              type: String(e.type),
+              parent_id: typeof e.parent_id === 'string' ? e.parent_id : null,
+              file_id: prop(e, 'file_id'),
+              product_id: prop(e, 'product_id'),
+              hex: prop(e, 'hex'),
+            })),
+            files: new Map(),
+            products: new Map(),
+            room_type: room,
+          },
+          {
+            off_palette_delta_e: scene.OFF_PALETTE_DELTA_E,
+            phash_hamming_max: 6,
+            essentials: scene.BOARD_ESSENTIALS_DEFAULT,
+          },
+        ),
+        room_type: room,
+      },
+    };
   }
   // G-14: the import panel lists and the interior imports (finishes, a board swatch, a product card).
   const g14 = /^\/canvas\/documents\/([0-9a-f-]{36})\/(import-candidates|import)$/.exec(p);

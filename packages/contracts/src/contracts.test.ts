@@ -210,6 +210,7 @@ describe('openapi', () => {
       '/canvas/documents/{id}',
       '/canvas/documents/{id}/brief/{runId}',
       '/canvas/documents/{id}/briefs',
+      '/canvas/documents/{id}/check',
       '/canvas/documents/{id}/exports',
       '/canvas/documents/{id}/files/{fileId}',
       '/canvas/documents/{id}/import',

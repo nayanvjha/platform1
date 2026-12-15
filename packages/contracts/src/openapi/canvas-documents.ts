@@ -10,6 +10,7 @@ import {
   BoardRoomImageStarted,
   InterpretBoard,
 } from '../board-brief';
+import { BoardCheckBody, BoardCheckResult } from '../board-check';
 import type { OpenAPIRegistry, ResponseConfig } from '@asteasolutions/zod-to-openapi';
 import {
   CanvasFileVariant,
@@ -158,6 +159,21 @@ export function registerCanvasDocuments(
       query: z.object({ variant: CanvasFileVariant }),
     },
     responses: { 302: { description: 'Redirect to a short-lived link' }, 404: missing },
+  });
+  // SMC-09: Check this board (reads only; behind features.smc_board_check).
+  registry.registerPath({
+    method: 'post',
+    path: '/canvas/documents/{id}/check',
+    operationId: 'checkCanvasBoard',
+    summary: 'Named findings about a board, worked out by code; changes nothing (SMC-09)',
+    tags,
+    security,
+    request: { params: one, body: json(BoardCheckBody) },
+    responses: {
+      200: ok('Findings', registry.register('BoardCheckResult', BoardCheckResult)),
+      400: error('VALIDATION_FAILED'),
+      404: error('NOT_FOUND, FEATURE_OFF'),
+    },
   });
   // Scenario 2 W2.04: Plan this.
   registry.registerPath({
