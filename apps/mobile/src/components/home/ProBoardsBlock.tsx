@@ -80,6 +80,7 @@ export function ProBoardsBlock({ load, onRetry }: { load: ProBoardLoad; onRetry:
           roomLabel={board.room_type ? ROOM_LABEL[board.room_type] : null}
           cover={coverOf(board)}
           thumbs={board.thumbs.map((t) => t.url)}
+          swatches={board.cover_swatches.map((c) => c.hex)}
           shared={board.tag === 'shared'}
           madeWithAi={board.tag === 'made_with_ai'}
           onPress={() => router.push(`/boards/${board.id}`)}

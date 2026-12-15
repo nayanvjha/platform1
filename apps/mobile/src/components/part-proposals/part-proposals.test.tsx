@@ -300,7 +300,7 @@ describe('the review: accepted', () => {
       body: { base_version: 2 },
     });
     // The server refuses a key that is not a UUID (`UUID_PATTERN`), so the key is the bare id.
-    const key = new Headers(posts[0]!.headers as Record<string, string>).get('idempotency-key');
+    const key = new Headers(posts[0]!.headers).get('idempotency-key');
     expect(key).toBe(PID);
     expect(key).toMatch(/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i);
     // No plan write of the phone's own: the server saved the version.
