@@ -57,7 +57,8 @@ export const PLAN_APP = {
   you: 'You',
   tatva: 'Tatva',
   notUnderstood: 'I could not understand that. Try one of these:',
-  changeOnLaptop: 'I can answer questions here, not change the plan. Its owner can change it.',
+  changeOnLaptop:
+    'I can answer questions here, not change the plan. Its owner can change it with Edit plan.',
   whichRoom: 'More than one room fits. Name the room as the plan does, for example {example}.',
   noRoom: 'I could not find that room in this plan. Name a room from the plan.',
   level: 'Floor',

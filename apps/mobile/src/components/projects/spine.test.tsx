@@ -1,5 +1,6 @@
 import { fireEvent, screen } from '@testing-library/react-native';
 import type {
+  ErrorCode,
   HomeProjectDetail,
   ProjectAsset,
   ProjectAssetList,
@@ -12,6 +13,7 @@ import { ApiError } from '@/lib/api';
 import * as lib from '@/lib/project-spine';
 import { flush, wrap } from '../project-record/testing';
 import { Text } from '../Text';
+import { inviteError } from './InvitePerson';
 import { boardProjectRows, useBoardToProject } from './SaveToProject';
 import { SpineLibraryScreen, SpineProjectScreen, SpineProjectsScreen } from './SpineScreens';
 
@@ -260,6 +262,31 @@ describe('HP-02 a project', () => {
     wrap(<SpineProjectScreen id={PID} />);
     await flush();
     expect(screen.queryByTestId('invite-person')).toBeNull();
+  });
+
+  it('the owner removes someone who has joined, after a confirmation', async () => {
+    routes();
+    wrap(<SpineProjectScreen id={PID} />);
+    await flush();
+    const path = `/home-projects/${PID}/members/00000000-0000-4000-8000-0000000000e1`;
+    const removed = () =>
+      mockRequest.mock.calls.filter(([p, o]) => p === path && o?.method === 'DELETE').length;
+    fireEvent.press(screen.getByRole('button', { name: 'Remove Ravi' }));
+    expect(removed()).toBe(0);
+    expect(screen.getByText('Remove Ravi from this project?')).toBeTruthy();
+    // The row's button and the dialog's share the word; the dialog's is drawn last.
+    fireEvent.press(screen.getAllByRole('button', { name: 'Remove' }).at(-1)!);
+    await flush();
+    expect(removed()).toBe(1);
+  });
+
+  it('a refused invitation says why, by the server code', () => {
+    const refused = (code: ErrorCode, status = 422) => inviteError(new ApiError(code, status, 'r'));
+    expect(refused('PLAN_INVITE_OWN_NUMBER')).toBe('That is your own number.');
+    expect(refused('PLAN_MEMBER_EXISTS', 409)).toMatch(/already on this project/);
+    expect(refused('MEMBER_LIMIT_REACHED')).toMatch(/as many people as it can hold/);
+    // Any other 422 is not "full".
+    expect(refused('VALIDATION_FAILED')).toMatch(/could not be added/);
   });
 
   it('a member can leave', async () => {

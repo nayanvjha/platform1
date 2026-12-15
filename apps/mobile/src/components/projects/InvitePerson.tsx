@@ -11,11 +11,15 @@ import { Text } from '../Text';
 
 const ROLES: ProjectMemberRole[] = ['viewer', 'commenter', 'editor', 'professional'];
 
-/** The words for a refused invitation; anything else is the plain "could not". */
+/** The server's reasons, by code; anything else is the plain "could not". */
+const REFUSED: Record<string, string> = {
+  PLAN_INVITE_OWN_NUMBER: SPINE_COPY.inviteOwn,
+  PLAN_MEMBER_EXISTS: SPINE_COPY.inviteAlready,
+  MEMBER_LIMIT_REACHED: SPINE_COPY.inviteFull,
+};
+
 export function inviteError(e: unknown): string {
-  if (e instanceof ApiError && e.code === 'PLAN_INVITE_OWN_NUMBER') return SPINE_COPY.inviteOwn;
-  if (e instanceof ApiError && e.status === 422) return SPINE_COPY.inviteFull;
-  return SPINE_COPY.inviteFailed;
+  return (e instanceof ApiError && REFUSED[e.code]) || SPINE_COPY.inviteFailed;
 }
 
 /**

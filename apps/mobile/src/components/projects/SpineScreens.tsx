@@ -30,6 +30,7 @@ import { EmptyState } from '../EmptyState';
 import { PushedScreen } from '../PushedScreen';
 import { ErrorState, Skeleton } from '../States';
 import { Text } from '../Text';
+import { Dialog } from '../Overlays';
 import { InvitePerson } from './InvitePerson';
 import { useNewProject } from './NewProjectSheet';
 import { ProjectMenuButton, useProjectActions } from './ProjectActions';
@@ -316,9 +317,26 @@ export function SpineProjectScreen({ id }: { id: string }) {
     };
   }, [id, kind, tick]);
 
-  const cancelInvite = (memberId: string) => {
-    const again = () => setTick((n) => n + 1);
-    spineApi.leave(id, memberId).then(again, again);
+  // The owner takes back an invitation, or removes someone who has joined (asked first).
+  const [removing, setRemoving] = useState<{ id: string; name: string } | null>(null);
+  const [takingOff, setTakingOff] = useState(false);
+  const [offError, setOffError] = useState<string | null>(null);
+  const takeOff = (memberId: string) => {
+    setTakingOff(true);
+    setOffError(null);
+    spineApi
+      .leave(id, memberId)
+      .then(
+        () => setRemoving(null),
+        () => {
+          setRemoving(null);
+          setOffError(SPINE_COPY.removeFailed);
+        },
+      )
+      .finally(() => {
+        setTakingOff(false);
+        setTick((n) => n + 1);
+      });
   };
 
   const leave = useCallback(() => {
@@ -381,15 +399,42 @@ export function SpineProjectScreen({ id }: { id: string }) {
               supporting={m.status === 'invited' ? SPINE_COPY.invitedNotJoined : undefined}
               value={ROLE_LABEL[m.role]}
             />
-            {p.role === 'owner' && m.status === 'invited' ? (
-              <Button
-                label={SPINE_COPY.inviteCancel}
-                variant="tertiary"
-                onPress={() => cancelInvite(m.id)}
-              />
+            {p.role === 'owner' ? (
+              <View style={styles.personAction}>
+                <Button
+                  label={m.status === 'invited' ? SPINE_COPY.inviteCancel : SPINE_COPY.remove}
+                  accessibilityLabel={
+                    m.status === 'invited' ? undefined : SPINE_COPY.removeA11y(m.first_name ?? '')
+                  }
+                  variant="tertiary"
+                  size="md"
+                  fullWidth={false}
+                  onPress={() =>
+                    m.status === 'invited'
+                      ? takeOff(m.id)
+                      : setRemoving({ id: m.id, name: m.first_name ?? SPINE_COPY.people })
+                  }
+                />
+              </View>
             ) : null}
           </View>
         ))}
+        {offError ? (
+          <Text variant="small" tone="danger" accessibilityLiveRegion="polite">
+            {offError}
+          </Text>
+        ) : null}
+        <Dialog
+          visible={removing !== null}
+          title={SPINE_COPY.removeTitle(removing?.name ?? '')}
+          body={SPINE_COPY.removeBody}
+          confirmLabel={SPINE_COPY.remove}
+          destructive
+          submitting={takingOff}
+          submittingLabel={SPINE_COPY.removing}
+          onCancel={() => setRemoving(null)}
+          onConfirm={() => removing && takeOff(removing.id)}
+        />
         {p.role === 'owner' && people ? (
           <InvitePerson projectId={id} onInvited={() => setTick((n) => n + 1)} />
         ) : null}
@@ -465,6 +510,7 @@ export function SpineLibraryScreen() {
 }
 
 const styles = StyleSheet.create({
+  personAction: { alignItems: 'flex-start' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space[8], paddingVertical: space[8] },
   section: { gap: space[8], marginTop: space[24] },
   invite: { gap: space[8], paddingVertical: space[12] },
