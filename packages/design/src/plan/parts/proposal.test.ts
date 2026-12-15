@@ -17,6 +17,7 @@ import {
   PART_ROUTE_PLACEMENT,
   partProposalFromCall,
   partProposalFromStep,
+  partsInWords,
 } from './proposal';
 
 // AHS-P02.7 part A: Tatva AI part proposals built by code from recorded model steps (no
@@ -245,3 +246,12 @@ function PlanToolCall_(call: unknown, changes: unknown[]): PlanToolCall {
   const c = normalisePartModelStep(call) as { name: string; args: Record<string, unknown> };
   return { ...c, args: { ...c.args, changes } } as PlanToolCall;
 }
+
+describe('part names in words', () => {
+  it('never shows an engine id to a person', () => {
+    expect(partsInWords(['top', 'leg_bl', 'leg_br', 'leg_fl', 'leg_fr'])).toBe('top, 4 legs');
+    expect(partsInWords(['shelf_1', 'shelf_2', 'door_1', 'drawer_2_handle'])).toBe(
+      '2 shelves, door, drawer handle',
+    );
+  });
+});

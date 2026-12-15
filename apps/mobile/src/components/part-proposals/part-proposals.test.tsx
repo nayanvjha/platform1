@@ -299,7 +299,10 @@ describe('the review: accepted', () => {
       path: `/plans/${PLAN_ID}/parts/proposals/${PID}/approve`,
       body: { base_version: 2 },
     });
-    expect(JSON.stringify(posts[0]!.headers).toLowerCase()).toContain(`accept-${PID}`);
+    // The server refuses a key that is not a UUID (`UUID_PATTERN`), so the key is the bare id.
+    const key = new Headers(posts[0]!.headers as Record<string, string>).get('idempotency-key');
+    expect(key).toBe(PID);
+    expect(key).toMatch(/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i);
     // No plan write of the phone's own: the server saved the version.
     expect(mockCalls.some((c) => c.method === 'PUT')).toBe(false);
     expect(screen.getByText(PART_PROPOSAL.accepted(3, 2))).toBeTruthy();

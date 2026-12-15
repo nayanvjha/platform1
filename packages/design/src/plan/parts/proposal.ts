@@ -75,14 +75,30 @@ export function partDiff(before: PartSpec | undefined, after: PartSpec): PartDif
 
 const words = (k: string) => k.replace(/_/g, ' ');
 
+const plural = (w: string) =>
+  w
+    .replace(/shelf$/, 'shelve')
+    .replace(/box$/, 'boxe')
+    .replace(/s$/, '') + 's';
+
+/** Part ids as a person says them: `top, leg_bl, leg_br, leg_fl, leg_fr` is "top, 4 legs". */
+export function partsInWords(ids: string[]): string {
+  const count = new Map<string, number>();
+  for (const id of ids) {
+    const name = words(id.replace(/_(bl|br|fl|fr|l|r|\d+)(?=_|$)/g, ''));
+    count.set(name, (count.get(name) ?? 0) + 1);
+  }
+  return [...count].map(([name, n]) => (n === 1 ? name : `${n} ${plural(name)}`)).join(', ');
+}
+
 function summarise(label: string, params: PartSpecParams, diff: PartDiffRow[]): string {
   const set = Object.entries(params).map(([k, v]) => `${words(k)} ${v} mm`);
   const added = diff.filter((d) => d.change === 'added').map((d) => d.part_id);
   const removed = diff.filter((d) => d.change === 'removed').map((d) => d.part_id);
   const bits = [
     set.length ? `sets ${set.join(', ')}` : '',
-    added.length && added.length < 8 ? `adds ${added.join(', ')}` : '',
-    removed.length ? `removes ${removed.join(', ')}` : '',
+    added.length && added.length < 8 ? `adds ${partsInWords(added)}` : '',
+    removed.length ? `removes ${partsInWords(removed)}` : '',
   ].filter(Boolean);
   return `${label}: ${bits.join('; ')}.`.slice(0, 300);
 }

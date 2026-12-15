@@ -345,24 +345,6 @@ export function PlanView2D({
                     />
                   ) : null,
                 )}
-                {furniture
-                  ? piecesOnLevel(plan, levelId).map((f) => {
-                      const on = f.id === furniture.selectedId;
-                      return (
-                        <Polygon
-                          key={`piece-${f.id}`}
-                          points={pts(furnitureFootprint(f))}
-                          fill={on ? ROOM_FILL_SELECTED : PIECE_FILL}
-                          stroke={on ? SELECTED : PIECE_LINE}
-                          strokeWidth={mmPerPx * (on ? 3 : 1.5)}
-                          {...(furniture.onSelect
-                            ? { onPress: () => furniture.onSelect?.(on ? null : f.id) }
-                            : { pointerEvents: 'none' as const })}
-                          testID={`plan-piece-${f.id}`}
-                        />
-                      );
-                    })
-                  : null}
                 {[...an.walls.values()].map((g) => (
                   <Line
                     key={g.wall.id}
@@ -393,6 +375,25 @@ export function PlanView2D({
                         testID={`plan-wall-${g.wall.id}`}
                       />
                     ))
+                  : null}
+                {/* After the walls: a tap on a piece is the piece, even inside a wall's wide touch line. */}
+                {furniture
+                  ? piecesOnLevel(plan, levelId).map((f) => {
+                      const on = f.id === furniture.selectedId;
+                      return (
+                        <Polygon
+                          key={`piece-${f.id}`}
+                          points={pts(furnitureFootprint(f))}
+                          fill={on ? ROOM_FILL_SELECTED : PIECE_FILL}
+                          stroke={on ? SELECTED : PIECE_LINE}
+                          strokeWidth={mmPerPx * (on ? 3 : 1.5)}
+                          {...(furniture.onSelect
+                            ? { onPress: () => furniture.onSelect?.(on ? null : f.id) }
+                            : { pointerEvents: 'none' as const })}
+                          testID={`plan-piece-${f.id}`}
+                        />
+                      );
+                    })
                   : null}
                 {an.openings.map((o) => {
                   const w = o.wall;

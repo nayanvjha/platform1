@@ -93,6 +93,7 @@ export const BRIEF = {
   sending: 'Sending',
   sendTo: 'Send to',
   noConversations: 'Start a conversation with a professional first. Your brief stays here.',
+  findProfessional: 'Find a professional',
   confirmTitle: (name: string) => `Send this brief to ${name}?`,
   confirmBody: (first: string) =>
     `${first} will see the brief as you've written it, marked Made with Tatva AI, edited by you. Your phone number isn't shared.`,
