@@ -74,7 +74,15 @@ import { DesignDetailsSheet } from './DesignDetails';
 import { DesignStatusChip, useDesignStatuses } from './DesignStatusChip';
 import { SettingsPanel, type ImproveFn } from './SettingsPanel';
 import { FlowEntry, useFirstPassRun } from './FlowEntry';
-import { PassBar, flowRequest, generateStep, isTwoPass, type FlowStep } from './PhotoFlows';
+import {
+  FLOW_WORDS,
+  PassBar,
+  flowNextLine,
+  flowRequest,
+  generateStep,
+  isTwoPass,
+  type FlowStep,
+} from './PhotoFlows';
 import { ideaStep, photoToolsOn } from './photo-tools';
 import { useRoomOptions } from './useRoomOptions';
 import { KeepPartsSheet } from './KeepPartsSheet';
@@ -1252,6 +1260,15 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
         strip={(controls) => (
           <>
             {passBar}
+            {photoFlow && p.runs.length === 0 ? (
+              // Before the first press: what Generate will do, without opening the settings.
+              <View style={st.flowLine} testID="ws-flow-line">
+                <WsText variant="label">{FLOW_WORDS[photoFlow].name}</WsText>
+                <WsText variant="small" tone="secondary">
+                  {flowNextLine(photoFlow, firstPass)}
+                </WsText>
+              </View>
+            ) : null}
             {resultRow(controls)}
           </>
         )}
@@ -1747,6 +1764,7 @@ export function resolveSelection(p: WorkspaceProject, s: Selection | null): Reso
 }
 
 const st = StyleSheet.create({
+  flowLine: { gap: space[4], paddingVertical: space[8] },
   screen: { flex: 1, backgroundColor: c.bgPage },
   homeHead: { gap: space[12], paddingBottom: space[12] },
   homeList: { paddingHorizontal: space[16], paddingBottom: space[24], gap: space[8] },

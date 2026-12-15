@@ -57,7 +57,7 @@ export const FLOW_COPY = {
   running: 'Step 1 of 2: emptying the room',
   runningOld: 'Step 1 of 2: cleaning up the room',
   done: 'Step 1 of 2 is ready. Pick the picture to design from, then continue, or skip to design from your own photo.',
-  continue: 'Continue from this',
+  continue: 'Step 2: design this one',
   skip: 'Skip',
 } as const;
 
@@ -81,6 +81,12 @@ export function generateStep(flow: WorkspacePhotoFlow | null, firstPass: boolean
   return isTwoPass(flow) && (firstPass || !firstPassOptional(flow))
     ? { kind: 'first' }
     : { kind: 'design', fromVersionId: null };
+}
+
+/** What the first Generate will do, in one line. */
+export function flowNextLine(flow: WorkspacePhotoFlow, firstPass: boolean): string {
+  if (generateStep(flow, firstPass).kind !== 'first') return FLOW_WORDS[flow].body;
+  return flow === 'old_home_renewal' ? FLOW_COPY.cleanFirstHelp : FLOW_COPY.emptyFirstHelp;
 }
 
 /** Only a two-step flow ever carries a step or a base version (the server refuses any other). */
