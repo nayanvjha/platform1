@@ -243,6 +243,36 @@ describe('AI-05 the questions (D-TB-24)', () => {
     expect(mockReplace).toHaveBeenCalledWith(`/ai/brief/${RUN}`);
   });
 
+  it('offers the styles Tatva AI knows when the tagged list is empty, and says the choice in words', async () => {
+    serve({
+      'GET /workspace/styles': () =>
+        Promise.resolve({
+          items: [{ display_name: 'Modern Indian' }, { display_name: 'Japandi' }],
+        }),
+      'POST /ai/briefs': () => Promise.resolve(run()),
+    });
+    show(<BriefBuilder room="living" />);
+    await flush();
+    fireEvent.press(screen.getByText('Japandi'));
+    fireEvent.press(screen.getByText('Continue'));
+    fireEvent.press(screen.getByText('More storage'));
+    fireEvent.press(screen.getByText('Continue'));
+    for (const label of [
+      'Nothing, start fresh',
+      'Continue',
+      'In 1 to 3 months',
+      'Continue',
+      'Skip',
+    ])
+      fireEvent.press(screen.getByText(label));
+    fireEvent.press(screen.getByText('Write my brief'));
+    await flush();
+    expect(calls('POST', '/ai/briefs')[0]![1]?.body).toMatchObject({
+      style_ids: [],
+      needs: 'Japandi style, More storage',
+    });
+  });
+
   it('starts at step 2 from a room reading, with its furniture offered as things to keep', async () => {
     serve();
     show(<BriefBuilder room="living" analysisRunId={RUN} keep={['Sofa', 'Tv unit']} />);
