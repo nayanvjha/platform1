@@ -2,7 +2,9 @@ import { describe, expect, it, vi } from 'vitest';
 import { Msg91SmsSender } from './msg91.sender';
 
 const answer = (status: number, body: unknown) =>
-  vi.fn(async () => new Response(JSON.stringify(body), { status })) as unknown as typeof fetch;
+  vi.fn(() =>
+    Promise.resolve(new Response(JSON.stringify(body), { status })),
+  ) as unknown as typeof fetch;
 const sender = (fetchImpl: typeof fetch, stepUp?: string) =>
   new Msg91SmsSender('test-auth-key', 'sign-in-template', stepUp, fetchImpl);
 
@@ -13,8 +15,8 @@ describe('Msg91SmsSender', () => {
       providerRef: 'ref-1',
     });
     const [url, init] = vi.mocked(f).mock.calls[0]!;
-    expect(String(url)).not.toContain('9876543210');
-    expect(JSON.parse(String(init!.body))).toEqual({
+    expect(url as string).not.toContain('9876543210');
+    expect(JSON.parse(init!.body as string)).toEqual({
       template_id: 'sign-in-template',
       short_url: '0',
       recipients: [{ mobiles: '919876543210', otp: '482915' }],
