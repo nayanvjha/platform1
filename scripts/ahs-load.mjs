@@ -39,7 +39,7 @@ const NOT_BUILT = {
   S5: 'S5 runs a Tatva AI image run beside the load; it calls a model and needs the founder yes.',
 };
 const LOCAL = new Set(['localhost', '127.0.0.1']);
-const TEST_PHONE = /^9000000\d{3}$/;
+export const TEST_PHONE = /^9000000\d{3}$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const OBJECT_ID = /^[a-z0-9_-]{1,40}$/;
 const TERMINAL = new Set(['done', 'failed', 'cancelled']);
@@ -326,7 +326,7 @@ export function planText(opts, plan, { base, targets }) {
 // ---------------------------------------------------------------------------------------------
 // The live part. Everything below sends requests; it runs only with --run.
 
-class HttpError extends Error {
+export class HttpError extends Error {
   constructor(status, code, reason) {
     super(`${status} ${code ?? ''}`.trim());
     this.status = status;

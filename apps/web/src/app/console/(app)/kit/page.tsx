@@ -17,6 +17,7 @@ import { OperationsKit } from './OperationsKit';
 import { IconGallery } from './IconGallery';
 import { PrimitivesKit } from './PrimitivesKit';
 import { PublicKit } from './PublicKit';
+import { SmcKit } from './SmcKit';
 import { VerificationKit } from './VerificationKit';
 import styles from './kit.module.css';
 
@@ -207,6 +208,7 @@ export default function KitPage() {
         <VerificationKit />
         <OperationsKit />
         <PublicKit />
+        <SmcKit />
       </div>
     </>
   );
