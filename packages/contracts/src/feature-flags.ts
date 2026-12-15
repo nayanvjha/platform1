@@ -233,6 +233,11 @@ export interface FeatureFlagDef {
   requires?: readonly FeatureFlagId[];
   needs?: readonly FeatureNeed[];
   /**
+   * The Tatva AI capabilities the feature runs on when it does not own their switches (`backing`):
+   * its `ai_key` need is met when these can run here. Named as in `ai.capabilities`.
+   */
+  uses?: readonly string[];
+  /**
    * False for a legal or consent gate that ON must not bypass (Part 4), or a scope gate the founder
    * has not opened yet (AHS-P05.1 `editor_3d`): local and staging keep the stored switch.
    */
@@ -749,6 +754,7 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     backing: [],
     requires: ['ai_workspace_edits'],
     needs: ['ai_key'],
+    uses: ['room_segment'],
     note: 'Tap an object to select it (room_segment, ARD 09). Needs a segmentation service that never trains on inputs: fal (FAL_KEY) allows training, so the registry refuses it for member photos and tap-to-select answers not set up; drawing still works.',
   },
   {
@@ -921,6 +927,7 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     backing: [feature('image_edit')],
     requires: ['ai'],
     needs: ['ai_key'],
+    uses: ['room_edit'],
     testingDefault: false,
     note: 'G-11: masked edits (POST /workspace/projects/{id}/masked-edits): only the painted part changes; the composite keeps every pixel outside the mask (outside_changed_px 0) and makes a new ai_edit version. Also needs ai.capabilities.room_edit and the image key; without the key it answers not set up yet.',
   },
@@ -935,6 +942,7 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     backing: [feature('image_generate')],
     requires: ['ai'],
     needs: ['ai_key'],
+    uses: ['image_generate'],
     testingDefault: false,
     note: 'G-11 and AI3-07: text to image (POST /ai/images/generate) and Start from an idea (POST /ai/images/concepts: furniture, ceiling, wall and exterior concepts). No route is seeded: seed 102 records why (Gemini text to image not yet confirmed from vendor docs); staff add the route (gemini, fallback openai-image) after a staging check. It also needs ai.capabilities.image_generate and an image key, and stays off by seed until the founder switches it on.',
   },
@@ -949,6 +957,7 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     backing: [feature('image_outpaint')],
     requires: ['ai'],
     needs: ['ai_key'],
+    uses: ['image_outpaint'],
     testingDefault: false,
     note: 'G-11: widen a picture (POST /ai/images/{outputId}/outpaint): pad, a generated mask for the new area, the edit call and the composite. Needs ai.capabilities.image_outpaint and the image key.',
   },
@@ -963,6 +972,7 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     backing: [feature('image_enhance')],
     requires: ['ai'],
     needs: ['ai_key'],
+    uses: ['image_enhance'],
     testingDefault: false,
     note: 'G-11: enhance (POST /ai/images/{outputId}/enhance). The basic tier is a fixed adjustment with no Tatva AI (labelled Adjusted, no Tatva AI); the ai tier is an edit call. Needs ai.capabilities.image_enhance; the ai tier also needs the image key.',
   },
@@ -976,7 +986,6 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     built: true,
     backing: [feature('image_upscale')],
     requires: ['ai'],
-    needs: ['ai_key'],
     testingDefault: false,
     note: 'G-11: upscale (POST /ai/images/{outputId}/upscale). Only the fixed Lanczos tier runs (labelled Enlarged, no detail added) until an upscale adapter is chosen by a written bake-off. Needs ai.capabilities.image_upscale.',
   },
@@ -1296,6 +1305,7 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     backing: [feature('plan_picture_from_view')],
     requires: ['plan_ai', 'ai'],
     needs: ['ai_key'],
+    uses: ['plan_render'],
     testingDefault: false,
     note: "AHS-P07.1: in the web 3D view of a plan saved to the account, 'Picture from this view' captures the view at a saved camera and asks Tatva AI for a visual idea made from it (one plan_render run through J-30, the render as the base image of an edit, fixed keep-the-geometry words, no member text). POST /plans/{id}/pictures answers 404 while off. Every output carries checks.source (plan version, spec hashes, camera hash, render sha256, line reference sha256). A gate: D-AHS-06 (counsel on images leaving India) is not recorded, so local and staging keep the stored switch too. Off everywhere (seed 155).",
   },

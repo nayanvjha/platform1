@@ -157,8 +157,14 @@ export class FeatureFlagsService {
         // RR: a flag that owns no capability of its own (redesign_variations: "several redesign
         // versions") is set up when the flags it requires are; before, an empty list always
         // answered not set up, so variations stayed off while ai_redesign was on.
-        const caps =
-          capabilitiesOf(def).length > 0 ? capabilitiesOf(def) : requiredCapabilities(def);
+        // `uses` names them for a flag whose capability another switch owns. Without it the image
+        // tools (G-11) required only `ai`, which owns none, and could never be set up.
+        const owned = capabilitiesOf(def);
+        const caps = def.uses
+          ? (def.uses as readonly AiCapability[])
+          : owned.length > 0
+            ? owned
+            : requiredCapabilities(def);
         const on = caps.filter((c) => stored.get(`ai.capabilities#${c}`) === true);
         const check = on.length > 0 ? on : caps;
         return check.length > 0 && check.every(runnable);
