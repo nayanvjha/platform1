@@ -420,9 +420,11 @@ describe('PR-06 handover pack', () => {
       lines: LINES,
       latest_export: projectExport({ status: 'rendering', stage: 'reading_record' }),
     });
-    exportReads = [projectExport({ status: 'ready', stage: 'ready', url: URL, page_count: 1 })];
+    // Still rendering until the panel has been seen: the 5 ms poll can beat the check on a slow runner.
+    exportReads = [projectExport({ status: 'rendering', stage: 'reading_record' })];
     await show();
     expect(screen.getByTestId('pack-preparing')).toBeTruthy();
+    exportReads = [projectExport({ status: 'ready', stage: 'ready', url: URL, page_count: 1 })];
     await wait(20);
     await flush();
     expect(screen.getByTestId('pack-ready')).toBeTruthy();
