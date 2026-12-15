@@ -35,6 +35,7 @@ jest.mock('expo-router', () => {
     },
     Redirect: () => null,
     useLocalSearchParams: () => mockParams,
+    usePathname: () => '/home',
     useFocusEffect: (cb: () => void | (() => void)) => useEffect(cb, [cb]),
     Tabs: Object.assign(({ children }: { children: React.ReactNode }) => children, {
       Screen: (p: { name: string; options: Record<string, unknown> }) => {

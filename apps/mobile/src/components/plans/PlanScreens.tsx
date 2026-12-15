@@ -112,6 +112,9 @@ export function PlanListScreen() {
   );
 }
 
+/** The viewer draws the saved furniture; changing it is Edit plan's. */
+const SHOW_PIECES = { selectedId: null };
+
 type Tab = 'plan' | 'rooms' | 'iso' | 'checks' | 'estimate' | 'spatial';
 
 /** DS-041 items 5 to 13 and BF-151 section 7: the read-only viewer and the conversation sheet. */
@@ -291,6 +294,7 @@ function PlanViewer({
           rows={levelRows}
           selectedRoomId={selected}
           onSelectRoom={setSelected}
+          furniture={featureOn(features, 'plan_app_furniture') ? SHOW_PIECES : undefined}
         />
       ) : null}
       {tab === 'rooms' ? (

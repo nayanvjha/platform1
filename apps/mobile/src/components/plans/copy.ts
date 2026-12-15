@@ -209,3 +209,15 @@ export const NEW_PLAN = {
   toImprove: (text: string) => `To improve: ${text}`,
   pictureOf: (title: string, floor: string) => `${title}, ${floor}`,
 } as const;
+
+/** The Spatial tab: the web panel's own words (`SpatialFindingsPanel`). */
+export const SPATIAL_APP = {
+  explain: 'Explain in plain words',
+  explainA11y: (statement: string) => `Explain in plain words: ${statement}`,
+  explaining: 'Explaining',
+  explainFailed: 'Could not explain this just now. The reason above still holds.',
+  byModel: "Worded by Tatva AI from Tatva's own explanation; the numbers are Tatva's.",
+  byTatva: "Tatva's own explanation.",
+  consent: 'Agree to Tatva AI help in your account to have this reworded.',
+  fixes: 'Easy fixes first. Use Edit plan to make a change; nothing changes on its own.',
+};

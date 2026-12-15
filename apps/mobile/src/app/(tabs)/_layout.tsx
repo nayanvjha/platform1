@@ -1,10 +1,12 @@
-import { Redirect, Tabs } from 'expo-router';
+import { Redirect, router, Tabs, usePathname } from 'expo-router';
+import { useEffect } from 'react';
 import { SessionCheck } from '@/components/SignInParts';
 import { FloatingTabBar, TabIcon, tabBarOptions } from '@/components/TabBar';
 import { useAuth } from '@/lib/auth';
 import { useAppFlags } from '@/lib/boards';
 import { useBadgeRefresh, useUnreadBadge } from '@/lib/inbox';
 import { featureOn, useFeatures } from '@/lib/features';
+import { startsOnHome } from '@/lib/launch';
 import { useBellRefresh } from '@/lib/notifications';
 import { homeFor, useSignInFlow } from '@/lib/sign-in-flow';
 
@@ -34,6 +36,10 @@ export default function TabsLayout() {
   // EC-019 (EC-S-07): the Ideas tab also shows for products while `catalogue` is on.
   const features = useFeatures();
   const products = featureOn(features, 'catalogue');
+  const pathname = usePathname();
+  useEffect(() => {
+    if (state.kind !== 'loading' && startsOnHome(pathname, role !== null)) router.replace('/home');
+  }, [state.kind, role, pathname]);
   // A-02: the session check shows the wordmark only; signed out starts on Welcome until the guest
   // chooses "Browse without signing in".
   if (state.kind === 'loading') return <SessionCheck />;

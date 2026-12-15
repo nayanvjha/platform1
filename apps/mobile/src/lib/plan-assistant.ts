@@ -1,5 +1,6 @@
 import {
   PlanAssistantTurnResult,
+  SpatialExplainResult,
   type PlanAssistantProposal,
   type PlanDetail,
   type PlanScene,
@@ -112,3 +113,20 @@ export async function savePlanChange(
     return { ok: false, text: PLAN_ASSIST.notSaved };
   }
 }
+
+/**
+ * SI-008 on the phone: one Spatial finding in plain words. The server finds it again on the stored
+ * plan; every number stays the engine's. Null when there was no answer (the reason on screen still
+ * holds).
+ */
+export const explainFinding = (
+  planId: string,
+  findingId: string,
+): Promise<SpatialExplainResult | null> =>
+  api
+    .request(`/plans/${encodeURIComponent(planId)}/spatial-explain`, {
+      method: 'POST',
+      body: { findingId },
+      schema: SpatialExplainResult,
+    })
+    .catch(() => null);

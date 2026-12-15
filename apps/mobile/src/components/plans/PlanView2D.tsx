@@ -69,7 +69,8 @@ export interface PlanEditing {
  */
 export interface PlanFurnitureView {
   selectedId: string | null;
-  onSelect: (id: string | null) => void;
+  /** Left out where pieces are only shown: a tap then reaches the room under them. */
+  onSelect?: (id: string | null) => void;
 }
 
 /** Design parity P2.18 (076): one comment pin, at a point of the plan in millimetres. */
@@ -354,7 +355,9 @@ export function PlanView2D({
                           fill={on ? ROOM_FILL_SELECTED : PIECE_FILL}
                           stroke={on ? SELECTED : PIECE_LINE}
                           strokeWidth={mmPerPx * (on ? 3 : 1.5)}
-                          onPress={() => furniture.onSelect(on ? null : f.id)}
+                          {...(furniture.onSelect
+                            ? { onPress: () => furniture.onSelect?.(on ? null : f.id) }
+                            : { pointerEvents: 'none' as const })}
                           testID={`plan-piece-${f.id}`}
                         />
                       );
