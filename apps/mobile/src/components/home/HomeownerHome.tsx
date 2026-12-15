@@ -490,7 +490,7 @@ export function HomeownerHome() {
       <StartChooser visible={chooser} onClose={() => setChooser(false)} />
       {/* G-10: Projects and Library rows, behind `features.project_spine`. */}
       {spineOn(features) && !projectsDrawn ? (
-        <View style={styles.start} testID="home-spine-rows">
+        <View testID="home-spine-rows">
           <ListRow
             icon="project"
             title={SPINE_COPY.projects}

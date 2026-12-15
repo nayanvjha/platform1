@@ -1,6 +1,6 @@
 import { Icon } from '@tatva/icons/native';
 import { useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { color, elevation, radius, size, space, typography } from '@/theme';
 import { IconButton } from './IconButton';
 import { Text } from './Text';
@@ -75,6 +75,9 @@ export function SearchField({
       </View>
     );
   }
+  // Android wraps a long hint onto a second, clipped line, whatever the field is told. So it is drawn
+  // here on one line that ends in an ellipsis. The label already names the field for TalkBack.
+  const drawHint = Platform.OS === 'android' && !!placeholder;
   const field = (
     <View
       // See PhoneField: without this, Android closes the keyboard as it opens.
@@ -87,23 +90,37 @@ export function SearchField({
       ) : (
         <Icon name="search" size={size.iconMd} color={ink} />
       )}
-      <TextInput
-        value={value}
-        onChangeText={onChangeText}
-        placeholder={placeholder}
-        placeholderTextColor={disabled ? color.textDisabled : color.textTertiary}
-        accessibilityLabel={label}
-        accessibilityHint={disabled ? disabledReason : undefined}
-        accessibilityState={{ disabled, busy: searching }}
-        editable={!disabled}
-        returnKeyType="search"
-        autoFocus={autoFocus}
-        maxLength={maxLength}
-        onSubmitEditing={onSubmit}
-        onFocus={() => setFocused(true)}
-        onBlur={() => setFocused(false)}
-        style={styles.input}
-      />
+      <View style={styles.flex}>
+        <TextInput
+          value={value}
+          onChangeText={onChangeText}
+          placeholder={drawHint ? undefined : placeholder}
+          placeholderTextColor={disabled ? color.textDisabled : color.textTertiary}
+          accessibilityLabel={label}
+          accessibilityHint={disabled ? disabledReason : undefined}
+          accessibilityState={{ disabled, busy: searching }}
+          editable={!disabled}
+          returnKeyType="search"
+          autoFocus={autoFocus}
+          maxLength={maxLength}
+          onSubmitEditing={onSubmit}
+          onFocus={() => setFocused(true)}
+          onBlur={() => setFocused(false)}
+          style={styles.input}
+        />
+        {drawHint && value.length === 0 ? (
+          <Text
+            variant="bodyLg"
+            numberOfLines={1}
+            pointerEvents="none"
+            accessibilityElementsHidden
+            importantForAccessibility="no-hide-descendants"
+            style={[styles.hint, { color: disabled ? color.textDisabled : color.textTertiary }]}
+          >
+            {placeholder}
+          </Text>
+        ) : null}
+      </View>
       {value.length > 0 && !disabled ? (
         <Pressable
           accessibilityRole="button"
@@ -174,7 +191,8 @@ const styles = StyleSheet.create({
     shadowOpacity: 0,
     elevation: 0,
   },
-  input: { ...typography.bodyLg, flex: 1, color: color.textPrimary },
+  input: { ...typography.bodyLg, color: color.textPrimary },
+  hint: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, textAlignVertical: 'center' },
   clear: {
     minWidth: size.target,
     minHeight: size.target,
