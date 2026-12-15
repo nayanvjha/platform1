@@ -43,4 +43,18 @@ describe('component kit gallery (app/dev/kit)', () => {
     // The OD-13 rows that the kit encodes are shown next to the pieces.
     expect(screen.getByText('Pending OD-13: R2, R17, R20')).toBeTruthy();
   });
+
+  it('appends the SMC-17 section with its parts in both themes', () => {
+    wrap(
+      <ToastProvider>
+        <Kit />
+      </ToastProvider>,
+    );
+    expect(screen.getByText('Studio and community (SMC-17)')).toBeTruthy();
+    expect(screen.getByText('Default theme')).toBeTruthy();
+    expect(screen.getByText('Tatva AI workspace theme')).toBeTruthy();
+    for (const c of ['LabelChip', 'SuggestionCard', 'StateBlock', 'SmcSkeleton']) {
+      expect(screen.getAllByText(c).length).toBe(2);
+    }
+  });
 });

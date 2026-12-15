@@ -49,6 +49,7 @@ import { UploadRow, type UploadRowState } from '@/components/UploadRow';
 import { DiscoveryKit } from '@/components/discovery/DiscoveryKit';
 import { MessagingKit } from '@/components/messaging/MessagingKit';
 import { AiKit } from '@/components/ai/AiKit';
+import { SmcKit } from '@/components/smc/SmcKit';
 import { CanvasKit } from '@/components/canvas/CanvasKit';
 import { EditorKit } from '@/components/editor/EditorKit';
 import { NotificationsKit } from '@/components/notifications/NotificationsKit';
@@ -912,6 +913,10 @@ export default function Kit() {
 
       <Section title="AI">
         <AiKit toast={(t) => toast(t)} />
+      </Section>
+
+      <Section title="Studio and community (SMC-17)">
+        <SmcKit toast={(t) => toast(t)} />
       </Section>
 
       <Section title="Overlays">
