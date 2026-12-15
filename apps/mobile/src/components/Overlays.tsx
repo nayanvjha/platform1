@@ -62,6 +62,8 @@ export function BottomSheet({
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const panel = tabletPanel && width >= size.tabletMin;
+  const toast = useToastOverSheet(visible);
+  const above = notice ?? toast;
   return (
     <Modal
       visible={visible}
@@ -92,9 +94,9 @@ export function BottomSheet({
           accessibilityViewIsModal
           accessibilityLabel={header ? title : undefined}
         >
-          {notice ? (
+          {above ? (
             <View style={styles.sheetNotice} pointerEvents="box-none">
-              {notice}
+              {above}
             </View>
           ) : null}
           {panel ? null : <View style={styles.grab} />}
@@ -259,9 +261,24 @@ const ToastContext = createContext<
   ((text: string, action?: ToastMessage['action'], durationMs?: number) => void) | null
 >(null);
 
+/** The toast on screen now, for an open sheet to draw: the native modal covers the toast's own host. */
+const ToastOverSheetContext = createContext<{
+  current: ReactNode;
+  /** Called by a sheet while it is open; the host draws nothing until every sheet has let go. */
+  hold: () => () => void;
+} | null>(null);
+
+function useToastOverSheet(visible: boolean): ReactNode {
+  const layer = useContext(ToastOverSheetContext);
+  const hold = layer?.hold;
+  useEffect(() => (visible && hold ? hold() : undefined), [visible, hold]);
+  return visible ? (layer?.current ?? null) : null;
+}
+
 /**
  * Toast (06 §12.34): one at a time, queued, 4 s, announced politely. Confirms what just happened;
- * never the only record of an outcome and never used for errors that need action.
+ * never the only record of an outcome and never used for errors that need action. While a sheet is
+ * open the sheet draws it, above itself, so it is never hidden behind one.
  */
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [queue, setQueue] = useState<ToastMessage[]>([]);
@@ -298,18 +315,15 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     return () => clearTimeout(t);
   }, [current, opacity]);
 
-  const value = useMemo(() => show, [show]);
-  return (
-    <ToastContext.Provider value={value}>
-      {children}
-      {current ? (
-        <Animated.View
-          pointerEvents="box-none"
-          style={[
-            styles.toastHost,
-            { bottom: insets.bottom + size.bottomNav + space[12], opacity },
-          ]}
-        >
+  const [sheets, setSheets] = useState(0);
+  const hold = useCallback(() => {
+    setSheets((n) => n + 1);
+    return () => setSheets((n) => n - 1);
+  }, []);
+  const surface = useMemo(
+    () =>
+      current ? (
+        <Animated.View style={[styles.toastFade, { opacity }]} pointerEvents="box-none">
           <View style={styles.toast} accessibilityRole="text" accessibilityLiveRegion="polite">
             <Text variant="small" tone="onInverse" style={styles.flex}>
               {current.text}
@@ -328,7 +342,23 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             ) : null}
           </View>
         </Animated.View>
-      ) : null}
+      ) : null,
+    [current, opacity],
+  );
+  const layer = useMemo(() => ({ current: surface, hold }), [surface, hold]);
+  return (
+    <ToastContext.Provider value={show}>
+      <ToastOverSheetContext.Provider value={layer}>
+        {children}
+        {surface && sheets === 0 ? (
+          <View
+            pointerEvents="box-none"
+            style={[styles.toastHost, { bottom: insets.bottom + size.bottomNav + space[12] }]}
+          >
+            {surface}
+          </View>
+        ) : null}
+      </ToastOverSheetContext.Provider>
     </ToastContext.Provider>
   );
 }
@@ -408,6 +438,7 @@ const styles = StyleSheet.create({
   },
   dialogActions: { gap: space[8], marginTop: space[8] },
   toastHost: { position: 'absolute', left: space[16], right: space[16], alignItems: 'center' },
+  toastFade: { width: '100%', alignItems: 'center' },
   toastAction: {
     minWidth: size.target,
     minHeight: size.target,

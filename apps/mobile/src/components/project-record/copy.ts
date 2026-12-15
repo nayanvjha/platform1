@@ -391,7 +391,7 @@ export const EDITOR = {
     'Each measured item of the home plan (floors, walls, ceilings, doors, windows, furniture, cabinets) is added with its quantity and unit, marked "From plan". Lines already filled from this plan version are not added again. You add the rates.',
   fillPlanGo: 'Add the plan lines',
   fillPlanNone:
-    'No plan is linked to this job yet. Ask the homeowner to add their plan to the home project.',
+    'No plan is shared for this job. Ask the homeowner to share their plan in the chat.',
   fromPlan: (v: number) => `From plan v${v}`,
   recalculatePlan: 'Recalculate from plan',
   recalculated: 'Quantities updated from the plan. Check the rates and send.',
