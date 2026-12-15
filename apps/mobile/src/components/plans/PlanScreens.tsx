@@ -125,7 +125,7 @@ export function PlanViewerScreen({
   from?: 'list' | 'link';
 }) {
   const offline = useIsOffline();
-  const { data, error, reload } = useLoad(() => plansApi.get(id), `plan:${id}`);
+  const { data, error, reload, setData } = useLoad(() => plansApi.get(id), `plan:${id}`);
   const links = useLoad<PlanRoomLink[]>(
     () =>
       plansApi.roomLinks(id).then(
@@ -134,16 +134,20 @@ export function PlanViewerScreen({
       ),
     `links:${id}`,
   );
+  const reloadLinks = links.reload;
   useEffect(() => {
     if (data) rememberPlan(data);
   }, [data]);
-  // Back from the editor: read the plan again, so the version saved there is the one shown.
+  // Back from the editor or a room design: read both again, so what was made there is shown.
   const focused = useRef(false);
   useFocusEffect(
     useCallback(() => {
-      if (focused.current) reload();
+      if (focused.current) {
+        reload();
+        reloadLinks();
+      }
       focused.current = true;
-    }, [reload]),
+    }, [reload, reloadLinks]),
   );
   // Offline (or the request could not reach the server): the last plan opened this session.
   const unreachable = offline || error instanceof NetworkError;
@@ -180,7 +184,14 @@ export function PlanViewerScreen({
     );
   }
   return (
-    <PlanViewer detail={cached} links={links.data ?? []} stale={!data} ask={ask} from={from} />
+    <PlanViewer
+      detail={cached}
+      links={links.data ?? []}
+      stale={!data}
+      ask={ask}
+      from={from}
+      onSaved={setData}
+    />
   );
 }
 
@@ -190,12 +201,14 @@ function PlanViewer({
   stale,
   ask,
   from,
+  onSaved,
 }: {
   detail: PlanDetail;
   links: readonly PlanRoomLink[];
   stale: boolean;
   ask: boolean;
   from: 'list' | 'link';
+  onSaved: (next: PlanDetail) => void;
 }) {
   const plan = detail.scene;
   const units = planUnits(plan);
@@ -281,7 +294,16 @@ function PlanViewer({
         />
       ) : null}
       {tab === 'rooms' ? (
-        <RoomList rows={levelRows} selectedRoomId={selected} onSelectRoom={setSelected} />
+        <RoomList
+          rows={levelRows}
+          selectedRoomId={selected}
+          onSelectRoom={setSelected}
+          planId={
+            !stale && detail.my_role === 'owner' && featureState(features, 'design_canvas') === 'on'
+              ? detail.id
+              : undefined
+          }
+        />
       ) : null}
       {tab === 'iso' ? (
         phone3dOn ? (
@@ -321,6 +343,7 @@ function PlanViewer({
         plan={plan}
         findings={detail.findings}
         selectedRoomId={selected}
+        editable={canEdit ? { detail, onSaved } : undefined}
       />
     </PushedScreen>
   );

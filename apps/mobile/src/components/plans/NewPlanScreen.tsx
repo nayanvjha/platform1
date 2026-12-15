@@ -65,7 +65,8 @@ export function NewPlanScreen({ projectId }: { projectId: string | null }) {
   const [read, setRead] = useState<PlanBriefReadResult | null>(null);
   const [result, setResult] = useState<GeneratePlanResult | null>(null);
   const [tried, setTried] = useState(false);
-  const [busy, setBusy] = useState<'read' | 'make' | string | null>(null);
+  /** 'read', 'make', or the key of the layout being saved. */
+  const [busy, setBusy] = useState<string | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
 
   const setBrief = (patch: Partial<PlanBrief>) =>

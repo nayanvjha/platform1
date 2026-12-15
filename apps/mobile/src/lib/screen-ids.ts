@@ -140,6 +140,7 @@ export const ROUTE_SCREENS: Readonly<Record<string, string | null>> = {
   // assigned yet (int-17); null until the analytics catalogue names them.
   plans: null,
   'plans/[id]': null,
+  'plans/new': null,
   'plans/visit/[visitId]': null,
   // Design parity P2.10 (106 to 111): site capture, behind the same switch as the site visit.
   'plans/capture/[planId]': null,

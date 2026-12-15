@@ -42,7 +42,10 @@ export const PLAN_APP = {
   roomOpen: 'Size not known yet: the room is not closed by walls',
   notKnown: 'Not known yet',
   openRoom: 'Open in room designer',
-  notLinked: 'Not linked to a room design yet. Link it from the plan on a laptop or tablet.',
+  designRoom: 'Design this room',
+  designingRoom: 'Opening the room designer',
+  designRoomFailed: 'This room could not be opened in the room designer. Try again.',
+  notLinked: "No room design yet. The plan's owner can start one.",
   checksEmpty: 'Nothing was checked: the plan has no walls or rooms yet.',
   checksNone: 'The checks flag nothing on this plan.',
   ask: 'Ask about this plan',
@@ -54,7 +57,7 @@ export const PLAN_APP = {
   you: 'You',
   tatva: 'Tatva',
   notUnderstood: 'I could not understand that. Try one of these:',
-  changeOnLaptop: 'Changes can be made on a laptop or tablet for now.',
+  changeOnLaptop: 'I can answer questions here, not change the plan. Its owner can change it.',
   whichRoom: 'More than one room fits. Name the room as the plan does, for example {example}.',
   noRoom: 'I could not find that room in this plan. Name a room from the plan.',
   level: 'Floor',
@@ -109,6 +112,27 @@ export const HONESTY_LABELS = Object.freeze({
   modelExplained: "Explained by Tatva AI from Tatva's rule table",
   layout: "Made by Tatva's layout rules (not Tatva AI)",
 } as const);
+
+/** The plan assistant in "Ask about this plan", for an owner or editor. */
+export const PLAN_ASSIST = {
+  lead: 'Ask about a room, a check or Vastu, or ask Tatva AI for a change: "Make the kitchen 1 ft wider". You see it before anything is saved.',
+  reading: 'Tatva AI is reading your request',
+  make: 'Make this change',
+  making: 'Saving',
+  notNow: 'Not now',
+  undo: 'Undo this change',
+  made: (v: number) => `Done. Saved as version ${v}.`,
+  undone: (v: number) => `Taken back. Saved as version ${v}.`,
+  dropped: 'Left as it was.',
+  cannot: (why: string) => `That cannot be done. ${why}`,
+  offline: 'You are offline. Connect and ask again.',
+  failed: 'That could not be read just now. Try again.',
+  moved: 'The plan has changed since. Ask again.',
+  notSaved: 'The change could not be saved. Try again.',
+  consent: 'Turn on Tatva AI',
+  newChecks: (n: number) => (n === 1 ? 'Adds 1 check to look at:' : `Adds ${n} checks to look at:`),
+  clearedChecks: (n: number) => (n === 1 ? 'Clears 1 check.' : `Clears ${n} checks.`),
+} as const;
 
 export type PhoneHonestyLabel = (typeof HONESTY_LABELS)['ruleReader' | 'ruleTable'];
 

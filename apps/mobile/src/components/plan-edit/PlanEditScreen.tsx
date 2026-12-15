@@ -238,6 +238,8 @@ export function PlanEditScreen({ id }: { id: string }) {
       footer={
         canEdit ? (
           <View style={styles.footer}>
+            {/* Beside Save, so it is seen however far the plan is scrolled. */}
+            {notice ? <Banner tone={notice.tone} title={notice.text} /> : null}
             {changes > 0 ? (
               <Text variant="caption" tone="secondary" testID="plan-edit-unsaved">
                 {PLAN_EDIT.unsaved(changes)}
@@ -292,10 +294,9 @@ export function PlanEditScreen({ id }: { id: string }) {
       <Text variant="caption" tone="tertiary">
         {PLAN_EDIT.planLine(detail.title, detail.current_version)}
       </Text>
-      {notice ? (
+      {notice?.lines?.length ? (
         <View style={styles.group}>
-          <Banner tone={notice.tone} title={notice.text} />
-          {notice.lines?.map((line) => (
+          {notice.lines.map((line) => (
             <Text key={line} variant="small" tone="secondary" testID="plan-edit-refused">
               {line}
             </Text>

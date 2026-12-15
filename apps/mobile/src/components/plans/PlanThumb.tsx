@@ -3,6 +3,7 @@ import { analysePlan } from '@tatva/design';
 import { useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Svg, { Line, Polygon, Text as SvgText } from 'react-native-svg';
+import { labelBox, LINE_EM, roomLabel } from '@/lib/plan-label';
 import { color, FONT, radius } from '@/theme';
 
 const PAD_MM = 400;
@@ -65,24 +66,23 @@ export function PlanThumb({
         ))}
         {an.rooms.map((g) => {
           if (!g.polygon) return null;
-          const rx = g.polygon.map((p) => p.x);
-          const ry = g.polygon.map((p) => p.y);
-          const rw = Math.max(...rx) - Math.min(...rx);
-          // A name wider than its room is left out; the viewer's Rooms list has every one.
-          if ((g.room.name.length * 0.55 + 1.5) * type > rw) return null;
-          return (
+          const at = labelBox(g.polygon);
+          // A name that would cross a wall is left out; the viewer's Rooms list has every one.
+          const words = roomLabel(g.room.name, null, at.w, at.h, type);
+          const top = at.cy + type * (0.35 - ((words?.name.length ?? 1) - 1) * (LINE_EM / 2));
+          return words?.name.map((text, i) => (
             <SvgText
-              key={`${g.room.id}-name`}
-              x={(Math.max(...rx) + Math.min(...rx)) / 2}
-              y={(Math.max(...ry) + Math.min(...ry)) / 2 + type * 0.35}
+              key={`${g.room.id}-${text}`}
+              x={at.cx}
+              y={top + i * type * LINE_EM}
               fontFamily={FONT.text}
               fontSize={type}
               fill={color.textPrimary}
               textAnchor="middle"
             >
-              {g.room.name}
+              {text}
             </SvgText>
-          );
+          ));
         })}
       </Svg>
     </View>

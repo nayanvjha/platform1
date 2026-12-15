@@ -96,6 +96,7 @@ export function Phone3DPage({ testHook }: { testHook: boolean }) {
             preset={preset}
             ariaLabel={PHONE3D_PAGE_COPY.aria(levelName)}
             testName="phone"
+            compact
             loadingText={PHONE3D_PAGE_COPY.drawing}
             onFail={() => post({ v: PHONE_3D_BRIDGE_VERSION, type: 'failed', reason: 'webgl' })}
             onUseIso={() => post({ v: PHONE_3D_BRIDGE_VERSION, type: 'use_iso' })}

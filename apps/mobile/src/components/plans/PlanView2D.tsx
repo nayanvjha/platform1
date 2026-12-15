@@ -14,7 +14,7 @@ import { Gesture, GestureDetector, type PanGesture } from 'react-native-gesture-
 import Svg, { G, Line, Path, Polygon, Text as SvgText } from 'react-native-svg';
 import { Button } from '@/components/Button';
 import { Text } from '@/components/Text';
-import { color, radius, size, space } from '@/theme';
+import { color, FONT, radius, size, space } from '@/theme';
 import {
   alongWallNormal,
   moveRoomCommand,
@@ -24,6 +24,7 @@ import {
   stepText,
 } from '@/lib/plan-edit';
 import { piecesOnLevel } from '@/lib/plan-furniture';
+import { AREA_EM, labelBox, LINE_EM, roomLabel } from '@/lib/plan-label';
 import type { RoomRow } from '@/lib/plan-view-model';
 import { PLAN_EDIT } from '../plan-edit/copy';
 import { PLAN_APP } from './copy';
@@ -183,9 +184,14 @@ export function PlanView2D({
     const minY = Math.min(...ys) - PAD_MM;
     return { minX, minY, w: Math.max(...xs) + PAD_MM - minX, h: Math.max(...ys) + PAD_MM - minY };
   }, [an]);
+  const boxes = useMemo(
+    () => new Map(an.rooms.flatMap((g) => (g.polygon ? [[g.room.id, labelBox(g.polygon)]] : []))),
+    [an],
+  );
   const height = box && width ? Math.min((width * box.h) / box.w, width * 1.4) : space[80] * 3;
   const mmPerPx = box && width ? Math.max(box.w / width, box.h / height) : 1;
-  const font = 13 * mmPerPx;
+  // Labels keep one size on screen, so zooming in makes room for more of them.
+  const font = (13 * mmPerPx) / view.s;
 
   const pinch = Gesture.Pinch()
     .runOnJS(true)
@@ -439,33 +445,42 @@ export function PlanView2D({
                 {an.rooms.map((g) => {
                   if (!g.polygon) return null;
                   const row = rows.find((r) => r.id === g.room.id);
-                  const xs = g.polygon.map((p) => p.x);
-                  const ys = g.polygon.map((p) => p.y);
-                  const rw = Math.max(...xs) - Math.min(...xs);
-                  const cx = (Math.max(...xs) + Math.min(...xs)) / 2;
-                  const cy = (Math.max(...ys) + Math.min(...ys)) / 2;
+                  const at = boxes.get(g.room.id)!;
+                  const area = row?.area ? (row.estimated ? `${row.area} est.` : row.area) : null;
                   // A label is drawn only where it fits; the room list always has it.
-                  if (rw < font * 6) return null;
+                  const words = roomLabel(g.room.name, area, at.w, at.h, font);
+                  if (!words) return null;
+                  const line = font * LINE_EM;
+                  // The first baseline, so the whole label sits in the middle of the room.
+                  const top =
+                    at.cy -
+                    ((words.name.length + (words.area ? 1 : 0) - 1) * line) / 2 +
+                    font * 0.35;
                   return (
                     <G key={`${g.room.id}-label`}>
-                      <SvgText
-                        x={cx}
-                        y={cy}
-                        fontSize={font}
-                        fill={color.textPrimary}
-                        textAnchor="middle"
-                      >
-                        {g.room.name}
-                      </SvgText>
-                      {row?.area ? (
+                      {words.name.map((text, i) => (
                         <SvgText
-                          x={cx}
-                          y={cy + font * 1.3}
-                          fontSize={font * 0.85}
+                          key={text}
+                          x={at.cx}
+                          y={top + i * line}
+                          fontFamily={FONT.text}
+                          fontSize={font}
+                          fill={color.textPrimary}
+                          textAnchor="middle"
+                        >
+                          {text}
+                        </SvgText>
+                      ))}
+                      {words.area ? (
+                        <SvgText
+                          x={at.cx}
+                          y={top + words.name.length * line}
+                          fontFamily={FONT.text}
+                          fontSize={font * AREA_EM}
                           fill={color.textSecondary}
                           textAnchor="middle"
                         >
-                          {row.estimated ? `${row.area} est.` : row.area}
+                          {words.area}
                         </SvgText>
                       ) : null}
                     </G>

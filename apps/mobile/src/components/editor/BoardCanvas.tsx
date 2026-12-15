@@ -39,7 +39,7 @@ import { handlesFor, type Handle } from '@/lib/editor/gestures';
 /** Under this many points wide the AI tag collapses to the wand mark (prompt 62.1 edge cases). */
 const AI_TAG_FULL_MIN = 96;
 /** Swatch caption in page units, as the PDF export draws it: 9 pt lines 11 apart, under the square. */
-const SWATCH_CAPTION = { type: 9, line: 11, width: 88 };
+const SWATCH_CAPTION = { type: 9, line: 11, width: 88, above: 2 };
 
 export type CanvasMode = 'edit' | 'present' | 'thumb';
 
@@ -446,7 +446,11 @@ function SwatchFace({
           testID="swatch-caption"
           style={[
             styles.swatchCaption,
-            { top: h, paddingTop: 2 * scale, width: Math.max(w, SWATCH_CAPTION.width * scale) },
+            {
+              top: h,
+              paddingTop: SWATCH_CAPTION.above * scale,
+              width: Math.max(w, SWATCH_CAPTION.width * scale),
+            },
           ]}
         >
           <Text variant="caption" numberOfLines={1} style={[captionType, dark && styles.onDark]}>

@@ -1,0 +1,71 @@
+import { labelBox, roomLabel } from './plan-label';
+
+describe('roomLabel', () => {
+  it('gives the name and size to a room that holds them', () => {
+    expect(roomLabel('Kitchen', '90 sq ft', 100, 100, 10)).toEqual({
+      name: ['Kitchen'],
+      area: '90 sq ft',
+    });
+  });
+
+  it('breaks a long name over two lines before it drops the size', () => {
+    expect(roomLabel('Main bedroom', '168 sq ft', 70, 100, 10)).toEqual({
+      name: ['Main', 'bedroom'],
+      area: '168 sq ft',
+    });
+  });
+
+  it('drops the size when the room is too shallow for it', () => {
+    expect(roomLabel('Balcony', '40 sq ft', 100, 20, 10)).toEqual({
+      name: ['Balcony'],
+      area: null,
+    });
+  });
+
+  it('says nothing in a room its name would overrun', () => {
+    expect(roomLabel('Bathroom', '35 sq ft', 40, 60, 10)).toBeNull();
+    expect(roomLabel('Bath', null, 60, 10, 10)).toBeNull();
+  });
+
+  it('shows more as the plan is zoomed in, when the type is smaller against the room', () => {
+    expect(roomLabel('Bathroom', '35 sq ft', 40, 60, 5)).toEqual({
+      name: ['Bathroom'],
+      area: '35 sq ft',
+    });
+  });
+});
+
+describe('labelBox', () => {
+  it('is the room itself for a plain room', () => {
+    const room = [
+      { x: 0, y: 0 },
+      { x: 40, y: 0 },
+      { x: 40, y: 30 },
+      { x: 0, y: 30 },
+    ];
+    expect(labelBox(room)).toEqual({ cx: 20, cy: 15, w: 40, h: 30 });
+  });
+
+  it('is the main part of an L-shaped room, clear of the room in its corner', () => {
+    // A bedroom 100 by 100 with a 40 by 40 bathroom cut from its bottom left corner.
+    const bedroom = [
+      { x: 0, y: 0 },
+      { x: 100, y: 0 },
+      { x: 100, y: 100 },
+      { x: 40, y: 100 },
+      { x: 40, y: 60 },
+      { x: 0, y: 60 },
+    ];
+    expect(labelBox(bedroom)).toEqual({ cx: 50, cy: 30, w: 100, h: 60 });
+  });
+
+  it('uses the outer box when a wall slants', () => {
+    const room = [
+      { x: 0, y: 0 },
+      { x: 50, y: 10 },
+      { x: 50, y: 40 },
+      { x: 0, y: 40 },
+    ];
+    expect(labelBox(room)).toEqual({ cx: 25, cy: 20, w: 50, h: 40 });
+  });
+});

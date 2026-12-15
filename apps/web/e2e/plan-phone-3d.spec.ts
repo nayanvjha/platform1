@@ -98,6 +98,15 @@ test.describe('phone 3D viewer page (AHS-P08.2)', () => {
     mkdirSync(SHOTS, { recursive: true });
     await page.screenshot({ path: `${SHOTS}/pixel7-1-drawn.png` });
 
+    // The model is not covered: only "View" and "Reset view" show until "View" is opened.
+    const controls = page.getByTestId('view3d-controls');
+    await expect(controls.getByRole('button')).toHaveText(['View', 'Reset view']);
+    await controls.getByRole('button', { name: 'View', exact: true }).click();
+    await expect(controls.getByRole('button', { name: 'Turn left' })).toBeVisible();
+    await expect(controls.getByRole('group', { name: 'Lighting' })).toBeVisible();
+    await controls.getByRole('button', { name: 'View', exact: true }).click();
+    await expect(controls.getByRole('button')).toHaveCount(2);
+
     // One finger turns the view; two fingers pinch zoom (Chrome's touch input).
     const box = (await canvas.boundingBox())!;
     const c = { x: box.x + box.width / 2, y: box.y + box.height / 2 };

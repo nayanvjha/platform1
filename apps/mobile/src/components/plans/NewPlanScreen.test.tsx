@@ -84,7 +84,13 @@ describe('Plan a new house', () => {
     expect(mockRequest).toHaveBeenCalledWith(
       '/plans/generate',
       expect.objectContaining({
-        body: { brief: expect.objectContaining({ bedrooms: 3, parking_cars: 1, facing: 'east' }) },
+        body: {
+          brief: expect.objectContaining({
+            bedrooms: 3,
+            parking_cars: 1,
+            facing: 'east',
+          }) as unknown,
+        },
       }),
     );
     fireEvent.press(screen.getByTestId(`use-${variants[0]!.key}`));
@@ -114,7 +120,7 @@ describe('Plan a new house', () => {
     expect(router.replace).not.toHaveBeenCalled();
   });
 
-  it('asks for the plot size instead of guessing it', async () => {
+  it('asks for the plot size instead of guessing it', () => {
     open();
     fireEvent.press(screen.getByTestId('new-plan-fill'));
     fireEvent.press(screen.getByTestId('new-plan-make'));

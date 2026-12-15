@@ -317,6 +317,7 @@ export function View3D({
   onFail,
   loadingText = VIEW3D_COPY['view3d.loading'],
   onUseIso,
+  compact = false,
   onFirstFrame,
   onContextLost,
   extras = NO_EXTRAS,
@@ -354,6 +355,11 @@ export function View3D({
   loadingText?: string | null;
   /** EC-013 (D-EC-1304): "Use Isometric" when the first 3D frame was slow on this device. */
   onUseIso?: () => void;
+  /**
+   * A small screen that turns and zooms by touch: turn, zoom and light wait behind "View", so they
+   * do not cover the model. Reset stays out.
+   */
+  compact?: boolean;
   /** AHS-P08.2: the first frame of each build, with how long it took (ms); the phone viewer's timing. */
   onFirstFrame?: (ms: number) => void;
   /** AHS-P08.2 step 3: the WebGL context was lost (the phone viewer falls back to its drawn view). */
@@ -2813,39 +2819,65 @@ export function View3D({
               {VIEW3D_COPY['view3d.no_walls']}
             </p>
           ) : null}
+          {/* Above the row that stays, so opening it never moves "View" or "Reset view". */}
+          {compact && !viewMenu ? null : (
+            <div className={styles.v3Group} role="group" aria-label={LIGHTING_COPY.group}>
+              {LIGHTING_PRESETS.map((p) => (
+                <button
+                  key={p.id}
+                  type="button"
+                  className={styles.btn}
+                  aria-pressed={lighting === p.id}
+                  onClick={() => setLighting(p.id)}
+                >
+                  {p.label}
+                </button>
+              ))}
+            </div>
+          )}
           <div
             className={styles.v3Group}
             role="group"
             aria-label={VIEW3D_COPY['view3d.controls_aria']}
           >
-            <button type="button" className={styles.btn} onClick={() => ctrl.current?.turn(1)}>
-              {VIEW3D_COPY['view3d.turn_left']}
-            </button>
-            <button type="button" className={styles.btn} onClick={() => ctrl.current?.turn(-1)}>
-              {VIEW3D_COPY['view3d.turn_right']}
-            </button>
-            <button type="button" className={styles.btn} onClick={() => ctrl.current?.zoom(0.8)}>
-              {VIEW3D_COPY['view3d.zoom_in']}
-            </button>
-            <button type="button" className={styles.btn} onClick={() => ctrl.current?.zoom(1.25)}>
-              {VIEW3D_COPY['view3d.zoom_out']}
-            </button>
+            {compact && !viewMenu ? null : (
+              <>
+                <button type="button" className={styles.btn} onClick={() => ctrl.current?.turn(1)}>
+                  {VIEW3D_COPY['view3d.turn_left']}
+                </button>
+                <button type="button" className={styles.btn} onClick={() => ctrl.current?.turn(-1)}>
+                  {VIEW3D_COPY['view3d.turn_right']}
+                </button>
+                <button
+                  type="button"
+                  className={styles.btn}
+                  onClick={() => ctrl.current?.zoom(0.8)}
+                >
+                  {VIEW3D_COPY['view3d.zoom_in']}
+                </button>
+                <button
+                  type="button"
+                  className={styles.btn}
+                  onClick={() => ctrl.current?.zoom(1.25)}
+                >
+                  {VIEW3D_COPY['view3d.zoom_out']}
+                </button>
+              </>
+            )}
+            {compact ? (
+              <button
+                type="button"
+                className={styles.btn}
+                aria-expanded={viewMenu}
+                onClick={() => setViewMenu((v) => !v)}
+              >
+                {EDIT3D_COPY.view}
+                <Icon name="chevron-down" px={16} />
+              </button>
+            ) : null}
             <button type="button" className={styles.btn} onClick={() => ctrl.current?.reset()}>
               {VIEW3D_COPY['view3d.reset']}
             </button>
-          </div>
-          <div className={styles.v3Group} role="group" aria-label={LIGHTING_COPY.group}>
-            {LIGHTING_PRESETS.map((p) => (
-              <button
-                key={p.id}
-                type="button"
-                className={styles.btn}
-                aria-pressed={lighting === p.id}
-                onClick={() => setLighting(p.id)}
-              >
-                {p.label}
-              </button>
-            ))}
           </div>
         </div>
       )}
