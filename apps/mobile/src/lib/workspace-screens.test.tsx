@@ -2234,6 +2234,7 @@ describe('AHS-P06.6 guided photo designs on the phone', () => {
     await flush();
     expect(screen.getByText(/no people, vehicles or house numbers/)).toBeTruthy();
     expect(screen.getByText('What is this building now?')).toBeTruthy();
+    expect(screen.queryByText(/this room/)).toBeNull();
     expect(screen.getByText('This makes 3 pictures.')).toBeTruthy();
     // The examples are rooms, so the outside of a house offers none.
     expect(screen.queryByRole('button', { name: 'Bedroom wall' })).toBeNull();

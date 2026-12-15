@@ -297,6 +297,8 @@ export function SettingsPanel({
   };
   // The front of a house has no room type, and its own words for the state of the building.
   const exterior = flow?.flow === 'exterior_redesign';
+  const askTitle = exterior ? FLOW_COPY.askHouse : t('ws.ask.title');
+  const ideas: readonly string[] = exterior ? FLOW_COPY.houseIdeas : ASK_IDEAS.map((k) => t(k));
   const preservation = draft.preservation ?? 'strict';
   const camera = draft.camera ?? { mode: 'auto' };
   const changed = overrideCount(draft, cap, seedShown);
@@ -368,11 +370,11 @@ export function SettingsPanel({
       ) : null}
       <View style={k.ask}>
         <WsText variant="title3" header>
-          {t('ws.ask.title')}
+          {askTitle}
         </WsText>
         <TextInput
           testID="ws-prompt"
-          accessibilityLabel={t('ws.ask.title')}
+          accessibilityLabel={askTitle}
           accessibilityHint={t('ws.describe.counter', { n: prompt.length, max: promptMax })}
           value={prompt}
           maxLength={promptMax}
@@ -402,17 +404,17 @@ export function SettingsPanel({
           accessibilityLabel={t('ws.ask.ideas')}
           testID="ws-ideas"
         >
-          {ASK_IDEAS.map((key) => (
+          {ideas.map((idea, i) => (
             <Pressable
-              key={key}
-              testID={`ws-idea-${key.slice(-1)}`}
+              key={idea}
+              testID={`ws-idea-${i + 1}`}
               accessibilityRole="button"
-              accessibilityLabel={t('ws.ask.idea_label', { idea: t(key) })}
+              accessibilityLabel={t('ws.ask.idea_label', { idea })}
               accessibilityState={{ disabled }}
-              onPress={disabled ? undefined : () => pickIdea(t(key))}
+              onPress={disabled ? undefined : () => pickIdea(idea)}
               style={({ pressed }) => [k.idea, disabled && k.ideaOff, pressed && k.ideaPressed]}
             >
-              <WsText variant="small">{t(key)}</WsText>
+              <WsText variant="small">{idea}</WsText>
             </Pressable>
           ))}
         </View>

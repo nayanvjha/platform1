@@ -592,6 +592,8 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
   // AHS-P06.6: an old home's clean-up step (on unless turned off), and the run that was a first step.
   const [firstPass, setFirstPass] = useState(true);
   const [firstPassRun, setFirstPassRun] = useFirstPassRun(projectId);
+  // What the last press asked for, so Try again after a failed design keeps the picked picture.
+  const lastStep = useRef<FlowStep | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const [sharing, setSharing] = useState<RedesignVersion | null>(null);
   const [exporting, setExporting] = useState<string | null>(null);
@@ -790,6 +792,7 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
       (regenerate && !onFirstStep
         ? { kind: 'design' as const, fromVersionId: null }
         : generateStep(photoFlow, firstPass));
+    lastStep.current = flowStep;
     const body = flowRequest(
       generateRequest(ws.draft, {
         cap,
@@ -818,7 +821,7 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
       setRefusal(null);
       return ai.withConsent(() => void doGenerate(false));
     }
-    if (gen.action === 'retry') return void doGenerate(true);
+    if (gen.action === 'retry') return void doGenerate(true, lastStep.current ?? undefined);
     if (gen.action === 'generate') return ai.withConsent(() => void doGenerate(false));
   };
 
@@ -1550,7 +1553,10 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
                       // There is no route that swaps a design's photo: a new photo starts a new
                       // design, and this one stays in Your designs.
                       onPress: () =>
-                        router.push({ pathname: '/ai/workspace', params: { new: '1' } }),
+                        router.push({
+                          pathname: '/ai/workspace',
+                          params: { new: '1', ...(photoFlow ? { flow: photoFlow } : {}) },
+                        }),
                     }
                   : undefined
               }

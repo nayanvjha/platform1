@@ -318,7 +318,7 @@ export function PhotoIntake({
       {intake.photoTools ? (
         // AHS-P08.5: what the upload takes, before anything is chosen.
         <WsText variant="small" tone="secondary" testID="ws-intake-types">
-          {`${t('ws.photo.hint')} ${t('ws.photo.types')}`}
+          {`${flow === 'exterior_redesign' ? FLOW_COPY.housePhotoTip : t('ws.photo.hint')} ${t('ws.photo.types')}`}
         </WsText>
       ) : null}
       {/* The examples are rooms, so none fits the outside of a house. */}

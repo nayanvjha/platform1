@@ -39,6 +39,15 @@ export const FLOW_COPY = {
   body: 'Start from a photo and Tatva AI takes you through the steps.',
   exteriorPrivacy:
     'Take the photo from your side of the street with no people, vehicles or house numbers in it. Your photo stays private.',
+  /** The front of a house: the question, ideas and photo tip that say "room" everywhere else. */
+  askHouse: 'What would you like to change about the outside?',
+  houseIdeas: [
+    'Give the front a warm contemporary Indian look',
+    'Repaint it in calm, light colours',
+    'Add stone and wood texture to the facade',
+    'Improve the gate, the balcony and the lighting',
+  ],
+  housePhotoTip: 'A clear photo in daylight, straight on, with the whole front in it, works best.',
   uploadHouse: 'Upload house photo',
   buildingTitle: 'What is this building now?',
   buildingHelp: 'Tatva AI uses this to finish, refresh or renew the facade.',
