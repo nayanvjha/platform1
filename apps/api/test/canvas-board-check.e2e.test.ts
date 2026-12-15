@@ -140,7 +140,9 @@ describe('POST /canvas/documents/:id/check', () => {
     const [b] = await h.db.sql<{ id: string }[]>`
       INSERT INTO boards (owner_user_id, name, room_type)
       VALUES (${owner.userId}, 'Study', 'study') RETURNING id`;
-    await h.db.sql`UPDATE canvas_documents SET source_board_id = ${b!.id} WHERE id = ${doc}`;
+    // Only a board's own A4 canvas names its board (canvas_documents_board_ck).
+    await h.db.sql`
+      UPDATE canvas_documents SET kind = 'board_a4', source_board_id = ${b!.id} WHERE id = ${doc}`;
     expect((await check()).room_type).toBe('study');
     await post(owner.token, `/canvas/documents/${doc}/check`, { room_type: 'garage' }).expect(400);
   });
