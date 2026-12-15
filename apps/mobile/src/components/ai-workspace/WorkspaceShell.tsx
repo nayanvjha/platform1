@@ -7,12 +7,14 @@
  */
 
 import { Icon } from '@tatva/icons/native';
-import { useCallback, useState, type ReactNode } from 'react';
+import { useCallback, useMemo, useState, type ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { breakpoint, size, space } from '@/theme';
 import { workspaceColor as c } from '@/theme/workspace';
-import { WorkspaceSheet, type SheetSnap } from './WorkspaceSheet';
+import { PageScroll } from './page-scroll';
+import { SHEET_PEEK, WorkspaceSheet, type SheetSnap } from './WorkspaceSheet';
 import { t } from './workspace-copy';
 import { WsText } from './ws-kit';
 
@@ -84,6 +86,9 @@ export function WorkspaceShell({
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const [snap, setSnap] = useState<SheetSnap>('peek');
+  const [peek, setPeek] = useState(SHEET_PEEK);
+  const [locked, setLocked] = useState(false);
+  const page = useMemo(() => ({ gesture: Gesture.Native(), lock: setLocked }), []);
   const openFull = useCallback(() => setSnap('full'), []);
   const tablet = width >= breakpoint.md;
   const canvasHeight = Math.round((height - insets.top - insets.bottom) * canvasShare);
@@ -119,14 +124,27 @@ export function WorkspaceShell({
   return (
     <View style={[s.root, { paddingTop: insets.top }]} testID="ws-shell">
       {topBar}
-      <View style={{ height: canvasHeight }}>{canvas}</View>
-      {stripNode ? <View style={s.strip}>{stripNode}</View> : null}
-      <ScrollView style={s.flex} contentContainerStyle={s.notes}>
-        {notes}
-      </ScrollView>
+      {/* The whole page scrolls, picture included, and ends above the resting sheet: the result's
+          own buttons (Save design, Refine) sat behind it on a phone with no way to reach them. */}
+      <PageScroll.Provider value={page}>
+        <GestureDetector gesture={page.gesture}>
+          <ScrollView
+            testID="ws-shell-scroll"
+            style={s.flex}
+            scrollEnabled={!locked}
+            contentContainerStyle={{ paddingBottom: peek + space[16] }}
+            keyboardShouldPersistTaps="handled"
+          >
+            <View style={{ height: canvasHeight }}>{canvas}</View>
+            {stripNode ? <View style={s.strip}>{stripNode}</View> : null}
+            {notes ? <View style={s.notes}>{notes}</View> : null}
+          </ScrollView>
+        </GestureDetector>
+      </PageScroll.Provider>
       <WorkspaceSheet
         snap={snap}
         onSnap={setSnap}
+        onPeek={setPeek}
         footer={generateNode}
         footerAvoidsKeyboard={footerAvoidsKeyboard}
       >
@@ -151,7 +169,7 @@ const s = StyleSheet.create({
   back: { width: size.target, height: size.target, alignItems: 'center', justifyContent: 'center' },
   titleBox: { flex: 1 },
   strip: { paddingHorizontal: space[16], paddingVertical: space[8] },
-  notes: { gap: space[8], paddingHorizontal: space[16], paddingBottom: space[80] + space[80] },
+  notes: { gap: space[8], paddingHorizontal: space[16] },
   columns: { flex: 1, flexDirection: 'row' },
   side: {
     width: SIDE_COLUMN,

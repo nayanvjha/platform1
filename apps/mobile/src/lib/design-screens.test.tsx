@@ -226,6 +226,23 @@ describe('room project', () => {
     expect(mockPush).toHaveBeenCalledWith(`/design/${ID}/edit`);
   });
 
+  it('opens a photo redesign where its pictures are, not on an empty room form', async () => {
+    mockRequest.mockImplementation((path) =>
+      path === `/design/projects/${ID}`
+        ? Promise.resolve(project(null))
+        : path === `/workspace/projects/${ID}`
+          ? Promise.resolve({ id: ID })
+          : Promise.reject(new Error(`unexpected ${path}`)),
+    );
+    wrap(<DesignProjectScreen id={ID} />);
+    await flush();
+    expect(mockReplace).toHaveBeenCalledWith({
+      pathname: '/ai/workspace/[projectId]',
+      params: { projectId: ID },
+    });
+    expect(screen.queryByTestId('room-width')).toBeNull();
+  });
+
   it('sends the on-site confirmation with a tape room (D-TB-03)', async () => {
     mockRequest.mockImplementation((path, opts) => {
       if (path === `/design/projects/${ID}` && !opts?.method) return Promise.resolve(project(null));
@@ -265,7 +282,11 @@ describe('room project', () => {
   });
 
   it('refuses an unreadable size without saving', async () => {
-    mockRequest.mockResolvedValue(project(null));
+    mockRequest.mockImplementation((path) =>
+      path === `/design/projects/${ID}`
+        ? Promise.resolve(project(null))
+        : Promise.reject(new Error(`unexpected ${path}`)),
+    );
     wrap(<DesignProjectScreen id={ID} />);
     await flush();
     fireEvent.changeText(screen.getByTestId('room-width'), 'about twelve');

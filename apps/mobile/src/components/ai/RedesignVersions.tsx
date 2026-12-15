@@ -392,7 +392,7 @@ const s = StyleSheet.create({
   hero: {
     width: '100%',
     aspectRatio: 4 / 3,
-    borderRadius: radius.ctl,
+    borderRadius: radius.img,
     backgroundColor: color.bgSunken,
   },
   pair: { flexDirection: 'row', gap: space[8] },
@@ -400,7 +400,7 @@ const s = StyleSheet.create({
   halfImage: {
     width: '100%',
     aspectRatio: 3 / 4,
-    borderRadius: radius.ctl,
+    borderRadius: radius.img,
     backgroundColor: color.bgSunken,
   },
   tags: { flexDirection: 'row', flexWrap: 'wrap', gap: space[8] },

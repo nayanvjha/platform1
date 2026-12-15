@@ -14,8 +14,9 @@ import { Directions, Gesture, GestureDetector } from 'react-native-gesture-handl
 import { BeforeAfter } from '@/components/ai/BeforeAfter';
 import { OutputLevelBadge } from '@/components/ai/OutputLevelBadge';
 import { PrivateImage } from '@/components/ai/PrivateImage';
-import { radius, space } from '@/theme';
+import { radius, size, space } from '@/theme';
 import { workspaceColor as c } from '@/theme/workspace';
+import { usePageScrollLock } from './page-scroll';
 import { t } from './workspace-copy';
 import { WsText } from './ws-kit';
 
@@ -80,12 +81,17 @@ export function DesignCanvas({
     return { scale, x: Math.max(-mx, Math.min(mx, x)), y: Math.max(-my, Math.min(my, y)) };
   };
 
+  const zoomed = zoom.scale > 1;
+  const pageScroll = usePageScrollLock(zoomed && !!image && !compare);
   const pinch = Gesture.Pinch()
     .runOnJS(true)
     .onStart(() => setBase(zoom))
     .onUpdate((e) => setZoom(bound(clampZoom(base.scale * e.scale), base.x, base.y)));
+  if (pageScroll) pinch.simultaneousWithExternalGesture(pageScroll);
+  // At fit size a drag belongs to the page, which scrolls; zoomed in, it moves the picture.
   const pan = Gesture.Pan()
     .runOnJS(true)
+    .enabled(zoomed)
     .minPointers(1)
     .maxPointers(2)
     .onStart(() => setBase(zoom))
@@ -222,7 +228,9 @@ export function DesignCanvas({
         <OutputLevelBadge level={1} reason={AI_PICTURE_LEVEL.output_level_reason} />
       ) : null}
       {image && corner ? <View style={s.corner}>{corner}</View> : null}
-      {overlay ? <View style={s.overlay}>{overlay}</View> : null}
+      {overlay ? (
+        <View style={[s.overlay, image && corner ? s.overlayUnderCorner : null]}>{overlay}</View>
+      ) : null}
       {below ? <View style={s.below}>{below}</View> : null}
     </View>
   );
@@ -252,5 +260,7 @@ const s = StyleSheet.create({
     backgroundColor: c.surfaceCard,
   },
   overlay: { position: 'absolute', left: space[8], right: space[8], top: space[40] },
+  // Clear of the corner button, which stays in use while a run goes on.
+  overlayUnderCorner: { top: size.target + space[24] },
   below: { backgroundColor: c.bgSubtle },
 });

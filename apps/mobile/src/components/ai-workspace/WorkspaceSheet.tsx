@@ -82,6 +82,7 @@ const STATE_KEY = {
 export function WorkspaceSheet({
   snap,
   onSnap,
+  onPeek,
   children,
   footer,
   footerAvoidsKeyboard = false,
@@ -89,6 +90,8 @@ export function WorkspaceSheet({
 }: {
   snap: SheetSnap;
   onSnap: (s: SheetSnap) => void;
+  /** How much of the screen the resting sheet covers, once its footer is measured. */
+  onPeek?: (height: number) => void;
   children: ReactNode;
   /** Pinned under the content at every snap point (the Generate bar). */
   footer: ReactNode;
@@ -233,7 +236,11 @@ export function WorkspaceSheet({
         </View>
       </GestureDetector>
       <View
-        onLayout={(e) => setFooterH(Math.round(e.nativeEvent.layout.height))}
+        onLayout={(e) => {
+          const h = Math.round(e.nativeEvent.layout.height);
+          setFooterH(h);
+          onPeek?.(size.target + h);
+        }}
         style={[
           s.footer,
           {

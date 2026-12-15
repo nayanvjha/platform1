@@ -77,7 +77,8 @@ import { useRoomOptions } from './useRoomOptions';
 import { KeepPartsSheet } from './KeepPartsSheet';
 import { keptLine, lockRefusalOf, type LockRefusal } from './lock-model';
 import { useLocks } from './useLocks';
-import { StageIndicator } from './StageIndicator';
+import { HoldPageStill } from './page-scroll';
+import { Passing, StageIndicator } from './StageIndicator';
 import { VersionHistory, VersionList } from './VersionList';
 import { RESULT_CANVAS_SHARE, WorkspaceShell, WorkspaceTopBar } from './WorkspaceShell';
 import { t } from './workspace-copy';
@@ -866,7 +867,10 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
   ) : failedPanel ? (
     failedPanel
   ) : finishedHere && newest ? (
-    <StageIndicator run={newest} />
+    // The good news steps aside: the pictures themselves are what the person came to see.
+    <Passing key={newest.run_id}>
+      <StageIndicator run={newest} />
+    </Passing>
   ) : notSetUp && !sel.image?.ai ? (
     <NotSetUp need="ai_key" />
   ) : null;
@@ -1135,7 +1139,10 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
         }
         canvas={
           editPieces.open ? (
-            editPieces.canvas
+            <>
+              <HoldPageStill />
+              {editPieces.canvas}
+            </>
           ) : (
             <DesignCanvas
               image={sel.image}

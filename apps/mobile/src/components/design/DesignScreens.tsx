@@ -2,7 +2,7 @@ import type { AdaptResultV2, DesignSceneV2, RoomType } from '@tatva/contracts';
 import { ROOM_LABEL } from '@tatva/core';
 import { formatMm, quantities } from '@tatva/design';
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Button } from '@/components/Button';
 import { Card, Disclosure, Divider, FilterChip, ListRow } from '@/components/Display';
@@ -15,6 +15,7 @@ import { Text } from '@/components/Text';
 import { ApiError } from '@/lib/api';
 import { useCopyLink } from '@/lib/copy-link';
 import { designApi, shareLink, useLoad } from '@/lib/design';
+import { workspaceApi } from '@/lib/workspace';
 import { space } from '@/theme';
 import { CORNER_LABEL, DS, READINESS_LABEL, STATE_LABEL, saveErrorText } from './copy';
 import { Findings } from './Findings';
@@ -31,6 +32,27 @@ const ROOMS: RoomType[] = [
   'study',
   'dining',
 ];
+
+/**
+ * A photo redesign and a room layout share one list of designs, so a card for a redesign (Home's
+ * "Continue", the list below) used to open an empty room form and the pictures looked lost. A
+ * design with no room yet is asked for as a redesign first, and opens there when it is one.
+ */
+function useOpensAsRedesign(id: string, noRoomYet: boolean): boolean {
+  const [checkedId, setCheckedId] = useState<string | null>(null);
+  useEffect(() => {
+    if (!noRoomYet) return;
+    const ctl = new AbortController();
+    void workspaceApi.get(id, { signal: ctl.signal }).then((r) => {
+      if (ctl.signal.aborted) return;
+      if (r.ok)
+        router.replace({ pathname: '/ai/workspace/[projectId]', params: { projectId: id } });
+      else setCheckedId(id);
+    });
+    return () => ctl.abort();
+  }, [id, noRoomYet]);
+  return noRoomYet && checkedId !== id;
+}
 
 /** DS-01: the member's room designs. */
 export function DesignProjectsScreen() {
@@ -153,6 +175,7 @@ export function DesignProjectScreen({ id }: { id: string }) {
   const [notice, setNotice] = useState<string | null>(null);
   const [token, setToken] = useState<string | null>(null);
   const copy = useCopyLink();
+  const checking = useOpensAsRedesign(id, !!project && project.version === 0 && !project.scene);
 
   if (error)
     return (
@@ -164,7 +187,7 @@ export function DesignProjectScreen({ id }: { id: string }) {
         />
       </PushedScreen>
     );
-  if (!project)
+  if (!project || checking)
     return (
       <PushedScreen title={DS.listTitle}>
         <Skeleton lines={4} />
