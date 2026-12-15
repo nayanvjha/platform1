@@ -2,8 +2,11 @@
 
 import { scene } from '@tatva/core';
 import {
+  CANVAS_EDIT_WORDS,
   ErrorEnvelope,
   OUTPUT_LEVEL_LABELS,
+  pasteRefusedLine,
+  type CanvasElement,
   type CanvasImport,
   type CanvasOp,
   type CanvasThread,
@@ -19,12 +22,23 @@ import {
   canvasFileSrc,
   importInto,
   listThreads,
+  pasteInto,
+  pictureFocus,
   readDocument,
   sendOps,
   uploadCanvasAsset,
 } from './canvas-client';
 import { CommentsPanel, type Anchor } from './CommentsPanel';
 import { BoardBriefPanel, COPIED_WARNING, GENERATED_LABEL } from './BoardBriefPanel';
+import {
+  canFade,
+  flipProps,
+  hasPicture,
+  pasteName,
+  startCrop,
+  type CropStart,
+} from './canvas-edit';
+import { CropOverlay, type CropPlace } from './CropOverlay';
 import { ExportDialog } from './ExportDialog';
 import { ImportPanel, importFailureWords, type PlaceFailure } from './ImportPanel';
 import { avatarRow, STATUS_WORDS, useRealtimeCanvas } from './realtime';
@@ -47,6 +61,7 @@ import {
   shouldOffer,
   type PendingRecord,
 } from './pending-store';
+import { SelectionBar } from './SelectionBar';
 import { ShareDialog } from './ShareDialog';
 import { VersionsPanel } from './VersionsPanel';
 import {
@@ -74,6 +89,7 @@ import {
   type CanvasCommand,
   type CanvasTool,
 } from './keyboard';
+import editStyles from './canvas-edit.module.css';
 import styles from './canvas.module.css';
 
 /**
@@ -147,6 +163,8 @@ const DEFAULT_SIZE: Record<string, [number, number]> = {
   line: [200, 0],
   arrow: [200, 0],
 };
+/** Konva nodes whose opacity is the item's own; marks and credits are never among them. */
+const FADES = 'fades';
 const isMac = () => typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
 
 type Menu = { x: number; y: number; ids: string[] } | null;
@@ -166,6 +184,8 @@ export interface CanvasFeatures {
   planThis?: boolean;
   /** AI3-12: ask a professional why after a saved version (`features.dataset_signals`). */
   revisionReasons?: boolean;
+  /** SMC-04: crop, flip, opacity and paste between canvases (`features.smc_canvas_edit`). */
+  edit?: boolean;
 }
 
 export function CanvasEditor({
@@ -230,6 +250,19 @@ export function CanvasEditor({
     lead: null,
     at: new Map(),
   });
+  /** SMC-04: the picture being cropped, where it is on the page, and the note after a paste. */
+  const [cropping, setCropping] = useState<{
+    id: string;
+    src: string;
+    start: CropStart;
+    place: CropPlace;
+    focus: scene.FocusBox | null;
+  } | null>(null);
+  const [pasteNote, setPasteNote] = useState<string | null>(null);
+  const stageBox = useRef<HTMLDivElement | null>(null);
+  /** Opens crop mode from the drawing and the menu, which are set up before it is defined. */
+  const openCrop = useRef<(elementId: string) => Promise<void>>(() => Promise.resolve());
+
   /** Unsaved changes found on this device at load, waiting for Restore or Discard. */
   const [offer, setOffer] = useState<PendingRecord | null>(null);
   /** Writes to the device begin once the load has decided about kept changes. */
@@ -548,6 +581,8 @@ export function CanvasEditor({
         );
       } else if (e.type === 'shape') {
         const common = {
+          name: FADES,
+          opacity: scene.opacityOf(p),
           fill: colour(p.fill, 'sage'),
           stroke: colour(p.stroke, 'ink'),
           strokeWidth: Number(p.stroke_width ?? 1),
@@ -595,6 +630,8 @@ export function CanvasEditor({
       } else if (e.type === 'text') {
         g.add(
           new K.Text({
+            name: FADES,
+            opacity: scene.opacityOf(p),
             text: typeof p.text === 'string' ? p.text : '',
             width: e.w,
             fontSize:
@@ -628,7 +665,15 @@ export function CanvasEditor({
             strokeWidth: 0.5,
           }),
         );
-        g.add(new K.Rect({ width: e.w, height: e.h - labelH, fill: hex }));
+        g.add(
+          new K.Rect({
+            name: FADES,
+            opacity: scene.opacityOf(p),
+            width: e.w,
+            height: e.h - labelH,
+            fill: hex,
+          }),
+        );
         g.add(
           new K.Text({
             text: typeof p.name === 'string' ? p.name : '',
@@ -654,9 +699,12 @@ export function CanvasEditor({
         const fid = typeof p.file_id === 'string' ? p.file_id : null;
         // A product card keeps its lower third for the words: name, match label, size. Never a price.
         const card = e.type === 'product';
-        const picH = card ? e.h * 0.66 : e.h;
+        const picH = scene.pictureArea(e).h;
+        const opacity = scene.opacityOf(p);
         g.add(
           new K.Rect({
+            // A faded picture shows the canvas through it, not its own ground.
+            visible: card || !fid || opacity === 1,
             width: e.w,
             height: e.h,
             fill: colour(card ? 'white' : 'sand', 'sand'),
@@ -699,7 +747,40 @@ export function CanvasEditor({
             img.src = canvasFileSrc(id, fid, variant);
             images.current.set(key, img);
           }
-          g.add(new K.Image({ image: img, width: e.w, height: picH }));
+          const flip = scene.flipOf(p);
+          const node = new K.Image({
+            name: FADES,
+            image: img,
+            width: e.w,
+            height: picH,
+            opacity,
+            x: flip.x ? e.w : 0,
+            y: flip.y ? picH : 0,
+            scaleX: flip.x ? -1 : 1,
+            scaleY: flip.y ? -1 : 1,
+          });
+          g.add(node);
+          const crop = scene.cropOf(p);
+          const pic = img;
+          // A picture that could not be read cannot be drawn: drawing it would stop the whole layer.
+          // A crop is in the file's own pixels, so it is known once the file is here.
+          const settle = () => {
+            node.visible(pic.naturalWidth > 0);
+            if (!crop || !pic.naturalWidth) return;
+            const px = scene.cropPixels({ w: pic.naturalWidth, h: pic.naturalHeight }, crop);
+            node.crop({ x: px.left, y: px.top, width: px.width, height: px.height });
+          };
+          settle();
+          if (!pic.complete)
+            for (const ev of ['load', 'error'])
+              pic.addEventListener(
+                ev,
+                () => {
+                  settle();
+                  layer.batchDraw();
+                },
+                { once: true },
+              );
         }
         if (typeof p.credit === 'string' && p.credit) {
           g.add(
@@ -839,6 +920,7 @@ export function CanvasEditor({
       g.on('dblclick dbltap', () => {
         if (canEdit && (e.type === 'text' || e.type === 'sticky'))
           setEditing({ id: e.id, text: typeof p.text === 'string' ? p.text : '' });
+        else if (hasPicture(e)) void openCrop.current(e.id);
       });
     }
     const chosen = selected.map((s) => nodes.get(s)).filter((n): n is Konva.Group => !!n);
@@ -1205,12 +1287,9 @@ export function CanvasEditor({
     [selected],
   );
 
-  /** The server places an import; its rows join the scene (the server already holds them). */
-  const place = useCallback(
-    async (body: CanvasImport): Promise<PlaceFailure> => {
-      const r = await importInto(id, body);
-      if (!r.ok) return { code: r.code, details: r.details };
-      const created = r.data.elements;
+  /** Rows the server has already stored (an import, a paste) join the scene as one undo step. */
+  const join = useCallback(
+    (created: CanvasElement[], version: number) => {
       update((s) => {
         const next = new Map(s.scene);
         for (const e of created) {
@@ -1221,7 +1300,7 @@ export function CanvasEditor({
         const merged = {
           ...s,
           scene: next,
-          version: Math.max(s.version, r.data.version),
+          version: Math.max(s.version, version),
           history: scene.record(s.history, importStep(created)),
         };
         // The server stacked the import over what it had saved; a local change not saved yet can sit at
@@ -1237,9 +1316,18 @@ export function CanvasEditor({
           .filter((e) => !e.parent_id || !created.some((o) => o.id === e.parent_id))
           .map((e) => e.id),
       );
+    },
+    [update],
+  );
+  /** The server places an import; its rows join the scene (the server already holds them). */
+  const place = useCallback(
+    async (body: CanvasImport): Promise<PlaceFailure> => {
+      const r = await importInto(id, body);
+      if (!r.ok) return { code: r.code, details: r.details };
+      join(r.data.elements, r.data.version);
       return null;
     },
-    [id, update],
+    [id, join],
   );
 
   /** Fits one rectangle (scene units) into the view with a margin. */
@@ -1260,6 +1348,84 @@ export function CanvasEditor({
     setZoom(next);
     st.batchDraw();
   }, []);
+
+  /** SMC-04: one item's top left corner on the page, its turn and the zoom, as Konva draws it. */
+  const placeOf = useCallback((elementId: string): CropPlace | null => {
+    const node = layerRef.current?.findOne(`#${elementId}`);
+    if (!node) return null;
+    const m = node.getAbsoluteTransform().decompose();
+    return { x: m.x, y: m.y, rotation: m.rotation, scale: stageRef.current?.scaleX() ?? 1 };
+  }, []);
+
+  /** Crop mode: the whole picture has to be in reach, so the view moves to it when it is not. */
+  const beginCrop = useCallback(
+    async (elementId: string) => {
+      const e = docRef.current?.scene.get(elementId);
+      const st = stageRef.current;
+      if (!features.edit || !canEdit || !st || !hasPicture(e) || e.locked) return;
+      const fileId = e.props.file_id as string;
+      const src = canvasFileSrc(id, fileId);
+      const img = new window.Image();
+      img.src = src;
+      const [loaded, focus] = await Promise.all([
+        img.decode().then(
+          () => true,
+          () => false,
+        ),
+        pictureFocus(id, fileId),
+      ]);
+      const now = docRef.current?.scene.get(elementId);
+      if (!loaded || !hasPicture(now))
+        return setPasteNote('This picture could not be opened. Try again.');
+      const start = startCrop(now, { w: img.naturalWidth, h: img.naturalHeight });
+      const at = scene.absoluteRect(docRef.current!.scene, elementId)!;
+      const full = { ...start.full, x: at.x + start.full.x, y: at.y + start.full.y };
+      const v = viewport();
+      const inReach =
+        full.x >= v.x &&
+        full.y >= v.y &&
+        full.x + full.w <= v.x + v.w &&
+        full.y + full.h <= v.y + v.h;
+      if (!inReach || now.rotation) fitRect(full, 96);
+      const where = placeOf(elementId);
+      if (!where) return;
+      setSelected([elementId]);
+      setCropping({
+        id: elementId,
+        src,
+        start,
+        place: where,
+        focus: focus.ok ? focus.data.focus_box : null,
+      });
+    },
+    [id, features.edit, canEdit, viewport, fitRect, placeOf],
+  );
+  useEffect(() => {
+    openCrop.current = beginCrop;
+  }, [beginCrop]);
+  const endCrop = useCallback(() => {
+    setCropping(null);
+    stageBox.current?.focus();
+  }, []);
+  // While cropping, the zoom buttons stay in reach: the overlay follows the stage.
+  const croppingId = cropping?.id ?? null;
+  useEffect(() => {
+    const st = stageRef.current;
+    if (!st || !croppingId) return;
+    const follow = () =>
+      setCropping((c) => {
+        const where = c ? placeOf(c.id) : null;
+        return c && where ? { ...c, place: where } : c;
+      });
+    const on = 'xChange.crop yChange.crop scaleXChange.crop scaleYChange.crop';
+    st.on(on, follow);
+    // The resize handles would show through under the crop's own.
+    trRef.current?.visible(false);
+    return () => {
+      st.off(on);
+      trRef.current?.visible(true);
+    };
+  }, [croppingId, placeOf]);
 
   // Present: each frame fills the screen in turn; the editor's tools hide.
   useEffect(() => {
@@ -1302,7 +1468,7 @@ export function CanvasEditor({
         case 'copy':
         case 'cut': {
           if (!sel.length) return;
-          const data = scene.copyToClipboard(d.scene, sel);
+          const data = scene.copyToClipboard(d.scene, sel, features.edit ? id : undefined);
           await navigator.clipboard?.writeText(JSON.stringify(data)).catch(() => undefined);
           if (c.kind === 'cut' && write) apply(sel.map((s) => ({ op: 'delete', id: s })));
           return;
@@ -1319,6 +1485,17 @@ export function CanvasEditor({
           if (!scene.isClipboardData(data)) return;
           const top = scene.childrenOf(d.scene, null).at(-1)?.z ?? 0;
           const ops = scene.pasteOps(data, () => crypto.randomUUID(), 16, top);
+          if (features.edit && data.from_document_id && data.from_document_id !== id) {
+            // SMC-04: from another canvas, so the server checks every picture again.
+            const elements = ops.flatMap((o) => (o.op === 'create' ? [o.element] : []));
+            setPasteNote(null);
+            const r = await pasteInto(id, { from_document_id: data.from_document_id, elements });
+            if (!r.ok) return setPasteNote(CANVAS_EDIT_WORDS.pasteFailed);
+            if (r.data.elements.length) join(r.data.elements, r.data.version);
+            return setPasteNote(
+              pasteRefusedLine(r.data.refused, (x) => pasteName(elements.find((e) => e.id === x))),
+            );
+          }
           apply(ops);
           return setSelected(
             ops
@@ -1451,6 +1628,13 @@ export function CanvasEditor({
             router.push(`/studio/ai/workspace/${encodeURIComponent(src.project_id)}`);
           return;
         }
+        case 'crop':
+          return sel.length === 1 ? void openCrop.current(sel[0]!) : undefined;
+        case 'flip': {
+          const el = sel.length === 1 ? d.scene.get(sel[0]!) : undefined;
+          if (!write || !features.edit || !hasPicture(el) || el.locked) return;
+          return apply([{ op: 'update', id: el.id, fields: { props: flipProps(el, c.axis) } }]);
+        }
         case 'palette': {
           // G-14: 3 to 7 named colours from the picture, placed to its right.
           const el = sel.length === 1 ? d.scene.get(sel[0]!) : undefined;
@@ -1538,6 +1722,14 @@ export function CanvasEditor({
     const step = ((docRef.current?.scene.size ?? 0) % 8) * 40;
     return { x: Math.round(v.x + v.w / 2 - 240 + step), y: Math.round(v.y + v.h / 2 - 200 + step) };
   };
+
+  // SMC-04: the bar is for one unlocked item whose look it can change.
+  const only = selected.length === 1 ? doc?.scene.get(selected[0]!) : undefined;
+  const single =
+    features.edit && canEdit && only && !only.locked && (hasPicture(only) || canFade(only))
+      ? only
+      : null;
+  const cropEl = cropping ? doc?.scene.get(cropping.id) : undefined;
 
   if (failed)
     return (
@@ -1761,6 +1953,7 @@ export function CanvasEditor({
             ))}
         </nav>
         <div
+          ref={stageBox}
           className={styles.stage}
           tabIndex={0}
           role="application"
@@ -1816,12 +2009,53 @@ export function CanvasEditor({
               menu={menu}
               canEdit={!!canEdit}
               interior={interior}
+              edit={!!features.edit}
               target={menu.ids.length === 1 ? doc?.scene.get(menu.ids[0]!) : undefined}
               onPick={(c) => {
                 setMenu(null);
                 void run(c);
               }}
             />
+          ) : null}
+          {single && !cropping && !present && !editing ? (
+            <SelectionBar
+              key={single.id}
+              el={single}
+              onCrop={() => void beginCrop(single.id)}
+              onProps={(props) => apply([{ op: 'update', id: single.id, fields: { props } }])}
+              onFade={(o) => {
+                const node = layerRef.current?.findOne<Konva.Group>(`#${single.id}`);
+                for (const n of node?.find(`.${FADES}`) ?? []) n.opacity(o);
+                layerRef.current?.batchDraw();
+              }}
+            />
+          ) : null}
+          {cropping && cropEl ? (
+            <CropOverlay
+              key={cropping.id}
+              src={cropping.src}
+              start={cropping.start}
+              place={cropping.place}
+              focus={cropping.focus}
+              flip={scene.flipOf(cropEl.props)}
+              onCancel={endCrop}
+              onApply={(shown) => {
+                apply([{ op: 'update', id: cropEl.id, fields: scene.cropFields(cropEl, shown) }]);
+                endCrop();
+              }}
+            />
+          ) : null}
+          {pasteNote ? (
+            <div className={editStyles.note} role="status" data-testid="canvas-note">
+              <span>{pasteNote}</span>
+              <button
+                type="button"
+                className={editStyles.button}
+                onClick={() => setPasteNote(null)}
+              >
+                Close
+              </button>
+            </div>
           ) : null}
           {present ? (
             <div className={styles.presentBar} role="status" data-testid="present-bar">
@@ -2073,7 +2307,7 @@ export function presentFrames(sc: Map<string, scene.SceneElement>): string[] {
 export function menuItems(
   ids: string[],
   canEdit: boolean,
-  ctx: { interior?: boolean; target?: scene.SceneElement } = {},
+  ctx: { interior?: boolean; edit?: boolean; target?: scene.SceneElement } = {},
 ): { label: string; command: CanvasCommand }[] {
   const t = ctx.interior ? ctx.target : undefined;
   const src = t?.props.source as { kind?: string; project_id?: string } | undefined;
@@ -2102,6 +2336,19 @@ export function menuItems(
       : []),
     ...(t?.type === 'image' && typeof t.props.file_id === 'string' && canEdit
       ? [{ label: 'Make a palette', command: { kind: 'palette' } as CanvasCommand }]
+      : []),
+    ...(ctx.edit && canEdit && hasPicture(ctx.target) && !ctx.target.locked
+      ? [
+          { label: CANVAS_EDIT_WORDS.crop, command: { kind: 'crop' } as CanvasCommand },
+          {
+            label: CANVAS_EDIT_WORDS.flipX,
+            command: { kind: 'flip', axis: 'x' } as CanvasCommand,
+          },
+          {
+            label: CANVAS_EDIT_WORDS.flipY,
+            command: { kind: 'flip', axis: 'y' } as CanvasCommand,
+          },
+        ]
       : []),
   ];
   if (!canEdit)
@@ -2138,12 +2385,14 @@ function ContextMenu({
   menu,
   canEdit,
   interior,
+  edit,
   target,
   onPick,
 }: {
   menu: NonNullable<Menu>;
   canEdit: boolean;
   interior: boolean;
+  edit: boolean;
   target?: scene.SceneElement;
   onPick: (c: CanvasCommand) => void;
 }) {
@@ -2154,7 +2403,7 @@ function ContextMenu({
       style={{ left: menu.x, top: menu.y }}
       aria-label="Canvas menu"
     >
-      {menuItems(menu.ids, canEdit, { interior, target }).map((m) => (
+      {menuItems(menu.ids, canEdit, { interior, edit, target }).map((m) => (
         <li key={m.label} role="none">
           <button
             type="button"
