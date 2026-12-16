@@ -629,6 +629,39 @@ describe('fill from a board', () => {
     expect(await fill(doc, true)).toEqual({ assignments: [], slots_left: 0, result: null });
   });
 
+  it('leaves a place alone once the member put something of their own in it', async () => {
+    const doc = (await copy(template)).id;
+    const before = await full(member, doc);
+    const first = slots(before.elements)[0]!;
+    const mine = randomUUID();
+    await as(member.token)
+      .post(`/canvas/documents/${doc}/ops`, {
+        base_version: before.document.version,
+        ops: [
+          {
+            op: 'create',
+            element: {
+              id: mine,
+              type: 'sticky',
+              parent_id: first.id,
+              z: 9,
+              x: 0,
+              y: 0,
+              w: 40,
+              h: 40,
+              rotation: 0,
+              props: { text: 'My idea' },
+              locked: false,
+            },
+          },
+        ],
+      })
+      .expect(200);
+    const done = await fill(doc, true);
+    expect(done.assignments.map((a) => a.slot_id)).not.toContain(first.id);
+    expect((await full(member, doc)).elements.map((e) => e.id)).toContain(mine);
+  });
+
   it('never puts an item that is already on the canvas in a second place', async () => {
     const doc = (await copy(template)).id;
     await as(member.token)
