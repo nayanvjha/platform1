@@ -37,6 +37,11 @@ export interface TextFieldProps extends Omit<TextInputProps, 'style' | 'multilin
   counterStyle?: 'slash' | 'of' | 'spaced';
   /** TextArea variant: at least 140 high, as the kit draws it. */
   multiline?: boolean;
+  /**
+   * One line of text that may be long (a line item, a title): it wraps and the field grows, so all
+   * of it can be read. Android shows only the end of a long single-line value. Return still submits.
+   */
+  wraps?: boolean;
   /** Read-only: subtle fill, primary text (a value that is set elsewhere). */
   readOnly?: boolean;
   /** Disabled: subtle fill and disabled text; put the reason in `helper`. */
@@ -64,6 +69,7 @@ export const TextField = forwardRef<TextInput, TextFieldProps>(function TextFiel
     showCounter,
     counterStyle = 'slash',
     multiline,
+    wraps,
     readOnly,
     disabled,
     status,
@@ -110,7 +116,8 @@ export const TextField = forwardRef<TextInput, TextFieldProps>(function TextFiel
           ref={ref}
           value={value}
           maxLength={maxLength}
-          multiline={multiline}
+          multiline={multiline || wraps}
+          submitBehavior={wraps ? 'blurAndSubmit' : undefined}
           editable={!readOnly && !off}
           accessibilityLabel={label}
           accessibilityLabelledBy={`${id}-label`}

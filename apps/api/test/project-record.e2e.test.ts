@@ -1233,7 +1233,10 @@ describe('a job started from a chat joins the home shared there when it is accep
     const b = await sentProject();
     await accept(b.project.id, 1, b.v1.total_paise).expect(200);
     expect(await homeOf(b.project.id)).toBeNull();
+    // The suite's plans count towards one person's plan limit, so these do not stay.
     await h.db.sql`DELETE FROM plan_shares WHERE conversation_id = ${conv}`;
+    await h.db
+      .sql`DELETE FROM home_plans WHERE owner_user_id = ${ho.userId} AND title = 'Chat plan'`;
   });
 });
 
@@ -1329,7 +1332,7 @@ describe('fill the draft from the plan (Scenario 2 W3.06)', () => {
     expect(event?.payload.change).toBe('estimate_filled_from_plan');
 
     // A job started from the chat has no linked home: it fills only from a plan still shared there.
-    // (In this test so the suite makes no more plans: creating them is rate limited.)
+    // (In this test so the suite makes no more plans: each person has a plan limit.)
     await h.db.sql`UPDATE projects SET home_project_id = NULL WHERE id = ${id}`;
     const recalc = () =>
       call('post', `/projects/${id}/estimates/draft/recalculate-from-plan`, pro.token, {});

@@ -116,6 +116,7 @@ export const BRIEF_HINT = {
 
 export const QUOTE = {
   rule: 'Quantities and rates are empty until you enter them.',
+  unit: 'Unit',
   qty: 'Qty',
   rate: 'Rate (Rs)',
   amount: 'Amount',
@@ -138,7 +139,6 @@ export const QUOTE = {
   terms: 'Payment terms and notes',
   writtenByYou: 'Written by you',
   validUntil: 'Valid until',
-  validHint: 'As YYYY-MM-DD, for example 2026-11-30.',
   gaps: {
     no_lines: 'Add at least one line.',
     unpriced_lines: 'Every line needs a quantity and rate, or "To be confirmed".',

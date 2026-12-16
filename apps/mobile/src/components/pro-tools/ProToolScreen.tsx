@@ -255,6 +255,7 @@ export function ProToolScreen({ conversationId, tool }: { conversationId: string
             <TextField
               testID="doc-title"
               label="Title"
+              wraps
               value={stage.doc.title}
               onChangeText={(t: string) =>
                 setStage({ k: 'editing', doc: { ...stage.doc, title: t } })
