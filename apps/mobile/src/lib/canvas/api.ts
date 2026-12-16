@@ -1,4 +1,5 @@
 import {
+  BoardCheckResult,
   CanvasDocumentFull,
   CanvasDocumentList,
   CanvasOpResult,
@@ -6,6 +7,7 @@ import {
   CanvasThreadList,
   CanvasVersionList,
   CanvasVersionRestored,
+  type BoardCheckBody,
   type CanvasOp,
 } from '@tatva/contracts';
 import { z } from 'zod';
@@ -27,6 +29,14 @@ export const canvasDocsApi = {
       method: 'POST',
       body: { base_version: baseVersion, ops },
       schema: CanvasOpResult,
+      screenId: S,
+    }),
+  /** SMC-09: Check this board. Reads only; nothing on the canvas changes. */
+  check: (id: string, body: BoardCheckBody = {}) =>
+    api.request(`/canvas/documents/${enc(id)}/check`, {
+      method: 'POST',
+      body,
+      schema: BoardCheckResult,
       screenId: S,
     }),
   threads: (id: string) =>

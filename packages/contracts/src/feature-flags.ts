@@ -180,6 +180,8 @@ export const FeatureFlagId = z.enum([
   'smc_design_layer',
   // SMC-16 (Revision V4): navigation V3 shell (doc 19 section 3a); off everywhere (seed 190).
   'smc_nav_v3',
+  // SMC-09: Check this board on the canvas, read only; off everywhere (seed 192).
+  'smc_board_check',
 ]);
 export type FeatureFlagId = z.infer<typeof FeatureFlagId>;
 
@@ -1392,6 +1394,17 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     backing: [feature('smc_nav_v3')],
     testingDefault: false,
     note: 'SMC-16 (TATVA-DOCS/50, doc 19 section 3a): the regrouped navigation. Web header Ideas, Studio, Plan, Products, Community with a Create menu for members and Help as a "?" icon; a public /community page (verified professionals and their projects from live data); member rail Home, Projects, Ideas, Community, Products, Plans, Library. Phone tab bars per role with a centre Create sheet and a Community tab follow in their own change. Off everywhere (seed 190) until the founder walk.',
+  },
+  {
+    id: 'smc_board_check',
+    title: 'Check this board',
+    area: 'Ideas and boards',
+    brief: false,
+    built: true,
+    backing: [feature('smc_board_check')],
+    requires: ['canvas_web'],
+    testingDefault: false,
+    note: 'SMC-09 (TATVA-DOCS/50): a panel on the web canvas and a sheet on the phone canvas that list named findings from code (colours, duplicate pictures, room essentials, credits, labels, catalogue). It reads the canvas and never changes it. The phone also needs canvas_phone. Off: POST /canvas/documents/{id}/check answers 404 and no control shows. Off everywhere (seed 192) until the founder walk.',
   },
 ];
 

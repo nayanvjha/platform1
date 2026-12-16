@@ -111,6 +111,7 @@ export * from './drawing-issues';
 export * from './requirement-status';
 export * from './project-brain';
 export * from './board-brief';
+export * from './board-check';
 export * from './ai-workflows';
 export * from './geometry';
 export * from './plan-parts';

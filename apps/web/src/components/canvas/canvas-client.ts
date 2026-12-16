@@ -1,4 +1,6 @@
 import {
+  BoardCheckResult,
+  type BoardCheckBody,
   DesignRevisionView,
   Me,
   type RevisionReasonCode,
@@ -179,6 +181,9 @@ export const interpretBoard = (id: string) =>
   });
 export const listBoardBriefs = (id: string) =>
   memberFetch(`/canvas/documents/${enc(id)}/briefs`, BoardBriefList);
+/** SMC-09: Check this board. Reads only; nothing on the canvas changes. */
+export const checkBoard = (id: string, body: BoardCheckBody = {}) =>
+  memberFetch(`/canvas/documents/${enc(id)}/check`, BoardCheckResult, { method: 'POST', body });
 export const patchBoardBrief = (id: string, runId: string, body: BoardBriefPatch) =>
   memberFetch(`/canvas/documents/${enc(id)}/brief/${enc(runId)}`, BoardBrief, {
     method: 'PATCH',

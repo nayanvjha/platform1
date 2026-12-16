@@ -328,7 +328,8 @@ describe('seeds', () => {
     // SMC-17 adds `features.smc_design_layer` (seed 168).
     // Design parity R-05-home adds `home.blocks` (seed 180).
     // SMC-17 adds `features.smc_design_layer` (seed 168); SMC-16 `features.smc_nav_v3` (seed 190).
-    expect(settingsCount?.n).toBe(192);
+    // SMC-09 adds `features.smc_board_check` (seed 192).
+    expect(settingsCount?.n).toBe(197);
     expect(noticeCount?.n).toBe(3);
     const [categories] = await temp.sql<{ active: number; total: number }[]>`
       SELECT count(*) FILTER (WHERE status = 'active')::int AS active, count(*)::int AS total FROM categories`;

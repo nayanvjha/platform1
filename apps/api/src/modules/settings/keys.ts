@@ -54,6 +54,7 @@ import {
   ProjectMembersSetting,
   AiEditSetting,
   CanvasLimitsSetting,
+  BoardCheckEssentialsSetting,
   CanvasCollabSetting,
   RealtimeSetting,
   CanvasExportFeatureSetting,
@@ -432,6 +433,13 @@ export const SETTING = {
   smcDesignLayerFeatures: { key: 'features.smc_design_layer', schema: FeatureSwitchSetting },
   // SMC-16 (seed 190): navigation V3 (web header, /community, member rail; phone tab bars later).
   smcNavV3Features: { key: 'features.smc_nav_v3', schema: FeatureSwitchSetting },
+  // SMC-09 (seed 192): Check this board. The essentials table is not seeded: the code default
+  // (`BOARD_ESSENTIALS_DEFAULT`, PROPOSED) applies until staff store their own.
+  smcBoardCheckFeatures: { key: 'features.smc_board_check', schema: FeatureSwitchSetting },
+  boardCheckEssentials: {
+    key: 'canvas.board_check_essentials',
+    schema: BoardCheckEssentialsSetting,
+  },
   // AHS-P02.4 (seed 119): geometry previews running at once across the workers.
   geometryEval: { key: 'geometry.eval', schema: GeometryEvalSetting },
   // AHS-P02.9 (seed 129): Manifold builds previews only while true; off builds them with ts-box.

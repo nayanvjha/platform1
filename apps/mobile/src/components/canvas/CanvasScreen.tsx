@@ -1,8 +1,10 @@
+import { BOARD_CHECK_WORDS } from '@tatva/contracts';
 import { scene } from '@tatva/core';
 import { Icon } from '@tatva/icons/native';
 import type { IconName } from '@tatva/icons';
 import { router } from 'expo-router';
 import * as Crypto from 'expo-crypto';
+import * as Haptics from 'expo-haptics';
 import { useMemo, useRef, useState } from 'react';
 import { AccessibilityInfo, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
@@ -20,6 +22,7 @@ import {
   type View as Vp,
 } from '@/lib/canvas/viewport';
 import { useIsOffline } from '@/lib/connection';
+import { featureOn, useFeatures } from '@/lib/features';
 import { EDGE_GUARD, HANDLE_TARGET, TAP_SLOP } from '@/lib/editor/gestures';
 import { pickImage, uploadFile } from '@/lib/upload';
 import { color, radius, space } from '@/theme';
@@ -27,6 +30,7 @@ import { Button } from '../Button';
 import { Dialog } from '../Overlays';
 import { Banner, ErrorState, Skeleton } from '../States';
 import { Text } from '../Text';
+import { BoardCheckSheet } from './BoardCheckSheet';
 import { CommentsSheet, LayersSheet, VersionsSheet } from './CanvasSheets';
 import { SceneView } from './SceneView';
 
@@ -54,11 +58,12 @@ const SIZE: Record<Exclude<Tool, 'select'>, [number, number]> = {
 export function CanvasScreen({ id }: { id: string }) {
   const c = useCanvasDoc(id);
   const offline = useIsOffline();
+  const canCheck = featureOn(useFeatures(), 'smc_board_check');
   const win = useWindowDimensions();
   const [view, setView] = useState<Vp | null>(null);
   const [selected, setSelected] = useState<string[]>([]);
   const [tool, setTool] = useState<Tool>('select');
-  const [sheet, setSheet] = useState<'layers' | 'comments' | 'versions' | null>(null);
+  const [sheet, setSheet] = useState<'layers' | 'comments' | 'versions' | 'check' | null>(null);
   const [present, setPresent] = useState<number | null>(null);
   const [notice, setNotice] = useState('');
   const drag = useRef<{
@@ -114,6 +119,18 @@ export function CanvasScreen({ id }: { id: string }) {
   const edit = c.canEdit && !offline;
   const one = selected.length === 1 ? sc.get(selected[0]!) : undefined;
   const top = () => scene.childrenOf(sc, null).at(-1)?.z ?? 0;
+
+  /** SMC-09: a finding selects its items and brings them into view. Nothing on the canvas moves. */
+  const selectFound = (ids: string[]) => {
+    setSheet(null);
+    const here = ids.filter((x) => sc.has(x));
+    if (!here.length) return setNotice(BOARD_CHECK_WORDS.gone);
+    setSelected(here);
+    const at = scene.unionRect(here.flatMap((x) => scene.absoluteRect(sc, x) ?? []));
+    if (at) setView(fitRect(at, area.w, area.h, 48));
+    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    AccessibilityInfo.announceForAccessibility(BOARD_CHECK_WORDS.selected(here.length));
+  };
 
   const create = (at: { x: number; y: number }) => {
     if (tool === 'select') return;
@@ -353,14 +370,26 @@ export function CanvasScreen({ id }: { id: string }) {
         {bar('Versions', 'history', () => setSheet('versions'))}
         {bar('Present', 'present', () => setPresent(0), !frames.length)}
       </View>
-      <Text
-        variant="caption"
-        tone="secondary"
-        style={styles.status}
-        accessibilityLiveRegion="polite"
-      >
-        {SAVE_WORDS[c.doc.status]}
-      </Text>
+      <View style={canCheck ? styles.statusRow : null}>
+        <Text
+          variant="caption"
+          tone="secondary"
+          style={styles.status}
+          accessibilityLiveRegion="polite"
+        >
+          {SAVE_WORDS[c.doc.status]}
+        </Text>
+        {canCheck ? (
+          <Button
+            size="sm"
+            variant="tertiary"
+            fullWidth={false}
+            label={BOARD_CHECK_WORDS.title}
+            onPress={() => setSheet('check')}
+            testID="canvas-check"
+          />
+        ) : null}
+      </View>
       {offline ? (
         <Banner
           tone="warning"
@@ -509,6 +538,15 @@ export function CanvasScreen({ id }: { id: string }) {
         onSelect={(i) => setSelected([i])}
         apply={c.apply}
       />
+      {canCheck ? (
+        <BoardCheckSheet
+          visible={sheet === 'check'}
+          onClose={() => setSheet(null)}
+          docId={id}
+          offline={offline}
+          onSelect={selectFound}
+        />
+      ) : null}
       <CommentsSheet
         visible={sheet === 'comments'}
         onClose={() => setSheet(null)}
@@ -576,6 +614,7 @@ const styles = StyleSheet.create({
   fill: { flex: 1, backgroundColor: color.bgPage },
   top: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: space[8], gap: space[4] },
   title: { flex: 1 },
+  statusRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   status: { paddingHorizontal: space[16], paddingVertical: space[4] },
   canvas: { flex: 1, overflow: 'hidden' },
   barBtn: {

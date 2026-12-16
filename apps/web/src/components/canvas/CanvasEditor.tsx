@@ -2,6 +2,7 @@
 
 import { scene } from '@tatva/core';
 import {
+  BOARD_CHECK_WORDS,
   ErrorEnvelope,
   OUTPUT_LEVEL_LABELS,
   type CanvasImport,
@@ -24,6 +25,7 @@ import {
   uploadCanvasAsset,
 } from './canvas-client';
 import { CommentsPanel, type Anchor } from './CommentsPanel';
+import { BoardCheckPanel } from './BoardCheckPanel';
 import { BoardBriefPanel, COPIED_WARNING, GENERATED_LABEL } from './BoardBriefPanel';
 import { ExportDialog } from './ExportDialog';
 import { ImportPanel, importFailureWords, type PlaceFailure } from './ImportPanel';
@@ -166,6 +168,8 @@ export interface CanvasFeatures {
   planThis?: boolean;
   /** AI3-12: ask a professional why after a saved version (`features.dataset_signals`). */
   revisionReasons?: boolean;
+  /** SMC-09: Check this board (`features.smc_board_check`). */
+  boardCheck?: boolean;
 }
 
 export function CanvasEditor({
@@ -180,6 +184,7 @@ export function CanvasEditor({
   const router = useRouter();
   const host = useRef<HTMLDivElement | null>(null);
   const stageRef = useRef<Konva.Stage | null>(null);
+  const stageBox = useRef<HTMLDivElement | null>(null);
   const layerRef = useRef<Konva.Layer | null>(null);
   const trRef = useRef<Konva.Transformer | null>(null);
   const guidesRef = useRef<Konva.Layer | null>(null);
@@ -204,9 +209,10 @@ export function CanvasEditor({
   const [menu, setMenu] = useState<Menu>(null);
   const [editing, setEditing] = useState<{ id: string; text: string } | null>(null);
   const [announce, setAnnounce] = useState('');
-  const [adding, setAdding] = useState(false);
+  /** Open, or open at one tab (SMC-09: a product to replace opens the catalogue). */
+  const [adding, setAdding] = useState<boolean | 'catalogue'>(false);
   /** G-15: the right-hand panel (Add, Comments, Versions) and the dialogs. */
-  const [side, setSide] = useState<'comments' | 'versions' | 'brief' | null>(null);
+  const [side, setSide] = useState<'comments' | 'versions' | 'brief' | 'check' | null>(null);
   const [dialog, setDialog] = useState<'export' | 'share' | null>(null);
   const [threads, setThreads] = useState<CanvasThread[]>([]);
   const [unread, setUnread] = useState(0);
@@ -1532,6 +1538,23 @@ export function CanvasEditor({
     }
   };
 
+  // SMC-09: a finding selects its items and brings them into view. Nothing on the canvas moves.
+  const selectFound = (ids: string[]) => {
+    const sc = docRef.current?.scene;
+    const here = ids.filter((x) => sc?.has(x));
+    if (!sc || !here.length) return setAnnounce(BOARD_CHECK_WORDS.gone);
+    setSelected(here);
+    const rects = here.flatMap((x) => scene.absoluteRect(sc, x) ?? []);
+    const v = viewport();
+    const inView = rects.every(
+      (r) => r.x >= v.x && r.y >= v.y && r.x + r.w <= v.x + v.w && r.y + r.h <= v.y + v.h,
+    );
+    const all = scene.unionRect(rects);
+    if (!inView && all) fitRect(all, 80);
+    stageBox.current?.focus();
+    setAnnounce(BOARD_CHECK_WORDS.selected(here.length));
+  };
+
   // Each import lands a step down and to the right of the last, so items do not pile up.
   const middle = () => {
     const v = viewport();
@@ -1631,7 +1654,7 @@ export function CanvasEditor({
             <button
               type="button"
               className={styles.textButton}
-              aria-pressed={adding}
+              aria-pressed={!!adding}
               onClick={() => {
                 setSide(null);
                 setAdding((a) => !a);
@@ -1660,6 +1683,17 @@ export function CanvasEditor({
               data-testid="canvas-comments"
             >
               Comments{unread ? ` (${unread} new)` : ''}
+            </button>
+          ) : null}
+          {features.boardCheck ? (
+            <button
+              type="button"
+              className={styles.textButton}
+              aria-pressed={side === 'check'}
+              onClick={() => setSide((v) => (v === 'check' ? null : 'check'))}
+              data-testid="canvas-check"
+            >
+              {BOARD_CHECK_WORDS.title}
             </button>
           ) : null}
           {features.boardBrief && meta?.project_id ? (
@@ -1761,6 +1795,7 @@ export function CanvasEditor({
             ))}
         </nav>
         <div
+          ref={stageBox}
           className={styles.stage}
           tabIndex={0}
           role="application"
@@ -1882,6 +1917,20 @@ export function CanvasEditor({
             }}
             onClose={() => setSide(null)}
           />
+        ) : side === 'check' && features.boardCheck ? (
+          <BoardCheckPanel
+            docId={id}
+            onSelect={selectFound}
+            onClose={() => setSide(null)}
+            onReplace={
+              interior && canEdit
+                ? () => {
+                    setSide(null);
+                    setAdding('catalogue');
+                  }
+                : undefined
+            }
+          />
         ) : side === 'brief' && features.boardBrief ? (
           <BoardBriefPanel
             docId={id}
@@ -1901,6 +1950,7 @@ export function CanvasEditor({
             inProject={!!meta?.project_id}
             where={middle}
             place={place}
+            first={adding === 'catalogue' ? adding : undefined}
             onClose={() => setAdding(false)}
           />
         ) : (

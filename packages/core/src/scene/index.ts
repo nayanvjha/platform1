@@ -619,3 +619,4 @@ export function boardToElements(
 export * from './interior';
 export * from './svg';
 export * from './ydoc';
+export * from './board-check';
