@@ -179,6 +179,8 @@ export const FeatureFlagId = z.enum([
   // SMC-01: board sections and discovery from a board; off everywhere (seed 194).
   'smc_board_sections',
   'smc_board_discovery',
+  // SMC-02: board templates and page sizes; off everywhere (seed 220).
+  'smc_templates',
   // SMC-17: the shared Studio, moodboard and community design layer; off everywhere (seed 168).
   'smc_design_layer',
 ]);
@@ -1381,6 +1383,17 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     requires: ['smc_board_sections'],
     testingDefault: false,
     note: "SMC-01 (TATVA-DOCS/50): ideas, Studio designs and verified professionals that share the board's styles or rooms, worked out by code from the board's own items and never from what a person saved or viewed (OD-07). Off: both routes answer 404. The server part only; no screen shows it yet. Off everywhere (seed 194) until the founder walk.",
+  },
+  {
+    id: 'smc_templates',
+    title: 'Board templates and page sizes',
+    area: 'Ideas and boards',
+    brief: false,
+    built: true,
+    backing: [feature('smc_templates')],
+    requires: ['canvas_web'],
+    testingDefault: false,
+    note: 'SMC-02 (TATVA-DOCS/50): published templates by category, style and room or closest to a board, an independent copy of one in a home project, named page sizes for a frame, and a board poured into the empty places, all by code. Off: every template and fill route answers 404 and a canvas keeps no page size or slot. The staff routes stay open so a first set can be prepared. The server part only; no screen shows it yet. Off everywhere (seed 220) until the founder walk.',
   },
   // SMC-17: the shared design layer (labels, price and band chips, suggestion card, state blocks,
   // skeletons, motion). Inert until a screen uses it; a screen uses it when its own flag is on AND

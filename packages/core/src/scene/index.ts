@@ -616,6 +616,8 @@ export function boardToElements(
   return { elements, skipped };
 }
 
+export * from './artboard';
 export * from './interior';
 export * from './svg';
+export * from './templates';
 export * from './ydoc';

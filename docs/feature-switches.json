@@ -848,6 +848,14 @@
       "production": "off"
     },
     {
+      "id": "smc_templates",
+      "title": "Board templates and page sizes",
+      "area": "Ideas and boards",
+      "own_switch": true,
+      "staging": "off",
+      "production": "off"
+    },
+    {
       "id": "smc_design_layer",
       "title": "Studio and community design layer",
       "area": "Ideas and boards",

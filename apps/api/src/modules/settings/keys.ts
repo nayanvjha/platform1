@@ -424,6 +424,8 @@ export const SETTING = {
   planAppReviewFeatures: { key: 'features.plan_app_review', schema: FeatureSwitchSetting },
   // SMC-01 (seed 194): board sections, and ideas and professionals for a board.
   smcBoardSectionsFeatures: { key: 'features.smc_board_sections', schema: FeatureSwitchSetting },
+  // SMC-02 (seed 220): board templates and page sizes.
+  smcTemplatesFeatures: { key: 'features.smc_templates', schema: FeatureSwitchSetting },
   smcBoardDiscoveryFeatures: { key: 'features.smc_board_discovery', schema: FeatureSwitchSetting },
   // SMC-17 (seed 168): the shared Studio and community design layer; read by screens, no route.
   smcDesignLayerFeatures: { key: 'features.smc_design_layer', schema: FeatureSwitchSetting },
