@@ -7,6 +7,7 @@ import type {
   RoomMaterialChoice,
   ValidationReport,
 } from '@tatva/contracts';
+import { footprint, normaliseDegrees } from '../geometry';
 import { DEMO_MATERIALS, libraryItem, libraryMaterial } from '../library';
 import { upgradeScene } from '../outline';
 import { roomCameras, type RoomCamera } from './camera';
@@ -89,6 +90,23 @@ const targetLabel = (scene: DesignSceneAny, target: string): string =>
     : (scene.objects.find((o) => o.id === target)?.label ?? target);
 
 /** The stored room as facts for Claude, with the closed lists it must answer from. */
+const FACES: Record<number, string> = { 0: 'bottom', 90: 'left', 180: 'top', 270: 'right' };
+
+/** Where a piece stands, in words a reader cannot mix up: the walls it touches and the way it faces. */
+function standing(scene: DesignSceneAny, o: DesignSceneAny['objects'][number]): string {
+  const poly = footprint(o);
+  const [xs, ys] = [poly.map((p) => p.x), poly.map((p) => p.y)];
+  const gaps = [
+    ['left', Math.min(...xs)],
+    ['right', scene.room.width.value_mm - Math.max(...xs)],
+    ['top', Math.min(...ys)],
+    ['bottom', scene.room.depth.value_mm - Math.max(...ys)],
+  ] as const;
+  const at = gaps.filter(([, gap]) => gap < 80).map(([wall]) => `the ${wall} wall`);
+  const faces = FACES[normaliseDegrees(o.rotation_deg)];
+  return `${at.length ? `against ${at.join(' and ')}` : 'free of every wall'}${faces ? `, its front towards the ${faces} wall` : ''}`;
+}
+
 export function visualFacts(
   scene: DesignSceneAny,
   report: ValidationReport,
@@ -100,8 +118,8 @@ export function visualFacts(
   const targets = [...SURFACES, ...scene.objects.map((o) => o.id)];
   return [
     `Room: ${room.room_type}, ${size(room.width)} from left to right, ${size(room.depth)} from top to bottom, ceiling ${size(room.ceiling_height)}. x runs right and y runs down from the top left corner.`,
-    `Openings: ${room.openings.map((o) => `${o.id} is a ${o.kind} in the ${{ north: 'top', south: 'bottom', west: 'left', east: 'right' }[o.wall]} wall, ${o.width.value_mm} wide, starting ${o.offset_mm} along`).join('; ') || 'none'}.`,
-    `Pieces: ${scene.objects.map((o) => `${o.id} is "${o.label}" (${o.category}), ${o.width_mm} by ${o.depth_mm} by ${o.height_mm} high, centre at ${Math.round(o.x_mm)}, ${Math.round(o.y_mm)}, turned ${o.rotation_deg}`).join('; ') || 'none'}.`,
+    `Openings: ${room.openings.map((o) => `${o.id} is a ${o.kind} in the ${{ north: 'top', south: 'bottom', west: 'left', east: 'right' }[o.wall]} wall, ${o.width.value_mm} wide, starting ${o.offset_mm} along${o.kind !== 'door' ? '' : o.swing === 'sliding' ? ', sliding' : o.swing?.startsWith('in') ? ', opening into the room' : o.swing === 'out' ? ', opening outwards' : ''}`).join('; ') || 'none'}.`,
+    `Pieces: ${scene.objects.map((o) => `${o.id} is "${o.label}" (${o.category}), ${o.width_mm} by ${o.depth_mm} by ${o.height_mm} high, centre at ${Math.round(o.x_mm)}, ${Math.round(o.y_mm)}, ${standing(scene, o)}`).join('; ') || 'none'}.`,
     `Checks already done by code: ${
       report.findings
         .filter((f) => f.severity !== 'info')
@@ -109,6 +127,7 @@ export function visualFacts(
         .map((f) => f.message.replace(/\.+$/, ''))
         .join(' | ') || 'nothing to fix'
     }.`,
+    'A concern must follow from the facts above: a piece against a wall is not in the middle of the room, and a door that opens outwards takes no floor here.',
     'Finishes. For each target: what is recorded, then the ids you may choose from.',
     ...targets.map((t) => {
       const list = materialsFor(scene, t)

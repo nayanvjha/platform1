@@ -4,12 +4,14 @@ import {
   MONEY_RE,
   PART_PLACE_METHOD,
   PART_PLACE_WIDTH,
+  anthropicPaise,
   partPlaces,
   rgbToGrey,
   type PartPlace,
   type ResolvedRoute,
 } from '@tatva/ai';
 import {
+  AiProviderError,
   AiCapabilitiesSetting,
   ROOM_DIRECTION_JSON_SCHEMA,
   ROOM_DIRECTION_PROMPT_VERSION,
@@ -95,6 +97,26 @@ export type RoomVisualContext = Pick<
   | 'mapError'
 >;
 
+/** How long one picture may take before it is asked for again. */
+const PICTURE_PATIENCE_MS = 75_000;
+async function inGoodTime<T>(work: Promise<T>): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  work.catch(() => undefined);
+  try {
+    return await Promise.race([
+      work,
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(
+          () => reject(new AiProviderError('timeout', 'picture_slow')),
+          PICTURE_PATIENCE_MS,
+        );
+      }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 const png = (r: RoomRender): Promise<Buffer> =>
   sharp(Buffer.from(r.rgb.buffer, r.rgb.byteOffset, r.rgb.length), {
     raw: { width: r.width, height: r.height, channels: 3 },
@@ -108,23 +130,27 @@ const sha256 = (b: Uint8Array) => createHash('sha256').update(b).digest('hex');
 async function storeReference(ctx: RoomVisualContext, body: Buffer): Promise<string> {
   const id = randomUUID();
   const key = `files/${id}/original.png`;
+  // The copy the phone asks for by name, beside the exact one.
+  const displayKey = `files/${id}/display.jpg`;
+  const display = await sharp(body).jpeg({ quality: 88 }).toBuffer();
   const { width_px: w, height_px: h } = ROOM_VISUAL_SIZE;
-  await ctx.deps.storage.write(key, body, 'image/png');
   try {
+    await ctx.deps.storage.write(key, body, 'image/png');
+    await ctx.deps.storage.write(displayKey, display, 'image/jpeg');
     await ctx.deps.sql.begin(async (tx) => {
       await tx`
         INSERT INTO files (id, owner_user_id, purpose, visibility, storage_key, mime, sniffed_mime, size_bytes,
                            width, height, sha256, variants, variants_meta, scan_status, moderation_status,
                            exif_stripped, upload_completed_at, source_kind)
         VALUES (${id}, ${ctx.userId}, 'ai_input', 'private', ${key}, 'image/png', 'image/png', ${body.length},
-                ${w}, ${h}, ${sha256(body)}, ${JSON.stringify({ original: key })}::jsonb,
-                ${JSON.stringify({ original: { w, h, bytes: body.length } })}::jsonb,
+                ${w}, ${h}, ${sha256(body)}, ${JSON.stringify({ original: key, display: displayKey })}::jsonb,
+                ${JSON.stringify({ original: { w, h, bytes: body.length }, display: { w, h, bytes: display.length } })}::jsonb,
                 'clean', 'approved', true, now(), 'user_upload')`;
       // Retention and "delete this run" follow a run's input files, so the drawing goes with it.
       await tx`UPDATE ai_runs SET input_file_ids = ARRAY[${id}]::uuid[] WHERE id = ${ctx.runId}`;
     });
   } catch (err) {
-    await ctx.deps.storage.remove(key).catch(() => undefined);
+    for (const k of [key, displayKey]) await ctx.deps.storage.remove(k).catch(() => undefined);
     throw err;
   }
   return id;
@@ -203,7 +229,11 @@ async function ask<T>(
       );
       o.spent.tokensIn += result.usage.tokens_in;
       o.spent.tokensOut += result.usage.tokens_out;
-      o.spent.cost += provider.estimate('generateText', req).paise;
+      // The tokens it used, not the most it could have used, where the price list is known.
+      o.spent.cost +=
+        provider.name === 'anthropic'
+          ? anthropicPaise(route.modelId, result.usage.tokens_in, result.usage.tokens_out)
+          : provider.estimate('generateText', req).paise;
       const value = o.parse(result.output);
       if (value) return value;
     } catch (err) {
@@ -499,39 +529,47 @@ export async function runRoomVisual(
       let concept: ImageConcept | undefined;
       let sent: string[] = [];
       try {
-        const { result, provider } = await ctx.attempt(
-          `room_picture_${i + 1}`,
-          async (p) => {
-            const raw: ImageEditRequest = {
-              capability: 'plan_render',
-              model_id:
-                p === ctx.route.fallback
-                  ? (ctx.route.fallbackModelId ?? ctx.route.modelId)
-                  : ctx.route.modelId,
-              prompt_version: ctx.promptVersion,
-              instruction,
-              images: [
-                { ...(await drawingRef()), role: 'base' },
-                {
-                  ...(await ref(planKey, planPng, 'image/png', PLAN_SIZE, planId)),
-                  role: 'reference_layout',
-                },
-              ],
-              concepts: 1,
-              output: { aspect: '3:2' },
-              ...(ctx.test ? { test: ctx.test } : {}),
-            };
-            const fitted = fitImageRequest(raw, p.features);
-            const asked = fitted.req;
-            req = asked;
-            callDetail = { model: asked.model_id, notes: fitted.notes };
-            const out = await p.editImage(asked);
-            const all = [...fitted.notes, ...out.notes];
-            callDetail = { model: out.model_id, notes: all, seed_used: out.seed_used };
-            return { ...out, notes: all };
-          },
-          () => callDetail,
-        );
+        const draw = (step: string) =>
+          ctx.attempt(
+            step,
+            async (p) => {
+              const raw: ImageEditRequest = {
+                capability: 'plan_render',
+                model_id:
+                  p === ctx.route.fallback
+                    ? (ctx.route.fallbackModelId ?? ctx.route.modelId)
+                    : ctx.route.modelId,
+                prompt_version: ctx.promptVersion,
+                instruction,
+                images: [
+                  { ...(await drawingRef()), role: 'base' },
+                  {
+                    ...(await ref(planKey, planPng, 'image/png', PLAN_SIZE, planId)),
+                    role: 'reference_layout',
+                  },
+                ],
+                concepts: 1,
+                output: { aspect: '3:2' },
+                ...(ctx.test ? { test: ctx.test } : {}),
+              };
+              const fitted = fitImageRequest(raw, p.features);
+              const asked = fitted.req;
+              req = asked;
+              callDetail = { model: asked.model_id, notes: fitted.notes };
+              const out = await inGoodTime(p.editImage(asked));
+              const all = [...fitted.notes, ...out.notes];
+              callDetail = { model: out.model_id, notes: all, seed_used: out.seed_used };
+              return { ...out, notes: all };
+            },
+            () => callDetail,
+          );
+        // A picture usually takes about half a minute. One that hangs is asked for once more, not
+        // waited for; the first may still be charged, so it is counted.
+        const { result, provider } = await draw(`room_picture_${i + 1}`).catch((err: unknown) => {
+          if (ctx.mapError(err).code !== 'TIMED_OUT') throw err;
+          if (req) spent.cost += ctx.route.primary.estimate('editImage', req).paise;
+          return draw(`room_picture_${i + 1}_again`);
+        });
         used = provider;
         model = result.model_id;
         spent.tokensIn += result.usage.tokens_in;

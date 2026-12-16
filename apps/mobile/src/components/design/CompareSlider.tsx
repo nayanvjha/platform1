@@ -10,12 +10,15 @@ export function CompareSlider({
   leftLabel,
   rightLabel,
   label,
+  states,
 }: {
   leftId: string;
   rightId: string;
   leftLabel: string;
   rightLabel: string;
   label: string;
+  /** What the drawing's side says when it cannot load: it must never pass for the picture. */
+  states: { failed: string; retry: string };
 }) {
   const [box, setBox] = useState({ w: 0, h: 0 });
   const [at, setAt] = useState(0.5);
@@ -50,7 +53,12 @@ export function CompareSlider({
     >
       <PrivateImage fileId={rightId} style={StyleSheet.absoluteFill} label={rightLabel} />
       <View style={[s.left, { width: x }]}>
-        <PrivateImage fileId={leftId} style={{ width: box.w, height: box.h }} label={leftLabel} />
+        <PrivateImage
+          fileId={leftId}
+          style={[s.ground, { width: box.w, height: box.h }]}
+          label={leftLabel}
+          states={states}
+        />
       </View>
       <View style={[s.line, { left: x - space[2] / 2 }]} pointerEvents="none">
         <View style={s.grip} />
@@ -61,6 +69,7 @@ export function CompareSlider({
 
 const s = StyleSheet.create({
   fill: { flex: 1 },
+  ground: { backgroundColor: color.bgSunken },
   left: { position: 'absolute', left: 0, top: 0, bottom: 0, overflow: 'hidden' },
   line: {
     position: 'absolute',
