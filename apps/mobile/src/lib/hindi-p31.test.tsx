@@ -135,7 +135,9 @@ describe('English is unchanged (regression)', () => {
     expect(HOME.welcome(null)).toBe('Welcome to Tatva.');
     expect(HOME.near('Sector 54')).toBe('Verified professionals near Sector 54');
     expect(HOME.empty('Sector 54')).toBe("We're still verifying professionals near Sector 54.");
-    expect(HOME.aiLimit('1 Jan')).toBe("You've used your Tatva AI designs for now. They renew on 1 Jan.");
+    expect(HOME.aiLimit('1 Jan')).toBe(
+      "You've used your Tatva AI designs for now. They renew on 1 Jan.",
+    );
     expect(HOME.lastUpdated('4:05 pm')).toBe('Last updated 4:05 pm');
     expect(HOME.how).toEqual([
       'Our team checks every professional before they appear.',

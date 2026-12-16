@@ -155,9 +155,7 @@ describe('UsageMeter (prompt 68.6)', () => {
         status={{ enabled: true, remaining: 12, warn_at: 2, reset_at: '2026-11-01T00:00:00.000Z' }}
       />,
     );
-    expect(
-      screen.getByText('12 Tatva AI designs left · Resets Sun 1 Nov 2026'),
-    ).toBeTruthy();
+    expect(screen.getByText('12 Tatva AI designs left · Resets Sun 1 Nov 2026')).toBeTruthy();
   });
 
   it('professional wording', () => {
