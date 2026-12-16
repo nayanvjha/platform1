@@ -207,7 +207,7 @@ export const DS = {
   startOverFailed: "Couldn't start over. Try again.", // PROPOSED
   clashesTitle: 'Clashes with your room',
   clashLead:
-    'The brief asks for more than the room can hold. Change the brief, or see layouts anyway.', // PROPOSED
+    'What you asked for and this room do not match yet. Change the brief, or see layouts anyway.', // PROPOSED
   changeBrief: 'Change the brief',
   showLayouts: 'Show layouts',
   showLayoutsAnyway: (n: number) => `Show layouts anyway (${n} ${n === 1 ? 'clash' : 'clashes'})`,

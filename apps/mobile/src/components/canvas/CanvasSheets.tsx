@@ -189,12 +189,10 @@ function Thread({
         </Text>
       ) : null}
       {t.comments.map((cm) => (
-        <Text key={cm.id} variant="body">
-          <Text variant="body" style={styles.bold}>
-            {cm.author_name ?? 'Former member'}
-          </Text>{' '}
-          {cm.body ?? 'Comment removed'}
-        </Text>
+        <View key={cm.id} accessible>
+          <Text variant="label">{cm.author_name ?? 'Former member'}</Text>
+          <Text variant="body">{cm.body ?? 'Comment removed'}</Text>
+        </View>
       ))}
       {canComment ? (
         <View style={styles.form}>
@@ -385,5 +383,4 @@ const styles = StyleSheet.create({
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderColor: color.borderSubtle,
   },
-  bold: { fontWeight: '600' },
 });

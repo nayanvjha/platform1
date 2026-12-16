@@ -92,7 +92,7 @@ export function CanvasScreen({ id }: { id: string }) {
   const endCrop = useCallback(() => setCropping(null), []);
   const win = useWindowDimensions();
   const [view, setView] = useState<Vp | null>(null);
-  const [selected, setSelected] = useState<string[]>([]);
+  const [chosen, setSelected] = useState<string[]>([]);
   const [tool, setTool] = useState<Tool>('select');
   const [sheet, setSheet] = useState<
     'layers' | 'comments' | 'versions' | 'check' | 'opacity' | 'more' | 'words' | 'rename' | null
@@ -113,6 +113,8 @@ export function CanvasScreen({ id }: { id: string }) {
   const area = { w: win.width, h: Math.max(1, win.height - 180 - insets.top - insets.bottom) };
 
   const sc = c.doc?.scene;
+  // An undo, a restore or somebody else can take a chosen item away.
+  const selected = useMemo(() => chosen.filter((i) => sc?.has(i)), [chosen, sc]);
   const v: Vp = useMemo(() => {
     if (view) return view;
     if (!sc) return { x: 0, y: 0, scale: 1 };
