@@ -394,6 +394,101 @@ describe('ops and the field merge', () => {
   });
 });
 
+describe('undoing a delete', () => {
+  const ops = (id: string, base_version: number, list: object[], who = owner) =>
+    as(who.token).post(`/canvas/documents/${id}/ops`, { base_version, ops: list });
+  const make = async () =>
+    CanvasDocument.parse(
+      (
+        await as(owner.token)
+          .post('/canvas/documents', { title: 'Undo', home_project_id: projectId }, randomUUID())
+          .expect(201)
+      ).body,
+    ).id;
+  const read = async (id: string) =>
+    CanvasDocumentFull.parse(
+      (await as(owner.token).get(`/canvas/documents/${id}`).expect(200)).body,
+    ).elements;
+
+  it('brings a saved delete back as it was, with what was inside it', async () => {
+    const id = await make();
+    const frame = shape({ type: 'frame', props: { name: 'Page' } });
+    const inside = shape({ parent_id: frame.id, x: 7, props: { shape: 'ellipse', fill: 'sage' } });
+    const create = [frame, inside].map((element) => ({ op: 'create', element }));
+    await ops(id, 1, create).expect(200);
+    const before = await read(id);
+    await ops(id, 2, [{ op: 'delete', id: frame.id }]).expect(200);
+    expect(await read(id)).toEqual([]);
+    await ops(id, 3, create).expect(200);
+    const strip = (els: typeof before) => els.map(({ version: _v, ...e }) => e);
+    expect(strip(await read(id))).toEqual(strip(before));
+    // It is an ordinary element again: it can be changed, and deleted again.
+    await ops(id, 4, [{ op: 'update', id: inside.id, fields: { x: 9 } }]).expect(200);
+    await ops(id, 5, [{ op: 'delete', id: inside.id }]).expect(200);
+  });
+
+  it('does the same when the delete and the undo are saved together', async () => {
+    const id = await make();
+    const element = shape();
+    await ops(id, 1, [{ op: 'create', element }]).expect(200);
+    await ops(id, 2, [
+      { op: 'delete', id: element.id },
+      { op: 'create', element },
+      { op: 'update', id: element.id, fields: { x: 42 } },
+    ]).expect(200);
+    expect((await read(id)).map((e) => [e.id, e.x])).toEqual([[element.id, 42]]);
+    const other = shape();
+    await ops(id, 3, [
+      { op: 'create', element: other },
+      { op: 'delete', id: other.id },
+      { op: 'create', element: other },
+    ]).expect(200);
+    expect(await read(id)).toHaveLength(2);
+  });
+
+  it('is only for an element deleted here, of the same type, with its credit and its own picture', async () => {
+    const id = await make();
+    const element = shape();
+    await ops(id, 1, [{ op: 'create', element }]).expect(200);
+    const refused = async (base: number, el: object) =>
+      (
+        ErrorEnvelope.parse((await ops(id, base, [{ op: 'create', element: el }]).expect(400)).body)
+          .error.details as { issues: { rule: string }[] }
+      ).issues[0]!.rule;
+    expect(await refused(2, element)).toBe('element_exists');
+    await ops(id, 2, [{ op: 'delete', id: element.id }]).expect(200);
+    expect(await refused(3, { ...element, type: 'sticky', props: { text: 'Other' } })).toBe(
+      'element_exists',
+    );
+
+    // A picture someone else owns, placed by an import: it returns with its credit or not at all.
+    const picture = async () => {
+      const f = randomUUID();
+      await h.db.sql`
+        INSERT INTO files (id, owner_user_id, purpose, visibility, storage_key, mime, size_bytes, width, height, sha256,
+                           scan_status, moderation_status, exif_stripped, upload_completed_at)
+        VALUES (${f}, ${stranger.userId}, 'canvas_asset', 'private', ${`files/${f}/x.jpg`}, 'image/jpeg', 10, 12, 9,
+                ${'c'.repeat(64)}, 'clean', 'pending', true, now())`;
+      return f;
+    };
+    const props = { file_id: await picture(), credit: 'Photo: Someone', credit_locked: true };
+    const image = shape({ type: 'image', props });
+    await h.db.sql`
+      INSERT INTO canvas_elements (id, document_id, type, z, x, y, w, h, props, file_id, created_by)
+      VALUES (${image.id}, ${id}, 'image', 1, 0, 0, 10, 10, ${JSON.stringify(props)}::jsonb, ${props.file_id},
+              ${owner.userId})`;
+    await ops(id, 3, [{ op: 'delete', id: image.id }]).expect(200);
+    expect(await refused(4, { ...image, props: { file_id: props.file_id } })).toBe('credit_locked');
+    await ops(id, 4, [{ op: 'create', element: image }]).expect(200);
+    const plain = shape({ type: 'image', props: {} });
+    await ops(id, 5, [{ op: 'create', element: plain }]).expect(200);
+    await ops(id, 6, [{ op: 'delete', id: plain.id }]).expect(200);
+    await ops(id, 7, [
+      { op: 'create', element: { ...plain, props: { file_id: await picture() } } },
+    ]).expect(404);
+  });
+});
+
 describe('hidden layers', () => {
   it('hides by an update op for every reader, then shows again; a shown element carries no hidden field', async () => {
     const doc = CanvasDocument.parse(
