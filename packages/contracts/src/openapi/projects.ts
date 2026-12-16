@@ -19,6 +19,7 @@ import {
 import { HomeProjectJobList } from '../project-record';
 import { Approval, ApprovalCreate, ApprovalList } from '../approvals';
 import { ApprovalInbox } from '../approval-inbox';
+import { HomeProjectActivity, HomeProjectActivityQuery } from '../home-project-activity';
 import { ProjectBrain } from '../project-brain';
 import { z } from '../zod';
 
@@ -217,6 +218,22 @@ export function registerProjects(registry: OpenAPIRegistry, { error, requestIdHe
     request: { params: project },
     responses: {
       200: ok('Project Brain', registry.register('ProjectBrain', ProjectBrain)),
+      404: error('NOT_FOUND'),
+      429: limited,
+    },
+  });
+  registry.registerPath({
+    method: 'get',
+    path: '/home-projects/{id}/activity',
+    operationId: 'readHomeProjectActivity',
+    summary:
+      'Screens 023 and 026: what happened on the project, newest first, read from its dated records (plan saves, drawing issues, items, checklist, comments, decisions, people). Any member (view); a stranger gets 404 NOT_FOUND. Comments never carry their text, and one from a person blocked either way is left out. Decisions and items drop out while features.project_spine is off. The cursor is signed and bound to the project and the group',
+    tags,
+    security,
+    request: { params: project, query: HomeProjectActivityQuery },
+    responses: {
+      200: ok('Activity', registry.register('HomeProjectActivity', HomeProjectActivity)),
+      400: error('VALIDATION_FAILED or INVALID_CURSOR'),
       404: error('NOT_FOUND'),
       429: limited,
     },

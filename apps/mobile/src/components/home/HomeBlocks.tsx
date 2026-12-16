@@ -3,23 +3,21 @@ import type {
   MeHome,
   MeHomeContinueItem,
   MeHomeJob,
-  MeHomeProject,
   MeHomeSaved,
   MeHomeWaitingItem,
 } from '@tatva/contracts';
 import { Icon, type IconName } from '@tatva/icons/native';
 import { router, type Href } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Button } from '@/components/Button';
 import { Divider } from '@/components/Display';
+import { ProjectThumb, useToken } from '@/components/projects/ProjectThumb';
 import { Text } from '@/components/Text';
-import { API_BASE_URL } from '@/lib/config';
 import { formatTime } from '@/lib/dates';
 import { localised } from '@/lib/i18n';
 import { activeWhen, editedAgo, lastLoaded, roleWord, shortDate } from '@/lib/me-home';
 import { inr } from '@/lib/project-record';
-import { sessionStore } from '@/lib/session/store';
 import { color, radius, size, space } from '@/theme';
 
 /**
@@ -234,21 +232,6 @@ const GLYPH: Record<MeHomeContinueItem['kind'], IconName> = {
   board: 'image',
 };
 
-function useToken(): string | null {
-  const [token, setToken] = useState<string | null>(null);
-  useEffect(() => {
-    let live = true;
-    void sessionStore
-      .get()
-      .then((t) => live && setToken(t))
-      .catch(() => undefined);
-    return () => {
-      live = false;
-    };
-  }, []);
-  return token;
-}
-
 function SectionHead({
   title,
   count,
@@ -398,31 +381,6 @@ function SavedCard({ item }: { item: MeHomeSaved }) {
   );
 }
 
-function ProjectThumb({ project, token }: { project: MeHomeProject; token: string | null }) {
-  const [failed, setFailed] = useState(false);
-  return (
-    <View style={styles.thumb}>
-      {project.has_cover && token && !failed ? (
-        <Image
-          // A list, even of one: Android's Image sends the headers of a list only (RN 0.86).
-          source={[
-            {
-              uri: `${API_BASE_URL}/home-projects/${encodeURIComponent(project.id)}/cover/image?variant=thumb`,
-              headers: { Authorization: `Bearer ${token}` },
-            },
-          ]}
-          style={StyleSheet.absoluteFill}
-          resizeMode="cover"
-          accessibilityIgnoresInvertColors
-          onError={() => setFailed(true)}
-        />
-      ) : (
-        <Icon name="project" size={size.iconMd} color={color.textSecondary} />
-      )}
-    </View>
-  );
-}
-
 export function HomeBlocks({
   home,
   offline,
@@ -529,7 +487,7 @@ export function HomeBlocks({
                       router.push({ pathname: '/home-projects/[id]', params: { id: p.id } })
                     }
                   >
-                    <ProjectThumb project={p} token={token} />
+                    <ProjectThumb id={p.id} hasCover={p.has_cover} token={token} />
                     <View style={styles.flex}>
                       <Text variant="body" numberOfLines={1}>
                         {p.name}
@@ -630,15 +588,6 @@ const styles = StyleSheet.create({
     gap: space[12],
     minHeight: size.target,
     paddingVertical: space[12],
-  },
-  thumb: {
-    width: 48,
-    height: 48,
-    borderRadius: radius.tile,
-    backgroundColor: color.bgSunken,
-    overflow: 'hidden',
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   flex: { flex: 1, gap: space[2] },
   stale: { paddingTop: space[16] },

@@ -16,11 +16,12 @@ import { StyleSheet, View } from 'react-native';
 import { api, ApiError } from '@/lib/api';
 import { formatDay } from '@/lib/dates';
 import { useLoad } from '@/lib/design';
+import { homeActivityApi } from '@/lib/home-activity';
 import { localised } from '@/lib/i18n';
 import { usePhonePlanEdit } from '@/lib/plans';
 import { useReloadOnReturn } from '@/lib/reload-on-return';
 import { featureOn, useFeatures } from '@/lib/features';
-import { SPINE_COPY, spineOn } from '@/lib/project-spine';
+import { SPINE_COPY, spineApi, spineOn } from '@/lib/project-spine';
 import { space } from '@/theme';
 import { APPROVAL_FACTS_COPY } from '../ApprovalFacts';
 import { Button } from '../Button';
@@ -30,6 +31,15 @@ import { OfflineLine } from '../OfflineLine';
 import { BriefBoards, BriefFacts, BriefTabStrip, type BriefTab } from '../projects/BriefTabs';
 import { HUB, HubSummary } from '../projects/HubSummary';
 import { useProjectActions } from '../projects/ProjectActions';
+import {
+  HubActivity,
+  HubBrain,
+  HubDecisions,
+  HubDrawings,
+  HubItems,
+  HubRooms,
+} from '../projects/HubSections';
+import { ProjectThumb, useToken } from '../projects/ProjectThumb';
 import { useProjectBoards } from '../projects/project-boards';
 import { brainApi, ProjectBrainSheet } from '../projects/ProjectBrainSheet';
 import { ProjectModeBar } from '../projects/ProjectModeBar';
@@ -404,9 +414,41 @@ export function HomeProjectScreen({
   const boards = useProjectBoards(id, spine);
   // 004: the room count is the Project Brain's, the same rooms the Brief's Rooms tab lists.
   const brain = useLoad(() => brainApi.read(id), `hp-brain:${id}`);
+  // 023: what happened, the drawing sets and the saved things. A server without the read answers
+  // "not found", and then the part is left out.
+  const feed = useLoad(() => homeActivityApi.read(id, { limit: 3 }), `hp-feed:${id}`);
+  const drawings = useLoad(
+    () => homeActivityApi.read(id, { kind: 'drawing_issued', limit: 3 }),
+    `hp-issued:${id}`,
+  );
+  const items = useLoad(
+    () => (spine ? spineApi.assets(id, 'limit=3') : Promise.resolve(null)),
+    `hp-items:${id}:${spine}`,
+  );
+  const card = useLoad(
+    () =>
+      spine
+        ? spineApi.projects().then((r) => r.data.find((p) => p.id === id) ?? null)
+        : Promise.resolve(null),
+    `hp-card:${id}:${spine}`,
+  );
+  const token = useToken();
   // Back from a plan, a board, a job or an approval made from here: the overview says so.
   useReloadOnReturn(() => {
-    for (const part of [people, steps, detail, jobs, approvals, boards, brain]) part.reload();
+    for (const part of [
+      people,
+      steps,
+      detail,
+      jobs,
+      approvals,
+      boards,
+      brain,
+      feed,
+      drawings,
+      items,
+      card,
+    ])
+      part.reload();
   });
   const saved = boards.saved;
   const boardIds = saved?.map((b) => b.id) ?? null;
@@ -587,6 +629,51 @@ export function HomeProjectScreen({
     );
   }
 
+  const peopleBlock = people.data ? (
+    <View style={styles.block} testID="project-people">
+      <Text variant="title3" accessibilityRole="header">
+        {TEAM_APP.people}
+      </Text>
+      {people.data.people.map((p, i) => (
+        // 004: who, then what they are here for. No chevron: there is no page behind a person.
+        <View
+          key={`${p.role}-${i}`}
+          style={styles.person}
+          accessible
+          accessibilityLabel={[
+            `${personName(p)}. ${personRole(p)}`,
+            ...(p.plans.length ? [TEAM_APP.onPlans(p.plans.map((x) => x.title))] : []),
+          ].join('. ')}
+        >
+          <Avatar name={p.first_name ?? personName(p)} />
+          <View style={styles.personText}>
+            <Text variant="body">{personName(p)}</Text>
+            <Text variant="small" tone="tertiary">
+              {personRole(p)}
+            </Text>
+            {p.plans.length ? (
+              <Text variant="caption" tone="tertiary">
+                {TEAM_APP.onPlans(p.plans.map((x) => x.title))}
+              </Text>
+            ) : null}
+          </View>
+        </View>
+      ))}
+      <Text variant="caption" tone="tertiary">
+        {TEAM_APP.peopleHelp}
+      </Text>
+      {owner && spine ? (
+        <Button
+          label={TEAM_APP.invitePeople}
+          variant="secondary"
+          onPress={() =>
+            router.push({ pathname: '/home-projects/[id]', params: { id, view: 'files' } })
+          }
+        />
+      ) : null}
+    </View>
+  ) : null;
+
   return (
     <PushedScreen
       title={projectName ?? TEAM_APP.title}
@@ -626,6 +713,9 @@ export function HomeProjectScreen({
           detail={detail.data}
           rooms={brain.data ? brain.data.rooms.length : null}
           professional={job?.professional_name ?? proPerson?.first_name ?? null}
+          role={me ? TEAM_APP.role[me.role] : null}
+          activeAt={card.data?.last_activity_at ?? detail.data.updated_at}
+          cover={card.data?.cover_file_id ? <ProjectThumb id={id} hasCover token={token} /> : null}
           onRooms={() => setMode('rooms')}
           onBudget={() => {
             setMode('brief');
@@ -655,7 +745,22 @@ export function HomeProjectScreen({
         </View>
       ) : null}
       {!failed && (!people.data || !steps.data) ? <Skeleton preset="row" /> : null}
+      {/* 014: someone looking at another's project sees its rooms and its people first. */}
+      {viewOnly && brain.data ? (
+        <HubRooms brain={brain.data} onOpen={() => setMode('rooms')} />
+      ) : null}
+      {viewOnly ? peopleBlock : null}
       {brief}
+      {brain.data ? <HubBrain brain={brain.data} onOpen={() => setMode('brain')} /> : null}
+      {brain.data ? (
+        <HubDecisions
+          brain={brain.data}
+          onOpen={() => {
+            setMode('brief');
+            setBriefTab('decisions');
+          }}
+        />
+      ) : null}
       {jobs.data ? (
         <View style={styles.block} testID="project-jobs">
           <Text variant="title3" accessibilityRole="header">
@@ -720,50 +825,10 @@ export function HomeProjectScreen({
           })}
         </View>
       ) : null}
-      {people.data ? (
-        <View style={styles.block} testID="project-people">
-          <Text variant="title3" accessibilityRole="header">
-            {TEAM_APP.people}
-          </Text>
-          {people.data.people.map((p, i) => (
-            // 004: who, then what they are here for. No chevron: there is no page behind a person.
-            <View
-              key={`${p.role}-${i}`}
-              style={styles.person}
-              accessible
-              accessibilityLabel={[
-                `${personName(p)}. ${personRole(p)}`,
-                ...(p.plans.length ? [TEAM_APP.onPlans(p.plans.map((x) => x.title))] : []),
-              ].join('. ')}
-            >
-              <Avatar name={p.first_name ?? personName(p)} />
-              <View style={styles.personText}>
-                <Text variant="body">{personName(p)}</Text>
-                <Text variant="small" tone="tertiary">
-                  {personRole(p)}
-                </Text>
-                {p.plans.length ? (
-                  <Text variant="caption" tone="tertiary">
-                    {TEAM_APP.onPlans(p.plans.map((x) => x.title))}
-                  </Text>
-                ) : null}
-              </View>
-            </View>
-          ))}
-          <Text variant="caption" tone="tertiary">
-            {TEAM_APP.peopleHelp}
-          </Text>
-          {owner && spine ? (
-            <Button
-              label={TEAM_APP.invitePeople}
-              variant="secondary"
-              onPress={() =>
-                router.push({ pathname: '/home-projects/[id]', params: { id, view: 'files' } })
-              }
-            />
-          ) : null}
-        </View>
-      ) : null}
+      {feed.data ? <HubActivity feed={feed.data} projectId={id} name={projectName} /> : null}
+      {drawings.data ? <HubDrawings feed={drawings.data} canOpen={phoneEdit} /> : null}
+      {items.data ? <HubItems items={items.data} projectId={id} /> : null}
+      {viewOnly ? null : peopleBlock}
       {steps.data ? (
         <View style={styles.block} testID="project-checklist">
           <Text variant="title3" accessibilityRole="header">

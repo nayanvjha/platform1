@@ -101,6 +101,8 @@ export const PROJECT_ROUTE_NEEDS: Record<
   'POST /home-projects/:id/approvals': 'view',
   // P2.3: the Project Brain, a read-only synthesis for every member (the brief's need).
   'GET /home-projects/:id/brain': 'view',
+  // 026: what happened on the project, for every member.
+  'GET /home-projects/:id/activity': 'view',
   'GET /home-projects/:id/people': 'view',
   'GET /home-projects/:id/steps': 'view',
   'POST /home-projects/:id/steps': 'job',

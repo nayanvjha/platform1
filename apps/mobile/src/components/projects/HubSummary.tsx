@@ -1,8 +1,10 @@
 import { Icon } from '@tatva/icons/native';
 import type { BudgetBand, HomeProjectDetail } from '@tatva/contracts';
 import { budgetChoiceOf } from '@tatva/design';
+import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { localised, useLocale } from '@/lib/i18n';
+import { activeWhen } from '@/lib/me-home';
 import { color, size, space } from '@/theme';
 import { Text } from '../Text';
 
@@ -19,6 +21,7 @@ export const HUB = localised({
       not_chosen: 'Not chosen yet',
     },
     place: (city: string) => `Place: ${city}`,
+    sep: '. ',
     copied: 'A copy of this project is in your projects.',
     archived: 'This project is archived. Restore it to change it.',
   },
@@ -33,6 +36,7 @@ export const HUB = localised({
       not_chosen: 'अभी नहीं चुना',
     },
     place: (city: string) => `जगह: ${city}`,
+    sep: '। ',
     copied: 'इस प्रोजेक्ट की एक कॉपी आपके प्रोजेक्ट में है।',
     archived: 'यह प्रोजेक्ट संग्रह में है। बदलने के लिए इसे वापस लाएँ।',
   },
@@ -51,6 +55,9 @@ export function HubSummary({
   detail,
   rooms,
   professional,
+  role,
+  activeAt,
+  cover,
   onRooms,
   onBudget,
   onProfessional,
@@ -59,6 +66,12 @@ export function HubSummary({
   /** Rooms on the current plan; null while unknown. */
   rooms: number | null;
   professional: string | null;
+  /** 023: what this person is here, in words. */
+  role: string | null;
+  /** When something last happened on the project. */
+  activeAt: string;
+  /** The project's cover picture; null while the project has none. */
+  cover: ReactNode;
   onRooms: () => void;
   onBudget: () => void;
   /** Only where the job opens for this person. */
@@ -68,6 +81,10 @@ export function HubSummary({
   // At larger text three cells would break a word in two, so they stand one under another.
   const stacked = useWindowDimensions().fontScale > 1.2;
   const city = detail.requirements?.city ?? null;
+  const active = activeWhen(activeAt);
+  const status = [active.charAt(0).toUpperCase() + active.slice(1), role]
+    .filter(Boolean)
+    .join(HUB.sep);
   const cells = [
     ...(rooms === null
       ? []
@@ -91,14 +108,27 @@ export function HubSummary({
   ];
   return (
     <View style={styles.wrap} testID="hub-summary">
-      {city ? (
-        <View style={styles.place} accessible accessibilityLabel={HUB.place(city)}>
-          <Icon name="location" size={size.iconSm} color={color.textTertiary} />
-          <Text variant="small" tone="secondary">
-            {city}
+      <View style={styles.header}>
+        {cover}
+        <View
+          style={styles.headerWords}
+          accessible
+          accessibilityLabel={[city ? HUB.place(city) : null, status].filter(Boolean).join(HUB.sep)}
+          testID="hub-header"
+        >
+          {city ? (
+            <View style={styles.place}>
+              <Icon name="location" size={size.iconSm} color={color.textTertiary} />
+              <Text variant="small" tone="secondary">
+                {city}
+              </Text>
+            </View>
+          ) : null}
+          <Text variant="small" tone="tertiary">
+            {status}
           </Text>
         </View>
-      ) : null}
+      </View>
       <View style={[styles.strip, stacked && styles.stacked]}>
         {cells.map((c, i) => {
           const cell = [
@@ -146,6 +176,8 @@ export function HubSummary({
 
 const styles = StyleSheet.create({
   wrap: { gap: space[12] },
+  header: { flexDirection: 'row', alignItems: 'center', gap: space[12] },
+  headerWords: { flex: 1, gap: space[2] },
   place: { flexDirection: 'row', alignItems: 'center', gap: space[4] },
   strip: {
     flexDirection: 'row',
