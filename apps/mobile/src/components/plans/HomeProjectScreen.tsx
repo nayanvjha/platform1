@@ -115,7 +115,8 @@ export const TEAM_APP = {
   brief: 'Brief',
   briefNone: 'No brief written yet.',
   briefReadOnly: 'Read only: the owner keeps the brief up to date.',
-  requirements: (n: number) => (n > 0 ? `${n} requirements noted.` : 'No requirements noted yet.'),
+  requirements: (n: number) =>
+    n > 0 ? `${n} requirement${n === 1 ? '' : 's'} noted.` : 'No requirements noted yet.',
   approvals: 'Approvals',
   approvalsEmpty: 'No approvals yet. Every sign-off on this project is listed here, newest first.',
   kind: {
@@ -211,16 +212,9 @@ export function briefSummary(b: NonNullable<HomeProjectDetail['brief']>): string
   ].join(' · ');
 }
 
+/** Answers with a source: said, answered or assumed (a blank or a default has none). */
 function requirementCount(d: HomeProjectDetail): number {
-  const r = d.requirements as Record<string, unknown> | null;
-  if (!r) return 0;
-  return Object.entries(r).filter(
-    ([k, v]) =>
-      !['schema', 'sources', 'city_rule_set_id'].includes(k) &&
-      v !== null &&
-      v !== undefined &&
-      !(Array.isArray(v) && v.length === 0),
-  ).length;
+  return Object.keys(d.requirements?.sources ?? {}).length;
 }
 
 function stepLine(s: HomeProjectStep): string | undefined {
@@ -338,7 +332,9 @@ export function HomeProjectScreen({ id, name }: { id: string; name?: string }) {
           <Text variant="title3" accessibilityRole="header">
             {TEAM_APP.brief}
           </Text>
-          <Text variant="body">{briefLine(detail.data) ?? TEAM_APP.briefNone}</Text>
+          {briefLine(detail.data) || requirementCount(detail.data) === 0 ? (
+            <Text variant="body">{briefLine(detail.data) ?? TEAM_APP.briefNone}</Text>
+          ) : null}
           <Text variant="caption" tone="tertiary">
             {TEAM_APP.requirements(requirementCount(detail.data))}
             {owner ? '' : ` ${TEAM_APP.briefReadOnly}`}
@@ -346,7 +342,14 @@ export function HomeProjectScreen({ id, name }: { id: string; name?: string }) {
         </View>
       ) : null}
       {/* MVP-T18: the project's requirement list (Met, Open, Conflict), as on the web project page. */}
-      {people.data ? <RequirementsList projectId={id} canConfirm={canStep} owner={owner} /> : null}
+      {people.data ? (
+        <RequirementsList
+          projectId={id}
+          canConfirm={canStep}
+          owner={owner}
+          onChanged={detail.reload}
+        />
+      ) : null}
     </>
   );
 

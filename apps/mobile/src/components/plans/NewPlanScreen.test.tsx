@@ -97,13 +97,31 @@ describe('Plan a new house', () => {
     await waitFor(() => expect(router.replace).toHaveBeenCalledWith(`/plans/${PLAN}?from=list`));
     const posts = mockRequest.mock.calls.filter(([p]) => p === '/plans');
     expect(posts[0]![1]!.body).toMatchObject({ project_id: PID, scene: { name: 'My home' } });
+    // What was asked for stays with the project as its brief.
+    expect(
+      mockRequest.mock.calls.find(([p, o]) => p === '/home-projects' && o?.method === 'POST')![1],
+    ).toMatchObject({
+      body: { brief: { bedrooms: 3 }, requirements: { bedrooms: 3, parking_cars: 1 } },
+    });
   });
 
   it('saves into the given project without making another', async () => {
+    answer({
+      [`GET /home-projects/${PID}`]: () => Promise.resolve({ brief: null, requirements: null }),
+    });
     open(PID);
     await toLayouts();
     fireEvent.press(screen.getByTestId(`use-${variants[0]!.key}`));
     await waitFor(() => expect(router.replace).toHaveBeenCalled());
+    expect(mockRequest).toHaveBeenCalledWith(
+      `/home-projects/${PID}`,
+      expect.objectContaining({
+        method: 'PATCH',
+        body: expect.objectContaining({
+          requirements: expect.objectContaining({ bedrooms: 3 }) as unknown,
+        }) as unknown,
+      }),
+    );
     expect(mockRequest.mock.calls.some(([p]) => p === '/home-projects')).toBe(false);
   });
 

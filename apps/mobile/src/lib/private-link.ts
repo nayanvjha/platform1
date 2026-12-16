@@ -30,6 +30,7 @@ export function usePrivateLink(
   fileId: string | null,
   variant: 'display' | 'thumb',
   attempt = 0,
+  via?: string,
 ): { url: string | null; failed: boolean } {
   const key = fileId ? `${fileId}:${variant}` : '';
   const [state, setState] = useState<{ for: string; url: string | null; failed: boolean }>(() => ({
@@ -45,7 +46,7 @@ export function usePrivateLink(
     if (!fileId || (attempt === 0 && fresh(key))) return;
     if (attempt > 0) cache.delete(key);
     let active = true;
-    fetchPrivateLink(fileId, variant)
+    fetchPrivateLink(fileId, variant, via)
       .then((link) => {
         cache.set(key, link);
         if (active) setState({ for: current, url: link.url, failed: false });
@@ -56,7 +57,7 @@ export function usePrivateLink(
     return () => {
       active = false;
     };
-  }, [fileId, variant, attempt, key, current]);
+  }, [fileId, variant, attempt, key, current, via]);
   return state.for === current
     ? { url: state.url, failed: state.failed }
     : { url: null, failed: false };

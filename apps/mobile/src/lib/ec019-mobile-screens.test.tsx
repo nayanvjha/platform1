@@ -621,19 +621,19 @@ describe('EC-J-06 a home project on the phone', () => {
     show(<HomeProjectScreen id={HP} name="TEST Home" />);
     await flush();
     expect(screen.getByText('What the plan delivers')).toBeTruthy();
-    expect(screen.getByText('Met: 3 bedrooms. The plan has 3 bedrooms.')).toBeTruthy();
-    expect(screen.getByText(/^Open: A sunny reading corner\./)).toBeTruthy();
-    await press(screen.getByRole('button', { name: 'It is in the plan' }));
+    expect(screen.getByLabelText('Met: 3 bedrooms. The plan has 3 bedrooms.')).toBeTruthy();
+    expect(screen.getByLabelText(/^Open: A sunny reading corner\./)).toBeTruthy();
+    await press(screen.getByRole('button', { name: 'This is done' }));
     const post = mockRequest.mock.calls.find(
       ([p, o]) => o?.method === 'POST' && p.endsWith('/requirements/confirmations'),
     );
     expect(post?.[1]?.body).toEqual({ key: 'wish:reading', version: 3 });
     await flush();
-    expect(screen.getByText(/^Met: A sunny reading corner\./)).toBeTruthy();
+    expect(screen.getByLabelText(/^Met: A sunny reading corner\./)).toBeTruthy();
     await press(screen.getByRole('button', { name: 'Take back' }));
     expect(mockRequest.mock.calls.some(([, o]) => o?.method === 'DELETE')).toBe(true);
     await flush();
-    expect(screen.getByText(/^Open: A sunny reading corner\./)).toBeTruthy();
+    expect(screen.getByLabelText(/^Open: A sunny reading corner\./)).toBeTruthy();
   });
 
   it('lists the people and lets the owner tick a step', async () => {

@@ -8,6 +8,7 @@ import {
   ProjectMemberList,
   SaveToProjectResult,
   SpineProjectList,
+  type ProjectAssetCreate,
   type ProjectAssetKind,
   type ProjectAssetSource,
   type ProjectRole,
@@ -128,6 +129,15 @@ export const spineApi = {
       schema: ProjectAsset,
       screenId: 'B-02',
     }),
+  /** A version of a room design or a Tatva AI picture, kept in a project the member can edit. */
+  attach: (projectId: string, body: ProjectAssetCreate, key: string) =>
+    api.request(`/home-projects/${enc(projectId)}/assets`, {
+      method: 'POST',
+      body,
+      idempotencyKey: key,
+      schema: ProjectAsset,
+      screenId: 'HP-02',
+    }),
   /** MVP-T15: takes one asset (here a board) off the project; the board itself stays. */
   removeAsset: (projectId: string, assetId: string) =>
     api.request(`/home-projects/${enc(projectId)}/assets/${enc(assetId)}`, {
@@ -187,6 +197,23 @@ export const SPINE_COPY = {
   all: (n: number) => `All (${n})`,
   madeWithAi: 'Made with Tatva AI',
   saveToProject: 'Save to project',
+  projectHeading: 'Your home project',
+  /** 024: one saved picture. */
+  item: 'Saved picture',
+  itemGone: 'This picture is not in the project',
+  itemGoneBody: 'It may have been taken off, or you may no longer have access.',
+  itemFailed: 'Could not load this picture',
+  addedBy: (name: string | null, day: string) =>
+    name ? `Added by ${name}, ${day}` : `Added ${day}`,
+  conceptNote: 'A concept picture, not a measured plan.',
+  pictureFailed: 'This picture did not load.',
+  pictureRetry: 'Load again',
+  download: 'Download',
+  downloading: 'Getting the picture',
+  downloadFailed: 'The picture could not be fetched. Try again.',
+  itemRemove: 'Remove from project',
+  itemRemoveTitle: 'Remove this from the project?',
+  itemRemoveBody: 'It is taken off this project only. The original is kept where it was made.',
   savedTo: (name: string) => `Saved to ${name}.`,
   alreadyIn: (name: string) => `Already in ${name}.`,
   pickProject: 'Save to which project?',
@@ -310,7 +337,16 @@ export function assetRoute(a: ProjectAsset): string | undefined {
   if (!a.available || !a.ref_id) return undefined;
   if (a.kind === 'board') return `/boards/${a.ref_id}`;
   if (a.kind === 'plan_version') return `/plans/${a.ref_id}`;
+  if (pictureOfAsset(a)) return `/home-projects/item/${a.id}?project=${a.project_id}`;
   return undefined;
+}
+
+/** How the phone may draw an asset's picture: a public image, or through the project's own link. */
+export function pictureOfAsset(a: ProjectAsset): 'public' | 'member' | null {
+  if (!a.available || !a.file_id) return null;
+  if (a.kind === 'studio_design' || a.kind === 'library_asset') return 'public';
+  if (a.kind === 'file' || a.kind === 'redesign_version' || a.kind === 'ai_output') return 'member';
+  return null;
 }
 
 export interface SpineFilters {

@@ -123,6 +123,7 @@ export function NewPlanScreen({ projectId }: { projectId: string | null }) {
       const plan = await planCreateApi.save(
         { ...v.scene, name: projectId ? v.title : title },
         projectId ? { projectId } : { projectName: title },
+        briefOf(form) ?? undefined,
       );
       rememberPlan(plan);
       router.replace(`/plans/${plan.id}?from=list`);

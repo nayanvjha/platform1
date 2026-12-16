@@ -186,6 +186,10 @@ export const ESTIMATE = {
   /** 075 V1: the bar names the version and the scope it covers. */
   barTitle: (version: number, scope: string) => `Estimate version ${version}, ${scope}`,
   staleTitle: 'A newer estimate arrived',
+  /** An old version opened from the history, once a later one is agreed: nothing is waiting. */
+  replacedTitle: (v: number) => `Version ${v} replaced this one`,
+  replacedBody: 'This version is kept for your records.',
+  replacedAction: (v: number) => `See version ${v}`,
   // Scenario 2 W3.07: the plan changed after this estimate was filled from it.
   planChangedTitle: 'Plan changed since this estimate',
   planChangedBody: (first: string) =>

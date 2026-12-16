@@ -243,6 +243,22 @@ describe('PR-02 estimate', () => {
     expect(screen.queryByTestId('estimate-stamp')).toBeNull();
   });
 
+  it('An old version opened once a later one is agreed says it was replaced', async () => {
+    e = estimate({ status: 'withdrawn' });
+    p = project({
+      status: 'closed',
+      needs_me: [],
+      accepted_estimate_version: 2,
+      accepted_at: LATER,
+      current_estimate: summaryOf(estimate({ version: 2, status: 'accepted' })),
+    });
+    await show();
+    expect(screen.getByText('Version 2 replaced this one')).toBeTruthy();
+    expect(screen.queryByText('A newer estimate arrived')).toBeNull();
+    fireEvent.press(screen.getByRole('button', { name: 'See version 2' }));
+    expect(router.replace).toHaveBeenCalledWith(`/record/${PID}/estimate/2`);
+  });
+
   it('Stale: ESTIMATE_STALE shows "A newer estimate arrived", nothing accepted, the bar disabled', async () => {
     accept = () => Promise.reject(new ApiError('ESTIMATE_STALE', 409, 'r'));
     await show();

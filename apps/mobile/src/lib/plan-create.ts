@@ -9,6 +9,7 @@ import {
 import { z } from 'zod';
 import { api } from './api';
 import { featureState, type Features } from './features';
+import { answersFromForm, briefApi } from './project-brief';
 
 /**
  * "Plan a new house" on the phone: describe the home, check the details, pick a layout, save it.
@@ -147,22 +148,30 @@ export const planCreateApi = {
   save: async (
     scene: PlanScene,
     into: { projectId: string } | { projectName: string },
+    /** What the person asked for: the project keeps it as its brief (029), and checks the plan by it. */
+    brief?: PlanBrief,
   ): Promise<PlanDetail> => {
     const made =
       'projectId' in into
         ? null
         : await api.request('/home-projects', {
             method: 'POST',
-            body: { name: into.projectName },
+            body: {
+              name: into.projectName,
+              ...(brief ? { brief, requirements: answersFromForm(brief) } : {}),
+            },
             schema: HomeProjectDetail,
           });
     const project_id = 'projectId' in into ? into.projectId : made!.id;
     try {
-      return await api.request('/plans', {
+      const plan = await api.request('/plans', {
         method: 'POST',
         body: { scene: { ...scene, reviews: [] }, project_id },
         schema: PlanDetail,
       });
+      // The plan is what the person asked for; a brief that could not be kept never loses it.
+      if (!made && brief) await briefApi.startFrom(project_id, brief).catch(() => undefined);
+      return plan;
     } catch (e) {
       if (made)
         await api

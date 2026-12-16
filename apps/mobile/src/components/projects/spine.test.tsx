@@ -102,7 +102,7 @@ beforeEach(() => {
 });
 
 describe('helpers (same words as the web)', () => {
-  it('needs the spine switch; labels the source, Tatva AI and availability; opens only boards and plans', () => {
+  it('needs the spine switch; labels the source, Tatva AI and availability; opens boards, plans and pictures', () => {
     expect(lib.spineOn({ project_spine: { state: 'on', missing: [] } } as never)).toBe(true);
     expect(lib.spineOn({})).toBe(false);
     expect(lib.assetMeta(asset({ made_with_ai: true, credit: null }))).toBe(
@@ -114,7 +114,7 @@ describe('helpers (same words as the web)', () => {
     expect(lib.assetRoute(asset({ kind: 'board' }))).toBe(
       '/boards/00000000-0000-4000-8000-0000000000d1',
     );
-    expect(lib.assetRoute(asset())).toBeUndefined();
+    expect(lib.assetRoute(asset({ kind: 'video_job' }))).toBeUndefined();
     expect(lib.spineQuery({ kind: 'board', made_with_ai: true })).toBe(
       'kind=board&made_with_ai=true&limit=24',
     );
