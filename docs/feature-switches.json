@@ -885,6 +885,14 @@
       "own_switch": true,
       "staging": "off",
       "production": "off"
+    },
+    {
+      "id": "room_visualise",
+      "title": "See the room for real",
+      "area": "Tatva AI helpers",
+      "own_switch": true,
+      "staging": "on",
+      "production": "off"
     }
   ]
 }

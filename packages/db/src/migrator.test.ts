@@ -359,7 +359,8 @@ describe('seeds', () => {
     // SMC-04 adds `features.smc_canvas_edit` (seed 193).
     // SMC-01 adds `features.smc_board_sections` and `features.smc_board_discovery` (seed 194).
     // SMC-29 adds `features.smc_accessibility_settings` (seed 195).
-    expect(settingsCount?.n).toBe(198);
+    // Room to real adds `features.room_visualise` (seed 210).
+    expect(settingsCount?.n).toBe(199);
     expect(noticeCount?.n).toBe(3);
     const [categories] = await temp.sql<{ active: number; total: number }[]>`
       SELECT count(*) FILTER (WHERE status = 'active')::int AS active, count(*)::int AS total FROM categories`;

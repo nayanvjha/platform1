@@ -450,6 +450,8 @@ export const SETTING = {
     key: 'features.smc_accessibility_settings',
     schema: FeatureSwitchSetting,
   },
+  // Room to real (seed 210): a Tatva AI visual idea of a designed room, and changes in words.
+  roomVisualiseFeatures: { key: 'features.room_visualise', schema: FeatureSwitchSetting },
   // AHS-P02.4 (seed 119): geometry previews running at once across the workers.
   geometryEval: { key: 'geometry.eval', schema: GeometryEvalSetting },
   // AHS-P02.9 (seed 129): Manifold builds previews only while true; off builds them with ts-box.

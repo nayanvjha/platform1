@@ -244,6 +244,20 @@ export const DEMO_MATERIALS: readonly LibraryMaterial[] = [
   m('marble-white', 'White marble', 'stone', 'light', '#E7E3DC', 'marble'),
   m('tile-terracotta', 'Terracotta tile', 'tile', 'medium', '#B5643F', 'terracotta'),
   m('brass-brushed', 'Brushed brass', 'metal', 'medium', '#B8955A', 'brass'),
+  // Room to real: the everyday choices people name in words ("make the sofa beige", "a wooden
+  // floor"). Kinds of finish, not products, like the rows above.
+  m('linen-beige', 'Beige linen', 'fabric', 'light', '#D6C3A5', null),
+  m('linen-grey', 'Soft grey linen', 'fabric', 'medium', '#A9A69F', null),
+  m('cotton-navy', 'Navy cotton', 'fabric', 'dark', '#2F3B52', null),
+  m('velvet-rust', 'Rust velvet', 'fabric', 'medium', '#A0522F', null),
+  m('paint-white', 'Soft white paint', 'paint', 'light', '#F7F5F0', null),
+  m('paint-beige', 'Warm beige paint', 'paint', 'light', '#E2D4BC', null),
+  m('paint-grey', 'Pale grey paint', 'paint', 'light', '#D8D6D1', null),
+  m('paint-sage', 'Pale sage paint', 'paint', 'light', '#C6CCB6', null),
+  m('floor-oak', 'Oak wood floor', 'wood', 'medium', '#B8925F', 'oak'),
+  m('tile-vitrified-ivory', 'Ivory vitrified tile', 'tile', 'light', '#E6DECF', null),
+  m('tile-grey', 'Matt grey tile', 'tile', 'medium', '#B4B1AA', null),
+  m('granite-black', 'Black granite', 'stone', 'dark', '#2B2A29', null),
 ];
 
 export function libraryItem(id: string): LibraryItem | undefined {

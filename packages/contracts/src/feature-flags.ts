@@ -189,6 +189,7 @@ export const FeatureFlagId = z.enum([
   'smc_board_check',
   // SMC-29: accessibility settings on web and phone (S-26); off everywhere (seed 195).
   'smc_accessibility_settings',
+  'room_visualise',
 ]);
 export type FeatureFlagId = z.infer<typeof FeatureFlagId>;
 
@@ -1456,6 +1457,19 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     backing: [feature('smc_accessibility_settings')],
     testingDefault: false,
     note: "SMC-29 (TATVA-DOCS/50, S-26): a member's own text size, motion, contrast and vibration choices, one record per account. The web account page has the screen and the phone app applies the choices; the phone screen is built but not linked until its route lands. Off: the screens hide, `GET` and `PUT /me/accessibility-preferences` answer 404, the device's own settings apply and saved choices are kept. Off everywhere (seed 195) until the founder walk.",
+  },
+  {
+    id: 'room_visualise',
+    title: 'See the room for real',
+    area: 'Tatva AI helpers',
+    brief: false,
+    built: true,
+    backing: [feature('room_visualise')],
+    requires: ['ai', 'design_canvas'],
+    needs: ['ai_key'],
+    uses: ['plan_render', 'design_spec', 'room_check', 'design_assistant'],
+    testingDefault: false,
+    note: 'Room to real: a Tatva AI visual idea made from the exact drawing of a room designed in Tatva (one plan_render run through J-30: code draws the stored room, Claude chooses finishes from closed lists, the image model makes the drawing look real, code and Claude check it against the room, one correction at most), and changes to the room in words. The room stays the source of sizes; a picture is never called exact. The drawing leaves India as the base image, so it stays a stored switch everywhere. Off: the three routes under /design/projects/{id} answer 404 and no control shows. Off everywhere (seed 210) until switched on in staging.',
   },
 ];
 

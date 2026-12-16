@@ -3530,6 +3530,34 @@
                   "state",
                   "missing"
                 ]
+              },
+              "room_visualise": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "on",
+                      "off",
+                      "not_set_up"
+                    ]
+                  },
+                  "missing": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "ai_key",
+                        "rate_source",
+                        "vastu_source"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "state",
+                  "missing"
+                ]
               }
             }
           }
@@ -3666,7 +3694,8 @@
                     "smc_design_layer",
                     "smc_nav_v3",
                     "smc_board_check",
-                    "smc_accessibility_settings"
+                    "smc_accessibility_settings",
+                    "room_visualise"
                   ]
                 },
                 "title": {
@@ -3805,6 +3834,7 @@
                     "smc_nav_v3",
                     "smc_board_check",
                     "smc_accessibility_settings",
+                    "room_visualise",
                     null
                   ]
                 },
@@ -3921,7 +3951,8 @@
                       "smc_design_layer",
                       "smc_nav_v3",
                       "smc_board_check",
-                      "smc_accessibility_settings"
+                      "smc_accessibility_settings",
+                      "room_visualise"
                     ]
                   }
                 },
@@ -81689,6 +81720,2551 @@
         "required": [
           "current_version",
           "items"
+        ],
+        "additionalProperties": false
+      },
+      "RoomVisualRequest": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "layout": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "schema_version": {
+                    "type": "number",
+                    "enum": [
+                      1
+                    ]
+                  },
+                  "units": {
+                    "type": "string",
+                    "enum": [
+                      "mm"
+                    ]
+                  },
+                  "room": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "pattern": "^[a-z0-9_-]{1,40}$",
+                        "description": "Stable id inside one scene"
+                      },
+                      "name": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 80
+                      },
+                      "room_type": {
+                        "type": "string",
+                        "enum": [
+                          "living",
+                          "bedroom",
+                          "master_bedroom",
+                          "kids_bedroom",
+                          "kitchen",
+                          "dining",
+                          "bathroom",
+                          "balcony",
+                          "study",
+                          "pooja",
+                          "foyer",
+                          "utility",
+                          "other"
+                        ]
+                      },
+                      "shape": {
+                        "type": "string",
+                        "enum": [
+                          "rectangle"
+                        ]
+                      },
+                      "width": {
+                        "type": "object",
+                        "properties": {
+                          "value_mm": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 100000
+                          },
+                          "state": {
+                            "type": "string",
+                            "enum": [
+                              "estimated",
+                              "calibrated",
+                              "site_verified"
+                            ]
+                          },
+                          "source": {
+                            "type": "string",
+                            "enum": [
+                              "tape",
+                              "laser",
+                              "lidar_scan",
+                              "cad_import",
+                              "pdf_scaled",
+                              "photo_estimate",
+                              "sketch",
+                              "typed_by_user",
+                              "assumed"
+                            ]
+                          },
+                          "uncertainty_mm": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 5000
+                          },
+                          "note": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "maxLength": 200
+                          },
+                          "on_site_confirmed": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "value_mm",
+                          "state",
+                          "source",
+                          "uncertainty_mm"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "depth": {
+                        "type": "object",
+                        "properties": {
+                          "value_mm": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 100000
+                          },
+                          "state": {
+                            "type": "string",
+                            "enum": [
+                              "estimated",
+                              "calibrated",
+                              "site_verified"
+                            ]
+                          },
+                          "source": {
+                            "type": "string",
+                            "enum": [
+                              "tape",
+                              "laser",
+                              "lidar_scan",
+                              "cad_import",
+                              "pdf_scaled",
+                              "photo_estimate",
+                              "sketch",
+                              "typed_by_user",
+                              "assumed"
+                            ]
+                          },
+                          "uncertainty_mm": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 5000
+                          },
+                          "note": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "maxLength": 200
+                          },
+                          "on_site_confirmed": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "value_mm",
+                          "state",
+                          "source",
+                          "uncertainty_mm"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "ceiling_height": {
+                        "type": "object",
+                        "properties": {
+                          "value_mm": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 100000
+                          },
+                          "state": {
+                            "type": "string",
+                            "enum": [
+                              "estimated",
+                              "calibrated",
+                              "site_verified"
+                            ]
+                          },
+                          "source": {
+                            "type": "string",
+                            "enum": [
+                              "tape",
+                              "laser",
+                              "lidar_scan",
+                              "cad_import",
+                              "pdf_scaled",
+                              "photo_estimate",
+                              "sketch",
+                              "typed_by_user",
+                              "assumed"
+                            ]
+                          },
+                          "uncertainty_mm": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 5000
+                          },
+                          "note": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "maxLength": 200
+                          },
+                          "on_site_confirmed": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "value_mm",
+                          "state",
+                          "source",
+                          "uncertainty_mm"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "air_conditioned": {
+                        "type": "boolean"
+                      },
+                      "openings": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "pattern": "^[a-z0-9_-]{1,40}$",
+                              "description": "Stable id inside one scene"
+                            },
+                            "kind": {
+                              "type": "string",
+                              "enum": [
+                                "door",
+                                "window"
+                              ]
+                            },
+                            "wall": {
+                              "type": "string",
+                              "enum": [
+                                "north",
+                                "east",
+                                "south",
+                                "west"
+                              ]
+                            },
+                            "offset_mm": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 100000
+                            },
+                            "width": {
+                              "type": "object",
+                              "properties": {
+                                "value_mm": {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 100000
+                                },
+                                "state": {
+                                  "type": "string",
+                                  "enum": [
+                                    "estimated",
+                                    "calibrated",
+                                    "site_verified"
+                                  ]
+                                },
+                                "source": {
+                                  "type": "string",
+                                  "enum": [
+                                    "tape",
+                                    "laser",
+                                    "lidar_scan",
+                                    "cad_import",
+                                    "pdf_scaled",
+                                    "photo_estimate",
+                                    "sketch",
+                                    "typed_by_user",
+                                    "assumed"
+                                  ]
+                                },
+                                "uncertainty_mm": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 5000
+                                },
+                                "note": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ],
+                                  "maxLength": 200
+                                },
+                                "on_site_confirmed": {
+                                  "type": "boolean"
+                                }
+                              },
+                              "required": [
+                                "value_mm",
+                                "state",
+                                "source",
+                                "uncertainty_mm"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "height_mm": {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 10000
+                            },
+                            "sill_mm": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 10000
+                            },
+                            "swing": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "enum": [
+                                "in_left",
+                                "in_right",
+                                "out",
+                                "sliding",
+                                null
+                              ]
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "kind",
+                            "wall",
+                            "offset_mm",
+                            "width",
+                            "height_mm",
+                            "sill_mm",
+                            "swing"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "maxItems": 20
+                      },
+                      "floor_material_id": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "maxLength": 60
+                      },
+                      "wall_material_id": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "maxLength": 60
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "name",
+                      "room_type",
+                      "shape",
+                      "width",
+                      "depth",
+                      "ceiling_height",
+                      "air_conditioned",
+                      "openings",
+                      "floor_material_id",
+                      "wall_material_id"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "ceiling": {
+                    "type": "object",
+                    "properties": {
+                      "style": {
+                        "type": "string",
+                        "enum": [
+                          "none",
+                          "rectangular",
+                          "rounded_corners",
+                          "cove",
+                          "layered"
+                        ]
+                      },
+                      "drop_mm": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 1000
+                      },
+                      "band_mm": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 3000
+                      },
+                      "corner_radius_mm": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 3000
+                      },
+                      "material_id": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "maxLength": 60
+                      }
+                    },
+                    "required": [
+                      "style",
+                      "drop_mm",
+                      "band_mm",
+                      "corner_radius_mm",
+                      "material_id"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "objects": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "pattern": "^[a-z0-9_-]{1,40}$",
+                          "description": "Stable id inside one scene"
+                        },
+                        "catalog_id": {
+                          "type": "string",
+                          "maxLength": 60
+                        },
+                        "category": {
+                          "type": "string",
+                          "enum": [
+                            "bed",
+                            "wardrobe",
+                            "side_table",
+                            "desk",
+                            "chair",
+                            "dresser",
+                            "bench",
+                            "sofa",
+                            "coffee_table",
+                            "tv_unit",
+                            "rug",
+                            "other"
+                          ]
+                        },
+                        "label": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 80
+                        },
+                        "x_mm": {
+                          "type": "integer",
+                          "minimum": -100000,
+                          "maximum": 200000
+                        },
+                        "y_mm": {
+                          "type": "integer",
+                          "minimum": -100000,
+                          "maximum": 200000
+                        },
+                        "rotation_deg": {
+                          "type": "number",
+                          "minimum": 0,
+                          "exclusiveMaximum": 360
+                        },
+                        "width_mm": {
+                          "type": "integer",
+                          "minimum": 10,
+                          "maximum": 20000
+                        },
+                        "depth_mm": {
+                          "type": "integer",
+                          "minimum": 10,
+                          "maximum": 20000
+                        },
+                        "height_mm": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 10000
+                        },
+                        "elevation_mm": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 10000
+                        },
+                        "material_id": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "maxLength": 60
+                        },
+                        "front_access": {
+                          "type": "string",
+                          "enum": [
+                            "none",
+                            "hinged_doors",
+                            "sliding_doors",
+                            "drawers",
+                            "seat"
+                          ]
+                        },
+                        "floor_layer": {
+                          "type": "boolean"
+                        },
+                        "locked": {
+                          "type": "boolean"
+                        },
+                        "group_id": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "pattern": "^[a-z0-9_-]{1,40}$",
+                          "description": "Stable id inside one scene"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "catalog_id",
+                        "category",
+                        "label",
+                        "x_mm",
+                        "y_mm",
+                        "rotation_deg",
+                        "width_mm",
+                        "depth_mm",
+                        "height_mm",
+                        "elevation_mm",
+                        "material_id",
+                        "front_access",
+                        "floor_layer",
+                        "locked",
+                        "group_id"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "maxItems": 200
+                  },
+                  "origin": {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "blank",
+                          "adapted_from_idea",
+                          "variation_of_project",
+                          "from_photo"
+                        ]
+                      },
+                      "idea_id": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "format": "uuid"
+                      },
+                      "strategy": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "maxLength": 40
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "idea_id",
+                      "strategy"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "schema_version",
+                  "units",
+                  "room",
+                  "ceiling",
+                  "objects",
+                  "origin"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "schema_version": {
+                    "type": "number",
+                    "enum": [
+                      2
+                    ]
+                  },
+                  "units": {
+                    "type": "string",
+                    "enum": [
+                      "mm"
+                    ]
+                  },
+                  "room": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "pattern": "^[a-z0-9_-]{1,40}$",
+                        "description": "Stable id inside one scene"
+                      },
+                      "name": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 80
+                      },
+                      "room_type": {
+                        "type": "string",
+                        "enum": [
+                          "living",
+                          "bedroom",
+                          "master_bedroom",
+                          "kids_bedroom",
+                          "kitchen",
+                          "dining",
+                          "bathroom",
+                          "balcony",
+                          "study",
+                          "pooja",
+                          "foyer",
+                          "utility",
+                          "other"
+                        ]
+                      },
+                      "shape": {
+                        "type": "string",
+                        "enum": [
+                          "rectangle",
+                          "l_shape"
+                        ]
+                      },
+                      "width": {
+                        "type": "object",
+                        "properties": {
+                          "value_mm": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 100000
+                          },
+                          "state": {
+                            "type": "string",
+                            "enum": [
+                              "estimated",
+                              "calibrated",
+                              "site_verified"
+                            ]
+                          },
+                          "source": {
+                            "type": "string",
+                            "enum": [
+                              "tape",
+                              "laser",
+                              "lidar_scan",
+                              "cad_import",
+                              "pdf_scaled",
+                              "photo_estimate",
+                              "sketch",
+                              "typed_by_user",
+                              "assumed"
+                            ]
+                          },
+                          "uncertainty_mm": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 5000
+                          },
+                          "note": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "maxLength": 200
+                          },
+                          "on_site_confirmed": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "value_mm",
+                          "state",
+                          "source",
+                          "uncertainty_mm"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "depth": {
+                        "type": "object",
+                        "properties": {
+                          "value_mm": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 100000
+                          },
+                          "state": {
+                            "type": "string",
+                            "enum": [
+                              "estimated",
+                              "calibrated",
+                              "site_verified"
+                            ]
+                          },
+                          "source": {
+                            "type": "string",
+                            "enum": [
+                              "tape",
+                              "laser",
+                              "lidar_scan",
+                              "cad_import",
+                              "pdf_scaled",
+                              "photo_estimate",
+                              "sketch",
+                              "typed_by_user",
+                              "assumed"
+                            ]
+                          },
+                          "uncertainty_mm": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 5000
+                          },
+                          "note": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "maxLength": 200
+                          },
+                          "on_site_confirmed": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "value_mm",
+                          "state",
+                          "source",
+                          "uncertainty_mm"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "ceiling_height": {
+                        "type": "object",
+                        "properties": {
+                          "value_mm": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 100000
+                          },
+                          "state": {
+                            "type": "string",
+                            "enum": [
+                              "estimated",
+                              "calibrated",
+                              "site_verified"
+                            ]
+                          },
+                          "source": {
+                            "type": "string",
+                            "enum": [
+                              "tape",
+                              "laser",
+                              "lidar_scan",
+                              "cad_import",
+                              "pdf_scaled",
+                              "photo_estimate",
+                              "sketch",
+                              "typed_by_user",
+                              "assumed"
+                            ]
+                          },
+                          "uncertainty_mm": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 5000
+                          },
+                          "note": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "maxLength": 200
+                          },
+                          "on_site_confirmed": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "value_mm",
+                          "state",
+                          "source",
+                          "uncertainty_mm"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "air_conditioned": {
+                        "type": "boolean"
+                      },
+                      "openings": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "pattern": "^[a-z0-9_-]{1,40}$",
+                              "description": "Stable id inside one scene"
+                            },
+                            "kind": {
+                              "type": "string",
+                              "enum": [
+                                "door",
+                                "window"
+                              ]
+                            },
+                            "wall": {
+                              "type": "string",
+                              "enum": [
+                                "north",
+                                "east",
+                                "south",
+                                "west"
+                              ]
+                            },
+                            "offset_mm": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 100000
+                            },
+                            "width": {
+                              "type": "object",
+                              "properties": {
+                                "value_mm": {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 100000
+                                },
+                                "state": {
+                                  "type": "string",
+                                  "enum": [
+                                    "estimated",
+                                    "calibrated",
+                                    "site_verified"
+                                  ]
+                                },
+                                "source": {
+                                  "type": "string",
+                                  "enum": [
+                                    "tape",
+                                    "laser",
+                                    "lidar_scan",
+                                    "cad_import",
+                                    "pdf_scaled",
+                                    "photo_estimate",
+                                    "sketch",
+                                    "typed_by_user",
+                                    "assumed"
+                                  ]
+                                },
+                                "uncertainty_mm": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 5000
+                                },
+                                "note": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ],
+                                  "maxLength": 200
+                                },
+                                "on_site_confirmed": {
+                                  "type": "boolean"
+                                }
+                              },
+                              "required": [
+                                "value_mm",
+                                "state",
+                                "source",
+                                "uncertainty_mm"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "height_mm": {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 10000
+                            },
+                            "sill_mm": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 10000
+                            },
+                            "swing": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "enum": [
+                                "in_left",
+                                "in_right",
+                                "out",
+                                "sliding",
+                                null
+                              ]
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "kind",
+                            "wall",
+                            "offset_mm",
+                            "width",
+                            "height_mm",
+                            "sill_mm",
+                            "swing"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "maxItems": 20
+                      },
+                      "floor_material_id": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "maxLength": 60
+                      },
+                      "wall_material_id": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "maxLength": 60
+                      },
+                      "notches": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "corner": {
+                              "type": "string",
+                              "enum": [
+                                "nw",
+                                "ne",
+                                "sw",
+                                "se"
+                              ]
+                            },
+                            "width": {
+                              "type": "object",
+                              "properties": {
+                                "value_mm": {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 100000
+                                },
+                                "state": {
+                                  "type": "string",
+                                  "enum": [
+                                    "estimated",
+                                    "calibrated",
+                                    "site_verified"
+                                  ]
+                                },
+                                "source": {
+                                  "type": "string",
+                                  "enum": [
+                                    "tape",
+                                    "laser",
+                                    "lidar_scan",
+                                    "cad_import",
+                                    "pdf_scaled",
+                                    "photo_estimate",
+                                    "sketch",
+                                    "typed_by_user",
+                                    "assumed"
+                                  ]
+                                },
+                                "uncertainty_mm": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 5000
+                                },
+                                "note": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ],
+                                  "maxLength": 200
+                                },
+                                "on_site_confirmed": {
+                                  "type": "boolean"
+                                }
+                              },
+                              "required": [
+                                "value_mm",
+                                "state",
+                                "source",
+                                "uncertainty_mm"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "depth": {
+                              "type": "object",
+                              "properties": {
+                                "value_mm": {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 100000
+                                },
+                                "state": {
+                                  "type": "string",
+                                  "enum": [
+                                    "estimated",
+                                    "calibrated",
+                                    "site_verified"
+                                  ]
+                                },
+                                "source": {
+                                  "type": "string",
+                                  "enum": [
+                                    "tape",
+                                    "laser",
+                                    "lidar_scan",
+                                    "cad_import",
+                                    "pdf_scaled",
+                                    "photo_estimate",
+                                    "sketch",
+                                    "typed_by_user",
+                                    "assumed"
+                                  ]
+                                },
+                                "uncertainty_mm": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 5000
+                                },
+                                "note": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ],
+                                  "maxLength": 200
+                                },
+                                "on_site_confirmed": {
+                                  "type": "boolean"
+                                }
+                              },
+                              "required": [
+                                "value_mm",
+                                "state",
+                                "source",
+                                "uncertainty_mm"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "required": [
+                            "corner",
+                            "width",
+                            "depth"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "maxItems": 4
+                      },
+                      "wall_thickness_mm": {
+                        "type": [
+                          "integer",
+                          "null"
+                        ],
+                        "minimum": 1,
+                        "maximum": 1000
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "name",
+                      "room_type",
+                      "shape",
+                      "width",
+                      "depth",
+                      "ceiling_height",
+                      "air_conditioned",
+                      "openings",
+                      "floor_material_id",
+                      "wall_material_id",
+                      "notches",
+                      "wall_thickness_mm"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "ceiling": {
+                    "type": "object",
+                    "properties": {
+                      "style": {
+                        "type": "string",
+                        "enum": [
+                          "none",
+                          "rectangular",
+                          "rounded_corners",
+                          "cove",
+                          "layered"
+                        ]
+                      },
+                      "drop_mm": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 1000
+                      },
+                      "band_mm": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 3000
+                      },
+                      "corner_radius_mm": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 3000
+                      },
+                      "material_id": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "maxLength": 60
+                      }
+                    },
+                    "required": [
+                      "style",
+                      "drop_mm",
+                      "band_mm",
+                      "corner_radius_mm",
+                      "material_id"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "objects": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "pattern": "^[a-z0-9_-]{1,40}$",
+                          "description": "Stable id inside one scene"
+                        },
+                        "catalog_id": {
+                          "type": "string",
+                          "maxLength": 60
+                        },
+                        "category": {
+                          "type": "string",
+                          "enum": [
+                            "bed",
+                            "wardrobe",
+                            "side_table",
+                            "desk",
+                            "chair",
+                            "dresser",
+                            "bench",
+                            "sofa",
+                            "coffee_table",
+                            "tv_unit",
+                            "rug",
+                            "other"
+                          ]
+                        },
+                        "label": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 80
+                        },
+                        "x_mm": {
+                          "type": "integer",
+                          "minimum": -100000,
+                          "maximum": 200000
+                        },
+                        "y_mm": {
+                          "type": "integer",
+                          "minimum": -100000,
+                          "maximum": 200000
+                        },
+                        "rotation_deg": {
+                          "type": "number",
+                          "minimum": 0,
+                          "exclusiveMaximum": 360
+                        },
+                        "width_mm": {
+                          "type": "integer",
+                          "minimum": 10,
+                          "maximum": 20000
+                        },
+                        "depth_mm": {
+                          "type": "integer",
+                          "minimum": 10,
+                          "maximum": 20000
+                        },
+                        "height_mm": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 10000
+                        },
+                        "elevation_mm": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 10000
+                        },
+                        "material_id": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "maxLength": 60
+                        },
+                        "front_access": {
+                          "type": "string",
+                          "enum": [
+                            "none",
+                            "hinged_doors",
+                            "sliding_doors",
+                            "drawers",
+                            "seat"
+                          ]
+                        },
+                        "floor_layer": {
+                          "type": "boolean"
+                        },
+                        "locked": {
+                          "type": "boolean"
+                        },
+                        "group_id": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "pattern": "^[a-z0-9_-]{1,40}$",
+                          "description": "Stable id inside one scene"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "catalog_id",
+                        "category",
+                        "label",
+                        "x_mm",
+                        "y_mm",
+                        "rotation_deg",
+                        "width_mm",
+                        "depth_mm",
+                        "height_mm",
+                        "elevation_mm",
+                        "material_id",
+                        "front_access",
+                        "floor_layer",
+                        "locked",
+                        "group_id"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "maxItems": 200
+                  },
+                  "structure": {
+                    "type": "array",
+                    "items": {
+                      "oneOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "pattern": "^[a-z0-9_-]{1,40}$",
+                              "description": "Stable id inside one scene"
+                            },
+                            "kind": {
+                              "type": "string",
+                              "enum": [
+                                "column"
+                              ]
+                            },
+                            "x_mm": {
+                              "type": "integer",
+                              "minimum": -100000,
+                              "maximum": 200000
+                            },
+                            "y_mm": {
+                              "type": "integer",
+                              "minimum": -100000,
+                              "maximum": 200000
+                            },
+                            "width": {
+                              "type": "object",
+                              "properties": {
+                                "value_mm": {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 100000
+                                },
+                                "state": {
+                                  "type": "string",
+                                  "enum": [
+                                    "estimated",
+                                    "calibrated",
+                                    "site_verified"
+                                  ]
+                                },
+                                "source": {
+                                  "type": "string",
+                                  "enum": [
+                                    "tape",
+                                    "laser",
+                                    "lidar_scan",
+                                    "cad_import",
+                                    "pdf_scaled",
+                                    "photo_estimate",
+                                    "sketch",
+                                    "typed_by_user",
+                                    "assumed"
+                                  ]
+                                },
+                                "uncertainty_mm": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 5000
+                                },
+                                "note": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ],
+                                  "maxLength": 200
+                                },
+                                "on_site_confirmed": {
+                                  "type": "boolean"
+                                }
+                              },
+                              "required": [
+                                "value_mm",
+                                "state",
+                                "source",
+                                "uncertainty_mm"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "depth": {
+                              "type": "object",
+                              "properties": {
+                                "value_mm": {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 100000
+                                },
+                                "state": {
+                                  "type": "string",
+                                  "enum": [
+                                    "estimated",
+                                    "calibrated",
+                                    "site_verified"
+                                  ]
+                                },
+                                "source": {
+                                  "type": "string",
+                                  "enum": [
+                                    "tape",
+                                    "laser",
+                                    "lidar_scan",
+                                    "cad_import",
+                                    "pdf_scaled",
+                                    "photo_estimate",
+                                    "sketch",
+                                    "typed_by_user",
+                                    "assumed"
+                                  ]
+                                },
+                                "uncertainty_mm": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 5000
+                                },
+                                "note": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ],
+                                  "maxLength": 200
+                                },
+                                "on_site_confirmed": {
+                                  "type": "boolean"
+                                }
+                              },
+                              "required": [
+                                "value_mm",
+                                "state",
+                                "source",
+                                "uncertainty_mm"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "kind",
+                            "x_mm",
+                            "y_mm",
+                            "width",
+                            "depth"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "pattern": "^[a-z0-9_-]{1,40}$",
+                              "description": "Stable id inside one scene"
+                            },
+                            "kind": {
+                              "type": "string",
+                              "enum": [
+                                "beam"
+                              ]
+                            },
+                            "axis": {
+                              "type": "string",
+                              "enum": [
+                                "x",
+                                "y"
+                              ]
+                            },
+                            "offset_mm": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 100000
+                            },
+                            "width_mm": {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 5000
+                            },
+                            "depth_below": {
+                              "type": "object",
+                              "properties": {
+                                "value_mm": {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 100000
+                                },
+                                "state": {
+                                  "type": "string",
+                                  "enum": [
+                                    "estimated",
+                                    "calibrated",
+                                    "site_verified"
+                                  ]
+                                },
+                                "source": {
+                                  "type": "string",
+                                  "enum": [
+                                    "tape",
+                                    "laser",
+                                    "lidar_scan",
+                                    "cad_import",
+                                    "pdf_scaled",
+                                    "photo_estimate",
+                                    "sketch",
+                                    "typed_by_user",
+                                    "assumed"
+                                  ]
+                                },
+                                "uncertainty_mm": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 5000
+                                },
+                                "note": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ],
+                                  "maxLength": 200
+                                },
+                                "on_site_confirmed": {
+                                  "type": "boolean"
+                                }
+                              },
+                              "required": [
+                                "value_mm",
+                                "state",
+                                "source",
+                                "uncertainty_mm"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "kind",
+                            "axis",
+                            "offset_mm",
+                            "width_mm",
+                            "depth_below"
+                          ],
+                          "additionalProperties": false
+                        }
+                      ]
+                    },
+                    "maxItems": 40
+                  },
+                  "services": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "pattern": "^[a-z0-9_-]{1,40}$",
+                          "description": "Stable id inside one scene"
+                        },
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "switch_board",
+                            "water",
+                            "drain",
+                            "ac_drain",
+                            "gas"
+                          ]
+                        },
+                        "wall": {
+                          "type": "string",
+                          "enum": [
+                            "north",
+                            "east",
+                            "south",
+                            "west"
+                          ]
+                        },
+                        "position": {
+                          "type": "object",
+                          "properties": {
+                            "value_mm": {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 100000
+                            },
+                            "state": {
+                              "type": "string",
+                              "enum": [
+                                "estimated",
+                                "calibrated",
+                                "site_verified"
+                              ]
+                            },
+                            "source": {
+                              "type": "string",
+                              "enum": [
+                                "tape",
+                                "laser",
+                                "lidar_scan",
+                                "cad_import",
+                                "pdf_scaled",
+                                "photo_estimate",
+                                "sketch",
+                                "typed_by_user",
+                                "assumed"
+                              ]
+                            },
+                            "uncertainty_mm": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 5000
+                            },
+                            "note": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "maxLength": 200
+                            },
+                            "on_site_confirmed": {
+                              "type": "boolean"
+                            }
+                          },
+                          "required": [
+                            "value_mm",
+                            "state",
+                            "source",
+                            "uncertainty_mm"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "height_mm": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 10000
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "kind",
+                        "wall",
+                        "position",
+                        "height_mm"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "maxItems": 40
+                  },
+                  "rule_overrides": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "rule_id": {
+                          "type": "string",
+                          "pattern": "^[A-Z0-9-]{2,20}$"
+                        },
+                        "values": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 100000
+                          }
+                        },
+                        "reason": {
+                          "type": "string",
+                          "minLength": 10,
+                          "maxLength": 300
+                        },
+                        "by_user_id": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "uuid"
+                        },
+                        "at": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "date-time"
+                        }
+                      },
+                      "required": [
+                        "rule_id",
+                        "values",
+                        "reason",
+                        "by_user_id",
+                        "at"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "maxItems": 30
+                  },
+                  "origin": {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "blank",
+                          "adapted_from_idea",
+                          "variation_of_project",
+                          "from_photo"
+                        ]
+                      },
+                      "idea_id": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "format": "uuid"
+                      },
+                      "strategy": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "maxLength": 40
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "idea_id",
+                      "strategy"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "schema_version",
+                  "units",
+                  "room",
+                  "ceiling",
+                  "objects",
+                  "structure",
+                  "services",
+                  "rule_overrides",
+                  "origin"
+                ],
+                "additionalProperties": false
+              }
+            ]
+          },
+          "camera": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "enum": [
+                  "door",
+                  "top_left",
+                  "top_right",
+                  "bottom_left",
+                  "bottom_right",
+                  "above",
+                  "free"
+                ]
+              },
+              "label": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 60
+              },
+              "eye": {
+                "type": "array",
+                "prefixItems": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ]
+              },
+              "target": {
+                "type": "array",
+                "prefixItems": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ]
+              },
+              "fov_deg": {
+                "type": "number",
+                "minimum": 10,
+                "maximum": 120
+              }
+            },
+            "required": [
+              "id",
+              "label",
+              "eye",
+              "target",
+              "fov_deg"
+            ],
+            "additionalProperties": false
+          },
+          "light": {
+            "type": "string",
+            "enum": [
+              "daylight",
+              "evening",
+              "warm_indirect",
+              "soft_overcast"
+            ]
+          },
+          "again": {
+            "type": "boolean",
+            "default": false
+          }
+        },
+        "required": [
+          "version"
+        ],
+        "additionalProperties": false
+      },
+      "RoomVisualResult": {
+        "type": "object",
+        "properties": {
+          "run_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "queued",
+              "running",
+              "partial",
+              "done",
+              "failed",
+              "cancelled",
+              "blocked_policy",
+              "unclear_photo"
+            ]
+          },
+          "replayed": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "run_id",
+          "status",
+          "replayed"
+        ],
+        "additionalProperties": false
+      },
+      "RoomVisualList": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "run_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "queued",
+                    "running",
+                    "partial",
+                    "done",
+                    "failed",
+                    "cancelled",
+                    "blocked_policy",
+                    "unclear_photo"
+                  ]
+                },
+                "error_code": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "enum": [
+                    "PROVIDER_UNAVAILABLE",
+                    "PROVIDER_RATE_LIMITED",
+                    "TIMED_OUT",
+                    "EMPTY_OUTPUT",
+                    "VALIDATION_REMOVED_CONTENT",
+                    "POLICY_BLOCKED",
+                    "UNCLEAR_PHOTO",
+                    "CANCELLED",
+                    "INPUT_UNAVAILABLE",
+                    "NO_ADAPTER",
+                    "INTERNAL",
+                    "STALE_RUN",
+                    "PROVIDER_BAD_REQUEST",
+                    "INPUT_REJECTED",
+                    "CHECK_FAILED",
+                    null
+                  ]
+                },
+                "stage": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "enum": [
+                    "understanding",
+                    "measuring",
+                    "building",
+                    "styling",
+                    "generating",
+                    "checking",
+                    null
+                  ]
+                },
+                "created_at": {
+                  "type": "string"
+                },
+                "version": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "unsaved": {
+                  "type": "boolean"
+                },
+                "camera": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "enum": [
+                        "door",
+                        "top_left",
+                        "top_right",
+                        "bottom_left",
+                        "bottom_right",
+                        "above",
+                        "free"
+                      ]
+                    },
+                    "label": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 60
+                    },
+                    "eye": {
+                      "type": "array",
+                      "prefixItems": [
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "type": "number"
+                        }
+                      ]
+                    },
+                    "target": {
+                      "type": "array",
+                      "prefixItems": [
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "type": "number"
+                        }
+                      ]
+                    },
+                    "fov_deg": {
+                      "type": "number",
+                      "minimum": 10,
+                      "maximum": 120
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "label",
+                    "eye",
+                    "target",
+                    "fov_deg"
+                  ],
+                  "additionalProperties": false
+                },
+                "light": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "enum": [
+                    "daylight",
+                    "evening",
+                    "warm_indirect",
+                    "soft_overcast",
+                    null
+                  ]
+                },
+                "label": {
+                  "type": "string",
+                  "enum": [
+                    "Tatva AI visual idea"
+                  ]
+                },
+                "output_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "uuid"
+                },
+                "file_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "uuid"
+                },
+                "reference_file_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "uuid"
+                },
+                "direction": {
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "properties": {
+                    "source": {
+                      "type": "string",
+                      "enum": [
+                        "tatva_ai",
+                        "code"
+                      ]
+                    },
+                    "title": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 80
+                    },
+                    "summary": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 400
+                    },
+                    "light": {
+                      "type": "string",
+                      "enum": [
+                        "daylight",
+                        "evening",
+                        "warm_indirect",
+                        "soft_overcast"
+                      ]
+                    },
+                    "light_why": {
+                      "type": "string",
+                      "maxLength": 200
+                    },
+                    "materials": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "target": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 80
+                          },
+                          "target_label": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 80
+                          },
+                          "material_id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 60
+                          },
+                          "material_label": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 80
+                          },
+                          "why": {
+                            "type": "string",
+                            "maxLength": 200
+                          },
+                          "applied": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "target",
+                          "target_label",
+                          "material_id",
+                          "material_label",
+                          "why",
+                          "applied"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "maxItems": 40
+                    },
+                    "concerns": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 240
+                      },
+                      "maxItems": 6
+                    },
+                    "camera_id": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "door",
+                        "top_left",
+                        "top_right",
+                        "bottom_left",
+                        "bottom_right",
+                        "above",
+                        "free",
+                        null
+                      ]
+                    },
+                    "camera_why": {
+                      "type": "string",
+                      "maxLength": 200
+                    }
+                  },
+                  "required": [
+                    "source",
+                    "title",
+                    "summary",
+                    "light",
+                    "light_why",
+                    "materials",
+                    "concerns",
+                    "camera_id",
+                    "camera_why"
+                  ],
+                  "additionalProperties": false
+                },
+                "checks": {
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "properties": {
+                    "method": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 40
+                    },
+                    "verdict": {
+                      "type": "string",
+                      "enum": [
+                        "close",
+                        "loose",
+                        "not_checked"
+                      ]
+                    },
+                    "render_delivered": {
+                      "type": "boolean"
+                    },
+                    "structure": {
+                      "type": "object",
+                      "properties": {
+                        "state": {
+                          "type": "string",
+                          "enum": [
+                            "in_place",
+                            "changed",
+                            "unclear"
+                          ]
+                        },
+                        "outline_match": {
+                          "type": [
+                            "number",
+                            "null"
+                          ],
+                          "minimum": 0,
+                          "maximum": 1
+                        },
+                        "chance_match": {
+                          "type": [
+                            "number",
+                            "null"
+                          ],
+                          "minimum": 0,
+                          "maximum": 1
+                        },
+                        "note": {
+                          "type": "string",
+                          "maxLength": 200
+                        }
+                      },
+                      "required": [
+                        "state",
+                        "outline_match",
+                        "chance_match",
+                        "note"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "parts": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 80
+                          },
+                          "label": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 80
+                          },
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "door",
+                              "window",
+                              "piece"
+                            ]
+                          },
+                          "state": {
+                            "type": "string",
+                            "enum": [
+                              "in_place",
+                              "moved",
+                              "missing",
+                              "changed",
+                              "unclear",
+                              "out_of_view"
+                            ]
+                          },
+                          "outline_match": {
+                            "type": [
+                              "number",
+                              "null"
+                            ],
+                            "minimum": 0,
+                            "maximum": 1
+                          },
+                          "chance_match": {
+                            "type": [
+                              "number",
+                              "null"
+                            ],
+                            "minimum": 0,
+                            "maximum": 1
+                          },
+                          "shift": {
+                            "type": [
+                              "number",
+                              "null"
+                            ],
+                            "minimum": 0,
+                            "maximum": 1
+                          },
+                          "seen_by": {
+                            "type": "string",
+                            "enum": [
+                              "code",
+                              "tatva_ai",
+                              "both"
+                            ]
+                          },
+                          "note": {
+                            "type": "string",
+                            "maxLength": 200
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "label",
+                          "kind",
+                          "state",
+                          "outline_match",
+                          "chance_match",
+                          "shift",
+                          "seen_by",
+                          "note"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "maxItems": 80
+                    },
+                    "extras": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 160
+                      },
+                      "maxItems": 12
+                    },
+                    "materials": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200
+                      },
+                      "maxItems": 12
+                    },
+                    "looked": {
+                      "type": "boolean"
+                    },
+                    "pictures": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 5
+                    }
+                  },
+                  "required": [
+                    "method",
+                    "verdict",
+                    "render_delivered",
+                    "structure",
+                    "parts",
+                    "extras",
+                    "materials",
+                    "looked",
+                    "pictures"
+                  ],
+                  "additionalProperties": false
+                },
+                "assumptions": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "maxItems": 12
+                },
+                "saved": {
+                  "type": "boolean"
+                },
+                "current": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "run_id",
+                "status",
+                "error_code",
+                "stage",
+                "created_at",
+                "version",
+                "unsaved",
+                "camera",
+                "light",
+                "label",
+                "output_id",
+                "file_id",
+                "reference_file_id",
+                "direction",
+                "checks",
+                "assumptions",
+                "saved",
+                "current"
+              ],
+              "additionalProperties": false
+            },
+            "maxItems": 40
+          },
+          "left": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          }
+        },
+        "required": [
+          "version",
+          "items",
+          "left"
+        ],
+        "additionalProperties": false
+      },
+      "RoomChangeRequest": {
+        "type": "object",
+        "properties": {
+          "base_version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "text": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 400
+          },
+          "camera": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "enum": [
+                  "door",
+                  "top_left",
+                  "top_right",
+                  "bottom_left",
+                  "bottom_right",
+                  "above",
+                  "free"
+                ]
+              },
+              "label": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 60
+              },
+              "eye": {
+                "type": "array",
+                "prefixItems": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ]
+              },
+              "target": {
+                "type": "array",
+                "prefixItems": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ]
+              },
+              "fov_deg": {
+                "type": "number",
+                "minimum": 10,
+                "maximum": 120
+              }
+            },
+            "required": [
+              "id",
+              "label",
+              "eye",
+              "target",
+              "fov_deg"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "base_version",
+          "text"
+        ],
+        "additionalProperties": false
+      },
+      "RoomChangeResult": {
+        "type": "object",
+        "properties": {
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "changed",
+              "view",
+              "refused",
+              "unclear"
+            ]
+          },
+          "reply": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 600
+          },
+          "done": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "maxItems": 8
+          },
+          "findings": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 300
+            },
+            "maxItems": 8
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "light": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "daylight",
+              "evening",
+              "warm_indirect",
+              "soft_overcast",
+              null
+            ]
+          },
+          "camera_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "door",
+              "top_left",
+              "top_right",
+              "bottom_left",
+              "bottom_right",
+              "above",
+              "free",
+              null
+            ]
+          }
+        },
+        "required": [
+          "outcome",
+          "reply",
+          "done",
+          "findings",
+          "version",
+          "light",
+          "camera_id"
         ],
         "additionalProperties": false
       },
@@ -170696,6 +173272,483 @@
           },
           "404": {
             "description": "NOT_FOUND (no such plan, no access, or the switch is off)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/design/projects/{id}/visuals": {
+      "post": {
+        "operationId": "createRoomVisual",
+        "summary": "Queue one Tatva AI visual idea of the saved room, or of a layout card of it; the same room, view and light again answers the earlier picture",
+        "tags": [
+          "Design"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RoomVisualRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The run",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoomVisualResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED (a view outside the room, or a layout of another room)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "AI_CONSENT_REQUIRED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "DESIGN_PROJECT_NOT_FOUND, or NOT_FOUND while the switch is off",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "DESIGN_VERSION_CONFLICT or AI_RUN_IN_PROGRESS",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "DESIGN_ROOM_REQUIRED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED or AI_LIMIT_REACHED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "AI_DISABLED (switched off, not set up, or paused)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "operationId": "listRoomVisuals",
+        "summary": "The member's visual ideas of this room, newest first, with their checks",
+        "tags": [
+          "Design"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Up to 40 pictures",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoomVisualList"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "DESIGN_PROJECT_NOT_FOUND, or NOT_FOUND while the switch is off",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/design/projects/{id}/visual-changes": {
+      "post": {
+        "operationId": "changeRoomInWords",
+        "summary": "A change to the room in the member's words: Tatva AI names it, code works out the place, checks the room and saves a new version, or says why not",
+        "tags": [
+          "Design"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RoomChangeRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "What was done",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoomChangeResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED (a view outside the room, or a layout of another room)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "AI_CONSENT_REQUIRED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "DESIGN_PROJECT_NOT_FOUND, or NOT_FOUND while the switch is off",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "DESIGN_VERSION_CONFLICT or AI_RUN_IN_PROGRESS",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "DESIGN_ROOM_REQUIRED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED or AI_LIMIT_REACHED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "AI_DISABLED (switched off, not set up, or paused)",
             "headers": {
               "X-Request-Id": {
                 "schema": {

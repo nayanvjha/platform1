@@ -293,6 +293,8 @@ describe('openapi', () => {
       '/design/projects/{id}/share',
       '/design/projects/{id}/versions',
       '/design/projects/{id}/versions/{version}/revision-reason',
+      '/design/projects/{id}/visual-changes',
+      '/design/projects/{id}/visuals',
       '/design/rules',
       '/design/shared/{token}',
       '/design/status',

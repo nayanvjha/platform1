@@ -54,6 +54,7 @@ export * from './plan-boq';
 export * from './plan-estimate';
 export * from './plan-ai';
 export * from './plan-pictures';
+export * from './room-visuals';
 export * from './plan-requirements';
 export * from './plan-project-file';
 export * from './plan-export';
