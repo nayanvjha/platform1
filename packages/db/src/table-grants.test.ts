@@ -67,7 +67,7 @@ describe('table grants', () => {
     ).rejects.toThrow(/professional_notes_body_ck/);
   });
 
-  it('0201: the app writes extras, staff only mark a qualification, the worker only erases', async () => {
+  it('0201: the app writes extras, staff mark a qualification and drop prices, the worker erases', async () => {
     const may = async (role: string, table: string) => {
       const [row] = await temp.sql<Record<string, boolean>[]>`
         SELECT has_table_privilege(${role}, ${table}, 'SELECT') AS sel,
@@ -83,7 +83,7 @@ describe('table grants', () => {
     expect(await may('tatva_admin', 'professional_qualifications')).toBe('sel upd');
     expect(await may('tatva_worker', 'professional_qualifications')).toBe('sel del');
     expect(await may('tatva_app', 'professional_rates')).toBe('sel ins del');
-    expect(await may('tatva_admin', 'professional_rates')).toBe('sel');
+    expect(await may('tatva_admin', 'professional_rates')).toBe('sel del');
     expect(await may('tatva_worker', 'professional_rates')).toBe('sel del');
     // A declaration is proof: written once, by the app only, and erased by nobody.
     expect(await may('tatva_app', 'professional_declarations')).toBe('sel ins');

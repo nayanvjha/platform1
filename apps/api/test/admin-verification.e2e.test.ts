@@ -831,6 +831,18 @@ describe('Re-review of a verified professional (D-P7-17, VERIFY-021)', () => {
     expect(all.at(-1)!.event_code).toBe('NTF-50');
     expect(all.at(-1)!.title).toContain('Your profile still shows the earlier value.');
 
+    const price = (basis: string) => ({ basis, amount_min_paise: 12_000 });
+    await request(server())
+      .put('/api/v1/professionals/me/rates')
+      .set(bearer(p.token))
+      .send({ items: [price('per_sqft'), price('per_piece')] })
+      .expect(200);
+    const bases = async () =>
+      (
+        await h.db.sql<{ basis: string }[]>`SELECT basis FROM professional_rates
+          WHERE professional_id = ${p.proId} ORDER BY sort_order`
+      ).map((r) => r.basis);
+
     const painters = await kit.categoryId('painters');
     const res = ProfessionalUpdateResult.parse(
       (
@@ -845,8 +857,11 @@ describe('Re-review of a verified professional (D-P7-17, VERIFY-021)', () => {
     expect(res.professional.primary_category.slug).toBe('carpenters');
     const [next] = await h.db.sql<{ id: string }[]>`SELECT id FROM verification_cases
       WHERE professional_id = ${p.proId} AND kind = 're_review' AND status = 'pending'`;
+    expect(await bases()).toEqual(['per_sqft', 'per_piece']);
     await decide('ops', next!.id, { outcome: 'verified' }).expect(200);
     expect((await kit.self(p.token)).primary_category.slug).toBe('painters');
+    // D-PM-09: a price only the old trade offered leaves with it.
+    expect(await bases()).toEqual(['per_sqft']);
   });
 });
 

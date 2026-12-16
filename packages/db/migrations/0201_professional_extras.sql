@@ -77,7 +77,8 @@ CREATE INDEX professional_declarations_professional_idx
 GRANT SELECT, INSERT, UPDATE, DELETE ON professional_qualifications TO tatva_app;
 GRANT SELECT, UPDATE ON professional_qualifications TO tatva_admin;
 GRANT SELECT, INSERT, DELETE ON professional_rates TO tatva_app;
-GRANT SELECT ON professional_rates TO tatva_admin;
+-- DELETE: approving a change of trade removes the prices the new trades do not offer, as it does services.
+GRANT SELECT, DELETE ON professional_rates TO tatva_admin;
 GRANT SELECT, DELETE ON professional_qualifications, professional_rates TO tatva_worker;
 GRANT SELECT, INSERT ON professional_declarations TO tatva_app;
 GRANT SELECT ON professional_declarations TO tatva_admin;

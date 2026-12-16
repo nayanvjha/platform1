@@ -385,6 +385,15 @@ describe('GET /professionals/{slug}/extras', () => {
     await h.db.sql`UPDATE categories SET status = 'active' WHERE slug = 'lighting'`;
   });
 
+  it('answers 404 with the profile for an architect whose registration is not checked', async () => {
+    const p = await pro('Unchecked Architect', { primary: 'architects' });
+    await request(server()).get(`/api/v1/professionals/${p.slug}`).expect(404);
+    await publicRaw(p.slug).expect(404);
+    await h.db.sql`UPDATE professionals SET coa_checked_at = now() WHERE id = ${p.proId}`;
+    await request(server()).get(`/api/v1/professionals/${p.slug}`).expect(200);
+    await publicRaw(p.slug).expect(200);
+  });
+
   it('moves a previous slug to the current one', async () => {
     const p = await pro('Moved Slug');
     await h.db.sql`UPDATE professionals SET previous_slugs = '{extras-old}' WHERE id = ${p.proId}`;
