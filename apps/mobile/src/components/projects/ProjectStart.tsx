@@ -1,7 +1,7 @@
 import type { IconName } from '@tatva/icons';
 import { Icon } from '@tatva/icons/native';
 import { router, type Href } from 'expo-router';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { featureState, useFeatures } from '@/lib/features';
 import { localised } from '@/lib/i18n';
 import { spineOn } from '@/lib/project-spine';
@@ -45,6 +45,8 @@ export function ProjectStart({
 }) {
   const features = useFeatures();
   const offline = useOffline();
+  // At larger text a half-width tile would break a word in two, so each tile takes the full width.
+  const stacked = useWindowDimensions().fontScale > 1.2;
   const workspace = featureState(features, 'ai_workspace') === 'on';
   const n = planIds?.length ?? 0;
   const tiles: {
@@ -91,7 +93,7 @@ export function ProjectStart({
       </Text>
       <View style={styles.grid}>
         {[tiles.slice(0, 2), tiles.slice(2)].map((row, i) => (
-          <View key={i} style={styles.row}>
+          <View key={i} style={stacked ? styles.grid : styles.row}>
             {row.map((t) => {
               const off = offline && !t.opens;
               return (
@@ -104,6 +106,7 @@ export function ProjectStart({
                   onPress={() => router.push(t.href)}
                   style={({ pressed }) => [
                     styles.tile,
+                    stacked && styles.tileStacked,
                     pressed && styles.pressed,
                     off && styles.off,
                   ]}
@@ -149,6 +152,8 @@ const styles = StyleSheet.create({
     borderColor: color.borderDefault,
     backgroundColor: color.surfaceCard,
   },
+  // A tile across the page takes its height from its words, not a share of the column.
+  tileStacked: { flex: 0 },
   pressed: { backgroundColor: color.bgSubtle },
   off: { backgroundColor: color.bgSubtle },
   labelOff: { color: color.textDisabled },
