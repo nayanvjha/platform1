@@ -115,6 +115,8 @@ const IMAGE_CAPABILITIES: ReadonlySet<AiCapability> = new Set<AiCapability>([
   'image_outpaint',
   'image_enhance',
   'image_upscale',
+  // Plan pictures and room to real: a text price for these is 0, so they held nothing.
+  'plan_render',
 ]);
 
 /** W0.02 (A19): one lock for every member's run creation, so the envelope check and the insert are one step. */
