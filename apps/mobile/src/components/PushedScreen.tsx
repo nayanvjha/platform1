@@ -1,4 +1,4 @@
-import { useCallback, useRef, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, type ReactNode } from 'react';
 import {
   KeyboardAvoidingView,
   ScrollView,
@@ -29,6 +29,7 @@ export function PushedScreen({
   appBar = true,
   center = false,
   actions,
+  topOn = 0,
 }: {
   title?: string;
   children: ReactNode;
@@ -38,11 +39,16 @@ export function PushedScreen({
   appBar?: boolean;
   center?: boolean;
   actions?: AppBarAction[];
+  /** Raise it to bring the top of the page back into sight, where the answer to a press shows. */
+  topOn?: number;
 }) {
   const { height } = useWindowDimensions();
   const reduced = useReducedMotion();
   const body = useRef<ScrollView>(null);
   const inner = useRef<View>(null);
+  useEffect(() => {
+    if (topOn > 0) body.current?.scrollTo({ y: 0, animated: !reduced });
+  }, [topOn, reduced]);
   // As in a sheet (see sheet-reveal): what appears out of sight is scrolled to, with what it is
   // about still showing above it.
   const reveal = useCallback(

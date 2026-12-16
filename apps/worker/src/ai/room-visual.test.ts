@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { AiRegistry, FakeAdapter } from '@tatva/ai';
 import {
+  AiProviderError,
   DesignSceneV2,
   RoomVisualOutputChecks,
   type ImageEditRequest,
@@ -59,10 +60,11 @@ const sofaMoved: DesignSceneV2 = {
   objects: scene.objects.map((o) => (o.id === 'sofa-1' ? { ...o, y_mm: o.y_mm + 900 } : o)),
 };
 
-function setup(pictures: Buffer[], look = true) {
+function setup(pictures: Buffer[], look = true, slow = 0) {
   const asked: ImageEditRequest[] = [];
   class Painter extends FakeAdapter {
     override async editImage(req: ImageEditRequest): Promise<ImageResult> {
+      if (slow-- > 0) throw new AiProviderError('timeout', 'picture_slow');
       asked.push(req);
       const out = await super.editImage({ ...req, images: req.images });
       const bytes = pictures[Math.min(asked.length, pictures.length) - 1]!;
@@ -141,6 +143,8 @@ function setup(pictures: Buffer[], look = true) {
       provider,
     }),
     mapError: (e: unknown) => {
+      if (e instanceof AiProviderError && e.kind === 'timeout')
+        return { status: 'failed', code: 'TIMED_OUT' };
       throw e;
     },
   } as unknown as RoomVisualContext;
@@ -174,6 +178,8 @@ describe('room to real: one run', () => {
     expect(c).toMatchObject({ verdict: 'close', looked: true, pictures: 1 });
     expect(c.parts.every((p) => ['in_place', 'out_of_view'].includes(p.state))).toBe(true);
     expect([...t.objects.keys()]).toContain(`files/${reference_file_id}/original.png`);
+    // The phone asks for the display copy by name.
+    expect([...t.objects.keys()]).toContain(`files/${reference_file_id}/display.jpg`);
     expect([...t.objects.keys()].some((k) => k.startsWith('ai-port/'))).toBe(false);
     expect(t.finish).toHaveBeenCalledWith(expect.objectContaining({ status: 'done' }));
   });
@@ -185,6 +191,19 @@ describe('room to real: one run', () => {
     expect(t.asked[1]!.instruction).toContain('three-seat sofa was not where the drawing has it');
     expect(t.stored().room_visual).toMatchObject({ verdict: 'close', looked: false, pictures: 2 });
   });
+
+  it('asks once more for a picture that hangs, and gives up after the second', async () => {
+    const one = setup([await drawn(scene)], true, 1);
+    await runRoomVisual(one.ctx);
+    expect(one.asked).toHaveLength(1);
+    expect(one.stored().room_visual).toMatchObject({ verdict: 'close', pictures: 1 });
+    const two = setup([await drawn(scene)], true, 2);
+    await runRoomVisual(two.ctx);
+    expect(two.asked).toHaveLength(0);
+    expect(two.finish).toHaveBeenCalledWith(
+      expect.objectContaining({ status: 'failed', error_code: 'TIMED_OUT' }),
+    );
+  }, 30_000);
 
   it('says loose when the correction did not help, and never makes a third picture', async () => {
     const moved = await drawn(sofaMoved);

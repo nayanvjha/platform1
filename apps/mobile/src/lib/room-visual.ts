@@ -7,6 +7,7 @@ import {
   type RoomChangeRequest,
   type RoomVisualItem,
   type RoomVisualRequest,
+  type RoomLight,
 } from '@tatva/contracts';
 import { uuidV4 } from '@tatva/core';
 import { roomModel } from '@tatva/design';
@@ -77,8 +78,14 @@ export const isWorking = (i: Pick<RoomVisualItem, 'status'>) => WORKING.has(i.st
 export const hasPicture = (i: RoomVisualItem) => i.status === 'done' && i.file_id !== null;
 
 /** The newest picture from this view, of the room as it is now. */
-export const pictureFrom = (items: readonly RoomVisualItem[], cameraId: string) =>
-  items.find((i) => hasPicture(i) && i.current && i.camera.id === cameraId) ?? null;
+export const pictureFrom = (
+  items: readonly RoomVisualItem[],
+  cameraId: string,
+  light: RoomLight | null = null,
+) =>
+  items.find(
+    (i) => hasPicture(i) && i.current && i.camera.id === cameraId && (!light || i.light === light),
+  ) ?? null;
 
 /** One plain line for what the check found. */
 export function checkLine(i: RoomVisualItem): { tone: 'success' | 'warning'; line: string } | null {

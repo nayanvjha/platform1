@@ -185,6 +185,9 @@ function RoomReal({
   const [reporting, setReporting] = useState(false);
   const [sharing, setSharing] = useState(false);
   const [slow, setSlow] = useState(false);
+  // The room and the picture stand at the top: a choice made further down brings them back.
+  const [top, setTop] = useState(0);
+  const toTop = () => setTop((n) => n + 1);
 
   const working = list.items.find(isWorking) ?? null;
   const shown = list.items.find((i) => i.run_id === shownId && hasPicture(i)) ?? null;
@@ -279,8 +282,9 @@ function RoomReal({
   });
 
   const pickCamera = (c: RoomCameraView) => {
+    toTop();
     setCamera(c);
-    const there = draft ? null : pictureFrom(list.items, c.id);
+    const there = draft ? null : pictureFrom(list.items, c.id, light);
     setShownId(there?.run_id ?? null);
     setTab(there ? 'picture' : 'room');
   };
@@ -319,6 +323,7 @@ function RoomReal({
     withSavedRoom((version, s) => {
       const out = applyChange(s, [{ do: 'material', target, material_id: materialId }]);
       if (!out.ok || !out.changed) return;
+      toTop();
       setChanging(true);
       designApi
         .save(id, version, out.scene as DesignSceneV2)
@@ -348,6 +353,7 @@ function RoomReal({
     if (text.length < 2 || changing) return;
     withSavedRoom((version) =>
       ai.withConsent(() => {
+        toTop();
         setChanging(true);
         setNotice(null);
         setHeard(null);
@@ -464,32 +470,36 @@ function RoomReal({
   return (
     <PushedScreen
       title={REAL.title}
+      topOn={top}
       footerEdge
+      // While a picture is made nothing can be asked, and its six steps need the room.
       footer={
-        <View style={s.footer}>
-          <View style={s.flex}>
-            <TextField
-              label={REAL.ask}
-              value={words}
-              onChangeText={setWords}
-              placeholder={REAL.askPlaceholder}
-              maxLength={400}
-              readOnly={changing}
-              onSubmitEditing={send}
-              returnKeyType="send"
-              testID="real-ask"
+        working ? null : (
+          <View style={s.footer}>
+            <View style={s.flex}>
+              <TextField
+                label={REAL.ask}
+                value={words}
+                onChangeText={setWords}
+                placeholder={REAL.askPlaceholder}
+                maxLength={400}
+                readOnly={changing}
+                onSubmitEditing={send}
+                returnKeyType="send"
+                testID="real-ask"
+              />
+            </View>
+            <Button
+              label={REAL.send}
+              size="md"
+              fullWidth={false}
+              loading={changing}
+              disabled={words.trim().length < 2 || offline || busy}
+              onPress={send}
+              testID="real-send"
             />
           </View>
-          <Button
-            label={REAL.send}
-            size="md"
-            fullWidth={false}
-            loading={changing}
-            disabled={words.trim().length < 2 || offline || busy}
-            onPress={send}
-            testID="real-send"
-          />
-        </View>
+        )
       }
     >
       <View style={s.tight}>
@@ -545,6 +555,7 @@ function RoomReal({
             leftLabel="Exact 3D drawing"
             rightLabel={ROOM_VISUAL_LABEL}
             label={REAL.compareSlider}
+            states={{ failed: REAL.imageFailed, retry: REAL.retry }}
           />
         ) : shown ? (
           <Pressable
@@ -699,7 +710,11 @@ function RoomReal({
               selected={light === l}
               onPress={() => {
                 setLight(l);
-                if (shown?.light !== l) setShownId(null);
+                toTop();
+                if (shown?.light === l) return;
+                const there = draft ? null : pictureFrom(list.items, camera.id, l);
+                setShownId(there?.run_id ?? null);
+                setTab(there ? 'picture' : 'room');
               }}
               testID={`real-light-${l}`}
             />
