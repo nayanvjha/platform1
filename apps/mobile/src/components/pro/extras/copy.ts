@@ -53,7 +53,7 @@ export function basisLabel(basis: ProfessionalRateBasis): string {
   return `${label.charAt(0).toUpperCase()}${label.slice(1)}`;
 }
 
-/** "Rs 1,200 to Rs 1,800 per sq ft", or one figure. */
+/** A price range with its unit, such as "per sq ft", or one figure. */
 export function priceLine(r: ProfessionalRate): string {
   const min = rupees(r.amount_min_paise);
   const figures =

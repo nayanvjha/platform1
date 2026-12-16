@@ -27,7 +27,7 @@ export const qualificationDetail = (q: {
   year: number | null;
 }): string => [KIND_WORD[q.kind], q.institution, q.year].filter(Boolean).join(' · ');
 
-/** "Rs 1,50,000 to Rs 2,00,000 per project": the professional's own figure, never a Tatva estimate. */
+/** A price range with its unit, such as "per project": the professional's own figure, never a Tatva estimate. */
 export function priceText(r: Omit<ProfessionalRate, 'note'>): string {
   const range = r.amount_max_paise !== null && r.amount_max_paise > r.amount_min_paise;
   const amount = range
