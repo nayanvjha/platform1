@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useRootBar } from '@/components/AccountAvatar';
 import { Button } from '@/components/Button';
+import { FilterChips } from '@/components/canvas/FilterChips';
 import { AreaPill } from '@/components/discovery/AreaPill';
 import { AreaSheet } from '@/components/discovery/AreaSheet';
 import { DISCOVER } from '@/components/discovery/copy';
@@ -34,9 +35,12 @@ import {
   NO_FILTERS,
   type Filters,
 } from '@/lib/discovery';
+import { useFeatures } from '@/lib/features';
+import { navV3On } from '@/lib/nav-v3';
 import { size, space } from '@/theme';
 
 const SCREEN = 'H-30';
+const ALL_TRADES = 'all';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 /** The homeowner's saved area (A-06, H-04), the starting point of the area pill. */
@@ -77,6 +81,7 @@ export function DiscoverView({
   const offline = useOffline();
   const rootBar = useRootBar();
   const trades = useListedTrades();
+  const v3 = navV3On(useFeatures());
   const localities = useLocalities();
   const saved = useSavedArea(homeowner);
   // 'saved' follows the homeowner's saved area until the person picks one here (it is not saved).
@@ -305,7 +310,28 @@ export function DiscoverView({
       </View>
       {limited ? <Banner tone="warning" title={DISCOVER.waitBanner(r.waitSeconds)} /> : null}
       {cleared ? <Banner tone="info" title={DISCOVER.invalid} /> : null}
-      {trades.value ? (
+      {trades.value && v3 ? (
+        // Design 081: the trades are a line of filters, so the people start on the first screen.
+        <View style={styles.tradeRow}>
+          <FilterChips
+            variant="search"
+            group={DISCOVER.tradesGroup}
+            chips={[
+              { id: ALL_TRADES, label: DISCOVER.allTrades },
+              ...trades.value.map((t) => ({ id: t.id, label: t.name })),
+            ]}
+            selected={[categoryId ?? ALL_TRADES]}
+            disabled={locked}
+            onToggle={(id) =>
+              pickTrade(
+                id === ALL_TRADES || id === categoryId
+                  ? null
+                  : (trades.value?.find((t) => t.id === id) ?? null),
+              )
+            }
+          />
+        </View>
+      ) : trades.value ? (
         <TradeMarks
           trades={trades.value}
           selectedId={categoryId}
@@ -369,5 +395,7 @@ const styles = StyleSheet.create({
   heading: { gap: space[4] },
   results: { gap: space[16] },
   zero: { gap: space[12], alignItems: 'stretch' },
+  // Edge to edge, as the Ideas rooms are; the chips bring their own gutter.
+  tradeRow: { marginHorizontal: -size.gutter },
   markBones: { flexDirection: 'row', justifyContent: 'space-between' },
 });

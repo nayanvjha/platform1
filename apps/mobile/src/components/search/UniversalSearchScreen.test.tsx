@@ -1,3 +1,4 @@
+import type * as React from 'react';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import type * as ApiModule from '@/lib/api';
 import type * as ConnectionModule from '@/lib/connection';
@@ -39,6 +40,8 @@ jest.mock('expo-router', () => ({
     back: () => mockBack(),
     canGoBack: () => true,
   },
+  useFocusEffect: (run: () => void) =>
+    jest.requireActual<typeof React>('react').useEffect(run, [run]),
 }));
 
 const project = {

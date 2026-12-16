@@ -3,12 +3,13 @@ import { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Icon } from '@tatva/icons/native';
-import { Banner, ErrorState, Skeleton, useOffline } from '@/components/States';
+import { Banner, ErrorState, Skeleton } from '@/components/States';
 import { Button } from '@/components/Button';
 import { IconButton } from '@/components/IconButton';
 import { SearchField } from '@/components/SearchField';
 import { Text } from '@/components/Text';
 import { recheckConnection } from '@/lib/connection';
+import { useScreenOffline } from '@/lib/screen-offline';
 import {
   recentHits,
   SEARCH_MIN_LENGTH,
@@ -168,7 +169,8 @@ function Offline() {
 }
 
 export function UniversalSearchScreen() {
-  const offline = useOffline();
+  // This page says why itself (design 040), so the app's own strip stays off it.
+  const offline = useScreenOffline();
   const [q, setQ] = useState('');
   const sections = useUniversalSearch(q, offline);
   const tooShort = q.trim().length > 0 && q.trim().length < SEARCH_MIN_LENGTH;
