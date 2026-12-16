@@ -22,6 +22,8 @@ export const HEADER = {
    * `snag_no_due` (R-05-snag). Absent means none: the server answers in the older shape.
    */
   clientFeatures: 'x-tatva-client-features',
+  /** `1` when the app read again by itself, not because of the person: no search event is written. */
+  backgroundRead: 'x-tatva-background-read',
 } as const;
 
 /** Feature names a client may list in `x-tatva-client-features`. */

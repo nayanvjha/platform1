@@ -126,6 +126,8 @@ export const ROUTE_SCREENS: Readonly<Record<string, string | null>> = {
   'onboarding/name': 'A-05',
   'onboarding/pro/area': 'P-03',
   'onboarding/pro/category': 'P-02',
+  // Sign-up additions (D-PM-06): no analytics screen id yet (the ScreenId list is a contract).
+  'onboarding/pro/extras': null,
   'onboarding/pro': 'P-01',
   'onboarding/pro/portfolio': 'P-05',
   'onboarding/pro/preview': 'P-07',

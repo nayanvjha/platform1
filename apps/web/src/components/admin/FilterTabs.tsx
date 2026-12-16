@@ -10,13 +10,16 @@ export function FilterTabs({
   label,
   tabs,
   current,
+  wrap = false,
 }: {
   label: string;
   tabs: { href: string; label: string; value: string | undefined; count?: number }[];
   current: string | undefined;
+  /** More tabs than fit one line: a second line, so none is hidden past the edge. */
+  wrap?: boolean;
 }) {
   return (
-    <nav aria-label={label} className={styles.tabs}>
+    <nav aria-label={label} className={wrap ? `${styles.tabs} ${styles.wrap}` : styles.tabs}>
       {tabs.map((t) => (
         <Link
           key={t.label}

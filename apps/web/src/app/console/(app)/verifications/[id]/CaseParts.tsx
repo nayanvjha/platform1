@@ -1,11 +1,10 @@
 'use client';
 
-import { AdminFileLink, type AdminVerificationCase } from '@tatva/contracts';
-import { useEffect, useState } from 'react';
+import type { AdminVerificationCase } from '@tatva/contracts';
+import { StaffFileImage } from '@/components/admin/StaffFileImage';
 import { Button } from '@/components/ui/Button';
 import { Banner, StatusPill } from '@/components/ui/Status';
 import { Comparison, Eyebrow, Fact, LatePill, Region } from '@/components/verification/Parts';
-import { adminRead } from '@/lib/admin-client';
 import {
   checksSummary,
   fieldTitle,
@@ -155,42 +154,6 @@ export function ChecksSummary({ c }: { c: Case }) {
 }
 
 /**
- * One private image for the preview, opened through `GET /admin/files/{id}` under the case's
- * access reason (D-P7-29). Nothing shows until the signed link arrives.
- */
-function PreviewImage({
-  fileId,
-  reason,
-  className,
-  alt,
-}: {
-  fileId: string;
-  reason: string | null;
-  className?: string;
-  alt: string;
-}) {
-  const [src, setSrc] = useState<string | null>(null);
-  useEffect(() => {
-    if (!reason) return;
-    let live = true;
-    adminRead(`/files/${fileId}`, AdminFileLink, { accessReason: reason })
-      .then((l) => {
-        if (live) setSrc(l.url);
-      })
-      .catch(() => undefined);
-    return () => {
-      live = false;
-    };
-  }, [fileId, reason]);
-  return src ? (
-    // eslint-disable-next-line @next/next/no-img-element -- a short-lived private link, never optimised or cached
-    <img className={className} src={src} alt={alt} />
-  ) : (
-    <span className={className} aria-hidden="true" />
-  );
-}
-
-/**
  * "Public profile preview" (ADM-24 x-panel): the profile and the published portfolio as the
  * public will see them once verified, read-only, public images only. The Verified mark is not
  * drawn before verification.
@@ -209,7 +172,7 @@ export function PreviewContent({ c, reason }: { c: Case; reason: string | null }
         title="A preview, not a live page. An unverified professional has no public page."
       />
       {c.preview.cover_file_id ? (
-        <PreviewImage
+        <StaffFileImage
           fileId={c.preview.cover_file_id}
           reason={reason}
           className={styles.cover}
@@ -233,7 +196,7 @@ export function PreviewContent({ c, reason }: { c: Case; reason: string | null }
           {c.preview.projects.map((pr) => (
             <li key={pr.id} className={styles.project}>
               {pr.image_file_ids[0] ? (
-                <PreviewImage
+                <StaffFileImage
                   fileId={pr.image_file_ids[0]}
                   reason={reason}
                   className={styles.thumb}

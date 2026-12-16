@@ -2,6 +2,16 @@
 
 Records every contract change with date and reason (08 §1.18).
 
+## Unreleased (16 December 2026, professional marketplace, TATVA-DOCS/51; version bump at merge)
+
+- Additive. New `admin-professionals.ts`: the staff register of professionals. Routes `GET /admin/professionals/summary`, `POST /admin/professionals/search`, `GET /admin/professionals/{id}`, `POST /admin/professionals/{id}/notes`, `/listing` and `/verification-status` (ops and super admin; rows 118 to 123 of the admin matrix). Revoking and reinstating verification were command line only (MVP-D-119); the commands stay and share the same code.
+- Additive. New public `GET /discovery/revision` (`DiscoveryRevision`): an opaque value that changes when what the marketplace shows could have changed. Guests may read it; own per-address limit L-42.
+- Additive. Optional request header `x-tatva-background-read: 1` on the public discovery reads: a silent re-read writes no `search_performed` event. `GET /taxonomy/categories?listed=true` answers `Cache-Control: no-cache`.
+- Additive. New `professional-extras.ts`: logo, qualifications and typical prices. Owner: `GET /professionals/me/extras`, `PUT /professionals/me/logo`, `/qualifications`, `/rates`, each answering `ProfessionalExtrasSelf`. Public: `GET /professionals/{slug}/extras` (`ProfessionalExtras`), available exactly when the profile is. Staff: `POST /admin/professionals/{id}/qualifications/{qualificationId}/check` (ops and super admin; row 124), and `AdminProfessionalRecord` (new here, unreleased) gains `logo_file_id`, `qualifications`, `rates` and `declarations`. Prices are in paise.
+- Additive. `SubmitVerification` and `ResubmitVerification` take an optional `declaration: { version }`. Request only; no answer changes.
+- Console only. `POST /admin/auth/login` and `/admin/auth/password/set` answer `AdminPasswordResult`: `AdminChallenge` as before, or `AdminSignedIn` from a server running with `STAFF_TWO_STEP_OFF`, which production refuses (D-PM-12).
+- No existing answer gains a field or an enum value: installed apps parse strictly. A professional whose listing staff hid reads `public: false` with `public_reason: null` on their own profile and projects.
+
 ## Unreleased (16 December 2026, room to real; version bump at merge)
 
 - Additive, behind the new switch `room_visualise` (`features.room_visualise`, seed 210, stored off; `testingDefault: false`). New `room-visuals.ts`: `RoomVisualRequest`, `RoomVisualResult`, `RoomVisualList` and `RoomVisualItem` (a Tatva AI visual idea of a designed room, with its view, light, Claude's design choices and the checks of the picture against the room), `RoomChangeRequest` and `RoomChangeResult` (a change in the member's words). New routes `POST` and `GET /design/projects/{id}/visuals` and `POST /design/projects/{id}/visual-changes`. A picture is one `plan_render` run with `params.kind = 'room_visual'`; its `ai_run_outputs.checks` hold `RoomVisualOutputChecks`. No verdict ever says exact: `close`, `loose` or `not_checked`. `FeatureFlagId` gains one value. The design library gains 12 finishes (data, not a shape). OpenAPI regenerated. No migration.

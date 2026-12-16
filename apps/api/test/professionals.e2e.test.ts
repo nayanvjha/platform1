@@ -28,6 +28,9 @@ const server = () => h.app.getHttpServer();
 beforeAll(async () => {
   h = await createHarness({ valkeyDb: 5 });
   sms = h.app.get(SMS_SENDER);
+  // Every seeded trade is active since D-PM-11, so the refusals below use one staff retired.
+  await h.db
+    .sql`INSERT INTO categories (slug, name, status) VALUES ('retired-trade', 'Retired Trade', 'inactive')`;
 });
 afterAll(async () => {
   await h?.close();
@@ -86,11 +89,12 @@ const create = (token: string, body: object) =>
   request(server()).post('/api/v1/professionals/me').set(bearer(token)).send(body);
 
 describe('taxonomy (08 §2.4)', () => {
-  it('lists the 15 active seeded categories, never Furniture or target counts', async () => {
+  it('lists the 16 active seeded categories, never an inactive one or target counts', async () => {
     const res = await request(server()).get('/api/v1/taxonomy/categories').expect(200);
     categories = CategoryList.parse(res.body).data;
-    expect(categories).toHaveLength(15);
-    expect(categories.map((c) => c.slug)).not.toContain('furniture');
+    expect(categories).toHaveLength(16);
+    expect(categories.map((c) => c.slug)).toContain('furniture');
+    expect(categories.map((c) => c.slug)).not.toContain('retired-trade');
     expect(category('architects').requires_registration).toBe('coa');
     expect(JSON.stringify(res.body)).not.toContain('target_count');
     expect(res.headers['cache-control']).toBe('public, max-age=60');
@@ -105,11 +109,9 @@ describe('taxonomy (08 §2.4)', () => {
       .get(`/api/v1/taxonomy/categories/${category('carpenters').id}/services`)
       .expect(200);
     expect(ServiceList.parse(res.body).data).toEqual([]); // services are [MISSING] (07 G-08)
-    const [furniture] = await h.db.sql<{ id: string }[]>`
-      SELECT id FROM categories WHERE slug = 'furniture'`;
-    await request(server())
-      .get(`/api/v1/taxonomy/categories/${furniture!.id}/services`)
-      .expect(404);
+    const [retired] = await h.db.sql<{ id: string }[]>`
+      SELECT id FROM categories WHERE slug = 'retired-trade'`;
+    await request(server()).get(`/api/v1/taxonomy/categories/${retired!.id}/services`).expect(404);
     await request(server()).get('/api/v1/taxonomy/categories/not-a-uuid/services').expect(404);
     const localities = LocalityList.parse(
       (await request(server()).get('/api/v1/locations').expect(200)).body,
@@ -121,13 +123,13 @@ describe('taxonomy (08 §2.4)', () => {
 
   it('a newly published category is live on the next request', async () => {
     await h.db
-      .sql`UPDATE categories SET status = 'active', published_at = now() WHERE slug = 'furniture'`;
+      .sql`UPDATE categories SET status = 'active', published_at = now() WHERE slug = 'retired-trade'`;
     const live = CategoryList.parse(
       (await request(server()).get('/api/v1/taxonomy/categories').expect(200)).body,
     ).data;
-    expect(live.map((c) => c.slug)).toContain('furniture');
+    expect(live.map((c) => c.slug)).toContain('retired-trade');
     await h.db
-      .sql`UPDATE categories SET status = 'inactive', published_at = NULL WHERE slug = 'furniture'`;
+      .sql`UPDATE categories SET status = 'inactive', published_at = NULL WHERE slug = 'retired-trade'`;
   });
 });
 
@@ -207,11 +209,11 @@ describe('professional self-service (08 §2.6)', () => {
 
   it('enforces active categories, distinct choices and the COA number for architects', async () => {
     const pro = await member('Ravi Kumar');
-    const [furniture] = await h.db.sql<
+    const [retired] = await h.db.sql<
       { id: string }[]
-    >`SELECT id FROM categories WHERE slug = 'furniture'`;
+    >`SELECT id FROM categories WHERE slug = 'retired-trade'`;
     expect(
-      errorCode((await create(pro.token, { primary_category_id: furniture!.id }).expect(422)).body),
+      errorCode((await create(pro.token, { primary_category_id: retired!.id }).expect(422)).body),
     ).toBe('CATEGORY_INACTIVE');
     const dup = await create(pro.token, {
       primary_category_id: category('painters').id,
@@ -424,9 +426,9 @@ describe('homeowner preferences (08 §2.2, H-04)', () => {
 
   it('checks interests against active categories', async () => {
     const ho = await member('Tara Sen', 'homeowner');
-    const [furniture] = await h.db.sql<{ id: string }[]>`
-      SELECT id FROM categories WHERE slug = 'furniture'`;
-    const res = await patch(ho.token, { interest_category_ids: [furniture!.id] }).expect(422);
+    const [retired] = await h.db.sql<{ id: string }[]>`
+      SELECT id FROM categories WHERE slug = 'retired-trade'`;
+    const res = await patch(ho.token, { interest_category_ids: [retired!.id] }).expect(422);
     expect(errorCode(res.body)).toBe('CATEGORY_INACTIVE');
     const ok = HomeownerProfile.parse(
       (

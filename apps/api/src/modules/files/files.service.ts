@@ -506,11 +506,12 @@ export class FilesService {
       .where(and(eq(schema.files.id, id), eq(schema.files.ownerUserId, userId)));
     if (!file) throw new ApiError('NOT_FOUND');
     if (file.deletedAt) return;
-    const [cover] = await this.db.db
-      .select({ id: schema.professionals.id })
+    const [shown] = await this.db.db
+      .select({ cover: schema.professionals.coverFileId })
       .from(schema.professionals)
-      .where(eq(schema.professionals.coverFileId, id));
-    if (cover) throw new ApiError('FILE_IN_USE', { used_as: 'cover' });
+      .where(or(eq(schema.professionals.coverFileId, id), eq(schema.professionals.logoFileId, id)));
+    if (shown)
+      throw new ApiError('FILE_IN_USE', { used_as: shown.cover === id ? 'cover' : 'logo' });
     // A portfolio photo is removed through its project (DELETE .../images/{imageId}).
     const [image] = await this.db.db
       .select({ id: schema.portfolioImages.id })

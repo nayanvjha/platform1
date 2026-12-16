@@ -1,7 +1,8 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import type { VerificationRequirementsDetail, VerificationStatusView } from '@tatva/contracts';
+import { PROFESSIONAL_DECLARATION } from '@tatva/core';
 import * as SecureStore from 'expo-secure-store';
-import { Keyboard } from 'react-native';
+import { AppState, Keyboard } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import VerificationStep from '@/app/onboarding/pro/verification';
 import VerificationDocuments from '@/app/pro/verification/documents';
@@ -9,8 +10,9 @@ import VerificationStatus from '@/app/pro/verification/index';
 import { ToastProvider } from '@/components/Overlays';
 import { resetGuidance } from '@/components/verification/DocumentsScreen';
 import type * as ApiModule from '@/lib/api';
+import type * as ScreenFocus from '@/lib/screen-focus';
 import type * as UploadModule from '@/lib/upload';
-import { DRAFT_TTL_MS, resetVerificationCache } from '@/lib/verification';
+import { DRAFT_TTL_MS, resetVerificationCache, WAITING_POLL_MS } from '@/lib/verification';
 
 // Tests live outside src/app so expo-router never treats them as routes.
 type RequestOpts = { method?: string; body?: unknown; idempotencyKey?: string };
@@ -239,6 +241,11 @@ const picked = (over: Record<string, unknown> = {}) => ({
   fileSize: 2_000_000,
   ...over,
 });
+/** Only the verification writes: usage events are posted on their own timer (lib/analytics.ts). */
+const submissions = () =>
+  mockRequest.mock.calls.filter(
+    ([p, o]) => o?.method === 'POST' && p.startsWith('/professionals/me/verification'),
+  );
 let fileCounter = 0;
 function uploadsSucceed(phase: string = 'ready') {
   mockUploadFile.mockImplementation(
@@ -284,12 +291,16 @@ async function fillReferences(phones = ['9810100001', '9810100002']) {
   await flush();
 }
 
-async function readyForm() {
+const DECLARATION = PROFESSIONAL_DECLARATION.text;
+const declare = () => fireEvent.press(screen.getByRole('checkbox', { name: DECLARATION }));
+
+async function readyForm({ declared = true } = {}) {
   await addFromLibrary('Government photo ID');
   fireEvent.press(screen.getByRole('radio', { name: 'GST certificate' }));
   await addFromLibrary('Business proof');
   fireEvent.changeText(screen.getByLabelText('GSTIN'), '06abcde1234f1z5');
   await fillReferences();
+  if (declared) declare();
 }
 
 beforeEach(async () => {
@@ -620,6 +631,7 @@ describe('P-06 verification documents', () => {
         { name: 'Anita Mehra', phone: '+919810100001', relation: 'Client, kitchen and wardrobes' },
         { name: 'Vikram Sethi', phone: '+919810100002', relation: 'Client, kitchen and wardrobes' },
       ],
+      declaration: { version: PROFESSIONAL_DECLARATION.version },
     });
     const patch = mockRequest.mock.calls.find(
       ([p, o]) => p === '/professionals/me' && o?.method === 'PATCH',
@@ -628,6 +640,45 @@ describe('P-06 verification documents', () => {
     expect(mockPush).toHaveBeenCalledWith('/onboarding/pro/preview');
     expect(screen.getByText('Submitted. We usually review within 24 hours.')).toBeTruthy();
     expect(await SecureStore.getItemAsync('tatva.pro.p06-draft')).toBeNull();
+  });
+
+  it('the declaration: nothing is sent until it is ticked, and the reason is said last (D-PM-10)', async () => {
+    serve(standard());
+    uploadsSucceed();
+    show(<VerificationStep />);
+    await screen.findByText('Government photo ID');
+    // What is missing comes first; a ready form then names the declaration.
+    expect(screen.getByText('Add both documents and 2 references to submit.')).toBeTruthy();
+    await readyForm({ declared: false });
+    expect(screen.getByRole('checkbox', { name: DECLARATION })).toBeTruthy();
+    expect(screen.getByText('Tick the declaration to send your documents.')).toBeTruthy();
+    const submit = () => screen.getByRole('button', { name: 'Submit for review' });
+    expect(submit().props.accessibilityState).toMatchObject({ disabled: true });
+    expect(submit().props.accessibilityHint).toBe('Tick the declaration to send your documents.');
+    await press('Submit for review');
+    expect(submissions()).toEqual([]);
+    declare();
+    expect(submit().props.accessibilityState).toMatchObject({ disabled: false });
+    declare();
+    expect(submit().props.accessibilityState).toMatchObject({ disabled: true });
+  });
+
+  it('a declaration the server no longer takes: update the app', async () => {
+    serve({
+      ...standard(),
+      'POST /professionals/me/verification': () =>
+        apiError('VALIDATION_FAILED', 400, {
+          fields: [{ path: 'declaration.version', rule: 'unknown_version' }],
+        }),
+    });
+    uploadsSucceed();
+    show(<VerificationDocuments />);
+    await screen.findByText('Government photo ID');
+    await readyForm();
+    await press('Submit for review');
+    expect(
+      screen.getByText(/Nothing was submitted\. Update Tatva, then try again\.$/),
+    ).toBeTruthy();
   });
 
   it('success outside onboarding replaces P-06 with P-11', async () => {
@@ -912,6 +963,11 @@ describe('P-06 verification documents', () => {
       'Client, villa in Sector 54',
     );
     await flush();
+    // The corrections are declared too: nothing goes before the tick.
+    expect(screen.getByText('Tick the declaration to send your documents.')).toBeTruthy();
+    await press('Send for review');
+    expect(submissions()).toEqual([]);
+    declare();
     await press('Send for review');
     const post = mockRequest.mock.calls.find(
       ([p]) => p === '/professionals/me/verification/documents',
@@ -928,6 +984,7 @@ describe('P-06 verification documents', () => {
           relation: 'Client, villa in Sector 54',
         },
       ],
+      declaration: { version: PROFESSIONAL_DECLARATION.version },
     });
     expect(mockReplace).toHaveBeenCalledWith('/pro/verification');
     expect(screen.getByText('Sent for review')).toBeTruthy();
@@ -1286,6 +1343,46 @@ describe('P-11 verification status', () => {
     expect(screen.getByText(`"${long}"`)).toBeTruthy();
     expect(screen.getByText('Reference: client, kitchen and wardrobes')).toBeTruthy();
     expect(screen.getByText('1 reference')).toBeTruthy();
+  });
+
+  it('an approval in the console shows on the open screen without leaving it', async () => {
+    const { useScreenInFront } = jest.requireMock<{
+      useScreenInFront: jest.MockedFunction<typeof ScreenFocus.useScreenInFront>;
+    }>('@/lib/screen-focus');
+    jest.useFakeTimers();
+    useScreenInFront.mockReturnValue(true);
+    Object.defineProperty(AppState, 'currentState', { value: 'active', configurable: true });
+    try {
+      let view: VerificationStatusView = {
+        ...BASE_STATUS,
+        verification_status: 'pending',
+        current_case: caseOf(),
+        history: [{ kind: 'submitted', at: THU }],
+      };
+      serve({
+        ...statusRoutes(view),
+        'GET /professionals/me/verification': () => Promise.resolve(view),
+      });
+      show(<VerificationStatus />);
+      await flush();
+      expect(screen.getByText("We're checking your documents.")).toBeTruthy();
+      view = {
+        ...view,
+        verification_status: 'verified',
+        verified_at: SAT,
+        current_case: caseOf({ status: 'verified', decided_at: SAT }),
+      };
+      await act(async () => {
+        jest.advanceTimersByTime(WAITING_POLL_MS);
+        await Promise.resolve();
+      });
+      await flush();
+      expect(screen.queryByText("We're checking your documents.")).toBeNull();
+      expect(screen.getAllByText('Verified').length).toBeGreaterThanOrEqual(1);
+    } finally {
+      useScreenInFront.mockReturnValue(false);
+      jest.useRealTimers();
+    }
   });
 
   it('verified: one success pill, what homeowners see, what changes now, what Tatva checked', async () => {

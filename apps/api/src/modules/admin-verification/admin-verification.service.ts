@@ -79,15 +79,26 @@ export class AdminVerificationService {
   /** Route 7: the audit row with the access reason is written before any case data is read. */
   async open(staff: StaffActor, id: string, reason: string): Promise<AdminVerificationCase> {
     const c = await this.read.caseRow(id);
-    await this.db.db.transaction((tx) =>
-      this.audit.write(tx, {
+    await this.db.db.transaction(async (tx) => {
+      await this.audit.write(tx, {
         actor: { actorType: 'staff', actorId: staff.staffId, reason },
         action: 'verification.read_private',
         entityType: 'verification_case',
         entityId: c.id,
         after: { status: c.status, kind: c.kind },
-      }),
-    );
+      });
+      // The first look at a waiting case moves it from "Pending" to "Under review" (0200).
+      await tx
+        .update(schema.verificationCases)
+        .set({ reviewStartedAt: new Date() })
+        .where(
+          and(
+            eq(schema.verificationCases.id, c.id),
+            eq(schema.verificationCases.status, 'pending'),
+            isNull(schema.verificationCases.reviewStartedAt),
+          ),
+        );
+    });
     return this.read.case(c.id);
   }
 

@@ -745,6 +745,53 @@ const HINDI = {
   projects: [],
 };
 
+/** A made-up professional who added a logo, qualifications and prices; the other two are the edges. */
+const ASHA = {
+  ...PROFILE,
+  slug: 'asha-wiring',
+  display_name: 'Asha Verma',
+  business_name: 'Asha Wiring Works',
+  primary_category: ref(9102, 'Electrician'),
+  categories: [ref(9102, 'Electrician')],
+};
+const EXTRAS: Record<string, unknown> = {
+  [PROFILE.slug]: { logo: null, qualifications: [], rates: [] },
+  [ASHA.slug]: {
+    logo: {
+      file_id: pid(9810),
+      url: 'http://127.0.0.1:4100/img/logo.png',
+      width: 512,
+      height: 512,
+      alt: 'Logo of Asha Verma',
+    },
+    qualifications: [
+      {
+        kind: 'licence',
+        title: 'Wireman licence',
+        institution: 'Sample State Licensing Board',
+        year: 2014,
+        checked: true,
+      },
+      {
+        kind: 'certificate',
+        title: 'Home automation course',
+        institution: null,
+        year: null,
+        checked: false,
+      },
+    ],
+    rates: [
+      {
+        basis: 'per_point',
+        amount_min_paise: 45_000,
+        amount_max_paise: 60_000,
+        note: 'Wire and switches included',
+      },
+      { basis: 'per_project', amount_min_paise: 15_000_000, amount_max_paise: null, note: null },
+    ],
+  },
+};
+
 const PROJECT = {
   id: PUBLIC_PROJECT,
   title: 'Compact modular kitchen for a 3 BHK',
@@ -804,6 +851,8 @@ export function publicRoute(path: string, res: ServerResponse, ifNoneMatch?: str
     const slug = m[1];
     if (slug === PROFILE.slug) send(res, 200, PROFILE);
     else if (slug === HINDI.slug) send(res, 200, HINDI);
+    else if (slug === ASHA.slug) send(res, 200, ASHA);
+    else if (slug === 'extras-broken') send(res, 200, { ...PROFILE, slug });
     else if (slug === 'studio-aangan-old')
       send(
         res,
@@ -812,6 +861,16 @@ export function publicRoute(path: string, res: ServerResponse, ifNoneMatch?: str
         { location: `/api/v1/professionals/${PROFILE.slug}` },
       );
     else if (slug === 'broken-pro')
+      send(res, 500, {
+        error: { code: 'INTERNAL_ERROR', message: 'x', details: {}, request_id: 'e2e' },
+      });
+    else notFound(res);
+    return true;
+  }
+  m = /^\/api\/v1\/professionals\/([a-z0-9-]+)\/extras$/.exec(path);
+  if (m) {
+    if (EXTRAS[m[1]!]) send(res, 200, EXTRAS[m[1]!]);
+    else if (m[1] === 'extras-broken')
       send(res, 500, {
         error: { code: 'INTERNAL_ERROR', message: 'x', details: {}, request_id: 'e2e' },
       });

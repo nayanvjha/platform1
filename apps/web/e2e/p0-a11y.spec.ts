@@ -40,7 +40,14 @@ test.describe('P0 public pages pass axe (MVP-T51)', () => {
 test.describe('P0 console pages pass axe (MVP-T51)', () => {
   test.beforeEach(async ({ context }) => signInStaff(context));
 
-  for (const path of ['/people', '/verifications', '/reports', '/audit', '/ops/kpi']) {
+  for (const path of [
+    '/people',
+    '/professionals',
+    '/verifications',
+    '/reports',
+    '/audit',
+    '/ops/kpi',
+  ]) {
     test(`console ${path}`, async ({ page }) => {
       await settle(page, `${ADMIN}${path}`);
       await expectNoSeriousAxe(page);
