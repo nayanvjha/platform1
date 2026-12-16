@@ -226,5 +226,11 @@ describe('wording', () => {
       pathname: '/record/[id]/issues',
       params: { id: J1 },
     });
+    const handover: MeHomeWaitingItem = { ...estimate, kind: 'accept_handover' };
+    expect(waitingTitle(handover)).toBe('Handover to accept');
+    expect(waitingHref(handover)).toEqual({
+      pathname: '/record/[id]/handover',
+      params: { id: J1 },
+    });
   });
 });

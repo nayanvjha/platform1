@@ -77,6 +77,14 @@ describe('waitingCountOf: what waits on this side', () => {
     expect(waitingCountOf(r, 'professional')).toBe(2);
   });
 
+  it('counts a handover for the homeowner once every line is checked, and for nobody else', () => {
+    const asked = { status: 'handover' as const, handover_ready: true };
+    expect(waitingCountOf(row(asked), 'homeowner')).toBe(1);
+    expect(waitingCountOf(row(asked), 'professional')).toBe(0);
+    expect(waitingCountOf(row({ ...asked, handover_ready: false }), 'homeowner')).toBe(0);
+    expect(waitingCountOf(row({ ...asked, blocked: true }), 'homeowner')).toBe(0);
+  });
+
   it('is zero while the job is frozen by a block, and zero once it is closed or cancelled', () => {
     const busy = { submitted_milestones: 5, fixed_for_ho: 5, fixed_for_pro: 5 };
     expect(waitingCountOf(row({ ...busy, blocked: true }), 'homeowner')).toBe(0);

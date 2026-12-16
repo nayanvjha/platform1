@@ -75,6 +75,8 @@ export function waitingTitle(w: MeHomeWaitingItem): string {
       return w.count > 1 ? `${w.count} milestones to confirm` : 'Milestone to confirm';
     case 'check_snags':
       return w.count > 1 ? `${w.count} fixed snags to check` : 'Fixed snag to check';
+    case 'accept_handover':
+      return 'Handover to accept';
     case 'invite':
       // An invitation never names its project before it is accepted.
       return who ? `${who} invited you to a project` : 'You are invited to a project';
@@ -110,6 +112,8 @@ export function waitingHref(w: MeHomeWaitingItem): Href {
       return { pathname: '/record/[id]/milestones', params: { id: w.subject_id } };
     case 'check_snags':
       return { pathname: '/record/[id]/issues', params: { id: w.subject_id } };
+    case 'accept_handover':
+      return { pathname: '/record/[id]/handover', params: { id: w.subject_id } };
     case 'invite':
       return '/home-projects';
     case 'plan_review':

@@ -76,7 +76,9 @@ export const WAITING_COUNT_COLUMNS = sql`
   (SELECT count(*) FROM project_issues i WHERE i.project_id = p.id AND i.status = 'fixed'
       AND i.raised_by_user_id = p.homeowner_user_id)::int AS fixed_for_ho,
   (SELECT count(*) FROM project_issues i WHERE i.project_id = p.id AND i.status = 'fixed'
-      AND i.raised_by_user_id = pr.user_id)::int AS fixed_for_pro`;
+      AND i.raised_by_user_id = pr.user_id)::int AS fixed_for_pro,
+  (p.status = 'handover' AND NOT EXISTS (SELECT 1 FROM project_handover_lines hl
+      WHERE hl.project_id = p.id AND hl.result IS NULL)) AS handover_ready`;
 
 export const PROJECT_COLUMNS = sql`
   p.id, p.conversation_id, c.status::text AS conversation_status, p.homeowner_user_id, p.professional_id,
@@ -379,17 +381,28 @@ export interface WaitingCountRow {
   submitted_milestones?: number | string;
   fixed_for_ho?: number | string;
   fixed_for_pro?: number | string;
+  /** The professional asked for handover and checked every line: the homeowner's to accept. */
+  handover_ready?: boolean;
+}
+
+/** A handover the homeowner can accept now: asked for, every line checked, the pair not blocked. */
+export function handoverWaits(row: WaitingCountRow, side: ProjectSide): boolean {
+  return (
+    side === 'homeowner' && row.status === 'handover' && !row.blocked && row.handover_ready === true
+  );
 }
 
 /**
  * Design-parity R-01 and 104 V1: the job tab strip's "Needs you" count. The estimate needs, then
  * what waits on this side: a milestone to confirm (homeowner) and a fixed snag the viewer raised to
- * accept. Nothing waits while the job is frozen by a block, closed or cancelled.
+ * accept. During handover only the handover itself waits, on the homeowner, once every line is
+ * checked. Nothing waits while the job is frozen by a block, closed or cancelled.
  *
  * One formula for every caller, so the hub's badge and the job's own badge cannot drift. `toProject`
  * and `GET /home-projects/{id}/jobs` both read it.
  */
 export function waitingCountOf(row: WaitingCountRow, side: ProjectSide): number {
+  if (handoverWaits(row, side)) return 1;
   if (row.blocked || !isOpen(row.status)) return 0;
   const needs = needsOf(
     row.status,

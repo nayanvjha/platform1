@@ -28,6 +28,11 @@ export const HEADER = {
 export const CLIENT_FEATURE = {
   /** R-05-snag: a snag's `due_date` may be null. Older builds parse it as a required date. */
   snagNoDue: 'snag_no_due',
+  /**
+   * A handover ready to accept is listed on Home and in the approvals inbox. Older builds parse both
+   * lists with a closed set of kinds, so one unknown row would fail the whole read.
+   */
+  handoverWaits: 'handover_waits',
 } as const;
 
 export const API_PREFIX = '/api/v1';

@@ -68,6 +68,7 @@ describe('jobWaitingItems: one definition of waiting', () => {
               submitted_milestones: 2,
               fixed_for_ho: 1,
               fixed_for_pro: 3,
+              handover_ready: status === 'handover',
             }),
           );
 
@@ -103,6 +104,15 @@ describe('jobWaitingItems: one definition of waiting', () => {
       null,
     );
     expect(pro).toEqual([expect.objectContaining({ kind: 'send_estimate', amount_paise: null })]);
+  });
+
+  it('lists a handover ready to accept, and leaves it out for an app that cannot draw it', () => {
+    const row = job({ status: 'handover', accepted_estimate_version: 1, handover_ready: true });
+    expect(jobWaitingItems(row, 'homeowner', HP)).toEqual([
+      expect.objectContaining({ kind: 'accept_handover', count: 1, amount_paise: null }),
+    ]);
+    expect(jobWaitingItems(row, 'homeowner', HP, false)).toEqual([]);
+    expect(jobWaitingItems(row, 'professional', null)).toEqual([]);
   });
 
   it('splits milestones and snags into their own counted rows', () => {

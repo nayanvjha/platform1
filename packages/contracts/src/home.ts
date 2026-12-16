@@ -138,6 +138,7 @@ export const MeHomeWaitingKind = z.enum([
   'send_estimate',
   'confirm_milestones',
   'check_snags',
+  'accept_handover',
   'invite',
   'plan_review',
   'site_visit',

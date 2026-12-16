@@ -8,6 +8,7 @@ import {
   type ProjectStatus,
 } from '@tatva/contracts';
 import {
+  handoverWaits,
   needsOf,
   waitingCountOf,
   type WaitingCountRow,
@@ -58,6 +59,8 @@ export function jobWaitingItems(
   row: WaitingJobRow,
   side: ProjectSide,
   homeProject: HomeProjectRef | null,
+  /** The client can draw `accept_handover`; an older build fails on a kind it does not know. */
+  readsHandover = true,
 ): MeHomeWaitingItem[] {
   if (waitingCountOf(row, side) === 0) return [];
   const base = {
@@ -68,6 +71,10 @@ export function jobWaitingItems(
     home_project: side === 'homeowner' ? homeProject : null,
     created_at: row.updated_at,
   };
+  if (handoverWaits(row, side))
+    return readsHandover
+      ? [{ ...base, kind: 'accept_handover', count: 1, amount_paise: null }]
+      : [];
   const amount =
     side === 'homeowner' && row.sent_total_paise !== null ? Number(row.sent_total_paise) : null;
   const items: MeHomeWaitingItem[] = needsOf(

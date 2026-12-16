@@ -65976,7 +65976,8 @@
                   "type": "string",
                   "enum": [
                     "estimate",
-                    "milestone"
+                    "milestone",
+                    "handover"
                   ]
                 },
                 "job_id": {
@@ -66052,7 +66053,8 @@
                   "type": "string",
                   "enum": [
                     "estimate",
-                    "milestone"
+                    "milestone",
+                    "handover"
                   ]
                 },
                 "job_id": {

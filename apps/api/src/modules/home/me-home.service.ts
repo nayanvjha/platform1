@@ -1,5 +1,6 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import {
+  CLIENT_FEATURE,
   ME_HOME_LIMITS,
   NEVER_SERVED_PURPOSES,
   PLAN_PICTURE_KIND,
@@ -12,6 +13,7 @@ import {
   type MeHomeWaitingItem,
   type ProjectAssetKind,
 } from '@tatva/contracts';
+import { clientHasFeature } from '../../common/request-context';
 import { type DbHandle, blockedBetweenSql } from '@tatva/db';
 import type { Storage } from '@tatva/storage';
 import { type SQL, sql } from 'drizzle-orm';
@@ -368,7 +370,14 @@ export class MeHomeService {
     return [
       ...jobs.flatMap((j) => {
         const side = jobSideOf(j, me);
-        return side ? jobWaitingItems(j, side, ref(j.home_project_id)) : [];
+        return side
+          ? jobWaitingItems(
+              j,
+              side,
+              ref(j.home_project_id),
+              clientHasFeature(CLIENT_FEATURE.handoverWaits),
+            )
+          : [];
       }),
       ...invites.map((r) => ({
         kind: 'invite' as const,
