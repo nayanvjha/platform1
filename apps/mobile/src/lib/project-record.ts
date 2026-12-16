@@ -321,14 +321,22 @@ export type ProjectsLoad =
   | { kind: 'failed'; offline: boolean }
   | { kind: 'ready'; data: ProjectSummary[]; more: boolean };
 
+const listOf = (list: ProjectList): ProjectsLoad => ({
+  kind: 'ready',
+  data: list.data,
+  more: list.next_cursor !== null,
+});
+
 /**
  * GET /projects for the Home sections and the list pages. A 404 means the switch is off, so the
- * section hides (D-PR1-16). `refreshKey` reads again (focus, pull to refresh).
+ * section hides (D-PR1-16). `refreshKey` reads again (focus, pull to refresh). With no connection
+ * the list already on the page stays, else the last copy on this phone, so it does not vanish.
  */
 export function useProjects(limit: number, screenId: string, refreshKey = 0): ProjectsLoad {
   const [load, setLoad] = useState<ProjectsLoad>({ kind: 'loading' });
   useEffect(() => {
     let live = true;
+    const copy = `projects-${screenId}-${limit}`;
     Promise.resolve()
       .then(() => projectRecordApi.list({ limit }, screenId))
       .then(
@@ -337,20 +345,25 @@ export function useProjects(limit: number, screenId: string, refreshKey = 0): Pr
           // A reply that is not a list (a test double, a proxy page) counts as a failure.
           const parsed = ProjectList.safeParse(res);
           if (!parsed.success) setLoad({ kind: 'failed', offline: false });
-          else
-            setLoad({
-              kind: 'ready',
-              data: parsed.data.data,
-              more: parsed.data.next_cursor !== null,
-            });
+          else {
+            writeCache(copy, parsed.data);
+            setLoad(listOf(parsed.data));
+          }
         },
-        (err: unknown) => {
-          if (!live) return;
+        async (err: unknown) => {
           const p = recordProblemOf(err);
-          setLoad(
-            p.kind === 'not_found'
-              ? { kind: 'off' }
-              : { kind: 'failed', offline: p.kind === 'offline' },
+          if (p.kind === 'not_found') dropCache(copy);
+          const saved = p.kind === 'offline' ? await readCache(copy, ProjectList) : null;
+          if (!live) return;
+          if (p.kind === 'not_found') return setLoad({ kind: 'off' });
+          setLoad((was) =>
+            p.kind !== 'offline'
+              ? { kind: 'failed', offline: false }
+              : was.kind === 'ready'
+                ? was
+                : saved
+                  ? listOf(saved.value)
+                  : { kind: 'failed', offline: true },
           );
         },
       );

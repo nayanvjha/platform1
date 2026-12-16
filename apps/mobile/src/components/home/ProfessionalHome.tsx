@@ -271,7 +271,7 @@ export function ProfessionalHome() {
           <ProBoardsBlock load={proBoard.load} onRetry={proBoard.retry} />
         ) : null,
       preview: () => (
-        <View style={styles.start}>
+        <View style={[styles.start, styles.flush]}>
           <Button
             label={P10_COPY.preview}
             variant="tertiary"
@@ -282,6 +282,14 @@ export function ProfessionalHome() {
         </View>
       ),
     };
+    // 016: the new blocks follow the status banners. 088, 089: a client already waiting comes before
+    // everything but the banners, so the enquiry is not under the profile list and "Continue".
+    const waiting = enquiries.rows.length > 0;
+    const sections = P10_SLOTS.flatMap((key): (P10Slot | 'blocks')[] => {
+      if (key === 'checklist') return waiting ? ['enquiries', key] : [key];
+      if (key === 'enquiries') return waiting ? ['blocks'] : ['blocks', key];
+      return [key];
+    });
     body = (
       <>
         {(offline || error) && at ? (
@@ -289,28 +297,26 @@ export function ProfessionalHome() {
             Last updated {formatTime(new Date(at))}
           </Text>
         ) : null}
-        {P10_SLOTS.flatMap((key) => (key === 'enquiries' ? (['blocks', key] as const) : [key])).map(
-          (key) => {
-            // 016: the blocks follow the status banners (verification stays for anyone not
-            // verified, G3) and come before the older P-10 sections, which stay below them.
-            const node =
-              key === 'blocks'
-                ? blocks && (
-                    <HomeBlocks
-                      home={blocks}
-                      offline={offline}
-                      loadedAt={home.loadedAt}
-                      stale={!offline && (home.fromCache || home.failed)}
-                    />
-                  )
-                : slot[key]();
-            return node ? (
-              <View key={key} testID={`p10-${key}`}>
-                {node}
-              </View>
-            ) : null;
-          },
-        )}
+        {sections.map((key) => {
+          // 016: the blocks follow the status banners (verification stays for anyone not
+          // verified, G3) and come before the older P-10 sections, which stay below them.
+          const node =
+            key === 'blocks'
+              ? blocks && (
+                  <HomeBlocks
+                    home={blocks}
+                    offline={offline}
+                    loadedAt={home.loadedAt}
+                    stale={!offline && (home.fromCache || home.failed)}
+                  />
+                )
+              : slot[key]();
+          return node ? (
+            <View key={key} testID={`p10-${key}`}>
+              {node}
+            </View>
+          ) : null;
+        })}
       </>
     );
   }
@@ -369,6 +375,8 @@ const styles = StyleSheet.create({
   },
   column: { width: '100%', maxWidth: size.readingMax, alignSelf: 'center' },
   block: { gap: space[8], padding: space[16] },
+  // A text button lines its words up with the cards; its own side padding hangs outside.
+  flush: { marginLeft: -space[20] },
   start: { alignSelf: 'flex-start' },
   counts: { flexDirection: 'row', gap: space[12] },
   flex: { flex: 1 },

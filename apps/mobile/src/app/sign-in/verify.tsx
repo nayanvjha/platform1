@@ -306,6 +306,7 @@ export default function VerifyScreen() {
 
 const styles = StyleSheet.create({
   block: { gap: space[8] },
-  start: { alignSelf: 'flex-start' },
+  // The words line up with the boxes above; the button's own side padding hangs outside them.
+  start: { alignSelf: 'flex-start', marginLeft: -space[24] },
   tabular: { fontVariant: ['tabular-nums'] },
 });
