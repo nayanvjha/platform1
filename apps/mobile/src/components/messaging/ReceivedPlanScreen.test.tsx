@@ -6,7 +6,7 @@ import { ReceivedPlanScreen } from './ReceivedPlanScreen';
 
 const mockPlan = jest.fn();
 jest.mock('@/lib/enquiry-share', () => ({
-  enquiryShareApi: { plan: (...a: unknown[]) => mockPlan(...a) },
+  enquiryShareApi: { plan: (...a: unknown[]): unknown => mockPlan(...a) as unknown },
 }));
 jest.mock('expo-router', () => ({
   router: { push: jest.fn(), back: jest.fn(), canGoBack: () => true, replace: jest.fn() },
@@ -28,20 +28,20 @@ const shared = {
 describe('ReceivedPlanScreen', () => {
   it('shows the plan shared with the conversation, to look at only', async () => {
     mockPlan.mockResolvedValue(shared);
-    await render(<ReceivedPlanScreen planId="p1" conversationId="c1" />);
+    render(<ReceivedPlanScreen planId="p1" conversationId="c1" />);
     const line = await screen.findByTestId('received-plan-line');
     expect(mockPlan).toHaveBeenCalledWith('c1', 'p1');
     expect(line).toHaveTextContent(
       /Shared by Nayan\. Version 4 \(version 3 was sent\)\..*View only\./,
     );
     expect(screen.queryByTestId('viewer-edit-plan')).toBeNull();
-    await fireEvent.press(screen.getByText('Checks'));
+    fireEvent.press(screen.getByText('Checks'));
     expect(await screen.findByTestId('plan-checks')).toBeTruthy();
   });
 
   it('says so when the homeowner has stopped sharing it', async () => {
     mockPlan.mockRejectedValue(new ApiError('NOT_FOUND', 404, 'r'));
-    await render(<ReceivedPlanScreen planId="p1" conversationId="c1" />);
+    render(<ReceivedPlanScreen planId="p1" conversationId="c1" />);
     expect(await screen.findByText('This plan is no longer shared with you.')).toBeTruthy();
   });
 });

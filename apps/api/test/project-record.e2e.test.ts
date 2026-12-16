@@ -1262,25 +1262,6 @@ describe('fill the draft from the plan (Scenario 2 W3.06)', () => {
     expect(JSON.stringify(res.body)).toMatch(/no_plan/);
   });
 
-  it('a job started from the chat fills only from a plan still shared in that chat', async () => {
-    const { id, planId } = await linked();
-    await h.db.sql`UPDATE projects SET home_project_id = NULL WHERE id = ${id}`;
-    expect(JSON.stringify((await fillPlan(id).expect(404)).body)).toMatch(/no_plan/);
-    const [share] = await h.db.sql<{ id: string }[]>`
-      INSERT INTO plan_shares (plan_id, kind, conversation_id, created_by)
-      SELECT ${planId}, 'conversation', conversation_id, ${ho.userId} FROM projects WHERE id = ${id}
-      RETURNING id`;
-    const out = FillFromPlanResult.parse((await fillPlan(id).expect(200)).body);
-    expect(out.plan_id).toBe(planId);
-    expect(out.added).toBeGreaterThan(0);
-    const recalc = () =>
-      call('post', `/projects/${id}/estimates/draft/recalculate-from-plan`, pro.token, {});
-    await recalc().expect(200);
-    await h.db.sql`UPDATE plan_shares SET revoked_at = now() WHERE id = ${share!.id}`;
-    expect(JSON.stringify((await fillPlan(id).expect(404)).body)).toMatch(/no_plan/);
-    expect(JSON.stringify((await recalc().expect(404)).body)).toMatch(/plan_unavailable/);
-  });
-
   it('AC-01, AC-06: the floor line carries the BOQ quantity and line id; a second fill adds nothing', async () => {
     const { id, planId } = await linked();
     const res = await fillPlan(id).expect(200);
@@ -1309,6 +1290,22 @@ describe('fill the draft from the plan (Scenario 2 W3.06)', () => {
     const [event] = await h.db.sql<{ payload: { change: string } }[]>`
       SELECT payload FROM project_events WHERE project_id = ${id} AND payload->>'change' = 'estimate_filled_from_plan' LIMIT 1`;
     expect(event?.payload.change).toBe('estimate_filled_from_plan');
+
+    // A job started from the chat has no linked home: it fills only from a plan still shared there.
+    // (In this test so the suite makes no more plans: creating them is rate limited.)
+    await h.db.sql`UPDATE projects SET home_project_id = NULL WHERE id = ${id}`;
+    const recalc = () =>
+      call('post', `/projects/${id}/estimates/draft/recalculate-from-plan`, pro.token, {});
+    expect(JSON.stringify((await fillPlan(id).expect(404)).body)).toMatch(/no_plan/);
+    const [share] = await h.db.sql<{ id: string }[]>`
+      INSERT INTO plan_shares (plan_id, kind, conversation_id, created_by)
+      SELECT ${planId}, 'conversation', conversation_id, ${ho.userId} FROM projects WHERE id = ${id}
+      RETURNING id`;
+    expect(FillFromPlanResult.parse((await fillPlan(id).expect(200)).body).plan_id).toBe(planId);
+    await recalc().expect(200);
+    await h.db.sql`UPDATE plan_shares SET revoked_at = now() WHERE id = ${share!.id}`;
+    expect(JSON.stringify((await fillPlan(id).expect(404)).body)).toMatch(/no_plan/);
+    expect(JSON.stringify((await recalc().expect(404)).body)).toMatch(/plan_unavailable/);
   });
 
   it('AC-03: a fill that would pass 300 lines is refused and the draft is unchanged', async () => {

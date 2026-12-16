@@ -2,7 +2,7 @@ import { ProfessionalUpdateResult, ServiceList, type ProfessionalSelf } from '@t
 import type { Href } from 'expo-router';
 import { router, useFocusEffect, useNavigation } from 'expo-router';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { StyleSheet, View, type ScrollView, TextInput } from 'react-native';
+import { StyleSheet, View, type ScrollView, type TextInput } from 'react-native';
 import { Button } from '@/components/Button';
 import { ListRow } from '@/components/Display';
 import { EmptyState } from '@/components/EmptyState';

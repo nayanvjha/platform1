@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen } from '@testing-library/react-native';
 import { useState } from 'react';
 import { Pressable, Text as RNText, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -30,21 +30,19 @@ const inModal = (node: ReturnType<typeof screen.getByText>) => {
 };
 
 describe('a toast while a sheet is open', () => {
-  it('is drawn once, inside the sheet, and goes back to the page when the sheet closes', async () => {
-    await render(
+  it('is drawn once, inside the sheet, and goes back to the page when the sheet closes', () => {
+    render(
       <SafeAreaProvider initialMetrics={{ frame, insets }}>
         <ToastProvider>
           <Page />
         </ToastProvider>
       </SafeAreaProvider>,
     );
-    await fireEvent.press(screen.getByTestId('open'));
-    await fireEvent.press(screen.getByTestId('go'));
+    fireEvent.press(screen.getByTestId('open'));
+    fireEvent.press(screen.getByTestId('go'));
     expect(screen.getAllByText('It did not work')).toHaveLength(1);
     expect(inModal(screen.getByText('It did not work'))).toBe(true);
-    await act(async () => {
-      fireEvent.press(screen.getByTestId('shut'));
-    });
+    fireEvent.press(screen.getByTestId('shut'));
     expect(screen.getAllByText('It did not work')).toHaveLength(1);
     expect(inModal(screen.getByText('It did not work'))).toBe(false);
   });
