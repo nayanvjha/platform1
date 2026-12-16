@@ -6,6 +6,7 @@ import {
   AdminVerificationReference,
   DecidedFirstDetails,
   VerificationReasonCode,
+  ProfessionalProfile,
   ProfessionalUpdateResult,
   RevealResult,
   VerificationDecisionResult,
@@ -922,6 +923,23 @@ describe('A verified professional asks to become an architect', () => {
     expect(after.categories.map((x) => x.slug)).toContain('architects');
     expect(after.coa_registration_no).toBe('CA/2020/54321');
     expect(after.coa_checked_at).not.toBeNull();
+
+    const told = (await notices(await userIdOf(p.proId))).at(-1)!;
+    expect([told.event_code, told.title]).toEqual([
+      'NTF-49',
+      'We approved your change to your categories. It is now on your public profile.',
+    ]);
+
+    // Homeowners still see what the first application proved, beside the new check.
+    const open = ProfessionalProfile.parse(
+      (await request(server()).get(`/api/v1/professionals/${after.slug}`).expect(200)).body,
+    );
+    expect(open.verification.references_confirmed).toBe(2);
+    expect(open.verification.checks.map((x) => x.kind)).toEqual([
+      'gov_photo_id',
+      'references',
+      'coa',
+    ]);
   });
 });
 

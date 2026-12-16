@@ -135,9 +135,18 @@ export async function proposeChanges(
   return row;
 }
 
-/** The field a re-review is about, for NTF-49 and NTF-50 (the first guarded key present). */
+/**
+ * The field a re-review is about, for NTF-49 and NTF-50 (the first one present). Trades come before
+ * the COA number sent with them: the notice says the change is public, and the number never is.
+ */
 export function proposedField(changes: Record<string, unknown> | null): string | null {
   if (!changes) return null;
-  const order = [...GUARDED_PROFILE_FIELDS, 'primary_category', 'coa_category'];
+  const order = [
+    'business_name',
+    'gstin',
+    'primary_category',
+    'coa_category',
+    'coa_registration_no',
+  ];
   return order.find((f) => f in changes) ?? null;
 }
