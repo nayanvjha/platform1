@@ -82,7 +82,7 @@ const shown = () =>
 const finishClosing = (kind: string) =>
   act(() => {
     const modal = screen.UNSAFE_getAllByType(Modal).find((m) => m.props.animationType === kind);
-    (modal?.props as ModalProps | undefined)?.onDismiss?.({});
+    (modal?.props as ModalProps | undefined)?.onDismiss?.();
   });
 
 describe('one sheet after another on iOS', () => {
