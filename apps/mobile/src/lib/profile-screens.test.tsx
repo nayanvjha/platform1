@@ -299,6 +299,8 @@ const asPro = (roles: Me['roles']) =>
   });
 
 describe('H-32 logo, qualifications and prices (D-PM-06 to D-PM-09)', () => {
+  afterEach(() => act(() => resetLocale()));
+
   const EXTRAS = {
     logo: {
       file_id: id(800),
@@ -388,9 +390,6 @@ describe('H-32 logo, qualifications and prices (D-PM-06 to D-PM-09)', () => {
     expect(screen.getByText('योग्यताएँ')).toBeTruthy();
     expect(screen.getByText('Rs 2,500 प्रति विज़िट')).toBeTruthy();
     expect(screen.getByText('Stated by Kavya. Not checked by Tatva.')).toBeTruthy();
-    act(() => {
-      resetLocale();
-    });
   });
 });
 
