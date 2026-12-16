@@ -28,6 +28,8 @@ The promise to professionals is "Under review, usually within 24 hours". That ho
    - **Rejected** when it cannot be fixed. Pick the case reason and write a note the professional will read.
 9. The console moves to the next case.
 
+**Qualifications and prices** on the professional's record are what the person says about themself. They are public at once and do not hold up a decision. When you have seen proof of a qualification, mark it as checked on the record; if the person edits it, the mark goes away. A **declaration** of "not recorded" only means the details came from an app version that does not ask for it.
+
 ## Special cases
 
 - **Needs more, again.** Review only the replaced documents. **[PROPOSED]** After a third needs-more on the same document you may reject instead.

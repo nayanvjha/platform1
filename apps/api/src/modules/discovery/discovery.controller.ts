@@ -15,6 +15,7 @@ import {
   SearchProfessionalsBody,
   type CanonicalSlug,
   type ProfessionalCount,
+  type ProfessionalExtras,
   type ProfessionalList,
   type ProfessionalProfile,
 } from '@tatva/contracts';
@@ -103,6 +104,23 @@ export class DiscoveryController {
     if ('canonicalSlug' in found) {
       res.status(301);
       res.setHeader('Location', `/api/v1/professionals/${found.canonicalSlug}`);
+      return { canonical_slug: found.canonicalSlug };
+    }
+    return found;
+  }
+
+  /** Logo, qualifications and typical prices: public exactly when the profile is (D-PM-06). */
+  @Get(':slug/extras')
+  @Access({ realm: 'app', auth: 'optional' })
+  @RateLimit(L14)
+  async extras(
+    @Param('slug') slug: string,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<ProfessionalExtras | CanonicalSlug> {
+    const found = await this.publicReads.extras(slug);
+    if ('canonicalSlug' in found) {
+      res.status(301);
+      res.setHeader('Location', `/api/v1/professionals/${found.canonicalSlug}/extras`);
       return { canonical_slug: found.canonicalSlug };
     }
     return found;

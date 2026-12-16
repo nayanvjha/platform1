@@ -17,8 +17,9 @@ const QUERY_CANCELED = '57014';
  *
  * Membership carries approval, suspension, deletion and a hidden listing. Link rows (trades,
  * services, areas) are replaced, not edited, so their count and newest `created_at` move with
- * every change; projects, photos and covers carry `updated_at`. A change of no interest to the list
- * only costs an extra read.
+ * every change; projects, photos, covers and logos carry `updated_at`. Qualifications, prices and
+ * staff checks have no line of their own: each of their writes touches the professional's row. A
+ * change of no interest to the list only costs an extra read.
  */
 @Injectable()
 export class DiscoveryRevisionService {
@@ -58,7 +59,7 @@ export class DiscoveryRevisionService {
         const raw = (text: string) => tx.unsafe(text);
         const [row] = await tx<{ revision: string }[]>`
           WITH pub AS MATERIALIZED (
-            SELECT pr.id, pr.updated_at, pr.cover_file_id
+            SELECT pr.id, pr.updated_at, pr.cover_file_id, pr.logo_file_id
               FROM professionals pr JOIN users u ON u.id = pr.user_id
              WHERE ${raw(professionalPublicSql('pr', 'u'))}),
           proj AS MATERIALIZED (
@@ -81,7 +82,8 @@ export class DiscoveryRevisionService {
                FROM portfolio_images pi JOIN files f ON f.id = pi.file_id
               WHERE pi.project_id IN (SELECT id FROM proj) AND ${raw(readyImageSql('pi', 'f'))}),
             (SELECT extract(epoch FROM max(f.updated_at))::text
-               FROM files f WHERE f.id IN (SELECT cover_file_id FROM pub)),
+               FROM files f WHERE f.id IN (SELECT cover_file_id FROM pub UNION ALL
+                                           SELECT logo_file_id FROM pub)),
             (SELECT count(*)::text || ':' || extract(epoch FROM max(updated_at))::text
                FROM categories WHERE status = 'active')
           )) AS revision`;

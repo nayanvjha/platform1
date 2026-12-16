@@ -1,5 +1,5 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import { normalisePhone } from '@tatva/core';
+import { normalisePhone, PROFESSIONAL_DECLARATION_VERSIONS } from '@tatva/core';
 import {
   checkIdNumber,
   ID_NUMBER_RULE_BY_DOC_TYPE,
@@ -168,6 +168,7 @@ export class VerificationService {
               caseId: row!.id,
               kind: 'submitted',
             });
+            await this.recordDeclaration(tx, pro.id, row!.id, body.declaration);
             const docTypes = body.documents.map((d) => d.doc_type);
             await this.audit.write(tx, {
               actor: { actorType: 'user', actorId: actor.userId },
@@ -411,6 +412,7 @@ export class VerificationService {
             caseId: c.id,
             kind: 'resubmitted',
           });
+          await this.recordDeclaration(tx, pro.id, c.id, body.declaration);
           const docTypes = body.documents.map(
             (d) => d.doc_type ?? (byId.get(d.replaces_document_id)!.docType as VerificationDocType),
           );
@@ -501,6 +503,27 @@ export class VerificationService {
                 WHERE d.file_id = ${schema.files.id} OR d.back_file_id = ${schema.files.id})`,
         ),
       );
+  }
+
+  /**
+   * The declaration accepted with this submission (D-PM-10): which words, when, for which case.
+   * Installed apps do not send one, and staff then read that it was not recorded.
+   */
+  private async recordDeclaration(
+    tx: Tx,
+    professionalId: string,
+    caseId: string,
+    declaration: SubmitVerification['declaration'],
+  ): Promise<void> {
+    if (!declaration) return;
+    if (!PROFESSIONAL_DECLARATION_VERSIONS.includes(declaration.version)) {
+      throw new ApiError('VALIDATION_FAILED', {
+        fields: [{ path: 'declaration.version', rule: 'unknown_version' }],
+      });
+    }
+    await tx
+      .insert(schema.professionalDeclarations)
+      .values({ professionalId, caseId, version: declaration.version });
   }
 
   /** Local without keys answers 503; staging and production refuse to boot without them. */

@@ -81,8 +81,9 @@ describe('admin RBAC matrix (P14.7-1)', () => {
     // MVP-T34 adds the weekly KPI funnel read (row 116).
     // MVP-T17 adds the console project list (row 117).
     // AHS-P11.3 adds the AHS health read (row 108 beside queues; ops and super admin, support refused).
-    // TATVA-DOCS/51 adds the six staff register routes (rows 118 to 123).
-    expect(staffRoutes().length).toBe(217);
+    // TATVA-DOCS/51 adds the six staff register routes (rows 118 to 123) and the qualification check
+    // (row 124).
+    expect(staffRoutes().length).toBe(218);
   });
 
   it('answers 401 with no session, and 401 for a member app session, on every staff route', async () => {

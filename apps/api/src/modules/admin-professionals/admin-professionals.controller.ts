@@ -11,12 +11,14 @@ import {
 import {
   AddProfessionalNote,
   AdminProfessionalSearch,
+  CheckQualification,
   ProfessionalListingAction,
   ProfessionalVerificationAction,
   type AdminProfessionalList,
   type AdminProfessionalNote,
   type AdminProfessionalRecord,
   type AdminProfessionalSummary,
+  type AdminQualification,
   type ProfessionalStandingResult,
 } from '@tatva/contracts';
 import { rolesFor } from '@tatva/core';
@@ -33,9 +35,9 @@ const staff = (method: 'GET' | 'POST', path: string) =>
   Access({ realm: 'admin', auth: 'staff', staffRoles: rolesFor(method, path) });
 
 /**
- * The staff register of professionals (TATVA-DOCS/51 build spec C; matrix rows 118 to 123): counts,
- * list, record, internal notes, hide or show the listing, revoke or reinstate verification. Documents
- * stay on the case page (`admin/verifications/:id`), where each look is audited.
+ * The staff register of professionals (TATVA-DOCS/51 build spec C; matrix rows 118 to 124): counts,
+ * list, record, internal notes, hide or show the listing, revoke or reinstate verification, mark a
+ * qualification as checked. Documents stay on the case page (`admin/verifications/:id`), where each look is audited.
  */
 @Controller('admin/professionals')
 export class AdminProfessionalsController {
@@ -94,6 +96,19 @@ export class AdminProfessionalsController {
     @Body(new ZodPipe(ProfessionalListingAction)) body: ProfessionalListingAction,
   ): Promise<ProfessionalStandingResult> {
     return this.actions.setListing(actor, id, body.action, reason);
+  }
+
+  @Post(':id/qualifications/:qualificationId/check')
+  @HttpCode(200)
+  @staff('POST', '/admin/professionals/{id}/qualifications/{qualificationId}/check')
+  checkQualification(
+    @CurrentStaff() actor: StaffActor,
+    @Param('id', uuid) id: string,
+    @Param('qualificationId', uuid) qualificationId: string,
+    @ActionReason('C1') reason: string,
+    @Body(new ZodPipe(CheckQualification)) body: CheckQualification,
+  ): Promise<AdminQualification> {
+    return this.actions.checkQualification(actor, id, qualificationId, body, reason);
   }
 
   /** C2 both ways: the shared rule (`standing.ts`) asks at least 10 characters. */

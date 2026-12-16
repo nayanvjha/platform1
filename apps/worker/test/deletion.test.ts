@@ -514,6 +514,40 @@ describe('J-10 deletion and quote records (W0.02, FD-03 register 3)', () => {
     ).toEqual([{ user_id: kept.id }]);
   });
 
+  it('erases the logo, qualifications and prices, and keeps the declaration (0201)', async () => {
+    const sql = temp.sql;
+    const due = await memberInGrace('+919810000313', "now() - interval '1 hour'");
+    const kept = await memberInGrace('+919810000314', "now() + interval '5 days'");
+    for (const userId of [due.id, kept.id]) {
+      const [logo] = await sql<{ id: string }[]>`
+        INSERT INTO files (owner_user_id, purpose, storage_key, mime, size_bytes)
+        VALUES (${userId}, 'cover', ${`incoming/logo-${userId}`}, 'image/jpeg', 1000) RETURNING id`;
+      await sql`UPDATE professionals SET logo_file_id = ${logo!.id} WHERE user_id = ${userId}`;
+    }
+    const pros = sql`SELECT id FROM professionals WHERE user_id IN (${due.id}, ${kept.id})`;
+    await sql`INSERT INTO professional_qualifications (professional_id, kind, title)
+              SELECT id, 'diploma', 'Diploma in Interior Design' FROM (${pros}) p`;
+    await sql`INSERT INTO professional_rates (professional_id, basis, amount_min_paise)
+              SELECT id, 'per_day', 150000 FROM (${pros}) p`;
+    await sql`INSERT INTO professional_declarations (professional_id, version)
+              SELECT id, '2026-12-draft-1' FROM (${pros}) p`;
+
+    expect(await runDeletion(sql)).toEqual({ erased: 1 });
+
+    const left = (userId: string) => sql`
+      SELECT logo_file_id IS NOT NULL AS logo,
+             (SELECT count(*)::int FROM professional_qualifications WHERE professional_id = p.id) AS qualifications,
+             (SELECT count(*)::int FROM professional_rates WHERE professional_id = p.id) AS rates,
+             (SELECT count(*)::int FROM professional_declarations WHERE professional_id = p.id) AS declarations
+        FROM professionals p WHERE user_id = ${userId}`;
+    expect(await left(due.id)).toEqual([
+      { logo: false, qualifications: 0, rates: 0, declarations: 1 },
+    ]);
+    expect(await left(kept.id)).toEqual([
+      { logo: true, qualifications: 1, rates: 1, declarations: 1 },
+    ]);
+  });
+
   it("FD-03 (register 3) erasing a professional keeps the homeowner's quote and acceptance, named 'Former Tatva professional'", async () => {
     const sql = temp.sql;
     const due = await memberInGrace('+919810000301', "now() - interval '1 hour'");

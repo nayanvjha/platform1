@@ -7,12 +7,15 @@ import type {
   AdminProfessionalSearch,
   AdminProfessionalStage,
   AdminProfessionalSummary,
+  AdminQualification,
   ProfessionalStandingResult,
 } from '@tatva/contracts';
 import { maskIndianPhone } from '@tatva/core';
-import { professionalPublicSql, readyImageSql, type DbHandle } from '@tatva/db';
+import { professionalPublicSql, readyImageSql, schema, type DbHandle } from '@tatva/db';
+import { asc, desc, eq } from 'drizzle-orm';
 import type { StaffActor } from '../../common/access/current-user.decorator';
 import { AuditService } from '../../common/audit/audit.service';
+import type { Tx } from '../../common/database/transaction';
 import { ApiError } from '../../common/errors/api-error';
 import { decodeCursor, encodeCursor, inputHash } from '../../common/pagination/cursor';
 import { ENV, type Env } from '../../config/env';
@@ -122,6 +125,7 @@ interface RecordRow extends StandingRow {
   listing_hidden_by: string | null;
   coa_registration_no: string | null;
   coa_checked_at: Date | null;
+  logo_file_id: string | null;
   category_id: string;
   category_name: string;
   stage: AdminProfessionalStage;
@@ -254,7 +258,7 @@ export class AdminProfessionalReads {
              pr.verification_suspension_reason_code::text AS verification_suspension_reason_code,
              pr.verification_suspended_by_staff_id, vs.name AS verification_suspended_by,
              pr.listing_hidden_at, hs.name AS listing_hidden_by,
-             pr.coa_registration_no, pr.coa_checked_at,
+             pr.coa_registration_no, pr.coa_checked_at, pr.logo_file_id,
              c.id AS category_id, c.name AS category_name,
              ${sql.unsafe(ACTIVE_CATEGORY)} AS has_active_category,
              ${sql.unsafe(ROW_STAGE_SQL)} AS stage, ${sql.unsafe(LIVE)} AS live
@@ -307,13 +311,19 @@ export class AdminProfessionalReads {
                 (SELECT vc.id FROM verification_cases vc WHERE vc.professional_id = ${r.id})))
          AND a.action NOT LIKE '%.read\\_%' AND a.action NOT LIKE '%.reveal%'
        ORDER BY a.created_at DESC, a.id DESC LIMIT ${HISTORY_LIMIT}`;
-    const [names, projectRows, caseRows, noteRows, historyRows] = await Promise.all([
-      named,
-      projects,
-      cases,
-      notes,
-      history,
-    ]);
+    const rates = this.db.db
+      .select()
+      .from(schema.professionalRates)
+      .where(eq(schema.professionalRates.professionalId, r.id))
+      .orderBy(asc(schema.professionalRates.sortOrder), asc(schema.professionalRates.id));
+    const declarations = this.db.db
+      .select()
+      .from(schema.professionalDeclarations)
+      .where(eq(schema.professionalDeclarations.professionalId, r.id))
+      .orderBy(desc(schema.professionalDeclarations.acceptedAt));
+    const [names, projectRows, caseRows, noteRows, historyRows, rateRows, declarationRows] =
+      await Promise.all([named, projects, cases, notes, history, rates, declarations]);
+    const qualifications = await this.qualifications(r.id);
     const of = (kind: string) =>
       names.filter((n) => n.kind === kind).map((n) => ({ id: n.id, name: n.name }));
 
@@ -375,6 +385,19 @@ export class AdminProfessionalReads {
         decided_by: c.decided_by,
         decision_reason_code: c.decision_reason_code,
       })),
+      logo_file_id: r.logo_file_id,
+      qualifications,
+      rates: rateRows.map((x) => ({
+        basis: x.basis,
+        amount_min_paise: x.amountMinPaise,
+        amount_max_paise: x.amountMaxPaise,
+        note: x.note,
+      })),
+      declarations: declarationRows.map((d) => ({
+        version: d.version,
+        accepted_at: d.acceptedAt.toISOString(),
+        case_id: d.caseId,
+      })),
       notes: noteRows.map((n) => ({
         id: n.id,
         body: n.body,
@@ -389,6 +412,30 @@ export class AdminProfessionalReads {
         created_at: iso(h.created_at)!,
       })),
     };
+  }
+
+  /** The qualifications as staff see them, with who checked each and when. */
+  async qualifications(
+    professionalId: string,
+    runner: DbHandle['db'] | Tx = this.db.db,
+  ): Promise<AdminQualification[]> {
+    const q = schema.professionalQualifications;
+    const rows = await runner
+      .select({ q, checkedBy: schema.staff.name })
+      .from(q)
+      .leftJoin(schema.staff, eq(schema.staff.id, q.checkedByStaffId))
+      .where(eq(q.professionalId, professionalId))
+      .orderBy(asc(q.sortOrder), asc(q.createdAt), asc(q.id));
+    return rows.map(({ q: x, checkedBy }) => ({
+      id: x.id,
+      kind: x.kind,
+      title: x.title,
+      institution: x.institution,
+      year: x.year,
+      checked_at: iso(x.checkedAt),
+      checked_by: checkedBy,
+      updated_at: x.updatedAt.toISOString(),
+    }));
   }
 
   /** Read back after a write, from the same rule the marketplace uses. */

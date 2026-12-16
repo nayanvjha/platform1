@@ -2,11 +2,13 @@ import { Inject, Injectable } from '@nestjs/common';
 import type {
   AddProfessionalNote,
   AdminProfessionalNote,
+  AdminQualification,
+  CheckQualification,
   ProfessionalStandingResult,
   ProfessionalVerificationAction,
 } from '@tatva/contracts';
 import { schema, type DbHandle } from '@tatva/db';
-import { eq, sql } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import type { StaffActor } from '../../common/access/current-user.decorator';
 import { AuditService } from '../../common/audit/audit.service';
 import type { Tx } from '../../common/database/transaction';
@@ -100,6 +102,64 @@ export class AdminProfessionalActions {
       });
     });
     return this.reads.standing(professionalId);
+  }
+
+  /**
+   * Mark a stated qualification as checked, or take the mark away (D-PM-08). The professional's row is
+   * locked as the owner's edit locks it, and touched so open marketplace screens follow. The audit row
+   * names the entry by id: what it says is the person's own text and is erased with them.
+   */
+  async checkQualification(
+    staff: StaffActor,
+    professionalId: string,
+    qualificationId: string,
+    body: CheckQualification,
+    reason: string,
+  ): Promise<AdminQualification> {
+    return this.db.db.transaction(async (tx) => {
+      const pro = await this.lock(tx, staff, professionalId);
+      if (pro.is_self) throw new ApiError('SELF_ACTION_NOT_ALLOWED');
+      const q = schema.professionalQualifications;
+      const [current] = await tx
+        .select()
+        .from(q)
+        .where(and(eq(q.id, qualificationId), eq(q.professionalId, pro.id)));
+      if (!current) throw new ApiError('NOT_FOUND');
+      if (
+        body.if_updated_at !== undefined &&
+        current.updatedAt.getTime() !== Date.parse(body.if_updated_at)
+      ) {
+        throw new ApiError('INVALID_STATE', {
+          reason: 'changed',
+          updated_at: current.updatedAt.toISOString(),
+        });
+      }
+      const was = current.checkedAt !== null;
+      if (was === body.checked) throw new ApiError('INVALID_STATE', { checked: was });
+      await tx
+        .update(q)
+        .set(
+          body.checked
+            ? { checkedAt: new Date(), checkedByStaffId: staff.staffId }
+            : { checkedAt: null, checkedByStaffId: null },
+        )
+        .where(eq(q.id, current.id));
+      await tx
+        .update(schema.professionals)
+        .set({ updatedAt: sql`now()` })
+        .where(eq(schema.professionals.id, pro.id));
+      await this.audit.write(tx, {
+        actor: { actorType: 'staff', actorId: staff.staffId, reason },
+        action: body.checked
+          ? 'professional.qualification_check'
+          : 'professional.qualification_uncheck',
+        entityType: 'professional',
+        entityId: pro.id,
+        before: { checked: was },
+        after: { qualification_id: current.id, checked: body.checked },
+      });
+      return (await this.reads.qualifications(pro.id, tx)).find((x) => x.id === current.id)!;
+    });
   }
 
   /** Revoke or reinstate through the same code as the command line (D-P7-13). */

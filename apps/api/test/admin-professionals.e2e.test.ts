@@ -220,12 +220,13 @@ describe('approval puts a professional in the marketplace', () => {
     expect(await listed(p.proId)).toBe(false);
   });
 
-  it('works for all 15 active categories, the architect with a COA check', async () => {
+  it('works for all 16 active categories, Furniture included, the architect with a COA check', async () => {
     const slugs = (
       await h.db.sql<{ slug: string }[]>`
         SELECT slug FROM categories WHERE status = 'active' ORDER BY sort_order`
     ).map((c) => c.slug);
-    expect(slugs).toHaveLength(15);
+    expect(slugs).toHaveLength(16);
+    expect(slugs).toContain('furniture');
     expect(slugs).toContain('architects');
     const missing: string[] = [];
     for (const slug of slugs) {
@@ -472,6 +473,7 @@ describe('the staff register', () => {
       await act('support', `${base}/notes`, { body: 'x' }),
       await act('support', `${base}/listing`, { action: 'hide' }),
       await act('support', `${base}/verification-status`, { action: 'reinstate' }),
+      await act('support', `${base}/qualifications/${MADE_UP}/check`, { checked: true }),
     ]) {
       expect(res.status).toBe(403);
       expect(errorOf(res.body).code).toBe('STAFF_ROLE_REQUIRED');

@@ -282,10 +282,18 @@ async function eraseUser(tx: TransactionSql, userId: string): Promise<void> {
   await tx`
     DELETE FROM professional_notes WHERE professional_id IN
       (SELECT id FROM professionals WHERE user_id = ${userId})`;
+  // 0201: what the person said about themself and their prices go for the same reason. Their
+  // declarations stay with the kept verification cases: a wording version and a time, nothing typed.
+  await tx`
+    DELETE FROM professional_qualifications WHERE professional_id IN
+      (SELECT id FROM professionals WHERE user_id = ${userId})`;
+  await tx`
+    DELETE FROM professional_rates WHERE professional_id IN
+      (SELECT id FROM professionals WHERE user_id = ${userId})`;
   await tx`
     UPDATE professionals
     SET display_name = 'Former member', business_name = NULL, headline = NULL, bio = NULL,
-        gstin = NULL, coa_registration_no = NULL, cover_file_id = NULL, previous_slugs = '{}',
+        gstin = NULL, coa_registration_no = NULL, cover_file_id = NULL, logo_file_id = NULL, previous_slugs = '{}',
         slug = 'former-' || replace(id::text, '-', ''), deleted_at = coalesce(deleted_at, now())
     WHERE user_id = ${userId}`;
   // BF-131 / DS-058 (D-DS-331, [COUNSEL]): a homeowner's linked copy of this professional's
