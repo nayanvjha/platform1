@@ -210,6 +210,10 @@ const detail = (plans: string[]) => ({
     bedrooms: 3,
     bathrooms: 2,
     kitchen: 'open',
+    extras: [],
+    priorities: [],
+    vastu: false,
+    budget: 'unknown',
   },
   requirements: null,
   design: null,
@@ -360,6 +364,138 @@ describe('HomeProjectScreen mode bar', () => {
     expect(screen.queryByText('Showing what was loaded. Try again when connected.')).toBeNull();
   });
 
+  const brain = (over: Record<string, unknown> = {}) => ({
+    project_id: HP,
+    project_name: 'TEST Rao residence',
+    generated_at: '2026-12-13T08:35:00.000Z',
+    plan_id: PLAN,
+    plan_version: 7,
+    plan_title: 'TEST Ground floor',
+    sources: ['brief'],
+    attention: [],
+    asked: [],
+    decisions: [
+      {
+        key: 'wish:a',
+        source: 'confirmation',
+        label: 'TEST A reading corner',
+        by_name: 'Priya',
+        version: 6,
+        at: '2026-12-13T08:35:00.000Z',
+        evidence: 'project_provided',
+      },
+    ],
+    approvals: null,
+    finishes: [],
+    constraints: [
+      { key: 'budget', text: 'Budget: Comfort', detail: null, evidence: 'project_provided' },
+      { key: 'facing', text: 'Facing: East', detail: null, evidence: 'project_provided' },
+    ],
+    rooms: [
+      {
+        key: 'r1',
+        text: 'TEST Kitchen',
+        detail: '15.12 sq m',
+        evidence: 'calculated',
+        floor_area_mm2: 15120000,
+        size: 'estimated',
+      },
+    ],
+    ...over,
+  });
+  const brainReads = () => mockRequest.mock.calls.filter(([p]) => p.endsWith('/brain')).length;
+
+  it('029, 116: the brief has its parts as tabs, read only when one is opened', async () => {
+    serve(routes({ [`/home-projects/${HP}/brain`]: () => Promise.resolve(brain()) }));
+    show(<HomeProjectScreen id={HP} name="TEST Rao residence" />);
+    await flush();
+    // The overview is not the brief: no tabs there.
+    expect(screen.queryByTestId('brief-tab')).toBeNull();
+    await press(screen.getByTestId('mode-brief'));
+    const tab = (key: string) => screen.getByTestId(`brief-tab-${key}`);
+    expect(tab('asked').props.accessibilityState).toEqual({ selected: true });
+    // No board is saved to this project, so there is no Board tab to open on nothing.
+    expect(screen.queryByTestId('brief-tab-board')).toBeNull();
+    expect(brainReads()).toBe(0);
+
+    await press(tab('rooms'));
+    await flush();
+    expect(brainReads()).toBe(1);
+    expect(screen.getByText('From TEST Ground floor, version 7')).toBeTruthy();
+    expect(screen.getByText('TEST Kitchen')).toBeTruthy();
+    expect(screen.getByText('Calculated. Estimated size')).toBeTruthy();
+    expect(screen.queryByTestId('project-requirements')).toBeNull();
+
+    await press(tab('budget'));
+    expect(screen.getByText('Budget: Comfort')).toBeTruthy();
+    expect(screen.getByText('Facing: East')).toBeTruthy();
+    await press(screen.getByText('Change the budget'));
+    await flush();
+    expect(screen.getByText('The level of finish you have in mind')).toBeTruthy();
+    await press(screen.getByLabelText('Close'));
+
+    await press(tab('decisions'));
+    expect(screen.getByText('TEST A reading corner')).toBeTruthy();
+    expect(screen.getByText(/^Confirmed by Priya on plan version 6/)).toBeTruthy();
+    expect(brainReads()).toBe(1);
+
+    await press(tab('asked'));
+    expect(screen.getByTestId('project-requirements')).toBeTruthy();
+
+    // Leaving the brief and coming back starts on what was asked for.
+    await press(tab('decisions'));
+    await press(screen.getByLabelText('Back'));
+    await press(screen.getByTestId('mode-brief'));
+    expect(tab('asked').props.accessibilityState).toEqual({ selected: true });
+  });
+
+  it('029: the rooms of the brief lead to the rooms themselves', async () => {
+    serve(routes({ [`/home-projects/${HP}/brain`]: () => Promise.resolve(brain()) }));
+    show(<HomeProjectScreen id={HP} name="TEST Rao residence" />);
+    await flush();
+    await press(screen.getByTestId('mode-brief'));
+    await press(screen.getByTestId('brief-tab-rooms'));
+    await flush();
+    await press(screen.getByTestId('brief-open-rooms'));
+    expect(screen.getByTestId('mode-body-rooms')).toBeTruthy();
+  });
+
+  it('029: a part with nothing in it says so, and one that fails can be tried again', async () => {
+    let fail = true;
+    serve(
+      routes({
+        [`/home-projects/${HP}/brain`]: () =>
+          fail
+            ? Promise.reject(new Error('TEST'))
+            : Promise.resolve(
+                brain({
+                  plan_id: null,
+                  plan_version: null,
+                  plan_title: null,
+                  rooms: [],
+                  decisions: [],
+                  constraints: [],
+                }),
+              ),
+      }),
+    );
+    show(<HomeProjectScreen id={HP} name="TEST Rao residence" />);
+    await flush();
+    await press(screen.getByTestId('mode-brief'));
+    await press(screen.getByTestId('brief-tab-rooms'));
+    await flush();
+    expect(screen.getByText('This could not be loaded. Try again.')).toBeTruthy();
+    fail = false;
+    await press(screen.getByText('Try again'));
+    await flush();
+    expect(screen.getByText(/^No rooms yet/)).toBeTruthy();
+    await press(screen.getByTestId('brief-tab-budget'));
+    expect(screen.getByText('No budget given yet.')).toBeTruthy();
+    expect(screen.getByText('Add a budget')).toBeTruthy();
+    await press(screen.getByTestId('brief-tab-decisions'));
+    expect(screen.getByText(/^Nothing decided yet/)).toBeTruthy();
+  });
+
   it('Plan opens the project plan in the existing viewer', async () => {
     serve(routes());
     show(<HomeProjectScreen id={HP} name="TEST Rao residence" />);
@@ -404,6 +540,7 @@ describe('HomeProjectScreen mode bar', () => {
                 id: '00000000-0000-4000-8000-000000003041',
                 kind: 'board',
                 ref_id: BOARD,
+                title: 'TEST Living room ideas',
                 available: true,
               },
             ],
@@ -416,6 +553,12 @@ describe('HomeProjectScreen mode bar', () => {
     await flush();
     await press(screen.getByRole('tab', { name: 'Board' }));
     expect(mockPush).toHaveBeenCalledWith(`/boards/${BOARD}`);
+    // 029: the same board is under the brief's Board tab, by its name.
+    mockPush.mockReset();
+    await press(screen.getByTestId('mode-brief'));
+    await press(screen.getByTestId('brief-tab-board'));
+    await press(screen.getByText('TEST Living room ideas'));
+    expect(mockPush).toHaveBeenCalledWith({ pathname: '/boards/[id]', params: { id: BOARD } });
     await press(screen.getByRole('tab', { name: 'More' }));
     await press(screen.getByTestId('mode-more-files'));
     expect(mockPush).toHaveBeenCalledWith(`/home-projects/${HP}?view=files`);

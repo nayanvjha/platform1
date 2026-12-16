@@ -27,6 +27,7 @@ import { Button } from '../Button';
 import { Checkbox } from '../Choice';
 import { ListRow } from '../Display';
 import { OfflineLine } from '../OfflineLine';
+import { BriefBoards, BriefFacts, BriefTabStrip, type BriefTab } from '../projects/BriefTabs';
 import { ProjectBrainSheet } from '../projects/ProjectBrainSheet';
 import { ProjectModeBar } from '../projects/ProjectModeBar';
 import { ProjectRooms, ViewOnlyStrip } from '../projects/ProjectRooms';
@@ -369,7 +370,13 @@ export function HomeProjectScreen({ id, name }: { id: string; name?: string }) {
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   // P0.3: the mode bar. `mode` is the inline mode shown in place of the overview (null: overview).
-  const [mode, setMode] = useState<ProjectModeKey | null>(null);
+  const [mode, setShownMode] = useState<ProjectModeKey | null>(null);
+  // 029: which part of the brief is open. Every way into Brief starts on what was asked for.
+  const [briefTab, setBriefTab] = useState<BriefTab>('asked');
+  const setMode = (next: ProjectModeKey | null) => {
+    setShownMode(next);
+    setBriefTab('asked');
+  };
   const features = useFeatures();
   const spine = spineOn(features);
   // Without the project spine a board is not tied to a home project, so Board is not offered.
@@ -381,7 +388,7 @@ export function HomeProjectScreen({ id, name }: { id: string; name?: string }) {
             .then((r) =>
               r.data
                 .filter((a) => a.kind === 'board' && a.available && a.ref_id)
-                .map((a) => a.ref_id!),
+                .map((a) => ({ id: a.ref_id!, title: a.title })),
             )
         : Promise.resolve(null),
     `hp-boards:${id}:${spine ? 1 : 0}`,
@@ -390,7 +397,8 @@ export function HomeProjectScreen({ id, name }: { id: string; name?: string }) {
   useReloadOnReturn(() => {
     for (const part of [people, steps, detail, jobs, approvals, boards]) part.reload();
   });
-  const boardIds = spine && !boards.error ? boards.data : null;
+  const saved = spine && !boards.error ? boards.data : null;
+  const boardIds = saved?.map((b) => b.id) ?? null;
   const owner = people.data?.people.some((p) => p.is_me && p.role === 'owner') ?? false;
   // W0.03: the project's professional adds and ticks steps too.
   const canStep =
@@ -503,27 +511,49 @@ export function HomeProjectScreen({ id, name }: { id: string; name?: string }) {
   }
 
   if (mode === 'brief') {
+    // A board taken off the project while its tab was open: back to what was asked for.
+    const tab = briefTab === 'board' && !saved?.length ? 'asked' : briefTab;
     return (
       <PushedScreen
         title={TEAM_APP.brief}
         subtitle={name ?? detail.data?.name}
         onBack={() => setMode(null)}
-        banner={offlineLine}
+        banner={
+          <>
+            {offlineLine}
+            <BriefTabStrip value={tab} boards={saved} onChange={setBriefTab} />
+          </>
+        }
         footer={modeBar}
         footerEdge
       >
-        <View testID="mode-body-brief">
-          {!detail.data && !detail.error ? <Skeleton preset="row" /> : null}
-          {detail.error && !detail.data ? (
-            <View style={styles.block}>
-              <Banner
-                tone="neutral"
-                title={offline ? PLAN_APP.offlineNoCache : TEAM_APP.loadFailed}
-              />
-              <Button label={PLAN_APP.tryAgain} variant="secondary" onPress={detail.reload} />
-            </View>
-          ) : null}
-          {brief}
+        <View testID="mode-body-brief" style={styles.briefBody}>
+          {tab === 'board' && saved ? (
+            <BriefBoards boards={saved} />
+          ) : tab === 'rooms' || tab === 'budget' || tab === 'decisions' ? (
+            <BriefFacts
+              projectId={id}
+              tab={tab}
+              owner={owner}
+              onOpenRooms={() => setMode('rooms')}
+              onChanged={detail.reload}
+              approvalLine={approvalLine}
+            />
+          ) : (
+            <>
+              {!detail.data && !detail.error ? <Skeleton preset="row" /> : null}
+              {detail.error && !detail.data ? (
+                <View style={styles.block}>
+                  <Banner
+                    tone="neutral"
+                    title={offline ? PLAN_APP.offlineNoCache : TEAM_APP.loadFailed}
+                  />
+                  <Button label={PLAN_APP.tryAgain} variant="secondary" onPress={detail.reload} />
+                </View>
+              ) : null}
+              {brief}
+            </>
+          )}
         </View>
       </PushedScreen>
     );
@@ -738,4 +768,5 @@ export function HomeProjectScreen({ id, name }: { id: string; name?: string }) {
 const styles = StyleSheet.create({
   block: { gap: space[8] },
   line: { gap: space[2] },
+  briefBody: { gap: space[16] },
 });

@@ -478,10 +478,16 @@ export function Tabs<T extends string>({
   tabs,
   value,
   onChange,
+  label,
+  testID,
 }: {
   tabs: { key: T; label: string }[];
   value: T;
   onChange: (key: T) => void;
+  /** What the tabs are of, for a screen reader, where a page has more than one row of them. */
+  label?: string;
+  /** The row's id; each tab's is this and its key. */
+  testID?: string;
 }) {
   // Tabs that do not fit scroll sideways, and the chosen one is brought into view.
   const row = useRef<ScrollView>(null);
@@ -496,6 +502,8 @@ export function Tabs<T extends string>({
       horizontal
       showsHorizontalScrollIndicator={false}
       accessibilityRole="tablist"
+      accessibilityLabel={label}
+      testID={testID}
       style={styles.tabsRow}
       contentContainerStyle={[styles.tabs, tabs.length > 4 && styles.tabsMany]}
     >
@@ -507,6 +515,7 @@ export function Tabs<T extends string>({
             accessibilityRole="tab"
             accessibilityState={{ selected: active }}
             onPress={() => onChange(t.key)}
+            testID={testID ? `${testID}-${t.key}` : undefined}
             onLayout={(e) => {
               at.current[t.key] = e.nativeEvent.layout.x;
             }}
