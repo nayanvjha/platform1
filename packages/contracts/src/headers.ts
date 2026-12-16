@@ -35,6 +35,11 @@ export const CLIENT_FEATURE = {
    * lists with a closed set of kinds, so one unknown row would fail the whole read.
    */
   handoverWaits: 'handover_waits',
+  /**
+   * A Tatva AI run says which home project it was made for (047, 058). Older builds parse a run with
+   * `.strict()`, so one unknown key would fail the whole read.
+   */
+  aiRunProject: 'ai_run_project',
 } as const;
 
 export const API_PREFIX = '/api/v1';

@@ -7,7 +7,7 @@ import { formatDay } from '@/lib/dates';
 import { color, size, space, type Tone } from '@/theme';
 import { StatusPill } from '../Display';
 import { Text } from '../Text';
-import { CAPABILITY_NAME, RECENT, RUN_STATUS } from './copy';
+import { CAPABILITY_NAME, HISTORY, RECENT, RUN_STATUS } from './copy';
 
 const PICTURE_RUNS: readonly AiRunSummary['capability'][] = [
   'image_generate',
@@ -53,11 +53,17 @@ export function runPill(status: AiRunStatus): { tone: Tone; icon: IconName; labe
   }
 }
 
+/** 058: what the run was made for, when it was made for a project, and the day. */
+export function runPlace(run: AiRunSummary): string {
+  const date = formatDay(run.created_at);
+  return run.project_name ? HISTORY.forProject(run.project_name, date) : date;
+}
+
 /** One run as a line that opens it: its own screen when finished, its status (047, 048) when not. */
 export function RunRow({ run }: { run: AiRunSummary }) {
   const pill = runPill(run.status);
   const name = CAPABILITY_NAME[run.capability].title;
-  const date = formatDay(run.created_at);
+  const date = runPlace(run);
   return (
     <Pressable
       style={styles.row}

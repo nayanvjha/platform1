@@ -12,6 +12,7 @@ import {
   type AiFailureKind,
   type AiFeedback,
 } from '@tatva/contracts';
+import type { RunState } from '@/lib/ai';
 
 /**
  * ARD 03A and 03B: the specific words for run error codes that have their own member copy (the same
@@ -594,6 +595,8 @@ export const PROGRESS = {
 
 /** One Tatva AI design being made (design 047) or that did not work (design 048). */
 export const RUN_STATUS = {
+  /** 047 V2. */
+  forProject: (name: string) => `For: ${name}`,
   title: 'Tatva AI',
   making: 'Making it now',
   waiting: 'Waiting to start',
@@ -658,7 +661,17 @@ export const HUB = {
 export const HISTORY = {
   titleHomeowner: 'My Tatva AI designs',
   titleProfessional: 'My Tatva AI designs and drafts',
-  filterAll: 'All',
+  /** 058 V2: one state at a time. */
+  states: {
+    any: 'Any state',
+    going: 'Still going',
+    ready: 'Ready',
+    failed: 'Did not work',
+  } satisfies Record<RunState, string>,
+  statesLabel: 'State',
+  forProject: (name: string, date: string) => `For: ${name}, ${date}`,
+  loadMore: 'Load more',
+  loadMoreFailed: "Couldn't load more. Try again.",
   open: 'Still going or did not work',
   notKept: 'Not kept yet',
   kept: 'Kept',
@@ -680,7 +693,13 @@ export const HISTORY = {
   emptyProfessional: 'Drafts you make from your conversations appear here.',
   emptyActionHomeowner: 'Design with Tatva AI',
   emptyActionProfessional: 'Open messages',
-  filterEmpty: (label: string) => `No ${label.toLowerCase()} yet.`, // 68.1 gives "No quotations yet."
+  stateEmpty: {
+    going: 'Nothing is still going.',
+    ready: 'Nothing is ready yet.',
+    failed: 'Nothing here did not work.',
+  } satisfies Record<Exclude<RunState, 'any'>, string>,
+  /** Older runs are not loaded yet, so the answer above is only about the ones that are. */
+  stateEmptyMore: 'Older work may have some. Load more to look.',
   showAll: 'Show all',
   loadFailedTitle: "We couldn't load your Tatva AI designs", // PROPOSED split of the 68.1 line
   loadFailedBody: 'Check your connection and try again.',
@@ -694,21 +713,6 @@ export const HISTORY = {
 } as const;
 
 export const deleteTitle = (noun: string) => `Delete this ${noun}?`;
-
-/** Filter chips per role (68.1 LAYOUT); each maps to one capability. */
-export const HISTORY_FILTERS: Record<AiRole, { label: string; capability: AiCapability }[]> = {
-  homeowner: [
-    { label: 'Redesigns', capability: 'room_redesign' },
-    { label: 'Room readings', capability: 'room_analysis' },
-    { label: 'Briefs', capability: 'design_brief' },
-    { label: 'Moodboards', capability: 'moodboard' },
-  ],
-  professional: [
-    { label: 'Client briefs', capability: 'pro_brief' },
-    { label: 'Quotations', capability: 'boq_draft' },
-    { label: 'Updates', capability: 'client_update' },
-  ],
-};
 
 /** Item names per capability: the row title and the noun in "Delete this redesign?". */
 export const CAPABILITY_NAME: Record<AiCapability, { title: string; noun: string }> = {
@@ -802,6 +806,11 @@ export const FEEDBACK = {
   noteLabelUseful: 'What was wrong?',
   notePlaceholder: 'A short note',
   thanks: 'Thanks. Your note was sent.',
+  /** 059: what saving does, and only where it does it (`rememberWrongStyle` on the server). */
+  fewer: 'If this design followed a named style, Tatva AI will show less of it in this room.',
+  close: 'Close',
+  save: 'Save',
+  noOther: 'This does not change your other work.',
   reason: {
     liked: 'This is good',
     wrong_room: 'It is not my room',

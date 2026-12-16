@@ -266,8 +266,9 @@ export function resetAiReported(): void {
 
 export type RunsLoad =
   | { kind: 'loading' }
-  | { kind: 'ready'; runs: AiRunSummary[]; cached: false }
-  | { kind: 'ready'; runs: AiRunSummary[]; cached: true; savedAt: string }
+  /** `next` opens the older runs (058, "Load more"); null when these are all of them. */
+  | { kind: 'ready'; runs: AiRunSummary[]; next: string | null; cached: false }
+  | { kind: 'ready'; runs: AiRunSummary[]; next: null; cached: true; savedAt: string }
   | { kind: 'failed' };
 
 /** Reads the first page; a failed read falls back to the copy from the last good read. */
@@ -275,10 +276,17 @@ export async function loadAiRuns(now = Date.now()): Promise<RunsLoad> {
   try {
     const list = await aiApi.runs();
     writeCache(AI_RUNS_CACHE, list);
-    return { kind: 'ready', runs: list.data, cached: false };
+    return { kind: 'ready', runs: list.data, next: list.next_cursor, cached: false };
   } catch {
     const copy = await readCache(AI_RUNS_CACHE, AiRunList, now);
-    if (copy) return { kind: 'ready', runs: copy.value.data, cached: true, savedAt: copy.savedAt };
+    if (copy)
+      return {
+        kind: 'ready',
+        runs: copy.value.data,
+        next: null,
+        cached: true,
+        savedAt: copy.savedAt,
+      };
     return { kind: 'failed' };
   }
 }
@@ -343,6 +351,13 @@ const ASKED_FOR: readonly AiCapability[] = [
   'image_upscale',
 ];
 export const askedFor = (run: AiRunSummary) => ASKED_FOR.includes(run.capability);
+
+/** 058 V2: the four states a list of runs is read by. */
+export type RunState = 'any' | 'going' | 'ready' | 'failed';
+export function runState(run: AiRunSummary): Exclude<RunState, 'any'> {
+  if (isTerminalShown(run)) return 'ready';
+  return run.status === 'queued' || run.status === 'running' ? 'going' : 'failed';
+}
 
 export function isTerminalShown(run: AiRunSummary): boolean {
   return run.status === 'done' || run.status === 'partial';

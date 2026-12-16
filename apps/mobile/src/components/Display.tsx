@@ -445,19 +445,26 @@ export function FilterChip({
   selected,
   onPress,
   single = false,
+  disabled = false,
   testID,
 }: {
   label: string;
   selected: boolean;
   onPress: () => void;
   single?: boolean;
+  /** The page says why (061: offline). */
+  disabled?: boolean;
   testID?: string;
 }) {
   return (
     <Pressable
       testID={testID}
       accessibilityRole={single ? 'radio' : 'button'}
-      accessibilityState={single ? { checked: selected } : { selected }}
+      accessibilityState={{
+        ...(single ? { checked: selected } : { selected }),
+        ...(disabled ? { disabled } : {}),
+      }}
+      disabled={disabled}
       accessibilityLabel={label}
       onPress={onPress}
       style={({ pressed }) => [
@@ -466,7 +473,16 @@ export function FilterChip({
         pressed && !selected && styles.chipPressed,
       ]}
     >
-      <Text variant="label" style={{ color: selected ? color.selectedText : color.textSecondary }}>
+      <Text
+        variant="label"
+        style={{
+          color: disabled
+            ? color.textDisabled
+            : selected
+              ? color.selectedText
+              : color.textSecondary,
+        }}
+      >
         {label}
       </Text>
     </Pressable>

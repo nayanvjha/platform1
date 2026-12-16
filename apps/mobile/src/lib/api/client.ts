@@ -21,7 +21,11 @@ export const APP_MESSAGE_KINDS = EXTRA_MESSAGE_KINDS.filter((k) => k !== 'plan')
 export const SCENE_VERSIONS = '1,2';
 
 /** Newer response shapes this build understands (`x-tatva-client-features`). */
-export const CLIENT_FEATURES = [CLIENT_FEATURE.snagNoDue, CLIENT_FEATURE.handoverWaits].join(',');
+export const CLIENT_FEATURES = [
+  CLIENT_FEATURE.snagNoDue,
+  CLIENT_FEATURE.handoverWaits,
+  CLIENT_FEATURE.aiRunProject,
+].join(',');
 
 /**
  * Extra job-row fields this build reads (104 V1 option 1, `x-tatva-job-fields`). The server leaves

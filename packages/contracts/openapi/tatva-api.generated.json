@@ -11182,6 +11182,13 @@
                             "null"
                           ],
                           "format": "uuid"
+                        },
+                        "project_name": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "maxLength": 80
                         }
                       },
                       "required": [
@@ -23650,6 +23657,13 @@
                 ],
                 "format": "uuid"
               },
+              "project_name": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 80
+              },
               "progress": {
                 "type": "object",
                 "properties": {
@@ -24059,6 +24073,13 @@
                         "null"
                       ],
                       "format": "uuid"
+                    },
+                    "project_name": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "maxLength": 80
                     },
                     "progress": {
                       "type": "object",
@@ -53156,6 +53177,13 @@
               "null"
             ],
             "format": "uuid"
+          },
+          "project_name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 80
           },
           "progress": {
             "type": "object",
