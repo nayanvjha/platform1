@@ -241,6 +241,11 @@ const picked = (over: Record<string, unknown> = {}) => ({
   fileSize: 2_000_000,
   ...over,
 });
+/** Only the verification writes: usage events are posted on their own timer (lib/analytics.ts). */
+const submissions = () =>
+  mockRequest.mock.calls.filter(
+    ([p, o]) => o?.method === 'POST' && p.startsWith('/professionals/me/verification'),
+  );
 let fileCounter = 0;
 function uploadsSucceed(phase: string = 'ready') {
   mockUploadFile.mockImplementation(
@@ -651,7 +656,7 @@ describe('P-06 verification documents', () => {
     expect(submit().props.accessibilityState).toMatchObject({ disabled: true });
     expect(submit().props.accessibilityHint).toBe('Tick the declaration to send your documents.');
     await press('Submit for review');
-    expect(mockRequest.mock.calls.some(([, o]) => o?.method === 'POST')).toBe(false);
+    expect(submissions()).toEqual([]);
     declare();
     expect(submit().props.accessibilityState).toMatchObject({ disabled: false });
     declare();
@@ -961,7 +966,7 @@ describe('P-06 verification documents', () => {
     // The corrections are declared too: nothing goes before the tick.
     expect(screen.getByText('Tick the declaration to send your documents.')).toBeTruthy();
     await press('Send for review');
-    expect(mockRequest.mock.calls.some(([, o]) => o?.method === 'POST')).toBe(false);
+    expect(submissions()).toEqual([]);
     declare();
     await press('Send for review');
     const post = mockRequest.mock.calls.find(
