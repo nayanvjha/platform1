@@ -3,6 +3,7 @@ import { ROOM_LABEL } from '@tatva/core';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
+import { Icon } from '@tatva/icons/native';
 import { ApiError } from '@/lib/api';
 import { formatDay } from '@/lib/dates';
 import { useLoad } from '@/lib/design';
@@ -18,7 +19,7 @@ import {
 } from '@/lib/plans';
 import { planOnPhoneOn } from '@/lib/plan-create';
 import { shareLink } from '@/lib/share';
-import { color, space } from '@/theme';
+import { color, size, space } from '@/theme';
 import { Button } from '../Button';
 import { useSiteCaptureOn } from '../capture/SiteCaptureGate';
 import { FilterChip, ListRow } from '../Display';
@@ -51,6 +52,25 @@ function saveProblem(err: unknown): string {
     if (err.code === 'PROJECT_ARCHIVED') return ROOMS.archived;
   }
   return ROOMS.failed;
+}
+
+/** "View only. Shared by Ananya" (014, 111): the same line on a shared project and on its rooms. */
+export function ViewOnlyStrip({
+  ownerName,
+  testID,
+}: {
+  ownerName?: string | null;
+  testID: string;
+}) {
+  return (
+    <View style={styles.viewOnly} testID={testID} accessible>
+      <Icon name="show" size={size.iconSm} color={color.textSecondary} />
+      <Text variant="body" style={styles.headingText}>
+        <Text variant="label">{ROOMS.viewOnly}</Text>{' '}
+        {ownerName ? ROOMS.sharedBy(ownerName) : ROOMS.sharedByOwner}
+      </Text>
+    </View>
+  );
 }
 
 /**
@@ -134,14 +154,7 @@ export function ProjectRooms({
   const canShare = role === 'owner' && planShareUrl('x') !== null;
   const room = rows.find((r) => r.id === roomId) ?? null;
 
-  const banner = readOnly ? (
-    <View style={styles.viewOnly} testID="rooms-view-only" accessible>
-      <Text variant="body">
-        <Text variant="label">{ROOMS.viewOnly}</Text>{' '}
-        {ownerName ? ROOMS.sharedBy(ownerName) : ROOMS.sharedByOwner}
-      </Text>
-    </View>
-  ) : null;
+  const banner = readOnly ? <ViewOnlyStrip ownerName={ownerName} testID="rooms-view-only" /> : null;
 
   if (plans === null && plansFailed) {
     return (
@@ -665,6 +678,9 @@ const styles = StyleSheet.create({
   heading: { flexDirection: 'row', alignItems: 'center', gap: space[8] },
   headingText: { flex: 1, gap: space[2] },
   viewOnly: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space[8],
     padding: space[12],
     backgroundColor: color.bgSubtle,
     borderBottomWidth: 1,

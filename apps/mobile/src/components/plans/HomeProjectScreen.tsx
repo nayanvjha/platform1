@@ -27,7 +27,7 @@ import { Checkbox } from '../Choice';
 import { ListRow } from '../Display';
 import { ProjectBrainSheet } from '../projects/ProjectBrainSheet';
 import { ProjectModeBar } from '../projects/ProjectModeBar';
-import { ProjectRooms } from '../projects/ProjectRooms';
+import { ProjectRooms, ViewOnlyStrip } from '../projects/ProjectRooms';
 import { ProjectStart } from '../projects/ProjectStart';
 import type { ProjectModeContext, ProjectModeKey } from '../projects/project-modes';
 import { DateField } from '../project-record/MilestoneParts';
@@ -114,6 +114,7 @@ export const TEAM_APP = localised({
     stepDate: 'Date (optional)',
     stepDateClear: 'Clear the date',
     stepDateHalf: 'Finish the date, or clear it.',
+    checklistNone: 'No steps yet.',
     readOnly: 'Only the project owner and the professional change the checklist.',
     brief: 'Brief',
     briefNone: 'No brief written yet.',
@@ -188,6 +189,7 @@ export const TEAM_APP = localised({
     stepDate: 'तारीख़ (ज़रूरी नहीं)',
     stepDateClear: 'तारीख़ हटाएँ',
     stepDateHalf: 'तारीख़ पूरी करें या हटा दें।',
+    checklistNone: 'अभी कोई काम नहीं है।',
     readOnly: 'सूची सिर्फ़ प्रोजेक्ट के मालिक और प्रोफ़ेशनल बदलते हैं।',
     brief: 'आपकी ज़रूरतें',
     briefNone: 'अभी कोई ज़रूरत नहीं लिखी गई।',
@@ -456,9 +458,11 @@ export function HomeProjectScreen({ id, name }: { id: string; name?: string }) {
     </>
   );
 
+  const me = people.data?.people.find((p) => p.is_me);
+  const viewOnly = me?.role === 'viewer' || me?.role === 'commenter';
+  const ownerName = people.data?.people.find((p) => p.role === 'owner')?.first_name ?? null;
+
   if (mode === 'rooms') {
-    const me = people.data?.people.find((p) => p.is_me);
-    const ownerName = people.data?.people.find((p) => p.role === 'owner')?.first_name ?? null;
     return (
       <PushedScreen
         title={name ?? detail.data?.name ?? TEAM_APP.title}
@@ -472,7 +476,7 @@ export function HomeProjectScreen({ id, name }: { id: string; name?: string }) {
           plans={detail.data?.plans ?? null}
           plansFailed={!!detail.error && !detail.data}
           onRetryPlans={detail.reload}
-          viewOnly={me?.role === 'viewer' || me?.role === 'commenter'}
+          viewOnly={viewOnly}
           ownerName={ownerName}
         />
       </PushedScreen>
@@ -506,6 +510,8 @@ export function HomeProjectScreen({ id, name }: { id: string; name?: string }) {
 
   return (
     <PushedScreen title={name ?? detail.data?.name ?? TEAM_APP.title} footer={modeBar} footerEdge>
+      {/* 014: someone else's project says so first. */}
+      {viewOnly ? <ViewOnlyStrip ownerName={ownerName} testID="project-view-only" /> : null}
       {/* P2.3 (027): the Project Brain opens as a sheet over this overview. */}
       {mode === 'brain' ? (
         <ProjectBrainSheet
@@ -634,7 +640,7 @@ export function HomeProjectScreen({ id, name }: { id: string; name?: string }) {
           </Text>
           {steps.data.items.length === 0 ? (
             <Text variant="small" tone="secondary">
-              {TEAM_APP.checklistEmpty}
+              {canStep ? TEAM_APP.checklistEmpty : `${TEAM_APP.checklistNone} ${TEAM_APP.readOnly}`}
             </Text>
           ) : null}
           {steps.data.items.map((s) => (

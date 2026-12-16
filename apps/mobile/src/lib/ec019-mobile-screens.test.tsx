@@ -1,4 +1,4 @@
-import { act, fireEvent, screen } from '@testing-library/react-native';
+import { act, fireEvent, screen, within } from '@testing-library/react-native';
 import {
   SUPPLIER_ENQUIRY_CONSENT_VERSION,
   type AppFeatures,
@@ -645,6 +645,7 @@ describe('EC-J-06 a home project on the phone', () => {
     show(<HomeProjectScreen id={HP} name="TEST Home" />);
     await flush();
     expect(screen.getByText('You. Owner')).toBeTruthy();
+    expect(screen.queryByTestId('project-view-only')).toBeNull();
     expect(screen.getByText('Number ending 4321. Can view. Invited, not joined yet')).toBeTruthy();
     await press(screen.getByRole('checkbox', { name: 'TEST Ask for quotes' }));
     const patch = mockRequest.mock.calls.find(([, o]) => o?.method === 'PATCH');
@@ -797,5 +798,24 @@ describe('EC-J-06 a home project on the phone', () => {
     const box = screen.getByRole('checkbox', { name: 'TEST Ask for quotes' });
     expect(box.props.accessibilityState).toMatchObject({ disabled: true });
     expect(screen.queryByTestId('step-add')).toBeNull();
+    // 014: a project shared to view says so first, and by whom.
+    expect(
+      within(screen.getByTestId('project-view-only')).getByText(/Shared by Priya/),
+    ).toBeTruthy();
+  });
+
+  it('an empty checklist never asks a person who cannot add a step to add one', async () => {
+    serve({
+      [`/home-projects/${HP}/people`]: () =>
+        Promise.resolve({
+          ...people,
+          people: people.people.map((p) => ({ ...p, is_me: p.role !== 'owner' })),
+        }),
+      [`/home-projects/${HP}/steps`]: () => Promise.resolve({ ...steps(false), items: [] }),
+    });
+    show(<HomeProjectScreen id={HP} />);
+    await flush();
+    expect(screen.queryByText(/Add the things to do/)).toBeNull();
+    expect(screen.getByText(/^No steps yet\. Only the project owner/)).toBeTruthy();
   });
 });
