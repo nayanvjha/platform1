@@ -136,8 +136,16 @@ async function allGood(id: string) {
 }
 
 async function notices(userId: string) {
-  return h.db.sql<{ event_code: string; title: string; deep_link: string; dedupe_key: string }[]>`
-    SELECT event_code, title, deep_link, dedupe_key FROM notifications
+  return h.db.sql<
+    {
+      event_code: string;
+      title: string;
+      body: string | null;
+      deep_link: string;
+      dedupe_key: string;
+    }[]
+  >`
+    SELECT event_code, title, body, deep_link, dedupe_key FROM notifications
     WHERE user_id = ${userId} ORDER BY created_at`;
 }
 async function userIdOf(proId: string) {
@@ -830,6 +838,7 @@ describe('Re-review of a verified professional (D-P7-17, VERIFY-021)', () => {
     expect((await kit.self(p.token)).gstin).toBeNull();
     const all = await notices(await userIdOf(p.proId));
     expect(all.at(-1)!.event_code).toBe('NTF-50');
+    expect(all.at(-1)!.body).toBe('Does not match.');
     expect(all.at(-1)!.title).toContain('Your profile still shows the earlier value.');
 
     const price = (basis: string) => ({ basis, amount_min_paise: 12_000 });

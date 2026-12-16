@@ -57,6 +57,12 @@ const EVENT: Record<VerificationDecision['outcome'], CaseEvent> = {
   rejected: 'decide_rejected',
 };
 
+/** Staff's note to the professional, unless the reason line already is that note. */
+const refusalNote = (body: VerificationDecision, reasonText: string): string | null => {
+  const note = body.note?.trim();
+  return note && note !== reasonText ? note : null;
+};
+
 /**
  * Staff verification writes and the audited reads (P7-PLAN §5 routes 7 to 12; SRS §14; D-P7-10,
  * D-P7-11, D-P7-25, D-P7-34). Every write is one transaction with its audit row (the staff reason
@@ -507,7 +513,8 @@ export class AdminVerificationService {
         : c.kind === 're_review'
           ? body.outcome === 'verified'
             ? ntf49ChangeApproved(field)
-            : ntf50ChangeNotApproved(field, reasonText)
+            : // No screen keeps a refused change, so staff's note to them travels with the notice.
+              { ...ntf50ChangeNotApproved(field, reasonText), body: refusalNote(body, reasonText) }
           : body.outcome === 'verified'
             ? ntf10Verified()
             : ntf12Rejected(reasonText);
