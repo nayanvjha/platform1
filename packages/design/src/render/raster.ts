@@ -127,6 +127,8 @@ function paint(model: RoomModel, v: View, W: number, H: number, hide?: Options['
       const { positions: P, normals: N } = patch;
       for (let t = 0; t < P.length / 9; t++) {
         const n: V3 = [N[t * 3]!, N[t * 3 + 1]!, N[t * 3 + 2]!];
+        // The plan from above: the underside of a door head must not cover the door below it.
+        if (v.ortho !== null && v.forward[2] < 0 && n[2] < -0.5) continue;
         const tri: V3[] = [0, 3, 6].map((k) => [
           P[t * 9 + k]!,
           P[t * 9 + k + 1]!,
