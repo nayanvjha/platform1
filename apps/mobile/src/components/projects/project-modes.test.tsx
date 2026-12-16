@@ -229,6 +229,10 @@ const routes = (over: Routes = {}): Routes => ({
   ...over,
 });
 
+const net = jest.requireMock<{
+  __emit: (s: { isConnected: boolean; isInternetReachable: boolean }) => void;
+}>('@react-native-community/netinfo');
+
 describe('HomeProjectScreen mode bar', () => {
   // The first render loads the whole screen module graph; on a busy machine that is slow.
   jest.setTimeout(180_000);
@@ -238,6 +242,19 @@ describe('HomeProjectScreen mode bar', () => {
     mockBack.mockReset();
     mockSpine.on = false;
     mockFocus.clear();
+  });
+
+  it('without a connection, only what is already made can be opened, and the page says why', async () => {
+    serve(routes());
+    show(<HomeProjectScreen id={HP} name="TEST Rao residence" />);
+    await flush();
+    act(() => net.__emit({ isConnected: false, isInternetReachable: false }));
+    expect(screen.getByTestId('project-start-picture')).toBeDisabled();
+    expect(screen.getByTestId('project-start-board')).toBeDisabled();
+    expect(screen.getByTestId('project-start-plan')).toBeEnabled();
+    expect(screen.getByText('Starting something new needs a connection.')).toBeTruthy();
+    act(() => net.__emit({ isConnected: true, isInternetReachable: true }));
+    expect(screen.getByTestId('project-start-board')).toBeEnabled();
   });
 
   it('coming back from a plan made here, the overview offers that plan, not a new one', async () => {

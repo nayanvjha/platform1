@@ -1,3 +1,4 @@
+import type * as ReactModule from 'react';
 import { fireEvent, screen, within } from '@testing-library/react-native';
 import type { EstimateDraftBody, Milestone, Project } from '@tatva/contracts';
 import { router } from 'expo-router';
@@ -41,6 +42,8 @@ jest.mock('@/lib/connection', () => ({
   useIsOffline: () => mockOffline(),
 }));
 jest.mock('expo-router', () => ({
+  useFocusEffect: (cb: () => void | (() => void)) =>
+    jest.requireActual<typeof ReactModule>('react').useEffect(cb, [cb]),
   router: { push: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: () => true },
 }));
 

@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import { BrandMark, type IconName } from '@tatva/icons/native';
 import type { ReactNode } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import { useOfflineStripHeight } from '@/lib/offline-strip';
 import { color, size, space } from '@/theme';
 import { IconButton } from './IconButton';
 import { Text } from './Text';
@@ -61,6 +62,8 @@ export interface AppBarProps {
    * until the professional is verified (70.5, D-A1-08).
    */
   status?: ReactNode;
+  /** false inside a full-screen Modal, which the app's offline strip is not drawn over. */
+  strip?: boolean;
 }
 
 function goBack() {
@@ -86,6 +89,7 @@ export function AppBar({
   scrolled = false,
   avatar,
   status,
+  strip = true,
 }: AppBarProps) {
   const icons = actions.slice(0, 2);
   const mark = (
@@ -110,53 +114,57 @@ export function AppBar({
     ) : back ? (
       <IconButton icon="back" label="Back" onPress={onBack} />
     ) : null;
+  const below = useOfflineStripHeight();
   return (
-    <View style={[styles.bar, scrolled && styles.scrolled]}>
-      {leading}
-      <View style={[styles.title, !leading && styles.titleAlone]}>
-        {typeof title === 'string' ? (
-          <Text variant="title3" accessibilityRole="header" numberOfLines={2}>
-            {title}
-          </Text>
-        ) : (
-          title
-        )}
-      </View>
-      {trailing}
-      {action ? (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={action.label}
-          accessibilityState={{ disabled: !!action.disabled, busy: !!action.loading }}
-          disabled={action.disabled || action.loading}
-          onPress={action.onPress}
-          style={styles.textAction}
-        >
-          {action.loading ? (
-            <ActivityIndicator size="small" color={color.textLink} />
-          ) : (
-            <Text
-              variant="label"
-              style={{ color: action.disabled ? color.textDisabled : color.textLink }}
-            >
-              {action.label}
+    <>
+      <View style={[styles.bar, scrolled && styles.scrolled]}>
+        {leading}
+        <View style={[styles.title, !leading && styles.titleAlone]}>
+          {typeof title === 'string' ? (
+            <Text variant="title3" accessibilityRole="header" numberOfLines={2}>
+              {title}
             </Text>
+          ) : (
+            title
           )}
-        </Pressable>
-      ) : null}
-      {icons.map((a) => (
-        <IconButton
-          key={a.label}
-          icon={a.icon}
-          label={a.label}
-          onPress={a.onPress}
-          badge={a.badge}
-          badgeCap={a.badgeCap}
-          selected={a.selected}
-          disabled={a.disabled}
-        />
-      ))}
-    </View>
+        </View>
+        {trailing}
+        {action ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={action.label}
+            accessibilityState={{ disabled: !!action.disabled, busy: !!action.loading }}
+            disabled={action.disabled || action.loading}
+            onPress={action.onPress}
+            style={styles.textAction}
+          >
+            {action.loading ? (
+              <ActivityIndicator size="small" color={color.textLink} />
+            ) : (
+              <Text
+                variant="label"
+                style={{ color: action.disabled ? color.textDisabled : color.textLink }}
+              >
+                {action.label}
+              </Text>
+            )}
+          </Pressable>
+        ) : null}
+        {icons.map((a) => (
+          <IconButton
+            key={a.label}
+            icon={a.icon}
+            label={a.label}
+            onPress={a.onPress}
+            badge={a.badge}
+            badgeCap={a.badgeCap}
+            selected={a.selected}
+            disabled={a.disabled}
+          />
+        ))}
+      </View>
+      {strip && below > 0 ? <View style={{ height: below }} testID="offline-strip-room" /> : null}
+    </>
   );
 }
 

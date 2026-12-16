@@ -5,6 +5,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { featureState, useFeatures } from '@/lib/features';
 import { spineOn } from '@/lib/project-spine';
 import { color, radius, size, space } from '@/theme';
+import { useOffline } from '../States';
 import { Text } from '../Text';
 
 export const START_COPY = {
@@ -15,6 +16,7 @@ export const START_COPY = {
   plans: 'Open the plans',
   board: 'New board',
   ask: 'Find a professional',
+  offline: 'Starting something new needs a connection.',
 };
 
 /**
@@ -29,9 +31,17 @@ export function ProjectStart({
   planIds: string[] | null;
 }) {
   const features = useFeatures();
+  const offline = useOffline();
   const workspace = featureState(features, 'ai_workspace') === 'on';
   const n = planIds?.length ?? 0;
-  const tiles: { key: string; label: string; icon: IconName; href: Href }[] = [
+  const tiles: {
+    key: string;
+    label: string;
+    icon: IconName;
+    href: Href;
+    /** What is already made still opens without a connection. */
+    opens?: boolean;
+  }[] = [
     {
       key: 'picture',
       label: START_COPY.picture,
@@ -48,6 +58,7 @@ export function ProjectStart({
           : n === 1
             ? { pathname: '/plans/[id]', params: { id: planIds![0]! } }
             : '/plans',
+      opens: n > 0,
     },
     {
       key: 'board',
@@ -68,24 +79,42 @@ export function ProjectStart({
       <View style={styles.grid}>
         {[tiles.slice(0, 2), tiles.slice(2)].map((row, i) => (
           <View key={i} style={styles.row}>
-            {row.map((t) => (
-              <Pressable
-                key={t.key}
-                accessibilityRole="button"
-                accessibilityLabel={t.label}
-                onPress={() => router.push(t.href)}
-                style={({ pressed }) => [styles.tile, pressed && styles.pressed]}
-                testID={`project-start-${t.key}`}
-              >
-                <Icon name={t.icon} size={size.iconMd} color={color.textPrimary} />
-                <Text variant="label" style={styles.label}>
-                  {t.label}
-                </Text>
-              </Pressable>
-            ))}
+            {row.map((t) => {
+              const off = offline && !t.opens;
+              return (
+                <Pressable
+                  key={t.key}
+                  accessibilityRole="button"
+                  accessibilityLabel={t.label}
+                  accessibilityState={{ disabled: off }}
+                  disabled={off}
+                  onPress={() => router.push(t.href)}
+                  style={({ pressed }) => [
+                    styles.tile,
+                    pressed && styles.pressed,
+                    off && styles.off,
+                  ]}
+                  testID={`project-start-${t.key}`}
+                >
+                  <Icon
+                    name={t.icon}
+                    size={size.iconMd}
+                    color={off ? color.textDisabled : color.textPrimary}
+                  />
+                  <Text variant="label" style={[styles.label, off && styles.labelOff]}>
+                    {t.label}
+                  </Text>
+                </Pressable>
+              );
+            })}
           </View>
         ))}
       </View>
+      {offline ? (
+        <Text variant="caption" tone="secondary">
+          {START_COPY.offline}
+        </Text>
+      ) : null}
     </View>
   );
 }
@@ -108,5 +137,7 @@ const styles = StyleSheet.create({
     backgroundColor: color.surfaceCard,
   },
   pressed: { backgroundColor: color.bgSubtle },
+  off: { backgroundColor: color.bgSubtle },
+  labelOff: { color: color.textDisabled },
   label: { flex: 1 },
 });

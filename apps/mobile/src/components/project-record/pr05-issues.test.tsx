@@ -1,3 +1,4 @@
+import type * as ReactModule from 'react';
 import { fireEvent, screen, within } from '@testing-library/react-native';
 import type { Project, ProjectIssue, RaiseIssueBody } from '@tatva/contracts';
 import { router } from 'expo-router';
@@ -37,6 +38,8 @@ jest.mock('@/lib/api', () => {
   return { ...actual, api: { request: (path: string, opts?: Opts) => mockRequest(path, opts) } };
 });
 jest.mock('expo-router', () => ({
+  useFocusEffect: (cb: () => void | (() => void)) =>
+    jest.requireActual<typeof ReactModule>('react').useEffect(cb, [cb]),
   router: { push: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: () => true },
 }));
 const mockOffline = jest.fn(() => false);

@@ -4,6 +4,7 @@ import { StyleSheet, View, type DimensionValue } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useConnection } from '@/lib/connection';
 import { trackErrorShown } from '@/lib/error-events';
+import { setOfflineStripHeight } from '@/lib/offline-strip';
 import { useRevealInSheet } from '@/lib/sheet-reveal';
 import { color, elevation, motion, radius, size, space, toneColor, type Tone } from '@/theme';
 import { Button } from './Button';
@@ -274,8 +275,9 @@ function useOfflineBannerClaimed(): boolean {
 }
 
 /**
- * A-15 offline strip (global-states, prompt 54.1): a layer under the app bar on the neutral ground
- * with the lift shadow, so content keeps its position when it appears. "You are offline" while
+ * A-15 offline strip (global-states, prompt 54.1): under the app bar on the neutral ground with the
+ * lift shadow. The app bar leaves room for it (`offline-strip`), so it pushes the page down instead
+ * of covering its first lines, as the offline screens are drawn (011 to 105). "You are offline" while
  * there is no connection, "Reconnecting" while a returning connection is checked, then "Back
  * online" once for the toast duration before it leaves. Writes are off and nothing is queued
  * (MVP-D-053); `useOfflineGate` gives screens the reason line.
@@ -296,12 +298,18 @@ export function OfflineBanner() {
     return () => clearTimeout(t);
   }, [backOnline]);
   // Screens that draw their own offline banner (the sign-in screens) hide this one.
-  if ((connection === 'online' && !backOnline) || claimed) return null;
+  const hidden = (connection === 'online' && !backOnline) || claimed;
+  useEffect(() => {
+    if (hidden) setOfflineStripHeight(0);
+    return () => setOfflineStripHeight(0);
+  }, [hidden]);
+  if (hidden) return null;
   return (
     <View
       pointerEvents="box-none"
       style={[styles.overlay, { top: insets.top + size.appBar }]}
       testID="offline-strip"
+      onLayout={(e) => setOfflineStripHeight(e.nativeEvent.layout.height)}
     >
       {connection === 'offline' ? (
         <Banner

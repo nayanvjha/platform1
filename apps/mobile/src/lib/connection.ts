@@ -42,6 +42,17 @@ export function useConnection(): Connection {
   return useSyncExternalStore(subscribe, snapshot, snapshot);
 }
 
+/** Asked once, outside React: is there no working connection at this moment? */
+export async function offlineNow(): Promise<boolean> {
+  if (current === 'offline') return true;
+  try {
+    const now = await NetInfo.fetch();
+    return now.isConnected === false || now.isInternetReachable === false;
+  } catch {
+    return false;
+  }
+}
+
 /** Write controls are off while this is true (MVP-D-053: nothing is queued offline). */
 export function useIsOffline(): boolean {
   return useConnection() !== 'online';
