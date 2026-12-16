@@ -145,7 +145,9 @@ export class TaxonomyService {
 
   /** Gurugram's areas; another city's only while the city filter is on (SMC-07), else none. */
   async activeLocalities(city = 'gurugram'): Promise<Locality[]> {
-    if (city !== 'gurugram' && !(await this.cityFilterOn())) return [];
+    // Refused, as before SMC-07, until the city filter is switched on.
+    if (city !== 'gurugram' && !(await this.cityFilterOn()))
+      throw new ApiError('VALIDATION_FAILED');
     const rows = await this.db.db
       .select()
       .from(schema.localities)
