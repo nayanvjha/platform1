@@ -257,6 +257,8 @@ function RoomReal({
     setAsking(true);
     setNotice(null);
     setSlow(false);
+    // Nothing from this angle yet: the 3D room stays in view until its picture is ready.
+    if (!pictureFrom(list.items, (o.camera ?? camera).id, useLight)) setTab('room');
     try {
       const r = await roomVisualApi.make(id, {
         version: o.version ?? saved.version,

@@ -4,7 +4,7 @@ import { Text } from 'react-native';
 import { z } from 'zod';
 import { baseMe } from '@/lib/testing/fixtures';
 import { AuthProvider, useAuth } from './auth';
-import { readCache, setCacheScope, writeCache } from './offline-cache';
+import { readCache, setCacheScope, writeCache, writeLaunch } from './offline-cache';
 
 /**
  * R-06, the wiring. `offline-cache.test.ts` proves `wipeCache()` empties the cache; it does not
@@ -78,11 +78,17 @@ jest.mock('@/lib/api', () => {
       this.status = 401;
     }
   }
+  class NetworkError extends Error {}
   return {
     ApiError,
+    NetworkError,
     api: {
       request: () =>
-        meResult.fail ? Promise.reject(new ApiError(meResult.fail)) : Promise.resolve(meResult.me),
+        meResult.fail === 'OFFLINE'
+          ? Promise.reject(new NetworkError())
+          : meResult.fail
+            ? Promise.reject(new ApiError(meResult.fail))
+            : Promise.resolve(meResult.me),
     },
     NoContent: mockNoContent,
   };
@@ -106,8 +112,9 @@ function Probe() {
 /** A copy on disk belonging to the signed-in account, as `loadActivity` would write it. */
 function writeOneCopy(userId: string) {
   setCacheScope(userId);
+  const before = mockFiles.size;
   writeCache(KEY, { title: 'Kitchen and living room' });
-  expect(mockFiles.size).toBe(1);
+  expect(mockFiles.size).toBe(before + 1);
 }
 
 beforeEach(() => {
@@ -210,6 +217,27 @@ describe('a kept session that could not be checked at launch', () => {
     meResult.fail = null;
     await wait(15_000);
     expect(screen.getByText('signed_in')).toBeTruthy();
+  });
+
+  it('with no connection, opens as the account last seen here, and is checked when it is back', async () => {
+    writeLaunch('me', baseMe);
+    meResult.fail = 'OFFLINE';
+    start();
+    await wait(100);
+    expect(screen.getByText('signed_in')).toBeTruthy();
+    // The server refuses the session once it can be asked: signed out, and nothing is left behind.
+    meResult.fail = 'SESSION_EXPIRED';
+    await wait(1_100);
+    expect(screen.getByText('signed_out')).toBeTruthy();
+    expect(stored.token).toBeNull();
+    expect(mockFiles.size).toBe(0);
+  });
+
+  it('with no connection and nothing kept, never opens as anybody', async () => {
+    meResult.fail = 'OFFLINE';
+    start();
+    await wait(4_500);
+    expect(screen.getByText('signed_out unreached')).toBeTruthy();
   });
 
   it('stops asking once the person signs out', async () => {

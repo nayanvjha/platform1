@@ -10,10 +10,10 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { api, ApiError } from './api';
+import { api, ApiError, NetworkError } from './api';
 import { unregisterDevice } from './push';
 import { forgetJobHeaders } from '@/components/project-record/job-header-cache';
-import { setCacheScope, wipeCache } from './offline-cache';
+import { readLaunch, setCacheScope, wipeCache, writeLaunch } from './offline-cache';
 import { sessionStore } from './session/store';
 import { signInFlow } from './sign-in-flow';
 
@@ -63,6 +63,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (!restoring.current) return;
         // R-06: the offline copies are keyed per account, so the scope is set before any read.
         setCacheScope(me.id);
+        writeLaunch('me', me);
         settle({ kind: 'signed_in', me });
       } catch (err) {
         if (!restoring.current) return;
@@ -83,7 +84,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         // Offline or server trouble: keep the token and ask again. One failed request must not
         // show Welcome to someone who is signed in, so the first two waits stay on the wordmark.
         const last = RESTORE_RETRY_MS.length - 1;
-        if (attempt >= last) setState({ kind: 'signed_out', unreached: true });
+        // No connection at all: open as the account last seen here, so what was kept can be read.
+        // The session is still asked about below, and a refusal then signs out and wipes as usual.
+        const kept = err instanceof NetworkError ? await readLaunch('me', Me) : null;
+        if (!restoring.current) return;
+        if (kept) {
+          setCacheScope(kept.id);
+          setState((was) => (was.kind === 'signed_in' ? was : { kind: 'signed_in', me: kept }));
+        } else if (attempt >= last) setState({ kind: 'signed_out', unreached: true });
         timer = setTimeout(
           () => void restore(attempt + 1),
           RESTORE_RETRY_MS[Math.min(attempt, last)],
@@ -104,6 +112,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // before anything is read, and the wipe below covers a sign-in that followed a crash.
     wipeCache();
     setCacheScope(me.id);
+    writeLaunch('me', me);
     setState({ kind: 'signed_in', me });
   }, []);
 
@@ -112,6 +121,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // role, locality or privacy change, so the scope is already right. Setting it anyway means a
     // future caller that swaps accounts cannot leave the cache pointed at the previous one.
     setCacheScope(me.id);
+    writeLaunch('me', me);
     setState({ kind: 'signed_in', me });
   }, []);
 

@@ -35,8 +35,8 @@ export function cacheScope(): string | null {
 }
 
 /** A short stable name for a cache key (FNV-1a), so file names stay plain. */
-export function cacheFileName(key: string): string {
-  const scoped = `${scope ?? 'anon'}\u0000${key}`;
+export function cacheFileName(key: string, who: string | null = scope): string {
+  const scoped = `${who ?? 'anon'}\u0000${key}`;
   let h = 0x811c9dc5;
   for (let i = 0; i < scoped.length; i++) {
     h ^= scoped.charCodeAt(i);
@@ -45,7 +45,8 @@ export function cacheFileName(key: string): string {
   return `${PREFIX}${(h >>> 0).toString(16)}.json`;
 }
 
-const fileFor = (key: string) => new File(Paths.cache, cacheFileName(key));
+const fileFor = (key: string, who: string | null = scope) =>
+  new File(Paths.cache, cacheFileName(key, who));
 
 /**
  * R-06: deletes every offline copy this module wrote, for every account. Called on sign-out and
@@ -73,9 +74,10 @@ export async function readCache<T>(
   key: string,
   schema: ZodType<T>,
   now = Date.now(),
+  who: string | null = scope,
 ): Promise<{ value: T; savedAt: string } | null> {
   try {
-    const file = fileFor(key);
+    const file = fileFor(key, who);
     if (!file.exists) return null;
     const entry = JSON.parse(await file.text()) as Entry;
     if (now - Date.parse(entry.saved_at) > CACHE_TTL_MS) {
@@ -89,16 +91,32 @@ export async function readCache<T>(
   }
 }
 
-export function writeCache(key: string, value: unknown, now = new Date()): void {
+export function writeCache(
+  key: string,
+  value: unknown,
+  now = new Date(),
+  who: string | null = scope,
+): void {
   try {
     const entry: Entry = { saved_at: now.toISOString(), value };
-    const file = fileFor(key);
+    const file = fileFor(key, who);
     if (!file.exists) file.create();
     file.write(JSON.stringify(entry));
   } catch {
     // A full or unavailable cache directory only means no offline copy.
   }
 }
+
+/**
+ * What the app needs to open without a connection, before it can ask who is signed in: the account
+ * and the feature switches. Kept outside any account's scope, for 24 hours, and removed with every
+ * other copy on sign-out.
+ */
+const LAUNCH = 'launch';
+export const readLaunch = <T>(key: string, schema: ZodType<T>): Promise<T | null> =>
+  readCache(key, schema, Date.now(), LAUNCH).then((c) => c?.value ?? null);
+export const writeLaunch = (key: string, value: unknown): void =>
+  writeCache(key, value, new Date(), LAUNCH);
 
 /** Forgets one copy (a profile or project that is no longer available). */
 export function dropCache(key: string): void {
