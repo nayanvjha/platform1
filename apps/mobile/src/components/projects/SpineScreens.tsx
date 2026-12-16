@@ -5,8 +5,8 @@ import type {
   ProjectMemberList,
   SpineProject,
 } from '@tatva/contracts';
-import { router } from 'expo-router';
-import { type ReactNode, useCallback, useEffect, useState } from 'react';
+import { router, useFocusEffect } from 'expo-router';
+import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { ApiError } from '@/lib/api';
 import { useFeatureSnapshot } from '@/lib/features';
@@ -316,6 +316,15 @@ export function SpineProjectScreen({ id }: { id: string }) {
       live = false;
     };
   }, [id, kind, tick]);
+
+  // Back from a saved picture, a board or a plan: what was removed or renamed there is gone here.
+  const focused = useRef(false);
+  useFocusEffect(
+    useCallback(() => {
+      if (focused.current) setTick((n) => n + 1);
+      focused.current = true;
+    }, []),
+  );
 
   // The owner takes back an invitation, or removes someone who has joined (asked first).
   const [removing, setRemoving] = useState<{ id: string; name: string } | null>(null);

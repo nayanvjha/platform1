@@ -1,4 +1,4 @@
-import { fireEvent, screen } from '@testing-library/react-native';
+import { act, fireEvent, screen } from '@testing-library/react-native';
 import type {
   ErrorCode,
   HomeProjectDetail,
@@ -8,6 +8,7 @@ import type {
   SpineProject,
 } from '@tatva/contracts';
 import { router } from 'expo-router';
+import type * as ReactModule from 'react';
 import type * as ApiModule from '@/lib/api';
 import { ApiError } from '@/lib/api';
 import * as lib from '@/lib/project-spine';
@@ -24,9 +25,14 @@ jest.mock('@/lib/api', () => {
   const actual = jest.requireActual<typeof ApiModule>('@/lib/api');
   return { ...actual, api: { request: (path: string, opts?: Opts) => mockRequest(path, opts) } };
 });
+let mockRefocus: () => void = () => undefined;
 jest.mock('expo-router', () => ({
   router: { push: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: () => true },
-  useFocusEffect: (fn: () => void) => fn(),
+  // Runs when the screen is first focused; `mockRefocus` is coming back to it.
+  useFocusEffect: (fn: () => void) => {
+    mockRefocus = fn;
+    jest.requireActual<typeof ReactModule>('react').useEffect(fn, [fn]);
+  },
   useLocalSearchParams: () => ({}),
 }));
 /** HP-01 "New project": whether `features.plan_generation` reads on for the "+" (020). */
@@ -239,6 +245,16 @@ describe('HP-02 a project', () => {
     expect(screen.getAllByText('Can edit')).toHaveLength(2);
     expect(screen.queryByText('Leave this project')).toBeNull();
     expect(screen.queryByText(/Open in Studio|Send to Canvas|Animate/)).toBeNull();
+  });
+
+  it('coming back to it reads the saved items again', async () => {
+    routes();
+    wrap(<SpineProjectScreen id={PID} />);
+    await flush();
+    routes({ assets: [] });
+    act(() => mockRefocus());
+    await flush();
+    expect(screen.queryByText('Sage L-shaped kitchen')).toBeNull();
   });
 
   it('the owner invites someone by number, and a member is never offered that', async () => {
