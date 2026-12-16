@@ -3,9 +3,11 @@ import {
   EnquiryProjectShare,
   HomeProjectDetail,
   type EnquiryProjectShareInput,
+  type HomeRequirements,
   type PlanBrief,
   type SpineProject,
 } from '@tatva/contracts';
+import { evaluateRequirements } from '@tatva/design';
 import { api, ApiError } from './api';
 import { featureState, type Features } from './features';
 import { spineApi, spineOn } from './project-spine';
@@ -32,6 +34,11 @@ export interface ShareOptions {
   projectId: string;
   projectName: string;
   brief: PlanBrief | null;
+  /**
+   * What the owner wrote in the project's brief ("3 bedrooms", "A study") when the project holds no
+   * plan brief to share: it goes into the message, in view, instead of "no brief yet".
+   */
+  needs: string[];
   boards: { id: string; title: string }[];
   /** Saved plans only (version 1 or later): an unsaved plan has nothing to show. */
   plans: { id: string; title: string; version: number }[];
@@ -59,6 +66,7 @@ export async function loadShareOptions(
     projectId,
     projectName: detail?.name ?? projectName,
     brief: detail?.brief ?? null,
+    needs: detail && !detail.brief ? needsOf(detail.requirements) : [],
     boards: boards.data
       .filter((a) => a.kind === 'board' && a.available && a.ref_id)
       .map((a) => ({ id: a.ref_id!, title: a.title })),
@@ -68,25 +76,54 @@ export async function loadShareOptions(
   };
 }
 
+/** The owner's own answers, never what Tatva assumed. */
+function needsOf(req: HomeRequirements | null): string[] {
+  if (!req) return [];
+  return evaluateRequirements(req, null, [])
+    .filter((r) => !r.assumed)
+    .map((r) => r.label);
+}
+
+const NEEDS_LEAD = 'What I need: ';
+
+/** The message with the needs line added, replaced or taken out; the person's own words are kept. */
+export function withNeeds(text: string, o: ShareOptions, c: ShareChoice): string {
+  const own = text
+    .split('\n')
+    .filter((l) => !l.startsWith(NEEDS_LEAD))
+    .join('\n')
+    .trimEnd();
+  if (!c.needs || o.needs.length === 0) return own;
+  const line = `${NEEDS_LEAD}${o.needs.join('; ')}.`;
+  return own ? `${own}\n\n${line}` : line;
+}
+
 export interface ShareChoice {
   brief: boolean;
+  needs: boolean;
   boardIds: string[];
   planIds: string[];
 }
 
-export const emptyChoice = (): ShareChoice => ({ brief: false, boardIds: [], planIds: [] });
+export const emptyChoice = (): ShareChoice => ({
+  brief: false,
+  needs: false,
+  boardIds: [],
+  planIds: [],
+});
 
 /** Everything that exists starts ticked (083 shows all three ticked); the person unticks. */
 export function defaultChoice(o: ShareOptions): ShareChoice {
   return {
     brief: o.brief !== null,
+    needs: o.needs.length > 0,
     boardIds: o.boards.map((b) => b.id),
     planIds: o.plans.map((p) => p.id),
   };
 }
 
 export function choiceCount(c: ShareChoice): number {
-  return (c.brief ? 1 : 0) + c.boardIds.length + c.planIds.length;
+  return (c.brief ? 1 : 0) + (c.needs ? 1 : 0) + c.boardIds.length + c.planIds.length;
 }
 
 /** Only what is ticked and still offered; never an id the options do not hold. */
@@ -104,6 +141,7 @@ export function willSeeLines(o: ShareOptions, c: ShareChoice): string[] {
   const body = shareBody(o, c);
   return [
     ...(body.brief ? [`Brief, ${o.projectName}`] : []),
+    ...(c.needs ? ['What you need, in your message'] : []),
     ...o.boards.filter((b) => body.board_ids.includes(b.id)).map((b) => `Board, ${b.title}`),
     ...o.plans
       .filter((p) => body.plan_ids.includes(p.id))
@@ -116,6 +154,7 @@ export function choiceSummary(o: ShareOptions, c: ShareChoice): string {
   const body = shareBody(o, c);
   const parts: string[] = [];
   if (body.brief) parts.push('Brief');
+  if (c.needs) parts.push('What you need');
   if (body.board_ids.length)
     parts.push(`${body.board_ids.length} ${body.board_ids.length === 1 ? 'board' : 'boards'}`);
   for (const p of o.plans.filter((x) => body.plan_ids.includes(x.id)))

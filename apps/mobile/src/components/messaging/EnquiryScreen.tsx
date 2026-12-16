@@ -12,6 +12,7 @@ import {
   enquiryShareOn,
   shareBody,
   willSeeLines,
+  withNeeds,
   type ShareChoice,
   type ShareOptions,
 } from '@/lib/enquiry-share';
@@ -92,7 +93,10 @@ export function EnquiryScreen({
   const shareOn = enquiryShareOn(useFeatures());
   const [shared, setShared] = useState<{ options: ShareOptions; choice: ShareChoice } | null>(null);
   const [shareSheet, setShareSheet] = useState<null | 'project' | 'items'>(null);
-  const projectShare = shareOn && shared ? shareBody(shared.options, shared.choice) : null;
+  const chosen = shareOn && shared ? shareBody(shared.options, shared.choice) : null;
+  // Only the needs ticked: they travel in the message itself, so there is nothing else to attach.
+  const projectShare =
+    chosen && (chosen.brief || chosen.board_ids.length || chosen.plan_ids.length) ? chosen : null;
 
   // The saved draft for this professional (M-03 "Draft restored"). With none, an enquiry from a
   // C-02 idea starts from an editable first line naming the project (D-A2-13): the title is read
@@ -329,7 +333,10 @@ export function EnquiryScreen({
           disabled={sending}
           onChoose={() => setShareSheet('project')}
           onChangeItems={() => setShareSheet('items')}
-          onRemove={() => setShared(null)}
+          onRemove={() => {
+            if (shared) change(withNeeds(text, shared.options, { ...shared.choice, needs: false }));
+            setShared(null);
+          }}
         />
       ) : null}
       <TextField
@@ -356,6 +363,7 @@ export function EnquiryScreen({
           onClose={() => setShareSheet(null)}
           onDone={(options, choice) => {
             setShared({ options, choice });
+            change(withNeeds(text, options, choice));
             setShareSheet(null);
           }}
         />

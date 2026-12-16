@@ -502,6 +502,7 @@ export const PROJECT_SHARE = {
   loadFailedBody: 'Check your connection and try again.',
   brief: 'The brief',
   noBrief: 'This project has no brief yet.',
+  needs: 'What you need',
   board: 'A board',
   plan: 'A plan version',
   planLine: (title: string, v: number) => `${title}, version ${v}`,

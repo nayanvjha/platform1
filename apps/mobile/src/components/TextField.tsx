@@ -1,5 +1,13 @@
 import { Icon, type IconName } from '@tatva/icons/native';
-import { forwardRef, useEffect, useId, useState, type ReactNode } from 'react';
+import {
+  forwardRef,
+  useEffect,
+  useId,
+  useImperativeHandle,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import {
   ActivityIndicator,
   Keyboard,
@@ -53,6 +61,8 @@ export interface TextFieldProps extends Omit<TextInputProps, 'style' | 'multilin
   action?: FieldAction;
 }
 
+const SHEET_OPEN_MS = 350;
+
 /**
  * TextField and TextArea (06 §12.9, §12.12, kit 40.3 and 40.4): label above in every state,
  * boxed 52 pt field, helper or error beneath with the counter on the same line. Focus: selected
@@ -77,12 +87,23 @@ export const TextField = forwardRef<TextInput, TextFieldProps>(function TextFiel
     status,
     action,
     value,
+    autoFocus,
     ...input
   },
   ref,
 ) {
   const [focused, setFocused] = useState(false);
   const id = useId();
+  const field = useRef<TextInput>(null);
+  useImperativeHandle(ref, () => field.current as TextInput, []);
+  // In a sheet Android focuses the field before the sheet's window can take a keyboard, so the
+  // field looked ready and nothing opened. Focus follows once the window is up.
+  const later = !!autoFocus && Platform.OS === 'android';
+  useEffect(() => {
+    if (!later) return;
+    const t = setTimeout(() => field.current?.focus(), SHEET_OPEN_MS);
+    return () => clearTimeout(t);
+  }, [later]);
   // Android's back gesture closes the keyboard and leaves the field focused, so what was typed was
   // never taken (a size, a name) and Save stayed off. Closing the keyboard now leaves the field.
   useEffect(() => {
@@ -124,7 +145,8 @@ export const TextField = forwardRef<TextInput, TextFieldProps>(function TextFiel
       >
         {affix(prefix)}
         <TextInput
-          ref={ref}
+          ref={field}
+          autoFocus={autoFocus && !later}
           value={value}
           maxLength={maxLength}
           multiline={multiline || wraps}
