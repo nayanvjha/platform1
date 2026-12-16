@@ -32,15 +32,16 @@ const render = (ui: ReactElement) =>
 
 let mockOn: string[] = [];
 let mockKept: KeptDoc | null = null;
+const mockFn = () => jest.fn<Promise<unknown>, unknown[]>();
 const mockApi = {
-  read: jest.fn(),
-  ops: jest.fn(),
-  briefs: jest.fn(),
-  toPlan: jest.fn(),
-  fillFromBoard: jest.fn(),
-  templates: jest.fn(),
-  template: jest.fn(),
-  applyTemplate: jest.fn(),
+  read: mockFn(),
+  ops: mockFn(),
+  briefs: mockFn(),
+  toPlan: mockFn(),
+  fillFromBoard: mockFn(),
+  templates: mockFn(),
+  template: mockFn(),
+  applyTemplate: mockFn(),
 };
 jest.mock('@/lib/canvas/api', () => ({
   canvasDocsApi: new Proxy(
@@ -221,7 +222,7 @@ describe('Fill from board', () => {
   const made = el(31, { type: 'image', parent_id: id(20), file_id: id(40), props: {} });
 
   it('says what will happen, changes nothing until asked, then offers Keep or Undo', async () => {
-    mockApi.fillFromBoard.mockImplementation((_d, _b, apply: boolean) =>
+    mockApi.fillFromBoard.mockImplementation((_d, _b, apply) =>
       Promise.resolve({
         ...planned,
         result: apply ? { version: 5, merged: false, elements: [place(20), made] } : null,
@@ -346,7 +347,7 @@ describe('the template gallery', () => {
   const kitchen = t(71, { title: 'Bright kitchen', category: 'kitchen', room_types: ['kitchen'] });
   beforeEach(() => {
     mockApi.templates.mockResolvedValue({ data: [living, kitchen] });
-    mockApi.template.mockImplementation((tid: string) =>
+    mockApi.template.mockImplementation((tid) =>
       Promise.resolve({
         template: [living, kitchen].find((x) => x.id === tid),
         elements: [
