@@ -39,6 +39,7 @@ export function ResultActionRow({
   moodboard,
   plan3d,
   project,
+  problem,
   photo,
 }: {
   /** AHS-P08.5: the photo tools row; `onContinue` null when there is no picture to edit. */
@@ -74,6 +75,8 @@ export function ResultActionRow({
   plan3d?: { disabled: boolean; hint?: string; onOpen: () => void };
   /** 024: puts this version into one of the member's home projects; `note` says what happened. */
   project?: { note: string | null; onAdd: () => void };
+  /** 052: "What is wrong?" on this picture (a Tatva AI one only); `sent` once it was told. */
+  problem?: { sent: boolean; onOpen: () => void };
 }) {
   const [open, setOpen] = useState(false);
   const closed = readOnly || review !== undefined;
@@ -95,7 +98,8 @@ export function ResultActionRow({
     (onDetails ? 1 : 0) +
     (moodboard ? 1 : 0) +
     (plan3d ? 1 : 0) +
-    (project ? 1 : 0);
+    (project ? 1 : 0) +
+    (problem ? 1 : 0);
   const anything =
     actions.save !== null ||
     actions.refine ||
@@ -304,6 +308,16 @@ export function ResultActionRow({
               disabled={editInMenu.notSetUp}
               hint={editInMenu.notSetUp ? t('ws.edit.not_set_up') : undefined}
               onPress={editInMenu.onEdit}
+            />
+          ) : null}
+          {problem ? (
+            <WsButton
+              testID="ws-problem"
+              label={problem.sent ? t('ws.result.problem_sent') : t('ws.result.problem')}
+              variant="secondary"
+              small
+              disabled={readOnly}
+              onPress={problem.onOpen}
             />
           ) : null}
           {onAll ? (

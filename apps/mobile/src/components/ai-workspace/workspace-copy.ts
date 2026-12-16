@@ -714,6 +714,8 @@ export const WS = {
   'ws.versions.strip_label': 'Versions, newest first',
   'ws.versions.all': 'All versions',
   'ws.result.add_to_project': 'Add to a home project',
+  'ws.result.problem': 'What is wrong?',
+  'ws.result.problem_sent': 'Feedback sent. Change it',
   'ws.versions.version_n': 'Version {number}',
   'ws.versions.kind_original': 'Photo',
   'ws.versions.branch': 'Branch',

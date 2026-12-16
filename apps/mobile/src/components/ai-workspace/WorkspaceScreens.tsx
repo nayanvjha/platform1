@@ -18,6 +18,7 @@ import {
   type WorkspaceRun,
   type WorkspaceSettings,
   type WorkspaceUses,
+  type AiRunOutput,
 } from '@tatva/contracts';
 import { uuidV4 } from '@tatva/core';
 import * as Haptics from 'expo-haptics';
@@ -27,6 +28,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { FlatList, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AIConsentSheet } from '@/components/ai/AIConsentSheet';
+import { AiFeedbackSheet } from '@/components/ai/AiFeedbackSheet';
 import { PrivateImage } from '@/components/ai/PrivateImage';
 import { RedesignExportSheet } from '@/components/ai/RedesignExportSheet';
 import { RedesignShareSheet } from '@/components/ai/RedesignShareSheet';
@@ -617,6 +619,9 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
   const [historyOpen, setHistoryOpen] = useState(false);
   // AIA-5: the concept whose "Design details" sheet is open (its output id), else null.
   const [detailsFor, setDetailsFor] = useState<string | null>(null);
+  // 052: what is wrong with one Tatva AI picture, and what was already said about each.
+  const [problemFor, setProblemFor] = useState<{ runId: string; outputId: string } | null>(null);
+  const [problems, setProblems] = useState<Record<string, AiRunOutput>>({});
   // T2-3: "Make the moodboard" from the selected concept; opens the board once made.
   const moodToast = useToast();
   const [makingBoard, setMakingBoard] = useState(false);
@@ -1083,6 +1088,11 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
     chatOn: p.chat_state === 'on',
   });
   const targetVersion = target?.version ?? null;
+  // The run that made this picture, for what is said about it (052).
+  const targetRun =
+    p.runs.find((r) => madeConcepts(r).some((c) => c.output_id === target?.outputId))?.run_id ??
+    targetVersion?.run_id ??
+    null;
   const editEntry =
     editTarget && p.edits_state !== 'off' && !editPieces.open
       ? {
@@ -1154,6 +1164,14 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
                     // The name the member sees here (the stored number also counts the photo).
                     title: `${p.title}, ${nameOf(targetVersion)}`.slice(0, 120),
                   }),
+              }
+            : undefined
+        }
+        problem={
+          sel.image?.ai && target?.outputId && targetRun
+            ? {
+                sent: target.outputId in problems,
+                onOpen: () => setProblemFor({ runId: targetRun, outputId: target.outputId! }),
               }
             : undefined
         }
@@ -1626,6 +1644,18 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
             setDetailsFor(null);
             router.push({ pathname: '/products/[id]', params: { id } });
           }}
+        />
+      ) : null}
+      {problemFor ? (
+        <AiFeedbackSheet
+          key={problemFor.outputId}
+          visible
+          onClose={() => setProblemFor(null)}
+          runId={problemFor.runId}
+          outputId={problemFor.outputId}
+          mode="problem"
+          initial={problems[problemFor.outputId] ?? null}
+          onSent={(out) => setProblems((was) => ({ ...was, [problemFor.outputId]: out }))}
         />
       ) : null}
       {planFor && planReading ? (
