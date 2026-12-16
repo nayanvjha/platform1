@@ -37,6 +37,7 @@ import { formatDay, formatTime } from '@/lib/dates';
 import { useMeHome, waitingLine } from '@/lib/me-home';
 import { discoveryApi, usePublicRead } from '@/lib/discovery';
 import { siteUrl } from '@/lib/links';
+import { discoverTarget } from '@/lib/nav-v3';
 import { useProfessionalRole } from '@/lib/pro-onboarding';
 import { useSignInFlow } from '@/lib/sign-in-flow';
 import { color, radius, size, space } from '@/theme';
@@ -97,7 +98,7 @@ function useAiBandStatus(on: boolean, attempt: number): AiStatus | null {
 }
 
 function openDiscover(params: { category?: string; area?: 'all' } = {}) {
-  router.navigate({ pathname: '/', params });
+  router.navigate(discoverTarget(params));
 }
 
 /**

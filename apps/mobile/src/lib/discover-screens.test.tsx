@@ -309,7 +309,9 @@ describe('H-30 Discover', () => {
       screen.getByRole('button', { name: 'Carpenter' }).props.accessibilityState,
     ).toMatchObject({ selected: true });
     const events = await eventsSent();
+    // SMC-16: the view records its own visit, once (its route is 'self' in screen-ids).
     expect(events).toEqual([
+      expect.objectContaining({ name: 'screen_viewed', screen_id: 'H-30' }),
       expect.objectContaining({
         name: 'category_opened',
         props: { category_id: CARPENTER.id, source_screen_id: 'H-30', result_count: 2 },

@@ -128,7 +128,15 @@ function ManagedRow({
 }
 
 /** HP-01: the member's projects and open invitations (no project name until accepted). */
-export function SpineProjectsScreen() {
+export function SpineProjectsScreen({
+  frame,
+  refreshKey = 0,
+}: {
+  /** SMC-16: the Projects tab draws the list in its own root frame; alone it is a pushed screen. */
+  frame?: (parts: { body: ReactNode; onNew?: () => void }) => ReactNode;
+  /** A new value reads the list again, keeping what is shown until it answers. */
+  refreshKey?: number;
+} = {}) {
   const [state, setState] = useState<Load<SpineProject[]>>({ kind: 'loading' });
   const [tick, setTick] = useState(0);
   const canCreate = planCreateOn(useFeatureSnapshot());
@@ -153,7 +161,7 @@ export function SpineProjectsScreen() {
     return () => {
       live = false;
     };
-  }, [tick, canCreate]);
+  }, [tick, canCreate, refreshKey]);
   // With the switch off nothing was fetched, so a list from before it went off is not shown.
   const own = canCreate ? ownLoaded : null;
   const archived = own ? [...own.values()].filter((p) => p.archived) : [];
@@ -162,21 +170,8 @@ export function SpineProjectsScreen() {
       () => setTick((n) => n + 1),
       () => setTick((n) => n + 1),
     );
-  return (
-    <PushedScreen
-      title={SPINE_COPY.projects}
-      actions={
-        canCreate
-          ? [
-              {
-                icon: 'add',
-                label: SPINE_COPY.newProjectEntry,
-                onPress: newProject.open,
-              },
-            ]
-          : undefined
-      }
-    >
+  const body = (
+    <>
       {canCreate ? newProject.sheet : null}
       {state.kind === 'loading' ? <Skeleton lines={4} /> : null}
       {state.kind === 'failed' || state.kind === 'gone' ? (
@@ -269,6 +264,25 @@ export function SpineProjectsScreen() {
         </View>
       ) : null}
       {canCreate ? actions.sheets : null}
+    </>
+  );
+  if (frame) return frame({ body, onNew: canCreate ? newProject.open : undefined });
+  return (
+    <PushedScreen
+      title={SPINE_COPY.projects}
+      actions={
+        canCreate
+          ? [
+              {
+                icon: 'add',
+                label: SPINE_COPY.newProjectEntry,
+                onPress: newProject.open,
+              },
+            ]
+          : undefined
+      }
+    >
+      {body}
     </PushedScreen>
   );
 }

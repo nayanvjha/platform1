@@ -22,6 +22,7 @@ import {
   mergeLibraryItems,
 } from '@/lib/boards';
 import { formatDay, formatTime } from '@/lib/dates';
+import { discoverHref } from '@/lib/nav-v3';
 import { dropCache, readCache, writeCache } from '@/lib/offline-cache';
 import { color, radius, size, space } from '@/theme';
 import { AppBar } from '../AppBar';
@@ -191,7 +192,7 @@ export function SharedBoardScreen({
         body={BOARDS.noLongerBody}
         action={
           <View style={styles.actions}>
-            <Button label={BOARDS.discoverPros} onPress={() => router.replace('/')} />
+            <Button label={BOARDS.discoverPros} onPress={() => router.replace(discoverHref())} />
             <Button
               label={BOARDS.goHome}
               variant="tertiary"

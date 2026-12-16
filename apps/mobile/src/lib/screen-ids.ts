@@ -15,7 +15,11 @@ import { track } from './analytics';
  * Overlays without a route (A-07, A-08, A-22, H-33) are not screens here.
  */
 export const ROUTE_SCREENS: Readonly<Record<string, string | null>> = {
-  '(tabs)': 'H-30',
+  // SMC-16: the Discover view records H-30 itself, in its tab or inside Community.
+  '(tabs)': 'self',
+  '(tabs)/create': null,
+  '(tabs)/community': 'self',
+  '(tabs)/projects': 'self',
   '(tabs)/home': 'self',
   '(tabs)/canvas': 'self',
   '(tabs)/messages': 'M-01',
