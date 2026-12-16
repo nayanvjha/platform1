@@ -558,7 +558,7 @@ function FixSheet({
         <PhotoPicks
           picks={picks}
           onChange={setPicks}
-          help={snag ? ISSUE.photosHelpSnag : ISSUE.photosHelpIssue}
+          help={snag ? ISSUE.photosHelpFix : ISSUE.photosHelpIssue}
           error={tried && missing ? ISSUE.fixPhotosNeeded : null}
           disabled={working}
           testID="fix-photos"

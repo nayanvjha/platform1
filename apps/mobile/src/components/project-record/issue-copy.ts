@@ -89,6 +89,7 @@ export const ISSUE = {
   fieldLocationHint: 'For example, kitchen, left of the sink',
   photosTitle: 'Photos',
   photosHelpSnag: 'Add 1 to 6 photos of the snag.',
+  photosHelpFix: 'Add 1 to 6 photos of the fix.',
   photosHelpIssue: 'Optional. Up to 6 photos.',
   photosNeeded: 'Add at least one photo of the snag.',
   photosMax: 'You can add up to 6 photos.',

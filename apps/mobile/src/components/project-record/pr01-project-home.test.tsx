@@ -105,6 +105,35 @@ describe('PR-01 project home (homeowner)', () => {
     expect(screen.queryByTestId('needs-you')).toBeNull();
   });
 
+  it('Active: a submitted milestone waits for the homeowner, and opens', async () => {
+    const e = estimate({ status: 'accepted', decided_at: LATER });
+    serve(
+      project({
+        status: 'active',
+        needs_me: [],
+        accepted_estimate_version: 1,
+        accepted_at: LATER,
+        current_estimate: summaryOf(e),
+      }),
+      [summaryOf(e)],
+    );
+    const base = mockRequest.getMockImplementation()!;
+    mockRequest.mockImplementation((path, opts) =>
+      path === `/projects/${PID}/milestones`
+        ? Promise.resolve({
+            data: [
+              { id: 'm1', title: 'Walls marked', status: 'confirmed' },
+              { id: 'm2', title: 'Frame fixed', status: 'submitted' },
+            ],
+          })
+        : base(path, opts),
+    );
+    await show();
+    expect(screen.getByText('A milestone to confirm')).toBeTruthy();
+    fireEvent.press(screen.getByRole('button', { name: 'See the milestone' }));
+    expect(router.push).toHaveBeenCalledWith(`/record/${PID}/milestones/m2`);
+  });
+
   it('Change waiting: the warning strip, version 2 waiting and version 1 still the agreed amount', async () => {
     const v1 = estimate({ status: 'accepted', decided_at: LATER });
     const v2 = estimate({ version: 2, sent_at: NINTH, total_paise: 12_982_400 });

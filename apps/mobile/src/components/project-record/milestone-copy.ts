@@ -46,6 +46,10 @@ const days = (n: number) => `${n} ${n === 1 ? 'day' : 'days'}`;
 export const MILESTONE = {
   title: 'Milestones',
   detailTitle: 'Milestone',
+  needsTitle: 'A milestone to confirm',
+  needsBody: (first: string, title: string) =>
+    `${first} says "${title}" is done. Look at the photos, then confirm it or say what is missing.`,
+  needsAction: 'See the milestone',
   tab: 'Milestones',
   open: 'See the milestones',
   openSub: 'The stages you agreed, with dates and photos',
