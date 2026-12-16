@@ -464,7 +464,8 @@ export function FilterChip({
         ...(single ? { checked: selected } : { selected }),
         ...(disabled ? { disabled } : {}),
       }}
-      disabled={disabled}
+      // Only when it is: React Native widens the spoken state as soon as the prop is given.
+      {...(disabled ? { disabled } : {})}
       accessibilityLabel={label}
       onPress={onPress}
       style={({ pressed }) => [
