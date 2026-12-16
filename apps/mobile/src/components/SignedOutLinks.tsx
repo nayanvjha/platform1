@@ -22,7 +22,8 @@ export function signInReturn(segments: readonly string[], path: string): string 
 export function SignedOutLinks() {
   const { state } = useAuth();
   const to = signInReturn(useSegments(), usePathname());
-  const signedOut = state.kind === 'signed_out';
+  // A kept session the server could not be asked about is a connection problem, so the page says so.
+  const signedOut = state.kind === 'signed_out' && !state.unreached;
   useEffect(() => {
     if (!signedOut || !to) return;
     signInFlow.startGated('Sign in', to);

@@ -12,7 +12,10 @@ jest.mock('expo-router', () => ({
 }));
 const JOB = '2fdd0548-fe41-4f87-999d-0974dd385d57';
 let mockKind = 'signed_out';
-jest.mock('@/lib/auth', () => ({ useAuth: () => ({ state: { kind: mockKind } }) }));
+let mockUnreached = false;
+jest.mock('@/lib/auth', () => ({
+  useAuth: () => ({ state: { kind: mockKind, unreached: mockUnreached } }),
+}));
 
 const at = (segments: string[], path: string, kind = 'signed_out') => {
   mockSegments = segments;
@@ -25,6 +28,7 @@ describe('a link opened while signed out', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     signInFlow.reset();
+    mockUnreached = false;
   });
 
   it("goes to sign-in and comes back to the member's page", () => {
@@ -40,6 +44,12 @@ describe('a link opened while signed out', () => {
       expect(isReturnPath(`/record/${JOB}${p}`)).toBe(true);
     for (const p of [`/record/${JOB}/edit`, '/record/x', `/record/${JOB}/../../x`, '/record'])
       expect(isReturnPath(p)).toBe(false);
+  });
+
+  it('stays on the page when the kept session could not be checked', () => {
+    mockUnreached = true;
+    at(['record', '[id]'], `/record/${JOB}`);
+    expect(mockReplace).not.toHaveBeenCalled();
   });
 
   it('leaves pages a guest may browse, and a signed-in member, alone', () => {

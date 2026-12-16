@@ -99,7 +99,8 @@ function Probe() {
   useEffect(() => {
     signOut = forget;
   }, [forget]);
-  return <Text>{state.kind}</Text>;
+  const unreached = state.kind === 'signed_out' && state.unreached;
+  return <Text>{unreached ? `${state.kind} unreached` : state.kind}</Text>;
 }
 
 /** A copy on disk belonging to the signed-in account, as `loadActivity` would write it. */
@@ -169,5 +170,56 @@ describe('ending a session wipes the offline copies (R-06)', () => {
     // The second account signs in on the same phone and asks for the same job.
     setCacheScope(B);
     expect(await readCache(KEY, Snapshot)).toBeNull();
+  });
+});
+
+describe('a kept session that could not be checked at launch', () => {
+  const start = () =>
+    render(
+      <AuthProvider>
+        <Probe />
+      </AuthProvider>,
+    );
+  const wait = (ms: number) => act(() => jest.advanceTimersByTimeAsync(ms));
+  beforeEach(() => {
+    jest.useFakeTimers();
+    stored.token = 'tok';
+    meResult.fail = 'INTERNAL';
+  });
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  it('asks again and signs in, without ever saying signed out', async () => {
+    start();
+    await wait(500);
+    expect(screen.getByText('loading')).toBeTruthy();
+    meResult.fail = null;
+    await wait(600);
+    expect(screen.getByText('signed_in')).toBeTruthy();
+    expect(stored.token).toBe('tok');
+  });
+
+  it('keeps the session and the copies while the server stays away, then signs in', async () => {
+    writeOneCopy(baseMe.id);
+    start();
+    await wait(4_500);
+    expect(screen.getByText('signed_out unreached')).toBeTruthy();
+    expect(stored.token).toBe('tok');
+    expect(mockFiles.size).toBe(1);
+    meResult.fail = null;
+    await wait(15_000);
+    expect(screen.getByText('signed_in')).toBeTruthy();
+  });
+
+  it('stops asking once the person signs out', async () => {
+    start();
+    await wait(4_500);
+    await act(async () => {
+      await signOut!();
+    });
+    meResult.fail = null;
+    await wait(60_000);
+    expect(screen.getByText('signed_out')).toBeTruthy();
   });
 });
