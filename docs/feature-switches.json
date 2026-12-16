@@ -832,16 +832,16 @@
       "production": "off"
     },
     {
-      "id": "smc_design_layer",
-      "title": "Studio and community design layer",
+      "id": "smc_canvas_edit",
+      "title": "Crop, flip and paste on the canvas",
       "area": "Ideas and boards",
       "own_switch": true,
       "staging": "off",
       "production": "off"
     },
     {
-      "id": "smc_canvas_edit",
-      "title": "Crop, flip and paste on the canvas",
+      "id": "smc_design_layer",
+      "title": "Studio and community design layer",
       "area": "Ideas and boards",
       "own_switch": true,
       "staging": "off",
