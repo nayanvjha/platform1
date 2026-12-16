@@ -1,4 +1,4 @@
-import type { CanvasDocument, CanvasOp } from '@tatva/contracts';
+import type { CanvasDocument, CanvasOp, DeclaredAi } from '@tatva/contracts';
 import { type scene } from '@tatva/core';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ApiError, NetworkError } from '../api';
@@ -30,6 +30,8 @@ export type LoadState = 'loading' | 'ready' | 'missing' | 'failed';
 export function useCanvasDoc(id: string) {
   const [doc, setDoc] = useState<PhoneDoc | null>(null);
   const [meta, setMeta] = useState<CanvasDocument | null>(null);
+  /** SMC-07 C: what each picture's own file said about AI, by file, from the last server read. */
+  const [declared, setDeclared] = useState<ReadonlyMap<string, DeclaredAi>>(new Map());
   const [load, setLoad] = useState<LoadState>('loading');
   const ref = useRef<PhoneDoc | null>(null);
   const update = useCallback((fn: (s: PhoneDoc) => PhoneDoc) => {
@@ -49,6 +51,7 @@ export function useCanvasDoc(id: string) {
       ref.current = next;
       setDoc(next);
       setMeta(r.document);
+      setDeclared(new Map((r.declared_ai ?? []).map((d) => [d.file_id, d.value])));
       setLoad('ready');
     } catch (e) {
       if (e instanceof ApiError && e.status === 404) return setLoad('missing');
@@ -133,6 +136,7 @@ export function useCanvasDoc(id: string) {
   return {
     doc,
     meta,
+    declared,
     load,
     reload,
     apply,

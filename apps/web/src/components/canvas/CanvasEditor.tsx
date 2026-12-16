@@ -7,6 +7,7 @@ import {
   type CanvasImport,
   type CanvasOp,
   type CanvasThread,
+  type DeclaredAi,
 } from '@tatva/contracts';
 import { Icon } from '@tatva/icons/web';
 import type { IconName } from '@tatva/icons';
@@ -38,7 +39,7 @@ import {
   titleBlockOps,
   snapTargets,
 } from './geometry';
-import { hiddenClosure, toggleHiddenOps, withoutHidden } from './layers';
+import { hiddenClosure, toggleHiddenOps, withoutHidden, declaredLabel } from './layers';
 import { LayersPanel } from './LayersPanel';
 import {
   pendingWriter,
@@ -187,6 +188,9 @@ export function CanvasEditor({
   const images = useRef(new Map<string, HTMLImageElement>());
   // G-14 gap: product cards whose product left the catalogue or whose picture was withdrawn.
   const notices = useRef(new Map<string, 'product_retired' | 'picture_withdrawn'>());
+  /** SMC-07 C: what each picture's own file said about AI, by file, as of the last read. */
+  const declared = useRef<ReadonlyMap<string, DeclaredAi>>(new Map());
+  const [declaredByFile, setDeclaredByFile] = useState<ReadonlyMap<string, DeclaredAi>>(new Map());
   const [doc, setDoc] = useState<DocState | null>(null);
   const docRef = useRef<DocState | null>(null);
   const [meta, setMeta] = useState<{
@@ -257,6 +261,8 @@ export function CanvasEditor({
       if (!r.ok) return setFailed(true);
       const s = fromServer(r.data.document.version, r.data.elements);
       notices.current = new Map((r.data.notices ?? []).map((n) => [n.element_id, n.reason]));
+      declared.current = new Map((r.data.declared_ai ?? []).map((d) => [d.file_id, d.value]));
+      setDeclaredByFile(declared.current);
       docRef.current = s;
       setDoc(s);
       setMeta({
@@ -739,6 +745,20 @@ export function CanvasEditor({
           );
           g.add(tag);
         }
+        const said = declaredLabel(e, declared.current);
+        if (said) {
+          const tag = new K.Label({ x: 8, y: 8 });
+          tag.add(new K.Tag({ fill: colour('inverse', 'inverse'), cornerRadius: 4 }));
+          tag.add(
+            new K.Text({
+              text: said,
+              fontSize: typePx(TYPE.caption, TYPE.body),
+              padding: parseFloat(tok('--tv-space-4')) || 0,
+              fill: colour('onInverse', 'onInverse'),
+            }),
+          );
+          g.add(tag);
+        }
         if ((p.generated as { copied_reference?: boolean } | undefined)?.copied_reference) {
           const warn = new K.Label({ x: 8, y: Math.max(8, e.h - 40) });
           warn.add(new K.Tag({ fill: colour('inverse', 'inverse'), cornerRadius: 4 }));
@@ -1073,8 +1093,9 @@ export function CanvasEditor({
         );
         if (hit) {
           const el = docRef.current!.scene.get(hit)!;
+          const said = declaredLabel(el, declared.current);
           setAnnounce(
-            `${el.type}${el.props.generated ? `, ${GENERATED_LABEL}, ${OUTPUT_LEVEL_LABELS[1]}` : el.props.made_with_ai ? `, made with Tatva AI, ${OUTPUT_LEVEL_LABELS[1]}` : ''}, at ${Math.round(el.x)}, ${Math.round(el.y)}`,
+            `${el.type}${el.props.generated ? `, ${GENERATED_LABEL}, ${OUTPUT_LEVEL_LABELS[1]}` : el.props.made_with_ai ? `, made with Tatva AI, ${OUTPUT_LEVEL_LABELS[1]}` : ''}${said ? `, ${said}` : ''}, at ${Math.round(el.x)}, ${Math.round(el.y)}`,
           );
         }
         return;
@@ -1911,6 +1932,7 @@ export function CanvasEditor({
             onSelect={(x) => setSelected([x])}
             onToggleHidden={onToggleHidden}
             apply={apply}
+            declared={declaredByFile}
           />
         )}
       </div>

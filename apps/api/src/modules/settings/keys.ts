@@ -428,6 +428,11 @@ export const SETTING = {
     key: 'features.smc_search_suggest',
     schema: FeatureSwitchSetting,
   },
+  // SMC-07 C (seed 226): what a picture's own file says about AI.
+  smcProvenanceLabelsFeatures: {
+    key: 'features.smc_provenance_labels',
+    schema: FeatureSwitchSetting,
+  },
   // AHS-P02.4 (seed 119): geometry previews running at once across the workers.
   geometryEval: { key: 'geometry.eval', schema: GeometryEvalSetting },
   // AHS-P02.9 (seed 129): Manifold builds previews only while true; off builds them with ts-box.

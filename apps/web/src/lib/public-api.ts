@@ -1,5 +1,5 @@
 import { createHmac } from 'node:crypto';
-import { CanonicalSlug } from '@tatva/contracts';
+import { CanonicalSlug, CLIENT_FEATURE, HEADER } from '@tatva/contracts';
 import { headers } from 'next/headers';
 import type { ZodType } from 'zod';
 
@@ -50,7 +50,12 @@ export async function publicRead<T>(path: string, schema: ZodType<T>): Promise<P
   let res: Response;
   try {
     res = await fetch(`${base}/api/v1${path}`, {
-      headers: { accept: 'application/json', ...(await forwardHeaders()) },
+      headers: {
+        accept: 'application/json',
+        // SMC-07 C: these pages read `declared_ai`; installed apps that do not are never sent it.
+        [HEADER.clientFeatures]: CLIENT_FEATURE.declaredAi,
+        ...(await forwardHeaders()),
+      },
       cache: 'no-store',
       redirect: 'manual',
     });

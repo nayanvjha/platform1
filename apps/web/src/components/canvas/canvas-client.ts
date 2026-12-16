@@ -34,6 +34,8 @@ import {
   type CanvasThreadCreate,
   type CanvasOp,
   type BoardBriefPatch,
+  CLIENT_FEATURE,
+  HEADER,
 } from '@tatva/contracts';
 import { sha256Hex } from '@/components/ai-helpers/ai-client';
 import { memberFetch } from '@/lib/member-api';
@@ -50,7 +52,9 @@ export const createDocument = (title: string, homeProjectId: string) =>
     headers: { 'Idempotency-Key': crypto.randomUUID() },
   });
 export const readDocument = (id: string) =>
-  memberFetch(`/canvas/documents/${enc(id)}`, CanvasDocumentFull);
+  memberFetch(`/canvas/documents/${enc(id)}`, CanvasDocumentFull, {
+    headers: { [HEADER.clientFeatures]: CLIENT_FEATURE.declaredAi },
+  });
 export const sendOps = (id: string, baseVersion: number, ops: CanvasOp[]) =>
   memberFetch(`/canvas/documents/${enc(id)}/ops`, CanvasOpResult, {
     method: 'POST',

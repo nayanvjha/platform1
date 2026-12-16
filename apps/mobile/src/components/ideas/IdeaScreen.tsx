@@ -31,6 +31,7 @@ import { siteUrl } from '@/lib/links';
 import { onSafetyChange } from '@/lib/safety';
 import { signInFlow } from '@/lib/sign-in-flow';
 import { color, radius, size, space } from '@/theme';
+import { DeclaredAiChip } from '../ai/DeclaredAiChip';
 import { AppBar } from '../AppBar';
 import { Button } from '../Button';
 import { COPY } from '../canvas/copy';
@@ -447,6 +448,8 @@ export function IdeaScreen({ id, depth = 1 }: { id: string; depth?: number }) {
               <StatusPill tone="info" icon="status-info" label={DETAIL.aiDeclared} />
             </View>
           ) : null}
+          {/* About this idea's own photo, so not while the other side of a pair is shown. */}
+          {other ? null : <DeclaredAiChip value={idea.declared_ai} />}
           {caption ? (
             <Text variant="small" tone="tertiary">
               {caption}

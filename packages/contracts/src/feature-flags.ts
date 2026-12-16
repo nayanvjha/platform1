@@ -180,6 +180,8 @@ export const FeatureFlagId = z.enum([
   'smc_design_layer',
   // SMC-07 A and B: suggestions in the web search box and the city filter for Ideas.
   'smc_search_suggest',
+  // SMC-07 C: what a picture's own file says about AI.
+  'smc_provenance_labels',
 ]);
 export type FeatureFlagId = z.infer<typeof FeatureFlagId>;
 
@@ -1382,6 +1384,18 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     requires: ['inspiration_feed'],
     testingDefault: false,
     note: 'SMC-07 (TATVA-DOCS/50): suggestions under the search box on the website (the existing word-list route, nothing typed is stored) and a city filter for Ideas on the website and the phone. While off, GET /taxonomy/cities answers an empty list, a city filter is refused and GET /locations refuses any city but Gurugram. The city group hides itself below two cities with Ideas. Off everywhere (seed 222) until the founder walk.',
+  },
+  // SMC-07 C.
+  {
+    id: 'smc_provenance_labels',
+    title: 'Labels on pictures made with other tools',
+    area: 'Ideas and boards',
+    brief: false,
+    built: true,
+    backing: [feature('smc_provenance_labels')],
+    requires: ['inspiration_feed'],
+    testingDefault: false,
+    note: 'SMC-07 (TATVA-DOCS/50): when a picture file says AI was used, its own page, the canvas and the staff image list say "Made with AI by another tool". The upload worker records what the file said whether this is on or off; nothing is checked or verified, and pictures uploaded before migration 0211 have no record. Off everywhere (seed 226). Production waits for counsel to agree the words (OD-15).',
   },
 ];
 

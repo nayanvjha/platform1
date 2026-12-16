@@ -41,6 +41,8 @@ describe('api client', () => {
     expect(headers['x-tatva-message-kinds']).toBe('brief,document,project_event,project_share');
     // TB-8 (D-TB-56): this build reads scene v2.
     expect(headers['x-tatva-scene-versions']).toBe('1,2');
+    // SMC-07 C: this build reads what a picture's own file says about AI.
+    expect(headers['x-tatva-client-features']).toBe('declared_ai');
   });
 
   it('sends the idempotency key and the screen id only when given', async () => {

@@ -11,6 +11,17 @@ export const HEADER = {
   messageKinds: 'x-tatva-message-kinds',
   /** Comma list of design scene schema versions the app can draw beyond 1, e.g. `2` (TB-8, D-TB-56). */
   sceneVersions: 'x-tatva-scene-versions',
+  /**
+   * Comma list of response shapes this client understands beyond the first release, e.g.
+   * `declared_ai`. Absent means none: the server answers in the older shape.
+   */
+  clientFeatures: 'x-tatva-client-features',
+} as const;
+
+/** Feature names a client may list in `x-tatva-client-features`. */
+export const CLIENT_FEATURE = {
+  /** SMC-07 C: detail reads may carry `declared_ai`. Older builds refuse keys they do not know. */
+  declaredAi: 'declared_ai',
 } as const;
 
 export const API_PREFIX = '/api/v1';

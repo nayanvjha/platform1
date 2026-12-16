@@ -1,4 +1,5 @@
 import { AI_PICTURE_LEVEL, type CollectionItemDetail } from '@tatva/contracts';
+import { DeclaredAiChip } from '../ai/DeclaredAiChip';
 import { OutputLevelBadge } from '../ai/OutputLevelBadge';
 import { Icon } from '@tatva/icons/native';
 import { router } from 'expo-router';
@@ -127,6 +128,7 @@ export function DesignScreen({ id }: { id: string }) {
             {d.item.credit}
           </Text>
         ) : null}
+        {d.item.made_with_ai ? null : <DeclaredAiChip value={d.declared_ai} />}
         {d.summary ? <Text tone="secondary">{d.summary}</Text> : null}
         {projectSaver.note ? (
           <Text

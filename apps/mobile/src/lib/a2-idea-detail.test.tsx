@@ -362,6 +362,26 @@ describe('C-02 states (T-D01 to T-D03)', () => {
 });
 
 describe('C-02 content (T-D04 to T-D06)', () => {
+  it("C-02 / SMC-07: says when the photo's own file declares AI, and a press says whose words they are", async () => {
+    routes[`GET /ideas/${D.id}`] = () => ({ ...D, declared_ai: 'other_tool' });
+    await show(<IdeaScreen id={D.id} />);
+    expect(screen.queryByText(/Tatva AI did not make it/)).toBeNull();
+    fireEvent.press(screen.getByRole('button', { name: 'Made with AI by another tool' }));
+    expect(
+      screen.getByText("This picture's file says AI was used. Tatva AI did not make it."),
+    ).toBeTruthy();
+  });
+
+  it('C-02 / SMC-07: no label when the file said nothing or the server sends no key', async () => {
+    routes[`GET /ideas/${D.id}`] = () => ({ ...D, declared_ai: null });
+    const first = await show(<IdeaScreen id={D.id} />);
+    expect(screen.queryByTestId('declared-ai')).toBeNull();
+    first?.unmount();
+    routes[`GET /ideas/${D.id}`] = () => D;
+    await show(<IdeaScreen id={D.id} />);
+    expect(screen.queryByTestId('declared-ai')).toBeNull();
+  });
+
   it('C-02 / Default top / 390: a short description shows in full with no "Read more"', async () => {
     routes[`GET /ideas/${D.id}`] = () => D;
     routes[`GET /portfolio-projects/${D.project_id}`] = () =>

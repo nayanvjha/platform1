@@ -141,7 +141,16 @@ describe('renderer', () => {
       el('pic', { type: 'image', parent_id: 'frame', z: 1, props: { made_with_ai: true } }),
       el('bottom', { z: 0 }),
     ]);
-    render(<SceneView docId="d" sc={sc} files={new Map()} selected={[]} visible={new Set()} />);
+    render(
+      <SceneView
+        docId="d"
+        sc={sc}
+        files={new Map()}
+        selected={[]}
+        visible={new Set()}
+        declared={new Map()}
+      />,
+    );
     const ids = screen.UNSAFE_root.findAll(
       (n) =>
         typeof n.props.testID === 'string' &&
@@ -163,6 +172,44 @@ describe('renderer', () => {
     expect(
       screen.getByLabelText('Image, Made with Tatva AI, Level 1: Visual idea only, in frame Room'),
     ).toBeTruthy();
+  });
+});
+
+describe('SMC-07: pictures whose own file says AI was used', () => {
+  const sc = scene.sceneFrom([
+    el('said', { type: 'image', z: 1, props: {} }),
+    el('quiet', { type: 'image', z: 2, props: {} }),
+    el('ours', { type: 'image', z: 3, props: { made_with_ai: true } }),
+  ]);
+  const files = new Map([
+    ['said', 'f1'],
+    ['quiet', 'f2'],
+    ['ours', 'f3'],
+  ]);
+
+  it('marks only the picture that said so, on the picture and for a screen reader', () => {
+    render(
+      <SceneView
+        docId="d"
+        sc={sc}
+        files={files}
+        selected={[]}
+        visible={new Set()}
+        declared={
+          new Map([
+            ['f1', 'other_tool'],
+            ['f3', 'other_tool'],
+          ])
+        }
+      />,
+    );
+    expect(screen.getAllByText('Made with AI by another tool')).toHaveLength(1);
+    expect(screen.getByTestId('el-said').props.accessibilityLabel).toBe(
+      'Image, Made with AI by another tool',
+    );
+    expect(screen.getByTestId('el-quiet').props.accessibilityLabel).toBe('Image');
+    // A Tatva AI picture keeps its own mark.
+    expect(screen.getAllByText('Made with Tatva AI')).toHaveLength(1);
   });
 });
 

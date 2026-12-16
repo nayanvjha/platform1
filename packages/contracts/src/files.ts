@@ -1,4 +1,5 @@
 import { PortfolioStatus } from './portfolio';
+import { DeclaredAi } from './provenance';
 import { z } from './zod';
 
 const isoInstant = z.iso.datetime({ offset: false });
@@ -213,6 +214,8 @@ export const AdminReviewItem = z
           .strict(),
       )
       .default([]),
+    /** SMC-07 C: what the file says about AI; present only while the labels are switched on. */
+    declared_ai: DeclaredAi.nullable().optional(),
   })
   .strict();
 export type AdminReviewItem = z.infer<typeof AdminReviewItem>;
@@ -226,9 +229,12 @@ export const AdminReviewList = z
   })
   .strict();
 
-/** `GET /admin/files/review?filter=duplicates` keeps only items with a duplicate hint (MB-6). */
+/**
+ * `GET /admin/files/review?filter=duplicates` keeps only items with a duplicate hint (MB-6);
+ * `declared_ai` only those whose file says AI was used (SMC-07 C, refused while off).
+ */
 export const AdminReviewQuery = z
-  .object({ filter: z.enum(['all', 'duplicates']).default('all') })
+  .object({ filter: z.enum(['all', 'duplicates', 'declared_ai']).default('all') })
   .strict();
 export type AdminReviewQuery = z.infer<typeof AdminReviewQuery>;
 export type AdminReviewList = z.infer<typeof AdminReviewList>;

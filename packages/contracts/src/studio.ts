@@ -1,6 +1,7 @@
 import { ProfessionalCard, SearchText } from './discovery';
 import { Chip, Idea, IdeaColour, IdeaImage } from './ideas';
 import { RoomType } from './portfolio';
+import { DeclaredAi } from './provenance';
 import { z } from './zod';
 
 /**
@@ -99,6 +100,8 @@ export type StudioDesignList = z.infer<typeof StudioDesignList>;
 export const StudioDesignDetail = StudioDesign.extend({
   colours: z.array(IdeaColour).max(6),
   related: z.array(StudioDesign).max(12),
+  /** SMC-07 C: what the picture's own file says about AI. */
+  declared_ai: DeclaredAi.nullable().optional(),
 }).strict();
 export type StudioDesignDetail = z.infer<typeof StudioDesignDetail>;
 

@@ -1,5 +1,6 @@
 import { SearchText } from './discovery';
 import { ImagePair, RoomType } from './portfolio';
+import { DeclaredAi } from './provenance';
 import { z } from './zod';
 
 /**
@@ -192,6 +193,8 @@ export const IdeaDetail = Idea.extend({
   position: z.object({ index: z.number().int().min(1), count: z.number().int().min(1) }).strict(),
   category: z.object({ id, slug: z.string(), name: z.string() }).strict(),
   locality: z.object({ id, slug: z.string(), name: z.string() }).strict().nullable(),
+  /** SMC-07 C: what the picture's own file says about AI. */
+  declared_ai: DeclaredAi.nullable().optional(),
 }).strict();
 export type IdeaDetail = z.infer<typeof IdeaDetail>;
 

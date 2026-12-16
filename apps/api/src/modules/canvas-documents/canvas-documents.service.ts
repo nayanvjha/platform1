@@ -19,6 +19,7 @@ import {
   type CanvasOpBatch,
   type CanvasOpResult,
   type ProjectRole,
+  CLIENT_FEATURE,
 } from '@tatva/contracts';
 import type { DbHandle } from '@tatva/db';
 import { sql, type SQL } from 'drizzle-orm';
@@ -26,6 +27,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import type { UserActor } from '../../common/access/current-user.decorator';
 import { AuditService } from '../../common/audit/audit.service';
 import type { Tx } from '../../common/database/transaction';
+import { clientHasFeature } from '../../common/request-context';
 import { ApiError } from '../../common/errors/api-error';
 import { IdempotencyService } from '../../common/idempotency/idempotency.service';
 import { DB, STORAGE } from '../../infra/infra.module';
@@ -38,6 +40,7 @@ import {
   type ProjectNeed,
 } from '../projects/project-access';
 import { planReachable } from '../plans/plan-access';
+import { declaredAiOf, declaredAiOn } from '../files/declared-ai';
 import { SETTING } from '../settings/keys';
 import { SettingsService } from '../settings/settings.service';
 import { FeatureFlagsService } from '../settings/feature-flags.service';
@@ -252,11 +255,26 @@ export class CanvasDocumentsService {
                        AND sp.allow_display AND sp.revoked_at IS NULL
                        AND (sp.expires_on IS NULL OR sp.expires_on >= current_date))))
        ORDER BY e.id`)) as unknown as CanvasElementNotice[];
+    const elements = rows.map((r) => this.element(r));
     return {
       document: this.view(doc, role),
-      elements: rows.map((r) => this.element(r)),
+      elements,
       ...(notices.length ? { notices } : {}),
+      ...(await this.declared(elements)),
     };
+  }
+
+  /** SMC-07 C: which of this canvas's pictures say in their own file that AI was used. */
+  private async declared(
+    elements: readonly CanvasElement[],
+  ): Promise<Pick<CanvasDocumentFull, 'declared_ai'>> {
+    if (!clientHasFeature(CLIENT_FEATURE.declaredAi) || !(await declaredAiOn(this.settings)))
+      return {};
+    const found = await declaredAiOf(
+      this.handle,
+      elements.flatMap((e) => (e.file_id ? [e.file_id] : [])),
+    );
+    return { declared_ai: [...found].map(([file_id, value]) => ({ file_id, value })) };
   }
 
   /**

@@ -1940,6 +1940,8 @@ export const P2_10_SITE_CAPTURE_TABLES = [
   'site_capture_photos',
   'site_capture_notes',
 ] as const;
+/** SMC-07 part C (0211): what an uploaded picture's file said about how it was made. */
+export const SMC_07_PROVENANCE_TABLES = ['file_provenance'] as const;
 
 export const ALL_TABLES = [
   ...M1_TABLES,
@@ -2020,6 +2022,7 @@ export const ALL_TABLES = [
   ...P2_5_ENQUIRY_SHARE_TABLES,
   ...P2_6_PORTFOLIO_CONSENT_TABLES,
   ...P2_10_SITE_CAPTURE_TABLES,
+  ...SMC_07_PROVENANCE_TABLES,
 ] as const;
 
 // ---------------------------------------------------------------------------------------------
@@ -5220,3 +5223,21 @@ export const siteCaptureNotes = pgTable(
   },
   (t) => [primaryKey({ columns: [t.planId, t.roomId] })],
 );
+
+/**
+ * SMC-07 (0211): what an uploaded picture's own file said about how it was made, read once by J-12.
+ * No row means never read; it never means "not made with AI".
+ */
+export const fileProvenance = pgTable('file_provenance', {
+  fileId: uuid('file_id')
+    .primaryKey()
+    .references(() => files.id, { onDelete: 'cascade' }),
+  digitalSourceType: text('digital_source_type').$type<
+    'trained_algorithmic' | 'composite_trained_algorithmic' | 'other'
+  >(),
+  c2paManifestPresent: boolean('c2pa_manifest_present'),
+  tatvaRunId: uuid('tatva_run_id'),
+  tatvaRunMatched: boolean('tatva_run_matched').notNull().default(false),
+  readError: boolean('read_error').notNull().default(false),
+  readAt: tstz('read_at').notNull().defaultNow(),
+});
