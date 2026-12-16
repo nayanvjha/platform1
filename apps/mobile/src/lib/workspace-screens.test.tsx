@@ -18,6 +18,7 @@ import { openHref } from '@/components/ai/RunRow';
 import { AiHub } from '@/components/ai/AiHub';
 import { NOT_SET_UP } from '@/components/NotSetUp';
 import { RoomRedesign } from '@/components/ai/RoomRedesign';
+import { AI_REVIEW } from '@/components/ai/redesign-copy';
 import type * as ApiModule from '@/lib/api';
 import { ApiError, NetworkError } from '@/lib/api';
 import { resetFeatures } from '@/lib/features';
@@ -2482,6 +2483,20 @@ describe('050, 051: what a design changes, and one picture onto a board', () => 
     await press(screen.getByTestId('ws-board-send'));
     expect(screen.getByText('This picture is already on My Tatva AI designs.')).toBeTruthy();
     expect(screen.getByTestId('ws-board-sheet')).toBeTruthy();
+  });
+
+  it('a picture held since the screen was read says why it could not go', async () => {
+    serve(
+      { project: wsProject({ runs: [run({}, true)] }) },
+      {
+        ...boards(),
+        [SAVE]: () =>
+          Promise.reject(new ApiError('AI_OUTPUT_UNDER_REVIEW', 409, 'r', { state: 'held' })),
+      },
+    );
+    await openSheet();
+    await press(screen.getByTestId('ws-board-send'));
+    expect(screen.getByTestId('ws-board-problem').props.children).toBe(AI_REVIEW.held);
   });
 
   it('a picture still being checked cannot go on a board', async () => {

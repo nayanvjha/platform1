@@ -78,12 +78,13 @@ export function SendToBoardSheet({
       forgetBoard(r.board_id);
       onSent({ id: r.board_id, name });
     } catch (err) {
-      const code = err instanceof ApiError ? err.code : null;
+      const known = err instanceof ApiError ? err : null;
       setProblem(
-        code === 'BOARD_ITEM_EXISTS'
+        known?.code === 'BOARD_ITEM_EXISTS'
           ? t('ws.board.already', { name })
-          : code === 'AI_OUTPUT_UNDER_REVIEW' && err instanceof ApiError
-            ? underReviewLine(err.details)
+          : // `details.state` is there only when the picture waits for, or failed, a person's check.
+            known?.details.state !== undefined
+            ? underReviewLine(known.details)
             : t('ws.board.failed'),
       );
     } finally {
