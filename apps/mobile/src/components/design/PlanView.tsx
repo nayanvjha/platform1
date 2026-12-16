@@ -8,6 +8,8 @@ import {
   footprint,
   libraryMaterial,
   notchRects,
+  pieceLabel,
+  pieceReach,
   pointInPolygon,
   roomOutline,
   servicesOf,
@@ -49,17 +51,6 @@ const LABEL = 10;
 const LABEL_LINE = 12;
 /** About how wide one letter is drawn at the label size (an estimate, a little generous). */
 const LETTER = 5.6;
-
-/**
- * A piece's name in the lines that fit inside it: one line, else one word a line, else nothing, so
- * a name never runs over the edge of a small piece.
- */
-export function fittingLabel(category: string, width: number, height: number): string[] {
-  const name = category.replace(/_/g, ' ').replace(/^./, (l) => l.toUpperCase());
-  const fits = (lines: string[]) =>
-    lines.length * LABEL_LINE <= height && lines.every((l) => l.length * LETTER <= width);
-  return [[name], name.split(' ')].find(fits) ?? [];
-}
 
 /** A piece's name stays readable on its own finish: dark words on oak, light words on charcoal. */
 const labelOn = (fill: string): string =>
@@ -388,11 +379,11 @@ export function PlanView({
                   const fill = libraryMaterial(o.material_id)?.swatch_hex ?? color.surfaceCard;
                   const front = [pts[2]!, pts[3]!];
                   const c = toPx({ x: live.x_mm, y: live.y_mm });
-                  const words = fittingLabel(
-                    o.category,
-                    Math.max(...pts.map((p) => p.x)) * k - Math.min(...pts.map((p) => p.x)) * k,
-                    Math.max(...pts.map((p) => p.y)) * k - Math.min(...pts.map((p) => p.y)) * k,
-                  );
+                  const reach = pieceReach(live);
+                  const words = pieceLabel(o.category, reach.across * k, reach.down * k, {
+                    letter: LETTER,
+                    line: LABEL_LINE,
+                  });
                   return (
                     <G key={o.id} testID={`plan-object-${o.id}`}>
                       <Polygon

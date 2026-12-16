@@ -1,6 +1,12 @@
 import { reasonsOf } from './LayoutCandidates';
-import { fittingLabel } from './PlanView';
-import { applyCommand, createBlankScene, footprint, measurement, overlaps } from '@tatva/design';
+import {
+  applyCommand,
+  createBlankScene,
+  footprint,
+  measurement,
+  overlaps,
+  pieceLabel,
+} from '@tatva/design';
 import { piecesFor } from './AddPieceSheet';
 import { freeSpot } from './free-spot';
 
@@ -37,12 +43,15 @@ describe('Add a piece', () => {
   });
 });
 
+const SIZE = { letter: 5.6, line: 12 };
+
 describe('a plan and its reasons read cleanly', () => {
   it('keeps a piece name inside the piece', () => {
-    expect(fittingLabel('coffee_table', 90, 90)).toEqual(['Coffee table']);
-    expect(fittingLabel('coffee_table', 45, 45)).toEqual(['Coffee', 'table']);
-    expect(fittingLabel('coffee_table', 45, 15)).toEqual([]);
-    expect(fittingLabel('sofa', 34, 80)).toEqual(['Sofa']);
+    expect(pieceLabel('coffee_table', 90, 90, SIZE)).toEqual(['Coffee table']);
+    expect(pieceLabel('coffee_table', 45, 45, SIZE)).toEqual(['Coffee', 'table']);
+    expect(pieceLabel('coffee_table', 45, 15, SIZE)).toEqual([]);
+    expect(pieceLabel('sofa', 34, 80, SIZE)).toEqual(['Sofa']);
+    expect(pieceLabel('tv_unit', 34, 80, SIZE)).toEqual(['TV', 'unit']);
   });
 
   it('leaves out reasons about a picture nobody gave', () => {

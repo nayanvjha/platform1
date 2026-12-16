@@ -1,5 +1,5 @@
 import type { DesignScene, DesignSceneAny } from '@tatva/contracts';
-import { columnRect, columnsOf, roomOutline } from '@tatva/design';
+import { columnRect, columnsOf, pieceLabel, pieceReach, roomOutline } from '@tatva/design';
 import styles from './design-share.module.css';
 
 /**
@@ -11,6 +11,8 @@ export function DesignPlanDrawing({ scene }: { scene: DesignSceneAny }) {
   const w = scene.room.width.value_mm;
   const d = scene.room.depth.value_mm;
   const pad = Math.max(w, d) * 0.04;
+  // Plan text is in millimetres, so it is sized from the room: about 11 px on a phone.
+  const text = Math.max(w, d) * 0.024;
   const opening = (o: DesignScene['room']['openings'][number]) => {
     const len = o.width.value_mm;
     const at = o.offset_mm;
@@ -61,6 +63,26 @@ export function DesignPlanDrawing({ scene }: { scene: DesignSceneAny }) {
           />
         </g>
       ))}
+      {scene.objects
+        .filter((o) => !o.floor_layer)
+        .map((o) => {
+          const reach = pieceReach(o);
+          const lines = pieceLabel(o.category, reach.across, reach.down, {
+            letter: text * 0.56,
+            line: text * 1.2,
+          });
+          return lines.map((line, i) => (
+            <text
+              key={`${o.id}-${line}`}
+              x={o.x_mm}
+              y={o.y_mm + text * 0.35 + (i - (lines.length - 1) / 2) * text * 1.2}
+              fontSize={text}
+              className={styles.name}
+            >
+              {line}
+            </text>
+          ));
+        })}
       {columnsOf(scene).map((c) => {
         const r = columnRect(c);
         return (
