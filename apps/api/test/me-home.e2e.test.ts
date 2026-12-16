@@ -399,7 +399,7 @@ describe('GET /me/home/more, professional Home (088, 016)', () => {
     const [msg] = await h.db.sql<{ id: string }[]>`
       INSERT INTO messages (conversation_id, sender_user_id, kind, body, card, client_msg_id, created_at)
       VALUES (${conv!.id}, ${ho.userId}, 'project_share', 'Priya shared a project',
-              ${h.db.sql.json({ type: 'project_share', share_id: shareId, project_name: 'Rao residence', items: [{ kind: 'brief' }] })},
+              ${JSON.stringify({ type: 'project_share', share_id: shareId, project_name: 'Rao residence', items: [{ kind: 'brief' }] })}::jsonb,
               ${randomUUID()}, clock_timestamp())
       RETURNING id`;
     const briefs = async () => ok((await more(pro.token)).briefs);
