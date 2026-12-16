@@ -326,8 +326,9 @@ describe('seeds', () => {
     // P2.18 adds `features.plan_app_review` (seed 146); AHS-P08.2 adds `features.phone_3d` (seed 153).
     // SMC-17 adds `features.smc_design_layer` (seed 168).
     // SMC-02 adds `features.smc_templates` and `canvas.template_author` (seed 220).
+    // SMC-06 adds `features.smc_phone_boards` (seed 221).
     // SMC-01 adds `features.smc_board_sections` and `features.smc_board_discovery` (seed 194).
-    expect(settingsCount?.n).toBe(195);
+    expect(settingsCount?.n).toBe(196);
     expect(noticeCount?.n).toBe(3);
     const [categories] = await temp.sql<{ active: number; total: number }[]>`
       SELECT count(*) FILTER (WHERE status = 'active')::int AS active, count(*)::int AS total FROM categories`;
