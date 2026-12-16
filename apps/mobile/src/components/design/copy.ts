@@ -58,6 +58,11 @@ export const DS = {
     'Layouts come from fixed rules that read your room size, door and window. They are not Tatva AI-generated, and a professional should review them before anything is made.',
   share: 'Share a view-only link',
   stopSharing: 'Stop sharing',
+  sendLink: 'Send the link',
+  sharedNow:
+    'Anyone with the link can look at this room. To send it again, stop sharing and share once more.',
+  sizeNeeded: 'Room size needed',
+  unsizedTitle: 'From photos, not measured yet',
   linkCopied: 'Link copied',
   quantities: 'Quantities from this design',
   noRates:
@@ -71,7 +76,8 @@ export const DS = {
   redo: 'Redo',
   view2d: 'Plan',
   view3d: '3D',
-  massing: 'Massing view from the same plan: sizes are exact, colours are swatches, not a render.',
+  massing:
+    'A simple 3D view of the same plan, at the same sizes. Colours are samples, not a render.',
   checks: 'Checks',
   allClear: 'No clashes or clearance problems found by the supported checks.',
   typeEdit: 'Type a change',
@@ -167,16 +173,17 @@ export const DS = {
   talkItThrough: 'Talk it through',
   assistantTitle: 'Talk it through',
   assistantLead:
-    'Tell the assistant how you want to use this room. It writes down what it heard, checks it against your room with the same rules as the editor, and then shows layouts.', // PROPOSED
+    'Tell Tatva AI how you want to use this room. It writes down what it heard, checks it against your room with the same rules as the editor, and then shows layouts.', // PROPOSED
   assistantEmpty: 'Start with how you use the room, who sleeps or works here, and what must stay.', // PROPOSED
   assistantInput: 'Your message',
   assistantPlaceholder: 'For example: a queen bed, a desk by the window, keep the wardrobe', // PROPOSED
   send: 'Send',
   sending: 'Sending',
+  reading: 'Tatva AI is reading your message',
   you: 'You',
-  assistant: 'Assistant',
+  assistant: 'Tatva AI',
   report: 'Report',
-  reportA11y: (n: number) => `Report the assistant's reply ${n}`,
+  reportA11y: (n: number) => `Report Tatva AI's reply ${n}`,
   reported: 'Thanks. Our team will review this reply.', // PROPOSED
   reportFailed: "We couldn't send your report. Try again.", // PROPOSED
   blockedNote:
@@ -193,7 +200,7 @@ export const DS = {
   startOver: 'Start over',
   startOverTitle: 'Start the brief again?',
   startOverBody:
-    'What the assistant heard and this conversation are cleared. Your room and saved designs stay.', // PROPOSED
+    'What Tatva AI heard and this conversation are cleared. Your room and saved designs stay.', // PROPOSED
   startOverConfirm: 'Start over',
   startingOver: 'Starting over',
   startOverFailed: "Couldn't start over. Try again.", // PROPOSED
@@ -213,13 +220,13 @@ export const DS = {
       ? `Ranked for you: it does best on ${parts.join(' and ')}, which you said matter.`
       : 'Ranked for you by the brief.', // PROPOSED
   layoutsFailed: "Couldn't lay out the room. Try again.",
-  roomRequired: 'Add the room size first. Then the assistant can check the brief and lay it out.', // PROPOSED
+  roomRequired: 'Add the room size first. Then Tatva AI can check the brief and lay it out.', // PROPOSED
   sendFailed: "Couldn't send that. Check your connection and try again.", // PROPOSED
-  limitReached: 'You have used the assistant a lot this week.', // PROPOSED
+  limitReached: 'You have used Tatva AI a lot this week.', // PROPOSED
   limitResets: (day: string) => `You can send more from ${day}.`, // PROPOSED
-  disabled: 'The assistant is resting for now. Your brief is kept; try again later.', // PROPOSED
-  consentNeeded: 'Agree to Tatva AI processing to send messages to the assistant.', // PROPOSED
-  unavailable: 'The assistant is not available for this design.', // PROPOSED
+  disabled: 'Tatva AI is resting for now. Your brief is kept; try again later.', // PROPOSED
+  consentNeeded: 'Agree to Tatva AI processing to send messages here.', // PROPOSED
+  unavailable: 'Tatva AI is not available for this design.', // PROPOSED
   loadFailed: "Couldn't open the conversation.",
 };
 

@@ -1,0 +1,36 @@
+import { applyCommand, createBlankScene, footprint, measurement, overlaps } from '@tatva/design';
+import { piecesFor } from './AddPieceSheet';
+import { freeSpot } from './free-spot';
+
+const room = (width = 3_100, depth = 5_100) =>
+  createBlankScene({
+    name: 'Living room',
+    roomType: 'living',
+    width: measurement(width, 'tape'),
+    depth: measurement(depth, 'tape'),
+    ceilingHeight: measurement(3_000, 'tape'),
+  });
+
+describe('Add a piece', () => {
+  it('offers what belongs in the room first, and everything else after it', () => {
+    expect(piecesFor('living')[0]!.category).toBe('sofa');
+    expect(piecesFor('study')[0]!.category).toBe('desk');
+    expect(piecesFor('bedroom')[0]!.category).toBe('bed');
+    expect(piecesFor('bedroom').some((p) => p.category === 'sofa')).toBe(false);
+  });
+
+  it('lands in the middle of an empty room, and beside what already stands there', () => {
+    let scene = room();
+    for (const id of ['coffee-table-round', 'side-table-round', 'sofa-3-seat'])
+      scene = applyCommand(scene, { type: 'add_item', catalog_id: id, ...freeSpot(scene, id) });
+    expect(Math.abs(scene.objects[0]!.x_mm - 1_550)).toBeLessThanOrEqual(50);
+    const shapes = scene.objects.map(footprint);
+    expect(shapes).toHaveLength(3);
+    for (const [i, a] of shapes.entries())
+      for (const b of shapes.slice(i + 1)) expect(overlaps(a, b)).toBe(false);
+  });
+
+  it('says nothing is free when the room is too small', () => {
+    expect(freeSpot(room(1_000, 1_000), 'sofa-3-seat')).toBeNull();
+  });
+});

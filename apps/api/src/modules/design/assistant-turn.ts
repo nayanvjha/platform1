@@ -67,8 +67,18 @@ export interface ModelCall {
   region: string;
 }
 
-/** One adapter call; `attempt` is 0 for the first call and 1 or 2 for a retry. */
-export type CallModel = (attempt: number) => Promise<ModelCall>;
+/**
+ * One adapter call; `attempt` is 0 for the first call and 1 or 2 for a retry, with the fields the
+ * last answer got wrong so the retry can name them.
+ */
+export type CallModel = (attempt: number, wrong?: readonly string[]) => Promise<ModelCall>;
+
+/** A model often writes "no question" as `ask: null`; the step leaves the key out. Nothing else is mended. */
+export function withoutEmptyAsk(output: unknown): unknown {
+  if (typeof output !== 'object' || output === null || Array.isArray(output)) return output;
+  const { ask, ...rest } = output as Record<string, unknown>;
+  return ask === null ? rest : output;
+}
 
 export interface TurnInput {
   brief: AssistantBrief;
@@ -163,7 +173,7 @@ export async function assistantTurn(input: TurnInput): Promise<TurnOutcome> {
     let res: ModelCall;
     try {
       calls += 1;
-      res = await input.call(attempt);
+      res = await input.call(attempt, issues);
     } catch (err) {
       if (err instanceof AiProviderError && err.kind === 'policy') {
         policyRefused = true;
@@ -177,12 +187,13 @@ export async function assistantTurn(input: TurnInput): Promise<TurnOutcome> {
     provider = res.provider;
     modelId = res.model_id;
     region = res.region;
-    const hook = assistantIssues(res.output);
+    const answer = withoutEmptyAsk(res.output);
+    const hook = assistantIssues(answer);
     if (hook.length) {
       issues = hook.map((i) => `${i.rule}:${i.path}`);
       continue;
     }
-    step = AssistantStep.parse(res.output);
+    step = AssistantStep.parse(answer);
   }
 
   const base = {

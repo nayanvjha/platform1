@@ -13,6 +13,7 @@ import {
   servicesOf,
   windowZone,
 } from '@tatva/design';
+import { contrastRatio } from '@tatva/tokens';
 import { useEffect, useState } from 'react';
 import {
   StyleSheet,
@@ -43,6 +44,12 @@ import {
 } from './planGeometry';
 
 const PAD = 24;
+
+/** A piece's name stays readable on its own finish: dark words on oak, light words on charcoal. */
+const labelOn = (fill: string): string =>
+  contrastRatio(color.textPrimary, fill) >= contrastRatio(color.textOnAction, fill)
+    ? color.textPrimary
+    : color.textOnAction;
 
 type Point = { x: number; y: number };
 
@@ -387,7 +394,7 @@ export function PlanView({
                           y={c.y}
                           fontSize={10}
                           textAnchor="middle"
-                          fill={color.textPrimary}
+                          fill={labelOn(fill)}
                         >
                           {o.category.replace('_', ' ')}
                         </SvgText>

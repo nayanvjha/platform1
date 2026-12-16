@@ -9,7 +9,7 @@ import {
 import type { ReportReason } from '@tatva/core';
 import { weightsScore } from '@tatva/design';
 import { router } from 'expo-router';
-import { useRef, useState } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { StyleSheet, View, type TextInput } from 'react-native';
 import { AIConsentSheet } from '@/components/ai/AIConsentSheet';
 import { aiStateCopy, aiStateForError } from '@/components/ai/copy';
@@ -37,6 +37,7 @@ import {
   sendTurn,
   type PendingTurn,
 } from '@/lib/design-assistant';
+import { useRevealInSheet } from '@/lib/sheet-reveal';
 import { space } from '@/theme';
 import { DS, WEIGHT_LABEL, saveErrorText } from '../copy';
 import { LayoutCandidates } from '../LayoutCandidates';
@@ -60,6 +61,16 @@ export function whyLine(
     .slice(0, 2)
     .map((k) => WEIGHT_LABEL[k].toLowerCase());
   return DS.whyLine(best);
+}
+
+/** What has just arrived (a message, a reply, the layouts) is scrolled to; it lands below the brief. */
+function Arrives({ on = true, children }: { on?: boolean; children: ReactNode }) {
+  const shown = useRevealInSheet<View>(on);
+  return (
+    <View {...shown} collapsable={false} style={styles.turn}>
+      {children}
+    </View>
+  );
 }
 
 /**
@@ -323,7 +334,7 @@ export function AssistantScreen({ id }: { id: string }) {
           </Text>
         ) : null}
         {s.turns.map((t, n) => (
-          <View key={t.id} style={styles.turn}>
+          <Arrives key={t.id} on={n === s.turns.length - 1}>
             <MemberBubble text={t.member_text} n={n} />
             <AssistantBubble
               text={t.ask && !t.blocked ? `${t.reply}\n\n${t.ask.question}` : t.reply}
@@ -333,8 +344,21 @@ export function AssistantScreen({ id }: { id: string }) {
               reported={reported.includes(t.id)}
               onReport={t.run_id ? () => setReporting(t) : undefined}
             />
-          </View>
+          </Arrives>
         ))}
+        {sending && pending ? (
+          <Arrives key="sending">
+            <MemberBubble text={pending.text} n={s.turns.length} />
+            <Text
+              variant="small"
+              tone="secondary"
+              accessibilityLiveRegion="polite"
+              testID="assistant-reading"
+            >
+              {DS.reading}
+            </Text>
+          </Arrives>
+        ) : null}
         {last?.ask && !last.blocked && last.ask.suggestions.length ? (
           <View style={styles.chips} testID="assistant-suggestions">
             {last.ask.suggestions.map((sug, i) => (
@@ -385,7 +409,7 @@ export function AssistantScreen({ id }: { id: string }) {
       ) : null}
 
       {layouts ? (
-        <View style={styles.group}>
+        <Arrives key="layouts">
           <Text variant="title3" accessibilityRole="header">
             {DS.layoutsTitle}
           </Text>
@@ -396,7 +420,7 @@ export function AssistantScreen({ id }: { id: string }) {
             onUse={(scene) => void applyLayout(scene)}
             why={(c) => whyLine(c, layouts, s.brief.people)}
           />
-        </View>
+        </Arrives>
       ) : null}
 
       <Dialog

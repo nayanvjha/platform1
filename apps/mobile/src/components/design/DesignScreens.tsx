@@ -15,6 +15,8 @@ import { Text } from '@/components/Text';
 import { ApiError } from '@/lib/api';
 import { useCopyLink } from '@/lib/copy-link';
 import { designApi, shareLink, useLoad } from '@/lib/design';
+import { editedAgo } from '@/lib/me-home';
+import { shareLink as openShareSheet } from '@/lib/share';
 import { workspaceApi } from '@/lib/workspace';
 import { space } from '@/theme';
 import { CORNER_LABEL, DS, READINESS_LABEL, STATE_LABEL, saveErrorText } from './copy';
@@ -57,6 +59,10 @@ function useOpensAsRedesign(id: string, noRoomYet: boolean): boolean {
 /** DS-01: the member's room designs. */
 export function DesignProjectsScreen() {
   const { data, error, reload } = useLoad(() => designApi.list(), 'list');
+  // A photo redesign is in this list too, with no size yet: those sit apart, with when they changed,
+  // so the measured rooms are not lost among rows that read the same.
+  const sized = data?.items.filter((p) => p.version > 0) ?? [];
+  const unsized = data?.items.filter((p) => p.version === 0) ?? [];
   return (
     <PushedScreen title={DS.listTitle}>
       <Text variant="eyebrow" tone="tertiary">
@@ -79,14 +85,29 @@ export function DesignProjectsScreen() {
           {DS.empty}
         </Text>
       ) : null}
-      {data?.items.map((p) => (
+      {sized.map((p) => (
         <ListRow
           key={p.id}
           title={p.title}
-          supporting={`${ROOM_LABEL[p.room_type]} · ${p.readiness ? READINESS_LABEL[p.readiness] : 'Room size needed'}${p.errors ? ` · ${p.errors} to fix` : ''}`}
+          supporting={`${ROOM_LABEL[p.room_type]} · ${p.readiness ? READINESS_LABEL[p.readiness] : DS.sizeNeeded}${p.errors ? ` · ${p.errors} to fix` : ''}`}
           onPress={() => router.push(`/design/${p.id}`)}
         />
       ))}
+      {unsized.length > 0 ? (
+        <View style={styles.group} testID="designs-unsized">
+          <Text variant="title3" accessibilityRole="header">
+            {DS.unsizedTitle}
+          </Text>
+          {unsized.map((p) => (
+            <ListRow
+              key={p.id}
+              title={p.title}
+              supporting={`${DS.sizeNeeded} · ${editedAgo(p.updated_at)}`}
+              onPress={() => router.push(`/design/${p.id}`)}
+            />
+          ))}
+        </View>
+      ) : null}
     </PushedScreen>
   );
 }
@@ -351,10 +372,23 @@ export function DesignProjectScreen({ id }: { id: string }) {
           {project.visibility === 'link' ? (
             <View style={styles.group}>
               {token ? (
-                <Text variant="caption" tone="secondary" selectable testID="share-link">
-                  {shareLink(token)}
+                <>
+                  <Text variant="caption" tone="secondary" selectable testID="share-link">
+                    {shareLink(token)}
+                  </Text>
+                  <Button
+                    label={DS.sendLink}
+                    icon="share"
+                    onPress={() =>
+                      void openShareSheet(project.title, shareLink(token)).catch(() => undefined)
+                    }
+                  />
+                </>
+              ) : (
+                <Text variant="small" tone="secondary">
+                  {DS.sharedNow}
                 </Text>
-              ) : null}
+              )}
               <Button
                 label={DS.stopSharing}
                 variant="secondary"

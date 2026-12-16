@@ -1,4 +1,5 @@
-import type { DesignScene } from '@tatva/contracts';
+import type { DesignScene, DesignSceneAny } from '@tatva/contracts';
+import { columnRect, columnsOf, roomOutline } from '@tatva/design';
 import styles from './design-share.module.css';
 
 /**
@@ -6,7 +7,7 @@ import styles from './design-share.module.css';
  * y grows south). The room outline, doors and windows on their walls, and each object's footprint
  * rotated about its centre. A drawing of the saved scene, not a measured drawing.
  */
-export function DesignPlanDrawing({ scene }: { scene: DesignScene }) {
+export function DesignPlanDrawing({ scene }: { scene: DesignSceneAny }) {
   const w = scene.room.width.value_mm;
   const d = scene.room.depth.value_mm;
   const pad = Math.max(w, d) * 0.04;
@@ -41,11 +42,10 @@ export function DesignPlanDrawing({ scene }: { scene: DesignScene }) {
       aria-label={`Top view of ${scene.room.name}, ${(w / 1000).toFixed(1)} by ${(d / 1000).toFixed(1)} metres`}
       data-testid="design-plan"
     >
-      <rect
-        x={0}
-        y={0}
-        width={w}
-        height={d}
+      <polygon
+        points={roomOutline(scene)
+          .map((p) => `${p.x},${p.y}`)
+          .join(' ')}
         className={styles.room}
         vectorEffect="non-scaling-stroke"
       />
@@ -61,6 +61,20 @@ export function DesignPlanDrawing({ scene }: { scene: DesignScene }) {
           />
         </g>
       ))}
+      {columnsOf(scene).map((c) => {
+        const r = columnRect(c);
+        return (
+          <rect
+            key={c.id}
+            x={r.minX}
+            y={r.minY}
+            width={r.maxX - r.minX}
+            height={r.maxY - r.minY}
+            className={styles.object}
+            vectorEffect="non-scaling-stroke"
+          />
+        );
+      })}
       {scene.room.openings.map(opening)}
     </svg>
   );
