@@ -39,6 +39,7 @@ export {
 } from './dxf/writer';
 export { furnitureBlocks, furnitureBlockName, type DxfFurnitureItem } from './dxf/furniture';
 export * from './export-gltf';
+export * from './render';
 export * from './export/xlsx';
 export * from './benchmark/index';
 export * from './plan';
