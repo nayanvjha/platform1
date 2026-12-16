@@ -11,7 +11,7 @@ import {
   RULES_VERSION,
   createBlankScene,
   estimatedMeasurementCount,
-  drawnOutline,
+  footprint,
   measurement,
   objectFromLibrary,
   outlineArea,
@@ -265,17 +265,17 @@ describe('DXF export (D-TB-90)', () => {
     expect(texts(entities, 'OPENINGS')).toEqual(['Door 900']);
   });
 
-  it('puts every object outline on FURNITURE (round pieces round) with its name', () => {
+  it('puts every object footprint on FURNITURE with its name', () => {
     for (const scene of [bedroom(), lLiving()]) {
       const { sections } = readDxf(sceneToDxf(scene));
       const entities = sections.get('ENTITIES')!;
       const furniture = lines(entities, 'FURNITURE');
-      expect(furniture).toHaveLength(scene.objects.reduce((n, o) => n + drawnOutline(o).length, 0));
+      expect(furniture).toHaveLength(4 * scene.objects.length);
       const names = texts(entities, 'FURNITURE');
       const D = scene.room.depth.value_mm;
       for (const o of scene.objects) {
         expect(names).toContain(o.label);
-        for (const c of drawnOutline(o)) {
+        for (const c of footprint(o)) {
           expect(
             furniture.some((l) => close(l.a.x, c.x) && close(l.a.y, D - c.y)),
             `${o.id} corner ${c.x},${c.y}`,
