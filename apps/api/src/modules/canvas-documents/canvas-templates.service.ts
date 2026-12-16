@@ -159,6 +159,16 @@ export class CanvasTemplatesService {
     await this.docs.assertOn();
     const { doc } = await this.docs.access(this.db, actor.userId, id, 'edit');
     const elements = await this.docs.elementsOf(this.db, id);
+    // A stand-in was written together with its place. Anything put there later is the member's own.
+    const added = new Set(
+      (
+        (await this.db.execute(sql`
+          SELECT c.id FROM canvas_elements c JOIN canvas_elements p ON p.id = c.parent_id
+           WHERE c.document_id = ${id} AND c.deleted_at IS NULL AND c.created_at <> p.created_at`)) as unknown as {
+          id: string;
+        }[]
+      ).map((r) => r.id),
+    );
     const slots = elements.flatMap((e) => {
       if (e.type !== 'frame' || e.locked || e.hidden) return [];
       const slot = CanvasSlot.safeParse(e.props.slot);
@@ -169,7 +179,9 @@ export class CanvasTemplatesService {
           id: e.id,
           hint: slot.data.kind_hint,
           order: slot.data.order,
-          empty: slot.data.placeholder === true || inside.length === 0,
+          empty:
+            inside.length === 0 ||
+            (slot.data.placeholder === true && !inside.some((c) => added.has(c.id))),
           element: e,
           slot: slot.data,
           inside,

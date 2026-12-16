@@ -81,7 +81,8 @@ describe('admin RBAC matrix (P14.7-1)', () => {
     // MVP-T34 adds the weekly KPI funnel read (row 116).
     // MVP-T17 adds the console project list (row 117).
     // AHS-P11.3 adds the AHS health read (row 108 beside queues; ops and super admin, support refused).
-    expect(staffRoutes().length).toBe(211);
+    // SMC-02 adds the seven board template routes (list, read, picture, import, change, publish, take down).
+    expect(staffRoutes().length).toBe(218);
   });
 
   it('answers 401 with no session, and 401 for a member app session, on every staff route', async () => {
