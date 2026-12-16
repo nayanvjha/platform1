@@ -77,7 +77,9 @@ export function RoomList({
                   .join(', ')}
               </Text>
               <Text variant="bodyLg" tone="secondary">
-                {[r.provenance, r.zone ?? 'Direction not known yet'].filter(Boolean).join('. ')}
+                {[r.provenance, r.zone ? `In the ${r.zone}` : 'Direction not known yet']
+                  .filter(Boolean)
+                  .join('. ')}
               </Text>
             </Pressable>
             {r.design_project_id ? (
