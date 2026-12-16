@@ -16,6 +16,7 @@ import { StyleSheet, View } from 'react-native';
 import { api, ApiError } from '@/lib/api';
 import { formatDay } from '@/lib/dates';
 import { useLoad } from '@/lib/design';
+import { useReloadOnReturn } from '@/lib/reload-on-return';
 import { useFeatures } from '@/lib/features';
 import { spineApi, spineOn } from '@/lib/project-spine';
 import { space } from '@/theme';
@@ -276,6 +277,10 @@ export function HomeProjectScreen({ id, name }: { id: string; name?: string }) {
         : Promise.resolve(null),
     `hp-boards:${id}:${spine ? 1 : 0}`,
   );
+  // Back from a plan, a board, a job or an approval made from here: the overview says so.
+  useReloadOnReturn(() => {
+    for (const part of [people, steps, detail, jobs, approvals, boards]) part.reload();
+  });
   const boardIds = spine && !boards.error ? boards.data : null;
   const owner = people.data?.people.some((p) => p.is_me && p.role === 'owner') ?? false;
   // W0.03: the project's professional adds and ticks steps too.

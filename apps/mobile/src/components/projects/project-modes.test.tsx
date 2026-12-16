@@ -29,6 +29,8 @@ jest.mock('@/lib/api', () => {
 jest.mock('@/lib/analytics', () => ({ track: jest.fn(), useScreenView: () => undefined }));
 const mockPush = jest.fn<void, unknown[]>();
 const mockBack = jest.fn<void, unknown[]>();
+/** What each part does when the page is in front again (`mockFocus` runs on a return). */
+const mockFocus = new Set<() => void | (() => void)>();
 jest.mock('expo-router', () => {
   const React = jest.requireActual<typeof ReactModule>('react');
   return {
@@ -40,7 +42,10 @@ jest.mock('expo-router', () => {
     },
     Redirect: () => null,
     useLocalSearchParams: () => ({}),
-    useFocusEffect: (cb: () => void | (() => void)) => React.useEffect(cb, [cb]),
+    useFocusEffect: (cb: () => void | (() => void)) => {
+      mockFocus.add(cb);
+      React.useEffect(cb, [cb]);
+    },
   };
 });
 const mockSpine = { on: false };
@@ -232,6 +237,22 @@ describe('HomeProjectScreen mode bar', () => {
     mockPush.mockReset();
     mockBack.mockReset();
     mockSpine.on = false;
+    mockFocus.clear();
+  });
+
+  it('coming back from a plan made here, the overview offers that plan, not a new one', async () => {
+    let plans: string[] = [];
+    serve(routes({ [`/home-projects/${HP}`]: () => Promise.resolve(detail(plans)) }));
+    show(<HomeProjectScreen id={HP} name="TEST Rao residence" />);
+    await flush();
+    expect(screen.getByText('Start a plan')).toBeTruthy();
+    plans = [PLAN];
+    act(() => {
+      for (const again of mockFocus) again();
+    });
+    await flush();
+    expect(screen.getByText('Open the plan')).toBeTruthy();
+    expect(screen.queryByText('Start a plan')).toBeNull();
   });
 
   it('draws Brief and Plan in the bar and keeps the overview as it was', async () => {

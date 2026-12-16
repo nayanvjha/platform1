@@ -5,6 +5,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { z } from 'zod';
 import { api } from '@/lib/api';
 import { useLoad } from '@/lib/design';
+import { useReloadOnReturn } from '@/lib/reload-on-return';
 import { BRIEF, fieldOfRow, type BriefField } from '@/lib/project-brief';
 import { space, type Tone } from '@/theme';
 import { Button } from '../Button';
@@ -194,6 +195,7 @@ export function RequirementsList({
     null,
   );
   const list = useLoad(() => requirementsApi.list(projectId), `hp-requirements:${projectId}`);
+  useReloadOnReturn(list.reload);
   const [busy, setBusy] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
 
