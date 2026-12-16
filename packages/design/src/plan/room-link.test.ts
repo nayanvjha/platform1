@@ -1081,6 +1081,10 @@ describe('DS-007 reconcile', () => {
     expect(r1.differences.map((d) => [d.kind, d.key, d.changed_in])).toEqual([
       ['opening_removed', 'opening:window-1', 'plan'],
     ]);
+    // In a person's words: where it is, never its id.
+    expect(r1.differences[0]!.label).toMatch(
+      /^Window on the (north|east|south|west) wall: plan none, room at [\d,]+ mm, [\d,]+ mm wide \(changed in the plan\)$/,
+    );
     const moved = PlanSceneSchema.parse({
       ...plan,
       openings: plan.openings.map((o) => (o.id === 'window-1' ? { ...o, offset_mm: 2_007 } : o)),
