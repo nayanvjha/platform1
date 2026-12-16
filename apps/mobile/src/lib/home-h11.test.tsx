@@ -344,7 +344,7 @@ describe('H-10 Design with Tatva AI band (70.1, D-A1-05)', () => {
     show(<HomeownerHome />);
     await flush();
     expect(band()!.props.accessibilityLabel).toMatch(
-      /You've used this month's designs\. They renew on Sun 1 Nov 2026\./,
+      /You've used your Tatva AI designs for now\. They renew on Sun 1 Nov 2026\./,
     );
   });
 

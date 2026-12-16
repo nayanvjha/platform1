@@ -262,8 +262,17 @@ function Loaded({
   const first = firstName(cp.kind === 'professional' ? cp.display_name : (cp.name ?? ''));
   const scroll = useRef<ScrollView>(null);
   const [atBottom, setAtBottom] = useState(true);
-  /** Just sent: stay at the end while the new card lays out, until the reader drags the thread. */
-  const stick = useRef(false);
+  /**
+   * Opened, or just sent: stay at the end while cards and pictures lay out, until the reader drags
+   * the thread. A scroll event in the middle of that layout would otherwise say "not at the end".
+   */
+  const stick = useRef(true);
+  const keepEnd = () => {
+    if (!atBottom && !stick.current) return;
+    scroll.current?.scrollToEnd({ animated: false });
+    // Android reports the new height before it has laid it out, so the first call stops short.
+    requestAnimationFrame(() => scroll.current?.scrollToEnd({ animated: false }));
+  };
   const [unseen, setUnseen] = useState(0);
   const [text, setText] = useState('');
   const [sheet, setSheet] = useState<
@@ -535,9 +544,8 @@ function Loaded({
           }}
           scrollEventThrottle={64}
           maintainVisibleContentPosition={{ minIndexForVisible: 0 }}
-          onContentSizeChange={() => {
-            if (atBottom || stick.current) scroll.current?.scrollToEnd({ animated: false });
-          }}
+          onContentSizeChange={keepEnd}
+          onLayout={keepEnd}
           accessibilityRole="list"
           accessibilityLiveRegion="polite"
         >
@@ -550,7 +558,11 @@ function Loaded({
                 fullWidth={false}
                 loading={thread.loadingEarlier}
                 disabled={offline}
-                onPress={thread.loadEarlier}
+                onPress={() => {
+                  stick.current = false;
+                  setAtBottom(false);
+                  thread.loadEarlier();
+                }}
               />
             </View>
           ) : null}

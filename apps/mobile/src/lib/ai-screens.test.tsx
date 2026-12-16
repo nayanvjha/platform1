@@ -478,7 +478,7 @@ describe('AI-01 shell (prompt 66.1)', () => {
     show(<AiHub />);
     await flush();
     expect(
-      screen.getByText('7 Tatva AI designs left this month · Resets Sun 1 Nov 2026'),
+      screen.getByText('7 Tatva AI designs left · Resets Sun 1 Nov 2026'),
     ).toBeTruthy();
   });
 });

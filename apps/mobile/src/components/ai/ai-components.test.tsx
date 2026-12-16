@@ -156,13 +156,13 @@ describe('UsageMeter (prompt 68.6)', () => {
       />,
     );
     expect(
-      screen.getByText('12 Tatva AI designs left this month · Resets Sun 1 Nov 2026'),
+      screen.getByText('12 Tatva AI designs left · Resets Sun 1 Nov 2026'),
     ).toBeTruthy();
   });
 
   it('professional wording', () => {
     render(<UsageMeter kind="drafts" status={{ enabled: true, remaining: 5 }} />);
-    expect(screen.getByText('5 Tatva AI drafts left this month')).toBeTruthy();
+    expect(screen.getByText('5 Tatva AI drafts left')).toBeTruthy();
   });
 
   it('low at warn_at: words plus the warning tone, no buy or upgrade control', () => {
@@ -171,7 +171,7 @@ describe('UsageMeter (prompt 68.6)', () => {
         status={{ enabled: true, remaining: 2, warn_at: 2, reset_at: '2026-11-01T00:00:00.000Z' }}
       />,
     );
-    expect(screen.getByText('2 left this month')).toBeTruthy();
+    expect(screen.getByText('2 left')).toBeTruthy();
     expect(screen.getByText('Resets Sun 1 Nov 2026.')).toBeTruthy();
     expect(screen.queryAllByRole('button')).toHaveLength(0);
     expect(screen.queryByText(/buy|upgrade/i)).toBeNull();

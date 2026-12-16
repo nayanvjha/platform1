@@ -674,7 +674,7 @@ describe('pages', () => {
     act(() =>
       root.render(<ErrorView error={{ state: 'limit_reached', resetDate: 'Fri 1 Jan 2027' }} />),
     );
-    expect(host.textContent).toContain("You've used this month's Tatva AI designs");
+    expect(host.textContent).toContain("You've used your Tatva AI designs for now");
     expect(host.textContent).toContain('You can make more after Fri 1 Jan 2027.');
     expect(host.querySelector('[role="alert"]')).not.toBeNull();
     act(() => root.render(<ErrorView error={{ state: 'service_paused' }} />));
@@ -690,7 +690,7 @@ describe('pages', () => {
     act(() => root.render(<UsageLine status={{ enabled: true }} />));
     expect(host.textContent).toBe('');
     act(() => root.render(<UsageLine status={{ enabled: true, remaining: 1, warn_at: 2 }} />));
-    expect(host.textContent).toContain('1 left this month');
+    expect(host.textContent).toContain('1 left');
   });
 });
 

@@ -397,7 +397,7 @@ export function aiStateCopy(
         trigger: '2 or fewer left',
         icon: 'gauge',
         tone: 'warning',
-        title: `${vars.n ?? 2} left this month`,
+        title: `${vars.n ?? 2} left`,
         body: vars.resetDate ? `Resets ${vars.resetDate}.` : null,
         actions: [],
       };
@@ -406,7 +406,7 @@ export function aiStateCopy(
         trigger: '0 left',
         icon: 'gauge',
         tone: 'neutral',
-        title: "You've used this month's Tatva AI designs",
+        title: "You've used your Tatva AI designs for now",
         body: [
           vars.resetDate ? `You can make more after ${vars.resetDate}.` : null,
           pro
@@ -594,8 +594,8 @@ export const PROGRESS = {
 
 export const USAGE = {
   plenty: (n: number, kind: 'designs' | 'drafts', reset: string | null) =>
-    `${n} Tatva AI ${kind} left this month${reset ? ` · Resets ${reset}` : ''}`,
-  low: (n: number) => `${n} left this month`,
+    `${n} Tatva AI ${kind} left${reset ? ` · Resets ${reset}` : ''}`,
+  low: (n: number) => `${n} left`,
   resets: (reset: string) => `Resets ${reset}.`,
 } as const;
 
