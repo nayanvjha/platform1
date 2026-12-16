@@ -7,6 +7,7 @@ import {
   type Me,
 } from '@tatva/contracts';
 import type * as ReactModule from 'react';
+import { AppState } from 'react-native';
 import type * as RN from 'react-native';
 import type * as Zod from 'zod';
 import { ProjectRooms } from '@/components/projects/ProjectRooms';
@@ -16,7 +17,7 @@ import { measurementBody, mm, previewState, readMm, sizeWords } from '@/lib/site
 import { show } from '@/lib/testing/fixtures';
 import { MeasurementSheet } from './MeasurementSheet';
 import { SiteCaptureGate } from './SiteCaptureGate';
-import { SiteCaptureRoomScreen } from './SiteCaptureRoomScreen';
+import { CHECK_EVERY_MS, SiteCaptureRoomScreen } from './SiteCaptureRoomScreen';
 import { SiteCaptureRooms } from './SiteCaptureRooms';
 
 /**
@@ -433,6 +434,30 @@ describe('site capture screens (P2.10)', () => {
     expect(screen.getByTestId('capture-add-height')).toBeTruthy();
     // The weaker of length and width.
     expect(screen.getAllByTestId('state-estimated').length).toBeGreaterThan(0);
+  });
+
+  it('a photo still being checked is looked at again until it can be shown', async () => {
+    Object.defineProperty(AppState, 'currentState', { value: 'active', configurable: true });
+    jest.useFakeTimers({ doNotFake: ['setImmediate', 'nextTick'] });
+    // The answer is read in real ticks after each fake wait.
+    const pass = (ms: number) =>
+      act(async () => {
+        await jest.advanceTimersByTimeAsync(ms);
+        for (let i = 0; i < 20; i += 1) await new Promise((r) => setImmediate(r));
+      });
+    const photo = (path: string | null) => ({ file_id: FILE, url: null, path, added_at: AT });
+    let now = room('owner', { photos: [photo(null)] });
+    serve({ [`GET ${ROOM}`]: () => ({ status: 200, body: now }) });
+    show(<SiteCaptureRoomScreen planId={PLAN_ID} roomId={LIVING.id} />);
+    await pass(50);
+    expect(screen.getByLabelText('Photo 1 of 1, checking photo')).toBeTruthy();
+    now = room('owner', { photos: [photo(`/files/${FILE}/content?x=1`)] });
+    await pass(CHECK_EVERY_MS + 50);
+    expect(screen.queryByLabelText('Photo 1 of 1, checking photo')).toBeNull();
+    const asked = mockCalls.length;
+    await pass(CHECK_EVERY_MS * 3);
+    expect(mockCalls.length).toBe(asked);
+    jest.useRealTimers();
   });
 
   it('109: saves a height with POST .../measurements; the preview follows the method', async () => {
