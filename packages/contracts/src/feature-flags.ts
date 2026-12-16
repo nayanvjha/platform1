@@ -187,6 +187,8 @@ export const FeatureFlagId = z.enum([
   'smc_nav_v3',
   // SMC-09: Check this board on the canvas, read only; off everywhere (seed 192).
   'smc_board_check',
+  // SMC-29: accessibility settings on web and phone (S-26); off everywhere (seed 195).
+  'smc_accessibility_settings',
 ]);
 export type FeatureFlagId = z.infer<typeof FeatureFlagId>;
 
@@ -1444,6 +1446,16 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     requires: ['canvas_web'],
     testingDefault: false,
     note: 'SMC-09 (TATVA-DOCS/50): a panel on the web canvas and a sheet on the phone canvas that list named findings from code (colours, duplicate pictures, room essentials, credits, labels, catalogue). It reads the canvas and never changes it. The phone also needs canvas_phone. Off: POST /canvas/documents/{id}/check answers 404 and no control shows. Off everywhere (seed 192) until the founder walk.',
+  },
+  {
+    id: 'smc_accessibility_settings',
+    title: 'Accessibility settings',
+    area: 'People and projects',
+    brief: false,
+    built: true,
+    backing: [feature('smc_accessibility_settings')],
+    testingDefault: false,
+    note: "SMC-29 (TATVA-DOCS/50, S-26): a member's own text size, motion, contrast and vibration choices, one record per account. The web account page has the screen and the phone app applies the choices; the phone screen is built but not linked until its route lands. Off: the screens hide, `GET` and `PUT /me/accessibility-preferences` answer 404, the device's own settings apply and saved choices are kept. Off everywhere (seed 195) until the founder walk.",
   },
 ];
 

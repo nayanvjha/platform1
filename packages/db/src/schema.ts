@@ -434,6 +434,20 @@ export const notificationPreferences = pgTable(
   (t) => [primaryKey({ columns: [t.userId, t.eventGroup, t.channel] })],
 );
 
+/** SMC-29 (0192): one row per account; no row means the device's own settings. */
+export const accessibilityPreferences = pgTable('accessibility_preferences', {
+  userId: uuid('user_id')
+    .primaryKey()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  textStep: smallint('text_step').notNull().default(0),
+  motion: text('motion').notNull().default('system'),
+  contrast: text('contrast').notNull().default('system'),
+  haptics: boolean('haptics').notNull().default(true),
+  autoplay: boolean('autoplay').notNull().default(false),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+  updatedAt: tstz('updated_at').notNull().defaultNow(),
+});
+
 export const localities = pgTable('localities', {
   id: uuid('id').primaryKey().defaultRandom(),
   citySlug: text('city_slug').notNull().default('gurugram'),
@@ -1483,6 +1497,9 @@ export const M2_NOTIFICATION_TABLES = [
   'notification_preferences',
 ] as const;
 
+/** SMC-29 (0192): the member's accessibility choices. */
+export const ACCESSIBILITY_TABLES = ['accessibility_preferences'] as const;
+
 /** Tables created by migration 0005 (batch M3, P4). */
 export const M3_TABLES = [
   'localities',
@@ -1975,6 +1992,7 @@ export const ALL_TABLES = [
   ...M2_AUTH_TABLES,
   ...M2_DATA_REQUEST_TABLES,
   ...M2_NOTIFICATION_TABLES,
+  ...ACCESSIBILITY_TABLES,
   ...M3_TABLES,
   ...M4_TABLES,
   ...M4_PORTFOLIO_TABLES,

@@ -877,6 +877,14 @@
       "own_switch": true,
       "staging": "off",
       "production": "off"
+    },
+    {
+      "id": "smc_accessibility_settings",
+      "title": "Accessibility settings",
+      "area": "People and projects",
+      "own_switch": true,
+      "staging": "off",
+      "production": "off"
     }
   ]
 }

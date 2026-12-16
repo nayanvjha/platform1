@@ -35,9 +35,12 @@
   background: var(--tv-action-destructive-bg-soft);
 }
 @media (prefers-reduced-motion: reduce) {
-  .pressable:active:not([aria-disabled='true']) {
+  :global(:root:not([data-motion='full'])) .pressable:active:not([aria-disabled='true']) {
     transform: none;
   }
+}
+:global(:root[data-motion='reduce']) .pressable:active:not([aria-disabled='true']) {
+  transform: none;
 }
 .sm {
   min-height: var(--tv-button-height-sm);

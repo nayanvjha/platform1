@@ -7,6 +7,7 @@ export * from './consent';
 export * from './admin';
 export * from './deletion';
 export * from './notifications';
+export * from './accessibility';
 export * from './events';
 export * from './taxonomy';
 export * from './professionals';

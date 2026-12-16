@@ -444,6 +444,10 @@ export const SETTING = {
   boardCheckEssentials: {
     key: 'canvas.board_check_essentials',
     schema: BoardCheckEssentialsSetting,
+  // SMC-29 (seed 195): accessibility settings; off hides the screens and both routes.
+  smcAccessibilityFeatures: {
+    key: 'features.smc_accessibility_settings',
+    schema: FeatureSwitchSetting,
   },
   // AHS-P02.4 (seed 119): geometry previews running at once across the workers.
   geometryEval: { key: 'geometry.eval', schema: GeometryEvalSetting },
