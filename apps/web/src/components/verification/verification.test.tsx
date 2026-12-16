@@ -638,6 +638,16 @@ describe('Decision dialogs and the comparison', () => {
     expect(t).toContain('Send request');
   });
 
+  it('a refused or returned change never says the profile goes away', () => {
+    const shared = { open: false, name: 'Imran Q', change: true, submitting: false, failure: null };
+    const reject = text(<RejectDialog {...shared} onConfirm={noop} onClose={noop} />);
+    expect(reject).toContain('Refuse this change?');
+    expect(reject).toContain('Imran Q stays verified and public with the current details.');
+    expect(reject).not.toContain('will not be public');
+    const more = text(<RequestMoreDialog {...shared} items={[]} onConfirm={noop} onClose={noop} />);
+    expect(more).toContain('Their profile stays public as it is.');
+  });
+
   it('Reject: an alertdialog with the note and the audit reason kept apart', () => {
     const out = html(
       <RejectDialog
