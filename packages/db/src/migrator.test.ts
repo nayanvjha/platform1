@@ -203,6 +203,8 @@ describe('migrations', () => {
       '0182',
       // SMC-04: a nullable column, file_features.focus_box.
       '0190',
+      // SMC-01: board_sections, and board_items.section_id (nullable).
+      '0191',
     ]);
     expect((await status(temp.sql)).every((m) => m.applied)).toBe(true);
   });
@@ -334,6 +336,8 @@ describe('seeds', () => {
     expect(settingsCount?.n).toBe(197);
     // SMC-04 adds `features.smc_canvas_edit` (seed 193).
     expect(settingsCount?.n).toBe(192);
+    // SMC-01 adds `features.smc_board_sections` and `features.smc_board_discovery` (seed 194).
+    expect(settingsCount?.n).toBe(193);
     expect(noticeCount?.n).toBe(3);
     const [categories] = await temp.sql<{ active: number; total: number }[]>`
       SELECT count(*) FILTER (WHERE status = 'active')::int AS active, count(*)::int AS total FROM categories`;

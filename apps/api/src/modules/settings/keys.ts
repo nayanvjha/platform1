@@ -431,6 +431,9 @@ export const SETTING = {
   planAppReviewFeatures: { key: 'features.plan_app_review', schema: FeatureSwitchSetting },
   // SMC-04 (seed 193): crop, flip, opacity and paste between canvases.
   smcCanvasEditFeatures: { key: 'features.smc_canvas_edit', schema: FeatureSwitchSetting },
+  // SMC-01 (seed 194): board sections, and ideas and professionals for a board.
+  smcBoardSectionsFeatures: { key: 'features.smc_board_sections', schema: FeatureSwitchSetting },
+  smcBoardDiscoveryFeatures: { key: 'features.smc_board_discovery', schema: FeatureSwitchSetting },
   // SMC-17 (seed 168): the shared Studio and community design layer; read by screens, no route.
   smcDesignLayerFeatures: { key: 'features.smc_design_layer', schema: FeatureSwitchSetting },
   // SMC-16 (seed 190): navigation V3 (web header, /community, member rail; phone tab bars later).

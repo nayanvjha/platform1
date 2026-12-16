@@ -834,6 +834,21 @@
     {
       "id": "smc_canvas_edit",
       "title": "Crop, flip and paste on the canvas",
+      "own_switch": true,
+      "staging": "off",
+      "production": "off"
+    },
+    {
+      "id": "smc_board_sections",
+      "title": "Sections in a board",
+      "area": "Ideas and boards",
+      "own_switch": true,
+      "staging": "off",
+      "production": "off"
+    },
+    {
+      "id": "smc_board_discovery",
+      "title": "Ideas and professionals for a board",
       "area": "Ideas and boards",
       "own_switch": true,
       "staging": "off",

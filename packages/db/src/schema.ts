@@ -1353,6 +1353,19 @@ export const boards = pgTable('boards', {
 });
 
 /** One item on a board; the source is resolved on read (migration 0015, MB-3). */
+/** 0191 (SMC-01): the named sections of a board, in the owner's order. */
+export const boardSections = pgTable('board_sections', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  boardId: uuid('board_id')
+    .notNull()
+    .references(() => boards.id, { onDelete: 'cascade' }),
+  name: text('name').notNull(),
+  sortOrder: integer('sort_order').notNull().default(0),
+  roomType: roomType('room_type'),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+  updatedAt: tstz('updated_at').notNull().defaultNow(),
+});
+
 export const boardItems = pgTable('board_items', {
   id: uuid('id').primaryKey().defaultRandom(),
   boardId: uuid('board_id')
@@ -1382,6 +1395,8 @@ export const boardItems = pgTable('board_items', {
     .notNull()
     .default(sql`'{}'::text[]`),
   sortOrder: integer('sort_order').notNull().default(0),
+  /** 0191 (SMC-01): null is "Unsorted"; the key is the pair with `board_id`. */
+  sectionId: uuid('section_id'),
   addedByUserId: uuid('added_by_user_id')
     .notNull()
     .references(() => users.id),
@@ -1515,7 +1530,12 @@ export const M10_VISUAL_FOUNDATION_TABLES = [
 ] as const;
 
 /** Tables created by migration 0015 (batch M10 boards, MB-3). */
-export const M10_BOARD_TABLES = ['boards', 'board_items', 'board_shares'] as const;
+export const M10_BOARD_TABLES = [
+  'boards',
+  'board_items',
+  'board_sections',
+  'board_shares',
+] as const;
 
 /** Tables created by migration 0017 (batch M10 ideas, MB-4). The `ideas` view is read with raw SQL. */
 export const M10_IDEAS_TABLES = ['styles', 'portfolio_project_styles'] as const;

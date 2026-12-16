@@ -25,6 +25,7 @@ export * from './portfolio-consent';
 export * from './safety';
 export * from './boards';
 export * from './board-extras';
+export * from './board-sections';
 export * from './canvas';
 export * from './ideas';
 export * from './studio';

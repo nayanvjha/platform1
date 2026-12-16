@@ -55,6 +55,9 @@ const TRACK_C = [
 
 /** Write routes that keep the guard's default on purpose (D-TC-109), each with its reason. */
 const ACCEPTED_DEFAULTS: Record<string, string> = {
+  // SMC-01: a read sent as a POST so the words never reach a URL or a log.
+  'POST /api/v1/boards/:id/search':
+    'the owner searching one of their own boards; reads only that board, writes nothing; L-29 300 per minute per member',
   'DELETE /api/v1/boards/:id/exports/:exportId':
     'the phone deletes its own finished PDF after sharing (D-A4-13); L-29 300 per minute per member',
   'PUT /api/v1/me/interests': 'a settings page saved by hand; L-29 300 per minute per member',
