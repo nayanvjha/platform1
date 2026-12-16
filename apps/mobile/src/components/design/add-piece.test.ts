@@ -38,6 +38,23 @@ describe('Add a piece', () => {
       for (const b of shapes.slice(i + 1)) expect(overlaps(a, b)).toBe(false);
   });
 
+  it('puts a copy beside its original, turned the same way', () => {
+    let scene = applyCommand(room(), {
+      type: 'add_item',
+      catalog_id: 'sofa-3-seat',
+      x_mm: 2_650,
+      y_mm: 1_500,
+    });
+    const first = scene.objects[0]!;
+    scene = { ...scene, objects: [{ ...first, rotation_deg: 90 }] };
+    const at = freeSpot(scene, scene.objects[0]!)!;
+    scene = applyCommand(scene, { type: 'duplicate', id: first.id, ...at });
+    const [a, b] = scene.objects.map(footprint);
+    expect(scene.objects[1]!.rotation_deg).toBe(90);
+    expect(overlaps(a!, b!)).toBe(false);
+    expect(Math.hypot(at.x_mm - 2_650, at.y_mm - 1_500)).toBeLessThan(1_100);
+  });
+
   it('says nothing is free when the room is too small', () => {
     expect(freeSpot(room(1_000, 1_000), 'sofa-3-seat')).toBeNull();
   });
