@@ -31,6 +31,8 @@ export const BOARDS = {
   signedOutForm: 'You were signed out. Sign in again and your board name will still be there.',
   signedOutShare: (name: string) => `You were signed out. Sign in again to finish sharing ${name}.`,
   boardCreated: 'Board created',
+  boardCreatedInProject: 'Board created in this project',
+  boardNotInProject: 'Board created. It could not join the project. Add it from More actions.',
   boardDeleted: 'Board deleted',
   renameEdit: 'Rename and edit',
   share: 'Share',

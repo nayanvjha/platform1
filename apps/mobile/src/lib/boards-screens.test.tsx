@@ -502,6 +502,23 @@ describe('B-03 Create or edit board', () => {
     expect(screen.getByText('Board created')).toBeTruthy();
   });
 
+  it('made from a home project, the new board joins that project, and says so', async () => {
+    const HOME = '00000000-0000-4000-8000-0000000000aa';
+    routes['POST /boards'] = () => detail({ id: B2, name: 'Kitchen', items: [] });
+    const joined = jest.fn();
+    routes[`POST /home-projects/${HOME}/assets`] = (o) => {
+      joined(o?.body);
+      return {};
+    };
+    await show(<BoardEditor projectId={HOME} />);
+    fireEvent.changeText(screen.getByLabelText('Board name'), 'Kitchen');
+    fireEvent.press(screen.getByLabelText('Create board'));
+    await flush();
+    expect(joined).toHaveBeenCalledWith({ kind: 'board', board_id: B2 });
+    expect(mockReplace).toHaveBeenCalledWith(`/boards/${B2}`);
+    expect(screen.getByText('Board created in this project')).toBeTruthy();
+  });
+
   it('limit reached and save failed each say so', async () => {
     routes['POST /boards'] = fail(new ApiError('BOARD_LIMIT_REACHED', 422, 'r', { limit: 50 }));
     await show(<BoardEditor />);

@@ -3,6 +3,7 @@ import { Icon } from '@tatva/icons/native';
 import { router, type Href } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { featureState, useFeatures } from '@/lib/features';
+import { spineOn } from '@/lib/project-spine';
 import { color, radius, size, space } from '@/theme';
 import { Text } from '../Text';
 
@@ -48,7 +49,15 @@ export function ProjectStart({
             ? { pathname: '/plans/[id]', params: { id: planIds![0]! } }
             : '/plans',
     },
-    { key: 'board', label: START_COPY.board, icon: 'dashboard', href: '/boards/new' },
+    {
+      key: 'board',
+      label: START_COPY.board,
+      icon: 'dashboard',
+      // A board made from here belongs to this home (only while projects hold boards).
+      href: spineOn(features)
+        ? { pathname: '/boards/new', params: { project: projectId } }
+        : '/boards/new',
+    },
     { key: 'ask', label: START_COPY.ask, icon: 'people', href: '/discover/results' },
   ];
   return (
