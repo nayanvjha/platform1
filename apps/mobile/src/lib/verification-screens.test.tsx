@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import type { VerificationRequirementsDetail, VerificationStatusView } from '@tatva/contracts';
 import * as SecureStore from 'expo-secure-store';
-import { Keyboard } from 'react-native';
+import { AppState, Keyboard } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import VerificationStep from '@/app/onboarding/pro/verification';
 import VerificationDocuments from '@/app/pro/verification/documents';
@@ -9,8 +9,9 @@ import VerificationStatus from '@/app/pro/verification/index';
 import { ToastProvider } from '@/components/Overlays';
 import { resetGuidance } from '@/components/verification/DocumentsScreen';
 import type * as ApiModule from '@/lib/api';
+import type * as ScreenFocus from '@/lib/screen-focus';
 import type * as UploadModule from '@/lib/upload';
-import { DRAFT_TTL_MS, resetVerificationCache } from '@/lib/verification';
+import { DRAFT_TTL_MS, resetVerificationCache, WAITING_POLL_MS } from '@/lib/verification';
 
 // Tests live outside src/app so expo-router never treats them as routes.
 type RequestOpts = { method?: string; body?: unknown; idempotencyKey?: string };
@@ -1286,6 +1287,46 @@ describe('P-11 verification status', () => {
     expect(screen.getByText(`"${long}"`)).toBeTruthy();
     expect(screen.getByText('Reference: client, kitchen and wardrobes')).toBeTruthy();
     expect(screen.getByText('1 reference')).toBeTruthy();
+  });
+
+  it('an approval in the console shows on the open screen without leaving it', async () => {
+    const { useScreenInFront } = jest.requireMock<{
+      useScreenInFront: jest.MockedFunction<typeof ScreenFocus.useScreenInFront>;
+    }>('@/lib/screen-focus');
+    jest.useFakeTimers();
+    useScreenInFront.mockReturnValue(true);
+    Object.defineProperty(AppState, 'currentState', { value: 'active', configurable: true });
+    try {
+      let view: VerificationStatusView = {
+        ...BASE_STATUS,
+        verification_status: 'pending',
+        current_case: caseOf(),
+        history: [{ kind: 'submitted', at: THU }],
+      };
+      serve({
+        ...statusRoutes(view),
+        'GET /professionals/me/verification': () => Promise.resolve(view),
+      });
+      show(<VerificationStatus />);
+      await flush();
+      expect(screen.getByText("We're checking your documents.")).toBeTruthy();
+      view = {
+        ...view,
+        verification_status: 'verified',
+        verified_at: SAT,
+        current_case: caseOf({ status: 'verified', decided_at: SAT }),
+      };
+      await act(async () => {
+        jest.advanceTimersByTime(WAITING_POLL_MS);
+        await Promise.resolve();
+      });
+      await flush();
+      expect(screen.queryByText("We're checking your documents.")).toBeNull();
+      expect(screen.getAllByText('Verified').length).toBeGreaterThanOrEqual(1);
+    } finally {
+      useScreenInFront.mockReturnValue(false);
+      jest.useRealTimers();
+    }
   });
 
   it('verified: one success pill, what homeowners see, what changes now, what Tatva checked', async () => {

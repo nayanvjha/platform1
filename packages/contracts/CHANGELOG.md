@@ -6,6 +6,7 @@ Records every contract change with date and reason (08 §1.18).
 
 - Additive. New `admin-professionals.ts`: the staff register of professionals. Routes `GET /admin/professionals/summary`, `POST /admin/professionals/search`, `GET /admin/professionals/{id}`, `POST /admin/professionals/{id}/notes`, `/listing` and `/verification-status` (ops and super admin; rows 118 to 123 of the admin matrix). Revoking and reinstating verification were command line only (MVP-D-119); the commands stay and share the same code.
 - Additive. New public `GET /discovery/revision` (`DiscoveryRevision`): an opaque value that changes when what the marketplace shows could have changed. Guests may read it; own per-address limit L-42.
+- Additive. Optional request header `x-tatva-background-read: 1` on the public discovery reads: a silent re-read writes no `search_performed` event. `GET /taxonomy/categories?listed=true` answers `Cache-Control: no-cache`.
 - No existing answer gains a field or an enum value: installed apps parse strictly. A professional whose listing staff hid reads `public: false` with `public_reason: null` on their own profile and projects.
 
 ## Unreleased (14 December 2026, AHS-P08.4, phone review of Tatva AI part proposals; version bump at merge)

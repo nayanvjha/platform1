@@ -32,7 +32,9 @@ The promise to professionals is "Under review, usually within 24 hours". That ho
 
 - **Needs more, again.** Review only the replaced documents. **[PROPOSED]** After a third needs-more on the same document you may reject instead.
 - **Altered documents or impersonation.** Reject, then consider suspending the account (see [suspension.md](suspension.md), reason `FALSE_DOCUMENTS`).
-- **Revoking verification later** (no screen yet):
+- **Suspending verification later.** Open **Professionals**, find the person, open their record and choose **Suspend verification**. Pick the reason they will see and write yours (at least 10 characters). The profile leaves the marketplace within seconds and the person is told. **Reinstate verification** on the same record reverses it.
+- **Hiding a listing** without touching verification: **Hide listing** on the same record. The person is not told automatically, so contact them if they need to know. **Show listing** reverses it, by anyone in Ops.
+- **If the console is down**, the same two verification actions run from the command line:
 
   ```
   railway ssh --service api -- node dist/cli/verification.js revoke --professional <id or slug> --by <your email> --reason-code <code> --reason "<at least 10 characters>"
