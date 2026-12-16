@@ -454,7 +454,7 @@ describe('API client', () => {
     await giveAiConsent(NOTICE, fetcher as typeof fetch);
     expect(fetcher).toHaveBeenCalledOnce();
     expect(aiError({ ok: false, status: 429, code: 'AI_LIMIT_REACHED', details: {} })).toMatch(
-      /used this month/,
+      /used your Tatva AI designs for now/,
     );
     expect(aiError({ ok: false, status: 500, code: 'SOMETHING_NEW', details: {} })).toMatch(
       /Something went wrong/,

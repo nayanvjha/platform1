@@ -191,7 +191,7 @@ export const ESTIMATE = {
   planChangedBody: (first: string) =>
     `Some measured quantities or codes changed. ${first} needs to recalculate and send it again before it can be accepted.`,
   planChangedPro:
-    'Some measured quantities or codes changed. Recalculate from the plan in the draft, check it and send it again.',
+    'Some measured quantities or codes changed. Update the draft from the plan, check it and send it again.',
   planLineChange: (label: string, from: number | null, to: number | null, unit: string) =>
     `${label}: ${from ?? 'none'} ${unit} before, ${to ?? 'none'} ${unit} now`,
   planCodeChange: (label: string, from: string | null, to: string | null) =>
@@ -398,7 +398,7 @@ export const EDITOR = {
   fillPlanNone:
     'No plan is shared for this job. Ask the homeowner to share their plan in the chat.',
   fromPlan: (v: number) => `From plan v${v}`,
-  recalculatePlan: 'Recalculate from plan',
+  recalculatePlan: 'Update from plan',
   recalculated: 'Quantities updated from the plan. Check the rates and send.',
 };
 
