@@ -3710,7 +3710,8 @@ type StubEl = Record<string, unknown> & { id: string };
 const canvasDocs = new Map<string, { title: string; version: number; els: Map<string, StubEl> }>();
 // SMC-02: Node needs the file's ending here and TypeScript does not allow it, so it is loaded by name.
 const TEMPLATES_FILE = './stub-templates.ts';
-const { templateStub } = (await import(TEMPLATES_FILE)) as typeof StubTemplates;
+const { templateStub, adminTemplates } = (await import(TEMPLATES_FILE)) as typeof StubTemplates;
+Object.assign(READS, adminTemplates());
 function perfDoc() {
   const els = new Map<string, StubEl>();
   for (let i = 0; i < 2000; i++) {

@@ -246,3 +246,21 @@ export function templateStub(docs: Docs, url: URL, method: string, body: unknown
   }
   return null;
 }
+
+/** The same five for staff: one live, one draft ready to publish, one with something to fix. */
+export function adminTemplates(): Record<string, unknown> {
+  const admin = (f: Fixture, i: number) => ({
+    ...card(f, false),
+    status: i === 1 || i === 2 ? 'draft' : 'published',
+    problems: i === 2 ? ['no_slot', 'picture_without_licence'] : [],
+    published_at: i === 1 || i === 2 ? null : '2026-12-02T06:00:00.000Z',
+    updated_at: '2026-12-01T06:00:00.000Z',
+  });
+  return Object.fromEntries<unknown>([
+    ['/api/v1/admin/canvas/templates', { data: FIXTURES.map(admin) }],
+    ...FIXTURES.map((f, i) => [
+      `/api/v1/admin/canvas/templates/${f.id}`,
+      { template: admin(f, i), elements: elements(f, (n) => uid(1000 + n)) },
+    ]),
+  ]);
+}

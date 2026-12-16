@@ -26,28 +26,31 @@ function firstPage(elements: CanvasTemplateFull['elements']) {
 export function TemplatePreview({
   full,
   variant,
+  pages = 'first',
+  fileSrc = templateFileSrc,
 }: {
-  full: CanvasTemplateFull;
+  full: { template: { id: string }; elements: CanvasTemplateFull['elements'] };
   variant: 'thumb' | 'display';
+  /** Staff see every page before they publish; members see the first. */
+  pages?: 'first' | 'all';
+  fileSrc?: typeof templateFileSrc;
 }) {
   const [light, dark] = useMemo(() => {
     const images = new Map(
       full.elements.flatMap((e) =>
         typeof e.props.file_id === 'string'
-          ? [
-              [
-                e.props.file_id,
-                templateFileSrc(full.template.id, e.props.file_id, variant),
-              ] as const,
-            ]
+          ? [[e.props.file_id, fileSrc(full.template.id, e.props.file_id, variant)] as const]
           : [],
       ),
     );
-    const rect = firstPage(full.elements);
+    const rect =
+      pages === 'all'
+        ? scene.exportPages(full.elements, { kind: 'board' })[0]!.rect
+        : firstPage(full.elements);
     return [SHARED_CANVAS_PALETTE, SHARED_CANVAS_PALETTE_DARK].map((palette) =>
       scene.canvasSvg(full.elements, rect, { scale: 1, images, palette }),
     );
-  }, [full, variant]);
+  }, [full, variant, pages, fileSrc]);
   // The renderer escapes every word and takes no markup from the template.
   return (
     <div className={styles.drawing} aria-hidden="true" data-testid="template-drawing">
