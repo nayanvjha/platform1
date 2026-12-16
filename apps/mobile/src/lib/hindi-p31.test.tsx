@@ -12,7 +12,8 @@ import { START_COPY as PROJECT_START } from '@/components/projects/ProjectStart'
 import { TEAM_APP, briefSummary } from '@/components/plans/HomeProjectScreen';
 import { REQUIREMENTS_APP } from '@/components/plans/RequirementsList';
 import { BRIEF } from '@/lib/project-brief';
-import { requirementSentence, requirementStatusWord } from '@/lib/requirement-words';
+import { CAPTURE, KIND_LABEL, METHOD_LABEL, STATE_CHIP } from '@/components/capture/capture-copy';
+import { requirementSentence, requirementStatusWord, roomWord } from '@/lib/requirement-words';
 import { ROOMS } from '@/components/projects/rooms-copy';
 import { activeLocale, localeOverride, resetLocale, setLocaleOverride } from '@/lib/i18n';
 import { START_CHOICE_WORDS, startChoices } from '@/lib/start-choices';
@@ -54,6 +55,10 @@ const TABLES = {
   },
   REQUIREMENTS_APP,
   BRIEF,
+  CAPTURE,
+  KIND_LABEL,
+  METHOD_LABEL,
+  STATE_CHIP,
 } as const;
 
 /** Every string a table can show: leaves, and each function called with sample arguments. */
@@ -270,6 +275,9 @@ describe('the brief in Hindi (116)', () => {
     );
     expect(requirementSentence('A sunny south window seat')).toBe('A sunny south window seat');
     expect(requirementStatusWord('met')).toBe('पूरा हुआ');
+    expect(roomWord('Living room')).toBe('बैठक कक्ष');
+    expect(roomWord('Bedroom 2')).toBe('शयनकक्ष 2');
+    expect(roomWord('Aryan 2')).toBe('Aryan 2');
     expect(
       briefSummary({ home: 'villa', bedrooms: 3, bathrooms: 2, kitchen: 'open' } as Parameters<
         typeof briefSummary

@@ -17,6 +17,7 @@ import { PushedScreen } from '../PushedScreen';
 import { Banner, Skeleton, useOffline } from '../States';
 import { Text } from '../Text';
 import { TextField } from '../TextField';
+import { roomWord } from '@/lib/requirement-words';
 import { CAPTURE, KIND_LABEL } from './capture-copy';
 import { MeasurementSheet } from './MeasurementSheet';
 import { NoSizeChip, StateChip } from './StateChip';
@@ -239,7 +240,7 @@ export function SiteCaptureRoomScreen({ planId, roomId }: { planId: string; room
   };
 
   return (
-    <PushedScreen title={room.name}>
+    <PushedScreen title={roomWord(room.name)}>
       <Text variant="caption" tone="secondary" testID="capture-room-plan">
         {room.plan_title}
       </Text>
@@ -257,7 +258,7 @@ export function SiteCaptureRoomScreen({ planId, roomId }: { planId: string; room
       <View style={styles.summary}>
         {sizeState ? <StateChip state={sizeState} /> : <NoSizeChip />}
         <Text variant="body" tone="secondary">
-          {CAPTURE.roomLine(room.name, room.photos.length)}
+          {CAPTURE.roomLine(roomWord(room.name), room.photos.length)}
         </Text>
       </View>
       {notice ? <Banner tone={notice.tone} title={notice.text} /> : null}
@@ -273,7 +274,7 @@ export function SiteCaptureRoomScreen({ planId, roomId }: { planId: string; room
                 photo={t.photo}
                 position={i + 1}
                 total={total}
-                title={room.name}
+                title={roomWord(room.name)}
                 {...(t.upload
                   ? {
                       onRetry: () => void send(t.upload!),

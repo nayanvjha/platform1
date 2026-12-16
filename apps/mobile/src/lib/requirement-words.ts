@@ -74,3 +74,34 @@ export function requirementSentence(text: string): string {
   for (const [en, hi] of HINDI) if (en.test(text)) return text.replace(en, hi);
   return text;
 }
+
+const ROOMS_HINDI: Readonly<Record<string, string>> = {
+  'Living room': 'बैठक कक्ष',
+  'Family lounge': 'फ़ैमिली लाउंज',
+  Dining: 'भोजन कक्ष',
+  Kitchen: 'रसोई',
+  'Master bedroom': 'मुख्य शयनकक्ष',
+  Bedroom: 'शयनकक्ष',
+  'Kids bedroom': 'बच्चों का शयनकक्ष',
+  "Children's bedroom": 'बच्चों का शयनकक्ष',
+  'Guest bedroom': 'मेहमानों का शयनकक्ष',
+  Bathroom: 'बाथरूम',
+  'Pooja room': 'पूजा कक्ष',
+  Pooja: 'पूजा कक्ष',
+  Study: 'पढ़ाई का कमरा',
+  Utility: 'यूटिलिटी',
+  Store: 'भंडार',
+  Balcony: 'बालकनी',
+  Foyer: 'प्रवेश कक्ष',
+  'Car porch': 'कार की जगह',
+  Passage: 'गलियारा',
+  Staircase: 'सीढ़ियाँ',
+};
+
+/** A room Tatva named reads in Hindi (with its number, as "Bedroom 2"); a name a person gave stays. */
+export function roomWord(name: string): string {
+  if (activeLocale() !== 'hi') return name;
+  const [, base = name, number = ''] = /^(.*?)( \d+)?$/.exec(name) ?? [];
+  const hi = ROOMS_HINDI[base];
+  return hi ? `${hi}${number}` : name;
+}

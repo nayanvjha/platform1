@@ -15,6 +15,7 @@ import { AddRoomSheet } from '../projects/ProjectRooms';
 import { PushedScreen } from '../PushedScreen';
 import { Banner, Skeleton, useOffline } from '../States';
 import { Text } from '../Text';
+import { roomWord } from '@/lib/requirement-words';
 import { CAPTURE } from './capture-copy';
 import { NoSizeChip, StateChip } from './StateChip';
 
@@ -174,7 +175,7 @@ function RoomRow({
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={[room.name, sized ?? CAPTURE.noSize, photos].join(', ')}
+      accessibilityLabel={[roomWord(room.name), sized ?? CAPTURE.noSize, photos].join(', ')}
       onPress={onPress}
       style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
       testID={`capture-room-${room.room_id}`}
@@ -188,7 +189,7 @@ function RoomRow({
       )}
       <View style={styles.flex}>
         <Text variant="bodyLg" style={styles.name}>
-          {room.name}
+          {roomWord(room.name)}
         </Text>
         {sized ? (
           <Text variant="body" tone="secondary">
