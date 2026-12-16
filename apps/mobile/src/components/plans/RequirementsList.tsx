@@ -1,12 +1,14 @@
-import { REQUIREMENT_STATUS_LABELS, RequirementList, RequirementRow } from '@tatva/contracts';
+import { RequirementList, RequirementRow } from '@tatva/contracts';
 import type { IconName } from '@tatva/icons';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { z } from 'zod';
 import { api } from '@/lib/api';
 import { useLoad } from '@/lib/design';
+import { localised } from '@/lib/i18n';
 import { useReloadOnReturn } from '@/lib/reload-on-return';
 import { BRIEF, fieldOfRow, type BriefField } from '@/lib/project-brief';
+import { requirementSentence, requirementStatusWord } from '@/lib/requirement-words';
 import { space, type Tone } from '@/theme';
 import { Button } from '../Button';
 import { Card, StatusPill, Tag } from '../Display';
@@ -40,20 +42,35 @@ export const requirementsApi = {
 };
 
 /** The web's words (`REQUIREMENTS_COPY`), so both read the same. */
-export const REQUIREMENTS_APP = {
-  title: 'What the plan delivers',
-  empty: 'Nothing here yet. Add what you need and Tatva checks the plan for it.',
-  emptyOther: 'Nothing here yet. The owner adds what they need.',
-  withdraw: 'Take back',
-  assumed: 'Filled in by Tatva',
-  failed: 'This could not be saved. Try again.',
-  loadFailed: 'The requirement list could not load.',
-  tryAgain: 'Try again',
-} as const;
+export const REQUIREMENTS_APP = localised({
+  en: {
+    title: 'What the plan delivers',
+    empty: 'Nothing here yet. Add what you need and Tatva checks the plan for it.',
+    emptyOther: 'Nothing here yet. The owner adds what they need.',
+    withdraw: 'Take back',
+    assumed: 'Filled in by Tatva',
+    failed: 'This could not be saved. Try again.',
+    loadFailed: 'The requirement list could not load.',
+    tryAgain: 'Try again',
+  } as const,
+  hi: {
+    title: 'नक्शा क्या-क्या देता है',
+    empty: 'अभी यहाँ कुछ नहीं है। अपनी ज़रूरत जोड़ें, Tatva उसे नक्शे से मिलाकर देखेगा।',
+    emptyOther: 'अभी यहाँ कुछ नहीं है। मालिक अपनी ज़रूरतें जोड़ते हैं।',
+    withdraw: 'वापस लें',
+    assumed: 'Tatva ने भरा',
+    failed: 'यह सहेजा नहीं जा सका। फिर कोशिश करें।',
+    loadFailed: 'ज़रूरतों की सूची नहीं खुल सकी।',
+    tryAgain: 'फिर कोशिश करें',
+  },
+});
 
 /** One row in words: the status first, never colour alone. */
 export function requirementLine(r: RequirementRow): string {
-  const parts = [`${REQUIREMENT_STATUS_LABELS[r.status]}: ${r.label}.`, `${r.reason}.`];
+  const parts = [
+    `${requirementStatusWord(r.status)}: ${requirementSentence(r.label)}.`,
+    `${requirementSentence(r.reason)}.`,
+  ];
   if (r.assumed) parts.push(`${REQUIREMENTS_APP.assumed}.`);
   if (r.options.length) parts.push(r.options.join(' '));
   return parts.join(' ');
@@ -96,12 +113,12 @@ function RequirementCard({
     <>
       <View style={styles.head}>
         <Text variant="label" style={styles.flex}>
-          {r.label}
+          {requirementSentence(r.label)}
         </Text>
-        <StatusPill tone={pill.tone} icon={pill.icon} label={REQUIREMENT_STATUS_LABELS[r.status]} />
+        <StatusPill tone={pill.tone} icon={pill.icon} label={requirementStatusWord(r.status)} />
       </View>
       <Text variant="small" tone="secondary">
-        {r.reason}
+        {requirementSentence(r.reason)}
       </Text>
     </>
   );
@@ -111,7 +128,7 @@ function RequirementCard({
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={requirementLine(r)}
-          accessibilityHint={BRIEF.change(r.label)}
+          accessibilityHint={BRIEF.change(requirementSentence(r.label))}
           onPress={onEdit}
           style={styles.words}
         >

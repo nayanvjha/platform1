@@ -8,6 +8,11 @@ import { H11, INBOX, PILL, ROW } from '@/components/messaging/copy';
 import { ToastProvider } from '@/components/Overlays';
 import { BRAIN_COPY } from '@/components/projects/ProjectBrainSheet';
 import { MODE_COPY } from '@/components/projects/project-modes';
+import { START_COPY as PROJECT_START } from '@/components/projects/ProjectStart';
+import { TEAM_APP, briefSummary } from '@/components/plans/HomeProjectScreen';
+import { REQUIREMENTS_APP } from '@/components/plans/RequirementsList';
+import { BRIEF } from '@/lib/project-brief';
+import { requirementSentence, requirementStatusWord } from '@/lib/requirement-words';
 import { ROOMS } from '@/components/projects/rooms-copy';
 import { activeLocale, localeOverride, resetLocale, setLocaleOverride } from '@/lib/i18n';
 import { START_CHOICE_WORDS, startChoices } from '@/lib/start-choices';
@@ -39,6 +44,16 @@ const TABLES = {
   ROOMS,
   BRAIN_COPY,
   LANGUAGE_COPY,
+  PROJECT_START,
+  /** `onPlans` takes a list, so it is called here; a getter keeps it in the locale of the read. */
+  TEAM_APP: {
+    get all() {
+      const { onPlans, ...rest } = TEAM_APP;
+      return { ...rest, onPlans: onPlans(['Meera', 'Plan']) };
+    },
+  },
+  REQUIREMENTS_APP,
+  BRIEF,
 } as const;
 
 /** Every string a table can show: leaves, and each function called with sample arguments. */
@@ -228,5 +243,42 @@ describe('the Language row (P3.1)', () => {
     });
     expect(localeOverride()).toBeNull();
     expect(screen.getAllByText('Language').length).toBeGreaterThan(0);
+  });
+});
+
+describe('the brief in Hindi (116)', () => {
+  const asked = [
+    '3 bedrooms',
+    '1 bathroom',
+    'Parking for 2 cars',
+    'An open kitchen',
+    'A bedroom on the ground floor for an elder',
+    'A pooja room',
+    'The plan (version 14) has it',
+    'The plan has 2 bedrooms; you asked for 3',
+    'The plan has a open kitchen',
+    'The plan has no study room',
+    'Tatva cannot check this from the plan',
+    'Confirmed on version 3; please check again',
+  ];
+
+  it('reads what the server wrote about the plan in Hindi, and leaves a wish in its own words', async () => {
+    await act(() => setLocaleOverride('hi'));
+    for (const line of asked) expect(requirementSentence(line)).toMatch(/[\u0900-\u097f]/);
+    expect(requirementSentence('The plan has 2 bedrooms; you asked for 3')).toBe(
+      'नक्शे में 2 शयनकक्ष हैं; आपने 3 माँगे थे',
+    );
+    expect(requirementSentence('A sunny south window seat')).toBe('A sunny south window seat');
+    expect(requirementStatusWord('met')).toBe('पूरा हुआ');
+    expect(
+      briefSummary({ home: 'villa', bedrooms: 3, bathrooms: 2, kitchen: 'open' } as Parameters<
+        typeof briefSummary
+      >[0]),
+    ).toBe('विला · 3 शयनकक्ष · 2 बाथरूम · खुली रसोई');
+  });
+
+  it('English is untouched', () => {
+    for (const line of asked) expect(requirementSentence(line)).toBe(line);
+    expect(requirementStatusWord('open')).toBe('Open');
   });
 });

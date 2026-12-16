@@ -3,21 +3,34 @@ import { Icon } from '@tatva/icons/native';
 import { router, type Href } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { featureState, useFeatures } from '@/lib/features';
+import { localised } from '@/lib/i18n';
 import { spineOn } from '@/lib/project-spine';
 import { color, radius, size, space } from '@/theme';
 import { useOffline } from '../States';
 import { Text } from '../Text';
 
-export const START_COPY = {
-  title: 'Start',
-  picture: 'Picture a room',
-  newPlan: 'Start a plan',
-  openPlan: 'Open the plan',
-  plans: 'Open the plans',
-  board: 'New board',
-  ask: 'Find a professional',
-  offline: 'Starting something new needs a connection.',
-};
+export const START_COPY = localised({
+  en: {
+    title: 'Start',
+    picture: 'Picture a room',
+    newPlan: 'Start a plan',
+    openPlan: 'Open the plan',
+    plans: 'Open the plans',
+    board: 'New board',
+    ask: 'Find a professional',
+    offline: 'Starting something new needs a connection.',
+  } as const,
+  hi: {
+    title: 'शुरू करें',
+    picture: 'कमरे की तस्वीर बनाएँ',
+    newPlan: 'नक्शा शुरू करें',
+    openPlan: 'नक्शा खोलें',
+    plans: 'नक्शे खोलें',
+    board: 'नया बोर्ड',
+    ask: 'प्रोफ़ेशनल खोजें',
+    offline: 'नया काम शुरू करने के लिए इंटरनेट चाहिए।',
+  },
+});
 
 /**
  * 023: the project page opens on what you can do next, two to a row. Each tile opens a screen that
