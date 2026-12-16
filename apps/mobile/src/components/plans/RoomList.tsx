@@ -71,12 +71,13 @@ export function RoomList({
             >
               <Text variant="title3">{r.name}</Text>
               <Text variant="bodyLg" tone="secondary">
-                {[r.kind, r.size ?? PLAN_APP.roomOpen, r.area].filter(Boolean).join(', ')}
-              </Text>
-              <Text variant="bodyLg" tone="secondary">
-                {[r.provenance, r.zone ?? `Direction: ${PLAN_APP.notKnown}`]
+                {/* A room named after its kind ("Dining") is not told twice. */}
+                {[r.kind === r.name ? null : r.kind, r.size ?? PLAN_APP.roomOpen, r.area]
                   .filter(Boolean)
                   .join(', ')}
+              </Text>
+              <Text variant="bodyLg" tone="secondary">
+                {[r.provenance, r.zone ?? 'Direction not known yet'].filter(Boolean).join('. ')}
               </Text>
             </Pressable>
             {r.design_project_id ? (

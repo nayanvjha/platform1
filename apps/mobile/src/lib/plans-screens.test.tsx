@@ -240,8 +240,8 @@ describe('the viewer (DS-041 items 5 to 13, BF-151 items 1 to 3, 10)', () => {
     await flush();
     fireEvent.press(screen.getByText('Rooms'));
     expect(screen.getByLabelText('Kitchen, 13 ft 1 in by 11 ft 10 in, north-west')).toBeTruthy();
-    expect(screen.getByText('Kitchen, 13 ft 1 in x 11 ft 10 in, 146 sq ft')).toBeTruthy();
-    expect(screen.getAllByText(/^Tatva's guess, please check, /).length).toBe(4);
+    expect(screen.getByText('13 ft 1 in x 11 ft 10 in, 146 sq ft')).toBeTruthy();
+    expect(screen.getAllByText(/^Tatva's guess, please check\. /).length).toBe(4);
     fireEvent.press(screen.getByText(PLAN_APP.openRoom));
     expect(mockPush).toHaveBeenCalledWith(`/design/${DESIGN}`);
     // The three rooms with no link say why.
