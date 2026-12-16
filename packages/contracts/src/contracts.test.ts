@@ -79,6 +79,12 @@ describe('openapi', () => {
     const doc = buildOpenApiDocument();
     expect(doc.openapi).toBe('3.1.0');
     expect(Object.keys(doc.paths ?? {}).sort()).toEqual([
+      '/admin/canvas/templates',
+      '/admin/canvas/templates/import',
+      '/admin/canvas/templates/{id}',
+      '/admin/canvas/templates/{id}/files/{fileId}',
+      '/admin/canvas/templates/{id}/publish',
+      '/admin/canvas/templates/{id}/unpublish',
       '/admin/dashboard',
       '/admin/design-assets',
       '/admin/design-assets/files',
@@ -220,6 +226,7 @@ describe('openapi', () => {
       '/canvas/documents/{id}/briefs',
       '/canvas/documents/{id}/exports',
       '/canvas/documents/{id}/files/{fileId}',
+      '/canvas/documents/{id}/fill-from-board',
       '/canvas/documents/{id}/import',
       '/canvas/documents/{id}/import-candidates',
       '/canvas/documents/{id}/interpret',
@@ -238,6 +245,10 @@ describe('openapi', () => {
       '/canvas/exports/{id}/cancel',
       '/canvas/feed',
       '/canvas/shares/{id}',
+      '/canvas/templates',
+      '/canvas/templates/{id}',
+      '/canvas/templates/{id}/apply',
+      '/canvas/templates/{id}/files/{fileId}',
       '/canvas/threads/{id}/comments',
       '/canvas/threads/{id}/resolve',
       '/catalogue/browse',

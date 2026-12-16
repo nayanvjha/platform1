@@ -43,6 +43,7 @@ export * from './home-projects';
 export * from './project-spine';
 export * from './image-engine';
 export * from './canvas-documents';
+export * from './canvas-templates';
 export * from './canvas-collab';
 export * from './credits';
 export * from './realtime';

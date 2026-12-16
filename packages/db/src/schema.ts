@@ -1879,7 +1879,11 @@ export const M39_DESIGN_VIEW_TABLES = ['design_views'] as const;
 /** G-10 (0073): the project spine, members and the shared asset library. */
 export const M40_PROJECT_SPINE_TABLES = ['project_members', 'project_assets'] as const;
 /** G-13 (0077): Creative Canvas documents and elements. */
-export const M41_CANVAS_TABLES = ['canvas_documents', 'canvas_elements'] as const;
+export const M41_CANVAS_TABLES = [
+  'canvas_documents',
+  'canvas_elements',
+  'canvas_templates',
+] as const;
 /** G-15 (0080): canvas versions, comments, read markers, exports and share links. */
 /** AI3-03 (0088): the Tatva AI rulebook and its stored test cases. */
 export const M43_AI_RULEBOOK_TABLES = ['ai_rules', 'ai_rule_tests'] as const;
@@ -4219,6 +4223,22 @@ export const canvasElements = pgTable('canvas_elements', {
   createdAt: tstz('created_at').notNull().defaultNow(),
   updatedAt: tstz('updated_at').notNull().defaultNow(),
   deletedAt: tstz('deleted_at'),
+});
+
+/** SMC-02 (0210): what staff say about a template document, and whether members may see it. */
+export const canvasTemplates = pgTable('canvas_templates', {
+  documentId: uuid('document_id')
+    .primaryKey()
+    .references(() => canvasDocuments.id, { onDelete: 'cascade' }),
+  status: text('status').notNull().default('draft'),
+  category: text('category').notNull(),
+  styleSlugs: text('style_slugs').array().notNull().default([]),
+  roomTypes: roomType('room_types').array().notNull().default([]),
+  createdByStaff: uuid('created_by_staff').references(() => staff.id, { onDelete: 'set null' }),
+  publishedByStaff: uuid('published_by_staff').references(() => staff.id, { onDelete: 'set null' }),
+  publishedAt: tstz('published_at'),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+  updatedAt: tstz('updated_at').notNull().defaultNow(),
 });
 
 /** G-15 (0080): a named snapshot of a canvas; restore writes a new version. */

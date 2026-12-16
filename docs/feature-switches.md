@@ -6,8 +6,8 @@ JSON, never this page.
 
 Production states read from /api/v1/app/features on 9 Dec 2026 (91 switches: 65 on, 14 off, 12 not set up), with the four switches outside MVP scope turned off and the registry rules applied (a switch whose requirement is off is off). Staging keeps the positions it had on 9 Dec 2026 (76 on, 12 off, 3 not set up): it is where work is tested, so the scope freeze does not turn anything off there. Not decided: the founder decides before any switch is changed.
 
-105 switches. Intended staging: 80 on, 25 off.
-Intended production: 65 on, 40 off.
+106 switches. Intended staging: 80 on, 26 off.
+Intended production: 65 on, 41 off.
 
 Compare a live environment with this matrix (read-only):
 
@@ -147,4 +147,5 @@ staff override in the console, with a reason and an audit row (registry rule 3).
 | `plan_site_visit` | Site visits and site capture | House plans | yes | off | off |
 | `smc_board_sections` | Sections in a board | Ideas and boards | yes | off | off |
 | `smc_board_discovery` | Ideas and professionals for a board | Ideas and boards | yes | off | off |
+| `smc_templates` | Board templates and page sizes | Ideas and boards | yes | off | off |
 | `smc_design_layer` | Studio and community design layer | Ideas and boards | yes | off | off |

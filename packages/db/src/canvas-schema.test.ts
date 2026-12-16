@@ -37,7 +37,11 @@ describe('0077', () => {
       );
       expect(mirrored.sort()).toEqual(cols.sort());
     }
-    expect(schema.M41_CANVAS_TABLES).toEqual(['canvas_documents', 'canvas_elements']);
+    expect(schema.M41_CANVAS_TABLES).toEqual([
+      'canvas_documents',
+      'canvas_elements',
+      'canvas_templates',
+    ]);
     const [p] = await temp.sql<
       { ok: boolean }[]
     >`SELECT 'canvas_asset' = ANY (enum_range(NULL::file_purpose)::text[]) AS ok`;
