@@ -231,7 +231,7 @@ describe('client brief (AI-07, option 2)', () => {
     );
     expect(create?.[1]?.body).toEqual({ tool: 'client_brief', run_id: RUN });
     expect(screen.getByTestId('pro-editing')).toBeTruthy();
-    expect(screen.getByText(PRO.figuresRemoved)).toBeTruthy();
+    expect(screen.getByText(PRO.figuresRemovedBrief)).toBeTruthy();
   });
 });
 
