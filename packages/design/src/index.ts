@@ -62,3 +62,5 @@ export * from './engineering-checks';
 export * from './spatial-plan';
 export * from './modules';
 export * from './panels';
+// SMC-27: scorers of the Studio, moodboard and community metrics (test support).
+export * from './smc-bench';
