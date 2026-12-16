@@ -1,4 +1,4 @@
-import type { ProjectAsset } from '@tatva/contracts';
+import { AI_PICTURE_LEVEL, type ProjectAsset } from '@tatva/contracts';
 import { File, Paths } from 'expo-file-system';
 import { router } from 'expo-router';
 import * as Sharing from 'expo-sharing';
@@ -11,6 +11,7 @@ import { fetchPrivateLink } from '@/lib/private-link-fetch';
 import { assetMeta, pictureOfAsset, SPINE_COPY, spineApi } from '@/lib/project-spine';
 import { color, radius, space } from '@/theme';
 import { AITag } from '../ai/AITag';
+import { OutputLevelBadge } from '../ai/OutputLevelBadge';
 import { PrivateImage } from '../ai/PrivateImage';
 import { Button } from '../Button';
 import { EmptyState } from '../EmptyState';
@@ -163,9 +164,12 @@ export function ProjectItemScreen({ projectId, itemId }: { projectId: string; it
           {assetMeta(a)}
         </Text>
         {a.made_with_ai ? (
-          <Text variant="small" tone="secondary">
-            {SPINE_COPY.conceptNote}
-          </Text>
+          <>
+            <Text variant="small" tone="secondary">
+              {SPINE_COPY.conceptNote}
+            </Text>
+            <OutputLevelBadge level={1} reason={AI_PICTURE_LEVEL.output_level_reason} />
+          </>
         ) : null}
       </View>
       {failed ? <Banner tone="danger" title={failed} /> : null}

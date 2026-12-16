@@ -1,7 +1,9 @@
 import { Icon, type IconName } from '@tatva/icons/native';
-import { forwardRef, useId, useState, type ReactNode } from 'react';
+import { forwardRef, useEffect, useId, useState, type ReactNode } from 'react';
 import {
   ActivityIndicator,
+  Keyboard,
+  Platform,
   Pressable,
   StyleSheet,
   TextInput,
@@ -81,6 +83,15 @@ export const TextField = forwardRef<TextInput, TextFieldProps>(function TextFiel
 ) {
   const [focused, setFocused] = useState(false);
   const id = useId();
+  // Android's back gesture closes the keyboard and leaves the field focused, so what was typed was
+  // never taken (a size, a name) and Save stayed off. Closing the keyboard now leaves the field.
+  useEffect(() => {
+    if (!focused || Platform.OS !== 'android') return;
+    const sub = Keyboard.addListener('keyboardDidHide', () =>
+      TextInput.State.currentlyFocusedInput()?.blur(),
+    );
+    return () => sub.remove();
+  }, [focused]);
   const length = typeof value === 'string' ? value.length : 0;
   const off = disabled || input.editable === false;
   const over = !!maxLength && length > maxLength;
@@ -124,6 +135,12 @@ export const TextField = forwardRef<TextInput, TextFieldProps>(function TextFiel
           accessibilityHint={error ?? helper}
           accessibilityState={{ disabled: off, busy: status === 'validating' }}
           placeholderTextColor={off ? color.textDisabled : color.textTertiary}
+          style={[
+            styles.input,
+            multiline && styles.inputMultiline,
+            off && { color: color.textDisabled },
+          ]}
+          {...input}
           onFocus={(e) => {
             setFocused(true);
             input.onFocus?.(e);
@@ -132,12 +149,6 @@ export const TextField = forwardRef<TextInput, TextFieldProps>(function TextFiel
             setFocused(false);
             input.onBlur?.(e);
           }}
-          style={[
-            styles.input,
-            multiline && styles.inputMultiline,
-            off && { color: color.textDisabled },
-          ]}
-          {...input}
         />
         {status === 'validating' ? (
           <ActivityIndicator size="small" color={color.textTertiary} />
