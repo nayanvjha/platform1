@@ -1,6 +1,6 @@
 import type { ProjectAssetCreate, SpineProject } from '@tatva/contracts';
 import { uuidV4 } from '@tatva/core';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { SPINE_COPY, spineApi } from '@/lib/project-spine';
 import { ListRow } from '../Display';
 import { BottomSheet } from '../Overlays';
@@ -20,11 +20,19 @@ export function useSaveToProject(itemId: string) {
 }
 
 /** 024: the same sheet for a picture the member made (a room design version, a Tatva AI picture). */
-export function useAttachToProject(body: ProjectAssetCreate | null) {
-  return useProjectPicker(async (p, key) => {
-    if (body) await spineApi.attach(p.id, body, key);
+export function useAttachToProject() {
+  const body = useRef<ProjectAssetCreate | null>(null);
+  const pick = useProjectPicker(async (p, key) => {
+    if (body.current) await spineApi.attach(p.id, body.current, key);
     return SPINE_COPY.savedTo(p.name);
   });
+  return {
+    ...pick,
+    open: (what: ProjectAssetCreate) => {
+      body.current = what;
+      pick.open();
+    },
+  };
 }
 
 function useProjectPicker(saveInto: (p: SpineProject, key: string) => Promise<string>) {
@@ -35,6 +43,7 @@ function useProjectPicker(saveInto: (p: SpineProject, key: string) => Promise<st
 
   const open = () => {
     setKey(uuidV4());
+    setNote(null);
     setVisible(true);
     setProjects(null);
     spineApi.projects().then(

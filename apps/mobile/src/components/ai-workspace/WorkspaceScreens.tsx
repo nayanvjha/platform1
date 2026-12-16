@@ -33,6 +33,7 @@ import { RedesignShareSheet } from '@/components/ai/RedesignShareSheet';
 import { useAiConsent } from '@/components/ai/useAiConsent';
 import { NotSetUp } from '@/components/NotSetUp';
 import { BottomSheet, Dialog, useToast } from '@/components/Overlays';
+import { useAttachToProject } from '@/components/projects/SaveToProject';
 import { Skeleton } from '@/components/States';
 import { useAiStatus } from '@/lib/ai';
 import { useIsOffline } from '@/lib/connection';
@@ -605,6 +606,7 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
   const [note, setNote] = useState<string | null>(null);
   const [sharing, setSharing] = useState<RedesignVersion | null>(null);
   const [exporting, setExporting] = useState<string | null>(null);
+  const toProject = useAttachToProject();
   const [title, setTitle] = useState<string | null>(null);
   const [titleSaved, setTitleSaved] = useState(false);
   const [watched, setWatched] = useState<string[]>([]);
@@ -1141,6 +1143,18 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
         onDetails={
           sel.image?.ai && target?.outputId ? () => setDetailsFor(target.outputId) : undefined
         }
+        project={
+          targetVersion
+            ? {
+                note: toProject.note,
+                onAdd: () =>
+                  toProject.open({
+                    kind: 'redesign_version',
+                    redesign_version_id: targetVersion.id,
+                  }),
+              }
+            : undefined
+        }
         moodboard={
           sel.image?.ai && target?.outputId
             ? { busy: makingBoard, onMake: () => makeMoodboard(target.outputId!) }
@@ -1590,6 +1604,7 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
           onClose={() => setSharing(null)}
         />
       ) : null}
+      {toProject.sheet}
       {exportsOn ? (
         <RedesignExportSheet
           versionId={exporting}

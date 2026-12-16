@@ -38,6 +38,7 @@ export function ResultActionRow({
   onDetails,
   moodboard,
   plan3d,
+  project,
   photo,
 }: {
   /** AHS-P08.5: the photo tools row; `onContinue` null when there is no picture to edit. */
@@ -71,6 +72,8 @@ export function ResultActionRow({
   moodboard?: { busy: boolean; onMake: () => void };
   /** T2-7a: "Plan this room in 3D" (an AI concept, while the approximate room is on). */
   plan3d?: { disabled: boolean; hint?: string; onOpen: () => void };
+  /** 024: puts this version into one of the member's home projects; `note` says what happened. */
+  project?: { note: string | null; onAdd: () => void };
 }) {
   const [open, setOpen] = useState(false);
   const closed = readOnly || review !== undefined;
@@ -91,7 +94,8 @@ export function ResultActionRow({
     (onAll ? 1 : 0) +
     (onDetails ? 1 : 0) +
     (moodboard ? 1 : 0) +
-    (plan3d ? 1 : 0);
+    (plan3d ? 1 : 0) +
+    (project ? 1 : 0);
   const anything =
     actions.save !== null ||
     actions.refine ||
@@ -230,6 +234,16 @@ export function ResultActionRow({
               onPress={onDetails}
             />
           ) : null}
+          {project ? (
+            <WsButton
+              testID="ws-add-to-project"
+              label={t('ws.result.add_to_project')}
+              variant="secondary"
+              small
+              disabled={readOnly}
+              onPress={project.onAdd}
+            />
+          ) : null}
           {keepParts ? (
             <WsButton
               testID="ws-keep-parts-open"
@@ -306,6 +320,11 @@ export function ResultActionRow({
       {open && moreLikeInMenu && moreLike.line ? (
         <WsText variant="caption" tone="secondary" testID="ws-more-like-line">
           {moreLike.line}
+        </WsText>
+      ) : null}
+      {project?.note ? (
+        <WsText variant="caption" tone="secondary" live testID="ws-project-note">
+          {project.note}
         </WsText>
       ) : null}
       {open && plan3d?.disabled && plan3d.hint ? (

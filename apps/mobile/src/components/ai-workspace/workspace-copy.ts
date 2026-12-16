@@ -713,6 +713,7 @@ export const WS = {
   'ws.versions.conflict': 'This design changed somewhere else. We have loaded the latest versions.',
   'ws.versions.strip_label': 'Versions, newest first',
   'ws.versions.all': 'All versions',
+  'ws.result.add_to_project': 'Add to a home project',
   'ws.versions.version_n': 'Version {number}',
   'ws.versions.kind_original': 'Photo',
   'ws.versions.branch': 'Branch',

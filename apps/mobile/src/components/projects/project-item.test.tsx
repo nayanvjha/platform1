@@ -122,10 +122,13 @@ describe('one picture saved in a project (024)', () => {
 
   it('a room design version is saved into the project the person picks', async () => {
     function Host() {
-      const keep = useAttachToProject({ kind: 'redesign_version', redesign_version_id: VERSION });
+      const keep = useAttachToProject();
       return (
         <>
-          <Button label="Save" onPress={keep.open} />
+          <Button
+            label="Save"
+            onPress={() => keep.open({ kind: 'redesign_version', redesign_version_id: VERSION })}
+          />
           {keep.sheet}
         </>
       );

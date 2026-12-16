@@ -65,9 +65,7 @@ export function RedesignVersions({
   // EC-018 (EC-J-04, EC-J-07, EC-M-03): the version whose share sheet is open.
   const [sharingVersion, setSharingVersion] = useState<RedesignVersion | null>(null);
   const offline = useOffline();
-  const keep = useAttachToProject(
-    selectedId ? { kind: 'redesign_version', redesign_version_id: selectedId } : null,
-  );
+  const keep = useAttachToProject();
 
   const show = useCallback((next: RedesignVersionList, select?: string | null) => {
     setList(next);
@@ -354,7 +352,10 @@ export function RedesignVersions({
               variant="secondary"
               disabled={offline}
               reason={offline ? EXPORT.needsConnection : undefined}
-              onPress={keep.open}
+              onPress={() =>
+                selectedId &&
+                keep.open({ kind: 'redesign_version', redesign_version_id: selectedId })
+              }
               testID="version-save-to-project"
             />
             {keep.note ? (

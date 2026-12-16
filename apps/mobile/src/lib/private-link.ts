@@ -46,7 +46,7 @@ export function usePrivateLink(
     if (!fileId || (attempt === 0 && fresh(key))) return;
     if (attempt > 0) cache.delete(key);
     let active = true;
-    fetchPrivateLink(fileId, variant, via)
+    (via ? fetchPrivateLink(fileId, variant, via) : fetchPrivateLink(fileId, variant))
       .then((link) => {
         cache.set(key, link);
         if (active) setState({ for: current, url: link.url, failed: false });
