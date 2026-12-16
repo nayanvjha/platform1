@@ -18,6 +18,7 @@ import {
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ZodType } from 'zod';
 import { api, ApiError, NetworkError } from './api';
+import { revisionNow, useLiveReread } from './live-marketplace';
 import { dropCache, readCache, writeCache } from './offline-cache';
 
 /**
@@ -78,14 +79,21 @@ export function searchBody(
 }
 
 export const discoveryApi = {
-  list: async (f: Filters, cursor?: string, screenId?: string) =>
-    api.request(listPath(f, { cursor }), { schema: ProfessionalList, screenId }),
-  search: async (text: string, f: Filters, cursor?: string, screenId?: string) =>
+  list: async (f: Filters, cursor?: string, screenId?: string, background?: boolean) =>
+    api.request(listPath(f, { cursor }), { schema: ProfessionalList, screenId, background }),
+  search: async (
+    text: string,
+    f: Filters,
+    cursor?: string,
+    screenId?: string,
+    background?: boolean,
+  ) =>
     api.request('/professionals/search', {
       method: 'POST',
       body: searchBody(text, f, { cursor }),
       schema: ProfessionalList,
       screenId,
+      background,
     }),
   count: async (f: Filters, text: string | null) =>
     text
@@ -241,7 +249,9 @@ interface Page {
 /**
  * Pages for one source. A new source keeps the earlier cards on screen while it loads (H-31
  * "Searching"); a stale answer is ignored. Offline with nothing loaded, a list (never a search)
- * falls back to its offline copy.
+ * falls back to its offline copy. While the screen is in front the pages follow the marketplace: when
+ * it changes, the pages already loaded are read again and replaced in one step, with no spinner and
+ * no error of their own.
  */
 export function useResults(
   source: Source | null,
@@ -260,12 +270,14 @@ export function useResults(
   const [limitedUntil, setLimitedUntil] = useState(0);
   const [now, setNow] = useState(0);
   const seq = useRef(0);
+  /** The pages on screen, and whether an ordinary read or "load more" is running. */
+  const loaded = useRef({ pages: 0, reading: false, more: 0 });
 
   const fetchPage = useCallback(
-    (s: Source, cursor?: string) =>
+    (s: Source, cursor?: string, background?: boolean) =>
       s.text
-        ? discoveryApi.search(s.text, s.filters, cursor, screenId)
-        : discoveryApi.list(s.filters, cursor, screenId),
+        ? discoveryApi.search(s.text, s.filters, cursor, screenId, background)
+        : discoveryApi.list(s.filters, cursor, screenId, background),
     [screenId],
   );
 
@@ -276,14 +288,47 @@ export function useResults(
     setNow(t);
   }, []);
 
+  const reread = useCallback(async () => {
+    const s = sourceOf(key);
+    const { pages, reading, more: moreBefore } = loaded.current;
+    if (!s || reading) return false;
+    const my = seq.current;
+    const first = await fetchPage(s, undefined, true);
+    const items = [...first.data];
+    let nextCursor = first.next_cursor;
+    for (let n = 1; n < pages && nextCursor; n += 1) {
+      const next = await fetchPage(s, nextCursor, true);
+      items.push(...next.data);
+      nextCursor = next.next_cursor;
+    }
+    // A new source, a refresh or "load more" in the meantime wins; the next check tries again.
+    if (my !== seq.current || loaded.current.more !== moreBefore) return false;
+    loaded.current.pages = Math.max(pages, 1);
+    setPage({
+      items,
+      meta: first.meta,
+      nextCursor,
+      loadedAt: new Date().toISOString(),
+      fromCache: false,
+    });
+    setSettled({ token: `${attempt}#${key}`, problem: null });
+    if (cache && !s.text) writeCache(cacheKey(s.filters), first);
+    return true;
+  }, [key, attempt, cache, fetchPage]);
+  const markRead = useLiveReread(source !== null, reread);
+
   useEffect(() => {
     const s = sourceOf(key);
     if (!s) return;
     const my = ++seq.current;
     const here = `${attempt}#${key}`;
+    const at = revisionNow();
+    loaded.current.reading = true;
     fetchPage(s)
       .then((res) => {
         if (my !== seq.current) return;
+        loaded.current = { pages: 1, reading: false, more: 0 };
+        markRead(at);
         setPage({
           items: res.data,
           meta: res.meta,
@@ -297,6 +342,7 @@ export function useResults(
       })
       .catch(async (err: unknown) => {
         if (my !== seq.current) return;
+        loaded.current.reading = false;
         const p = problemOf(err);
         limited(p);
         if (p.kind === 'offline' && cache && !s.text) {
@@ -316,7 +362,7 @@ export function useResults(
         }
         setSettled({ token: here, problem: p });
       });
-  }, [key, attempt, cache, fetchPage, limited]);
+  }, [key, attempt, cache, fetchPage, limited, markRead]);
 
   // The rate-limit wait counts down once a second.
   useEffect(() => {
@@ -347,10 +393,13 @@ export function useResults(
     const cursor = page?.nextCursor;
     if (!s || !cursor || more === 'loading') return;
     const my = seq.current;
+    loaded.current.more += 1;
     setMoreState({ token, state: 'loading' });
     fetchPage(s, cursor)
       .then((res) => {
         if (my !== seq.current) return;
+        loaded.current.pages += 1;
+        loaded.current.more += 1;
         setPage((prev) =>
           prev
             ? { ...prev, items: [...prev.items, ...res.data], nextCursor: res.next_cursor }
@@ -434,16 +483,30 @@ export function useLiveCount(
 let tradesCache: Category[] | null = null;
 let localitiesCache: Locality[] | null = null;
 
-function useLoaded<T>(load: () => Promise<T>, cached: () => T | null, keep: (v: T) => void) {
+function useLoaded<T>(
+  load: () => Promise<T>,
+  cached: () => T | null,
+  keep: (v: T) => void,
+  live = false,
+) {
   const [value, setValue] = useState<T | null>(cached);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  const markRead = useLiveReread(live, async () => {
+    const v = await load();
+    keep(v);
+    setValue(v);
+    setFailed(false);
+    return true;
+  });
   useEffect(() => {
     let active = true;
+    const at = revisionNow();
     load()
       .then((v) => {
         keep(v);
         if (active) {
+          markRead(at);
           setValue(v);
           setFailed(false);
         }
@@ -462,11 +525,13 @@ function useLoaded<T>(load: () => Promise<T>, cached: () => T | null, keep: (v: 
   return { value, failed, retry };
 }
 
+/** Follows the marketplace: a trade appears with its first professional and leaves with the last. */
 export function useListedTrades() {
   return useLoaded(
     discoveryApi.trades,
     () => tradesCache,
     (v) => (tradesCache = v),
+    true,
   );
 }
 
@@ -500,10 +565,14 @@ export interface Read<T> {
   retry: () => void;
 }
 
+/** The public reads that show professionals or their work (H-10, H-32, H-34, the Community list). */
+const LIVE_READ = /^(home|community-projects|profile:.+|project:.+)$/;
+
 /**
  * One public read with its offline copy (D-P8-37): the copy shows when the device is offline and
  * nothing newer has loaded. A not-available answer drops the copy, so nothing about a removed
- * profile stays on the phone.
+ * profile stays on the phone. Reads that show professionals follow the marketplace while the screen
+ * is in front: a changed profile is replaced quietly, and one taken away becomes not available.
  */
 export function usePublicRead<T>(
   key: string | null,
@@ -524,14 +593,46 @@ export function usePublicRead<T>(
   useEffect(() => {
     loader.current = load;
   });
+  /** The key whose ordinary read has settled; a silent read never races the first one. */
+  const settledKey = useRef<string | null>(null);
+  const reads = useRef(0);
+  const reread = useCallback(async () => {
+    if (!key || settledKey.current !== token) return false;
+    const my = reads.current;
+    const put = (data: T | null) => {
+      if (my !== reads.current) return false;
+      if (data === null) dropCache(key);
+      else writeCache(key, data);
+      setState({
+        token,
+        data,
+        status: data === null ? 'not_found' : 'ready',
+        problem: null,
+        loadedAt: data === null ? null : new Date().toISOString(),
+        fromCache: false,
+      });
+      return true;
+    };
+    try {
+      return put(await loader.current());
+    } catch (err) {
+      if (err instanceof ApiError && err.code === 'NOT_FOUND') return put(null);
+      throw err;
+    }
+  }, [key, token]);
+  const markRead = useLiveReread(key !== null && LIVE_READ.test(key), reread);
   useEffect(() => {
     if (!key) return;
     let active = true;
     const here = `${attempt}#${key}`;
+    const at = revisionNow();
+    reads.current += 1;
     loader
       .current()
       .then((data) => {
         if (!active) return;
+        settledKey.current = here;
+        markRead(at);
         writeCache(key, data);
         setState({
           token: here,
@@ -544,7 +645,9 @@ export function usePublicRead<T>(
       })
       .catch(async (err: unknown) => {
         if (!active) return;
+        settledKey.current = here;
         if (err instanceof ApiError && err.code === 'NOT_FOUND') {
+          markRead(at);
           dropCache(key);
           setState({
             token: here,
@@ -571,7 +674,7 @@ export function usePublicRead<T>(
     return () => {
       active = false;
     };
-  }, [key, attempt, schema]);
+  }, [key, attempt, schema, markRead]);
   const retry = useCallback(() => setAttempt((a) => a + 1), []);
   const current = state && state.token.endsWith(`#${key ?? ''}`) ? state : null;
   const settled = current?.token === token;

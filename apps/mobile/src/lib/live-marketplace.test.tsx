@@ -1,0 +1,268 @@
+import { act, renderHook } from '@testing-library/react-native';
+import { AppState, type AppStateStatus } from 'react-native';
+import { z } from 'zod';
+import type * as ApiModule from '@/lib/api';
+import {
+  NO_FILTERS,
+  resetDiscoveryCache,
+  useListedTrades,
+  usePublicRead,
+  useResults,
+} from './discovery';
+import { REREAD_HOLD_MS, resetLiveMarketplace, REVISION_POLL_MS } from './live-marketplace';
+import type * as ScreenFocus from './screen-focus';
+
+/** The marketplace's live check (TATVA-DOCS/51 build spec B) with fake timers and a fake server. */
+
+type RequestOpts = { method?: string; body?: unknown; background?: boolean };
+const mockRequest = jest.fn<Promise<unknown>, [string, RequestOpts?]>();
+jest.mock('@/lib/api', () => {
+  const actual = jest.requireActual<typeof ApiModule>('@/lib/api');
+  return {
+    ...actual,
+    api: { request: (path: string, opts?: RequestOpts) => mockRequest(path, opts) },
+  };
+});
+jest.mock('./offline-cache', () => ({
+  readCache: jest.fn(() => Promise.resolve(null)),
+  writeCache: jest.fn(),
+  dropCache: jest.fn(),
+}));
+const { useScreenInFront } = jest.requireMock<{
+  useScreenInFront: jest.MockedFunction<typeof ScreenFocus.useScreenInFront>;
+}>('./screen-focus');
+const cache = jest.requireMock<{ dropCache: jest.Mock }>('./offline-cache');
+const { ApiError, NetworkError } = jest.requireActual<typeof ApiModule>('@/lib/api');
+
+let revision: string | Error;
+let answer: (path: string, opts?: RequestOpts) => Promise<unknown>;
+let onAppState: ((s: AppStateStatus) => void) | null;
+
+const flush = async (ms = 0) => {
+  await act(async () => {
+    if (ms) jest.advanceTimersByTime(ms);
+    for (let i = 0; i < 20; i += 1) await Promise.resolve();
+  });
+};
+const paths = () => mockRequest.mock.calls.map(([p]) => p);
+const reads = (prefix: string) => paths().filter((p) => p.startsWith(prefix)).length;
+const person = (id: string) => ({ id, slug: id });
+const list = (ids: string[], next_cursor: string | null = null) => ({
+  data: ids.map(person),
+  next_cursor,
+  meta: null,
+});
+
+beforeEach(() => {
+  jest.useFakeTimers();
+  resetLiveMarketplace();
+  resetDiscoveryCache();
+  mockRequest.mockReset();
+  cache.dropCache.mockClear();
+  useScreenInFront.mockReturnValue(true);
+  revision = 'r1';
+  mockRequest.mockImplementation((path, opts) => {
+    if (path !== '/discovery/revision') return answer(path, opts);
+    return revision instanceof Error ? Promise.reject(revision) : Promise.resolve({ revision });
+  });
+  onAppState = null;
+  jest.spyOn(AppState, 'addEventListener').mockImplementation((_e, fn) => {
+    onAppState = fn;
+    return { remove: jest.fn() };
+  });
+  Object.defineProperty(AppState, 'currentState', { value: 'active', configurable: true });
+});
+afterEach(() => {
+  jest.useRealTimers();
+  jest.restoreAllMocks();
+});
+
+const SOURCE = { text: null, filters: NO_FILTERS };
+const results = () => renderHook(() => useResults(SOURCE, { screenId: 'H-30' }));
+/** Opens the list and lets its first read and the first check settle. */
+async function opened(hook = results) {
+  const view = hook();
+  await flush();
+  await flush(REVISION_POLL_MS);
+  mockRequest.mockClear();
+  return view;
+}
+
+describe('the open list follows the marketplace', () => {
+  it('shows an approved professional at the next check, silently, as a background read', async () => {
+    let ids = ['a'];
+    answer = () => Promise.resolve(list(ids));
+    const seen: boolean[] = [];
+    const { result } = await opened(() =>
+      renderHook(() => {
+        const r = useResults(SOURCE, { screenId: 'H-30' });
+        seen.push(r.searching || r.refreshing);
+        return r;
+      }),
+    );
+    expect(result.current.items!.map((i) => i.id)).toEqual(['a']);
+    await flush(REVISION_POLL_MS);
+    expect(reads('/professionals')).toBe(0);
+
+    seen.length = 0;
+    ids = ['b', 'a'];
+    revision = 'r2';
+    await flush(REVISION_POLL_MS);
+    expect(result.current.items!.map((i) => i.id)).toEqual(['b', 'a']);
+    expect(seen).not.toContain(true);
+    const read = mockRequest.mock.calls.find(([p]) => p === '/professionals')!;
+    expect(read[1]!.background).toBe(true);
+    await flush(REVISION_POLL_MS * 3);
+    expect(reads('/professionals')).toBe(1);
+  });
+
+  it('keeps every page already loaded, and the place in the list', async () => {
+    let first = ['a', 'b'];
+    answer = (path) =>
+      Promise.resolve(path.includes('cursor=c1') ? list(['c'], 'c2') : list(first, 'c1'));
+    const { result } = await opened();
+    act(() => result.current.loadMore());
+    await flush();
+    expect(result.current.items).toHaveLength(3);
+    first = ['new', 'a'];
+    revision = 'r2';
+    await flush(REVISION_POLL_MS);
+    expect(result.current.items!.map((i) => i.id)).toEqual(['new', 'a', 'c']);
+    expect(result.current.nextCursor).toBe('c2');
+  });
+
+  it('drops its answer when "load more" ran meanwhile, then tries again', async () => {
+    const slow: ((v: unknown) => void)[] = [];
+    let hold = false;
+    answer = (path) => {
+      if (path.includes('cursor=c1')) return Promise.resolve(list(['c']));
+      if (hold) return new Promise((resolve) => slow.push(resolve));
+      return Promise.resolve(list(['a'], 'c1'));
+    };
+    const { result } = await opened();
+    hold = true;
+    revision = 'r2';
+    await flush(REVISION_POLL_MS);
+    act(() => result.current.loadMore());
+    await flush();
+    slow[0]!(list(['late'], 'c1'));
+    await flush();
+    expect(result.current.items!.map((i) => i.id)).toEqual(['a', 'c']);
+    hold = false;
+    await flush(REVISION_POLL_MS);
+    expect(reads('/professionals')).toBeGreaterThan(2);
+  });
+
+  it('shows no error when the silent read fails, waits, then catches up', async () => {
+    let fail = false;
+    answer = () =>
+      fail ? Promise.reject(new NetworkError('r', false)) : Promise.resolve(list(['a']));
+    const { result } = await opened();
+    fail = true;
+    revision = 'r2';
+    await flush(REVISION_POLL_MS);
+    expect(result.current).toMatchObject({ status: 'ready', problem: null, searching: false });
+    expect(reads('/professionals')).toBe(1);
+    await flush(REVISION_POLL_MS);
+    expect(reads('/professionals')).toBe(1);
+    fail = false;
+    for (let t = 0; t <= REREAD_HOLD_MS; t += REVISION_POLL_MS) await flush(REVISION_POLL_MS);
+    expect(reads('/professionals')).toBe(2);
+  });
+});
+
+describe('when the check runs', () => {
+  it('stops behind another screen and in the background, and asks at once on the way back', async () => {
+    answer = () => Promise.resolve(list(['a']));
+    const { rerender } = await opened();
+    act(() => onAppState!('background'));
+    await flush(REVISION_POLL_MS * 5);
+    expect(reads('/discovery/revision')).toBe(0);
+    act(() => onAppState!('active'));
+    await flush();
+    expect(reads('/discovery/revision')).toBe(1);
+
+    useScreenInFront.mockReturnValue(false);
+    rerender({});
+    mockRequest.mockClear();
+    await flush(REVISION_POLL_MS * 5);
+    expect(mockRequest).not.toHaveBeenCalled();
+  });
+
+  it('shares one check between everything on the screen', async () => {
+    answer = () => Promise.resolve(list(['a']));
+    await opened(() =>
+      renderHook(() => {
+        useListedTrades();
+        return useResults(SOURCE, { screenId: 'H-30' });
+      }),
+    );
+    await flush(REVISION_POLL_MS);
+    expect(reads('/discovery/revision')).toBe(1);
+  });
+
+  it('an older server without the route costs a few quiet tries only', async () => {
+    revision = new ApiError('NOT_FOUND', 404, 'r');
+    answer = () => Promise.resolve(list(['a']));
+    const { result } = await opened();
+    await flush(REVISION_POLL_MS * 10);
+    expect(result.current).toMatchObject({ status: 'ready', problem: null });
+    expect(reads('/discovery/revision')).toBeLessThan(4);
+  });
+});
+
+describe('trades and an open profile', () => {
+  it('a trade appears with its first professional', async () => {
+    let data = [person('carpenters')];
+    answer = () => Promise.resolve({ data });
+    const { result } = await opened(() => renderHook(() => useListedTrades()) as never);
+    data = [...data, person('architects')];
+    revision = 'r2';
+    await flush(REVISION_POLL_MS);
+    expect((result.current as unknown as { value: unknown[] }).value).toHaveLength(2);
+  });
+
+  const Name = z.object({ name: z.string() });
+  const read = (key: string, load: () => Promise<{ name: string }>) => () =>
+    renderHook(() => usePublicRead(key, load, Name));
+
+  it('a suspended professional becomes not available and leaves no copy; a reinstated one returns', async () => {
+    let gone = false;
+    const load = () =>
+      gone
+        ? Promise.reject(new ApiError('NOT_FOUND', 404, 'r'))
+        : Promise.resolve({ name: 'Anaya' });
+    answer = load;
+    const view = read('profile:anaya', load)();
+    await flush();
+    await flush(REVISION_POLL_MS);
+    expect(view.result.current).toMatchObject({ status: 'ready', data: { name: 'Anaya' } });
+    gone = true;
+    revision = 'r2';
+    await flush(REVISION_POLL_MS);
+    expect(view.result.current).toMatchObject({ status: 'not_found', data: null });
+    expect(cache.dropCache).toHaveBeenCalledWith('profile:anaya');
+    gone = false;
+    revision = 'r3';
+    await flush(REVISION_POLL_MS);
+    expect(view.result.current).toMatchObject({ status: 'ready', data: { name: 'Anaya' } });
+  });
+
+  it('a read that shows no professional is left alone', async () => {
+    const load = jest.fn(() => Promise.resolve({ name: 'x' }));
+    read('home:continue', load)();
+    await flush();
+    revision = 'r2';
+    await flush(REVISION_POLL_MS * 3);
+    expect(load).toHaveBeenCalledTimes(1);
+    expect(mockRequest).not.toHaveBeenCalled();
+  });
+});
+
+it('the real focus check is the router’s own', () => {
+  jest.isolateModules(() => {
+    jest.doMock('expo-router', () => ({ useIsFocused: () => 'from the router' }));
+    const real = jest.requireActual<typeof ScreenFocus>('./screen-focus');
+    expect(real.useScreenInFront()).toBe('from the router');
+  });
+});

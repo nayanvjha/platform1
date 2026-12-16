@@ -82,6 +82,8 @@ export interface RequestOptions<T> {
   idempotencyKey?: string;
   /** The screen that made the request (`X-Tatva-Screen-Id`, server events' `source_screen_id`). */
   screenId?: string;
+  /** The app reads again by itself: the server counts it as nothing the person did. */
+  background?: boolean;
   /**
    * ARD 04B: the caller's abort. It is linked to the client's own timeout controller, so aborting
    * it stops the fetch and the request throws a `NetworkError` with `aborted` set (never retried).
@@ -139,6 +141,7 @@ export function createApiClient(options: ApiClientOptions) {
     if (token) headers.Authorization = `Bearer ${token}`;
     if (req.idempotencyKey) headers[HEADER.idempotencyKey] = req.idempotencyKey;
     if (req.screenId) headers[HEADER.screenId] = req.screenId;
+    if (req.background) headers[HEADER.backgroundRead] = '1';
     if (req.body !== undefined) headers['Content-Type'] = 'application/json';
     const init: RequestInit = {
       method,

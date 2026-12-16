@@ -12,6 +12,8 @@ import { slotCopy } from '@/components/verification/copy';
 import { api, ApiError } from './api';
 import { formatDay, formatTime } from './dates';
 import { messageFor } from './errors';
+import { useScreenInFront } from './screen-focus';
+import { usePolling } from './use-polling';
 
 /**
  * The verification data layer for P-06, P-11 and the header chip (P7-PLAN T28): the requirements
@@ -66,8 +68,37 @@ export const resetVerificationCache = () => {
   chipCacheAt = null;
 };
 
-/** `GET /professionals/me/verification` (P-11, P-06 mode). */
-export function useVerificationStatus() {
+/** While staff hold the submission the answer may arrive any second; otherwise it rarely moves. */
+export const WAITING_POLL_MS = 5_000;
+export const SETTLED_POLL_MS = 30_000;
+
+/**
+ * Reads the professional's standing again while the screen is in front, so a decision, a
+ * suspension or a reinstatement shows without leaving the page. Skips the turn right after an
+ * ordinary read.
+ */
+function useStandingPoll(
+  state: string | null | undefined,
+  lastReadAt: () => number | null,
+  refresh: () => void,
+): void {
+  const front = useScreenInFront();
+  const intervalMs = state === 'pending' ? WAITING_POLL_MS : SETTLED_POLL_MS;
+  usePolling(
+    () => {
+      const at = lastReadAt();
+      if (at === null || Date.now() - at >= intervalMs / 2) refresh();
+      return Promise.resolve();
+    },
+    { enabled: front && !!state, intervalMs },
+  );
+}
+
+/**
+ * `GET /professionals/me/verification` (P-11, P-06 mode). `live` (P-11) follows the decision while the
+ * page is open; P-06 does not, so a form being filled never changes under the person.
+ */
+export function useVerificationStatus({ live = false }: { live?: boolean } = {}) {
   const [view, setView] = useState<VerificationStatusView | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [errorCode, setErrorCode] = useState<string | null>(null);
@@ -99,6 +130,8 @@ export function useVerificationStatus() {
     setVersion((v) => v + 1);
   }, []);
   const refresh = useCallback(() => setVersion((v) => v + 1), []);
+  const standing = view?.current_case?.status === 'pending' ? 'pending' : view?.verification_status;
+  useStandingPoll(live ? standing : null, () => statusCache?.at ?? null, refresh);
   return { view, setView, error, errorCode, reload, refresh, loading: !view && !error };
 }
 
@@ -141,6 +174,7 @@ export function useVerificationDashboard(enabled = true) {
     };
   }, [enabled, version]);
   const refresh = useCallback(() => setVersion((v) => v + 1), []);
+  useStandingPoll(enabled ? dash?.chip.state : null, () => chipCacheAt, refresh);
   /** Reads again after a failure with nothing loaded ("Try again" on the error state). */
   const reload = useCallback(() => {
     setError(null);

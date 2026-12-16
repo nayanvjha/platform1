@@ -59,6 +59,9 @@ jest.mock('expo-application', () => ({
   nativeBuildVersion: '6',
 }));
 
+// The marketplace's live check runs only in a test that asks for it (`live-marketplace.test.tsx`).
+jest.mock('./src/lib/screen-focus', () => ({ useScreenInFront: jest.fn(() => false) }));
+
 // A4 (D-A4-07): the gesture handler's own jest setup, and the board editor's haptics and sharing.
 require('react-native-gesture-handler/jestSetup');
 jest.mock('expo-haptics', () => ({
