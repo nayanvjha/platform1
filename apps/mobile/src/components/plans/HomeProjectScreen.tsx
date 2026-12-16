@@ -22,9 +22,11 @@ import { space } from '@/theme';
 import { APPROVAL_FACTS_COPY } from '../ApprovalFacts';
 import { Button } from '../Button';
 import { Checkbox } from '../Choice';
+import { ListRow } from '../Display';
 import { ProjectBrainSheet } from '../projects/ProjectBrainSheet';
 import { ProjectModeBar } from '../projects/ProjectModeBar';
 import { ProjectRooms } from '../projects/ProjectRooms';
+import { ProjectStart } from '../projects/ProjectStart';
 import type { ProjectModeContext, ProjectModeKey } from '../projects/project-modes';
 import { DateField } from '../project-record/MilestoneParts';
 import { PushedScreen } from '../PushedScreen';
@@ -408,9 +410,9 @@ export function HomeProjectScreen({ id, name }: { id: string; name?: string }) {
           approvalLine={approvalLine}
         />
       ) : null}
-      <Text variant="title2" accessibilityRole="header">
-        {TEAM_APP.title}
-      </Text>
+      {owner && detail.data ? (
+        <ProjectStart projectId={id} planIds={detail.data.plans.map((p) => p.id)} />
+      ) : null}
       {failed ? (
         <View style={styles.block}>
           <Banner tone="neutral" title={offline ? PLAN_APP.offlineNoCache : TEAM_APP.loadFailed} />
@@ -436,19 +438,30 @@ export function HomeProjectScreen({ id, name }: { id: string; name?: string }) {
               {TEAM_APP.jobsEmpty}
             </Text>
           ) : null}
-          {jobs.data.data.map((j) => (
-            <View
-              key={j.id}
-              style={styles.line}
-              accessible
-              accessibilityLabel={`${j.title}. ${jobLine(j)}`}
-            >
-              <Text variant="body">{j.title}</Text>
-              <Text variant="caption" tone="tertiary">
-                {jobLine(j)}
-              </Text>
-            </View>
-          ))}
+          {jobs.data.data.map((j) =>
+            // A job opens for its two parties; other people on the project read its line only.
+            owner ? (
+              <ListRow
+                key={j.id}
+                title={j.title}
+                supporting={jobLine(j)}
+                onPress={() => router.push({ pathname: '/record/[id]', params: { id: j.id } })}
+                testID={`project-job-${j.id}`}
+              />
+            ) : (
+              <View
+                key={j.id}
+                style={styles.line}
+                accessible
+                accessibilityLabel={`${j.title}. ${jobLine(j)}`}
+              >
+                <Text variant="body">{j.title}</Text>
+                <Text variant="caption" tone="tertiary">
+                  {jobLine(j)}
+                </Text>
+              </View>
+            ),
+          )}
         </View>
       ) : null}
       {approvals.data ? (

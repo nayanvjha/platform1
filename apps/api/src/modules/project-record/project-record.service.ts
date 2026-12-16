@@ -1015,7 +1015,11 @@ export class ProjectRecordService {
                                 AND s.revoked_at IS NULL)`
            }
            ${body.plan_id ? sql`AND p.id = ${body.plan_id}` : sql``}
-         ORDER BY p.updated_at DESC LIMIT 1`)) as unknown as {
+         -- Of a linked home's plans, one the homeowner shared in this chat comes first.
+         ORDER BY EXISTS (SELECT 1 FROM plan_shares s JOIN projects j ON j.conversation_id = s.conversation_id
+                           WHERE j.id = ${row.id} AND s.plan_id = p.id AND s.kind = 'conversation'
+                             AND s.revoked_at IS NULL) DESC,
+                  p.updated_at DESC LIMIT 1`)) as unknown as {
         id: string;
         current_version: number;
       }[];
@@ -1530,6 +1534,29 @@ export class ProjectRecordService {
     return { row, e };
   }
 
+  /**
+   * A job started from a chat has no home project, so it never shows on the homeowner's project
+   * page. When they accept it, it joins the one home of theirs whose plan or board they shared in
+   * that chat (`project_job_home_candidates`, 0091: the rule the worker's backfill and the console
+   * use). None or several: it stays unlinked for staff to settle, never a guess.
+   */
+  private async linkSharedHome(tx: Tx, jobId: string, homeownerId: string): Promise<void> {
+    const [linked] = (await tx.execute(sql`
+      UPDATE projects p SET home_project_id = c.ids[1]
+        FROM (SELECT array_agg(home_project_id) AS ids
+                FROM project_job_home_candidates WHERE job_id = ${jobId}) c
+       WHERE p.id = ${jobId} AND p.home_project_id IS NULL AND cardinality(c.ids) = 1
+       RETURNING p.home_project_id`)) as unknown as { home_project_id: string }[];
+    if (!linked) return;
+    await this.audit.write(tx, {
+      actor: { actorType: 'user', actorId: homeownerId },
+      action: 'project.home_project_link',
+      entityType: 'project',
+      entityId: jobId,
+      after: { home_project_id: linked.home_project_id, linked_by: 'accept' },
+    });
+  }
+
   async accept(
     actor: UserActor,
     id: string,
@@ -1551,6 +1578,7 @@ export class ProjectRecordService {
       await tx.execute(sql`
         UPDATE projects SET status = 'active', accepted_estimate_version = ${version}, accepted_at = now()
          WHERE id = ${row.id}`);
+      if (!change) await this.linkSharedHome(tx, row.id, me);
       await this.recordEstimate(tx, row, me, version, Number(e.total_paise), 'approved');
       // W4.04: the accepted version's milestones become the agreed timeline, in this transaction.
       await applyAcceptedMilestones(

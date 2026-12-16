@@ -1200,6 +1200,43 @@ describe('a professional who is not verified now (MVP brief 7.4, MVP-D-132)', ()
   });
 });
 
+describe('a job started from a chat joins the home shared there when it is accepted', () => {
+  const homeWithPlan = async (shared: boolean) => {
+    const [home] = await h.db.sql<{ id: string }[]>`
+      INSERT INTO home_projects (owner_user_id, name) VALUES (${ho.userId}, 'Chat home') RETURNING id`;
+    const [plan] = await h.db.sql<{ id: string }[]>`
+      INSERT INTO home_plans (owner_user_id, title, project_id)
+      VALUES (${ho.userId}, 'Chat plan', ${home!.id}) RETURNING id`;
+    if (shared)
+      await h.db.sql`
+        INSERT INTO plan_shares (plan_id, kind, conversation_id, created_by)
+        VALUES (${plan!.id}, 'conversation', ${conv}, ${ho.userId})`;
+    return home!.id;
+  };
+  const homeOf = async (id: string) =>
+    (
+      await h.db.sql<{ home_project_id: string | null }[]>`
+        SELECT home_project_id FROM projects WHERE id = ${id}`
+    )[0]!.home_project_id;
+
+  it('links the one home shared in the chat, and guesses nothing when there are two', async () => {
+    await homeWithPlan(false);
+    const home = await homeWithPlan(true);
+    await closeOpen();
+    const a = await sentProject();
+    expect(await homeOf(a.project.id)).toBeNull();
+    await accept(a.project.id, 1, a.v1.total_paise).expect(200);
+    expect(await homeOf(a.project.id)).toBe(home);
+
+    await homeWithPlan(true);
+    await closeOpen();
+    const b = await sentProject();
+    await accept(b.project.id, 1, b.v1.total_paise).expect(200);
+    expect(await homeOf(b.project.id)).toBeNull();
+    await h.db.sql`DELETE FROM plan_shares WHERE conversation_id = ${conv}`;
+  });
+});
+
 describe('POST /projects/{id}/nudge', () => {
   it('reminds the homeowner once a day of a version waiting for them', async () => {
     const p = await newProject();
