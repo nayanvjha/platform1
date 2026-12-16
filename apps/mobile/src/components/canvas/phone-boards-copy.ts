@@ -6,6 +6,17 @@ export const CANVAS_WORDS = localised({
     templates: 'Templates',
     planThis: 'Plan this',
     tryAgain: 'Try again',
+    upload: {
+      stuck: (n: number) =>
+        n === 1 ? "1 picture didn't finish uploading" : `${n} pictures didn't finish uploading`,
+      gone: 'This phone no longer has the file. Choose it again.',
+      retry: 'Retry',
+      again: 'Choose again',
+      remove: 'Remove',
+      sending: 'Adding the photo',
+      placed: 'Photo added. It shows once it has been checked.',
+      failed: 'The photo could not be added. Try again.',
+    },
     restore: {
       title: 'You have unsaved changes from earlier',
       body: 'Restore them, or discard them and keep the saved version.',

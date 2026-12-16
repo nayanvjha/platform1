@@ -60,7 +60,16 @@ export function useReadOnlyBoards(): boolean {
  * `boards_per_user`, one page of 50 at the seeded limit), so there is no footer row of skeletons
  * (D-A3-21). A cover that fails to load falls back to the name; 200 percent text is one column.
  */
-export function MyBoards({ onBrowseIdeas }: { onBrowseIdeas?: () => void } = {}) {
+export function MyBoards({
+  onBrowseIdeas,
+  openId,
+  onOpen = (id) => router.push(`/boards/${id}`),
+}: {
+  onBrowseIdeas?: () => void;
+  /** SMC-06: the board open beside this list, on a tablet. */
+  openId?: string | null;
+  onOpen?: (id: string) => void;
+} = {}) {
   useScreenViewed('B-01');
   const { state } = useAuth();
   const guest = state.kind !== 'signed_in';
@@ -251,7 +260,7 @@ export function MyBoards({ onBrowseIdeas }: { onBrowseIdeas?: () => void } = {})
           return (
             <View
               key={b.id}
-              style={[styles.cell, oneColumn && styles.cellWide]}
+              style={[styles.cell, oneColumn && styles.cellWide, b.id === openId && styles.cellOn]}
               testID="board-cell"
             >
               <BoardCard
@@ -263,7 +272,8 @@ export function MyBoards({ onBrowseIdeas }: { onBrowseIdeas?: () => void } = {})
                 shared={b.tag === 'shared'}
                 madeWithAi={b.tag === 'made_with_ai'}
                 unavailableOffline={blocked}
-                onPress={blocked ? undefined : () => router.push(`/boards/${b.id}`)}
+                selected={b.id === openId}
+                onPress={blocked ? undefined : () => onOpen(b.id)}
                 onLongPress={readOnly ? undefined : () => setMenuFor(b)}
               />
               {readOnly ? null : (
@@ -398,4 +408,5 @@ const styles = StyleSheet.create({
   grid: { flexDirection: 'row', flexWrap: 'wrap', columnGap: space[12], rowGap: space[24] },
   cell: { width: '48%', gap: space[4] },
   cellWide: { width: '100%' },
+  cellOn: { borderRadius: radius.img, backgroundColor: color.surfaceSelected },
 });

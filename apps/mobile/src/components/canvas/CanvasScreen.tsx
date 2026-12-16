@@ -23,11 +23,14 @@ import { useIsOffline } from '@/lib/connection';
 import { featureOn, useFeatures } from '@/lib/features';
 import { EDGE_GUARD, HANDLE_TARGET, TAP_SLOP } from '@/lib/editor/gestures';
 import { pickImage, uploadFile } from '@/lib/upload';
+import { SIDE_PANE, useTwoPane } from '@/lib/use-two-pane';
+import { useCanvasUploads } from '@/lib/canvas/uploads';
 import { color, radius, space } from '@/theme';
 import { Button } from '../Button';
 import { Dialog } from '../Overlays';
 import { Banner, ErrorState, Skeleton } from '../States';
 import { Text } from '../Text';
+import { DockedSheets } from './CanvasSheet';
 import { CANVAS_WORDS } from './phone-boards-copy';
 import { CommentsSheet, LayersSheet, VersionsSheet } from './CanvasSheets';
 import { FillSheet } from './FillSheet';
@@ -72,13 +75,23 @@ export function CanvasScreen({ id }: { id: string }) {
   >(null);
   const [present, setPresent] = useState<number | null>(null);
   const [notice, setNotice] = useState('');
+  // SMC-06 (F-73): a photo that did not finish is sent again when the canvas opens or comes back.
+  const uploads = useCanvasUploads(id, phoneBoards && c.canEdit && !offline, () => {
+    setNotice(CANVAS_WORDS.upload.placed);
+    void c.reload();
+  });
   const drag = useRef<{
     kind: 'pan' | 'move' | 'resize' | 'rotate';
     v: Vp;
     start: Map<string, scene.SceneElement>;
   } | null>(null);
   const pinch = useRef<{ v: Vp; start: Map<string, scene.SceneElement> } | null>(null);
-  const area = { w: win.width, h: Math.max(1, win.height - 160) };
+  // SMC-06 (F-72): on a tablet a sheet stands beside the canvas, which takes the room that is left.
+  const docked = useTwoPane() && phoneBoards;
+  const area = {
+    w: win.width - (docked && sheet ? SIDE_PANE : 0),
+    h: Math.max(1, win.height - 160),
+  };
 
   const sc = c.doc?.scene;
   const v: Vp = useMemo(() => {
@@ -281,6 +294,10 @@ export function CanvasScreen({ id }: { id: string }) {
   const addPhoto = async () => {
     const picked = await pickImage('library');
     if (!picked || picked === 'denied') return;
+    if (phoneBoards)
+      return void uploads
+        .add(picked, toCanvas(v, area.w / 2, area.h / 2))
+        .catch(() => setNotice(CANVAS_WORDS.upload.failed));
     setNotice('Adding the photo');
     try {
       const up = await uploadFile(picked, 'canvas_asset');
@@ -351,251 +368,289 @@ export function CanvasScreen({ id }: { id: string }) {
     );
   }
 
+  const up = CANVAS_WORDS.upload;
   return (
-    <View style={styles.fill} testID="canvas-screen">
-      <View style={styles.top}>
-        {bar('Back', 'chevron-left', () => router.back())}
-        <Text variant="body" numberOfLines={1} style={styles.title}>
-          {c.meta?.title ?? 'Canvas'}
-        </Text>
-        {bar('Undo', 'undo', c.undo, !edit || !c.doc.history.past.length)}
-        {bar('Redo', 'redo', c.redo, !edit || !c.doc.history.future.length)}
-        {bar('Layers', 'layers', () => setSheet('layers'))}
-        {bar('Comments', 'comment', () => setSheet('comments'))}
-        {bar('Versions', 'history', () => setSheet('versions'))}
-        {bar('Present', 'present', () => setPresent(0), !frames.length)}
-      </View>
-      <Text
-        variant="caption"
-        tone="secondary"
-        style={styles.status}
-        accessibilityLiveRegion="polite"
-      >
-        {SAVE_WORDS[c.doc.status]}
-      </Text>
-      {offline ? (
-        <Banner
-          tone="warning"
-          title="You are offline"
-          message="Your changes save on this phone and sync when you are back. Comments and photos wait."
-        />
-      ) : null}
-      <GestureDetector gesture={gestures}>
-        <View style={[styles.canvas, { backgroundColor: PAPER }]} collapsable={false}>
-          <View
-            style={{
-              transform: [{ translateX: v.x }, { translateY: v.y }, { scale: clampZoom(v.scale) }],
-              transformOrigin: 'top left',
-            }}
-          >
-            <SceneView
-              docId={id}
-              sc={sc}
-              files={c.doc.files}
-              selected={selected}
-              visible={visible}
-            />
+    <DockedSheets.Provider value={docked}>
+      <View style={[styles.fill, styles.row]} testID="canvas-screen">
+        <View style={styles.fill}>
+          <View style={styles.top}>
+            {bar('Back', 'chevron-left', () => router.back())}
+            <Text variant="body" numberOfLines={1} style={styles.title}>
+              {c.meta?.title ?? 'Canvas'}
+            </Text>
+            {bar('Undo', 'undo', c.undo, !edit || !c.doc.history.past.length)}
+            {bar('Redo', 'redo', c.redo, !edit || !c.doc.history.future.length)}
+            {bar('Layers', 'layers', () => setSheet('layers'))}
+            {bar('Comments', 'comment', () => setSheet('comments'))}
+            {bar('Versions', 'history', () => setSheet('versions'))}
+            {bar('Present', 'present', () => setPresent(0), !frames.length)}
           </View>
-          {abs && edit && !one?.locked ? (
-            <>
-              <GestureDetector gesture={handle('resize')}>
-                <View
-                  accessibilityLabel="Resize"
-                  style={[
-                    styles.handle,
-                    {
-                      left: v.x + (abs.x + abs.w) * v.scale - HANDLE_TARGET / 2,
-                      top: v.y + (abs.y + abs.h) * v.scale - HANDLE_TARGET / 2,
-                    },
-                  ]}
-                />
-              </GestureDetector>
-              <GestureDetector gesture={handle('rotate')}>
-                <View
-                  accessibilityLabel="Rotate"
-                  style={[
-                    styles.handle,
-                    styles.round,
-                    {
-                      left: v.x + (abs.x + abs.w / 2) * v.scale - HANDLE_TARGET / 2,
-                      top: v.y + abs.y * v.scale - HANDLE_TARGET * 1.2,
-                    },
-                  ]}
-                />
-              </GestureDetector>
-            </>
+          <Text
+            variant="caption"
+            tone="secondary"
+            style={styles.status}
+            accessibilityLiveRegion="polite"
+          >
+            {SAVE_WORDS[c.doc.status]}
+          </Text>
+          {offline ? (
+            <Banner
+              tone="warning"
+              title="You are offline"
+              message="Your changes save on this phone and sync when you are back. Comments and photos wait."
+            />
           ) : null}
-          {scene.childrenOf(sc, null).length === 0 ? (
-            <Text variant="body" tone="secondary" style={styles.empty}>
-              Nothing here yet. Choose Frame, Text or Note, then tap the canvas.
+          {edit && uploads.stuck ? (
+            <Banner
+              tone="warning"
+              title={up.stuck(uploads.stuck)}
+              message={uploads.gone ? up.gone : undefined}
+              action={
+                <View style={styles.row}>
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    fullWidth={false}
+                    label={uploads.gone ? up.again : up.retry}
+                    onPress={() => {
+                      if (!uploads.gone) return uploads.retry();
+                      uploads.remove();
+                      void addPhoto();
+                    }}
+                  />
+                  <Button
+                    size="sm"
+                    variant="tertiary"
+                    fullWidth={false}
+                    label={up.remove}
+                    onPress={uploads.remove}
+                  />
+                </View>
+              }
+            />
+          ) : null}
+          <GestureDetector gesture={gestures}>
+            <View style={[styles.canvas, { backgroundColor: PAPER }]} collapsable={false}>
+              <View
+                style={{
+                  transform: [
+                    { translateX: v.x },
+                    { translateY: v.y },
+                    { scale: clampZoom(v.scale) },
+                  ],
+                  transformOrigin: 'top left',
+                }}
+              >
+                <SceneView
+                  docId={id}
+                  sc={sc}
+                  files={c.doc.files}
+                  selected={selected}
+                  visible={visible}
+                />
+              </View>
+              {abs && edit && !one?.locked ? (
+                <>
+                  <GestureDetector gesture={handle('resize')}>
+                    <View
+                      accessibilityLabel="Resize"
+                      style={[
+                        styles.handle,
+                        {
+                          left: v.x + (abs.x + abs.w) * v.scale - HANDLE_TARGET / 2,
+                          top: v.y + (abs.y + abs.h) * v.scale - HANDLE_TARGET / 2,
+                        },
+                      ]}
+                    />
+                  </GestureDetector>
+                  <GestureDetector gesture={handle('rotate')}>
+                    <View
+                      accessibilityLabel="Rotate"
+                      style={[
+                        styles.handle,
+                        styles.round,
+                        {
+                          left: v.x + (abs.x + abs.w / 2) * v.scale - HANDLE_TARGET / 2,
+                          top: v.y + abs.y * v.scale - HANDLE_TARGET * 1.2,
+                        },
+                      ]}
+                    />
+                  </GestureDetector>
+                </>
+              ) : null}
+              {scene.childrenOf(sc, null).length === 0 ? (
+                <Text variant="body" tone="secondary" style={styles.empty}>
+                  Nothing here yet. Choose Frame, Text or Note, then tap the canvas.
+                </Text>
+              ) : null}
+            </View>
+          </GestureDetector>
+          {notice || uploads.sending ? (
+            <Text variant="caption" style={styles.status} accessibilityLiveRegion="polite">
+              {uploads.sending ? up.sending : notice}
             </Text>
           ) : null}
-        </View>
-      </GestureDetector>
-      {notice ? (
-        <Text variant="caption" style={styles.status} accessibilityLiveRegion="polite">
-          {notice}
-        </Text>
-      ) : null}
-      {selected.length && edit ? (
-        <View style={styles.selBar} accessibilityLabel="Selection">
-          {bar('Duplicate', 'duplicate', () => {
-            const ops = scene.pasteOps(
-              scene.copyToClipboard(sc, selected),
-              () => Crypto.randomUUID(),
-              16,
-              top(),
-            );
-            c.apply(ops);
-          })}
-          {bar('Delete', 'delete', () => {
-            c.apply(
-              selected.filter((s) => !sc.get(s)?.locked).map((s) => ({ op: 'delete', id: s })),
-            );
-            setSelected([]);
-          })}
-          {bar('Bring forward', 'arrow-up', () =>
-            c.apply(
-              selected
-                .map((s) => ({ s, z: scene.zFor(sc, s, 'forward') }))
-                .filter((x) => x.z !== null)
-                .map((x) => ({ op: 'reorder', id: x.s, z: x.z! })),
-            ),
-          )}
-          {bar('Send backward', 'arrow-down', () =>
-            c.apply(
-              selected
-                .map((s) => ({ s, z: scene.zFor(sc, s, 'backward') }))
-                .filter((x) => x.z !== null)
-                .map((x) => ({ op: 'reorder', id: x.s, z: x.z! })),
-            ),
-          )}
-          {bar('Lock or unlock', 'locked', () =>
-            c.apply(
-              selected.map((s) => ({
-                op: 'update',
-                id: s,
-                fields: { locked: !sc.get(s)!.locked },
-              })),
-            ),
-          )}
-          {selected.length > 1
-            ? bar('Align left', 'align-start-horizontal', () =>
-                c.apply(alignOps(c.doc!, selected, 'left')),
-              )
-            : null}
-          {selected.length > 1
-            ? bar('Align top', 'align-start-vertical', () =>
-                c.apply(alignOps(c.doc!, selected, 'top')),
-              )
-            : null}
-          {selected.length > 2
-            ? bar('Distribute across', 'align-centre-horizontal', () =>
-                c.apply(distributeOps(c.doc!, selected)),
-              )
-            : null}
-        </View>
-      ) : edit ? (
-        <View style={styles.tools} accessibilityLabel="Tools">
-          {TOOLS.map((t) => (
-            <Pressable
-              key={t.tool}
-              accessibilityRole="button"
-              accessibilityLabel={t.label}
-              accessibilityState={{ selected: tool === t.tool }}
-              onPress={() => setTool(t.tool)}
-              style={[styles.barBtn, tool === t.tool && styles.on]}
-            >
-              <Icon name={t.icon} size={20} color={color.textPrimary} />
-            </Pressable>
-          ))}
-          {bar('Add a photo', 'image-add', () => void addPhoto(), offline)}
-          {templates
-            ? bar(CANVAS_WORDS.templates, 'view-grid', () => setSheet('templates'), offline)
-            : null}
-          {planThis
-            ? bar(CANVAS_WORDS.planThis, 'plan-view', () => setSheet('plan'), offline)
-            : null}
-        </View>
-      ) : null}
-      <LayersSheet
-        visible={sheet === 'layers'}
-        onClose={() => setSheet(null)}
-        sc={sc}
-        canEdit={edit}
-        selected={selected}
-        onSelect={(i) => setSelected([i])}
-        apply={c.apply}
-      />
-      <CommentsSheet
-        visible={sheet === 'comments'}
-        onClose={() => setSheet(null)}
-        docId={id}
-        canComment={c.canComment && !offline}
-        at={toCanvas(v, area.w / 2, area.h / 2)}
-      />
-      <VersionsSheet
-        visible={sheet === 'versions'}
-        onClose={() => setSheet(null)}
-        docId={id}
-        canEdit={edit}
-        onRestored={() => void c.reload()}
-      />
-      {sheet === 'templates' ? (
-        <FillSheet
-          docId={id}
-          projectId={c.meta?.project_id ?? null}
-          places={scene.hasPlaces(sc)}
-          saved={c.doc.status === 'saved'}
-          onFilled={c.filled}
-          onUndo={c.undo}
-          onClose={() => setSheet(null)}
-        />
-      ) : null}
-      {sheet === 'plan' ? (
-        <PlanThisSheet
-          docId={id}
-          projectId={c.meta?.project_id ?? null}
-          onClose={() => setSheet(null)}
-        />
-      ) : null}
-      <Dialog
-        visible={edit && c.held > 0}
-        title={CANVAS_WORDS.restore.title}
-        body={CANVAS_WORDS.restore.body}
-        confirmLabel={CANVAS_WORDS.restore.yes}
-        cancelLabel={CANVAS_WORDS.restore.no}
-        onConfirm={c.restore}
-        onCancel={c.discard}
-        // Android back leaves the question, and the changes, for next time.
-        onRequestClose={() => router.back()}
-      />
-      <Dialog
-        visible={c.doc.status === 'conflict'}
-        title="This design changed on another device"
-        body="Keep your changes, or use the version saved elsewhere."
-        confirmLabel="Keep mine"
-        cancelLabel="Use theirs"
-        onConfirm={() => void c.keepMine()}
-        onCancel={() => void c.useTheirs()}
-      />
-      {c.doc.status === 'offline' && !offline ? (
-        <Banner
-          tone="info"
-          title="Saved on this phone"
-          message="We could not reach Tatva."
-          action={
-            <Button
-              size="sm"
-              variant="secondary"
-              fullWidth={false}
-              label="Retry"
-              onPress={c.retry}
+          {selected.length && edit ? (
+            <View style={styles.selBar} accessibilityLabel="Selection">
+              {bar('Duplicate', 'duplicate', () => {
+                const ops = scene.pasteOps(
+                  scene.copyToClipboard(sc, selected),
+                  () => Crypto.randomUUID(),
+                  16,
+                  top(),
+                );
+                c.apply(ops);
+              })}
+              {bar('Delete', 'delete', () => {
+                c.apply(
+                  selected.filter((s) => !sc.get(s)?.locked).map((s) => ({ op: 'delete', id: s })),
+                );
+                setSelected([]);
+              })}
+              {bar('Bring forward', 'arrow-up', () =>
+                c.apply(
+                  selected
+                    .map((s) => ({ s, z: scene.zFor(sc, s, 'forward') }))
+                    .filter((x) => x.z !== null)
+                    .map((x) => ({ op: 'reorder', id: x.s, z: x.z! })),
+                ),
+              )}
+              {bar('Send backward', 'arrow-down', () =>
+                c.apply(
+                  selected
+                    .map((s) => ({ s, z: scene.zFor(sc, s, 'backward') }))
+                    .filter((x) => x.z !== null)
+                    .map((x) => ({ op: 'reorder', id: x.s, z: x.z! })),
+                ),
+              )}
+              {bar('Lock or unlock', 'locked', () =>
+                c.apply(
+                  selected.map((s) => ({
+                    op: 'update',
+                    id: s,
+                    fields: { locked: !sc.get(s)!.locked },
+                  })),
+                ),
+              )}
+              {selected.length > 1
+                ? bar('Align left', 'align-start-horizontal', () =>
+                    c.apply(alignOps(c.doc!, selected, 'left')),
+                  )
+                : null}
+              {selected.length > 1
+                ? bar('Align top', 'align-start-vertical', () =>
+                    c.apply(alignOps(c.doc!, selected, 'top')),
+                  )
+                : null}
+              {selected.length > 2
+                ? bar('Distribute across', 'align-centre-horizontal', () =>
+                    c.apply(distributeOps(c.doc!, selected)),
+                  )
+                : null}
+            </View>
+          ) : edit ? (
+            <View style={styles.tools} accessibilityLabel="Tools">
+              {TOOLS.map((t) => (
+                <Pressable
+                  key={t.tool}
+                  accessibilityRole="button"
+                  accessibilityLabel={t.label}
+                  accessibilityState={{ selected: tool === t.tool }}
+                  onPress={() => setTool(t.tool)}
+                  style={[styles.barBtn, tool === t.tool && styles.on]}
+                >
+                  <Icon name={t.icon} size={20} color={color.textPrimary} />
+                </Pressable>
+              ))}
+              {bar('Add a photo', 'image-add', () => void addPhoto(), offline)}
+              {templates
+                ? bar(CANVAS_WORDS.templates, 'view-grid', () => setSheet('templates'), offline)
+                : null}
+              {planThis
+                ? bar(CANVAS_WORDS.planThis, 'plan-view', () => setSheet('plan'), offline)
+                : null}
+            </View>
+          ) : null}
+          {c.doc.status === 'offline' && !offline ? (
+            <Banner
+              tone="info"
+              title="Saved on this phone"
+              message="We could not reach Tatva."
+              action={
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  fullWidth={false}
+                  label="Retry"
+                  onPress={c.retry}
+                />
+              }
             />
-          }
+          ) : null}
+        </View>
+        <LayersSheet
+          visible={sheet === 'layers'}
+          onClose={() => setSheet(null)}
+          sc={sc}
+          canEdit={edit}
+          selected={selected}
+          onSelect={(i) => setSelected([i])}
+          apply={c.apply}
         />
-      ) : null}
-    </View>
+        <CommentsSheet
+          visible={sheet === 'comments'}
+          onClose={() => setSheet(null)}
+          docId={id}
+          canComment={c.canComment && !offline}
+          at={toCanvas(v, area.w / 2, area.h / 2)}
+        />
+        <VersionsSheet
+          visible={sheet === 'versions'}
+          onClose={() => setSheet(null)}
+          docId={id}
+          canEdit={edit}
+          onRestored={() => void c.reload()}
+        />
+        {sheet === 'templates' ? (
+          <FillSheet
+            docId={id}
+            projectId={c.meta?.project_id ?? null}
+            places={scene.hasPlaces(sc)}
+            saved={c.doc.status === 'saved'}
+            onFilled={c.filled}
+            onUndo={c.undo}
+            onClose={() => setSheet(null)}
+          />
+        ) : null}
+        {sheet === 'plan' ? (
+          <PlanThisSheet
+            docId={id}
+            projectId={c.meta?.project_id ?? null}
+            onClose={() => setSheet(null)}
+          />
+        ) : null}
+        <Dialog
+          visible={edit && c.held > 0}
+          title={CANVAS_WORDS.restore.title}
+          body={CANVAS_WORDS.restore.body}
+          confirmLabel={CANVAS_WORDS.restore.yes}
+          cancelLabel={CANVAS_WORDS.restore.no}
+          onConfirm={c.restore}
+          onCancel={c.discard}
+          // Android back leaves the question, and the changes, for next time.
+          onRequestClose={() => router.back()}
+        />
+        <Dialog
+          visible={c.doc.status === 'conflict'}
+          title="This design changed on another device"
+          body="Keep your changes, or use the version saved elsewhere."
+          confirmLabel="Keep mine"
+          cancelLabel="Use theirs"
+          onConfirm={() => void c.keepMine()}
+          onCancel={() => void c.useTheirs()}
+        />
+      </View>
+    </DockedSheets.Provider>
   );
 }
 
@@ -621,6 +676,7 @@ async function importPhoto(
 
 const styles = StyleSheet.create({
   fill: { flex: 1, backgroundColor: color.bgPage },
+  row: { flexDirection: 'row' },
   top: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: space[8], gap: space[4] },
   title: { flex: 1 },
   status: { paddingHorizontal: space[16], paddingVertical: space[4] },

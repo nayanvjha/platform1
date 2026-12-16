@@ -11,6 +11,9 @@ export const BOARDS = {
   segIdeas: 'Ideas',
   segProducts: 'Products',
   segBoards: 'Boards',
+  // SMC-06: the right side of the tablet layout before a board is chosen.
+  chooseTitle: 'Choose a board',
+  chooseBody: 'It opens here, beside your list.',
   /** EC-019 (D-EC-1902): the products saved to a board (B-02). */
   products: (n: number) => (n === 1 ? '1 product' : `${n} products`),
   removeProduct: 'Remove',

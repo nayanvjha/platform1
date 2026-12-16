@@ -6,8 +6,9 @@ import { track } from '@/lib/analytics';
 import { canvasDocsApi } from '@/lib/canvas/api';
 import { color, radius, space } from '@/theme';
 import { Button } from '../Button';
-import { BottomSheet, Dialog } from '../Overlays';
+import { Dialog } from '../Overlays';
 import { Text } from '../Text';
+import { CanvasSheet } from './CanvasSheet';
 import { describe } from './SceneView';
 
 /** G-17: the layers sheet: every item top first, with select, lock, bring forward and send back. */
@@ -30,7 +31,7 @@ export function LayersSheet({
 }) {
   const order = [...scene.drawOrder(sc)].reverse();
   return (
-    <BottomSheet visible={visible} onClose={onClose} title="Layers">
+    <CanvasSheet visible={visible} onClose={onClose} title="Layers">
       <ScrollView>
         {order.length === 0 ? <Text tone="secondary">Nothing on this canvas yet.</Text> : null}
         {order.map((e) => (
@@ -81,7 +82,7 @@ export function LayersSheet({
           </View>
         ))}
       </ScrollView>
-    </BottomSheet>
+    </CanvasSheet>
   );
 }
 
@@ -119,7 +120,7 @@ export function CommentsSheet({
     if (ok) setTick((n) => n + 1);
   };
   return (
-    <BottomSheet visible={visible} onClose={onClose} title="Comments">
+    <CanvasSheet visible={visible} onClose={onClose} title="Comments">
       <ScrollView>
         {canComment ? (
           <View style={styles.form}>
@@ -162,7 +163,7 @@ export function CommentsSheet({
           {note}
         </Text>
       </ScrollView>
-    </BottomSheet>
+    </CanvasSheet>
   );
 }
 
@@ -274,7 +275,7 @@ export function VersionsSheet({
     };
   }, [visible, docId]);
   return (
-    <BottomSheet visible={visible} onClose={onClose} title="Versions">
+    <CanvasSheet visible={visible} onClose={onClose} title="Versions">
       <ScrollView>
         {items === null ? <Text tone="secondary">Loading</Text> : null}
         {items?.length === 0 ? (
@@ -321,7 +322,7 @@ export function VersionsSheet({
             .finally(() => setBusy(false));
         }}
       />
-    </BottomSheet>
+    </CanvasSheet>
   );
 }
 

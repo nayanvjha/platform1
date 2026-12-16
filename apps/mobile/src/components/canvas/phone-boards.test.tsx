@@ -2,7 +2,7 @@ import type { CanvasElement, CanvasTemplate } from '@tatva/contracts';
 import { act, fireEvent, render as mount, screen, waitFor } from '@testing-library/react-native';
 import { router } from 'expo-router';
 import type { ReactElement } from 'react';
-import { Image, useWindowDimensions } from 'react-native';
+import { BackHandler, Image, StyleSheet, useWindowDimensions } from 'react-native';
 import { State } from 'react-native-gesture-handler';
 import { fireGestureHandler, getByGestureTestId } from 'react-native-gesture-handler/jest-utils';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -35,6 +35,8 @@ let mockKept: KeptDoc | null = null;
 const mockFn = () => jest.fn<Promise<unknown>, unknown[]>();
 const mockApi = {
   read: mockFn(),
+  threads: mockFn(),
+  versions: mockFn(),
   ops: mockFn(),
   briefs: mockFn(),
   toPlan: mockFn(),
@@ -53,6 +55,29 @@ jest.mock('@/lib/canvas/api', () => ({
           mockApi[k](...a) as unknown,
     },
   ),
+}));
+let mockWidth = 390;
+jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
+  __esModule: true,
+  default: () => ({ width: mockWidth, height: 844, scale: 3, fontScale: 1 }),
+}));
+const mockUploads = {
+  stuck: 0,
+  gone: false,
+  sending: false,
+  add: jest.fn(() => Promise.resolve()),
+  retry: jest.fn(),
+  remove: jest.fn(),
+};
+const mockUse = jest.fn<typeof mockUploads, unknown[]>(() => mockUploads);
+jest.mock('@/lib/canvas/uploads', () => ({
+  useCanvasUploads: (...a: unknown[]) => mockUse(...a),
+}));
+const mockPicked = { uri: 'x', width: 1, height: 1, mimeType: null, fileSize: null };
+const mockUpload = jest.fn(() => Promise.reject(new Error('not used')));
+jest.mock('@/lib/upload', () => ({
+  pickImage: () => Promise.resolve(mockPicked),
+  uploadFile: () => mockUpload(),
 }));
 let mockIds = 0;
 jest.mock('expo-crypto', () => ({ randomUUID: () => `key-${++mockIds}` }));
@@ -123,7 +148,14 @@ const ALL = ['canvas_phone', 'smc_phone_boards', 'smc_templates', 'board_brief',
 beforeEach(() => {
   mockOn = ALL;
   mockKept = null;
+  mockWidth = 390;
+  Object.assign(mockUploads, { stuck: 0, gone: false, sending: false });
+  [mockUploads.add, mockUploads.retry, mockUploads.remove, mockUse, mockUpload].forEach((f) =>
+    f.mockClear(),
+  );
   Object.values(mockApi).forEach((f) => f.mockReset());
+  mockApi.threads.mockResolvedValue({ data: [] });
+  mockApi.versions.mockResolvedValue({ data: [] });
   mockApi.ops.mockResolvedValue({ version: 5, merged: false, elements: [] });
   jest.mocked(router.push).mockClear();
   jest.mocked(router.replace).mockClear();
@@ -411,5 +443,99 @@ describe('the template gallery', () => {
     mockApi.templates.mockResolvedValue({ data: [] });
     render(<TemplatesScreen projectId={PROJECT} />);
     await screen.findByText('No templates yet');
+  });
+});
+
+describe('sheets beside the canvas on a tablet', () => {
+  const panel = () => screen.queryByTestId('canvas-dock');
+
+  it('stand at the side at 768 and 1024, and come from the bottom at 767 or with the switch off', async () => {
+    for (const [width, on, beside] of [
+      [768, ALL, true],
+      [1024, ALL, true],
+      [767, ALL, false],
+      [1024, ['canvas_phone'], false],
+    ] as const) {
+      mockWidth = width;
+      mockOn = [...on];
+      await open([el(11)]);
+      for (const name of ['Layers', 'Comments', 'Versions', ...(beside ? ['Templates'] : [])]) {
+        fireEvent.press(screen.getByLabelText(name));
+        await act(async () => Promise.resolve());
+        expect(panel() !== null).toBe(beside);
+        if (beside) expect(panel()!.props.accessibilityLabel).toBe(name);
+      }
+      screen.unmount();
+    }
+  });
+
+  it('take room from the canvas, which fits itself again, and Android back closes them first', async () => {
+    const back = jest.spyOn(BackHandler, 'addEventListener');
+    mockWidth = 1024;
+    await open([el(11, { w: 1000, h: 100 })]);
+    const scale = () => {
+      const parent = screen.getByTestId(`el-${id(11)}`).parent!.parent!.parent!.parent!;
+      const t = (StyleSheet.flatten(parent.props.style as object) as { transform?: object[] })
+        .transform;
+      return (t?.find((x) => 'scale' in x) as { scale: number } | undefined)?.scale;
+    };
+    const wide = scale();
+    fireEvent.press(screen.getByLabelText('Layers'));
+    expect(panel()).not.toBeNull();
+    expect(scale()).toBeCloseTo(fitRect({ x: 0, y: 0, w: 1000, h: 100 }, 1024 - 360, 684).scale);
+    expect(scale()).toBeLessThan(wide!);
+    const press = back.mock.calls
+      .filter(([e]) => e === 'hardwareBackPress')
+      .at(-1)![1] as () => boolean;
+    let handled: boolean | null | undefined;
+    act(() => {
+      handled = press();
+    });
+    expect(handled).toBe(true);
+    expect(panel()).toBeNull();
+    expect(scale()).toBeCloseTo(wide!);
+  });
+});
+
+describe('a photo that did not finish', () => {
+  it('is named on the canvas with Retry and Remove', async () => {
+    mockUploads.stuck = 1;
+    await open([el(11)]);
+    expect(screen.getByText("1 picture didn't finish uploading")).toBeTruthy();
+    fireEvent.press(screen.getByLabelText('Retry'));
+    expect(mockUploads.retry).toHaveBeenCalledTimes(1);
+    fireEvent.press(screen.getByLabelText('Remove'));
+    expect(mockUploads.remove).toHaveBeenCalledTimes(1);
+  });
+
+  it('that the phone no longer has asks for the picture again', async () => {
+    Object.assign(mockUploads, { stuck: 2, gone: true });
+    await open([el(11)]);
+    expect(screen.getByText("2 pictures didn't finish uploading")).toBeTruthy();
+    expect(screen.queryByLabelText('Retry')).toBeNull();
+    fireEvent.press(screen.getByLabelText('Choose again'));
+    await waitFor(() => expect(mockUploads.add).toHaveBeenCalledTimes(1));
+    expect(mockUploads.remove).toHaveBeenCalledTimes(1);
+  });
+
+  it('is written down only with the switch on, for someone who may change the canvas', async () => {
+    const enabled = () => mockUse.mock.calls.at(-1)!.slice(0, 2);
+    await open([el(11)]);
+    expect(enabled()).toEqual([DOC, true]);
+    fireEvent.press(screen.getByLabelText('Add a photo'));
+    await waitFor(() => expect(mockUploads.add).toHaveBeenCalledTimes(1));
+    expect(mockUpload).not.toHaveBeenCalled();
+    screen.unmount();
+
+    mockOn = ['canvas_phone'];
+    await open([el(11)]);
+    expect(enabled()).toEqual([DOC, false]);
+    fireEvent.press(screen.getByLabelText('Add a photo'));
+    await waitFor(() => expect(mockUpload).toHaveBeenCalledTimes(1));
+    screen.unmount();
+
+    mockOn = ALL;
+    await open([el(11)], 'viewer');
+    expect(enabled()).toEqual([DOC, false]);
   });
 });
