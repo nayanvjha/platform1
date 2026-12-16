@@ -240,7 +240,7 @@ describe('filling from a board', () => {
     expect(host.textContent).toContain('Saving your changes first.');
     expect(host.querySelector<HTMLSelectElement>('section select')!.disabled).toBe(true);
     await show(<TemplatesPanel {...props} live />);
-    expect(host.textContent).toContain('not available during live editing');
+    expect(host.textContent).toContain('not available where live editing is on');
     expect(host.querySelector('section select')).toBeNull();
   });
 

@@ -7,6 +7,7 @@
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
+import type * as StubTemplates from './stub-templates';
 
 export const STUB_PORT = 4100;
 export const E2E_SESSION = 'e2e-staff-session';
@@ -1473,6 +1474,7 @@ export function ecPublicRoute(path: string, res: ServerResponse): boolean {
             canvas_comments: { state: 'on', missing: [] },
             canvas_sharing: { state: 'on', missing: [] },
             canvas_realtime: { state: 'on', missing: [] },
+            smc_templates: { state: 'on', missing: [] },
           },
         }),
         true
@@ -3307,7 +3309,7 @@ createServer((req, res) => {
   }
   if (
     process.env.STUB_CANVAS === 'on' &&
-    /^\/api\/v1\/(canvas\/(documents|threads|comments|exports|shares)|shared\/canvas)/.test(
+    /^\/api\/v1\/(canvas\/(documents|threads|comments|exports|shares|templates)|boards|shared\/canvas)/.test(
       req.url ?? '',
     )
   ) {
@@ -3706,6 +3708,9 @@ const CANVAS_T = '2026-11-25T06:00:00.000Z';
 export const CANVAS_PERF_ID = '00000000-0000-4000-8000-00000000c0de';
 type StubEl = Record<string, unknown> & { id: string };
 const canvasDocs = new Map<string, { title: string; version: number; els: Map<string, StubEl> }>();
+// SMC-02: Node needs the file's ending here and TypeScript does not allow it, so it is loaded by name.
+const TEMPLATES_FILE = './stub-templates.ts';
+const { templateStub } = (await import(TEMPLATES_FILE)) as typeof StubTemplates;
 function perfDoc() {
   const els = new Map<string, StubEl>();
   for (let i = 0; i < 2000; i++) {
@@ -4050,6 +4055,8 @@ function canvasStub(
   body: unknown,
 ): { status: number; body: unknown } | null {
   const p = url.pathname.replace('/api/v1', '');
+  const template = templateStub(canvasDocs, url, method, body);
+  if (template) return template;
   const collab = canvasCollabStub(p, method, body);
   if (collab) return collab;
   if (!p.startsWith('/canvas/documents')) return null;

@@ -43,7 +43,8 @@ import {
 import { hiddenClosure, toggleHiddenOps, withoutHidden } from './layers';
 import { LayersPanel } from './LayersPanel';
 import { TemplatesPanel } from './templates/TemplatesPanel';
-import { filled, hasPlaces } from './templates/template-model';
+import { FramePageSize } from './templates/PageSizeTiles';
+import { filled, hasPlaces, pageOps } from './templates/template-model';
 import {
   pendingWriter,
   readPending,
@@ -1250,6 +1251,9 @@ export function CanvasEditor({
     [id, update],
   );
 
+  const only = selected.length === 1 ? doc?.scene.get(selected[0]!) : undefined;
+  const selectedFrame = only?.type === 'frame' ? only : null;
+
   /** SMC-02: a template becomes a new canvas in this canvas's project; this one stays as it is. */
   const newFromTemplate = async (t: CanvasTemplate): Promise<string | null> => {
     if (!meta?.project_id) return 'This canvas is not in a project. Use Browse all templates.';
@@ -1934,7 +1938,7 @@ export function CanvasEditor({
             projectId={meta?.project_id ?? null}
             places={!!doc && hasPlaces(doc.scene)}
             saved={doc?.status === 'saved'}
-            live={live}
+            live={rt.status !== 'off'}
             onFilled={(r) => {
               if (!r.result) return;
               const got = r.result;
@@ -1953,7 +1957,16 @@ export function CanvasEditor({
             onUndo={() => update(undoStep)}
             use={newFromTemplate}
             onClose={() => setSide(null)}
-          />
+          >
+            {selectedFrame ? (
+              <FramePageSize
+                key={selectedFrame.id}
+                frame={selectedFrame}
+                disabled={selectedFrame.locked}
+                onPick={(page) => apply(pageOps(selectedFrame, page))}
+              />
+            ) : null}
+          </TemplatesPanel>
         ) : adding && canEdit ? (
           <ImportPanel
             docId={id}

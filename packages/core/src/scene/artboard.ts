@@ -4,13 +4,13 @@
  * size exports at that size with no second conversion.
  */
 export const ARTBOARD_PRESETS = {
-  r16x9: { label: 'Presentation (16:9)', width_mm: 338.67, height_mm: 190.5 },
+  r16x9: { label: '16:9 Presentation', width_mm: 338.67, height_mm: 190.5 },
   a4: { label: 'A4', width_mm: 210, height_mm: 297 },
   a3: { label: 'A3', width_mm: 297, height_mm: 420 },
   square: { label: 'Square', width_mm: 200, height_mm: 200 },
-  r4x5: { label: 'Portrait (4:5)', width_mm: 200, height_mm: 250 },
-  r2x3: { label: 'Portrait (2:3)', width_mm: 200, height_mm: 300 },
-  r9x16: { label: 'Story (9:16)', width_mm: 190.5, height_mm: 338.67 },
+  r4x5: { label: '4:5 Portrait', width_mm: 200, height_mm: 250 },
+  r2x3: { label: '2:3 Portrait', width_mm: 200, height_mm: 300 },
+  r9x16: { label: '9:16 Story', width_mm: 190.5, height_mm: 338.67 },
   cm_25x20: { label: '25 x 20 cm', width_mm: 250, height_mm: 200 },
 } as const;
 export type ArtboardPreset = keyof typeof ARTBOARD_PRESETS;

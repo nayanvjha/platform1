@@ -2,7 +2,7 @@
 
 import type { CanvasSlotFillResult, CanvasTemplate } from '@tatva/contracts';
 import Link from 'next/link';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Button } from '@/components/ui/Button';
 import { fillFromBoard } from '../canvas-client';
 import { TemplateGallery } from './TemplateGallery';
@@ -26,6 +26,7 @@ export function TemplatesPanel({
   onUndo,
   use,
   onClose,
+  children,
 }: {
   docId: string;
   projectId: string | null;
@@ -33,7 +34,7 @@ export function TemplatesPanel({
   places: boolean;
   /** Everything here is on the server, which is what the fill works from. */
   saved: boolean;
-  /** G-16: what the server places does not reach a live session. */
+  /** G-16: live editing is set up here, even if paused: what the server places never reaches it. */
   live: boolean;
   onFilled: (r: CanvasSlotFillResult) => void;
   /** The fill is still the last change, so one undo takes back exactly that. */
@@ -41,9 +42,10 @@ export function TemplatesPanel({
   onUndo: () => void;
   use: (t: CanvasTemplate) => Promise<string | null>;
   onClose: () => void;
+  /** The page size of the selected frame; below 1024 px this panel is the only place it shows. */
+  children?: ReactNode;
 }) {
   const boards = useBoards();
-  const [board, setBoard] = useState<string | null>(null);
   return (
     <aside className={styles.panel} aria-label="Templates" data-testid="templates-panel">
       <div className={canvas.panelHead}>
@@ -52,6 +54,7 @@ export function TemplatesPanel({
           Close
         </button>
       </div>
+      {children}
       {places ? (
         <Fill
           docId={docId}
@@ -69,7 +72,7 @@ export function TemplatesPanel({
       >
         Browse all templates
       </Link>
-      <TemplateGallery compact boards={boards ?? []} board={board} onBoard={setBoard} use={use} />
+      <TemplateGallery compact boards={[]} board={null} onBoard={() => undefined} use={use} />
     </aside>
   );
 }
@@ -124,7 +127,7 @@ function Fill({
       <h3 className={styles.cardTitle}>Fill from a board</h3>
       {live ? (
         <p className={canvas.muted}>
-          Filling is not available during live editing. Add items with Add instead.
+          Filling is not available where live editing is on. Use Add instead.
         </p>
       ) : done && undoable ? (
         <div role="status">
@@ -172,7 +175,9 @@ function Fill({
               <p>
                 {plan.assignments.length
                   ? `${items(plan.assignments.length, 'place', 'places')} will be filled${
-                      plan.slots_left ? ` and ${plan.slots_left} will stay as they are` : ''
+                      plan.slots_left
+                        ? ` and ${plan.slots_left} will stay ${plan.slots_left === 1 ? 'as it is' : 'as they are'}`
+                        : ''
                     }. Nothing has changed yet.`
                   : 'Nothing on that board fits an empty place.'}
               </p>

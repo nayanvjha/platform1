@@ -40,6 +40,7 @@ export function TemplateGallery({
   onBoard: (id: string | null) => void;
   /** What "Use this template" does; a refusal answers the words to show. */
   use: (t: CanvasTemplate) => Promise<string | null>;
+  /** In the editor's panel: search and room only, so the templates themselves stay in view. */
   compact?: boolean;
 }) {
   const [read, setRead] = useState<{
@@ -127,7 +128,7 @@ export function TemplateGallery({
             options={options.rooms.map((r) => [r, ROOM_LABEL[r]])}
           />
         ) : null}
-        {options.styles.length > 1 ? (
+        {options.styles.length > 1 && !compact ? (
           <Choice
             label="Style"
             all="All styles"
@@ -136,7 +137,7 @@ export function TemplateGallery({
             options={options.styles}
           />
         ) : null}
-        {options.categories.length > 1 ? (
+        {options.categories.length > 1 && !compact ? (
           <Choice
             label="Kind"
             all="All kinds"
@@ -145,7 +146,7 @@ export function TemplateGallery({
             options={options.categories.map((c) => [c, CATEGORY_LABEL[c]])}
           />
         ) : null}
-        {boards.length ? (
+        {boards.length && !compact ? (
           <Choice
             label="Closest to my board"
             all="Any order"
@@ -269,14 +270,22 @@ function PreviewBody({
   const places = full ? placeWords(full.elements) : null;
   return (
     <>
-      <div className={styles.preview}>
+      <div
+        className={styles.preview}
+        // The box takes the page's own shape, so a wide page leaves no empty band on a phone.
+        style={{
+          aspectRatio: template.page
+            ? `${template.page.width_mm} / ${template.page.height_mm}`
+            : undefined,
+        }}
+      >
         {full ? (
           <TemplatePreview full={full} variant="display" />
         ) : (
           <Skeleton variant="image" label="Loading the template" />
         )}
       </div>
-      <p className={canvas.muted}>
+      <p className={styles.line}>
         {[
           roomWords(template),
           ...template.styles.map((s) => s.name),
@@ -285,8 +294,8 @@ function PreviewBody({
           .filter(Boolean)
           .join(' · ')}
       </p>
-      {places ? <p className={canvas.muted}>{places}</p> : null}
-      <p className={canvas.muted}>You get your own copy. Changing it never changes the template.</p>
+      {places ? <p className={styles.line}>{places}</p> : null}
+      <p className={styles.line}>You get your own copy. Changing it never changes the template.</p>
       <div className={canvas.dialogActions}>
         <Button
           disabled={busy || !full}
@@ -301,9 +310,11 @@ function PreviewBody({
           {busy ? 'Making your canvas' : 'Use this template'}
         </Button>
       </div>
-      <p role="alert" className={canvas.muted}>
-        {note}
-      </p>
+      {note ? (
+        <p role="alert" className={styles.error}>
+          {note}
+        </p>
+      ) : null}
     </>
   );
 }

@@ -165,6 +165,9 @@ export function LayersPanel({
   );
 }
 
+/** A measure as a person reads it: two decimals at most (a page size is not a whole number). */
+const shown = (n: number) => String(Math.round(n * 100) / 100);
+
 function Inspector({
   el,
   canEdit,
@@ -175,11 +178,11 @@ function Inspector({
   apply: (ops: scene.SceneOp[]) => void;
 }) {
   const fromEl = () => ({
-    x: String(el.x),
-    y: String(el.y),
-    w: String(el.w),
-    h: String(el.h),
-    rotation: String(el.rotation),
+    x: shown(el.x),
+    y: shown(el.y),
+    w: shown(el.w),
+    h: shown(el.h),
+    rotation: shown(el.rotation),
   });
   const [draft, setDraft] = useState<Record<BoxField, string>>(fromEl);
   // The element moved or changed elsewhere (drag, undo, another person): the fields follow it.
@@ -191,9 +194,11 @@ function Inspector({
   }
   const readOnly = !canEdit || el.locked;
   const commit = (field: BoxField) => {
+    // Leaving a field untouched never rounds what is stored.
+    if (draft[field] === shown(el[field])) return;
     const op = boxEdit(el, field, draft[field]);
     if (op) apply([op]);
-    else setDraft((d) => ({ ...d, [field]: String(el[field]) }));
+    else setDraft((d) => ({ ...d, [field]: shown(el[field]) }));
   };
   return (
     <div className={styles.inspector} role="group" aria-label="Position and size">

@@ -5,6 +5,13 @@
   gap: var(--tv-space-24);
 }
 
+/* The shared project picker, at this page's field size. */
+.page > label {
+  display: grid;
+  gap: var(--tv-space-4);
+  max-width: var(--tv-sheet-side-width);
+}
+
 .filters {
   display: flex;
   flex-wrap: wrap;
@@ -28,11 +35,12 @@
 .filters input,
 .filters select,
 .field select,
+.page > label select,
 .custom input {
   width: 100%;
   min-height: var(--tv-target-min);
   padding: 0 var(--tv-space-12);
-  border: var(--tv-border-width-hairline) solid var(--tv-border-strong);
+  border: var(--tv-border-width-hairline) solid var(--tv-border-control);
   border-radius: var(--tv-radius-control);
   background: var(--tv-surface-card);
   color: var(--tv-text-primary);
@@ -122,7 +130,9 @@
 }
 
 .preview {
-  height: min(56vh, 36rem);
+  justify-self: center;
+  width: 100%;
+  max-height: min(48dvh, 36rem);
   padding: var(--tv-space-16);
   border-radius: var(--tv-radius-control);
   background: var(--tv-bg-sunken);
@@ -142,6 +152,12 @@
 
 .dialog::backdrop {
   background: var(--tv-overlay-scrim);
+}
+
+.line {
+  margin: 0;
+  color: var(--tv-text-secondary);
+  font-size: var(--tv-type-caption-size);
 }
 
 .note {
@@ -295,5 +311,13 @@
 
   .panel {
     width: 100%;
+  }
+
+  .filters label {
+    flex-basis: calc(50% - var(--tv-space-12));
+  }
+
+  .filters label:first-child {
+    flex-basis: 100%;
   }
 }

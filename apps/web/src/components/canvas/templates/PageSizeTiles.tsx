@@ -129,7 +129,7 @@ export function FramePageSize({
   return (
     <section className={styles.framePage} aria-label="Page">
       <h2 className={canvas.panelTitle}>Page size</h2>
-      <p className={canvas.muted}>{page ? scene.pageWords(page) : 'No page size set'}</p>
+      <p className={styles.line}>{page ? scene.pageWords(page) : 'No page size set'}</p>
       {page && page.width_mm !== page.height_mm ? (
         <button
           type="button"
