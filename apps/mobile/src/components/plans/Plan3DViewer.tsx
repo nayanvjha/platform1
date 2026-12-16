@@ -9,6 +9,7 @@ import {
   useState,
 } from 'react';
 import { AppState, Modal, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { WebView as WebViewType, WebViewProps } from 'react-native-webview';
 import { Button } from '@/components/Button';
 import { FilterChip } from '@/components/Display';
@@ -258,6 +259,8 @@ function Viewer3DBody({
   /** The WebView process ended or the phone warned of low memory: the drawn view for the visit. */
   onEnd: (reason: 'process_gone' | 'memory_warning') => void;
 }) {
+  // Full screen is its own window, drawn under the status bar and the gesture bar.
+  const insets = useSafeAreaInsets();
   const web = useRef<WebViewType | null>(null);
   const { height } = useWindowDimensions();
   const listening = useRef(false);
@@ -303,7 +306,16 @@ function Viewer3DBody({
   const origin = plan3dOrigin(address);
   const view = useTakenView(() => send(pictureMessage()));
   return (
-    <View style={full ? styles.fullBody : styles.block}>
+    <View
+      style={
+        full
+          ? [
+              styles.fullBody,
+              { paddingTop: insets.top + space[8], paddingBottom: insets.bottom + space[12] },
+            ]
+          : styles.block
+      }
+    >
       <View
         style={[styles.frame, full ? styles.fill : { height: Math.round(height * 0.6) }]}
         accessibilityLabel={PLAN_3D_COPY.label}

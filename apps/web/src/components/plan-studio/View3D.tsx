@@ -37,6 +37,7 @@ import {
 } from '@tatva/design';
 import {
   applyPlanCommands,
+  isSelected,
   partPlanBoxes,
   roomAt,
   type PlanCommand,
@@ -216,6 +217,11 @@ export interface View3DPick {
   boxSelect: boolean;
   /** The canvas's words for the selection ("Wardrobe selected, 1800 by 600 by 2100 millimetres"). */
   words: string | null;
+  /**
+   * The phone's viewer: a tap selects (the outline and the words), and the view keeps its own
+   * controls and piece list instead of the editor's column.
+   */
+  viewer?: boolean;
 }
 
 /** AHS-P05.3: a typed value in progress after G (move along one plan axis) or E (turn). */
@@ -2385,7 +2391,11 @@ export function View3D({
     setTyping(null);
     setEditSaid(null);
   }
-  const editorUi = !!pick;
+  const editorUi = !!pick && !pick.viewer;
+  // The viewer's label is the selection (with its size); elsewhere it is the piece pointed at.
+  const pieceLabel = pick?.viewer
+    ? (pick.words?.replace(/ selected(?=,|$)/, '') ?? null)
+    : hoverLabel;
   const selPiece = useMemo(() => {
     const items = pick?.selection.items ?? [];
     const it = items.length === 1 ? items[0]! : null;
@@ -2760,9 +2770,9 @@ export function View3D({
             : null}
         </p>
       ) : null}
-      {hoverLabel && !editorUi ? (
+      {pieceLabel && !editorUi ? (
         <p className={styles.furn3dLabel} role="status" data-testid="furniture-3d-label">
-          {hoverLabel}
+          {pieceLabel}
         </p>
       ) : null}
       {/* AHS-P05.3: in the 3D editor the scene list (or "In this room") names the pieces. */}
@@ -2773,6 +2783,10 @@ export function View3D({
               <button
                 type="button"
                 className={styles.btn}
+                aria-pressed={
+                  pick ? isSelected(pick.selection, { kind: 'furniture', id: b.id }) : undefined
+                }
+                onClick={() => pick?.onSelect([{ kind: 'furniture', id: b.id }], false)}
                 onFocus={() => setHoverLabel(pieceWords(b))}
                 onBlur={() => setHoverLabel(null)}
                 onMouseEnter={() => setHoverLabel(pieceWords(b))}
