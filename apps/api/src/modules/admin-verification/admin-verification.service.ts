@@ -408,7 +408,7 @@ export class AdminVerificationService {
       } else if (body.outcome === 'verified' && c!.proposedChanges) {
         await this.professionals.applyProposedChanges(tx, pro.id, c!.proposedChanges);
       }
-      if (body.outcome === 'verified' && c!.coaResult && c!.coaCheckedOn) {
+      if (body.outcome === 'verified' && c!.coaResult === 'match' && c!.coaCheckedOn) {
         await tx
           .update(schema.professionals)
           .set({

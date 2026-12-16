@@ -48,6 +48,22 @@ export function coaNumberWith(
   return waiting ? waiting.to : current;
 }
 
+/** A register check belongs to one number: these clear it from a case when that number changes. */
+const NO_COA_CHECK = { coaResult: null, coaCheckedOn: null, coaCheckedByStaffId: null } as const;
+
+/** Clears the register check on the professional's open case, if any. The caller holds their row. */
+export async function dropCoaCheck(tx: Tx, professionalId: string): Promise<void> {
+  await tx
+    .update(schema.verificationCases)
+    .set(NO_COA_CHECK)
+    .where(
+      and(
+        eq(schema.verificationCases.professionalId, professionalId),
+        inArray(schema.verificationCases.status, ['pending', 'needs_more']),
+      ),
+    );
+}
+
 /**
  * Opens a re-review case for the changes, or adds them to the open one (a later edit of the same
  * field replaces the earlier proposal). A case sent back for more goes back to `pending` with a new
@@ -84,11 +100,15 @@ export async function proposeChanges(
       const before = (open.proposedChanges ?? {})[field] as ProposedChange | undefined;
       if (before && change) merged[field] = { from: before.from, to: change.to };
     }
+    const number = input.changes.coa_registration_no;
+    const newNumber =
+      number && number.to !== coaNumberWith(open.proposedChanges ?? null, number.from);
     const reopened = open.status === 'needs_more';
     [row] = (await tx
       .update(schema.verificationCases)
       .set({
         proposedChanges: merged,
+        ...(newNumber ? NO_COA_CHECK : {}),
         ...(reopened ? { status: 'pending', submittedAt: now, slaDueAt, slaAlertedAt: null } : {}),
       })
       .where(eq(schema.verificationCases.id, open.id))

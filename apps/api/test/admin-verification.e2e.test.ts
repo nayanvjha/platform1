@@ -925,6 +925,89 @@ describe('A verified professional asks to become an architect', () => {
   });
 });
 
+describe('A register check belongs to the number it was made for', () => {
+  const setNumber = (token: string, no: string) =>
+    request(server())
+      .patch('/api/v1/professionals/me')
+      .set(bearer(token))
+      .send({ coa_registration_no: no })
+      .expect(200);
+  const record = (caseId: string) =>
+    send('ops', 'post', `/${caseId}/coa-check`, {
+      result: 'match',
+      checked_on: new Date().toISOString().slice(0, 10),
+    }).expect(200);
+  const refusedForCheck = async (caseId: string) =>
+    expect(
+      errorOf((await decide('ops', caseId, { outcome: 'verified' }).expect(422)).body).code,
+    ).toBe('COA_CHECK_REQUIRED');
+  const resultOf = async (caseId: string) =>
+    (await h.db.sql`SELECT coa_result FROM verification_cases WHERE id = ${caseId}`)[0]!.coa_result;
+
+  it('first application: a new number drops the check, the same number keeps it', async () => {
+    const p = await submitted('Swaps Number', { primary: 'architects' });
+    await setNumber(p.token, 'CA/2020/10001');
+    await allGood(p.caseId);
+    await record(p.caseId);
+    await setNumber(p.token, 'CA/2020/10001');
+    expect(await resultOf(p.caseId)).toBe('match');
+    await setNumber(p.token, 'CA/2020/10002');
+    await refusedForCheck(p.caseId);
+    await record(p.caseId);
+    await decide('ops', p.caseId, { outcome: 'verified' }).expect(200);
+    expect((await kit.self(p.token)).coa_checked_at).not.toBeNull();
+
+    // Edits apply at once while suspended: the old check must not cover the new number.
+    await h.db
+      .sql`UPDATE professionals SET verification_status = 'suspended' WHERE id = ${p.proId}`;
+    await setNumber(p.token, 'CA/2020/10003');
+    const after = await kit.self(p.token);
+    expect([after.coa_registration_no, after.coa_checked_at]).toEqual(['CA/2020/10003', null]);
+  });
+
+  it('sent back for more: a new number drops the check', async () => {
+    const p = await submitted('Back Number', { primary: 'architects' });
+    await setNumber(p.token, 'CA/2020/20001');
+    await allGood(p.caseId);
+    await record(p.caseId);
+    const [doc] = (await caseView(p.caseId)).documents;
+    await send('ops', 'patch', `/${p.caseId}/documents/${doc!.id}`, {
+      status: 'needs_more',
+      reason_code: 'document_unreadable',
+    }).expect(200);
+    await decide('ops', p.caseId, {
+      outcome: 'needs_more',
+      reason_code: 'document_unreadable',
+    }).expect(200);
+    await setNumber(p.token, 'CA/2020/20001');
+    expect(await resultOf(p.caseId)).toBe('match');
+    await setNumber(p.token, 'CA/2020/20002');
+    expect(await resultOf(p.caseId)).toBeNull();
+  });
+
+  it('a change by an approved architect: each new number needs its own check', async () => {
+    const p = await submitted('Changes Number', { primary: 'architects' });
+    await setNumber(p.token, 'CA/2020/30001');
+    await allGood(p.caseId);
+    await record(p.caseId);
+    await decide('ops', p.caseId, { outcome: 'verified' }).expect(200);
+    await setNumber(p.token, 'CA/2020/30002');
+    const [c] = await h.db.sql<{ id: string }[]>`SELECT id FROM verification_cases
+      WHERE professional_id = ${p.proId} AND kind = 're_review'`;
+    await refusedForCheck(c!.id);
+    await record(c!.id);
+    await setNumber(p.token, 'CA/2020/30002');
+    expect(await resultOf(c!.id)).toBe('match');
+    await setNumber(p.token, 'CA/2020/30003');
+    await refusedForCheck(c!.id);
+    await record(c!.id);
+    await decide('ops', c!.id, { outcome: 'verified' }).expect(200);
+    const after = await kit.self(p.token);
+    expect(after.coa_registration_no).toBe('CA/2020/30003');
+    expect(after.coa_checked_at).not.toBeNull();
+  });
+});
+
 describe('Re-review sent back (D-P7-72)', () => {
   it('asks for more with NTF-11; the next edit reopens the case with a new clock and J-08', async () => {
     const p = await submitted('Send Back Change', { business: true });

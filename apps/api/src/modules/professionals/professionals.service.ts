@@ -34,6 +34,7 @@ import { requirementsStandard } from '../verification/requirements';
 import {
   GUARDED_PROFILE_FIELDS,
   coaNumberWith,
+  dropCoaCheck,
   proposeChanges,
   proposedCategorySet,
   type CategorySet,
@@ -218,6 +219,12 @@ export class ProfessionalsService {
           if (value !== current[field]) changes[field] = { from: current[field], to: value };
         }
       }
+      // A register check belongs to the number it was made for: a new number needs a new one.
+      if (set.coaRegistrationNo !== undefined && set.coaRegistrationNo !== row.coaRegistrationNo) {
+        set.coaCheckedAt = null;
+        set.coaCheckedByStaffId = null;
+        await dropCoaCheck(tx, row.id);
+      }
       if (Object.keys(set).length > 0) {
         await tx.update(schema.professionals).set(set).where(eq(schema.professionals.id, row.id));
       }
@@ -390,7 +397,12 @@ export class ProfessionalsService {
     const set: Partial<typeof schema.professionals.$inferInsert> = {};
     if (c.business_name) set.businessName = c.business_name.to;
     if (c.gstin) set.gstin = c.gstin.to;
-    if (c.coa_registration_no) set.coaRegistrationNo = c.coa_registration_no.to;
+    if (c.coa_registration_no) {
+      set.coaRegistrationNo = c.coa_registration_no.to;
+      // The old number's check goes with it; the decision then writes the one staff just made.
+      set.coaCheckedAt = null;
+      set.coaCheckedByStaffId = null;
+    }
     if (Object.keys(set).length > 0) {
       await tx
         .update(schema.professionals)
