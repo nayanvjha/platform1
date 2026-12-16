@@ -65,6 +65,7 @@ import { ConceptWhy } from './ConceptWhy';
 import { DesignCanvas, type CanvasImage } from './DesignCanvas';
 import { GenerateBar } from './GenerateBar';
 import { IdeaEntry } from './IdeaEntry';
+import { PictureTools, toolsOn } from './PictureTools';
 import { StudioMoreStarts, StudioSteps } from './StudioSteps';
 import { UX_COPY as STUDIO_UX, spineFacts, spineSteps, studioUxOn } from './studio-ux';
 import { IntakeStatus, PhotoIntake, usePhotoIntake } from './PhotoIntake';
@@ -1182,6 +1183,16 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
           sel.image?.ai && target?.outputId
             ? { busy: makingBoard, onMake: () => makeMoodboard(target.outputId!) }
             : undefined
+        }
+        tools={
+          sel.image?.ai && target && toolsOn(features).length > 0 ? (
+            <PictureTools
+              key={target.outputId ?? targetVersion?.id}
+              pictureId={(target.outputId ?? targetVersion?.id)!}
+              disabled={readOnly || review === 'held'}
+              withConsent={ai.withConsent}
+            />
+          ) : undefined
         }
         plan3d={
           sel.image?.ai && target?.outputId && p.scene_state === 'on'

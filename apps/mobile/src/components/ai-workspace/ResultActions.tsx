@@ -14,7 +14,7 @@
  * moved into More. Nothing is removed, only grouped.
  */
 
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { space } from '@/theme';
 import { t } from './workspace-copy';
@@ -41,6 +41,7 @@ export function ResultActionRow({
   project,
   problem,
   photo,
+  tools,
 }: {
   /** AHS-P08.5: the photo tools row; `onContinue` null when there is no picture to edit. */
   photo?: { onContinue: (() => void) | null; notSetUp: boolean };
@@ -77,6 +78,8 @@ export function ResultActionRow({
   project?: { note: string | null; onAdd: () => void };
   /** 052: "What is wrong?" on this picture (a Tatva AI one only); `sent` once it was told. */
   problem?: { sent: boolean; onOpen: () => void };
+  /** Make it wider, Adjust light and Enlarge, for a Tatva AI picture whose tools are on. */
+  tools?: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
   const closed = readOnly || review !== undefined;
@@ -99,7 +102,8 @@ export function ResultActionRow({
     (moodboard ? 1 : 0) +
     (plan3d ? 1 : 0) +
     (project ? 1 : 0) +
-    (problem ? 1 : 0);
+    (problem ? 1 : 0) +
+    (tools ? 1 : 0);
   const anything =
     actions.save !== null ||
     actions.refine ||
@@ -331,6 +335,7 @@ export function ResultActionRow({
           ) : null}
         </View>
       ) : null}
+      {open ? tools : null}
       {open && moreLikeInMenu && moreLike.line ? (
         <WsText variant="caption" tone="secondary" testID="ws-more-like-line">
           {moreLike.line}

@@ -25,11 +25,13 @@ jest.mock('@/lib/features', () => ({
 jest.mock('@/lib/connection', () => ({ useIsOffline: () => false }));
 const mockStartConcept = jest.fn<Promise<unknown>, unknown[]>();
 const mockImageRun = jest.fn<Promise<unknown>, unknown[]>();
+const mockTool = jest.fn<Promise<unknown>, unknown[]>();
 jest.mock('@/lib/workspace', () => ({
   isUuid: (v: string) => /^[0-9a-f-]{36}$/i.test(v),
   workspaceApi: {
     startConcept: (...a: unknown[]) => mockStartConcept(...a),
     imageRun: (...a: unknown[]) => mockImageRun(...a),
+    startPictureTool: (...a: unknown[]) => mockTool(...a),
   },
 }));
 const mockWithConsent = jest.fn((run: () => void) => run());
@@ -205,6 +207,65 @@ describe('AI3-07 the results', () => {
     await act(async () => {});
     expect(screen.getByTestId('ws-idea-missing')).toBeTruthy();
     expect(screen.getByText('We could not find these pictures.')).toBeTruthy();
+  });
+});
+
+describe('the finishing tools on a picture', () => {
+  const on = { state: 'on', missing: [] };
+
+  it('offers only the tools that are switched on, and opens the new picture', async () => {
+    mockFlags = { image_outpaint: on, image_enhance: on };
+    mockImageRun.mockResolvedValue({ ok: true, data: run() });
+    mockTool.mockResolvedValue({ ok: true, data: run({ status: 'queued' }) });
+    render(wrap(<IdeaRunScreen runId={RUN} />));
+    await act(async () => {});
+    expect(screen.queryByTestId('ws-tool-upscale')).toBeNull();
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('ws-tool-outpaint'));
+      await Promise.resolve();
+    });
+    expect(mockWithConsent).toHaveBeenCalledTimes(1);
+    expect(mockTool).toHaveBeenCalledWith(
+      'outpaint',
+      '00000000-0000-4000-8000-0000000000a1',
+      expect.any(String),
+    );
+    expect(mockPush).toHaveBeenCalledWith({
+      pathname: '/ai/workspace/idea/[runId]',
+      params: { runId: RUN },
+    });
+  });
+
+  it('a refusal shows plain words and stays on the picture', async () => {
+    mockFlags = { image_upscale: on };
+    mockImageRun.mockResolvedValue({ ok: true, data: run() });
+    mockTool.mockResolvedValue({ ok: false, status: 429, code: 'AI_LIMIT_REACHED', details: {} });
+    render(wrap(<IdeaRunScreen runId={RUN} />));
+    await act(async () => {});
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('ws-tool-upscale'));
+      await Promise.resolve();
+    });
+    expect(screen.queryByText('AI_LIMIT_REACHED')).toBeNull();
+    expect(screen.getByTestId('ws-tool-line')).toBeTruthy();
+    expect(mockPush).not.toHaveBeenCalled();
+  });
+
+  it('an adjusted picture says no Tatva AI made it', async () => {
+    mockFlags = {};
+    mockImageRun.mockResolvedValue({
+      ok: true,
+      data: run({
+        capability: 'image_enhance',
+        labels: ['adjusted_no_ai'],
+        concept_category: undefined,
+      }),
+    });
+    render(wrap(<IdeaRunScreen runId={RUN} />));
+    await act(async () => {});
+    expect(screen.getByText('Adjusted picture')).toBeTruthy();
+    expect(screen.getByText('Adjusted, no Tatva AI')).toBeTruthy();
+    expect(screen.queryByText('Made with Tatva AI')).toBeNull();
   });
 });
 
