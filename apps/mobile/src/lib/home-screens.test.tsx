@@ -976,8 +976,10 @@ describe('R-05-home: the professional Home blocks from GET /me/home (016)', () =
     const seen: string[] = [];
     for (const n of screen.UNSAFE_root.findAll(
       (x) => typeof x.props.testID === 'string' && /^home-(?!blocks)/.test(x.props.testID),
-    ))
-      if (!seen.includes(n.props.testID)) seen.push(n.props.testID);
+    )) {
+      const id = String(n.props.testID);
+      if (!seen.includes(id)) seen.push(id);
+    }
     return seen;
   };
 
