@@ -53,9 +53,11 @@ export function IsoView({
                 points={pts(f)}
                 fill={f.fill}
                 stroke={
-                  f.object_id && f.object_id === selectedId
-                    ? color.actionPrimary
-                    : color.borderStrong
+                  f.curved
+                    ? 'none'
+                    : f.object_id && f.object_id === selectedId
+                      ? color.actionPrimary
+                      : color.borderStrong
                 }
                 strokeWidth={f.object_id && f.object_id === selectedId ? 24 : 6}
               />

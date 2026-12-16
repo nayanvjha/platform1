@@ -213,6 +213,14 @@ export function DesignEditor({
     setAdding(false);
   };
 
+  /** A copy lands on the free spot nearest its original, chosen, instead of on top of it. */
+  const inspect = (cmd: DesignCommand) => {
+    if (cmd.type !== 'duplicate') return void exec(cmd);
+    const original = latest.current.present.objects.find((o) => o.id === cmd.id);
+    const at = original && freeSpot(latest.current.present, original);
+    if (exec({ ...cmd, ...at })) setSelected(latest.current.present.objects.at(-1)?.id ?? null);
+  };
+
   return (
     <PushedScreen
       title={project.title}
@@ -438,7 +446,7 @@ export function DesignEditor({
           />
         </View>
       ) : null}
-      {object && editable ? <Inspector object={object} onCommand={exec} /> : null}
+      {object && editable ? <Inspector object={object} onCommand={inspect} /> : null}
       {fixture && editable ? (
         <StructureInspector
           scene={scene}

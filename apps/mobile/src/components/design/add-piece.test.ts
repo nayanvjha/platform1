@@ -1,4 +1,12 @@
-import { applyCommand, createBlankScene, footprint, measurement, overlaps } from '@tatva/design';
+import { reasonsOf } from './LayoutCandidates';
+import {
+  applyCommand,
+  createBlankScene,
+  footprint,
+  measurement,
+  overlaps,
+  pieceLabel,
+} from '@tatva/design';
 import { piecesFor } from './AddPieceSheet';
 import { freeSpot } from './free-spot';
 
@@ -30,7 +38,47 @@ describe('Add a piece', () => {
       for (const b of shapes.slice(i + 1)) expect(overlaps(a, b)).toBe(false);
   });
 
+  it('puts a copy beside its original, turned the same way', () => {
+    let scene = applyCommand(room(), {
+      type: 'add_item',
+      catalog_id: 'sofa-3-seat',
+      x_mm: 2_650,
+      y_mm: 1_500,
+    });
+    const first = scene.objects[0]!;
+    scene = { ...scene, objects: [{ ...first, rotation_deg: 90 }] };
+    const at = freeSpot(scene, scene.objects[0]!)!;
+    scene = applyCommand(scene, { type: 'duplicate', id: first.id, ...at });
+    const [a, b] = scene.objects.map(footprint);
+    expect(scene.objects[1]!.rotation_deg).toBe(90);
+    expect(overlaps(a!, b!)).toBe(false);
+    expect(Math.hypot(at.x_mm - 2_650, at.y_mm - 1_500)).toBeLessThan(1_100);
+  });
+
   it('says nothing is free when the room is too small', () => {
     expect(freeSpot(room(1_000, 1_000), 'sofa-3-seat')).toBeNull();
+  });
+});
+
+const SIZE = { letter: 5.6, line: 12 };
+
+describe('a plan and its reasons read cleanly', () => {
+  it('keeps a piece name inside the piece', () => {
+    expect(pieceLabel('coffee_table', 90, 90, SIZE)).toEqual(['Coffee table']);
+    expect(pieceLabel('coffee_table', 45, 45, SIZE)).toEqual(['Coffee', 'table']);
+    expect(pieceLabel('coffee_table', 45, 15, SIZE)).toEqual([]);
+    expect(pieceLabel('sofa', 34, 80, SIZE)).toEqual(['Sofa']);
+    expect(pieceLabel('tv_unit', 34, 80, SIZE)).toEqual(['TV', 'unit']);
+  });
+
+  it('leaves out reasons about a picture nobody gave', () => {
+    expect(
+      reasonsOf([
+        { reason: 'No style known for the inspiration' },
+        { reason: 'No material known for the inspiration' },
+        { reason: 'Fits on the east wall' },
+        { reason: 'Part of a living room' },
+      ]),
+    ).toBe('Fits on the east wall; Part of a living room');
   });
 });

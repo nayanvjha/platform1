@@ -20,6 +20,7 @@ import { shareLink as openShareSheet } from '@/lib/share';
 import { workspaceApi } from '@/lib/workspace';
 import { space } from '@/theme';
 import { CORNER_LABEL, DS, READINESS_LABEL, STATE_LABEL, saveErrorText } from './copy';
+import { Arrives } from './Arrives';
 import { Findings } from './Findings';
 import { LayoutCandidates } from './LayoutCandidates';
 import { PlanView } from './PlanView';
@@ -340,12 +341,14 @@ export function DesignProjectScreen({ id }: { id: string }) {
             />
           ) : null}
           {adapt ? (
-            <LayoutCandidates
-              candidates={adapt.candidates}
-              lead={DS.ruleBased}
-              saving={saving}
-              onUse={(c) => void saveScene(c, () => router.push(`/design/${project.id}/edit`))}
-            />
+            <Arrives key={adapt.candidates.map((c) => c.strategy).join()}>
+              <LayoutCandidates
+                candidates={adapt.candidates}
+                lead={DS.ruleBased}
+                saving={saving}
+                onUse={(c) => void saveScene(c, () => router.push(`/design/${project.id}/edit`))}
+              />
+            </Arrives>
           ) : null}
 
           {project.validation ? (
@@ -372,7 +375,7 @@ export function DesignProjectScreen({ id }: { id: string }) {
           {project.visibility === 'link' ? (
             <View style={styles.group}>
               {token ? (
-                <>
+                <Arrives>
                   <Text variant="caption" tone="secondary" selectable testID="share-link">
                     {shareLink(token)}
                   </Text>
@@ -383,7 +386,7 @@ export function DesignProjectScreen({ id }: { id: string }) {
                       void openShareSheet(project.title, shareLink(token)).catch(() => undefined)
                     }
                   />
-                </>
+                </Arrives>
               ) : (
                 <Text variant="small" tone="secondary">
                   {DS.sharedNow}

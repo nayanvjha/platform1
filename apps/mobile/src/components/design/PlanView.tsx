@@ -5,9 +5,13 @@ import {
   columnRect,
   columnsOf,
   doorSweep,
+  drawnOutline,
   footprint,
+  isRound,
   libraryMaterial,
   notchRects,
+  pieceLabel,
+  pieceReach,
   pointInPolygon,
   roomOutline,
   servicesOf,
@@ -44,6 +48,11 @@ import {
 } from './planGeometry';
 
 const PAD = 24;
+
+const LABEL = 10;
+const LABEL_LINE = 12;
+/** About how wide one letter is drawn at the label size (an estimate, a little generous). */
+const LETTER = 5.6;
 
 /** A piece's name stays readable on its own finish: dark words on oak, light words on charcoal. */
 const labelOn = (fill: string): string =>
@@ -130,6 +139,9 @@ export function PlanView({
   const avail = Math.max(1, width - PAD * 2);
   const k = Math.min(avail / W, maxHeight ? (maxHeight - PAD * 2) / D : Infinity);
   const h = D * k + PAD * 2;
+  // A small plan kept low by `maxHeight` sits in the middle. Only where nothing is dragged: touches
+  // are read from the left edge.
+  const middle = interactive || zoomable ? 0 : Math.max(0, (width - W * k - PAD * 2) / 2);
   const toPx = (p: Point) => ({ x: PAD + p.x * k, y: PAD + p.y * k });
 
   const toMm = (x: number, y: number) => {
@@ -273,7 +285,7 @@ export function PlanView({
         >
           {width ? (
             <Svg width={width} height={h}>
-              <G transform={`translate(${view.tx} ${view.ty}) scale(${view.s})`}>
+              <G transform={`translate(${view.tx + middle} ${view.ty}) scale(${view.s})`}>
                 {thickness ? (
                   <Polygon
                     points={outline}
@@ -356,7 +368,7 @@ export function PlanView({
                     drag?.id === o.id
                       ? { ...o, x_mm: drag.x, y_mm: drag.y, width_mm: drag.w, depth_mm: drag.d }
                       : o;
-                  const pts = footprint(live);
+                  const pts = drawnOutline(live);
                   const sev = severityOf(report, o.id);
                   const selected = chosen.has(o.id);
                   const stroke = selected
@@ -367,9 +379,14 @@ export function PlanView({
                         ? color.warningText
                         : color.borderStrong;
                   const fill = libraryMaterial(o.material_id)?.swatch_hex ?? color.surfaceCard;
-                  const front = [pts[2]!, pts[3]!];
+                  // A round piece has no front edge to mark.
+                  const front = isRound(o) ? null : [pts[2]!, pts[3]!];
                   const c = toPx({ x: live.x_mm, y: live.y_mm });
-                  const big = Math.min(o.width_mm, o.depth_mm) * k > 36;
+                  const reach = pieceReach(live);
+                  const words = pieceLabel(o.category, reach.across * k, reach.down * k, {
+                    letter: LETTER,
+                    line: LABEL_LINE,
+                  });
                   return (
                     <G key={o.id} testID={`plan-object-${o.id}`}>
                       <Polygon
@@ -380,7 +397,7 @@ export function PlanView({
                         strokeWidth={selected ? 3 : sev ? 2 : 1}
                         strokeDasharray={o.locked ? '3 2' : undefined}
                       />
-                      {!o.floor_layer ? (
+                      {front && !o.floor_layer ? (
                         <Polygon
                           points={poly(front)}
                           stroke={color.textPrimary}
@@ -388,17 +405,18 @@ export function PlanView({
                           fill="none"
                         />
                       ) : null}
-                      {big ? (
+                      {words.map((word, i) => (
                         <SvgText
+                          key={word}
                           x={c.x}
-                          y={c.y}
-                          fontSize={10}
+                          y={c.y + 3 + (i - (words.length - 1) / 2) * LABEL_LINE}
+                          fontSize={LABEL}
                           textAnchor="middle"
                           fill={labelOn(fill)}
                         >
-                          {o.category.replace('_', ' ')}
+                          {word}
                         </SvgText>
-                      ) : null}
+                      ))}
                     </G>
                   );
                 })}

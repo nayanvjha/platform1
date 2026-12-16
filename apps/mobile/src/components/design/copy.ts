@@ -55,7 +55,7 @@ export const DS = {
   useLayout: 'Use this layout',
   whyPieces: 'Why these pieces',
   ruleBased:
-    'Layouts come from fixed rules that read your room size, door and window. They are not Tatva AI-generated, and a professional should review them before anything is made.',
+    'Layouts come from fixed rules that read your room size, door and window. They are not made by Tatva AI, and a professional should review them before anything is made.',
   share: 'Share a view-only link',
   stopSharing: 'Stop sharing',
   sendLink: 'Send the link',

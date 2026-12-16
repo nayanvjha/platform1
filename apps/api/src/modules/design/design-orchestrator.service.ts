@@ -32,6 +32,7 @@ import { AI_REGISTRY } from '../ai/intake';
 import { SETTING } from '../settings/keys';
 import { SettingsService } from '../settings/settings.service';
 import {
+  ASSISTANT_PLAIN,
   ASSISTANT_STRICTER,
   FAKE_PLANT,
   assistantTurn,
@@ -276,8 +277,8 @@ export class DesignOrchestratorService {
             ...baseReq,
             system:
               attempt === 0
-                ? system
-                : `${system}${ASSISTANT_STRICTER}${wrong.length ? ` Wrong last time: ${wrong.join(', ')}.` : ''}`,
+                ? `${system}${ASSISTANT_PLAIN}`
+                : `${system}${ASSISTANT_PLAIN}${ASSISTANT_STRICTER}${wrong.length ? ` Wrong last time: ${wrong.join(', ')}.` : ''}`,
           };
           try {
             const res = await capabilityRun.call({
