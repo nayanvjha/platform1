@@ -4,6 +4,7 @@ import type {
   AdminVerificationDocument,
   AdminVerificationReference,
 } from '@tatva/contracts';
+import { LIVE } from './professional-record';
 
 /** The stub API (stub-api.ts, STUB_PORT). */
 const STUB_PORT = 4100;
@@ -78,6 +79,10 @@ export async function routeCase(
     const base = `/verifications/${c.id}`;
     const body = (call.body ?? {}) as Record<string, unknown>;
     if (call.method === 'GET' && path === base) return json(route, 200, c);
+    // The case page reads the professional's record for what they added (nothing, by default).
+    if (call.method === 'GET' && path === `/professionals/${c.professional.id}`) {
+      return json(route, 200, { ...LIVE, id: c.professional.id });
+    }
     if (call.method === 'GET' && path.startsWith('/files/')) {
       return json(route, 200, {
         url: PNG,

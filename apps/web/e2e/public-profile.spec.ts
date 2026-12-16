@@ -61,6 +61,35 @@ test.describe('WEB-PROFILE (P8 phase 3.9)', () => {
     await expect(page.getByText(/\+91|₹|\bRs\b|rating/i)).toHaveCount(0);
   });
 
+  test('what the professional added: who vouches for it and whose prices they are', async ({
+    page,
+  }) => {
+    await page.goto(`${BASE}/professionals/asha-wiring`);
+    const added = page.getByRole('region', { name: 'More about Asha' });
+    await expect(added.getByRole('img', { name: 'Logo of Asha Verma' })).toBeVisible();
+    await expect(added.getByRole('listitem').filter({ hasText: 'Wireman licence' })).toContainText(
+      'Checked by Tatva',
+    );
+    await expect(
+      added.getByRole('listitem').filter({ hasText: 'Home automation course' }),
+    ).toContainText('Stated by Asha. Not checked by Tatva.');
+    await expect(
+      added.getByText('Typical prices, set by Asha. Ask for a quotation for your home.'),
+    ).toBeVisible();
+    await expect(added.getByText('Rs 1,50,000 per project')).toBeVisible();
+  });
+
+  test('nothing added, or the read fails: the profile stands without the section', async ({
+    page,
+  }) => {
+    for (const slug of ['rohit-bansal', 'extras-broken']) {
+      const res = await page.goto(`${BASE}/professionals/${slug}`);
+      expect(res?.status(), slug).toBe(200);
+      await expect(page.getByRole('heading', { level: 1, name: 'Rohit Bansal' })).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'More about Rohit' })).toHaveCount(0);
+    }
+  });
+
   test('the action fits the device: a phone opens the app, a computer is told to use a phone', async ({
     page,
   }, info) => {

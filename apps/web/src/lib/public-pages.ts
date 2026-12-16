@@ -1,6 +1,7 @@
 import {
   isReservedSlug,
   PortfolioProjectPublic,
+  ProfessionalExtras,
   ProfessionalProfile,
   PublicSlug,
 } from '@tatva/contracts';
@@ -16,6 +17,15 @@ export const loadProfile = cache(async (slug: string): Promise<PublicRead<Profes
     ? publicRead(`/professionals/${slug}`, ProfessionalProfile)
     : { kind: 'gone' },
 );
+
+/**
+ * The logo, qualifications and prices of a profile that was just read (D-PM-06), by its current slug
+ * and never cached, as the profile. Null for every failure: the profile page stands without them.
+ */
+export async function loadExtras(slug: string): Promise<ProfessionalExtras | null> {
+  const read = await publicRead(`/professionals/${slug}/extras`, ProfessionalExtras);
+  return read.kind === 'ok' ? read.data : null;
+}
 
 export const loadProject = cache(async (id: string): Promise<PublicRead<PortfolioProjectPublic>> =>
   UUID.test(id)

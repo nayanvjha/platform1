@@ -5,13 +5,11 @@ import type {
   AdminProfessionalSummary,
 } from '@tatva/contracts';
 import { apiError, routeOps, uid, type OpsAnswer, type OpsCall } from './operations-routes';
+import { AT, ID, LIVE, TRADE, WITH_EXTRAS } from './professional-record';
 import { signInStaff } from './session';
+import { PNG } from './verification-routes';
 
 const ADMIN = 'http://admin.localhost:3000';
-const AT = '2026-12-16T05:00:00.000Z';
-const ID = uid(5101);
-const CASE = uid(5102);
-const TRADE = { id: uid(11), name: 'Electrician' };
 
 const SUMMARY: AdminProfessionalSummary = {
   registered: 4,
@@ -46,67 +44,6 @@ const item = (
   ...extra,
 });
 
-const LIVE: AdminProfessionalRecord = {
-  id: ID,
-  user_id: uid(5100),
-  slug: 'asha-electricals',
-  display_name: 'Asha Electricals',
-  business_name: 'Asha Electricals',
-  headline: 'Home wiring and repairs',
-  bio: 'Twelve years of home wiring.',
-  years_experience: 12,
-  team_size: 3,
-  phone_masked: '+91 XXXXX X3210',
-  account_status: 'active',
-  is_sample: false,
-  registered_at: AT,
-  onboarding_completed_at: AT,
-  missing_items: [],
-  stage: 'live',
-  verification_status: 'verified',
-  verified_at: AT,
-  verification_suspension: null,
-  listing: { live: true, blockers: [], hidden_at: null, hidden_by: null },
-  primary_category: TRADE,
-  additional_categories: [],
-  services: [{ id: uid(12), name: 'Wiring' }],
-  areas: [{ id: uid(13), name: 'Sector 56' }],
-  coa_registration_no: null,
-  coa_checked_at: null,
-  projects: [
-    {
-      id: uid(14),
-      title: 'Flat rewiring',
-      status: 'published',
-      photos: 3,
-      ready_photos: 3,
-      moderation_hidden: false,
-    },
-  ],
-  cases: [
-    {
-      id: CASE,
-      kind: 'initial',
-      status: 'verified',
-      submitted_at: AT,
-      review_started_at: AT,
-      decided_at: AT,
-      decided_by: 'Meera Ops',
-      decision_reason_code: null,
-    },
-  ],
-  notes: [],
-  history: [
-    {
-      action: 'professional.create',
-      actor: 'member',
-      staff_name: null,
-      reason: null,
-      created_at: AT,
-    },
-  ],
-};
-
 const HIDDEN: AdminProfessionalRecord = {
   ...LIVE,
   stage: 'hidden',
@@ -125,8 +62,20 @@ const offMarket = (status: string, blocker: string) => ({
   },
 });
 
-async function routes(page: Page, reply: (c: OpsCall) => OpsAnswer) {
+const LATER = '2026-12-16T06:00:00.000Z';
+/** The staff link of a private image. */
+const LOGO = (): OpsAnswer => ({
+  status: 200,
+  body: { url: PNG, expires_at: LATER, mime: 'image/png', width: 1, height: 1 },
+});
+
+async function routes(
+  page: Page,
+  reply: (c: OpsCall) => OpsAnswer,
+  file: () => OpsAnswer = () => null,
+) {
   return routeOps(page, (c) => {
+    if (c.path.startsWith('/files/') && !c.path.startsWith('/files/review')) return file();
     if (!c.path.startsWith('/professionals')) return null;
     if (c.path === '/professionals/summary') return { status: 200, body: SUMMARY };
     return reply(c);
@@ -334,6 +283,156 @@ test.describe('Professionals register', () => {
     await page.getByRole('button', { name: 'Read it again' }).click();
     await expect(page.getByText(/Staff hid the listing/)).toBeVisible();
     await expect(page.getByText(/Your change was saved, but/)).toHaveCount(0);
+  });
+
+  test('What the professional added: logo, qualifications, prices and the declaration', async ({
+    page,
+  }) => {
+    const calls = await routes(page, () => ({ status: 200, body: WITH_EXTRAS }), LOGO);
+    await openRecord(page);
+    const logo = page.getByRole('region', { name: 'Logo' });
+    await expect(logo.getByRole('img', { name: 'Logo of Asha Electricals' })).toBeVisible();
+    const opened = calls.find((c) => c.path === `/files/${WITH_EXTRAS.logo_file_id}`)!;
+    const read = calls.find((c) => c.path === `/professionals/${ID}`)!;
+    expect(opened.headers['x-access-reason']).toBe(read.headers['x-access-reason']);
+    const list = page.getByRole('list', { name: 'Qualifications' });
+    const wireman = list.getByRole('listitem').filter({ hasText: 'Wireman licence' });
+    await expect(wireman.getByText('Licence · Sample State Licensing Board · 2014')).toBeVisible();
+    await expect(wireman.getByText('Not checked by Tatva')).toBeVisible();
+    await expect(
+      list
+        .getByRole('listitem')
+        .filter({ hasText: 'Home automation course' })
+        .getByText('Checked by Meera Ops, Wed 16 Dec 2026'),
+    ).toBeVisible();
+    const prices = page.getByRole('table', { name: 'Typical prices, typed by the professional' });
+    await expect(prices.getByRole('cell', { name: 'Rs 450 to Rs 600 per point' })).toBeVisible();
+    await expect(prices.getByRole('cell', { name: 'Rs 1,50,000 per project' })).toBeVisible();
+    await expect(
+      page
+        .getByRole('region', { name: 'Declaration' })
+        .getByText('Accepted on Wed 16 Dec 2026, wording 2026-12-draft-1'),
+    ).toBeVisible();
+  });
+
+  test('Nothing added: each panel says so, and a missing declaration says why', async ({
+    page,
+  }) => {
+    const calls = await routes(page, () => ({ status: 200, body: LIVE }));
+    await openRecord(page);
+    await expect(page.getByText('No logo added.')).toBeVisible();
+    await expect(page.getByText('No qualifications added.')).toBeVisible();
+    await expect(page.getByText('No prices added.')).toBeVisible();
+    await expect(
+      page.getByText('Not recorded: sent from an earlier version of the app.'),
+    ).toBeVisible();
+    expect(calls.filter((c) => c.path.startsWith('/files/'))).toHaveLength(0);
+  });
+
+  test('A logo that cannot be opened says so and can be tried again', async ({ page }) => {
+    let up = false;
+    await routes(
+      page,
+      () => ({ status: 200, body: WITH_EXTRAS }),
+      () => (up ? LOGO() : { status: 500, body: apiError('INTERNAL') }),
+    );
+    await openRecord(page);
+    await expect(page.getByText("We couldn't open the logo.")).toBeVisible();
+    up = true;
+    await page.getByRole('button', { name: 'Try the logo again' }).click();
+    await expect(page.getByRole('img', { name: 'Logo of Asha Electricals' })).toBeVisible();
+  });
+
+  test('A qualification is marked as checked with a reason, and the mark can be removed', async ({
+    page,
+  }) => {
+    let record = WITH_EXTRAS;
+    const calls = await routes(
+      page,
+      (c) => {
+        if (c.method === 'GET') return { status: 200, body: record };
+        const { checked } = c.body as { checked: boolean };
+        const [first, second] = record.qualifications;
+        const next = {
+          ...first!,
+          checked_at: checked ? AT : null,
+          checked_by: checked ? 'Meera Ops' : null,
+        };
+        record = { ...record, qualifications: [next, second!] };
+        return { status: 200, body: next };
+      },
+      LOGO,
+    );
+    await openRecord(page);
+    const mark = page.getByRole('button', { name: 'Mark as checked: Wireman licence' });
+    await mark.focus();
+    await page.keyboard.press('Enter');
+    const dialog = page.getByRole('dialog', { name: 'Mark this entry as checked?' });
+    await expect(dialog.getByText('Wireman licence')).toBeVisible();
+    // Esc leaves it alone and gives the keyboard back to the button.
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    await expect(mark).toBeFocused();
+    await page.keyboard.press('Enter');
+    // No reason, no change.
+    await dialog.getByRole('button', { name: 'Mark as checked' }).click({ force: true });
+    await expect(dialog.getByText('Add a reason. It is saved in the audit log.')).toBeVisible();
+    expect(calls.filter((c) => c.method === 'POST')).toHaveLength(0);
+    await dialog.getByLabel('Reason (required)').fill('Saw the licence, ticket 5101');
+    await dialog.getByRole('button', { name: 'Mark as checked' }).click();
+    const row = page.getByRole('listitem').filter({ hasText: 'Wireman licence' });
+    await expect(row.getByText('Checked by Meera Ops, Wed 16 Dec 2026')).toBeVisible();
+    const sent = calls.find((c) => c.method === 'POST')!;
+    expect(sent.path).toBe(`/professionals/${ID}/qualifications/${uid(5111)}/check`);
+    expect(sent.body).toEqual({ checked: true, if_updated_at: AT });
+    expect(decodeURIComponent(sent.headers['x-action-reason']!)).toBe(
+      'Saw the licence, ticket 5101',
+    );
+    const remove = page.getByRole('button', { name: 'Remove check: Wireman licence' });
+    await expect(remove).toBeFocused();
+    await remove.click();
+    const undo = page.getByRole('dialog', { name: 'Remove the check from this entry?' });
+    await undo.getByLabel('Reason (required)').fill('Wrong licence, ticket 5102');
+    await undo.getByRole('button', { name: 'Remove check' }).click();
+    await expect(row.getByText('Not checked by Tatva')).toBeVisible();
+    expect(calls.filter((c) => c.method === 'POST').at(-1)!.body).toEqual({
+      checked: false,
+      if_updated_at: AT,
+    });
+  });
+
+  test('Words changed since they were read: nothing is marked and the record is read again', async ({
+    page,
+  }) => {
+    let record = WITH_EXTRAS;
+    await routes(
+      page,
+      (c) => {
+        if (c.method === 'GET') return { status: 200, body: record };
+        const [first, second] = record.qualifications;
+        const edited = { ...first!, title: 'Wireman licence, class A', updated_at: LATER };
+        record = { ...record, qualifications: [edited, second!] };
+        return {
+          status: 409,
+          body: apiError('INVALID_STATE', { reason: 'changed', updated_at: LATER }),
+        };
+      },
+      LOGO,
+    );
+    await openRecord(page);
+    await page.getByRole('button', { name: 'Mark as checked: Wireman licence' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Mark this entry as checked?' });
+    await dialog.getByLabel('Reason (required)').fill('Saw the licence, ticket 5101');
+    const confirm = dialog.getByRole('button', { name: 'Mark as checked' });
+    await confirm.click();
+    await expect(
+      dialog.getByText(/The professional changed this entry after you opened the record/),
+    ).toBeVisible();
+    await expect(confirm).toHaveAttribute('aria-disabled', 'true');
+    await dialog.getByRole('button', { name: 'Reload the record' }).click();
+    await expect(dialog).toBeHidden();
+    const row = page.getByRole('listitem').filter({ hasText: 'Wireman licence, class A' });
+    await expect(row.getByText('Not checked by Tatva')).toBeVisible();
   });
 
   test('Support cannot open the register, and nothing is requested', async ({ page, context }) => {

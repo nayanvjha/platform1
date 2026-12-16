@@ -35,7 +35,9 @@ import {
 } from '@/lib/professionals-register';
 import { reasonFor, rememberReason } from '@/lib/verification-session';
 import { StagePill } from '../ProfessionalsView';
+import { ExtrasPanels, type Qualification } from './ExtrasPanels';
 import { ProfessionalDialogs, type ProfessionalAction } from './ProfessionalDialogs';
+import { QualificationCheck } from './QualificationCheck';
 
 type Phase =
   | { at: 'reason' | 'loading' | 'failed' | 'gone' }
@@ -69,16 +71,17 @@ export function ProfessionalRecord({ id }: { id: string }) {
   const [reason, setReason] = useState<string | null>(() => reasonFor(reasonKey(id)));
   const [phase, setPhase] = useState<Phase>({ at: reason ? 'loading' : 'reason' });
   const [action, setAction] = useState<ProfessionalAction | null>(null);
-  /** The read after an action failed: the record on screen is from before it. */
-  const [stale, setStale] = useState(false);
+  const [checking, setChecking] = useState<Qualification | null>(null);
+  /** A later read failed: the record on screen is from before it, and this line says so. */
+  const [stale, setStale] = useState<string | null>(null);
 
   const load = useCallback(
-    async (why: string) => {
+    async (why: string, failedLine: string = REGISTER_COPY.staleRecord) => {
       const next = await read(id, why);
       if (!next) return;
       const keep = next.at === 'failed';
       setPhase((now) => (keep && now.at === 'ready' ? now : next));
-      setStale(keep);
+      setStale(keep ? failedLine : null);
     },
     [id],
   );
@@ -221,12 +224,12 @@ export function ProfessionalRecord({ id }: { id: string }) {
       <div className={styles.stack} style={{ marginTop: 'var(--tv-space-16)' }}>
         {stale ? (
           <p className={styles.small} role="alert">
-            {REGISTER_COPY.staleRecord}{' '}
+            {stale}{' '}
             <Button
               variant="secondary"
               size="sm"
               onClick={() => {
-                if (reason) void load(reason);
+                if (reason) void load(reason, stale);
               }}
             >
               Read it again
@@ -312,6 +315,8 @@ export function ProfessionalRecord({ id }: { id: string }) {
             />
           </Panel>
         </div>
+
+        <ExtrasPanels record={r} reason={reason} disabled={off} onCheck={setChecking} />
 
         <Panel title="Verification cases" table={r.cases.length > 0}>
           {r.cases.length > 0 ? (
@@ -415,6 +420,20 @@ export function ProfessionalRecord({ id }: { id: string }) {
           setAction(null);
           toast(text);
           if (reason) void load(reason);
+        }}
+      />
+      <QualificationCheck
+        professionalId={r.id}
+        entry={checking}
+        onClose={() => setChecking(null)}
+        onDone={(text) => {
+          setChecking(null);
+          toast(text);
+          if (reason) void load(reason);
+        }}
+        onReload={() => {
+          setChecking(null);
+          if (reason) void load(reason, REGISTER_COPY.reloadFailed);
         }}
       />
     </>

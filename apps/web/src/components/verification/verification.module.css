@@ -88,6 +88,8 @@
 @media (min-width: 1280px) {
   .ws[data-cols='3'] {
     grid-template-columns: minmax(0, 7fr) minmax(0, 10fr) minmax(0, 8fr);
+    /* A second row sits right under the first; a taller column beside them takes the rest. */
+    grid-template-rows: auto 1fr;
   }
 }
 .region {
