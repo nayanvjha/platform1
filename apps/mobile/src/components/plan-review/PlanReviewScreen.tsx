@@ -238,12 +238,23 @@ function Review({ detail, reloadPlan }: { detail: PlanDetail; reloadPlan: () => 
     <PushedScreen
       title={PLAN_REVIEW.title(version)}
       footer={
-        showDecision ? (
+        // The instruction sits where it is always seen: the button that asks for it is below the plan.
+        placing ? (
+          <View style={styles.block} testID="review-placing">
+            <Banner tone="info" title={PLAN_REVIEW.placeHint} />
+            <Button
+              label={PLAN_REVIEW.placeCancel}
+              variant="tertiary"
+              onPress={() => setPlacing(false)}
+            />
+          </View>
+        ) : showDecision ? (
           <View style={styles.footer}>
             <View style={styles.footerItem}>
               <Button
                 label={PLAN_REVIEW.askChanges}
                 variant="secondary"
+                size="md"
                 onPress={() => setDeciding('changes')}
                 testID="review-ask-changes"
               />
@@ -251,6 +262,7 @@ function Review({ detail, reloadPlan }: { detail: PlanDetail; reloadPlan: () => 
             <View style={styles.footerItem}>
               <Button
                 label={PLAN_REVIEW.approve(version)}
+                size="md"
                 onPress={() => setDeciding('approve')}
                 testID="review-approve"
               />
@@ -300,17 +312,6 @@ function Review({ detail, reloadPlan }: { detail: PlanDetail; reloadPlan: () => 
               onPress={() => setLevelId(l.id)}
             />
           ))}
-        </View>
-      ) : null}
-      {placing ? (
-        <View style={styles.block} testID="review-placing">
-          <Banner tone="info" title={PLAN_REVIEW.placeHint} />
-          <Button
-            label={PLAN_REVIEW.placeCancel}
-            variant="tertiary"
-            fullWidth={false}
-            onPress={() => setPlacing(false)}
-          />
         </View>
       ) : null}
       <PlanView2D
@@ -523,7 +524,7 @@ const styles = StyleSheet.create({
   },
   actions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space[8] },
   footer: { flexDirection: 'row', gap: space[8] },
-  footerItem: { flex: 1 },
+  footerItem: { flexGrow: 1, flexShrink: 1, flexBasis: 'auto' },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
