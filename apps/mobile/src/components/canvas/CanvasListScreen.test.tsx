@@ -11,6 +11,7 @@ import { CANVAS_LIST, CanvasListScreen } from './CanvasListScreen';
  */
 type Opts = { method?: string; body?: unknown };
 const mockRequest = jest.fn<Promise<unknown>, [string, Opts?]>();
+jest.mock('expo-crypto', () => ({ randomUUID: () => 'a-key' }));
 jest.mock('@/lib/api', () => {
   const actual = jest.requireActual<typeof ApiModule>('@/lib/api');
   return { ...actual, api: { request: (path: string, opts?: Opts) => mockRequest(path, opts) } };
@@ -100,6 +101,8 @@ it('New canvas files it under this project and opens it', async () => {
     '/canvas/documents',
     expect.objectContaining({
       method: 'POST',
+      // The server refuses a canvas without one (IDEMPOTENCY_KEY_REQUIRED).
+      idempotencyKey: expect.any(String) as string,
       body: { title: CANVAS_LIST.name(2), home_project_id: HP },
     }),
   );

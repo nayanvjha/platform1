@@ -350,10 +350,13 @@ function ProjectThumb({ project, token }: { project: MeHomeProject; token: strin
     <View style={styles.thumb}>
       {project.has_cover && token && !failed ? (
         <Image
-          source={{
-            uri: `${API_BASE_URL}/home-projects/${encodeURIComponent(project.id)}/cover/image?variant=thumb`,
-            headers: { Authorization: `Bearer ${token}` },
-          }}
+          // A list, even of one: Android's Image sends the headers of a list only (RN 0.86).
+          source={[
+            {
+              uri: `${API_BASE_URL}/home-projects/${encodeURIComponent(project.id)}/cover/image?variant=thumb`,
+              headers: { Authorization: `Bearer ${token}` },
+            },
+          ]}
           style={StyleSheet.absoluteFill}
           resizeMode="cover"
           accessibilityIgnoresInvertColors

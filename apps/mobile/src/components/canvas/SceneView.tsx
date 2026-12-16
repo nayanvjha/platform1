@@ -24,6 +24,8 @@ export interface SceneViewProps {
   files: Map<string, string | null>;
   selected: readonly string[];
   visible: ReadonlySet<string>;
+  /** The zoom, so the line around a chosen item stays as thick on screen however far out. */
+  scale?: number;
 }
 
 export function describe(e: scene.SceneElement, parentName?: string): string {
@@ -33,7 +35,9 @@ export function describe(e: scene.SceneElement, parentName?: string): string {
       ? 'Plan'
       : e.type === 'swatch'
         ? 'Colour'
-        : e.type.charAt(0).toUpperCase() + e.type.slice(1);
+        : e.type === 'sticky'
+          ? 'Note'
+          : e.type.charAt(0).toUpperCase() + e.type.slice(1);
   const name =
     typeof p.name === 'string' ? p.name : typeof p.text === 'string' ? p.text.slice(0, 40) : '';
   const parts = [
@@ -76,6 +80,7 @@ function Node({ e, ...props }: SceneViewProps & { e: scene.SceneElement }) {
     transform: e.rotation ? [{ rotate: `${e.rotation}deg` }] : [],
   };
   const sel = props.selected.includes(e.id);
+  const line = { borderWidth: 2 / (props.scale ?? 1) };
   const fileId = props.files.get(e.id) ?? (typeof p.file_id === 'string' ? p.file_id : null);
   let body: React.ReactNode = null;
   switch (e.type) {
@@ -106,7 +111,7 @@ function Node({ e, ...props }: SceneViewProps & { e: scene.SceneElement }) {
           {children.map((c) => (
             <Node key={c.id} e={c} {...props} />
           ))}
-          {sel ? <View pointerEvents="none" style={styles.selected} /> : null}
+          {sel ? <View pointerEvents="none" style={[styles.selected, line]} /> : null}
         </View>
       );
     case 'group':
@@ -115,7 +120,7 @@ function Node({ e, ...props }: SceneViewProps & { e: scene.SceneElement }) {
           {children.map((c) => (
             <Node key={c.id} e={c} {...props} />
           ))}
-          {sel ? <View pointerEvents="none" style={styles.selected} /> : null}
+          {sel ? <View pointerEvents="none" style={[styles.selected, line]} /> : null}
         </View>
       );
     case 'shape':
@@ -288,7 +293,7 @@ function Node({ e, ...props }: SceneViewProps & { e: scene.SceneElement }) {
           {p.credit}
         </Text>
       ) : null}
-      {sel ? <View pointerEvents="none" style={styles.selected} /> : null}
+      {sel ? <View pointerEvents="none" style={[styles.selected, line]} /> : null}
     </View>
   );
 }
@@ -312,7 +317,6 @@ const styles = StyleSheet.create({
   credit: { position: 'absolute', left: 4, top: '100%' },
   selected: {
     ...StyleSheet.absoluteFill,
-    borderWidth: 2,
     borderColor: canvasColour('accent', 'accent'),
   },
 });

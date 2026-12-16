@@ -187,7 +187,8 @@ describe('crop mode', () => {
 
 describe('on the canvas', () => {
   const select = async () => {
-    fireEvent.press(screen.getByLabelText('Layers'));
+    fireEvent.press(screen.getByLabelText('More options'));
+    fireEvent.press(screen.getByText('Layers'));
     fireEvent.press(screen.getAllByText(/^(Image|Shape)/)[0]!);
     await act(async () => {
       await Promise.resolve();
@@ -232,6 +233,38 @@ describe('on the canvas', () => {
     await select();
     expect(screen.queryByLabelText('Crop')).toBeNull();
     expect(screen.queryByLabelText('Opacity')).toBeNull();
+  });
+
+  it('a note opens its words, and saving keeps its other props', async () => {
+    show(el({ type: 'sticky', props: { text: 'Note', colour: 'sand' } }));
+    wrap(<CanvasScreen id="doc" />);
+    fireEvent.press(screen.getByLabelText('More options'));
+    fireEvent.press(screen.getByText('Layers'));
+    fireEvent.press(screen.getByText('Note, Note'));
+    await act(async () => {
+      await Promise.resolve();
+    });
+    fireEvent.press(screen.getByLabelText('Edit words'));
+    fireEvent.changeText(screen.getByTestId('canvas-words'), 'Teak shelves');
+    fireEvent.press(screen.getByTestId('canvas-words-save'));
+    expect(mockApply).toHaveBeenCalledWith([
+      { op: 'update', id: A, fields: { props: { text: 'Teak shelves', colour: 'sand' } } },
+    ]);
+  });
+
+  // On the phone every canvas picture failed: RN's Android Image drops the headers of a single
+  // source and sends those of a list. This is the part a test can hold.
+  it('a picture is asked for as a list, so Android sends its key', async () => {
+    show(el());
+    wrap(<CanvasScreen id="doc" />);
+    await waitFor(() => {
+      const withKey = screen
+        .UNSAFE_getAllByType(Image)
+        .map((i) => i.props.source as unknown)
+        .filter((x) => JSON.stringify(x ?? null).includes('Authorization'));
+      expect(withKey.length).toBeGreaterThan(0);
+      expect(withKey.every(Array.isArray)).toBe(true);
+    });
   });
 
   it('copies from one canvas and pastes on another through the server, naming what was left out', async () => {

@@ -251,17 +251,31 @@ export function VersionsSheet({
   onClose,
   docId,
   canEdit,
+  settled,
   onRestored,
 }: {
   visible: boolean;
   onClose: () => void;
   docId: string;
   canEdit: boolean;
+  /** Every change has reached the server, so a version kept now holds what is on screen. */
+  settled: boolean;
   onRestored: () => void;
 }) {
   const [items, setItems] = useState<CanvasVersion[] | null>(null);
   const [confirm, setConfirm] = useState<CanvasVersion | null>(null);
   const [busy, setBusy] = useState(false);
+  const [saving, setSaving] = useState<'busy' | 'failed' | null>(null);
+  const save = () => {
+    setSaving('busy');
+    canvasDocsApi
+      .saveVersion(docId)
+      .then((v) => {
+        setItems((was) => [v, ...(was ?? [])]);
+        setSaving(null);
+      })
+      .catch(() => setSaving('failed'));
+  };
   useEffect(() => {
     if (!visible) return;
     let live = true;
@@ -278,7 +292,9 @@ export function VersionsSheet({
       <ScrollView>
         {items === null ? <Text tone="secondary">Loading</Text> : null}
         {items?.length === 0 ? (
-          <Text tone="secondary">No saved versions yet. Save one on the web.</Text>
+          <Text tone="secondary">
+            No saved versions yet. Save one before a big change, and you can always come back to it.
+          </Text>
         ) : null}
         {(items ?? []).map((v) => (
           <View key={v.number} style={styles.row}>
@@ -300,6 +316,23 @@ export function VersionsSheet({
           </View>
         ))}
       </ScrollView>
+      {canEdit ? (
+        <View style={styles.save}>
+          {saving === 'failed' ? (
+            <Text variant="caption" tone="secondary">
+              It was not saved. Try again.
+            </Text>
+          ) : null}
+          <Button
+            variant="secondary"
+            label="Save this version"
+            loading={saving === 'busy'}
+            disabled={!settled}
+            onPress={save}
+            testID="canvas-version-save"
+          />
+        </View>
+      ) : null}
       <Dialog
         visible={!!confirm}
         title={`Restore ${confirm?.label ?? `version ${confirm?.number ?? ''}`}?`}
@@ -326,6 +359,7 @@ export function VersionsSheet({
 }
 
 const styles = StyleSheet.create({
+  save: { gap: space[8], paddingTop: space[16] },
   row: {
     flexDirection: 'row',
     alignItems: 'center',

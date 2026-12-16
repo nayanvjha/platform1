@@ -8,9 +8,10 @@ import * as Haptics from 'expo-haptics';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { AccessibilityInfo, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { canvasDocsApi } from '@/lib/canvas/api';
 import { hold, useHeld } from '@/lib/canvas/clipboard';
-import { alignOps, distributeOps, SAVE_WORDS } from '@/lib/canvas/doc';
+import { alignOps, distributeOps } from '@/lib/canvas/doc';
 import { PAPER } from '@/lib/canvas/palette';
 import { useCanvasDoc } from '@/lib/canvas/use-canvas-doc';
 import {
@@ -29,9 +30,13 @@ import { EDGE_GUARD, HANDLE_TARGET, TAP_SLOP } from '@/lib/editor/gestures';
 import { pickImage, uploadFile } from '@/lib/upload';
 import { color, radius, space } from '@/theme';
 import { Button } from '../Button';
-import { Dialog } from '../Overlays';
+import { ListRow } from '../Display';
+import { CanvasToolbar, type Tool as BarTool } from '../editor/CanvasToolbar';
+import { EditorTopBar, type TopStatus } from '../editor/EditorTopBar';
+import { BottomSheet, Dialog } from '../Overlays';
 import { Banner, ErrorState, Skeleton } from '../States';
 import { Text } from '../Text';
+import { TextField } from '../TextField';
 import { BoardCheckSheet } from './BoardCheckSheet';
 import { CANVAS_EDIT } from './canvas-edit-copy';
 import { CommentsSheet, LayersSheet, VersionsSheet } from './CanvasSheets';
@@ -48,6 +53,14 @@ import { SceneView } from './SceneView';
  * on the JS thread (`runOnJS(true)`, TD-55): no Reanimated in this step.
  */
 type Tool = 'select' | 'frame' | 'text' | 'note';
+/** The save line in the header, in the board editor's words; a conflict has its own dialog. */
+const STATUS: Record<'saved' | 'unsaved' | 'saving' | 'offline' | 'conflict', TopStatus> = {
+  saved: 'Saved',
+  unsaved: 'Saving',
+  saving: 'Saving',
+  offline: 'Saved on this phone',
+  conflict: null,
+};
 const TOOLS: { tool: Tool; label: string; icon: IconName }[] = [
   { tool: 'select', label: 'Select', icon: 'select' },
   { tool: 'frame', label: 'Frame', icon: 'frame' },
@@ -75,8 +88,11 @@ export function CanvasScreen({ id }: { id: string }) {
   const [selected, setSelected] = useState<string[]>([]);
   const [tool, setTool] = useState<Tool>('select');
   const [sheet, setSheet] = useState<
-    'layers' | 'comments' | 'versions' | 'check' | 'opacity' | null
+    'layers' | 'comments' | 'versions' | 'check' | 'opacity' | 'more' | 'words' | 'rename' | null
   >(null);
+  const [deleting, setDeleting] = useState<'ask' | 'busy' | 'failed' | null>(null);
+  /** What a finger is doing right now: the items follow it, and are saved once on release. */
+  const [live, setLive] = useState<scene.SceneElement[]>([]);
   const [present, setPresent] = useState<number | null>(null);
   const [notice, setNotice] = useState('');
   const drag = useRef<{
@@ -85,7 +101,8 @@ export function CanvasScreen({ id }: { id: string }) {
     start: Map<string, scene.SceneElement>;
   } | null>(null);
   const pinch = useRef<{ v: Vp; start: Map<string, scene.SceneElement> } | null>(null);
-  const area = { w: win.width, h: Math.max(1, win.height - 160) };
+  const insets = useSafeAreaInsets();
+  const area = { w: win.width, h: Math.max(1, win.height - 180 - insets.top - insets.bottom) };
 
   const sc = c.doc?.scene;
   const v: Vp = useMemo(() => {
@@ -96,6 +113,12 @@ export function CanvasScreen({ id }: { id: string }) {
     );
     return fitRect(r, area.w, area.h);
   }, [view, sc, area.w, area.h]);
+  const shown = useMemo(() => {
+    if (!sc || !live.length) return sc;
+    const m = new Map(sc);
+    for (const e of live) m.set(e.id, e);
+    return m;
+  }, [sc, live]);
   const visible = useMemo(
     () => (sc ? scene.visibleIds(sc, visibleRect(v, area.w, area.h)) : new Set<string>()),
     [sc, v, area.w, area.h],
@@ -111,7 +134,7 @@ export function CanvasScreen({ id }: { id: string }) {
     [sc],
   );
 
-  if (c.load === 'loading' || !c.doc || !sc)
+  if (c.load === 'loading' || !c.doc || !sc || !shown)
     return c.load === 'missing' ? (
       <ErrorState
         title="This canvas is not available"
@@ -124,7 +147,7 @@ export function CanvasScreen({ id }: { id: string }) {
         onRetry={() => void c.reload()}
       />
     ) : (
-      <View style={styles.fill}>
+      <View style={[styles.fill, { paddingTop: insets.top }]}>
         <Skeleton block={area.h} />
       </View>
     );
@@ -200,8 +223,11 @@ export function CanvasScreen({ id }: { id: string }) {
           ? { ...base, type: 'text' as const, props: { text: 'Text', size: 'm', colour: 'ink' } }
           : { ...base, type: 'sticky' as const, props: { text: 'Note', colour: 'sand' } };
     c.apply([{ op: 'create', element: el }]);
+    // The page stays as the person sees it; only an untouched page fits itself to its items.
+    setView(v);
     setSelected([id2]);
     setTool('select');
+    if (tool !== 'frame') setSheet('words');
     AccessibilityInfo.announceForAccessibility(`${tool} added`);
   };
 
@@ -237,13 +263,24 @@ export function CanvasScreen({ id }: { id: string }) {
       const hit = hitTest(sc, toCanvas(v, sx, sy));
       const movable = edit && hit && selected.includes(hit) && !sc.get(hit)?.locked;
       drag.current = { kind: movable ? 'move' : 'pan', v, start: sc };
+      setView(v);
     })
     .onUpdate((e) => {
       const d = drag.current;
       if (!d || present !== null) return;
       if (d.kind === 'pan')
         return setView({ ...d.v, x: d.v.x + e.translationX, y: d.v.y + e.translationY });
+      const dx = Math.round(e.translationX / v.scale);
+      const dy = Math.round(e.translationY / v.scale);
+      setLive(
+        selected
+          .map((s) => d.start.get(s))
+          .filter((s) => s !== undefined)
+          .filter((s) => !s.locked)
+          .map((s) => ({ ...s, x: s.x + dx, y: s.y + dy })),
+      );
     })
+    .onFinalize(() => setLive([]))
     .onEnd((e) => {
       const d = drag.current;
       drag.current = null;
@@ -269,14 +306,25 @@ export function CanvasScreen({ id }: { id: string }) {
     });
   const zoom = Gesture.Pinch()
     .runOnJS(true)
-    .onStart(() => (pinch.current = { v, start: sc }))
+    .onStart(() => {
+      pinch.current = { v, start: sc };
+      setView(v);
+    })
     .onUpdate((e) => {
       const p = pinch.current;
       if (!p || present !== null) return;
       // Two fingers on a selected item resize it; anywhere else they zoom.
-      if (edit && one && !one.locked) return;
+      if (edit && one && !one.locked)
+        return setLive([
+          {
+            ...one,
+            w: Math.max(8, Math.round(one.w * e.scale)),
+            h: Math.max(8, Math.round(one.h * e.scale)),
+          },
+        ]);
       setView(zoomAt(p.v, e.scale, e.focalX, e.focalY));
     })
+    .onFinalize(() => setLive([]))
     .onEnd((e) => {
       const p = pinch.current;
       pinch.current = null;
@@ -298,32 +346,29 @@ export function CanvasScreen({ id }: { id: string }) {
   const gestures = Gesture.Race(Gesture.Simultaneous(pan, zoom), Gesture.Exclusive(long, tap));
 
   // Handles for the one selected item: resize (corner) and rotate (round), each 44 pt.
+  const handled = (kind: 'resize' | 'rotate', dx: number, dy: number) =>
+    kind === 'resize'
+      ? {
+          w: Math.max(8, Math.round(one!.w + dx / v.scale)),
+          h: Math.max(8, Math.round(one!.h + dy / v.scale)),
+        }
+      : { rotation: snapAngle(one!.rotation + dx / 2) };
   const handle = (kind: 'resize' | 'rotate') =>
     Gesture.Pan()
       .runOnJS(true)
+      .onStart(() => setView(v))
+      .onUpdate((e) => {
+        if (one && edit && !one.locked)
+          setLive([{ ...one, ...handled(kind, e.translationX, e.translationY) }]);
+      })
+      .onFinalize(() => setLive([]))
       .onEnd((e) => {
         if (!one || !edit || one.locked) return;
-        if (kind === 'resize')
-          c.apply([
-            {
-              op: 'update',
-              id: one.id,
-              fields: {
-                w: Math.max(8, Math.round(one.w + e.translationX / v.scale)),
-                h: Math.max(8, Math.round(one.h + e.translationY / v.scale)),
-              },
-            },
-          ]);
-        else
-          c.apply([
-            {
-              op: 'update',
-              id: one.id,
-              fields: { rotation: snapAngle(one.rotation + e.translationX / 2) },
-            },
-          ]);
+        c.apply([
+          { op: 'update', id: one.id, fields: handled(kind, e.translationX, e.translationY) },
+        ]);
       });
-  const abs = one ? scene.absoluteRect(sc, one.id) : null;
+  const abs = one ? scene.absoluteRect(shown, one.id) : null;
 
   const addPhoto = async () => {
     const picked = await pickImage('library');
@@ -357,6 +402,98 @@ export function CanvasScreen({ id }: { id: string }) {
       <Icon name={icon} size={20} color={color.textPrimary} />
     </Pressable>
   );
+
+  const words =
+    one && (one.type === 'text' || one.type === 'sticky')
+      ? typeof one.props.text === 'string'
+        ? one.props.text
+        : ''
+      : null;
+  const unlocked = one && !one.locked ? one : null;
+  const stack = (to: 'forward' | 'backward') =>
+    c.apply(
+      selected
+        .map((s) => ({ s, z: scene.zFor(sc, s, to) }))
+        .filter((x) => x.z !== null)
+        .map((x) => ({ op: 'reorder', id: x.s, z: x.z! })),
+    );
+  const item = (label: string, icon: IconName, onPress: () => void, disabled = false): BarTool => ({
+    key: label.toLowerCase().replace(/ /g, '-'),
+    label,
+    icon,
+    onPress,
+    disabled,
+  });
+  const selectionTools: BarTool[] = [
+    ...(unlocked && words !== null ? [item('Edit words', 'edit', () => setSheet('words'))] : []),
+    ...(canStyle && unlocked && scene.hasPicture(unlocked)
+      ? [item(CANVAS_EDIT.crop, 'crop', () => setCropping(unlocked.id), offline)]
+      : []),
+    item('Duplicate', 'duplicate', () =>
+      c.apply(
+        scene.pasteOps(scene.copyToClipboard(sc, selected), () => Crypto.randomUUID(), 16, top()),
+      ),
+    ),
+    item('Delete', 'delete', () => {
+      c.apply(selected.filter((s) => !sc.get(s)?.locked).map((s) => ({ op: 'delete', id: s })));
+      setSelected([]);
+    }),
+    ...(canStyle && unlocked && scene.canFade(unlocked)
+      ? [item(CANVAS_EDIT.opacity, 'show', () => setSheet('opacity'))]
+      : []),
+    ...(canStyle
+      ? [
+          item(CANVAS_EDIT.copy, 'document', () => {
+            hold(scene.copyToClipboard(sc, selected, id));
+            setNotice(CANVAS_EDIT.copied);
+          }),
+        ]
+      : []),
+    item('Forward', 'arrow-up', () => stack('forward')),
+    item('Backward', 'arrow-down', () => stack('backward')),
+    item(selected.every((s) => sc.get(s)?.locked) ? 'Unlock' : 'Lock', 'locked', () =>
+      c.apply(
+        selected.map((s) => ({ op: 'update', id: s, fields: { locked: !sc.get(s)!.locked } })),
+      ),
+    ),
+    ...(selected.length > 1
+      ? [
+          item('Align left', 'align-start-horizontal', () =>
+            c.apply(alignOps(c.doc!, selected, 'left')),
+          ),
+          item('Align top', 'align-start-vertical', () =>
+            c.apply(alignOps(c.doc!, selected, 'top')),
+          ),
+        ]
+      : []),
+    ...(selected.length > 2
+      ? [
+          item('Spread out', 'align-centre-horizontal', () =>
+            c.apply(distributeOps(c.doc!, selected)),
+          ),
+        ]
+      : []),
+  ];
+  const pageTools: BarTool[] = [
+    ...TOOLS.map((t) => ({
+      key: t.tool,
+      label: t.label,
+      icon: t.icon,
+      active: tool === t.tool,
+      onPress: () => setTool(t.tool),
+    })),
+    item('Photo', 'image-add', () => void addPhoto(), offline),
+    ...(canStyle && held
+      ? [
+          item(
+            CANVAS_EDIT.paste,
+            'add-to-list',
+            () => void paste(),
+            offline && held.from_document_id !== id,
+          ),
+        ]
+      : []),
+  ];
 
   const target = cropping ? sc.get(cropping) : undefined;
   if (canStyle && edit && scene.hasPicture(target) && !target.locked)
@@ -414,38 +551,17 @@ export function CanvasScreen({ id }: { id: string }) {
 
   return (
     <View style={styles.fill} testID="canvas-screen">
-      <View style={styles.top}>
-        {bar('Back', 'chevron-left', () => router.back())}
-        <Text variant="body" numberOfLines={1} style={styles.title}>
-          {c.meta?.title ?? 'Canvas'}
-        </Text>
-        {bar('Undo', 'undo', c.undo, !edit || !c.doc.history.past.length)}
-        {bar('Redo', 'redo', c.redo, !edit || !c.doc.history.future.length)}
-        {bar('Layers', 'layers', () => setSheet('layers'))}
-        {bar('Comments', 'comment', () => setSheet('comments'))}
-        {bar('Versions', 'history', () => setSheet('versions'))}
-        {bar('Present', 'present', () => setPresent(0), !frames.length)}
-      </View>
-      <View style={canCheck ? styles.statusRow : null}>
-        <Text
-          variant="caption"
-          tone="secondary"
-          style={styles.status}
-          accessibilityLiveRegion="polite"
-        >
-          {SAVE_WORDS[c.doc.status]}
-        </Text>
-        {canCheck ? (
-          <Button
-            size="sm"
-            variant="tertiary"
-            fullWidth={false}
-            label={BOARD_CHECK_WORDS.title}
-            onPress={() => setSheet('check')}
-            testID="canvas-check"
-          />
-        ) : null}
-      </View>
+      <EditorTopBar
+        name={c.meta?.title ?? 'Canvas'}
+        status={STATUS[c.doc.status]}
+        readOnly={!c.canEdit}
+        canUndo={edit && c.doc.history.past.length > 0}
+        canRedo={edit && c.doc.history.future.length > 0}
+        onDone={() => router.back()}
+        onUndo={c.undo}
+        onRedo={c.redo}
+        onMore={() => setSheet('more')}
+      />
       {offline ? (
         <Banner
           tone="warning"
@@ -463,9 +579,10 @@ export function CanvasScreen({ id }: { id: string }) {
           >
             <SceneView
               docId={id}
-              sc={sc}
+              sc={shown}
               files={c.doc.files}
               selected={selected}
+              scale={v.scale}
               visible={visible}
             />
           </View>
@@ -500,7 +617,9 @@ export function CanvasScreen({ id }: { id: string }) {
           ) : null}
           {scene.childrenOf(sc, null).length === 0 ? (
             <Text variant="body" tone="secondary" style={styles.empty}>
-              Nothing here yet. Choose Frame, Text or Note, then tap the canvas.
+              {edit
+                ? 'Nothing here yet. Choose Note or Text below, then tap the canvas, or add a photo.'
+                : 'Nothing here yet.'}
             </Text>
           ) : null}
         </View>
@@ -510,100 +629,91 @@ export function CanvasScreen({ id }: { id: string }) {
           {notice}
         </Text>
       ) : null}
-      {selected.length && edit ? (
-        <View style={styles.selBar} accessibilityLabel="Selection">
-          {bar('Duplicate', 'duplicate', () => {
-            const ops = scene.pasteOps(
-              scene.copyToClipboard(sc, selected),
-              () => Crypto.randomUUID(),
-              16,
-              top(),
-            );
-            c.apply(ops);
-          })}
-          {canStyle && one && !one.locked && scene.hasPicture(one)
-            ? bar(CANVAS_EDIT.crop, 'crop', () => setCropping(one.id), offline)
-            : null}
-          {canStyle && one && !one.locked && scene.canFade(one)
-            ? bar(CANVAS_EDIT.opacity, 'show', () => setSheet('opacity'))
-            : null}
-          {canStyle
-            ? bar(CANVAS_EDIT.copy, 'document', () => {
-                hold(scene.copyToClipboard(sc, selected, id));
-                setNotice(CANVAS_EDIT.copied);
-              })
-            : null}
-          {bar('Delete', 'delete', () => {
-            c.apply(
-              selected.filter((s) => !sc.get(s)?.locked).map((s) => ({ op: 'delete', id: s })),
-            );
-            setSelected([]);
-          })}
-          {bar('Bring forward', 'arrow-up', () =>
-            c.apply(
-              selected
-                .map((s) => ({ s, z: scene.zFor(sc, s, 'forward') }))
-                .filter((x) => x.z !== null)
-                .map((x) => ({ op: 'reorder', id: x.s, z: x.z! })),
-            ),
-          )}
-          {bar('Send backward', 'arrow-down', () =>
-            c.apply(
-              selected
-                .map((s) => ({ s, z: scene.zFor(sc, s, 'backward') }))
-                .filter((x) => x.z !== null)
-                .map((x) => ({ op: 'reorder', id: x.s, z: x.z! })),
-            ),
-          )}
-          {bar('Lock or unlock', 'locked', () =>
-            c.apply(
-              selected.map((s) => ({
-                op: 'update',
-                id: s,
-                fields: { locked: !sc.get(s)!.locked },
-              })),
-            ),
-          )}
-          {selected.length > 1
-            ? bar('Align left', 'align-start-horizontal', () =>
-                c.apply(alignOps(c.doc!, selected, 'left')),
-              )
-            : null}
-          {selected.length > 1
-            ? bar('Align top', 'align-start-vertical', () =>
-                c.apply(alignOps(c.doc!, selected, 'top')),
-              )
-            : null}
-          {selected.length > 2
-            ? bar('Distribute across', 'align-centre-horizontal', () =>
-                c.apply(distributeOps(c.doc!, selected)),
-              )
-            : null}
-        </View>
-      ) : edit ? (
-        <View style={styles.tools} accessibilityLabel="Tools">
-          {TOOLS.map((t) => (
-            <Pressable
-              key={t.tool}
-              accessibilityRole="button"
-              accessibilityLabel={t.label}
-              accessibilityState={{ selected: tool === t.tool }}
-              onPress={() => setTool(t.tool)}
-              style={[styles.barBtn, tool === t.tool && styles.on]}
-            >
-              <Icon name={t.icon} size={20} color={color.textPrimary} />
-            </Pressable>
-          ))}
-          {bar('Add a photo', 'image-add', () => void addPhoto(), offline)}
-          {canStyle && held
-            ? bar(
-                CANVAS_EDIT.paste,
-                'add-to-list',
-                () => void paste(),
-                offline && held.from_document_id !== id,
-              )
-            : null}
-        </View>
+      {edit ? <CanvasToolbar tools={selected.length ? selectionTools : pageTools} /> : null}
+      <BottomSheet visible={sheet === 'more'} onClose={() => setSheet(null)} title="More options">
+        {canCheck ? (
+          <ListRow
+            title={BOARD_CHECK_WORDS.title}
+            onPress={() => setSheet('check')}
+            testID="canvas-check"
+          />
+        ) : null}
+        <ListRow title="Layers" onPress={() => setSheet('layers')} />
+        <ListRow title="Comments" onPress={() => setSheet('comments')} />
+        <ListRow title="Versions" onPress={() => setSheet('versions')} />
+        {frames.length ? (
+          <ListRow
+            title="Present"
+            onPress={() => {
+              setSheet(null);
+              setPresent(0);
+            }}
+          />
+        ) : null}
+        {c.canEdit && !offline ? (
+          <ListRow title="Rename" onPress={() => setSheet('rename')} testID="canvas-rename" />
+        ) : null}
+        {c.meta?.role === 'owner' && !offline ? (
+          <ListRow
+            title="Delete canvas"
+            onPress={() => {
+              setSheet(null);
+              setDeleting('ask');
+            }}
+            testID="canvas-delete"
+          />
+        ) : null}
+      </BottomSheet>
+      <WordsSheet
+        key={`title-${c.meta?.title ?? ''}`}
+        visible={sheet === 'rename'}
+        title="Rename"
+        label="Name"
+        max={120}
+        initial={c.meta?.title ?? ''}
+        onClose={() => setSheet(null)}
+        onSave={(title) => {
+          setSheet(null);
+          canvasDocsApi
+            .rename(id, title)
+            .then(c.renamed)
+            .catch(() => setNotice('The name was not saved. Try again.'));
+        }}
+      />
+      <Dialog
+        visible={deleting !== null}
+        title="Delete this canvas?"
+        body="It goes away for everyone in the project, with everything on it."
+        confirmLabel="Delete"
+        submittingLabel="Deleting"
+        destructive
+        submitting={deleting === 'busy'}
+        error={deleting === 'failed' ? 'It was not deleted. Try again.' : undefined}
+        onConfirm={() => {
+          setDeleting('busy');
+          canvasDocsApi
+            .remove(id)
+            .then(() => router.back())
+            .catch(() => setDeleting('failed'));
+        }}
+        onCancel={() => setDeleting(null)}
+      />
+      {one && words !== null ? (
+        <WordsSheet
+          key={one.id}
+          visible={sheet === 'words'}
+          title="Your words"
+          label="Words"
+          max={2000}
+          multiline
+          initial={words === 'Note' || words === 'Text' ? '' : words}
+          onClose={() => setSheet(null)}
+          onSave={(text) => {
+            setSheet(null);
+            if (text !== words)
+              c.apply([{ op: 'update', id: one.id, fields: { props: { ...one.props, text } } }]);
+          }}
+        />
       ) : null}
       <LayersSheet
         visible={sheet === 'layers'}
@@ -611,7 +721,10 @@ export function CanvasScreen({ id }: { id: string }) {
         sc={sc}
         canEdit={edit}
         selected={selected}
-        onSelect={(i) => setSelected([i])}
+        onSelect={(i) => {
+          setSelected([i]);
+          setSheet(null);
+        }}
         apply={c.apply}
       />
       {canCheck ? (
@@ -642,6 +755,7 @@ export function CanvasScreen({ id }: { id: string }) {
         visible={sheet === 'versions'}
         onClose={() => setSheet(null)}
         docId={id}
+        settled={c.doc.status === 'saved'}
         canEdit={edit}
         onRestored={() => void c.reload()}
       />
@@ -674,6 +788,49 @@ export function CanvasScreen({ id }: { id: string }) {
   );
 }
 
+/** One text to write: a note's words, or the canvas's name. The phone could change neither. */
+function WordsSheet({
+  visible,
+  title,
+  label,
+  max,
+  multiline = false,
+  initial,
+  onClose,
+  onSave,
+}: {
+  visible: boolean;
+  title: string;
+  label: string;
+  max: number;
+  multiline?: boolean;
+  initial: string;
+  onClose: () => void;
+  onSave: (text: string) => void;
+}) {
+  const [text, setText] = useState(initial);
+  return (
+    <BottomSheet visible={visible} onClose={onClose} title={title}>
+      <View style={styles.words}>
+        <TextField
+          label={label}
+          value={text}
+          onChangeText={setText}
+          multiline={multiline}
+          maxLength={max}
+          testID="canvas-words"
+        />
+        <Button
+          label="Save"
+          disabled={!text.trim()}
+          onPress={() => onSave(text.trim())}
+          testID="canvas-words-save"
+        />
+      </View>
+    </BottomSheet>
+  );
+}
+
 async function importPhoto(
   docId: string,
   fileId: string,
@@ -696,9 +853,7 @@ async function importPhoto(
 
 const styles = StyleSheet.create({
   fill: { flex: 1, backgroundColor: color.bgPage },
-  top: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: space[8], gap: space[4] },
-  title: { flex: 1 },
-  statusRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  words: { gap: space[16] },
   status: { paddingHorizontal: space[16], paddingVertical: space[4] },
   canvas: { flex: 1, overflow: 'hidden' },
   barBtn: {
@@ -708,23 +863,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     borderRadius: radius.float,
   },
-  on: { backgroundColor: color.surfaceSelected },
   dim: { opacity: 0.4 },
-  tools: {
-    flexDirection: 'row',
-    justifyContent: 'space-around',
-    paddingVertical: space[8],
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderColor: color.borderSubtle,
-  },
-  selBar: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'center',
-    paddingVertical: space[8],
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderColor: color.borderSubtle,
-  },
   handle: {
     position: 'absolute',
     width: HANDLE_TARGET,

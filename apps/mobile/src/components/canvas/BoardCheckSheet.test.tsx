@@ -128,6 +128,7 @@ describe('on the canvas', () => {
     mockFlags = { canvas_phone: true };
     wrap(<CanvasScreen id="doc" />);
     expect(screen.getByTestId('canvas-screen')).toBeTruthy();
+    fireEvent.press(screen.getByLabelText('More options'));
     expect(screen.queryByTestId('canvas-check')).toBeNull();
     expect(mockCheck).not.toHaveBeenCalled();
   });
@@ -138,6 +139,7 @@ describe('on the canvas', () => {
     mockCheck.mockResolvedValue(result({ findings: [twice] }));
     wrap(<CanvasScreen id="doc" />);
     expect(mockCheck).not.toHaveBeenCalled();
+    fireEvent.press(screen.getByLabelText('More options'));
     fireEvent.press(screen.getByTestId('canvas-check'));
     const finding = await screen.findByRole('button', { name: 'The same picture appears twice' });
     await act(async () => {
@@ -145,7 +147,7 @@ describe('on the canvas', () => {
       await Promise.resolve();
     });
     expect(said).toHaveBeenCalledWith('2 items selected');
-    expect(screen.getByLabelText('Selection')).toBeTruthy();
+    expect(screen.getByTestId('tool-duplicate')).toBeTruthy();
     expect(mockApply).not.toHaveBeenCalled();
   });
 });

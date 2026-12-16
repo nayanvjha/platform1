@@ -8,6 +8,7 @@ import {
   CanvasPasteResult,
   CanvasThread,
   CanvasThreadList,
+  CanvasVersion,
   CanvasVersionList,
   CanvasVersionRestored,
   type BoardCheckBody,
@@ -27,11 +28,26 @@ const S = 'B-04' as const;
 export const canvasDocsApi = {
   list: () => api.request('/canvas/documents', { schema: CanvasDocumentList, screenId: S }),
   /** A new canvas in a home project the member may edit. */
-  create: (title: string, homeProjectId: string) =>
+  create: (title: string, homeProjectId: string, key: string) =>
     api.request('/canvas/documents', {
       method: 'POST',
+      idempotencyKey: key,
       body: { title, home_project_id: homeProjectId },
       schema: CanvasDocument,
+      screenId: S,
+    }),
+  rename: (id: string, title: string) =>
+    api.request(`/canvas/documents/${enc(id)}`, {
+      method: 'PATCH',
+      body: { title },
+      schema: CanvasDocument,
+      screenId: S,
+    }),
+  /** The owner only. */
+  remove: (id: string) =>
+    api.request(`/canvas/documents/${enc(id)}`, {
+      method: 'DELETE',
+      schema: NoContent,
       screenId: S,
     }),
   read: (id: string) =>
@@ -95,6 +111,14 @@ export const canvasDocsApi = {
   versions: (id: string) =>
     api.request(`/canvas/documents/${enc(id)}/versions`, {
       schema: CanvasVersionList,
+      screenId: S,
+    }),
+  /** The canvas as the server holds it now, kept under a number so it can be brought back. */
+  saveVersion: (id: string) =>
+    api.request(`/canvas/documents/${enc(id)}/versions`, {
+      method: 'POST',
+      body: {},
+      schema: CanvasVersion,
       screenId: S,
     }),
   restore: (id: string, n: number) =>

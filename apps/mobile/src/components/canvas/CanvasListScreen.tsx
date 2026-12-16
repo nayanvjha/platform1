@@ -1,5 +1,6 @@
+import * as Crypto from 'expo-crypto';
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { canvasDocsApi } from '@/lib/canvas/api';
 import { useLoad } from '@/lib/design';
@@ -59,6 +60,8 @@ export function CanvasListScreen({ projectId }: { projectId: string }) {
   const people = useLoad(() => homeProjectApi.people(projectId), projectId);
   useReloadOnReturn(list.reload);
   const [making, setMaking] = useState(false);
+  // One key until a canvas is made, so a second try after a lost answer never makes two.
+  const key = useRef<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
 
   if (!featureOn(features, 'canvas_phone'))
@@ -75,7 +78,13 @@ export function CanvasListScreen({ projectId }: { projectId: string }) {
     setMaking(true);
     setProblem(null);
     try {
-      const d = await canvasDocsApi.create(CANVAS_LIST.name(docs.length + 1), projectId);
+      key.current ??= Crypto.randomUUID();
+      const d = await canvasDocsApi.create(
+        CANVAS_LIST.name(docs.length + 1),
+        projectId,
+        key.current,
+      );
+      key.current = null;
       router.push({ pathname: '/canvases/[id]', params: { id: d.id } });
     } catch (e) {
       setProblem(messageFor(e));

@@ -13,6 +13,7 @@ import {
   type DimensionValue,
 } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { canvasDocsApi } from '@/lib/canvas/api';
 import { API_BASE_URL } from '@/lib/config';
 import { HANDLE_TARGET } from '@/lib/editor/gestures';
@@ -205,6 +206,7 @@ function Stage({
   }));
   /* eslint-enable react-hooks/refs */
 
+  const insets = useSafeAreaInsets();
   const turn = (axis: 'x' | 'y') => {
     setFlip((f) => ({ ...f, [axis]: !f[axis] }));
     setShown((c) => scene.mirrorInsets(c, { x: axis === 'x', y: axis === 'y' }));
@@ -220,7 +222,11 @@ function Stage({
 
   return (
     <View style={styles.fill} testID="canvas-crop" accessibilityViewIsModal>
-      <Text variant="title3" accessibilityRole="header" style={styles.title}>
+      <Text
+        variant="title3"
+        accessibilityRole="header"
+        style={[styles.title, { marginTop: insets.top }]}
+      >
         {W.crop}
       </Text>
       <GestureDetector gesture={pinch}>
@@ -234,7 +240,7 @@ function Stage({
         >
           <View style={{ width: w, height: h }} testID="crop-picture">
             <Image
-              source={source}
+              source={[source]}
               resizeMode="stretch"
               style={[
                 StyleSheet.absoluteFill,
@@ -362,7 +368,7 @@ function Stage({
       <Text variant="caption" tone="secondary" style={styles.keeps}>
         {W.keeps}
       </Text>
-      <View style={styles.actions}>
+      <View style={[styles.actions, { paddingBottom: insets.bottom + space[16] }]}>
         <View style={styles.action}>
           <Button label={W.cancel} variant="secondary" onPress={onCancel} />
         </View>
