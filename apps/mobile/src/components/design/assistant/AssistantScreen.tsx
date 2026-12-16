@@ -9,7 +9,7 @@ import {
 import type { ReportReason } from '@tatva/core';
 import { weightsScore } from '@tatva/design';
 import { router } from 'expo-router';
-import { useRef, useState, type ReactNode } from 'react';
+import { useRef, useState } from 'react';
 import { StyleSheet, View, type TextInput } from 'react-native';
 import { AIConsentSheet } from '@/components/ai/AIConsentSheet';
 import { aiStateCopy, aiStateForError } from '@/components/ai/copy';
@@ -37,8 +37,8 @@ import {
   sendTurn,
   type PendingTurn,
 } from '@/lib/design-assistant';
-import { useRevealInSheet } from '@/lib/sheet-reveal';
 import { space } from '@/theme';
+import { Arrives } from '../Arrives';
 import { DS, WEIGHT_LABEL, saveErrorText } from '../copy';
 import { LayoutCandidates } from '../LayoutCandidates';
 import { AssistantBubble, MemberBubble } from './Bubble';
@@ -61,16 +61,6 @@ export function whyLine(
     .slice(0, 2)
     .map((k) => WEIGHT_LABEL[k].toLowerCase());
   return DS.whyLine(best);
-}
-
-/** What has just arrived (a message, a reply, the layouts) is scrolled to; it lands below the brief. */
-function Arrives({ on = true, children }: { on?: boolean; children: ReactNode }) {
-  const shown = useRevealInSheet<View>(on);
-  return (
-    <View {...shown} collapsable={false} style={styles.turn}>
-      {children}
-    </View>
-  );
 }
 
 /**
@@ -455,7 +445,6 @@ const styles = StyleSheet.create({
   footer: { flexDirection: 'row', gap: space[8], alignItems: 'flex-end' },
   flex: { flex: 1 },
   chat: { gap: space[12] },
-  turn: { gap: space[8] },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space[8] },
   group: { gap: space[12] },
 });
