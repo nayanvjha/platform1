@@ -33,6 +33,7 @@ const TRACK_C = [
   '/api/v1/me/interests',
   '/api/v1/me/canvas-preferences',
   '/api/v1/me/homeowner-profile',
+  '/api/v1/me/accessibility-preferences',
   '/api/v1/admin/studio',
   // ARD 03C: the AI Redesign workspace (L-40 reads, L-41 writes, per-IP public data reads).
   '/api/v1/workspace',
@@ -59,6 +60,8 @@ const ACCEPTED_DEFAULTS: Record<string, string> = {
     'the phone deletes its own finished PDF after sharing (D-A4-13); L-29 300 per minute per member',
   'PUT /api/v1/me/interests': 'a settings page saved by hand; L-29 300 per minute per member',
   'PUT /api/v1/me/canvas-preferences':
+    'a settings page saved by hand; L-29 300 per minute per member',
+  'PUT /api/v1/me/accessibility-preferences':
     'a settings page saved by hand; L-29 300 per minute per member',
   'PATCH /api/v1/me/homeowner-profile':
     'a profile page saved by hand; L-29 300 per minute per member',

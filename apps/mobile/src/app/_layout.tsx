@@ -9,6 +9,7 @@ import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
+import { AccessibilitySync } from '@/lib/accessibility';
 import { useFlushOnBackground } from '@/lib/analytics';
 import { useRouteScreenViews } from '@/lib/screen-ids';
 import { StyleSheet } from 'react-native';
@@ -113,6 +114,7 @@ function RootLayout() {
                   </Stack.Protected>
                 </Stack>
                 <PushManager />
+                <AccessibilitySync />
                 <OfflineBanner />
                 <SystemNotices />
               </ToastProvider>

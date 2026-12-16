@@ -1,4 +1,5 @@
-import { Text as RNText, type TextProps } from 'react-native';
+import { StyleSheet, Text as RNText, type TextProps } from 'react-native';
+import { useHighContrast, useTextScale } from '@/lib/accessibility-store';
 import { color, typography, type TypeRole } from '@/theme';
 
 type Tone = 'primary' | 'secondary' | 'tertiary' | 'danger' | 'onInverse' | 'link';
@@ -19,5 +20,27 @@ export function Text({
   style,
   ...props
 }: TextProps & { variant?: TypeRole; tone?: Tone }) {
-  return <RNText {...props} style={[typography[variant], { color: toneColor[tone] }, style]} />;
+  // SMC-29: both are inert (1 and false) unless the member chose them in Accessibility.
+  const scale = useTextScale();
+  const strong = useHighContrast() && (tone === 'secondary' || tone === 'tertiary');
+  return (
+    <RNText
+      {...props}
+      style={[
+        typography[variant],
+        { color: toneColor[strong ? 'primary' : tone] },
+        style,
+        scale === 1 ? null : larger(variant, style, scale),
+      ]}
+    />
+  );
+}
+
+/** The size and line height this text would have had, enlarged; a style's own size is enlarged too. */
+function larger(variant: TypeRole, style: TextProps['style'], scale: number) {
+  const base = { ...typography[variant], ...StyleSheet.flatten(style) };
+  return {
+    ...(base.fontSize ? { fontSize: Math.round(base.fontSize * scale) } : {}),
+    ...(base.lineHeight ? { lineHeight: Math.round(base.lineHeight * scale) } : {}),
+  };
 }

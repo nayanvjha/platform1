@@ -3362,6 +3362,34 @@
                   "state",
                   "missing"
                 ]
+              },
+              "smc_accessibility_settings": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "on",
+                      "off",
+                      "not_set_up"
+                    ]
+                  },
+                  "missing": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "ai_key",
+                        "rate_source",
+                        "vastu_source"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "state",
+                  "missing"
+                ]
               }
             }
           }
@@ -3492,7 +3520,8 @@
                     "phone_3d",
                     "plan_app_review",
                     "plan_site_visit",
-                    "smc_design_layer"
+                    "smc_design_layer",
+                    "smc_accessibility_settings"
                   ]
                 },
                 "title": {
@@ -3625,6 +3654,7 @@
                     "plan_app_review",
                     "plan_site_visit",
                     "smc_design_layer",
+                    "smc_accessibility_settings",
                     null
                   ]
                 },
@@ -3735,7 +3765,8 @@
                       "phone_3d",
                       "plan_app_review",
                       "plan_site_visit",
-                      "smc_design_layer"
+                      "smc_design_layer",
+                      "smc_accessibility_settings"
                     ]
                   }
                 },
@@ -79309,6 +79340,51 @@
           "schedule"
         ],
         "additionalProperties": false
+      },
+      "AccessibilityPrefs": {
+        "type": "object",
+        "properties": {
+          "text_step": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2
+          },
+          "motion": {
+            "$ref": "#/components/schemas/MotionChoice"
+          },
+          "contrast": {
+            "$ref": "#/components/schemas/ContrastChoice"
+          },
+          "haptics": {
+            "type": "boolean"
+          },
+          "autoplay": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "text_step",
+          "motion",
+          "contrast",
+          "haptics",
+          "autoplay"
+        ],
+        "additionalProperties": false
+      },
+      "MotionChoice": {
+        "type": "string",
+        "enum": [
+          "system",
+          "reduce",
+          "full"
+        ]
+      },
+      "ContrastChoice": {
+        "type": "string",
+        "enum": [
+          "system",
+          "high"
+        ]
       }
     },
     "parameters": {}
@@ -88878,6 +88954,189 @@
           },
           "422": {
             "description": "LOCKED_PREFERENCE",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/me/accessibility-preferences": {
+      "get": {
+        "operationId": "getAccessibilityPreferences",
+        "summary": "The member's own accessibility choices (S-26, SMC-29); an account that never saved any gets the values that follow the device",
+        "tags": [
+          "Notifications"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The preferences",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccessibilityPrefs"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Signed out",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The feature is switched off",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "updateAccessibilityPreferences",
+        "summary": "Replace the member's own accessibility choices",
+        "tags": [
+          "Notifications"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AccessibilityPrefs"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Saved",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccessibilityPrefs"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Signed out",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ACCOUNT_SUSPENDED or DELETION_PENDING",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The feature is switched off",
             "headers": {
               "X-Request-Id": {
                 "schema": {

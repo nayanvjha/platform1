@@ -9,6 +9,7 @@ import {
 import { Icon, type IconName } from '@tatva/icons/native';
 import { useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
+import { useHighContrast } from '@/lib/accessibility-store';
 import { useReducedMotion } from '@/lib/use-reduced-motion';
 import { color, motion, radius, size, space } from '@/theme';
 import { workspaceColor } from '@/theme/workspace';
@@ -22,7 +23,18 @@ import { Text } from '../Text';
  * `smc_design_layer`. The words come from `@tatva/contracts`, shared with the web layer.
  */
 export type SmcTheme = 'default' | 'workspace';
-const paletteOf = (t: SmcTheme) => (t === 'workspace' ? workspaceColor : color);
+/** SMC-29: with higher contrast, hairlines and quiet text use the strong roles of the same theme. */
+function usePalette(t: SmcTheme) {
+  const p = t === 'workspace' ? workspaceColor : color;
+  return useHighContrast()
+    ? {
+        ...p,
+        borderSubtle: p.borderStrong,
+        textSecondary: p.textPrimary,
+        textTertiary: p.textPrimary,
+      }
+    : p;
+}
 
 /** Named motions in milliseconds; every one is 0 under reduced motion. */
 export function useSmcMotion(): Record<'enter' | 'press' | 'sheet' | 'reveal', number> {
@@ -45,8 +57,8 @@ export function LabelChip({
   onExplain?: () => void;
   theme?: SmcTheme;
 }) {
+  const p = usePalette(theme);
   if (kind === 'sample' && !staffView) return null;
-  const p = paletteOf(theme);
   const words = labelWords(kind, provider);
   const ai = kind === 'tatva_ai' || kind === 'provider_ai';
   const body = (
@@ -91,7 +103,7 @@ export function PriceChip({
   onEnquire?: () => void;
   theme?: SmcTheme;
 }) {
-  const p = paletteOf(theme);
+  const p = usePalette(theme);
   if (!price) {
     if (!onEnquire)
       return (
@@ -124,7 +136,7 @@ export function BudgetBandChip({
   band: BudgetBandView;
   theme?: SmcTheme;
 }) {
-  const p = paletteOf(theme);
+  const p = usePalette(theme);
   const scope = band.scope;
   const words =
     band.state === 'shown'
@@ -174,8 +186,8 @@ export function SuggestionCard({
   children?: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
+  const p = usePalette(theme);
   if (state === 'dismissed') return null;
-  const p = paletteOf(theme);
   return (
     <View
       accessibilityLabel={`Tatva AI suggestion: ${title}`}
@@ -270,7 +282,7 @@ export function StateBlock({
   supportRef?: string;
   theme?: SmcTheme;
 }) {
-  const p = paletteOf(theme);
+  const p = usePalette(theme);
   return (
     <View
       style={styles.state}
@@ -312,7 +324,7 @@ export function SmcSkeleton({
   count?: number;
   theme?: SmcTheme;
 }) {
-  const p = paletteOf(theme);
+  const p = usePalette(theme);
   const bone = { backgroundColor: p.bgSunken };
   return (
     <View accessible accessibilityLabel="Loading" accessibilityState={{ busy: true }}>
@@ -362,7 +374,7 @@ export function QuestionCard({
   action?: ReactNode;
   theme?: SmcTheme;
 }) {
-  const p = paletteOf(theme);
+  const p = usePalette(theme);
   return (
     <View
       style={[styles.card, { backgroundColor: p.surfaceCard, borderColor: p.borderSubtle }]}
@@ -418,7 +430,7 @@ export function ExpertAnswerCard({
   onOpen?: () => void;
   theme?: SmcTheme;
 }) {
-  const p = paletteOf(theme);
+  const p = usePalette(theme);
   return (
     <View
       style={[styles.card, { backgroundColor: p.surfaceCard, borderColor: p.borderSubtle }]}
@@ -469,7 +481,7 @@ export function CreateTile({
   onPress: () => void;
   theme?: SmcTheme;
 }) {
-  const p = paletteOf(theme);
+  const p = usePalette(theme);
   return (
     <Pressable
       accessibilityRole="button"
@@ -500,7 +512,7 @@ export function CreateDisc({
   onPress: () => void;
   theme?: SmcTheme;
 }) {
-  const p = paletteOf(theme);
+  const p = usePalette(theme);
   return (
     <Pressable
       accessibilityRole="button"

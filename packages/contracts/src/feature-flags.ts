@@ -178,6 +178,8 @@ export const FeatureFlagId = z.enum([
   'plan_site_visit',
   // SMC-17: the shared Studio, moodboard and community design layer; off everywhere (seed 168).
   'smc_design_layer',
+  // SMC-29: accessibility settings on web and phone (S-26); off everywhere (seed 195).
+  'smc_accessibility_settings',
 ]);
 export type FeatureFlagId = z.infer<typeof FeatureFlagId>;
 
@@ -1368,6 +1370,16 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     backing: [feature('smc_design_layer')],
     testingDefault: false,
     note: 'SMC-17 (TATVA-DOCS/50): the shared components the Studio, moodboard and community screens use (label chips in words, verified price chip, estimate band chip, Tatva AI suggestion card, state blocks, skeletons, named motions with reduced motion). No route, table or API of its own; a screen switches to the layer only when its own flag and this flag are both on. Off everywhere (seed 168) until the founder walk.',
+  },
+  {
+    id: 'smc_accessibility_settings',
+    title: 'Accessibility settings',
+    area: 'People and projects',
+    brief: false,
+    built: true,
+    backing: [feature('smc_accessibility_settings')],
+    testingDefault: false,
+    note: "SMC-29 (TATVA-DOCS/50, S-26): a member's own text size, motion, contrast and vibration choices, one record per account. The web account page has the screen and the phone app applies the choices; the phone screen is built but not linked until its route lands. Off: the screens hide, `GET` and `PUT /me/accessibility-preferences` answer 404, the device's own settings apply and saved choices are kept. Off everywhere (seed 195) until the founder walk.",
   },
 ];
 

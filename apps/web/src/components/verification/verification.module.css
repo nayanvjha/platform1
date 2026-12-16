@@ -310,10 +310,10 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .spin {
+  :global(:root:not([data-motion='full'])) .spin {
     animation: none;
   }
-  .page {
+  :global(:root:not([data-motion='full'])) .page {
     transition: none;
   }
 }

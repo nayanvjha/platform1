@@ -13,6 +13,7 @@ import {
   type NativeSyntheticEvent,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useReducedMotion } from '@/lib/use-reduced-motion';
 import { color, elevation, motion, radius, size, space } from '@/theme';
 import { PairToggle, type PairSide } from './discovery/PairToggle';
 import { Text } from './Text';
@@ -110,16 +111,10 @@ export function ImageViewer({
   const [current, setCurrent] = useState(index);
   const [failed, setFailed] = useState<Record<string, number>>({});
   const [attempt, setAttempt] = useState<Record<string, number>>({});
-  const [reduce, setReduce] = useState(false);
+  const reduce = useReducedMotion();
   const [sides, setSides] = useState<Record<string, PairSide>>({});
   const scroller = useRef<ScrollView>(null);
   const wasVisible = useRef(visible);
-
-  useEffect(() => {
-    AccessibilityInfo.isReduceMotionEnabled()
-      .then(setReduce)
-      .catch(() => undefined);
-  }, []);
 
   // Opening (or reopening at another photo) starts at `index`: state adjusted during render.
   const [opened, setOpened] = useState({ visible, index });

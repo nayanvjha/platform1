@@ -300,6 +300,7 @@ describe('openapi', () => {
       '/ideas/{id}/hide',
       '/ideas/{id}/related',
       '/leads',
+      '/me/accessibility-preferences',
       '/me/approvals',
       '/me/badges',
       '/me/devices',
