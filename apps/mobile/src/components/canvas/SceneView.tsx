@@ -24,6 +24,8 @@ export interface SceneViewProps {
   files: Map<string, string | null>;
   selected: readonly string[];
   visible: ReadonlySet<string>;
+  /** Where `docId` lives: a canvas (the default) or a template. */
+  from?: 'documents' | 'templates';
 }
 
 export function describe(e: scene.SceneElement, parentName?: string): string {
@@ -227,6 +229,7 @@ function Node({ e, ...props }: SceneViewProps & { e: scene.SceneElement }) {
             {fileId ? (
               <CanvasImage
                 docId={props.docId}
+                from={props.from}
                 fileId={fileId}
                 onScreen={props.visible.has(e.id)}
                 label={label}

@@ -70,6 +70,8 @@ export const ROUTE_SCREENS: Readonly<Record<string, string | null>> = {
   'boards/[id]/present': 'B-07',
   'boards/shared/[id]/present': 'B-07',
   boards: 'self',
+  // SMC-06: the template gallery belongs to the canvas screens.
+  'canvases/templates': 'B-04',
   'boards/new': 'B-03',
   'boards/shared/[id]': 'B-06',
   'canvas/search': 'C-03',

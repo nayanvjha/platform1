@@ -181,6 +181,8 @@ export const FeatureFlagId = z.enum([
   'smc_board_discovery',
   // SMC-02: board templates and page sizes; off everywhere (seed 220).
   'smc_templates',
+  // SMC-06: boards and canvases on the phone and tablet; off everywhere (seed 221).
+  'smc_phone_boards',
   // SMC-17: the shared Studio, moodboard and community design layer; off everywhere (seed 168).
   'smc_design_layer',
 ]);
@@ -1371,7 +1373,7 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     backing: [feature('smc_board_sections')],
     requires: ['collections'],
     testingDefault: false,
-    note: 'SMC-01 (TATVA-DOCS/50): named sections, one per room on a tap, search inside one board, the collage and board PDF sources grouped by section. Off: the section, move, search and facet routes answer 404 and the PDF is as before; sections already made are kept. The server part only; no screen shows it yet. Off everywhere (seed 194) until the founder walk.',
+    note: 'SMC-01 (TATVA-DOCS/50): named sections, one per room on a tap, search inside one board, the collage and board PDF sources grouped by section. Off: the section, move, search and facet routes answer 404 and the PDF is as before; sections already made are kept. Off everywhere (seed 194) until the founder walk.',
   },
   {
     id: 'smc_board_discovery',
@@ -1382,7 +1384,7 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     backing: [feature('smc_board_discovery')],
     requires: ['smc_board_sections'],
     testingDefault: false,
-    note: "SMC-01 (TATVA-DOCS/50): ideas, Studio designs and verified professionals that share the board's styles or rooms, worked out by code from the board's own items and never from what a person saved or viewed (OD-07). Off: both routes answer 404. The server part only; no screen shows it yet. Off everywhere (seed 194) until the founder walk.",
+    note: "SMC-01 (TATVA-DOCS/50): ideas, Studio designs and verified professionals that share the board's styles or rooms, worked out by code from the board's own items and never from what a person saved or viewed (OD-07). Off: both routes answer 404. Off everywhere (seed 194) until the founder walk.",
   },
   {
     id: 'smc_templates',
@@ -1393,7 +1395,18 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     backing: [feature('smc_templates')],
     requires: ['canvas_web'],
     testingDefault: false,
-    note: 'SMC-02 (TATVA-DOCS/50): published templates by category, style and room or closest to a board, an independent copy of one in a home project, named page sizes for a frame, and a board poured into the empty places, all by code. Off: every template and fill route answers 404 and a canvas keeps no page size or slot. The staff routes stay open so a first set can be prepared. The server part only; no screen shows it yet. Off everywhere (seed 220) until the founder walk.',
+    note: 'SMC-02 (TATVA-DOCS/50): published templates by category, style and room or closest to a board, an independent copy of one in a home project, named page sizes for a frame, and a board poured into the empty places, all by code. Off: every template and fill route answers 404 and a canvas keeps no page size or slot. The staff routes stay open so a first set can be prepared. Off everywhere (seed 220) until the founder walk.',
+  },
+  {
+    id: 'smc_phone_boards',
+    title: 'Boards and canvases on the phone',
+    area: 'Ideas and boards',
+    brief: false,
+    built: true,
+    backing: [feature('smc_phone_boards')],
+    requires: ['canvas_phone'],
+    testingDefault: false,
+    note: 'SMC-06 (TATVA-DOCS/50): on the phone canvas, "Plan this" from an approved brief, the template gallery with "Fill from board" (that part also needs smc_templates), and a question before unsaved changes from earlier go back. Phone only; the server routes are the web\'s own. Off: the phone canvas is as it was. Off everywhere (seed 221) until the founder walk.',
   },
   // SMC-17: the shared design layer (labels, price and band chips, suggestion card, state blocks,
   // skeletons, motion). Inert until a screen uses it; a screen uses it when its own flag is on AND

@@ -20,6 +20,7 @@ import {
   type View as Vp,
 } from '@/lib/canvas/viewport';
 import { useIsOffline } from '@/lib/connection';
+import { featureOn, useFeatures } from '@/lib/features';
 import { EDGE_GUARD, HANDLE_TARGET, TAP_SLOP } from '@/lib/editor/gestures';
 import { pickImage, uploadFile } from '@/lib/upload';
 import { color, radius, space } from '@/theme';
@@ -27,7 +28,10 @@ import { Button } from '../Button';
 import { Dialog } from '../Overlays';
 import { Banner, ErrorState, Skeleton } from '../States';
 import { Text } from '../Text';
+import { CANVAS_WORDS } from './phone-boards-copy';
 import { CommentsSheet, LayersSheet, VersionsSheet } from './CanvasSheets';
+import { FillSheet } from './FillSheet';
+import { PlanThisSheet } from './PlanThisSheet';
 import { SceneView } from './SceneView';
 
 /**
@@ -52,13 +56,20 @@ const SIZE: Record<Exclude<Tool, 'select'>, [number, number]> = {
 };
 
 export function CanvasScreen({ id }: { id: string }) {
-  const c = useCanvasDoc(id);
+  const features = useFeatures();
+  const phoneBoards = featureOn(features, 'smc_phone_boards');
+  const templates = phoneBoards && featureOn(features, 'smc_templates');
+  const planThis =
+    phoneBoards && featureOn(features, 'board_brief') && featureOn(features, 'plan_generation');
+  const c = useCanvasDoc(id, phoneBoards);
   const offline = useIsOffline();
   const win = useWindowDimensions();
   const [view, setView] = useState<Vp | null>(null);
   const [selected, setSelected] = useState<string[]>([]);
   const [tool, setTool] = useState<Tool>('select');
-  const [sheet, setSheet] = useState<'layers' | 'comments' | 'versions' | null>(null);
+  const [sheet, setSheet] = useState<
+    'layers' | 'comments' | 'versions' | 'templates' | 'plan' | null
+  >(null);
   const [present, setPresent] = useState<number | null>(null);
   const [notice, setNotice] = useState('');
   const drag = useRef<{
@@ -158,6 +169,7 @@ export function CanvasScreen({ id }: { id: string }) {
     });
   const long = Gesture.LongPress()
     .runOnJS(true)
+    .withTestId('canvas-long')
     .onStart((e) => {
       const hit = hitTest(sc, toCanvas(v, e.x, e.y));
       if (hit) setSelected((s) => (s.includes(hit) ? s.filter((x) => x !== hit) : [...s, hit]));
@@ -498,6 +510,12 @@ export function CanvasScreen({ id }: { id: string }) {
             </Pressable>
           ))}
           {bar('Add a photo', 'image-add', () => void addPhoto(), offline)}
+          {templates
+            ? bar(CANVAS_WORDS.templates, 'view-grid', () => setSheet('templates'), offline)
+            : null}
+          {planThis
+            ? bar(CANVAS_WORDS.planThis, 'plan-view', () => setSheet('plan'), offline)
+            : null}
         </View>
       ) : null}
       <LayersSheet
@@ -522,6 +540,35 @@ export function CanvasScreen({ id }: { id: string }) {
         docId={id}
         canEdit={edit}
         onRestored={() => void c.reload()}
+      />
+      {sheet === 'templates' ? (
+        <FillSheet
+          docId={id}
+          projectId={c.meta?.project_id ?? null}
+          places={scene.hasPlaces(sc)}
+          saved={c.doc.status === 'saved'}
+          onFilled={c.filled}
+          onUndo={c.undo}
+          onClose={() => setSheet(null)}
+        />
+      ) : null}
+      {sheet === 'plan' ? (
+        <PlanThisSheet
+          docId={id}
+          projectId={c.meta?.project_id ?? null}
+          onClose={() => setSheet(null)}
+        />
+      ) : null}
+      <Dialog
+        visible={edit && c.held > 0}
+        title={CANVAS_WORDS.restore.title}
+        body={CANVAS_WORDS.restore.body}
+        confirmLabel={CANVAS_WORDS.restore.yes}
+        cancelLabel={CANVAS_WORDS.restore.no}
+        onConfirm={c.restore}
+        onCancel={c.discard}
+        // Android back leaves the question, and the changes, for next time.
+        onRequestClose={() => router.back()}
       />
       <Dialog
         visible={c.doc.status === 'conflict'}

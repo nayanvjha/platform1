@@ -14,11 +14,14 @@ export function CanvasImage({
   fileId,
   onScreen,
   label,
+  from = 'documents',
 }: {
   docId: string;
   fileId: string;
   onScreen: boolean;
   label: string;
+  /** SMC-06: a template's pictures come through its own route, with its own licence check. */
+  from?: 'documents' | 'templates';
 }) {
   const [token, setToken] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
@@ -45,7 +48,7 @@ export function CanvasImage({
       source={
         token
           ? {
-              uri: `${API_BASE_URL}/canvas/documents/${encodeURIComponent(docId)}/files/${encodeURIComponent(fileId)}?variant=${onScreen ? 'display' : 'thumb'}`,
+              uri: `${API_BASE_URL}/canvas/${from}/${encodeURIComponent(docId)}/files/${encodeURIComponent(fileId)}?variant=${onScreen ? 'display' : 'thumb'}`,
               headers: { Authorization: `Bearer ${token}` },
             }
           : undefined

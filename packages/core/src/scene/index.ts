@@ -619,5 +619,6 @@ export function boardToElements(
 export * from './artboard';
 export * from './interior';
 export * from './svg';
+export * from './template-words';
 export * from './templates';
 export * from './ydoc';
