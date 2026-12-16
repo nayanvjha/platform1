@@ -42,7 +42,7 @@ import { AT, homeDetail, homePlan, PLAN_ID } from '@/lib/plan-test-fixtures';
 import { planUnits } from '@/lib/plan-view-model';
 import { show } from '@/lib/testing/fixtures';
 import { PLAN_EDIT } from './copy';
-import { DrawingsScreen } from './DrawingsScreen';
+import { DRAWING_POLL_MS, DrawingsScreen } from './DrawingsScreen';
 import { PlanEditScreen } from './PlanEditScreen';
 
 /**
@@ -903,6 +903,7 @@ describe('067: issuing drawings from the phone (P2.13)', () => {
     expect(mockCalls.some((c) => c.method === 'POST')).toBe(false);
     await press(screen.getByRole('radio', { name: 'A4' }));
     fireEvent.changeText(screen.getByTestId('issue-note'), '  For the site meeting ');
+    const timers = jest.spyOn(global, 'setTimeout');
     await press(screen.getByTestId('issue-send'));
     await flush();
     const posts = mockCalls.filter((c) => c.method === 'POST');
@@ -922,6 +923,13 @@ describe('067: issuing drawings from the phone (P2.13)', () => {
     expect(screen.getByTestId('drawings-notice')).toHaveTextContent(PLAN_EDIT.issuedLine('B'));
     expect(screen.getByText('Revision B')).toBeTruthy();
     expect(screen.getByTestId('drawing-not-ready')).toBeTruthy();
+    // Drawn: the line above the list says so too, not only the details.
+    listed = [issue(ISSUE_A, 'A', current), { ...made, render_status: 'ready' }];
+    const again = timers.mock.calls.filter(([, ms]) => ms === DRAWING_POLL_MS).at(-1)![0];
+    timers.mockRestore();
+    act(() => again());
+    await flush();
+    expect(screen.getByTestId('drawings-notice')).toHaveTextContent(PLAN_EDIT.issuedReady('B'));
   });
 
   it('"For construction" before a professional review is refused in words', async () => {

@@ -175,7 +175,7 @@ export const PLAN_EDIT = localised({
     drawingsTitle: 'Drawings',
     issues: 'Issues',
     noIssues: "No drawings issued yet. The plan's owner issues them.",
-    noIssuesOwner: 'No drawings issued yet. Issue the first set below.',
+    noIssuesOwner: 'No drawings issued yet. Choose Issue drawings to make the first set.',
     // Issuing from the phone (P2.13, the web's `DrawingIssues` words where they exist)
     issueAction: 'Issue drawings',
     issueTitle: 'Issue drawings',
@@ -186,6 +186,7 @@ export const PLAN_EDIT = localised({
     issueNoteLabel: 'Note on the sheets',
     issuing: 'Issuing',
     issuedLine: (letter: string) => `Revision ${letter} issued. Its drawing is being prepared.`,
+    issuedReady: (letter: string) => `Revision ${letter} issued. Its drawing is ready.`,
     issueFailed: 'The drawings could not be issued. Try again.',
     issueConstruction: 'Drawings are issued for construction only after a professional review.',
     issueArchived: 'This project is archived. Restore it to issue drawings.',
