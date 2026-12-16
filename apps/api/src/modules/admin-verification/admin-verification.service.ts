@@ -50,6 +50,7 @@ type ReferenceItem = schema.VerificationReferenceItem;
 type ProRow = typeof schema.professionals.$inferSelect;
 
 const HOUR_MS = 3_600_000;
+const IST_OFFSET_MS = 330 * 60_000;
 const EVENT: Record<VerificationDecision['outcome'], CaseEvent> = {
   verified: 'decide_verified',
   needs_more: 'decide_needs_more',
@@ -287,7 +288,8 @@ export class AdminVerificationService {
     body: CoaCheck,
     reason: string,
   ): Promise<AdminVerificationCoa> {
-    const today = new Date().toISOString().slice(0, 10);
+    // Staff pick the day in India: the server's UTC day is still yesterday until 05:30 there.
+    const today = new Date(Date.now() + IST_OFFSET_MS).toISOString().slice(0, 10);
     if (body.checked_on > today) {
       throw new ApiError('VALIDATION_FAILED', {
         fields: [{ path: 'checked_on', rule: 'not_in_future' }],

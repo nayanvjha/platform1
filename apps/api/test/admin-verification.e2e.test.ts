@@ -489,7 +489,8 @@ describe('PATCH references and POST coa-check (routes 10 and 11)', () => {
 
   it('records the COA check for an architect only, never in the future', async () => {
     const plain = await submitted('Coa Plain');
-    const today = new Date().toISOString().slice(0, 10);
+    // The day in India, as the console fills it: from 00:00 to 05:30 there it is ahead of UTC.
+    const today = new Date(Date.now() + 330 * 60_000).toISOString().slice(0, 10);
     expect(
       errorOf(
         (
