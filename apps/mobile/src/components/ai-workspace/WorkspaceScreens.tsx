@@ -874,6 +874,8 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
   const editTarget =
     shownVersion ??
     (sel.kind === 'original' ? p.versions.find((v) => v.kind === 'original') : null);
+  // The chat's own question to mark a part works on the picture on screen, a concept included.
+  const markTarget = continueBase ?? editTarget;
   const editPieces = edit.pieces(p);
   // ARD 10: the Chat tab, only while `chat_state` is on or not set up (absent or off: no tab).
   const chatShown = p.chat_state === 'on' || p.chat_state === 'not_set_up';
@@ -1426,6 +1428,16 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
                   target={chatTarget}
                   refine={refineFirst}
                   memory={memory}
+                  onMarkPart={
+                    markTarget && p.edits_state !== 'off'
+                      ? (words) => {
+                          // The sheet comes down so the picture is there to draw on.
+                          rest();
+                          setCompare(false);
+                          edit.start(markTarget, words);
+                        }
+                      : undefined
+                  }
                   onSeeVersion={(id) => {
                     rest();
                     seeVersion(id);

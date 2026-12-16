@@ -46,6 +46,7 @@ import {
   chatLimitLine,
   chatRefusalOf,
   retryWords,
+  wordsToMark,
   workingTurnId,
   type ChatAction,
   type ChatRefusal,
@@ -245,6 +246,7 @@ export function ChatThread({
   onSeeVersion,
   onSeeDesigns,
   onSelect,
+  onMarkPart,
   refine = false,
   memory,
 }: {
@@ -254,6 +256,8 @@ export function ChatThread({
   onSeeVersion: (versionId: string) => void;
   onSeeDesigns: () => void;
   onSelect?: (s: Selection) => void;
+  /** Opens the marking tool with the member's words, for a change that needs its part marked. */
+  onMarkPart?: (words: string) => void;
   /** Chat first (a result exists): the empty line says the chat improves this design. */
   refine?: boolean;
   /** AI3-06: "What Tatva remembers". */
@@ -314,6 +318,8 @@ export function ChatThread({
               working={turn.id === working}
               disabled={chat.inputOff || chat.limited}
               retry={retryWords(turns, turn.id, p)}
+              mark={onMarkPart ? wordsToMark(turns, turn.id) : null}
+              onMark={(w) => onMarkPart?.(w)}
               onOption={(o) => void chat.submit(o, target)}
               onSeeVersion={onSeeVersion}
               onSeeDesigns={onSeeDesigns}
@@ -634,6 +640,8 @@ function AssistantReply({
   working,
   disabled,
   retry,
+  mark,
+  onMark,
   onOption,
   onSeeVersion,
   onSeeDesigns,
@@ -647,6 +655,9 @@ function AssistantReply({
   disabled: boolean;
   /** RR-5: the member words Try again sends again, only when nothing would be charged twice. */
   retry: string | null;
+  /** The words to open the marking tool with, or null when this reply does not ask for it. */
+  mark: string | null;
+  onMark: (words: string) => void;
   onOption: (o: string) => void;
   onSeeVersion: (id: string) => void;
   onSeeDesigns: () => void;
@@ -663,6 +674,18 @@ function AssistantReply({
       <WsText variant="body">{turn.text}</WsText>
       {turn.figures?.length ? <FigureList figures={turn.figures} /> : null}
       {diff ? <ChangeList diff={diff} /> : null}
+      {latest && mark !== null ? (
+        <View style={s.chips}>
+          <WsButton
+            testID="ws-chat-mark"
+            label={t('ws.chat.mark_part')}
+            variant="secondary"
+            small
+            disabled={disabled}
+            onPress={() => onMark(mark)}
+          />
+        </View>
+      ) : null}
       {options.length > 0 ? (
         <View style={s.points}>
           <WsText variant="caption" tone="secondary">
