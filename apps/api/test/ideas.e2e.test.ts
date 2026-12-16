@@ -1,4 +1,12 @@
-import { IdeaDetail, IdeaList, IdeasSearchResult, RelatedIdeas, StyleList } from '@tatva/contracts';
+import {
+  CityList,
+  IdeaDetail,
+  IdeaList,
+  IdeasSearchResult,
+  LocalityList,
+  RelatedIdeas,
+  StyleList,
+} from '@tatva/contracts';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { conversationKit, errorOf } from './conversations';
@@ -303,6 +311,79 @@ describe('ideas (MB-4)', () => {
     expect(pairs.map((i) => i.id)).toEqual([ineligible.pairAfter]);
     expect(pairs[0]!.pair).toMatchObject({ role: 'after' });
     await h.db.sql`UPDATE styles SET status = 'draft' WHERE slug = 'japandi'`;
+  });
+
+  it('16b. SMC-07: the city filter lists only that city, and its switch decides', async () => {
+    const cityFlag = (enabled: boolean) =>
+      h.db.sql`UPDATE settings SET value = ${JSON.stringify({ enabled })}::jsonb
+                WHERE key = 'features.smc_search_suggest'`;
+    const far = await work('Delhi Pro', 2, 'Delhi kitchen');
+    const near = await work('Gurugram Pro', 1, 'Gurugram kitchen');
+    const [there] = await h.db.sql<{ id: string }[]>`
+      INSERT INTO localities (city_slug, slug, name) VALUES ('new-delhi', 'hauz-khas', 'Hauz Khas') RETURNING id`;
+    const [here] = await h.db.sql<{ id: string; slug: string }[]>`
+      SELECT id, slug FROM localities WHERE city_slug = 'gurugram' AND active LIMIT 1`;
+    const place = (project: string, locality: string) =>
+      h.db.sql`UPDATE portfolio_projects SET locality_id = ${locality} WHERE id = ${project}`;
+    await place(far.project.id, there!.id);
+    await place(near.project.id, here!.id);
+    await h.db.sql`UPDATE portfolio_images SET room_type = 'kitchen'
+                    WHERE project_id IN (${far.project.id}, ${near.project.id})`;
+    const ids = (l: IdeaList['data']) => l.map((i) => i.id).sort();
+    const cities = async () =>
+      CityList.parse((await guest('/api/v1/taxonomy/cities').expect(200)).body).data;
+    const areas = async (q = '') =>
+      LocalityList.parse((await guest(`/api/v1/locations${q}`).expect(200)).body).data.map(
+        (l) => l.slug,
+      );
+    const search = (filters: object) =>
+      request(server()).post(`${IDEAS}/search`).send({ q: 'kitchen', filters });
+    try {
+      // Off: no list, the filter is refused on both reads, and only Gurugram's areas answer.
+      expect(await cities()).toEqual([]);
+      expect(errorOf((await guest(`${IDEAS}?city=new-delhi`).expect(400)).body).code).toBe(
+        'VALIDATION_FAILED',
+      );
+      expect(errorOf((await search({ city: 'new-delhi' }).expect(400)).body).code).toBe(
+        'VALIDATION_FAILED',
+      );
+      expect(await areas('?city=new-delhi')).toEqual([]);
+      const gurugram = await areas();
+      expect(gurugram).toContain(here!.slug);
+
+      await cityFlag(true);
+      expect(ids(await feedAll(`${IDEAS}?city=new-delhi`))).toEqual([...far.images].sort());
+      expect(ids(await feedAll(`${IDEAS}?city=new-delhi&limit=1`))).toEqual([...far.images].sort());
+      const inGurugram = ids(await feedAll(`${IDEAS}?city=gurugram`));
+      expect(inGurugram).toEqual(expect.arrayContaining(near.images));
+      expect(inGurugram).not.toEqual(expect.arrayContaining(far.images));
+      expect(await feedAll(`${IDEAS}?city=nowhere`)).toEqual([]);
+      const found = IdeasSearchResult.parse((await search({ city: 'new-delhi' }).expect(200)).body);
+      expect(ids(found.data)).toEqual([...far.images].sort());
+
+      const listed = await cities();
+      expect(listed.map((c) => [c.slug, c.name])).toEqual(
+        expect.arrayContaining([
+          ['new-delhi', 'New Delhi'],
+          ['gurugram', 'Gurugram'],
+        ]),
+      );
+      expect(listed.find((c) => c.slug === 'new-delhi')!.idea_count).toBe(2);
+      expect(listed.map((c) => c.idea_count)).toEqual(
+        [...listed.map((c) => c.idea_count)].sort((a, b) => b - a),
+      );
+      expect(await areas('?city=new-delhi')).toEqual(['hauz-khas']);
+      expect(await areas()).toEqual(gurugram);
+
+      // Ideas switched off: no cities either.
+      await flag(false);
+      expect(await cities()).toEqual([]);
+    } finally {
+      await flag(true);
+      await cityFlag(false);
+      await h.db.sql`UPDATE portfolio_projects SET status = 'draft'
+                      WHERE id IN (${far.project.id}, ${near.project.id})`;
+    }
   });
 
   it('17. limits guests per IP', async () => {

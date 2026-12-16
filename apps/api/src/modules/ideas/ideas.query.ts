@@ -31,6 +31,8 @@ export interface IdeaFilters {
   homeType?: string | null;
   budget?: string | null;
   roomSize?: string | null;
+  /** SMC-07: one `localities.city_slug`. Unset unless asked, so cursors keep their hash. */
+  city?: string | null;
 }
 
 export interface FeedPosition {
@@ -175,6 +177,11 @@ export function ideaConditions(
   if (filters.localities.length > 0) {
     parts.push(
       sql`i.locality_id IN (SELECT l.id FROM localities l WHERE l.slug IN (${list(filters.localities)}))`,
+    );
+  }
+  if (filters.city) {
+    parts.push(
+      sql`i.locality_id IN (SELECT l.id FROM localities l WHERE l.city_slug = ${filters.city})`,
     );
   }
   if (filters.pairsOnly) parts.push(sql`i.pair_role = 'after'`);

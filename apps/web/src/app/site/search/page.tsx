@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { buttonClass } from '@tatva/ui-web';
 import Link from 'next/link';
+import { SiteSearchBox } from '@/components/site/SiteSearchBox';
 import { SiteSection } from '@/components/site/SiteSection';
 import styles from '@/components/site/site.module.css';
 import { SEARCH_COPY as C } from '@/content/site/search';
@@ -37,16 +38,27 @@ export default async function SearchPage({
           <label htmlFor="site-q" className="visually-hidden">
             {C.label}
           </label>
-          <input
-            id="site-q"
-            name="q"
-            type="search"
-            defaultValue={q}
-            maxLength={QUERY_MAX}
-            placeholder={C.placeholder}
-            className={styles.searchInput}
-            autoComplete="off"
-          />
+          {f.searchSuggest ? (
+            <SiteSearchBox
+              // A new search is a new box: the address, not the old text, says what it holds.
+              key={q}
+              id="site-q"
+              defaultValue={q}
+              maxLength={QUERY_MAX}
+              className={styles.searchInput}
+            />
+          ) : (
+            <input
+              id="site-q"
+              name="q"
+              type="search"
+              defaultValue={q}
+              maxLength={QUERY_MAX}
+              placeholder={C.placeholder}
+              className={styles.searchInput}
+              autoComplete="off"
+            />
+          )}
           <button type="submit" className={buttonClass('primary', 'md')}>
             {C.submit}
           </button>

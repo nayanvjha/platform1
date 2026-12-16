@@ -1,5 +1,6 @@
 import {
   CategoryList,
+  CityList,
   hasDigitRun,
   HomeContinue,
   HomeFeed,
@@ -98,7 +99,15 @@ export const discoveryApi = {
   /** Only trades with somebody visible (D-P8-07): a trade is never drawn disabled. */
   trades: async () =>
     api.request('/taxonomy/categories?listed=true', { schema: CategoryList }).then((r) => r.data),
-  localities: async () => api.request('/locations', { schema: LocalityList }).then((r) => r.data),
+  /** Gurugram's areas; with a city (SMC-07), that city's. */
+  localities: async (city?: string) =>
+    api
+      .request(city ? `/locations?city=${encodeURIComponent(city)}` : '/locations', {
+        schema: LocalityList,
+      })
+      .then((r) => r.data),
+  /** SMC-07: cities with Ideas on show; empty while the city filter is switched off. */
+  cities: async () => api.request('/taxonomy/cities', { schema: CityList }).then((r) => r.data),
   profile: async (slug: string, screenId?: string) =>
     api.request(`/professionals/${encodeURIComponent(slug)}`, {
       schema: ProfessionalProfile,

@@ -40,6 +40,7 @@ const F: SiteFeatures = {
   flagsRead: true,
   canvas: false,
   projectSpine: false,
+  searchSuggest: false,
   collections: false,
 };
 

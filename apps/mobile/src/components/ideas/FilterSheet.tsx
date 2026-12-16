@@ -1,6 +1,7 @@
 import {
   IDEAS_PAGE,
   type Category,
+  type CityItem,
   type IdeasSearchFilters,
   type Locality,
   type RoomType,
@@ -58,8 +59,9 @@ export function countIdeas(q: string, filters: IdeasSearchFilters): Promise<numb
  * sixth area does not select; the group's helper turns into a warning instead (A2 T-E08). Colour
  * or material is BLOCKED on the sheet and absent here. Mount it only while open: each opening
  * starts from `initial`. Design parity 033 (P1.5): the groups are exactly the fields
- * `IdeasSearchFilters` accepts; the reference's Colour and City wait on contract fields that do
- * not exist yet (colour families apply only through saved preferences, `prefs=2`).
+ * `IdeasSearchFilters` accepts. City (one, above Area, SMC-07) shows only while two or more cities
+ * have Ideas, and the areas follow it. The reference's Colour waits on a contract field that does not
+ * exist yet (colour families apply only through saved preferences, `prefs=2`).
  */
 export function FilterSheet({
   q,
@@ -84,6 +86,8 @@ export function FilterSheet({
   const [styles, setStyles] = useState<Style[]>([]);
   const [trades, setTrades] = useState<Category[]>([]);
   const [areas, setAreas] = useState<Locality[]>([]);
+  /** SMC-07: empty while the city filter is switched off, or when the list cannot be read. */
+  const [cities, setCities] = useState<CityItem[]>([]);
   const [areaText, setAreaText] = useState('');
   /** The group whose cap was just met by one tap too many (C-03 Sheet, style limit). */
   const [limitHit, setLimitHit] = useState<'style' | 'locality' | null>(null);
@@ -97,8 +101,21 @@ export function FilterSheet({
       () => setStyles([]),
     );
     discoveryApi.trades().then(setTrades, () => setTrades([]));
-    discoveryApi.localities().then(setAreas, () => setAreas([]));
+    discoveryApi.cities().then(setCities, () => setCities([]));
   }, []);
+
+  // The areas follow the city. A slow answer for the city before never replaces the chosen one's.
+  const { city } = filters;
+  useEffect(() => {
+    let mine = true;
+    const set = (a: Locality[]) => {
+      if (mine) setAreas(a);
+    };
+    discoveryApi.localities(city).then(set, () => set([]));
+    return () => {
+      mine = false;
+    };
+  }, [city]);
 
   useEffect(() => {
     if (offline) return;
@@ -153,11 +170,13 @@ export function FilterSheet({
     for (const st of styles) labels[`style:${st.slug}`] = st.name;
     for (const t of trades) labels[`trade:${t.slug}`] = t.name;
     for (const a of areas) labels[`area:${a.slug}`] = a.name;
+    for (const c of cities) labels[`city:${c.slug}`] = c.name;
     // Only the names the chosen filters need travel with the search.
     const chosen = new Set([
       ...(filters.style ?? []).map((x) => `style:${x}`),
       ...(filters.category ? [`trade:${filters.category}`] : []),
       ...(filters.locality ?? []).map((x) => `area:${x}`),
+      ...(filters.city ? [`city:${filters.city}`] : []),
     ]);
     // A2 (D-A2-04): counts per group, never the values or the text.
     track(
@@ -267,6 +286,23 @@ export function FilterSheet({
             onToggle={(id) =>
               setFilters((f) => ({ ...f, category: f.category === id ? undefined : id }))
             }
+          />
+        </Group>
+      ) : null}
+      {cities.length > 1 ? (
+        <Group title={IDEAS.city}>
+          <FilterChips
+            variant="search"
+            wrap
+            disabled={offline}
+            chips={cities.map((c) => ({ id: c.slug, label: c.name }))}
+            selected={city ? [city] : []}
+            onToggle={(id) => {
+              // Areas belong to one city: the chosen ones go with the city they were in.
+              setLimitHit(null);
+              setAreaText('');
+              setFilters((f) => ({ ...f, city: f.city === id ? undefined : id, locality: [] }));
+            }}
           />
         </Group>
       ) : null}

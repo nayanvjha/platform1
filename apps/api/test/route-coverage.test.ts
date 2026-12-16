@@ -427,6 +427,7 @@ describe('route coverage', () => {
       'GET /api/v1/supplier/team session',
       'GET /api/v1/taxonomy/categories none',
       'GET /api/v1/taxonomy/categories/:id/services none',
+      'GET /api/v1/taxonomy/cities none',
       'GET /api/v1/taxonomy/nodes none',
       'GET /api/v1/taxonomy/styles none',
       'GET /api/v1/taxonomy/tags none',

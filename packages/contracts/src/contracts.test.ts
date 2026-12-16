@@ -486,6 +486,7 @@ describe('openapi', () => {
       '/supplier/profile',
       '/supplier/sources',
       '/supplier/team',
+      '/taxonomy/cities',
       '/taxonomy/nodes',
       '/taxonomy/styles',
       '/taxonomy/tags',

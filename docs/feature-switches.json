@@ -838,6 +838,14 @@
       "own_switch": true,
       "staging": "off",
       "production": "off"
+    },
+    {
+      "id": "smc_search_suggest",
+      "title": "Search suggestions and the city filter",
+      "area": "Ideas and boards",
+      "own_switch": true,
+      "staging": "off",
+      "production": "off"
     }
   ]
 }

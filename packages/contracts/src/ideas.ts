@@ -83,6 +83,11 @@ export const IdeasQuery = z
       .optional(),
     budget: z.enum(['essential', 'comfort', 'premium', 'luxury']).optional(),
     room_size: z.enum(['compact', 'medium', 'spacious']).optional(),
+    /**
+     * SMC-07: only Ideas whose area is in this city (`localities.city_slug`). Refused while
+     * `features.smc_search_suggest` is off; installed builds never send it.
+     */
+    city: slug.optional(),
   })
   .strict();
 export type IdeasQuery = z.infer<typeof IdeasQuery>;
@@ -211,6 +216,8 @@ export const IdeasSearchFilters = z
     category: slug.optional(),
     locality: z.array(slug).max(IDEAS_PAGE.max_localities).optional(),
     pairs_only: z.boolean().optional(),
+    /** SMC-07: one city, as on `GET /ideas`. */
+    city: slug.optional(),
   })
   .strict();
 export type IdeasSearchFilters = z.infer<typeof IdeasSearchFilters>;

@@ -1226,6 +1226,8 @@ export const EC_FEATURES = {
     // G-07: the public collections pages.
     design_collections: { state: 'on', missing: [] },
     photo_analysis: { state: 'not_set_up', missing: ['ai_key'] },
+    // SMC-07: suggestions in the search box and the city filter.
+    smc_search_suggest: { state: 'on', missing: [] },
   },
 };
 
@@ -1512,6 +1514,28 @@ export function ecPublicRoute(path: string, res: ServerResponse): boolean {
         data: [
           { kind: 'room', slug: 'pooja-room', label: 'Pooja room', source: 'exact' },
           { kind: 'style', slug: 'minimal', label: 'Minimal', source: 'exact' },
+        ],
+      }),
+      true
+    );
+  if (url.pathname === '/api/v1/studio/search/suggest') {
+    const q = (url.searchParams.get('q') ?? '').toLowerCase();
+    const words = [
+      { kind: 'room', slug: 'living', label: 'Living room' },
+      { kind: 'style', slug: 'living-coral', label: 'Living coral' },
+      { kind: 'feature', slug: 'living-wall', label: 'Living wall' },
+    ];
+    return (
+      ecSend(res, 200, { data: words.filter((w) => w.label.toLowerCase().startsWith(q)) }),
+      true
+    );
+  }
+  if (url.pathname === '/api/v1/taxonomy/cities')
+    return (
+      ecSend(res, 200, {
+        data: [
+          { slug: 'gurugram', name: 'Gurugram', idea_count: 9 },
+          { slug: 'new-delhi', name: 'New Delhi', idea_count: 2 },
         ],
       }),
       true

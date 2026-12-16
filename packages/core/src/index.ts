@@ -6,6 +6,7 @@ export * from './verification-notifications';
 export * from './verification-facts';
 export * from './profile-photo';
 export * from './rooms';
+export * from './places';
 export * from './conversations';
 export * from './phone-in-text';
 export * from './text-screen';

@@ -296,6 +296,12 @@
   max-width: var(--tv-layout-reading-max);
 }
 
+/* The button keeps the field's height when suggestions open in the page's flow beside it. */
+.searchForm > button {
+  align-self: flex-start;
+  min-height: var(--tv-field-height);
+}
+
 .searchInput {
   flex: 1 1 var(--tv-space-160);
   min-height: var(--tv-field-height);

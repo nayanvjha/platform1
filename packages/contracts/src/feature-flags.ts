@@ -178,6 +178,8 @@ export const FeatureFlagId = z.enum([
   'plan_site_visit',
   // SMC-17: the shared Studio, moodboard and community design layer; off everywhere (seed 168).
   'smc_design_layer',
+  // SMC-07 A and B: suggestions in the web search box and the city filter for Ideas.
+  'smc_search_suggest',
 ]);
 export type FeatureFlagId = z.infer<typeof FeatureFlagId>;
 
@@ -1368,6 +1370,18 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     backing: [feature('smc_design_layer')],
     testingDefault: false,
     note: 'SMC-17 (TATVA-DOCS/50): the shared components the Studio, moodboard and community screens use (label chips in words, verified price chip, estimate band chip, Tatva AI suggestion card, state blocks, skeletons, named motions with reduced motion). No route, table or API of its own; a screen switches to the layer only when its own flag and this flag are both on. Off everywhere (seed 168) until the founder walk.',
+  },
+  // SMC-07 A and B.
+  {
+    id: 'smc_search_suggest',
+    title: 'Search suggestions and the city filter',
+    area: 'Ideas and boards',
+    brief: false,
+    built: true,
+    backing: [feature('smc_search_suggest')],
+    requires: ['inspiration_feed'],
+    testingDefault: false,
+    note: 'SMC-07 (TATVA-DOCS/50): suggestions under the search box on the website (the existing word-list route, nothing typed is stored) and a city filter for Ideas on the website and the phone. While off, GET /taxonomy/cities answers an empty list, a city filter is refused and GET /locations answers Gurugram only. The city group hides itself below two cities with Ideas. Off everywhere (seed 222) until the founder walk.',
   },
 ];
 

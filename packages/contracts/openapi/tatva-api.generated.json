@@ -3362,6 +3362,34 @@
                   "state",
                   "missing"
                 ]
+              },
+              "smc_search_suggest": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "on",
+                      "off",
+                      "not_set_up"
+                    ]
+                  },
+                  "missing": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "ai_key",
+                        "rate_source",
+                        "vastu_source"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "state",
+                  "missing"
+                ]
               }
             }
           }
@@ -3492,7 +3520,8 @@
                     "phone_3d",
                     "plan_app_review",
                     "plan_site_visit",
-                    "smc_design_layer"
+                    "smc_design_layer",
+                    "smc_search_suggest"
                   ]
                 },
                 "title": {
@@ -3625,6 +3654,7 @@
                     "plan_app_review",
                     "plan_site_visit",
                     "smc_design_layer",
+                    "smc_search_suggest",
                     null
                   ]
                 },
@@ -3735,7 +3765,8 @@
                       "phone_3d",
                       "plan_app_review",
                       "plan_site_visit",
-                      "smc_design_layer"
+                      "smc_design_layer",
+                      "smc_search_suggest"
                     ]
                   }
                 },
@@ -20560,6 +20591,39 @@
                 "slug",
                 "name",
                 "descriptor"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "additionalProperties": false
+      },
+      "CityList": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "slug": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "idea_count": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              },
+              "required": [
+                "slug",
+                "name",
+                "idea_count"
               ],
               "additionalProperties": false
             }
@@ -93736,6 +93800,17 @@
             "required": false,
             "name": "room_size",
             "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+            },
+            "required": false,
+            "name": "city",
+            "in": "query"
           }
         ],
         "responses": {
@@ -93972,6 +94047,12 @@
                       },
                       "pairs_only": {
                         "type": "boolean"
+                      },
+                      "city": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 100,
+                        "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
                       }
                     },
                     "additionalProperties": false
@@ -94471,6 +94552,54 @@
           },
           "404": {
             "description": "NOT_FOUND",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/taxonomy/cities": {
+      "get": {
+        "operationId": "getTaxonomyCities",
+        "summary": "Cities with Ideas on show, most first (empty while the city filter is off)",
+        "tags": [
+          "Taxonomy"
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CityList"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited (L-30)",
             "headers": {
               "X-Request-Id": {
                 "schema": {
@@ -104248,6 +104377,17 @@
             },
             "required": false,
             "name": "room_size",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+            },
+            "required": false,
+            "name": "city",
             "in": "query"
           },
           {

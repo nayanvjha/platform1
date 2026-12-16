@@ -17,7 +17,7 @@ import {
   type IdeasSearchFilters,
   type RoomType,
 } from '@tatva/contracts';
-import { ROOM_LABEL } from '@tatva/core';
+import { cityName, ROOM_LABEL } from '@tatva/core';
 import { PixelRatio } from 'react-native';
 import { z } from 'zod';
 import { api, NetworkError } from './api';
@@ -50,6 +50,8 @@ export interface IdeaQuery {
   homeType?: InspirationHomeType;
   budget?: InspirationBudgetBand;
   roomSize?: InspirationRoomSize;
+  /** SMC-07: one city slug from `GET /taxonomy/cities`. */
+  city?: string;
 }
 
 export const IDEAS_FIRST_PAGE_CACHE = 'ideas:first';
@@ -65,6 +67,7 @@ export function ideasPath(query: IdeaQuery = {}, cursor?: string | null, limit =
   if (query.homeType) parts.push(`home_type=${enc(query.homeType)}`);
   if (query.budget) parts.push(`budget=${enc(query.budget)}`);
   if (query.roomSize) parts.push(`room_size=${enc(query.roomSize)}`);
+  if (query.city) parts.push(`city=${enc(query.city)}`);
   if (query.interests) parts.push('prefs=2');
   else if (query.prefs) parts.push('prefs=1');
   if (cursor) parts.push(`cursor=${enc(cursor)}`);
@@ -226,6 +229,7 @@ export function feedQueryFor(filters: IdeasSearchFilters): IdeaQuery {
     category: filters.category,
     localities: filters.locality ?? [],
     pairsOnly: filters.pairs_only ?? false,
+    ...(filters.city ? { city: filters.city } : {}),
   };
 }
 
@@ -236,7 +240,8 @@ export function filterCount(filters: IdeasSearchFilters): number {
     (filters.style?.length ?? 0) +
     (filters.category ? 1 : 0) +
     (filters.locality?.length ?? 0) +
-    (filters.pairs_only ? 1 : 0)
+    (filters.pairs_only ? 1 : 0) +
+    (filters.city ? 1 : 0)
   );
 }
 
@@ -253,6 +258,7 @@ const KIND_LABEL: Record<Chip['kind'], string> = {
   colour_family: 'Colour',
 };
 const PAIRS_LABEL = 'Before and after';
+const CITY_LABEL = 'City';
 
 /** One removable chip under "Showing ideas ...": "Room: Kitchen", "Area: Sector 56". */
 export interface AppliedChip {
@@ -280,6 +286,11 @@ export function appliedChips(state: IdeasSearchState): AppliedChip[] {
   for (const r of f.room ?? []) add('room', r, ROOM_LABEL[r]);
   for (const st of f.style ?? []) add('style', st, name(`style:${st}`, st));
   if (f.category) add('trade', f.category, name(`trade:${f.category}`, f.category));
+  if (f.city)
+    out.push({
+      id: `filter:city:${f.city}`,
+      label: `${CITY_LABEL}: ${name(`city:${f.city}`, cityName(f.city))}`,
+    });
   for (const l of f.locality ?? []) add('area', l, name(`area:${l}`, l));
   if (f.pairs_only) out.push({ id: 'filter:pairs:true', label: PAIRS_LABEL });
   return out;
@@ -297,6 +308,7 @@ function withoutFilter(
   if (kind === 'trade') delete f.category;
   if (kind === 'area') f.locality = (f.locality ?? []).filter((l) => l !== slug);
   if (kind === 'pairs') delete f.pairs_only;
+  if (kind === 'city') delete f.city;
   if (isFilterOnly(state) && filterCount(f) === 0) return null;
   return { ...state, filters: f };
 }

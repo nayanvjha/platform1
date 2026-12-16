@@ -97,6 +97,15 @@ export class IdeasService {
     if (!flag.enabled) throw new ApiError(notFound);
   }
 
+  /** SMC-07: refused while its switch is off, never ignored: a chip must not claim a filter. */
+  async cityFilter(city: string): Promise<string> {
+    const s = SETTING.smcSearchSuggestFeatures;
+    if (!(await this.settings.get(s.key, s.schema)).enabled) {
+      throw new ApiError('VALIDATION_FAILED');
+    }
+    return city;
+  }
+
   async list(actor: Actor | undefined, query: IdeasQuery): Promise<IdeaList> {
     const page = await this.feedPage(actor, query, { scope: 'ideas', studioCategory: null });
     return {
@@ -132,6 +141,7 @@ export class IdeasService {
       ...(query.home_type ? { homeType: query.home_type } : {}),
       ...(query.budget ? { budget: query.budget } : {}),
       ...(query.room_size ? { roomSize: query.room_size } : {}),
+      ...(query.city ? { city: await this.cityFilter(query.city) } : {}),
     };
     const viewer = actor?.kind === 'user' ? actor.userId : null;
     // MB-7 (prompt 08 section 5.2): preferences only when the app asks for them, only for a

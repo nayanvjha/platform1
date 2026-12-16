@@ -109,6 +109,7 @@ export class IdeasSearchService {
         SEARCH_CAPS.areas,
       ),
       pairsOnly: f.pairs_only ?? false,
+      ...(f.city ? { city: await this.ideas.cityFilter(f.city) } : {}),
     };
     const state: SearchState = { f: filters, t: extraction.text };
     let after: SearchPosition | null = null;
