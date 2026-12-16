@@ -838,6 +838,14 @@
       "own_switch": true,
       "staging": "off",
       "production": "off"
+    },
+    {
+      "id": "smc_nav_v3",
+      "title": "Navigation with Community and Create",
+      "area": "Web",
+      "own_switch": true,
+      "staging": "off",
+      "production": "off"
     }
   ]
 }

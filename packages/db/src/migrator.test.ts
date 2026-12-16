@@ -327,6 +327,7 @@ describe('seeds', () => {
     // P2.18 adds `features.plan_app_review` (seed 146); AHS-P08.2 adds `features.phone_3d` (seed 153).
     // SMC-17 adds `features.smc_design_layer` (seed 168).
     // Design parity R-05-home adds `home.blocks` (seed 180).
+    // SMC-17 adds `features.smc_design_layer` (seed 168); SMC-16 `features.smc_nav_v3` (seed 190).
     expect(settingsCount?.n).toBe(192);
     expect(noticeCount?.n).toBe(3);
     const [categories] = await temp.sql<{ active: number; total: number }[]>`

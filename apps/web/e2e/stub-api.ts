@@ -713,6 +713,28 @@ export const PROFILE = {
   viewer: null,
 };
 
+/** SMC-16: the professionals list card for PROFILE (STUB_NAV_V3 only). */
+const NAV_V3_PROS = {
+  data: [
+    {
+      id: PROFILE.id,
+      slug: PROFILE.slug,
+      display_name: PROFILE.display_name,
+      business_name: PROFILE.business_name,
+      primary_category: PROFILE.primary_category,
+      categories: PROFILE.categories,
+      localities: PROFILE.localities,
+      years_experience: PROFILE.years_experience,
+      cover: PROFILE.cover,
+      verified_at: AT,
+      first_reply_median_s: null,
+      is_sample: false,
+    },
+  ],
+  next_cursor: null,
+  meta: null,
+};
+
 const HINDI = {
   ...PROFILE,
   slug: 'rohit-hindi',
@@ -1441,6 +1463,9 @@ export function ecPublicRoute(path: string, res: ServerResponse): boolean {
         }),
         true
       );
+    // SMC-16: with STUB_NAV_V3=on (the navigation V3 run only), one verified professional, so the
+    // Community page has a card and a project to show (TEST FIXTURES only).
+    if (process.env.STUB_NAV_V3 === 'on') return (ecSend(res, 200, NAV_V3_PROS), true);
     return (ecSend(res, 200, { data: [], next_cursor: null, meta: null }), true);
   }
   const share = SHARE_READ.exec(url.pathname);
@@ -1495,6 +1520,18 @@ export function ecPublicRoute(path: string, res: ServerResponse): boolean {
     const r = spineStub(url);
     if (r) return (ecSend(res, r.status, r.body), true);
   }
+  // SMC-16: with STUB_NAV_V3=on, navigation V3 and the member shell are on (TEST FIXTURES only).
+  if (process.env.STUB_NAV_V3 === 'on' && url.pathname === '/api/v1/app/features')
+    return (
+      ecSend(res, 200, {
+        flags: {
+          ...EC_FEATURES.flags,
+          smc_nav_v3: { state: 'on', missing: [] },
+          web_member_shell: { state: 'on', missing: [] },
+        },
+      }),
+      true
+    );
   if (url.pathname === '/api/v1/app/features') return (ecSend(res, 200, EC_FEATURES), true);
   if (url.pathname.startsWith('/api/v1/collections') || url.pathname === '/api/v1/taxonomy/nodes') {
     const r = collectionsStub(url);
