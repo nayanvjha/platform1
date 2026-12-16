@@ -1,5 +1,5 @@
 import type { PlanFurniture, PlanScene } from '@tatva/contracts';
-import type { PlanCommand, SimpleUnits } from '@tatva/design';
+import { partFamilyOfPiece, type PlanCommand, type SimpleUnits } from '@tatva/design';
 import { StyleSheet, View } from 'react-native';
 import { Button } from '@/components/Button';
 import { SizeField } from '@/components/design/SizeField';
@@ -36,7 +36,7 @@ const NUDGES: { dir: Nudge; label: string }[] = [
  * Delete. Every action is one `PlanCommand` step in the editor's own `run` (so the engine's
  * refusals, the kept locks, undo and the one Save all apply); this sheet sends nothing. A locked
  * piece shows only Unlock. A bigger change is asked of Tatva AI (`AskPiece`), and accepted on its own
- * review screen.
+ * review screen; it is offered only on a piece Tatva can rebuild (not a bed or a sofa).
  */
 export function PieceSheet({
   scene,
@@ -236,7 +236,7 @@ export function PieceSheet({
         </View>
       )}
 
-      {locked || !saved ? null : (
+      {locked || !saved || !partFamilyOfPiece(piece) ? null : (
         <AskPiece
           key={piece.id}
           planId={saved.planId}

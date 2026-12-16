@@ -7,9 +7,10 @@ import {
 } from '@tatva/contracts';
 import { describe, expect, it } from 'vitest';
 import { applyPlanCommands } from '../index';
+import { GENERIC_FURNITURE } from '../furniture/generic';
 import { planToolStep } from '../tool-step';
 import { planWithTable } from './__fixtures__/plan-with-table';
-import { PART_FAMILIES } from './commands';
+import { PART_FAMILIES, partFamilyOfPiece } from './commands';
 import { isPartOpKey } from './part-ops';
 import { tableFamily } from './families/table';
 import {
@@ -253,5 +254,45 @@ describe('part names in words', () => {
     expect(partsInWords(['shelf_1', 'shelf_2', 'door_1', 'drawer_2_handle'])).toBe(
       '2 shelves, door, drawer handle',
     );
+  });
+});
+
+describe('which pieces Tatva AI can reshape', () => {
+  it('builds every mapped standard piece as its own family from one spoken width', () => {
+    const base = planWithTable(false);
+    const mapped = GENERIC_FURNITURE.filter((g) => partFamilyOfPiece(g));
+    expect(mapped.length).toBeGreaterThan(8);
+    for (const g of mapped) {
+      // Deeper than the cabinet family goes: the person is asked about the depth instead.
+      if (g.key === 'wardrobe_sliding') continue;
+      const plan = structuredClone(base);
+      const t = plan.furniture.find((f) => f.id === 'table_1')!;
+      t.category = g.category;
+      t.size = {
+        ...t.size,
+        width_mm: g.width_mm,
+        depth_mm: g.depth_mm,
+        height_mm: g.height_mm,
+      };
+      const w = g.width_mm + 50;
+      const out = partProposalFromCall(
+        {
+          name: 'propose_part_spec',
+          args: {
+            object_id: 'table_1',
+            family: partFamilyOfPiece(g)!,
+            changes: [{ param: 'overall_width', value: mm(w, `${w} mm`) }],
+          },
+        },
+        plan,
+        `make it ${w} mm wide`,
+      );
+      expect(out.kind, g.key).toBe('proposal');
+    }
+  });
+
+  it('offers nothing on a bed, a sofa or a bathroom piece', () => {
+    for (const category of ['bed', 'sofa', 'wc', 'appliance', 'chair'])
+      expect(partFamilyOfPiece({ category })).toBeNull();
   });
 });
