@@ -293,6 +293,7 @@ describe('route coverage', () => {
       'GET /api/v1/me/deletion-preview session',
       'GET /api/v1/me/devices session',
       'GET /api/v1/me/home session',
+      'GET /api/v1/me/home/more session',
       'GET /api/v1/me/homeowner-profile session',
       'GET /api/v1/me/interests session',
       'GET /api/v1/me/library session',

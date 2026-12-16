@@ -1,10 +1,12 @@
 import { createHash, randomUUID } from 'node:crypto';
 import {
+  ApprovalInbox,
   ErrorEnvelope,
   HEADER,
   HOME_BLOCKS_DEFAULT,
   HomeProjectDetail,
   MeHome,
+  MeHomeMore,
   Project,
   SpineProjectList,
 } from '@tatva/contracts';
@@ -345,6 +347,117 @@ describe('GET /me/home, people with no part in the job', () => {
     );
     expect(waiting.total).toBe(1);
     expect(JSON.stringify(b)).not.toContain('Rao residence');
+  });
+});
+
+describe('GET /me/home/more, professional Home (088, 016)', () => {
+  const more = async (token: string) =>
+    MeHomeMore.parse((await as(token).get('/me/home/more').expect(200)).body);
+  const people = async () => ok((await more(pro.token)).professionals).items.map((c) => c.id);
+  let carpenter: Member & { proId: string };
+
+  beforeAll(async () => {
+    carpenter = await conversationKit(h, '9644').verifiedPro('Rohit Sethi');
+  });
+
+  it('answers a professional only', async () => {
+    await as(ho.token).get('/me/home/more').expect(403);
+    await request(server()).get(`${API}/me/home/more`).expect(401);
+  });
+
+  it('lists what the client has not answered, the same as the approvals page', async () => {
+    const sent = ok((await more(pro.token)).sent);
+    const page = ApprovalInbox.parse((await as(pro.token).get('/me/approvals').expect(200)).body);
+    expect(sent.items).toEqual([
+      expect.objectContaining({
+        kind: 'estimate',
+        job_id: jobId,
+        version: 1,
+        job_title: 'Kitchen',
+      }),
+    ]);
+    expect(sent.items).toEqual(page.open);
+    expect(sent.total).toBe(page.open!.length);
+    // Somebody else's job is nobody else's wait.
+    expect(ok((await more(carpenter.token)).sent)).toEqual({ status: 'ok', items: [], total: 0 });
+  });
+
+  it('turns the sent list off with the project record', async () => {
+    await setting('features.project_record', { enabled: false });
+    expect((await more(pro.token)).sent).toEqual({ status: 'off' });
+    await setting('features.project_record', { enabled: true });
+  });
+
+  it('lists a shared brief until the thread is read, and never across a block', async () => {
+    const [conv] = await h.db.sql<{ id: string }[]>`
+      SELECT id FROM conversations WHERE homeowner_user_id = ${ho.userId}
+         AND professional_id = ${pro.proId}`;
+    const shareId = randomUUID();
+    await h.db.sql`
+      INSERT INTO enquiry_project_shares (id, conversation_id, project_id, shared_by, project_name, brief)
+      VALUES (${shareId}, ${conv!.id}, ${homeId}, ${ho.userId}, 'Rao residence', '{}'::jsonb)`;
+    const [msg] = await h.db.sql<{ id: string }[]>`
+      INSERT INTO messages (conversation_id, sender_user_id, kind, body, card, client_msg_id, created_at)
+      VALUES (${conv!.id}, ${ho.userId}, 'project_share', 'Priya shared a project',
+              ${h.db.sql.json({ type: 'project_share', share_id: shareId, project_name: 'Rao residence', items: [{ kind: 'brief' }] })},
+              ${randomUUID()}, clock_timestamp())
+      RETURNING id`;
+    const briefs = async () => ok((await more(pro.token)).briefs);
+    expect(await briefs()).toMatchObject({
+      total: 1,
+      items: [
+        {
+          share_id: shareId,
+          conversation_id: conv!.id,
+          project_name: 'Rao residence',
+          homeowner_first_name: 'Priya',
+          has_brief: true,
+        },
+      ],
+    });
+    expect(ok((await more(carpenter.token)).briefs).total).toBe(0);
+    await h.db.sql`
+      INSERT INTO blocks (blocker_user_id, blocked_user_id) VALUES (${ho.userId}, ${pro.userId})`;
+    expect((await briefs()).total).toBe(0);
+    await h.db.sql`DELETE FROM blocks WHERE blocker_user_id = ${ho.userId}`;
+    await h.db.sql`
+      UPDATE conversations SET professional_last_read_message_id = ${msg!.id} WHERE id = ${conv!.id}`;
+    expect((await briefs()).total).toBe(0);
+  });
+
+  it('names the other professional on a shared project, never the caller', async () => {
+    expect(await people()).toEqual([]);
+    await h.db.sql`
+      INSERT INTO project_members (project_id, user_id, role, status, invited_by, responded_at)
+      VALUES (${homeId}, ${carpenter.userId}, 'professional', 'active', ${ho.userId}, now())`;
+    expect(await people()).toEqual([carpenter.proId]);
+    // Both ways round: the carpenter sees the professional, who is a member and has the job too.
+    expect(ok((await more(carpenter.token)).professionals).items.map((c) => c.id)).toEqual([
+      pro.proId,
+    ]);
+  });
+
+  it('leaves out a professional across a block, or whose profile is not public', async () => {
+    for (const [from, to] of [
+      [pro.userId, carpenter.userId],
+      [carpenter.userId, pro.userId],
+    ] as const) {
+      await h.db.sql`INSERT INTO blocks (blocker_user_id, blocked_user_id) VALUES (${from}, ${to})`;
+      expect(await people()).toEqual([]);
+      await h.db.sql`DELETE FROM blocks WHERE blocker_user_id = ${from}`;
+    }
+    await h.db
+      .sql`UPDATE professionals SET verification_status = 'pending' WHERE id = ${carpenter.proId}`;
+    expect(await people()).toEqual([]);
+    await h.db
+      .sql`UPDATE professionals SET verification_status = 'verified' WHERE id = ${carpenter.proId}`;
+    expect(await people()).toEqual([carpenter.proId]);
+  });
+
+  it('forgets a professional who left the project', async () => {
+    await h.db.sql`
+      UPDATE project_members SET status = 'left' WHERE project_id = ${homeId} AND user_id = ${carpenter.userId}`;
+    expect(await people()).toEqual([]);
   });
 });
 

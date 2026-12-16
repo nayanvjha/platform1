@@ -19,6 +19,7 @@ import {
 import { HomeProjectJobList } from '../project-record';
 import { Approval, ApprovalCreate, ApprovalList } from '../approvals';
 import { ApprovalInbox } from '../approval-inbox';
+import { MeHomeMore } from '../home';
 import { HomeProjectActivity, HomeProjectActivityQuery } from '../home-project-activity';
 import { ProjectBrain } from '../project-brain';
 import { z } from '../zod';
@@ -204,6 +205,19 @@ export function registerProjects(registry: OpenAPIRegistry, { error, requestIdHe
     responses: {
       200: ok('The approvals inbox', registry.register('ApprovalInbox', ApprovalInbox)),
       404: error('NOT_FOUND'),
+      429: limited,
+    },
+  });
+  registry.registerPath({
+    method: 'get',
+    path: '/me/home/more',
+    operationId: 'readMyHomeMore',
+    summary:
+      'Screens 088 and 016, professional Home: what the professional sent that the client has not answered, projects shared with an enquiry and not read yet, and the other professionals on their home projects (public profiles only, nobody blocked either way). Each block is ok, failed or off on its own',
+    tags,
+    security,
+    responses: {
+      200: ok('Blocks', registry.register('MeHomeMore', MeHomeMore)),
       429: limited,
     },
   });

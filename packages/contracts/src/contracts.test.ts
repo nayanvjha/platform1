@@ -329,6 +329,7 @@ describe('openapi', () => {
       '/me/devices/{id}',
       '/me/email',
       '/me/email/verify',
+      '/me/home/more',
       '/me/interests',
       '/me/library',
       '/me/notification-preferences',

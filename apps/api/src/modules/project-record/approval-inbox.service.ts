@@ -107,16 +107,26 @@ export class ApprovalInboxService {
     const me = actor.userId;
     const side: ProjectSide = actor.activeRole ?? 'homeowner';
     const jobs = await this.recordOn();
-    const [open, history] = await Promise.all([
-      jobs ? this.openOnJobs(me, side) : Promise.resolve(null),
+    const [lists, history] = await Promise.all([
+      jobs ? this.lists(me, side) : Promise.resolve(null),
       this.approvals.inbox(me, side, { jobs, limit: APPROVAL_INBOX_HISTORY_MAX }),
     ]);
-    if (open === null && history === null) throw new ApiError('NOT_FOUND');
+    if (lists === null && history === null) throw new ApiError('NOT_FOUND');
+    return { side, waiting: lists?.waiting ?? null, open: lists?.open ?? null, history };
+  }
+
+  /** The inbox's `open` list alone (088 "Waiting on the client"); null while the record is off. */
+  async openRequests(actor: UserActor): Promise<ApprovalInboxItem[] | null> {
+    if (!(await this.recordOn())) return null;
+    return (await this.lists(actor.userId, actor.activeRole ?? 'homeowner')).open;
+  }
+
+  private async lists(me: string, side: ProjectSide) {
     const lists: { waiting: ApprovalInboxItem[]; open: ApprovalInboxItem[] } = {
       waiting: [],
       open: [],
     };
-    for (const r of open ?? []) {
+    for (const r of await this.openOnJobs(me, side)) {
       const kind = r.kind;
       const list = inboxListOf(
         {
@@ -142,11 +152,6 @@ export class ApprovalInboxService {
       });
     }
     const top = (items: ApprovalInboxItem[]) => items.sort(byNewest).slice(0, APPROVAL_INBOX_MAX);
-    return {
-      side,
-      waiting: open === null ? null : top(lists.waiting),
-      open: open === null ? null : top(lists.open),
-      history,
-    };
+    return { waiting: top(lists.waiting), open: top(lists.open) };
   }
 }

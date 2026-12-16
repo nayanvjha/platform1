@@ -782,7 +782,12 @@ describe('R-05-home: the professional Home blocks from GET /me/home (016)', () =
           client_first_name: 'Kavya',
           title: 'Wardrobes, master bedroom',
         }),
-        job(3, { status: 'handover', client_first_name: 'Rahul', title: 'Puja unit' }),
+        job(3, {
+          status: 'handover',
+          client_first_name: 'Rahul',
+          title: 'Puja unit',
+          updated_at: '2026-12-12T06:00:00.000Z',
+        }),
       ],
     },
     projects: { status: 'ok', total: 0, items: [] },
@@ -816,18 +821,25 @@ describe('R-05-home: the professional Home blocks from GET /me/home (016)', () =
       ],
     },
   };
-  async function openWith(d: ProfessionalDashboard, home: unknown = PRO_HOME) {
+  async function openWith(d: ProfessionalDashboard, home: unknown = PRO_HOME, more?: unknown) {
     serve(d, { ...PRO, verification_status: d.banner.state });
     const base = mockRequest.getMockImplementation()!;
     mockRequest.mockImplementation((path, opts) =>
-      path === '/me/home' ? Promise.resolve(home) : base(path, opts),
+      path === '/me/home'
+        ? Promise.resolve(home)
+        : path === '/me/home/more' && more
+          ? Promise.resolve(more)
+          : base(path, opts),
     );
     show();
     await flush();
   }
   const VERIFIED = dash('verified', { counts: { profile_views_7d: 3, enquiries_7d: 0 } });
   // Each test starts with no offline copy of /me/home from the one before.
-  beforeEach(() => dropCache('me-home'));
+  beforeEach(() => {
+    dropCache('me-home');
+    dropCache('me-home-more');
+  });
 
   it('verified: "Hello", Start, Continue named by project, Jobs in progress with Next lines', async () => {
     await openWith(VERIFIED);
@@ -849,7 +861,10 @@ describe('R-05-home: the professional Home blocks from GET /me/home (016)', () =
         name: 'Kavya, Proposed, Wardrobes, master bedroom, Next: Waiting for Kavya to accept',
       }),
     ).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Rahul, Handover, Puja unit' })).toBeTruthy();
+    // 088 V8: no next step to name, so the last activity.
+    expect(
+      screen.getByRole('button', { name: 'Rahul, Handover, Puja unit, Last activity 12 Dec 2026' }),
+    ).toBeTruthy();
     // DEV-04: no job row names the home project.
     const jobs = within(screen.getByTestId('home-jobs'));
     expect(jobs.queryByText(/Rao residence/)).toBeNull();
@@ -862,7 +877,7 @@ describe('R-05-home: the professional Home blocks from GET /me/home (016)', () =
 
   it('job rows open the job; See all opens the jobs list; Review opens the plan review', async () => {
     await openWith(VERIFIED);
-    await press('Rahul, Handover, Puja unit');
+    await press(/^Rahul, Handover, Puja unit/);
     expect(mockPush).toHaveBeenLastCalledWith({
       pathname: '/record/[id]',
       params: { id: '88888888-8888-4888-8888-888888888883' },
@@ -895,5 +910,154 @@ describe('R-05-home: the professional Home blocks from GET /me/home (016)', () =
     expect(slots()).not.toContain('blocks');
     expect(screen.queryByRole('button', { name: 'Start' })).toBeNull();
     expect(screen.queryByText('Jobs in progress')).toBeNull();
+  });
+
+  // 088 V9, V10 and 016 V6: `GET /me/home/more`.
+  const JOB = '88888888-8888-4888-8888-888888888881';
+  const THREAD = '44444444-4444-4444-8444-444444444441';
+  const sentItem = (extra: Record<string, unknown> = {}) => ({
+    kind: 'estimate',
+    job_id: JOB,
+    job_title: 'Kitchen and living room',
+    counterpart_name: 'Ananya Rao',
+    version: 3,
+    change: false,
+    total_paise: 1_000_00,
+    milestone_id: null,
+    milestone_title: null,
+    at: '2026-12-14T06:00:00.000Z',
+    ...extra,
+  });
+  const brief = (n: number, extra: Record<string, unknown> = {}) => ({
+    share_id: `33333333-3333-4333-8333-33333333333${n}`,
+    conversation_id: THREAD,
+    project_name: 'Rao residence',
+    homeowner_first_name: 'Ananya',
+    has_brief: true,
+    shared_at: '2026-12-13T06:00:00.000Z',
+    ...extra,
+  });
+  const MORE = {
+    sent: { status: 'ok', total: 1, items: [sentItem()] },
+    briefs: {
+      status: 'ok',
+      total: 2,
+      items: [
+        brief(1),
+        brief(2, {
+          homeowner_first_name: 'Vikram',
+          project_name: 'Mehta residence',
+          has_brief: false,
+        }),
+      ],
+    },
+    professionals: {
+      status: 'ok',
+      items: [
+        {
+          id: '22222222-2222-4222-8222-222222222221',
+          slug: 'rohit-sethi',
+          display_name: 'Rohit Sethi',
+          business_name: null,
+          primary_category: { id: JOB, slug: 'carpenter', name: 'Carpenter' },
+          categories: [],
+          localities: [{ id: JOB, slug: 'sector-56', name: 'Sector 56' }],
+          years_experience: null,
+          cover: null,
+          verified_at: now,
+          first_reply_median_s: null,
+          is_sample: false,
+        },
+      ],
+    },
+  };
+  const openLater = (more: unknown, home: unknown = PRO_HOME) => openWith(VERIFIED, home, more);
+  const blockOrder = () => {
+    const seen: string[] = [];
+    for (const n of screen.UNSAFE_root.findAll(
+      (x) => typeof x.props.testID === 'string' && /^home-(?!blocks)/.test(x.props.testID),
+    ))
+      if (!seen.includes(n.props.testID)) seen.push(n.props.testID);
+    return seen;
+  };
+
+  it('after the jobs: what waits on the client, briefs to read; people on the projects last', async () => {
+    await openLater(MORE);
+    expect(blockOrder()).toEqual([
+      'home-continue',
+      'home-jobs',
+      'home-sent',
+      'home-briefs',
+      'home-waiting',
+      'home-saved',
+      'home-people',
+    ]);
+    expect(within(screen.getByTestId('home-sent')).queryByText('See all')).toBeNull();
+    await press('Estimate version 3, Kitchen and living room, sent 14 Dec 2026');
+    expect(mockPush).toHaveBeenLastCalledWith(`/record/${JOB}/estimate/3`);
+    expect(screen.getByText('Vikram shared a project: Mehta residence')).toBeTruthy();
+    // The thread, so reading the brief is what clears it from this list.
+    await press('Ananya shared a brief: Rao residence, Shared 13 Dec 2026');
+    expect(mockPush).toHaveBeenLastCalledWith({
+      pathname: '/messages/[id]',
+      params: { id: THREAD },
+    });
+    expect(screen.getByText('Carpenter, Sector 56')).toBeTruthy();
+    await press(/^Rohit Sethi/);
+    expect(mockPush).toHaveBeenLastCalledWith({
+      pathname: '/professionals/[slug]',
+      params: { slug: 'rohit-sethi' },
+    });
+  });
+
+  it('names each kind of wait, and See all only when there are more than shown', async () => {
+    await openLater({
+      ...MORE,
+      sent: {
+        status: 'ok',
+        total: 5,
+        items: [
+          sentItem({ change: true }),
+          sentItem({ kind: 'milestone', milestone_id: THREAD, milestone_title: 'Base units' }),
+          sentItem({ kind: 'handover' }),
+        ],
+      },
+    });
+    expect(screen.getByText('Changed estimate, version 3')).toBeTruthy();
+    expect(screen.getByText('Milestone: Base units')).toBeTruthy();
+    expect(within(screen.getByTestId('home-sent')).getByText('Handover')).toBeTruthy();
+    await act(async () => {
+      fireEvent.press(
+        within(screen.getByTestId('home-sent')).getByRole('button', { name: 'See all' }),
+      );
+      await Promise.resolve();
+    });
+    expect(mockPush).toHaveBeenLastCalledWith('/approvals');
+    expect(within(screen.getByTestId('home-briefs')).queryByText('See all')).toBeNull();
+  });
+
+  it('keeps the new blocks when the server order has no jobs block', async () => {
+    await openLater(MORE, { ...PRO_HOME, order: ['continue'] });
+    expect(blockOrder()).toEqual(['home-continue', 'home-sent', 'home-briefs', 'home-people']);
+  });
+
+  it('leaves no hole for an empty, failed or off block, or an older server', async () => {
+    await openLater({
+      sent: { status: 'off' },
+      briefs: { status: 'failed' },
+      professionals: { status: 'ok', items: [] },
+    });
+    expect(blockOrder()).toEqual(['home-continue', 'home-jobs', 'home-waiting', 'home-saved']);
+  });
+
+  it('a verified professional has the line under the greeting, which opens what was checked', async () => {
+    await openWith(VERIFIED);
+    await press('Verified professional. See what was checked');
+    expect(mockPush).toHaveBeenLastCalledWith('/pro/verification');
+  });
+
+  it('nobody else has the verified line', async () => {
+    await openWith(dash('pending'));
+    expect(screen.queryByText('Verified professional')).toBeNull();
   });
 });
