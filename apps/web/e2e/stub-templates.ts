@@ -256,11 +256,14 @@ export function adminTemplates(): Record<string, unknown> {
     published_at: i === 1 || i === 2 ? null : '2026-12-02T06:00:00.000Z',
     updated_at: '2026-12-01T06:00:00.000Z',
   });
-  return Object.fromEntries<unknown>([
-    ['/api/v1/admin/canvas/templates', { data: FIXTURES.map(admin) }],
-    ...FIXTURES.map((f, i) => [
-      `/api/v1/admin/canvas/templates/${f.id}`,
-      { template: admin(f, i), elements: elements(f, (n) => uid(1000 + n)) },
-    ]),
-  ]);
+  const reads: Record<string, unknown> = {
+    '/api/v1/admin/canvas/templates': { data: FIXTURES.map(admin) },
+  };
+  FIXTURES.forEach((f, i) => {
+    reads[`/api/v1/admin/canvas/templates/${f.id}`] = {
+      template: admin(f, i),
+      elements: elements(f, (n) => uid(1000 + n)),
+    };
+  });
+  return reads;
 }
