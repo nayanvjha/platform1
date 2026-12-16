@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ARTBOARD_PRESET_IDS, ARTBOARD_PRESETS, artboard, artboardBox } from './artboard';
+import { ARTBOARD_PRESETS, artboard, artboardBox, type ArtboardPreset } from './artboard';
 import { fillSlots, fitInside, rankTemplates, type FillSlot } from './templates';
 
 describe('page sizes (SMC-02)', () => {
@@ -17,7 +17,7 @@ describe('page sizes (SMC-02)', () => {
   });
 
   it('every named ratio is the ratio it says', () => {
-    const ratio = (id: (typeof ARTBOARD_PRESET_IDS)[number]) =>
+    const ratio = (id: ArtboardPreset) =>
       ARTBOARD_PRESETS[id].width_mm / ARTBOARD_PRESETS[id].height_mm;
     expect(ratio('r16x9')).toBeCloseTo(16 / 9, 3);
     expect(ratio('r9x16')).toBeCloseTo(9 / 16, 3);

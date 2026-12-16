@@ -15,8 +15,6 @@ export const ARTBOARD_PRESETS = {
 } as const;
 export type ArtboardPreset = keyof typeof ARTBOARD_PRESETS;
 export const ARTBOARD_PRESET_IDS = Object.keys(ARTBOARD_PRESETS) as ArtboardPreset[];
-export const ARTBOARD_MIN_MM = 50;
-export const ARTBOARD_MAX_MM = 2000;
 
 export interface Artboard {
   preset: ArtboardPreset | 'custom';

@@ -3,6 +3,8 @@ import {
   AdminCanvasTemplate,
   AdminCanvasTemplateFull,
   AdminCanvasTemplateList,
+  CANVAS_ARTBOARD_PRESETS,
+  CANVAS_SLOT_HINTS,
   CanvasDocument,
   CanvasDocumentFull,
   CanvasDocumentList,
@@ -41,6 +43,7 @@ let draftDoc: string;
 let template: string;
 
 const PREFIX = '97544';
+const ADMIN = '/api/v1/admin/canvas/templates';
 const server = () => h.app.getHttpServer();
 const codeOf = (body: unknown) => ErrorEnvelope.parse(body).error.code;
 const rulesOf = (body: unknown) =>
@@ -61,8 +64,10 @@ const admin = (cookie: string) => {
   const send =
     (m: 'post' | 'patch') =>
     (p: string, b: object = {}) =>
-      request(server())
-        [m](`/api/v1/admin/canvas/templates${p}`)
+      (m === 'post'
+        ? request(server()).post(`${ADMIN}${p}`)
+        : request(server()).patch(`${ADMIN}${p}`)
+      )
         .set('Cookie', cookie)
         .set('Origin', ADMIN_ORIGIN)
         .set('X-Action-Reason', encodeURIComponent('First template set'))
@@ -249,6 +254,11 @@ afterAll(async () => {
 });
 
 describe('staff prepare a template', () => {
+  it('names the same page sizes and places in the contract and in the rules', () => {
+    expect(CANVAS_ARTBOARD_PRESETS).toEqual([...scene.ARTBOARD_PRESET_IDS, 'custom']);
+    expect(CANVAS_SLOT_HINTS).toEqual(scene.SLOT_HINTS);
+  });
+
   it('copies nothing until an author account is named, and then only that account’s canvases', async () => {
     // The licensed picture reaches the author's canvas through the import panel, as it would by hand.
     const scratch = await compose(author, authorProject);
