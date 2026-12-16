@@ -96,7 +96,7 @@ describe('the project on a Tatva AI run', () => {
     const home = await project(me.userId, 'TEST Through the design');
     const [design] = await h.db.sql<{ id: string }[]>`
       INSERT INTO design_projects (owner_user_id, title, room_type, home_project_id)
-      VALUES (${me.userId}, 'TEST Living room', 'living_room', ${home}) RETURNING id`;
+      VALUES (${me.userId}, 'TEST Living room', 'living', ${home}) RETURNING id`;
     const [spec] = await h.db.sql<{ id: string }[]>`
       INSERT INTO workspace_specs (project_id, user_id, spec, compiler_version, prompt_version)
       VALUES (${design!.id}, ${me.userId}, '{}'::jsonb, '11', 'c11') RETURNING id`;
