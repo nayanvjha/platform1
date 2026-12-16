@@ -22,21 +22,28 @@ const QUERY_CANCELED = '57014';
  */
 @Injectable()
 export class DiscoveryRevisionService {
-  private memo: { at: number; value: Promise<string> } | null = null;
+  /** `until` is null while the read runs: everyone who asks meanwhile shares it, however slow. */
+  private memo: { until: number | null; value: Promise<string> } | null = null;
 
   constructor(
     @Inject(DB) private readonly db: DbHandle,
     private readonly settings: SettingsService,
   ) {}
 
-  current(now = Date.now()): Promise<string> {
-    if (this.memo && now - this.memo.at < REVISION_MEMO_MS) return this.memo.value;
+  current(): Promise<string> {
+    const held = this.memo;
+    if (held && (held.until === null || Date.now() < held.until)) return held.value;
     const value = this.read();
-    const memo = { at: now, value };
+    const memo: { until: number | null; value: Promise<string> } = { until: null, value };
     this.memo = memo;
-    value.catch(() => {
-      if (this.memo === memo) this.memo = null;
-    });
+    value.then(
+      () => {
+        memo.until = Date.now() + REVISION_MEMO_MS;
+      },
+      () => {
+        if (this.memo === memo) this.memo = null;
+      },
+    );
     return value;
   }
 

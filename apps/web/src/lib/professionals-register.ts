@@ -143,6 +143,8 @@ export const REGISTER_COPY = {
   live: 'Live in the marketplace. Homeowners can find this profile now.',
   notLive: 'Not in the marketplace.',
   changed: 'This was changed by someone else. Close this and reload the record.',
+  staleRecord:
+    "Your change was saved, but we couldn't read the record again. This is how it was before.",
   ownAccount: 'This is your own member account. Ask a colleague.',
   ownSuspension: 'You suspended this verification, so a different staff member must reinstate it.',
   noteGuide: 'Only staff can read notes. Never write a phone or ID number here.',

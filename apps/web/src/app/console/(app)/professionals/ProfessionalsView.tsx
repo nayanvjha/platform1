@@ -145,7 +145,8 @@ export function ProfessionalsView({
 
   async function more() {
     if (!next) return;
-    const my = seq.current;
+    // Takes over from a quiet refresh still on its way: this cursor belongs to the rows on screen.
+    const my = ++seq.current;
     extended.current = true;
     setLoadingMore(true);
     setMoreFailed(false);

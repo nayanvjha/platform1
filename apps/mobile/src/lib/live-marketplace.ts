@@ -13,13 +13,27 @@ import { useScreenInFront } from './screen-focus';
 export const REVISION_POLL_MS = 3_000;
 /** After a silent read fails, how long that screen waits before it tries again. */
 export const REREAD_HOLD_MS = 15_000;
+/**
+ * Every open phone hears of a change within one check, so each waits a random part of this before it
+ * reads: 3 s check + 1 s spread + the read itself stays inside the 5 second target.
+ */
+export const REREAD_SPREAD_MS = 1_000;
 
 let latest: string | null = null;
 let stop: (() => void) | null = null;
+/** Set when the server asks for a pause (Retry-After): no check is sent before it. */
+let quietUntil = 0;
 const listeners = new Set<(revision: string) => void>();
 
 async function check(): Promise<void> {
-  const { revision } = await api.request('/discovery/revision', { schema: DiscoveryRevision });
+  if (Date.now() < quietUntil) return;
+  let revision: string;
+  try {
+    ({ revision } = await api.request('/discovery/revision', { schema: DiscoveryRevision }));
+  } catch (err) {
+    quietUntil = Date.now() + retryAfterMs(err);
+    throw err;
+  }
   latest = revision;
   // Every answer, not only a new one: a screen whose last read failed tries again.
   for (const listener of [...listeners]) listener(revision);
@@ -44,10 +58,10 @@ function watch(listener: (revision: string) => void): () => void {
 /** The last value heard. Note it before a read starts: the answer is at least that new. */
 export const revisionNow = (): string | null => latest;
 
-const holdFor = (err: unknown): number => {
+function retryAfterMs(err: unknown): number {
   const s = err instanceof ApiError ? err.details.retry_after_s : undefined;
-  return Math.max(REREAD_HOLD_MS, typeof s === 'number' ? s * 1000 : 0);
-};
+  return typeof s === 'number' && s > 0 ? s * 1000 : 0;
+}
 
 /**
  * Calls `reread` when the marketplace moved past what this screen shows. `reread` answers false when
@@ -70,21 +84,35 @@ export function useLiveReread(
     if (!on) return undefined;
     let busy = false;
     let holdUntil = 0;
-    return watch((revision) => {
-      if (busy || revision === shown.current || Date.now() < holdUntil) return;
-      busy = true;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const read = (revision: string) => {
+      timer = null;
+      // An ordinary read may have caught up during the wait.
+      if (revision === shown.current) {
+        busy = false;
+        return;
+      }
       run
         .current()
         .then((applied) => {
           if (applied) shown.current = revision;
         })
         .catch((err: unknown) => {
-          holdUntil = Date.now() + holdFor(err);
+          holdUntil = Date.now() + Math.max(REREAD_HOLD_MS, retryAfterMs(err));
         })
         .finally(() => {
           busy = false;
         });
+    };
+    const unwatch = watch((revision) => {
+      if (busy || revision === shown.current || Date.now() < holdUntil) return;
+      busy = true;
+      timer = setTimeout(() => read(revision), Math.random() * REREAD_SPREAD_MS);
     });
+    return () => {
+      unwatch();
+      if (timer) clearTimeout(timer);
+    };
   }, [on]);
   return useCallback((revision) => {
     shown.current = revision;
@@ -96,5 +124,6 @@ export function resetLiveMarketplace(): void {
   stop?.();
   stop = null;
   latest = null;
+  quietUntil = 0;
   listeners.clear();
 }

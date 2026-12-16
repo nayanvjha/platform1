@@ -69,11 +69,16 @@ export function ProfessionalRecord({ id }: { id: string }) {
   const [reason, setReason] = useState<string | null>(() => reasonFor(reasonKey(id)));
   const [phase, setPhase] = useState<Phase>({ at: reason ? 'loading' : 'reason' });
   const [action, setAction] = useState<ProfessionalAction | null>(null);
+  /** The read after an action failed: the record on screen is from before it. */
+  const [stale, setStale] = useState(false);
 
   const load = useCallback(
     async (why: string) => {
       const next = await read(id, why);
-      if (next) setPhase(next);
+      if (!next) return;
+      const keep = next.at === 'failed';
+      setPhase((now) => (keep && now.at === 'ready' ? now : next));
+      setStale(keep);
     },
     [id],
   );
@@ -214,6 +219,20 @@ export function ProfessionalRecord({ id }: { id: string }) {
       </div>
 
       <div className={styles.stack} style={{ marginTop: 'var(--tv-space-16)' }}>
+        {stale ? (
+          <p className={styles.small} role="alert">
+            {REGISTER_COPY.staleRecord}{' '}
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => {
+                if (reason) void load(reason);
+              }}
+            >
+              Read it again
+            </Button>
+          </p>
+        ) : null}
         <section aria-label="Marketplace">
           <Banner
             tone={r.listing.live ? 'success' : 'neutral'}

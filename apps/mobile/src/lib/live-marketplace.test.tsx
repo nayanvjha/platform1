@@ -9,7 +9,12 @@ import {
   usePublicRead,
   useResults,
 } from './discovery';
-import { REREAD_HOLD_MS, resetLiveMarketplace, REVISION_POLL_MS } from './live-marketplace';
+import {
+  REREAD_HOLD_MS,
+  REREAD_SPREAD_MS,
+  resetLiveMarketplace,
+  REVISION_POLL_MS,
+} from './live-marketplace';
 import type * as ScreenFocus from './screen-focus';
 
 /** The marketplace's live check (TATVA-DOCS/51 build spec B) with fake timers and a fake server. */
@@ -42,6 +47,9 @@ const flush = async (ms = 0) => {
   await act(async () => {
     if (ms) jest.advanceTimersByTime(ms);
     for (let i = 0; i < 20; i += 1) await Promise.resolve();
+    // A changed revision is read after a random wait, which these tests make zero.
+    jest.advanceTimersByTime(0);
+    for (let i = 0; i < 20; i += 1) await Promise.resolve();
   });
 };
 const paths = () => mockRequest.mock.calls.map(([p]) => p);
@@ -55,6 +63,7 @@ const list = (ids: string[], next_cursor: string | null = null) => ({
 
 beforeEach(() => {
   jest.useFakeTimers();
+  jest.spyOn(Math, 'random').mockReturnValue(0);
   resetLiveMarketplace();
   resetDiscoveryCache();
   mockRequest.mockReset();
@@ -119,7 +128,13 @@ describe('the open list follows the marketplace', () => {
   it('keeps every page already loaded, and the place in the list', async () => {
     let first = ['a', 'b'];
     answer = (path) =>
-      Promise.resolve(path.includes('cursor=c1') ? list(['c'], 'c2') : list(first, 'c1'));
+      Promise.resolve(
+        path.includes('limit=40')
+          ? list([...first, 'c'], 'c2')
+          : path.includes('cursor=c1')
+            ? list(['c'], 'c2')
+            : list(first, 'c1'),
+      );
     const { result } = await opened();
     act(() => result.current.loadMore());
     await flush();
@@ -129,6 +144,41 @@ describe('the open list follows the marketplace', () => {
     await flush(REVISION_POLL_MS);
     expect(result.current.items!.map((i) => i.id)).toEqual(['new', 'a', 'c']);
     expect(result.current.nextCursor).toBe('c2');
+  });
+
+  it('reads a long list again in the largest pages, not one by one', async () => {
+    const many = (n: number, from = 0) => Array.from({ length: n }, (_, i) => String(from + i));
+    let page = 0;
+    answer = (path) => {
+      const size = Number(new URLSearchParams(path.split('?')[1]).get('limit') ?? 20);
+      page += 1;
+      return Promise.resolve(list(many(size, page * 100), `c${page}`));
+    };
+    const { result } = await opened();
+    for (let i = 0; i < 3; i += 1) {
+      act(() => result.current.loadMore());
+      await flush();
+    }
+    expect(result.current.items).toHaveLength(80);
+    mockRequest.mockClear();
+    revision = 'r2';
+    await flush(REVISION_POLL_MS);
+    expect(paths().filter((p) => p.startsWith('/professionals'))).toEqual([
+      '/professionals?limit=50',
+      expect.stringMatching(/cursor=.*&limit=30$/),
+    ]);
+    expect(result.current.items).toHaveLength(80);
+  });
+
+  it('spreads phones out: each waits its own part of a second before it reads', async () => {
+    answer = () => Promise.resolve(list(['a']));
+    await opened();
+    jest.mocked(Math.random).mockReturnValue(0.9);
+    revision = 'r2';
+    await flush(REVISION_POLL_MS);
+    expect(reads('/professionals')).toBe(0);
+    await flush(REREAD_SPREAD_MS);
+    expect(reads('/professionals')).toBe(1);
   });
 
   it('drops its answer when "load more" ran meanwhile, then tries again', async () => {
@@ -201,6 +251,19 @@ describe('when the check runs', () => {
     expect(reads('/discovery/revision')).toBe(1);
   });
 
+  it('keeps quiet for as long as the server asks', async () => {
+    answer = () => Promise.resolve(list(['a']));
+    await opened();
+    revision = new ApiError('RATE_LIMITED', 429, 'r', { retry_after_s: 40 });
+    await flush(REVISION_POLL_MS);
+    expect(reads('/discovery/revision')).toBe(1);
+    revision = 'r2';
+    for (let t = 0; t < 36_000; t += REVISION_POLL_MS) await flush(REVISION_POLL_MS);
+    expect(reads('/discovery/revision')).toBe(1);
+    for (let t = 0; t < 12_000; t += REVISION_POLL_MS) await flush(REVISION_POLL_MS);
+    expect(reads('/discovery/revision')).toBeGreaterThan(1);
+  });
+
   it('an older server without the route costs a few quiet tries only', async () => {
     revision = new ApiError('NOT_FOUND', 404, 'r');
     answer = () => Promise.resolve(list(['a']));
@@ -220,6 +283,27 @@ describe('trades and an open profile', () => {
     revision = 'r2';
     await flush(REVISION_POLL_MS);
     expect((result.current as unknown as { value: unknown[] }).value).toHaveLength(2);
+  });
+
+  it('an older answer about trades never replaces a newer one', async () => {
+    const slow: ((v: unknown) => void)[] = [];
+    let hold = false;
+    let data = [person('carpenters')];
+    answer = () =>
+      hold ? new Promise((resolve) => slow.push(resolve)) : Promise.resolve({ data });
+    const { result } = await opened(() => renderHook(() => useListedTrades()) as never);
+    const trades = result as unknown as { current: { value: unknown[]; retry: () => void } };
+    hold = true;
+    act(() => trades.current.retry());
+    await flush();
+    hold = false;
+    data = [...data, person('architects')];
+    revision = 'r2';
+    await flush(REVISION_POLL_MS);
+    expect(trades.current.value).toHaveLength(2);
+    slow[0]!({ data: [person('carpenters')] });
+    await flush();
+    expect(trades.current.value).toHaveLength(2);
   });
 
   const Name = z.object({ name: z.string() });

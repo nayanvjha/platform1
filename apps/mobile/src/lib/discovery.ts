@@ -1,5 +1,6 @@
 import {
   CategoryList,
+  DISCOVERY_PAGE,
   hasDigitRun,
   HomeContinue,
   HomeFeed,
@@ -52,13 +53,17 @@ export function sameFilters(a: Filters, b: Filters): boolean {
 }
 
 /** `GET /professionals` with structured filters only (ids are not personal and may be in a URL). */
-export function listPath(f: Filters, opts: { cursor?: string; countOnly?: boolean } = {}): string {
+export function listPath(
+  f: Filters,
+  opts: { cursor?: string; countOnly?: boolean; limit?: number } = {},
+): string {
   const q = new URLSearchParams();
   if (f.categoryId) q.append('category', f.categoryId);
   for (const id of f.localityIds) q.append('locality', id);
   if (f.minYears) q.append('years_min', String(f.minYears));
   if (opts.countOnly) q.append('count_only', 'true');
   if (opts.cursor) q.append('cursor', opts.cursor);
+  if (opts.limit) q.append('limit', String(opts.limit));
   const s = q.toString();
   return s ? `/professionals?${s}` : '/professionals';
 }
@@ -66,7 +71,7 @@ export function listPath(f: Filters, opts: { cursor?: string; countOnly?: boolea
 export function searchBody(
   text: string,
   f: Filters,
-  opts: { cursor?: string; countOnly?: boolean } = {},
+  opts: { cursor?: string; countOnly?: boolean; limit?: number } = {},
 ): Record<string, unknown> {
   return {
     q: text,
@@ -75,22 +80,34 @@ export function searchBody(
     ...(f.minYears ? { years_min: f.minYears } : {}),
     ...(opts.countOnly ? { count_only: true } : {}),
     ...(opts.cursor ? { cursor: opts.cursor } : {}),
+    ...(opts.limit ? { limit: opts.limit } : {}),
   };
 }
 
 export const discoveryApi = {
-  list: async (f: Filters, cursor?: string, screenId?: string, background?: boolean) =>
-    api.request(listPath(f, { cursor }), { schema: ProfessionalList, screenId, background }),
+  list: async (
+    f: Filters,
+    cursor?: string,
+    screenId?: string,
+    background?: boolean,
+    limit?: number,
+  ) =>
+    api.request(listPath(f, { cursor, limit }), {
+      schema: ProfessionalList,
+      screenId,
+      background,
+    }),
   search: async (
     text: string,
     f: Filters,
     cursor?: string,
     screenId?: string,
     background?: boolean,
+    limit?: number,
   ) =>
     api.request('/professionals/search', {
       method: 'POST',
-      body: searchBody(text, f, { cursor }),
+      body: searchBody(text, f, { cursor, limit }),
       schema: ProfessionalList,
       screenId,
       background,
@@ -274,10 +291,10 @@ export function useResults(
   const loaded = useRef({ pages: 0, reading: false, more: 0 });
 
   const fetchPage = useCallback(
-    (s: Source, cursor?: string, background?: boolean) =>
+    (s: Source, cursor?: string, background?: boolean, limit?: number) =>
       s.text
-        ? discoveryApi.search(s.text, s.filters, cursor, screenId, background)
-        : discoveryApi.list(s.filters, cursor, screenId, background),
+        ? discoveryApi.search(s.text, s.filters, cursor, screenId, background, limit)
+        : discoveryApi.list(s.filters, cursor, screenId, background, limit),
     [screenId],
   );
 
@@ -293,11 +310,15 @@ export function useResults(
     const { pages, reading, more: moreBefore } = loaded.current;
     if (!s || reading) return false;
     const my = seq.current;
-    const first = await fetchPage(s, undefined, true);
+    // As many as are on screen, in the largest pages the server gives: two reads replace five.
+    const want = Math.max(pages, 1) * DISCOVERY_PAGE.default;
+    const size = (have: number) =>
+      want === DISCOVERY_PAGE.default ? undefined : Math.min(want - have, DISCOVERY_PAGE.max);
+    const first = await fetchPage(s, undefined, true, size(0));
     const items = [...first.data];
     let nextCursor = first.next_cursor;
-    for (let n = 1; n < pages && nextCursor; n += 1) {
-      const next = await fetchPage(s, nextCursor, true);
+    for (let have = DISCOVERY_PAGE.max; nextCursor && have < want; have += DISCOVERY_PAGE.max) {
+      const next = await fetchPage(s, nextCursor, true, size(have));
       items.push(...next.data);
       nextCursor = next.next_cursor;
     }
@@ -492,8 +513,14 @@ function useLoaded<T>(
   const [value, setValue] = useState<T | null>(cached);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  /** Reads are numbered as they start: an answer older than the one shown is dropped. */
+  const started = useRef(0);
+  const shownRead = useRef(0);
   const markRead = useLiveReread(live, async () => {
+    const my = ++started.current;
     const v = await load();
+    if (my < shownRead.current) return false;
+    shownRead.current = my;
     keep(v);
     setValue(v);
     setFailed(false);
@@ -502,8 +529,11 @@ function useLoaded<T>(
   useEffect(() => {
     let active = true;
     const at = revisionNow();
+    const my = ++started.current;
     load()
       .then((v) => {
+        if (my < shownRead.current) return;
+        shownRead.current = my;
         keep(v);
         if (active) {
           markRead(at);
@@ -511,7 +541,7 @@ function useLoaded<T>(
           setFailed(false);
         }
       })
-      .catch(() => active && setFailed(true));
+      .catch(() => active && my > shownRead.current && setFailed(true));
     return () => {
       active = false;
     };

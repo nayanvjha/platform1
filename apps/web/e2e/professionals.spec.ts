@@ -191,6 +191,40 @@ test.describe('Professionals register', () => {
     await expect(page.getByRole('link', { name: 'New Painter' })).toBeVisible();
   });
 
+  test('"Show more" during a quiet refresh adds its page once', async ({ page }) => {
+    await page.clock.install();
+    const first = [item(5101, 'Asha Electricals')];
+    await routes(page, (c) => {
+      const { cursor } = c.body as { cursor?: string };
+      return {
+        status: 200,
+        body: cursor
+          ? { data: [item(5103, 'Ravi Kumar')], next_cursor: null }
+          : { data: first, next_cursor: 'c1' },
+      };
+    });
+    await page.goto(`${ADMIN}/professionals`);
+    await page.clock.runFor(1_000);
+    await expect(page.getByRole('link', { name: 'Asha Electricals' })).toBeVisible();
+    // The next quiet refresh hangs until after "Show more" has answered.
+    let release = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    let holding = true;
+    await page.route('**/professionals/summary', async (route) => {
+      if (holding) await held;
+      await route.fallback();
+    });
+    await page.clock.runFor(15_000);
+    await page.getByRole('button', { name: 'Show more' }).click();
+    await expect(page.getByRole('link', { name: 'Ravi Kumar' })).toBeVisible();
+    holding = false;
+    const late = page.waitForResponse('**/professionals/summary');
+    release();
+    await late;
+    await expect(page.getByRole('link', { name: 'Ravi Kumar' })).toHaveCount(1);
+    await expect(page.getByRole('button', { name: 'Show more' })).toHaveCount(0);
+  });
+
   test('Record: nothing is read before a reason; hide asks why and reads the result back', async ({
     page,
   }) => {
@@ -275,6 +309,31 @@ test.describe('Professionals register', () => {
     status = 409;
     await dialog.getByRole('button', { name: 'Hide listing' }).click();
     await expect(dialog.getByText(/This was changed by someone else/)).toBeVisible();
+  });
+
+  test('A saved change stays on screen when the record cannot be read again', async ({ page }) => {
+    let reads = 0;
+    let record = LIVE;
+    await routes(page, (c) => {
+      if (c.method === 'GET') {
+        reads += 1;
+        return reads === 2
+          ? { status: 500, body: apiError('INTERNAL') }
+          : { status: 200, body: record };
+      }
+      record = HIDDEN;
+      return offMarket('verified', 'listing_hidden');
+    });
+    await openRecord(page);
+    await page.getByRole('button', { name: 'Hide listing' }).click();
+    const dialog = page.getByRole('dialog', { name: /Hide Asha Electricals/ });
+    await dialog.getByLabel('Reason (required)').fill('Ticket 5101');
+    await dialog.getByRole('button', { name: 'Hide listing' }).click();
+    await expect(page.getByText(/Your change was saved, but/)).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Asha Electricals' })).toBeVisible();
+    await page.getByRole('button', { name: 'Read it again' }).click();
+    await expect(page.getByText(/Staff hid the listing/)).toBeVisible();
+    await expect(page.getByText(/Your change was saved, but/)).toHaveCount(0);
   });
 
   test('Support cannot open the register, and nothing is requested', async ({ page, context }) => {

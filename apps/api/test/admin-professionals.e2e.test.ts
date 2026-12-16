@@ -63,8 +63,8 @@ const act = (
   reason: string | null = REASON,
   method: 'post' | 'patch' = 'post',
 ) => {
-  const r = request(server())
-    [method](`${ADMIN}${path}`)
+  const http = request(server());
+  const r = http[method](`${ADMIN}${path}`)
     .set('Cookie', cookies[who]!)
     .set('Origin', ADMIN_ORIGIN);
   return (reason === null ? r : r.set('X-Action-Reason', enc(reason))).send(body);

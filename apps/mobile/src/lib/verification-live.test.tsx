@@ -69,6 +69,26 @@ it('never polls for the documents form, or behind another screen', async () => {
   expect(mockRequest).toHaveBeenCalledTimes(2);
 });
 
+it('never asks twice at once, and waits longer after a failure', async () => {
+  const slow: ((v: unknown) => void)[] = [];
+  mockRequest.mockResolvedValueOnce(status('pending'));
+  renderHook(() => useVerificationStatus({ live: true }));
+  await flush();
+  mockRequest.mockImplementation(() => new Promise((resolve) => slow.push(resolve)));
+  await flush(WAITING_POLL_MS);
+  await flush(WAITING_POLL_MS * 4);
+  expect(mockRequest).toHaveBeenCalledTimes(2);
+  mockRequest.mockRejectedValue(new Error('down'));
+  slow[0]!(status('pending'));
+  await flush();
+  await flush(WAITING_POLL_MS);
+  expect(mockRequest).toHaveBeenCalledTimes(3);
+  await flush(WAITING_POLL_MS);
+  expect(mockRequest).toHaveBeenCalledTimes(3);
+  await flush(WAITING_POLL_MS);
+  expect(mockRequest).toHaveBeenCalledTimes(4);
+});
+
 it('the dashboard chip follows too', async () => {
   let state = 'pending';
   mockRequest.mockImplementation(() => Promise.resolve({ chip: { state } }));
