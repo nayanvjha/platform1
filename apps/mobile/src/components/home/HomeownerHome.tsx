@@ -5,7 +5,7 @@ import {
   type ProfessionalCard as Card,
 } from '@tatva/contracts';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Linking, ScrollView, StyleSheet, View } from 'react-native';
 import { Button } from '@/components/Button';
 import { H11 } from '@/components/messaging/copy';
@@ -21,6 +21,7 @@ import { Card as Panel, Divider, ListRow } from '@/components/Display';
 import { Dialog } from '@/components/Overlays';
 import { Bones } from '@/components/pro/parts';
 import { useBellAction } from '@/components/notifications/useBellAction';
+import { RootBarContext } from '@/components/nav/RootBarContext';
 import { Screen } from '@/components/Screen';
 import { Banner, claimOfflineBanner, ErrorState, useOffline } from '@/components/States';
 import { HomeBlocks, HOME_BLOCKS_COPY, homeBlockDrawn } from '@/components/home/HomeBlocks';
@@ -132,6 +133,7 @@ export function HomeownerHome() {
   const [chooser, setChooser] = useState(false);
   const choices = startChoices(features);
   const bell = useBellAction();
+  const navV3 = useContext(RootBarContext) !== null;
   const [focusCount, setFocusCount] = useState(0);
   const aiStatus = useAiBandStatus(aiDoor && !aiNotSetUp, focusCount);
   // R-05-home (015, 017): the signed-in Home's own blocks, one read with an offline copy.
@@ -453,10 +455,17 @@ export function HomeownerHome() {
       titleVariant={active ? 'title1' : 'display'}
       appBar={{
         variant: 'root',
-        actions: [
-          { icon: 'search', label: HOME_BLOCKS_COPY.search, onPress: () => router.push('/search') },
-          bell,
-        ],
+        // SMC-16: with navigation V3 the bar already carries Search before the bell.
+        actions: navV3
+          ? [bell]
+          : [
+              {
+                icon: 'search',
+                label: HOME_BLOCKS_COPY.search,
+                onPress: () => router.push('/search'),
+              },
+              bell,
+            ],
       }}
       banner={
         offline ? (

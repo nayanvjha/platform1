@@ -1,5 +1,6 @@
 import {
   BoardCheckResult,
+  CanvasDocument,
   CanvasDocumentFull,
   CanvasDocumentList,
   CanvasFocus,
@@ -25,6 +26,14 @@ const S = 'B-04' as const;
 
 export const canvasDocsApi = {
   list: () => api.request('/canvas/documents', { schema: CanvasDocumentList, screenId: S }),
+  /** A new canvas in a home project the member may edit. */
+  create: (title: string, homeProjectId: string) =>
+    api.request('/canvas/documents', {
+      method: 'POST',
+      body: { title, home_project_id: homeProjectId },
+      schema: CanvasDocument,
+      screenId: S,
+    }),
   read: (id: string) =>
     api.request(`/canvas/documents/${enc(id)}`, { schema: CanvasDocumentFull, screenId: S }),
   ops: (id: string, baseVersion: number, ops: CanvasOp[]) =>

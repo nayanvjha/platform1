@@ -5,7 +5,7 @@
 export const IDEAS = {
   // C-01 hero and ordering line (tatva-canvas C-01 Default, F4 "How ideas are ordered")
   heroEyebrow: 'Ideas from real homes',
-  heroTitle: 'Canvas',
+  heroTitle: 'Ideas',
   heroBody:
     'Rooms finished by verified professionals in Gurugram. Save what you like into boards, and message the person who made it.',
   createBoard: 'Create a board',

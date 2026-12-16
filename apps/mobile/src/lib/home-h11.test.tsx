@@ -364,15 +364,15 @@ describe('H-10 Design with Tatva AI band (70.1, D-A1-05)', () => {
     expect(band()!.props.accessibilityLabel).toMatch(/Photograph your room/);
   });
 
-  it('Shop not launched: Professionals, then Canvas full width, then the band', async () => {
+  it('Shop not launched: Professionals, then Ideas full width, then the band', async () => {
     flagsOn = { canvas: true, boards: true, canvas_prefs: false, ai: true };
     show(<HomeownerHome />);
     await flush();
     const links = screen.getAllByRole('link').map((l) => String(l.props.accessibilityLabel));
-    const tiles = links.filter((l) => /^(Professionals|Canvas|Design with Tatva AI)\./.test(l));
+    const tiles = links.filter((l) => /^(Professionals|Ideas|Design with Tatva AI)\./.test(l));
     expect(tiles.map((l) => l.split('.')[0])).toEqual([
       'Professionals',
-      'Canvas',
+      'Ideas',
       'Design with Tatva AI',
     ]);
   });

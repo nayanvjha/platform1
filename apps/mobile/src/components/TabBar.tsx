@@ -238,6 +238,8 @@ const styles = StyleSheet.create({
   create: {
     width: size.target,
     height: space[32],
+    // Taller than the other icons: the overhang keeps "Create" on the same line as its neighbours.
+    marginVertical: (size.iconLg - space[32]) / 2,
     borderRadius: radius.ctl,
     alignItems: 'center',
     justifyContent: 'center',

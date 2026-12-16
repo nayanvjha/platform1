@@ -314,7 +314,7 @@ const HOME_EN = {
       body: 'Architects, designers and trades, checked by our team before they appear.',
     },
     canvas: {
-      title: 'Canvas',
+      title: 'Ideas',
       body: 'Real rooms by verified professionals. Save what you love to a board.',
     },
     ai: {
@@ -370,7 +370,7 @@ export const HOME = localised({
         body: 'आर्किटेक्ट, डिज़ाइनर और कारीगर, जिन्हें दिखने से पहले हमारी टीम जाँचती है।',
       },
       canvas: {
-        title: 'Canvas',
+        title: 'आइडिया',
         body: 'सत्यापित प्रोफ़ेशनल के बनाए असली कमरे। जो पसंद आए उसे बोर्ड में सहेजें।',
       },
       ai: {

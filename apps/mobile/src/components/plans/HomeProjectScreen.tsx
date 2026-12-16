@@ -18,7 +18,7 @@ import { formatDay } from '@/lib/dates';
 import { useLoad } from '@/lib/design';
 import { localised } from '@/lib/i18n';
 import { useReloadOnReturn } from '@/lib/reload-on-return';
-import { useFeatures } from '@/lib/features';
+import { featureOn, useFeatures } from '@/lib/features';
 import { spineApi, spineOn } from '@/lib/project-spine';
 import { space } from '@/theme';
 import { APPROVAL_FACTS_COPY } from '../ApprovalFacts';
@@ -362,7 +362,8 @@ export function HomeProjectScreen({ id, name }: { id: string; name?: string }) {
   const [error, setError] = useState<string | null>(null);
   // P0.3: the mode bar. `mode` is the inline mode shown in place of the overview (null: overview).
   const [mode, setMode] = useState<ProjectModeKey | null>(null);
-  const spine = spineOn(useFeatures());
+  const features = useFeatures();
+  const spine = spineOn(features);
   // Without the project spine a board is not tied to a home project, so Board is not offered.
   const boards = useLoad(
     () =>
@@ -428,6 +429,7 @@ export function HomeProjectScreen({ id, name }: { id: string; name?: string }) {
     jobs: jobs.data?.data ?? null,
     boardIds,
     spine,
+    canvas: featureOn(features, 'canvas_phone'),
   };
   const modeBar = <ProjectModeBar ctx={modeCtx} active={mode} onInline={setMode} />;
   const brief = (

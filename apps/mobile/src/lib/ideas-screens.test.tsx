@@ -912,7 +912,7 @@ describe('C-01 hero, chips and search (canvas polish)', () => {
   it('the hero: eyebrow, display, promise, arch photo; Create a board opens B-03', async () => {
     await show(<IdeasFeed hero />);
     expect(screen.getByText('Ideas from real homes')).toBeTruthy();
-    expect(screen.getByRole('header', { name: 'Canvas' })).toBeTruthy();
+    expect(screen.getByRole('header', { name: 'Ideas' })).toBeTruthy();
     expect(screen.getByText(/Rooms finished by verified professionals in Gurugram/)).toBeTruthy();
     const arch = screen.getByTestId('canvas-hero-arch');
     expect(arch).toHaveStyle({ width: 132, height: 176 });
@@ -1096,9 +1096,9 @@ describe('C-01 hero, chips and search (canvas polish)', () => {
     scrollTo(600);
     await flush();
     expect(screen.getByTestId('ideas-pinned')).toBeTruthy();
-    // The AppBar gains the tab word, "Ideas" since EC-019 (D-EC-11); the hero keeps "Canvas".
-    expect(screen.getAllByText('Ideas', { includeHiddenElements: true }).length).toBeGreaterThan(0);
-    expect(screen.getAllByText('Canvas', { includeHiddenElements: true })).toHaveLength(1);
+    // The AppBar gains the tab word; the tab, the hero and the Home tile all say "Ideas" (D-EC-11).
+    expect(screen.getAllByText('Ideas', { includeHiddenElements: true }).length).toBeGreaterThan(1);
+    expect(screen.queryAllByText('Canvas', { includeHiddenElements: true })).toHaveLength(0);
     expect(within(screen.getByTestId('ideas-pinned')).queryByLabelText('Rooms')).toBeNull();
     scrollTo(550);
     await flush();
