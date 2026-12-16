@@ -53,7 +53,13 @@ export default async function ImageReviewPage({
           { href: '/images', label: 'All', value: 'all' },
           { href: '/images?filter=duplicates', label: 'Duplicates', value: 'duplicates' },
           ...(labels
-            ? [{ href: '/images?filter=declared_ai', label: 'File says AI', value: 'declared_ai' }]
+            ? [
+                {
+                  href: '/images?filter=declared_ai',
+                  label: 'Declared by the file',
+                  value: 'declared_ai',
+                },
+              ]
             : []),
         ]}
       />
@@ -76,8 +82,8 @@ export default async function ImageReviewPage({
             : declared
               ? {
                   kind: 'cleared',
-                  title: 'No waiting image says AI was used.',
-                  line: 'Images whose own file declares AI appear here. Most files say nothing.',
+                  title: 'No waiting image declares how it was made.',
+                  line: 'Images whose own file names a generating tool appear here. Most files say nothing.',
                 }
               : {
                   kind: 'cleared',

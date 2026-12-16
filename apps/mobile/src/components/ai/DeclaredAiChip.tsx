@@ -8,7 +8,7 @@ import { Text } from '../Text';
 
 /**
  * SMC-07 C (OD-15): what a picture's own file says about AI. A press opens one line that says whose
- * words they are. Nothing is drawn when the file said nothing: that never means "no AI was used".
+ * words they are. Nothing is drawn when the file said nothing: silence is not a claim that none was used.
  */
 export function DeclaredAiChip({ value }: { value: DeclaredAi | null | undefined }) {
   const [open, setOpen] = useState(false);
