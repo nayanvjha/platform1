@@ -10,6 +10,8 @@ import {
   type AiStatus,
   type ImageEditRequest,
   type StructuredRequest,
+  ROOM_VISUAL_KIND,
+  ROOM_VISUAL_MAX_PAID_CALLS,
 } from '@tatva/contracts';
 import {
   type AiRegistry,
@@ -685,7 +687,11 @@ export class AiGatewayService {
         ...(input.memberReferences ?? []).map((m) => m.file_id),
       ];
       if (IMAGE_CAPABILITIES.has(input.capability)) {
-        const concepts = Number(params.concepts ?? 1);
+        // Room to real asks for one picture, then may correct it and may ask again after a hang.
+        const concepts =
+          params.kind === ROOM_VISUAL_KIND
+            ? ROOM_VISUAL_MAX_PAID_CALLS
+            : Number(params.concepts ?? 1);
         // A representative request: only the counts, the model and the instruction length are priced.
         const req = {
           model_id: resolved.modelId,

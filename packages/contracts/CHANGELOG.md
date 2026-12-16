@@ -2,6 +2,10 @@
 
 Records every contract change with date and reason (08 §1.18).
 
+## Unreleased (17 December 2026, room to real, spend guard; version bump at merge)
+
+- Internal. `ROOM_VISUAL_MAX_PICTURES` and `ROOM_VISUAL_MAX_PAID_CALLS` in `room-visuals.ts`: the API holds the cost of every picture call one request can make. No request or answer changes.
+
 ## Unreleased (16 December 2026, professional marketplace, TATVA-DOCS/51; version bump at merge)
 
 - Additive. New `admin-professionals.ts`: the staff register of professionals. Routes `GET /admin/professionals/summary`, `POST /admin/professionals/search`, `GET /admin/professionals/{id}`, `POST /admin/professionals/{id}/notes`, `/listing` and `/verification-status` (ops and super admin; rows 118 to 123 of the admin matrix). Revoking and reinstating verification were command line only (MVP-D-119); the commands stay and share the same code.

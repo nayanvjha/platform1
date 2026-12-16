@@ -1,17 +1,20 @@
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import type { AiRegistry } from '@tatva/ai';
 import {
   DesignProjectV2,
   DesignSceneV2,
   ErrorEnvelope,
+  ROOM_VISUAL_MAX_PAID_CALLS,
   RoomChangeResult,
   RoomVisualList,
   RoomVisualResult,
   RoomVisualSource,
 } from '@tatva/contracts';
 import request from 'supertest';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { AI_REGISTRY } from '../src/modules/ai/registry.token';
 import { createHarness, type Harness } from './harness';
 import { bearer, memberFactory } from './member';
 
@@ -110,6 +113,32 @@ beforeEach(async () => {
 });
 
 describe('room to real: pictures of a room', () => {
+  it('holds the cost of every picture call one request can make before the run starts', async () => {
+    const id = await project();
+    const stored = async (key: string) =>
+      (await h.db.sql<{ value: unknown }[]>`SELECT value FROM settings WHERE key = ${key}`)[0]!
+        .value;
+    const adapter = h.app
+      .get<AiRegistry>(AI_REGISTRY)
+      .resolve(
+        'plan_render',
+        (await stored('ai.routes')) as never,
+        (await stored('ai.providers')) as never,
+      ).primary;
+    const spy = vi.spyOn(adapter, 'estimate').mockImplementation((_op, req) => ({
+      paise: 100 * Number((req as { concepts?: number }).concepts ?? 1),
+      basis: 'test estimate',
+    }));
+    try {
+      const run = RoomVisualResult.parse((await post(id, 'visuals', { version: 1 })).body);
+      const [row] = await h.db.sql<{ reserved_paise: number }[]>`
+        SELECT reserved_paise FROM ai_runs WHERE id = ${run.run_id}`;
+      expect(Number(row!.reserved_paise)).toBe(100 * ROOM_VISUAL_MAX_PAID_CALLS);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
   it('answers 404 while off and to anyone but the owner', async () => {
     const id = await project();
     expect((await post(id, 'visuals', { version: 1 }, stranger.token)).status).toBe(404);
