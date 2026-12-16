@@ -698,6 +698,7 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
   const chat = useChat({
     project: ws.project ?? null,
     offline: offline || ws.cachedAt !== null,
+    paused: !!ai.status && (ai.status.paused || !ai.status.enabled),
     send: ws.sendTurn,
     loadEarlier: ws.olderTurns,
     askConsent: ai.askConsent,

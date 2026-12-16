@@ -88,6 +88,8 @@ export interface ChatTarget {
 export interface ChatInput {
   project: WorkspaceProject | null;
   offline: boolean;
+  /** Design 057: the server says Tatva AI is paused, so the box says it before anything is typed. */
+  paused?: boolean;
   send: (body: CreateTurnRequest) => Promise<WsResult<CreateTurnResponse>>;
   loadEarlier: (before: string | null) => Promise<WsResult<WorkspaceTurnList>>;
   askConsent: (run: () => void, onCancel?: () => void) => void;
@@ -96,7 +98,14 @@ export interface ChatInput {
 export type ChatState = ReturnType<typeof useChat>;
 
 /** RR-5: the chat's state and sends, shared by the thread and the composer. */
-export function useChat({ project: p, offline, send, loadEarlier, askConsent }: ChatInput) {
+export function useChat({
+  project: p,
+  offline,
+  paused = false,
+  send,
+  loadEarlier,
+  askConsent,
+}: ChatInput) {
   const [text, setText] = useState('');
   const [useSelection, setUseSelection] = useState(false);
   const [pending, setPending] = useState<string | null>(null);
@@ -111,7 +120,7 @@ export function useChat({ project: p, offline, send, loadEarlier, askConsent }: 
   const notSetUp = p?.chat_state === 'not_set_up' || refusal?.kind === 'not_set_up';
   const limited = refusal?.kind === 'limit';
   const sending = pending !== null;
-  const inputOff = offline || notSetUp || sending;
+  const inputOff = offline || notSetUp || paused || sending;
   const turns = withTurns(earlier, payloadTurns);
   const lastAssistant = [...turns].reverse().find((x) => x.role === 'assistant') ?? null;
   const count = text.length;
@@ -121,7 +130,7 @@ export function useChat({ project: p, offline, send, loadEarlier, askConsent }: 
 
   async function submit(words: string, target: ChatTarget) {
     const body = words.trim();
-    if (!body || sending || offline || notSetUp) return;
+    if (!body || sending || offline || notSetUp || paused) return;
     const n = nonce.current?.text === body ? nonce.current.value : uuidV4();
     nonce.current = { text: body, value: n };
     const req: CreateTurnRequest = {
@@ -176,7 +185,9 @@ export function useChat({ project: p, offline, send, loadEarlier, askConsent }: 
     ? t('ws.chat.offline')
     : notSetUp
       ? t('ws.chat.not_set_up')
-      : undefined;
+      : paused
+        ? t('ws.chat.paused')
+        : undefined;
 
   return {
     text,
@@ -197,6 +208,7 @@ export function useChat({ project: p, offline, send, loadEarlier, askConsent }: 
     canSend,
     showEarlier,
     offlineOrState,
+    paused: paused && !offline && !notSetUp,
     submit,
     showOlder,
     askConsent,
@@ -387,7 +399,7 @@ export function ChatThread({
           }
         />
       ) : null}
-      {chat.offlineOrState ? (
+      {chat.offlineOrState && !chat.paused ? (
         <WsNote
           testID={offline ? 'ws-chat-offline' : 'ws-chat-not-set-up'}
           title={chat.offlineOrState}
@@ -461,9 +473,16 @@ export function ChatComposer({
           </WsText>
         </Pressable>
       </View>
-      <WsText variant="caption" tone="secondary" testID="ws-chat-counter">
-        {t('ws.chat.counter', { count: chat.count, max: TURN_TEXT_MAX })}
-      </WsText>
+      {chat.paused ? (
+        // The thread can be folded away under the pictures; the box is always on the page.
+        <WsText variant="small" live testID="ws-chat-paused-now">
+          {offlineOrState}
+        </WsText>
+      ) : (
+        <WsText variant="caption" tone="secondary" testID="ws-chat-counter">
+          {t('ws.chat.counter', { count: chat.count, max: TURN_TEXT_MAX })}
+        </WsText>
+      )}
     </View>
   );
 }

@@ -676,6 +676,7 @@ export const WS = {
   'ws.chat.see_version': 'See version {number}',
   'ws.chat.see_designs': 'See the new designs',
   'ws.chat.use_returned': 'Nothing was used up.',
+  'ws.chat.paused': 'Tatva AI is paused for now. Nothing was used up, and your designs are safe.',
   'ws.chat.not_set_up': 'Chat is not set up yet. You can still use the controls.',
   'ws.chat.limit': 'You have used all your chat messages for now. You can chat again on {date}.',
   'ws.chat.offline': 'You are offline. Your message stays here until you are back online.',
