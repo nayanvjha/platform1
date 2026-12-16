@@ -22,6 +22,7 @@ import { equalHex, hmacHex } from '../../common/crypto';
 import { ApiError } from '../../common/errors/api-error';
 import { ENV, type Env } from '../../config/env';
 import { DB, MEDIA_JOBS, STORAGE } from '../../infra/infra.module';
+import { writesAnyPlan } from '../plans/plan-access';
 import { SETTING } from '../settings/keys';
 import { FeatureFlagsService } from '../settings/feature-flags.service';
 import { SettingsService } from '../settings/settings.service';
@@ -40,6 +41,7 @@ function variantType(variant: string): string {
 /** Purposes that need the professional role held (08 §2.7 purpose rules). */
 // BF-141 / DS-055: `site_photo` (a wall photo on a site visit) is a professional's upload; it is
 // attached to a measurement only for a visit that professional is recording (site visits service).
+// P2.10: a homeowner may upload one too once they own or may edit a plan (site capture, 108).
 const PROFESSIONAL_PURPOSES = new Set(['cover', 'portfolio', 'verification', 'site_photo']);
 /** Never sent to Rekognition: they never become public (10 §6.2 step 7). */
 // SI-003: an uploaded plan image is private to its owner and never shown to anyone else, so it is
@@ -159,8 +161,11 @@ export class FilesService {
         .select({ role: schema.userRoles.role })
         .from(schema.userRoles)
         .where(and(eq(schema.userRoles.userId, userId), eq(schema.userRoles.role, 'professional')));
-      if (held.length === 0)
-        throw new ApiError('FILE_PURPOSE_NOT_ALLOWED', { purpose: body.purpose });
+      // Screens 108 and 110: a homeowner photographs the rooms of a plan they own or may edit.
+      const allowed =
+        held.length > 0 ||
+        (body.purpose === 'site_photo' && (await writesAnyPlan(this.db.db, userId)));
+      if (!allowed) throw new ApiError('FILE_PURPOSE_NOT_ALLOWED', { purpose: body.purpose });
     }
     if (body.size_bytes > MAX_UPLOAD_BYTES) {
       throw new ApiError('FILE_TOO_LARGE', { max_bytes: MAX_UPLOAD_BYTES });

@@ -191,6 +191,23 @@ describe('site capture (P2.10)', () => {
     await as(stranger.token).get(`/plans/${p.id}/site-capture`).expect(404);
   });
 
+  it('lets the people who write the plan upload a site photo, and nobody else', async () => {
+    await plan();
+    const file = {
+      purpose: 'site_photo',
+      mime: 'image/jpeg',
+      size_bytes: 1_000,
+      sha256: 'a'.repeat(64),
+    };
+    // Homeowners: the plan's owner and its editor have a room to photograph; a viewer does not.
+    await as(owner.token).post('/files', file).expect(201);
+    await as(editor.token).post('/files', file).expect(201);
+    for (const who of [viewer, stranger]) {
+      const res = await as(who.token).post('/files', file).expect(403);
+      expect(errorOf(res.body).code).toBe('FILE_PURPOSE_NOT_ALLOWED');
+    }
+  });
+
   it('takes only the writer’s own finished site_photo files, and keeps a note', async () => {
     const p = await plan();
     const room = p.rooms[0]!;
