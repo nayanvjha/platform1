@@ -293,6 +293,8 @@ export const PUSH_LINK_ROUTES = [
   '/plans/[id]',
   // P2.6 design parity: NTF-68 opens the homeowner's portfolio request (screen 092).
   '/account/portfolio-requests/[id]',
+  // NTF-69: a checked profile photo or logo opens the page that holds both.
+  '/pro/profile',
 ] as const;
 
 const routeRegex = (route: string) =>
