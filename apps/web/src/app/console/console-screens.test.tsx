@@ -582,6 +582,17 @@ describe('Image review (ADM-21 pattern)', () => {
     expect(c.find((x) => x.key === 'waiting')!.render(row('2026-10-05T06:00:00.000Z'))).toBe('6 h');
   });
 
+  it('SMC-07: the status says when the file itself declares AI, and nothing when it does not', () => {
+    const now = Date.parse('2026-10-05T12:00:00.000Z');
+    const status = imageColumns(null, now).find((x) => x.key === 'status')!;
+    const row = { ...item(null), created_at: '2026-10-05T06:00:00.000Z' };
+    expect(html(<>{status.render({ ...row, declared_ai: 'other_tool' })}</>)).toContain(
+      'Made with AI by another tool',
+    );
+    expect(status.render({ ...row, declared_ai: null })).toBeNull();
+    expect(status.render(row)).toBeNull();
+  });
+
   const item = (
     project: { title: string; status: 'draft' | 'published' | 'hidden' | 'held_for_review' } | null,
   ) => ({

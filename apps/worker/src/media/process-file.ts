@@ -31,6 +31,7 @@ import {
 } from '../content/fingerprint-hold';
 import { systemLibraryMove } from '../content/library-moves';
 import { ModerationSetting, type ImageModerator } from './moderation';
+import { readProvenance, sourceTypeXmp, type Provenance } from './provenance';
 import { lockProjectsOfFile, runPortfolioHook, type PortfolioHookOutcome } from './portfolio-hook';
 
 /** 07 §3.6.1 `files_size_ck`. */
@@ -170,9 +171,12 @@ export async function processFile(deps: MediaDeps, fileId: string): Promise<Proc
   }
 
   let decoded: { data: Buffer; width: number; height: number };
+  let provenance: Provenance;
   try {
     const meta = await sharp(bytes, { failOn: 'error' }).metadata();
     if ((meta.width ?? 0) * (meta.height ?? 0) > MAX_INPUT_PIXELS) return block('too_many_pixels');
+    // SMC-07: what the file says about itself, read now because the next step drops it.
+    provenance = readProvenance(bytes, sniffed, meta);
     // Raw pixels only: nothing of the original container survives past this point.
     const { data, info } = await sharp(bytes, {
       failOn: 'error',
@@ -187,8 +191,14 @@ export async function processFile(deps: MediaDeps, fileId: string): Promise<Proc
     return block('undecodable');
   }
 
-  const fromRaw = () =>
-    sharp(decoded.data, { raw: { width: decoded.width, height: decoded.height, channels: 3 } });
+  // OD-15: a picture that declared AI keeps that one statement, from our own constants, in each copy.
+  const declared = sourceTypeXmp(provenance.digitalSourceType);
+  const fromRaw = () => {
+    const raw = sharp(decoded.data, {
+      raw: { width: decoded.width, height: decoded.height, channels: 3 },
+    });
+    return declared ? raw.withXmp(declared) : raw;
+  };
   const encoded = {
     original: await encodeDerivative(fromRaw, DERIVATIVES.original),
     display: await encodeDerivative(fromRaw, DERIVATIVES.display),
@@ -299,6 +309,7 @@ export async function processFile(deps: MediaDeps, fileId: string): Promise<Proc
       RETURNING moderation_status`;
     const [row] = updated as unknown as { moderation_status: string }[];
     if (row && features) await upsertFeatures(tx, file.id, features);
+    if (row) await saveProvenance(tx, file.id, provenance);
     if (row && file.purpose === 'portfolio') {
       portfolio = await runPortfolioHook(tx, file.id, row.moderation_status);
     }
@@ -402,4 +413,20 @@ async function libraryAfterProcess(
   if (!moved.ok) {
     deps.log.info({ fileId, missing: moved.missing }, 'library asset stays uploaded');
   }
+}
+
+/** SMC-07 (0211): the read facts beside the file, in the file's own transaction. */
+async function saveProvenance(tx: TransactionSql, fileId: string, p: Provenance): Promise<void> {
+  await tx`
+    INSERT INTO file_provenance (file_id, digital_source_type, c2pa_manifest_present, tatva_run_id,
+                                 tatva_run_matched, read_error)
+    VALUES (${fileId}, ${p.digitalSourceType}, ${p.c2pa}, ${p.tatvaRunId},
+            EXISTS (SELECT 1 FROM ai_runs WHERE id = ${p.tatvaRunId}::uuid), ${p.readError})
+    ON CONFLICT (file_id) DO UPDATE
+      SET digital_source_type = EXCLUDED.digital_source_type,
+          c2pa_manifest_present = EXCLUDED.c2pa_manifest_present,
+          tatva_run_id = EXCLUDED.tatva_run_id,
+          tatva_run_matched = EXCLUDED.tatva_run_matched,
+          read_error = EXCLUDED.read_error,
+          read_at = now()`;
 }

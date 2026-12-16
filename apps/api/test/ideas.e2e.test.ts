@@ -10,6 +10,7 @@ import {
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { conversationKit, errorOf } from './conversations';
+import { READS_LABEL, saidByFile, setLabels } from './declared-ai-kit';
 import { createHarness, type Harness } from './harness';
 import { bearer } from './member';
 
@@ -493,6 +494,49 @@ describe('ideas (MB-4)', () => {
     });
     // No phone, email or price ever travels (PROFILE-017).
     expect(JSON.stringify(res.body)).not.toMatch(/\+91|@|price/i);
+  });
+
+  it('20b. SMC-07: says what the file declared, only while on and only to a client that reads it', async () => {
+    const [f] = await h.db.sql<{ file_id: string }[]>`
+      SELECT file_id FROM portfolio_images WHERE id = ${eligible.images[0]!}`;
+    const file = f!.file_id;
+    const run = '5f1b8c2e-3a4d-4e5f-8a6b-7c8d9e0f1a2b';
+    const read = async (headers: Record<string, string> = READS_LABEL) =>
+      IdeaDetail.parse(
+        (await guest(`${IDEAS}/${eligible.images[0]}`).set(headers).expect(200)).body,
+      );
+    try {
+      await saidByFile(h, file, 'trained_algorithmic');
+      expect(await read()).not.toHaveProperty('declared_ai'); // off
+      await setLabels(h, true);
+      // An installed app that never names it gets today's answer, key and all.
+      expect(await read({})).not.toHaveProperty('declared_ai');
+      expect(await read({ 'x-tatva-client-features': 'something_else' })).not.toHaveProperty(
+        'declared_ai',
+      );
+      expect((await read()).declared_ai).toBe('other_tool');
+      await saidByFile(h, file, 'composite_trained_algorithmic');
+      expect((await read()).declared_ai).toBe('other_tool_edited');
+      // A run of ours is Tatva AI; a run id nobody can match is only a claim.
+      await saidByFile(h, file, 'trained_algorithmic', { id: run, matched: true });
+      const ours = await read();
+      expect(ours.declared_ai).toBe('tatva_ai');
+      expect(JSON.stringify(ours)).not.toContain(run);
+      await saidByFile(h, file, 'trained_algorithmic', { id: run, matched: false });
+      expect((await read()).declared_ai).toBe('other_tool');
+      // A camera's own statement, a silent file and a file never read all carry no label.
+      await saidByFile(h, file, 'other');
+      expect((await read()).declared_ai).toBeNull();
+      await saidByFile(h, file, null);
+      expect((await read()).declared_ai).toBeNull();
+      await h.db.sql`DELETE FROM file_provenance WHERE file_id = ${file}`;
+      expect((await read()).declared_ai).toBeNull();
+      // The feed keeps its shape.
+      expect((await guest(IDEAS).set(READS_LABEL).expect(200)).text).not.toContain('declared_ai');
+    } finally {
+      await setLabels(h, false);
+      await h.db.sql`DELETE FROM file_provenance WHERE file_id = ${file}`;
+    }
   });
 
   it('21. hides the work of a blocked member, both ways', async () => {

@@ -8,6 +8,7 @@ import { keys, type Storage } from '@tatva/storage';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { STORAGE } from '../src/infra/infra.module';
+import { saidByFile, setLabels } from './declared-ai-kit';
 import { createHarness, type Harness } from './harness';
 import { portfolioKit } from './portfolio';
 import { staffSession, type StaffRole } from './staff-session';
@@ -111,6 +112,36 @@ describe('image review queue (D-RW-04)', () => {
       .set('Origin', 'http://admin.localhost:3000')
       .set('X-Action-Reason', encodeURIComponent(reason))
       .send({ decision });
+
+  it('SMC-07: staff can list the waiting pictures whose file declared AI, only while on', async () => {
+    const said = await file('cover', { moderation: 'pending' });
+    const quiet = await file('cover', { moderation: 'pending' });
+    await saidByFile(h, said, 'trained_algorithmic');
+    await saidByFile(h, quiet, 'other');
+    const list = (q: string, status = 200) =>
+      request(server())
+        .get(`/api/v1/admin/files/review${q}`)
+        .set('Cookie', cookies.support!)
+        .expect(status);
+    const read = async (q: string) => AdminReviewList.parse((await list(q)).body);
+    const of = (l: AdminReviewList, id: string) => l.data.find((i) => i.file_id === id)!;
+    // Off: the list keeps its shape, and the filter is refused instead of listing everything.
+    expect(of(await read(''), said)).not.toHaveProperty('declared_ai');
+    await list('?filter=declared_ai', 400);
+    await setLabels(h, true);
+    try {
+      const all = await read('');
+      expect(of(all, said).declared_ai).toBe('other_tool');
+      expect(of(all, quiet).declared_ai).toBeNull();
+      const only = await read('?filter=declared_ai');
+      expect(only.data.map((i) => i.file_id)).toEqual([said]);
+      expect(only.total).toBe(1);
+    } finally {
+      await setLabels(h, false);
+      await h.db
+        .sql`UPDATE files SET moderation_status = 'approved' WHERE id IN (${said}, ${quiet})`;
+    }
+  });
 
   it('lists waiting cover and portfolio images oldest first, never documents', async () => {
     const waiting = await file('cover', { moderation: 'pending' });

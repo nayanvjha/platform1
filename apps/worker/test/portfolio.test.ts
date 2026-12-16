@@ -8,6 +8,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { runDeletion } from '../src/jobs/deletion';
 import { loadWorkerEnv } from '../src/env';
 import { renderCrop } from '../src/media/crop-render';
+import { readDigitalSourceType, sourceTypeXmp } from '../src/media/provenance';
 import {
   DevMarkerModerator,
   StaffReviewModerator,
@@ -317,6 +318,25 @@ describe('crop render (D-P6-20)', () => {
       string,
       string
     >;
+
+  it('SMC-07: a crop keeps the one statement that AI was used, and no other metadata', async () => {
+    const { file, image } = await photoWithCrop(crop);
+    const before = await variantsOf(file);
+    const says = sourceTypeXmp('trained_algorithmic')!;
+    const original = await storage.read(before.original!, 20_000_000);
+    await storage.write(
+      before.original!,
+      await sharp(original).jpeg().withXmp(says).toBuffer(),
+      'image/jpeg',
+    );
+    await renderCrop({ sql: temp.sql, storage, log }, image, cropVersion(crop));
+    const after = await variantsOf(file);
+    for (const key of [after.crop_display!, after.crop_thumb!]) {
+      const meta = await sharp(await storage.read(key, 20_000_000)).metadata();
+      expect(readDigitalSourceType(meta.xmp)).toBe('trained_algorithmic');
+      expect(meta.exif).toBeUndefined();
+    }
+  });
 
   it('a 1:1 crop gives a square derivative without metadata; the original is untouched', async () => {
     const { file, image, bytes } = await photoWithCrop(crop);

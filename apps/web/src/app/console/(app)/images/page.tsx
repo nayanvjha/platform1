@@ -1,11 +1,11 @@
-import { AdminReviewList } from '@tatva/contracts';
+import { AdminReviewList, AppFeatures } from '@tatva/contracts';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { AI_POLICY_HREF, AI_POLICY_LINK, queueAgeText } from '@/content/console/ai-policy';
 import { FilterTabs } from '@/components/admin/FilterTabs';
 import { PageHeader } from '@/components/admin/PageHeader';
 import { DataTable, loadFailed } from '@/components/ui/DataTable';
-import { adminGet } from '@/lib/admin-api';
+import { adminGet, publicGet } from '@/lib/admin-api';
 import { hrefWith, pageOf, param, waitText } from '@/lib/admin-list';
 import { requireStaff, signInAgain } from '@/lib/admin-session';
 import { imageColumns } from './columns';
@@ -28,7 +28,11 @@ export default async function ImageReviewPage({
   const me = await requireStaff();
   const sp = await searchParams;
   const duplicates = param(sp.filter) === 'duplicates';
-  const filter = duplicates ? 'duplicates' : undefined;
+  // SMC-07 C: the tab exists only while the labels are switched on; off, the address lists everything.
+  const features = await publicGet('/app/features', AppFeatures);
+  const labels = features?.flags.smc_provenance_labels?.state === 'on';
+  const declared = labels && param(sp.filter) === 'declared_ai';
+  const filter = duplicates ? 'duplicates' : declared ? 'declared_ai' : undefined;
   const res = await adminGet(hrefWith('/files/review', { filter }), AdminReviewList);
   if (!res.ok && res.status === 401) await signInAgain(res.ended ?? null);
   const canDecide = me.role === 'ops' || me.role === 'super_admin';
@@ -48,6 +52,9 @@ export default async function ImageReviewPage({
         tabs={[
           { href: '/images', label: 'All', value: 'all' },
           { href: '/images?filter=duplicates', label: 'Duplicates', value: 'duplicates' },
+          ...(labels
+            ? [{ href: '/images?filter=declared_ai', label: 'File says AI', value: 'declared_ai' }]
+            : []),
         ]}
       />
       <DataTable
@@ -66,11 +73,17 @@ export default async function ImageReviewPage({
                 title: 'No possible duplicates waiting.',
                 line: 'Images that match another account\u2019s image appear here.',
               }
-            : {
-                kind: 'cleared',
-                title: 'No images waiting.',
-                line: 'New profile and portfolio images appear here until someone approves them.',
-              }
+            : declared
+              ? {
+                  kind: 'cleared',
+                  title: 'No waiting image says AI was used.',
+                  line: 'Images whose own file declares AI appear here. Most files say nothing.',
+                }
+              : {
+                  kind: 'cleared',
+                  title: 'No images waiting.',
+                  line: 'New profile and portfolio images appear here until someone approves them.',
+                }
         }
         error={loadFailed("We couldn't load images.", hrefWith('/images', { filter }))}
         pager={

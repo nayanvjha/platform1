@@ -1388,6 +1388,8 @@ function collectionsStub(url: URL): { status: number; body: unknown } | null {
             ]
           : [],
         label: x.made_with_ai ? 'Made with AI' : (x.credit ?? ''),
+        // SMC-07 C: one design whose own picture file says AI was used.
+        declared_ai: x.id.endsWith('c7102') ? 'other_tool' : null,
         similar: C_ITEMS.filter((i) => i.id !== x.id)
           .slice(0, 4)
           .map(card),
@@ -1430,6 +1432,46 @@ function collectionsStub(url: URL): { status: number; body: unknown } | null {
   return null;
 }
 
+const SAID_IDEA = '00000000-0000-4000-8000-0000000d0701';
+const saidIdea = () => ({
+  id: SAID_IDEA,
+  project_id: '00000000-0000-4000-8000-0000000d0702',
+  project_title: 'Courtyard kitchen',
+  professional: {
+    id: '00000000-0000-4000-8000-0000000d0703',
+    slug: 'stub-studio',
+    display_name: 'Stub Studio',
+    verified: true,
+  },
+  image: {
+    file_id: '00000000-0000-4000-8000-0000000d0704',
+    display: '/said-photo.jpg',
+    thumb: null,
+    w400: null,
+    w800: null,
+    width: 1200,
+    height: 800,
+    placeholder_hash: null,
+    alt: 'Courtyard kitchen, photo 1',
+  },
+  room_type: 'kitchen',
+  styles: [],
+  caption: 'Morning light on the counter.',
+  is_main: true,
+  pair: null,
+  published_at: '2026-12-01T00:00:00.000Z',
+  is_sample: false,
+  colours: [],
+  position: { index: 1, count: 1 },
+  category: {
+    id: '00000000-0000-4000-8000-0000000d0705',
+    slug: 'interior-design',
+    name: 'Interior design',
+  },
+  locality: null,
+  declared_ai: 'other_tool',
+});
+
 /** Answers the EC guest reads; false when the path is not one of them. */
 export function ecPublicRoute(path: string, res: ServerResponse): boolean {
   const url = new URL(path, 'http://stub');
@@ -1445,6 +1487,10 @@ export function ecPublicRoute(path: string, res: ServerResponse): boolean {
       );
     return (ecSend(res, 200, { data: [], next_cursor: null, meta: null }), true);
   }
+  // SMC-07 C: one idea whose own picture file says AI was used.
+  if (url.pathname === `/api/v1/ideas/${SAID_IDEA}/related`)
+    return (ecSend(res, 200, { data: [], next_cursor: null }), true);
+  if (url.pathname === `/api/v1/ideas/${SAID_IDEA}`) return (ecSend(res, 200, saidIdea()), true);
   const share = SHARE_READ.exec(url.pathname);
   if (share) {
     const known = SHARES.get(url.pathname);

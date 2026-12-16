@@ -3390,6 +3390,34 @@
                   "state",
                   "missing"
                 ]
+              },
+              "smc_provenance_labels": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "on",
+                      "off",
+                      "not_set_up"
+                    ]
+                  },
+                  "missing": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "ai_key",
+                        "rate_source",
+                        "vastu_source"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "state",
+                  "missing"
+                ]
               }
             }
           }
@@ -3521,7 +3549,8 @@
                     "plan_app_review",
                     "plan_site_visit",
                     "smc_design_layer",
-                    "smc_search_suggest"
+                    "smc_search_suggest",
+                    "smc_provenance_labels"
                   ]
                 },
                 "title": {
@@ -3655,6 +3684,7 @@
                     "plan_site_visit",
                     "smc_design_layer",
                     "smc_search_suggest",
+                    "smc_provenance_labels",
                     null
                   ]
                 },
@@ -3766,7 +3796,8 @@
                       "plan_app_review",
                       "plan_site_visit",
                       "smc_design_layer",
-                      "smc_search_suggest"
+                      "smc_search_suggest",
+                      "smc_provenance_labels"
                     ]
                   }
                 },
@@ -20539,6 +20570,18 @@
               "name"
             ],
             "additionalProperties": false
+          },
+          "declared_ai": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "tatva_ai",
+              "other_tool",
+              "other_tool_edited",
+              null
+            ]
           }
         },
         "required": [
@@ -28312,6 +28355,18 @@
               "additionalProperties": false
             },
             "maxItems": 12
+          },
+          "declared_ai": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "tatva_ai",
+              "other_tool",
+              "other_tool_edited",
+              null
+            ]
           }
         },
         "required": [
@@ -65057,6 +65112,18 @@
               "additionalProperties": false
             },
             "maxItems": 12
+          },
+          "declared_ai": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "tatva_ai",
+              "other_tool",
+              "other_tool_edited",
+              null
+            ]
           }
         },
         "required": [
@@ -67796,6 +67863,31 @@
               "required": [
                 "element_id",
                 "reason"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "declared_ai": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "file_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "value": {
+                  "type": "string",
+                  "enum": [
+                    "tatva_ai",
+                    "other_tool",
+                    "other_tool_edited"
+                  ]
+                }
+              },
+              "required": [
+                "file_id",
+                "value"
               ],
               "additionalProperties": false
             }

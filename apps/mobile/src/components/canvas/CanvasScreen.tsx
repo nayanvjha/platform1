@@ -314,7 +314,14 @@ export function CanvasScreen({ id }: { id: string }) {
               transformOrigin: 'top left',
             }}
           >
-            <SceneView docId={id} sc={sc} files={c.doc.files} selected={[]} visible={visible} />
+            <SceneView
+              docId={id}
+              sc={sc}
+              files={c.doc.files}
+              selected={[]}
+              visible={visible}
+              declared={c.declared}
+            />
           </View>
           <View style={styles.presentBar}>
             <Text variant="body">
@@ -382,6 +389,7 @@ export function CanvasScreen({ id }: { id: string }) {
               files={c.doc.files}
               selected={selected}
               visible={visible}
+              declared={c.declared}
             />
           </View>
           {abs && edit && !one?.locked ? (

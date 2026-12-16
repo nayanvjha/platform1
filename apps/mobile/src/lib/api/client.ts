@@ -1,4 +1,10 @@
-import { EXTRA_MESSAGE_KINDS, ErrorEnvelope, HEADER, type ErrorCode } from '@tatva/contracts';
+import {
+  CLIENT_FEATURE,
+  EXTRA_MESSAGE_KINDS,
+  ErrorEnvelope,
+  HEADER,
+  type ErrorCode,
+} from '@tatva/contracts';
 
 import { uuidV4 } from '@tatva/core';
 import type { ZodType } from 'zod';
@@ -110,6 +116,8 @@ export function createApiClient(options: ApiClientOptions) {
       // TB-8 (D-TB-56): this build reads and edits scene v2 (L-shaped rooms, columns, beams,
       // service points, overrides); without this header the server sends v1 scenes only.
       [HEADER.sceneVersions]: SCENE_VERSIONS,
+      // SMC-07 C: this build reads `declared_ai` on a picture's own page and on a canvas.
+      [HEADER.clientFeatures]: CLIENT_FEATURE.declaredAi,
     };
     if (token) headers.Authorization = `Bearer ${token}`;
     if (req.idempotencyKey) headers[HEADER.idempotencyKey] = req.idempotencyKey;

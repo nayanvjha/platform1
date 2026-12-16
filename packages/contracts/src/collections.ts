@@ -1,3 +1,4 @@
+import { DeclaredAi } from './provenance';
 import { z } from './zod';
 
 /**
@@ -208,6 +209,8 @@ export const CollectionItemDetail = z
     /** "Made with Tatva AI" for AI concepts, else the licence or professional credit. */
     label: z.string(),
     similar: z.array(CollectionItemCard).max(12),
+    /** SMC-07 C: what the picture's own file says about AI. */
+    declared_ai: DeclaredAi.nullable().optional(),
   })
   .strict();
 export type CollectionItemDetail = z.infer<typeof CollectionItemDetail>;

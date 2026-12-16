@@ -16,8 +16,10 @@ import { AuditService } from '../../common/audit/audit.service';
 import { runnerOf, type Tx } from '../../common/database/transaction';
 import { ApiError } from '../../common/errors/api-error';
 import { DB, STORAGE } from '../../infra/infra.module';
+import { declaredAiOf, declaredAiOn } from '../files/declared-ai';
 import { NotificationService } from '../notifications/notification.service';
 import { ProfessionalsService } from '../professionals/professionals.service';
+import { SettingsService } from '../settings/settings.service';
 
 type FileRow = typeof schema.files.$inferSelect;
 
@@ -57,6 +59,7 @@ export class AdminFilesService {
     private readonly audit: AuditService,
     private readonly professionals: ProfessionalsService,
     private readonly notifications: NotificationService,
+    private readonly settings: SettingsService,
   ) {}
 
   async link(staff: StaffActor, id: string, reason: string): Promise<AdminFileLink> {
@@ -153,6 +156,14 @@ export class AdminFilesService {
       .orderBy(asc(schema.files.createdAt))
       .limit(REVIEW_PAGE);
     const total = await this.db.db.$count(schema.files, waiting);
+    const declared = (await declaredAiOn(this.settings))
+      ? await declaredAiOf(
+          this.db,
+          rows.map((r) => r.id),
+        )
+      : null;
+    // SMC-07 C: never answer an unfiltered list to someone who asked for the declared pictures.
+    if (query.filter === 'declared_ai' && !declared) throw new ApiError('VALIDATION_FAILED');
     const hints = await this.duplicateHints(rows.map((r) => r.id));
     const items = rows.map((r) => ({
       file_id: r.id,
@@ -168,6 +179,7 @@ export class AdminFilesService {
           ? { id: r.projectId, title: r.projectTitle, status: r.projectStatus }
           : null,
       duplicate_of: hints.get(r.id) ?? [],
+      ...(declared ? { declared_ai: declared.get(r.id) ?? null } : {}),
     }));
     // W1.03: the age of the queue, from the oldest waiting image (rows are oldest first).
     const oldest_waiting_at = items[0]?.created_at ?? null;
@@ -176,6 +188,10 @@ export class AdminFilesService {
       // whole queue fits in one page (D-MB6-06).
       const dupes = items.filter((i) => i.duplicate_of.length > 0);
       return { data: dupes, total: dupes.length, oldest_waiting_at };
+    }
+    if (query.filter === 'declared_ai') {
+      const said = items.filter((i) => i.declared_ai);
+      return { data: said, total: said.length, oldest_waiting_at };
     }
     return { data: items, total, oldest_waiting_at };
   }

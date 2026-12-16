@@ -378,3 +378,18 @@
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
+
+/* SMC-07 C: the label on a picture whose own file says AI was used. */
+.declaredAi {
+  display: grid;
+  gap: var(--tv-space-4);
+  color: var(--tv-text-secondary);
+  font-size: var(--tv-type-caption-size);
+}
+
+.declaredAiName {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--tv-space-4);
+  color: var(--tv-text-primary);
+}

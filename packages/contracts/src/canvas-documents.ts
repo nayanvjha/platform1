@@ -1,3 +1,4 @@
+import { DeclaredAi } from './provenance';
 import { z } from './zod';
 
 const isoInstant = z.iso.datetime({ offset: false });
@@ -222,6 +223,8 @@ export const CanvasDocumentFull = z
     document: CanvasDocument,
     elements: z.array(CanvasElement),
     notices: z.array(CanvasElementNotice).optional(),
+    /** SMC-07 C: the pictures on this canvas whose own file says AI was used. */
+    declared_ai: z.array(z.object({ file_id: id, value: DeclaredAi }).strict()).optional(),
   })
   .strict();
 export type CanvasDocumentFull = z.infer<typeof CanvasDocumentFull>;

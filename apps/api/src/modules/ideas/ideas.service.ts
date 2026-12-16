@@ -26,6 +26,7 @@ import { familyName, hexToLab } from '../boards/palette';
 import { publicImageVersion, servedVariant, type PublicVariant } from '../discovery/image-version';
 import { CanvasPreferencesService } from '../homeowner/canvas-preferences.service';
 import { InterestsService } from '../homeowner/interests.service';
+import { declaredAiField } from '../files/declared-ai';
 import { SETTING } from '../settings/keys';
 import { SettingsService } from '../settings/settings.service';
 import {
@@ -325,8 +326,9 @@ export class IdeasService {
       weight: c.weight,
       name: families.length > 0 ? familyName(hexToLab(c.hex), families) : null,
     }));
+    const idea = this.toIdea(row);
     return {
-      ...this.toIdea(row),
+      ...idea,
       colours,
       position: { index: Number(row.position_index), count: Number(row.position_count) },
       category: { id: row.category_id_k, slug: row.category_slug, name: row.category_name },
@@ -334,6 +336,7 @@ export class IdeasService {
         row.locality_id_k && row.locality_slug && row.locality_name
           ? { id: row.locality_id_k, slug: row.locality_slug, name: row.locality_name }
           : null,
+      ...(await declaredAiField(this.db, this.settings, idea.image.file_id)),
     };
   }
 

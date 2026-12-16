@@ -10,6 +10,7 @@ import {
 } from '@tatva/contracts';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { READS_LABEL, saidByFile, setLabels } from './declared-ai-kit';
 import { createHarness, type Harness } from './harness';
 import { bearer, memberFactory } from './member';
 
@@ -274,6 +275,19 @@ describe('ops and the field merge', () => {
     await as(editor.token)
       .post(`/canvas/documents/${doc}/import`, { source: 'file', file_id: f, x: 0, y: 0 })
       .expect(404);
+    // SMC-07: the canvas names the pictures whose own file declared AI, and nothing about the rest.
+    const open = async (headers: Record<string, string>) =>
+      CanvasDocumentFull.parse(
+        (await as(owner.token).get(`/canvas/documents/${doc}`).set(headers).expect(200)).body,
+      );
+    await saidByFile(h, f, 'trained_algorithmic');
+    expect(await open(READS_LABEL)).not.toHaveProperty('declared_ai');
+    await setLabels(h, true);
+    expect(await open({})).not.toHaveProperty('declared_ai');
+    expect((await open(READS_LABEL)).declared_ai).toEqual([{ file_id: f, value: 'other_tool' }]);
+    await saidByFile(h, f, 'other');
+    expect((await open(READS_LABEL)).declared_ai).toEqual([]);
+    await setLabels(h, false);
     const [own] = await h.db.sql<{ v: boolean }[]>`SELECT ai_file_is_owned_by_project(${f}) AS v`;
     expect(own!.v).toBe(true);
     // G-14 gap: the same Idempotency-Key places the item once and answers the same element again.
