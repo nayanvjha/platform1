@@ -59,7 +59,7 @@ beforeEach(() => {
   mockRequest.mockReset().mockResolvedValue({});
   jest.spyOn(AppState, 'addEventListener').mockImplementation((_e, f) => {
     foreground = () => f('active');
-    return { remove: () => undefined } as ReturnType<typeof AppState.addEventListener>;
+    return { remove: () => undefined };
   });
 });
 afterEach(() => jest.restoreAllMocks());

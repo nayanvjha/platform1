@@ -131,8 +131,8 @@ jest.mock('@/lib/features', () => {
   const actual = jest.requireActual<typeof FeaturesModule>('@/lib/features');
   return {
     ...actual,
-    featureOn: ((f, id) =>
-      id === 'smc_phone_boards' ? mockBeside : actual.featureOn(f, id)) as typeof actual.featureOn,
+    featureOn: (...[f, id]: Parameters<typeof actual.featureOn>) =>
+      id === 'smc_phone_boards' ? mockBeside : actual.featureOn(f, id),
   };
 });
 

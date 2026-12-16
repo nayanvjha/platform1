@@ -484,7 +484,9 @@ describe('sheets beside the canvas on a tablet', () => {
     expect(panel()).not.toBeNull();
     expect(scale()).toBeCloseTo(fitRect({ x: 0, y: 0, w: 1000, h: 100 }, 1024 - 360, 684).scale);
     expect(scale()).toBeLessThan(wide!);
-    const press = back.mock.calls.filter(([e]) => e === 'hardwareBackPress').at(-1)![1];
+    const press = back.mock.calls
+      .filter(([e]) => e === 'hardwareBackPress')
+      .at(-1)![1] as () => boolean;
     let handled: boolean | null | undefined;
     act(() => {
       handled = press();
