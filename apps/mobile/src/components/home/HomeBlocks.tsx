@@ -263,7 +263,7 @@ function ContinueCard({
             testID={`continue-image-${item.id}`}
             onError={() => setFailed(true)}
           />
-        ) : item.image ? null : (
+        ) : (
           <Icon name={GLYPH[item.kind]} size={size.iconLg} color={color.textSecondary} />
         )}
       </View>
