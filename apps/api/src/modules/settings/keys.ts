@@ -422,6 +422,9 @@ export const SETTING = {
   phonePlanEditFeatures: { key: 'features.phone_plan_edit', schema: FeatureSwitchSetting },
   // P2.18 design parity (seed 146): plan review with pin comments on the phone; off until staff turn it on.
   planAppReviewFeatures: { key: 'features.plan_app_review', schema: FeatureSwitchSetting },
+  // SMC-01 (seed 194): board sections, and ideas and professionals for a board.
+  smcBoardSectionsFeatures: { key: 'features.smc_board_sections', schema: FeatureSwitchSetting },
+  smcBoardDiscoveryFeatures: { key: 'features.smc_board_discovery', schema: FeatureSwitchSetting },
   // SMC-17 (seed 168): the shared Studio and community design layer; read by screens, no route.
   smcDesignLayerFeatures: { key: 'features.smc_design_layer', schema: FeatureSwitchSetting },
   // AHS-P02.4 (seed 119): geometry previews running at once across the workers.

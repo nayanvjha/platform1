@@ -23,6 +23,18 @@ import {
 } from '../boards';
 import { BoardAiPictures, BoardExtras, BoardProducts } from '../board-extras';
 import {
+  BoardFacets,
+  BoardIdeas,
+  BoardIdeasQuery,
+  BoardItemsMove,
+  BoardProfessionals,
+  BoardSearchBody,
+  BoardSearchResult,
+  BoardSectionCreate,
+  BoardSectionPatch,
+  BoardSections,
+} from '../board-sections';
+import {
   BoardCanvasView,
   BoardExport,
   CopyBoard,
@@ -439,6 +451,131 @@ export function registerBoards(registry: OpenAPIRegistry, { error, requestIdHead
     security: session,
     request: { params: boardParams },
     responses: { 200: ok('Liked aspects per item', likes), ...common },
+  });
+  // SMC-01: sections, search inside one board and discovery from it, on their own paths (D-FO-06).
+  // 404 while `smc_board_sections` (the last two: `smc_board_discovery`) is off.
+  const sections = registry.register('BoardSections', BoardSections);
+  const sectionParams = z.object({ id: z.uuid(), sectionId: z.uuid() });
+  registry.registerPath({
+    method: 'get',
+    path: '/boards/{id}/sections',
+    operationId: 'getBoardSections',
+    summary:
+      'The named sections of a board, its collage and how many rooms can be added, owner only',
+    tags,
+    security: session,
+    request: { params: boardParams },
+    responses: { 200: ok('Sections, in order', sections), ...common },
+  });
+  registry.registerPath({
+    method: 'post',
+    path: '/boards/{id}/sections',
+    operationId: 'createBoardSection',
+    summary: 'Adds a section at the end; a name is used once per board',
+    tags,
+    security: session,
+    request: { params: boardParams, body: json(BoardSectionCreate) },
+    responses: { 200: ok('Sections, in order', sections), ...common },
+  });
+  registry.registerPath({
+    method: 'post',
+    path: '/boards/{id}/sections/from-rooms',
+    operationId: 'createBoardSectionsFromRooms',
+    summary:
+      'Adds one section per room of the home project that has none yet; repeating it adds nothing',
+    tags,
+    security: session,
+    request: { params: boardParams },
+    responses: { 200: ok('Sections, in order', sections), ...common },
+  });
+  registry.registerPath({
+    method: 'patch',
+    path: '/boards/{id}/sections/{sectionId}',
+    operationId: 'updateBoardSection',
+    summary: 'Renames or moves a section',
+    tags,
+    security: session,
+    request: { params: sectionParams, body: json(BoardSectionPatch) },
+    responses: { 200: ok('Sections, in order', sections), ...common },
+  });
+  registry.registerPath({
+    method: 'delete',
+    path: '/boards/{id}/sections/{sectionId}',
+    operationId: 'deleteBoardSection',
+    summary: 'Removes a section; its items stay on the board, unsorted',
+    tags,
+    security: session,
+    request: { params: sectionParams },
+    responses: { 200: ok('Sections, in order', sections), ...common },
+  });
+  registry.registerPath({
+    method: 'post',
+    path: '/boards/{id}/items/move',
+    operationId: 'moveBoardItems',
+    summary: 'Moves items into a section, or out of all of them',
+    tags,
+    security: session,
+    request: { params: boardParams, body: json(BoardItemsMove) },
+    responses: { 200: ok('Sections, in order', sections), ...common },
+  });
+  registry.registerPath({
+    method: 'post',
+    path: '/boards/{id}/search',
+    operationId: 'searchBoard',
+    summary: 'Items of this board that match; the text is never logged',
+    tags,
+    security: session,
+    request: { params: boardParams, body: json(BoardSearchBody) },
+    responses: {
+      200: ok(
+        'Matching items, in board order',
+        registry.register('BoardSearchResult', BoardSearchResult),
+      ),
+      ...common,
+    },
+  });
+  registry.registerPath({
+    method: 'get',
+    path: '/boards/{id}/facets',
+    operationId: 'getBoardFacets',
+    summary: 'The styles, rooms, colours and materials of the board, counted by code',
+    tags,
+    security: session,
+    request: { params: boardParams },
+    responses: { 200: ok('Facets', registry.register('BoardFacets', BoardFacets)), ...common },
+  });
+  registry.registerPath({
+    method: 'get',
+    path: '/boards/{id}/ideas',
+    operationId: 'getBoardIdeas',
+    summary: "Ideas and Studio designs that share the board's styles and rooms",
+    tags,
+    security: session,
+    request: { params: boardParams, query: BoardIdeasQuery },
+    responses: {
+      200: ok(
+        'Ideas, or none when the board has no style or room',
+        registry.register('BoardIdeas', BoardIdeas),
+      ),
+      ...common,
+    },
+  });
+  registry.registerPath({
+    method: 'get',
+    path: '/boards/{id}/professionals',
+    operationId: 'getBoardProfessionals',
+    summary:
+      "Verified professionals whose published work shares the board's styles or rooms, each with the reason",
+    tags,
+    security: session,
+    request: { params: boardParams },
+    responses: {
+      200: ok(
+        'Professionals with reasons',
+        registry.register('BoardProfessionals', BoardProfessionals),
+      ),
+      ...common,
+    },
   });
   // T2-3b (0.161.0): the private AI pictures of a board, owner only, on their own path (D-FO-06).
   const aiPictures = registry.register('BoardAiPictures', BoardAiPictures);

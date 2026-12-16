@@ -1,4 +1,5 @@
 import fontkit from '@pdf-lib/fontkit';
+import { BOARD_SECTION_WORDS } from '@tatva/contracts';
 import { presentedPlacements, type CanvasDoc, type Placement } from '@tatva/core';
 import { tokens } from '@tatva/tokens';
 import { PDFDocument, rgb, type PDFFont, type PDFImage, type PDFPage } from 'pdf-lib';
@@ -22,6 +23,8 @@ export interface PdfItem {
   professionalListed: boolean;
   noteText: string | null;
   swatch: { hex: string; name: string } | null;
+  /** SMC-01: the board section the item is in; null or absent is unsorted. */
+  section?: string | null;
 }
 
 export interface PdfSpec {
@@ -35,6 +38,11 @@ export interface PdfSpec {
   images: ReadonlyMap<string, Uint8Array>;
   includeSources: boolean;
   includeNotes: boolean;
+  /**
+   * SMC-01: the board's sections in order. When there are any, Sources is listed by section with
+   * "Unsorted" last; otherwise by kind, as before. The arranged page is never changed.
+   */
+  sections?: readonly string[];
   /** "https://tatva.in" style origin for live profile links. */
   webOrigin: string;
 }
@@ -206,11 +214,16 @@ export async function renderBoardPdf(spec: PdfSpec, fonts: PdfFonts): Promise<Pd
       .map((p) => spec.items.get(p.item_id))
       .filter((i): i is PdfItem => !!i && !seen.has(i.id) && (seen.add(i.id), true))
       .filter((i) => spec.includeNotes || i.kind !== 'note');
-    for (const section of SECTIONS) {
-      const list = rows.filter((r) => section.kinds.includes(r.kind));
+    const groups: { head: string; list: PdfItem[] }[] = spec.sections?.length
+      ? [
+          ...spec.sections.map((s) => ({ head: s, list: rows.filter((r) => r.section === s) })),
+          { head: BOARD_SECTION_WORDS.unsorted, list: rows.filter((r) => !r.section) },
+        ]
+      : SECTIONS.map((s) => ({ head: s.head, list: rows.filter((r) => s.kinds.includes(r.kind)) }));
+    for (const { head, list } of groups) {
       if (list.length === 0) continue;
       if (y < MARGIN + FOOTER + 60) newPage();
-      draw(sp, section.head, {
+      draw(sp, head, {
         x: MARGIN,
         y: y - 14,
         size: 13,

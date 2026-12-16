@@ -176,6 +176,9 @@ export const FeatureFlagId = z.enum([
   'plan_app_review',
   // BF-141 / DS-055 site visits and P2.10 design parity site capture (106 to 111): one legal gate.
   'plan_site_visit',
+  // SMC-01: board sections and discovery from a board; off everywhere (seed 194).
+  'smc_board_sections',
+  'smc_board_discovery',
   // SMC-17: the shared Studio, moodboard and community design layer; off everywhere (seed 168).
   'smc_design_layer',
 ]);
@@ -1355,6 +1358,29 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     backing: [feature('plan_site_visit')],
     testingDefault: false,
     note: "BF-141 / DS-055 site visits (a plan's reviewing professional measures walls on site; only the visit submit writes site_verified lengths) and P2.10 design parity site capture (screens 106 to 111: each plan room's photos, measured sizes with their method and on-site confirmation, and a note, in site_capture_measurements, site_capture_photos and site_capture_notes). Capture never changes the plan. Every /site-visits and /plans/{id}/site-capture route answers 404 while off. A legal gate: the wording waits for counsel, so local and staging keep the stored switch too. Off everywhere (seed 050).",
+  },
+  // SMC-01: sections in a board, and what else on Tatva shares the board's styles and rooms.
+  {
+    id: 'smc_board_sections',
+    title: 'Sections in a board',
+    area: 'Ideas and boards',
+    brief: false,
+    built: true,
+    backing: [feature('smc_board_sections')],
+    requires: ['collections'],
+    testingDefault: false,
+    note: 'SMC-01 (TATVA-DOCS/50): named sections, one per room on a tap, search inside one board, the collage and board PDF sources grouped by section. Off: the section, move, search and facet routes answer 404 and the PDF is as before; sections already made are kept. The server part only; no screen shows it yet. Off everywhere (seed 194) until the founder walk.',
+  },
+  {
+    id: 'smc_board_discovery',
+    title: 'Ideas and professionals for a board',
+    area: 'Ideas and boards',
+    brief: false,
+    built: true,
+    backing: [feature('smc_board_discovery')],
+    requires: ['smc_board_sections'],
+    testingDefault: false,
+    note: "SMC-01 (TATVA-DOCS/50): ideas, Studio designs and verified professionals that share the board's styles or rooms, worked out by code from the board's own items and never from what a person saved or viewed (OD-07). Off: both routes answer 404. The server part only; no screen shows it yet. Off everywhere (seed 194) until the founder walk.",
   },
   // SMC-17: the shared design layer (labels, price and band chips, suggestion card, state blocks,
   // skeletons, motion). Inert until a screen uses it; a screen uses it when its own flag is on AND
