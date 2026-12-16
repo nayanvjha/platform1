@@ -117,5 +117,6 @@ export const PROJECT_ROUTE_NEEDS: Record<
   // Design parity P2.17: the approvals inbox reads only what the caller can view or holds a seat on.
   'GET /me/approvals': 'member',
   'GET /me/library': 'member',
+  'GET /me/library/search': 'member',
   'POST /collections/items/:id/save-to-project': 'edit',
 };

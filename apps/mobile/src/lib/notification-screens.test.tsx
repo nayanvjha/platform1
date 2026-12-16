@@ -343,7 +343,7 @@ describe('A-13 Notification centre', () => {
   });
 
   it('Hindi (117): the page speaks Hindi, dates and the notices stay as they are', async () => {
-    setLocaleOverride('hi');
+    void setLocaleOverride('hi');
     try {
       list = () => ({
         data: [notice(1, { home_project: RAO }), notice(2)],

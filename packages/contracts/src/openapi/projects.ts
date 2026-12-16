@@ -1,6 +1,8 @@
 import type { OpenAPIRegistry, ResponseConfig } from '@asteasolutions/zod-to-openapi';
 import {
   LibraryQuery,
+  LibrarySearch,
+  LibrarySearchQuery,
   ProjectAsset,
   ProjectAssetCreate,
   ProjectAssetList,
@@ -75,6 +77,20 @@ export function registerProjects(registry: OpenAPIRegistry, { error, requestIdHe
     security,
     request: { query: LibraryQuery },
     responses: { 200: ok('Assets', assets), 404: missing, 429: limited },
+  });
+  registry.registerPath({
+    method: 'get',
+    path: '/me/library/search',
+    operationId: 'searchMyLibrary',
+    summary: 'Items by title across the projects the member can view, with the project name (039)',
+    tags,
+    security,
+    request: { query: LibrarySearchQuery },
+    responses: {
+      200: ok('Items', registry.register('LibrarySearch', LibrarySearch)),
+      404: missing,
+      429: limited,
+    },
   });
   registry.registerPath({
     method: 'get',

@@ -332,6 +332,7 @@ describe('openapi', () => {
       '/me/home/more',
       '/me/interests',
       '/me/library',
+      '/me/library/search',
       '/me/notification-preferences',
       '/me/portfolio-consents',
       '/me/portfolio-consents/{id}',

@@ -68466,6 +68466,244 @@
         ],
         "additionalProperties": false
       },
+      "LibrarySearch": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "asset": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "project_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "file",
+                        "studio_design",
+                        "library_asset",
+                        "redesign_version",
+                        "ai_output",
+                        "plan_version",
+                        "canvas_document",
+                        "video_job",
+                        "board",
+                        "product",
+                        "design_version"
+                      ]
+                    },
+                    "ref_id": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "uuid"
+                    },
+                    "plan_version": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "minimum": 1
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "file_id": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "uuid"
+                    },
+                    "source_kind": {
+                      "type": "string",
+                      "enum": [
+                        "upload",
+                        "collection",
+                        "studio",
+                        "canvas",
+                        "plan",
+                        "video",
+                        "catalogue",
+                        "board"
+                      ]
+                    },
+                    "made_with_ai": {
+                      "type": "boolean"
+                    },
+                    "credit": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "available": {
+                      "type": "boolean"
+                    },
+                    "provenance": {
+                      "type": "object",
+                      "properties": {
+                        "origin": {
+                          "type": "string",
+                          "enum": [
+                            "upload",
+                            "collection",
+                            "studio",
+                            "canvas",
+                            "plan",
+                            "video",
+                            "catalogue",
+                            "board"
+                          ]
+                        },
+                        "collection_item_id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "licence_id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "rights": {
+                          "type": "object",
+                          "properties": {
+                            "licence_type": {
+                              "type": "string"
+                            },
+                            "allowed_display": {
+                              "type": "boolean"
+                            },
+                            "allowed_commercial": {
+                              "type": "boolean"
+                            },
+                            "allowed_edit": {
+                              "type": "boolean"
+                            },
+                            "allowed_ai_features": {
+                              "type": "boolean"
+                            },
+                            "attribution_text": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "expires_at": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "format": "date-time"
+                            }
+                          },
+                          "required": [
+                            "licence_type",
+                            "allowed_display",
+                            "allowed_commercial",
+                            "allowed_edit",
+                            "allowed_ai_features",
+                            "attribution_text",
+                            "expires_at"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "ai_run_id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "model": {
+                          "type": "string",
+                          "maxLength": 120
+                        },
+                        "parent_asset_id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "data_left_india": {
+                          "type": "boolean"
+                        },
+                        "measurement_state": {
+                          "type": "string",
+                          "enum": [
+                            "measured",
+                            "estimated",
+                            "unknown"
+                          ]
+                        },
+                        "linked_by": {
+                          "type": "string",
+                          "enum": [
+                            "member",
+                            "backfill"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "origin"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "added_by_first_name": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "created_at": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "project_id",
+                    "kind",
+                    "ref_id",
+                    "plan_version",
+                    "title",
+                    "file_id",
+                    "source_kind",
+                    "made_with_ai",
+                    "credit",
+                    "available",
+                    "provenance",
+                    "added_by_first_name",
+                    "created_at"
+                  ],
+                  "additionalProperties": false
+                },
+                "project_name": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "asset",
+                "project_name"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "items",
+          "total"
+        ],
+        "additionalProperties": false
+      },
       "ProjectCoverResult": {
         "type": "object",
         "properties": {
@@ -153754,6 +153992,98 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProjectAssetList"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "FEATURE_OFF, PROJECT_NOT_FOUND",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/me/library/search": {
+      "get": {
+        "operationId": "searchMyLibrary",
+        "summary": "Items by title across the projects the member can view, with the project name (039)",
+        "tags": [
+          "Projects"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            },
+            "required": true,
+            "name": "q",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 20
+            },
+            "required": false,
+            "name": "limit",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Items",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibrarySearch"
                 }
               }
             }
