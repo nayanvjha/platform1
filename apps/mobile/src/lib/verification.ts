@@ -307,6 +307,10 @@ export const P06_COPY = {
   documents: 'Documents',
   references: 'References',
   submit: 'Submit for review',
+  declaration: 'Declaration',
+  declarationReason: 'Tick the declaration to send your documents.',
+  updateApp:
+    "This version of the app can't send your documents. Nothing was submitted. Update Tatva, then try again.",
   submitting: 'Submitting',
   finishLater: 'Finish later',
   /** Onboarding with a case already open or decided (D-P7-126). */

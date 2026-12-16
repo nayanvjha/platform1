@@ -596,7 +596,7 @@ export interface Read<T> {
 }
 
 /** The public reads that show professionals or their work (H-10, H-32, H-34, the Community list). */
-const LIVE_READ = /^(home|community-projects|profile:.+|project:.+)$/;
+const LIVE_READ = /^(home|community-projects|profile:.+|profile-extras:.+|project:.+)$/;
 
 /**
  * One public read with its offline copy (D-P8-37): the copy shows when the device is offline and

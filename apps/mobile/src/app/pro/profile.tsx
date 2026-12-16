@@ -8,6 +8,7 @@ import { ListRow } from '@/components/Display';
 import { EmptyState } from '@/components/EmptyState';
 import { Stack } from '@/components/Layout';
 import { Dialog, useToast } from '@/components/Overlays';
+import { ExtrasRow } from '@/components/pro/extras/ExtrasRow';
 import { Bone, Bones, FinishList } from '@/components/pro/parts';
 import { ProScreen, StepAction } from '@/components/pro/ProScreen';
 import { ProfileImage } from '@/components/ProfileImage';
@@ -567,6 +568,7 @@ export default function EditProfile() {
                 }
               />
             )}
+            <ExtrasRow onChange={() => go('/onboarding/pro/extras?from=edit')} />
           </Section>
         </>
       )}

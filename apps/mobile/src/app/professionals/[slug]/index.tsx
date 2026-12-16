@@ -21,6 +21,7 @@ import { monogram, PROFILE, repliesIn, firstName as firstOf } from '@/components
 import { FactsSheet } from '@/components/discovery/FactsSheet';
 import { useMessageAction } from '@/components/discovery/MessageAction';
 import { OrderingSheet } from '@/components/discovery/OrderingSheet';
+import { ProfessionalExtras } from '@/components/discovery/ProfessionalExtras';
 import { ProjectCard } from '@/components/discovery/ProjectCard';
 import { VerificationRow } from '@/components/discovery/VerificationRow';
 import { Avatar, SampleTag, Tag, VerifiedBadge } from '@/components/Display';
@@ -431,6 +432,7 @@ export default function ProfileScreen() {
                   </View>
                 </View>
               ) : null}
+              <ProfessionalExtras pro={p} />
             </>
           )}
         </View>

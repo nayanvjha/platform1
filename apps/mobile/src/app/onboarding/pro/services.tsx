@@ -90,10 +90,11 @@ export default function ServicesStep() {
         router.back();
         return;
       }
-      // Onboarding order P-04, P-05, P-06, P-07 (D-P7-23).
+      // Onboarding order P-04, P-05, P-06, P-07 (D-P7-23). The optional extras come between, as part
+      // of this step: the step saved is the next one, so a resume goes to the first project.
       trackProStep('services');
       await saveStep('P-05');
-      router.push('/onboarding/pro/portfolio');
+      router.push('/onboarding/pro/extras');
     } catch (err) {
       if (err instanceof ApiError && err.code === 'SERVICE_NOT_IN_CATEGORY') {
         // Categories changed on another device: reload the groups, keep the valid choices.

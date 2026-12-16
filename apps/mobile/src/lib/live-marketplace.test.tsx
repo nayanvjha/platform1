@@ -1,6 +1,7 @@
-import { act, renderHook } from '@testing-library/react-native';
+import { act, render, renderHook, screen } from '@testing-library/react-native';
 import { AppState, type AppStateStatus } from 'react-native';
 import { z } from 'zod';
+import { ProfessionalExtras } from '@/components/discovery/ProfessionalExtras';
 import type * as ApiModule from '@/lib/api';
 import {
   NO_FILTERS,
@@ -330,6 +331,33 @@ describe('trades and an open profile', () => {
     revision = 'r3';
     await flush(REVISION_POLL_MS);
     expect(view.result.current).toMatchObject({ status: 'ready', data: { name: 'Anaya' } });
+  });
+
+  it('qualifications and prices follow the marketplace as the profile does', async () => {
+    const price = (paise: number) => ({
+      logo: null,
+      qualifications: [],
+      rates: [{ basis: 'per_visit', amount_min_paise: paise, amount_max_paise: null, note: null }],
+    });
+    let now: unknown = price(250_000);
+    answer = () =>
+      now ? Promise.resolve(now) : Promise.reject(new ApiError('NOT_FOUND', 404, 'r'));
+    render(
+      <ProfessionalExtras
+        pro={{ slug: 'anaya', display_name: 'Anaya Sen', business_name: null }}
+      />,
+    );
+    await flush();
+    await flush(REVISION_POLL_MS);
+    expect(screen.getByText('Rs 2,500 per visit')).toBeTruthy();
+    now = price(300_000);
+    revision = 'r2';
+    await flush(REVISION_POLL_MS);
+    expect(screen.getByText('Rs 3,000 per visit')).toBeTruthy();
+    now = null;
+    revision = 'r3';
+    await flush(REVISION_POLL_MS);
+    expect(screen.queryByText('Typical prices')).toBeNull();
   });
 
   it('a read that shows no professional is left alone', async () => {
