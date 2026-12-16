@@ -1,5 +1,6 @@
 import { AdminPhoneMasked } from './admin-ops';
 import { UserStatus } from './auth';
+import { AdminQualification, ProfessionalRate } from './professional-extras';
 import {
   ProfessionalVerificationStatus,
   RevocationReasonCode,
@@ -192,6 +193,15 @@ export const AdminProfessionalRecord = z
           decision_reason_code: VerificationReasonCode.nullable(),
         })
         .strict(),
+    ),
+    /** A file of purpose `cover`, opened like the profile image (staff file link, audited). */
+    logo_file_id: id.nullable(),
+    qualifications: z.array(AdminQualification),
+    /** What the professional typed about their own work, in paise. */
+    rates: z.array(ProfessionalRate),
+    /** Newest first. Empty: every submission came from an app version that does not ask for it. */
+    declarations: z.array(
+      z.object({ version: z.string(), accepted_at: isoInstant, case_id: id.nullable() }).strict(),
     ),
     notes: z.array(AdminProfessionalNote),
     /** What was done, by whom and why, from the audit log; looks at the record are left out. */

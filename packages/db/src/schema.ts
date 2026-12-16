@@ -575,6 +575,8 @@ export const professionals = pgTable('professionals', {
   /** 0200: staff took the listing out of the marketplace; both set or both null. */
   listingHiddenAt: tstz('listing_hidden_at'),
   listingHiddenByStaffId: uuid('listing_hidden_by_staff_id').references(() => staff.id),
+  /** 0201: the business logo, a file of purpose `cover`; never the same file as the cover. */
+  logoFileId: uuid('logo_file_id'),
   firstReplyMedianS: integer('first_reply_median_s'),
   firstReplySampleSize: integer('first_reply_sample_size').notNull().default(0),
   /** 0021 (first-open, D-FO-01): a labelled staging sample, written only by `sample-content`. */
@@ -966,6 +968,63 @@ export const professionalNotes = pgTable('professional_notes', {
     .references(() => staff.id),
   body: text('body').notNull(),
   createdAt: tstz('created_at').notNull().defaultNow(),
+});
+
+/** 0201: what the professional states about themself; a staff check is cleared by an edit. */
+export const professionalQualifications = pgTable('professional_qualifications', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  professionalId: uuid('professional_id')
+    .notNull()
+    .references(() => professionals.id, { onDelete: 'cascade' }),
+  kind: text('kind')
+    .$type<'degree' | 'diploma' | 'certificate' | 'licence' | 'training'>()
+    .notNull(),
+  title: text('title').notNull(),
+  institution: text('institution'),
+  year: smallint('year'),
+  sortOrder: smallint('sort_order').notNull().default(0),
+  checkedAt: tstz('checked_at'),
+  checkedByStaffId: uuid('checked_by_staff_id').references(() => staff.id),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+  updatedAt: tstz('updated_at').notNull().defaultNow(),
+});
+
+/** 0201: typical prices the professional typed about their own work, in paise. Replaced, not edited. */
+export const professionalRates = pgTable('professional_rates', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  professionalId: uuid('professional_id')
+    .notNull()
+    .references(() => professionals.id, { onDelete: 'cascade' }),
+  basis: text('basis')
+    .$type<
+      | 'design_fee_sqft'
+      | 'per_sqft'
+      | 'per_running_ft'
+      | 'per_room'
+      | 'per_piece'
+      | 'per_point'
+      | 'per_visit'
+      | 'per_hour'
+      | 'per_day'
+      | 'per_project'
+    >()
+    .notNull(),
+  amountMinPaise: bigint('amount_min_paise', { mode: 'number' }).notNull(),
+  amountMaxPaise: bigint('amount_max_paise', { mode: 'number' }),
+  note: text('note'),
+  sortOrder: smallint('sort_order').notNull().default(0),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+});
+
+/** 0201: the wording accepted with a submission. Written once, kept after erasure. */
+export const professionalDeclarations = pgTable('professional_declarations', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  professionalId: uuid('professional_id')
+    .notNull()
+    .references(() => professionals.id),
+  caseId: uuid('case_id').references(() => verificationCases.id, { onDelete: 'set null' }),
+  version: text('version').notNull(),
+  acceptedAt: tstz('accepted_at').notNull().defaultNow(),
 });
 
 export const verificationDocuments = pgTable('verification_documents', {
@@ -1519,6 +1578,12 @@ export const M2_NOTIFICATION_TABLES = [
 export const ACCESSIBILITY_TABLES = ['accessibility_preferences'] as const;
 /** 0200: internal staff notes on a professional. */
 export const PROFESSIONAL_MANAGEMENT_TABLES = ['professional_notes'] as const;
+/** 0201: qualifications, typical prices and submission declarations. */
+export const PROFESSIONAL_EXTRAS_TABLES = [
+  'professional_qualifications',
+  'professional_rates',
+  'professional_declarations',
+] as const;
 
 /** Tables created by migration 0005 (batch M3, P4). */
 export const M3_TABLES = [
@@ -2014,6 +2079,7 @@ export const ALL_TABLES = [
   ...M2_NOTIFICATION_TABLES,
   ...ACCESSIBILITY_TABLES,
   ...PROFESSIONAL_MANAGEMENT_TABLES,
+  ...PROFESSIONAL_EXTRAS_TABLES,
   ...M3_TABLES,
   ...M4_TABLES,
   ...M4_PORTFOLIO_TABLES,

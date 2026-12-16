@@ -10,6 +10,7 @@ import {
   ProfessionalStandingResult,
   ProfessionalVerificationAction,
 } from '../admin-professionals';
+import { AdminQualification, CheckQualification } from '../professional-extras';
 import { z } from '../zod';
 
 interface Helpers {
@@ -17,7 +18,7 @@ interface Helpers {
   requestIdHeader: Record<string, { schema: { type: 'string' }; description: string }>;
 }
 
-/** The staff register of professionals (rows 118 to 123 of `ADMIN_OPS_ROUTES`). */
+/** The staff register of professionals (rows 118 to 124 of `ADMIN_OPS_ROUTES`). */
 export function registerAdminProfessionals(
   registry: OpenAPIRegistry,
   { error, requestIdHeader }: Helpers,
@@ -26,6 +27,7 @@ export function registerAdminProfessionals(
   const list = registry.register('AdminProfessionalList', AdminProfessionalList);
   const record = registry.register('AdminProfessionalRecord', AdminProfessionalRecord);
   const note = registry.register('AdminProfessionalNote', AdminProfessionalNote);
+  const qualification = registry.register('AdminQualification', AdminQualification);
   const standing = registry.register('ProfessionalStandingResult', ProfessionalStandingResult);
 
   const tags = ['Admin professionals'];
@@ -108,6 +110,27 @@ export function registerAdminProfessionals(
       200: ok('The standing now', standing),
       ...write,
       409: error('INVALID_STATE: already hidden or not hidden'),
+    },
+  });
+  registry.registerPath({
+    method: 'post',
+    path: '/admin/professionals/{id}/qualifications/{qualificationId}/check',
+    operationId: 'checkAdminProfessionalQualification',
+    summary:
+      'Mark a stated qualification as checked by Tatva, or take the mark away (C1). An edit by the owner also removes it',
+    tags,
+    security,
+    request: {
+      params: z.object({ id: z.uuid(), qualificationId: z.uuid() }),
+      headers: actionReason,
+      body: json(CheckQualification),
+    },
+    responses: {
+      200: ok('The qualification now', qualification),
+      ...write,
+      403: error('STAFF_ROLE_REQUIRED, CSRF_REJECTED or SELF_ACTION_NOT_ALLOWED'),
+      404: error('No such professional, or not one of their qualifications'),
+      409: error('INVALID_STATE: already so, or changed since `if_updated_at`'),
     },
   });
   registry.registerPath({

@@ -401,7 +401,7 @@ export const ADMIN_OPS_ROUTES: readonly AdminRoute[] = [
   // Professional marketplace (TATVA-DOCS/51, 16 Dec 2026): the register of professionals. Support has
   // no verification access (D-P7-39), so none of it. Counts and the list are not audited; the record
   // is, with the access reason. Revoke and reinstate were command line only (MVP-D-119); the person
-  // who revoked still cannot reinstate. Rows 118 to 123 sit outside the 08 §5 numbering.
+  // who revoked still cannot reinstate. Rows 118 to 124 sit outside the 08 §5 numbering.
   {
     row: 118,
     method: 'GET',
@@ -450,6 +450,14 @@ export const ADMIN_OPS_ROUTES: readonly AdminRoute[] = [
     reason: 'C2',
     audit: ['verification.revoke', 'verification.reinstate'],
     scope: 'reinstate: never the staff member who revoked',
+  },
+  {
+    row: 124,
+    method: 'POST',
+    path: '/admin/professionals/{id}/qualifications/{qualificationId}/check',
+    grants: { ops: 'A', support: 'D', super_admin: 'A' },
+    reason: 'C1',
+    audit: ['professional.qualification_check', 'professional.qualification_uncheck'],
   },
 ];
 

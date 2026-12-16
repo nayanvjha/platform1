@@ -4,6 +4,7 @@ export * from './phone';
 export * from './uuid';
 export * from './verification-notifications';
 export * from './verification-facts';
+export * from './professional-extras';
 export * from './profile-photo';
 export * from './rooms';
 export * from './conversations';

@@ -37,6 +37,7 @@ import { registerPanels } from './panels';
 import { registerPlanEstimate } from './plan-estimate';
 import { registerProTools } from './pro-tools';
 import { registerProjectRecord } from './project-record';
+import { registerProfessionalExtras } from './professional-extras';
 import { registerWorkspace } from './workspace';
 import { registerWorkspaceSpatial } from './workspace-spatial';
 import { registerSite } from './site';
@@ -219,6 +220,7 @@ export function buildOpenApiDocument(version = '0.1.0') {
   registerSharing(registry, { error, requestIdHeader });
   registerAdminOps(registry, { error, requestIdHeader });
   registerAdminProfessionals(registry, { error, requestIdHeader });
+  registerProfessionalExtras(registry, { error, requestIdHeader });
   registerStudio(registry, { error, requestIdHeader });
   registerCanvasFeed(registry, { error, requestIdHeader });
   registerStudioAdmin(registry, { error, requestIdHeader });
