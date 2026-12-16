@@ -455,6 +455,27 @@ export class CanvasDocumentsService {
     });
   }
 
+  /** What an edit, or an undo that brings the element back, may never change. */
+  private checkLocks(np: Record<string, unknown>, row: ElRow): void {
+    const fileId = np.file_id;
+    // G-14: an imported credit is locked; the picture's owner keeps their name on it.
+    const op = json<Record<string, unknown>>(row.props) ?? {};
+    // W2.03: the generated marker cannot be set, changed or cleared by an edit.
+    if (JSON.stringify(np.generated ?? null) !== JSON.stringify(op.generated ?? null))
+      throw new ApiError('VALIDATION_FAILED', {
+        issues: [{ path: '$.ops', rule: 'generated_locked' }],
+      });
+    if (
+      op.credit_locked === true &&
+      (np.credit !== op.credit ||
+        np.credit_locked !== true ||
+        (typeof fileId === 'string' && fileId !== row.file_id))
+    )
+      throw new ApiError('VALIDATION_FAILED', {
+        issues: [{ path: '$.ops', rule: 'credit_locked' }],
+      });
+  }
+
   private async applyOne(
     tx: Tx,
     me: string,
@@ -481,34 +502,67 @@ export class CanvasDocumentsService {
     };
     if (o.op === 'create') {
       const e = o.element;
-      if (byId.has(e.id))
+      const was = byId.get(e.id);
+      // Undoing a delete sends the element back under its own id. Only one deleted here may return.
+      if (was && (!was.deleted_at || was.type !== e.type))
         throw new ApiError('VALIDATION_FAILED', {
           issues: [{ path: '$.ops', rule: 'element_exists' }],
         });
       this.checkProps(e.type, e.props, maxBytes);
-      if (e.props.generated !== undefined) await this.checkGenerated(tx, doc, e.props);
+      const written = [
+        'parent_id',
+        'z',
+        'x',
+        'y',
+        'w',
+        'h',
+        'rotation',
+        'props',
+        'locked',
+        'hidden',
+      ];
       await parentOk(e.parent_id);
       const fileId = typeof e.props.file_id === 'string' ? e.props.file_id : null;
+      if (was) {
+        this.checkLocks(e.props, was);
+        // The picture it already had comes back with it, whoever placed it.
+        if (fileId && fileId !== was.file_id) await this.checkFile(tx, me, doc, fileId, trusted);
+        const [back] = (await tx.execute(sql`
+          UPDATE canvas_elements
+             SET deleted_at = NULL, parent_id = ${e.parent_id}, z = ${e.z}, x = ${e.x}, y = ${e.y}, w = ${e.w},
+                 h = ${e.h}, rotation = ${e.rotation}, props = ${JSON.stringify(e.props)}::jsonb, file_id = ${fileId},
+                 locked = ${e.locked}, hidden = ${e.hidden ?? false}, version = version + 1,
+                 field_versions = ${fv(written)}::jsonb
+           WHERE id = ${e.id} AND document_id = ${doc.id}
+       RETURNING ${ELEMENT_COLUMNS}`)) as unknown as ElRow[];
+        byId.set(e.id, back!);
+        return;
+      }
+      if (e.props.generated !== undefined) await this.checkGenerated(tx, doc, e.props);
       if (fileId) await this.checkFile(tx, me, doc, fileId, trusted);
-      await tx.execute(sql`
+      const [made] = (await tx.execute(sql`
         INSERT INTO canvas_elements (id, document_id, parent_id, type, z, x, y, w, h, rotation, props, file_id, locked,
                                      hidden, field_versions, created_by)
         VALUES (${e.id}, ${doc.id}, ${e.parent_id}, ${e.type}, ${e.z}, ${e.x}, ${e.y}, ${e.w}, ${e.h}, ${e.rotation},
                 ${JSON.stringify(e.props)}::jsonb, ${fileId}, ${e.locked},
                 ${e.hidden ?? false},
-                ${fv(['parent_id', 'z', 'x', 'y', 'w', 'h', 'rotation', 'props', 'locked', 'hidden'])}::jsonb, ${me})`);
+                ${fv(written)}::jsonb, ${me})
+     RETURNING ${ELEMENT_COLUMNS}`)) as unknown as ElRow[];
+      byId.set(e.id, made!);
       return;
     }
     const row = byId.get(o.id);
     if (!row || row.deleted_at) throw new ApiError('NOT_FOUND');
     if (o.op === 'delete') {
-      await tx.execute(sql`
+      const gone = (await tx.execute(sql`
         WITH RECURSIVE sub AS (
           SELECT id FROM canvas_elements WHERE id = ${o.id}
           UNION ALL SELECT c.id FROM canvas_elements c JOIN sub ON c.parent_id = sub.id)
         UPDATE canvas_elements SET deleted_at = now(), version = version + 1,
                field_versions = field_versions || ${fv(['*'])}::jsonb
-         WHERE id IN (SELECT id FROM sub) AND deleted_at IS NULL`);
+         WHERE id IN (SELECT id FROM sub) AND deleted_at IS NULL
+     RETURNING ${ELEMENT_COLUMNS}`)) as unknown as ElRow[];
+      for (const g of gone) byId.set(g.id, g);
       onDelete();
       return;
     }
@@ -519,22 +573,7 @@ export class CanvasDocumentsService {
       const fileId = np.file_id;
       if (typeof fileId === 'string' && fileId !== row.file_id)
         await this.checkFile(tx, me, doc, fileId, trusted);
-      // G-14: an imported credit is locked; the picture's owner keeps their name on it.
-      const op = json<Record<string, unknown>>(row.props) ?? {};
-      // W2.03: the generated marker cannot be set, changed or cleared by an edit.
-      if (JSON.stringify(np.generated ?? null) !== JSON.stringify(op.generated ?? null))
-        throw new ApiError('VALIDATION_FAILED', {
-          issues: [{ path: '$.ops', rule: 'generated_locked' }],
-        });
-      if (
-        op.credit_locked === true &&
-        (np.credit !== op.credit ||
-          np.credit_locked !== true ||
-          (typeof fileId === 'string' && fileId !== row.file_id))
-      )
-        throw new ApiError('VALIDATION_FAILED', {
-          issues: [{ path: '$.ops', rule: 'credit_locked' }],
-        });
+      this.checkLocks(np, row);
     }
     if ('parent_id' in fields) {
       await parentOk(fields.parent_id as string | null);
