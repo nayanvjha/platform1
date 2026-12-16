@@ -29,6 +29,26 @@ describe('Add a piece', () => {
     expect(piecesFor('bedroom').some((p) => p.category === 'sofa')).toBe(false);
   });
 
+  it('offers a kitchen its counters and no bed, and a study its bookshelf before any bed', () => {
+    const kitchen = piecesFor('kitchen');
+    expect(kitchen[0]!.id).toBe('kitchen-sink-run-1800');
+    expect(kitchen.some((p) => ['bed', 'wardrobe'].includes(p.category))).toBe(false);
+    const study = piecesFor('study').map((p) => p.id);
+    expect(study.indexOf('bookshelf-900')).toBeLessThan(study.indexOf('bed-queen-panel'));
+    expect(new Set(study).size).toBe(study.length);
+  });
+
+  it('puts a desk chair at the desk, facing it', () => {
+    let scene = room(3_000, 3_200);
+    scene = applyCommand(scene, { type: 'place', object: pieceOnWall(scene, 'desk-slim')! });
+    const desk = scene.objects[0]!;
+    const chair = pieceOnWall(scene, 'chair-desk')!;
+    expect((chair.rotation_deg - desk.rotation_deg + 360) % 360).toBe(180);
+    expect(Math.hypot(chair.x_mm - desk.x_mm, chair.y_mm - desk.y_mm)).toBeLessThan(600);
+    expect(overlaps(footprint(chair), footprint(desk))).toBe(false);
+    expect(pieceOnWall(room(), 'chair-desk')).toBeNull();
+  });
+
   it('lands in the middle of an empty room, and beside what already stands there', () => {
     let scene = room();
     for (const id of ['coffee-table-round', 'side-table-round', 'sofa-3-seat'])

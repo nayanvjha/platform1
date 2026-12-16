@@ -8,7 +8,7 @@ import type {
   ValidationReport,
 } from '@tatva/contracts';
 import { applyCommand, CommandError } from '../commands';
-import { footprint, normaliseDegrees, overlaps, type Point } from '../geometry';
+import { footprint, normaliseDegrees, overlaps, rotatePoint, type Point } from '../geometry';
 import { backsOnWall, libraryItem, libraryMaterial } from '../library';
 import { polygonOnUsableFloor } from '../outline';
 import type { RuleSet } from '../rules';
@@ -242,13 +242,37 @@ class Refused extends Error {
   }
 }
 
+/** A chair before the first desk with nobody's chair at it, facing the desk. */
+function atDesk(scene: DesignSceneAny, catalogId: string): SceneObject | null {
+  const added = applyCommand(scene, { type: 'add_item', catalog_id: catalogId });
+  const chair = added.objects.at(-1)!;
+  const before = validateScene(scene);
+  for (const desk of scene.objects.filter((o) => o.category === 'desk')) {
+    const p = rotatePoint(
+      { x: 0, y: desk.depth_mm / 2 + chair.depth_mm / 2 + 30 },
+      desk.rotation_deg,
+    );
+    const seat = { x: Math.round(desk.x_mm + p.x), y: Math.round(desk.y_mm + p.y) };
+    if (scene.objects.some((o) => distance(seat, { x: o.x_mm, y: o.y_mm }) < 350)) continue;
+    const next = withPlace(added, chair.id, {
+      ...seat,
+      rotation_deg: normaliseDegrees(desk.rotation_deg + 180),
+    });
+    if (!worse(before, validateScene(next)).errors.length) return next.objects.at(-1)!;
+  }
+  return null;
+}
+
 /**
  * A new piece where it belongs: with its back to a wall, clear of doors, windows and the other
- * pieces. Null for a piece that stands free, or when no wall has room for it.
+ * pieces, or a desk chair at a desk that has none. Null for a piece that stands free, or when there
+ * is no room for it.
  */
 export function pieceOnWall(scene: DesignSceneAny, catalogId: string): SceneObject | null {
   const item = libraryItem(catalogId);
-  if (!item || !onWall({ category: item.category, catalog_id: item.id })) return null;
+  if (!item) return null;
+  if (item.id === 'chair-desk') return atDesk(scene, item.id);
+  if (!onWall({ category: item.category, catalog_id: item.id })) return null;
   const out = applyChange(scene, [{ do: 'add', catalog_id: catalogId }]);
   return out.ok ? (out.scene.objects.at(-1) ?? null) : null;
 }

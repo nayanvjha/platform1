@@ -41,17 +41,28 @@ const FITTED: Partial<Record<RoomType, readonly string[]>> = {
   bedroom: ['bookshelf-900'],
 };
 
+/** Rooms with no place for a bed or a wardrobe offer only these loose pieces. */
+const ONLY: Partial<Record<RoomType, Category[]>> = {
+  kitchen: ['chair', 'bench', 'side_table'],
+  bathroom: ['bench', 'side_table'],
+};
+
 /** The pieces offered for a room, the ones that belong in it first (TB-7, D-TB-52: a living room
  * also offers the sofa, coffee table and TV unit). */
 export function piecesFor(room: RoomType) {
   const first = FIRST[room] ?? [];
-  const order = [...first, ...ANY_ROOM.filter((c) => !first.includes(c))];
+  const order = ONLY[room] ?? [...first, ...ANY_ROOM.filter((c) => !first.includes(c))];
   const loose = DEMO_LIBRARY.filter((i) => order.includes(i.category)).sort(
     (a, b) => order.indexOf(a.category) - order.indexOf(b.category),
   );
   const fitted = (FITTED[room] ?? []).flatMap((id) => DEMO_LIBRARY.filter((i) => i.id === id));
-  // A kitchen or bathroom is its fitted pieces first; elsewhere they follow the furniture.
-  return room === 'kitchen' || room === 'bathroom' ? [...fitted, ...loose] : [...loose, ...fitted];
+  // The room's own furniture, then its fitted pieces, then what any room may hold.
+  const own = ONLY[room]
+    ? []
+    : first.length
+      ? loose.filter((i) => first.includes(i.category))
+      : loose;
+  return [...own, ...fitted, ...loose.filter((i) => !own.includes(i))];
 }
 
 /** "Add a piece": one tap places it in the room, where it can be dragged. */
