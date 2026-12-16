@@ -78,7 +78,7 @@ describe('push catalogue (P11)', () => {
     );
     expect(pushCopy(samples[6]!)).toEqual({
       title: 'Sethi Design Studio cannot take this on',
-      body: 'Reason: Fully booked right now. Find other professionals in Discover.',
+      body: 'Reason: Fully booked right now. Find other professionals on Tatva.',
     });
     expect(pushCopy(samples[8]!)?.body).toBe(
       '"Builder floor renovation, Sushant Lok" is not public right now. See why.',

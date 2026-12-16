@@ -1,4 +1,4 @@
-import { HomeownerProfile, Me, ProfessionalSelf } from '@tatva/contracts';
+import { ACCESSIBILITY_COPY, HomeownerProfile, Me, ProfessionalSelf } from '@tatva/contracts';
 import Constants from 'expo-constants';
 import { router } from 'expo-router';
 import { Icon } from '@tatva/icons/native';
@@ -27,7 +27,7 @@ import { useAppStatus } from '@/lib/app-status';
 import { useAppFlags } from '@/lib/boards';
 import { useDesignEnabled } from '@/lib/design';
 import { usePlanViewerEnabled } from '@/lib/plans';
-import { useFeatures } from '@/lib/features';
+import { featureOn, useFeatures } from '@/lib/features';
 import { SPINE_COPY, spineOn } from '@/lib/project-spine';
 import { PLAN_APP } from '@/components/plans/copy';
 import { onSafetyChange, safetyApi } from '@/lib/safety';
@@ -215,7 +215,17 @@ function AccountSettings({ me }: { me: Me }) {
     />
   ) : null;
   // G-10: Projects and Library rows, behind `features.project_spine` (the five tabs are unchanged).
-  const spine = spineOn(useFeatures());
+  const features = useFeatures();
+  const spine = spineOn(features);
+  // S-26 (SMC-29): beside Notification preferences, in both looks of this page.
+  const accessibilityRow = featureOn(features, 'smc_accessibility_settings') ? (
+    <ListRow
+      title={ACCESSIBILITY_COPY.title}
+      dense={pro}
+      onPress={() => router.push('/account/accessibility')}
+      testID="row-accessibility"
+    />
+  ) : null;
   const spineRows = spine
     ? [
         <ListRow
@@ -495,6 +505,7 @@ function AccountSettings({ me }: { me: Me }) {
             dense
             onPress={() => router.push('/account/notifications')}
           />
+          {accessibilityRow}
         </RowGroup>
         <RowGroup title="Privacy">
           <ListRow
@@ -550,6 +561,7 @@ function AccountSettings({ me }: { me: Me }) {
         )}
         <RowGroup title="Notifications">
           <ListRow title="Notifications" onPress={() => router.push('/account/notifications')} />
+          {accessibilityRow}
         </RowGroup>
         <RowGroup title="Privacy">
           <ListRow title="Privacy and consent" onPress={() => router.push('/account/privacy')} />

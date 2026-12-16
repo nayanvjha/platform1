@@ -223,8 +223,8 @@ const PROFILE_EN = {
   failed: "We couldn't load this profile",
   failedBody: 'Check your connection and try again.',
   goneTitle: 'This professional is no longer available',
-  goneBody: 'You can find other verified professionals in Discover.', // PROPOSED
-  backToDiscover: 'Back to Discover',
+  goneBody: 'You can find other verified professionals on Tatva.', // PROPOSED
+  backToDiscover: 'Back to professionals',
   ownTitle: 'This is how homeowners see your profile', // PROPOSED
   editProfile: 'Edit profile',
   messagingSoon: 'Messaging opens in the next update.', // PROPOSED (D-P8-34)

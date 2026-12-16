@@ -174,7 +174,7 @@ export function pushCopy(input: PushInput): PushCopy | null {
       return {
         title: `${fit(i.professionalLabel, PUSH_TITLE_MAX - tail.length)}${tail}`,
         body: fit(
-          `Reason: ${DECLINE_REASON_LABEL[i.reason]}. Find other professionals in Discover.`,
+          `Reason: ${DECLINE_REASON_LABEL[i.reason]}. Find other professionals on Tatva.`,
           PUSH_BODY_MAX,
         ),
       };

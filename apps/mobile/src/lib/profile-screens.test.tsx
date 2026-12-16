@@ -440,9 +440,9 @@ describe('H-32 profile', () => {
     show(<ProfileScreen />);
     await flush();
     expect(screen.getByText('This professional is no longer available')).toBeTruthy();
-    expect(screen.getByText('You can find other verified professionals in Discover.')).toBeTruthy();
+    expect(screen.getByText('You can find other verified professionals on Tatva.')).toBeTruthy();
     expect(screen.queryByText('Kavya Rao')).toBeNull();
-    await press('Back to Discover');
+    await press('Back to professionals');
     expect(mockReplace).toHaveBeenCalledWith('/');
   });
 
@@ -688,7 +688,7 @@ describe('H-34 project', () => {
     onProfile = notFound;
     show(<ProjectAtWebPathRoute />);
     await flush();
-    expect(screen.getByRole('button', { name: 'Back to Discover' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Back to professionals' })).toBeTruthy();
   });
 
   it('load failure offers Try again', async () => {

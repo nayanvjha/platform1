@@ -289,7 +289,7 @@ export const ENQUIRY = {
   findSimilar: 'Find similar professionals',
   notFoundTitle: (name: string) => `${name} isn't available on Tatva right now`,
   notFoundBody: 'You can look for other professionals near you.',
-  backToDiscover: 'Back to Discover',
+  backToDiscover: 'Back to professionals',
   failedTitle: "We couldn't send your enquiry",
   failedBody: 'Your message is saved here. Try again.',
   discardTitle: 'Discard this message?',
