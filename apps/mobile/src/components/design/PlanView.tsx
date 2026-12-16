@@ -5,7 +5,9 @@ import {
   columnRect,
   columnsOf,
   doorSweep,
+  drawnOutline,
   footprint,
+  isRound,
   libraryMaterial,
   notchRects,
   pieceLabel,
@@ -366,7 +368,7 @@ export function PlanView({
                     drag?.id === o.id
                       ? { ...o, x_mm: drag.x, y_mm: drag.y, width_mm: drag.w, depth_mm: drag.d }
                       : o;
-                  const pts = footprint(live);
+                  const pts = drawnOutline(live);
                   const sev = severityOf(report, o.id);
                   const selected = chosen.has(o.id);
                   const stroke = selected
@@ -377,7 +379,8 @@ export function PlanView({
                         ? color.warningText
                         : color.borderStrong;
                   const fill = libraryMaterial(o.material_id)?.swatch_hex ?? color.surfaceCard;
-                  const front = [pts[2]!, pts[3]!];
+                  // A round piece has no front edge to mark.
+                  const front = isRound(o) ? null : [pts[2]!, pts[3]!];
                   const c = toPx({ x: live.x_mm, y: live.y_mm });
                   const reach = pieceReach(live);
                   const words = pieceLabel(o.category, reach.across * k, reach.down * k, {
@@ -394,7 +397,7 @@ export function PlanView({
                         strokeWidth={selected ? 3 : sev ? 2 : 1}
                         strokeDasharray={o.locked ? '3 2' : undefined}
                       />
-                      {!o.floor_layer ? (
+                      {front && !o.floor_layer ? (
                         <Polygon
                           points={poly(front)}
                           stroke={color.textPrimary}

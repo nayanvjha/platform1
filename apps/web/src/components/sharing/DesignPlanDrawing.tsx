@@ -1,11 +1,18 @@
 import type { DesignScene, DesignSceneAny } from '@tatva/contracts';
-import { columnRect, columnsOf, pieceLabel, pieceReach, roomOutline } from '@tatva/design';
+import {
+  columnRect,
+  columnsOf,
+  drawnOutline,
+  pieceLabel,
+  pieceReach,
+  roomOutline,
+} from '@tatva/design';
 import styles from './design-share.module.css';
 
 /**
  * G-03: a shared room design seen from above, drawn from the scene itself (plan coordinates in mm,
- * y grows south). The room outline, doors and windows on their walls, and each object's footprint
- * rotated about its centre. A drawing of the saved scene, not a measured drawing.
+ * y grows south). The room outline, doors and windows on their walls, and each object's outline
+ * turned about its centre. A drawing of the saved scene, not a measured drawing.
  */
 export function DesignPlanDrawing({ scene }: { scene: DesignSceneAny }) {
   const w = scene.room.width.value_mm;
@@ -52,16 +59,14 @@ export function DesignPlanDrawing({ scene }: { scene: DesignSceneAny }) {
         vectorEffect="non-scaling-stroke"
       />
       {scene.objects.map((o) => (
-        <g key={o.id} transform={`translate(${o.x_mm} ${o.y_mm}) rotate(${o.rotation_deg})`}>
-          <rect
-            x={-o.width_mm / 2}
-            y={-o.depth_mm / 2}
-            width={o.width_mm}
-            height={o.depth_mm}
-            className={o.floor_layer ? styles.rug : styles.object}
-            vectorEffect="non-scaling-stroke"
-          />
-        </g>
+        <polygon
+          key={o.id}
+          points={drawnOutline(o)
+            .map((p) => `${p.x},${p.y}`)
+            .join(' ')}
+          className={o.floor_layer ? styles.rug : styles.object}
+          vectorEffect="non-scaling-stroke"
+        />
       ))}
       {scene.objects
         .filter((o) => !o.floor_layer)

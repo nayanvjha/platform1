@@ -54,6 +54,29 @@ export function footprint(
   return localRectToPolygon(obj, { minX: -hw, maxX: hw, minY: -hd, maxY: hd });
 }
 
+/** A piece made round ("Round coffee table"). Every piece keeps its box for fit and path checks. */
+export const isRound = (obj: Pick<SceneObject, 'catalog_id'>): boolean =>
+  obj.catalog_id.endsWith('-round');
+
+const ROUND_SIDES = 24;
+
+/** The outline to draw: the box, or the circle (or oval) inside it for a round piece. */
+export function drawnOutline(
+  obj: Parameters<typeof footprint>[0] & Pick<SceneObject, 'catalog_id'>,
+): Polygon {
+  if (!isRound(obj)) return footprint(obj);
+  const t = (obj.rotation_deg * Math.PI) / 180;
+  return Array.from({ length: ROUND_SIDES }, (_, i) => {
+    const a = (i / ROUND_SIDES) * Math.PI * 2;
+    const x = (Math.cos(a) * obj.width_mm) / 2;
+    const y = (Math.sin(a) * obj.depth_mm) / 2;
+    return {
+      x: obj.x_mm + x * Math.cos(t) - y * Math.sin(t),
+      y: obj.y_mm + x * Math.sin(t) + y * Math.cos(t),
+    };
+  });
+}
+
 export function bounds(poly: Polygon): LocalRect {
   let minX = Infinity;
   let maxX = -Infinity;
