@@ -42,6 +42,10 @@ export const ADAPT_METHOD = 'rule_based_layout_v1' as const;
 const STEP = 50;
 const BEDROOMS: RoomType[] = ['bedroom', 'master_bedroom', 'kids_bedroom'];
 
+/** The rooms `adaptRoom` has layouts for; the others are measured and furnished by hand. */
+export const canLayOut = (room: DesignSceneAny['room']['room_type']): boolean =>
+  room === 'living' || BEDROOMS.includes(room);
+
 export interface Strategy {
   key: string;
   title: string;
@@ -485,8 +489,8 @@ function adaptAny(scene: DesignSceneAny, options: AdaptOptions): AnyCandidate[] 
     }),
     wants: options.brief?.wants ?? null,
   };
+  if (!canLayOut(scene.room.room_type)) return [];
   if (scene.room.room_type === 'living') return adaptLiving(scene, dna, rules, library, asked);
-  if (!BEDROOMS.includes(scene.room.room_type)) return [];
   const seen = new Set<string>();
   const out: AnyCandidate[] = [];
   // A master bedroom gets a double bed (room_suitability); a kids' bedroom tries single beds first.

@@ -43,7 +43,8 @@ export const DS = {
   title: 'Name',
   roomType: 'Room',
   bedroomsOnly:
-    'This preview lays out bedrooms and living rooms. Other rooms can be measured and edited by hand.',
+    'Tatva lays out bedrooms and living rooms. In any other room, you add the pieces yourself in the editor.',
+  nothingFits: 'No layout fits this room yet. Check the sizes, or add the pieces yourself.',
   create: 'Create',
   room: 'Room size',
   editRoom: 'Edit room',

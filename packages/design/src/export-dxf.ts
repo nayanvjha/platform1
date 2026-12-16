@@ -1,5 +1,5 @@
 import type { DesignSceneAny, DesignSceneV2, Measurement, RoomCorner } from '@tatva/contracts';
-import { drawnOutline, type Point, type Polygon } from './geometry';
+import { footprint, type Point, type Polygon } from './geometry';
 import {
   beamRect,
   beamsOf,
@@ -288,7 +288,7 @@ function roomEntities(
   if (furnitureBlocksDraw) furnitureBlocksDraw(w);
   else
     for (const o of scene.objects) {
-      w.polygon('FURNITURE', poly(drawnOutline(o)));
+      w.polygon('FURNITURE', poly(footprint(o)));
       w.text('FURNITURE', P({ x: o.x_mm, y: o.y_mm }), o.label);
     }
 

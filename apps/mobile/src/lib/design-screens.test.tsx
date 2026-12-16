@@ -226,6 +226,24 @@ describe('room project', () => {
     expect(mockPush).toHaveBeenCalledWith(`/design/${ID}/edit`);
   });
 
+  it('sends a room it cannot lay out to the editor, and does not call it ready while empty', async () => {
+    const scene = createBlankScene({
+      name: 'Study',
+      roomType: 'study',
+      width: measurement(3_048, 'tape', { onSite: true }),
+      depth: measurement(3_600, 'tape', { onSite: true }),
+      ceilingHeight: measurement(2_900, 'tape', { onSite: true }),
+    });
+    mockRequest.mockResolvedValue(project(scene));
+    wrap(<DesignProjectScreen id={ID} />);
+    await flush();
+    expect(screen.queryByText('Adapt to my room')).toBeNull();
+    expect(screen.queryByText('Ready for a professional review')).toBeNull();
+    expect(screen.getByTestId('plan-view')).toBeTruthy();
+    fireEvent.press(screen.getByText('Open the editor'));
+    expect(mockPush).toHaveBeenCalledWith(`/design/${ID}/edit`);
+  });
+
   it('opens a photo redesign where its pictures are, not on an empty room form', async () => {
     mockRequest.mockImplementation((path) =>
       path === `/design/projects/${ID}`
