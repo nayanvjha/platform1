@@ -6,6 +6,7 @@ import {
   OUTPUT_LEVEL_LABELS,
   type CanvasImport,
   type CanvasOp,
+  type CanvasTemplate,
   type CanvasThread,
 } from '@tatva/contracts';
 import { Icon } from '@tatva/icons/web';
@@ -17,6 +18,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { webEvent } from '@/lib/web-events';
 import {
   canvasFileSrc,
+  applyTemplate,
   importInto,
   listThreads,
   readDocument,
@@ -40,6 +42,8 @@ import {
 } from './geometry';
 import { hiddenClosure, toggleHiddenOps, withoutHidden } from './layers';
 import { LayersPanel } from './LayersPanel';
+import { TemplatesPanel } from './templates/TemplatesPanel';
+import { filled, hasPlaces } from './templates/template-model';
 import {
   pendingWriter,
   readPending,
@@ -166,6 +170,8 @@ export interface CanvasFeatures {
   planThis?: boolean;
   /** AI3-12: ask a professional why after a saved version (`features.dataset_signals`). */
   revisionReasons?: boolean;
+  /** SMC-02: templates, page sizes and fill from a board (`features.smc_templates`). */
+  templates?: boolean;
 }
 
 export function CanvasEditor({
@@ -206,7 +212,9 @@ export function CanvasEditor({
   const [announce, setAnnounce] = useState('');
   const [adding, setAdding] = useState(false);
   /** G-15: the right-hand panel (Add, Comments, Versions) and the dialogs. */
-  const [side, setSide] = useState<'comments' | 'versions' | 'brief' | null>(null);
+  const [side, setSide] = useState<'comments' | 'versions' | 'brief' | 'templates' | null>(null);
+  /** SMC-02: the history as the last fill left it; the panel's Undo is offered only while it is. */
+  const [filledAt, setFilledAt] = useState<scene.History | null>(null);
   const [dialog, setDialog] = useState<'export' | 'share' | null>(null);
   const [threads, setThreads] = useState<CanvasThread[]>([]);
   const [unread, setUnread] = useState(0);
@@ -1242,6 +1250,18 @@ export function CanvasEditor({
     [id, update],
   );
 
+  /** SMC-02: a template becomes a new canvas in this canvas's project; this one stays as it is. */
+  const newFromTemplate = async (t: CanvasTemplate): Promise<string | null> => {
+    if (!meta?.project_id) return 'This canvas is not in a project. Use Browse all templates.';
+    const r = await applyTemplate(t.id, { home_project_id: meta.project_id }, crypto.randomUUID());
+    if (!r.ok)
+      return r.status === 404
+        ? 'This template is no longer available. Pick another.'
+        : 'The canvas could not be made. Try again.';
+    router.push(`/canvas/${r.data.id}`);
+    return null;
+  };
+
   /** Fits one rectangle (scene units) into the view with a margin. */
   const fitRect = useCallback((r: scene.Rect, margin = 40) => {
     const st = stageRef.current;
@@ -1641,6 +1661,20 @@ export function CanvasEditor({
               Add
             </button>
           ) : null}
+          {canEdit && features.templates ? (
+            <button
+              type="button"
+              className={styles.textButton}
+              aria-pressed={side === 'templates'}
+              onClick={() => {
+                setAdding(false);
+                setSide((v) => (v === 'templates' ? null : 'templates'));
+              }}
+              data-testid="canvas-templates"
+            >
+              Templates
+            </button>
+          ) : null}
           {interior ? (
             <button
               type="button"
@@ -1894,6 +1928,32 @@ export function CanvasEditor({
             place={place}
             where={middle}
           />
+        ) : side === 'templates' && features.templates && canEdit ? (
+          <TemplatesPanel
+            docId={id}
+            projectId={meta?.project_id ?? null}
+            places={!!doc && hasPlaces(doc.scene)}
+            saved={doc?.status === 'saved'}
+            live={live}
+            onFilled={(r) => {
+              if (!r.result) return;
+              const got = r.result;
+              update((s) =>
+                filled(
+                  s,
+                  r.assignments.map((a) => a.slot_id),
+                  got,
+                ),
+              );
+              setFilledAt(docRef.current?.history ?? null);
+              setSelected([]);
+              setAnnounce('Filled from your board');
+            }}
+            undoable={!!filledAt && doc?.history === filledAt}
+            onUndo={() => update(undoStep)}
+            use={newFromTemplate}
+            onClose={() => setSide(null)}
+          />
         ) : adding && canEdit ? (
           <ImportPanel
             docId={id}
@@ -1911,6 +1971,7 @@ export function CanvasEditor({
             onSelect={(x) => setSelected([x])}
             onToggleHidden={onToggleHidden}
             apply={apply}
+            pageSizes={!!features.templates}
           />
         )}
       </div>

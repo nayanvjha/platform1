@@ -1,0 +1,299 @@
+/* SMC-02 (S-11): the template gallery, its preview, the page size tiles and the editor's panel. */
+.page {
+  max-width: var(--tv-layout-content-max);
+  margin: 0 auto;
+  gap: var(--tv-space-24);
+}
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--tv-space-12);
+  margin: var(--tv-space-12) 0 var(--tv-space-16);
+}
+
+.filters label,
+.field,
+.custom label {
+  display: flex;
+  flex: 1 1 var(--tv-menu-min-width);
+  flex-direction: column;
+  gap: var(--tv-space-4);
+  min-width: 0;
+  color: var(--tv-text-secondary);
+  font-size: var(--tv-type-caption-size);
+}
+
+.filters input,
+.filters select,
+.field select,
+.custom input {
+  width: 100%;
+  min-height: var(--tv-target-min);
+  padding: 0 var(--tv-space-12);
+  border: var(--tv-border-width-hairline) solid var(--tv-border-strong);
+  border-radius: var(--tv-radius-control);
+  background: var(--tv-surface-card);
+  color: var(--tv-text-primary);
+  font: inherit;
+  font-size: var(--tv-type-body-size);
+}
+
+.grid,
+.gridCompact {
+  display: grid;
+  gap: var(--tv-space-24) var(--tv-space-16);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.grid {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.gridCompact {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--tv-space-12);
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: var(--tv-radius-control);
+  background: transparent;
+  color: var(--tv-text-primary);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.card:hover .thumb {
+  border-color: var(--tv-border-selected);
+}
+
+.card:focus-visible,
+.tile:focus-visible,
+.browse:focus-visible,
+.filters input:focus-visible,
+.filters select:focus-visible,
+.field select:focus-visible,
+.custom input:focus-visible {
+  outline: var(--tv-border-width-focus) solid var(--tv-focus-ring);
+  outline-offset: var(--tv-border-focus-offset);
+}
+
+.cardTitle {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-size: var(--tv-type-body-size);
+  font-weight: var(--tv-font-weight-medium);
+}
+
+.thumb {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 4 / 3;
+  margin-bottom: var(--tv-space-8);
+  padding: var(--tv-space-8);
+  overflow: hidden;
+  border: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
+  border-radius: var(--tv-radius-control);
+  background: var(--tv-bg-sunken);
+}
+
+/* The drawing keeps the page's own shape inside whatever box it is given. */
+.drawing,
+.drawing > div {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+}
+
+.drawing svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.preview {
+  height: min(56vh, 36rem);
+  padding: var(--tv-space-16);
+  border-radius: var(--tv-radius-control);
+  background: var(--tv-bg-sunken);
+}
+
+.dialog {
+  width: min(100vw - var(--tv-space-32), var(--tv-layout-reading-max));
+  max-height: calc(100dvh - var(--tv-space-32));
+  padding: 0;
+  overflow-y: auto;
+  border: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
+  border-radius: var(--tv-radius-float);
+  background: var(--tv-surface-raised);
+  color: var(--tv-text-primary);
+  box-shadow: var(--tv-shadow-lift);
+}
+
+.dialog::backdrop {
+  background: var(--tv-overlay-scrim);
+}
+
+.note {
+  display: grid;
+  justify-items: start;
+  gap: var(--tv-space-8);
+  margin: var(--tv-space-12) 0;
+  color: var(--tv-text-secondary);
+}
+
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(calc(2 * var(--tv-target-min)), 1fr));
+  gap: var(--tv-space-8);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--tv-space-4);
+  width: 100%;
+  height: 100%;
+  min-height: var(--tv-target-min);
+  padding: var(--tv-space-8) var(--tv-space-4);
+  border: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
+  border-radius: var(--tv-radius-control);
+  background: var(--tv-surface-card);
+  color: var(--tv-text-primary);
+  font: inherit;
+  font-size: var(--tv-type-caption-size);
+  text-align: center;
+  cursor: pointer;
+}
+
+.tile[aria-pressed='true'] {
+  border-color: var(--tv-border-selected);
+  background: var(--tv-surface-selected);
+}
+
+.tile:disabled {
+  color: var(--tv-text-disabled);
+  cursor: default;
+}
+
+.shape {
+  display: grid;
+  place-items: center;
+  width: var(--tv-icon-size-lg);
+  height: var(--tv-icon-size-lg);
+}
+
+.shape > span {
+  border: var(--tv-border-width-hairline) solid currentcolor;
+}
+
+.shape > [data-dashed] {
+  border-style: dashed;
+}
+
+.sizes {
+  display: grid;
+  gap: var(--tv-space-12);
+}
+
+.custom {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--tv-space-8);
+}
+
+.custom label {
+  flex-basis: calc(2 * var(--tv-target-min));
+}
+
+.error {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--tv-status-danger-text);
+  font-size: var(--tv-type-caption-size);
+}
+
+.framePage {
+  display: grid;
+  gap: var(--tv-space-8);
+  justify-items: start;
+  margin-bottom: var(--tv-space-16);
+}
+
+.framePage > :last-child {
+  width: 100%;
+}
+
+.panel {
+  width: var(--tv-sheet-side-width);
+  overflow-y: auto;
+  padding: var(--tv-space-12);
+  border-left: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
+  background: var(--tv-bg-page);
+}
+
+.browse {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tv-target-min);
+  color: var(--tv-text-link);
+}
+
+.fill {
+  display: grid;
+  gap: var(--tv-space-8);
+  padding: var(--tv-space-12);
+  border-radius: var(--tv-radius-control);
+  background: var(--tv-bg-sunken);
+}
+
+.fill p {
+  margin: 0;
+}
+
+.actions {
+  display: flex;
+  gap: var(--tv-space-8);
+  margin-top: var(--tv-space-8);
+}
+
+/* The editor's side panels fold away below 1024; this one opens over the canvas instead. */
+@media (max-width: 1023px) {
+  .grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .panel {
+    position: absolute;
+    inset: 0 0 0 auto;
+    z-index: 3;
+    width: min(100%, var(--tv-sheet-side-width));
+    box-shadow: var(--tv-shadow-lift);
+  }
+}
+
+@media (max-width: 767px) {
+  .grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--tv-space-16) var(--tv-space-12);
+  }
+
+  .panel {
+    width: 100%;
+  }
+}
