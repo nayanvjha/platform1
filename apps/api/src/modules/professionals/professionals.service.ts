@@ -33,7 +33,9 @@ import { TaxonomyService, toCategory, toLocality, toService } from '../taxonomy/
 import { requirementsStandard } from '../verification/requirements';
 import {
   GUARDED_PROFILE_FIELDS,
+  coaNumberWith,
   proposeChanges,
+  proposedCategorySet,
   type CategorySet,
   type GuardedProfileField,
   type ProposedChanges,
@@ -267,7 +269,7 @@ export class ProfessionalsService {
         body.additional_category_ids,
         tx,
       );
-      this.checkCoa(categories, row.coaRegistrationNo);
+      this.checkCoa(categories, await this.coaNumberFor(row, tx));
       const before = [row.primaryCategoryId, ...(await this.additionalIds(row.id, tx))];
       const held = [body.primary_category_id, ...body.additional_category_ids];
       // A verified professional's new primary category, or a new category that needs COA
@@ -395,7 +397,7 @@ export class ProfessionalsService {
         .set(set)
         .where(eq(schema.professionals.id, professionalId));
     }
-    const categories = c.primary_category?.to ?? c.coa_category?.to;
+    const categories = proposedCategorySet(changes);
     if (categories) {
       const rows = await this.checkCategories(
         categories.primary_category_id,
@@ -576,6 +578,26 @@ export class ProfessionalsService {
     const inactive = ids.filter((id) => rows.find((r) => r.id === id)?.status !== 'active');
     if (inactive.length > 0) throw new ApiError('CATEGORY_INACTIVE', { category_ids: inactive });
     return rows;
+  }
+
+  /**
+   * The number a category change is checked against. A verified professional's new number waits on
+   * their open re-review (D-P7-17), so a category sent with it must count the waiting one: staff
+   * decide both together.
+   */
+  private async coaNumberFor(row: ProRow, tx: Tx): Promise<string | null> {
+    if (row.verificationStatus !== 'verified') return row.coaRegistrationNo;
+    const [open] = await tx
+      .select({ changes: schema.verificationCases.proposedChanges })
+      .from(schema.verificationCases)
+      .where(
+        and(
+          eq(schema.verificationCases.professionalId, row.id),
+          eq(schema.verificationCases.kind, 're_review'),
+          inArray(schema.verificationCases.status, ['pending', 'needs_more']),
+        ),
+      );
+    return coaNumberWith(open?.changes ?? null, row.coaRegistrationNo);
   }
 
   /** SC-07, FND-PRO-4: a category requiring COA registration needs the number. */

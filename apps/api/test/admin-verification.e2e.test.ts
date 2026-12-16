@@ -866,6 +866,56 @@ describe('Re-review of a verified professional (D-P7-17, VERIFY-021)', () => {
   });
 });
 
+describe('A verified professional asks to become an architect', () => {
+  it('takes the number and the trade together, shows staff both, and needs the register check', async () => {
+    const p = await submitted('Adds Architect', { primary: 'interior-designers' });
+    await allGood(p.caseId);
+    await decide('ops', p.caseId, { outcome: 'verified' }).expect(200);
+    const [designers, architects] = [
+      await kit.categoryId('interior-designers'),
+      await kit.categoryId('architects'),
+    ];
+    const trades = () =>
+      request(server())
+        .post('/api/v1/professionals/me/categories')
+        .set(bearer(p.token))
+        .send({ primary_category_id: designers, additional_category_ids: [architects] });
+    expect(errorOf((await trades().expect(422)).body).code).toBe('COA_REQUIRED');
+    await request(server())
+      .patch('/api/v1/professionals/me')
+      .set(bearer(p.token))
+      .send({ coa_registration_no: 'CA/2020/54321' })
+      .expect(200);
+    const asked = ProfessionalUpdateResult.parse((await trades().expect(200)).body);
+    expect(asked.review_required).toBe(true);
+    expect(asked.professional.categories.map((x) => x.slug)).toEqual(['interior-designers']);
+
+    const [c] = await h.db.sql<{ id: string }[]>`SELECT id FROM verification_cases
+      WHERE professional_id = ${p.proId} AND kind = 're_review' AND status = 'pending'`;
+    const shown = AdminVerificationCase.parse((await get('ops', `/${c!.id}`).expect(200)).body);
+    expect(shown.coa.required).toBe(true);
+    expect(shown.professional.coa_registration_no).toBe('CA/2020/54321');
+    expect(shown.proposed_change?.to).toBe(
+      'Categories: Interior Designer, Architect; COA registration number: CA/2020/54321',
+    );
+    const list = AdminVerificationList.parse((await get('ops', '', null).expect(200)).body);
+    expect(list.items.find((r) => r.id === c!.id)?.requires_coa).toBe(true);
+
+    expect(
+      errorOf((await decide('ops', c!.id, { outcome: 'verified' }).expect(422)).body).code,
+    ).toBe('COA_CHECK_REQUIRED');
+    await send('ops', 'post', `/${c!.id}/coa-check`, {
+      result: 'match',
+      checked_on: new Date().toISOString().slice(0, 10),
+    }).expect(200);
+    await decide('ops', c!.id, { outcome: 'verified' }).expect(200);
+    const after = await kit.self(p.token);
+    expect(after.categories.map((x) => x.slug)).toContain('architects');
+    expect(after.coa_registration_no).toBe('CA/2020/54321');
+    expect(after.coa_checked_at).not.toBeNull();
+  });
+});
+
 describe('Re-review sent back (D-P7-72)', () => {
   it('asks for more with NTF-11; the next edit reopens the case with a new clock and J-08', async () => {
     const p = await submitted('Send Back Change', { business: true });

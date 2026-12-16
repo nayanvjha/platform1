@@ -281,7 +281,7 @@ export class AdminVerificationService {
     });
   }
 
-  /** Route 11: the COA register check for a case whose professional holds a COA category. */
+  /** Route 11: the COA register check for a case whose professional holds, or asks for, a COA category. */
   async recordCoa(
     staff: StaffActor,
     id: string,
@@ -298,8 +298,8 @@ export class AdminVerificationService {
     return this.db.db.transaction(async (tx) => {
       const c = await this.lockOpenCase(id, tx);
       const pro = await this.professional(c.professionalId, tx);
-      const held = await this.views.heldCategories(pro, tx);
-      if (!held.some((h) => h.requiresRegistration === 'coa')) {
+      const trades = await this.views.categoriesToDecide(c, pro, tx);
+      if (!trades.some((h) => h.requiresRegistration === 'coa')) {
         throw new ApiError('ACTION_NOT_APPLICABLE', { reason: 'no_coa_category' });
       }
       const [row] = await tx
@@ -362,8 +362,8 @@ export class AdminVerificationService {
 
       const docs = await this.views.documents(c!.id, tx);
       const files = await this.read.files(docs, tx);
-      const held = await this.views.heldCategories(pro, tx);
-      const coaRequired = held.some((h) => h.requiresRegistration === 'coa');
+      const trades = await this.views.categoriesToDecide(c!, pro, tx);
+      const coaRequired = trades.some((h) => h.requiresRegistration === 'coa');
       const rules = decisionBlockers(body.outcome, {
         kind: c!.kind,
         documents: docs.map((d) => ({ status: d.status, fileState: documentFileState(d, files) })),

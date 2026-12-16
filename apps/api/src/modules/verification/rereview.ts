@@ -33,6 +33,21 @@ export type ProposedChanges = Partial<
 
 const HOUR_MS = 3_600_000;
 
+/** The trades a waiting change asks for, or null when it leaves the trades alone. */
+export function proposedCategorySet(changes: Record<string, unknown> | null): CategorySet | null {
+  const c = changes as ProposedChanges | null;
+  return c?.primary_category?.to ?? c?.coa_category?.to ?? null;
+}
+
+/** The COA number a waiting change asks for, or the professional's own when it does not touch it. */
+export function coaNumberWith(
+  changes: Record<string, unknown> | null,
+  current: string | null,
+): string | null {
+  const waiting = (changes as ProposedChanges | null)?.coa_registration_no;
+  return waiting ? waiting.to : current;
+}
+
 /**
  * Opens a re-review case for the changes, or adds them to the open one (a later edit of the same
  * field replaces the earlier proposal). A case sent back for more goes back to `pending` with a new
