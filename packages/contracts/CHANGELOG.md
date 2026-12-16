@@ -9,6 +9,7 @@ Records every contract change with date and reason (08 §1.18).
 - Additive. Optional request header `x-tatva-background-read: 1` on the public discovery reads: a silent re-read writes no `search_performed` event. `GET /taxonomy/categories?listed=true` answers `Cache-Control: no-cache`.
 - Additive. New `professional-extras.ts`: logo, qualifications and typical prices. Owner: `GET /professionals/me/extras`, `PUT /professionals/me/logo`, `/qualifications`, `/rates`, each answering `ProfessionalExtrasSelf`. Public: `GET /professionals/{slug}/extras` (`ProfessionalExtras`), available exactly when the profile is. Staff: `POST /admin/professionals/{id}/qualifications/{qualificationId}/check` (ops and super admin; row 124), and `AdminProfessionalRecord` (new here, unreleased) gains `logo_file_id`, `qualifications`, `rates` and `declarations`. Prices are in paise.
 - Additive. `SubmitVerification` and `ResubmitVerification` take an optional `declaration: { version }`. Request only; no answer changes.
+- Console only. `POST /admin/auth/login` and `/admin/auth/password/set` answer `AdminPasswordResult`: `AdminChallenge` as before, or `AdminSignedIn` from a server running with `STAFF_TWO_STEP_OFF`, which production refuses (D-PM-12).
 - No existing answer gains a field or an enum value: installed apps parse strictly. A professional whose listing staff hid reads `public: false` with `public_reason: null` on their own profile and projects.
 
 ## Unreleased (14 December 2026, AHS-P08.4, phone review of Tatva AI part proposals; version bump at merge)

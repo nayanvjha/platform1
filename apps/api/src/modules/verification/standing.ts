@@ -199,7 +199,9 @@ async function decider(tx: Tx, by: string | StandingStaff) {
     .where(
       'id' in who ? eq(schema.staff.id, who.id) : eq(schema.staff.email, Email.parse(who.email)),
     );
-  if (!row || row.status !== 'active' || row.role === 'support') return null;
+  if (!row || row.status === 'disabled' || row.role === 'support') return null;
+  // By id the staff session already passed the access guard, which decides who may sign in (D-PM-12).
+  if (!('id' in who) && row.status !== 'active') return null;
   return row;
 }
 

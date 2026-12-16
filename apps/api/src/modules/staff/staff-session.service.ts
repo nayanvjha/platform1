@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { type DbHandle, schema } from '@tatva/db';
-import { and, eq, gt, isNull, lt, sql } from 'drizzle-orm';
+import { and, eq, gt, isNull, lt, ne, sql } from 'drizzle-orm';
 import { randomToken, sha256Hex } from '../../common/crypto';
 import type { Tx } from '../../common/database/transaction';
 import { ApiError } from '../../common/errors/api-error';
@@ -157,11 +157,18 @@ export class StaffSessionService {
       .where(and(eq(schema.staffSessions.id, sessionId), isNull(schema.staffSessions.revokedAt)));
   }
 
-  async revokeAll(staffId: string, tx?: Tx): Promise<number> {
+  /** Ends every session and open challenge of one person, except `keep` when given. */
+  async revokeAll(staffId: string, tx?: Tx, keep?: string): Promise<number> {
     const rows = await (tx ?? this.db.db)
       .update(schema.staffSessions)
       .set({ revokedAt: sql`now()` })
-      .where(and(eq(schema.staffSessions.staffId, staffId), isNull(schema.staffSessions.revokedAt)))
+      .where(
+        and(
+          eq(schema.staffSessions.staffId, staffId),
+          isNull(schema.staffSessions.revokedAt),
+          keep ? ne(schema.staffSessions.id, keep) : undefined,
+        ),
+      )
       .returning({ id: schema.staffSessions.id });
     return rows.length;
   }
