@@ -111,7 +111,7 @@ export const TextField = forwardRef<TextInput, TextFieldProps>(function TextFiel
           off && styles.disabled,
         ]}
       >
-        {prefix}
+        {affix(prefix)}
         <TextInput
           ref={ref}
           value={value}
@@ -146,7 +146,7 @@ export const TextField = forwardRef<TextInput, TextFieldProps>(function TextFiel
             <Icon name="status-success" size={size.iconMd} color={color.successText} />
           </View>
         ) : null}
-        {suffix}
+        {affix(suffix)}
         {action ? (
           <Pressable
             accessibilityRole="button"
@@ -193,6 +193,16 @@ export const TextField = forwardRef<TextInput, TextFieldProps>(function TextFiel
     </View>
   );
 });
+
+/** A unit given as a word ("ft") is drawn as text: React Native has no bare strings in a view. */
+const affix = (node: ReactNode) =>
+  typeof node === 'string' ? (
+    <Text variant="body" tone="secondary">
+      {node}
+    </Text>
+  ) : (
+    node
+  );
 
 const styles = StyleSheet.create({
   wrap: { gap: space[8] },

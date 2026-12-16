@@ -20,6 +20,7 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { SheetReveal, type Revealed } from '@/lib/sheet-reveal';
 import { useReducedMotion } from '@/lib/use-reduced-motion';
 import { color, elevation, FONT, motion, radius, size, space } from '@/theme';
 import { Button } from './Button';
@@ -64,6 +65,19 @@ export function BottomSheet({
   const panel = tabletPanel && width >= size.tabletMin;
   const toast = useToastOverSheet(visible);
   const above = notice ?? toast;
+  const reduced = useReducedMotion();
+  const body = useRef<ScrollView>(null);
+  const inner = useRef<View>(null);
+  // A problem that appears below the fold is brought into view (see sheet-reveal).
+  const reveal = useCallback(
+    (node: Revealed) => {
+      if (!inner.current) return;
+      node.measureLayout(inner.current, (_x, y) =>
+        body.current?.scrollTo({ y: Math.max(0, y - space[16]), animated: !reduced }),
+      );
+    },
+    [reduced],
+  );
   return (
     <Modal
       visible={visible}
@@ -108,8 +122,14 @@ export function BottomSheet({
               <IconButton icon="close" label="Close" onPress={onClose} disabled={!dismissible} />
             </View>
           )}
-          <ScrollView contentContainerStyle={styles.sheetBody} keyboardShouldPersistTaps="handled">
-            {children}
+          <ScrollView
+            ref={body}
+            contentContainerStyle={styles.sheetBody}
+            keyboardShouldPersistTaps="handled"
+          >
+            <View ref={inner} collapsable={false} style={styles.sheetGap}>
+              <SheetReveal.Provider value={reveal}>{children}</SheetReveal.Provider>
+            </View>
           </ScrollView>
           {footer ? <View style={styles.sheetFooter}>{footer}</View> : null}
         </View>
@@ -416,7 +436,8 @@ const styles = StyleSheet.create({
     paddingRight: space[8],
     paddingTop: space[8],
   },
-  sheetBody: { paddingHorizontal: space[20], paddingBottom: space[16], gap: space[12] },
+  sheetBody: { paddingHorizontal: space[20], paddingBottom: space[16] },
+  sheetGap: { gap: space[12] },
   sheetFooter: { paddingHorizontal: space[20], paddingTop: space[8], gap: space[8] },
   dialogHost: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: space[24] },
   dialogScrim: {

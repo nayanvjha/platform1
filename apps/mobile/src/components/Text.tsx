@@ -1,4 +1,5 @@
 import { Text as RNText, type TextProps } from 'react-native';
+import { useRevealInSheet } from '@/lib/sheet-reveal';
 import { color, typography, type TypeRole } from '@/theme';
 
 type Tone = 'primary' | 'secondary' | 'tertiary' | 'danger' | 'onInverse' | 'link';
@@ -19,5 +20,12 @@ export function Text({
   style,
   ...props
 }: TextProps & { variant?: TypeRole; tone?: Tone }) {
-  return <RNText {...props} style={[typography[variant], { color: toneColor[tone] }, style]} />;
+  const reveal = useRevealInSheet<RNText>(tone === 'danger' && !!props.accessibilityLiveRegion);
+  return (
+    <RNText
+      {...reveal}
+      {...props}
+      style={[typography[variant], { color: toneColor[tone] }, style]}
+    />
+  );
 }

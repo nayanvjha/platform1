@@ -4,6 +4,7 @@ import { StyleSheet, View, type DimensionValue } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useConnection } from '@/lib/connection';
 import { trackErrorShown } from '@/lib/error-events';
+import { useRevealInSheet } from '@/lib/sheet-reveal';
 import { color, elevation, motion, radius, size, space, toneColor, type Tone } from '@/theme';
 import { Button } from './Button';
 import { IconButton } from './IconButton';
@@ -48,8 +49,10 @@ export function Banner({
 }) {
   const c = toneColor[tone];
   const glyph = icon ?? TONE_ICON[tone];
+  const reveal = useRevealInSheet<View>(tone === 'danger');
   return (
     <View
+      {...reveal}
       accessibilityRole={urgent ? 'alert' : 'summary'}
       accessibilityLiveRegion={urgent ? 'assertive' : 'polite'}
       style={[styles.banner, { backgroundColor: c.bg }, global && styles.bannerGlobal]}
