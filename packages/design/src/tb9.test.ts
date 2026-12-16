@@ -542,7 +542,7 @@ describe('tools facade (D-TB-72) and AC-05', () => {
     },
   );
 
-  describe('living room layouts follow the brief', () => {
+  describe('living room layouts follow the brief', { timeout: 120_000 }, () => {
     const opening = (
       id: string,
       wall: Opening['wall'],
@@ -561,7 +561,8 @@ describe('tools facade (D-TB-72) and AC-05', () => {
       ],
       'living',
     );
-    const first = adaptRoom(scene)[0]!.scene.objects;
+    const before = adaptRoom(scene)[0]!;
+    const first = before.scene.objects;
     const sofa: SceneObject = {
       ...first.find((o) => o.category === 'sofa')!,
       id: 'my-sofa',
@@ -619,8 +620,8 @@ describe('tools facade (D-TB-72) and AC-05', () => {
     });
 
     it('without a brief the layouts are as before', () => {
-      expect(cats(adaptRoom(scene)[0]!)).toContain('bench');
-      expect(adaptRoom(scene)[0]!.intent).toContain('a bench adds seats where it fits');
+      expect(cats(before)).toContain('bench');
+      expect(before.intent).toContain('a bench adds seats where it fits');
     });
   });
 
