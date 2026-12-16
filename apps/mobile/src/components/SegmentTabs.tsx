@@ -25,7 +25,13 @@ export function SegmentTabs<T extends string>({
             onPress={() => onChange(it.id)}
             style={[styles.seg, on && styles.on]}
           >
-            <Text variant="label" tone={on ? 'primary' : 'secondary'}>
+            <Text
+              variant="label"
+              tone={on ? 'primary' : 'secondary'}
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.75}
+            >
               {it.label}
             </Text>
           </Pressable>
@@ -43,8 +49,11 @@ const styles = StyleSheet.create({
     borderRadius: radius.ctl,
     backgroundColor: color.bgSubtle,
   },
+  // Each takes the width its word needs, then shares what is left: equal widths broke "Collections".
   seg: {
-    flex: 1,
+    flexGrow: 1,
+    flexShrink: 1,
+    flexBasis: 'auto',
     minHeight: size.target,
     alignItems: 'center',
     justifyContent: 'center',
