@@ -109,7 +109,17 @@ type Load =
  * expired session mid-task returns here after sign-in (T-G01). "Add colour" stays in the menu
  * although the frame leaves it out: it is the only way to add a swatch (D-A3-22).
  */
-export function BoardDetailScreen({ id }: { id: string }) {
+export function BoardDetailScreen({
+  id,
+  paneWidth,
+  onGone = () => router.replace('/boards'),
+}: {
+  id: string;
+  /** SMC-06: beside the list on a tablet, this wide; the list's bar has the way back. */
+  paneWidth?: number;
+  /** Leaves a board that no longer exists. */
+  onGone?: () => void;
+}) {
   const opened = useRef(false);
   const { state } = useAuth();
   const professional = state.kind === 'signed_in' && state.me.active_role === 'professional';
@@ -507,13 +517,7 @@ export function BoardDetailScreen({ id }: { id: string }) {
       <StatusScreen
         title={BOARDS.deletedTitle}
         body={BOARDS.deletedBody}
-        action={
-          <Button
-            label={BOARDS.backToBoards}
-            variant="secondary"
-            onPress={() => router.replace('/boards')}
-          />
-        }
+        action={<Button label={BOARDS.backToBoards} variant="secondary" onPress={onGone} />}
       />
     );
   }
@@ -652,7 +656,12 @@ export function BoardDetailScreen({ id }: { id: string }) {
 
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'bottom', 'left', 'right']}>
-      <AppBar variant="back" title={board?.name} actions={barActions} />
+      <AppBar
+        variant="back"
+        back={paneWidth === undefined}
+        title={board?.name}
+        actions={barActions}
+      />
       {load.kind === 'loading' ? (
         <ScrollView contentContainerStyle={styles.scroll} testID="board-loading">
           <View style={[styles.pad, styles.header]}>
@@ -699,6 +708,7 @@ export function BoardDetailScreen({ id }: { id: string }) {
             </View>
           </View>
           <MasonryGrid
+            width={paneWidth}
             items={[]}
             status="loading"
             placeholderCount={6}
@@ -738,6 +748,7 @@ export function BoardDetailScreen({ id }: { id: string }) {
           <View style={styles.pad}>{header}</View>
           {masonry.length > 0 ? (
             <MasonryGrid
+              width={paneWidth}
               items={masonry}
               status="loaded"
               listLabel={board?.name ?? ''}
@@ -1050,9 +1061,12 @@ export function BoardDetailScreen({ id }: { id: string }) {
       </BottomSheet>
       <DeleteBoardDialog
         board={deleting && board ? { ...board, shared, canvas: hasCanvas } : null}
-        goToList
+        goToList={paneWidth === undefined}
         onCancel={() => setDeleting(false)}
-        onDeleted={() => setDeleting(false)}
+        onDeleted={() => {
+          setDeleting(false);
+          if (paneWidth !== undefined) onGone();
+        }}
       />
     </SafeAreaView>
   );

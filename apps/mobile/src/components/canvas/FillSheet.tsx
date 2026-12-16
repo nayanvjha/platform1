@@ -6,9 +6,9 @@ import { StyleSheet, View } from 'react-native';
 import { canvasDocsApi } from '@/lib/canvas/api';
 import { space } from '@/theme';
 import { Button } from '../Button';
-import { BottomSheet } from '../Overlays';
 import { Select } from '../Select';
 import { Text } from '../Text';
+import { CanvasSheet } from './CanvasSheet';
 import { CANVAS_WORDS } from './phone-boards-copy';
 import { useBoardChoices } from './use-board-choices';
 
@@ -72,7 +72,7 @@ export function FillSheet({
               ? w.nothing
               : w.will(n, plan.slots_left);
   return (
-    <BottomSheet visible onClose={onClose} title={CANVAS_WORDS.templates}>
+    <CanvasSheet visible onClose={onClose} title={CANVAS_WORDS.templates}>
       <View style={styles.body}>
         {!places ? (
           <Text tone="secondary">{w.noPlaces}</Text>
@@ -130,7 +130,7 @@ export function FillSheet({
           />
         )}
       </View>
-    </BottomSheet>
+    </CanvasSheet>
   );
 }
 

@@ -13,11 +13,11 @@ import { space } from '@/theme';
 import { Button } from '../Button';
 import { Radio } from '../Choice';
 import { FieldMessage } from '../FieldMessage';
-import { BottomSheet } from '../Overlays';
 import { Select } from '../Select';
 import { Skeleton } from '../States';
 import { Text } from '../Text';
 import { TextField } from '../TextField';
+import { CanvasSheet } from './CanvasSheet';
 import { CANVAS_WORDS } from './phone-boards-copy';
 
 /** The rooms the web offers (`BoardBriefPanel`). */
@@ -127,7 +127,7 @@ export function PlanThisSheet({
   );
 
   return (
-    <BottomSheet visible onClose={onClose} title={CANVAS_WORDS.planThis}>
+    <CanvasSheet visible onClose={onClose} title={CANVAS_WORDS.planThis}>
       <View style={styles.body}>
         {!projectId ? (
           <Text tone="secondary">{w.noProject}</Text>
@@ -226,7 +226,7 @@ export function PlanThisSheet({
           </>
         )}
       </View>
-    </BottomSheet>
+    </CanvasSheet>
   );
 }
 

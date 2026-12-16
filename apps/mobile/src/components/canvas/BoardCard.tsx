@@ -67,7 +67,7 @@ export function BoardCard({
   thumbs?: readonly string[];
   shared?: boolean;
   madeWithAi?: boolean;
-  /** C-04: the row is the chosen board. */
+  /** C-04: the row is the chosen board. SMC-06: the card of the board open beside the list. */
   selected?: boolean;
   /** C-04: the item is already on this board. */
   saved?: boolean;
@@ -183,7 +183,7 @@ export function BoardCard({
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={fmt.boardLabel(name, itemCount, privacy)}
-      accessibilityState={{ disabled: blocked }}
+      accessibilityState={{ disabled: blocked, ...(selected ? { selected } : {}) }}
       disabled={blocked || !onPress}
       onPress={onPress}
       onLongPress={blocked ? undefined : onLongPress}
