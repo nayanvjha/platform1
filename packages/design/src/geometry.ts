@@ -129,7 +129,10 @@ function distanceToSegment(p: Point, a: Point, b: Point): number {
   const dy = b.y - a.y;
   const len2 = dx * dx + dy * dy;
   const t = len2 === 0 ? 0 : Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / len2));
-  return Math.hypot(p.x - (a.x + t * dx), p.y - (a.y + t * dy));
+  // Not Math.hypot: its guard against huge numbers makes it many times slower, and rooms are small.
+  const ex = p.x - (a.x + t * dx);
+  const ey = p.y - (a.y + t * dy);
+  return Math.sqrt(ex * ex + ey * ey);
 }
 
 /** 0 inside the polygon, else the distance to its nearest edge. */
