@@ -1,10 +1,8 @@
-import type { Approval, BrainFact } from '@tatva/contracts';
+import type { Approval, BrainFact, ProjectBrain } from '@tatva/contracts';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { useLoad } from '@/lib/design';
 import { localised, useLocale } from '@/lib/i18n';
-import { useReloadOnReturn } from '@/lib/reload-on-return';
 import { requirementSentence } from '@/lib/requirement-words';
 import { color, size, space } from '@/theme';
 import { Button } from '../Button';
@@ -12,7 +10,7 @@ import { ListRow, Tabs } from '../Display';
 import { Banner, Skeleton, useOffline } from '../States';
 import { Text } from '../Text';
 import { BriefEditSheet } from './BriefEditSheet';
-import { BRAIN_COPY, brainApi, DecisionFact, Fact, RoomFact } from './ProjectBrainSheet';
+import { BRAIN_COPY, DecisionFact, Fact, RoomFact } from './ProjectBrainSheet';
 
 /**
  * 029, 116: the brief's five parts. The design names the tabs and draws only "Asked", so the other
@@ -129,9 +127,13 @@ function Facts({ facts }: { facts: BrainFact[] }) {
   ));
 }
 
-/** Rooms, Budget and Decisions. Read when one of them is first opened, not with the page. */
+/**
+ * Rooms, Budget and Decisions, from the one Project Brain read the project's page holds (004): its
+ * strip counts the same rooms, so the two can never disagree.
+ */
 export function BriefFacts({
   projectId,
+  brain,
   tab,
   owner,
   onOpenRooms,
@@ -139,6 +141,7 @@ export function BriefFacts({
   approvalLine,
 }: {
   projectId: string;
+  brain: { data: ProjectBrain | null; error: unknown; reload: () => void };
   tab: 'rooms' | 'budget' | 'decisions';
   owner: boolean;
   onOpenRooms: () => void;
@@ -149,8 +152,6 @@ export function BriefFacts({
 }) {
   useLocale();
   const offline = useOffline();
-  const brain = useLoad(() => brainApi.read(projectId), `hp-brain:${projectId}`);
-  useReloadOnReturn(brain.reload);
   const [editing, setEditing] = useState(false);
   const b = brain.data;
   const C = BRIEF_TABS;

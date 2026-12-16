@@ -20,19 +20,26 @@ import { localised } from '@/lib/i18n';
 import { usePhonePlanEdit } from '@/lib/plans';
 import { useReloadOnReturn } from '@/lib/reload-on-return';
 import { featureOn, useFeatures } from '@/lib/features';
-import { spineApi, spineOn } from '@/lib/project-spine';
+import { SPINE_COPY, spineOn } from '@/lib/project-spine';
 import { space } from '@/theme';
 import { APPROVAL_FACTS_COPY } from '../ApprovalFacts';
 import { Button } from '../Button';
 import { Checkbox } from '../Choice';
-import { ListRow } from '../Display';
+import { Avatar, ListRow } from '../Display';
 import { OfflineLine } from '../OfflineLine';
 import { BriefBoards, BriefFacts, BriefTabStrip, type BriefTab } from '../projects/BriefTabs';
-import { ProjectBrainSheet } from '../projects/ProjectBrainSheet';
+import { HUB, HubSummary } from '../projects/HubSummary';
+import { useProjectActions } from '../projects/ProjectActions';
+import { useProjectBoards } from '../projects/project-boards';
+import { brainApi, ProjectBrainSheet } from '../projects/ProjectBrainSheet';
 import { ProjectModeBar } from '../projects/ProjectModeBar';
 import { ProjectRooms, ViewOnlyStrip } from '../projects/ProjectRooms';
 import { ProjectStart } from '../projects/ProjectStart';
-import type { ProjectModeContext, ProjectModeKey } from '../projects/project-modes';
+import {
+  primaryJob,
+  type ProjectModeContext,
+  type ProjectModeKey,
+} from '../projects/project-modes';
 import { DateField } from '../project-record/MilestoneParts';
 import { PushedScreen } from '../PushedScreen';
 import { Banner, Skeleton, useOffline } from '../States';
@@ -253,13 +260,14 @@ export function stepError(e: unknown): string {
   return TEAM_APP.failed;
 }
 
-function personLine(p: HomeProjectPerson): string {
-  const name = p.is_me
-    ? TEAM_APP.you
-    : (p.first_name ?? (p.phone_last4 ? TEAM_APP.numberEnding(p.phone_last4) : TEAM_APP.someone));
-  const parts = [name, TEAM_APP.role[p.role]];
-  if (p.status === 'invited') parts.push(TEAM_APP.invited);
-  return parts.join('. ');
+function personName(p: HomeProjectPerson): string {
+  if (p.is_me) return TEAM_APP.you;
+  return p.first_name ?? (p.phone_last4 ? TEAM_APP.numberEnding(p.phone_last4) : TEAM_APP.someone);
+}
+
+function personRole(p: HomeProjectPerson): string {
+  const role = TEAM_APP.role[p.role];
+  return p.status === 'invited' ? `${role}. ${TEAM_APP.invited}` : role;
 }
 
 /** W0.04: an approvals row in one line: what, version, decision in words, who and when. */
@@ -348,7 +356,16 @@ function stepLine(s: HomeProjectStep): string | undefined {
  * P2.3: Brain opens the Project Brain sheet (027) over the overview.
  * P2.9: Rooms shows the current plan's rooms inline (004, 005, 008 to 010, 014).
  */
-export function HomeProjectScreen({ id, name }: { id: string; name?: string }) {
+export function HomeProjectScreen({
+  id,
+  name,
+  open,
+}: {
+  id: string;
+  name?: string;
+  /** 006: a mode pressed on a plan's bar, opened here once for each `at`. */
+  open?: { mode?: string; at?: string };
+}) {
   const offline = useOffline();
   const phoneEdit = usePhonePlanEdit();
   const people = useLoad(() => homeProjectApi.people(id), `hp-people:${id}`);
@@ -377,33 +394,40 @@ export function HomeProjectScreen({ id, name }: { id: string; name?: string }) {
     setShownMode(next);
     setBriefTab('asked');
   };
+  const [openedAt, setOpenedAt] = useState<string | undefined>(undefined);
+  if (open?.at && open.at !== openedAt) {
+    setOpenedAt(open.at);
+    if (open.mode === 'brief' || open.mode === 'rooms' || open.mode === 'brain') setMode(open.mode);
+  }
   const features = useFeatures();
   const spine = spineOn(features);
-  // Without the project spine a board is not tied to a home project, so Board is not offered.
-  const boards = useLoad(
-    () =>
-      spine
-        ? spineApi
-            .assets(id, 'kind=board&limit=24')
-            .then((r) =>
-              r.data
-                .filter((a) => a.kind === 'board' && a.available && a.ref_id)
-                .map((a) => ({ id: a.ref_id!, title: a.title })),
-            )
-        : Promise.resolve(null),
-    `hp-boards:${id}:${spine ? 1 : 0}`,
-  );
+  const boards = useProjectBoards(id, spine);
+  // 004: the room count is the Project Brain's, the same rooms the Brief's Rooms tab lists.
+  const brain = useLoad(() => brainApi.read(id), `hp-brain:${id}`);
   // Back from a plan, a board, a job or an approval made from here: the overview says so.
   useReloadOnReturn(() => {
-    for (const part of [people, steps, detail, jobs, approvals, boards]) part.reload();
+    for (const part of [people, steps, detail, jobs, approvals, boards, brain]) part.reload();
   });
-  const saved = spine && !boards.error ? boards.data : null;
+  const saved = boards.saved;
   const boardIds = saved?.map((b) => b.id) ?? null;
   const owner = people.data?.people.some((p) => p.is_me && p.role === 'owner') ?? false;
   // W0.03: the project's professional adds and ticks steps too.
   const canStep =
     people.data?.people.some((p) => p.is_me && (p.role === 'owner' || p.role === 'professional')) ??
     false;
+
+  // The server's own name first, so a rename made here shows at once.
+  const projectName = detail.data?.name ?? name;
+  const [notice, setNotice] = useState<string | null>(null);
+  const actions = useProjectActions((what) => {
+    if (what === 'deleted') {
+      if (router.canGoBack()) router.back();
+      else router.replace('/');
+      return;
+    }
+    setNotice(what === 'duplicated' ? HUB.copied : null);
+    detail.reload();
+  });
 
   const add = async () => {
     const t = title.trim();
@@ -481,6 +505,9 @@ export function HomeProjectScreen({ id, name }: { id: string; name?: string }) {
   );
 
   const me = people.data?.people.find((p) => p.is_me);
+  // 004: who the project is with. A cancelled job is with nobody.
+  const job = primaryJob((jobs.data?.data ?? []).filter((j) => j.status !== 'cancelled'));
+  const proPerson = people.data?.people.find((p) => p.role === 'professional');
   // 025, 031: said only over something loaded; with nothing kept the body says what is needed.
   const offlineLine =
     offline && detail.data ? (
@@ -492,14 +519,14 @@ export function HomeProjectScreen({ id, name }: { id: string; name?: string }) {
   if (mode === 'rooms') {
     return (
       <PushedScreen
-        title={name ?? detail.data?.name ?? TEAM_APP.title}
+        title={projectName ?? TEAM_APP.title}
         onBack={() => setMode(null)}
         footer={modeBar}
         footerEdge
       >
         <ProjectRooms
           projectId={me?.role === 'owner' ? id : undefined}
-          projectName={name ?? detail.data?.name ?? TEAM_APP.title}
+          projectName={projectName ?? TEAM_APP.title}
           plans={detail.data?.plans ?? null}
           plansFailed={!!detail.error && !detail.data}
           onRetryPlans={detail.reload}
@@ -516,7 +543,7 @@ export function HomeProjectScreen({ id, name }: { id: string; name?: string }) {
     return (
       <PushedScreen
         title={TEAM_APP.brief}
-        subtitle={name ?? detail.data?.name}
+        subtitle={projectName}
         onBack={() => setMode(null)}
         banner={
           <>
@@ -533,6 +560,7 @@ export function HomeProjectScreen({ id, name }: { id: string; name?: string }) {
           ) : tab === 'rooms' || tab === 'budget' || tab === 'decisions' ? (
             <BriefFacts
               projectId={id}
+              brain={brain}
               tab={tab}
               owner={owner}
               onOpenRooms={() => setMode('rooms')}
@@ -561,21 +589,53 @@ export function HomeProjectScreen({ id, name }: { id: string; name?: string }) {
 
   return (
     <PushedScreen
-      title={name ?? detail.data?.name ?? TEAM_APP.title}
+      title={projectName ?? TEAM_APP.title}
       banner={offlineLine}
       footer={modeBar}
       footerEdge
+      // 004: rename, duplicate, archive or delete, for the owner alone.
+      actions={
+        owner && detail.data
+          ? [
+              {
+                icon: 'more',
+                label: SPINE_COPY.projectMenu(detail.data.name),
+                onPress: () => actions.openMenu(detail.data!),
+              },
+            ]
+          : undefined
+      }
     >
+      {actions.sheets}
+      {detail.data?.archived ? <Banner tone="neutral" title={HUB.archived} /> : null}
+      {notice ? <Banner tone="neutral" title={notice} /> : null}
       {/* 014: someone else's project says so first. */}
       {viewOnly ? <ViewOnlyStrip ownerName={ownerName} testID="project-view-only" /> : null}
       {/* P2.3 (027): the Project Brain opens as a sheet over this overview. */}
       {mode === 'brain' ? (
         <ProjectBrainSheet
           projectId={id}
-          name={name ?? detail.data?.name}
+          name={projectName}
           onClose={() => setMode(null)}
           onResolveBrief={() => setMode('brief')}
           approvalLine={approvalLine}
+        />
+      ) : null}
+      {detail.data ? (
+        <HubSummary
+          detail={detail.data}
+          rooms={brain.data ? brain.data.rooms.length : null}
+          professional={job?.professional_name ?? proPerson?.first_name ?? null}
+          onRooms={() => setMode('rooms')}
+          onBudget={() => {
+            setMode('brief');
+            setBriefTab('budget');
+          }}
+          onProfessional={
+            owner && job
+              ? () => router.push({ pathname: '/record/[id]', params: { id: job.id } })
+              : undefined
+          }
         />
       ) : null}
       {owner && detail.data ? (
@@ -666,13 +726,28 @@ export function HomeProjectScreen({ id, name }: { id: string; name?: string }) {
             {TEAM_APP.people}
           </Text>
           {people.data.people.map((p, i) => (
-            <View key={`${p.role}-${i}`} style={styles.line}>
-              <Text variant="body">{personLine(p)}</Text>
-              {p.plans.length ? (
-                <Text variant="caption" tone="tertiary">
-                  {TEAM_APP.onPlans(p.plans.map((x) => x.title))}
+            // 004: who, then what they are here for. No chevron: there is no page behind a person.
+            <View
+              key={`${p.role}-${i}`}
+              style={styles.person}
+              accessible
+              accessibilityLabel={[
+                `${personName(p)}. ${personRole(p)}`,
+                ...(p.plans.length ? [TEAM_APP.onPlans(p.plans.map((x) => x.title))] : []),
+              ].join('. ')}
+            >
+              <Avatar name={p.first_name ?? personName(p)} />
+              <View style={styles.personText}>
+                <Text variant="body">{personName(p)}</Text>
+                <Text variant="small" tone="tertiary">
+                  {personRole(p)}
                 </Text>
-              ) : null}
+                {p.plans.length ? (
+                  <Text variant="caption" tone="tertiary">
+                    {TEAM_APP.onPlans(p.plans.map((x) => x.title))}
+                  </Text>
+                ) : null}
+              </View>
             </View>
           ))}
           <Text variant="caption" tone="tertiary">
@@ -768,5 +843,7 @@ export function HomeProjectScreen({ id, name }: { id: string; name?: string }) {
 const styles = StyleSheet.create({
   block: { gap: space[8] },
   line: { gap: space[2] },
+  person: { flexDirection: 'row', alignItems: 'center', gap: space[12] },
+  personText: { flex: 1, gap: space[2] },
   briefBody: { gap: space[16] },
 });

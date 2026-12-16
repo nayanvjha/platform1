@@ -1,5 +1,9 @@
 import { act, fireEvent, screen } from '@testing-library/react-native';
 import type { HomeProjectJob, Me } from '@tatva/contracts';
+import { BUDGET_CHOICE_LABEL } from '@tatva/design';
+import { SPINE_COPY } from '@/lib/project-spine';
+import { useState } from 'react';
+import { Text as RNText } from 'react-native';
 import type * as ReactModule from 'react';
 import type * as Zod from 'zod';
 import { HomeProjectScreen } from '@/components/plans/HomeProjectScreen';
@@ -405,7 +409,7 @@ describe('HomeProjectScreen mode bar', () => {
   });
   const brainReads = () => mockRequest.mock.calls.filter(([p]) => p.endsWith('/brain')).length;
 
-  it('029, 116: the brief has its parts as tabs, read only when one is opened', async () => {
+  it('029, 116: the brief has its parts as tabs, all from the one read the page made', async () => {
     serve(routes({ [`/home-projects/${HP}/brain`]: () => Promise.resolve(brain()) }));
     show(<HomeProjectScreen id={HP} name="TEST Rao residence" />);
     await flush();
@@ -416,7 +420,6 @@ describe('HomeProjectScreen mode bar', () => {
     expect(tab('asked').props.accessibilityState).toEqual({ selected: true });
     // No board is saved to this project, so there is no Board tab to open on nothing.
     expect(screen.queryByTestId('brief-tab-board')).toBeNull();
-    expect(brainReads()).toBe(0);
 
     await press(tab('rooms'));
     await flush();
@@ -494,6 +497,132 @@ describe('HomeProjectScreen mode bar', () => {
     expect(screen.getByText('Add a budget')).toBeTruthy();
     await press(screen.getByTestId('brief-tab-decisions'));
     expect(screen.getByText(/^Nothing decided yet/)).toBeTruthy();
+  });
+
+  describe('004: the project in short', () => {
+    const PRO = {
+      role: 'professional',
+      status: 'active',
+      first_name: 'Meera',
+      phone_last4: null,
+      is_me: false,
+      plans: [],
+    };
+    const me = (role: string) => ({
+      role,
+      status: role === 'owner' ? 'owner' : 'active',
+      first_name: 'Priya',
+      phone_last4: null,
+      is_me: true,
+      plans: [],
+    });
+    const people = (...list: unknown[]) => ({
+      [`/home-projects/${HP}/people`]: () => Promise.resolve({ project_id: HP, people: list }),
+    });
+    const withBrain = { [`/home-projects/${HP}/brain`]: () => Promise.resolve(brain()) };
+    const open = async (over: Routes = {}) => {
+      serve(routes({ ...withBrain, ...over }));
+      show(<HomeProjectScreen id={HP} name="TEST Old name" />);
+      await flush();
+    };
+
+    it('says the place, the rooms, the budget and who it is with, and each leads on', async () => {
+      await open({
+        [`/home-projects/${HP}`]: () =>
+          Promise.resolve({
+            ...detail([PLAN]),
+            requirements: { city: 'TEST Gurugram', budget: 'comfort', sources: {} },
+          }),
+      });
+      expect(screen.getByText('TEST Gurugram')).toBeTruthy();
+      expect(screen.getByLabelText(`Rooms: ${brain().rooms.length}`)).toBeTruthy();
+      // The Brief's own words for the same answer, so the two pages cannot disagree.
+      expect(screen.getByLabelText(`Budget: ${BUDGET_CHOICE_LABEL.balanced}`)).toBeTruthy();
+      await press(screen.getByLabelText('Professional: TEST Meera Interiors'));
+      expect(mockPush).toHaveBeenCalledWith({ pathname: '/record/[id]', params: { id: JOB_A } });
+      await press(screen.getByTestId('hub-budget'));
+      expect(screen.getByTestId('brief-tab-budget').props.accessibilityState).toEqual({
+        selected: true,
+      });
+      await press(screen.getByLabelText('Back'));
+      await press(screen.getByTestId('hub-rooms'));
+      expect(screen.getByTestId('mode-body-rooms')).toBeTruthy();
+    });
+
+    it('leaves out what the project does not hold', async () => {
+      await open({
+        [`/home-projects/${HP}/brain`]: () => Promise.reject(new Error('TEST')),
+        [`/home-projects/${HP}/jobs`]: () =>
+          Promise.resolve({ data: [job({ status: 'cancelled' })] }),
+      });
+      expect(screen.queryByTestId('hub-rooms')).toBeNull();
+      expect(screen.queryByTestId('hub-professional')).toBeNull();
+      expect(screen.queryByLabelText(/^Place: /)).toBeNull();
+      expect(screen.getByLabelText('Budget: Not chosen yet')).toBeTruthy();
+    });
+
+    it('someone else on the project reads who it is with, but the job is not theirs to open', async () => {
+      await open(people(me('viewer'), PRO));
+      await press(screen.getByTestId('hub-professional'));
+      expect(mockPush).not.toHaveBeenCalled();
+      expect(screen.queryByLabelText(/^Manage|options|menu/i)).toBeNull();
+      expect(screen.getByLabelText('Meera. Professional')).toBeTruthy();
+    });
+
+    it('More renames it here, and a deleted project is left', async () => {
+      let name = 'TEST Rao residence';
+      await open({
+        [`/home-projects/${HP}`]: () => Promise.resolve({ ...detail([PLAN]), name }),
+        [`PATCH /home-projects/${HP}`]: () => {
+          name = 'TEST New name';
+          return Promise.resolve({ ...detail([PLAN]), name });
+        },
+        [`DELETE /home-projects/${HP}`]: () => Promise.resolve(undefined),
+      });
+      await press(screen.getByLabelText(SPINE_COPY.projectMenu('TEST Rao residence')));
+      await press(screen.getByTestId('project-rename'));
+      fireEvent.changeText(screen.getByTestId('project-rename-name'), name);
+      await press(screen.getByTestId('project-rename-save'));
+      await flush();
+      expect(screen.getByText('TEST New name')).toBeTruthy();
+      expect(mockBack).not.toHaveBeenCalled();
+
+      await press(screen.getByLabelText(SPINE_COPY.projectMenu('TEST New name')));
+      await press(screen.getByTestId('project-delete'));
+      fireEvent.changeText(screen.getByTestId('project-delete-name'), 'TEST New name');
+      await press(screen.getByTestId('project-delete-confirm'));
+      await flush();
+      expect(mockBack).toHaveBeenCalledTimes(1);
+    });
+
+    it('006: a mode pressed on a plan opens here, once each time', async () => {
+      const presses = [
+        { mode: 'rooms', at: '1' },
+        { mode: 'rooms', at: '2' },
+        { mode: 'nonsense', at: '3' },
+      ];
+      /** The route as the plan's bar changes it, one press after another. */
+      function Held() {
+        const [n, setN] = useState(0);
+        return (
+          <>
+            <RNText testID="from-plan" onPress={() => setN(n + 1)} />
+            <HomeProjectScreen id={HP} open={presses[n]} />
+          </>
+        );
+      }
+      serve(routes(withBrain));
+      show(<Held />);
+      await flush();
+      expect(screen.getByTestId('mode-body-rooms')).toBeTruthy();
+      await press(screen.getByLabelText('Back'));
+      expect(screen.queryByTestId('mode-body-rooms')).toBeNull();
+      await press(screen.getByTestId('from-plan'));
+      expect(screen.getByTestId('mode-body-rooms')).toBeTruthy();
+      await press(screen.getByLabelText('Back'));
+      await press(screen.getByTestId('from-plan'));
+      expect(screen.queryByTestId('mode-body-rooms')).toBeNull();
+    });
   });
 
   it('Plan opens the project plan in the existing viewer', async () => {
