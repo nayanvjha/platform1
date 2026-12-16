@@ -15,6 +15,7 @@ import { ContinueStart } from '@/components/part-proposals/ContinueStart';
 import { WaitingForYou } from '@/components/part-proposals/WaitingForYou';
 import { AIConsentSheet } from './AIConsentSheet';
 import { AIStatePanel } from './AIStatePanel';
+import { RecentRuns } from './RecentRuns';
 import { WALL_START, WORKSPACE_START } from './redesign-copy';
 import { BRIEF_START } from './brief-copy';
 import { CREDITS, HUB, type AiStateAction, type AiStateName } from './copy';
@@ -196,6 +197,9 @@ export function AiHub() {
 
       <UsageMeter status={live} kind={role === 'professional' ? 'drafts' : 'designs'} />
 
+      {!suspended ? (
+        <RecentRuns jobsAbove={showWorkspace || showWall || showStart || showBrief} />
+      ) : null}
       <ListRow title={designsTitle} icon="history" onPress={() => router.push('/ai/history')} />
       {/* P2.7: the credits ledger, only while `features.credits` (G-24, off by default) is on. */}
       {featureOn(features, 'credits') ? (

@@ -61,6 +61,7 @@ import { MakerCard } from './MakerCard';
 import { RelatedRail } from './RelatedRail';
 import { AdaptToRoom } from '@/components/design/AdaptToRoom';
 import { track } from '@/lib/analytics';
+import { publicUrl, shareLink } from '@/lib/share';
 
 const SCREEN = 'C-02';
 /** Photos on the "More from this project" strip before "See the whole project". */
@@ -388,6 +389,8 @@ export function IdeaScreen({ id, depth = 1 }: { id: string; depth?: number }) {
           : undefined;
 
   const projectHref = `/professionals/${pro.slug}/work/${idea.project_id}`;
+  // The project's public page carries the photo and its maker; the link says nothing of the viewer.
+  const shareUrl = publicUrl(projectHref);
   const projectStrip: StripItem[] = positions
     .map((p, i) => ({ p, i }))
     .filter(({ i }) => i !== here)
@@ -573,6 +576,11 @@ export function IdeaScreen({ id, depth = 1 }: { id: string; depth?: number }) {
             : undefined
         }
         saved={saver.saved.has(idea.id) || (!saveOpened && seeded)}
+        onShare={
+          shareUrl
+            ? () => void shareLink(idea.project_title, shareUrl).catch(() => undefined)
+            : undefined
+        }
         onMessage={message.onMessage}
         own={own}
         offline={offline}

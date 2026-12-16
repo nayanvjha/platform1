@@ -325,6 +325,25 @@ export const IMAGE_CAPABILITIES: readonly AiCapability[] = [
   'plan_render',
 ];
 
+/**
+ * What a person asked for by name. The server lists every run, steps inside a redesign and the
+ * plan tools too; a list of "my runs" leaves those out.
+ */
+const ASKED_FOR: readonly AiCapability[] = [
+  'room_redesign',
+  'room_analysis',
+  'design_brief',
+  'moodboard',
+  'pro_brief',
+  'boq_draft',
+  'client_update',
+  'image_generate',
+  'image_outpaint',
+  'image_enhance',
+  'image_upscale',
+];
+export const askedFor = (run: AiRunSummary) => ASKED_FOR.includes(run.capability);
+
 export function isTerminalShown(run: AiRunSummary): boolean {
   return run.status === 'done' || run.status === 'partial';
 }

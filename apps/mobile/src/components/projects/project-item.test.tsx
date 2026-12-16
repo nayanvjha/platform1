@@ -86,7 +86,7 @@ describe('one picture saved in a project (024)', () => {
     await flush();
     expect(screen.getByText('Living room, warm wood')).toBeTruthy();
     expect(screen.getByText(/^Added by Asha, .*14 Dec 2026$/)).toBeTruthy();
-    expect(screen.getByText('A concept picture, not a measured plan.')).toBeTruthy();
+    expect(screen.getByText('Tatva AI concept. Not a measured plan.')).toBeTruthy();
     expect(mockLink).toHaveBeenCalledWith(
       FILE,
       'display',

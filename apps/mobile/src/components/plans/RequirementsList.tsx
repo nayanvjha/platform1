@@ -13,7 +13,7 @@ import { space, type Tone } from '@/theme';
 import { Button } from '../Button';
 import { Card, StatusPill, Tag } from '../Display';
 import { BriefEditSheet } from '../projects/BriefEditSheet';
-import { Banner, Skeleton } from '../States';
+import { Banner, Skeleton, useOffline } from '../States';
 import { Text } from '../Text';
 
 const enc = encodeURIComponent;
@@ -96,6 +96,7 @@ function RequirementCard({
   row: r,
   hasPlan,
   busy,
+  offline,
   onConfirm,
   onWithdraw,
   onEdit,
@@ -103,6 +104,8 @@ function RequirementCard({
   row: RequirementRow;
   hasPlan: boolean;
   busy: boolean;
+  /** 031: what writes waits for a connection; the words and "Why?" still read. */
+  offline: boolean;
   onConfirm?: () => void;
   onWithdraw?: () => void;
   onEdit?: () => void;
@@ -167,7 +170,8 @@ function RequirementCard({
             variant="tertiary"
             size="md"
             fullWidth={false}
-            disabled={busy}
+            disabled={busy || offline}
+            accessibilityHint={offline ? BRIEF.needsConnection : undefined}
             onPress={onConfirm}
           />
         ) : null}
@@ -177,7 +181,8 @@ function RequirementCard({
             variant="tertiary"
             size="md"
             fullWidth={false}
-            disabled={busy}
+            disabled={busy || offline}
+            accessibilityHint={offline ? BRIEF.needsConnection : undefined}
             onPress={onWithdraw}
           />
         ) : null}
@@ -211,6 +216,7 @@ export function RequirementsList({
   const [editing, setEditing] = useState<{ field: BriefField | 'pick'; wish?: string } | null>(
     null,
   );
+  const offline = useOffline();
   const list = useLoad(() => requirementsApi.list(projectId), `hp-requirements:${projectId}`);
   useReloadOnReturn(list.reload);
   const [busy, setBusy] = useState<string | null>(null);
@@ -262,6 +268,7 @@ export function RequirementsList({
             row={r}
             hasPlan={version !== null}
             busy={busy !== null}
+            offline={offline}
             onConfirm={
               canConfirm && r.confirmable && r.status !== 'met' && version
                 ? () => void act(r.key, () => requirementsApi.confirm(projectId, r.key, version))

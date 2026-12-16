@@ -619,6 +619,17 @@ export const RUN_STATUS = {
   startAgain: 'Start again',
 } as const;
 
+/** 044 to 046: the Tatva AI page's own list of what was made lately. */
+export const RECENT = {
+  title: 'Your recent runs',
+  none: 'Nothing made yet. Pick a job above.',
+  ready: 'Ready',
+  partly: 'Partly ready',
+  didNotWork: 'Did not work',
+  unclear: 'The photo was not clear',
+  cancelled: 'Cancelled',
+} as const;
+
 export const USAGE = {
   plenty: (n: number, kind: 'designs' | 'drafts', reset: string | null) =>
     `${n} Tatva AI ${kind} left${reset ? ` · Resets ${reset}` : ''}`,
@@ -648,6 +659,7 @@ export const HISTORY = {
   titleHomeowner: 'My Tatva AI designs',
   titleProfessional: 'My Tatva AI designs and drafts',
   filterAll: 'All',
+  open: 'Still going or did not work',
   notKept: 'Not kept yet',
   kept: 'Kept',
   keep: 'Keep',

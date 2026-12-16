@@ -421,15 +421,18 @@ export function AddRoomSheet({
       dismissible={!busy}
       title={ROOMS.addTitle}
       footer={
-        <Button
-          label={ROOMS.save}
-          loading={busy}
-          loadingLabel={ROOMS.saving}
-          disabled={offline}
-          reason={offline ? ROOMS.offline : undefined}
-          onPress={() => void save()}
-          testID="add-room-save"
-        />
+        <View style={styles.sheetFooter}>
+          <Button
+            label={ROOMS.add}
+            loading={busy}
+            loadingLabel={ROOMS.saving}
+            disabled={offline}
+            reason={offline ? ROOMS.offline : undefined}
+            onPress={() => void save()}
+            testID="add-room-save"
+          />
+          <Button label={ROOMS.cancel} variant="tertiary" disabled={busy} onPress={onClose} />
+        </View>
       }
     >
       <View style={styles.form} testID="add-room-sheet">
@@ -674,6 +677,7 @@ function ShareSheet({ plan, onClose }: { plan: PlanDetail; onClose: () => void }
 
 const styles = StyleSheet.create({
   root: { gap: space[16] },
+  sheetFooter: { gap: space[8] },
   planActions: { flexDirection: 'row', flexWrap: 'wrap', gap: space[8] },
   heading: { flexDirection: 'row', alignItems: 'center', gap: space[8] },
   headingText: { flex: 1, gap: space[2] },

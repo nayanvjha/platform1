@@ -15,6 +15,7 @@ import { Text } from '@/components/Text';
 import {
   AI_UNDO_MS,
   aiApi,
+  askedFor,
   IMAGE_CAPABILITIES,
   isAiRunReported,
   isTerminalShown,
@@ -40,51 +41,31 @@ import {
   HISTORY_FILTERS,
   type AiRole,
 } from './copy';
+import { openHref, RunRow } from './RunRow';
 import { UsageMeter } from './UsageMeter';
 import { useAiConsent } from './useAiConsent';
 
 type Filter = AiCapability | 'all';
 
-/** Splits the list into the two AI-10 groups (68.1): "Not kept yet" first, then "Kept". */
+/**
+ * Splits the list into its groups: what is still going or did not work first (058 V3), then the two
+ * AI-10 groups (68.1), "Not kept yet" and "Kept".
+ */
 export function historyGroups(runs: AiRunSummary[], filter: Filter = 'all') {
-  const shown = runs
-    .filter(isTerminalShown)
-    .filter((r) => filter === 'all' || r.capability === filter);
+  const mine = runs.filter((r) => filter === 'all' || r.capability === filter);
+  const shown = mine.filter(isTerminalShown);
   const byNewest = (a: AiRunSummary, b: AiRunSummary) => b.created_at.localeCompare(a.created_at);
   return {
+    open: mine.filter((r) => !isTerminalShown(r) && askedFor(r)).sort(byNewest),
     notKept: shown.filter((r) => r.kept_count === 0).sort(byNewest),
     kept: shown.filter((r) => r.kept_count > 0).sort(byNewest),
   };
 }
 
-const PICTURE_RUNS: readonly AiRunSummary['capability'][] = [
-  'image_generate',
-  'image_outpaint',
-  'image_enhance',
-  'image_upscale',
-];
-
 function statusLine(run: AiRunSummary): string {
   const parts: string[] = [run.kept_count > 0 ? HISTORY.kept : HISTORY.notKept];
   if (isAiRunReported(run.id)) parts.push(HISTORY.underReview);
   return parts.join(' · ');
-}
-
-/**
- * TB-3: a finished brief, moodboard or room reading opens its own screen from AI-10 (AI-05, AI-06,
- * AI-03). ARD 04B: a finished or partial room redesign opens `/ai/redesign/<runId>`, which hands off
- * into the AI Redesign workspace while `ai_workspace` is on, or shows the old run view while off.
- */
-export function openHref(run: AiRunSummary): string | null {
-  if (run.capability === 'room_redesign' && (run.status === 'done' || run.status === 'partial'))
-    return `/ai/redesign/${run.id}`;
-  if (run.status !== 'done') return null;
-  if (run.capability === 'design_brief') return `/ai/brief/${run.id}`;
-  if (run.capability === 'moodboard') return `/ai/moodboard/${run.id}`;
-  if (run.capability === 'room_analysis') return `/ai/room/${run.id}`;
-  // "Start from an idea" (AI3-07) and the picture tools: the pictures screen reads all of them.
-  if (PICTURE_RUNS.includes(run.capability)) return `/ai/workspace/idea/${run.id}`;
-  return null;
 }
 
 function HistoryRow({
@@ -338,10 +319,16 @@ export function AiHistory({ focus }: { focus?: string } = {}) {
   const lead = (list: AiRunSummary[]) =>
     focus ? [...list.filter((r) => r.id === focus), ...list.filter((r) => r.id !== focus)] : list;
   const grouped = historyGroups(visible, filter);
-  const groups = { notKept: lead(grouped.notKept), kept: lead(grouped.kept) };
-  const anyShown = historyGroups(visible).notKept.length + historyGroups(visible).kept.length > 0;
+  const groups = {
+    open: grouped.open,
+    notKept: lead(grouped.notKept),
+    kept: lead(grouped.kept),
+  };
+  const all = historyGroups(visible);
+  const anyMade = all.notKept.length + all.kept.length > 0;
+  const anyShown = anyMade || all.open.length > 0;
   const suspended = me !== null && (me.status === 'suspended' || me.suspension !== null);
-  const withdrawn = status !== null && status.consent.given_at === null && anyShown;
+  const withdrawn = status !== null && status.consent.given_at === null && anyMade;
   const filterLabel = filters.find((f) => f.capability === filter)?.label;
 
   const row = (run: AiRunSummary) => (
@@ -398,7 +385,7 @@ export function AiHistory({ focus }: { focus?: string } = {}) {
         }
       />
     );
-  } else if (groups.notKept.length + groups.kept.length === 0) {
+  } else if (groups.open.length + groups.notKept.length + groups.kept.length === 0) {
     body = (
       <View style={styles.group}>
         <Text variant="body" tone="secondary">
@@ -416,6 +403,16 @@ export function AiHistory({ focus }: { focus?: string } = {}) {
   } else {
     body = (
       <>
+        {groups.open.length > 0 ? (
+          <View style={styles.group} testID="ai-group-open">
+            <Text variant="eyebrow" tone="tertiary" accessibilityRole="header">
+              {HISTORY.open}
+            </Text>
+            {groups.open.map((run) => (
+              <RunRow key={run.id} run={run} />
+            ))}
+          </View>
+        ) : null}
         {groups.notKept.length > 0 ? (
           <View style={[styles.group, styles.notKept]} testID="ai-group-not-kept">
             <Text variant="eyebrow" tone="tertiary" accessibilityRole="header">

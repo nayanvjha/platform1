@@ -431,7 +431,9 @@ describe('site capture screens (P2.10)', () => {
     expect(screen.getByText('3 600 mm')).toBeTruthy();
     expect(screen.getAllByText(/^by Ananya, /).length).toBe(2);
     expect(screen.getByTestId('capture-size-height')).toBeTruthy();
-    expect(screen.getByTestId('capture-add-height')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Add height' })).toBeTruthy();
+    expect(screen.getByTestId('app-bar-subtitle')).toHaveTextContent('TEST Rao residence');
+    expect(screen.getByRole('button', { name: 'Back to rooms' })).toBeTruthy();
     // The weaker of length and width.
     expect(screen.getAllByTestId('state-estimated').length).toBeGreaterThan(0);
   });

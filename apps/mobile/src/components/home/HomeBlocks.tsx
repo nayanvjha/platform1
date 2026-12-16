@@ -59,11 +59,27 @@ export const HOME_BLOCKS_COPY = localised({
       client ? `Next: Waiting for ${client} to accept` : 'Next: Waiting for the client to accept',
     clientUnknown: 'Client',
     savedUntitled: 'Saved item',
+    // What each "Waiting on you" row asks for.
+    reviewEstimate: 'Estimate to review',
+    reviewChange: 'Change to review',
+    sendEstimate: 'Estimate to send',
+    confirmMilestones: (n: number) =>
+      n > 1 ? `${n} milestones to confirm` : 'Milestone to confirm',
+    checkSnags: (n: number) => (n > 1 ? `${n} fixed snags to check` : 'Fixed snag to check'),
+    acceptHandover: 'Handover to accept',
+    invite: (who: string | null) =>
+      who ? `${who} invited you to a project` : 'You are invited to a project',
+    planReview: (who: string | null) =>
+      who ? `${who} asked you to review a plan` : 'A plan is waiting for your review',
+    siteVisit: (who: string | null) =>
+      who ? `${who} asked for a site visit` : 'A site visit is waiting for your answer',
+    planApproval: 'A plan is waiting for your approval',
   },
   hi: {
     continue: 'जारी रखें',
     projects: 'आपकी परियोजनाएँ',
-    waiting: 'आपका इंतज़ार है',
+    // 114 V7.
+    waiting: 'आपके लिए रुके काम',
     seeAll: 'सभी देखें',
     pictureNotLoaded: 'तस्वीर लोड नहीं हुई',
     waitingPill: (n: number) => `${n} इंतज़ार में`,
@@ -74,6 +90,29 @@ export const HOME_BLOCKS_COPY = localised({
     offlineTitle: 'आप ऑफ़लाइन हैं।',
     offlineBody: 'जो लोड हुआ था वही दिख रहा है। बदलाव के लिए कनेक्शन चाहिए।',
     lastUpdated: (time: string) => `${time} पर अपडेट हुआ`,
+    jobs: 'चल रहे काम',
+    saved: 'हाल में सहेजा गया',
+    jobStatus: { proposed: 'प्रस्तावित', active: 'चालू', handover: 'हैंडओवर' },
+    nextMilestone: (title: string, date: string | null) =>
+      date ? `आगे: ${title}, ${date}` : `आगे: ${title}`,
+    nextAccept: (client: string | null) =>
+      client ? `आगे: ${client} की मंज़ूरी का इंतज़ार` : 'आगे: ग्राहक की मंज़ूरी का इंतज़ार',
+    clientUnknown: 'ग्राहक',
+    savedUntitled: 'सहेजी गई चीज़',
+    reviewEstimate: 'देखने के लिए अनुमान',
+    reviewChange: 'देखने के लिए बदलाव',
+    sendEstimate: 'भेजने के लिए अनुमान',
+    confirmMilestones: (n: number) => (n > 1 ? `पुष्टि के लिए ${n} पड़ाव` : 'पुष्टि के लिए पड़ाव'),
+    checkSnags: (n: number) =>
+      n > 1 ? `जाँचने के लिए ${n} ठीक की गई कमियाँ` : 'जाँचने के लिए ठीक की गई कमी',
+    acceptHandover: 'स्वीकार करने के लिए हैंडओवर',
+    invite: (who: string | null) =>
+      who ? `${who} ने आपको एक परियोजना में बुलाया` : 'आपको एक परियोजना में बुलाया गया है',
+    planReview: (who: string | null) =>
+      who ? `${who} ने आपसे एक नक्शा देखने को कहा` : 'एक नक्शा आपके देखने के लिए रुका है',
+    siteVisit: (who: string | null) =>
+      who ? `${who} ने साइट पर आने को कहा` : 'साइट पर आने का अनुरोध आपके जवाब के लिए रुका है',
+    planApproval: 'एक नक्शा आपकी मंज़ूरी के लिए रुका है',
   },
 });
 
@@ -81,26 +120,26 @@ export function waitingTitle(w: MeHomeWaitingItem): string {
   const who = w.actor_first_name;
   switch (w.kind) {
     case 'review_estimate':
-      return 'Estimate to review';
+      return HOME_BLOCKS_COPY.reviewEstimate;
     case 'review_change':
-      return 'Change to review';
+      return HOME_BLOCKS_COPY.reviewChange;
     case 'send_estimate':
-      return 'Estimate to send';
+      return HOME_BLOCKS_COPY.sendEstimate;
     case 'confirm_milestones':
-      return w.count > 1 ? `${w.count} milestones to confirm` : 'Milestone to confirm';
+      return HOME_BLOCKS_COPY.confirmMilestones(w.count);
     case 'check_snags':
-      return w.count > 1 ? `${w.count} fixed snags to check` : 'Fixed snag to check';
+      return HOME_BLOCKS_COPY.checkSnags(w.count);
     case 'accept_handover':
-      return 'Handover to accept';
+      return HOME_BLOCKS_COPY.acceptHandover;
     case 'invite':
       // An invitation never names its project before it is accepted.
-      return who ? `${who} invited you to a project` : 'You are invited to a project';
+      return HOME_BLOCKS_COPY.invite(who);
     case 'plan_review':
-      return who ? `${who} asked you to review a plan` : 'A plan is waiting for your review';
+      return HOME_BLOCKS_COPY.planReview(who);
     case 'site_visit':
-      return who ? `${who} asked for a site visit` : 'A site visit is waiting for your answer';
+      return HOME_BLOCKS_COPY.siteVisit(who);
     case 'plan_approval':
-      return 'A plan is waiting for your approval';
+      return HOME_BLOCKS_COPY.planApproval;
   }
 }
 

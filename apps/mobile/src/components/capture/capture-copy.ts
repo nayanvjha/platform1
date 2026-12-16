@@ -33,6 +33,8 @@ export const CAPTURE = localised({
     sizesHeading: 'Sizes',
     by: (name: string | null, day: string) => `by ${name ?? 'a former member'}, ${day}`,
     add: 'Add',
+    addKind: (kind: string) => `Add ${kind.toLowerCase()}`,
+    backToRooms: 'Back to rooms',
     addMeasurement: 'Add a measurement',
     measurementLimit: 'This room has the most measurements it can hold.',
     notes: 'Notes',
@@ -89,6 +91,9 @@ export const CAPTURE = localised({
     sizesHeading: 'माप',
     by: (name: string | null, day: string) => `${name ?? 'एक पूर्व सदस्य'} ने, ${day}`,
     add: 'जोड़ें',
+    // 118 V6, V1: the thing first, then the verb.
+    addKind: (kind: string) => `${kind} जोड़ें`,
+    backToRooms: 'कमरों पर वापस',
     addMeasurement: 'माप जोड़ें',
     measurementLimit: 'इस कमरे में इससे ज़्यादा माप नहीं जुड़ सकते।',
     notes: 'नोट्स',

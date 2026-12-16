@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import * as SecureStore from 'expo-secure-store';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { CONTACT, FACTS, HOME, PROFILE, REPLIES, repliesIn } from '@/components/discovery/copy';
+import { HOME_BLOCKS_COPY } from '@/components/home/HomeBlocks';
 import { START_COPY, StartChooser } from '@/components/home/StartChooser';
 import { LANGUAGE_COPY, LanguageRow } from '@/components/LanguageRow';
 import { H11, INBOX, PILL, ROW } from '@/components/messaging/copy';
@@ -33,6 +34,7 @@ jest.mock('expo-router', () => ({
 
 const TABLES = {
   HOME,
+  HOME_BLOCKS_COPY,
   PROFILE,
   CONTACT,
   REPLIES,

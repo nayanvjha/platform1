@@ -2,6 +2,7 @@ import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { color, size, space } from '@/theme';
 import { Button } from '../Button';
+import { IconButton } from '../IconButton';
 import { Text } from '../Text';
 import { IDEAS } from './copy';
 import { DETAIL } from './detail-copy';
@@ -20,12 +21,14 @@ const LARGE_TEXT = 2;
  * is Save only; a Message that cannot be used (block, restriction, re-enquiry wait) stays visible,
  * disabled with its reason. At 360 a long first name reads "Message" only. While the screen loads
  * the bar is already there: Save waits for the idea and Message waits for the maker block (C-02
- * Loading). At 200 percent text the two buttons stack, each full width.
+ * Loading). At 200 percent text the two buttons stack, each full width. Share (034, 035) sits
+ * between them and needs no connection, so it stays usable offline and on the maker's own idea.
  */
 export function IdeaActionBar({
   first,
   onSave,
   saved,
+  onShare,
   onMessage,
   own,
   offline,
@@ -36,6 +39,8 @@ export function IdeaActionBar({
   /** Absent while boards are off. */
   onSave?: () => void;
   saved: boolean;
+  /** Absent while there is no public address to share. */
+  onShare?: () => void;
   onMessage: () => void;
   own: boolean;
   offline: boolean;
@@ -49,7 +54,7 @@ export function IdeaActionBar({
   const narrow = width < NARROW && first.length > LONG_FIRST;
   const stacked = fontScale >= LARGE_TEXT;
   const label = !first || narrow ? DETAIL.messageShort : IDEAS.message(first);
-  if (own && !onSave) return null;
+  if (own && !onSave && !onShare) return null;
   return (
     <View
       style={[styles.bar, { paddingBottom: Math.max(insets.bottom, space[12]) }]}
@@ -72,6 +77,9 @@ export function IdeaActionBar({
               onPress={onSave}
             />
           </View>
+        ) : null}
+        {onShare ? (
+          <IconButton icon="share" label={DETAIL.share} variant="outline" onPress={onShare} />
         ) : null}
         {own ? null : (
           <View style={stacked ? null : styles.fill}>

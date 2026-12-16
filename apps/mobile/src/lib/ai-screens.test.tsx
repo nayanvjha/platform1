@@ -1,3 +1,4 @@
+import type * as ReactModule from 'react';
 import { act, fireEvent, screen, within } from '@testing-library/react-native';
 import type { AiRunSummary, AiStatus, Me } from '@tatva/contracts';
 import type * as Zod from 'zod';
@@ -29,6 +30,10 @@ jest.mock('expo-router', () => ({
     replace: jest.fn(),
     back: () => mockBack(),
     canGoBack: () => true,
+  },
+  useFocusEffect: (cb: () => void) => {
+    const React = jest.requireActual<typeof ReactModule>('react');
+    React.useEffect(cb, [cb]);
   },
 }));
 
@@ -97,7 +102,7 @@ const run = (n: number, over: Partial<AiRunSummary> = {}): AiRunSummary => ({
 const R1 = run(1, { kept_count: 1 }); // kept redesign, Mon 21 Sep
 const R2 = run(2); // not kept redesign, Tue 22 Sep
 const R3 = run(3, { capability: 'design_brief', kept_count: 1 }); // kept brief, Wed 23 Sep
-const R4 = run(4, { status: 'failed' }); // never listed
+const R4 = run(4, { status: 'failed' }); // under "Still going or did not work"
 const OUT = '00000000-0000-4000-8000-0000000002aa';
 
 type Routes = Record<string, (opts?: RequestOpts) => Promise<unknown>>;
@@ -199,6 +204,11 @@ describe('AI-10 My AI designs (prompt 68.1)', () => {
     ).toBeTruthy();
     expect(kept.getByLabelText('Redesign, made with tatva ai, Mon 21 Sep 2026, Kept')).toBeTruthy();
     expect(screen.queryByTestId(`ai-run-${R4.id}`)).toBeNull();
+    // 058: one that did not work has its own group, and opens what happened.
+    const open = within(screen.getByTestId('ai-group-open'));
+    expect(open.getByText('Did not work')).toBeTruthy();
+    fireEvent.press(open.getByTestId(`ai-line-${R4.id}`));
+    expect(mockPush).toHaveBeenLastCalledWith(`/ai/designs/${R4.id}`);
     for (const f of ['All', 'Redesigns', 'Room readings', 'Briefs', 'Moodboards'])
       expect(screen.getByRole('radio', { name: f })).toBeTruthy();
     // Image items keep the AITag on their placeholder.
@@ -234,7 +244,8 @@ describe('AI-10 My AI designs (prompt 68.1)', () => {
   });
 
   it('empty: the homeowner copy and "Design with Tatva AI"', async () => {
-    serve([R4]);
+    // A step inside a redesign is not something the person asked for by name.
+    serve([run(6, { capability: 'room_segment', status: 'failed' })]);
     show(<AiHistory />);
     expect(await screen.findByText('Nothing made with Tatva AI yet')).toBeTruthy();
     expect(screen.getByText('Redesigns, briefs and moodboards you make appear here.')).toBeTruthy();
@@ -450,6 +461,45 @@ describe('AI-01 shell (prompt 66.1)', () => {
     expect(screen.getByText("Tatva AI isn't available on a suspended account")).toBeTruthy();
     fireEvent.press(screen.getByRole('button', { name: 'See details' }));
     expect(mockPush).toHaveBeenCalledWith('/suspended');
+  });
+
+  it('044: the last three runs show on the page with their state, and each opens where it is', async () => {
+    const R5 = run(5, { status: 'running' });
+    serve([R5, R4, R3, R2]);
+    show(<AiHub />);
+    await flush();
+    const block = within(screen.getByTestId('ai-recent-runs'));
+    expect(block.getByRole('header', { name: 'Your recent runs' })).toBeTruthy();
+    expect(block.getByText('Making it now')).toBeTruthy();
+    expect(block.getByText('Did not work')).toBeTruthy();
+    expect(block.getByText('Ready')).toBeTruthy();
+    expect(screen.queryByTestId(`ai-line-${R2.id}`)).toBeNull();
+    fireEvent.press(screen.getByTestId(`ai-line-${R5.id}`));
+    expect(mockPush).toHaveBeenLastCalledWith(`/ai/designs/${R5.id}`);
+    fireEvent.press(screen.getByTestId(`ai-line-${R3.id}`));
+    expect(mockPush).toHaveBeenLastCalledWith(`/ai/brief/${R3.id}`);
+  });
+
+  it('045: nothing made yet says where to start, only while there is something to start', async () => {
+    serve([]);
+    const view = show(<AiHub />);
+    await flush();
+    expect(screen.queryByText('Nothing made yet. Pick a job above.')).toBeNull();
+    view.unmount();
+    serve([], {}, status({ capabilities: { design_brief: { enabled: true } } }));
+    show(<AiHub />);
+    await flush();
+    expect(screen.getByText('Start from a brief')).toBeTruthy();
+    expect(screen.getByText('Nothing made yet. Pick a job above.')).toBeTruthy();
+  });
+
+  it('046: offline, the recent runs stay and still open', async () => {
+    serve([R3]);
+    show(<AiHub />);
+    await flush();
+    act(() => emitConnection(false, false));
+    fireEvent.press(screen.getByTestId(`ai-line-${R3.id}`));
+    expect(mockPush).toHaveBeenLastCalledWith(`/ai/brief/${R3.id}`);
   });
 
   it('offline: the offline state', async () => {

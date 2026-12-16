@@ -1,3 +1,4 @@
+import type * as ReactModule from 'react';
 import { act, fireEvent, screen } from '@testing-library/react-native';
 import {
   AUTO_STYLE_CARD,
@@ -13,7 +14,7 @@ import VersionsRoute from '@/app/ai/versions/[projectId]';
 import HistoryRoute from '@/app/ai/workspace/history/[projectId]';
 import WorkspaceIndexRoute from '@/app/ai/workspace/index';
 import WorkspaceProjectRoute from '@/app/ai/workspace/[projectId]';
-import { openHref } from '@/components/ai/AiHistory';
+import { openHref } from '@/components/ai/RunRow';
 import { AiHub } from '@/components/ai/AiHub';
 import { NOT_SET_UP } from '@/components/NotSetUp';
 import { RoomRedesign } from '@/components/ai/RoomRedesign';
@@ -63,6 +64,10 @@ jest.mock('expo-router', () => ({
     canGoBack: () => true,
   },
   useLocalSearchParams: () => mockParams,
+  useFocusEffect: (cb: () => void) => {
+    const React = jest.requireActual<typeof ReactModule>('react');
+    React.useEffect(cb, [cb]);
+  },
 }));
 jest.mock('@/lib/session/store', () => ({ sessionStore: { get: () => Promise.resolve('token') } }));
 const mockAuth = {

@@ -153,6 +153,12 @@ export function ProjectItemScreen({ projectId, itemId }: { projectId: string; it
               states={{ failed: SPINE_COPY.pictureFailed, retry: SPINE_COPY.pictureRetry }}
             />
           )}
+          {/* 024 V2: said on the picture itself. */}
+          {a.made_with_ai ? (
+            <View style={styles.note} pointerEvents="none">
+              <Text variant="caption">{SPINE_COPY.conceptNote}</Text>
+            </View>
+          ) : null}
         </View>
       ) : null}
       <Text variant="title1" accessibilityRole="header">
@@ -168,9 +174,11 @@ export function ProjectItemScreen({ projectId, itemId }: { projectId: string; it
         </Text>
         {a.made_with_ai ? (
           <>
-            <Text variant="small" tone="secondary">
-              {SPINE_COPY.conceptNote}
-            </Text>
+            {picture ? null : (
+              <Text variant="small" tone="secondary">
+                {SPINE_COPY.conceptNote}
+              </Text>
+            )}
             <OutputLevelBadge level={1} reason={AI_PICTURE_LEVEL.output_level_reason} />
           </>
         ) : null}
@@ -193,6 +201,7 @@ export function ProjectItemScreen({ projectId, itemId }: { projectId: string; it
         <Button
           label={SPINE_COPY.itemRemove}
           variant="tertiary"
+          icon="close"
           disabled={gate.disabled || busy !== null}
           onPress={() => setAsking(true)}
           testID="item-remove"
@@ -220,5 +229,16 @@ const styles = StyleSheet.create({
     borderRadius: radius.img,
     backgroundColor: color.bgSunken,
     marginBottom: space[8],
+  },
+  // The picture keeps `space[8]` under it, so the strip sits that much higher. It wraps, never cuts.
+  note: {
+    position: 'absolute',
+    left: space[8],
+    right: space[8],
+    bottom: space[16],
+    paddingHorizontal: space[8],
+    paddingVertical: space[4],
+    borderRadius: radius.img,
+    backgroundColor: color.surfaceRaised,
   },
 });

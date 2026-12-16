@@ -130,9 +130,10 @@ describe('project modes (data)', () => {
     );
     expect(keys(bar)).toEqual(['board', 'brief', 'plan', 'rooms']);
     expect(hrefs(bar)[0]).toBe(`/boards/${BOARD}`);
-    expect(keys(more)).toEqual(['estimate', 'files', 'execution', 'brain']);
+    expect(keys(more)).toEqual(['estimate', 'approvals', 'files', 'execution', 'brain']);
     expect(hrefs(more)).toEqual([
       `/record/${JOB_A}`,
+      '/approvals',
       `/home-projects/${HP}?view=files`,
       `/record/${JOB_A}/milestones`,
       'inline',
@@ -141,7 +142,15 @@ describe('project modes (data)', () => {
 
   it('Milestones needs an accepted estimate; Estimate does not', () => {
     const { more } = resolveModes(ctx({ jobs: [job({})] }));
-    expect(keys(more)).toEqual(['estimate', 'brain']);
+    expect(keys(more)).toEqual(['estimate', 'approvals', 'brain']);
+  });
+
+  it('007: Drawings opens the only plan while phone plan editing is on, never a guess among several', () => {
+    const drawings = (over: Partial<ProjectModeContext>) =>
+      hrefs(resolveModes(ctx(over)).more.filter((r) => r.mode.key === 'drawings'));
+    expect(drawings({ planIds: [PLAN], drawings: true })).toEqual([`/plans/drawings/${PLAN}`]);
+    expect(drawings({ planIds: [PLAN, PLAN2], drawings: true })).toEqual([]);
+    expect(drawings({ planIds: [PLAN] })).toEqual([]);
   });
 
   it('the Estimate mode opens the live job first, then the most recently changed', () => {
@@ -296,6 +305,9 @@ describe('HomeProjectScreen mode bar', () => {
     await flush();
     await press(screen.getByRole('tab', { name: 'Brief' }));
     expect(screen.getByTestId('mode-body-brief')).toBeTruthy();
+    // 029: the page is named Brief, with the project under it.
+    expect(screen.getByRole('header', { name: 'Brief' })).toBeTruthy();
+    expect(screen.getByTestId('app-bar-subtitle')).toHaveTextContent('TEST Rao residence');
     expect(screen.getByText('Apartment · 3 bedrooms · 2 bathrooms · open kitchen')).toBeTruthy();
     expect(screen.queryByTestId('project-checklist')).toBeNull();
     expect(screen.getByRole('tab', { name: 'Brief' }).props.accessibilityState).toEqual({
@@ -308,6 +320,44 @@ describe('HomeProjectScreen mode bar', () => {
     await press(screen.getByLabelText('Back'));
     expect(mockBack).not.toHaveBeenCalled();
     expect(screen.getByTestId('project-checklist')).toBeTruthy();
+  });
+
+  it('025, 031 offline: says what is shown, keeps the list, and what writes waits', async () => {
+    const confirm = jest.fn(() => Promise.resolve({}));
+    const row = {
+      key: 'sun',
+      label: 'Elder bedroom on the ground floor',
+      status: 'open',
+      reason: 'The plan has no bedroom on the ground floor',
+      source: 'brief',
+      assumed: false,
+      confirmable: true,
+      evidence: null,
+      options: [],
+    };
+    serve(
+      routes({
+        [`/home-projects/${HP}/requirements`]: () => Promise.resolve({ version: 3, rows: [row] }),
+        [`POST /home-projects/${HP}/requirements/confirmations`]: confirm,
+      }),
+    );
+    show(<HomeProjectScreen id={HP} name="TEST Rao residence" />);
+    await flush();
+    await press(screen.getByRole('tab', { name: 'Brief' }));
+    expect(screen.getByRole('button', { name: 'This is done', disabled: false })).toBeTruthy();
+    act(() => net.__emit({ isConnected: false, isInternetReachable: false }));
+    try {
+      expect(screen.getByText('Showing what was loaded. Try again when connected.')).toBeTruthy();
+      expect(screen.getByText('Elder bedroom on the ground floor')).toBeTruthy();
+      const done = screen.getByRole('button', { name: 'This is done', disabled: true });
+      expect(done.props.accessibilityHint).toBe('Needs a connection');
+      await press(done);
+      expect(confirm).not.toHaveBeenCalled();
+      await press(screen.getByRole('button', { name: 'Why?' }));
+    } finally {
+      act(() => net.__emit({ isConnected: true, isInternetReachable: true }));
+    }
+    expect(screen.queryByText('Showing what was loaded. Try again when connected.')).toBeNull();
   });
 
   it('Plan opens the project plan in the existing viewer', async () => {

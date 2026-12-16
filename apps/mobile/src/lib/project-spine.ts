@@ -205,7 +205,7 @@ export const SPINE_COPY = {
   itemFailed: 'Could not load this picture',
   addedBy: (name: string | null, day: string) =>
     name ? `Added by ${name}, ${day}` : `Added ${day}`,
-  conceptNote: 'A concept picture, not a measured plan.',
+  conceptNote: 'Tatva AI concept. Not a measured plan.',
   pictureFailed: 'This picture did not load.',
   pictureRetry: 'Load again',
   download: 'Download',

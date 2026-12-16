@@ -17,6 +17,7 @@ import { api, ApiError } from '@/lib/api';
 import { formatDay } from '@/lib/dates';
 import { useLoad } from '@/lib/design';
 import { localised } from '@/lib/i18n';
+import { usePhonePlanEdit } from '@/lib/plans';
 import { useReloadOnReturn } from '@/lib/reload-on-return';
 import { featureOn, useFeatures } from '@/lib/features';
 import { spineApi, spineOn } from '@/lib/project-spine';
@@ -25,6 +26,7 @@ import { APPROVAL_FACTS_COPY } from '../ApprovalFacts';
 import { Button } from '../Button';
 import { Checkbox } from '../Choice';
 import { ListRow } from '../Display';
+import { OfflineLine } from '../OfflineLine';
 import { ProjectBrainSheet } from '../projects/ProjectBrainSheet';
 import { ProjectModeBar } from '../projects/ProjectModeBar';
 import { ProjectRooms, ViewOnlyStrip } from '../projects/ProjectRooms';
@@ -158,6 +160,9 @@ export const TEAM_APP = localised({
     failed: 'Something went wrong. Try again.',
     loadFailed: 'People and checklist could not be loaded. Try again.',
     offline: 'You are offline. Connect to change the checklist.',
+    // 025 V2, 031 V2.
+    offlineTitle: "You're offline.",
+    offlineBody: 'Showing what was loaded. Try again when connected.',
   } as const,
   hi: {
     title: 'लोग और काम की सूची',
@@ -231,6 +236,8 @@ export const TEAM_APP = localised({
     failed: 'कुछ गड़बड़ हुई। फिर कोशिश करें।',
     loadFailed: 'लोग और सूची नहीं खुल सके। फिर कोशिश करें।',
     offline: 'आप ऑफ़लाइन हैं। सूची बदलने के लिए इंटरनेट से जुड़ें।',
+    offlineTitle: 'आप ऑफ़लाइन हैं।',
+    offlineBody: 'जो लोड हुआ था वही दिख रहा है। कनेक्शन आने पर फिर कोशिश करें।',
   },
 });
 
@@ -342,6 +349,7 @@ function stepLine(s: HomeProjectStep): string | undefined {
  */
 export function HomeProjectScreen({ id, name }: { id: string; name?: string }) {
   const offline = useOffline();
+  const phoneEdit = usePhonePlanEdit();
   const people = useLoad(() => homeProjectApi.people(id), `hp-people:${id}`);
   const steps = useLoad(() => homeProjectApi.steps(id), `hp-steps:${id}`);
   const detail = useLoad(() => homeProjectApi.detail(id), `hp-detail:${id}`);
@@ -430,15 +438,19 @@ export function HomeProjectScreen({ id, name }: { id: string; name?: string }) {
     boardIds,
     spine,
     canvas: featureOn(features, 'canvas_phone'),
+    drawings: phoneEdit,
   };
   const modeBar = <ProjectModeBar ctx={modeCtx} active={mode} onInline={setMode} />;
   const brief = (
     <>
       {detail.data ? (
         <View style={styles.block} testID="project-brief">
-          <Text variant="title3" accessibilityRole="header">
-            {TEAM_APP.brief}
-          </Text>
+          {/* 029: on its own page "Brief" is the title in the bar. */}
+          {mode === 'brief' ? null : (
+            <Text variant="title3" accessibilityRole="header">
+              {TEAM_APP.brief}
+            </Text>
+          )}
           {briefLine(detail.data) || requirementCount(detail.data) === 0 ? (
             <Text variant="body">{briefLine(detail.data) ?? TEAM_APP.briefNone}</Text>
           ) : null}
@@ -461,6 +473,11 @@ export function HomeProjectScreen({ id, name }: { id: string; name?: string }) {
   );
 
   const me = people.data?.people.find((p) => p.is_me);
+  // 025, 031: said only over something loaded; with nothing kept the body says what is needed.
+  const offlineLine =
+    offline && detail.data ? (
+      <OfflineLine title={TEAM_APP.offlineTitle} message={TEAM_APP.offlineBody} />
+    ) : undefined;
   const viewOnly = me?.role === 'viewer' || me?.role === 'commenter';
   const ownerName = people.data?.people.find((p) => p.role === 'owner')?.first_name ?? null;
 
@@ -488,8 +505,10 @@ export function HomeProjectScreen({ id, name }: { id: string; name?: string }) {
   if (mode === 'brief') {
     return (
       <PushedScreen
-        title={name ?? detail.data?.name ?? TEAM_APP.title}
+        title={TEAM_APP.brief}
+        subtitle={name ?? detail.data?.name}
         onBack={() => setMode(null)}
+        banner={offlineLine}
         footer={modeBar}
         footerEdge
       >
@@ -511,7 +530,12 @@ export function HomeProjectScreen({ id, name }: { id: string; name?: string }) {
   }
 
   return (
-    <PushedScreen title={name ?? detail.data?.name ?? TEAM_APP.title} footer={modeBar} footerEdge>
+    <PushedScreen
+      title={name ?? detail.data?.name ?? TEAM_APP.title}
+      banner={offlineLine}
+      footer={modeBar}
+      footerEdge
+    >
       {/* 014: someone else's project says so first. */}
       {viewOnly ? <ViewOnlyStrip ownerName={ownerName} testID="project-view-only" /> : null}
       {/* P2.3 (027): the Project Brain opens as a sheet over this overview. */}
