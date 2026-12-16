@@ -53,6 +53,13 @@ export async function offlineNow(): Promise<boolean> {
   }
 }
 
+/** "Try again" on an offline screen: asks the phone for its connection now, for every screen. */
+export function recheckConnection(): void {
+  void NetInfo.refresh()
+    .then(next)
+    .catch(() => undefined);
+}
+
 /** Write controls are off while this is true (MVP-D-053: nothing is queued offline). */
 export function useIsOffline(): boolean {
   return useConnection() !== 'online';

@@ -1,7 +1,7 @@
 import {
+  IdeaDetail,
   PortfolioProjectPublic,
   ProfessionalProfile,
-  type IdeaDetail,
   type PublicProjectImage,
 } from '@tatva/contracts';
 import { istMonth, ROOM_LABEL } from '@tatva/core';
@@ -28,6 +28,7 @@ import { formatDay } from '@/lib/dates';
 import { discoveryApi, lastOrderingText, usePublicRead } from '@/lib/discovery';
 import { ideasApi, makerVerifiedNow, tileUri } from '@/lib/ideas';
 import { siteUrl } from '@/lib/links';
+import { dropCache, readCache, writeCache } from '@/lib/offline-cache';
 import { onSafetyChange } from '@/lib/safety';
 import { signInFlow } from '@/lib/sign-in-flow';
 import { color, radius, size, space } from '@/theme';
@@ -163,15 +164,21 @@ export function IdeaScreen({ id, depth = 1 }: { id: string; depth?: number }) {
     const mine = ++seq.current;
     ideasApi.detail(id).then(
       (value) => {
+        writeCache(`idea:${id}`, value);
         if (mine === seq.current) setLoad({ kind: 'ready', idea: value });
       },
-      (err: unknown) => {
+      async (err: unknown) => {
+        const gone =
+          err instanceof ApiError && (err.code === 'IDEA_NOT_FOUND' || err.status === 404);
+        // 035: with no connection, an idea opened in the last day is still readable. One that is
+        // gone or blocked loses its copy at once, so it can never come back from the phone.
+        if (gone) dropCache(`idea:${id}`);
+        const noConnection = err instanceof NetworkError;
+        const copy = noConnection ? await readCache(`idea:${id}`, IdeaDetail) : null;
         if (mine !== seq.current) return;
-        if (err instanceof ApiError && (err.code === 'IDEA_NOT_FOUND' || err.status === 404)) {
-          setLoad({ kind: 'gone' });
-        } else {
-          setLoad({ kind: 'failed', offline: err instanceof NetworkError });
-        }
+        if (gone) setLoad({ kind: 'gone' });
+        else if (copy) setLoad({ kind: 'ready', idea: copy.value });
+        else setLoad({ kind: 'failed', offline: noConnection });
       },
     );
   }, [id]);

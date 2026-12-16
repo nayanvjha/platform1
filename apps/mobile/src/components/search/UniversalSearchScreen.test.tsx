@@ -1,13 +1,14 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import type * as ApiModule from '@/lib/api';
 import type * as ConnectionModule from '@/lib/connection';
-import { SEARCH_DEBOUNCE_MS } from '@/lib/universal-search';
+import { setCacheScope } from '@/lib/offline-cache';
+import { recentHits, SEARCH_DEBOUNCE_MS } from '@/lib/universal-search';
 import { UniversalSearchScreen } from './UniversalSearchScreen';
 
 /**
  * dp-search: the universal search screen fans out, client-side, across the existing Ideas,
  * professionals and (now `q`-aware) home-projects/boards reads (`@/lib/universal-search`), and
- * groups them into Projects, Ideas, People and Collections, each with its own loading, empty,
+ * groups them into Projects, Ideas, Professionals and Collections, each with its own loading, empty,
  * failed and offline state, so one group failing never blanks the rest. Mocks follow the existing
  * `@/lib/api` and `expo-router` pattern used by `a2-canvas-search.test.tsx`.
  */
@@ -22,10 +23,12 @@ jest.mock('@/lib/api', () => {
   };
 });
 
+const mockRecheck = jest.fn<void, []>();
 let mockConnection: 'online' | 'offline' | 'reconnecting' = 'online';
 jest.mock('@/lib/connection', () => ({
   ...jest.requireActual<typeof ConnectionModule>('@/lib/connection'),
   useConnection: () => mockConnection,
+  recheckConnection: () => mockRecheck(),
 }));
 
 const mockPush = jest.fn<void, unknown[]>();
@@ -134,6 +137,9 @@ beforeEach(() => {
   mockConnection = 'online';
   mockRequest.mockReset();
   mockPush.mockReset();
+  mockRecheck.mockReset();
+  setCacheScope('member-a');
+  recentHits.clear();
 });
 afterEach(() => {
   jest.useRealTimers();
@@ -234,19 +240,96 @@ describe('universal search (dp-search, C-05)', () => {
     await type('zz');
 
     await waitFor(() => expect(screen.getByText('No boards matched your search.')).toBeTruthy());
-    expect(screen.getByText('No people matched your search.')).toBeTruthy();
+    expect(screen.getByText('No professionals matched your search.')).toBeTruthy();
     expect(screen.getByText('No ideas matched your search.')).toBeTruthy();
     expect(screen.getByText('No projects matched your search.')).toBeTruthy();
   });
 
-  it('offline: the field is disabled with a reason, and nothing is ever requested', () => {
+  it('offline (040): says why, asks nothing, and Try again checks the connection', () => {
     mockConnection = 'offline';
     render(<UniversalSearchScreen />);
-    // A disabled field cannot be typed into (RNTL honours `editable`), which is the point: there
-    // is no way to start a search offline, so no section ever leaves its idle state.
-    expect(screen.getAllByText('Connect to search.').length).toBeGreaterThan(0);
-    expect(screen.queryByTestId('search-section-projects')).toBeNull();
+    expect(screen.getByText("You're offline.")).toBeTruthy();
+    expect(screen.getByText('Search needs a connection. Try again when connected.')).toBeTruthy();
+    expect(screen.queryByTestId(/^search-section-/)).toBeNull();
+    fireEvent.press(screen.getByText('Try again'));
+    expect(mockRecheck).toHaveBeenCalledTimes(1);
     expect(mockRequest).not.toHaveBeenCalled();
+  });
+
+  it('losing the connection keeps the words, drops every group, and searches again by itself', async () => {
+    okAll();
+    const view = render(<UniversalSearchScreen />);
+    await type('juhu');
+    await waitFor(() => expect(screen.getByText('Juhu Flat Renovation')).toBeTruthy());
+
+    mockConnection = 'offline';
+    view.rerender(<UniversalSearchScreen />);
+    expect(screen.getByLabelText('Search Tatva').props.value).toBe('juhu');
+    expect(screen.queryByText('Juhu Flat Renovation')).toBeNull();
+    expect(screen.queryByTestId(/^search-section-/)).toBeNull();
+
+    mockRequest.mockClear();
+    mockConnection = 'online';
+    view.rerender(<UniversalSearchScreen />);
+    await act(() => {
+      jest.advanceTimersByTime(SEARCH_DEBOUNCE_MS);
+      return Promise.resolve();
+    });
+    expect(mockRequest).toHaveBeenCalledTimes(4);
+    await waitFor(() => expect(screen.getByText('Juhu Flat Renovation')).toBeTruthy());
+  });
+
+  it('each row says what it is and shows its picture (039)', async () => {
+    okAll();
+    render(<UniversalSearchScreen />);
+    await type('juhu');
+    await waitFor(() => expect(screen.getByText('Idea by Meera Shah')).toBeTruthy());
+    expect(screen.getByText('Your projects')).toBeTruthy();
+    expect(screen.getByText('2 plans')).toBeTruthy();
+    expect(screen.getByTestId('search-hit-ideas-idea-1-image').props.source).toEqual({
+      uri: 'https://x/d.jpg',
+    });
+    // A board with no picture keeps its icon rather than an empty square.
+    expect(screen.queryByTestId('search-hit-collections-board-1-image')).toBeNull();
+    expect(screen.getByLabelText('Meera Shah, Interior design, Verified')).toBeTruthy();
+  });
+
+  it('Recent (038) lists what was opened, newest first, once each, and opens it again', async () => {
+    okAll();
+    const first = render(<UniversalSearchScreen />);
+    await type('juhu');
+    await waitFor(() => expect(screen.getByText('Reading nook')).toBeTruthy());
+    fireEvent.press(screen.getByText('Reading nook'));
+    fireEvent.press(screen.getByText('Juhu Flat Renovation'));
+    fireEvent.press(screen.getByText('Reading nook'));
+    first.unmount();
+
+    render(<UniversalSearchScreen />);
+    const recent = within(screen.getByTestId('search-recent'));
+    expect(recent.getAllByRole('button').map((n) => n.props.accessibilityLabel as string)).toEqual([
+      'Reading nook, Board',
+      'Juhu Flat Renovation, Project',
+    ]);
+    mockPush.mockClear();
+    fireEvent.press(recent.getByText('Juhu Flat Renovation'));
+    expect(mockPush).toHaveBeenCalledWith('/home-projects/proj-1');
+  });
+
+  it('Recent never crosses accounts on one phone', async () => {
+    okAll();
+    const a = render(<UniversalSearchScreen />);
+    await type('juhu');
+    await waitFor(() => expect(screen.getByText('Juhu Flat Renovation')).toBeTruthy());
+    fireEvent.press(screen.getByText('Juhu Flat Renovation'));
+    a.unmount();
+
+    setCacheScope(null);
+    const guest = render(<UniversalSearchScreen />);
+    expect(screen.queryByText('Juhu Flat Renovation')).toBeNull();
+    guest.unmount();
+    setCacheScope('member-b');
+    render(<UniversalSearchScreen />);
+    expect(screen.queryByTestId('search-recent')).toBeNull();
   });
 
   it('a group already failed can be retried once back online', async () => {
@@ -308,9 +391,9 @@ describe('universal search (dp-search, C-05)', () => {
     expect(screen.queryByText("That didn't load")).toBeNull();
   });
 
-  it('cancel goes back', () => {
+  it('the arrow goes back', () => {
     render(<UniversalSearchScreen />);
-    fireEvent.press(screen.getByText('Cancel'));
+    fireEvent.press(screen.getByLabelText('Back'));
     expect(mockBack).toHaveBeenCalled();
   });
 });
