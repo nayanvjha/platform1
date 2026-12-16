@@ -15,7 +15,9 @@ import { Text } from '@/components/Text';
 import { ApiError } from '@/lib/api';
 import { useCopyLink } from '@/lib/copy-link';
 import { designApi, shareLink, useLoad } from '@/lib/design';
+import { featureOn, useFeatures } from '@/lib/features';
 import { editedAgo } from '@/lib/me-home';
+import { openRoomReal } from '@/lib/room-visual';
 import { shareLink as openShareSheet } from '@/lib/share';
 import { workspaceApi } from '@/lib/workspace';
 import { space } from '@/theme';
@@ -24,6 +26,7 @@ import { Arrives } from './Arrives';
 import { Findings } from './Findings';
 import { LayoutCandidates } from './LayoutCandidates';
 import { PlanView } from './PlanView';
+import { REAL } from './real-copy';
 import { RoomForm } from './RoomForm';
 import { FromThisDesignLinks } from '../ai-workspace/Plan3d';
 
@@ -197,6 +200,7 @@ export function DesignProjectScreen({ id }: { id: string }) {
   const [notice, setNotice] = useState<string | null>(null);
   const [token, setToken] = useState<string | null>(null);
   const copy = useCopyLink();
+  const canReal = featureOn(useFeatures(), 'room_visualise');
   const checking = useOpensAsRedesign(id, !!project && project.version === 0 && !project.scene);
 
   if (error)
@@ -325,6 +329,21 @@ export function DesignProjectScreen({ id }: { id: string }) {
         <>
           <Divider />
           <PlanView scene={scene} report={project.validation} interactive={false} />
+          {canReal ? (
+            <>
+              <Button
+                label={REAL.visualise}
+                onPress={() => openRoomReal(project.id, project.version, 'picture')}
+                testID="design-real"
+              />
+              <Button
+                label={REAL.view3d}
+                variant="secondary"
+                onPress={() => openRoomReal(project.id, project.version, '3d')}
+                testID="design-view3d"
+              />
+            </>
+          ) : null}
           {canLayOut(scene.room.room_type) ? (
             <Button
               label={DS.adapt}
@@ -352,6 +371,11 @@ export function DesignProjectScreen({ id }: { id: string }) {
                 lead={DS.ruleBased}
                 saving={saving}
                 onUse={(c) => void saveScene(c, () => router.push(`/design/${project.id}/edit`))}
+                onReal={
+                  canReal
+                    ? (c, what) => openRoomReal(project.id, project.version, what, c)
+                    : undefined
+                }
               />
             </Arrives>
           ) : null}

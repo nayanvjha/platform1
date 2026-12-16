@@ -6,6 +6,7 @@ import { Text } from '@/components/Text';
 import { space } from '@/theme';
 import { DS } from './copy';
 import { PlanView } from './PlanView';
+import { REAL } from './real-copy';
 
 /**
  * The reasons a piece was picked. "No style known for the inspiration" and "No material known ..."
@@ -28,12 +29,15 @@ export function LayoutCandidates({
   saving,
   onUse,
   why,
+  onReal,
 }: {
   candidates: readonly AdaptCandidateV2[];
   lead: string;
   saving: boolean;
   onUse: (scene: DesignSceneV2) => void;
   why?: (c: AdaptCandidateV2) => string | null;
+  /** Opens the layout in 3D, or as a picture ("Visualise in Real Life"); left out while off. */
+  onReal?: (c: AdaptCandidateV2, what: 'picture' | '3d') => void;
 }) {
   return (
     <View style={styles.group} testID="candidates">
@@ -70,8 +74,26 @@ export function LayoutCandidates({
                 </Text>
               ))}
             </Disclosure>
+            {onReal ? (
+              <>
+                <Button
+                  label={REAL.visualise}
+                  size="md"
+                  onPress={() => onReal(c, 'picture')}
+                  testID={`real-${c.strategy}`}
+                />
+                <Button
+                  label={REAL.view3d}
+                  size="md"
+                  variant="secondary"
+                  onPress={() => onReal(c, '3d')}
+                  testID={`view3d-${c.strategy}`}
+                />
+              </>
+            ) : null}
             <Button
               label={DS.useLayout}
+              variant={onReal ? 'tertiary' : 'primary'}
               size="md"
               loading={saving}
               onPress={() => onUse(c.scene)}

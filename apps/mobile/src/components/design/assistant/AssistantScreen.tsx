@@ -27,6 +27,8 @@ import { aiApi, isTestAnswer, useAiStatus } from '@/lib/ai';
 import { ApiError } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { useIsOffline } from '@/lib/connection';
+import { featureOn, useFeatures } from '@/lib/features';
+import { openRoomReal } from '@/lib/room-visual';
 import { formatDay } from '@/lib/dates';
 import { designApi, useLoad } from '@/lib/design';
 import {
@@ -84,6 +86,7 @@ export function AssistantScreen({ id }: { id: string }) {
   const { status, reload: reloadStatus } = useAiStatus();
   const consent = useAiConsent({ status, role, onChanged: reloadStatus });
   const offline = useIsOffline();
+  const canReal = featureOn(useFeatures(), 'room_visualise');
   const toast = useToast();
   const input = useRef<TextInput>(null);
   const [text, setText] = useState('');
@@ -409,6 +412,11 @@ export function AssistantScreen({ id }: { id: string }) {
             saving={saving}
             onUse={(scene) => void applyLayout(scene)}
             why={(c) => whyLine(c, layouts, s.brief.people)}
+            onReal={
+              canReal && project.data
+                ? (c, what) => openRoomReal(id, project.data!.version, what, c)
+                : undefined
+            }
           />
         </Arrives>
       ) : null}
