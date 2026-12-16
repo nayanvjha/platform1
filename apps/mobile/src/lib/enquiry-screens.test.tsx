@@ -348,6 +348,7 @@ describe('M-03 failures keep the text (frames "Send failed", "Enquiry limit", "D
     );
     show();
     await flush();
+    expect(screen.getByText("This professional isn't available on Tatva right now")).toBeTruthy();
     expect(screen.getByText('You can look for other professionals near you.')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Back to professionals' })).toBeTruthy();
   });
