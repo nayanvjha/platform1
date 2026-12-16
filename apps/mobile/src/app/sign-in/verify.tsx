@@ -212,6 +212,8 @@ export default function VerifyScreen() {
   return (
     <TaskScreen
       title="Enter the code"
+      appBarTitle="Sign in"
+      appBarAction={{ label: 'Need help?', onPress: openSignInHelp }}
       lede={
         <>
           We sent a 6-digit code to your number ending {last2}.{' '}
