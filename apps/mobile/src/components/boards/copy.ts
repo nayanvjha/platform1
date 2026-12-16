@@ -204,7 +204,7 @@ export const BOARDS = {
   messageOwner: (name: string) => `Message ${name}`,
   noLongerTitle: 'This board is no longer shared',
   noLongerBody: 'The person who shared it has stopped sharing it.',
-  discoverPros: 'Discover professionals',
+  discoverPros: 'Find a professional',
   goHome: 'Go to Home',
   // A3 (tatva-boards B-06 frames)
   moreReport: 'More options, Report board',

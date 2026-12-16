@@ -322,7 +322,7 @@ const INBOX_EN = {
   newEnquiries: (n: number | null) => (n ? `New enquiries ${n > 99 ? '99+' : n}` : 'New enquiries'),
   emptyHomeTitle: 'No messages yet',
   emptyHomeBody: 'Find a professional and message them from their profile.',
-  discover: 'Discover professionals',
+  discover: 'Find a professional',
   emptyProTitle: 'No conversations yet',
   emptyProVerified: 'Enquiries from homeowners appear here.',
   improvePortfolio: 'Improve your portfolio',

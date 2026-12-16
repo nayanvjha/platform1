@@ -266,7 +266,9 @@ export function SpineProjectsScreen({
       {canCreate ? actions.sheets : null}
     </>
   );
-  if (frame) return frame({ body, onNew: canCreate ? newProject.open : undefined });
+  // With nothing in the list, the empty state carries the one "New project" button (design 019).
+  const empty = state.kind === 'ready' && state.data.length === 0;
+  if (frame) return frame({ body, onNew: canCreate && !empty ? newProject.open : undefined });
   return (
     <PushedScreen
       title={SPINE_COPY.projects}
