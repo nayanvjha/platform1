@@ -27,7 +27,7 @@ INSERT INTO catalogue_finishes (slug, label, family, tone, swatch_hex, verificat
   ('teak-honey', 'Honey teak', 'wood', 'medium', '#A8743F', 'demo_template', '{furniture}'),
   ('tile-grey', 'Matt grey tile', 'tile', 'medium', '#B4B1AA', 'demo_template', '{floor}'),
   ('tile-terracotta', 'Terracotta tile', 'tile', 'medium', '#B5643F', 'demo_template', '{floor}'),
-  ('tile-vitrified-ivory', 'Ivory vitrified tile', 'tile', 'light', '#E9E1D2', 'demo_template', '{floor,furniture}'),
+  ('tile-vitrified-ivory', 'Ivory vitrified tile', 'tile', 'light', '#E9E1D2', 'demo_template', '{floor}'),
   ('velvet-rust', 'Rust velvet', 'fabric', 'medium', '#A0522F', 'demo_template', '{furniture}'),
   ('walnut-dark', 'Dark walnut', 'wood', 'dark', '#5B3A24', 'demo_template', '{furniture}'),
   ('white-laminate', 'Matt white laminate', 'laminate', 'light', '#EEEAE2', 'demo_template', '{furniture}'),
