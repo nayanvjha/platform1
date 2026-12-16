@@ -9,7 +9,7 @@ import type {
 } from '@tatva/contracts';
 import { applyCommand, CommandError } from '../commands';
 import { footprint, normaliseDegrees, overlaps, type Point } from '../geometry';
-import { libraryItem, libraryMaterial } from '../library';
+import { backsOnWall, libraryItem, libraryMaterial } from '../library';
 import { polygonOnUsableFloor } from '../outline';
 import type { RuleSet } from '../rules';
 import { validateScene } from '../validate';
@@ -54,6 +54,8 @@ const ON_WALL = new Set<SceneObject['category']>([
   'sofa',
   'tv_unit',
 ]);
+const onWall = (o: Pick<SceneObject, 'category' | 'catalog_id'>) =>
+  ON_WALL.has(o.category) || backsOnWall(o.catalog_id);
 const STEP = 50;
 
 interface Place {
@@ -164,20 +166,19 @@ function worse(before: ValidationReport, after: ValidationReport) {
   };
 }
 
-const withPlace = (scene: DesignSceneAny, id: string, p: Place): DesignSceneAny =>
-  ({
-    ...scene,
-    objects: scene.objects.map((o) =>
-      o.id === id
-        ? {
-            ...o,
-            x_mm: Math.round(p.x),
-            y_mm: Math.round(p.y),
-            rotation_deg: normaliseDegrees(p.rotation_deg),
-          }
-        : o,
-    ),
-  }) as DesignSceneAny;
+const withPlace = (scene: DesignSceneAny, id: string, p: Place): DesignSceneAny => ({
+  ...scene,
+  objects: scene.objects.map((o) =>
+    o.id === id
+      ? {
+          ...o,
+          x_mm: Math.round(p.x),
+          y_mm: Math.round(p.y),
+          rotation_deg: normaliseDegrees(p.rotation_deg),
+        }
+      : o,
+  ),
+});
 
 /**
  * The best place by `score` (lower is better) that breaks no rule the room did not already break.
@@ -192,7 +193,7 @@ function settle(
 ): { scene: DesignSceneAny | null; blocked: string[] } {
   const opts = rules ? { rules } : {};
   const before = validateScene(
-    { ...scene, objects: scene.objects.filter((o) => o.id !== id) } as DesignSceneAny,
+    { ...scene, objects: scene.objects.filter((o) => o.id !== id) },
     opts,
   );
   const o = scene.objects.find((x) => x.id === id)!;
@@ -274,7 +275,7 @@ export function applyChange(
             scene = {
               ...scene,
               objects: scene.objects.map((x) => (x.id === o.id ? { ...x, material_id: m.id } : x)),
-            } as DesignSceneAny;
+            };
             done.push(`${o.label}: ${m.label}`);
           }
           break;
@@ -284,8 +285,7 @@ export function applyChange(
           free(o);
           const aim = aimAt(scene, step.to, o.id);
           if (!aim) throw new Refused('Tatva could not tell where to move it.');
-          const flush =
-            step.how === 'against' || (ON_WALL.has(o.category) && step.how !== 'middle');
+          const flush = step.how === 'against' || (onWall(o) && step.how !== 'middle');
           const onto = step.how === 'against' ? aim.wall : null;
           const here = { x: o.x_mm, y: o.y_mm };
           const was = distance(here, aim.point);
@@ -369,7 +369,7 @@ export function applyChange(
             const r = settle(
               next,
               id,
-              places(next, o, null, ON_WALL.has(o.category)),
+              places(next, o, null, onWall(o)),
               (p) => distance(p, from),
               rules,
             );

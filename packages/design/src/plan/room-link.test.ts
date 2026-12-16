@@ -285,19 +285,22 @@ describe('DS-007 projection: TB-8 mirror', () => {
       expect(got.width.state).toBe('site_verified');
     }
     expect(room.wall_material_id).toBe(fixture.room.wall_material_id);
-    expect(room.floor_material_id).toBeNull();
+    expect(room.floor_material_id).toBe('tile-vitrified-ivory');
     expect(DesignSceneV2Schema.parse(r.scene)).toEqual(r.scene);
     const before = errorRules(fixture);
     for (const rule of errorRules(r.scene)) expect(before.has(rule)).toBe(true);
     expect(r.scene.origin).toEqual({ kind: 'blank', idea_id: null, strategy: 'plan_room' });
     expect(r.scene.objects).toEqual([]);
     expect(r.scene.structure).toEqual([]);
-    expect(codes(r)).toEqual(
-      expect.arrayContaining(['AC_UNKNOWN', 'FURNITURE_NOT_CARRIED', 'MATERIAL_NOT_IN_LIBRARY']),
-    );
-    expect(r.notes.find((n) => n.code === 'MATERIAL_NOT_IN_LIBRARY')!.ref).toBe(
-      'tile-vitrified-ivory',
-    );
+    expect(codes(r)).toEqual(expect.arrayContaining(['AC_UNKNOWN', 'FURNITURE_NOT_CARRIED']));
+    expect(codes(r)).not.toContain('MATERIAL_NOT_IN_LIBRARY');
+  });
+
+  it('leaves a finish the room designer does not hold unset, and says so', () => {
+    const plan = tb8Plan();
+    const r = projected({ ...plan, style: { ...plan.style, floor: 'kota-stone' } });
+    expect(r.scene.room.floor_material_id).toBeNull();
+    expect(r.notes.find((n) => n.code === 'MATERIAL_NOT_IN_LIBRARY')!.ref).toBe('kota-stone');
   });
 
   it('maps the door swing for each hinge end and leaf side', () => {

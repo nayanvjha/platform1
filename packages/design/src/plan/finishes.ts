@@ -46,6 +46,13 @@ const DEMO_SURFACES: Record<string, readonly FinishSurfaceKey[]> = {
   'paint-ivory': ['wall', 'ceiling'],
   'paint-olive': ['wall', 'ceiling'],
   'gypsum-white': ['wall', 'ceiling'],
+  'paint-white': ['wall', 'ceiling'],
+  'paint-beige': ['wall', 'ceiling'],
+  'paint-grey': ['wall', 'ceiling'],
+  'paint-sage': ['wall', 'ceiling'],
+  'floor-oak': ['floor'],
+  'tile-grey': ['floor'],
+  'granite-black': ['floor'],
 };
 
 function codeFinishes(): FinishInfo[] {

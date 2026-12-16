@@ -213,8 +213,8 @@ export class RoomVisualService {
       inputFileIds: [],
       promptVersion: ROOM_VISUAL_PROMPT_VERSION,
       params: { kind: ROOM_VISUAL_KIND, design_id: id, concepts: 1, aspect: '3:2', source },
-      // A double press is one run; asking again after a picture or a failure is a new one.
-      nonce: `${key}:${same.length}`,
+      // At most 64 characters. A double press is one run; asking again after a picture or a failure is a new one.
+      nonce: `${key.slice(0, 48)}:${same.length}`,
     });
     const [now] = await this.handle.sql<{ status: RoomVisualResult['status'] }[]>`
       SELECT status::text AS status FROM ai_runs WHERE id = ${run.runId}`;
