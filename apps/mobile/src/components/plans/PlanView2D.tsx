@@ -149,6 +149,13 @@ const MAX_SCALE = 6;
 type View2 = { s: number; tx: number; ty: number };
 const FIT: View2 = { s: 1, tx: 0, ty: 0 };
 
+/** Never further than the plan's own edge, so it cannot be dragged or zoomed out of sight. */
+export function keepInView(v: View2, width: number, height: number): View2 {
+  const x = (width * (v.s - 1)) / 2;
+  const y = (height * (v.s - 1)) / 2;
+  return { s: v.s, tx: Math.min(x, Math.max(-x, v.tx)), ty: Math.min(y, Math.max(-y, v.ty)) };
+}
+
 export function PlanView2D({
   plan,
   levelId,
@@ -209,14 +216,28 @@ export function PlanView2D({
     .runOnJS(true)
     .onStart(() => setStart(view))
     .onUpdate((e) =>
-      setView({ ...start, s: Math.min(MAX_SCALE, Math.max(MIN_SCALE, start.s * e.scale)) }),
+      setView(
+        keepInView(
+          { ...start, s: Math.min(MAX_SCALE, Math.max(MIN_SCALE, start.s * e.scale)) },
+          width,
+          height,
+        ),
+      ),
     );
+  // Whole plan on screen: there is nowhere to pan to, so one finger scrolls the page past it.
   const pan = Gesture.Pan()
     .runOnJS(true)
+    .enabled(view.s > 1)
     .minDistance(8)
     .onStart(() => setStart(view))
     .onUpdate((e) =>
-      setView((v) => ({ ...v, tx: start.tx + e.translationX, ty: start.ty + e.translationY })),
+      setView((v) =>
+        keepInView(
+          { ...v, tx: start.tx + e.translationX, ty: start.ty + e.translationY },
+          width,
+          height,
+        ),
+      ),
     );
   // Plan millimetres to screen points: the SVG's "meet" fit, then the zoom and pan transform
   // (React Native scales about the view's centre).

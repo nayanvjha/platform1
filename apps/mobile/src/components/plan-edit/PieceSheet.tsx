@@ -7,6 +7,7 @@ import { IconButton } from '@/components/IconButton';
 import { AskPiece } from '@/components/part-proposals/AskPiece';
 import { Text } from '@/components/Text';
 import { nudgeDelta, stepText, type Nudge } from '@/lib/plan-edit';
+import { useRevealInSheet } from '@/lib/sheet-reveal';
 import {
   canDuplicate,
   newPieceId,
@@ -47,6 +48,7 @@ export function PieceSheet({
   onRun,
   onClose,
   onReplace,
+  reveal = false,
 }: {
   scene: PlanScene;
   piece: PlanFurniture;
@@ -60,7 +62,10 @@ export function PieceSheet({
   /** Opens Replace for this piece; left out when nothing may replace it. */
   onReplace?: () => void;
   onClose: () => void;
+  /** Scroll to this sheet when it opens: the piece was chosen further down the screen. */
+  reveal?: boolean;
 }) {
+  const shown = useRevealInSheet<View>(reveal);
   const t = (mm: number) => stepText(mm, units);
   const name = piece.item.label;
   const locked = piece.locked || layerLocked;
@@ -69,7 +74,7 @@ export function PieceSheet({
   const { width_mm: w, depth_mm: d } = piece.size;
 
   return (
-    <View style={styles.sheet} testID="piece-sheet" accessibilityLabel={name}>
+    <View {...shown} style={styles.sheet} testID="piece-sheet" accessibilityLabel={name}>
       <View style={styles.head}>
         <View style={styles.headText}>
           <Text variant="title3" accessibilityRole="header" testID="piece-sheet-name">

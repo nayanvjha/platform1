@@ -1,6 +1,14 @@
-import type { ReactNode } from 'react';
-import { KeyboardAvoidingView, ScrollView, StyleSheet, View } from 'react-native';
+import { useCallback, useRef, type ReactNode } from 'react';
+import {
+  KeyboardAvoidingView,
+  ScrollView,
+  StyleSheet,
+  useWindowDimensions,
+  View,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { SheetReveal, type Revealed } from '@/lib/sheet-reveal';
+import { useReducedMotion } from '@/lib/use-reduced-motion';
 import { color, size, space } from '@/theme';
 import { AppBar, type AppBarAction } from './AppBar';
 
@@ -31,6 +39,21 @@ export function PushedScreen({
   center?: boolean;
   actions?: AppBarAction[];
 }) {
+  const { height } = useWindowDimensions();
+  const reduced = useReducedMotion();
+  const body = useRef<ScrollView>(null);
+  const inner = useRef<View>(null);
+  // As in a sheet (see sheet-reveal): what appears out of sight is scrolled to, with what it is
+  // about still showing above it.
+  const reveal = useCallback(
+    (node: Revealed) => {
+      if (!inner.current) return;
+      node.measureLayout(inner.current, (_x, y) =>
+        body.current?.scrollTo({ y: Math.max(0, y - height * 0.3), animated: !reduced }),
+      );
+    },
+    [height, reduced],
+  );
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'bottom', 'left', 'right']}>
       <KeyboardAvoidingView
@@ -40,10 +63,13 @@ export function PushedScreen({
       >
         {appBar ? <AppBar variant="back" title={title} onBack={onBack} actions={actions} /> : null}
         <ScrollView
+          ref={body}
           contentContainerStyle={[styles.scroll, center && styles.center]}
           keyboardShouldPersistTaps="handled"
         >
-          <View style={styles.column}>{children}</View>
+          <View ref={inner} collapsable={false} style={styles.column}>
+            <SheetReveal.Provider value={reveal}>{children}</SheetReveal.Provider>
+          </View>
         </ScrollView>
         {footer ? (
           <View style={[styles.footer, footerEdge && styles.footerEdge]}>

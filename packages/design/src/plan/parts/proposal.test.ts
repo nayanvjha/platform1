@@ -259,7 +259,7 @@ describe('part names in words', () => {
 
 describe('which pieces Tatva AI can reshape', () => {
   it('builds every mapped standard piece as its own family from one spoken width', () => {
-    const base = planWithTable(false);
+    const base = planWithTable();
     const mapped = GENERIC_FURNITURE.filter((g) => partFamilyOfPiece(g));
     expect(mapped.length).toBeGreaterThan(8);
     for (const g of mapped) {

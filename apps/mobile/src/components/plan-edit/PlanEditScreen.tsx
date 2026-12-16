@@ -397,6 +397,8 @@ function EditBody({
   const furnitureOn = featureOn(features, 'plan_app_furniture');
   const catalogueOn = featureOn(features, 'catalogue');
   const [pieceId, setPieceId] = useState<string | null>(null);
+  /** Goes up when a piece is chosen from the list below the plan: its sheet is then scrolled to. */
+  const [fromList, setFromList] = useState(0);
   const [replacing, setReplacing] = useState<string | null>(null);
   // Design parity P4.2 (065): the same plan, history and selection seen in 3D. The 3D view only
   // picks the room; every change still goes through `run` and the one Save.
@@ -461,6 +463,11 @@ function EditBody({
       setWallId(null);
     }
     setPieceId(id);
+    setFromList(0);
+  };
+  const editFromList = (id: string) => {
+    setPieceId(id);
+    setFromList((n) => n + 1);
   };
   const furnish = () => {
     if (!room) return;
@@ -576,6 +583,8 @@ function EditBody({
       {view}
       {furnitureOn && piece ? (
         <PieceSheet
+          key={`${piece.id}:${fromList}`}
+          reveal={fromList > 0}
           scene={scene}
           piece={piece}
           units={units}
@@ -641,7 +650,7 @@ function EditBody({
                       variant="tertiary"
                       size="md"
                       fullWidth={false}
-                      onPress={() => setPieceId(f.id)}
+                      onPress={() => editFromList(f.id)}
                       testID={`plan-edit-piece-edit-${f.id}`}
                     />
                     {canReplace(scene, f) ? (
@@ -868,7 +877,8 @@ function EditBody({
           onClose={() => setAdding(false)}
           onAdd={(cmd, id, label) => {
             setAdding(false);
-            if (run([cmd], PLAN_EDIT.labelAdd(label), PLAN_EDIT.pieceAdded(label))) setPieceId(id);
+            if (run([cmd], PLAN_EDIT.labelAdd(label), PLAN_EDIT.pieceAdded(label)))
+              editFromList(id);
           }}
         />
       ) : null}
