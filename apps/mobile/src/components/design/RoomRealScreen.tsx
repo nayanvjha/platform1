@@ -237,10 +237,10 @@ function RoomReal({
     return () => clearInterval(t);
   }, [workingId]);
 
-  const problem = (err: unknown): Notice => {
+  const problem = (err: unknown, otherwise: string = REAL.failed): Notice => {
     if (err instanceof ApiError && err.code === 'DESIGN_VERSION_CONFLICT')
       return { tone: 'warning', title: REAL.old };
-    return { tone: 'danger', title: aiFailureLine(err) ?? REAL.failed };
+    return { tone: 'danger', title: aiFailureLine(err) ?? otherwise };
   };
 
   const make = async (
@@ -397,7 +397,7 @@ function RoomReal({
               });
             },
             async (err) => {
-              setNotice(problem(err));
+              setNotice(problem(err, REAL.askFailed));
               if (err instanceof ApiError && err.code === 'DESIGN_VERSION_CONFLICT')
                 await reloadRoom().catch(() => undefined);
             },

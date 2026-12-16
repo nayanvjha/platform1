@@ -53,6 +53,7 @@ export const REAL = {
   checksNow: 'The room check now says',
   left: (n: number) => (n === 1 ? '1 picture left this week' : `${n} pictures left this week`),
   failed: 'Tatva AI could not make a picture this time. Your room is unchanged.',
+  askFailed: 'Tatva AI could not answer just now. Your room is unchanged and your words are kept.',
   retry: 'Try again',
   tooLong: 'This is taking longer than usual. You can leave this page; the picture will be here.',
   old: 'The room changed while this page was open. It is up to date now, so try again.',
