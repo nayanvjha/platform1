@@ -63,7 +63,7 @@ export const ISSUE = {
   due: (date: string) => `Due ${dateInWords(date)}`,
   overdue: (n: number) => `${days(n)} overdue`,
   noLocation: 'No room given',
-  raisedBy: (who: string) => `Added by ${who}`,
+  raisedBy: (who: string) => `Added by ${who === 'You' ? 'you' : who}`,
   reopened: (n: number) => `Reopened ${n === 1 ? 'once' : `${n} times`}`,
   // Add snag sheet
   add: 'Add snag',

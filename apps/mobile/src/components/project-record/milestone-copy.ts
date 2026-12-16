@@ -90,7 +90,7 @@ export const MILESTONE = {
   // PR-04a
   photosTitle: 'Photos',
   photoChecking: 'Photo being checked',
-  photoBy: (who: string) => `Added by ${who}`,
+  photoBy: (who: string) => `Added by ${who === 'You' ? 'you' : who}`,
   byYou: 'you',
   formerMember: 'a former member',
   noteTitle: 'Note',
