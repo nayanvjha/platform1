@@ -31,7 +31,7 @@ import { color, radius, size, space } from '@/theme';
  * and chevrons, and actions that need the server are disabled.
  */
 
-/** English only until P3.1's Hindi review (TODO(P3.1-hi-review)); read inside render. */
+/** Hindi follows design 114 and awaits review (TODO(P3.1-hi-review)); read inside render. */
 export const HOME_BLOCKS_COPY = localised({
   en: {
     continue: 'Continue',
@@ -59,6 +59,21 @@ export const HOME_BLOCKS_COPY = localised({
       client ? `Next: Waiting for ${client} to accept` : 'Next: Waiting for the client to accept',
     clientUnknown: 'Client',
     savedUntitled: 'Saved item',
+  },
+  hi: {
+    continue: 'जारी रखें',
+    projects: 'आपकी परियोजनाएँ',
+    waiting: 'आपका इंतज़ार है',
+    seeAll: 'सभी देखें',
+    pictureNotLoaded: 'तस्वीर लोड नहीं हुई',
+    waitingPill: (n: number) => `${n} इंतज़ार में`,
+    review: 'देखें',
+    answer: 'जवाब दें',
+    open: 'खोलें',
+    search: 'खोजें',
+    offlineTitle: 'आप ऑफ़लाइन हैं।',
+    offlineBody: 'जो लोड हुआ था वही दिख रहा है। बदलाव के लिए कनेक्शन चाहिए।',
+    lastUpdated: (time: string) => `${time} पर अपडेट हुआ`,
   },
 });
 
@@ -224,7 +239,7 @@ function SectionHead({
           variant="tertiary"
           size="sm"
           fullWidth={false}
-          icon={chevron ? 'chevron-right' : undefined}
+          trailingIcon={chevron ? 'chevron-right' : undefined}
           onPress={onSeeAll}
         />
       ) : null}

@@ -304,10 +304,16 @@ export const ENQUIRY = {
 } as const;
 
 /** The contact bar's P9 states (H-32 and H-34 contact frames, prompt 14.3). */
-export const CONTACT_P9 = {
-  openConversation: 'Open conversation', // PROPOSED
-  waiting: (first: string, date: string) => `You can message ${first} again from ${date}.`,
-} as const;
+export const CONTACT_P9 = localised({
+  en: {
+    openConversation: 'Open conversation', // PROPOSED
+    waiting: (first: string, date: string) => `You can message ${first} again from ${date}.`,
+  },
+  hi: {
+    openConversation: 'बातचीत खोलें',
+    waiting: (first: string, date: string) => `${date} से आप ${first} को फिर संदेश भेज सकते हैं।`,
+  },
+});
 
 /** M-01 Inbox, both faces (tatva-messaging-homeowner, tatva-messaging-professional, global states). */
 const INBOX_EN = {

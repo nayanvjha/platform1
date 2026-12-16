@@ -1,6 +1,7 @@
 import { MeHome, type ProjectRole } from '@tatva/contracts';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from './api';
+import { localised } from './i18n';
 import { readCache, writeCache } from './offline-cache';
 
 /**
@@ -76,13 +77,68 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
 const ist = (v: string | Date) =>
   new Date((typeof v === 'string' ? Date.parse(v) : v.getTime()) + IST_MS);
 const dayNumber = (d: Date) => Math.floor(d.getTime() / 86_400_000);
+/** Hindi follows design 114 (TODO(P3.1-hi-review)); month names stay as the design writes them. */
+const WORDS_FOR_TIME = localised({
+  en: {
+    waiting: (n: number) =>
+      n === 1
+        ? 'One thing is waiting for you.'
+        : `${n <= 10 ? WORDS[n] : String(n)} things are waiting for you.`,
+    editedNow: 'Edited just now',
+    editedMinutes: (n: number) => (n === 1 ? 'Edited a minute ago' : `Edited ${n} minutes ago`),
+    editedHours: (n: number) => (n === 1 ? 'Edited an hour ago' : `Edited ${n} hours ago`),
+    editedYesterday: 'Edited yesterday',
+    editedOn: (date: string) => `Edited ${date}`,
+    activeToday: 'active today',
+    activeWeek: 'active this week',
+    activeMonth: 'active this month',
+    activeLastMonth: 'active last month',
+    activeIn: (month: string) => `active in ${month}`,
+    loadedToday: 'last loaded today',
+    loadedYesterday: 'last loaded yesterday',
+    loadedOn: (date: string) => `last loaded ${date}`,
+    role: {
+      owner: 'Owner',
+      editor: 'Editor',
+      commenter: 'Commenter',
+      viewer: 'Viewer',
+      professional: 'Professional',
+    },
+  },
+  hi: {
+    waiting: (n: number) =>
+      n === 1
+        ? 'एक काम आपका इंतज़ार कर रहा है।'
+        : `${n <= 10 ? HINDI_WORDS[n] : String(n)} काम आपका इंतज़ार कर रहे हैं।`,
+    editedNow: 'अभी बदला गया',
+    editedMinutes: (n: number) => `${n} मिनट पहले बदला गया`,
+    editedHours: (n: number) => `${n} घंटे पहले बदला गया`,
+    editedYesterday: 'कल बदला गया',
+    editedOn: (date: string) => `${date} को बदला गया`,
+    activeToday: 'आज सक्रिय',
+    activeWeek: 'इस हफ़्ते सक्रिय',
+    activeMonth: 'इस महीने सक्रिय',
+    activeLastMonth: 'पिछले महीने सक्रिय',
+    activeIn: (month: string) => `${month} में सक्रिय`,
+    loadedToday: 'आज लोड हुआ',
+    loadedYesterday: 'कल लोड हुआ',
+    loadedOn: (date: string) => `${date} को लोड हुआ`,
+    role: {
+      owner: 'मालिक',
+      editor: 'संपादक',
+      commenter: 'टिप्पणीकार',
+      viewer: 'दर्शक',
+      professional: 'प्रोफ़ेशनल',
+    },
+  },
+});
+const HINDI_WORDS = ['', 'एक', 'दो', 'तीन', 'चार', 'पाँच', 'छह', 'सात', 'आठ', 'नौ', 'दस'];
 const WORDS = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten'];
 
 /** 015 V2: "Three things are waiting for you."; nothing at zero. */
 export function waitingLine(n: number): string | null {
   if (n <= 0) return null;
-  if (n === 1) return 'One thing is waiting for you.';
-  return `${n <= 10 ? WORDS[n] : String(n)} things are waiting for you.`;
+  return WORDS_FOR_TIME.waiting(n);
 }
 
 /** "14 Dec 2026" (015 V4, 016 V5). */
@@ -96,14 +152,12 @@ export function editedAgo(v: string, now: Date = new Date()): string {
   const minutes = Math.max(0, Math.floor((now.getTime() - Date.parse(v)) / 60_000));
   const days = dayNumber(ist(now)) - dayNumber(ist(v));
   if (days <= 0) {
-    if (minutes < 1) return 'Edited just now';
-    if (minutes < 60)
-      return minutes === 1 ? 'Edited a minute ago' : `Edited ${minutes} minutes ago`;
-    const hours = Math.floor(minutes / 60);
-    return hours === 1 ? 'Edited an hour ago' : `Edited ${hours} hours ago`;
+    if (minutes < 1) return WORDS_FOR_TIME.editedNow;
+    if (minutes < 60) return WORDS_FOR_TIME.editedMinutes(minutes);
+    return WORDS_FOR_TIME.editedHours(Math.floor(minutes / 60));
   }
-  if (days === 1) return 'Edited yesterday';
-  return `Edited ${shortDate(v)}`;
+  if (days === 1) return WORDS_FOR_TIME.editedYesterday;
+  return WORDS_FOR_TIME.editedOn(shortDate(v));
 }
 
 /** 015 V6: "active today", "active this week", "active this month", "active last month". */
@@ -111,27 +165,20 @@ export function activeWhen(v: string, now: Date = new Date()): string {
   const a = ist(v);
   const b = ist(now);
   const days = dayNumber(b) - dayNumber(a);
-  if (days <= 0) return 'active today';
-  if (days < 7) return 'active this week';
+  if (days <= 0) return WORDS_FOR_TIME.activeToday;
+  if (days < 7) return WORDS_FOR_TIME.activeWeek;
   const months = (b.getUTCFullYear() - a.getUTCFullYear()) * 12 + b.getUTCMonth() - a.getUTCMonth();
-  if (months === 0) return 'active this month';
-  if (months === 1) return 'active last month';
-  return `active in ${MONTHS[a.getUTCMonth()]} ${a.getUTCFullYear()}`;
+  if (months === 0) return WORDS_FOR_TIME.activeMonth;
+  if (months === 1) return WORDS_FOR_TIME.activeLastMonth;
+  return WORDS_FOR_TIME.activeIn(`${MONTHS[a.getUTCMonth()]} ${a.getUTCFullYear()}`);
 }
 
 /** 017 V5: "last loaded today", "last loaded yesterday", "last loaded 14 Dec 2026". */
 export function lastLoaded(v: string, now: Date = new Date()): string {
   const days = dayNumber(ist(now)) - dayNumber(ist(v));
-  if (days <= 0) return 'last loaded today';
-  if (days === 1) return 'last loaded yesterday';
-  return `last loaded ${shortDate(v)}`;
+  if (days <= 0) return WORDS_FOR_TIME.loadedToday;
+  if (days === 1) return WORDS_FOR_TIME.loadedYesterday;
+  return WORDS_FOR_TIME.loadedOn(shortDate(v));
 }
 
-const ROLE: Record<ProjectRole, string> = {
-  owner: 'Owner',
-  editor: 'Editor',
-  commenter: 'Commenter',
-  viewer: 'Viewer',
-  professional: 'Professional',
-};
-export const roleWord = (r: ProjectRole) => ROLE[r];
+export const roleWord = (r: ProjectRole) => WORDS_FOR_TIME.role[r];

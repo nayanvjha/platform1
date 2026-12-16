@@ -7,6 +7,7 @@ import { CreateSheet } from '@/components/nav/CreateSheet';
 import { HeaderActions } from '@/components/nav/HeaderActions';
 import { NavRail } from '@/components/nav/NavRail';
 import { RootBarContext } from '@/components/nav/RootBarContext';
+import { TABS } from '@/components/nav/tab-words';
 import { SessionCheck } from '@/components/SignInParts';
 import { CreateTabIcon, FloatingTabBar, TabIcon, tabBarOptions } from '@/components/TabBar';
 import { useAuth } from '@/lib/auth';
@@ -14,6 +15,7 @@ import { useAppFlags } from '@/lib/boards';
 import { useBadgeRefresh, useUnreadBadge } from '@/lib/inbox';
 import { featureOn, useFeatures } from '@/lib/features';
 import { startsOnHome } from '@/lib/launch';
+import { useLocale } from '@/lib/i18n';
 import { navV3On } from '@/lib/nav-v3';
 import { useBellRefresh } from '@/lib/notifications';
 import { collectionsAppOn } from '@/lib/collections';
@@ -56,6 +58,8 @@ export default function TabsLayout() {
     if (state.kind !== 'loading' && startsOnHome(pathname, role !== null)) router.replace('/home');
   }, [state.kind, role, pathname]);
   const v3 = navV3On(features);
+  // The bar's names follow the language as soon as it is chosen.
+  useLocale();
   const rail = useWindowDimensions().width >= size.tabletMin && v3;
   const [creating, setCreating] = useState(false);
   // A-02: the session check shows the wordmark only; signed out starts on Welcome until the guest
@@ -99,7 +103,7 @@ export default function TabsLayout() {
         <Tabs.Screen
           name="home"
           options={{
-            title: 'Home',
+            title: TABS.home,
             ...show(role !== null),
             tabBarIcon: ({ focused }) => <TabIcon icon="home" focused={focused} />,
           }}
@@ -107,7 +111,7 @@ export default function TabsLayout() {
         <Tabs.Screen
           name="index"
           options={{
-            title: 'Discover',
+            title: TABS.discover,
             ...show(!v3),
             tabBarIcon: ({ focused }) => <TabIcon icon="discover" focused={focused} />,
           }}
@@ -116,7 +120,7 @@ export default function TabsLayout() {
           name="canvas"
           options={{
             // EC-019 (D-EC-11): "Canvas" is called "Ideas" in the bar.
-            title: 'Ideas',
+            title: TABS.ideas,
             // V3: boards live in Projects or Portfolio, so boards alone do not make an Ideas tab.
             ...show(flags.canvas || products || (v3 ? collectionsAppOn(features) : flags.boards)),
             tabBarIcon: ({ focused }) => <TabIcon icon="dashboard" focused={focused} />,
@@ -125,7 +129,7 @@ export default function TabsLayout() {
         <Tabs.Screen
           name="create"
           options={{
-            title: 'Create',
+            title: TABS.create,
             ...show(v3 && role !== null),
             tabBarIcon: () => <CreateTabIcon />,
           }}
@@ -140,7 +144,7 @@ export default function TabsLayout() {
         <Tabs.Screen
           name="projects"
           options={{
-            title: 'Projects',
+            title: TABS.projects,
             ...show(v3 && role === 'homeowner' && (spineOn(features) || flags.boards)),
             tabBarIcon: ({ focused }) => <TabIcon icon="project" focused={focused} />,
           }}
@@ -148,7 +152,7 @@ export default function TabsLayout() {
         <Tabs.Screen
           name="community"
           options={{
-            title: 'Community',
+            title: TABS.community,
             ...show(v3),
             tabBarIcon: ({ focused }) => <TabIcon icon="people" focused={focused} />,
           }}
@@ -156,7 +160,7 @@ export default function TabsLayout() {
         <Tabs.Screen
           name="messages"
           options={{
-            title: 'Messages',
+            title: TABS.messages,
             ...show(role !== null && (!v3 || rail)),
             tabBarIcon: ({ focused }) => (
               <TabIcon icon="messages" focused={focused} badge={unread} />
@@ -166,7 +170,7 @@ export default function TabsLayout() {
         <Tabs.Screen
           name="portfolio"
           options={{
-            title: 'Portfolio',
+            title: TABS.portfolio,
             ...show(role === 'professional'),
             tabBarIcon: ({ focused }) => <TabIcon icon="gallery" focused={focused} />,
           }}
@@ -174,7 +178,7 @@ export default function TabsLayout() {
         <Tabs.Screen
           name="account"
           options={{
-            title: state.kind === 'signed_in' ? 'Account' : 'Sign in',
+            title: state.kind === 'signed_in' ? TABS.account : TABS.signIn,
             ...show(v3 ? role === null : role !== 'professional'),
             // Guests see "Sign in" with log-in, never a lock (70.4).
             tabBarIcon: ({ focused }) => (

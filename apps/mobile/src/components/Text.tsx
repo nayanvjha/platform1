@@ -1,4 +1,5 @@
-import { StyleSheet, Text as RNText, type TextProps } from 'react-native';
+import type { ReactNode } from 'react';
+import { Platform, StyleSheet, Text as RNText, type TextProps } from 'react-native';
 import { useHighContrast, useTextScale } from '@/lib/accessibility-store';
 import { useRevealInSheet } from '@/lib/sheet-reveal';
 import { color, typography, type TypeRole } from '@/theme';
@@ -38,8 +39,26 @@ export function Text({
         style,
         scale === 1 ? null : larger(variant, style, scale),
       ]}
+      {...(Platform.OS === 'android' ? hindiFit(props.children) : null)}
     />
   );
+}
+
+const DEVANAGARI = /[\u0900-\u097F]/;
+
+/**
+ * Android measures Devanagari in our Latin typefaces a little narrower than it then draws it, so a
+ * short label lost its last word ("जारी रखें" showed as "जारी"). Two fixed spaces at the end give
+ * back the width, and simple breaking keeps the measured and the drawn lines the same.
+ */
+export function hindiFit(children: ReactNode): TextProps | null {
+  const text = Array.isArray(children)
+    ? children.every((c) => typeof c === 'string' || typeof c === 'number')
+      ? children.join('')
+      : null
+    : children;
+  if (typeof text !== 'string' || !DEVANAGARI.test(text)) return null;
+  return { textBreakStrategy: 'simple', children: `${text}\u00A0\u00A0` };
 }
 
 /** The size and line height this text would have had, enlarged; a style's own size is enlarged too. */
