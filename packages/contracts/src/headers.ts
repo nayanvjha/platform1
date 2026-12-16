@@ -35,6 +35,8 @@ export const CLIENT_FEATURE = {
    * lists with a closed set of kinds, so one unknown row would fail the whole read.
    */
   handoverWaits: 'handover_waits',
+  /** 078: a notice carries the home project it belongs to. Older builds parse a notice strictly. */
+  noticeProject: 'notice_project',
 } as const;
 
 export const API_PREFIX = '/api/v1';

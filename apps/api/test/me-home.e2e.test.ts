@@ -1,12 +1,14 @@
 import { createHash, randomUUID } from 'node:crypto';
 import {
   ApprovalInbox,
+  CLIENT_FEATURE,
   ErrorEnvelope,
   HEADER,
   HOME_BLOCKS_DEFAULT,
   HomeProjectDetail,
   MeHome,
   MeHomeMore,
+  NotificationList,
   Project,
   SpineProjectList,
 } from '@tatva/contracts';
@@ -458,6 +460,71 @@ describe('GET /me/home/more, professional Home (088, 016)', () => {
     await h.db.sql`
       UPDATE project_members SET status = 'left' WHERE project_id = ${homeId} AND user_id = ${carpenter.userId}`;
     expect(await people()).toEqual([]);
+  });
+});
+
+describe('GET /notifications, the project a notice is about (078)', () => {
+  const list = async (token: string, knows = true) =>
+    NotificationList.parse(
+      (
+        await request(server())
+          .get(`${API}/notifications?limit=50`)
+          .set(bearer(token))
+          .set(knows ? { [HEADER.clientFeatures]: CLIENT_FEATURE.noticeProject } : {})
+          .expect(200)
+      ).body,
+    ).data;
+  const subjects = async () => {
+    const [conv] = await h.db.sql<{ id: string }[]>`
+      SELECT conversation_id AS id FROM projects WHERE id = ${jobId}`;
+    const [review] = await h.db.sql<{ id: string }[]>`
+      SELECT id FROM plan_reviews WHERE plan_id = ${planId}`;
+    return {
+      home_project: homeId,
+      home_plan: planId,
+      plan_review: review!.id,
+      project: jobId,
+      conversation: conv!.id,
+    };
+  };
+  const notify = async (userId: string) => {
+    await h.db.sql`DELETE FROM notifications WHERE user_id = ${userId}`;
+    for (const [type, id] of Object.entries(await subjects()))
+      await h.db.sql`
+        INSERT INTO notifications (user_id, event_code, event_group, title, entity_type, entity_id)
+        VALUES (${userId}, 'NTF-90', 'messages', ${type}, ${type}, ${id})`;
+    await h.db.sql`
+      INSERT INTO notifications (user_id, event_code, event_group, title)
+      VALUES (${userId}, 'NTF-01', 'security', 'none')`;
+  };
+  const byTitle = (rows: Awaited<ReturnType<typeof list>>) =>
+    Object.fromEntries(rows.map((r) => [r.title, r.home_project?.name ?? null]));
+
+  it('names the project on every kind of row about it, and none on the rest', async () => {
+    await notify(ho.userId);
+    const rows = await list(ho.token);
+    expect(byTitle(rows)).toEqual({
+      home_project: 'Rao residence',
+      home_plan: 'Rao residence',
+      plan_review: 'Rao residence',
+      project: 'Rao residence',
+      conversation: 'Rao residence',
+      none: null,
+    });
+    expect(rows.find((r) => r.title === 'project')!.home_project!.id).toBe(homeId);
+  });
+
+  it('never names a project the reader cannot see', async () => {
+    await notify(stranger.userId);
+    const rows = await list(stranger.token);
+    expect(rows).toHaveLength(6);
+    expect(rows.every((r) => r.home_project === null)).toBe(true);
+  });
+
+  it('leaves the key out for a build that does not know it', async () => {
+    const rows = await list(ho.token, false);
+    expect(rows.length).toBeGreaterThan(0);
+    expect(rows.every((r) => !('home_project' in r))).toBe(true);
   });
 });
 

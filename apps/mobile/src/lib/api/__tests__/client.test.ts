@@ -46,7 +46,7 @@ describe('api client', () => {
     // 104 V1 (option 1): this build reads `waiting_count` on a job row. Without this header the
     // server leaves the key off, which is what keeps builds that predate it parsing the jobs list.
     expect(headers['x-tatva-job-fields']).toBe('waiting_count');
-    expect(headers['x-tatva-client-features']).toBe('snag_no_due,handover_waits');
+    expect(headers['x-tatva-client-features']).toBe('snag_no_due,handover_waits,notice_project');
   });
 
   it('sends the idempotency key and the screen id only when given', async () => {
