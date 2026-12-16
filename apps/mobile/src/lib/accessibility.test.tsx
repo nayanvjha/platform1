@@ -11,6 +11,7 @@ import {
   type TextStyle,
 } from 'react-native';
 import { AccessibilityScreen } from '@/components/accessibility/AccessibilityScreen';
+import { Avatar } from '@/components/Display';
 import { LabelChip } from '@/components/smc/SmcParts';
 import { Text } from '@/components/Text';
 import type * as ApiModule from '@/lib/api';
@@ -115,6 +116,20 @@ describe('SMC-29: each setting redraws an open screen', () => {
     jest.spyOn(PixelRatio, 'getFontScale').mockReturnValue(2);
     keep({ text_step: 1 });
     expect(styleOf('body').fontSize).toBe(size);
+    // Past the cap already (the largest phone sizes): never smaller than without the setting.
+    jest.spyOn(PixelRatio, 'getFontScale').mockReturnValue(3);
+    keep({ text_step: 2 });
+    expect(styleOf('body').fontSize).toBe(size);
+  });
+
+  it('text size: initials drawn inside a circle keep their size', async () => {
+    keep({ text_step: 2 });
+    render(<Avatar name="Meera Khanna" />);
+    await flush();
+    const initials = screen.getByText('MK', { includeHiddenElements: true });
+    expect(StyleSheet.flatten(initials.props.style as StyleProp<TextStyle>).fontSize).toBe(
+      typography.small.fontSize,
+    );
   });
 
   it('motion: the choice wins over the phone, and following the phone brings it back', async () => {

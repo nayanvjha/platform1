@@ -353,6 +353,7 @@ function accessibilityCss(main) {
       '--tv-border-subtle: var(--tv-border-strong);',
       '--tv-border-default: var(--tv-border-strong);',
       '--tv-border-control: var(--tv-border-strong);',
+      '--tv-action-secondary-border: var(--tv-border-strong);',
       '--tv-text-secondary: var(--tv-text-primary);',
       '--tv-text-tertiary: var(--tv-text-primary);',
       '--tv-text-placeholder: var(--tv-text-primary);',

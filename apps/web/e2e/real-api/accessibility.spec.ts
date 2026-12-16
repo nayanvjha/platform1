@@ -100,6 +100,24 @@ test('a member changes each setting by keyboard, and the next page opens with it
   expect(raw).toMatch(/<html[^>]*data-text-step="2"/);
   expect(raw).toMatch(/<html[^>]*data-motion="reduce"/);
 
+  // The other member pages hold together at the largest size on a phone-sized window.
+  await page.setViewportSize({ width: 390, height: 900 });
+  for (const path of ['/home', '/projects', '/library', '/account']) {
+    await page.goto(`${WEB}${path}`);
+    await page.waitForLoadState('networkidle');
+    const spill = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
+    expect(spill, `sideways scroll on ${path}`).toBeLessThanOrEqual(0);
+    await shot(page, `largest-390${path.replace('/', '-')}`);
+  }
+  // Buttons drawn with an outline take the strong one too.
+  const out = page.getByRole('button', { name: 'Sign out everywhere' });
+  expect(await out.evaluate((b) => getComputedStyle(b).borderTopColor)).toBe(
+    await page.locator('body').evaluate((b) => getComputedStyle(b).color),
+  );
+  await page.goto(PATH);
+
   // Back to the device's own size (reduced motion still takes one 0.01 ms step, hence the poll).
   await size.getByRole('radio', { name: 'Same as device' }).check();
   await expect.poll(() => bodySize(page)).toBe(before);

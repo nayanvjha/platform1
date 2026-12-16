@@ -21,7 +21,10 @@ export function Text({
   ...props
 }: TextProps & { variant?: TypeRole; tone?: Tone }) {
   // SMC-29: both are inert (1 and false) unless the member chose them in Accessibility.
-  const scale = useTextScale();
+  const step = useTextScale();
+  // A text that limits its own growth (tab labels, initials in a circle) keeps that limit.
+  const limited = props.allowFontScaling === false || props.maxFontSizeMultiplier != null;
+  const scale = limited ? 1 : step;
   const strong = useHighContrast() && (tone === 'secondary' || tone === 'tertiary');
   return (
     <RNText
