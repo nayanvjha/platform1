@@ -143,12 +143,6 @@ export const MOODBOARD = {
   colour: 'COLOUR',
   materials: 'MATERIALS',
   furniture: 'FURNITURE DIRECTION',
-  generating: [
-    'Reading your brief',
-    'Choosing colours',
-    'Choosing materials',
-    'Choosing furniture direction',
-  ],
   swap: 'Swap',
   swapTitle: (name: string) => `Swap ${name}`,
   keep: (name: string) => `Keep ${name}`,
@@ -161,8 +155,7 @@ export const MOODBOARD = {
   saving: 'Saving',
   saveNote: 'Saved as a private board. Only you can see it until you share it.',
   saveFailed: "The board wasn't saved. Your moodboard is still here. Try again.",
-  failed: "The moodboard didn't finish. Your brief is saved. Try again.",
-  blocked: "We couldn't make a moodboard from this brief. Edit the brief and try again.",
+  loadFailed: "We couldn't open this moodboard. Check your connection and try again.",
   tryAgain: 'Try again',
   noImages: 'Colours and words only. No pictures are made for this moodboard.',
 };
