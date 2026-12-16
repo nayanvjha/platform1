@@ -1,11 +1,12 @@
 import type { AdaptResultV2, DesignSceneV2, RoomType } from '@tatva/contracts';
 import { ROOM_LABEL } from '@tatva/core';
 import { canLayOut, formatMm, quantities } from '@tatva/design';
-import { router } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Button } from '@/components/Button';
 import { Card, Disclosure, Divider, FilterChip, ListRow } from '@/components/Display';
+import { Dialog } from '@/components/Overlays';
 import { PushedScreen } from '@/components/PushedScreen';
 import { ApproximateBanner } from './ApproximateBanner';
 import { PlanLinkBanner } from './PlanLinkBanner';
@@ -65,6 +66,14 @@ function useOpensAsRedesign(id: string, noRoomYet: boolean): boolean {
 /** DS-01: the member's room designs. */
 export function DesignProjectsScreen() {
   const { data, error, reload } = useLoad(() => designApi.list(), 'list');
+  // Back from a room: it may have been changed or deleted there.
+  const seen = useRef(false);
+  useFocusEffect(
+    useCallback(() => {
+      if (seen.current) reload();
+      seen.current = true;
+    }, [reload]),
+  );
   // A photo redesign is in this list too, with no size yet: those sit apart, with when they changed,
   // so the measured rooms are not lost among rows that read the same.
   const sized = data?.items.filter((p) => p.version > 0) ?? [];
@@ -201,6 +210,7 @@ export function DesignProjectScreen({ id }: { id: string }) {
   const [adapting, setAdapting] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [token, setToken] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState<'ask' | 'busy' | 'failed' | null>(null);
   const copy = useCopyLink();
   const canReal = featureOn(useFeatures(), 'room_visualise');
   const checking = useOpensAsRedesign(id, !!project && project.version === 0 && !project.scene);
@@ -437,6 +447,30 @@ export function DesignProjectScreen({ id }: { id: string }) {
           )}
         </>
       ) : null}
+      <Button
+        label={DS.deleteRoom}
+        variant="tertiary"
+        onPress={() => setDeleting('ask')}
+        testID="design-delete"
+      />
+      <Dialog
+        visible={deleting !== null}
+        title={DS.deleteAsk}
+        body={DS.deleteBody}
+        confirmLabel="Delete"
+        submittingLabel="Deleting"
+        destructive
+        submitting={deleting === 'busy'}
+        error={deleting === 'failed' ? DS.deleteFailed : undefined}
+        onConfirm={() => {
+          setDeleting('busy');
+          designApi
+            .remove(project.id)
+            .then(() => (router.canGoBack() ? router.back() : router.replace('/design')))
+            .catch(() => setDeleting('failed'));
+        }}
+        onCancel={() => setDeleting(null)}
+      />
     </PushedScreen>
   );
 }

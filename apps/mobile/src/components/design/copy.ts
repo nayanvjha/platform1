@@ -39,6 +39,11 @@ export const DS = {
     'Measure a room, adapt an idea to it, and move real furniture sizes around. Every change is checked for fit and clearance.',
   preview: 'Preview',
   newProject: 'New room design',
+  deleteRoom: 'Delete this room',
+  deleteAsk: 'Delete this room?',
+  deleteBody:
+    'Its measurements, furniture and pictures go away, and a shared link stops working. Pictures you saved to a project stay there.',
+  deleteFailed: 'It was not deleted. Try again.',
   empty: 'No room designs yet.',
   title: 'Name',
   roomType: 'Room',

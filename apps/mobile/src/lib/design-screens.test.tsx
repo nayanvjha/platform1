@@ -30,14 +30,16 @@ const { ApiError } = jest.requireActual<typeof ApiModule>('@/lib/api');
 
 const mockPush = jest.fn<void, unknown[]>();
 const mockReplace = jest.fn<void, unknown[]>();
+const mockBack = jest.fn<void, []>();
 jest.mock('expo-router', () => ({
   router: {
     push: (...a: unknown[]) => mockPush(...a),
     replace: (...a: unknown[]) => mockReplace(...a),
-    back: jest.fn(),
+    back: () => mockBack(),
     canGoBack: () => true,
   },
   Redirect: () => null,
+  useFocusEffect: () => undefined,
 }));
 jest.mock('expo-clipboard', () => ({ setStringAsync: jest.fn(() => Promise.resolve(true)) }));
 
@@ -242,6 +244,36 @@ describe('room project', () => {
     expect(screen.getByTestId('plan-view')).toBeTruthy();
     fireEvent.press(screen.getByText('Open the editor'));
     expect(mockPush).toHaveBeenCalledWith(`/design/${ID}/edit`);
+  });
+
+  it('deletes the room only after the question, then goes back; a failure stays on the page', async () => {
+    const scene = createBlankScene({
+      name: 'Study',
+      roomType: 'study',
+      width: measurement(3_048, 'tape', { onSite: true }),
+      depth: measurement(3_600, 'tape', { onSite: true }),
+      ceilingHeight: measurement(2_900, 'tape', { onSite: true }),
+    });
+    let fail = true;
+    const deletes = () => mockRequest.mock.calls.filter(([, o]) => o?.method === 'DELETE');
+    mockRequest.mockImplementation((_path, o) =>
+      o?.method === 'DELETE' && fail
+        ? Promise.reject(new Error('down'))
+        : Promise.resolve(o?.method === 'DELETE' ? undefined : project(scene)),
+    );
+    wrap(<DesignProjectScreen id={ID} />);
+    await flush();
+    fireEvent.press(screen.getByTestId('design-delete'));
+    expect(deletes()).toHaveLength(0);
+    fireEvent.press(screen.getByText('Delete'));
+    await flush();
+    expect(screen.getByText('It was not deleted. Try again.')).toBeTruthy();
+    expect(mockBack).not.toHaveBeenCalled();
+    fail = false;
+    fireEvent.press(screen.getByText('Delete'));
+    await flush();
+    expect(deletes().at(-1)![0]).toBe(`/design/projects/${ID}`);
+    expect(mockBack).toHaveBeenCalledTimes(1);
   });
 
   it('opens a photo redesign where its pictures are, not on an empty room form', async () => {
