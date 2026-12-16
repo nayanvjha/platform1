@@ -16,9 +16,11 @@ import { PAPER } from '@/lib/canvas/palette';
 import { useCanvasDoc } from '@/lib/canvas/use-canvas-doc';
 import {
   clampZoom,
+  draggedBy,
   fitRect,
+  handleAt,
+  handleSpots,
   hitTest,
-  snapAngle,
   toCanvas,
   visibleRect,
   zoomAt,
@@ -34,6 +36,7 @@ import { ListRow } from '../Display';
 import { CanvasToolbar, type Tool as BarTool } from '../editor/CanvasToolbar';
 import { EditorTopBar, type TopStatus } from '../editor/EditorTopBar';
 import { BottomSheet, Dialog } from '../Overlays';
+import { PushedScreen } from '../PushedScreen';
 import { Banner, ErrorState, Skeleton } from '../States';
 import { Text } from '../Text';
 import { TextField } from '../TextField';
@@ -43,6 +46,10 @@ import { CommentsSheet, LayersSheet, VersionsSheet } from './CanvasSheets';
 import { CropMode } from './CropMode';
 import { OpacitySheet } from './OpacitySheet';
 import { SceneView } from './SceneView';
+
+/** The turn handle sits this far above the item; both handles are drawn this big. */
+const ROTATE_GAP = 32;
+const KNOB = 16;
 
 /**
  * G-17 (09_CANVAS sections 3, 9, 13, 14, 15): a canvas on the phone. The same scene model and op
@@ -99,6 +106,7 @@ export function CanvasScreen({ id }: { id: string }) {
     kind: 'pan' | 'move' | 'resize' | 'rotate';
     v: Vp;
     start: Map<string, scene.SceneElement>;
+    from: { x: number; y: number };
   } | null>(null);
   const pinch = useRef<{ v: Vp; start: Map<string, scene.SceneElement> } | null>(null);
   const insets = useSafeAreaInsets();
@@ -136,16 +144,20 @@ export function CanvasScreen({ id }: { id: string }) {
 
   if (c.load === 'loading' || !c.doc || !sc || !shown)
     return c.load === 'missing' ? (
-      <ErrorState
-        title="This canvas is not available"
-        message="It may have been deleted, or you may no longer have access."
-      />
+      <PushedScreen title="Canvas">
+        <ErrorState
+          title="This canvas is not available"
+          message="It may have been deleted, or you may no longer have access."
+        />
+      </PushedScreen>
     ) : c.load === 'failed' ? (
-      <ErrorState
-        title="This canvas did not load"
-        message="Check your connection and try again."
-        onRetry={() => void c.reload()}
-      />
+      <PushedScreen title="Canvas">
+        <ErrorState
+          title="This canvas did not load"
+          message="Check your connection and try again."
+          onRetry={() => void c.reload()}
+        />
+      </PushedScreen>
     ) : (
       <View style={[styles.fill, { paddingTop: insets.top }]}>
         <Skeleton block={area.h} />
@@ -231,6 +243,11 @@ export function CanvasScreen({ id }: { id: string }) {
     AccessibilityInfo.announceForAccessibility(`${tool} added`);
   };
 
+  const box = one ? scene.absoluteRect(sc, one.id) : null;
+  const handleUnder = (x: number, y: number) =>
+    box && edit && !one!.locked && present === null
+      ? handleAt(v, box, { x, y }, ROTATE_GAP, HANDLE_TARGET)
+      : null;
   const tap = Gesture.Tap()
     .runOnJS(true)
     .maxDistance(TAP_SLOP)
@@ -238,6 +255,7 @@ export function CanvasScreen({ id }: { id: string }) {
       if (present !== null) return;
       const p = toCanvas(v, e.x, e.y);
       if (tool !== 'select' && edit) return create(p);
+      if (handleUnder(e.x, e.y)) return;
       const hit = hitTest(sc, p);
       setSelected(hit ? [hit] : []);
     });
@@ -259,10 +277,12 @@ export function CanvasScreen({ id }: { id: string }) {
       const sy = e.y - e.translationY;
       // The edge guard: a drag that starts at the screen edge is the system's, never the canvas's.
       if (sx < EDGE_GUARD || sx > area.w - EDGE_GUARD) return (drag.current = null);
-      if (present !== null) return (drag.current = { kind: 'pan', v, start: sc });
+      const from = { x: sx, y: sy };
+      if (present !== null) return (drag.current = { kind: 'pan', v, start: sc, from });
       const hit = hitTest(sc, toCanvas(v, sx, sy));
       const movable = edit && hit && selected.includes(hit) && !sc.get(hit)?.locked;
-      drag.current = { kind: movable ? 'move' : 'pan', v, start: sc };
+      const kind = handleUnder(sx, sy) ?? (movable ? 'move' : 'pan');
+      drag.current = { kind, v, start: sc, from };
       setView(v);
     })
     .onUpdate((e) => {
@@ -270,6 +290,11 @@ export function CanvasScreen({ id }: { id: string }) {
       if (!d || present !== null) return;
       if (d.kind === 'pan')
         return setView({ ...d.v, x: d.v.x + e.translationX, y: d.v.y + e.translationY });
+      if (d.kind === 'resize' || d.kind === 'rotate') {
+        if (!one || !box) return;
+        const el = d.start.get(one.id)!;
+        return setLive([{ ...el, ...draggedBy(d.kind, el, box, d.v, d.from, e) }]);
+      }
       const dx = Math.round(e.translationX / v.scale);
       const dy = Math.round(e.translationY / v.scale);
       setLive(
@@ -290,6 +315,10 @@ export function CanvasScreen({ id }: { id: string }) {
             Math.max(0, Math.min(frames.length - 1, (n ?? 0) + (e.translationX < 0 ? 1 : -1))),
           );
         return;
+      }
+      if (d && one && box && (d.kind === 'resize' || d.kind === 'rotate')) {
+        const fields = draggedBy(d.kind, d.start.get(one.id)!, box, d.v, d.from, e);
+        return void c.apply([{ op: 'update', id: one.id, fields }]);
       }
       if (!d || d.kind !== 'move') return;
       const dx = Math.round(e.translationX / v.scale);
@@ -345,30 +374,9 @@ export function CanvasScreen({ id }: { id: string }) {
   /* eslint-enable react-hooks/refs */
   const gestures = Gesture.Race(Gesture.Simultaneous(pan, zoom), Gesture.Exclusive(long, tap));
 
-  // Handles for the one selected item: resize (corner) and rotate (round), each 44 pt.
-  const handled = (kind: 'resize' | 'rotate', dx: number, dy: number) =>
-    kind === 'resize'
-      ? {
-          w: Math.max(8, Math.round(one!.w + dx / v.scale)),
-          h: Math.max(8, Math.round(one!.h + dy / v.scale)),
-        }
-      : { rotation: snapAngle(one!.rotation + dx / 2) };
-  const handle = (kind: 'resize' | 'rotate') =>
-    Gesture.Pan()
-      .runOnJS(true)
-      .onStart(() => setView(v))
-      .onUpdate((e) => {
-        if (one && edit && !one.locked)
-          setLive([{ ...one, ...handled(kind, e.translationX, e.translationY) }]);
-      })
-      .onFinalize(() => setLive([]))
-      .onEnd((e) => {
-        if (!one || !edit || one.locked) return;
-        c.apply([
-          { op: 'update', id: one.id, fields: handled(kind, e.translationX, e.translationY) },
-        ]);
-      });
+  // The two handles of the one selected item, drawn small inside a 44 pt touch area.
   const abs = one ? scene.absoluteRect(shown, one.id) : null;
+  const spots = abs && edit && !one?.locked ? handleSpots(v, abs, ROTATE_GAP) : null;
 
   const addPhoto = async () => {
     const picked = await pickImage('library');
@@ -586,35 +594,19 @@ export function CanvasScreen({ id }: { id: string }) {
               visible={visible}
             />
           </View>
-          {abs && edit && !one?.locked ? (
-            <>
-              <GestureDetector gesture={handle('resize')}>
+          {spots
+            ? (['resize', 'rotate'] as const).map((k) => (
                 <View
-                  accessibilityLabel="Resize"
+                  key={k}
+                  pointerEvents="none"
+                  testID={`canvas-handle-${k}`}
                   style={[
                     styles.handle,
-                    {
-                      left: v.x + (abs.x + abs.w) * v.scale - HANDLE_TARGET / 2,
-                      top: v.y + (abs.y + abs.h) * v.scale - HANDLE_TARGET / 2,
-                    },
+                    { left: spots[k].x - KNOB / 2, top: spots[k].y - KNOB / 2 },
                   ]}
                 />
-              </GestureDetector>
-              <GestureDetector gesture={handle('rotate')}>
-                <View
-                  accessibilityLabel="Rotate"
-                  style={[
-                    styles.handle,
-                    styles.round,
-                    {
-                      left: v.x + (abs.x + abs.w / 2) * v.scale - HANDLE_TARGET / 2,
-                      top: v.y + abs.y * v.scale - HANDLE_TARGET * 1.2,
-                    },
-                  ]}
-                />
-              </GestureDetector>
-            </>
-          ) : null}
+              ))
+            : null}
           {scene.childrenOf(sc, null).length === 0 ? (
             <Text variant="body" tone="secondary" style={styles.empty}>
               {edit
@@ -866,14 +858,13 @@ const styles = StyleSheet.create({
   dim: { opacity: 0.4 },
   handle: {
     position: 'absolute',
-    width: HANDLE_TARGET,
-    height: HANDLE_TARGET,
+    width: KNOB,
+    height: KNOB,
+    borderRadius: KNOB / 2,
     borderWidth: 2,
     borderColor: color.borderSelected,
     backgroundColor: color.surfaceRaised,
-    opacity: 0.85,
   },
-  round: { borderRadius: HANDLE_TARGET / 2 },
   empty: {
     position: 'absolute',
     top: '45%',
