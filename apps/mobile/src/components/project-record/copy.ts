@@ -288,6 +288,11 @@ export const EDITOR = {
   title: 'Estimate',
   more: 'More options',
   openProject: 'Open project',
+  removeUnpriced: 'Remove lines with no rate',
+  removeUnpricedTitle: (n: number) => `Remove ${n} lines?`,
+  removeUnpricedBody:
+    'Only lines with a rate stay in this estimate. You can fill from the plan or design again later.',
+  removeUnpricedKeep: 'Keep them',
   emptyTitle: 'Add the first line',
   emptyBody: (first: string) =>
     `Add lines by hand, or fill them from the design ${first} linked or from a quotation you sent.`,

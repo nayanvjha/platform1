@@ -335,6 +335,36 @@ describe('PR-11 estimate editor', () => {
     expect(screen.queryByTestId('send-sheet')).toBeNull();
   });
 
+  it('Remove lines with no rate: asks once, then only the priced lines are saved', async () => {
+    draft = estimate({
+      status: 'draft',
+      sent_at: null,
+      lines: numbered([
+        { ...V1_LINES[3]!, label: 'Walls', rate_paise: 0 },
+        { ...V1_LINES[3]!, label: 'Floor', rate_paise: 0 },
+        V1_LINES[4]!,
+      ]),
+    });
+    p = { ...p, current_estimate: summaryOf(draft) };
+    await show();
+    fireEvent.press(screen.getByTestId('remove-unpriced'));
+    expect(screen.getByText('Remove 2 lines?')).toBeTruthy();
+    fireEvent.press(screen.getByTestId('remove-unpriced-go'));
+    expect(screen.queryByText('Walls')).toBeNull();
+    expect(screen.queryByTestId('remove-unpriced')).toBeNull();
+    await wait(900);
+    await flush();
+    expect(mockRequest).toHaveBeenCalledWith(
+      `/projects/${PID}/estimates/draft`,
+      expect.objectContaining({
+        method: 'PUT',
+        body: expect.objectContaining({
+          lines: [expect.objectContaining({ label: V1_LINES[4]!.label })],
+        }) as unknown,
+      }),
+    );
+  });
+
   it('Send, version 1: one confirm, then the estimate is sent and the project opens', async () => {
     withLines();
     await show();
