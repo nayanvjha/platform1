@@ -636,6 +636,7 @@ const styles = StyleSheet.create({
   dim: { opacity: 0.4 },
   tools: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'space-around',
     paddingVertical: space[8],
     borderTopWidth: StyleSheet.hairlineWidth,
