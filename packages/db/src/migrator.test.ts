@@ -335,12 +335,10 @@ describe('seeds', () => {
     // Design parity R-05-home adds `home.blocks` (seed 180).
     // SMC-17 adds `features.smc_design_layer` (seed 168); SMC-16 `features.smc_nav_v3` (seed 190).
     // SMC-09 adds `features.smc_board_check` (seed 192).
-    expect(settingsCount?.n).toBe(198);
     // SMC-04 adds `features.smc_canvas_edit` (seed 193).
-    expect(settingsCount?.n).toBe(198);
     // SMC-01 adds `features.smc_board_sections` and `features.smc_board_discovery` (seed 194).
-    expect(settingsCount?.n).toBe(198);
     // SMC-29 adds `features.smc_accessibility_settings` (seed 195).
+    expect(settingsCount?.n).toBe(198);
     expect(noticeCount?.n).toBe(3);
     const [categories] = await temp.sql<{ active: number; total: number }[]>`
       SELECT count(*) FILTER (WHERE status = 'active')::int AS active, count(*)::int AS total FROM categories`;

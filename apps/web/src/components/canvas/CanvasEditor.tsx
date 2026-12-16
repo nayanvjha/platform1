@@ -258,7 +258,6 @@ export function CanvasEditor({
     focus: scene.FocusBox | null;
   } | null>(null);
   const [pasteNote, setPasteNote] = useState<string | null>(null);
-  const stageBox = useRef<HTMLDivElement | null>(null);
   /** Opens crop mode from the drawing and the menu, which are set up before it is defined. */
   const openCrop = useRef<(elementId: string) => Promise<void>>(() => Promise.resolve());
 
