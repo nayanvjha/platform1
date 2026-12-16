@@ -35,7 +35,12 @@ jest.mock('expo-router', () => {
     mockScreens.push({ name, title: options.title, hidden: options.href === null, listeners });
     return null;
   };
-  return { Tabs, Redirect: () => null, router: { push: jest.fn() } };
+  return {
+    Tabs,
+    Redirect: () => null,
+    router: { push: jest.fn() },
+    usePathname: () => '/home',
+  };
 });
 jest.mock('expo-haptics', () => ({
   impactAsync: jest.fn(() => Promise.resolve()),
