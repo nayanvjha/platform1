@@ -348,7 +348,9 @@ describe('ideas (MB-4)', () => {
       expect(errorOf((await search({ city: 'new-delhi' }).expect(400)).body).code).toBe(
         'VALIDATION_FAILED',
       );
-      expect(await areas('?city=new-delhi')).toEqual([]);
+      expect(errorOf((await guest('/api/v1/locations?city=new-delhi').expect(400)).body).code).toBe(
+        'VALIDATION_FAILED',
+      );
       const gurugram = await areas();
       expect(gurugram).toContain(here!.slug);
 
