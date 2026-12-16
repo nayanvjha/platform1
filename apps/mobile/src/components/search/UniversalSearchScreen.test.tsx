@@ -294,6 +294,24 @@ describe('universal search (dp-search, C-05)', () => {
     expect(screen.getByLabelText('Meera Shah, Interior design, Verified')).toBeTruthy();
   });
 
+  it('a sample person shows by name with Sample, never as verified', async () => {
+    okAll();
+    const real = mockRequest.getMockImplementation()!;
+    mockRequest.mockImplementation((path, opts) =>
+      path.startsWith('/professionals/search')
+        ? Promise.resolve({
+            data: [{ ...pro, business_name: 'Shah Interiors', is_sample: true }],
+            next_cursor: null,
+          })
+        : real(path, opts),
+    );
+    render(<UniversalSearchScreen />);
+    await type('meera');
+    await waitFor(() =>
+      expect(screen.getByLabelText('Meera Shah, Interior design, Sample')).toBeTruthy(),
+    );
+  });
+
   it('Recent (038) lists what was opened, newest first, once each, and opens it again', async () => {
     okAll();
     const first = render(<UniversalSearchScreen />);

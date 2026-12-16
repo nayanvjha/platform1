@@ -96,18 +96,18 @@ async function ideaHits(q: string): Promise<SearchHit[]> {
 
 async function peopleHits(q: string): Promise<SearchHit[]> {
   const res = await discoveryApi.search(q, NO_FILTERS, undefined, SEARCH_SCREEN);
-  return res.data
-    .filter((p) => !p.is_sample)
-    .slice(0, SEARCH_PER_GROUP)
-    .map((p) => ({
-      id: p.id,
-      title: p.business_name ?? p.display_name,
-      meta: [p.primary_category.name, p.localities[0]?.name].filter(Boolean).join(', '),
-      href: { pathname: '/professionals/[slug]', params: { slug: p.slug } },
-      image: p.cover?.url ?? null,
-      // The list only ever holds verified professionals (DISCOVERY-007).
-      verified: true,
-    }));
+  return res.data.slice(0, SEARCH_PER_GROUP).map((p) => ({
+    id: p.id,
+    // The person, as 038 and Discover lead with them; someone searching a name must see that name.
+    title: p.display_name,
+    meta: [p.primary_category.name, p.localities[0]?.name].filter(Boolean).join(', '),
+    href: { pathname: '/professionals/[slug]', params: { slug: p.slug } },
+    image: p.cover?.url ?? null,
+    // The list only ever holds verified professionals (DISCOVERY-007). A sample person is not a real
+    // one, so it carries "Sample" as in Discover and never the verified mark.
+    verified: !p.is_sample,
+    sample: p.is_sample,
+  }));
 }
 
 async function collectionHits(q: string): Promise<SearchHit[]> {
