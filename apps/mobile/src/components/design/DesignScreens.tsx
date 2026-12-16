@@ -1,6 +1,6 @@
 import type { AdaptResultV2, DesignSceneV2, RoomType } from '@tatva/contracts';
 import { ROOM_LABEL } from '@tatva/core';
-import { formatMm, quantities } from '@tatva/design';
+import { canLayOut, formatMm, quantities } from '@tatva/design';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -236,7 +236,7 @@ export function DesignProjectScreen({ id }: { id: string }) {
     try {
       const out = await designApi.adapt(project.id);
       setAdapt(out);
-      if (!out.candidates.length) setNotice(DS.bedroomsOnly);
+      if (!out.candidates.length) setNotice(DS.nothingFits);
     } catch {
       setNotice("Couldn't lay out the room. Try again.");
     } finally {
@@ -324,23 +324,28 @@ export function DesignProjectScreen({ id }: { id: string }) {
       {scene ? (
         <>
           <Divider />
-          {scene.objects.length ? (
-            <PlanView scene={scene} report={project.validation} interactive={false} />
-          ) : null}
-          <Button
-            label={DS.adapt}
-            variant={scene.objects.length ? 'secondary' : 'primary'}
-            loading={adapting}
-            loadingLabel={DS.adapting}
-            onPress={() => void runAdapt()}
-          />
-          {scene.objects.length ? (
+          <PlanView scene={scene} report={project.validation} interactive={false} />
+          {canLayOut(scene.room.room_type) ? (
             <Button
-              label={DS.openEditor}
-              onPress={() => router.push(`/design/${project.id}/edit`)}
+              label={DS.adapt}
+              variant={scene.objects.length ? 'secondary' : 'primary'}
+              loading={adapting}
+              loadingLabel={DS.adapting}
+              onPress={() => void runAdapt()}
             />
-          ) : null}
-          {adapt ? (
+          ) : (
+            <Text variant="caption" tone="tertiary">
+              {DS.bedroomsOnly}
+            </Text>
+          )}
+          <Button
+            label={DS.openEditor}
+            variant={
+              scene.objects.length || !canLayOut(scene.room.room_type) ? 'primary' : 'secondary'
+            }
+            onPress={() => router.push(`/design/${project.id}/edit`)}
+          />
+          {adapt?.candidates.length ? (
             <Arrives key={adapt.candidates.map((c) => c.strategy).join()}>
               <LayoutCandidates
                 candidates={adapt.candidates}
@@ -351,7 +356,9 @@ export function DesignProjectScreen({ id }: { id: string }) {
             </Arrives>
           ) : null}
 
-          {project.validation ? (
+          {/* An empty measured room has nothing to check, so it is not called ready for a review. */}
+          {project.validation &&
+          (scene.objects.length || project.validation.readiness !== 'ready_for_review') ? (
             <>
               <Divider />
               <Findings report={project.validation} />
