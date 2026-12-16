@@ -82853,6 +82853,26 @@
               "fov_deg"
             ],
             "additionalProperties": false
+          },
+          "earlier": {
+            "type": "object",
+            "properties": {
+              "text": {
+                "type": "string",
+                "minLength": 2,
+                "maxLength": 400
+              },
+              "reply": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 400
+              }
+            },
+            "required": [
+              "text",
+              "reply"
+            ],
+            "additionalProperties": false
           }
         },
         "required": [

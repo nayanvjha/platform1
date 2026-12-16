@@ -35,6 +35,8 @@ const ROOMS: RoomType[] = [
   'master_bedroom',
   'kids_bedroom',
   'living',
+  'kitchen',
+  'bathroom',
   'study',
   'dining',
 ];
@@ -329,7 +331,8 @@ export function DesignProjectScreen({ id }: { id: string }) {
         <>
           <Divider />
           <PlanView scene={scene} report={project.validation} interactive={false} />
-          {canReal ? (
+          {/* An empty room is furnished first; its picture comes after. */}
+          {canReal && scene.objects.length ? (
             <>
               <Button
                 label={REAL.visualise}

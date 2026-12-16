@@ -1,6 +1,7 @@
 import type { CeilingStyle, DesignProject, DesignProjectV2, DesignSceneV2 } from '@tatva/contracts';
 import {
   CommandError,
+  pieceOnWall,
   redo,
   run,
   snapPosition,
@@ -204,8 +205,12 @@ export function DesignEditor({
 
   /** One tap from "Add a piece": it lands on a free spot, chosen, ready to drag. */
   const addPiece = (catalogId: string) => {
-    const at = freeSpot(latest.current.present, catalogId) ?? {};
-    if (!exec({ type: 'add_item', catalog_id: catalogId, ...at })) return setAdding(false);
+    const room = latest.current.present;
+    const object = pieceOnWall(room, catalogId);
+    const added = object
+      ? exec({ type: 'place', object })
+      : exec({ type: 'add_item', catalog_id: catalogId, ...freeSpot(room, catalogId) });
+    if (!added) return setAdding(false);
     setMulti(false);
     setPicks([]);
     setSelected(latest.current.present.objects.at(-1)?.id ?? null);

@@ -6,6 +6,8 @@ import {
   measurement,
   overlaps,
   pieceLabel,
+  pieceName,
+  pieceOnWall,
 } from '@tatva/design';
 import { piecesFor } from './AddPieceSheet';
 import { freeSpot } from './free-spot';
@@ -36,6 +38,25 @@ describe('Add a piece', () => {
     expect(shapes).toHaveLength(3);
     for (const [i, a] of shapes.entries())
       for (const b of shapes.slice(i + 1)) expect(overlaps(a, b)).toBe(false);
+  });
+
+  it('stands a new counter, fridge and shower with their backs to a wall, the shower in a corner', () => {
+    let scene = room(2_700, 3_300);
+    for (const id of ['kitchen-sink-run-1800', 'kitchen-hob-run-1800', 'fridge-600'])
+      scene = applyCommand(scene, { type: 'place', object: pieceOnWall(scene, id)! });
+    const shapes = scene.objects.map(footprint);
+    for (const s of shapes) {
+      const gaps = s.flatMap((p) => [p.x, p.y, 2_700 - p.x, 3_300 - p.y]);
+      expect(Math.min(...gaps)).toBeLessThan(1);
+      for (const t of shapes) if (t !== s) expect(overlaps(s, t)).toBe(false);
+    }
+    const shower = footprint(pieceOnWall(room(1_800, 2_600), 'shower-900')!);
+    const xs = shower.map((p) => p.x);
+    const ys = shower.map((p) => p.y);
+    expect(Math.min(Math.min(...xs), 1_800 - Math.max(...xs))).toBeLessThan(1);
+    expect(Math.min(Math.min(...ys), 2_600 - Math.max(...ys))).toBeLessThan(1);
+    // A table stands free, so it is not pushed to a wall.
+    expect(pieceOnWall(room(), 'coffee-table-round')).toBeNull();
   });
 
   it('puts a copy beside its original, turned the same way', () => {
@@ -69,6 +90,11 @@ describe('a plan and its reasons read cleanly', () => {
     expect(pieceLabel('coffee_table', 45, 15, SIZE)).toEqual([]);
     expect(pieceLabel('sofa', 34, 80, SIZE)).toEqual(['Sofa']);
     expect(pieceLabel('tv_unit', 34, 80, SIZE)).toEqual(['TV', 'unit']);
+    const other = (label: string) => pieceName({ category: 'other', label });
+    expect(other('Kitchen counter with sink and wall units, 1.8 m')).toBe('sink counter');
+    expect(other('Toilet (WC)')).toBe('toilet');
+    expect(other('Dining table for four')).toBe('dining table');
+    expect(pieceName({ category: 'sofa', label: 'Three-seat sofa' })).toBe('sofa');
   });
 
   it('leaves out reasons about a picture nobody gave', () => {

@@ -4,6 +4,7 @@ import {
   columnsOf,
   drawnOutline,
   pieceLabel,
+  pieceName,
   pieceReach,
   roomOutline,
 } from '@tatva/design';
@@ -72,7 +73,7 @@ export function DesignPlanDrawing({ scene }: { scene: DesignSceneAny }) {
         .filter((o) => !o.floor_layer)
         .map((o) => {
           const reach = pieceReach(o);
-          const lines = pieceLabel(o.category, reach.across, reach.down, {
+          const lines = pieceLabel(pieceName(o), reach.across, reach.down, {
             letter: text * 0.56,
             line: text * 1.2,
           });

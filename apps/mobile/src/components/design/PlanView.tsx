@@ -11,6 +11,7 @@ import {
   libraryMaterial,
   notchRects,
   pieceLabel,
+  pieceName,
   pieceReach,
   pointInPolygon,
   roomOutline,
@@ -383,7 +384,7 @@ export function PlanView({
                   const front = isRound(o) ? null : [pts[2]!, pts[3]!];
                   const c = toPx({ x: live.x_mm, y: live.y_mm });
                   const reach = pieceReach(live);
-                  const words = pieceLabel(o.category, reach.across * k, reach.down * k, {
+                  const words = pieceLabel(pieceName(o), reach.across * k, reach.down * k, {
                     letter: LETTER,
                     line: LABEL_LINE,
                   });

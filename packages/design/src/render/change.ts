@@ -152,6 +152,13 @@ function places(scene: DesignSceneAny, o: SceneObject, wall: Wall | null, flush:
   return out;
 }
 
+/** Tall and closed-in pieces go to a corner first, so they leave the wall and its window free. */
+const IN_CORNER = /^(shower|fridge|wardrobe)-/;
+const fromCorner = (scene: DesignSceneAny, p: Point): number => {
+  const { width, depth } = scene.room;
+  return Math.hypot(Math.min(p.x, width.value_mm - p.x), Math.min(p.y, depth.value_mm - p.y));
+};
+
 const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
 const problemKey = (f: ValidationReport['findings'][number]) =>
   `${f.rule_id}:${[...f.object_ids].sort().join(',')}`;
@@ -233,6 +240,17 @@ class Refused extends Error {
   ) {
     super(message);
   }
+}
+
+/**
+ * A new piece where it belongs: with its back to a wall, clear of doors, windows and the other
+ * pieces. Null for a piece that stands free, or when no wall has room for it.
+ */
+export function pieceOnWall(scene: DesignSceneAny, catalogId: string): SceneObject | null {
+  const item = libraryItem(catalogId);
+  if (!item || !onWall({ category: item.category, catalog_id: item.id })) return null;
+  const out = applyChange(scene, [{ do: 'add', catalog_id: catalogId }]);
+  return out.ok ? (out.scene.objects.at(-1) ?? null) : null;
 }
 
 export function applyChange(
@@ -370,7 +388,7 @@ export function applyChange(
               next,
               id,
               places(next, o, null, onWall(o)),
-              (p) => distance(p, from),
+              (p) => (!old && IN_CORNER.test(item.id) ? fromCorner(scene, p) : distance(p, from)),
               rules,
             );
             if (!r.scene)

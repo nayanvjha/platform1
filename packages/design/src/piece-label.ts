@@ -18,6 +18,17 @@ export function pieceLabel(
   return [[name], name.split(' ')].find(fits) ?? [];
 }
 
+/** What a piece is called on a plan: its kind, or its own name cut short when it has no kind. */
+export function pieceName(o: { category: string; label: string }): string {
+  if (o.category !== 'other') return o.category;
+  const run = /\bwith (sink|hob)\b/i.exec(o.label);
+  if (run) return `${run[1]!.toLowerCase()} counter`;
+  return o.label
+    .split(/,| with | for |\(/i)[0]!
+    .trim()
+    .toLowerCase();
+}
+
 /** How far a turned piece reaches along the plan's two directions. */
 export function pieceReach(o: { width_mm: number; depth_mm: number; rotation_deg: number }): {
   across: number;
