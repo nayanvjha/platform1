@@ -24,14 +24,34 @@ const FIRST: Partial<Record<RoomType, Category[]>> = {
   study: ['desk', 'chair', 'rug'],
 };
 
+/** Fixed and tall pieces by their library id: only in the rooms they belong in, first in the list. */
+const FITTED: Partial<Record<RoomType, readonly string[]>> = {
+  kitchen: [
+    'kitchen-sink-run-1800',
+    'kitchen-hob-run-1800',
+    'kitchen-sink-base-1200',
+    'kitchen-hob-base-1200',
+    'fridge-600',
+    'dining-table-4',
+  ],
+  bathroom: ['wc-floor', 'vanity-750', 'shower-900'],
+  dining: ['dining-table-4'],
+  living: ['bookshelf-900', 'dining-table-4'],
+  study: ['bookshelf-900'],
+  bedroom: ['bookshelf-900'],
+};
+
 /** The pieces offered for a room, the ones that belong in it first (TB-7, D-TB-52: a living room
  * also offers the sofa, coffee table and TV unit). */
 export function piecesFor(room: RoomType) {
   const first = FIRST[room] ?? [];
   const order = [...first, ...ANY_ROOM.filter((c) => !first.includes(c))];
-  return DEMO_LIBRARY.filter((i) => order.includes(i.category)).sort(
+  const loose = DEMO_LIBRARY.filter((i) => order.includes(i.category)).sort(
     (a, b) => order.indexOf(a.category) - order.indexOf(b.category),
   );
+  const fitted = (FITTED[room] ?? []).flatMap((id) => DEMO_LIBRARY.filter((i) => i.id === id));
+  // A kitchen or bathroom is its fitted pieces first; elsewhere they follow the furniture.
+  return room === 'kitchen' || room === 'bathroom' ? [...fitted, ...loose] : [...loose, ...fitted];
 }
 
 /** "Add a piece": one tap places it in the room, where it can be dragged. */

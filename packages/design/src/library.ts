@@ -209,6 +209,108 @@ export const DEMO_LIBRARY: readonly LibraryItem[] = [
     'oak-natural',
     WOODS,
   ),
+  // Room to real: the fixed and tall pieces of a study, a kitchen and a bathroom. The room's own
+  // category list has no name for them, so they are `other` and keep their shape by library id.
+  t(
+    'bookshelf-900',
+    'other',
+    'Open bookshelf, 90 cm',
+    ['warm-modern', 'contemporary', 'minimal', 'japandi'],
+    [900, 320, 1_900],
+    'none',
+    'oak-natural',
+    WOODS,
+  ),
+  t(
+    'dining-table-4',
+    'other',
+    'Dining table for four',
+    ['warm-modern', 'contemporary', 'japandi'],
+    [1_200, 800, 750],
+    'none',
+    'teak-honey',
+    WOODS,
+  ),
+  t(
+    'kitchen-sink-run-1800',
+    'other',
+    'Kitchen counter with sink and wall units, 1.8 m',
+    ['contemporary', 'minimal'],
+    [1_800, 600, 2_100],
+    'hinged_doors',
+    'white-laminate',
+    WOODS,
+  ),
+  t(
+    'kitchen-hob-run-1800',
+    'other',
+    'Kitchen counter with hob and wall units, 1.8 m',
+    ['contemporary', 'minimal'],
+    [1_800, 600, 2_100],
+    'hinged_doors',
+    'white-laminate',
+    WOODS,
+  ),
+  t(
+    'kitchen-sink-base-1200',
+    'other',
+    'Kitchen counter with sink, 1.2 m',
+    ['contemporary', 'minimal'],
+    [1_200, 600, 860],
+    'hinged_doors',
+    'white-laminate',
+    WOODS,
+  ),
+  t(
+    'kitchen-hob-base-1200',
+    'other',
+    'Kitchen counter with hob, 1.2 m',
+    ['contemporary', 'minimal'],
+    [1_200, 600, 860],
+    'hinged_doors',
+    'white-laminate',
+    WOODS,
+  ),
+  t(
+    'fridge-600',
+    'other',
+    'Fridge, 60 cm',
+    ['contemporary', 'minimal'],
+    [600, 680, 1_700],
+    'hinged_doors',
+    'white-laminate',
+    ['white-laminate'],
+  ),
+  t(
+    'wc-floor',
+    'other',
+    'Toilet (WC)',
+    ['contemporary', 'minimal'],
+    [380, 680, 780],
+    'none',
+    'white-laminate',
+    ['white-laminate'],
+  ),
+  t(
+    'vanity-750',
+    'other',
+    'Wash basin with cabinet, 75 cm',
+    ['contemporary', 'minimal', 'warm-modern'],
+    [750, 480, 900],
+    'drawers',
+    'oak-natural',
+    WOODS,
+  ),
+  t(
+    'shower-900',
+    'other',
+    'Shower enclosure, 90 cm',
+    ['contemporary', 'minimal'],
+    [900, 900, 2_000],
+    'none',
+    'white-laminate',
+    ['white-laminate'],
+  ),
 ];
 
 const m = (
@@ -255,13 +357,28 @@ export const DEMO_MATERIALS: readonly LibraryMaterial[] = [
   m('paint-grey', 'Pale grey paint', 'paint', 'light', '#D8D6D1', null),
   m('paint-sage', 'Pale sage paint', 'paint', 'light', '#C6CCB6', null),
   m('floor-oak', 'Oak wood floor', 'wood', 'medium', '#B8925F', 'oak'),
-  m('tile-vitrified-ivory', 'Ivory vitrified tile', 'tile', 'light', '#E6DECF', null),
+  m('tile-vitrified-ivory', 'Ivory vitrified tile', 'tile', 'light', '#E9E1D2', null),
   m('tile-grey', 'Matt grey tile', 'tile', 'medium', '#B4B1AA', null),
   m('granite-black', 'Black granite', 'stone', 'dark', '#2B2A29', null),
 ];
 
 export function libraryItem(id: string): LibraryItem | undefined {
   return DEMO_LIBRARY.find((i) => i.id === id);
+}
+
+/** `other` pieces that stand with their back on a wall (all but the dining table). */
+export const backsOnWall = (catalogId: string): boolean =>
+  /^(bookshelf|kitchen|fridge|wc|vanity|shower)-/.test(catalogId);
+
+/** What a piece may be swapped for: its own kind; a kitchen counter for another counter. */
+export function swapsFor(o: { catalog_id: string; category: LibraryItem['category'] }) {
+  const kind = (id: string) => id.split('-')[0];
+  return DEMO_LIBRARY.filter(
+    (i) =>
+      i.category === o.category &&
+      i.id !== o.catalog_id &&
+      (i.category !== 'other' || kind(i.id) === kind(o.catalog_id)),
+  );
 }
 
 export function libraryMaterial(id: string | null | undefined): LibraryMaterial | undefined {

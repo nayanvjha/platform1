@@ -250,7 +250,8 @@ const kitchen =
   (fit: 'sink' | 'hob', walls: boolean): Draw =>
   (b, s, paint) => {
     const w = s.x1 - s.x0;
-    const ch = walls ? 860 : s.h;
+    // The sink rim and the hob stand on the counter, inside the piece's own height.
+    const ch = walls ? 860 : s.h - (fit === 'sink' ? 5 : 22);
     const base: Box = { ...s, h: ch };
     b.box(s.x0 + 10, s.x1 - 10, s.y0, s.y1 - 70, 0, 100, DARK);
     b.box(s.x0, s.x1, s.y0, s.y1 - 40, 100, ch - 30, tint(paint, 0.9));

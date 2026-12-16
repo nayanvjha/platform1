@@ -125,7 +125,6 @@ const FALLBACK: Record<Surface, string> = {
   wall: 'paint-ivory',
   ceiling: 'gypsum-white',
 };
-const WET = new Set(['bathroom', 'kitchen', 'utility', 'balcony']);
 
 /** Tatva's own plain choices, used when Claude cannot answer. */
 export function codeDirection(
@@ -236,7 +235,7 @@ export function dressScene<S extends DesignSceneAny>(scene: S, direction: RoomDi
       ...o,
       material_id: o.material_id ?? pick.get(o.id) ?? null,
     })),
-  } as S;
+  };
 }
 
 const LIGHT_WORDS: Record<RoomLight, string> = {
