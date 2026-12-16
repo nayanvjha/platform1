@@ -108,6 +108,7 @@ describe('Console shell', () => {
       'Library',
       'Catalogue',
       'Rate cards',
+      'Board templates',
       'Feature status',
       'Suppliers',
       'Vastu rules',

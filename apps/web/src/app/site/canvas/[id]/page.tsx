@@ -16,6 +16,8 @@ export default async function CanvasPage({ params }: { params: Promise<{ id: str
   const on = (k: string) => flags?.[k]?.state === 'on';
   return (
     <CanvasEditor
+      // One canvas can lead to another (a template), and nothing unsaved may follow it there.
+      key={id}
       id={id}
       interior={on('canvas_interior_tools')}
       features={{
@@ -27,6 +29,7 @@ export default async function CanvasPage({ params }: { params: Promise<{ id: str
         roomImage: on('image_generate'),
         planThis: on('plan_studio'),
         revisionReasons: on('dataset_signals'),
+        templates: on('smc_templates'),
       }}
     />
   );

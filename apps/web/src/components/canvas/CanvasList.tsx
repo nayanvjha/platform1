@@ -14,7 +14,7 @@ import styles from './canvas.module.css';
  * G-13: `/canvas`, the member's canvases with New canvas. W0.03: a new canvas is filed under the
  * project picked here (`?project=` preselects the one the member came from).
  */
-export function CanvasList() {
+export function CanvasList({ templates = false }: { templates?: boolean }) {
   const router = useRouter();
   // Read once on the client; it only picks the default project after the list loads.
   const [current] = useState<string | null>(() =>
@@ -50,6 +50,15 @@ export function CanvasList() {
         >
           New canvas
         </button>
+        {templates ? (
+          <Link
+            href={`/canvas/templates${chosen ? `?project=${chosen}` : ''}`}
+            className={styles.back}
+            data-testid="canvas-from-template"
+          >
+            Start from a template
+          </Link>
+        ) : null}
       </div>
       {failed ? <p role="alert">Something went wrong on our side.</p> : null}
       {docs === null && !failed ? (

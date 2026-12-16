@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { ARTBOARD_PRESETS, artboard, artboardBox, type ArtboardPreset } from './artboard';
+import {
+  ARTBOARD_PRESETS,
+  artboard,
+  artboardBox,
+  pageOf,
+  pageWords,
+  type ArtboardPreset,
+} from './artboard';
 import { fillSlots, fitInside, rankTemplates, type FillSlot } from './templates';
 
 describe('page sizes (SMC-02)', () => {
@@ -107,5 +114,24 @@ describe('fitInside', () => {
       w: 100,
       h: 100,
     });
+  });
+});
+
+describe('the page a frame is', () => {
+  const a4 = artboard('a4');
+  const frame = { type: 'frame', ...artboardBox(a4), props: { artboard: a4 } };
+  it('is its named page only while it still has that size', () => {
+    expect(pageOf(frame)).toEqual(a4);
+    expect(pageOf({ ...frame, w: frame.w + 1 })).toBeNull();
+    expect(pageOf({ ...frame, h: frame.h - 1 })).toBeNull();
+    expect(pageOf({ ...frame, props: {} })).toBeNull();
+    expect(pageOf({ ...frame, type: 'shape' })).toBeNull();
+  });
+  it('is said in words', () => {
+    expect(pageWords(a4)).toBe('A4 (210 x 297 mm)');
+    expect(pageWords(artboard('a4', true))).toBe('A4 (297 x 210 mm)');
+    expect(pageWords({ preset: 'custom', width_mm: 300, height_mm: 120.04 })).toBe(
+      'Custom (300 x 120 mm)',
+    );
   });
 });

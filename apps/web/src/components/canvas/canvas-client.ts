@@ -5,6 +5,11 @@ import {
   BoardBrief,
   BoardBriefList,
   BoardBriefStarted,
+  BoardList,
+  CanvasSlotFillResult,
+  CanvasTemplateFull,
+  CanvasTemplateList,
+  type CanvasTemplateApply,
   BoardPlanStartResult,
   type BoardPlanStartBody,
   BoardRoomImageList,
@@ -63,6 +68,31 @@ export const importInto = (id: string, body: CanvasImport, key: string = crypto.
     body,
     headers: { 'idempotency-key': key },
   });
+
+/** SMC-02: the published templates; with a board, the ones closest to it first. */
+export const listTemplates = (boardId?: string) =>
+  memberFetch(`/canvas/templates${boardId ? `?board_id=${enc(boardId)}` : ''}`, CanvasTemplateList);
+export const readTemplate = (id: string) =>
+  memberFetch(`/canvas/templates/${enc(id)}`, CanvasTemplateFull);
+export const templateFileSrc = (
+  id: string,
+  fileId: string,
+  variant: 'display' | 'thumb' = 'display',
+) => `/api/v1/canvas/templates/${enc(id)}/files/${enc(fileId)}?variant=${variant}`;
+/** SMC-02: a new canvas of the member's own, made from a template. One key per press. */
+export const applyTemplate = (id: string, body: CanvasTemplateApply, key: string) =>
+  memberFetch(`/canvas/templates/${enc(id)}/apply`, CanvasDocument, {
+    method: 'POST',
+    body,
+    headers: { 'Idempotency-Key': key },
+  });
+/** SMC-02: which board item goes in which empty place; written only with `apply`. */
+export const fillFromBoard = (id: string, boardId: string, apply: boolean) =>
+  memberFetch(`/canvas/documents/${enc(id)}/fill-from-board`, CanvasSlotFillResult, {
+    method: 'POST',
+    body: { board_id: boardId, apply },
+  });
+export const listBoards = () => memberFetch('/boards?limit=50', BoardList);
 
 /** G-14: one tab of the import panel. */
 export const importCandidates = (id: string, tab: CanvasImportTab) =>
