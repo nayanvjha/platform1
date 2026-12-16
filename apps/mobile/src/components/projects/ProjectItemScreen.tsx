@@ -54,6 +54,8 @@ export function ProjectItemScreen({ projectId, itemId }: { projectId: string; it
   const gate = useOfflineGate();
   const [state, setState] = useState<State>({ kind: 'loading' });
   const [tick, setTick] = useState(0);
+  // The frame takes the picture's own shape, so nothing is cut off.
+  const [ratio, setRatio] = useState<number | null>(null);
   const [busy, setBusy] = useState<'download' | 'remove' | null>(null);
   const [asking, setAsking] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
@@ -145,7 +147,8 @@ export function ProjectItemScreen({ projectId, itemId }: { projectId: string; it
             <PrivateImage
               fileId={a.file_id!}
               via={via}
-              style={styles.picture}
+              style={[styles.picture, ratio ? { aspectRatio: ratio } : null]}
+              onSize={(w, h) => setRatio(w / h)}
               label={a.title}
               states={{ failed: SPINE_COPY.pictureFailed, retry: SPINE_COPY.pictureRetry }}
             />
