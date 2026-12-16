@@ -166,20 +166,19 @@ function worse(before: ValidationReport, after: ValidationReport) {
   };
 }
 
-const withPlace = (scene: DesignSceneAny, id: string, p: Place): DesignSceneAny =>
-  ({
-    ...scene,
-    objects: scene.objects.map((o) =>
-      o.id === id
-        ? {
-            ...o,
-            x_mm: Math.round(p.x),
-            y_mm: Math.round(p.y),
-            rotation_deg: normaliseDegrees(p.rotation_deg),
-          }
-        : o,
-    ),
-  });
+const withPlace = (scene: DesignSceneAny, id: string, p: Place): DesignSceneAny => ({
+  ...scene,
+  objects: scene.objects.map((o) =>
+    o.id === id
+      ? {
+          ...o,
+          x_mm: Math.round(p.x),
+          y_mm: Math.round(p.y),
+          rotation_deg: normaliseDegrees(p.rotation_deg),
+        }
+      : o,
+  ),
+});
 
 /**
  * The best place by `score` (lower is better) that breaks no rule the room did not already break.
