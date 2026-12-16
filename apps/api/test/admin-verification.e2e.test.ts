@@ -941,8 +941,11 @@ describe('A register check belongs to the number it was made for', () => {
     expect(
       errorOf((await decide('ops', caseId, { outcome: 'verified' }).expect(422)).body).code,
     ).toBe('COA_CHECK_REQUIRED');
-  const resultOf = async (caseId: string) =>
-    (await h.db.sql`SELECT coa_result FROM verification_cases WHERE id = ${caseId}`)[0]!.coa_result;
+  const resultOf = async (caseId: string) => {
+    const [c] = await h.db.sql<{ coa_result: string | null }[]>`
+      SELECT coa_result FROM verification_cases WHERE id = ${caseId}`;
+    return c!.coa_result;
+  };
 
   it('first application: a new number drops the check, the same number keeps it', async () => {
     const p = await submitted('Swaps Number', { primary: 'architects' });
