@@ -45,6 +45,28 @@ function Page({ questionFirst = false }: { questionFirst?: boolean }) {
   );
 }
 
+/** "Restore this version?" inside the history sheet; agreeing closes both at once. */
+function History() {
+  const [open, setOpen] = useState(true);
+  const [asking, setAsking] = useState(false);
+  return (
+    <BottomSheet visible={open} onClose={() => setOpen(false)} title="History">
+      <Pressable testID="restore" onPress={() => setAsking(true)} />
+      <Dialog
+        visible={asking}
+        title="Restore this version?"
+        confirmLabel="Restore"
+        cancelLabel="Cancel"
+        onConfirm={() => {
+          setAsking(false);
+          setOpen(false);
+        }}
+        onCancel={() => setAsking(false)}
+      />
+    </BottomSheet>
+  );
+}
+
 const draw = (questionFirst = false) =>
   render(
     <SafeAreaProvider initialMetrics={{ frame, insets }}>
@@ -89,6 +111,30 @@ describe('one sheet after another on iOS', () => {
       expect(shown()).toEqual(['fade']);
     },
   );
+
+  it('closes the question inside a sheet first, then the sheet', () => {
+    render(
+      <SafeAreaProvider initialMetrics={{ frame, insets }}>
+        <History />
+      </SafeAreaProvider>,
+    );
+    fireEvent.press(screen.getByTestId('restore'));
+    expect(shown()).toEqual(['slide', 'fade']);
+    fireEvent.press(screen.getByText('Restore'));
+    expect(shown()).toEqual(['slide']);
+    finishClosing('fade');
+    expect(shown()).toEqual([]);
+  });
+
+  it('closes the sheet alone when only the sheet is told to close', () => {
+    render(
+      <SafeAreaProvider initialMetrics={{ frame, insets }}>
+        <History />
+      </SafeAreaProvider>,
+    );
+    fireEvent.press(screen.getAllByLabelText('Close')[0]!);
+    expect(shown()).toEqual([]);
+  });
 
   it('does not wait for ever when iOS never says the menu has gone', () => {
     draw();
