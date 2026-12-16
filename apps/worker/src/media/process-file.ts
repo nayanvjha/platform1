@@ -20,6 +20,7 @@ import {
   type EncodedDerivative,
 } from './derivatives';
 import { computeFeatures, type Features } from './features';
+import { canvasEditOn, saveFocus } from './focus';
 import { readMediaFeatures, readPhashThreshold } from './media-settings';
 import type { RightsFields, RightsSourceKind } from '@tatva/core';
 import {
@@ -211,6 +212,7 @@ export async function processFile(deps: MediaDeps, fileId: string): Promise<Proc
   // (`media.features.enabled`). A failure here never fails the file: J-33 fills the gap later.
   const media = await readMediaFeatures(sql);
   const webp: Partial<Record<'w800' | 'w400', EncodedDerivative>> = {};
+  let small: Buffer | null = null;
   let features: Features | null = null;
   if (media.enabled) {
     try {
@@ -221,6 +223,7 @@ export async function processFile(deps: MediaDeps, fileId: string): Promise<Proc
         await storage.write(variants[name], webp[name]!.bytes, 'image/webp');
       }
       features = await computeFeatures({ display, w400: webp.w400.bytes });
+      small = webp.w400.bytes;
     } catch (err) {
       log.warn(
         { fileId: file.id, error: err instanceof Error ? err.name : 'unknown' },
@@ -304,6 +307,17 @@ export async function processFile(deps: MediaDeps, fileId: string): Promise<Proc
     }
   });
   if (features) await flagDuplicates(deps, file.id, features.phash);
+  // SMC-04: for a suggested crop on the canvas. Never holds up or fails the file.
+  if (small && (await canvasEditOn(sql))) {
+    try {
+      await saveFocus(sql, file.id, small);
+    } catch (err) {
+      log.warn(
+        { fileId: file.id, error: err instanceof Error ? err.name : 'unknown' },
+        'picture focus skipped',
+      );
+    }
+  }
   if (file.purpose === LIBRARY) {
     await libraryAfterProcess(
       deps,

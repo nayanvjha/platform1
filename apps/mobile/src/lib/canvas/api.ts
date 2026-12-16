@@ -2,13 +2,16 @@ import {
   BoardCheckResult,
   CanvasDocumentFull,
   CanvasDocumentList,
+  CanvasFocus,
   CanvasOpResult,
+  CanvasPasteResult,
   CanvasThread,
   CanvasThreadList,
   CanvasVersionList,
   CanvasVersionRestored,
   type BoardCheckBody,
   type CanvasOp,
+  type CanvasPasteBody,
 } from '@tatva/contracts';
 import { z } from 'zod';
 import { api } from '../api';
@@ -37,6 +40,20 @@ export const canvasDocsApi = {
       method: 'POST',
       body,
       schema: BoardCheckResult,
+      screenId: S,
+    }),
+  /** SMC-04: items copied from another canvas; the server checks every picture again. */
+  paste: (id: string, body: CanvasPasteBody) =>
+    api.request(`/canvas/documents/${enc(id)}/paste`, {
+      method: 'POST',
+      body,
+      schema: CanvasPasteResult,
+      screenId: S,
+    }),
+  /** SMC-04: the part of a picture worth keeping, for a suggested crop. */
+  focus: (id: string, fileId: string) =>
+    api.request(`/canvas/documents/${enc(id)}/files/${enc(fileId)}/focus`, {
+      schema: CanvasFocus,
       screenId: S,
     }),
   threads: (id: string) =>

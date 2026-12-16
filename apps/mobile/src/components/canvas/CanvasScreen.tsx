@@ -1,13 +1,15 @@
-import { BOARD_CHECK_WORDS } from '@tatva/contracts';
+import { BOARD_CHECK_WORDS, pasteName, pasteRefusedLine } from '@tatva/contracts';
 import { scene } from '@tatva/core';
 import { Icon } from '@tatva/icons/native';
 import type { IconName } from '@tatva/icons';
 import { router } from 'expo-router';
 import * as Crypto from 'expo-crypto';
 import * as Haptics from 'expo-haptics';
-import { useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { AccessibilityInfo, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
+import { canvasDocsApi } from '@/lib/canvas/api';
+import { hold, useHeld } from '@/lib/canvas/clipboard';
 import { alignOps, distributeOps, SAVE_WORDS } from '@/lib/canvas/doc';
 import { PAPER } from '@/lib/canvas/palette';
 import { useCanvasDoc } from '@/lib/canvas/use-canvas-doc';
@@ -31,7 +33,10 @@ import { Dialog } from '../Overlays';
 import { Banner, ErrorState, Skeleton } from '../States';
 import { Text } from '../Text';
 import { BoardCheckSheet } from './BoardCheckSheet';
+import { CANVAS_EDIT } from './canvas-edit-copy';
 import { CommentsSheet, LayersSheet, VersionsSheet } from './CanvasSheets';
+import { CropMode } from './CropMode';
+import { OpacitySheet } from './OpacitySheet';
 import { SceneView } from './SceneView';
 
 /**
@@ -58,12 +63,20 @@ const SIZE: Record<Exclude<Tool, 'select'>, [number, number]> = {
 export function CanvasScreen({ id }: { id: string }) {
   const c = useCanvasDoc(id);
   const offline = useIsOffline();
-  const canCheck = featureOn(useFeatures(), 'smc_board_check');
+  const features = useFeatures();
+  const canCheck = featureOn(features, 'smc_board_check');
+  // SMC-04: crop, flip, opacity, copy and paste, behind their own switch.
+  const canStyle = featureOn(features, 'smc_canvas_edit');
+  const held = useHeld();
+  const [cropping, setCropping] = useState<string | null>(null);
+  const endCrop = useCallback(() => setCropping(null), []);
   const win = useWindowDimensions();
   const [view, setView] = useState<Vp | null>(null);
   const [selected, setSelected] = useState<string[]>([]);
   const [tool, setTool] = useState<Tool>('select');
-  const [sheet, setSheet] = useState<'layers' | 'comments' | 'versions' | 'check' | null>(null);
+  const [sheet, setSheet] = useState<
+    'layers' | 'comments' | 'versions' | 'check' | 'opacity' | null
+  >(null);
   const [present, setPresent] = useState<number | null>(null);
   const [notice, setNotice] = useState('');
   const drag = useRef<{
@@ -130,6 +143,35 @@ export function CanvasScreen({ id }: { id: string }) {
     if (at) setView(fitRect(at, area.w, area.h, 48));
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     AccessibilityInfo.announceForAccessibility(BOARD_CHECK_WORDS.selected(here.length));
+  };
+
+  const paste = async () => {
+    if (!held || !edit) return;
+    const centre = toCanvas(v, area.w / 2, area.h / 2);
+    const elements = scene.pasteAt(
+      scene.pasteOps(held, () => Crypto.randomUUID(), 0, top()),
+      centre,
+    );
+    const ids = elements.filter((e) => !e.parent_id).map((e) => e.id);
+    // Within one canvas nothing about a picture's rights changes, so it is an ordinary edit.
+    if (!held.from_document_id || held.from_document_id === id) {
+      c.apply(elements.map((element) => ({ op: 'create', element })));
+      setSelected(ids);
+      return AccessibilityInfo.announceForAccessibility(CANVAS_EDIT.pasted);
+    }
+    try {
+      const r = await canvasDocsApi.paste(id, {
+        from_document_id: held.from_document_id,
+        elements,
+      });
+      const left = pasteRefusedLine(r.refused, (x) => pasteName(elements.find((e) => e.id === x)));
+      setNotice(left ?? CANVAS_EDIT.pasted);
+      if (!r.elements.length) return;
+      await c.reload();
+      setSelected(ids.filter((x) => r.elements.some((e) => e.id === x)));
+    } catch {
+      setNotice(CANVAS_EDIT.pasteFailed);
+    }
   };
 
   const create = (at: { x: number; y: number }) => {
@@ -316,6 +358,20 @@ export function CanvasScreen({ id }: { id: string }) {
     </Pressable>
   );
 
+  const target = cropping ? sc.get(cropping) : undefined;
+  if (canStyle && edit && scene.hasPicture(target) && !target.locked)
+    return (
+      <CropMode
+        docId={id}
+        el={target}
+        onCancel={endCrop}
+        onApply={(fields) => {
+          if (fields) c.apply([{ op: 'update', id: target.id, fields }]);
+          endCrop();
+        }}
+      />
+    );
+
   if (present !== null && frames.length) {
     const f = frames[present]!;
     const pv = fitRect({ x: f.x, y: f.y, w: f.w, h: f.h }, win.width, win.height - 80, 16);
@@ -465,6 +521,18 @@ export function CanvasScreen({ id }: { id: string }) {
             );
             c.apply(ops);
           })}
+          {canStyle && one && !one.locked && scene.hasPicture(one)
+            ? bar(CANVAS_EDIT.crop, 'crop', () => setCropping(one.id), offline)
+            : null}
+          {canStyle && one && !one.locked && scene.canFade(one)
+            ? bar(CANVAS_EDIT.opacity, 'show', () => setSheet('opacity'))
+            : null}
+          {canStyle
+            ? bar(CANVAS_EDIT.copy, 'document', () => {
+                hold(scene.copyToClipboard(sc, selected, id));
+                setNotice(CANVAS_EDIT.copied);
+              })
+            : null}
           {bar('Delete', 'delete', () => {
             c.apply(
               selected.filter((s) => !sc.get(s)?.locked).map((s) => ({ op: 'delete', id: s })),
@@ -527,6 +595,14 @@ export function CanvasScreen({ id }: { id: string }) {
             </Pressable>
           ))}
           {bar('Add a photo', 'image-add', () => void addPhoto(), offline)}
+          {canStyle && held
+            ? bar(
+                CANVAS_EDIT.paste,
+                'add-to-list',
+                () => void paste(),
+                offline && held.from_document_id !== id,
+              )
+            : null}
         </View>
       ) : null}
       <LayersSheet
@@ -545,6 +621,14 @@ export function CanvasScreen({ id }: { id: string }) {
           docId={id}
           offline={offline}
           onSelect={selectFound}
+        />
+      ) : null}
+      {canStyle && edit && one && scene.canFade(one) ? (
+        <OpacitySheet
+          visible={sheet === 'opacity'}
+          onClose={() => setSheet(null)}
+          el={one}
+          onProps={(props) => c.apply([{ op: 'update', id: one.id, fields: { props } }])}
         />
       ) : null}
       <CommentsSheet

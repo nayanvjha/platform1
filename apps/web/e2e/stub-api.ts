@@ -1500,6 +1500,7 @@ export function ecPublicRoute(path: string, res: ServerResponse): boolean {
             canvas_sharing: { state: 'on', missing: [] },
             canvas_realtime: { state: 'on', missing: [] },
             smc_board_check: { state: 'on', missing: [] },
+            smc_canvas_edit: { state: 'on', missing: [] },
           },
         }),
         true

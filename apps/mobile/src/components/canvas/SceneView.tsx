@@ -128,6 +128,7 @@ function Node({ e, ...props }: SceneViewProps & { e: scene.SceneElement }) {
               borderColor: canvasColour(p.stroke, 'ink'),
               borderWidth: p.stroke === 'none' ? 0 : Number(p.stroke_width ?? 1),
               borderRadius: p.shape === 'ellipse' ? 9999 : 0,
+              opacity: scene.opacityOf(p),
             },
           ]}
         />
@@ -151,6 +152,7 @@ function Node({ e, ...props }: SceneViewProps & { e: scene.SceneElement }) {
         <Text
           variant={p.size === 'l' ? 'title2' : p.size === 's' ? 'caption' : 'body'}
           style={{
+            opacity: scene.opacityOf(p),
             color: canvasColour(p.colour, 'ink'),
             textAlign:
               p.align === 'right'
@@ -197,7 +199,7 @@ function Node({ e, ...props }: SceneViewProps & { e: scene.SceneElement }) {
           : canvasColour('sand', 'sand');
       body = (
         <View style={[StyleSheet.absoluteFill, styles.card]}>
-          <View style={{ flex: 2, backgroundColor: hex }} />
+          <View style={{ flex: 2, backgroundColor: hex, opacity: scene.opacityOf(p) }} />
           <View style={styles.pad}>
             <Text variant="caption">{typeof p.name === 'string' ? p.name : hex}</Text>
             {typeof p.family === 'string' ? (
@@ -220,7 +222,13 @@ function Node({ e, ...props }: SceneViewProps & { e: scene.SceneElement }) {
         <View
           style={[
             StyleSheet.absoluteFill,
-            card ? styles.card : { backgroundColor: canvasColour('sand', 'sand') },
+            card
+              ? styles.card
+              : // A faded picture shows the canvas through it, not its own ground.
+                {
+                  backgroundColor:
+                    fileId && scene.opacityOf(p) < 1 ? undefined : canvasColour('sand', 'sand'),
+                },
           ]}
         >
           <View style={{ flex: card ? 2 : 1, overflow: 'hidden' }}>
@@ -230,6 +238,7 @@ function Node({ e, ...props }: SceneViewProps & { e: scene.SceneElement }) {
                 fileId={fileId}
                 onScreen={props.visible.has(e.id)}
                 label={label}
+                look={p}
               />
             ) : null}
           </View>

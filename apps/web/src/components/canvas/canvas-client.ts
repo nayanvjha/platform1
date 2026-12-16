@@ -16,7 +16,9 @@ import {
   CanvasDocumentFull,
   CanvasDocumentList,
   CanvasExport,
+  CanvasFocus,
   CanvasImportList,
+  CanvasPasteResult,
   CanvasPeople,
   CanvasShareCreated,
   CanvasShareList,
@@ -30,6 +32,7 @@ import {
   PlanDetail,
   FileStatus,
   type CanvasImport,
+  type CanvasPasteBody,
   type CanvasExportCreate,
   type CanvasImportTab,
   type CanvasShareRole,
@@ -65,6 +68,13 @@ export const importInto = (id: string, body: CanvasImport, key: string = crypto.
     body,
     headers: { 'idempotency-key': key },
   });
+
+/** SMC-04: items copied from another canvas; the server checks every picture again. */
+export const pasteInto = (id: string, body: CanvasPasteBody) =>
+  memberFetch(`/canvas/documents/${enc(id)}/paste`, CanvasPasteResult, { method: 'POST', body });
+/** SMC-04: the part of a picture worth keeping, for a suggested crop (null while not worked out). */
+export const pictureFocus = (id: string, fileId: string) =>
+  memberFetch(`/canvas/documents/${enc(id)}/files/${enc(fileId)}/focus`, CanvasFocus);
 
 /** G-14: one tab of the import panel. */
 export const importCandidates = (id: string, tab: CanvasImportTab) =>

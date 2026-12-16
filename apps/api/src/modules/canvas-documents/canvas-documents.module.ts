@@ -13,6 +13,7 @@ import { CanvasCollabService } from './canvas-collab.service';
 import { CanvasDocumentsController } from './canvas-documents.controller';
 import { CanvasDocumentsService } from './canvas-documents.service';
 import { CanvasExportsService } from './canvas-exports.service';
+import { CanvasPasteService } from './canvas-paste.service';
 import { RealtimeController } from './realtime.controller';
 import { RealtimeService } from './realtime.service';
 
@@ -38,6 +39,7 @@ import { RealtimeService } from './realtime.service';
     CanvasDocumentsService,
     CanvasCollabService,
     CanvasExportsService,
+    CanvasPasteService,
     RealtimeService,
   ],
 })

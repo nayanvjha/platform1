@@ -145,5 +145,6 @@ staff override in the console, with a reason and an audit row (registry rule 3).
 | `phone_3d` | Phone 3D plan viewer | House plans | yes | off | off |
 | `plan_app_review` | Plan review on the phone | House plans | yes | off | off |
 | `plan_site_visit` | Site visits and site capture | House plans | yes | off | off |
+| `smc_canvas_edit` | Crop, flip and paste on the canvas | Ideas and boards | yes | off | off |
 | `smc_design_layer` | Studio and community design layer | Ideas and boards | yes | off | off |
 | `smc_nav_v3` | Navigation with Community and Create | Web | yes | off | off |
