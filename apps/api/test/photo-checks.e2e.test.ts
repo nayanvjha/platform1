@@ -41,7 +41,7 @@ beforeEach(async () => {
 type Moderation = 'approved' | 'pending' | 'flagged' | 'removed';
 async function picture(token: string, moderation: Moderation = 'pending') {
   const id = await kit.files.uploaded(token, 'cover');
-  await kit.files.processed(id, moderation as 'pending');
+  await kit.files.processed(id, moderation);
   return id;
 }
 const keepRaw = (token: string, kind: WaitingPhotoKind, fileId: string | null) =>
@@ -74,8 +74,11 @@ const notices = async (userId: string) =>
     deep_link: string;
     grp: string;
   }[];
-const deleted = async (fileId: string) =>
-  (await h.db.sql`SELECT deleted_at IS NOT NULL AS gone FROM files WHERE id = ${fileId}`)[0]!.gone;
+const deleted = async (fileId: string) => {
+  const [row] = await h.db.sql<{ gone: boolean }[]>`
+    SELECT deleted_at IS NOT NULL AS gone FROM files WHERE id = ${fileId}`;
+  return row!.gone;
+};
 async function revision() {
   await wait(REVISION_MEMO_MS + 50);
   return DiscoveryRevision.parse(
