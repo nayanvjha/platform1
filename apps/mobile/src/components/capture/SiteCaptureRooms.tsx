@@ -1,7 +1,7 @@
 import type { CaptureRoomSummary, PlanDetail } from '@tatva/contracts';
 import { Icon } from '@tatva/icons/native';
-import { router } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { Image, Pressable, StyleSheet, View } from 'react-native';
 import { ApiError } from '@/lib/api';
 import { useLoad } from '@/lib/design';
@@ -31,6 +31,15 @@ const enc = encodeURIComponent;
 export function SiteCaptureRooms({ planId }: { planId: string }) {
   const offline = useOffline();
   const list = useLoad(() => siteCaptureApi.list(planId), `site-capture:${planId}`);
+  const { reload } = list;
+  // Back from a room: its photos and sizes may have changed.
+  const seen = useRef(false);
+  useFocusEffect(
+    useCallback(() => {
+      if (seen.current) reload();
+      seen.current = true;
+    }, [reload]),
+  );
   const data = list.data;
   const writable = data ? data.my_role === 'owner' || data.my_role === 'editor' : false;
   // The plan itself, only for "Add a room" (owners and editors).
