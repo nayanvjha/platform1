@@ -2,7 +2,8 @@ import type { PlanDetail, PlanRoomLink } from '@tatva/contracts';
 import { SAMPLE_COPY } from '@/lib/spec-samples';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { Icon } from '@tatva/icons/native';
 import { Button } from '@/components/Button';
 import { FilterChip, ListRow, Tabs } from '@/components/Display';
 import { PushedScreen } from '@/components/PushedScreen';
@@ -23,7 +24,7 @@ import {
   usePhonePlanEdit,
 } from '@/lib/plans';
 import { OwnsOfflineNotice } from '@/lib/screen-offline';
-import { space } from '@/theme';
+import { color, size, space } from '@/theme';
 import { ConversationSheet } from './ConversationSheet';
 import { featureOn, featureState, useFeatures } from '@/lib/features';
 import { PLAN_EDIT } from '../plan-edit/copy';
@@ -235,6 +236,7 @@ function PlanViewer({
     track('plan_app_viewer_opened', { plan_id: detail.id, from, ask });
   }, [detail.id, from, ask]);
   const levelRows = rows.filter((r) => r.level_id === levelId);
+  const picked = levelRows.find((r) => r.id === selected);
   // The editor opens from the plan itself too, not only from a project's Rooms (P4.1, AHS-P08.2).
   const canEdit =
     usePhonePlanEdit() && !stale && (detail.my_role === 'owner' || detail.my_role === 'editor');
@@ -242,7 +244,26 @@ function PlanViewer({
     <PushedScreen
       title={detail.title}
       footer={
-        <Button label={PLAN_APP.ask} onPress={() => setSheet(true)} testID="ask-about-plan" />
+        <View style={styles.block}>
+          {/* 008: the room tapped on the plan, in words; a tint alone says nothing about its size. */}
+          {tab === 'plan' && picked ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={picked.a11y}
+              accessibilityHint={PLAN_APP.tabs.rooms}
+              onPress={() => setTab('rooms')}
+              style={styles.picked}
+              testID="picked-room"
+            >
+              <Text variant="title3" style={styles.pickedName}>
+                {picked.name}
+              </Text>
+              <Text variant="label">{picked.size ?? PLAN_APP.roomOpen}</Text>
+              <Icon name="chevron-right" size={size.iconSm} color={color.textSecondary} />
+            </Pressable>
+          ) : null}
+          <Button label={PLAN_APP.ask} onPress={() => setSheet(true)} testID="ask-about-plan" />
+        </View>
       }
     >
       <Text
@@ -369,5 +390,7 @@ function PlanViewer({
 
 const styles = StyleSheet.create({
   block: { gap: space[8] },
+  picked: { flexDirection: 'row', alignItems: 'center', gap: space[8], minHeight: size.target },
+  pickedName: { flex: 1 },
   levels: { flexDirection: 'row', flexWrap: 'wrap', gap: space[8] },
 });
