@@ -74,7 +74,9 @@ function resolve(raw: PartSpecParams): {
     }
     const r = FREE_CABINET_RANGES[k as FreeCabinetKey];
     if (v < r.min || v > r.max)
-      f.push(finding('PS-03', `${k} ${v} mm is outside ${r.min} to ${r.max} mm`));
+      f.push(
+        finding('PS-03', `${k.replace(/_/g, ' ')} ${v} mm is outside ${r.min} to ${r.max} mm`),
+      );
     p[k] = v;
   }
   if (f.length) return { params: null, findings: f };
