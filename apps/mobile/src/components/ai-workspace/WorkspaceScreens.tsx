@@ -1151,6 +1151,8 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
                   toProject.open({
                     kind: 'redesign_version',
                     redesign_version_id: targetVersion.id,
+                    // The name the member sees here (the stored number also counts the photo).
+                    title: `${p.title}, ${nameOf(targetVersion)}`.slice(0, 120),
                   }),
               }
             : undefined

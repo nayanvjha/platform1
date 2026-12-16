@@ -197,7 +197,7 @@ export function DesignScreen({ id }: { id: string }) {
             <Button
               label={COLLECTIONS.findSimilar}
               variant="tertiary"
-              onPress={() => router.push('/products')}
+              onPress={() => router.push('/products/browse')}
             />
           </View>
         ) : null}
