@@ -251,6 +251,7 @@ function AccountSettings({ me }: { me: Me }) {
   const blockedRow = (
     <ListRow
       title={BLOCKED.title}
+      dense={pro}
       value={blocked ?? undefined}
       accessibilityLabel={blocked ? `${BLOCKED.title}, ${blocked}` : BLOCKED.title}
       onPress={() => router.push('/account/blocked')}

@@ -13,6 +13,7 @@ export const IDEAS = {
   createBoardGuest: 'Sign in to make a board',
   heroOffline: 'Connect to continue.', // PROPOSED
   orderLink: 'How ideas are ordered',
+  orderShort: 'Order',
   orderTitle: 'How ideas are ordered',
   orderBody:
     "Ideas show work only from professionals Tatva has verified. We show each project's main photo first, spread work across different professionals, and show newer work first. No one pays to appear higher, and saves never change the order.",

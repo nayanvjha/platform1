@@ -921,6 +921,19 @@ describe('C-01 hero, chips and search (canvas polish)', () => {
     expect(mockPush).toHaveBeenCalledWith('/boards/new');
   });
 
+  it('navigation V3 (design 032): the title with Filters, the rooms, then the pictures', async () => {
+    await show(<IdeasFeed hero compact segments={<></>} />);
+    expect(screen.getByRole('header', { name: 'Ideas' })).toBeTruthy();
+    expect(screen.getAllByLabelText('Filters')).toHaveLength(1);
+    expect(screen.queryByTestId('canvas-hero')).toBeNull();
+    expect(screen.queryByLabelText('Create a board')).toBeNull();
+    expect(screen.queryByTestId('ideas-recent')).toBeNull();
+    // The short link still opens the published sentence, and is still read out whole.
+    expect(screen.getByText('Order')).toBeTruthy();
+    fireEvent.press(screen.getByLabelText('How ideas are ordered'));
+    expect(screen.getByText('Done')).toBeTruthy();
+  });
+
   it('boards off: no Create a board; ai on: Design with Tatva AI', async () => {
     flags = Object.assign({ canvas: true, boards: false }, { ai: true });
     await show(<IdeasFeed hero />);
