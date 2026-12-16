@@ -307,7 +307,6 @@ export const RoomChangeRequest = z
   .object({
     base_version: z.number().int().min(1),
     text: z.string().trim().min(2).max(400),
-    client_id: z.uuid(),
     camera: RoomCameraView.optional(),
   })
   .strict();
@@ -362,3 +361,17 @@ export const RoomChangeResult = z
   })
   .strict();
 export type RoomChangeResult = z.infer<typeof RoomChangeResult>;
+
+// ---------------------------------------------------------------------------------------------
+// The shapes sent with each Claude call (the rows of seed 210 hold the words only)
+
+const answerSchema = (s: z.ZodType) => {
+  const out = JSON.parse(
+    JSON.stringify(z.toJSONSchema(s)).replaceAll('"oneOf"', '"anyOf"'),
+  ) as Record<string, unknown>;
+  delete out.$schema;
+  return out;
+};
+export const ROOM_DIRECTION_JSON_SCHEMA = answerSchema(RoomDirectionAnswer);
+export const ROOM_LOOK_JSON_SCHEMA = answerSchema(RoomVisualLook);
+export const ROOM_CHANGE_JSON_SCHEMA = answerSchema(RoomChangeAnswer);

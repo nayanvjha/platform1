@@ -1,16 +1,10 @@
-import type { DesignSceneAny } from '@tatva/contracts';
+import type { DesignSceneAny, RoomCameraView } from '@tatva/contracts';
 import { footprint, pointInPolygon, distanceToPolygon, type Point } from '../geometry';
 import { pointOnUsableFloor, rectPolygon, columnRect, columnsOf } from '../outline';
 import type { V3 } from './solid';
 
 /** A camera in room millimetres (x east, y south, z up), with a vertical field of view. */
-export interface RoomCamera {
-  id: RoomCameraId;
-  label: string;
-  eye: V3;
-  target: V3;
-  fov_deg: number;
-}
+export type RoomCamera = RoomCameraView;
 
 /** `free` is a view the person turned to in the 3D view. */
 export const ROOM_CAMERA_IDS = [

@@ -203,14 +203,15 @@ export function acceptDirection(
     dropped,
     direction: {
       source: 'tatva_ai',
-      title: answer.title,
-      summary: answer.summary,
+      // Sizes and prices come from code, never from a model's sentence.
+      title: NUMBERY.test(answer.title) ? base.title : answer.title,
+      summary: NUMBERY.test(answer.summary) ? base.summary : answer.summary,
       light: answer.light,
-      light_why: answer.light_why,
+      light_why: NUMBERY.test(answer.light_why) ? '' : answer.light_why,
       materials: [...materials.values()],
-      concerns: answer.concerns,
+      concerns: answer.concerns.filter((c) => !NUMBERY.test(c)),
       camera_id: camera,
-      camera_why: camera ? answer.camera_why : '',
+      camera_why: camera && !NUMBERY.test(answer.camera_why) ? answer.camera_why : '',
     },
   };
 }

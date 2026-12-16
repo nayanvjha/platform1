@@ -2,6 +2,10 @@
 
 Records every contract change with date and reason (08 §1.18).
 
+## Unreleased (16 December 2026, room to real; version bump at merge)
+
+- Additive, behind the new switch `room_visualise` (`features.room_visualise`, seed 210, stored off; `testingDefault: false`). New `room-visuals.ts`: `RoomVisualRequest`, `RoomVisualResult`, `RoomVisualList` and `RoomVisualItem` (a Tatva AI visual idea of a designed room, with its view, light, Claude's design choices and the checks of the picture against the room), `RoomChangeRequest` and `RoomChangeResult` (a change in the member's words). New routes `POST` and `GET /design/projects/{id}/visuals` and `POST /design/projects/{id}/visual-changes`. A picture is one `plan_render` run with `params.kind = 'room_visual'`; its `ai_run_outputs.checks` hold `RoomVisualOutputChecks`. No verdict ever says exact: `close`, `loose` or `not_checked`. `FeatureFlagId` gains one value. The design library gains 12 finishes (data, not a shape). OpenAPI regenerated. No migration.
+
 ## Unreleased (14 December 2026, AHS-P08.4, phone review of Tatva AI part proposals; version bump at merge)
 
 - Additive. New route `GET /plans/{id}/parts/proposals?status=pending` (`PartProposalsQuery`, `PendingPartProposalList`, `PendingPartProposal`): the caller's own Tatva AI part proposals on one plan that still wait for them (kind `proposal`, not accepted or turned down, not expired, made on the plan's current version; newest first, one per piece, at most 20). Read access for any reader of the plan; 404 while `features.part_model` is off, like the other part routes. It returns the proposal id, piece id, base version, the code-written summary and two times, never the spec; the proposal is read with `GET .../proposals/{pid}`. The phone's "Waiting for you" is built on it (P05.10 did not add one: its web "Waiting for you" lists plan checks). OpenAPI regenerated (one path, three schemas). No migration, no seed, no switch.
