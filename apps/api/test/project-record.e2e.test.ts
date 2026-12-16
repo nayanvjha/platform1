@@ -319,7 +319,7 @@ describe('POST /conversations/{id}/projects', () => {
     expect(p).toMatchObject({
       status: 'proposed',
       my_side: 'professional',
-      professional_name: null,
+      professional_name: 'Ankit Sharma',
       homeowner: { display_name: 'Priya Kapoor', is_former_member: false },
       current_estimate: { version: 1, status: 'draft', total_paise: 0, line_count: 0 },
       needs_me: ['send_estimate'],

@@ -16,6 +16,7 @@ import {
   EstimateStaleness,
   FillFromPlanResult,
   ProjectActivityPage,
+  FORMER_PROFESSIONAL_NAME,
 } from '@tatva/contracts';
 import { useEffect, useState } from 'react';
 import { z } from 'zod';
@@ -309,6 +310,7 @@ export function asLineInput(line: EstimateLine | EstimateLineInput): EstimateLin
 
 /** The first name of a person or business name ("Ankit" from "Ankit Mehra"). */
 export function firstOf(name: string): string {
+  if (name === FORMER_PROFESSIONAL_NAME) return name;
   return name.trim().split(/\s+/)[0] ?? name;
 }
 

@@ -439,7 +439,8 @@ export function toProject(row: ProjectRow, me: string, estimates: EstimateRow[])
     title: row.title,
     status: row.status,
     my_side: side,
-    professional_name: row.professional_name,
+    // The live name until the first send fixes it, so nobody at work reads as a former member.
+    professional_name: proNameOf(row),
     homeowner: { display_name: ho.name, is_former_member: ho.former },
     design:
       row.design_project_id && row.design_version !== null

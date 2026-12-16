@@ -1419,7 +1419,7 @@ export const Project = z
     title: z.string().max(PROJECT_TITLE_MAX),
     status: ProjectStatus,
     my_side: ProjectSide,
-    /** The business name snapshot taken at the first send; null before it (D-PR1-15). */
+    /** The business name: the live one, then the snapshot from the first send (D-PR1-15). */
     professional_name: z.string().max(PROJECT_NAME_MAX).nullable(),
     homeowner: z
       .object({ display_name: z.string().max(PROJECT_NAME_MAX), is_former_member: z.boolean() })
@@ -1742,7 +1742,7 @@ export const AdminProjectRecord = z
     homeowner: AdminProjectPerson,
     professional: AdminProjectPerson.extend({
       professional_id: id,
-      /** The business name snapshot taken at the first send; null before it (D-PR1-15). */
+      /** The business name: the live one, then the snapshot from the first send (D-PR1-15). */
       name_snapshot: z.string().max(PROJECT_NAME_MAX).nullable(),
     }).strict(),
     design: ProjectDesignLink.nullable(),

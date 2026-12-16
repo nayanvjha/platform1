@@ -34,7 +34,10 @@ export class ProjectJobsService {
     if (!(await this.features.isOn('project_spine'))) throw new ApiError('FEATURE_OFF');
     await projectAccess(this.handle.db, actor.userId, projectId, 'view');
     const rows = (await this.handle.db.execute(sql`
-      SELECT p.id, p.title, p.status::text AS status, p.professional_name,
+      SELECT p.id, p.title, p.status::text AS status,
+             COALESCE(p.professional_name, CASE WHEN pr.deleted_at IS NULL
+               THEN left(COALESCE(NULLIF(btrim(pr.business_name), ''), pr.display_name), 120) END)
+               AS professional_name,
              p.accepted_estimate_version, p.updated_at,
              p.homeowner_user_id, pr.user_id AS pro_user_id,
              ${sql.raw(blockedBetweenSql('p.homeowner_user_id', 'pr.user_id'))} AS blocked,
