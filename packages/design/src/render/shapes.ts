@@ -23,7 +23,6 @@ const METAL: Paint = { fill: '#8E8B85', finish: 'metal' };
 const CERAMIC: Paint = { fill: '#F4F3EF', finish: 'stone' };
 const LINEN: Paint = { fill: '#EDE7DB', finish: 'fabric' };
 const COUNTER: Paint = { fill: '#D9D5CC', finish: 'stone' };
-const GLASS: Paint = { fill: '#D5E2E4', finish: 'glass' };
 
 const FINISH: Partial<Record<LibraryMaterial['family'], SurfaceFinish>> = {
   wood: 'wood',
@@ -326,12 +325,27 @@ const vanity: Draw = (b, s, paint) => {
   const [cx, cy] = [(s.x0 + s.x1) / 2, (s.y0 + s.y1) / 2 + 15];
   const r = Math.min(200, (s.x1 - s.x0) * 0.38);
   b.prism(ellipse(cx - r, cx + r, cy - r * 0.75, cy + r * 0.75), top, s.h, CERAMIC);
+  // The tap behind the basin, its spout over the bowl, inside the piece's own height.
+  const back = cy - r * 0.75 - 30;
+  b.box(cx - 14, cx + 14, back - 14, back + 14, top, s.h, METAL);
+  b.box(cx - 9, cx + 9, back, back + 100, s.h - 16, s.h, METAL);
 };
 
 const shower: Draw = (b, s) => {
   b.box(s.x0, s.x1, s.y0, s.y1, 0, 40, CERAMIC);
-  b.box(s.x0, s.x1, s.y1 - 10, s.y1, 40, s.h, GLASS);
-  b.box(s.x1 - 10, s.x1, s.y0, s.y1 - 10, 40, s.h, GLASS);
+  // Glass is seen through, so only its frame is drawn: posts, rails and the edge of the door.
+  const f = 24;
+  for (const [x, y] of [
+    [s.x0, s.y1 - f],
+    [s.x1 - f, s.y1 - f],
+    [s.x1 - f, s.y0],
+    [(s.x0 + s.x1) / 2, s.y1 - f],
+  ] as const)
+    b.box(x, x + f, y, y + f, 40, s.h, METAL);
+  for (const z of [40, s.h - f]) {
+    b.box(s.x0, s.x1, s.y1 - f, s.y1, z, z + f, METAL);
+    b.box(s.x1 - f, s.x1, s.y0, s.y1 - f, z, z + f, METAL);
+  }
   const cx = (s.x0 + s.x1) / 2;
   b.box(cx - 10, cx + 10, s.y0, s.y0 + 20, 1000, s.h, METAL);
   b.box(cx - 10, cx + 10, s.y0, s.y0 + 320, s.h - 20, s.h, METAL);

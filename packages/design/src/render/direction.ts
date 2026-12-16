@@ -283,6 +283,16 @@ const ROOM_WORDS: Record<string, string> = {
   other: 'room',
 };
 
+/** Pieces that are not made in a room finish. */
+const MADE_OF: readonly [string, string][] = [
+  [
+    'shower-',
+    'clear, see-through glass panels between the thin metal frame drawn, with the shower head inside',
+  ],
+  ['wc-', 'in glossy white ceramic'],
+  ['fridge-', 'in a smooth, light metal finish'],
+];
+
 /** A label without its sizes ("Low TV unit, 1.8 m" reads "low TV unit"). */
 export const plainLabel = (label: string): string => {
   const cut = label
@@ -339,7 +349,8 @@ export function pictureWords(
     if (!o) continue;
     const label = plainLabel(o.label);
     const finish = name(o.material_id);
-    out.push(`The ${label} ${side(s.x)} is ${finish ? `in ${finish}` : 'as drawn'}.`);
+    const made = MADE_OF.find(([id]) => o.catalog_id.startsWith(id))?.[1];
+    out.push(`The ${label} ${side(s.x)} is ${made ?? (finish ? `in ${finish}` : 'as drawn')}.`);
   }
   const doors = inView.filter((i) => i.part.kind === 'door').length;
   const windows = inView.filter((i) => i.part.kind === 'window').length;

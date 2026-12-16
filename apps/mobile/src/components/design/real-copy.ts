@@ -47,6 +47,7 @@ export const REAL = {
   useDraftBody: 'A change needs a saved room. The layout you had stays in the history.',
   ask: 'Tell Tatva AI what to change',
   askPlaceholder: 'Make the sofa beige',
+  askPlaceholderPlain: 'Show it in the evening',
   send: 'Send',
   changing: 'Reading your change and checking the room.',
   checksNow: 'The room check now says',

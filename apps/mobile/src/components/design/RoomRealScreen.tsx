@@ -498,7 +498,11 @@ function RoomReal({
                 label={REAL.ask}
                 value={words}
                 onChangeText={setWords}
-                placeholder={REAL.askPlaceholder}
+                placeholder={
+                  scene.objects.some((o) => o.category === 'sofa')
+                    ? REAL.askPlaceholder
+                    : REAL.askPlaceholderPlain
+                }
                 maxLength={400}
                 readOnly={changing}
                 onSubmitEditing={send}
