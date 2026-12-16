@@ -2,9 +2,9 @@ import { router } from 'expo-router';
 import { BrandMark, type IconName } from '@tatva/icons/native';
 import type { ReactNode } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
-import { useOfflineStripHeight } from '@/lib/offline-strip';
 import { color, size, space } from '@/theme';
 import { IconButton } from './IconButton';
+import { OfflineStripRoom } from './OfflineStripRoom';
 import { Text } from './Text';
 
 const WORDMARK_HEIGHT = space[16] + space[2];
@@ -114,7 +114,6 @@ export function AppBar({
     ) : back ? (
       <IconButton icon="back" label="Back" onPress={onBack} />
     ) : null;
-  const below = useOfflineStripHeight();
   return (
     <>
       <View style={[styles.bar, scrolled && styles.scrolled]}>
@@ -163,7 +162,7 @@ export function AppBar({
           />
         ))}
       </View>
-      {strip && below > 0 ? <View style={{ height: below }} testID="offline-strip-room" /> : null}
+      {strip ? <OfflineStripRoom /> : null}
     </>
   );
 }

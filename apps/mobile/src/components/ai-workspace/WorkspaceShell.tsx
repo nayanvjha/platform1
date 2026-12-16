@@ -11,6 +11,7 @@ import { useMemo, useState, type ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { OfflineStripRoom } from '../OfflineStripRoom';
 import { breakpoint, size, space } from '@/theme';
 import { workspaceColor as c } from '@/theme/workspace';
 import { PageScroll } from './page-scroll';
@@ -42,23 +43,26 @@ export function WorkspaceTopBar({
   onBack: () => void;
 }) {
   return (
-    <View style={s.top}>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={t('ws.shell.back')}
-        onPress={onBack}
-        style={s.back}
-        testID="ws-back"
-      >
-        <Icon name="back" size={size.iconMd} color={c.textPrimary} />
-      </Pressable>
-      <View style={s.titleBox}>{title}</View>
-      {saved ? (
-        <WsText variant="caption" tone="secondary" live testID="ws-saved">
-          {saved}
-        </WsText>
-      ) : null}
-    </View>
+    <>
+      <View style={s.top}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t('ws.shell.back')}
+          onPress={onBack}
+          style={s.back}
+          testID="ws-back"
+        >
+          <Icon name="back" size={size.iconMd} color={c.textPrimary} />
+        </Pressable>
+        <View style={s.titleBox}>{title}</View>
+        {saved ? (
+          <WsText variant="caption" tone="secondary" live testID="ws-saved">
+            {saved}
+          </WsText>
+        ) : null}
+      </View>
+      <OfflineStripRoom />
+    </>
   );
 }
 

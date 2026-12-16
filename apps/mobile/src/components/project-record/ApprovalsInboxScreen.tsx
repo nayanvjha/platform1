@@ -16,6 +16,7 @@ import { useIsOffline } from '@/lib/connection';
 import { formatTime } from '@/lib/dates';
 import { useLoad } from '@/lib/design';
 import { firstOf, inr, recordProblemOf, shortDay } from '@/lib/project-record';
+import { OwnsOfflineNotice } from '@/lib/screen-offline';
 import { color, size, space } from '@/theme';
 import { APPROVALS, decisionWord, historyTitle, itemTitle } from './approvals-copy';
 
@@ -123,6 +124,7 @@ export function ApprovalsInboxScreen() {
         </Text>
         {stale ? (
           <View style={styles.banner} testID="approvals-stale">
+            <OwnsOfflineNotice />
             <Banner
               tone="warning"
               icon="offline"

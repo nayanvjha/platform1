@@ -22,6 +22,7 @@ import {
   rememberPlan,
   usePhonePlanEdit,
 } from '@/lib/plans';
+import { OwnsOfflineNotice } from '@/lib/screen-offline';
 import { space } from '@/theme';
 import { ConversationSheet } from './ConversationSheet';
 import { featureOn, featureState, useFeatures } from '@/lib/features';
@@ -251,7 +252,12 @@ function PlanViewer({
       >
         {STEP_WORDS[detail.status]}.{canEdit ? '' : ` ${PLAN_APP.viewOnly}.`}
       </Text>
-      {stale ? <Banner tone="warning" title={PLAN_APP.offline} /> : null}
+      {stale ? (
+        <>
+          <OwnsOfflineNotice />
+          <Banner tone="warning" icon="offline" title={PLAN_APP.offline} />
+        </>
+      ) : null}
       {canEdit ? (
         <Button
           label={PLAN_EDIT.editPlan}
