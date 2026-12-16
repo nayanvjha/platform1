@@ -79,7 +79,7 @@ export function AcceptScreen({
           scrolled
           onBack={() => !busy && onClose()}
           title={
-            <View style={styles.flex}>
+            <View>
               <Text variant="title3" accessibilityRole="header" numberOfLines={1}>
                 {barTitle}
               </Text>

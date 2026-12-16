@@ -323,7 +323,7 @@ export function EstimateScreen({ id, version }: { id: string; version: number })
       <AppBar
         variant="back"
         title={
-          <View style={styles.flex}>
+          <View>
             <Text
               variant="title3"
               accessibilityRole="header"

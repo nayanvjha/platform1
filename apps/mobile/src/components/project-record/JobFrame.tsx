@@ -168,7 +168,7 @@ export function JobOfflineBanner({ message }: { message: string }) {
 }
 
 const styles = StyleSheet.create({
-  titleBox: { flex: 1, minWidth: 0 },
+  titleBox: { minWidth: 0 },
   strip: { borderBottomWidth: size.hairline, borderBottomColor: color.borderSubtle },
   tabs: { paddingHorizontal: size.gutter, gap: space[16] },
   tab: { minHeight: size.row, justifyContent: 'flex-end' },

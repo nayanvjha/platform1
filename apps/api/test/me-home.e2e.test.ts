@@ -249,7 +249,7 @@ describe('GET /me/home, the picture on a Continue card', () => {
                          variants, scan_status, moderation_status, exif_stripped, upload_completed_at, source_kind)
       VALUES (${id}, ${ho.userId}, 'ai_input', 'private', ${key}, 'image/jpeg', 2048, 2000, 1500,
               ${createHash('sha256').update(id).digest('hex')},
-              ${h.db.sql.json({ original: key, display: key, thumb: key })}, 'clean', ${moderation}, true, now(), 'user_upload')`;
+              ${JSON.stringify({ original: key, display: key, thumb: key })}::jsonb, 'clean', ${moderation}, true, now(), 'user_upload')`;
     return id;
   };
 
