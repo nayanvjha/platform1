@@ -49,13 +49,17 @@ export const FAKE_PLANT = '[[fake:output]]';
 export const ASSISTANT_MAX_TOOL_CALLS = 8;
 export const ASSISTANT_MAX_RETRIES = 2;
 
+/** Always added to the system text: our own word for the layout code is not the member's word. */
+export const ASSISTANT_PLAIN =
+  ' To the member say "Tatva", never "the engine", "the tool" or "the schema".';
+
 /** Added to the system text for each retry after a step that did not parse. */
 export const ASSISTANT_STRICTER =
   ' Return only one AssistantStep JSON: reply, optional ask, brief_patch and intent. No other key, no coordinate or size.';
 
 /** Added to a reply that passed the guards when conflicts are open. Fixed copy with no number. */
 export const ASSISTANT_CONFLICT_NOTE =
-  'Some of this clashes with the room. The clashes are listed with the rule and the numbers the engine found.';
+  'Some of this clashes with the room. Each clash is listed below with its rule and numbers.';
 
 export interface ModelCall {
   output: unknown;

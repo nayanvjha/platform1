@@ -8,6 +8,16 @@ import { DS } from './copy';
 import { PlanView } from './PlanView';
 
 /**
+ * The reasons a piece was picked. "No style known for the inspiration" and "No material known ..."
+ * say only that no picture was given to compare with, so they are left out.
+ */
+export const reasonsOf = (signals: readonly { reason: string }[]): string =>
+  signals
+    .map((s) => s.reason)
+    .filter((r) => !/^No (style|material) known/.test(r))
+    .join('; ');
+
+/**
  * The adapt candidates view (DS-03 "Adapt to my room"), shared with the TB-9 assistant: one card
  * per layout with its plan, the checks, "Why these pieces" and "Use this layout". The assistant
  * passes `why` for its "Why this one" line from the brief's weights.
@@ -56,8 +66,7 @@ export function LayoutCandidates({
             <Disclosure title={DS.whyPieces}>
               {c.picks.map((p) => (
                 <Text key={p.object_id} variant="caption" tone="secondary">
-                  {c.scene.objects.find((o) => o.id === p.object_id)?.label}:{' '}
-                  {p.signals.map((s) => s.reason).join('; ')}
+                  {c.scene.objects.find((o) => o.id === p.object_id)?.label}: {reasonsOf(p.signals)}
                 </Text>
               ))}
             </Disclosure>

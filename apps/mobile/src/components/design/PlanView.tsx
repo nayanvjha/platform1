@@ -45,6 +45,22 @@ import {
 
 const PAD = 24;
 
+const LABEL = 10;
+const LABEL_LINE = 12;
+/** About how wide one letter is drawn at the label size (an estimate, a little generous). */
+const LETTER = 5.6;
+
+/**
+ * A piece's name in the lines that fit inside it: one line, else one word a line, else nothing, so
+ * a name never runs over the edge of a small piece.
+ */
+export function fittingLabel(category: string, width: number, height: number): string[] {
+  const name = category.replace(/_/g, ' ').replace(/^./, (l) => l.toUpperCase());
+  const fits = (lines: string[]) =>
+    lines.length * LABEL_LINE <= height && lines.every((l) => l.length * LETTER <= width);
+  return [[name], name.split(' ')].find(fits) ?? [];
+}
+
 /** A piece's name stays readable on its own finish: dark words on oak, light words on charcoal. */
 const labelOn = (fill: string): string =>
   contrastRatio(color.textPrimary, fill) >= contrastRatio(color.textOnAction, fill)
@@ -130,6 +146,9 @@ export function PlanView({
   const avail = Math.max(1, width - PAD * 2);
   const k = Math.min(avail / W, maxHeight ? (maxHeight - PAD * 2) / D : Infinity);
   const h = D * k + PAD * 2;
+  // A small plan kept low by `maxHeight` sits in the middle. Only where nothing is dragged: touches
+  // are read from the left edge.
+  const middle = interactive || zoomable ? 0 : Math.max(0, (width - W * k - PAD * 2) / 2);
   const toPx = (p: Point) => ({ x: PAD + p.x * k, y: PAD + p.y * k });
 
   const toMm = (x: number, y: number) => {
@@ -273,7 +292,7 @@ export function PlanView({
         >
           {width ? (
             <Svg width={width} height={h}>
-              <G transform={`translate(${view.tx} ${view.ty}) scale(${view.s})`}>
+              <G transform={`translate(${view.tx + middle} ${view.ty}) scale(${view.s})`}>
                 {thickness ? (
                   <Polygon
                     points={outline}
@@ -369,7 +388,11 @@ export function PlanView({
                   const fill = libraryMaterial(o.material_id)?.swatch_hex ?? color.surfaceCard;
                   const front = [pts[2]!, pts[3]!];
                   const c = toPx({ x: live.x_mm, y: live.y_mm });
-                  const big = Math.min(o.width_mm, o.depth_mm) * k > 36;
+                  const words = fittingLabel(
+                    o.category,
+                    Math.max(...pts.map((p) => p.x)) * k - Math.min(...pts.map((p) => p.x)) * k,
+                    Math.max(...pts.map((p) => p.y)) * k - Math.min(...pts.map((p) => p.y)) * k,
+                  );
                   return (
                     <G key={o.id} testID={`plan-object-${o.id}`}>
                       <Polygon
@@ -388,17 +411,18 @@ export function PlanView({
                           fill="none"
                         />
                       ) : null}
-                      {big ? (
+                      {words.map((word, i) => (
                         <SvgText
+                          key={word}
                           x={c.x}
-                          y={c.y}
-                          fontSize={10}
+                          y={c.y + 3 + (i - (words.length - 1) / 2) * LABEL_LINE}
+                          fontSize={LABEL}
                           textAnchor="middle"
                           fill={labelOn(fill)}
                         >
-                          {o.category.replace('_', ' ')}
+                          {word}
                         </SvgText>
-                      ) : null}
+                      ))}
                     </G>
                   );
                 })}

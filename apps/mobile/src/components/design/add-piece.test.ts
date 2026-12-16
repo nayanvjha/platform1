@@ -1,3 +1,5 @@
+import { reasonsOf } from './LayoutCandidates';
+import { fittingLabel } from './PlanView';
 import { applyCommand, createBlankScene, footprint, measurement, overlaps } from '@tatva/design';
 import { piecesFor } from './AddPieceSheet';
 import { freeSpot } from './free-spot';
@@ -32,5 +34,25 @@ describe('Add a piece', () => {
 
   it('says nothing is free when the room is too small', () => {
     expect(freeSpot(room(1_000, 1_000), 'sofa-3-seat')).toBeNull();
+  });
+});
+
+describe('a plan and its reasons read cleanly', () => {
+  it('keeps a piece name inside the piece', () => {
+    expect(fittingLabel('coffee_table', 90, 90)).toEqual(['Coffee table']);
+    expect(fittingLabel('coffee_table', 45, 45)).toEqual(['Coffee', 'table']);
+    expect(fittingLabel('coffee_table', 45, 15)).toEqual([]);
+    expect(fittingLabel('sofa', 34, 80)).toEqual(['Sofa']);
+  });
+
+  it('leaves out reasons about a picture nobody gave', () => {
+    expect(
+      reasonsOf([
+        { reason: 'No style known for the inspiration' },
+        { reason: 'No material known for the inspiration' },
+        { reason: 'Fits on the east wall' },
+        { reason: 'Part of a living room' },
+      ]),
+    ).toBe('Fits on the east wall; Part of a living room');
   });
 });
