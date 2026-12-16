@@ -61,6 +61,12 @@ import { CompareSlider } from './CompareSlider';
 import { PART_STATE, REAL } from './real-copy';
 import { Room3D } from './Room3D';
 
+/** Under "Explore different angles" the place alone says enough: "Bottom right", "The door". */
+const angleLabel = (id: keyof typeof ROOM_CAMERA_LABEL) => {
+  const place = ROOM_CAMERA_LABEL[id].replace(/^From /, '').replace(/^the (.*) corner$/, '$1');
+  return place.charAt(0).toUpperCase() + place.slice(1);
+};
+
 type Tab = 'picture' | 'room' | 'compare';
 type Notice = { tone: 'info' | 'success' | 'warning' | 'danger'; title: string; message?: string };
 type SavedScene = { id: string; version: number; title: string; scene: DesignSceneV2 | null };
@@ -178,6 +184,8 @@ function RoomReal({
   const [words, setWords] = useState('');
   const [changing, setChanging] = useState(false);
   const [heard, setHeard] = useState<RoomChangeResult | null>(null);
+  // What was asked when Tatva AI answered with a question: the next words are read with it.
+  const [asked, setAsked] = useState<string | null>(null);
   const [target, setTarget] = useState<string>('floor');
   const [draftThen, setDraftThen] = useState<(() => void) | null>(null);
   const [savingDraft, setSavingDraft] = useState(false);
@@ -358,12 +366,21 @@ function RoomReal({
         setNotice(null);
         setHeard(null);
         roomVisualApi
-          .change(id, { base_version: version, text, camera })
+          .change(id, {
+            base_version: version,
+            text,
+            camera,
+            ...(asked && heard
+              ? { earlier: { text: asked, reply: heard.reply.slice(0, 400) } }
+              : {}),
+          })
           .then(
             async (r) => {
               setHeard(r);
-              if (r.outcome === 'refused' || r.outcome === 'unclear') return;
+              setAsked(r.outcome === 'unclear' ? text : null);
+              if (r.outcome === 'refused') return;
               setWords('');
+              if (r.outcome === 'unclear') return;
               const p = r.outcome === 'changed' ? await reloadRoom() : null;
               const nextLight = r.light ?? light;
               const nextScene = p?.scene ?? scene;
@@ -525,7 +542,7 @@ function RoomReal({
       {notice ? (
         <Banner
           tone={notice.tone}
-          title={notice.title}
+          title={notice.title === REAL.saved && keep.note ? keep.note : notice.title}
           message={notice.message}
           onDismiss={() => setNotice(null)}
         />
@@ -580,6 +597,31 @@ function RoomReal({
           </View>
         )}
       </View>
+      {/* The answer to what was asked stands right under the room, where it is seen. */}
+      {changing ? (
+        <Text variant="small" tone="secondary" accessibilityLiveRegion="polite">
+          {REAL.changing}
+        </Text>
+      ) : heard ? (
+        <View style={s.said} accessibilityLiveRegion="polite" testID="real-heard">
+          <Text variant="body">{heard.reply}</Text>
+          {heard.done.map((d) => (
+            <Text key={d} variant="small" tone="secondary">
+              {d}
+            </Text>
+          ))}
+          {heard.findings.length ? (
+            <>
+              <Text variant="label">{REAL.checksNow}</Text>
+              {heard.findings.map((f) => (
+                <Text key={f} variant="small" tone="secondary">
+                  {f}
+                </Text>
+              ))}
+            </>
+          ) : null}
+        </View>
+      ) : null}
       <View style={s.tight}>
         {shown && tab !== 'room' ? (
           <>
@@ -611,6 +653,33 @@ function RoomReal({
           </Text>
         ) : null}
       </View>
+
+      {shown && tab !== 'room' ? (
+        <View style={s.tight}>
+          <View style={s.pair}>
+            <View style={s.flex}>
+              <Button
+                label={REAL.saveToProject}
+                size="md"
+                disabled={offline}
+                onPress={() => void saveToProject(shown)}
+                testID="real-save"
+              />
+            </View>
+            <Button
+              label={REAL.share}
+              icon="share"
+              size="md"
+              variant="secondary"
+              fullWidth={false}
+              loading={sharing}
+              disabled={offline}
+              onPress={() => void share(shown)}
+              testID="real-share"
+            />
+          </View>
+        </View>
+      ) : null}
 
       {working ? (
         <View style={s.group} accessibilityLiveRegion="polite" testID="real-progress">
@@ -644,31 +713,6 @@ function RoomReal({
         </View>
       )}
 
-      {changing ? (
-        <Text variant="small" tone="secondary" accessibilityLiveRegion="polite">
-          {REAL.changing}
-        </Text>
-      ) : heard ? (
-        <View style={s.said} accessibilityLiveRegion="polite" testID="real-heard">
-          <Text variant="body">{heard.reply}</Text>
-          {heard.done.map((d) => (
-            <Text key={d} variant="small" tone="secondary">
-              {d}
-            </Text>
-          ))}
-          {heard.findings.length ? (
-            <>
-              <Text variant="label">{REAL.checksNow}</Text>
-              {heard.findings.map((f) => (
-                <Text key={f} variant="small" tone="secondary">
-                  {f}
-                </Text>
-              ))}
-            </>
-          ) : null}
-        </View>
-      ) : null}
-
       <Divider />
       <View style={s.group}>
         <Text variant="title3" accessibilityRole="header">
@@ -679,7 +723,7 @@ function RoomReal({
             <FilterChip
               key={c.id}
               single
-              label={ROOM_CAMERA_LABEL[c.id]}
+              label={angleLabel(c.id)}
               selected={camera.id === c.id}
               onPress={() => pickCamera(c)}
               testID={`real-camera-${c.id}`}
@@ -840,26 +884,6 @@ function RoomReal({
           ) : null}
           <View style={s.group}>
             <Button
-              label={REAL.saveToProject}
-              disabled={offline}
-              onPress={() => void saveToProject(shown)}
-              testID="real-save"
-            />
-            {keep.note ? (
-              <Text variant="small" tone="secondary" accessibilityLiveRegion="polite">
-                {keep.note}
-              </Text>
-            ) : null}
-            <Button
-              label={REAL.share}
-              icon="share"
-              variant="secondary"
-              loading={sharing}
-              disabled={offline}
-              onPress={() => void share(shown)}
-              testID="real-share"
-            />
-            <Button
               label={REAL.report}
               variant="tertiary"
               disabled={offline}
@@ -887,6 +911,7 @@ function RoomReal({
                 accessibilityState={{ selected: i.run_id === shownId }}
                 accessibilityLabel={`${i.camera.label}${i.light ? `, ${ROOM_LIGHT_LABEL[i.light]}` : ''}${i.current ? '' : `, ${REAL.older}`}`}
                 onPress={() => {
+                  toTop();
                   setShownId(i.run_id);
                   setCamera(i.camera);
                   setLight(i.light);
@@ -906,7 +931,7 @@ function RoomReal({
                 </Text>
                 {i.current ? null : (
                   <Text variant="caption" tone="tertiary" numberOfLines={1}>
-                    {REAL.older}
+                    {REAL.olderShort}
                   </Text>
                 )}
               </Pressable>
@@ -988,6 +1013,7 @@ const s = StyleSheet.create({
     borderRadius: radius.ctl,
     backgroundColor: color.bgSubtle,
   },
+  pair: { flexDirection: 'row', alignItems: 'center', gap: space[12] },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space[8] },
   finish: {
     flexDirection: 'row',

@@ -205,5 +205,16 @@ describe('room to real: changes in words', () => {
       (await post(id, 'visual-changes', { base_version: 1, text: 'Make it nicer somehow' })).body,
     );
     expect(unclear).toMatchObject({ outcome: 'unclear', version: 1 });
+    // An answer to a question asked back is read with the request it answers.
+    const answered = RoomChangeResult.parse(
+      (
+        await post(id, 'visual-changes', {
+          base_version: 1,
+          text: 'The first one',
+          earlier: { text: 'Show it in the evening', reply: 'In the evening, or late at night?' },
+        })
+      ).body,
+    );
+    expect(answered).toMatchObject({ outcome: 'view', light: 'evening', version: 1 });
   });
 });

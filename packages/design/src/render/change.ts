@@ -14,7 +14,7 @@ import { polygonOnUsableFloor } from '../outline';
 import type { RuleSet } from '../rules';
 import { validateScene } from '../validate';
 import { roomCameras } from './camera';
-import { materialsFor } from './direction';
+import { materialsFor, plainLabel } from './direction';
 
 /**
  * A change in the member's words, already read into typed steps that name things and never give a
@@ -91,7 +91,7 @@ function aimAt(scene: DesignSceneAny, to: string, self: string): Aim | null {
   const piece = scene.objects.find((x) => x.id === to && x.id !== self);
   if (piece)
     return {
-      label: piece.label.toLowerCase(),
+      label: `the ${plainLabel(piece.label)}`,
       point: { x: piece.x_mm, y: piece.y_mm },
       wall: null,
     };
@@ -307,7 +307,7 @@ export function applyChange(
             throw new Refused(
               options.length === 0
                 ? `${o.label} is already as ${step.how === 'away' ? 'far from' : 'close to'} ${aim.label} as the room allows.`
-                : `There is no place for ${o.label.toLowerCase()} there that keeps the room's clear spaces.`,
+                : `There is no place for the ${plainLabel(o.label)} there that keeps the room's clear spaces.`,
               r.blocked,
             );
           scene = r.scene;

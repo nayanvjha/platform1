@@ -308,6 +308,11 @@ export const RoomChangeRequest = z
     base_version: z.number().int().min(1),
     text: z.string().trim().min(2).max(400),
     camera: RoomCameraView.optional(),
+    /** The request this one answers, when Tatva AI asked a question back. */
+    earlier: z
+      .object({ text: z.string().trim().min(2).max(400), reply: z.string().trim().min(1).max(400) })
+      .strict()
+      .optional(),
   })
   .strict();
 export type RoomChangeRequest = z.infer<typeof RoomChangeRequest>;

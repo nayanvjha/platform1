@@ -50,6 +50,8 @@ import { DesignService } from './design.service';
 
 const LIST_MAX = 40;
 const CHANGE_TIMEOUT_MS = 30_000;
+/** The most text one Tatva AI call takes (contracts `StructuredRequest`). */
+const USER_TEXT_MAX = 8000;
 
 interface ProjectRow {
   id: string;
@@ -312,20 +314,33 @@ export class RoomVisualService {
     if (!prompt) throw new ApiError('AI_DISABLED', { reason: 'not_set_up' });
 
     const rules = this.live.forScene(scene);
-    const words = stripPii(body.text).text.replaceAll('>>>', '').trim();
-    const userText = [
-      prompt.template,
-      visualFacts(scene, validateScene(scene, { rules }), viewsOf(scene)),
+    const clean = (t: string) => stripPii(t).text.replaceAll('>>>', '').trim();
+    const words = clean([body.earlier?.text, body.text].filter(Boolean).join('. '));
+    const rest = [
       `Pieces that can be added: ${DEMO_LIBRARY.map((i) => `${i.id} (${i.label})`).join(', ')}.`,
       ...(body.camera ? [`The member is looking at the room ${body.camera.label}.`] : []),
-      `The request: <<<${words}>>>`,
+      ...(body.earlier
+        ? [
+            `The member first asked: <<<${clean(body.earlier.text)}>>>`,
+            `You asked back: <<<${clean(body.earlier.reply)}>>>`,
+            'The request below is the answer. Read the two together as one request.',
+          ]
+        : []),
+      `The request: <<<${clean(body.text)}>>>`,
+    ].join('\n\n');
+    // A very full room is cut here, never the request at the end.
+    const facts = visualFacts(scene, validateScene(scene, { rules }), viewsOf(scene));
+    const userText = [
+      prompt.template,
+      facts.slice(0, USER_TEXT_MAX - prompt.template.length - rest.length - 4),
+      rest,
     ].join('\n\n');
     const req = {
       capability: 'design_assistant' as const,
       model_id: resolved.modelId,
       prompt_version: ROOM_CHANGE_PROMPT_VERSION,
       system: prompt.system,
-      user_text: userText.slice(0, 8000),
+      user_text: userText,
       images: [],
       schema: ROOM_CHANGE_JSON_SCHEMA,
       max_output_tokens: 700,
