@@ -26,7 +26,7 @@ import { ApiError } from '../../common/errors/api-error';
 import { DB, MAINTENANCE_JOBS, STORAGE } from '../../infra/infra.module';
 import { isReady } from '../files/files.service';
 import { PortfolioViews } from '../portfolio/portfolio-views';
-import { ownerPublicReason } from '../portfolio/rules';
+import { ownerPublicReason, wireReason } from '../portfolio/rules';
 import { SETTING } from '../settings/keys';
 import { SettingsService } from '../settings/settings.service';
 import { TaxonomyService, toCategory, toLocality, toService } from '../taxonomy/taxonomy.service';
@@ -752,6 +752,7 @@ export class ProfessionalsService {
     const reason = ownerPublicReason({
       userStatus: user?.status ?? 'active',
       verificationStatus: row.verificationStatus,
+      listingHidden: row.listingHiddenAt !== null,
       hasActiveCategory: categories.some((c) => c.status === 'active'),
     });
     const ownProjects = await this.portfolio.ownList(row, runner);
@@ -788,7 +789,7 @@ export class ProfessionalsService {
       pending_changes: await this.pendingChanges(row.id, runner),
       own_projects: ownProjects,
       public: reason === null,
-      public_reason: reason,
+      public_reason: wireReason(reason),
     };
   }
 }

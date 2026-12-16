@@ -277,6 +277,11 @@ async function eraseUser(tx: TransactionSql, userId: string): Promise<void> {
   // and proposed changes cleared. The photos are marked deleted with the person's other files
   // below. History rows stay: they hold kinds, dates, staff ids and reason codes only.
   await eraseVerification(tx, userId);
+  // 0200: internal staff notes may describe the person. The professional row stays as a tombstone,
+  // so the cascade never fires and the notes are deleted here.
+  await tx`
+    DELETE FROM professional_notes WHERE professional_id IN
+      (SELECT id FROM professionals WHERE user_id = ${userId})`;
   await tx`
     UPDATE professionals
     SET display_name = 'Former member', business_name = NULL, headline = NULL, bio = NULL,

@@ -498,6 +498,22 @@ describe('J-10 deletion and drawing sheets (DS-063, D-DS-252)', () => {
 });
 
 describe('J-10 deletion and quote records (W0.02, FD-03 register 3)', () => {
+  it('erases internal staff notes about the professional, whose row stays as a tombstone (0200)', async () => {
+    const sql = temp.sql;
+    const due = await memberInGrace('+919810000311', "now() - interval '1 hour'");
+    const kept = await memberInGrace('+919810000312', "now() + interval '5 days'");
+    const [staff] = await sql<{ id: string }[]>`
+      INSERT INTO staff (email, name, role) VALUES ('notes@tatva.test', 'Ops Person', 'ops')
+      RETURNING id`;
+    await sql`INSERT INTO professional_notes (professional_id, staff_id, body)
+              SELECT id, ${staff!.id}, 'Met at the workshop' FROM professionals
+               WHERE user_id IN (${due.id}, ${kept.id})`;
+    expect(await runDeletion(sql)).toEqual({ erased: 1 });
+    expect(
+      await sql`SELECT p.user_id FROM professional_notes n JOIN professionals p ON p.id = n.professional_id`,
+    ).toEqual([{ user_id: kept.id }]);
+  });
+
   it("FD-03 (register 3) erasing a professional keeps the homeowner's quote and acceptance, named 'Former Tatva professional'", async () => {
     const sql = temp.sql;
     const due = await memberInGrace('+919810000301', "now() - interval '1 hour'");

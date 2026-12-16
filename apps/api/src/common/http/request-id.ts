@@ -42,8 +42,10 @@ export function requestIdMiddleware(req: Request, res: Response, next: NextFunct
     .map((f) => f.trim().toLowerCase())
     .filter((f) => /^[a-z_]{1,30}$/.test(f))
     .slice(0, 20);
-  runWithContext({ requestId, messageKinds, sceneVersions, jobFields, clientFeatures }, () =>
-    next(),
+  const backgroundRead = req.get(HEADER.backgroundRead) === '1';
+  runWithContext(
+    { requestId, messageKinds, sceneVersions, jobFields, clientFeatures, backgroundRead },
+    () => next(),
   );
 }
 

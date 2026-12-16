@@ -1,0 +1,90 @@
+import { Inject, Injectable } from '@nestjs/common';
+import { professionalPublicSql, projectPublicSql, readyImageSql, type DbHandle } from '@tatva/db';
+import { ApiError } from '../../common/errors/api-error';
+import { DB } from '../../infra/infra.module';
+import { SETTING } from '../settings/keys';
+import { SettingsService } from '../settings/settings.service';
+
+/** How long one answer serves every phone that asks (part of the 5 second target). */
+export const REVISION_MEMO_MS = 500;
+const QUERY_CANCELED = '57014';
+
+/**
+ * `GET /discovery/revision`: one value that changes when the marketplace changes. It is a hash of
+ * the rows that pass the public rule, read from committed data each time. A counter moved by a
+ * trigger would be simpler and wrong: it can be seen before the change it counts commits, so a phone
+ * could read the list too early and then wait for a change that had already happened.
+ *
+ * Membership carries approval, suspension, deletion and a hidden listing. Link rows (trades,
+ * services, areas) are replaced, not edited, so their count and newest `created_at` move with
+ * every change; projects, photos and covers carry `updated_at`. A change of no interest to the list
+ * only costs an extra read.
+ */
+@Injectable()
+export class DiscoveryRevisionService {
+  private memo: { at: number; value: Promise<string> } | null = null;
+
+  constructor(
+    @Inject(DB) private readonly db: DbHandle,
+    private readonly settings: SettingsService,
+  ) {}
+
+  current(now = Date.now()): Promise<string> {
+    if (this.memo && now - this.memo.at < REVISION_MEMO_MS) return this.memo.value;
+    const value = this.read();
+    const memo = { at: now, value };
+    this.memo = memo;
+    value.catch(() => {
+      if (this.memo === memo) this.memo = null;
+    });
+    return value;
+  }
+
+  private async read(): Promise<string> {
+    const { statement_ms } = await this.settings.get(
+      SETTING.discoveryTimeouts.key,
+      SETTING.discoveryTimeouts.schema,
+    );
+    try {
+      return await this.db.sql.begin('read only', async (tx) => {
+        await tx`SELECT set_config('statement_timeout', ${String(statement_ms)}, true)`;
+        const raw = (text: string) => tx.unsafe(text);
+        const [row] = await tx<{ revision: string }[]>`
+          WITH pub AS MATERIALIZED (
+            SELECT pr.id, pr.updated_at, pr.cover_file_id
+              FROM professionals pr JOIN users u ON u.id = pr.user_id
+             WHERE ${raw(professionalPublicSql('pr', 'u'))}),
+          proj AS MATERIALIZED (
+            SELECT pp.id, pp.updated_at
+              FROM portfolio_projects pp
+              JOIN professionals pr ON pr.id = pp.professional_id
+              JOIN users u ON u.id = pr.user_id
+             WHERE ${raw(projectPublicSql('pp', 'pr', 'u'))})
+          SELECT md5(concat_ws('|',
+            (SELECT string_agg(id::text || ':' || extract(epoch FROM updated_at)::text, ',' ORDER BY id)
+               FROM pub),
+            (SELECT count(*)::text || ':' || extract(epoch FROM max(created_at))::text
+               FROM professional_categories WHERE professional_id IN (SELECT id FROM pub)),
+            (SELECT count(*)::text || ':' || extract(epoch FROM max(created_at))::text
+               FROM professional_services WHERE professional_id IN (SELECT id FROM pub)),
+            (SELECT count(*)::text || ':' || extract(epoch FROM max(created_at))::text
+               FROM professional_localities WHERE professional_id IN (SELECT id FROM pub)),
+            (SELECT count(*)::text || ':' || extract(epoch FROM max(updated_at))::text FROM proj),
+            (SELECT count(*)::text || ':' || extract(epoch FROM max(greatest(pi.updated_at, f.updated_at)))::text
+               FROM portfolio_images pi JOIN files f ON f.id = pi.file_id
+              WHERE pi.project_id IN (SELECT id FROM proj) AND ${raw(readyImageSql('pi', 'f'))}),
+            (SELECT extract(epoch FROM max(f.updated_at))::text
+               FROM files f WHERE f.id IN (SELECT cover_file_id FROM pub)),
+            (SELECT count(*)::text || ':' || extract(epoch FROM max(updated_at))::text
+               FROM categories WHERE status = 'active')
+          )) AS revision`;
+        return row!.revision;
+      });
+    } catch (err) {
+      if ((err as { code?: string }).code === QUERY_CANCELED) {
+        throw new ApiError('SERVICE_UNAVAILABLE', {}, undefined, { 'Retry-After': '5' });
+      }
+      throw err;
+    }
+  }
+}

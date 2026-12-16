@@ -36,6 +36,7 @@ export * from './ai';
 export * from './ai-failure';
 export * from './pro-tools';
 export * from './admin-ops';
+export * from './admin-professionals';
 export * from './home';
 export * from './design';
 export * from './plan';

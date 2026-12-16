@@ -2,6 +2,12 @@
 
 Records every contract change with date and reason (08 §1.18).
 
+## Unreleased (16 December 2026, professional marketplace, TATVA-DOCS/51; version bump at merge)
+
+- Additive. New `admin-professionals.ts`: the staff register of professionals. Routes `GET /admin/professionals/summary`, `POST /admin/professionals/search`, `GET /admin/professionals/{id}`, `POST /admin/professionals/{id}/notes`, `/listing` and `/verification-status` (ops and super admin; rows 118 to 123 of the admin matrix). Revoking and reinstating verification were command line only (MVP-D-119); the commands stay and share the same code.
+- Additive. New public `GET /discovery/revision` (`DiscoveryRevision`): an opaque value that changes when what the marketplace shows could have changed. Guests may read it; own per-address limit L-42.
+- No existing answer gains a field or an enum value: installed apps parse strictly. A professional whose listing staff hid reads `public: false` with `public_reason: null` on their own profile and projects.
+
 ## Unreleased (14 December 2026, AHS-P08.4, phone review of Tatva AI part proposals; version bump at merge)
 
 - Additive. New route `GET /plans/{id}/parts/proposals?status=pending` (`PartProposalsQuery`, `PendingPartProposalList`, `PendingPartProposal`): the caller's own Tatva AI part proposals on one plan that still wait for them (kind `proposal`, not accepted or turned down, not expired, made on the plan's current version; newest first, one per piece, at most 20). Read access for any reader of the plan; 404 while `features.part_model` is off, like the other part routes. It returns the proposal id, piece id, base version, the code-written summary and two times, never the spec; the proposal is read with `GET .../proposals/{pid}`. The phone's "Waiting for you" is built on it (P05.10 did not add one: its web "Waiting for you" lists plan checks). OpenAPI regenerated (one path, three schemas). No migration, no seed, no switch.

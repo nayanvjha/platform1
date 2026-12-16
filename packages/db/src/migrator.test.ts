@@ -207,6 +207,8 @@ describe('migrations', () => {
       '0191',
       // SMC-29 accessibility preferences (0180 to 0191 are held by open pull requests).
       '0192',
+      // Professional management: listing hide, review start, staff notes (0193 to 0199 left free).
+      '0200',
     ]);
     expect((await status(temp.sql)).every((m) => m.applied)).toBe(true);
   });

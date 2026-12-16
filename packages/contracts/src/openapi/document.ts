@@ -4,6 +4,7 @@ import { AppFlags, AppStatus, ServerVersion, HealthLive, HealthReady } from '../
 import { TagList } from '../taxonomy';
 import { AdminFeatureStatus, AppFeatures } from '../feature-flags';
 import { registerAdminOps } from './admin-ops';
+import { registerAdminProfessionals } from './admin-professionals';
 import { registerBoards } from './boards';
 import { registerConversations } from './conversations';
 import { registerDesign } from './design';
@@ -217,6 +218,7 @@ export function buildOpenApiDocument(version = '0.1.0') {
   registerRedesignVersions(registry, { error, requestIdHeader });
   registerSharing(registry, { error, requestIdHeader });
   registerAdminOps(registry, { error, requestIdHeader });
+  registerAdminProfessionals(registry, { error, requestIdHeader });
   registerStudio(registry, { error, requestIdHeader });
   registerCanvasFeed(registry, { error, requestIdHeader });
   registerStudioAdmin(registry, { error, requestIdHeader });

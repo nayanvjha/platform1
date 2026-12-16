@@ -394,6 +394,8 @@ export class VerificationService {
               submittedAt: now,
               slaDueAt: new Date(now.getTime() + slaHours * HOUR_MS),
               slaAlertedAt: null,
+              // A corrected submission waits again: "Pending" until staff open it (0200).
+              reviewStartedAt: null,
             })
             .where(eq(schema.verificationCases.id, c.id))
             .returning();

@@ -572,6 +572,9 @@ export const professionals = pgTable('professionals', {
   verificationSuspendedByStaffId: uuid('verification_suspended_by_staff_id').references(
     () => staff.id,
   ),
+  /** 0200: staff took the listing out of the marketplace; both set or both null. */
+  listingHiddenAt: tstz('listing_hidden_at'),
+  listingHiddenByStaffId: uuid('listing_hidden_by_staff_id').references(() => staff.id),
   firstReplyMedianS: integer('first_reply_median_s'),
   firstReplySampleSize: integer('first_reply_sample_size').notNull().default(0),
   /** 0021 (first-open, D-FO-01): a labelled staging sample, written only by `sample-content`. */
@@ -946,8 +949,23 @@ export const verificationCases = pgTable('verification_cases', {
   coaResult: coaCheckResult('coa_result'),
   coaCheckedOn: date('coa_checked_on', { mode: 'string' }),
   coaCheckedByStaffId: uuid('coa_checked_by_staff_id').references(() => staff.id),
+  /** 0200: when staff first opened this submission; cleared when corrections arrive. */
+  reviewStartedAt: tstz('review_started_at'),
   createdAt: tstz('created_at').notNull().defaultNow(),
   updatedAt: tstz('updated_at').notNull().defaultNow(),
+});
+
+/** 0200: internal staff notes on a professional. Never in a member's or public answer. */
+export const professionalNotes = pgTable('professional_notes', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  professionalId: uuid('professional_id')
+    .notNull()
+    .references(() => professionals.id, { onDelete: 'cascade' }),
+  staffId: uuid('staff_id')
+    .notNull()
+    .references(() => staff.id),
+  body: text('body').notNull(),
+  createdAt: tstz('created_at').notNull().defaultNow(),
 });
 
 export const verificationDocuments = pgTable('verification_documents', {
@@ -1499,6 +1517,8 @@ export const M2_NOTIFICATION_TABLES = [
 
 /** SMC-29 (0192): the member's accessibility choices. */
 export const ACCESSIBILITY_TABLES = ['accessibility_preferences'] as const;
+/** 0200: internal staff notes on a professional. */
+export const PROFESSIONAL_MANAGEMENT_TABLES = ['professional_notes'] as const;
 
 /** Tables created by migration 0005 (batch M3, P4). */
 export const M3_TABLES = [
@@ -1993,6 +2013,7 @@ export const ALL_TABLES = [
   ...M2_DATA_REQUEST_TABLES,
   ...M2_NOTIFICATION_TABLES,
   ...ACCESSIBILITY_TABLES,
+  ...PROFESSIONAL_MANAGEMENT_TABLES,
   ...M3_TABLES,
   ...M4_TABLES,
   ...M4_PORTFOLIO_TABLES,

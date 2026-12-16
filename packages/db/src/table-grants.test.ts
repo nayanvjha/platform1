@@ -34,4 +34,36 @@ describe('table grants', () => {
       expect(may).toEqual({ sel: true, ins: true, upd: false, del: false });
     }
   });
+
+  it('0200: staff notes are written once by the console role, erased by the worker, closed to the app', async () => {
+    const may = async (role: string) => {
+      const [row] = await temp.sql<Record<string, boolean>[]>`
+        SELECT has_table_privilege(${role}, 'professional_notes', 'SELECT') AS sel,
+               has_table_privilege(${role}, 'professional_notes', 'INSERT') AS ins,
+               has_table_privilege(${role}, 'professional_notes', 'UPDATE') AS upd,
+               has_table_privilege(${role}, 'professional_notes', 'DELETE') AS del`;
+      return row;
+    };
+    expect(await may('tatva_admin')).toEqual({ sel: true, ins: true, upd: false, del: false });
+    expect(await may('tatva_worker')).toEqual({ sel: true, ins: false, upd: false, del: true });
+    expect(await may('tatva_app')).toEqual({ sel: false, ins: false, upd: false, del: false });
+  });
+
+  it('0200: a hidden listing always names the staff member, and a note is never empty', async () => {
+    const [pro] = await temp.sql<{ id: string }[]>`
+      WITH u AS (INSERT INTO users (phone) VALUES ('+919812340200') RETURNING id)
+      INSERT INTO professionals (user_id, slug, display_name, primary_category_id)
+      SELECT u.id, 'hidden-check', 'Hidden Check', c.id FROM u, categories c LIMIT 1 RETURNING id`;
+    const [staff] = await temp.sql<{ id: string }[]>`
+      INSERT INTO staff (email, name, role) VALUES ('hide@tatva.test', 'Ops Person', 'ops') RETURNING id`;
+    await expect(
+      temp.sql`UPDATE professionals SET listing_hidden_at = now() WHERE id = ${pro!.id}`,
+    ).rejects.toThrow(/professionals_listing_hidden_ck/);
+    await temp.sql`UPDATE professionals SET listing_hidden_at = now(),
+      listing_hidden_by_staff_id = ${staff!.id} WHERE id = ${pro!.id}`;
+    await expect(
+      temp.sql`INSERT INTO professional_notes (professional_id, staff_id, body)
+               VALUES (${pro!.id}, ${staff!.id}, '')`,
+    ).rejects.toThrow(/professional_notes_body_ck/);
+  });
 });
