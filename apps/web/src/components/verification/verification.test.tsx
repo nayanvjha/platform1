@@ -187,6 +187,23 @@ describe('Decision bar (ADM-24 "Decision bar, every state")', () => {
     });
   });
 
+  it('a change to an approved profile has no documents and can still be verified', () => {
+    const change: DecisionInput = { ...BASE, kind: 're_review', documents: [], references: [] };
+    const none = { required: false, result: null, checked_on: null };
+    expect(decisionSummary({ ...change, coa: none })).toEqual({
+      status: 'No documents to check',
+      why: null,
+      canVerify: true,
+      canRequest: true,
+    });
+    expect(decisionSummary({ ...change, coa: { ...none, required: true } })).toMatchObject({
+      why: WHY.coa,
+      canVerify: false,
+    });
+    // A first application with no documents stays locked.
+    expect(decisionSummary({ ...BASE, documents: [] }).canVerify).toBe(false);
+  });
+
   it('request more available, and each disabled reason in order', () => {
     const more = decisionSummary({
       ...BASE,
