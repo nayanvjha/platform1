@@ -61,6 +61,9 @@ export const PRO = {
   drafts: 'Your drafts',
   continueDraft: 'Continue',
   figuresRemoved: 'We removed figures Tatva AI added that were not in your notes. Check the draft.',
+  // D-TB-114: the budget is never drafted, even when the notes give one.
+  figuresRemovedBrief:
+    "Some figures were left out. Check the draft, and type the budget yourself in the client's own words.",
   figuresRemovedQuote:
     'We removed figures from Tatva AI draft. Rates and quantities are always yours to enter.',
   saved: 'Saved',

@@ -249,7 +249,13 @@ export function ProToolScreen({ conversationId, tool }: { conversationId: string
             {stage.doc.figures_removed ? (
               <Banner
                 tone="warning"
-                title={tool === 'quotation' ? PRO.figuresRemovedQuote : PRO.figuresRemoved}
+                title={
+                  tool === 'quotation'
+                    ? PRO.figuresRemovedQuote
+                    : tool === 'client_brief'
+                      ? PRO.figuresRemovedBrief
+                      : PRO.figuresRemoved
+                }
               />
             ) : null}
             <TextField
