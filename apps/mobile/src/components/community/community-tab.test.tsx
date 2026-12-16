@@ -40,6 +40,8 @@ jest.mock('@/lib/features', () => ({
 jest.mock('@/lib/boards', () => ({ useAppFlags: () => mock.flags }));
 jest.mock('@/lib/analytics', () => ({ track: jest.fn(), useScreenViewed: jest.fn() }));
 jest.mock('@/lib/offline-cache', () => ({
+  readLaunch: () => Promise.resolve(null),
+  writeLaunch: () => undefined,
   readCache: jest.fn(() => Promise.resolve(null)),
   writeCache: jest.fn(),
 }));

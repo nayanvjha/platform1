@@ -82,6 +82,8 @@ jest.mock('expo-router', () => {
 });
 const mockCache = new Map<string, { saved_at: string; value: unknown }>();
 jest.mock('@/lib/offline-cache', () => ({
+  readLaunch: () => Promise.resolve(null),
+  writeLaunch: () => undefined,
   readCache: (
     key: string,
     schema: { safeParse: (v: unknown) => { success: boolean; data?: unknown } },
