@@ -1,7 +1,7 @@
 import type { PlanDetail, PlanFinding, PlanScene } from '@tatva/contracts';
 import { router } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
-import { KeyboardAvoidingView, Modal, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button } from '@/components/Button';
 import { Text } from '@/components/Text';
@@ -10,6 +10,7 @@ import { usePlanConversation, type ConversationMessage } from '@/lib/plans';
 import { useReducedMotion } from '@/lib/use-reduced-motion';
 import { color, radius, space, typography } from '@/theme';
 import { PLAN_APP, PLAN_ASSIST } from './copy';
+import { TurnModal } from '@/components/TurnModal';
 
 /**
  * BF-151 section 7 items 4 to 9: "Ask about this plan", a bottom sheet (React Native core `Modal`,
@@ -76,7 +77,7 @@ export function ConversationSheet({
     setDraft('');
   };
   return (
-    <Modal
+    <TurnModal
       visible={visible}
       transparent
       animationType={reduced ? 'none' : 'slide'}
@@ -194,7 +195,7 @@ export function ConversationSheet({
           </SafeAreaView>
         </KeyboardAvoidingView>
       </View>
-    </Modal>
+    </TurnModal>
   );
 }
 

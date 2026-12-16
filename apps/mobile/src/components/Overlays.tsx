@@ -12,7 +12,6 @@ import {
   AccessibilityInfo,
   Animated,
   KeyboardAvoidingView,
-  Modal,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -27,6 +26,7 @@ import { Button } from './Button';
 import { IconButton } from './IconButton';
 import { Banner } from './States';
 import { Text } from './Text';
+import { TurnModal } from './TurnModal';
 
 /**
  * BottomSheet (06 §12.33): grab handle, title, close button (drag is never the only way out),
@@ -79,7 +79,7 @@ export function BottomSheet({
     [reduced],
   );
   return (
-    <Modal
+    <TurnModal
       visible={visible}
       transparent
       animationType="slide"
@@ -134,7 +134,7 @@ export function BottomSheet({
           {footer ? <View style={styles.sheetFooter}>{footer}</View> : null}
         </View>
       </KeyboardAvoidingView>
-    </Modal>
+    </TurnModal>
   );
 }
 
@@ -202,7 +202,7 @@ export function Dialog({
     return () => clearTimeout(t);
   }, [visible, destructive]);
   return (
-    <Modal
+    <TurnModal
       visible={visible}
       transparent
       animationType="fade"
@@ -254,7 +254,7 @@ export function Dialog({
           </View>
         </View>
       </View>
-    </Modal>
+    </TurnModal>
   );
 }
 

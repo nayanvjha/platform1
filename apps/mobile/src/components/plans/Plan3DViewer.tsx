@@ -8,7 +8,7 @@ import {
   useRef,
   useState,
 } from 'react';
-import { AppState, Modal, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { AppState, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { WebView as WebViewType, WebViewProps } from 'react-native-webview';
 import { Button } from '@/components/Button';
@@ -45,6 +45,7 @@ import {
 import { color, space } from '@/theme';
 import { PlanIso } from './PlanIso';
 import { PlanPictures, useTakenView } from './PlanPictures';
+import { TurnModal } from '@/components/TurnModal';
 
 /** Every word of the phone 3D viewer (AHS-P08.2; doc 24 section 6). No em dashes. */
 export const PLAN_3D_COPY = {
@@ -222,9 +223,9 @@ export function Plan3DViewer({
     />
   );
   return full ? (
-    <Modal visible animationType="none" onRequestClose={() => setFull(false)}>
+    <TurnModal visible animationType="none" onRequestClose={() => setFull(false)}>
       <View style={[styles.full, { backgroundColor: color.bgPage }]}>{body}</View>
-    </Modal>
+    </TurnModal>
   ) : (
     body
   );

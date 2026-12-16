@@ -98,3 +98,14 @@ jest.mock('@/lib/private-image-report', () => ({
   reportImageFailure: jest.fn(),
   reportImageDrawn: jest.fn(),
 }));
+
+// The test stand-in for `Modal` never says it has finished closing, so in suites a modal closes at
+// once. `TurnModal.test.tsx` checks the real order.
+jest.mock('@/lib/modal-turn', () => ({
+  modalClosing: (_modal: object, done: () => void) => done(),
+  modalClosed: jest.fn(),
+  whenModalsClosed: (show: () => void) => {
+    show();
+    return () => undefined;
+  },
+}));

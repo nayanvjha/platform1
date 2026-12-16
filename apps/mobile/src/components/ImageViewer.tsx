@@ -3,7 +3,6 @@ import { useEffect, useRef, useState, type RefObject } from 'react';
 import {
   AccessibilityInfo,
   Image,
-  Modal,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -17,6 +16,7 @@ import { useReducedMotion } from '@/lib/use-reduced-motion';
 import { color, elevation, motion, radius, size, space } from '@/theme';
 import { PairToggle, type PairSide } from './discovery/PairToggle';
 import { Text } from './Text';
+import { TurnModal } from './TurnModal';
 
 export interface ViewerSide {
   uri: string;
@@ -158,7 +158,7 @@ export function ImageViewer({
   const stageHeight = height - insets.top - insets.bottom - size.target * 3;
 
   return (
-    <Modal
+    <TurnModal
       visible={visible}
       animationType={reduce ? 'none' : 'fade'}
       onRequestClose={onClose}
@@ -297,7 +297,7 @@ export function ImageViewer({
           ) : null}
         </View>
       </View>
-    </Modal>
+    </TurnModal>
   );
 }
 

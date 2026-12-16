@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Modal, ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppBar } from '@/components/AppBar';
 import { ApprovalFacts } from '@/components/ApprovalFacts';
@@ -8,6 +8,7 @@ import { Text } from '@/components/Text';
 import { color, size, space } from '@/theme';
 import { ESTIMATE } from './copy';
 import { FixedLine } from './parts';
+import { TurnModal } from '@/components/TurnModal';
 
 /**
  * 102 Accept handover (design-parity R-01): the accept step as a whole screen rather than a sheet,
@@ -65,7 +66,7 @@ export function AcceptScreen({
   onClose: () => void;
 }) {
   return (
-    <Modal
+    <TurnModal
       visible={visible}
       animationType="slide"
       presentationStyle="fullScreen"
@@ -129,7 +130,7 @@ export function AcceptScreen({
           />
         </View>
       </SafeAreaView>
-    </Modal>
+    </TurnModal>
   );
 }
 
