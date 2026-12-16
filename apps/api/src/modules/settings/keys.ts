@@ -53,6 +53,7 @@ import {
   ProjectMembersSetting,
   AiEditSetting,
   CanvasLimitsSetting,
+  CanvasTemplateAuthorSetting,
   CanvasCollabSetting,
   RealtimeSetting,
   CanvasExportFeatureSetting,
@@ -425,6 +426,7 @@ export const SETTING = {
   // SMC-01 (seed 194): board sections, and ideas and professionals for a board.
   smcBoardSectionsFeatures: { key: 'features.smc_board_sections', schema: FeatureSwitchSetting },
   // SMC-02 (seed 220): board templates and page sizes.
+  canvasTemplateAuthor: { key: 'canvas.template_author', schema: CanvasTemplateAuthorSetting },
   smcTemplatesFeatures: { key: 'features.smc_templates', schema: FeatureSwitchSetting },
   smcBoardDiscoveryFeatures: { key: 'features.smc_board_discovery', schema: FeatureSwitchSetting },
   // SMC-17 (seed 168): the shared Studio and community design layer; read by screens, no route.

@@ -41,6 +41,7 @@ import {
   type DocRow,
   type ElRow,
 } from './canvas-documents.service';
+import { MEMBER_DOCUMENT } from './canvas-template-sql';
 
 const iso = (v: string | Date) => new Date(v).toISOString().replace(/\.\d{3}Z$/, '.000Z');
 const isoOrNull = (v: string | Date | null) => (v ? iso(v) : null);
@@ -692,7 +693,7 @@ export class CanvasCollabService {
   ): Promise<{ id: string; document_id: string; role: 'viewer' | 'commenter' }> {
     if (!/^[A-Za-z0-9_-]{16,64}$/.test(token)) throw new ApiError('CANVAS_SHARE_REVOKED');
     const [s] = (await runner.execute(sql`
-      SELECT s.id, s.document_id, s.role FROM canvas_shares s JOIN canvas_documents d ON d.id = s.document_id
+      SELECT s.id, s.document_id, s.role FROM canvas_shares s JOIN canvas_documents d ON d.id = s.document_id AND ${MEMBER_DOCUMENT}
        WHERE s.token_hash = ${hashToken(token)} AND s.revoked_at IS NULL AND s.expires_at > now() AND d.deleted_at IS NULL`)) as unknown as {
       id: string;
       document_id: string;

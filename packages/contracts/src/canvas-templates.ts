@@ -99,10 +99,19 @@ export type CanvasSlotFillResult = z.infer<typeof CanvasSlotFillResult>;
 
 // ---- staff --------------------------------------------------------------------------------------
 
+/** What stops a template being published; worked out on every read. */
+export const CANVAS_TEMPLATE_PROBLEMS = [
+  'no_page',
+  'no_slot',
+  'element_not_allowed',
+  'picture_without_licence',
+] as const;
+
 export const AdminCanvasTemplate = z
   .object({
     ...card,
     status: z.enum(['draft', 'published']),
+    problems: z.array(z.enum(CANVAS_TEMPLATE_PROBLEMS)),
     published_at: isoInstant.nullable(),
     updated_at: isoInstant,
   })
@@ -111,6 +120,18 @@ export type AdminCanvasTemplate = z.infer<typeof AdminCanvasTemplate>;
 
 export const AdminCanvasTemplateList = z.object({ data: z.array(AdminCanvasTemplate) }).strict();
 export type AdminCanvasTemplateList = z.infer<typeof AdminCanvasTemplateList>;
+
+export const AdminCanvasTemplateFull = z
+  .object({ template: AdminCanvasTemplate, elements: z.array(CanvasElement) })
+  .strict();
+export type AdminCanvasTemplateFull = z.infer<typeof AdminCanvasTemplateFull>;
+
+/**
+ * `settings.canvas.template_author` (seed 220): the one member account whose canvases staff may copy
+ * into templates. Null until staff set it, so no member's private canvas can ever be imported.
+ */
+export const CanvasTemplateAuthorSetting = z.object({ user_id: id.nullable() }).strict();
+export type CanvasTemplateAuthorSetting = z.infer<typeof CanvasTemplateAuthorSetting>;
 
 const about = {
   title,

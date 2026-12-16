@@ -336,6 +336,16 @@ export class BoardSectionsService {
     };
   }
 
+  /** SMC-02: the style and room slugs of the caller's own board, for putting templates in order. */
+  async stylesAndRooms(
+    me: string,
+    boardId: string,
+  ): Promise<{ styles: string[]; rooms: string[] }> {
+    await this.access.owned(this.db, me, boardId);
+    const found = deriveBoardFacets((await this.about(me, boardId)).items);
+    return { styles: found.styles.map((f) => f.slug), rooms: found.rooms.map((f) => f.slug) };
+  }
+
   async facets(actor: UserActor, boardId: string): Promise<BoardFacets> {
     await this.assertOn();
     await this.access.owned(this.db, actor.userId, boardId);

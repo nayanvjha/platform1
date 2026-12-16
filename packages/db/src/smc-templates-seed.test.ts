@@ -10,6 +10,7 @@ describe('seed 220: the templates switch', () => {
     const rows = [...seed.matchAll(/\('([a-z0-9_.]+)', '([^']*)'/g)].map((m) => [m[1], m[2]]);
     expect(rows).toEqual([
       ['features.smc_templates', '{"enabled":false}'],
+      ['canvas.template_author', '{"user_id":null}'],
     ]);
     expect(seed).toMatch(/ON CONFLICT \(key\) DO NOTHING;/);
     expect(seed).not.toMatch(/[–—]/);

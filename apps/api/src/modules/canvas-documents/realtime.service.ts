@@ -17,6 +17,7 @@ import { SETTING } from '../settings/keys';
 import { SettingsService } from '../settings/settings.service';
 import { CanvasDocumentsService, ELEMENT_COLUMNS, type ElRow } from './canvas-documents.service';
 import { signToken, verifyToken } from './realtime-token';
+import { MEMBER_DOCUMENT } from './canvas-template-sql';
 
 const iso = (s: number) => new Date(s * 1000).toISOString().replace(/\.\d{3}Z$/, '.000Z');
 const firstName = (name: string | null | undefined) => name?.trim().split(/\s+/)[0] || 'Member';
@@ -82,7 +83,8 @@ export class RealtimeService {
 
   async load(id: string): Promise<RealtimeDocumentLoad> {
     const [d] = (await this.db.execute(sql`
-      SELECT version, ydoc_version, encode(ydoc_state, 'base64') AS state FROM canvas_documents WHERE id = ${id} AND deleted_at IS NULL`)) as unknown as {
+      SELECT version, ydoc_version, encode(ydoc_state, 'base64') AS state FROM canvas_documents d
+       WHERE id = ${id} AND deleted_at IS NULL AND ${MEMBER_DOCUMENT}`)) as unknown as {
       version: number;
       ydoc_version: number | null;
       state: string | null;

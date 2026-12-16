@@ -95,7 +95,17 @@ describe('fillSlots', () => {
 
 describe('fitInside', () => {
   it('keeps the shape of the piece, whole and centred', () => {
-    expect(fitInside({ w: 200, h: 100 }, { w: 400, h: 400 })).toEqual({ x: 50, y: 0, w: 100, h: 100 });
-    expect(fitInside({ w: 100, h: 200 }, { w: 50, h: 50 })).toEqual({ x: 0, y: 50, w: 100, h: 100 });
+    expect(fitInside({ w: 200, h: 100 }, { w: 400, h: 400 })).toEqual({
+      x: 50,
+      y: 0,
+      w: 100,
+      h: 100,
+    });
+    expect(fitInside({ w: 100, h: 200 }, { w: 50, h: 50 })).toEqual({
+      x: 0,
+      y: 50,
+      w: 100,
+      h: 100,
+    });
   });
 });
