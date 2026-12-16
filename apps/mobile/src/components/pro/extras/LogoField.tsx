@@ -15,6 +15,7 @@ const LOGO_COPY: SquareImageCopy = {
   held: 'This logo is held for review by Tatva. Your current logo, if you have one, stays.',
   caption: "Shown on your public profile once you're verified. A square picture works best.",
   checking: 'Being checked. Your logo is added by itself when the check is done.',
+  kept: 'Your logo is being checked. It goes on your profile by itself once it is approved, and you can leave this screen.',
   failed: "We couldn't update your logo. Try again.",
   // The check can end when a later step is on screen.
   saved: 'Logo saved',
@@ -31,11 +32,13 @@ const LOGO_COPY: SquareImageCopy = {
  */
 export function LogoField({
   logo,
+  sentBefore,
   offline,
   onChanged,
   onPhase,
 }: {
   logo: ProfessionalExtrasSelf['logo'];
+  sentBefore: boolean;
   offline: boolean;
   onChanged: (logo: ProfessionalExtrasSelf['logo']) => void;
   onPhase: (phase: UploadPhase) => void;
@@ -43,7 +46,9 @@ export function LogoField({
   return (
     <>
       <SquareImageField
+        kind="logo"
         has={logo !== null}
+        sentBefore={sentBefore}
         offline={offline}
         copy={LOGO_COPY}
         onPhase={onPhase}

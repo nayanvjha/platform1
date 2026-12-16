@@ -89,6 +89,33 @@ export type ProfessionalExtrasSelf = z.infer<typeof ProfessionalExtrasSelf>;
 export const SetProfessionalLogo = z.object({ file_id: id.nullable() }).strict();
 export type SetProfessionalLogo = z.infer<typeof SetProfessionalLogo>;
 
+/** The two pictures that are used by themselves once Tatva has approved them (0202). */
+export const WaitingPhotoKind = z.enum(['profile_photo', 'logo']);
+export type WaitingPhotoKind = z.infer<typeof WaitingPhotoKind>;
+
+const WaitingPhoto = z.object({ file_id: id }).strict().nullable();
+
+/** GET and PUT /professionals/me/photo-checks: what Tatva has not finished checking. */
+export const ProfessionalPhotoChecks = z
+  .object({
+    profile_photo: WaitingPhoto,
+    logo: WaitingPhoto,
+    /** Project photos: approved, still being checked, and how many a finished profile needs. */
+    project_photos: z
+      .object({
+        ready: z.number().int().min(0),
+        waiting: z.number().int().min(0),
+        needed: z.number().int().min(0),
+      })
+      .strict(),
+  })
+  .strict();
+export type ProfessionalPhotoChecks = z.infer<typeof ProfessionalPhotoChecks>;
+
+/** PUT /professionals/me/photo-checks/{kind}: own `cover` file, sent or being sent, or null to forget it. */
+export const SetWaitingPhoto = z.object({ file_id: id.nullable() }).strict();
+export type SetWaitingPhoto = z.infer<typeof SetWaitingPhoto>;
+
 /** One item of the whole list. Send `id` for one that is kept, so Tatva's check can stay with it. */
 export const QualificationInput = z
   .object({

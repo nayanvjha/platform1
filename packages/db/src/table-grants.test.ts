@@ -118,4 +118,14 @@ describe('table grants', () => {
            WHERE id = ${pro!.id}`,
     ).rejects.toThrow(/professionals_logo_not_cover_ck/);
   });
+
+  it('0202: staff approving a picture and the automatic check may both put it in place', async () => {
+    for (const role of ['tatva_app', 'tatva_admin', 'tatva_worker']) {
+      const [row] = await temp.sql<{ pro: boolean; files: boolean; audit: boolean }[]>`
+        SELECT has_table_privilege(${role}, 'professionals', 'UPDATE') AS pro,
+               has_table_privilege(${role}, 'files', 'UPDATE') AS files,
+               has_table_privilege(${role}, 'audit_log', 'INSERT') AS audit`;
+      expect(row, role).toEqual({ pro: true, files: true, audit: true });
+    }
+  });
 });

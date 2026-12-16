@@ -11,6 +11,7 @@ export {
 export * from './visibility';
 export * from './blocks';
 export * from './portfolio-hold';
+export * from './waiting-image';
 export * from './roles';
 export * from './sitemap';
 export * from './push';

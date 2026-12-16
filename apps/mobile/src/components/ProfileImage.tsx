@@ -1,7 +1,12 @@
-import { ProfessionalUpdateResult, type ProfessionalSelf } from '@tatva/contracts';
+import {
+  ProfessionalUpdateResult,
+  type ProfessionalSelf,
+  type WaitingPhotoKind,
+} from '@tatva/contracts';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Linking, StyleSheet, View } from 'react-native';
 import { api, ApiError } from '@/lib/api';
+import { applyWhenApproved } from '@/lib/photo-checks';
 import {
   pickImage,
   useImageUpload,
@@ -31,6 +36,8 @@ export interface SquareImageCopy {
   caption: string;
   /** Replaces `caption` while the picture is being checked. */
   checking?: string;
+  /** The server keeps the picture and uses it once approved: the person may leave. */
+  kept: string;
   failed: string;
   /** The confirmation; "Saved" when it needs no name. */
   saved?: string;
@@ -46,25 +53,31 @@ export interface SquareImageCopy {
  * One square image of a professional, from choosing it to using it: crop, resize and re-encode on
  * the phone, upload straight to storage, wait for the check, and only then `onSave` it, by itself.
  * A held or refused picture is never saved; the current one stays. When the check takes longer than
- * the phone waits for it, "Check again" asks the server.
+ * the phone waits for it, "Check again" asks the server. As soon as the picture is sent the server is
+ * told what it is for, so an approval hours later puts it in place with the app closed.
  */
 export function SquareImageField({
+  kind,
   has,
+  sentBefore = false,
   offline = false,
   picture,
   copy,
   onSave,
   onPhase,
 }: {
+  kind: WaitingPhotoKind;
   /** Whether an image is set now. */
   has: boolean;
+  /** A picture sent on an earlier visit is still being checked. */
+  sentBefore?: boolean;
   offline?: boolean;
   /** Draws the image: the local file while the first one uploads, else null (the current one). */
   picture: (localUri: string | null) => ReactNode;
   copy: SquareImageCopy;
   /** Sets the approved file, or null to remove it; throws when the server refuses. */
   onSave: (fileId: string | null) => Promise<void>;
-  /** The upload's phase, so the screen can hold Save while the picture is being checked. */
+  /** The upload's phase, so the screen can hold Save; idle once the server keeps the picture. */
   onPhase?: (phase: UploadPhase) => void;
 }) {
   const upload = useImageUpload('cover');
@@ -78,10 +91,25 @@ export function SquareImageField({
   /** MVP-T5: the picked photo waiting on its square crop; nothing is sent until Use photo. */
   const [cropping, setCropping] = useState<PickedImage | null>(null);
   const applied = useRef<string | null>(null);
+  /** The sent picture the server will use by itself once it is approved. */
+  const [kept, setKept] = useState<string | null>(null);
   const { phase, fileId, previewUri } = upload.state;
   const busy = phase === 'preparing' || phase === 'uploading' || phase === 'checking';
+  const safe = phase === 'checking' && !!fileId && kept === fileId;
 
-  useEffect(() => onPhase?.(phase), [phase, onPhase]);
+  useEffect(() => onPhase?.(safe ? 'idle' : phase), [phase, safe, onPhase]);
+
+  useEffect(() => {
+    if (phase !== 'checking' || !fileId) return;
+    let active = true;
+    applyWhenApproved(kind, fileId)
+      .then(() => active && setKept(fileId))
+      // Not kept: the screen goes on asking the person to wait, and sets the picture itself.
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [kind, phase, fileId]);
 
   async function setImage(id: string | null) {
     setSaving(true);
@@ -139,6 +167,8 @@ export function SquareImageField({
 
   const waiting = again && !!fileId && (phase === 'checking' || phase === 'ready');
   const off = offline || saving || (busy && !waiting);
+  // Sent on an earlier visit and still not decided.
+  const earlier = phase === 'idle' && sentBefore;
   // First photo: the local photo sits in the frame, dimmed, while it uploads. Replacing one: the
   // current photo stays until the new one is checked.
   const firstLocal = !has && (phase === 'preparing' || phase === 'uploading') ? previewUri : null;
@@ -227,11 +257,13 @@ export function SquareImageField({
       <Text variant="caption" tone="tertiary">
         {offline
           ? 'Connect to the internet to upload.'
-          : waiting && phase === 'checking' && !error
-            ? copy.notReady
-            : phase === 'checking' && !waiting && copy.checking
-              ? copy.checking
-              : copy.caption}
+          : (safe && !error) || earlier
+            ? copy.kept
+            : waiting && phase === 'checking' && !error
+              ? copy.notReady
+              : phase === 'checking' && !waiting && copy.checking
+                ? copy.checking
+                : copy.caption}
       </Text>
       <CropSheet
         visible={cropping !== null}
@@ -278,6 +310,7 @@ const PHOTO_COPY: SquareImageCopy = {
   removeHint: 'Remove profile photo',
   held: 'This photo is held for review by Tatva. Your current photo stays.',
   caption: "Shown at the top of your public profile once you're verified.",
+  kept: 'Your photo is being checked. It goes on your profile by itself once it is approved, and you can leave this screen.',
   failed: "We couldn't update your profile photo. Try again.",
   notReady: 'Your photo is still being checked. Try again in a moment.',
   cropTitle: 'Crop profile photo',
@@ -295,11 +328,13 @@ const PHOTO_COPY: SquareImageCopy = {
  */
 export function ProfileImage({
   pro,
+  sentBefore,
   offline = false,
   onChanged,
   onPhase,
 }: {
   pro: ProfessionalSelf;
+  sentBefore?: boolean;
   offline?: boolean;
   onChanged: () => void;
   /** The upload's phase, so P-12 can hold Save while the photo is being checked. */
@@ -307,7 +342,9 @@ export function ProfileImage({
 }) {
   return (
     <SquareImageField
+      kind="profile_photo"
       has={!!pro.cover_file_id}
+      sentBefore={sentBefore}
       offline={offline}
       copy={PHOTO_COPY}
       onPhase={onPhase}

@@ -506,12 +506,7 @@ export class FilesService {
       .where(and(eq(schema.files.id, id), eq(schema.files.ownerUserId, userId)));
     if (!file) throw new ApiError('NOT_FOUND');
     if (file.deletedAt) return;
-    const [shown] = await this.db.db
-      .select({ cover: schema.professionals.coverFileId })
-      .from(schema.professionals)
-      .where(or(eq(schema.professionals.coverFileId, id), eq(schema.professionals.logoFileId, id)));
-    if (shown)
-      throw new ApiError('FILE_IN_USE', { used_as: shown.cover === id ? 'cover' : 'logo' });
+    if (file.purpose === 'cover') return this.removeCover(userId, id);
     // A portfolio photo is removed through its project (DELETE .../images/{imageId}).
     const [image] = await this.db.db
       .select({ id: schema.portfolioImages.id })
@@ -545,6 +540,34 @@ export class FilesService {
       .update(schema.files)
       .set({ deletedAt: sql`now()` })
       .where(and(eq(schema.files.id, id), isNull(schema.files.deletedAt)));
+  }
+
+  /**
+   * A profile photo or logo: refused while it is shown, else it also stops waiting for approval (0202).
+   * The professional row first, as every owner write and staff decision takes it, so an approval at the
+   * same moment is either seen here or sees the deletion.
+   */
+  private async removeCover(userId: string, id: string): Promise<void> {
+    await this.db.db.transaction(async (tx) => {
+      const pro = schema.professionals;
+      const [row] = await tx.select().from(pro).where(eq(pro.userId, userId)).for('update');
+      if (row && (row.coverFileId === id || row.logoFileId === id))
+        throw new ApiError('FILE_IN_USE', { used_as: row.coverFileId === id ? 'cover' : 'logo' });
+      if (row && (row.waitingCoverFileId === id || row.waitingLogoFileId === id)) {
+        await tx
+          .update(pro)
+          .set(
+            row.waitingCoverFileId === id
+              ? { waitingCoverFileId: null }
+              : { waitingLogoFileId: null },
+          )
+          .where(eq(pro.id, row.id));
+      }
+      await tx
+        .update(schema.files)
+        .set({ deletedAt: sql`now()` })
+        .where(and(eq(schema.files.id, id), isNull(schema.files.deletedAt)));
+    });
   }
 
   private async own(userId: string, id: string): Promise<FileRow> {

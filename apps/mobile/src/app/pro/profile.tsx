@@ -25,9 +25,9 @@ import {
   useProfessionalRole,
   useRateLimit,
 } from '@/lib/pro-onboarding';
+import { missingLabel, usePhotoChecks } from '@/lib/photo-checks';
 import {
   fieldErrors,
-  MISSING_LABEL,
   MISSING_LATER,
   MISSING_ORDER,
   MISSING_ROUTE,
@@ -111,6 +111,7 @@ function validate(f: Form, needsCoa: boolean): Partial<Record<Key, string>> {
  */
 export default function EditProfile() {
   const { pro, error: loadError, errorCode, reload, refresh, loading } = useProfessional();
+  const checks = usePhotoChecks();
   const toast = useToast();
   const offline = useOffline();
   const { forget } = useAuth();
@@ -376,7 +377,7 @@ export default function EditProfile() {
               items={missingItems.map((m) => {
                 const route = MISSING_ROUTE[m];
                 return {
-                  label: MISSING_LABEL[m],
+                  label: missingLabel(m, checks),
                   later: MISSING_LATER[m],
                   onPress:
                     m === 'business_name'
@@ -391,7 +392,13 @@ export default function EditProfile() {
             />
           ) : null}
           <Section title="Identity">
-            <ProfileImage pro={pro} offline={offline} onChanged={refresh} onPhase={setPhotoPhase} />
+            <ProfileImage
+              pro={pro}
+              sentBefore={!!checks?.profile_photo}
+              offline={offline}
+              onChanged={refresh}
+              onPhase={setPhotoPhase}
+            />
             <TextField
               ref={(r) => {
                 refs.current.display_name = r;

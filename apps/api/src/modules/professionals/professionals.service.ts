@@ -46,7 +46,7 @@ import {
   verificationStillMissing,
   type CaseRow,
 } from '../verification/verification-reads';
-import { checkProfileImage, ownImageUrl } from './profile-image';
+import { checkProfileImage, dropWaitingFile, ownImageUrl } from './profile-image';
 
 type Runner = DbHandle['db'] | Tx;
 type ProRow = typeof schema.professionals.$inferSelect;
@@ -182,6 +182,9 @@ export class ProfessionalsService {
             other: row.logoFileId,
           });
         set.coverFileId = body.cover_file_id;
+        set.waitingCoverFileId = null;
+        if (row.waitingCoverFileId !== body.cover_file_id)
+          await dropWaitingFile(tx, row.waitingCoverFileId);
         // The replaced image has no other use (D-P5-09); J-15 removes it.
         if (row.coverFileId) {
           await tx

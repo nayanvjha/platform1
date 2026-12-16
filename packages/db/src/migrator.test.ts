@@ -211,6 +211,8 @@ describe('migrations', () => {
       '0200',
       // Professional extras: logo, qualifications, typical prices, submission declaration.
       '0201',
+      // A profile photo and logo that wait for staff to approve them.
+      '0202',
     ]);
     expect((await status(temp.sql)).every((m) => m.applied)).toBe(true);
   });

@@ -293,7 +293,8 @@ async function eraseUser(tx: TransactionSql, userId: string): Promise<void> {
   await tx`
     UPDATE professionals
     SET display_name = 'Former member', business_name = NULL, headline = NULL, bio = NULL,
-        gstin = NULL, coa_registration_no = NULL, cover_file_id = NULL, logo_file_id = NULL, previous_slugs = '{}',
+        gstin = NULL, coa_registration_no = NULL, cover_file_id = NULL, logo_file_id = NULL,
+        waiting_cover_file_id = NULL, waiting_logo_file_id = NULL, previous_slugs = '{}',
         slug = 'former-' || replace(id::text, '-', ''), deleted_at = coalesce(deleted_at, now())
     WHERE user_id = ${userId}`;
   // BF-131 / DS-058 (D-DS-331, [COUNSEL]): a homeowner's linked copy of this professional's

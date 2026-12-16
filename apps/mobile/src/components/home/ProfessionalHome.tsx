@@ -30,6 +30,7 @@ import {
 } from '@/lib/dashboard';
 import { formatTime } from '@/lib/dates';
 import { supportMailto, websiteUrl } from '@/lib/links';
+import { usePhotoChecks } from '@/lib/photo-checks';
 import { useProfessional } from '@/lib/professional';
 import { chipState, useVerificationDashboard, verificationDraft } from '@/lib/verification';
 import { color, size, space } from '@/theme';
@@ -64,6 +65,7 @@ export function ProfessionalHome() {
   const me = state.kind === 'signed_in' ? state.me : null;
   const offline = useOffline();
   const { pro, refresh: refreshPro } = useProfessional();
+  const checks = usePhotoChecks();
   const { dash, at, error, refresh, reload } = useVerificationDashboard();
   const [draft, setDraft] = useState<{ owner: string; fresh: boolean } | null>(null);
   const [refreshing, setRefreshing] = useState(false);
@@ -153,7 +155,7 @@ export function ProfessionalHome() {
     );
   } else {
     const banner = bannerInput(dash, draftFresh);
-    const rows = homeChecklist(dash.missing_items, pro);
+    const rows = homeChecklist(dash.missing_items, pro, checks);
     const verified = dash.banner.state === 'verified';
     const slot: Record<P10Slot, () => ReactNode> = {
       deletion: () =>

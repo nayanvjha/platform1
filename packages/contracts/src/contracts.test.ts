@@ -383,6 +383,8 @@ describe('openapi', () => {
       '/professionals/me/dashboard',
       '/professionals/me/extras',
       '/professionals/me/logo',
+      '/professionals/me/photo-checks',
+      '/professionals/me/photo-checks/{kind}',
       '/professionals/me/portfolio-projects',
       '/professionals/me/portfolio-projects/{id}',
       '/professionals/me/portfolio-projects/{id}/consent-requests',

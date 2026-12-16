@@ -1,6 +1,6 @@
 import { schema, type DbHandle } from '@tatva/db';
 import type { Storage } from '@tatva/storage';
-import { and, eq, isNull } from 'drizzle-orm';
+import { and, eq, isNull, sql } from 'drizzle-orm';
 import type { Tx } from '../../common/database/transaction';
 import { ApiError } from '../../common/errors/api-error';
 import { isReady } from '../files/files.service';
@@ -38,6 +38,18 @@ export async function checkProfileImage(
       moderation_status: file.moderationStatus,
     });
   }
+}
+
+/**
+ * The owner changed or removed the picture itself: one still waiting for staff (0202) must not take
+ * its place hours later. The caller holds the professional row and clears the waiting column.
+ */
+export async function dropWaitingFile(tx: Tx, fileId: string | null): Promise<void> {
+  if (!fileId) return;
+  await tx
+    .update(schema.files)
+    .set({ deletedAt: sql`now()` })
+    .where(and(eq(schema.files.id, fileId), isNull(schema.files.deletedAt)));
 }
 
 /** The owner's view: a fresh 5-minute signed link to the display derivative (10 §6.3). */

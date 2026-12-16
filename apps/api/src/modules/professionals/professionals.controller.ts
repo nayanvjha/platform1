@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, Patch, Post, Put } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, Patch, Post, Put } from '@nestjs/common';
 import {
   CreateProfessional,
   SetCategories,
@@ -7,9 +7,12 @@ import {
   SetQualifications,
   SetRates,
   SetServices,
+  SetWaitingPhoto,
   UpdateProfessional,
+  WaitingPhotoKind,
   type LocalitiesResult,
   type ProfessionalExtrasSelf,
+  type ProfessionalPhotoChecks,
   type ProfessionalSelf,
   type ProfessionalUpdateResult,
   type ServicesResult,
@@ -17,6 +20,7 @@ import {
 import { Access } from '../../common/access/access.decorator';
 import { CurrentUser, type UserActor } from '../../common/access/current-user.decorator';
 import { ZodPipe } from '../../common/validation/zod.pipe';
+import { PhotoChecksService } from './photo-checks.service';
 import { ProfessionalExtrasService } from './professional-extras.service';
 import { ProfessionalsService } from './professionals.service';
 
@@ -34,6 +38,7 @@ export class ProfessionalsController {
   constructor(
     private readonly professionals: ProfessionalsService,
     private readonly extras: ProfessionalExtrasService,
+    private readonly photoChecks: PhotoChecksService,
   ) {}
 
   @Get()
@@ -103,6 +108,23 @@ export class ProfessionalsController {
     @Body(new ZodPipe(SetProfessionalLogo)) body: SetProfessionalLogo,
   ): Promise<ProfessionalExtrasSelf> {
     return this.extras.setLogo(actor.userId, body.file_id);
+  }
+
+  /** Pictures still being checked, and the ones to use as soon as they are approved (0202). */
+  @Get('photo-checks')
+  @Access(READ)
+  getPhotoChecks(@CurrentUser() actor: UserActor): Promise<ProfessionalPhotoChecks> {
+    return this.photoChecks.get(actor.userId);
+  }
+
+  @Put('photo-checks/:kind')
+  @Access(WRITE)
+  setWaitingPhoto(
+    @CurrentUser() actor: UserActor,
+    @Param('kind', new ZodPipe(WaitingPhotoKind)) kind: WaitingPhotoKind,
+    @Body(new ZodPipe(SetWaitingPhoto)) body: SetWaitingPhoto,
+  ): Promise<ProfessionalPhotoChecks> {
+    return this.photoChecks.set(actor.userId, kind, body.file_id);
   }
 
   @Put('qualifications')

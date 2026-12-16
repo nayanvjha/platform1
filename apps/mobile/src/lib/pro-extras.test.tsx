@@ -192,6 +192,12 @@ const fileStatus = (over: Record<string, unknown> = {}) => ({
   height: 900,
   ...over,
 });
+const checks = (over: Record<string, unknown> = {}) => ({
+  profile_photo: null,
+  logo: null,
+  project_photos: { ready: 0, waiting: 0, needed: 3 },
+  ...over,
+});
 const PENDING = fileStatus({ scan_status: 'pending', moderation_status: 'pending', ready: false });
 
 const metrics = {
@@ -573,6 +579,25 @@ describe('the logo', () => {
     ).toBeTruthy();
     expect(goBack()).toHaveBeenCalled();
     expect(screen.getByText('Your logo upload will stop.')).toBeTruthy();
+  });
+
+  it('kept by the server: the owner may leave while staff look at it', async () => {
+    mockParams = { from: 'edit' };
+    const KEPT =
+      'Your logo is being checked. It goes on your profile by itself once it is approved, and you can leave this screen.';
+    serve(FULL, {
+      [`POST /files/${FILE_ID}/complete`]: () => PENDING,
+      [`GET /files/${FILE_ID}/status`]: () => new Promise(() => undefined),
+      'PUT /professionals/me/photo-checks/logo': () => checks({ logo: { file_id: FILE_ID } }),
+    });
+    await show();
+    await pick();
+    expect(puts('photo-checks/logo')).toEqual([{ file_id: FILE_ID }]);
+    expect(screen.getByText(KEPT)).toBeTruthy();
+    expect(puts('logo')).toEqual([]);
+    expect(goBack()).not.toHaveBeenCalled();
+    await press('Save');
+    expect(mockBack).toHaveBeenCalled();
   });
 
   it('a check longer than the phone waits can be asked for again', async () => {

@@ -33,11 +33,11 @@ import { formatDay } from '@/lib/dates';
 import { discoveryApi, lastOrderingText } from '@/lib/discovery';
 import { messageFor } from '@/lib/errors';
 import { siteUrl } from '@/lib/links';
+import { missingLabel, usePhotoChecks } from '@/lib/photo-checks';
 import { projectMeta } from '@/lib/portfolio';
 import { shortDate, shownCategories, useProfessionalRole } from '@/lib/pro-onboarding';
 import {
   cachedProfessional,
-  MISSING_LABEL,
   MISSING_LATER,
   MISSING_ORDER,
   useProfessional,
@@ -104,6 +104,7 @@ export default function PreviewStep() {
   const role = useProfessionalRole();
   const { setMe } = useAuth();
   const { pro: live, error, errorCode, reload, refresh, loading } = useProfessional();
+  const checks = usePhotoChecks();
   const { dash, refresh: refreshDash } = useVerificationDashboard();
   const [finishing, setFinishing] = useState(false);
   const copyLink = useCopyLink();
@@ -329,7 +330,7 @@ export default function PreviewStep() {
     ? MISSING_ORDER.filter((m) => pro.profile_missing_items.includes(m)).map((m) => {
         const href = route(m);
         return {
-          label: MISSING_LABEL[m],
+          label: missingLabel(m, checks),
           later: MISSING_LATER[m],
           onPress: href && !editOff ? () => router.push(href) : undefined,
         };

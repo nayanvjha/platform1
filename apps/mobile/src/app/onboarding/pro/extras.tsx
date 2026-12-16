@@ -26,6 +26,7 @@ import { Text } from '@/components/Text';
 import { api, ApiError } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { OFFLINE_SAVE, saveProblem, useProfessionalRole, useRateLimit } from '@/lib/pro-onboarding';
+import { usePhotoChecks } from '@/lib/photo-checks';
 import type { UploadPhase } from '@/lib/upload';
 import { size, space } from '@/theme';
 
@@ -65,6 +66,7 @@ export default function ExtrasStep() {
   const { extras, setExtras, failed, refresh, reload } = useExtras();
   // The logo's link lasts 5 minutes: read it again on the way back to this screen.
   useFocusEffect(useCallback(() => refresh(), [refresh]));
+  const checks = usePhotoChecks();
   /** The lists as changed here and not saved yet; null while a list is as Tatva has it. */
   const [newQualifications, setNewQualifications] = useState<DraftQualification[] | null>(null);
   const [newPrices, setNewPrices] = useState<ProfessionalRate[] | null>(null);
@@ -306,6 +308,7 @@ export default function ExtrasStep() {
           <Part title={EXTRAS.logo}>
             <LogoField
               logo={extras.logo}
+              sentBefore={!!checks?.logo}
               offline={offline}
               onPhase={setLogoPhase}
               onChanged={(logo) => setExtras((x) => (x ? { ...x, logo } : x))}

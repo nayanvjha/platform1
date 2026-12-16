@@ -7,8 +7,23 @@ import type {
   ModerationDecision,
   ModerationDecisionResult,
 } from '@tatva/contracts';
-import { ntf33FileDedupeKey, ntf33PortfolioPhotoHidden } from '@tatva/core';
-import { type DbHandle, reopenPortfolioProject, schema, withholdPortfolioImage } from '@tatva/db';
+import {
+  ntf33FileDedupeKey,
+  ntf33PortfolioPhotoHidden,
+  ntf69DedupeKey,
+  ntf69PictureApproved,
+  ntf69PictureRefused,
+  ntf69ProjectPhotosApproved,
+} from '@tatva/core';
+import {
+  type DbHandle,
+  lockWaitingProfessional,
+  readyImageSql,
+  reopenPortfolioProject,
+  schema,
+  settleWaitingImage,
+  withholdPortfolioImage,
+} from '@tatva/db';
 import type { Storage } from '@tatva/storage';
 import { and, asc, eq, exists, inArray, isNull, or, sql } from 'drizzle-orm';
 import type { StaffActor } from '../../common/access/current-user.decorator';
@@ -246,6 +261,7 @@ export class AdminFilesService {
     return this.db.db.transaction(async (tx) => {
       // Lock order as the owner API and the worker: project rows first, then the file row.
       await this.lockProjectsOf(tx, id);
+      await lockWaitingProfessional(runnerOf(tx), id);
       const [current] = await tx
         .select({
           purpose: schema.files.purpose,
@@ -283,6 +299,7 @@ export class AdminFilesService {
       if (current.purpose === 'portfolio') {
         await this.portfolioEffects(tx, id, next, current.moderationStatus === 'flagged');
       }
+      if (current.purpose === 'cover') await this.profileImageEffects(tx, id, next);
       // ARD 13 (D-ARD-20): removing the last visible image of a finished AI run gives its use back.
       if (current.purpose === 'ai_output' && next === 'removed')
         await returnAiUseWhenAllHeld(tx, id);
@@ -307,6 +324,55 @@ export class AdminFilesService {
       )
       .orderBy(asc(schema.portfolioProjects.id))
       .for('update');
+  }
+
+  /**
+   * A profile photo or logo that waited for this decision (0202): approved, it takes its place on the
+   * profile whether or not the professional still has the page open; either way they are told.
+   */
+  private async profileImageEffects(tx: Tx, fileId: string, next: 'approved' | 'removed') {
+    const settled = await settleWaitingImage(runnerOf(tx), fileId, next === 'approved');
+    if (!settled) return;
+    await this.notifications.emit(tx, {
+      userId: settled.ownerUserId,
+      copy:
+        next === 'approved'
+          ? ntf69PictureApproved(settled.kind)
+          : ntf69PictureRefused(settled.kind, settled.previousFileId !== null),
+      entity: { type: 'professional', id: settled.professionalId },
+      dedupeKey: ntf69DedupeKey(fileId),
+    });
+  }
+
+  /**
+   * NTF-69 once the last waiting photo of a project is decided and at least one is approved. Nothing
+   * is published (D-P6-24), so a draft's notice asks for it.
+   */
+  private async projectPhotosDecided(tx: Tx, projectId: string, fileId: string): Promise<void> {
+    const [project] = (await tx.execute(sql`
+      SELECT pp.title, pp.status::text AS status, pr.user_id,
+             count(*) FILTER (WHERE ${sql.raw(readyImageSql('pi', 'f'))})::int AS ready,
+             count(*) FILTER (WHERE f.deleted_at IS NULL AND f.scan_status <> 'blocked'
+                                AND f.moderation_status IN ('pending', 'flagged'))::int AS waiting
+        FROM portfolio_projects pp
+        JOIN professionals pr ON pr.id = pp.professional_id
+        JOIN portfolio_images pi ON pi.project_id = pp.id
+        JOIN files f ON f.id = pi.file_id
+       WHERE pp.id = ${projectId} AND pp.deleted_at IS NULL
+       GROUP BY pp.id, pr.id`)) as unknown as {
+      title: string;
+      status: string;
+      user_id: string;
+      ready: number;
+      waiting: number;
+    }[];
+    if (!project || project.waiting > 0 || project.ready === 0) return;
+    await this.notifications.emit(tx, {
+      userId: project.user_id,
+      copy: ntf69ProjectPhotosApproved(project.title, projectId, project.status === 'published'),
+      entity: { type: 'portfolio_project', id: projectId },
+      dedupeKey: ntf69DedupeKey(fileId),
+    });
   }
 
   /**
@@ -346,6 +412,10 @@ export class AdminFilesService {
       // review never held its project, so its approval changes nothing (D-P6-24).
       if (next === 'approved' && wasHeld) {
         await reopenPortfolioProject(runnerOf(tx), image.projectId, { force: false });
+      }
+      // A photo staff took away after it was approved says nothing new about the others.
+      if (next === 'approved' || !wasHeld) {
+        await this.projectPhotosDecided(tx, image.projectId, fileId);
       }
       if (next !== 'removed') continue;
       const result = await withholdPortfolioImage(runnerOf(tx), image.id, { moveCover: true });

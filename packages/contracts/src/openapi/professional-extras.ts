@@ -3,9 +3,12 @@ import { CanonicalSlug } from '../discovery';
 import {
   ProfessionalExtras,
   ProfessionalExtrasSelf,
+  ProfessionalPhotoChecks,
   SetProfessionalLogo,
   SetQualifications,
   SetRates,
+  SetWaitingPhoto,
+  WaitingPhotoKind,
 } from '../professional-extras';
 import { z } from '../zod';
 
@@ -21,6 +24,8 @@ export function registerProfessionalExtras(
 ) {
   const self = registry.register('ProfessionalExtrasSelf', ProfessionalExtrasSelf);
   const extras = registry.register('ProfessionalExtras', ProfessionalExtras);
+
+  const checks = registry.register('ProfessionalPhotoChecks', ProfessionalPhotoChecks);
 
   const tags = ['Professionals'];
   const security = [{ session: [] }];
@@ -59,6 +64,29 @@ export function registerProfessionalExtras(
       200: ok('Saved', self),
       ...write,
       422: error('FILE_NOT_READY: not scanned or not approved yet'),
+    },
+  });
+  registry.registerPath({
+    method: 'get',
+    path: '/professionals/me/photo-checks',
+    operationId: 'getMyPhotoChecks',
+    summary: 'My pictures that Tatva is still checking',
+    tags,
+    security,
+    responses: { 200: ok('OK', checks), ...common },
+  });
+  registry.registerPath({
+    method: 'put',
+    path: '/professionals/me/photo-checks/{kind}',
+    operationId: 'setMyWaitingPhoto',
+    summary: 'Use this picture as my profile photo or logo as soon as it is approved, or forget it',
+    tags,
+    security,
+    request: { params: z.object({ kind: WaitingPhotoKind }), body: json(SetWaitingPhoto) },
+    responses: {
+      200: ok('Saved, or already in place', checks),
+      ...write,
+      422: error('FILE_NOT_READY: blocked, or refused by Tatva'),
     },
   });
   registry.registerPath({

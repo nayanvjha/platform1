@@ -577,6 +577,9 @@ export const professionals = pgTable('professionals', {
   listingHiddenByStaffId: uuid('listing_hidden_by_staff_id').references(() => staff.id),
   /** 0201: the business logo, a file of purpose `cover`; never the same file as the cover. */
   logoFileId: uuid('logo_file_id'),
+  /** 0202: chosen, and waiting for staff to approve it; the approval moves it to its place. */
+  waitingCoverFileId: uuid('waiting_cover_file_id'),
+  waitingLogoFileId: uuid('waiting_logo_file_id'),
   firstReplyMedianS: integer('first_reply_median_s'),
   firstReplySampleSize: integer('first_reply_sample_size').notNull().default(0),
   /** 0021 (first-open, D-FO-01): a labelled staging sample, written only by `sample-content`. */

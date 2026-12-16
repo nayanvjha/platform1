@@ -13,7 +13,7 @@ import { AuditService } from '../../common/audit/audit.service';
 import type { Tx } from '../../common/database/transaction';
 import { ApiError } from '../../common/errors/api-error';
 import { DB, STORAGE } from '../../infra/infra.module';
-import { checkProfileImage, ownImageUrl } from './profile-image';
+import { checkProfileImage, dropWaitingFile, ownImageUrl } from './profile-image';
 import { ProfessionalsService } from './professionals.service';
 
 type ProRow = typeof schema.professionals.$inferSelect;
@@ -48,8 +48,9 @@ export class ProfessionalExtrasService {
       }
       await tx
         .update(schema.professionals)
-        .set({ logoFileId: fileId })
+        .set({ logoFileId: fileId, waitingLogoFileId: null })
         .where(eq(schema.professionals.id, row.id));
+      if (row.waitingLogoFileId !== fileId) await dropWaitingFile(tx, row.waitingLogoFileId);
       // As the profile image: the replaced file has no other use, and J-15 removes it (D-P5-09).
       if (row.logoFileId) {
         await tx

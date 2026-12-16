@@ -45,6 +45,7 @@ const samples: PushInput[] = [
     'NTF-51',
     'NTF-54',
     'NTF-55',
+    'NTF-69',
     'NTF-70',
     'NTF-71',
     'NTF-72',
