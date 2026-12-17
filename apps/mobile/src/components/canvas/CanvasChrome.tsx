@@ -3,7 +3,7 @@ import type { IconName } from '@tatva/icons';
 import { useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { HANDLE_TARGET } from '@/lib/editor/gestures';
-import { color, radius, space } from '@/theme';
+import { color, radius, space, typography } from '@/theme';
 import { Button } from '../Button';
 import { Text } from '../Text';
 import { CanvasSheet } from './CanvasSheet';
@@ -246,13 +246,13 @@ const styles = StyleSheet.create({
   centre: { textAlign: 'center' },
   firstRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: space[8] },
   words: {
+    ...typography.body,
     minHeight: 96,
     padding: space[12],
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: color.borderSubtle,
     borderRadius: radius.control,
     color: color.textPrimary,
-    fontSize: 16,
     textAlignVertical: 'top',
   },
   moves: { flexDirection: 'row', flexWrap: 'wrap', gap: space[8] },

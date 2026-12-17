@@ -331,14 +331,20 @@ describe('the export dialog', () => {
     client.readExport
       .mockReturnValueOnce(Promise.resolve({ ok: false, code: 'NETWORK', details: {} }))
       .mockReturnValueOnce(ok({ ...JOB, status: 'failed', progress: 60, error_code: null }));
-    await act(async () => named(dialog, 'Export').click());
+    await act(() => {
+      named(dialog, 'Export').click();
+      return Promise.resolve();
+    });
     expect(dialog.textContent).toContain(', 40%');
     await act(() => vi.advanceTimersByTimeAsync(1500));
     expect(dialog.textContent).toContain(', 40%');
     await act(() => vi.advanceTimersByTimeAsync(1500));
     vi.useRealTimers();
     expect(dialog.textContent).toContain('The export failed. Try again.');
-    await act(async () => named(dialog, 'Try again').click());
+    await act(() => {
+      named(dialog, 'Try again').click();
+      return Promise.resolve();
+    });
     expect(client.startExport).toHaveBeenCalledTimes(2);
     expect(byId('export-dialog')).not.toBeNull();
   });
