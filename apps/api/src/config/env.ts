@@ -53,7 +53,9 @@ export const EnvSchema = z
     APP_ENV: z.enum(['local', 'test', 'staging', 'production']),
     PORT: z.coerce.number().int().min(1).max(65535).default(4000),
     DATABASE_URL: postgresUrl,
-    DATABASE_POOL_MAX: z.coerce.number().int().min(1).max(50).default(10),
+    // The pooler gives each login 15 connections (session mode, EMAXCONNSESSION beyond that). During
+    // a release the old and the new api run together, so two of these have to fit: 2 x 7.
+    DATABASE_POOL_MAX: z.coerce.number().int().min(1).max(50).default(7),
     VALKEY_URL: valkeyUrl,
     LOG_LEVEL: z
       .enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'])
