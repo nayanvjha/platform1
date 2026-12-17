@@ -307,11 +307,14 @@ describe('C-01 one feed (TC2.5, D-TC-09)', () => {
       .map((n) => String(n.props.accessibilityLabel))
       .sort();
     expect(labels).toEqual([
-      'Kitchen, by Kavya R., not saved',
+      'Courtyard home, Kitchen, by Kavya R., not saved',
       'Olive modular kitchen, by Kavya R., not saved',
       'Sample pooja niche, by Kavya R., sample, not saved',
     ]);
     expect(screen.getByLabelText('Ideas')).toBeTruthy();
+    // 032: ideas, designs and samples share one caption, the title on up to two lines.
+    for (const title of ['Courtyard home', 'Olive modular kitchen', 'Sample pooja niche'])
+      expect(screen.getByText(title).props.numberOfLines).toBe(2);
   });
 
   it('a design tile opens ST-02 and an idea tile opens C-02', async () => {
@@ -320,7 +323,7 @@ describe('C-01 one feed (TC2.5, D-TC-09)', () => {
     fireEvent.press(screen.getByLabelText('Olive modular kitchen, by Kavya R., not saved'));
     expect(mockPush).toHaveBeenLastCalledWith(`/studio/${design(1).id}`);
     expect(sent('studio_design_opened')).toEqual([{ design_id: design(1).id, from: 'canvas' }]);
-    fireEvent.press(screen.getByLabelText('Kitchen, by Kavya R., not saved'));
+    fireEvent.press(screen.getByLabelText('Courtyard home, Kitchen, by Kavya R., not saved'));
     expect(mockPush).toHaveBeenLastCalledWith(`/ideas/${idea(0).id}`);
   });
 
@@ -361,7 +364,7 @@ describe('C-01 one feed (TC2.5, D-TC-09)', () => {
     expect(paths()).toContain('/ideas?limit=20');
     expect(paths().filter((p) => p.startsWith('/canvas/feed'))).toHaveLength(0);
     expect(screen.queryByLabelText('Studio categories')).toBeNull();
-    expect(screen.getByLabelText('Kitchen, by Kavya R., not saved')).toBeTruthy();
+    expect(screen.getByLabelText('Courtyard home, Kitchen, by Kavya R., not saved')).toBeTruthy();
   });
 
   it('offline: the cached one-feed first page, with its designs and "Last updated"', async () => {
@@ -404,6 +407,8 @@ describe('ST-01 additions (TC2.5, D-TC-17, D-TC-18)', () => {
       list([design(2, { is_seed: true, title: 'Balcony' })]);
     await show(<StudioFeed />);
     expect(screen.getByLabelText('Balcony, by Kavya R., sample, not saved')).toBeTruthy();
+    // The Studio's own pages keep their caption.
+    expect(screen.getByText('Balcony').props.numberOfLines).toBe(1);
   });
 
   it('the search row opens ST-03 without any text in the route', async () => {

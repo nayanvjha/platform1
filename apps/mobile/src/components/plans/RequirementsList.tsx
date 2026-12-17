@@ -171,7 +171,7 @@ function RequirementCard({
             size="md"
             fullWidth={false}
             disabled={busy || offline}
-            accessibilityHint={offline ? BRIEF.needsConnection : undefined}
+            reason={offline ? BRIEF.needsConnection : undefined}
             onPress={onConfirm}
           />
         ) : null}
@@ -182,7 +182,7 @@ function RequirementCard({
             size="md"
             fullWidth={false}
             disabled={busy || offline}
-            accessibilityHint={offline ? BRIEF.needsConnection : undefined}
+            reason={offline ? BRIEF.needsConnection : undefined}
             onPress={onWithdraw}
           />
         ) : null}

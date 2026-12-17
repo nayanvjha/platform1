@@ -501,6 +501,7 @@ export function IdeasFeed({
         const d = designs.get(idea.id);
         if (d) {
           return designItem(d, {
+            inFeed: true,
             onMore: canHide
               ? () => setMenuFor({ kind: 'design', id: d.id, photoId: idea.id })
               : undefined,
@@ -532,6 +533,7 @@ export function IdeasFeed({
                 height: idea.image.height ?? 3,
                 placeholderHash: idea.image.placeholder_hash,
               }}
+              title={idea.project_title}
               room={roomLabel}
               professional={shortName(idea.professional.display_name)}
               sample={idea.is_sample}

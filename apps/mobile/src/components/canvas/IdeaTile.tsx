@@ -28,7 +28,7 @@ const COPY_MORE = 'More options';
 /**
  * IdeaTile (component 69.12, prompt 60.1, resolutions R1, R6, R12): one published portfolio
  * photograph at its own aspect clamped to 3:4 to 4:3, centre-cropped, the caption under the tile
- * in Plex 13 (room, then maker), a save control at the top-end corner in a 44 target. The photo
+ * in Plex 13 (room, then maker; with a `title`, 032, that title in the room's place), a save control at the top-end corner in a 44 target. The photo
  * stands on sunken ground at its final size, then the thumbhash blur, then the image: no layout
  * shift, no flat colour, no shimmer. A failed image shows "Tap to try again". `aiTag` draws the
  * AITag in the bottom-start corner and is always false until MB-8; AI images never use the feed.
@@ -37,6 +37,7 @@ const COPY_MORE = 'More options';
 export function IdeaTile({
   image,
   room,
+  title,
   professional,
   width,
   onPress,
@@ -52,6 +53,8 @@ export function IdeaTile({
   image: IdeaImage;
   /** "Bedroom": the room label. */
   room: string;
+  /** 032: the project's title, shown in the room's place and said before it. */
+  title?: string;
   /** The maker's short name, "Kavya R.". */
   professional: string;
   /** Tile width in points, from the grid. */
@@ -104,7 +107,7 @@ export function IdeaTile({
             ? name
             : name
               ? fmt.namedLabel(name, saved)
-              : fmt.ideaLabel(room, professional, saved)
+              : fmt.ideaLabel(title ? `${title}, ${room}` : room, professional, saved)
         }
         accessibilityHint={failed ? COPY['C01.imageFailed'] : undefined}
         onPress={failed ? retry : onPress}
@@ -146,8 +149,8 @@ export function IdeaTile({
           ) : null}
         </View>
         <View style={styles.caption}>
-          <Text variant="caption" numberOfLines={1}>
-            {room}
+          <Text variant={title ? 'label' : 'caption'} numberOfLines={title ? 2 : 1}>
+            {title || room}
           </Text>
           <Text variant="caption" tone="secondary" numberOfLines={1}>
             {professional}

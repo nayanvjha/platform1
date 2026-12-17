@@ -320,12 +320,17 @@ function PlanViewer({
         tone="secondary"
         accessibilityLabel={`${detail.title}. ${STEP_WORDS[detail.status]}`}
       >
-        {STEP_WORDS[detail.status]}.{canEdit ? '' : ` ${PLAN_APP.viewOnly}.`}
+        {STEP_WORDS[detail.status]}.{canEdit || stale ? '' : ` ${PLAN_APP.viewOnly}.`}
       </Text>
       {stale ? (
         <>
           <OwnsOfflineNotice />
-          <Banner tone="warning" icon="offline" title={PLAN_APP.offline} />
+          <Banner
+            tone="warning"
+            icon="offline"
+            title={PLAN_APP.offline}
+            message={PLAN_APP.offlineBody}
+          />
         </>
       ) : null}
       <View style={styles.actions}>
@@ -342,6 +347,7 @@ function PlanViewer({
         <Button
           label={PLAN_APP.ask}
           fullWidth={false}
+          disabled={stale}
           onPress={() => setSheet(true)}
           testID="ask-about-plan"
         />
@@ -398,6 +404,11 @@ function PlanViewer({
           }
         />
       ) : null}
+      {tab === 'iso' && canEdit ? (
+        <Text variant="small" tone="secondary">
+          {PLAN_APP.viewOnly3d}
+        </Text>
+      ) : null}
       {tab === 'iso' ? (
         phone3dOn ? (
           <Plan3DViewer
@@ -420,6 +431,7 @@ function PlanViewer({
       <Button
         label={SAMPLE_COPY.open}
         variant="secondary"
+        disabled={stale}
         onPress={() => router.push(`/plans/samples/${detail.id}`)}
         testID="open-samples"
       />
@@ -433,6 +445,7 @@ function PlanViewer({
           label={PLAN_REVIEW.open}
           variant="secondary"
           icon="comment"
+          disabled={stale}
           onPress={() => router.push(`/plans/review/${detail.id}`)}
           testID="open-review"
         />
