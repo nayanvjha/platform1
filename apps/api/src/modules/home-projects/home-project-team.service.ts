@@ -168,13 +168,17 @@ export class HomeProjectTeamService {
 
   /**
    * 004, 014: what each person does and the city they work in, only from a profile anyone can
-   * already open (`professionalPublicSql`), and only for people who have joined. The city is named
+   * already open (`professionalPublicSql`), and only for people who have joined and work on the
+   * project: somebody invited just to look may be listed too, and that is not this page's to say.
+   * The city is named
    * when every area they list is in one city; with areas in several there is no one answer.
    */
   private async addTrades(byKey: Map<string, HomeProjectPerson>): Promise<void> {
     // Installed builds read a person strictly, so the keys go only to a client that asked.
     if (!clientHasFeature(CLIENT_FEATURE.personTrade)) return;
-    const joined = [...byKey].filter(([k, p]) => p.status === 'active' && !k.startsWith('invite:'));
+    const joined = [...byKey].filter(
+      ([k, p]) => p.status === 'active' && p.role !== 'viewer' && !k.startsWith('invite:'),
+    );
     const rows = joined.length
       ? ((await this.db.execute(sql`
           SELECT pr.user_id,
@@ -202,7 +206,7 @@ export class HomeProjectTeamService {
       : [];
     const found = new Map(rows.map((r) => [r.user_id, r]));
     for (const [key, person] of byKey) {
-      const r = person.status === 'active' ? found.get(key) : undefined;
+      const r = found.get(key);
       person.trade = r?.trade ?? null;
       person.city = r?.city_slug ? cityName(r.city_slug) : null;
     }

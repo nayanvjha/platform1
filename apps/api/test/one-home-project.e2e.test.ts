@@ -291,6 +291,15 @@ describe('one membership opens plan, canvas, brief and steps (AC-01, AC-02, AC-0
       INSERT INTO professional_localities (professional_id, locality_id) VALUES (${pro.proId}, ${far!.id})`;
     expect((await asked()).find((p) => p.role === 'professional')!.city).toBeNull();
 
+    // Somebody invited only to look: their profile is not this list's to mention.
+    const asRole = (role: string) => h.db.sql`
+      UPDATE project_members SET role = ${role} WHERE project_id = ${projectId} AND user_id = ${pro.userId}`;
+    await asRole('viewer');
+    expect((await asked()).map((p) => p.trade)).toEqual([null, null, null]);
+    await asRole('editor');
+    expect((await asked()).find((p) => p.role === 'editor')!.trade).toBe(cat!.name);
+    await asRole('professional');
+
     // A profile nobody can open says nothing here either.
     await h.db.sql`UPDATE professionals SET deleted_at = now() WHERE id = ${pro.proId}`;
     expect((await asked()).find((p) => p.role === 'professional')!.trade).toBeNull();
