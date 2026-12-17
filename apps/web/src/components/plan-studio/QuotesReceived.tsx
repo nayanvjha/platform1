@@ -35,7 +35,7 @@ export const QUOTES_COPY = Object.freeze({
     'Accepting a quotation is your note of agreement. It is not a contract and moves no money.',
 });
 
-/** "Total as quoted: ₹a." from the quotation's own totals; null with no priced line or no figures. */
+/** "Total as quoted: {amount}." from the quotation's own totals; null with no priced line or no figures. */
 export function quotedTotalLine(
   q: Pick<PlanQuoteLink, 'totals' | 'figures_removed'>,
 ): string | null {

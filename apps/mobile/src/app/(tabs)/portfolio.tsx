@@ -1,6 +1,6 @@
 import { PORTFOLIO_LIMITS, type PortfolioProjectOwn } from '@tatva/contracts';
 import { uuidV4 } from '@tatva/core';
-import { router, useFocusEffect, type Href } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams, type Href } from 'expo-router';
 import { useCallback, useRef, useState, type ReactNode } from 'react';
 import { Linking, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -33,7 +33,13 @@ import { chipState, useVerificationDashboard } from '@/lib/verification';
 import { VerificationChip } from '@/components/verification/VerificationChip';
 import { color, size, space } from '@/theme';
 import { useBellAction } from '@/components/notifications/useBellAction';
-import { useAccountAvatar } from '@/components/AccountAvatar';
+import { useAccountAvatar, useRootBar } from '@/components/AccountAvatar';
+import { BOARDS } from '@/components/boards/copy';
+import { MyBoards } from '@/components/boards/MyBoards';
+import { Screen } from '@/components/Screen';
+import { SegmentTabs } from '@/components/SegmentTabs';
+import { useAppFlags } from '@/lib/boards';
+import { useNavV3 } from '@/lib/nav-v3';
 
 type Filter = 'all' | 'published' | 'draft' | 'hidden' | 'attention';
 
@@ -108,6 +114,56 @@ function openSupport() {
  * and opens the new Draft in P-14. Hiding has no Undo (F2, P6-N9); deleting asks first.
  */
 export default function PortfolioTab() {
+  return useNavV3() ? <PortfolioV3 /> : <PortfolioManager />;
+}
+
+type PortfolioSegment = 'projects' | 'boards';
+const V3_SEGMENTS: readonly { id: PortfolioSegment; label: string }[] = [
+  { id: 'projects', label: 'Projects' },
+  { id: 'boards', label: BOARDS.segBoards },
+];
+
+/**
+ * SMC-16 (doc 19 section 3a.4): with navigation V3 a professional's boards sit beside their
+ * portfolio projects, and the Create sheet's "Add a project" opens the name sheet here.
+ */
+function PortfolioV3() {
+  const { segment, add } = useLocalSearchParams<{ segment?: string; add?: string }>();
+  const flags = useAppFlags();
+  const rootBar = useRootBar();
+  const boards = flags.boards && segment === 'boards';
+  const tabs = flags.boards ? (
+    <SegmentTabs
+      items={V3_SEGMENTS}
+      value={boards ? 'boards' : 'projects'}
+      onChange={(s) => router.setParams({ segment: s })}
+    />
+  ) : null;
+  if (boards)
+    return (
+      <Screen title="Portfolio" appBar={rootBar}>
+        {tabs}
+        <MyBoards onBrowseIdeas={flags.canvas ? () => router.navigate('/canvas') : undefined} />
+      </Screen>
+    );
+  return (
+    <PortfolioManager
+      segments={tabs}
+      adding={add === '1'}
+      onAddingDone={() => router.setParams({ add: undefined })}
+    />
+  );
+}
+
+function PortfolioManager({
+  segments,
+  adding = false,
+  onAddingDone,
+}: {
+  segments?: ReactNode;
+  adding?: boolean;
+  onAddingDone?: () => void;
+}) {
   const bell = useBellAction();
   const avatar = useAccountAvatar();
   const toast = useToast();
@@ -213,7 +269,12 @@ export default function PortfolioTab() {
     }
   }
 
-  const [naming, setNaming] = useState(false);
+  const [namingHere, setNaming] = useState(false);
+  const naming = namingHere || adding;
+  const closeNaming = () => {
+    setNaming(false);
+    if (adding) onAddingDone?.();
+  };
 
   function pull() {
     setRefreshing(true);
@@ -425,7 +486,10 @@ export default function PortfolioTab() {
           />
         }
       >
-        <View style={styles.column}>{body}</View>
+        <View style={styles.column}>
+          {segments}
+          {body}
+        </View>
       </ScrollView>
 
       <BottomSheet visible={menu !== null} onClose={() => setMenu(null)} title={menu?.title ?? ''}>
@@ -490,9 +554,9 @@ export default function PortfolioTab() {
       <NameSheet
         visible={naming}
         offline={offline}
-        onClose={() => setNaming(false)}
+        onClose={closeNaming}
         onCreated={(id) => {
-          setNaming(false);
+          closeNaming();
           refresh();
           router.push(editHref(id));
         }}

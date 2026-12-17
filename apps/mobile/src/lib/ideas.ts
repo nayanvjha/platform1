@@ -21,6 +21,7 @@ import { cityName, ROOM_LABEL } from '@tatva/core';
 import { PixelRatio } from 'react-native';
 import { z } from 'zod';
 import { api, NetworkError } from './api';
+import { sessionRecents } from './session-recents';
 import type { Cached } from './boards';
 import { readCache, writeCache } from './offline-cache';
 
@@ -326,35 +327,17 @@ export function removeApplied(state: IdeasSearchState, id: string): IdeasSearchS
 
 // ---------------------------------------------------------------------------------------------
 // C-03 recent searches: at most six, newest first, in memory for the session only (never on
-// disk: they hold what people type). The sheet's "kept on this phone" is the same promise.
+// disk: they hold what people type) and for this account only. The sheet's "kept on this phone" is the same promise.
 
-const RECENT_MAX = 6;
-let recent: string[] = [];
-const recentListeners = new Set<(list: readonly string[]) => void>();
-const tellRecent = () => {
-  for (const l of recentListeners) l(recent);
-};
+const recent = sessionRecents<string>(6, (q) => q.toLowerCase());
 
 export const recentSearches = {
-  list: (): readonly string[] => recent,
+  ...recent,
   add(raw: string): void {
     const q = normaliseSearchText(raw);
-    if (q.length === 0) return;
-    recent = [q, ...recent.filter((r) => r.toLowerCase() !== q.toLowerCase())].slice(0, RECENT_MAX);
-    tellRecent();
+    if (q.length > 0) recent.add(q);
   },
-  remove(q: string): void {
-    recent = recent.filter((r) => r !== q);
-    tellRecent();
-  },
-  clear(): void {
-    recent = [];
-    tellRecent();
-  },
-  subscribe(listener: (list: readonly string[]) => void): () => void {
-    recentListeners.add(listener);
-    return () => recentListeners.delete(listener);
-  },
+  remove: (q: string): void => recent.remove(q.toLowerCase()),
 };
 
 /** Why a search text cannot be sent (the API applies the same rules). */

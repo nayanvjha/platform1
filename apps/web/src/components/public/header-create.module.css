@@ -1,0 +1,8 @@
+/* SMC-16 header Create menu (doc 19 section 3a.5), inside the kit Popover. Tokens only. */
+.grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--tv-space-8);
+  /* Fits inside the kit panel (max dialog width), so the panel's own clamp keeps it on screen. */
+  width: min(28rem, calc(100vw - 4 * var(--tv-space-16)));
+}

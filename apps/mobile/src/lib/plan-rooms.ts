@@ -1,4 +1,5 @@
 import {
+  CreateRoomLinkResult,
   PlanDetail,
   PlanLockList,
   PlanShareCreated,
@@ -17,7 +18,7 @@ import {
   roomOpCommands,
   type SimpleUnits,
 } from '@tatva/design';
-import { api } from './api';
+import { api, ApiError } from './api';
 import { NoContent } from './auth';
 import { publicUrl } from './share';
 
@@ -49,6 +50,25 @@ export const planRoomsApi = {
       schema: PlanDetail,
       screenId: SCREEN,
     }),
+  /**
+   * DS-037: the plan's room as a design of its own, made from the plan's sizes. The design's id; a
+   * room that already has one gives that one back.
+   */
+  designRoom: async (planId: string, roomId: string): Promise<string> => {
+    try {
+      const made = await api.request(`/plans/${enc(planId)}/rooms/${enc(roomId)}/design-project`, {
+        method: 'POST',
+        schema: CreateRoomLinkResult,
+        screenId: SCREEN,
+      });
+      return made.design_project_id;
+    } catch (e) {
+      const linked = e instanceof ApiError && e.code === 'ROOM_ALREADY_LINKED';
+      if (linked && typeof e.details.design_project_id === 'string')
+        return e.details.design_project_id;
+      throw e;
+    }
+  },
   /** BF-140 / DS-059: the owner's live view-only links (never a token). */
   shares: (planId: string) =>
     api.request(`/plans/${enc(planId)}/shares`, { schema: PlanShareList, screenId: SCREEN }),

@@ -295,6 +295,29 @@ describe('J-12 portfolio hook (PORTFOLIO-013)', () => {
   });
 });
 
+describe('a profile photo that waits for its check (0202)', () => {
+  async function waiting(moderator: ImageModerator) {
+    const pro = await professional();
+    const file = await incomingFile(pro, await plain());
+    await temp.sql`UPDATE files SET purpose = 'cover' WHERE id = ${file}`;
+    await temp.sql`UPDATE professionals SET waiting_cover_file_id = ${file} WHERE id = ${pro.proId}`;
+    await processFile(deps(moderator), file);
+    const [row] = await temp.sql`SELECT cover_file_id, waiting_cover_file_id FROM professionals
+      WHERE id = ${pro.proId}`;
+    return { file, row };
+  }
+
+  it('is put in place when the automatic check approves it', async () => {
+    const { file, row } = await waiting(marker);
+    expect(row).toEqual({ cover_file_id: file, waiting_cover_file_id: null });
+  });
+
+  it('goes on waiting when a person has to look at it', async () => {
+    const { file, row } = await waiting(new StaffReviewModerator());
+    expect(row).toEqual({ cover_file_id: null, waiting_cover_file_id: file });
+  });
+});
+
 describe('crop render (D-P6-20)', () => {
   const crop: CropRect = { x: 0.25, y: 0, w: 0.5, h: 0.75, aspect: '1:1' };
 

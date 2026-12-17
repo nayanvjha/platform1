@@ -1,6 +1,6 @@
 'use client';
 
-import { AdminChallenge } from '@tatva/contracts';
+import { AdminPasswordResult } from '@tatva/contracts';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState, type FormEvent } from 'react';
 import { Button, ButtonLink } from '@/components/ui/Button';
@@ -59,10 +59,19 @@ export default function SetupView() {
       </>
     );
   }
-  return <PasswordStep token={step.token} onDone={() => router.push('/setup-2fa')} />;
+  return (
+    <PasswordStep
+      token={step.token}
+      onDone={(signedIn) => {
+        if (!signedIn) return router.push('/setup-2fa');
+        router.replace('/');
+        router.refresh();
+      }}
+    />
+  );
 }
 
-function PasswordStep({ token, onDone }: { token: string; onDone: () => void }) {
+function PasswordStep({ token, onDone }: { token: string; onDone: (signedIn: boolean) => void }) {
   const online = useOnline();
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
@@ -81,9 +90,10 @@ function PasswordStep({ token, onDone }: { token: string; onDone: () => void }) 
     setMismatch(null);
     setError(null);
     try {
-      const ch = await adminPost('/auth/password/set', { token, password }, AdminChallenge);
-      challengeStore.set(ch.challenge_id);
-      onDone();
+      const ch = await adminPost('/auth/password/set', { token, password }, AdminPasswordResult);
+      if (ch.needs_2fa) challengeStore.set(ch.challenge_id);
+      else challengeStore.clear();
+      onDone(!ch.needs_2fa);
     } catch (err) {
       setError(setupMessage(err));
       setBusy(false);

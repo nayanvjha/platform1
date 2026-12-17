@@ -44,7 +44,12 @@ async function forwardHeaders(): Promise<Record<string, string>> {
   };
 }
 
-export async function publicRead<T>(path: string, schema: ZodType<T>): Promise<PublicRead<T>> {
+export async function publicRead<T>(
+  path: string,
+  schema: ZodType<T>,
+  /** What this page can read, for routes that answer older readers differently. */
+  accepts: Record<string, string> = {},
+): Promise<PublicRead<T>> {
   const base = process.env.API_INTERNAL_URL;
   if (!base) return { kind: 'failed', status: 503 };
   let res: Response;
@@ -54,6 +59,7 @@ export async function publicRead<T>(path: string, schema: ZodType<T>): Promise<P
         accept: 'application/json',
         // SMC-07 C: these pages read `declared_ai`; installed apps that do not are never sent it.
         [HEADER.clientFeatures]: CLIENT_FEATURE.declaredAi,
+        ...accepts,
         ...(await forwardHeaders()),
       },
       cache: 'no-store',

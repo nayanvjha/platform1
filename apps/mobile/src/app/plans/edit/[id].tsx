@@ -8,10 +8,10 @@ import { PlanEditScreen } from '@/components/plan-edit/PlanEditScreen';
  * D-BF-1517). Checked by the founder's walks on the iPhone (TestFlight) and the low-end Android.
  */
 export default function PlanEditRoute() {
-  const { id = '' } = useLocalSearchParams<{ id: string }>();
+  const { id = '', room } = useLocalSearchParams<{ id: string; room?: string }>();
   return (
     <PhonePlanEditGate>
-      <PlanEditScreen id={id} />
+      <PlanEditScreen id={id} room={room} />
     </PhonePlanEditGate>
   );
 }

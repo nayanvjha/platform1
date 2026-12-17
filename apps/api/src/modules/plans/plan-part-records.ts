@@ -6,6 +6,7 @@ import {
   type PartCheckStatus,
   type PartFinding,
 } from '@tatva/contracts';
+import { releaseName } from '@tatva/core';
 import { CLEARANCE_RULE_RE, PART_CHECKS_VERSION } from '@tatva/design';
 import { sql } from 'drizzle-orm';
 
@@ -169,7 +170,9 @@ export function partCheckRecords(
 
 /** The code version stored on a record (as AI3-10 does: the checks version and the release). */
 export function partChecksCodeVersion(): string {
-  const release = (process.env.RELEASE ?? 'local').replace(/[^\w.-]/g, '').slice(0, 8);
+  const release = releaseName(process.env, 'local')
+    .replace(/[^\w.-]/g, '')
+    .slice(0, 8);
   return `${PART_CHECKS_VERSION}@${release || 'local'}`.slice(0, 60);
 }
 

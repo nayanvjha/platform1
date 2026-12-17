@@ -1,4 +1,5 @@
 import {
+  RUPEES_PREFIX,
   AiRun,
   Message,
   ProDocument,
@@ -87,19 +88,19 @@ export const proToolsApi = {
   },
 };
 
-/** "₹1,24,500" from paise, Indian grouping, whole rupees when there are no paise. */
+/** "Rs" and the figure from paise, Indian grouping, whole rupees when there are no paise (R-07-money). */
 export function rupees(paise: number): string {
   const r = paise / 100;
   const whole = Number.isInteger(r);
-  return `₹${r.toLocaleString('en-IN', {
+  return `${RUPEES_PREFIX}${r.toLocaleString('en-IN', {
     minimumFractionDigits: whole ? 0 : 2,
     maximumFractionDigits: 2,
   })}`;
 }
 
-/** Paise from what the professional typed ("9,500" or "9500.50"); null when it is not a figure. */
+/** Paise from what the professional typed ("9,500" or "9500.50", with or without a leading "Rs"); null when it is not a figure. */
 export function paiseFrom(text: string): number | null {
-  const clean = text.replace(/[,₹\s]/g, '');
+  const clean = text.replace(/^\s*(rs\.?|₹)/i, '').replace(/[,₹\s]/g, '');
   if (!/^\d+(\.\d{1,2})?$/.test(clean)) return null;
   return Math.round(Number(clean) * 100);
 }

@@ -410,7 +410,11 @@
   --tv-font-family-text: var(--tv-font-family-devanagari);
 }
 
-/* Reduced motion: every transition becomes 0.01 ms and nothing animates. */
+/* Reduced motion: every transition becomes 0.01 ms and nothing animates. The member's own choice
+   (SMC-29, css/tatva-accessibility.css) can ask for full motion on a device that reduces it. */
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { transition-duration: 0.01ms !important; animation: none !important; }
+  :root:not([data-motion="full"]),
+  :root:not([data-motion="full"]) *,
+  :root:not([data-motion="full"]) *::before,
+  :root:not([data-motion="full"]) *::after { transition-duration: 0.01ms !important; animation: none !important; }
 }

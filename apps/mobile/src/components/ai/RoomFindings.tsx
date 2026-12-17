@@ -201,7 +201,7 @@ export function RoomFindings({
         }
       >
         {error ? (
-          <Text variant="small" tone="danger">
+          <Text variant="small" tone="danger" accessibilityLiveRegion="polite">
             {FINDINGS.saveFailed}
           </Text>
         ) : null}

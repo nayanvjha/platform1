@@ -78,6 +78,15 @@ interface ProjectRow {
   readiness: ValidationReport['readiness'] | null;
 }
 
+/** A measured room with no pieces passes every check, but there is nothing in it to review yet. */
+export function listedReadiness(
+  readiness: ValidationReport['readiness'] | null,
+  scene: unknown,
+): ValidationReport['readiness'] | null {
+  const empty = !(scene as { objects?: unknown[] } | null)?.objects?.length;
+  return readiness === 'ready_for_review' && empty ? 'concept_only' : readiness;
+}
+
 const COLUMNS = sql`p.id, p.title, p.room_type, p.visibility, p.current_version, p.source_idea_id,
   p.attribution, p.created_at, p.updated_at, v.scene, v.validation, v.errors, v.warnings, v.readiness`;
 const FROM = sql`design_projects p
@@ -229,7 +238,7 @@ export class DesignService {
         visibility: r.visibility,
         version: r.current_version,
         source_idea_id: r.source_idea_id,
-        readiness: r.readiness,
+        readiness: listedReadiness(r.readiness, r.scene),
         errors: Number(r.errors ?? 0),
         warnings: Number(r.warnings ?? 0),
         updated_at: iso(r.updated_at),

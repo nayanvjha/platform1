@@ -398,6 +398,67 @@ export const ADMIN_OPS_ROUTES: readonly AdminRoute[] = [
     reason: 'none',
     audit: [],
   },
+  // Professional marketplace (TATVA-DOCS/51, 16 Dec 2026): the register of professionals. Support has
+  // no verification access (D-P7-39), so none of it. Counts and the list are not audited; the record
+  // is, with the access reason. Revoke and reinstate were command line only (MVP-D-119); the person
+  // who revoked still cannot reinstate. Rows 118 to 124 sit outside the 08 §5 numbering.
+  {
+    row: 118,
+    method: 'GET',
+    path: '/admin/professionals/summary',
+    grants: { ops: 'A', support: 'D', super_admin: 'A' },
+    reason: 'none',
+    audit: [],
+  },
+  {
+    row: 119,
+    method: 'POST',
+    path: '/admin/professionals/search',
+    grants: { ops: 'A', support: 'D', super_admin: 'A' },
+    reason: 'none',
+    audit: [],
+  },
+  {
+    row: 120,
+    method: 'GET',
+    path: '/admin/professionals/{id}',
+    grants: { ops: 'A', support: 'D', super_admin: 'A' },
+    reason: 'AR',
+    audit: ['professional.read_private'],
+  },
+  {
+    row: 121,
+    method: 'POST',
+    path: '/admin/professionals/{id}/notes',
+    grants: { ops: 'A', support: 'D', super_admin: 'A' },
+    reason: 'R',
+    audit: ['professional.note_add'],
+  },
+  {
+    row: 122,
+    method: 'POST',
+    path: '/admin/professionals/{id}/listing',
+    grants: { ops: 'A', support: 'D', super_admin: 'A' },
+    reason: 'C1',
+    audit: ['professional.listing_hide', 'professional.listing_show'],
+  },
+  {
+    row: 123,
+    method: 'POST',
+    path: '/admin/professionals/{id}/verification-status',
+    grants: { ops: 'S', support: 'D', super_admin: 'S' },
+    reason: 'C2',
+    audit: ['verification.revoke', 'verification.reinstate'],
+    scope: 'reinstate: never the staff member who revoked',
+  },
+  {
+    row: 124,
+    method: 'POST',
+    path: '/admin/professionals/{id}/qualifications/{qualificationId}/check',
+    grants: { ops: 'A', support: 'D', super_admin: 'A' },
+    reason: 'C1',
+    audit: ['professional.qualification_check', 'professional.qualification_uncheck'],
+  },
 ];
 
 export interface AdminCliCommand {

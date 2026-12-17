@@ -3,7 +3,7 @@ import { bandWords, formatAsOf, formatRupees, labelWords, provenanceKind } from 
 
 describe('SMC-17 shared wording', () => {
   it('formats paise in the Indian grouping and dates as "13 Dec 2026"', () => {
-    expect(formatRupees(10_000_000_00)).toBe('₹1,00,00,000');
+    expect(formatRupees(10_000_000_00)).toBe('Rs 1,00,00,000');
     expect(formatAsOf('2026-01-05')).toBe('5 Jan 2026');
     expect(formatAsOf('not a date')).toBe('not a date');
   });

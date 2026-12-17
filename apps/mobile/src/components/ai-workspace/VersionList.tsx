@@ -142,7 +142,9 @@ export function VersionList({
                   />
                   {current ? (
                     <View style={s.badge}>
-                      <WsText variant="caption">{t('ws.versions.in_use')}</WsText>
+                      <WsText variant="caption" tone="onInverse">
+                        {t('ws.versions.in_use')}
+                      </WsText>
                     </View>
                   ) : null}
 
@@ -504,7 +506,9 @@ export function VersionHistory({
                   </View>
                   {current ? (
                     <View style={[s.kindChip, s.currentChip]}>
-                      <WsText variant="caption">{t('ws.versions.in_use')}</WsText>
+                      <WsText variant="caption" tone="onInverse">
+                        {t('ws.versions.in_use')}
+                      </WsText>
                     </View>
                   ) : null}
                   {on ? (

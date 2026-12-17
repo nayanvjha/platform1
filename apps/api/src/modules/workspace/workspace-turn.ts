@@ -80,6 +80,10 @@ export const TURN_LIMITS_REPLY =
   'I can change the design in this picture. I cannot read sizes from a photo, and I do not help with prices, shopping or finding professionals here.';
 export const TURN_UNKNOWN_LABEL_QUESTION = 'Which part do you mean? Draw over it or tap it.';
 export const TURN_NO_LABEL_QUESTION = 'Which part should change? Draw over it or tap it.';
+/** The same two questions where tap-to-select is not connected: tapping would do nothing there. */
+export const TURN_MARK_UNKNOWN_QUESTION = 'Which part do you mean? Draw over it on the picture.';
+export const TURN_MARK_PART_QUESTION =
+  'I can do that. Draw over the part on the picture first, so nothing else changes.';
 export const TURN_SELECTION_NEEDED_QUESTION =
   'Draw over the part first, then tick Use my selection and send your message again.';
 export const TURN_NO_VERSION_QUESTION =
@@ -479,8 +483,12 @@ export async function workspaceTurn(input: WorkspaceTurnInput): Promise<Workspac
         'region' in t
           ? TURN_SELECTION_NEEDED_QUESTION
           : findLabel(t.label, f.labels)
-            ? TURN_NO_LABEL_QUESTION
-            : TURN_UNKNOWN_LABEL_QUESTION;
+            ? f.segmentation
+              ? TURN_NO_LABEL_QUESTION
+              : TURN_MARK_PART_QUESTION
+            : f.segmentation
+              ? TURN_UNKNOWN_LABEL_QUESTION
+              : TURN_MARK_UNKNOWN_QUESTION;
       intent = askIntent(question);
       reply = question;
       detail.push('label_unresolved');

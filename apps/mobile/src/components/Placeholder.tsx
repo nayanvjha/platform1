@@ -3,6 +3,9 @@ import { SUPPORT_EMAIL } from '@/lib/links';
 import { color, radius, size, space } from '@/theme';
 import { Text } from './Text';
 
+/** The public help pages. */
+export const HELP_PAGE = 'tatvaenvironment.com/help';
+
 /**
  * Marked placeholder box (account sheet x-ph): dashed edge, white ground, a warning-coloured
  * eyebrow naming what is missing and one selectable line. Used where copy or a contact waits for
@@ -31,7 +34,8 @@ export function Placeholder({
 
 /**
  * The support contact: the address as selectable text once it is set (EXPO_PUBLIC_SUPPORT_EMAIL),
- * otherwise the designed placeholder (MVP-D-046 pending).
+ * otherwise the help pages on the website. Never a note about what we have still to decide
+ * (MVP-D-046 pending).
  */
 export function SupportContact() {
   if (SUPPORT_EMAIL) {
@@ -42,10 +46,9 @@ export function SupportContact() {
     );
   }
   return (
-    <Placeholder
-      label="Placeholder: support contact"
-      text="The Tatva support address appears here as selectable text once the owner confirms it."
-    />
+    <Text variant="body" selectable>
+      Find help at {HELP_PAGE}
+    </Text>
   );
 }
 

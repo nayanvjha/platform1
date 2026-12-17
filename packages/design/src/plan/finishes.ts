@@ -42,10 +42,18 @@ const PLAN_ONLY_FAMILY: Record<string, Pick<FinishInfo, 'family' | 'tone'>> = {
 const DEMO_SURFACES: Record<string, readonly FinishSurfaceKey[]> = {
   'marble-white': ['floor'],
   'tile-terracotta': ['floor'],
+  'tile-vitrified-ivory': ['floor'],
   'oak-natural': ['floor', 'furniture'],
   'paint-ivory': ['wall', 'ceiling'],
   'paint-olive': ['wall', 'ceiling'],
   'gypsum-white': ['wall', 'ceiling'],
+  'paint-white': ['wall', 'ceiling'],
+  'paint-beige': ['wall', 'ceiling'],
+  'paint-grey': ['wall', 'ceiling'],
+  'paint-sage': ['wall', 'ceiling'],
+  'floor-oak': ['floor'],
+  'tile-grey': ['floor'],
+  'granite-black': ['floor'],
 };
 
 function codeFinishes(): FinishInfo[] {
