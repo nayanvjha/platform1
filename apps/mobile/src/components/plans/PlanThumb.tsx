@@ -68,7 +68,7 @@ export function PlanThumb({
           if (!g.polygon) return null;
           const at = labelBox(g.polygon);
           // A name that would cross a wall is left out; the viewer's Rooms list has every one.
-          const words = roomLabel(g.room.name, null, at.w, at.h, type);
+          const words = roomLabel(g.room.name, [], at.w, at.h, type);
           const top = at.cy + type * (0.35 - ((words?.name.length ?? 1) - 1) * (LINE_EM / 2));
           return words?.name.map((text, i) => (
             <SvgText

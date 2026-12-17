@@ -12,7 +12,7 @@ import { Text } from '@/components/Text';
 import { track } from '@/lib/analytics';
 import { ApiError, NetworkError } from '@/lib/api';
 import { useIsOffline } from '@/lib/connection';
-import { formatDay } from '@/lib/dates';
+import { formatDay, formatTime } from '@/lib/dates';
 import { useLoad } from '@/lib/design';
 import { websiteUrl } from '@/lib/links';
 import { groupPlans, planUnits, roomRows } from '@/lib/plan-view-model';
@@ -379,7 +379,10 @@ function PlanViewer({
           rows={levelRows}
           selectedRoomId={selected}
           onSelectRoom={setSelected}
-          caption={PLAN_APP.version(detail.current_version)}
+          caption={PLAN_APP.versionSaved(
+            detail.current_version,
+            `${formatDay(detail.updated_at)}, ${formatTime(detail.updated_at)}`,
+          )}
           furniture={featureOn(features, 'plan_app_furniture') ? SHOW_PIECES : undefined}
         />
       ) : null}

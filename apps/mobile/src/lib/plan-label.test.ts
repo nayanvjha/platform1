@@ -1,36 +1,49 @@
-import { labelBox, roomLabel } from './plan-label';
+import { labelBox, roomLabel, sizeLines } from './plan-label';
 
 describe('roomLabel', () => {
   it('gives the name and size to a room that holds them', () => {
-    expect(roomLabel('Kitchen', '90 sq ft', 100, 100, 10)).toEqual({
+    expect(roomLabel('Kitchen', [['90 sq ft']], 100, 100, 10)).toEqual({
       name: ['Kitchen'],
-      area: '90 sq ft',
+      size: ['90 sq ft'],
     });
   });
 
   it('breaks a long name over two lines before it drops the size', () => {
-    expect(roomLabel('Main bedroom', '168 sq ft', 70, 100, 10)).toEqual({
+    expect(roomLabel('Main bedroom', [['168 sq ft']], 70, 100, 10)).toEqual({
       name: ['Main', 'bedroom'],
-      area: '168 sq ft',
+      size: ['168 sq ft'],
     });
   });
 
   it('drops the size when the room is too shallow for it', () => {
-    expect(roomLabel('Balcony', '40 sq ft', 100, 20, 10)).toEqual({
+    expect(roomLabel('Balcony', [['40 sq ft']], 100, 20, 10)).toEqual({
       name: ['Balcony'],
-      area: null,
+      size: [],
     });
   });
 
   it('says nothing in a room its name would overrun', () => {
-    expect(roomLabel('Bathroom', '35 sq ft', 40, 60, 10)).toBeNull();
-    expect(roomLabel('Bath', null, 60, 10, 10)).toBeNull();
+    expect(roomLabel('Bathroom', [['35 sq ft']], 40, 60, 10)).toBeNull();
+    expect(roomLabel('Bath', [], 60, 10, 10)).toBeNull();
+  });
+
+  it('takes the first way to write the size that fits, so a narrow room has it on two lines', () => {
+    const sizes = sizeLines('13 ft x 11 ft', false);
+    expect(sizes).toEqual([['13 ft by 11 ft'], ['13 ft by', '11 ft']]);
+    expect(roomLabel('Kitchen', sizes, 100, 100, 10)!.size).toEqual(['13 ft by 11 ft']);
+    expect(roomLabel('Kitchen', sizes, 60, 100, 10)!.size).toEqual(['13 ft by', '11 ft']);
+    expect(roomLabel('Kitchen', sizes, 60, 40, 10)!.size).toEqual([]);
+  });
+
+  it('says when a size is a guess, and nothing for a room that is not closed', () => {
+    expect(sizeLines('13 ft x 11 ft', true)[1]).toEqual(['13 ft by', '11 ft est.']);
+    expect(sizeLines(null, true)).toEqual([]);
   });
 
   it('shows more as the plan is zoomed in, when the type is smaller against the room', () => {
-    expect(roomLabel('Bathroom', '35 sq ft', 40, 60, 5)).toEqual({
+    expect(roomLabel('Bathroom', [['35 sq ft']], 40, 60, 5)).toEqual({
       name: ['Bathroom'],
-      area: '35 sq ft',
+      size: ['35 sq ft'],
     });
   });
 });

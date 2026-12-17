@@ -39,7 +39,7 @@ import { issuesDrawing } from '@/lib/plan-drawings';
 import { replaceCommands, replaceFit, replaceOptions } from '@/lib/plan-furniture';
 import { defaultStep, offsetRoomCommand } from '@/lib/plan-edit';
 import { AT, homeDetail, homePlan, PLAN_ID } from '@/lib/plan-test-fixtures';
-import { planUnits } from '@/lib/plan-view-model';
+import { planUnits, roomRows } from '@/lib/plan-view-model';
 import { show } from '@/lib/testing/fixtures';
 import { PLAN_EDIT } from './copy';
 import { DRAWING_POLL_MS, DrawingsScreen } from './DrawingsScreen';
@@ -181,6 +181,23 @@ describe('066: edit the plan on the phone', () => {
   beforeEach(() => {
     mockCalls.length = 0;
     mockBack.mockReset();
+  });
+
+  it('064: a room chosen by name is the same choice as a tap on the plan, with its size', async () => {
+    serve();
+    await openEditor();
+    await press(screen.getByTestId(`plan-edit-pick-${LIVING}`));
+    expect(screen.getByTestId('plan-handle-room')).toBeTruthy();
+    expect(screen.getByTestId(`plan-edit-pick-${LIVING}`).props.accessibilityState).toMatchObject({
+      checked: true,
+    });
+    const size = roomRows(scene, planUnits(scene)).find((r) => r.id === LIVING)!.size!;
+    const said = screen.getByTestId('plan-edit-chosen').props.accessibilityLabel as string;
+    expect(said).toBe(`${PLAN_EDIT.roomSelected('Living room')}, ${size.replace(' x ', ' by ')}`);
+    // The card follows the plan: a side moved out makes the room bigger at once.
+    const side = roomSides(analysePlan(scene, level), LIVING)[0]!;
+    await press(screen.getByTestId(`plan-edit-grow-${side.index}`));
+    expect(screen.getByTestId('plan-edit-chosen').props.accessibilityLabel).not.toBe(said);
   });
 
   it('select first, then handles; a step button and Save send the web command once', async () => {
@@ -694,7 +711,9 @@ describe('065 3D: orbit, zoom and edit in 3D on the phone (P4.2)', () => {
     expect(screen.getByTestId('plan-edit-none')).toBeTruthy();
     await tapAt(floorPoint(scene, LIVING));
     expect(screen.getByTestId('plan-edit-room')).toBeTruthy();
-    expect(screen.getByText(PLAN_EDIT.roomSelected('Living room'))).toBeTruthy();
+    expect(screen.getByTestId('plan-edit-chosen').props.accessibilityLabel).toContain(
+      PLAN_EDIT.roomSelected('Living room'),
+    );
     const side = roomSides(analysePlan(scene, level), LIVING)[0]!;
     await press(screen.getByTestId(`plan-edit-grow-${side.index}`));
     await press(screen.getByTestId('plan-edit-save'));
