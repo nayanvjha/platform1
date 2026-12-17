@@ -221,6 +221,13 @@ export const IdeasSearchFilters = z
     pairs_only: z.boolean().optional(),
     /** SMC-07: one city, as on `GET /ideas`. */
     city: slug.optional(),
+    /**
+     * SMC-10, refused while `features.smc_nl_search` is off: the project's own budget band, and tags
+     * a person confirmed on the photo (never a model's guess).
+     */
+    budget: z.enum(['essential', 'comfort', 'premium', 'luxury']).optional(),
+    colour_family: z.array(slug).max(3).optional(),
+    material: z.array(slug).max(3).optional(),
   })
   .strict();
 export type IdeasSearchFilters = z.infer<typeof IdeasSearchFilters>;
@@ -232,12 +239,16 @@ export type IdeasSearchFilters = z.infer<typeof IdeasSearchFilters>;
  */
 export const IdeasSearchBody = z
   .object({
-    q: SearchText,
+    /** Required, except that while SMC-10 is on a search may send filters alone. */
+    q: SearchText.optional(),
     filters: IdeasSearchFilters.optional(),
     cursor: z.string().min(1).max(2048).optional(),
     limit: z.number().int().min(1).max(IDEAS_PAGE.max).optional(),
   })
-  .strict();
+  .strict()
+  .refine((b) => b.q !== undefined || Object.keys(b.filters ?? {}).length > 0, {
+    message: 'empty',
+  });
 export type IdeasSearchBody = z.infer<typeof IdeasSearchBody>;
 
 /** A word or phrase the search recognised and used as a filter or a better text term. */

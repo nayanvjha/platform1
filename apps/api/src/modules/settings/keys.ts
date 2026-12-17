@@ -86,6 +86,7 @@ import {
   RoomPhotoSetsSetting,
   SpatialWeightsSetting,
   SpatialCalibrationSetting,
+  SearchBudgetWordsSetting,
 } from '@tatva/contracts';
 import { z } from 'zod';
 
@@ -433,6 +434,9 @@ export const SETTING = {
     key: 'features.smc_provenance_labels',
     schema: FeatureSwitchSetting,
   },
+  // SMC-10 (seed 223): search by sentence, and staff's words for each budget band.
+  smcNlSearchFeatures: { key: 'features.smc_nl_search', schema: FeatureSwitchSetting },
+  searchBudgetWords: { key: 'search.budget_words', schema: SearchBudgetWordsSetting },
   // AHS-P02.4 (seed 119): geometry previews running at once across the workers.
   geometryEval: { key: 'geometry.eval', schema: GeometryEvalSetting },
   // AHS-P02.9 (seed 129): Manifold builds previews only while true; off builds them with ts-box.

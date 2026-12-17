@@ -10,6 +10,7 @@ import {
 } from '../ideas';
 import { InspirationBands, RecentIdeas, TrendingIdeas } from '../inspiration';
 import { PortfolioIdeasTags } from '../portfolio';
+import { SearchParseBody, SearchParseResult } from '../search-parse';
 import { CityList } from '../taxonomy';
 import { z } from '../zod';
 
@@ -30,6 +31,7 @@ export function registerIdeas(registry: OpenAPIRegistry, { error, requestIdHeade
   const tagsState = registry.register('PortfolioIdeasTags', PortfolioIdeasTags);
   const searchResult = registry.register('IdeasSearchResult', IdeasSearchResult);
   const related = registry.register('RelatedIdeas', RelatedIdeas);
+  const parsed = registry.register('SearchParseResult', SearchParseResult);
   const json = (schema: z.ZodType) => ({ content: { 'application/json': { schema } } });
   const ok = (description: string, schema: z.ZodType) => ({
     description,
@@ -83,6 +85,23 @@ export function registerIdeas(registry: OpenAPIRegistry, { error, requestIdHeade
       404: error('Ideas off'),
       429: error('RATE_LIMITED (guest 60 per minute per IP, member 300)'),
       503: error('SERVICE_UNAVAILABLE (statement timeout)'),
+    },
+  });
+
+  registry.registerPath({
+    method: 'post',
+    path: '/search/parse',
+    operationId: 'parseSearch',
+    summary:
+      'SMC-10: one sentence into filters the person can remove; nothing is searched or stored',
+    tags: ['Ideas'],
+    security: optional,
+    request: { body: json(SearchParseBody) },
+    responses: {
+      200: ok('The filters, what was not understood, and how it was read', parsed),
+      400: error('VALIDATION_FAILED (text length, digits_not_allowed)'),
+      404: error('features.smc_nl_search off, or the surface itself is off'),
+      429: error('RATE_LIMITED (guest 60 per minute per IP, member 30)'),
     },
   });
 

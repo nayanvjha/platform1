@@ -14,6 +14,7 @@ import {
   normalisePartModelStep,
   PART_MODEL_TOOLS,
   PartModelStep,
+  SearchParseModelOutput,
   type AiCapability,
 } from '@tatva/contracts';
 import type { ZodType } from 'zod';
@@ -841,6 +842,8 @@ const CAPABILITY_HOOKS: Partial<Record<AiCapability, OutputHook>> = {
   furniture_spec: furnitureSpecIssues,
   // AHS-P02.7: furniture part proposals (closed tool list, schema, no unquoted size in prose).
   part_model: partModelIssues,
+  // SMC-10: the shape only; `acceptParse` keeps or refuses each value against the server's lists.
+  search_parse: (output) => schemaIssues(SearchParseModelOutput, output),
 };
 
 /**

@@ -2,6 +2,13 @@
 
 Records every contract change with date and reason (08 §1.18).
 
+## Unreleased (17 December 2026, SMC-10 part A, search by sentence; version bump at merge)
+
+- Additive. New route `POST /search/parse` (`SearchParseBody` `{q, surface}`, `SearchParseResult` `{chips, not_understood, mode, reason?}`): one sentence into filters the person can remove. The word lists read it first; Tatva AI is asked only about the words left over, for a signed-in member who agreed to Tatva AI, and may answer only values from the lists sent (`SearchParseModelOutput`, which has no place for a budget, a price or a city). `reason` (`SearchParseFallback`) says why it was not asked. Optional session; 404 while `features.smc_nl_search` is off; 429 at 30 a minute for a member and the guest search limit for a guest. The sentence is in the request body only and is never stored or logged (MVP-D-077).
+- `IdeasSearchFilters` gains `budget`, `colour_family` and `material`, and `IdeasSearchBody.q` becomes optional when at least one filter is sent. The API refuses all three filters, and a search without `q`, with 400 `VALIDATION_FAILED` while the switch is off.
+- `AiCapability` gains `search_parse` (migration 0212). It runs inline and is left out of `GET /ai/runs` and `GET /home/continue`, which installed apps read strictly. `AiCapabilitiesSetting` and `PlanAiInlineCapability` gain it too.
+- `FeatureFlagId` gains `smc_nl_search` ("requires" `inspiration_feed`; off everywhere, seed 223). New `SearchBudgetWordsSetting` (`search.budget_words`). Helpers `ideasSearchOf` and `studioFindOf` build the search each surface sends from the kept chips. OpenAPI regenerated.
+
 ## Unreleased (14 December 2026, AHS-P08.4, phone review of Tatva AI part proposals; version bump at merge)
 
 - Additive. New route `GET /plans/{id}/parts/proposals?status=pending` (`PartProposalsQuery`, `PendingPartProposalList`, `PendingPartProposal`): the caller's own Tatva AI part proposals on one plan that still wait for them (kind `proposal`, not accepted or turned down, not expired, made on the plan's current version; newest first, one per piece, at most 20). Read access for any reader of the plan; 404 while `features.part_model` is off, like the other part routes. It returns the proposal id, piece id, base version, the code-written summary and two times, never the spec; the proposal is read with `GET .../proposals/{pid}`. The phone's "Waiting for you" is built on it (P05.10 did not add one: its web "Waiting for you" lists plan checks). OpenAPI regenerated (one path, three schemas). No migration, no seed, no switch.

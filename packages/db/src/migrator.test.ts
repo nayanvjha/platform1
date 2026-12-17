@@ -198,6 +198,7 @@ describe('migrations', () => {
       '0144',
       // SMC-07 file provenance uses its reserved 0211 (0145 to 0210 belong to steps built in parallel).
       '0211',
+      '0212',
     ]);
     expect((await status(temp.sql)).every((m) => m.applied)).toBe(true);
   });
@@ -323,7 +324,7 @@ describe('seeds', () => {
     // AHS-P08.2 adds `features.phone_plan_edit` (seed 165, D-AHS-17).
     // P2.18 adds `features.plan_app_review` (seed 146); AHS-P08.2 adds `features.phone_3d` (seed 153).
     // SMC-17 adds `features.smc_design_layer` (seed 168).
-    expect(settingsCount?.n).toBe(193);
+    expect(settingsCount?.n).toBe(195);
     expect(noticeCount?.n).toBe(3);
     const [categories] = await temp.sql<{ active: number; total: number }[]>`
       SELECT count(*) FILTER (WHERE status = 'active')::int AS active, count(*)::int AS total FROM categories`;
@@ -2213,6 +2214,8 @@ describe('ai platform migration (0020, MB-8)', () => {
       'furniture_spec',
       // AHS-P02.7 (0130): furniture part model proposals.
       'part_model',
+      // SMC-10 (0212): reading a search sentence.
+      'search_parse',
     ]);
     expect(caps.map((r) => r.v)).not.toContain('measurement');
     const kinds = await temp.sql<{ v: string }[]>`
@@ -2663,6 +2666,8 @@ describe('TB-2 seed 020 (room analysis on the fake adapter)', () => {
         'furniture_spec',
         // AHS-P02.7 (seed 120): furniture part model proposals.
         'part_model',
+        // SMC-10 (seed 223): reading a search sentence.
+        'search_parse',
       ].sort(),
     );
     expect(p1.every((r) => !r.active)).toBe(true);

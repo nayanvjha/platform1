@@ -247,6 +247,11 @@ describe('429 with Retry-After at the limit plus one, member buckets (D-TC-109)'
       'ideas_search_member_per_min',
       (t) => kit.post('/api/v1/ideas/search', t).send({ q: 'teak' }),
     ],
+    [
+      'L-SEARCH-P',
+      'search_parse_member_per_min',
+      (t) => kit.post('/api/v1/search/parse', t).send({ q: 'teak', surface: 'ideas' }),
+    ],
     ['L-STUDIO', 'studio_member_per_min', (t) => kit.get('/api/v1/studio/feed', t)],
     ['L-STUDIO-D', 'studio_detail_per_min', (t) => kit.get(`/api/v1/studio/designs/${id}`, t)],
     [

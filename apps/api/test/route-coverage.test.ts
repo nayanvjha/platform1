@@ -806,6 +806,7 @@ describe('route coverage', () => {
       'POST /api/v1/rooms/versions/:versionId/restore session',
       'POST /api/v1/rooms/versions/:versionId/send session',
       'POST /api/v1/rooms/versions/:versionId/shares session',
+      'POST /api/v1/search/parse optional',
       'POST /api/v1/shared/canvas/:token/threads session',
       'POST /api/v1/shared/canvas/:token/threads/:id/comments session',
       'POST /api/v1/site-visits/:visitId/submit session',

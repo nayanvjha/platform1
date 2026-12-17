@@ -2057,6 +2057,8 @@ export const aiCapability = pgEnum('ai_capability', [
   'furniture_spec',
   // 0130 (AHS-P02.7): furniture part model proposals.
   'part_model',
+  // SMC-10 (0212): reading a search sentence.
+  'search_parse',
 ]);
 export const aiRunStatus = pgEnum('ai_run_status', [
   'queued',
