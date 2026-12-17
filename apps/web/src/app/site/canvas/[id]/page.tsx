@@ -30,6 +30,7 @@ export default async function CanvasPage({ params }: { params: Promise<{ id: str
         planThis: on('plan_studio'),
         revisionReasons: on('dataset_signals'),
         templates: on('smc_templates'),
+        polish: on('smc_canvas_polish'),
       }}
     />
   );

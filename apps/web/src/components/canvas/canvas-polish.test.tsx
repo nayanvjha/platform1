@@ -1,0 +1,345 @@
+// @vitest-environment jsdom
+import { act } from 'react';
+import { createRoot, type Root } from 'react-dom/client';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { seriousViolations } from '@/components/plan-studio/a11y/axe-check';
+
+/** SMC-15: the polished chrome and the switch that holds it back. Every id and name is a TEST FIXTURE. */
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+// Konva draws to a real canvas, which jsdom has not got: the chrome needs only a stage that answers.
+vi.mock('konva', () => {
+  const answers: Record<string, unknown> = {
+    scaleX: 1,
+    x: 0,
+    y: 0,
+    width: 800,
+    height: 600,
+    getChildren: [],
+    nodes: [],
+    find: [],
+  };
+  class Node {
+    constructor() {
+      return new Proxy(this, {
+        get: (_t, k) => () => (typeof k === 'string' && k in answers ? answers[k] : undefined),
+      });
+    }
+  }
+  return { default: new Proxy({}, { get: () => Node }) };
+});
+
+const client = vi.hoisted(() => ({
+  readDocument: vi.fn(),
+  listThreads: vi.fn(),
+  sendOps: vi.fn(),
+  importCandidates: vi.fn(),
+  listShares: vi.fn(),
+  listVersions: vi.fn(),
+  startExport: vi.fn(),
+  readExport: vi.fn(),
+}));
+vi.mock('./canvas-client', async (real) => ({ ...(await real<object>()), ...client }));
+const live = vi.hoisted(() => ({ status: 'off', others: [] as object[] }));
+vi.mock('./realtime', async (real) => ({
+  ...(await real<object>()),
+  useRealtimeCanvas: () => ({
+    status: live.status,
+    access: 'edit',
+    others: live.others,
+    unsynced: 0,
+    send: vi.fn(),
+    setPresence: vi.fn(),
+  }),
+}));
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));
+const flags = vi.hoisted(() => ({ on: [] as string[] }));
+vi.mock('@/lib/site-features', () => ({
+  readAppFeatures: () =>
+    Promise.resolve({ flags: Object.fromEntries(flags.on.map((k) => [k, { state: 'on' }])) }),
+}));
+
+import CanvasPage from '@/app/site/canvas/[id]/page';
+import { CanvasEditor, type CanvasFeatures } from './CanvasEditor';
+
+const ID = '00000000-0000-4000-8000-000000000001';
+const ok = (data: unknown) => Promise.resolve({ ok: true, data });
+const ALL: CanvasFeatures = {
+  export: true,
+  comments: true,
+  sharing: true,
+  realtime: true,
+  templates: true,
+};
+const TEXT = {
+  id: '00000000-0000-4000-8000-000000000002',
+  parent_id: null,
+  type: 'text',
+  z: 1,
+  x: 0,
+  y: 0,
+  w: 100,
+  h: 40,
+  rotation: 0,
+  locked: false,
+  props: { text: 'Hello', size: 'm', colour: 'ink' },
+};
+const JOB = { id: ID, status: 'rendering', stage: null, progress: 40, format: 'pdf' };
+
+let host: HTMLDivElement;
+let root: Root;
+const tick = (ms = 0) => act(() => new Promise((r) => setTimeout(r, ms)));
+const open = async (polish: boolean, elements: object[] = [], features = ALL, interior = true) => {
+  client.readDocument.mockReturnValue(
+    ok({
+      document: { title: 'Living room', role: 'owner', project_id: null, version: 1 },
+      elements,
+    }),
+  );
+  act(() =>
+    root.render(<CanvasEditor id={ID} interior={interior} features={{ ...features, polish }} />),
+  );
+  await tick(20);
+  await tick(20);
+};
+const byId = (id: string) => host.querySelector<HTMLElement>(`[data-testid="${id}"]`);
+const named = (scope: ParentNode, name: string) =>
+  [...scope.querySelectorAll('button')].find(
+    (b) => (b.getAttribute('aria-label') ?? b.textContent ?? '').trim() === name,
+  )!;
+const click = (el: Element) => act(() => (el as HTMLElement).click());
+const names = (sel: string) =>
+  [...host.querySelectorAll(`${sel} button`)].map(
+    (b) => b.getAttribute('aria-label') ?? b.textContent?.trim(),
+  );
+const stage = () => byId('canvas-stage')!;
+/** What nobody may read while the live editing service is not there (AC-V3-03). */
+const LIVE = /real[- ]?time|live edit|\blive\b|edit(ing)? together|at the same time|are editing/i;
+
+beforeEach(() => {
+  host = document.createElement('div');
+  document.body.append(host);
+  root = createRoot(host);
+  live.status = 'off';
+  live.others = [];
+  client.listThreads.mockReturnValue(ok({ data: [], unread_count: 0 }));
+  client.sendOps.mockReturnValue(new Promise(() => undefined));
+  client.importCandidates.mockReturnValue(ok({ data: [] }));
+  client.listShares.mockReturnValue(ok({ data: [] }));
+  client.listVersions.mockReturnValue(ok({ data: [] }));
+});
+afterEach(() => {
+  act(() => root.unmount());
+  host.remove();
+  vi.clearAllMocks();
+});
+
+describe('with the switch off', () => {
+  it('the editor is as it was', async () => {
+    await open(false);
+    expect(names('header')).toEqual([
+      'Undo',
+      'Redo',
+      'Zoom out',
+      'Zoom in',
+      'Fit',
+      'Grid',
+      'Snap',
+      'Shortcuts',
+      'Add',
+      'Templates',
+      'Present',
+      'Comments',
+      'Versions',
+      'Export',
+      'Share',
+    ]);
+    expect(names('nav')).toHaveLength(10);
+    expect(host.querySelector('nav')!.textContent).toBe('');
+    expect(named(host, 'Undo').title).toBe('Undo (Mod+Z)');
+    expect(named(host, 'Zoom in').title).toBe('');
+    expect(host.querySelector('[role="toolbar"] [role="status"]')!.textContent).toBe('Saved');
+    for (const t of ['canvas-first', 'canvas-side', 'canvas-panels', 'canvas-skeleton'])
+      expect(byId(t)).toBeNull();
+    click(byId('canvas-share')!);
+    expect(byId('share-words')).toBeNull();
+  });
+  it('a canvas on its way shows no skeleton', () => {
+    client.readDocument.mockReturnValue(new Promise(() => undefined));
+    act(() => root.render(<CanvasEditor id={ID} features={ALL} />));
+    expect(byId('canvas-skeleton')).toBeNull();
+  });
+  it('the page hands the switch on, and only when it is on', async () => {
+    const props = async () =>
+      (await CanvasPage({ params: Promise.resolve({ id: ID }) })).props as {
+        features: CanvasFeatures;
+      };
+    flags.on = ['canvas_web'];
+    expect((await props()).features.polish).toBe(false);
+    flags.on = ['canvas_web', 'smc_canvas_polish'];
+    expect((await props()).features.polish).toBe(true);
+  });
+});
+
+describe('with the switch on', () => {
+  it('names the tools on the rail and keeps pointing, undo and zoom on top', async () => {
+    await open(true, [TEXT]);
+    const rail = host.querySelector('nav')!;
+    expect([...rail.querySelectorAll('button')].map((b) => b.textContent)).toEqual([
+      'Add',
+      'Templates',
+      'Frame',
+      'Text',
+      'Sticky note',
+      'Rectangle',
+      'Ellipse',
+      'Line',
+      'Arrow',
+      'Comment',
+    ]);
+    expect(names('header').slice(0, 7)).toEqual([
+      'Undo',
+      'Redo',
+      'Select (V)',
+      'Hand (pan) (H)',
+      'Zoom out',
+      'Zoom in',
+      'Fit',
+    ]);
+    expect(named(host, 'Undo').title).toBe('Undo (Ctrl+Z)');
+    expect(named(host, 'Zoom in').title).toBe('Zoom in (Ctrl+=)');
+    for (const b of host.querySelectorAll('header button')) {
+      if (b.querySelector('svg')) expect((b as HTMLElement).title).not.toBe('');
+      expect((b as HTMLElement).title).not.toContain('Mod');
+    }
+  });
+  it('says the save state beside the title', async () => {
+    await open(true, [TEXT]);
+    expect(host.querySelector('header h1 + [role="status"]')!.textContent).toBe('Saved');
+  });
+  it('shows the shape of a page while it loads', async () => {
+    client.readDocument.mockReturnValue(new Promise(() => undefined));
+    act(() => root.render(<CanvasEditor id={ID} features={{ ...ALL, polish: true }} />));
+    expect(byId('canvas-skeleton')!.textContent).toContain('Loading the canvas');
+    expect(byId('canvas-first')).toBeNull();
+    await open(true, [TEXT]);
+    act(() => root.render(<CanvasEditor key="2" id={ID} features={{ ...ALL, polish: true }} />));
+    await tick(20);
+    expect(byId('canvas-skeleton')).toBeNull();
+  });
+  it('an empty canvas offers a first step, and each one works', async () => {
+    await open(true);
+    const first = () => byId('canvas-first')!;
+    expect([...first().querySelectorAll('button')].map((b) => b.textContent)).toEqual([
+      'Import',
+      'Add text',
+      'Add swatch',
+    ]);
+    click(named(first(), 'Import'));
+    expect(client.importCandidates).toHaveBeenLastCalledWith(ID, 'collections');
+    click(named(first(), 'Add swatch'));
+    expect(client.importCandidates).toHaveBeenLastCalledWith(ID, 'catalogue');
+    click(named(first(), 'Add text'));
+    expect(byId('canvas-first')).toBeNull();
+    const box = host.querySelector('textarea[aria-label="Edit text"]');
+    expect(box).toBe(document.activeElement);
+    click(named(host, 'Undo'));
+    act(() => (box as HTMLElement | null)?.blur());
+  });
+  it('a canvas with something on it, or one that may only be read, offers none', async () => {
+    await open(true, [TEXT]);
+    expect(byId('canvas-first')).toBeNull();
+  });
+  it('a canvas without the interior tools offers no swatch', async () => {
+    await open(true, [], ALL, false);
+    expect(named(byId('canvas-first')!, 'Add swatch')).toBeUndefined();
+  });
+  it('Layers, Comments and Versions are tabs of one panel', async () => {
+    await open(true, [TEXT]);
+    const side = byId('canvas-side')!;
+    const tab = (n: string) =>
+      [...side.querySelectorAll<HTMLElement>('[role="tab"]')].find((t) => t.textContent === n)!;
+    expect(tab('Layers').getAttribute('aria-selected')).toBe('true');
+    expect(side.hasAttribute('data-open')).toBe(false);
+    click(tab('Comments'));
+    expect(byId('comments-panel')).not.toBeNull();
+    expect(side.hasAttribute('data-open')).toBe(true);
+    click(tab('Versions'));
+    expect(byId('versions-panel')).not.toBeNull();
+    click(tab('Layers'));
+    expect(side.querySelector('aside')!.getAttribute('aria-label')).toBe('Layers');
+    // Add has its own heading, so the tabs step back until it closes.
+    click(byId('canvas-add')!);
+    expect(side.querySelector('[role="tablist"][aria-label="Canvas panels"]')).toBeNull();
+    click(named(byId('import-panel')!, 'Close'));
+    expect(tab('Layers')).toBeDefined();
+    expect(document.activeElement).toBe(stage());
+  });
+  it('on a narrow window a button opens the panel, says what is new, and closes it', async () => {
+    client.listThreads.mockReturnValue(ok({ data: [], unread_count: 2 }));
+    await open(true, [TEXT]);
+    const b = byId('canvas-panels')!;
+    expect(b.textContent).toBe('Layers and comments (2 new)');
+    expect(b.getAttribute('aria-expanded')).toBe('false');
+    click(b);
+    expect(byId('canvas-side')!.hasAttribute('data-open')).toBe(true);
+    click(named(byId('canvas-side')!, 'Close'));
+    expect(byId('canvas-side')!.hasAttribute('data-open')).toBe(false);
+    expect(document.activeElement).toBe(stage());
+  });
+  it('promises nothing live while the service is not there', async () => {
+    await open(true, [TEXT]);
+    click(byId('canvas-share')!);
+    expect(byId('share-words')!.textContent).toBe(
+      'People you invite can view or comment. Changes appear when they reopen the canvas.',
+    );
+    expect(byId('share-dialog')!.contains(document.activeElement)).toBe(true);
+    expect(byId('canvas-live')).toBeNull();
+    const words = [
+      host.textContent,
+      ...[...host.querySelectorAll('[title],[aria-label]')].flatMap((e) => [
+        e.getAttribute('title'),
+        e.getAttribute('aria-label'),
+      ]),
+    ].join(' ');
+    expect(words).not.toMatch(LIVE);
+    expect(await seriousViolations(host)).toEqual([]);
+    click(named(byId('share-dialog')!, 'Done'));
+    expect(document.activeElement).toBe(stage());
+  });
+  it('shows faces only while live editing is really there', async () => {
+    live.others = [{ clientId: 7, name: 'Asha', colour: 'sage', cursor: null, selection: [] }];
+    live.status = 'paused';
+    await open(true, [TEXT]);
+    expect(byId('canvas-live')!.querySelector('[aria-label="Asha"]')).toBeNull();
+    live.status = 'live';
+    act(() =>
+      root.render(<CanvasEditor id={ID} features={{ ...ALL, polish: true, export: false }} />),
+    );
+    expect(byId('canvas-live')!.querySelector('[aria-label="Asha"]')).not.toBeNull();
+  });
+});
+
+describe('the export dialog', () => {
+  it('shows the progress in figures, outlives a missed read, and a failure can be tried again', async () => {
+    await open(true, [TEXT]);
+    click(byId('canvas-export')!);
+    const dialog = byId('export-dialog')!;
+    expect(document.activeElement).toBe(dialog);
+    vi.useFakeTimers();
+    client.startExport.mockReturnValue(ok(JOB));
+    client.readExport
+      .mockReturnValueOnce(Promise.resolve({ ok: false, code: 'NETWORK', details: {} }))
+      .mockReturnValueOnce(ok({ ...JOB, status: 'failed', progress: 60, error_code: null }));
+    await act(async () => named(dialog, 'Export').click());
+    expect(dialog.textContent).toContain(', 40%');
+    await act(() => vi.advanceTimersByTimeAsync(1500));
+    expect(dialog.textContent).toContain(', 40%');
+    await act(() => vi.advanceTimersByTimeAsync(1500));
+    vi.useRealTimers();
+    expect(dialog.textContent).toContain('The export failed. Try again.');
+    await act(async () => named(dialog, 'Try again').click());
+    expect(client.startExport).toHaveBeenCalledTimes(2);
+    expect(byId('export-dialog')).not.toBeNull();
+  });
+});

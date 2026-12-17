@@ -1475,6 +1475,11 @@ export function ecPublicRoute(path: string, res: ServerResponse): boolean {
             canvas_sharing: { state: 'on', missing: [] },
             canvas_realtime: { state: 'on', missing: [] },
             smc_templates: { state: 'on', missing: [] },
+            // SMC-15: CANVAS_POLISH=on (canvas-polish.spec.ts only).
+            smc_canvas_polish: {
+              state: process.env.STUB_CANVAS_POLISH === 'on' ? 'on' : 'off',
+              missing: [],
+            },
           },
         }),
         true
@@ -3712,9 +3717,9 @@ const canvasDocs = new Map<string, { title: string; version: number; els: Map<st
 const TEMPLATES_FILE = './stub-templates.ts';
 const { templateStub, adminTemplates } = (await import(TEMPLATES_FILE)) as typeof StubTemplates;
 Object.assign(READS, adminTemplates());
-function perfDoc() {
+function perfDoc(size = 2000) {
   const els = new Map<string, StubEl>();
-  for (let i = 0; i < 2000; i++) {
+  for (let i = 0; i < size; i++) {
     const id = `00000000-0000-4000-8000-${String(i).padStart(12, '0')}`;
     const kind = i % 4;
     els.set(id, {
@@ -4062,6 +4067,11 @@ function canvasStub(
   if (collab) return collab;
   if (!p.startsWith('/canvas/documents')) return null;
   if (!canvasDocs.has(CANVAS_PERF_ID)) canvasDocs.set(CANVAS_PERF_ID, perfDoc());
+  // SMC-15: the sizes of its performance pass, ...c020, ...c100 and ...c300.
+  for (const n of [20, 100, 300]) {
+    const key = `00000000-0000-4000-8000-00000000c${String(n).padStart(3, '0')}`;
+    if (!canvasDocs.has(key)) canvasDocs.set(key, perfDoc(n));
+  }
   if (p === '/canvas/documents' && method === 'GET')
     return { status: 200, body: { data: [...canvasDocs].map(([id, d]) => canvasDocView(id, d)) } };
   if (p === '/canvas/documents' && method === 'POST') {

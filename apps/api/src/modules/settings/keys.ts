@@ -428,6 +428,8 @@ export const SETTING = {
   // SMC-02 (seed 220): board templates and page sizes.
   canvasTemplateAuthor: { key: 'canvas.template_author', schema: CanvasTemplateAuthorSetting },
   smcTemplatesFeatures: { key: 'features.smc_templates', schema: FeatureSwitchSetting },
+  /** SMC-15 (seed 224): the polished canvas chrome on web and phone. */
+  smcCanvasPolishFeatures: { key: 'features.smc_canvas_polish', schema: FeatureSwitchSetting },
   smcPhoneBoardsFeatures: { key: 'features.smc_phone_boards', schema: FeatureSwitchSetting },
   smcBoardDiscoveryFeatures: { key: 'features.smc_board_discovery', schema: FeatureSwitchSetting },
   // SMC-17 (seed 168): the shared Studio and community design layer; read by screens, no route.

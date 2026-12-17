@@ -4,7 +4,9 @@ import type { CanvasExport, CanvasExportCreate, CanvasExportFormat } from '@tatv
 import { useEffect, useState } from 'react';
 import { webEvent } from '@/lib/web-events';
 import { cancelExport, readExport, startExport } from './canvas-client';
+import { useFocusOnOpen } from './CanvasPolish';
 import styles from './canvas.module.css';
+import polished from './polish.module.css';
 
 /** Runs an async handler from a JSX event attribute without returning its promise. */
 const fire =
@@ -59,12 +61,15 @@ export function ExportDialog({
   frames,
   selection,
   inProject,
+  polish = false,
   onClose,
 }: {
   docId: string;
   frames: { id: string; name: string }[];
   selection: string[];
   inProject: boolean;
+  /** SMC-15: the progress in figures beside the bar, and the focus on opening. */
+  polish?: boolean;
   onClose: () => void;
 }) {
   const [scope, setScope] = useState<'selection' | 'frames' | 'board'>(
@@ -78,13 +83,15 @@ export function ExportDialog({
   const [note, setNote] = useState('');
 
   const busy = !!job && ['queued', 'preparing', 'rendering'].includes(job.status);
+  // A read that fails asks again: the export is still being made on the server.
+  const [misses, setMisses] = useState(0);
   useEffect(() => {
     if (!job || !busy) return;
     const t = setTimeout(() => {
-      void readExport(job.id).then((r) => r.ok && setJob(r.data));
+      void readExport(job.id).then((r) => (r.ok ? setJob(r.data) : setMisses((n) => n + 1)));
     }, 1500);
     return () => clearTimeout(t);
-  }, [job, busy]);
+  }, [job, busy, misses]);
 
   const go = async () => {
     const body = exportBody({ scope, selection, frames: chosen, format, scale, save });
@@ -101,8 +108,11 @@ export function ExportDialog({
     setJob(r.data);
   };
 
+  const box = useFocusOnOpen(polish);
   return (
     <div
+      ref={box}
+      tabIndex={polish ? -1 : undefined}
       role="dialog"
       aria-modal="true"
       aria-labelledby="export-title"
@@ -198,9 +208,14 @@ export function ExportDialog({
             <>
               <progress max={100} value={job.progress} aria-label="Export progress" />{' '}
               {STAGE_WORDS[job.stage ?? job.status] ?? 'Working'}
+              {polish ? `, ${Math.round(job.progress)}%` : null}
             </>
           ) : job.status === 'ready' && job.download_url ? (
-            <a className={styles.primary} href={job.download_url} download>
+            <a
+              className={polish ? `${styles.primary} ${polished.download}` : styles.primary}
+              href={job.download_url}
+              download
+            >
               Download {job.format.toUpperCase()}
             </a>
           ) : job.status === 'failed' ? (

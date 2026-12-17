@@ -29,9 +29,12 @@ import { color, radius, space } from '@/theme';
 import { Button } from '../Button';
 import { Dialog } from '../Overlays';
 import { Banner, ErrorState, Skeleton } from '../States';
+import { OverflowMenu, type MenuItem } from '../safety/OverflowMenu';
 import { Text } from '../Text';
+import { FirstSteps, MiniBar, miniBarAt, MoveSheet, ToolBar, WordsSheet } from './CanvasChrome';
 import { DockedSheets } from './CanvasSheet';
 import { CANVAS_WORDS } from './phone-boards-copy';
+import { POLISH_WORDS } from './phone-polish-copy';
 import { CommentsSheet, LayersSheet, VersionsSheet } from './CanvasSheets';
 import { FillSheet } from './FillSheet';
 import { PlanThisSheet } from './PlanThisSheet';
@@ -61,6 +64,8 @@ const SIZE: Record<Exclude<Tool, 'select'>, [number, number]> = {
 export function CanvasScreen({ id }: { id: string }) {
   const features = useFeatures();
   const phoneBoards = featureOn(features, 'smc_phone_boards');
+  // SMC-15: the polished chrome. Off: the screen as it was.
+  const polish = featureOn(features, 'smc_canvas_polish');
   const templates = phoneBoards && featureOn(features, 'smc_templates');
   const planThis =
     phoneBoards && featureOn(features, 'board_brief') && featureOn(features, 'plan_generation');
@@ -71,7 +76,17 @@ export function CanvasScreen({ id }: { id: string }) {
   const [selected, setSelected] = useState<string[]>([]);
   const [tool, setTool] = useState<Tool>('select');
   const [sheet, setSheet] = useState<
-    'layers' | 'comments' | 'versions' | 'templates' | 'plan' | null
+    | 'layers'
+    | 'comments'
+    | 'versions'
+    | 'templates'
+    | 'plan'
+    | 'elements'
+    | 'item'
+    | 'move'
+    | 'words'
+    | 'more'
+    | null
   >(null);
   const [present, setPresent] = useState<number | null>(null);
   const [notice, setNotice] = useState('');
@@ -87,11 +102,17 @@ export function CanvasScreen({ id }: { id: string }) {
   } | null>(null);
   const pinch = useRef<{ v: Vp; start: Map<string, scene.SceneElement> } | null>(null);
   // SMC-06 (F-72): on a tablet a sheet stands beside the canvas, which takes the room that is left.
-  const docked = useTwoPane() && phoneBoards;
-  const area = {
-    w: win.width - (docked && sheet ? SIDE_PANE : 0),
-    h: Math.max(1, win.height - 160),
-  };
+  const wide = useTwoPane();
+  const docked = wide && (phoneBoards || polish);
+  /** SMC-15: the room the canvas really has, once it is on screen. */
+  const [box, setBox] = useState<{ w: number; h: number } | null>(null);
+  const area =
+    polish && box
+      ? box
+      : {
+          w: win.width - (docked && sheet ? SIDE_PANE : 0),
+          h: Math.max(1, win.height - 160),
+        };
 
   const sc = c.doc?.scene;
   const v: Vp = useMemo(() => {
@@ -131,7 +152,13 @@ export function CanvasScreen({ id }: { id: string }) {
       />
     ) : (
       <View style={styles.fill}>
-        <Skeleton block={area.h} />
+        {polish ? (
+          <View accessible accessibilityLabel={POLISH_WORDS.loading} testID="canvas-skeleton">
+            <Skeleton block={area.h} />
+          </View>
+        ) : (
+          <Skeleton block={area.h} />
+        )}
       </View>
     );
 
@@ -139,7 +166,7 @@ export function CanvasScreen({ id }: { id: string }) {
   const one = selected.length === 1 ? sc.get(selected[0]!) : undefined;
   const top = () => scene.childrenOf(sc, null).at(-1)?.z ?? 0;
 
-  const create = (at: { x: number; y: number }) => {
+  const create = (at: { x: number; y: number }, tool: Tool) => {
     if (tool === 'select') return;
     const [w, h] = SIZE[tool];
     const id2 = Crypto.randomUUID();
@@ -167,6 +194,7 @@ export function CanvasScreen({ id }: { id: string }) {
     c.apply([{ op: 'create', element: el }]);
     setSelected([id2]);
     setTool('select');
+    if (polish && el.type !== 'frame') setSheet('words');
     AccessibilityInfo.announceForAccessibility(`${tool} added`);
   };
 
@@ -176,7 +204,7 @@ export function CanvasScreen({ id }: { id: string }) {
     .onEnd((e) => {
       if (present !== null) return;
       const p = toCanvas(v, e.x, e.y);
-      if (tool !== 'select' && edit) return create(p);
+      if (tool !== 'select' && edit) return create(p, tool);
       const hit = hitTest(sc, p);
       setSelected(hit ? [hit] : []);
     });
@@ -328,6 +356,124 @@ export function CanvasScreen({ id }: { id: string }) {
     </Pressable>
   );
 
+  /** What can be done with the selection: a row of buttons, or the small toolbar and its sheet. */
+  const actions: { label: string; icon: IconName; onPress: () => void }[] = [
+    {
+      label: 'Duplicate',
+      icon: 'duplicate',
+      onPress: () => {
+        const ops = scene.pasteOps(
+          scene.copyToClipboard(sc, selected),
+          () => Crypto.randomUUID(),
+          16,
+          top(),
+        );
+        c.apply(ops);
+      },
+    },
+    {
+      label: 'Delete',
+      icon: 'delete',
+      onPress: () => {
+        c.apply(selected.filter((s) => !sc.get(s)?.locked).map((s) => ({ op: 'delete', id: s })));
+        setSelected([]);
+      },
+    },
+    {
+      label: 'Bring forward',
+      icon: 'arrow-up',
+      onPress: () =>
+        c.apply(
+          selected
+            .map((s) => ({ s, z: scene.zFor(sc, s, 'forward') }))
+            .filter((x) => x.z !== null)
+            .map((x) => ({ op: 'reorder', id: x.s, z: x.z! })),
+        ),
+    },
+    {
+      label: 'Send backward',
+      icon: 'arrow-down',
+      onPress: () =>
+        c.apply(
+          selected
+            .map((s) => ({ s, z: scene.zFor(sc, s, 'backward') }))
+            .filter((x) => x.z !== null)
+            .map((x) => ({ op: 'reorder', id: x.s, z: x.z! })),
+        ),
+    },
+    {
+      label: 'Lock or unlock',
+      icon: 'locked',
+      onPress: () =>
+        c.apply(
+          selected.map((s) => ({
+            op: 'update',
+            id: s,
+            fields: { locked: !sc.get(s)!.locked },
+          })),
+        ),
+    },
+    ...(selected.length > 1
+      ? [
+          {
+            label: 'Align left',
+            icon: 'align-start-horizontal' as const,
+            onPress: () => c.apply(alignOps(c.doc!, selected, 'left')),
+          },
+          {
+            label: 'Align top',
+            icon: 'align-start-vertical' as const,
+            onPress: () => c.apply(alignOps(c.doc!, selected, 'top')),
+          },
+        ]
+      : []),
+    ...(selected.length > 2
+      ? [
+          {
+            label: 'Distribute across',
+            icon: 'align-centre-horizontal' as const,
+            onPress: () => c.apply(distributeOps(c.doc!, selected)),
+          },
+        ]
+      : []),
+  ];
+  const here = selected.filter((s) => sc.has(s));
+  const onCanvas = scene.unionRect(
+    here.map((s) => scene.absoluteRect(sc, s)).filter((x): x is scene.Rect => !!x),
+  );
+  const centre = () => toCanvas(v, area.w / 2, area.h / 2);
+  const unlocked = here.filter((s) => !sc.get(s)!.locked);
+  const openSheet = (next: NonNullable<typeof sheet>) => {
+    // On a phone the sheet covers the lower half, so the selection moves into the upper half first.
+    if (polish && !docked && onCanvas)
+      setView({
+        ...v,
+        x: area.w / 2 - (onCanvas.x + onCanvas.w / 2) * v.scale,
+        y: area.h / 4 - (onCanvas.y + onCanvas.h / 2) * v.scale,
+      });
+    setSheet(next);
+  };
+  const arm = (t: Tool) => setTool((was) => (was === t ? 'select' : t));
+  const moveBy = (dx: number, dy: number) =>
+    c.apply(
+      unlocked.map((s) => ({
+        op: 'update',
+        id: s,
+        fields: { x: sc.get(s)!.x + dx, y: sc.get(s)!.y + dy },
+      })),
+    );
+  const scaleBy = (by: number) =>
+    c.apply(
+      unlocked.map((s) => ({
+        op: 'update',
+        id: s,
+        fields: {
+          w: Math.max(8, Math.round(sc.get(s)!.w * by)),
+          h: Math.max(8, Math.round(sc.get(s)!.h * by)),
+        },
+      })),
+    );
+
   if (present !== null && frames.length) {
     const f = frames[present]!;
     const pv = fitRect({ x: f.x, y: f.y, w: f.w, h: f.h }, win.width, win.height - 80, 16);
@@ -368,31 +514,196 @@ export function CanvasScreen({ id }: { id: string }) {
     );
   }
 
+  const saveState = (
+    <Text
+      variant="caption"
+      tone="secondary"
+      style={polish ? undefined : styles.status}
+      accessibilityLiveRegion="polite"
+    >
+      {SAVE_WORDS[c.doc.status]}
+    </Text>
+  );
+  const empty = edit && tool === 'select' && scene.childrenOf(sc, null).length === 0;
+  const mini = [
+    ...actions.slice(0, 2),
+    { label: POLISH_WORDS.more, icon: 'more' as const, onPress: () => openSheet('item') },
+  ];
+  const selRect = onCanvas
+    ? {
+        x: v.x + onCanvas.x * v.scale,
+        y: v.y + onCanvas.y * v.scale,
+        w: onCanvas.w * v.scale,
+        h: onCanvas.h * v.scale,
+      }
+    : null;
+  const elements: MenuItem[] = [
+    { label: 'Frame', icon: 'frame', onPress: () => setTool('frame') },
+    { label: 'Note', icon: 'sticky', onPress: () => setTool('note') },
+  ];
+  // ref-3 order. A tool whose own switch is off is not there.
+  const insert = [
+    ...(templates
+      ? [
+          {
+            label: CANVAS_WORDS.templates,
+            icon: 'view-grid' as const,
+            onPress: () => setSheet('templates'),
+            disabled: offline,
+          },
+        ]
+      : []),
+    {
+      label: POLISH_WORDS.elements,
+      icon: 'shape' as const,
+      onPress: () =>
+        tool === 'frame' || tool === 'note' ? setTool('select') : setSheet('elements'),
+      on: tool === 'frame' || tool === 'note',
+    },
+    {
+      label: POLISH_WORDS.upload,
+      icon: 'image-add' as const,
+      onPress: () => void addPhoto(),
+      disabled: offline,
+    },
+    { label: 'Text', icon: 'text' as const, onPress: () => arm('text'), on: tool === 'text' },
+  ];
+  const layersTool = {
+    label: POLISH_WORDS.layers,
+    icon: 'layers' as const,
+    onPress: () => openSheet('layers'),
+    on: sheet === 'layers',
+  };
+  const panels = [
+    {
+      label: POLISH_WORDS.edit,
+      icon: 'select' as const,
+      onPress: () => setSheet(null),
+      on: !sheet,
+    },
+    layersTool,
+    {
+      label: 'Comments',
+      icon: 'comment' as const,
+      onPress: () => setSheet('comments'),
+      on: sheet === 'comments',
+    },
+    {
+      label: 'Versions',
+      icon: 'history' as const,
+      onPress: () => setSheet('versions'),
+      on: sheet === 'versions',
+    },
+  ];
+  const more: MenuItem[] = [
+    ...(wide
+      ? []
+      : [
+          { label: 'Comments', icon: 'comment' as const, onPress: () => setSheet('comments') },
+          { label: 'Versions', icon: 'history' as const, onPress: () => setSheet('versions') },
+          ...(edit
+            ? []
+            : [{ label: 'Layers', icon: 'layers' as const, onPress: () => setSheet('layers') }]),
+        ]),
+    {
+      label: 'Present',
+      icon: 'present' as const,
+      disabled: !frames.length,
+      disabledReason: POLISH_WORDS.noFrames,
+      onPress: () => setPresent(0),
+    },
+    ...(planThis && edit
+      ? [
+          {
+            label: CANVAS_WORDS.planThis,
+            icon: 'plan-view' as const,
+            onPress: () => setSheet('plan'),
+          },
+        ]
+      : []),
+  ];
+  const canvas = (
+    <GestureDetector gesture={gestures}>
+      <View style={[styles.canvas, { backgroundColor: PAPER }]} collapsable={false}>
+        <View
+          style={{
+            transform: [{ translateX: v.x }, { translateY: v.y }, { scale: clampZoom(v.scale) }],
+            transformOrigin: 'top left',
+          }}
+        >
+          <SceneView docId={id} sc={sc} files={c.doc.files} selected={selected} visible={visible} />
+        </View>
+        {abs && edit && !one?.locked ? (
+          <>
+            <GestureDetector gesture={handle('resize')}>
+              <View
+                accessibilityLabel="Resize"
+                style={[
+                  styles.handle,
+                  {
+                    left: v.x + (abs.x + abs.w) * v.scale - HANDLE_TARGET / 2,
+                    top: v.y + (abs.y + abs.h) * v.scale - HANDLE_TARGET / 2,
+                  },
+                ]}
+              />
+            </GestureDetector>
+            <GestureDetector gesture={handle('rotate')}>
+              <View
+                accessibilityLabel="Rotate"
+                style={[
+                  styles.handle,
+                  styles.round,
+                  {
+                    left: v.x + (abs.x + abs.w / 2) * v.scale - HANDLE_TARGET / 2,
+                    top: v.y + abs.y * v.scale - HANDLE_TARGET * 1.2,
+                  },
+                ]}
+              />
+            </GestureDetector>
+          </>
+        ) : null}
+        {!polish && scene.childrenOf(sc, null).length === 0 ? (
+          <Text variant="body" tone="secondary" style={styles.empty}>
+            Nothing here yet. Choose Frame, Text or Note, then tap the canvas.
+          </Text>
+        ) : null}
+      </View>
+    </GestureDetector>
+  );
   const up = CANVAS_WORDS.upload;
   return (
     <DockedSheets.Provider value={docked}>
       <View style={[styles.fill, styles.row]} testID="canvas-screen">
+        {polish && wide && edit ? <ToolBar rail tools={insert} /> : null}
         <View style={styles.fill}>
           <View style={styles.top}>
             {bar('Back', 'chevron-left', () => router.back())}
-            <Text variant="body" numberOfLines={1} style={styles.title}>
-              {c.meta?.title ?? 'Canvas'}
-            </Text>
+            {polish ? (
+              <View style={styles.title}>
+                <Text variant="body" numberOfLines={1}>
+                  {c.meta?.title ?? 'Canvas'}
+                </Text>
+                {saveState}
+              </View>
+            ) : (
+              <Text variant="body" numberOfLines={1} style={styles.title}>
+                {c.meta?.title ?? 'Canvas'}
+              </Text>
+            )}
             {bar('Undo', 'undo', c.undo, !edit || !c.doc.history.past.length)}
             {bar('Redo', 'redo', c.redo, !edit || !c.doc.history.future.length)}
-            {bar('Layers', 'layers', () => setSheet('layers'))}
-            {bar('Comments', 'comment', () => setSheet('comments'))}
-            {bar('Versions', 'history', () => setSheet('versions'))}
-            {bar('Present', 'present', () => setPresent(0), !frames.length)}
+            {polish ? (
+              bar(POLISH_WORDS.more, 'more-vertical', () => setSheet('more'))
+            ) : (
+              <>
+                {bar('Layers', 'layers', () => setSheet('layers'))}
+                {bar('Comments', 'comment', () => setSheet('comments'))}
+                {bar('Versions', 'history', () => setSheet('versions'))}
+                {bar('Present', 'present', () => setPresent(0), !frames.length)}
+              </>
+            )}
           </View>
-          <Text
-            variant="caption"
-            tone="secondary"
-            style={styles.status}
-            accessibilityLiveRegion="polite"
-          >
-            {SAVE_WORDS[c.doc.status]}
-          </Text>
+          {polish ? null : saveState}
           {offline ? (
             <Banner
               tone="warning"
@@ -429,124 +740,48 @@ export function CanvasScreen({ id }: { id: string }) {
               }
             />
           ) : null}
-          <GestureDetector gesture={gestures}>
-            <View style={[styles.canvas, { backgroundColor: PAPER }]} collapsable={false}>
-              <View
-                style={{
-                  transform: [
-                    { translateX: v.x },
-                    { translateY: v.y },
-                    { scale: clampZoom(v.scale) },
-                  ],
-                  transformOrigin: 'top left',
-                }}
-              >
-                <SceneView
-                  docId={id}
-                  sc={sc}
-                  files={c.doc.files}
-                  selected={selected}
-                  visible={visible}
+          {polish ? (
+            <View
+              style={styles.canvas}
+              testID="canvas-area"
+              onLayout={(e) => {
+                const { width, height } = e.nativeEvent.layout;
+                if (width && height) setBox({ w: width, h: height });
+              }}
+            >
+              {canvas}
+              {empty ? (
+                <FirstSteps
+                  onPhoto={offline ? undefined : () => void addPhoto()}
+                  onText={() => create(centre(), 'text')}
                 />
-              </View>
-              {abs && edit && !one?.locked ? (
-                <>
-                  <GestureDetector gesture={handle('resize')}>
-                    <View
-                      accessibilityLabel="Resize"
-                      style={[
-                        styles.handle,
-                        {
-                          left: v.x + (abs.x + abs.w) * v.scale - HANDLE_TARGET / 2,
-                          top: v.y + (abs.y + abs.h) * v.scale - HANDLE_TARGET / 2,
-                        },
-                      ]}
-                    />
-                  </GestureDetector>
-                  <GestureDetector gesture={handle('rotate')}>
-                    <View
-                      accessibilityLabel="Rotate"
-                      style={[
-                        styles.handle,
-                        styles.round,
-                        {
-                          left: v.x + (abs.x + abs.w / 2) * v.scale - HANDLE_TARGET / 2,
-                          top: v.y + abs.y * v.scale - HANDLE_TARGET * 1.2,
-                        },
-                      ]}
-                    />
-                  </GestureDetector>
-                </>
               ) : null}
-              {scene.childrenOf(sc, null).length === 0 ? (
-                <Text variant="body" tone="secondary" style={styles.empty}>
-                  Nothing here yet. Choose Frame, Text or Note, then tap the canvas.
-                </Text>
+              {selRect && edit ? (
+                <MiniBar at={miniBarAt(selRect, area, mini.length)} tools={mini} />
               ) : null}
             </View>
-          </GestureDetector>
+          ) : (
+            canvas
+          )}
           {notice || uploads.sending ? (
             <Text variant="caption" style={styles.status} accessibilityLiveRegion="polite">
               {uploads.sending ? up.sending : notice}
             </Text>
           ) : null}
-          {selected.length && edit ? (
+          {polish && edit && tool !== 'select' ? (
+            <Text variant="caption" style={styles.status} accessibilityLiveRegion="polite">
+              {POLISH_WORDS.place}
+            </Text>
+          ) : null}
+          {polish ? (
+            wide ? (
+              <ToolBar tools={panels} />
+            ) : edit ? (
+              <ToolBar tools={[...insert, layersTool]} />
+            ) : null
+          ) : selected.length && edit ? (
             <View style={styles.selBar} accessibilityLabel="Selection">
-              {bar('Duplicate', 'duplicate', () => {
-                const ops = scene.pasteOps(
-                  scene.copyToClipboard(sc, selected),
-                  () => Crypto.randomUUID(),
-                  16,
-                  top(),
-                );
-                c.apply(ops);
-              })}
-              {bar('Delete', 'delete', () => {
-                c.apply(
-                  selected.filter((s) => !sc.get(s)?.locked).map((s) => ({ op: 'delete', id: s })),
-                );
-                setSelected([]);
-              })}
-              {bar('Bring forward', 'arrow-up', () =>
-                c.apply(
-                  selected
-                    .map((s) => ({ s, z: scene.zFor(sc, s, 'forward') }))
-                    .filter((x) => x.z !== null)
-                    .map((x) => ({ op: 'reorder', id: x.s, z: x.z! })),
-                ),
-              )}
-              {bar('Send backward', 'arrow-down', () =>
-                c.apply(
-                  selected
-                    .map((s) => ({ s, z: scene.zFor(sc, s, 'backward') }))
-                    .filter((x) => x.z !== null)
-                    .map((x) => ({ op: 'reorder', id: x.s, z: x.z! })),
-                ),
-              )}
-              {bar('Lock or unlock', 'locked', () =>
-                c.apply(
-                  selected.map((s) => ({
-                    op: 'update',
-                    id: s,
-                    fields: { locked: !sc.get(s)!.locked },
-                  })),
-                ),
-              )}
-              {selected.length > 1
-                ? bar('Align left', 'align-start-horizontal', () =>
-                    c.apply(alignOps(c.doc!, selected, 'left')),
-                  )
-                : null}
-              {selected.length > 1
-                ? bar('Align top', 'align-start-vertical', () =>
-                    c.apply(alignOps(c.doc!, selected, 'top')),
-                  )
-                : null}
-              {selected.length > 2
-                ? bar('Distribute across', 'align-centre-horizontal', () =>
-                    c.apply(distributeOps(c.doc!, selected)),
-                  )
-                : null}
+              {actions.map((x) => bar(x.label, x.icon, x.onPress))}
             </View>
           ) : edit ? (
             <View style={styles.tools} accessibilityLabel="Tools">
@@ -628,6 +863,66 @@ export function CanvasScreen({ id }: { id: string }) {
             projectId={c.meta?.project_id ?? null}
             onClose={() => setSheet(null)}
           />
+        ) : null}
+        {polish ? (
+          <>
+            <OverflowMenu
+              visible={sheet === 'elements'}
+              title={POLISH_WORDS.elements}
+              items={elements}
+              onClose={() => setSheet(null)}
+            />
+            <OverflowMenu
+              visible={sheet === 'more'}
+              title={POLISH_WORDS.more}
+              items={more}
+              onClose={() => setSheet(null)}
+            />
+            <OverflowMenu
+              visible={sheet === 'item' && here.length > 0}
+              title={here.length > 1 ? POLISH_WORDS.moreItems(here.length) : POLISH_WORDS.moreItem}
+              items={[
+                ...(one && typeof one.props.text === 'string' && !one.locked
+                  ? [
+                      {
+                        label: POLISH_WORDS.words,
+                        icon: 'text' as const,
+                        onPress: () => setSheet('words'),
+                      },
+                    ]
+                  : []),
+                ...actions.slice(2),
+                {
+                  label: POLISH_WORDS.moveResize,
+                  icon: 'hand',
+                  disabled: !unlocked.length,
+                  disabledReason: POLISH_WORDS.lockedItem,
+                  onPress: () => setSheet('move'),
+                },
+              ]}
+              onClose={() => setSheet(null)}
+            />
+            {sheet === 'words' && one && typeof one.props.text === 'string' ? (
+              <WordsSheet
+                key={one.id}
+                text={one.props.text}
+                max={one.type === 'text' ? 5000 : 2000}
+                onClose={(text) => {
+                  setSheet(null);
+                  if (text !== one.props.text)
+                    c.apply([
+                      { op: 'update', id: one.id, fields: { props: { ...one.props, text } } },
+                    ]);
+                }}
+              />
+            ) : null}
+            <MoveSheet
+              visible={sheet === 'move' && here.length > 0}
+              onClose={() => setSheet(null)}
+              onMove={moveBy}
+              onScale={scaleBy}
+            />
+          </>
         ) : null}
         <Dialog
           visible={edit && c.held > 0}
