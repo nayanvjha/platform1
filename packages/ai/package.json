@@ -12,7 +12,8 @@
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
-    "test": "vitest run"
+    "test": "vitest run",
+    "eval:search-parse": "node eval/search-parse.mjs"
   },
   "devDependencies": {
     "vitest": "^3.2.4"
