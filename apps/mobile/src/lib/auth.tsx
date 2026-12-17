@@ -11,7 +11,7 @@ import {
   type ReactNode,
 } from 'react';
 import { api, ApiError, NetworkError } from './api';
-import { dropAllKeptCanvases } from './kept-canvases';
+import { dropKeptWork } from './kept-work';
 import { unregisterDevice } from './push';
 import { forgetJobHeaders } from '@/components/project-record/job-header-cache';
 import { readLaunch, setCacheScope, wipeCache, writeLaunch } from './offline-cache';
@@ -144,8 +144,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // R-06: the copies on disk carry job titles, milestone and snag titles, people's names and
     // dates. They must not outlive the session, so they go too, and the scope is cleared.
     wipeCache();
-    // G-17, D-A4-16: so do the copies of canvases and boards in the documents folder.
-    dropAllKeptCanvases();
+    // G-17, D-A4-16: so do canvases, boards, unsent messages and site visits in the documents folder.
+    dropKeptWork();
     setCacheScope(null);
     setState({ kind: 'signed_out' });
   }, []);

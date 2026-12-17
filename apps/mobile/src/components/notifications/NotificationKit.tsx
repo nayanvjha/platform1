@@ -86,7 +86,8 @@ export function NotificationRow({
           <View style={styles.titleLine}>
             <Text
               variant="body"
-              numberOfLines={2}
+              // Beside the time a name alone can fill two lines, and then what happened is lost.
+              numberOfLines={4}
               style={[styles.flex, unread ? styles.unreadTitle : undefined]}
               tone={n.stale ? 'tertiary' : undefined}
             >
