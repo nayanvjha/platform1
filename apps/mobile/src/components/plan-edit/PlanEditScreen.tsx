@@ -3,7 +3,7 @@ import { analysePlan, isLayerLocked, pieceRoom, roomSides, type PlanCommand } fr
 import * as Haptics from 'expo-haptics';
 import { router, useFocusEffect, useNavigation } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { Button } from '@/components/Button';
 import { FilterChip } from '@/components/Display';
 import { Dialog } from '@/components/Overlays';
@@ -44,6 +44,7 @@ import {
   piecesInRoom,
 } from '@/lib/plan-furniture';
 import { planRoomsApi } from '@/lib/plan-rooms';
+import { sizeLines } from '@/lib/plan-label';
 import { planUnits, roomRows } from '@/lib/plan-view-model';
 import { plansApi, PlanTooNewError, rememberPlan } from '@/lib/plans';
 import { color, size, space } from '@/theme';
@@ -420,6 +421,7 @@ function EditBody({
   const an = useMemo(() => analysePlan(scene, levelId), [scene, levelId]);
   const may = useMemo(() => editability(scene, locks), [scene, locks]);
   const room = roomId ? (scene.rooms.find((r) => r.id === roomId) ?? null) : null;
+  const chosen = room ? rows.find((r) => r.id === room.id) : undefined;
   const wall = wallId ? (an.walls.get(wallId) ?? null) : null;
   const t = (mm: number) => stepText(mm, units);
 
@@ -593,6 +595,63 @@ function EditBody({
         </View>
       ) : null}
       {view}
+      {/* 064: every room by name too, so a small one never needs a precise tap on the plan. */}
+      {levelRows.length ? (
+        <View style={styles.group}>
+          <Text variant="label" accessibilityRole="header">
+            {PLAN_EDIT.chooseRoom}
+          </Text>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            // To the edge of the screen, so a cut room says there are more.
+            style={styles.bleed}
+            contentContainerStyle={styles.rooms}
+            accessibilityRole="radiogroup"
+            accessibilityLabel={PLAN_EDIT.chooseRoom}
+          >
+            {levelRows.map((r) => (
+              <FilterChip
+                key={r.id}
+                single
+                label={r.name}
+                selected={r.id === roomId}
+                onPress={() => selectRoom(r.id)}
+                testID={`plan-edit-pick-${r.id}`}
+              />
+            ))}
+          </ScrollView>
+          {room ? (
+            <View
+              style={styles.chosen}
+              accessible
+              accessibilityRole="header"
+              accessibilityLabel={[
+                PLAN_EDIT.roomSelected(room.name),
+                chosen?.size?.replace(' x ', ' by '),
+                chosen?.size && chosen.estimated ? PLAN_EDIT.sizeIsEstimate : null,
+              ]
+                .filter(Boolean)
+                .join(', ')}
+              testID="plan-edit-chosen"
+            >
+              <View style={styles.pieceText}>
+                <Text variant="caption" tone="secondary">
+                  {PLAN_EDIT.selectedRoom}
+                </Text>
+                <Text variant="title3">{room.name}</Text>
+              </View>
+              <View style={styles.chosenSize}>
+                {sizeLines(chosen?.size ?? null, chosen?.estimated ?? false)[1]?.map((l) => (
+                  <Text key={l} variant="body" tone="secondary">
+                    {l}
+                  </Text>
+                ))}
+              </View>
+            </View>
+          ) : null}
+        </View>
+      ) : null}
       {furnitureOn && piece ? (
         <PieceSheet
           key={`${piece.id}:${fromList}`}
@@ -631,9 +690,6 @@ function EditBody({
 
       {room ? (
         <View style={styles.group} testID="plan-edit-room">
-          <Text variant="title3" accessibilityRole="header">
-            {PLAN_EDIT.roomSelected(room.name)}
-          </Text>
           {furnitureOn ? (
             <View style={styles.group} testID="plan-edit-furniture">
               <Text variant="label" accessibilityRole="header">
@@ -918,6 +974,20 @@ const styles = StyleSheet.create({
   block: { gap: space[16] },
   group: { gap: space[8] },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space[8] },
+  bleed: { marginHorizontal: -size.gutter },
+  rooms: { flexDirection: 'row', gap: space[8], paddingHorizontal: size.gutter },
+  chosen: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space[12],
+    padding: space[16],
+    backgroundColor: color.surfaceCard,
+    borderWidth: size.hairline,
+    borderColor: color.borderSubtle,
+    borderLeftWidth: size.indicator,
+    borderLeftColor: color.actionPrimary,
+  },
+  chosenSize: { alignItems: 'flex-end' },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: space[8] },
   side: { gap: space[4] },
   footer: { gap: space[8] },

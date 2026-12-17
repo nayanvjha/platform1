@@ -1,16 +1,28 @@
 import { act, fireEvent, screen, within } from '@testing-library/react-native';
-import type { AppFeatures, FeatureFlagId, Me, PlanRoomLink } from '@tatva/contracts';
-import { CHECKS_SCREENING_LINE, gridPlan } from '@tatva/design';
+import type { AppFeatures, FeatureFlagId, Me, PlanDetail, PlanRoomLink } from '@tatva/contracts';
+import {
+  analysePlan,
+  CHECKS_SCREENING_LINE,
+  feetInches,
+  gridPlan,
+  northBearingWords,
+  outerExtents,
+  planNorth,
+} from '@tatva/design';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type * as ReactModule from 'react';
+import { Text as SvgText } from 'react-native-svg';
 import type * as Zod from 'zod';
 import AccountScreen from '@/app/(tabs)/account';
 import PlansLayout from '@/app/plans/_layout';
 import { PLAN_APP } from '@/components/plans/copy';
+import { swingOf } from '@/components/plans/PlanView2D';
 import { PlanListScreen, PlanViewerScreen } from '@/components/plans/PlanScreens';
 import type * as ApiModule from '@/lib/api';
 import { baseMe, emitConnection, show } from '@/lib/testing/fixtures';
+import { OfflineBanner } from '@/components/States';
+import { formatDay, formatTime } from './dates';
 import { refreshFeatures, resetFeatures } from './features';
 import { AT, homeDetail, homePlan, PLAN_ID, PROJECT_ID } from './plan-test-fixtures';
 import { planUnits, roomRows } from './plan-view-model';
@@ -262,6 +274,76 @@ describe('the viewer (DS-041 items 5 to 13, BF-151 items 1 to 3, 10)', () => {
     plans: [{ id: PLAN_ID }],
   };
 
+  /** The plan opened and given a size, as the phone's layout pass does; everything it draws. */
+  const drawn = async (scene: PlanDetail['scene'], width = 720) => {
+    viewer({ [`/plans/${PLAN_ID}`]: () => Promise.resolve({ ...detail, scene }) });
+    show(<PlanViewerScreen id={PLAN_ID} />);
+    await flush();
+    fireEvent(screen.getByTestId('plan-2d'), 'layout', {
+      nativeEvent: { layout: { width, height: width, x: 0, y: 0 } },
+    });
+    return JSON.stringify(screen.toJSON());
+  };
+
+  /** The same plan with every wall measured, or guessed. */
+  const walled = (source: 'calibrated' | 'ai_estimate') => ({
+    ...detail.scene,
+    walls: detail.scene.walls.map((w) => ({ ...w, length: { ...w.length, source } })),
+  });
+
+  it('062: the outside width and depth, each room by its size, and north', async () => {
+    const all = await drawn(walled('calibrated'));
+    const out = outerExtents(detail.scene, detail.scene.levels[0]!.id)!;
+    for (const mm of [out.width_mm, out.depth_mm]) expect(all).toContain(`"${feetInches(mm)}"`);
+    expect(screen.getByTestId('plan-2d').props.accessibilityLabel).toContain(
+      `${feetInches(out.width_mm)} wide and ${feetInches(out.depth_mm)} deep outside.`,
+    );
+    expect(all).toContain('"13 ft 1 in by 11 ft 10 in"');
+    expect(all).not.toContain('sq ft');
+    expect(screen.getByTestId('plan-north').props.accessibilityLabel).toBe(
+      northBearingWords(planNorth(detail.scene)!.bearing_deg),
+    );
+  });
+
+  it('062: no name or size is written across a door, even one that reaches the middle', async () => {
+    const scene = {
+      ...detail.scene,
+      openings: detail.scene.openings.map((o) =>
+        o.kind === 'door' ? { ...o, width_mm: 2000 } : o,
+      ),
+    };
+    await drawn(scene);
+    const swings = analysePlan(scene, scene.levels[0]!.id).openings.flatMap(
+      (o) => swingOf(o) ?? [],
+    );
+    expect(swings.length).toBeGreaterThan(0);
+    const words = screen
+      .UNSAFE_getAllByType(SvgText)
+      .map((t) => t.props as { x: number; y: number; fontSize: number; children: string });
+    expect(words.length).toBeGreaterThan(4);
+    const across = words.filter((w) => {
+      const half = (w.children.length * w.fontSize * 0.4) / 2;
+      return swings.some(({ sweep }) => {
+        const [xs, ys] = [sweep.map((p) => p.x), sweep.map((p) => p.y)];
+        return (
+          w.x + half > Math.min(...xs) &&
+          w.x - half < Math.max(...xs) &&
+          w.y > Math.min(...ys) &&
+          w.y < Math.max(...ys)
+        );
+      });
+    });
+    expect(across).toEqual([]);
+  });
+
+  it('062: sizes that rest on a guess say so, and no north is drawn when none is known', async () => {
+    const out = outerExtents(detail.scene, detail.scene.levels[0]!.id)!;
+    const all = await drawn({ ...walled('ai_estimate'), north: null, facing: null });
+    expect(all).toContain(`"${feetInches(out.width_mm)} est."`);
+    expect(all).toContain('"13 ft 1 in by 11 ft 10 in est."');
+    expect(screen.queryByTestId('plan-north')).toBeNull();
+  });
+
   // 008, 009: the strip used to lead to Rooms, away from the plan. It is now the head of a sheet
   // that opens over the plan, so the room's facts and the drawing are seen together.
   it('a room tapped on the plan opens a sheet over it: name and size, then its facts', async () => {
@@ -321,7 +403,10 @@ describe('the viewer (DS-041 items 5 to 13, BF-151 items 1 to 3, 10)', () => {
     await flush();
     expect(screen.getByText('Gurugram house')).toBeTruthy();
     expect(screen.getByTestId('plan-caption').props.children).toBe(
-      `Plan version ${detail.current_version}`,
+      PLAN_APP.versionSaved(
+        detail.current_version,
+        `${formatDay(detail.updated_at)}, ${formatTime(detail.updated_at)}`,
+      ),
     );
     expect(screen.getByTestId('mode-plan').props.accessibilityState).toEqual({ selected: true });
     expect(screen.queryByTestId('mode-rooms')).toBeNull();
@@ -493,6 +578,102 @@ describe('the viewer (DS-041 items 5 to 13, BF-151 items 1 to 3, 10)', () => {
     await flush();
     expect(screen.getByText(PLAN_APP.offlineNoCache)).toBeTruthy();
     expect(screen.getByText(PLAN_APP.tryAgain)).toBeTruthy();
+  });
+});
+
+describe('the connection changes while the plan is on screen (063)', () => {
+  const FLAGS: FeatureFlagId[] = [
+    'plan_app_viewer',
+    'phone_plan_edit',
+    'plan_app_review',
+    'design_canvas',
+  ];
+  const serveOwner = () =>
+    serve(
+      {
+        [`/plans/${PLAN_ID}`]: () => Promise.resolve({ ...detail, my_role: 'owner' }),
+        [`/plans/${PLAN_ID}/room-links`]: () => Promise.resolve({ items: [] }),
+      },
+      FLAGS,
+    );
+  const open = async () => {
+    await act(async () => {
+      await refreshFeatures();
+    });
+    show(
+      <>
+        <PlanViewerScreen id={PLAN_ID} />
+        <OfflineBanner />
+      </>,
+    );
+    await flush();
+  };
+  const connect = async (on: boolean) => {
+    act(() => emitConnection(on, on));
+    await flush();
+  };
+  const waits = (id: string) =>
+    (screen.getByTestId(id).props.accessibilityState as { disabled?: boolean }).disabled === true;
+  const ACTIONS = ['viewer-edit-plan', 'ask-about-plan', 'open-samples', 'open-review'];
+
+  it('pauses every action, says so once, and gives them back by itself', async () => {
+    serveOwner();
+    await open();
+    expect(ACTIONS.map(waits)).toEqual([false, false, false, false]);
+    expect(screen.queryByText(PLAN_APP.offlineBody)).toBeNull();
+
+    await connect(false);
+    expect(ACTIONS.map(waits)).toEqual([true, true, true, true]);
+    fireEvent.press(screen.getByTestId('viewer-edit-plan'));
+    expect(mockPush).not.toHaveBeenCalled();
+    // The plan's own words, and not the app's strip as well.
+    expect(screen.getAllByText('You are offline')).toHaveLength(1);
+    expect(screen.getByText(PLAN_APP.offlineBody)).toBeTruthy();
+    expect(screen.queryByTestId('offline-strip')).toBeNull();
+    expect(screen.getByTestId('plan-2d')).toBeTruthy();
+    // "use Edit plan" is not said while it waits.
+    fireEvent.press(screen.getByText('3D'));
+    expect(screen.queryByText(PLAN_APP.viewOnly3d)).toBeNull();
+
+    await connect(true);
+    expect(screen.getByText(PLAN_APP.viewOnly3d)).toBeTruthy();
+    expect(ACTIONS.map(waits)).toEqual([false, false, false, false]);
+    expect(screen.queryByText(PLAN_APP.offlineBody)).toBeNull();
+    fireEvent.press(screen.getByTestId('viewer-edit-plan'));
+    expect(mockPush).toHaveBeenCalledWith(`/plans/edit/${PLAN_ID}`);
+  });
+
+  it("pauses a room's own actions too, and never tells the owner to ask the owner", async () => {
+    const room = detail.scene.rooms[0]!;
+    serveOwner();
+    await open();
+    fireEvent.press(screen.getByText('Rooms'));
+    expect(waits(`design-room-${room.id}`)).toBe(false);
+    await connect(false);
+    expect(waits(`design-room-${room.id}`)).toBe(true);
+    expect(screen.queryByText(PLAN_APP.notLinked)).toBeNull();
+    fireEvent.press(screen.getByLabelText(new RegExp(`^${room.name}, `)));
+    fireEvent.press(screen.getByText('Plan'));
+    fireEvent.press(screen.getByTestId('picked-room'));
+    expect(waits('room-sheet-edit')).toBe(true);
+    await connect(true);
+    expect(waits('room-sheet-edit')).toBe(false);
+  });
+
+  it('opened from the kept copy: the actions come back once the plan is read again', async () => {
+    serveOwner();
+    await open();
+    screen.unmount();
+    serve({ [`/plans/${PLAN_ID}`]: () => Promise.reject(new NetworkError('req-1', false)) }, FLAGS);
+    await open();
+    // The server did not answer, before the phone itself has noticed.
+    expect(ACTIONS.map(waits)).toEqual([true, true, true, true]);
+    await connect(false);
+    expect(ACTIONS.map(waits)).toEqual([true, true, true, true]);
+    serveOwner();
+    await connect(true);
+    expect(ACTIONS.map(waits)).toEqual([false, false, false, false]);
+    expect(screen.queryByText(PLAN_APP.offlineBody)).toBeNull();
   });
 });
 

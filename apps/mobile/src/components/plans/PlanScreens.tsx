@@ -12,7 +12,7 @@ import { Text } from '@/components/Text';
 import { track } from '@/lib/analytics';
 import { ApiError, NetworkError } from '@/lib/api';
 import { useIsOffline } from '@/lib/connection';
-import { formatDay } from '@/lib/dates';
+import { formatDay, formatTime } from '@/lib/dates';
 import { useLoad } from '@/lib/design';
 import { websiteUrl } from '@/lib/links';
 import { groupPlans, planUnits, roomRows } from '@/lib/plan-view-model';
@@ -255,9 +255,11 @@ function PlanViewer({
   }, [detail.id, from, ask]);
   const levelRows = rows.filter((r) => r.level_id === levelId);
   const picked = levelRows.find((r) => r.id === selected);
+  // 063: opened from the kept copy, or the connection went while the plan was on screen. Either way
+  // what needs the server waits, and comes back with the connection.
+  const paused = useIsOffline() || stale;
   // The editor opens from the plan itself too, not only from a project's Rooms (P4.1, AHS-P08.2).
-  const canEdit =
-    usePhonePlanEdit() && !stale && (detail.my_role === 'owner' || detail.my_role === 'editor');
+  const mayEdit = usePhonePlanEdit() && (detail.my_role === 'owner' || detail.my_role === 'editor');
   return (
     <PushedScreen
       title={detail.title}
@@ -289,11 +291,12 @@ function PlanViewer({
             }}
             headTestID="picked-room"
             footer={
-              canEdit ? (
+              mayEdit ? (
                 <Button
                   label={PLAN_APP.editRoom(picked.name)}
                   icon="edit"
                   variant="secondary"
+                  disabled={paused}
                   onPress={() =>
                     router.push(`/plans/edit/${detail.id}?room=${encodeURIComponent(picked.id)}`)
                   }
@@ -320,9 +323,9 @@ function PlanViewer({
         tone="secondary"
         accessibilityLabel={`${detail.title}. ${STEP_WORDS[detail.status]}`}
       >
-        {STEP_WORDS[detail.status]}.{canEdit || stale ? '' : ` ${PLAN_APP.viewOnly}.`}
+        {STEP_WORDS[detail.status]}.{mayEdit || paused ? '' : ` ${PLAN_APP.viewOnly}.`}
       </Text>
-      {stale ? (
+      {paused ? (
         <>
           <OwnsOfflineNotice />
           <Banner
@@ -334,12 +337,13 @@ function PlanViewer({
         </>
       ) : null}
       <View style={styles.actions}>
-        {canEdit ? (
+        {mayEdit ? (
           <Button
             label={PLAN_EDIT.editPlan}
             icon="edit"
             variant="secondary"
             fullWidth={false}
+            disabled={paused}
             onPress={() => router.push(`/plans/edit/${detail.id}`)}
             testID="viewer-edit-plan"
           />
@@ -347,7 +351,7 @@ function PlanViewer({
         <Button
           label={PLAN_APP.ask}
           fullWidth={false}
-          disabled={stale}
+          disabled={paused}
           onPress={() => setSheet(true)}
           testID="ask-about-plan"
         />
@@ -385,7 +389,10 @@ function PlanViewer({
           rows={levelRows}
           selectedRoomId={selected}
           onSelectRoom={setSelected}
-          caption={PLAN_APP.version(detail.current_version)}
+          caption={PLAN_APP.versionSaved(
+            detail.current_version,
+            `${formatDay(detail.updated_at)}, ${formatTime(detail.updated_at)}`,
+          )}
           furniture={featureOn(features, 'plan_app_furniture') ? SHOW_PIECES : undefined}
         />
       ) : null}
@@ -395,13 +402,14 @@ function PlanViewer({
           selectedRoomId={selected}
           onSelectRoom={setSelected}
           planId={
-            !stale && detail.my_role === 'owner' && featureState(features, 'design_canvas') === 'on'
+            detail.my_role === 'owner' && featureState(features, 'design_canvas') === 'on'
               ? detail.id
               : undefined
           }
+          paused={paused}
         />
       ) : null}
-      {tab === 'iso' && canEdit ? (
+      {tab === 'iso' && mayEdit && !paused ? (
         <Text variant="small" tone="secondary">
           {PLAN_APP.viewOnly3d}
         </Text>
@@ -428,7 +436,7 @@ function PlanViewer({
       <Button
         label={SAMPLE_COPY.open}
         variant="secondary"
-        disabled={stale}
+        disabled={paused}
         onPress={() => router.push(`/plans/samples/${detail.id}`)}
         testID="open-samples"
       />
@@ -442,7 +450,7 @@ function PlanViewer({
           label={PLAN_REVIEW.open}
           variant="secondary"
           icon="comment"
-          disabled={stale}
+          disabled={paused}
           onPress={() => router.push(`/plans/review/${detail.id}`)}
           testID="open-review"
         />
@@ -454,7 +462,8 @@ function PlanViewer({
         plan={plan}
         findings={detail.findings}
         selectedRoomId={selected}
-        editable={canEdit ? { detail, onSaved } : undefined}
+        // Not `paused`: a change being talked about stays in the open sheet when the connection goes.
+        editable={mayEdit && !stale ? { detail, onSaved } : undefined}
       />
     </PushedScreen>
   );

@@ -1,4 +1,4 @@
-import { act, fireEvent, screen } from '@testing-library/react-native';
+import { act, fireEvent, screen, within } from '@testing-library/react-native';
 import {
   SavePlan,
   type DrawingIssue,
@@ -26,7 +26,7 @@ import {
 import type * as ReactModule from 'react';
 import * as Haptics from 'expo-haptics';
 import { Linking } from 'react-native';
-import { Polygon } from 'react-native-svg';
+import { Polygon, Text as SvgText } from 'react-native-svg';
 import { State } from 'react-native-gesture-handler';
 import { fireGestureHandler, getByGestureTestId } from 'react-native-gesture-handler/jest-utils';
 import { PlanEstimate } from '@/components/plans/PlanEstimate';
@@ -39,7 +39,7 @@ import { issuesDrawing } from '@/lib/plan-drawings';
 import { replaceCommands, replaceFit, replaceOptions } from '@/lib/plan-furniture';
 import { defaultStep, offsetRoomCommand } from '@/lib/plan-edit';
 import { AT, homeDetail, homePlan, PLAN_ID } from '@/lib/plan-test-fixtures';
-import { planUnits } from '@/lib/plan-view-model';
+import { planUnits, roomRows } from '@/lib/plan-view-model';
 import { show } from '@/lib/testing/fixtures';
 import { PLAN_EDIT } from './copy';
 import { DRAWING_POLL_MS, DrawingsScreen } from './DrawingsScreen';
@@ -181,6 +181,65 @@ describe('066: edit the plan on the phone', () => {
   beforeEach(() => {
     mockCalls.length = 0;
     mockBack.mockReset();
+  });
+
+  it('064: the name of the chosen room is never under its drag handles', async () => {
+    serve();
+    await openEditor();
+    const name = () =>
+      screen
+        .UNSAFE_getAllByType(SvgText)
+        .map((t) => t.props as { x: number; y: number; fontSize: number; children: string })
+        .find((t) => t.children.startsWith('Living'));
+    expect(name()).toBeDefined();
+    // Small on screen the handles leave no floor: the card below names the room.
+    await press(screen.getByTestId(`plan-edit-pick-${LIVING}`));
+    expect(screen.getByTestId('plan-handle-room')).toBeTruthy();
+    expect(name()).toBeUndefined();
+    expect(screen.getByTestId('plan-edit-chosen')).toBeTruthy();
+    // Larger, the name has room beside them: the word and the middle handle do not meet.
+    fireEvent(screen.getByTestId('plan-2d'), 'layout', {
+      nativeEvent: { layout: { width: 900, height: 900, x: 0, y: 0 } },
+    });
+    const room = analysePlan(scene, level).rooms.find((r) => r.room.id === LIVING)!.polygon!;
+    const mid = (vs: number[]) => (Math.min(...vs) + Math.max(...vs)) / 2;
+    const word = name()!;
+    // The type is 13 points on screen, which gives the plan's size of a 44 point handle.
+    const half = (22 / 13) * word.fontSize;
+    const beside = Math.abs(word.x - mid(room.map((p) => p.x)));
+    const above = Math.abs(word.y - mid(room.map((p) => p.y)));
+    const wide = (word.children.length * word.fontSize * 0.45) / 2;
+    expect(beside > half + wide || above > half).toBe(true);
+  });
+
+  it('064: a room chosen by name is the same choice as a tap on the plan, with its size', async () => {
+    serve();
+    await openEditor();
+    await press(screen.getByTestId(`plan-edit-pick-${LIVING}`));
+    expect(screen.getByTestId('plan-handle-room')).toBeTruthy();
+    expect(screen.getByTestId(`plan-edit-pick-${LIVING}`).props.accessibilityState).toMatchObject({
+      checked: true,
+    });
+    const size = roomRows(scene, planUnits(scene)).find((r) => r.id === LIVING)!.size!;
+    const said = screen.getByTestId('plan-edit-chosen').props.accessibilityLabel as string;
+    expect(said).toBe(`${PLAN_EDIT.roomSelected('Living room')}, ${size.replace(' x ', ' by ')}`);
+    // The card follows the plan: a side moved out makes the room bigger at once.
+    const side = roomSides(analysePlan(scene, level), LIVING)[0]!;
+    await press(screen.getByTestId(`plan-edit-grow-${side.index}`));
+    expect(screen.getByTestId('plan-edit-chosen').props.accessibilityLabel).not.toBe(said);
+  });
+
+  it('064: a size the screen marks "est." is said to be an estimate', async () => {
+    const guessed: PlanScene = {
+      ...scene,
+      walls: scene.walls.map((w) => ({ ...w, length: { ...w.length, source: 'ai_estimate' } })),
+    };
+    serve({ detail: homeDetail(guessed) });
+    await openEditor();
+    await press(screen.getByTestId(`plan-edit-pick-${LIVING}`));
+    const card = screen.getByTestId('plan-edit-chosen');
+    expect(within(card).getByText(/est\.$/)).toBeTruthy();
+    expect(card.props.accessibilityLabel).toMatch(/, this size is an estimate$/);
   });
 
   it('select first, then handles; a step button and Save send the web command once', async () => {
@@ -694,7 +753,9 @@ describe('065 3D: orbit, zoom and edit in 3D on the phone (P4.2)', () => {
     expect(screen.getByTestId('plan-edit-none')).toBeTruthy();
     await tapAt(floorPoint(scene, LIVING));
     expect(screen.getByTestId('plan-edit-room')).toBeTruthy();
-    expect(screen.getByText(PLAN_EDIT.roomSelected('Living room'))).toBeTruthy();
+    expect(screen.getByTestId('plan-edit-chosen').props.accessibilityLabel).toContain(
+      PLAN_EDIT.roomSelected('Living room'),
+    );
     const side = roomSides(analysePlan(scene, level), LIVING)[0]!;
     await press(screen.getByTestId(`plan-edit-grow-${side.index}`));
     await press(screen.getByTestId('plan-edit-save'));
