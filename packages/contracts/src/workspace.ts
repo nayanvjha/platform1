@@ -66,6 +66,68 @@ export const ColourMood = z.enum([
 ]);
 export type ColourMood = z.infer<typeof ColourMood>;
 
+/**
+ * AHS-P06.1 (doc 02 section 14, step 2 of the fixed settings order): what the room is now, so the
+ * picture instruction can say whether to finish a bare shell, furnish an empty finished room,
+ * restyle a furnished one or renew an old one. Optional; absent means not said (the instruction is
+ * then exactly what it was before). Behind `features.ahs_photo_tools`: the API neither stores nor
+ * forwards it while the switch is off.
+ */
+export const WorkspaceRoomState = z.enum(['bare_shell', 'finished_empty', 'furnished', 'old']);
+export type WorkspaceRoomState = z.infer<typeof WorkspaceRoomState>;
+
+/**
+ * AHS-P06.5 part 2: the redesign-side photo tool the member chose, when it changes what the extra
+ * pictures are for. `style_from_reference`: the style picture leads the design. `furnish_with_items`:
+ * the furniture pictures are the member's own pieces, used as given. `soft_furnishing`: only the
+ * soft furnishings change, with the furniture and material pictures as the member's own items and
+ * fabrics. Optional; absent is the whole-room restyle as before. Behind `features.ahs_photo_tools`
+ * and compiler c14; the API neither stores nor forwards it while the switch is off.
+ */
+export const WorkspaceRedesignTool = z.enum([
+  'style_from_reference',
+  'furnish_with_items',
+  'soft_furnishing',
+]);
+export type WorkspaceRedesignTool = z.infer<typeof WorkspaceRedesignTool>;
+
+/**
+ * AHS-P06.5 part 2: what the base picture is when it is not a photograph: a hand `sketch` of the room
+ * or a plain `white_model` (an untextured 3D view). Absent means a photograph, as before. Words only:
+ * the picture still arrives as the project's room photo. Behind `features.ahs_photo_tools` and c14.
+ */
+export const WorkspaceBaseKind = z.enum(['sketch', 'white_model']);
+export type WorkspaceBaseKind = z.infer<typeof WorkspaceBaseKind>;
+
+/**
+ * AHS-P06.6: the guided photo flow the member started from "Start a design". `room_renovation`:
+ * renovate a bare-shell or finished-empty room, in two passes (empty the room first, then the
+ * design). `old_home_renewal`: renew an old room, with an optional clean-up pass first.
+ * `exterior_redesign`: redesign the front of a house from a photo, in one pass. Optional; absent is
+ * the plain redesign as before. Behind `features.ahs_photo_tools` and compiler c15; the API neither
+ * stores nor forwards it while the switch is off.
+ */
+export const WorkspacePhotoFlow = z.enum([
+  'room_renovation',
+  'old_home_renewal',
+  'exterior_redesign',
+]);
+export type WorkspacePhotoFlow = z.infer<typeof WorkspacePhotoFlow>;
+
+/** AHS-P06.6: the flows that run as two passes (a first pass, the person's choice, the design). */
+export const TWO_PASS_PHOTO_FLOWS: readonly WorkspacePhotoFlow[] = [
+  'room_renovation',
+  'old_home_renewal',
+];
+
+/**
+ * AHS-P06.6: the first pass of a two-pass flow (`clear`: empty the room, or clean up an old one).
+ * Request only (never a saved setting); absent is the design pass. The second pass starts only from
+ * a request a person makes after seeing the first pass's pictures ("Continue from this" or "Skip").
+ */
+export const WorkspacePhotoPass = z.enum(['clear']);
+export type WorkspacePhotoPass = z.infer<typeof WorkspacePhotoPass>;
+
 export const FurnishingLevel = z.enum(['auto', 'empty', 'minimal', 'moderate', 'full']);
 export type FurnishingLevel = z.infer<typeof FurnishingLevel>;
 export const PlantsLevel = z.enum(['auto', 'none', 'some', 'lush']);
@@ -563,6 +625,16 @@ export const GenerationSpec = z
     style_slug: StyleRef.nullable().optional(),
     /** ARD 07: the project's preferences when the generation started (compiler v3 reads them). */
     preferences: SpecPreferences.optional(),
+    /** AHS-P06.1: what the room is now (compiler v13 states it); absent when not said or off. */
+    room_state: WorkspaceRoomState.optional(),
+    /** AHS-P06.5 part 2: the redesign tool (compiler v14 states it); absent when not chosen or off. */
+    photo_tool: WorkspaceRedesignTool.optional(),
+    /** AHS-P06.5 part 2: a sketch or white model base (compiler v14 says so); absent: a photo. */
+    base_kind: WorkspaceBaseKind.optional(),
+    /** AHS-P06.6: the guided photo flow (compiler v15 states it); absent when none or off. */
+    photo_flow: WorkspacePhotoFlow.optional(),
+    /** AHS-P06.6: the first pass of a two-pass flow (compiler v15); absent: the design pass. */
+    photo_pass: WorkspacePhotoPass.optional(),
   })
   .strict();
 export type GenerationSpec = z.infer<typeof GenerationSpec>;
@@ -575,6 +647,14 @@ export type GenerationSpec = z.infer<typeof GenerationSpec>;
 export const WorkspaceSettings = z
   .object({
     room_type: WorkspaceRoomType.optional(),
+    /** AHS-P06.1: what the room is now (behind `features.ahs_photo_tools`). */
+    room_state: WorkspaceRoomState.optional(),
+    /** AHS-P06.5 part 2: the redesign tool (behind `features.ahs_photo_tools`). */
+    photo_tool: WorkspaceRedesignTool.optional(),
+    /** AHS-P06.5 part 2: what the base picture is when not a photo (behind the same switch). */
+    base_kind: WorkspaceBaseKind.optional(),
+    /** AHS-P06.6: the guided photo flow (behind the same switch). */
+    photo_flow: WorkspacePhotoFlow.optional(),
     style_id: id.nullable().optional(),
     prompt: PromptText.optional(),
     preservation: PreservationMode.optional(),
@@ -611,7 +691,17 @@ export type WorkspaceSettings = z.infer<typeof WorkspaceSettings>;
 /** The settings with every default filled in (Auto, Strict, 3 concepts, no seed). */
 export type ResolvedWorkspaceSettings = Omit<
   GenerationSpec,
-  'spec_version' | 'nonce' | 'directions' | 'flags' | 'style_slug' | 'preferences'
+  | 'spec_version'
+  | 'nonce'
+  | 'directions'
+  | 'flags'
+  | 'style_slug'
+  | 'preferences'
+  | 'room_state'
+  | 'photo_tool'
+  | 'base_kind'
+  | 'photo_flow'
+  | 'photo_pass'
 >;
 
 export const WORKSPACE_DEFAULT_CONCEPTS = 3;
@@ -857,6 +947,33 @@ export type MaskSelection = z.infer<typeof MaskSelection>;
 export type MaskPart = z.infer<typeof MaskPart>;
 
 /**
+ * AHS-P06.5: where a collage item goes on the photo, as a box in 0 to 1 of the picture's width and
+ * height. Request only: the server re-checks the ranges, derives the box mask from it and builds the
+ * pasted picture itself (a picture pasted by the client is never the master). Placement on a photo
+ * is a Tatva AI visual idea, never a measured position.
+ */
+export const REFERENCE_PLACEMENT_MIN = 0.02;
+export const ReferencePlacement = z
+  .object({
+    x: z.number().min(0).max(1),
+    y: z.number().min(0).max(1),
+    w: z.number().min(REFERENCE_PLACEMENT_MIN).max(1),
+    h: z.number().min(REFERENCE_PLACEMENT_MIN).max(1),
+  })
+  .strict()
+  .refine((b) => b.x + b.w <= 1 + 1e-9 && b.y + b.h <= 1 + 1e-9, {
+    message: 'placement_outside_picture',
+  });
+export type ReferencePlacement = z.infer<typeof ReferencePlacement>;
+
+/**
+ * AHS-P06.3: the surfaces the member can ask a region edit to keep unchanged ("Keep unchanged"
+ * on the mask canvas). The API adds them to the edit's keep list (compiler e3 states it).
+ */
+export const EditKeepSurface = z.enum(['walls', 'ceiling', 'floor']);
+export type EditKeepSurface = z.infer<typeof EditKeepSurface>;
+
+/**
  * ARD 09: `POST /workspace/projects/:id/edits`. At most one of `selection` (vectors, the server
  * builds the mask) or `mask_file_id` (an uploaded canonical `ai_mask` PNG). Neither is allowed for
  * `lighting` (whole picture) and, in the API, when the instruction names a label of the current
@@ -870,12 +987,35 @@ export const EditRegionRequest = z
     selection: MaskSelection.optional(),
     mask_file_id: id.optional(),
     reference_ids: z.array(id).max(1).optional(),
+    /** AHS-P06.5 collage: the box for the one reference; it replaces `selection` and `mask_file_id`. */
+    placement: ReferencePlacement.optional(),
     nonce: z.string().min(16).max(64),
+    /**
+     * AHS-P06.3: surfaces to keep unchanged, added to the edit's keep list. The API ignores it
+     * while `features.ahs_photo_tools` is off.
+     */
+    keep: z.array(EditKeepSurface).max(3).optional(),
+    /**
+     * AHS-P06.3: the soft edge. `false` blends the edit with a hard edge (feather 0); absent or
+     * `true` uses `ai.workspace.edit_feather_px`. The API ignores it while
+     * `features.ahs_photo_tools` is off.
+     */
+    soft_edge: z.boolean().optional(),
   })
   .strict()
   .refine((b) => !(b.selection !== undefined && b.mask_file_id !== undefined), {
     message: 'one_mask_source',
     path: ['mask_file_id'],
+  })
+  .refine(
+    (b) =>
+      b.placement === undefined ||
+      (b.reference_ids?.length === 1 && b.selection === undefined && b.mask_file_id === undefined),
+    { message: 'placement_needs_one_reference', path: ['placement'] },
+  )
+  .refine((b) => b.placement === undefined || b.kind === 'add' || b.kind === 'replace', {
+    message: 'placement_kind',
+    path: ['kind'],
   });
 export type EditRegionRequest = z.infer<typeof EditRegionRequest>;
 
@@ -972,6 +1112,12 @@ export const WorkspaceEdit = z
     use_returned: z.boolean(),
     /** The edit finished but the current version had moved: "Your edit is ready" with "Show it". */
     current_moved: z.boolean(),
+    /**
+     * AHS-P06.7: the worded I-02 result of a marked edit (`checks.preservation.outside_mark`).
+     * Present only while `features.ahs_photo_tools` is on and the check ran; absent otherwise, so
+     * installed phone apps that parse strictly never see it while the switch is off.
+     */
+    outside_mark: z.enum(['unchanged', 'repainted']).optional(),
     created_at: isoInstant,
   })
   .strict();
@@ -1065,6 +1211,14 @@ export type TurnTarget = z.infer<typeof TurnTarget>;
  * not in it, so a model can never set them.
  */
 export const TurnControlsPatch = WorkspaceSettings.omit({
+  // AHS-P06.1: the room state is the member's own answer, never set by a chat turn.
+  room_state: true,
+  // AHS-P06.5 part 2: the tool and the base kind are the member's own choice, never a chat turn's
+  // (a model must never turn on "use the pictured items as given").
+  photo_tool: true,
+  base_kind: true,
+  // AHS-P06.6: the guided flow is the member's own start, never a chat turn's.
+  photo_flow: true,
   preferences: true,
   references: true,
   seed: true,
@@ -1689,6 +1843,17 @@ export const GenerateConceptsRequest = z
      * in the room options (none for a request from an older app); null asks for no band.
      */
     budget_band: WorkspaceBudgetBand.nullable().optional(),
+    /**
+     * AHS-P06.6 (optional, request only, behind `features.ahs_photo_tools`): the first pass of a
+     * two-pass flow. Absent is the design pass.
+     */
+    photo_pass: WorkspacePhotoPass.optional(),
+    /**
+     * AHS-P06.6 (optional, request only, behind the same switch): "Continue from this". The design
+     * pass starts from this version's picture, which must be a first-pass picture of the same
+     * flow in this project. Absent ("Skip", or a one-pass flow) starts from the room photo.
+     */
+    base_version_id: id.optional(),
   })
   .strict();
 export type GenerateConceptsRequest = z.infer<typeof GenerateConceptsRequest>;

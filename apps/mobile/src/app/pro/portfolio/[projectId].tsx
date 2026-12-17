@@ -14,6 +14,12 @@ import { router, useLocalSearchParams, useNavigation } from 'expo-router';
 import { Icon } from '@tatva/icons/native';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { AccessibilityInfo, AppState, Linking, Pressable, StyleSheet, View } from 'react-native';
+import {
+  ClientPermissionView,
+  useClientPermission,
+} from '@/components/portfolio-consent/ClientPermission';
+import { ProvenanceBadges } from '@/components/portfolio-consent/ProvenanceBadges';
+import { PROJECT as PUBLIC_PROJECT } from '@/components/discovery/copy';
 import { Button } from '@/components/Button';
 import { Checkbox } from '@/components/Choice';
 import {
@@ -44,6 +50,8 @@ import { Text } from '@/components/Text';
 import { TextField } from '@/components/TextField';
 import { api, ApiError } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
+import { useFeatures } from '@/lib/features';
+import { portfolioConsentOn } from '@/lib/portfolio-consent';
 import { supportMailto, websiteUrl } from '@/lib/links';
 import {
   CANNOT_PUBLISH_COPY,
@@ -297,6 +305,13 @@ export default function ProjectEditor() {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const changes = form && base ? formChanges(form, base) : null;
   const dirty = changes?.count ?? 0;
+  // P2.6 and P2.16: one read of the consent requests on Preview, shared by the provenance badges
+  // and the "Client permission" section; nothing is read while the switch is off.
+  const consentOn = portfolioConsentOn(useFeatures());
+  const consent = useClientPermission(
+    consentOn && project && current === 4 ? project.id : null,
+    project?.updated_at,
+  );
   useUnsavedChanges(dirty > 0, leaveBody(dirty));
 
   // Leaving with transfers running, or with changes not saved, asks first.
@@ -1094,6 +1109,12 @@ export default function ProjectEditor() {
             </Text>
           ) : null}
         </Stack>
+        {consentOn ? (
+          <ProvenanceBadges requests={consent.data?.requests} unsaved={dirty > 0} />
+        ) : null}
+        {project.ai_edited ? (
+          <StatusPill tone="info" icon="status-info" label={PUBLIC_PROJECT.aiLong} />
+        ) : null}
         {pro ? (
           <Row gap={12}>
             <Avatar name={pro.display_name} uri={pro.cover_image_url} size="md" />
@@ -1125,6 +1146,9 @@ export default function ProjectEditor() {
             ) : null}
           </Stack>
         ))}
+        {consentOn ? (
+          <ClientPermissionView portfolioProjectId={project.id} offline={offline} state={consent} />
+        ) : null}
         <ImageViewer
           visible={viewer !== null && viewer >= 0}
           images={viewerImages}

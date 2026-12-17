@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppBar } from '@/components/AppBar';
+import { useSignedInName } from '@/lib/auth';
 import { Button } from '@/components/Button';
 import { requestComposerText } from '@/components/messaging/Composer';
 import { Dialog, useToast } from '@/components/Overlays';
@@ -14,6 +15,7 @@ import { useIsOffline } from '@/lib/connection';
 import {
   firstOf,
   projectRecordApi,
+  recordDay,
   RECORD_SCREEN,
   recordProblemOf,
   type RecordProblem,
@@ -25,7 +27,9 @@ import { counterpartOf } from './ProjectHomeScreen';
 import {
   AcceptSheet,
   dayOf,
+  ApprovalRecord,
   EstimateStamp,
+  FixedLine,
   ProjectHead,
   projectPill,
   RoomGroups,
@@ -108,6 +112,8 @@ export function EstimateScreen({ id, version }: { id: string; version: number })
     };
   }, [id, version, attempt]);
   const reload = useCallback(() => setAttempt((a) => a + 1), []);
+  // The viewer's own name, read before the early returns so the hook order never changes.
+  const myName = useSignedInName();
   const back = () => (router.canGoBack() ? router.back() : router.replace(`/record/${id}` as Href));
 
   if (load.kind !== 'ready') {
@@ -285,12 +291,49 @@ export function EstimateScreen({ id, version }: { id: string; version: number })
     );
   }
 
+  // 075 D2: the stamp names the person who approved, which is always the homeowner. The homeowner
+  // reads their own name rather than "you", because the block is a record of who agreed, not a
+  // status line. `name` is the counterpart, so it is only the approver when a professional reads
+  // it; a homeowner whose own name has not loaded falls back to the older "you" wording, never to
+  // the counterpart's name.
+  // 075 D2: prefer the approvals record, which names the person and the role as they were written
+  // at the time. The inferred wording below is the fallback for a version decided before the record
+  // was served, and for a homeowner whose own name has not loaded it says "you" rather than risk
+  // naming the counterpart as the approver.
+  const rec = e.approval ?? null;
+  const approverName = rec ? rec.approver_name : homeowner ? myName : name;
+  const stampBy = rec
+    ? ESTIMATE.withRole(rec.approver_name, rec.approver_role)
+    : homeowner
+      ? myName
+        ? ESTIMATE.stampBy(myName)
+        : ESTIMATE.stampByYou
+      : ESTIMATE.stampBy(name);
+  const recordWho = rec
+    ? ESTIMATE.withRole(rec.approver_name, rec.approver_role)
+    : homeowner
+      ? myName
+        ? ESTIMATE.recordWho(myName)
+        : ESTIMATE.byYou
+      : ESTIMATE.recordWho(name);
+  const scopeLabel = rec ? ESTIMATE.scopeOf(rec.scope) : ESTIMATE.scopeCommercial;
   const showBar = waiting && !accepted;
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'bottom', 'left', 'right']}>
       <AppBar
         variant="back"
-        title={ESTIMATE.title}
+        title={
+          <View style={styles.flex}>
+            <Text variant="title3" accessibilityRole="header" numberOfLines={1}>
+              {ESTIMATE.barTitle(e.version, ESTIMATE.scopeCommercial)}
+            </Text>
+            <Text variant="caption" tone="secondary" numberOfLines={1}>
+              {/* 075 V1: the subtitle is the home project ("Rao residence"), not the job title.
+                  The professional's read carries no home project (DEV-04), so it falls back. */}
+              {p.home_project_name ?? p.title}
+            </Text>
+          </View>
+        }
         onBack={back}
         actions={
           canAct ? [{ icon: 'more', label: HOME_SCREEN.more, onPress: () => setMenu(true) }] : []
@@ -306,12 +349,6 @@ export function EstimateScreen({ id, version }: { id: string; version: number })
           meta={meta}
         />
         {top ? <View style={styles.block}>{top}</View> : null}
-        {e.status === 'accepted' && e.decided_at ? (
-          <EstimateStamp
-            by={homeowner ? ESTIMATE.stampByYou : ESTIMATE.stampByHomeowner(name)}
-            day={dayOf(e.decided_at)}
-          />
-        ) : null}
         {planStale?.stale ? (
           <View style={styles.block} testID="plan-stale">
             <Text variant="label">{ESTIMATE.planChangedTitle}</Text>
@@ -334,6 +371,29 @@ export function EstimateScreen({ id, version }: { id: string; version: number })
         <TotalsBand totals={totalsOf(e)} gst={e} by={homeowner ? first : ESTIMATE.byYou} />
         <TermsBox terms={e.payment_terms} by={homeowner ? name : undefined} />
         <MilestoneTerms milestones={e.milestones} />
+        {e.status === 'accepted' && e.decided_at ? (
+          // 075: the seal sits at the foot of the document it approves, then the record of the
+          // approval, then the fixed no-money line. The approver is named for both sides, because
+          // this block is read long afterwards as a record, not as a status for the person here.
+          <>
+            <EstimateStamp
+              by={stampBy}
+              day={recordDay(e.decided_at)}
+              scope={scopeLabel}
+              a11y={
+                approverName
+                  ? ESTIMATE.stampA11y(approverName, recordDay(e.decided_at), scopeLabel)
+                  : undefined
+              }
+            />
+            <ApprovalRecord
+              subject={ESTIMATE.recordSubject(e.version, scopeLabel)}
+              by={ESTIMATE.recordBy(recordWho, recordDay(e.decided_at))}
+              state={ESTIMATE.recordAccepted}
+            />
+            <FixedLine professional={first} />
+          </>
+        ) : null}
       </ScrollView>
       {showBar ? (
         <View style={styles.footer} testID="accept-bar">
@@ -412,6 +472,7 @@ const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: color.bgPage },
   pad: { padding: size.gutter },
   center: { flex: 1, justifyContent: 'center', padding: size.gutter },
+  flex: { flex: 1, minWidth: 0 },
   scroll: { paddingHorizontal: size.gutter, paddingTop: space[8], paddingBottom: space[32] },
   block: { marginTop: space[12] },
   footer: {

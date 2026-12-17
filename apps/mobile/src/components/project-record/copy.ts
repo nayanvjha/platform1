@@ -7,7 +7,13 @@
  * Hindi waits on the Hindi decision.
  */
 
-/** The fixed line on every accept sheet, verbatim (D-PR1-23). */
+/**
+ * The fixed line on every accept sheet, verbatim (D-PR1-23). The name is passed WHOLE and must stay
+ * whole: its sibling `handoverNoMoneyLine` carries "F-PR-3 counsel" and goes on every page of the
+ * handover pack, and the name here can be a business ("Ankit Interiors"), which shortening would
+ * turn into "Ankit" and misname a party in a sentence about what was agreed. The reference shows a
+ * first name only because its sample professional is a person; see FC-18.
+ */
 export const FIXED_LINE = (professional: string) =>
   `Tatva records what you and ${professional} agreed. Tatva does not collect, hold or release money.`;
 
@@ -158,8 +164,27 @@ export const ESTIMATE = {
   acceptedToast: 'Estimate accepted',
   /** The certificate-style stamp block shown once the estimate is accepted (sheet "stamp"). */
   stampApproved: 'Approved',
+  /** 075: the scope the approval covers, said on the stamp and in the record. */
+  scopeCommercial: 'Commercial',
+  recordTitle: 'Record',
+  recordSubject: (version: number, scope: string) => `Estimate version ${version}, ${scope}`,
+  recordBy: (who: string, day: string) => `Accepted by ${who}, ${day}`,
+  /** 075 V5: the record names the approver and their role. */
+  recordWho: (name: string) => `${name}, homeowner`,
+  /** 075 D2: the role as the approvals record holds it, not an assumption about who approves. */
+  withRole: (name: string, role: 'homeowner' | 'professional') => `${name}, ${role}`,
+  scopeOf: (scope: 'commercial' | 'design' | 'execution') =>
+    scope === 'commercial' ? 'Commercial' : scope === 'design' ? 'Design' : 'Execution',
+  recordAccepted: 'Accepted',
   stampByYou: 'Approved by you',
   stampByHomeowner: (name: string) => `Approved by ${name}, homeowner`,
+  /** 075 V3: the stamp names the approver and their role, whoever is reading it. */
+  stampBy: (name: string) => `${name}, homeowner`,
+  /** 075 V4: how the stamp is read out. */
+  stampA11y: (name: string, day: string, scope: string) =>
+    `Approved by ${name}, homeowner, on ${day}, ${scope}`,
+  /** 075 V1: the bar names the version and the scope it covers. */
+  barTitle: (version: number, scope: string) => `Estimate version ${version}, ${scope}`,
   staleTitle: 'A newer estimate arrived',
   // Scenario 2 W3.07: the plan changed after this estimate was filled from it.
   planChangedTitle: 'Plan changed since this estimate',

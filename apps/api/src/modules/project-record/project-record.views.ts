@@ -42,6 +42,7 @@ export interface ProjectRow {
   design_version: number | null;
   board_id: string | null;
   accepted_estimate_version: number | null;
+  accepted_total_paise?: string | number | null;
   accepted_at: string | null;
   closed_at: string | null;
   cancelled_at: string | null;
@@ -56,19 +57,37 @@ export interface ProjectRow {
   pro_deleted: boolean;
   pro_user_status: string;
   blocked: boolean;
+  /** Design-parity R-01: the linked home project's name (homeowner's view only). */
+  home_project_name?: string | null;
+  /** Design-parity R-01: milestones sent for confirmation, and fixed snags each side raised. */
+  submitted_milestones?: number | string;
+  fixed_for_ho?: number | string;
+  fixed_for_pro?: number | string;
 }
 
 export const PROJECT_COLUMNS = sql`
   p.id, p.conversation_id, c.status::text AS conversation_status, p.homeowner_user_id, p.professional_id,
   pr.user_id AS pro_user_id, p.professional_name, p.title, p.status::text AS status, p.design_project_id,
   p.design_version, p.board_id, p.accepted_estimate_version,
+  -- 095 V3: the agreed total, which is the accepted version's, not the newest one's. Without it
+  -- the job's agreed total disappears the moment the professional sends a newer estimate.
+  (SELECT ae.total_paise FROM project_estimates ae
+    WHERE ae.project_id = p.id AND ae.version = p.accepted_estimate_version) AS accepted_total_paise,
   ${iso('p.accepted_at')} AS accepted_at, ${iso('p.closed_at')} AS closed_at,
   ${iso('p.cancelled_at')} AS cancelled_at, p.cancel_reason, p.cancel_code,
   ${iso('p.created_at')} AS created_at, ${iso('p.updated_at')} AS updated_at,
   hu.name AS ho_name, hu.status::text AS ho_status, pr.display_name AS pro_display_name,
   pr.business_name AS pro_business_name, (pr.deleted_at IS NOT NULL) AS pro_deleted,
   pu.status::text AS pro_user_status,
-  ${sql.raw(blockedBetweenSql('p.homeowner_user_id', 'pr.user_id'))} AS blocked`;
+  ${sql.raw(blockedBetweenSql('p.homeowner_user_id', 'pr.user_id'))} AS blocked,
+  (SELECT hp.name FROM home_projects hp
+    WHERE hp.id = p.home_project_id AND hp.deleted_at IS NULL) AS home_project_name,
+  (SELECT count(*) FROM project_milestones m
+    WHERE m.project_id = p.id AND m.status = 'submitted')::int AS submitted_milestones,
+  (SELECT count(*) FROM project_issues i WHERE i.project_id = p.id AND i.status = 'fixed'
+      AND i.raised_by_user_id = p.homeowner_user_id)::int AS fixed_for_ho,
+  (SELECT count(*) FROM project_issues i WHERE i.project_id = p.id AND i.status = 'fixed'
+      AND i.raised_by_user_id = pr.user_id)::int AS fixed_for_pro`;
 
 export const PROJECT_JOINS = sql`
   FROM projects p
@@ -145,6 +164,13 @@ export interface EstimateRow {
   line_count: number;
   sent_at: string | null;
   decided_at: string | null;
+  /** 075 D2: the recorded approval of this version, when there is one. */
+  approval?: {
+    approver_name: string;
+    approver_role: 'homeowner' | 'professional';
+    scope: 'commercial' | 'design' | 'execution';
+    decided_at: string;
+  } | null;
   created_at: string;
   updated_at: string;
 }
@@ -169,6 +195,18 @@ const ESTIMATE_COLUMNS = sql`
   (SELECT count(*)::int FROM project_estimate_lines l
     WHERE l.project_id = e.project_id AND l.version = e.version) AS line_count,
   ${iso('e.sent_at')} AS sent_at, ${iso('e.decided_at')} AS decided_at,
+  -- 075 D2: the approval as it was recorded (who, which role, which scope, when), so the stamp
+  -- names the person the record names instead of the app guessing from who is reading. An
+  -- estimate's approvals row carries the job id as its subject and the version alongside.
+  (SELECT json_build_object(
+            'approver_name', a.approver_name_snapshot,
+            'approver_role', a.approver_role,
+            'scope', a.scope,
+            'decided_at', ${iso('a.decided_at')})
+     FROM approvals a
+    WHERE a.subject_kind = 'estimate' AND a.subject_id = e.project_id
+      AND a.subject_version = e.version AND a.decision = 'approved'
+    ORDER BY a.decided_at DESC LIMIT 1) AS approval,
   ${iso('e.created_at')} AS created_at, ${iso('e.updated_at')} AS updated_at`;
 
 /** Every version, oldest first; the draft is left out for the homeowner. */
@@ -276,6 +314,7 @@ export function toEstimate(
     milestones,
     sent_at: isoOrNull(e.sent_at),
     decided_at: isoOrNull(e.decided_at),
+    approval: e.approval ?? null,
     created_at: e.created_at,
     updated_at: e.updated_at,
   };
@@ -311,6 +350,22 @@ export function toProject(row: ProjectRow, me: string, estimates: EstimateRow[])
   const current = visible.at(-1) ?? null;
   const ho = homeownerNameOf(row);
   const hasSent = estimates.some((e) => e.status === 'sent');
+  const needs = needsOf(
+    row.status,
+    side,
+    hasSent,
+    row.accepted_estimate_version !== null,
+    row.blocked,
+  );
+  // Design-parity R-01: the job tab strip's "Needs you" count. The estimate needs, then what waits on
+  // this side: a milestone to confirm (homeowner) and a fixed snag the viewer raised to accept.
+  const waiting =
+    row.blocked || !isOpen(row.status)
+      ? 0
+      : needs.length +
+        (side === 'homeowner'
+          ? Number(row.submitted_milestones ?? 0) + Number(row.fixed_for_ho ?? 0)
+          : Number(row.fixed_for_pro ?? 0));
   return {
     id: row.id,
     conversation_id: row.conversation_id,
@@ -325,22 +380,23 @@ export function toProject(row: ProjectRow, me: string, estimates: EstimateRow[])
         : null,
     board_id: row.board_id,
     accepted_estimate_version: row.accepted_estimate_version,
+    accepted_total_paise:
+      row.accepted_total_paise === null || row.accepted_total_paise === undefined
+        ? null
+        : Number(row.accepted_total_paise),
     accepted_at: row.accepted_at,
     closed_at: row.closed_at,
     cancelled_at: row.cancelled_at,
     cancel_code: row.cancel_code,
     cancel_reason: row.cancel_reason,
     current_estimate: current ? toSummary(current) : null,
-    needs_me: needsOf(
-      row.status,
-      side,
-      hasSent,
-      row.accepted_estimate_version !== null,
-      row.blocked,
-    ),
+    needs_me: needs,
     frozen: row.blocked,
     created_at: row.created_at,
     updated_at: row.updated_at,
+    waiting_count: waiting,
+    // The home project is the homeowner's own label; the professional does not see it.
+    home_project_name: side === 'homeowner' ? (row.home_project_name ?? null) : null,
   };
 }
 

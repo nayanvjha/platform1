@@ -192,8 +192,12 @@ describe('migrations', () => {
       '0140',
       // Design parity P1.3 board item likes uses the next free number.
       '0141',
-      // DQ-2 quotation studio uses the next free number.
+      // DQ-2 quotation studio uses its reserved 0142; on staging and production it lands after later files.
       '0142',
+      // Design parity P2.6 portfolio consents uses 0143.
+      '0143',
+      // Design parity P2.10 site capture uses the next free number.
+      '0144',
     ]);
     expect((await status(temp.sql)).every((m) => m.applied)).toBe(true);
   });
@@ -311,8 +315,16 @@ describe('seeds', () => {
     // AHS-P02.9 adds `geometry.executor_enabled` (seed 129).
     // AHS-P05.1 adds `features.editor_3d` (seed 140).
     // P2.5 adds `features.enquiry_project_share` (seed 141).
+    // P2.6 adds `features.portfolio_consent` (seed 143).
+    // AHS-P06.1 adds `features.ahs_photo_tools` (seed 156).
+    // P2.13 adds `features.plan_app_furniture` (seed 145).
+    // AHS-P07.1 adds `features.plan_picture_from_view` (seed 155; its prompt row is not a setting).
+    // AHS-P07.2 seed 158 adds only the inactive plan_render row picture.p2 (no setting).
+    // AHS-P08.2 adds `features.phone_plan_edit` (seed 165, D-AHS-17).
+    // P2.18 adds `features.plan_app_review` (seed 146); AHS-P08.2 adds `features.phone_3d` (seed 153).
+    // SMC-17 adds `features.smc_design_layer` (seed 168).
     // DQ-2 adds `features.quotation_studio` (seed 142).
-    expect(settingsCount?.n).toBe(184);
+    expect(settingsCount?.n).toBe(192);
     expect(noticeCount?.n).toBe(3);
     const [categories] = await temp.sql<{ active: number; total: number }[]>`
       SELECT count(*) FILTER (WHERE status = 'active')::int AS active, count(*)::int AS total FROM categories`;
@@ -341,6 +353,63 @@ describe('seeds', () => {
       { version: 'exterior_concept.p1', active: false },
       { version: 'furniture_concept.p1', active: false },
       { version: 'wall_concept.p1', active: false },
+    ]);
+  });
+
+  it('AHS-P06.1 seed 156: features.ahs_photo_tools off and room_redesign c13 inactive', async () => {
+    await seed(temp.sql);
+    const [flag] = await temp.sql<{ value: unknown }[]>`
+      SELECT value FROM settings WHERE key = 'features.ahs_photo_tools'`;
+    const value = typeof flag?.value === 'string' ? JSON.parse(flag.value) : flag?.value;
+    expect(value).toEqual({ enabled: false });
+    const [c13] = await temp.sql<{ active: boolean }[]>`
+      SELECT active FROM ai_prompts WHERE capability = 'room_redesign' AND version = 'c13'`;
+    expect(c13).toEqual({ active: false });
+    // The seed activates nothing: the live room_redesign row is still an older compiler's.
+    const live = await temp.sql<{ version: string }[]>`
+      SELECT version FROM ai_prompts WHERE capability = 'room_redesign' AND active`;
+    expect(live.map((r) => r.version)).not.toContain('c13');
+  });
+
+  it('AHS-P06.5 part 2 seed 164: room_redesign c14 inactive, nothing activated', async () => {
+    await seed(temp.sql);
+    const [c14] = await temp.sql<{ active: boolean }[]>`
+      SELECT active FROM ai_prompts WHERE capability = 'room_redesign' AND version = 'c14'`;
+    expect(c14).toEqual({ active: false });
+    const live = await temp.sql<{ version: string }[]>`
+      SELECT version FROM ai_prompts WHERE capability = 'room_redesign' AND active`;
+    expect(live.map((r) => r.version)).not.toContain('c14');
+  });
+
+  it('AHS-P06.6 seed 167: room_redesign c15 inactive, nothing activated', async () => {
+    await seed(temp.sql);
+    const [c15] = await temp.sql<{ active: boolean }[]>`
+      SELECT active FROM ai_prompts WHERE capability = 'room_redesign' AND version = 'c15'`;
+    expect(c15).toEqual({ active: false });
+    const live = await temp.sql<{ version: string }[]>`
+      SELECT version FROM ai_prompts WHERE capability = 'room_redesign' AND active`;
+    expect(live.map((r) => r.version)).not.toContain('c15');
+  });
+
+  it('AHS-P08.2 seed 165: features.phone_plan_edit stored off', async () => {
+    await seed(temp.sql);
+    const [flag] = await temp.sql<{ value: unknown }[]>`
+      SELECT value FROM settings WHERE key = 'features.phone_plan_edit'`;
+    const value = typeof flag?.value === 'string' ? JSON.parse(flag.value) : flag?.value;
+    expect(value).toEqual({ enabled: false });
+  });
+
+  it('AHS-P07.2 seed 158: plan_render picture.p2 inactive, naming the compiler; p1 kept', async () => {
+    await seed(temp.sql);
+    const rows = await temp.sql<{ version: string; active: boolean; schema: unknown }[]>`
+      SELECT version, active, schema FROM ai_prompts
+       WHERE capability = 'plan_render' AND version IN ('picture.p1', 'picture.p2')
+       ORDER BY version`;
+    const schemaOf = (v: unknown): unknown =>
+      typeof v === 'string' ? (JSON.parse(v) as unknown) : v;
+    expect(rows.map((r) => [r.version, r.active, schemaOf(r.schema)])).toEqual([
+      ['picture.p1', false, {}],
+      ['picture.p2', false, { compiler: 'pic-prompt@1' }],
     ]);
   });
 

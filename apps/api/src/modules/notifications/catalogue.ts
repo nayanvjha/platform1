@@ -493,6 +493,19 @@ export const NTF = {
     deepLink: `/record/${projectId}/issues/${issueId}`,
   }),
   /**
+   * NTF-68 (P2.6 design parity, screen 092): a professional asks to show the homeowner's project in
+   * their portfolio. Sent only while `features.portfolio_consent` is on (a legal gate). Names no
+   * address and no photo; the tap opens the request.
+   */
+  portfolioConsentRequested: (proName: string, consentId: string): InAppCopy => ({
+    code: 'NTF-68',
+    group: 'messages',
+    priority: 'normal',
+    title: `${proName} wants to show your project in their portfolio`,
+    body: 'Open it to see the photos and words, then choose whether to allow it.',
+    deepLink: `/account/portfolio-requests/${consentId}`,
+  }),
+  /**
    * NTF-99 (W4.02): the professional asked for handover; the homeowner checks each line, the open
    * items and the pack. NTF-40 (the pack is ready) is written by the worker (`@tatva/core`).
    */

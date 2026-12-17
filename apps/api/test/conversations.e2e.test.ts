@@ -436,6 +436,71 @@ describe('reading conversations (MSG-001, 002, 005, 006)', () => {
       .expect(400);
     expect(errorOf(tampered.body).code).toBe('INVALID_CURSOR');
   });
+
+  it('needs_reply lists what waits on the professional, oldest wait first (P2.11, 088)', async () => {
+    const p = await k.verifiedPro('Farah Khan');
+    const waitingHo = await k.homeowner('Ananya Rao', 'homeowner');
+    const newHo = await k.homeowner('Vikram Mehta', 'homeowner');
+    const answeredHo = await k.homeowner('Sunil Das', 'homeowner');
+    const blockedHo = await k.homeowner('Tara Sen', 'homeowner');
+
+    // Active, the homeowner wrote last: waiting on the professional since that message.
+    const waiting = (await k.enquire(waitingHo.token, p.proId)).conversation.id;
+    await k.insertMessage(waiting, p.userId, 'Happy to help.');
+    await k.insertMessage(waiting, waitingHo.userId, 'Here is the plan.');
+    // Active, the professional wrote last: waiting on the client, not listed.
+    const answered = (await k.enquire(answeredHo.token, p.proId)).conversation.id;
+    await k.insertMessage(answered, p.userId, 'Thursday works.');
+    await h.db.sql`UPDATE conversations SET status = 'active', first_reply_at = now()
+                   WHERE id IN (${waiting}, ${answered})`;
+    // A system card with no sender after the homeowner does not change who it waits on.
+    await h.db.sql`INSERT INTO messages (conversation_id, sender_user_id, kind, system_event)
+                   VALUES (${waiting}, NULL, 'system', ${JSON.stringify({ type: 'test' })}::jsonb)`;
+    // New: always waits on the professional.
+    const fresh = (await k.enquire(newHo.token, p.proId)).conversation.id;
+    // Blocked pair: never listed, even while new.
+    const blocked = (await k.enquire(blockedHo.token, p.proId)).conversation.id;
+    await h.db
+      .sql`INSERT INTO blocks (blocker_user_id, blocked_user_id) VALUES (${p.userId}, ${blockedHo.userId})`;
+
+    // Ages: the waiting one waits longest. Its earlier messages (the enquiry and the professional's
+    // reply) move further back, so the homeowner's 'Here is the plan.' stays the latest from a person.
+    await h.db.sql`UPDATE messages SET created_at = now() - interval '3 days'
+                   WHERE conversation_id = ${waiting} AND sender_user_id IS NOT NULL
+                     AND body IS DISTINCT FROM 'Here is the plan.'`;
+    await h.db.sql`UPDATE messages SET created_at = now() - interval '2 days'
+                   WHERE conversation_id = ${waiting} AND sender_user_id = ${waitingHo.userId}
+                     AND body = 'Here is the plan.'`;
+    await h.db.sql`UPDATE conversations SET created_at = now() - interval '5 hours'
+                   WHERE id = ${fresh}`;
+
+    const all = await list(p.token, '?filter=needs_reply');
+    expect(all.data.map((c) => c.id)).toEqual([waiting, fresh]);
+    expect(all.data.map((c) => c.status)).toEqual(['active', 'new']);
+    expect(all.data.map((c) => c.id)).not.toContain(answered);
+    expect(all.data.map((c) => c.id)).not.toContain(blocked);
+    expect(all.next_cursor).toBeNull();
+
+    // One per page: the cursor walks the same order and ends.
+    const one = await list(p.token, '?filter=needs_reply&limit=1');
+    expect(one.data.map((c) => c.id)).toEqual([waiting]);
+    const two = await list(p.token, `?filter=needs_reply&limit=1&cursor=${one.next_cursor}`);
+    expect(two.data.map((c) => c.id)).toEqual([fresh]);
+    expect(two.next_cursor).toBeNull();
+    // A cursor from another filter is refused.
+    const crossed = await request(k.server())
+      .get(`${CONV}?filter=new&cursor=${one.next_cursor}`)
+      .set(bearer(p.token))
+      .expect(400);
+    expect(errorOf(crossed.body).code).toBe('INVALID_CURSOR');
+
+    // Professional only.
+    const bad = await request(k.server())
+      .get(`${CONV}?filter=needs_reply`)
+      .set(bearer(waitingHo.token))
+      .expect(400);
+    expect(errorOf(bad.body).code).toBe('VALIDATION_FAILED');
+  });
 });
 
 describe('no leaks (MSG-018, SEC-12)', () => {

@@ -114,7 +114,7 @@ Added 8 Nov 2026 by DS-042 (`TATVA-DOCS/32-AI-DESIGN-STUDIO/IMPLEMENTATION-PROMP
 | Switch | `ai.capabilities.plan_brief` false | `plan_edit` false | `plan_explain` false | `plan_render` false |
 | Limit (ESTIMATE until OD-08) | 20 per 7 days, warn at 18 | 60 per 7 days, warn at 50 | 60 per 7 days, warn at 50 | 5 per 7 days, warn at 4 |
 | Route | `fake`, `fake-text-1`, `local` | `fake`, `fake-text-1`, `local` | `fake`, `fake-text-1`, `local` | `fake`, `fake-image-1`, `local` |
-| Prompt | `plan_brief/p2` (seed 035, DS-044), inactive; schema equals `PlanBriefDraft` (`p1` kept, unused) | `plan_edit/p2` (seed 037, DS-045), inactive; schema equals `PlanEditStep` (`p1` kept, unused) | `plan_explain/p1`, inactive | `plan_render/p1`, inactive, schema `{}` |
+| Prompt | `plan_brief/p2` (seed 035, DS-044), inactive; schema equals `PlanBriefDraft` (`p1` kept, unused) | `plan_edit/p2` (seed 037, DS-045), inactive; schema equals `PlanEditStep` (`p1` kept, unused) | `plan_explain/p1`, inactive | `plan_render/p1`, inactive, schema `{}`; `picture.p1` (seed 155, AHS-P07.1, fixed words) and `picture.p2` (seed 158, AHS-P07.2, inactive, schema `{"compiler":"pic-prompt@1"}`: the fixed words, then the room description `pictureInstruction` compiles from the plan) for a picture from a 3D view |
 | Output cap and timeout (ESTIMATES) | 600 tokens, 20 s | 400 tokens, 20 s | 800 tokens, 20 s | 300,000 ms run timeout, 2 in flight (the `room_redesign` values) |
 | Gate | MVP-D-003, OD-02, OD-03, OD-08 | Same | Same | Same, and F-1 (render provider) |
 

@@ -10,6 +10,7 @@ import {
 } from '@nestjs/common';
 import {
   type AdminAiSpend,
+  type AdminGeometryHealth,
   type AdminAuditPage,
   AdminAuditQuery,
   type AdminJobFailure,
@@ -70,6 +71,15 @@ export class AdminConsoleController {
   @Header('Cache-Control', 'no-store')
   queues(): Promise<AdminQueues> {
     return this.console_.queues();
+  }
+
+  /** AHS-P11.3: geometry jobs, part_model and the envelope, counts only (Ops and super admin). */
+  @Get('ops/geometry')
+  @staff('GET', '/admin/ops/geometry')
+  @RateLimit(L_QUEUES)
+  @Header('Cache-Control', 'no-store')
+  geometry(): Promise<AdminGeometryHealth> {
+    return this.console_.geometry();
   }
 
   @Get('audit')

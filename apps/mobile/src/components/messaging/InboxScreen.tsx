@@ -16,6 +16,7 @@ import { Banner, ErrorState, Skeleton, useOffline } from '../States';
 import { Text } from '../Text';
 import { ConversationRow } from './ConversationRow';
 import { INBOX } from './copy';
+import { useLocale } from '@/lib/i18n';
 
 /** Where a row was opened from, for `conversation_opened` (M-02 sends it; M-03 adds its own). */
 export type OpenedFrom = 'M-01' | 'P-10' | 'H-11';
@@ -34,6 +35,7 @@ export function openConversation(c: ConversationSummary, from: OpenedFrom): void
  * inbox opened from A-17 (global states): a back arrow, no bottom bar and the on-hold notice.
  */
 export function InboxScreen({ onHold = false }: { onHold?: boolean }) {
+  useLocale(); // P3.1: re-render on a language change (Hindi, screens 114 to 119)
   const { state } = useAuth();
   const me = state.kind === 'signed_in' ? state.me : null;
   const side = me?.active_role === 'professional' ? 'professional' : 'homeowner';

@@ -32,6 +32,7 @@ import {
   summaryOf,
 } from './fixtures';
 import { blockingOf, closeBlockedOf, closureHref, dayInWords, withLine } from './handover-api';
+import { forgetJobHeaders, rememberJobHeader } from './job-header-cache';
 import { countInWords, HANDOVER } from './handover-copy';
 import { HandoverScreen } from './HandoverScreen';
 import { ISSUE } from './issue-copy';
@@ -286,7 +287,7 @@ describe('PR-06 handover, professional', () => {
     expect(screen.getByTestId('handover-request-open')).toBeTruthy();
     expect(
       screen.getByText(
-        'Handover was asked for on 9 November 2026, then the job went back to in progress.',
+        'Handover was asked for on 9 Nov 2026, then the job went back to in progress.',
       ),
     ).toBeTruthy();
   });
@@ -480,7 +481,7 @@ describe('PR-06 helpers', () => {
   });
 
   it('writes an instant as a date in India time', () => {
-    expect(dayInWords('2026-11-09T20:00:00.000Z')).toBe('10 November 2026');
+    expect(dayInWords('2026-11-09T20:00:00.000Z')).toBe('10 Nov 2026');
   });
 });
 
@@ -659,7 +660,11 @@ describe('W4.03 accept handover and the closed job', () => {
     expect(open.props.accessibilityLabel).toBe(HANDOVER.acceptA11y);
     expect(isDisabled(open)).toBe(false);
     fireEvent.press(open);
+    // 102: a full screen with the heading, the fixed line and a quiet Cancel.
+    expect(screen.getByTestId('accept-screen')).toBeTruthy();
+    expect(screen.getByTestId('accept-cancel')).toBeTruthy();
     const sheet = screen.getByTestId('accept-sheet');
+    expect(within(sheet).getByText(HANDOVER.acceptA11y)).toBeTruthy();
     expect(within(sheet).getByTestId('fixed-line')).toHaveTextContent(NO_MONEY);
     expect(within(sheet).getByTestId('accept-not-done')).toHaveTextContent(
       'Two lines are marked not done. By accepting, you agree to close with them as they are.',
@@ -778,5 +783,40 @@ describe('W4.03 accept handover and the closed job', () => {
     });
     expect(projectCardHref(v.target)).toBe(`/record/${PID}/handover`);
     expect(projectCardView(card, 'homeowner', true, 'Ankit').title).toBe('You accepted handover');
+  });
+});
+
+describe('104 D1 and 095: the handover tab while its body loads', () => {
+  beforeEach(() => {
+    forgetJobHeaders();
+  });
+
+  it('104 D1: fills the app bar from the header this session already saw', async () => {
+    // Arriving from the hub, the read has not returned yet. Without the cached header the bar
+    // falls back to the plain word "Handover" with no subtitle, so the job you just tapped
+    // appears to have no name. Nothing covered this before, which is why #174's body had to be
+    // corrected after claiming it was tested.
+    rememberJobHeader(job({ title: 'Balcony refit' }), 'Meera Nair');
+    wrap(<HandoverScreen id={PID} pollMs={5} />, 360);
+
+    // "Handover" itself is not a useful absence check: it is also the active tab's label in the
+    // strip. The job's own name and counterpart are what only the cached header can supply.
+    expect(screen.getByText('Balcony refit')).toBeTruthy();
+    expect(screen.getByText('Meera Nair')).toBeTruthy();
+    await flush();
+  });
+
+  it('095: the strip sits outside the padded body, so it spans the full width', async () => {
+    // The milestones reference draws the strip hard against the app bar, the full width of the
+    // screen. On handover it was nested inside the padded loading body, so it was inset by one
+    // gutter and did not line up with the strip the same screen draws once loaded.
+    rememberJobHeader(job(), 'Meera Nair');
+    wrap(<HandoverScreen id={PID} pollMs={5} />, 360);
+
+    expect(screen.getByTestId('job-tabs')).toBeTruthy();
+    expect(
+      within(screen.getByTestId('handover-loading-body')).queryByTestId('job-tabs'),
+    ).toBeNull();
+    await flush();
   });
 });

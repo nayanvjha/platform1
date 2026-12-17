@@ -115,7 +115,7 @@ describe('PR-05a snag facts', () => {
     expect(screen.getByText('Major')).toBeTruthy();
     expect(screen.getByText('Open')).toBeTruthy();
     expect(screen.getByText('Owner: Ankit')).toBeTruthy();
-    expect(screen.getByText('Due 10 January 2030')).toBeTruthy();
+    expect(screen.getByText('Due 10 Jan 2030')).toBeTruthy();
     expect(screen.getByText('Kitchen')).toBeTruthy();
     expect(
       screen.getByText('The left shutter of the sink cabinet drops when opened.'),

@@ -8,6 +8,9 @@ import { FIXED_LINE } from './copy';
  */
 const files = [
   'copy.ts',
+  // Design-parity R-01: the job frame shared by the execution screens.
+  'job-copy.ts',
+  'JobFrame.tsx',
   '../messaging/ProjectEventCard.tsx',
   // W4.04 agreed milestones (PR-04, PR-04a, PR-12 and their parts).
   'milestone-copy.ts',
@@ -31,6 +34,15 @@ const files = [
   'HandoverParts.tsx',
   'HandoverScreen.tsx',
   '../../app/record/[id]/handover.tsx',
+  // Design parity P2.4 activity feed (screens 026, 028).
+  'activity-copy.ts',
+  'ActivityScreen.tsx',
+  '../../app/record/[id]/activity.tsx',
+  // Design parity P2.17 approvals inbox (screen 073).
+  'approvals-copy.ts',
+  'ApprovalsInboxScreen.tsx',
+  '../../lib/approvals-inbox.ts',
+  '../../app/approvals.tsx',
 ];
 const BANNED = [
   /escrow/i,

@@ -13,6 +13,8 @@ import {
   PartPreviewQuery,
   PartProposalRequest,
   PartProposalResult,
+  PartProposalsQuery,
+  PendingPartProposalList,
   PartsQuery,
   PartsView,
 } from '../plan-parts';
@@ -235,6 +237,20 @@ export function registerPlanParts(registry: OpenAPIRegistry, { error, requestIdH
       503: error('AI_DISABLED (ai.capabilities.part_model off, no route, or paused)'),
       ...common,
       429: error('RATE_LIMITED or AI_LIMIT_REACHED'),
+    },
+  });
+  registry.registerPath({
+    method: 'get',
+    path: '/plans/{id}/parts/proposals',
+    operationId: 'listPendingPlanPartProposals',
+    summary:
+      "The caller's own Tatva AI part proposals on this plan that still wait for them (not accepted, not turned down, not expired, made on the current version; newest first, one per piece). Read only (AHS-P08.4)",
+    tags,
+    security: session,
+    request: { params: id, query: PartProposalsQuery },
+    responses: {
+      200: ok('The pending proposals, possibly none', PendingPartProposalList),
+      ...common,
     },
   });
   registry.registerPath({

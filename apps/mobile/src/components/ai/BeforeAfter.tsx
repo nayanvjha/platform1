@@ -1,14 +1,57 @@
-import { useState } from 'react';
+import { useEffect, useLayoutEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { Button } from '@/components/Button';
 import { Tag } from '@/components/Display';
+import { Text } from '@/components/Text';
 import { color, radius, space } from '@/theme';
 import { PrivateImage } from './PrivateImage';
 import { VERSIONS } from './redesign-copy';
 
 const STEP = 10;
 const clamp = (n: number) => Math.max(0, Math.min(100, Math.round(n)));
+
+/**
+ * AHS-P08.5: the touch side of the divider, outside React state (the `MaskEditor` `MaskInput`
+ * pattern). With `perFrame` a drag only records the newest position and one animation frame
+ * draws it; without it every touch moves the divider at once, as before.
+ */
+export class DividerInput {
+  private width = 0;
+  private perFrame = false;
+  private pending: number | null = null;
+  private frame: number | null = null;
+
+  constructor(private readonly onPos: (pos: number) => void) {}
+
+  private flush = () => {
+    this.frame = null;
+    if (this.pending !== null) this.onPos(this.pending);
+    this.pending = null;
+  };
+
+  sync(perFrame: boolean) {
+    this.perFrame = perFrame;
+  }
+
+  resize(width: number) {
+    this.width = width;
+  }
+
+  follow(x: number) {
+    if (this.width <= 0) return;
+    const next = clamp((x / this.width) * 100);
+    if (!this.perFrame) return this.onPos(next);
+    this.pending = next;
+    this.frame ??= requestAnimationFrame(this.flush);
+  }
+
+  dispose() {
+    if (this.frame !== null) cancelAnimationFrame(this.frame);
+    this.frame = null;
+    this.pending = null;
+  }
+}
 
 export interface BeforeAfterLabels {
   before: string;
@@ -27,6 +70,11 @@ export interface BeforeAfterLabels {
  * ARD 04B: the frame takes the image's own aspect ratio (4:3 when not given), the divider drag is a
  * gesture-handler `Pan` (horizontal only, so it no longer fights the page scroll), and the
  * workspace passes its own words. Existing callers pass nothing new and see no change.
+ *
+ * AHS-P08.5 (the photo tools on the phone, opt in): `perFrame` draws the divider at most once per
+ * animation frame while a finger drags it (the drag only records the newest position, the
+ * `MaskEditor` pattern; no Reanimated), and `ideaLabel` is a line under the picture that stays
+ * whatever the divider shows ("Tatva AI visual idea").
  */
 export function BeforeAfter({
   beforeId,
@@ -34,7 +82,13 @@ export function BeforeAfter({
   afterLabel,
   aspect = 4 / 3,
   labels,
+  perFrame = false,
+  ideaLabel,
 }: {
+  /** AHS-P08.5: draw the dragged divider once per animation frame (not once per touch event). */
+  perFrame?: boolean;
+  /** AHS-P08.5: the always visible line under the picture. */
+  ideaLabel?: string;
   beforeId: string;
   afterId: string;
   afterLabel: string;
@@ -51,10 +105,16 @@ export function BeforeAfter({
     showBefore: VERSIONS.showBefore,
     showAfter: VERSIONS.showAfter,
   };
-  const follow = (x: number) => {
-    if (width > 0) setPos(clamp((x / width) * 100));
-  };
+  // AHS-P08.5: the dragged divider lives in one input object (not React state), so the gesture
+  // callbacks always see the newest width and the screen draws at most once per frame.
+  const [input] = useState(() => new DividerInput(setPos));
+  useLayoutEffect(() => {
+    input.sync(perFrame);
+  });
+  useEffect(() => () => input.dispose(), [input]);
+  const follow = (x: number) => input.follow(x);
   const drag = Gesture.Pan()
+    .withTestId('before-after-drag')
     .runOnJS(true)
     .activeOffsetX([-4, 4])
     .failOffsetY([-12, 12])
@@ -69,7 +129,10 @@ export function BeforeAfter({
       <GestureDetector gesture={Gesture.Exclusive(drag, tap)}>
         <View
           style={[s.frame, { aspectRatio: aspect }]}
-          onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
+          onLayout={(e) => {
+            input.resize(e.nativeEvent.layout.width);
+            setWidth(e.nativeEvent.layout.width);
+          }}
           testID="before-after-frame"
         >
           <PrivateImage fileId={beforeId} style={StyleSheet.absoluteFill} label={words.before} />
@@ -99,6 +162,11 @@ export function BeforeAfter({
           </View>
         </View>
       </GestureDetector>
+      {ideaLabel ? (
+        <Text variant="caption" testID="before-after-idea-label">
+          {ideaLabel}
+        </Text>
+      ) : null}
       <View style={s.buttons}>
         <Button
           label={words.showBefore}

@@ -3,6 +3,7 @@ import type { Me } from '@tatva/contracts';
 import SuspendedScreen from '@/app/suspended';
 import type * as ApiModule from '@/lib/api';
 import { ApiError, NetworkError } from '@/lib/api';
+import { resetLocale, setLocaleOverride } from '@/lib/i18n';
 import { baseMe, emitConnection, proMe, show } from '@/lib/testing/fixtures';
 
 // Tests live outside src/app so expo-router never treats them as routes.
@@ -176,5 +177,18 @@ describe('A-17 suspended account', () => {
     show(<SuspendedScreen />);
     await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/home'));
     expect(await screen.findByText('Your account is active again.')).toBeTruthy();
+  });
+});
+
+describe('Hindi stays on its six screens (P3.1)', () => {
+  afterEach(() => resetLocale());
+
+  it('A-17 is not one of them: with Hindi chosen it still reads in English', async () => {
+    await setLocaleOverride('hi');
+    mockAuth.state = { kind: 'signed_in', me: suspendedHomeowner };
+    mockRequest.mockResolvedValue(suspendedHomeowner);
+    show(<SuspendedScreen />);
+    expect(screen.getByRole('button', { name: 'Read your messages' })).toBeTruthy();
+    await waitFor(() => expect(mockAuth.setMe).toHaveBeenCalled());
   });
 });

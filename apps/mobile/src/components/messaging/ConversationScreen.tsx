@@ -21,21 +21,21 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { track } from '@/lib/analytics';
-import { useAuth } from '@/lib/auth';
+import { useAuth, useSignedInName } from '@/lib/auth';
 import { useAppFlags } from '@/lib/boards';
-import { dayLabel, formatDay, formatTime } from '@/lib/dates';
+import { formatDay, formatTime, threadDayLabel } from '@/lib/dates';
 import { drafts, phoneNotice } from '@/lib/messaging';
 import { proToolsApi } from '@/lib/pro-tools';
 import { projectRecordApi } from '@/lib/project-record';
 import { onSafetyChange } from '@/lib/safety';
 import { useThread, type Pending, type Thread } from '@/lib/thread';
-import { color, space } from '@/theme';
+import { color, size, space } from '@/theme';
 import { AppBar } from '../AppBar';
 import { Button } from '../Button';
 import { ListRow, Tag } from '../Display';
 import { EmptyState } from '../EmptyState';
 import { BottomSheet, useToast } from '../Overlays';
-import { Banner, ErrorState, Skeleton, useOffline } from '../States';
+import { Banner, claimOfflineBanner, ErrorState, Skeleton, useOffline } from '../States';
 import { Text } from '../Text';
 import { firstName } from '../discovery/copy';
 import { MENU } from '../safety/copy';
@@ -257,6 +257,9 @@ function Loaded({
   const pro = viewer === 'professional';
   const flags = useAppFlags();
   const cp = d.counterpart;
+  // 079 V3: the name shown above a group of messages.
+  const myName = useSignedInName();
+  const fullName = cp.kind === 'professional' ? cp.display_name : (cp.name ?? '');
   const first = firstName(cp.kind === 'professional' ? cp.display_name : (cp.name ?? ''));
   const scroll = useRef<ScrollView>(null);
   const [atBottom, setAtBottom] = useState(true);
@@ -434,6 +437,9 @@ function Loaded({
             params: { id: card.board_id, conversationId: d.id },
           }),
     onOpenProject: (href) => router.push(href),
+    // 079 I2: the plan card opens the plan. The share read carries the current shared version only
+    // (no history), so the card names the version that was sent and says when it has moved on.
+    onOpenPlan: (planId) => router.push(`/plans/${encodeURIComponent(planId)}`),
     onOpenProjectShare: (shareId) =>
       router.push({
         pathname: '/messages/shared/[shareId]',
@@ -441,8 +447,16 @@ function Loaded({
       }),
   };
 
+  // 079 D1: the subtitle names the job these two have open together, which the server supplies with
+  // the conversation. A plan or project shared in the thread is the fallback for an older server,
+  // and the professional's trade or the homeowner's area the fallback after that.
+  const sharedProject =
+    [...thread.messages].reverse().find((m) => m.project_share)?.project_share?.project_name ??
+    null;
   const subtitle =
-    cp.kind === 'professional' ? (d.category?.name ?? null) : (d.locality?.name ?? null);
+    d.project_name ??
+    sharedProject ??
+    (cp.kind === 'professional' ? (d.category?.name ?? null) : (d.locality?.name ?? null));
   const banner = bannerFor(d, viewer, first, thread.messages);
   const footer = footerFor(d, viewer, first);
   const notice = offline
@@ -498,6 +512,7 @@ function Loaded({
             </View>
           }
         />
+        {offline ? <ThreadOfflineBanner /> : null}
         {banner}
         {pro ? <EnquiryStrip detail={d} open={newEnquiry} /> : null}
         <ScrollView
@@ -535,18 +550,22 @@ function Loaded({
           {thread.messages.length === 0 && thread.pending.length === 0 ? (
             <SystemLine text={THREAD.empty} />
           ) : null}
-          {withDays(thread.messages, (m, i) => (
-            <View key={m.id}>
-              {renderMessage(m, ctx)}
-              {i === 0 &&
-              !thread.hasEarlier &&
-              !pro &&
-              m.sender === 'me' &&
-              d.origin === 'enquiry' ? (
-                <SystemLine text={BUBBLE.enquirySent(first)} />
-              ) : null}
-            </View>
-          ))}
+          {withDays(
+            thread.messages,
+            (m, i) => (
+              <View key={m.id}>
+                {renderMessage(m, ctx)}
+                {i === 0 &&
+                !thread.hasEarlier &&
+                !pro &&
+                m.sender === 'me' &&
+                d.origin === 'enquiry' ? (
+                  <SystemLine text={BUBBLE.enquirySent(first)} />
+                ) : null}
+              </View>
+            ),
+            { me: myName, counterpart: fullName },
+          )}
           {thread.pending.map((p) => (
             <PendingBubble
               key={p.clientMsgId}
@@ -582,7 +601,8 @@ function Loaded({
               onChange={change}
               onSend={(v) => void sendText(v)}
               placeholderName={first}
-              placeholder={newEnquiry ? THREAD.replyTo(first) : undefined}
+              placeholder={newEnquiry ? THREAD.replyTo(first) : COMPOSER.threadPlaceholder}
+              actionsBelow
               focusSignal={composerFocus}
               notice={notice}
               sendDisabled={offline || waitS > 0}
@@ -644,7 +664,7 @@ function Loaded({
         <BoardPickerSheet
           visible={sheet?.kind === 'boards'}
           conversationId={id}
-          counterpartName={cp.kind === 'professional' ? cp.display_name : (cp.name ?? first)}
+          counterpartName={fullName || first}
           offline={offline}
           onClose={() => setSheet(null)}
           onSent={() => {
@@ -735,16 +755,45 @@ function Loaded({
   );
 }
 
-/** Messages with one day line per calendar day in India (51.4). */
-function withDays(messages: Message[], render: (m: Message, i: number) => ReactNode) {
+/**
+ * Messages with one day line per calendar day in India (51.4) and, since design parity R-01b
+ * (079 V3), the sender's name above each run of messages from the same person. A new day or a
+ * change of sender starts a group. System lines carry no name, and a name is only drawn when it
+ * is known, so a missing own name simply leaves the group unlabelled rather than printing a gap.
+ */
+function withDays(
+  messages: Message[],
+  render: (m: Message, i: number) => ReactNode,
+  names?: { me: string | null; counterpart: string },
+) {
   const out: ReactNode[] = [];
   let day: string | null = null;
+  let sender: Message['sender'] | null = null;
   const now = new Date();
   messages.forEach((m, i) => {
-    const label = dayLabel(m.created_at, now);
+    const label = threadDayLabel(m.created_at, now);
     if (label !== day) {
       day = label;
+      sender = null;
       out.push(<DaySeparator key={`day-${m.id}`} label={label} />);
+    }
+    if (names && m.sender !== sender) {
+      sender = m.sender;
+      const who =
+        m.sender === 'me' ? names.me : m.sender === 'counterpart' ? names.counterpart : null;
+      if (who) {
+        out.push(
+          <Text
+            key={`who-${m.id}`}
+            variant="small"
+            tone="secondary"
+            style={m.sender === 'me' ? styles.senderMine : styles.sender}
+            testID={`thread-sender-${m.id}`}
+          >
+            {who}
+          </Text>,
+        );
+      }
     }
     out.push(render(m, i));
   });
@@ -831,7 +880,25 @@ function EnquiryStrip({ detail: d, open }: { detail: ConversationDetail; open: b
   );
 }
 
-/** One banner at most, by priority (M-02 "Anatomy, with banner"); offline is the global A-15. */
+/**
+ * 080: the thread's own offline banner, in place of the global strip while it shows: what can still
+ * be done (read) and what cannot (send). The draft stays; nothing is queued (MVP-D-053).
+ */
+function ThreadOfflineBanner() {
+  useEffect(() => claimOfflineBanner(), []);
+  return (
+    <View style={styles.offline} testID="thread-offline">
+      <Banner
+        tone="warning"
+        icon="offline"
+        title={THREAD.offlineTitle}
+        message={THREAD.offlineBody}
+      />
+    </View>
+  );
+}
+
+/** One banner at most, by priority (M-02 "Anatomy, with banner"); offline is the thread's own (080). */
 function bannerFor(
   d: ConversationDetail,
   viewer: 'homeowner' | 'professional',
@@ -908,6 +975,7 @@ function footerFor(
 }
 
 const styles = StyleSheet.create({
+  offline: { paddingHorizontal: size.gutter, paddingTop: space[8] },
   safe: { flex: 1, backgroundColor: color.bgPage },
   flex: { flex: 1 },
   center: { flex: 1, justifyContent: 'center', padding: space[16] },
@@ -915,6 +983,9 @@ const styles = StyleSheet.create({
   list: { padding: space[16], gap: space[4], flexGrow: 1, justifyContent: 'flex-end' },
   earlier: { alignItems: 'center', paddingVertical: space[8] },
   keep: { textAlign: 'center', paddingVertical: space[8] },
+  // 079 V3: the sender's name sits just above their group, on the side their bubbles sit.
+  sender: { marginBottom: space[2] },
+  senderMine: { marginBottom: space[2], textAlign: 'right' },
   hint: { paddingHorizontal: space[16], paddingTop: space[8] },
   refused: { alignItems: 'flex-end', gap: space[4] },
   strip: {

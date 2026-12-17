@@ -154,10 +154,30 @@ export const FeatureFlagId = z.enum([
   'admin_job_failures',
   // Scenario 2 W2.02: a Creative Canvas board turned into a design brief.
   'board_brief',
-  // AHS-P02.2: typed furniture part specs on Plan Studio pieces (not built; off everywhere).
+  // AHS-P02.2: typed furniture part specs on Plan Studio pieces (built; off in production, seed 117).
   'part_model',
+  // AHS-P11.1: Tatva AI part proposals, the registry entry for `ai.capabilities.part_model`.
+  'part_model_ai',
   // P2.5 design parity (083 to 087): share parts of a home project with an enquiry.
   'enquiry_project_share',
+  // P2.6 design parity (092, 093): a homeowner's permission for a portfolio project.
+  'portfolio_consent',
+  // AHS-P06.1: the AI Houses photo tool set (room state first); off everywhere until counsel.
+  'ahs_photo_tools',
+  // P2.13 design parity (066): furniture on the phone plan editor (draw, select, replace).
+  'plan_app_furniture',
+  // AHS-P07.1: a Tatva AI visual idea made from a view of a saved plan version.
+  'plan_picture_from_view',
+  // AHS-P08.2 (D-AHS-17): plan editing on the phone, its own switch; off everywhere (seed 165).
+  'phone_plan_edit',
+  // AHS-P08.2 (C9): the phone 3D viewer of a home plan (WebView over the web 3D view, D-AHS-08).
+  'phone_3d',
+  // P2.18 design parity (076, 077): plan review with pin comments on the phone; off (seed 146).
+  'plan_app_review',
+  // BF-141 / DS-055 site visits and P2.10 design parity site capture (106 to 111): one legal gate.
+  'plan_site_visit',
+  // SMC-17: the shared Studio, moodboard and community design layer; off everywhere (seed 168).
+  'smc_design_layer',
   // DQ-2: the professional quotation studio (rate library, priced lines, fees, share links).
   'quotation_studio',
 ]);
@@ -1194,7 +1214,23 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     built: true,
     backing: [feature('part_model')],
     requires: ['plan_generation'],
-    note: "AHS-P02.2 and AHS-P02.5: an optional typed part spec (named parts, frames, cuts, bevels) on a Plan Studio furniture piece, made only by a family generator from params. GET /plans/{id}/parts and POST /plans/{id}/parts/apply (set_part_spec, edit_part_params, set_part_finish, clear_part_spec); 404 while off. AHS-P02.7: POST /plans/{id}/parts/proposals asks Tatva AI for a proposal (also needs ai.capabilities.part_model, seed 120, off everywhere); code builds the parts and nothing is applied. AHS-P03.3: GET /plans/{id}/parts carries each piece's checks, and the web Plan Studio inspector shows a read-only Checks section for a modelled piece (web PART_MODEL). Off in production (seed 117).",
+    note: "AHS-P02.2 and AHS-P02.5: an optional typed part spec (named parts, frames, cuts, bevels) on a Plan Studio furniture piece, made only by a family generator from params. GET /plans/{id}/parts and POST /plans/{id}/parts/apply (set_part_spec, edit_part_params, set_part_finish, clear_part_spec); 404 while off. AHS-P02.7: POST /plans/{id}/parts/proposals asks Tatva AI for a proposal (also needs ai.capabilities.part_model, seed 120, off everywhere); code builds the parts and nothing is applied. AHS-P03.3: GET /plans/{id}/parts carries each piece's checks, and the web Plan Studio inspector shows a read-only Checks section for a modelled piece (web PART_MODEL). Off in production (seed 117). AHS-P11.1: the same switch carries the piece exports (AHS-P03.5), hardware placement (AHS-P04.5), material links, quantity estimate and draft cut list (AHS-P09.1 to P09.3) and the web 3D editor's part tools; Tatva AI proposals have their own entry, part_model_ai.",
+  },
+  // AHS-P11.1: the existing `ai.capabilities.part_model` switch (seed 120, false everywhere) gets its
+  // registry entry. Kept by its stored switch in local and staging too (a scope and spend gate, as
+  // `editor_3d`), so registering it changes no environment's state: without `testingDefault: false`
+  // the settings overlay would read it ON in local and staging.
+  {
+    id: 'part_model_ai',
+    title: 'Tatva AI furniture part proposals',
+    area: 'House plans',
+    brief: false,
+    built: true,
+    backing: [capability('part_model')],
+    requires: ['ai', 'part_model'],
+    needs: ['ai_key'],
+    testingDefault: false,
+    note: 'AHS-P02.7, AHS-P02.8, AHS-P02.6 and AHS-P05.9: POST /plans/{id}/parts/proposals asks Tatva AI to propose a family and params for one piece; code builds the parts, previews and checks them, and nothing changes until the member presses Accept change (one undo step, never a sign-off, D-AHS-13). Repairs at most 2 per turn (ai.limits.part_model.repairs). Off answers 503 AI_DISABLED capability_off; ai.kill_switch, a part_model pause in ai.paused_capabilities or the month envelope refuse a new run. Limit 60 per member per 7 days (seed 120, an estimate). Off everywhere (seed 120) until staff set a real route and switch it on with a reason; spend stays inside the Rs 15,000 monthly Tatva AI envelope (D-AHS-05, 07 and 14 undecided).',
   },
   // P2.5 design parity: new data-sharing words ("Meera will see", "No contact details are shared")
   // that counsel has not read, so the stored switch decides in every environment (seed 141, off).
@@ -1208,6 +1244,132 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     requires: ['project_spine'],
     testingDefault: false,
     note: 'P2.5 design parity (screens 083 to 087): on the phone enquiry screen a homeowner picks one of their home projects and ticks its brief, boards and plans; the professional sees exactly those (a project_share card and the Shared project screen). Grants reuse the board and plan conversation shares; the brief is a snapshot. POST /conversations with project_share and GET /conversations/{id}/project-shares/{shareId} answer 404 while off. A legal gate: the sharing words wait for counsel, so local and staging keep the stored switch too. Off everywhere (seed 141).',
+  },
+  // P2.6 design parity: new consent words ("I agree that ... may show these photos and words in
+  // their Tatva portfolio") that counsel has not read, so the stored switch decides in every
+  // environment (seed 143, off).
+  {
+    id: 'portfolio_consent',
+    title: 'Portfolio permission from a client',
+    area: 'People and projects',
+    brief: false,
+    built: true,
+    backing: [feature('portfolio_consent')],
+    requires: ['project_management'],
+    testingDefault: false,
+    note: 'P2.6 design parity (screens 092 and 093): a professional asks the homeowner of one of their jobs whether a portfolio project may be shown (POST /professionals/me/portfolio-projects/{id}/consent-requests); the homeowner reads the photos and words and agrees, declines or later withdraws (GET /me/portfolio-consents, GET and POST /me/portfolio-consents/{id}). Withdrawing hides the project; a project with an unanswered, declined or withdrawn request cannot be published. Proof is append-only (portfolio_consent_events). Every route answers 404 while off. A legal gate: the consent words wait for counsel, so local and staging keep the stored switch too. Off everywhere (seed 143).',
+  },
+  // AHS-P06.1: one switch for every AHS-P06 photo tool screen, setting, prompt fragment and
+  // worker check (and AHS-P08.5). A legal gate (D-AHS-06, counsel on member photos leaving India),
+  // so the stored switch decides in local and staging too (seed 156, off everywhere).
+  {
+    id: 'ahs_photo_tools',
+    title: 'Tatva AI photo tools',
+    area: 'Room photo and Tatva AI',
+    brief: false,
+    built: true,
+    backing: [feature('ahs_photo_tools')],
+    requires: ['ai_workspace'],
+    testingDefault: false,
+    note: 'AHS-P06.1: the photo tool map (PHOTO_TOOLS in @tatva/ai) and the "What is this room now?" step (WorkspaceSettings.room_state: bare shell, finished empty, furnished, old). While off the API neither stores nor forwards room_state and the web hides the step. Compiler v13 (room_redesign c13, seed 156, inactive) states the room state; with none it sends exactly what c12 sends. Waits on D-AHS-06 (counsel); never on in production before D-SB-07 is reopened. Off everywhere (seed 156).',
+  },
+  // P2.13 design parity (066): the web shows plan furniture only with its own server switch
+  // (PLAN_STUDIO_FURNITURE, a web environment value the phone cannot read), so the phone gets its
+  // own stored switch, kept in every environment (seed 145, off) until staff turn it on.
+  {
+    id: 'plan_app_furniture',
+    title: 'Furniture in the phone plan editor',
+    area: 'House plans',
+    brief: false,
+    built: true,
+    backing: [feature('plan_app_furniture')],
+    requires: ['plan_app_viewer'],
+    testingDefault: false,
+    note: 'P2.13 design parity (screen 066): the phone plan editor draws the furniture on each floor and lists the pieces of the selected room; "Replace" offers pieces of the same kind (generic pieces, and verified catalogue products while the catalogue is on), with "Fits here" and "Check fit" from the plan engine, and swaps the piece in place (remove_furniture then add_furniture, one undo step) through the same applyPlanCommand path and the one PUT /plans/{id} save. No new route. The web shows furniture only with PLAN_STUDIO_FURNITURE on (SD-28 decided A). Off everywhere (seed 145) until staff switch it on.',
+  },
+  // AHS-P07.1: the render leaves India as the base image of a plan_render edit, so the switch waits
+  // for D-AHS-06 (counsel on images abroad) and the stored switch decides everywhere (seed 155, off).
+  {
+    id: 'plan_picture_from_view',
+    title: 'Picture from a 3D view',
+    area: 'Tatva AI helpers',
+    brief: false,
+    built: true,
+    backing: [feature('plan_picture_from_view')],
+    requires: ['plan_ai', 'ai'],
+    needs: ['ai_key'],
+    testingDefault: false,
+    note: "AHS-P07.1: in the web 3D view of a plan saved to the account, 'Picture from this view' captures the view at a saved camera and asks Tatva AI for a visual idea made from it (one plan_render run through J-30, the render as the base image of an edit, fixed keep-the-geometry words, no member text). POST /plans/{id}/pictures answers 404 while off. Every output carries checks.source (plan version, spec hashes, camera hash, render sha256, line reference sha256). A gate: D-AHS-06 (counsel on images leaving India) is not recorded, so local and staging keep the stored switch too. Off everywhere (seed 155).",
+  },
+  // AHS-P08.2 (D-AHS-17): phone plan editing gets its own switch, so staff can turn it off with no
+  // store release or app update. A scope gate the founder opens after the phone walk, so the stored
+  // switch decides in local and staging too (seed 165, off everywhere). Client-side only: the save
+  // route PUT /plans/{id} is shared with the web and keeps its own write-access check.
+  {
+    id: 'phone_plan_edit',
+    title: 'Plan editing on the phone',
+    area: 'House plans',
+    brief: false,
+    built: true,
+    backing: [feature('phone_plan_edit')],
+    requires: ['plan_app_viewer'],
+    testingDefault: false,
+    note: "AHS-P08.2 (D-AHS-17): plan editing in the phone app. It covers the plan editor's entry on the project rooms screen and the drawing-issues entry, the /plans/edit/[id] and /plans/drawings/[id] routes (an old deep link goes back to the viewer), and the editor's 3D tab. The phone reads it from GET /app/features at launch and on every return to the foreground; before the first answer, and when the first answer cannot be read, it is off (usePhonePlanEdit). No server gate: PUT /plans/{id} is shared with the web and is a write-access check, not a product switch. Requires the phone plan viewer. Off everywhere (seed 165) until the founder's phone walk; open item O-1 (whether it also gates Add a room) waits for the founder.",
+  },
+  {
+    // AHS-P08.2 (checkpoint 11 C9): the phone gets its own 3D switch, separate from `editor_3d`.
+    id: 'phone_3d',
+    title: 'Phone 3D plan viewer',
+    area: 'House plans',
+    brief: false,
+    built: true,
+    backing: [feature('phone_3d')],
+    requires: ['plan_app_viewer'],
+    // Kept by its stored switch in local and staging too (a scope gate): the founder's phone walk
+    // (AHS-P08.1 numbers) decides D-AHS-08 before anyone sees it.
+    testingDefault: false,
+    note: "AHS-P08.2 (D-AHS-08, D-AHS-16): the phone plan viewer's 3D tab, the web 3D view of Plan Studio running in a WebView at /studio/plan/phone-3d (PHONE_3D_PATH); the app hands it the plan it already holds, so no sign-in token reaches the page. The WebView is primary; the phone's own drawn 3D view (PlanIso, design parity P4.2) is the fallback on a low-end phone (choose3dStart), a WebGL failure or lost context, a WebView process that ends, a memory warning, a slow first frame, offline or an older app build. Needs the phone plan viewer (plan_app_viewer). The web page answers 404 while off. Off everywhere (seed 153) until the founder's phone walk. Needs a new TestFlight and Play build (app 0.4.0, react-native-webview, D-AHS-20).",
+  },
+  // P2.18 design parity (076, 077): the phone review screen reads and writes plan comment threads
+  // and records project approvals, not the plan scene, so it is not behind phone_plan_edit; it has
+  // its own stored switch so staff can hide it with no store release (seed 146, off everywhere).
+  {
+    id: 'plan_app_review',
+    title: 'Plan review on the phone',
+    area: 'House plans',
+    brief: false,
+    built: true,
+    backing: [feature('plan_app_review')],
+    requires: ['plan_app_viewer'],
+    testingDefault: false,
+    note: 'P2.18 design parity (screens 076, 077): "Review and comment" in the phone plan viewer opens /plans/review/[id]: the current version with numbered pin comments (the existing plan comment threads, point and plan anchors), reply, resolve and reopen, and for the project owner or professional Approve or Ask for changes through the existing project approvals (design-approve-v1 wording, only while project_spine is on). No new route or table. Off everywhere (seed 146) until staff switch it on; an old deep link shows Not available.',
+  },
+  // BF-141 / DS-055 (seed 050): `features.plan_site_visit` already gated the professional's site
+  // visit on the API; P2.10 design parity puts it in the registry so the phone can hide site
+  // capture behind the same switch. A legal gate: off until counsel reads the wording, so local
+  // and staging keep the stored switch too.
+  {
+    id: 'plan_site_visit',
+    title: 'Site visits and site capture',
+    area: 'House plans',
+    brief: false,
+    built: true,
+    backing: [feature('plan_site_visit')],
+    testingDefault: false,
+    note: "BF-141 / DS-055 site visits (a plan's reviewing professional measures walls on site; only the visit submit writes site_verified lengths) and P2.10 design parity site capture (screens 106 to 111: each plan room's photos, measured sizes with their method and on-site confirmation, and a note, in site_capture_measurements, site_capture_photos and site_capture_notes). Capture never changes the plan. Every /site-visits and /plans/{id}/site-capture route answers 404 while off. A legal gate: the wording waits for counsel, so local and staging keep the stored switch too. Off everywhere (seed 050).",
+  },
+  // SMC-17: the shared design layer (labels, price and band chips, suggestion card, state blocks,
+  // skeletons, motion). Inert until a screen uses it; a screen uses it when its own flag is on AND
+  // this one is on.
+  {
+    id: 'smc_design_layer',
+    title: 'Studio and community design layer',
+    area: 'Ideas and boards',
+    brief: false,
+    built: true,
+    backing: [feature('smc_design_layer')],
+    testingDefault: false,
+    note: 'SMC-17 (TATVA-DOCS/50): the shared components the Studio, moodboard and community screens use (label chips in words, verified price chip, estimate band chip, Tatva AI suggestion card, state blocks, skeletons, named motions with reduced motion). No route, table or API of its own; a screen switches to the layer only when its own flag and this flag are both on. Off everywhere (seed 168) until the founder walk.',
   },
   // DQ-2 (Decorics parity run): the schema and pricing engine exist; routes and screens follow.
   {

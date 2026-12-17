@@ -82,6 +82,8 @@ export const WS = {
   'ws.result.more_like_hint': 'Makes a new design with the same choices.',
   'ws.result.more': 'More',
   'ws.result.less': 'Less',
+  // AHS-P08.5: the photo tools on the phone (only while `ahs_photo_tools` is on); web words.
+  'ws.result.continue': 'Continue from this',
   'ws.result.menu_label': 'More for this design',
   'ws.canvas.compare_original': 'Compare with original',
   'ws.shell.back': 'All designs',
@@ -131,8 +133,48 @@ export const WS = {
   'ws.photo.warn_low_resolution': 'This photo is small. A larger photo gives sharper results.',
   'ws.photo.warn_keep': 'Use it anyway',
   'ws.photo.warn_replace': 'Choose another photo',
+  // AHS-P08.5: the photo stages and the paused upload (only while `ahs_photo_tools` is on).
+  'ws.photo.sending': 'Sending photo {percent}%',
+  'ws.photo.reading': 'Reading the room',
+  'ws.photo.paused': 'Upload paused. It starts again when you are back online.',
+  'ws.photo.new_design_help': 'A new photo starts a new design. This one stays in Your designs.',
   'ws.room.title': 'Room type',
   'ws.room.auto_help': 'We read the room type from your photo.',
+  // AHS-P06.1 on the phone (AHS-P08.5): the room state step, the web's words.
+  'ws.room_state.title': 'What is this room now?',
+  'ws.room_state.unset': 'Not sure',
+  'ws.room_state.bare_shell': 'Bare shell',
+  'ws.room_state.finished_empty': 'Finished, empty',
+  'ws.room_state.furnished': 'Furnished',
+  'ws.room_state.old': 'Old, needs renewal',
+  'ws.room_state.help': 'Tatva AI uses this to finish, furnish, restyle or renew the room.',
+  // AHS-P06.5 part 2 on the phone (AHS-P08.5b): the redesign tool picker, the web's words.
+  'ws.redesign.base_title': 'What is the picture?',
+  'ws.redesign.base_photo': 'A photo',
+  'ws.redesign.base_sketch': 'A hand sketch',
+  'ws.redesign.base_white_model': 'A white 3D model',
+  'ws.redesign.base_help':
+    'Tatva AI turns a sketch or a white model into a realistic Tatva AI visual idea of the same room.',
+  'ws.redesign.tool_title': 'What should Tatva AI do?',
+  'ws.redesign.tool_restyle': 'Restyle the whole room',
+  'ws.redesign.tool_style_from_reference': 'Take the style from my picture',
+  'ws.redesign.tool_furnish_with_items': 'Furnish with my items',
+  'ws.redesign.tool_soft_furnishing': 'Change soft furnishings only',
+  'ws.redesign.help_restyle': 'Tatva AI restyles the room with the style and settings below.',
+  'ws.redesign.help_style_from_reference':
+    'Add a picture with the Style role under Inspiration. Tatva AI takes its look, never its room.',
+  'ws.redesign.help_furnish_with_items':
+    'Add your item pictures with the Furniture role under Inspiration. Tatva AI shows them as given; the result is a Tatva AI visual idea, not a promise that an item fits.',
+  'ws.redesign.help_soft_furnishing':
+    'Curtains, cushions, rugs and bedding change; furniture and finishes stay. Add fabric pictures with the Material role if you have them.',
+  // AHS-P06.3 on the phone (AHS-P08.5b): keep unchanged and soft edge, the web's words.
+  'ws.edit.keep_title': 'Keep unchanged',
+  'ws.edit.keep.walls': 'Walls',
+  'ws.edit.keep.ceiling': 'Ceiling',
+  'ws.edit.keep.floor': 'Floor',
+  'ws.edit.soft_edge': 'Soft edge',
+  'ws.edit.soft_edge_on_help':
+    'The change blends into the rest at its edge. Turn it off for a sharp edge.',
   'ws.room.living': 'Living room',
   'ws.room.bedroom_master': 'Master bedroom',
   'ws.room.bedroom_kids': 'Kids bedroom',
@@ -391,6 +433,13 @@ export const WS = {
   'ws.compare.left': 'Left: {name}',
   'ws.compare.right': 'Right: {name}',
   'ws.compare.close': 'Close compare',
+  // AHS-P06.4 on the phone (AHS-P08.5): the before and after viewer, the web's words.
+  'ws.compare.show_original': 'Show original',
+  'ws.compare.show_previous': 'Show previous',
+  'ws.compare.show_idea': 'Show idea',
+  'ws.compare.idea_label': 'Tatva AI visual idea',
+  'ws.compare.views': 'Before and after',
+  'ws.compare.swipe_hint': 'Swipe left or right on the picture to see the other ideas.',
   'ws.edit.title': 'Change one part',
   'ws.edit.help': 'Paint over the part you want to change, then say what to change.',
   'ws.edit.brush': 'Brush',
@@ -446,6 +495,10 @@ export const WS = {
   'ws.edit.stage.saving': 'Saving the new version',
   'ws.edit.done': 'Your change is ready. Compare it with the version before.',
   'ws.edit.ready_not_current': 'Your edit is ready.',
+  // AHS-P06.7 on the phone (AHS-P08.5): the outside-the-mark line, the web's words.
+  'ws.edit.outside_unchanged': 'Outside your mark: unchanged.',
+  'ws.edit.outside_repainted':
+    'Tatva AI tried to change parts outside your mark. Tatva kept them as they were; look closely at the edge of your mark. Try again or keep it.',
   'ws.edit.show_it': 'Show it',
   'ws.edit.compare_previous': 'Compare with previous',
   'ws.edit.nothing_used': 'Nothing was used up.',
@@ -970,6 +1023,8 @@ export const WS = {
   'ws.versions.version_named': 'Version {number}: {name}',
   'ws.versions.selected': 'Selected',
   'ws.versions.in_use': 'In use',
+  // AHS-P06.4 on the phone (AHS-P08.5): the stale mark, the web's words.
+  'ws.versions.stale': 'Out of date, made from v{n}',
   'ws.versions.use_this': 'Use this version',
   'ws.versions.using': 'Using this version',
   'ws.versions.use_done': 'This version is now the one in use.',

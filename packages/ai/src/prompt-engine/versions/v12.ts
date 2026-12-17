@@ -13,6 +13,11 @@ export type SectionIdV12 = SectionIdV3 | 'locks';
 
 export interface V12Options extends Omit<V11Options, 'fragments' | 'lockedWalls' | 'reserve'> {
   fragments: CompilerFragmentsV12;
+  /**
+   * AHS-P06.1 (compiler v13): characters kept free for a later section (the room state sentence).
+   * Absent for v12 itself, so v12 is unchanged.
+   */
+  reserve?: number;
   /** The elements kept from the chosen design (the run's base picture); empty: plain v11. */
   locks?: readonly string[] | null;
 }
@@ -42,14 +47,16 @@ export function compileV12(
   features: ProviderFeatures,
   o: V12Options,
 ): { sections: { id: SectionIdV12; text: string }[]; warnings: CompileWarning[] } {
-  const { locks: rawLocks, ...rest } = o;
+  const { locks: rawLocks, reserve: extra, ...rest } = o;
   const locks = cleanLocks(rawLocks);
-  if (locks.length === 0) return compileV11(spec, features, rest);
+  if (locks.length === 0)
+    return compileV11(spec, features, extra ? { ...rest, reserve: extra } : rest);
+  const max = INSTRUCTION_MAX - (extra ?? 0);
   const wallsKept = wallsLocked(spec, o.keepList);
   const block = locksBlock(o.fragments, locks, false, wallsKept);
   const r = compileV11(spec, features, {
     ...rest,
-    reserve: block.length + 1,
+    reserve: block.length + 1 + (extra ?? 0),
     ...(locksKeepWalls(locks) ? { lockedWalls: true } : {}),
   });
   let sections: { id: SectionIdV12; text: string }[] = [];
@@ -64,7 +71,7 @@ export function compileV12(
     ? o.fragments['preservation.keep_list'].replace('{items}', keepListWords(keep))
     : '';
   for (const step of LOCK_TRIM_STEPS_V12) {
-    if (length(sections) <= INSTRUCTION_MAX) break;
+    if (length(sections) <= max) break;
     if (!warnings.includes('trimmed')) warnings.push('trimmed');
     sections = sections.map((x) => {
       if (step === 'room_facts' && x.id === 'room_facts') return { ...x, text: '' };
@@ -110,14 +117,14 @@ const length = (x: { text: string }[]) =>
   x.filter((y) => y.text).reduce((n, y) => n + y.text.length + 1, -1);
 
 /** The style section cut to the style's name and the palette jobs (always kept). */
-function styleCore(text: string): string {
+export function styleCore(text: string): string {
   const name = /^Style: [^.]*\./.exec(text)?.[0];
   const palette = /Colours by job: [^.]*\./.exec(text)?.[0];
   return [name, palette].filter(Boolean).join(' ');
 }
 
 /** The style section without its "<label>: ...." sentence. */
-function dropSentence(text: string, label: string): string {
+export function dropSentence(text: string, label: string): string {
   return text
     .replace(new RegExp(`(^| )${label}: [^.]*\\.`), '')
     .replace(/\s+/g, ' ')

@@ -588,9 +588,27 @@ export function dayOf(iso: string | null): string {
  * Tokens only (no new colour): the accent border and check reuse the same semantic roles the
  * rest of the screen already draws from, success for the mark, action for the frame.
  */
-export function EstimateStamp({ by, day }: { by: string; day: string }) {
+export function EstimateStamp({
+  by,
+  day,
+  scope,
+  a11y,
+}: {
+  by: string;
+  day: string;
+  scope?: string;
+  /** 075 V4: the whole stamp read as one sentence, when the caller knows the approver's name. */
+  a11y?: string;
+}) {
   return (
-    <View style={styles.stamp} testID="estimate-stamp">
+    <View
+      style={styles.stamp}
+      testID="estimate-stamp"
+      accessible
+      accessibilityLabel={
+        a11y ?? [ESTIMATE.stampApproved, by, day, scope].filter(Boolean).join(', ')
+      }
+    >
       <View style={styles.stampInner}>
         <View style={styles.stampMark}>
           <Icon name="check" size={size.iconMd} color={color.successText} />
@@ -604,6 +622,45 @@ export function EstimateStamp({ by, day }: { by: string; day: string }) {
         <Text variant="caption" tone="secondary">
           {day}
         </Text>
+        {scope ? (
+          <>
+            <View style={styles.stampRule} />
+            <Text variant="caption" tone="secondary" testID="estimate-stamp-scope">
+              {scope}
+            </Text>
+          </>
+        ) : null}
+      </View>
+    </View>
+  );
+}
+
+/**
+ * 075 Record: what the approval register holds for this document, as one read-only row under the
+ * stamp. No action: the register itself is the approvals inbox.
+ */
+export function ApprovalRecord({
+  subject,
+  by,
+  state,
+}: {
+  subject: string;
+  by: string;
+  state: string;
+}) {
+  return (
+    <View style={styles.record} testID="approval-record">
+      <Text variant="title3" accessibilityRole="header">
+        {ESTIMATE.recordTitle}
+      </Text>
+      <View style={styles.recordRow}>
+        <View style={styles.flex}>
+          <Text variant="label">{subject}</Text>
+          <Text variant="caption" tone="secondary">
+            {by}
+          </Text>
+        </View>
+        <StatusPill tone="success" icon="check" label={state} />
       </View>
     </View>
   );
@@ -615,6 +672,17 @@ export function totalsOf(e: Estimate): EstimateTotals {
 }
 
 const styles = StyleSheet.create({
+  stampRule: { height: size.hairline, alignSelf: 'stretch', backgroundColor: color.borderSubtle },
+  record: { marginTop: space[24], gap: space[8] },
+  recordRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space[12],
+    paddingVertical: space[12],
+    borderTopWidth: size.hairline,
+    borderBottomWidth: size.hairline,
+    borderColor: color.borderSubtle,
+  },
   flex: { flex: 1 },
   head: {
     gap: space[8],

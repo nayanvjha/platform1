@@ -21,6 +21,7 @@ import {
 } from '@/lib/testing/workspace-fixtures';
 import { useWorkspaceProject, withTurns, type WsResult } from '@/lib/workspace';
 import { ChatPanel, type ChatPanelProps } from './ChatPanel';
+import { chatDiff, workingOnLine } from './chat-diff';
 import { chatAction, chatChips, chatRefusalOf } from './chat-model';
 import { t } from './workspace-copy';
 
@@ -233,10 +234,10 @@ describe('ChatPanel', () => {
       ),
     );
     await flush();
-    expect(screen.getByText(t('ws.chat.what_changes'))).toBeTruthy();
-    expect(screen.getByText('• The floor becomes light oak')).toBeTruthy();
-    expect(screen.getByText(t('ws.chat.what_stays'))).toBeTruthy();
-    expect(screen.getByText('• The walls')).toBeTruthy();
+    expect(screen.getByText('Will change, 1')).toBeTruthy();
+    expect(screen.getByText('The floor becomes light oak')).toBeTruthy();
+    expect(screen.getByText('Stays the same, 2')).toBeTruthy();
+    expect(screen.getByText('The walls')).toBeTruthy();
     expect(screen.getByTestId('ws-chat-action')).toHaveTextContent(
       'Making version 2: about the floor only',
     );
@@ -538,5 +539,198 @@ describe('useWorkspaceProject sendTurn (ARD 10)', () => {
       `/workspace/projects/${WS_PROJECT}/turns?before=c1&limit=50`,
       expect.anything(),
     );
+  });
+});
+
+// Design parity P1.7 (054 to 056): the "Working on" tag and the per-reply change list. Every line
+// below is a TEST FIXTURE shaped like the `WorkspaceTurn` the server returns, not AI output.
+describe('P1.7 working on and change list (model)', () => {
+  const editTurn = (target: { label: string } | { region: 'selection' }) =>
+    reply(2, {
+      status: 'queued',
+      intent: { kind: 'edit', target, change: 'oak', edit_kind: 'material' },
+      action: { kind: 'edit', edit_id: wsId(200) },
+    });
+  const running = { versions: [V1, V2], runs: [], edits: [wsEdit({ status: 'running' })] };
+
+  it('names the part or the selection of the running edit, new designs for a run, nothing when idle', () => {
+    expect(workingOnLine([editTurn({ label: 'floor' })], running)).toBe('Working on: the floor');
+    expect(workingOnLine([editTurn({ region: 'selection' })], running)).toBe(
+      'Working on: your selection',
+    );
+    const run = wsRun({ run_id: wsId(21), status: 'running', stage: 'generating' });
+    const gen = reply(3, { status: 'queued', action: { kind: 'generation', run_id: run.run_id } });
+    expect(workingOnLine([gen], { versions: [V1], runs: [run], edits: [] })).toBe(
+      'Working on: new designs',
+    );
+    expect(workingOnLine([reply(4, { status: 'done' })], running)).toBeNull();
+  });
+
+  it('the state follows the turn: making, applied with the new version, saved, not made, planned', () => {
+    const base = { planned_changes: ['Floor: light oak'], keep: ['The bed'] };
+    const v3 = wsVersion(3, { kind: 'ai_edit', source_version_id: V2.id });
+    const p = { versions: [V1, V2, v3], runs: [], edits: [wsEdit({ status: 'running' })] };
+    expect(chatDiff({ ...editTurn({ label: 'floor' }), ...base }, p)?.state).toBe('making');
+    const done = chatDiff(
+      reply(2, { ...base, status: 'done', action: { kind: 'edit', version_id: v3.id } }),
+      p,
+    );
+    expect(done).toEqual({
+      changes: ['Floor: light oak'],
+      keep: ['The bed'],
+      state: 'applied',
+      newVersion: 2,
+    });
+    expect(chatDiff(reply(2, { ...base, action: { kind: 'settings' } }), p)?.state).toBe('saved');
+    expect(
+      chatDiff(reply(2, { ...base, status: 'failed', action: { kind: 'edit' } }), p)?.state,
+    ).toBe('not_made');
+    expect(chatDiff(reply(2, { ...base }), p)?.state).toBe('planned');
+    // A blocked turn, or an edit that stopped without a version, is never "being made".
+    expect(
+      chatDiff(
+        reply(2, { ...base, status: 'blocked', action: { kind: 'edit', edit_id: wsId(200) } }),
+        p,
+      )?.state,
+    ).toBe('planned');
+    const stopped = { ...p, edits: [wsEdit({ status: 'refused' })] };
+    expect(chatDiff({ ...editTurn({ label: 'floor' }), ...base }, stopped)?.state).toBe('planned');
+    // A finished generation made designs to choose from; it applied nothing.
+    const run = wsRun({ run_id: wsId(21), status: 'done', stage: 'done' });
+    expect(
+      chatDiff(
+        reply(2, { ...base, status: 'done', action: { kind: 'generation', run_id: run.run_id } }),
+        { ...p, runs: [run] },
+      ),
+    ).toMatchObject({ state: 'designs', newVersion: null });
+    expect(chatDiff(reply(2, { planned_changes: [], keep: [] }), p)).toBeNull();
+    expect(chatDiff(member(1, 'hello'), p)).toBeNull();
+  });
+});
+
+describe('P1.7 working on and change list (screen)', () => {
+  const plan = {
+    planned_changes: ['Wall colour to warm lime', 'A cane three seater for the sofa'],
+    keep: ['The floor', 'The window'],
+    intent: {
+      kind: 'edit' as const,
+      target: { label: 'north wall' },
+      change: 'warm lime',
+      edit_kind: 'colour' as const,
+    },
+  };
+
+  it('while the edit runs: the tag names the part and both groups are open with numbered lines', () => {
+    const turn = reply(2, {
+      ...plan,
+      status: 'queued',
+      action: { kind: 'edit', edit_id: wsId(200) },
+    });
+    render(
+      <Harness
+        start={project({ turns: [turn], edits: [wsEdit({ status: 'running' })] })}
+        send={jest.fn()}
+      />,
+    );
+    expect(screen.getByTestId('ws-chat-working-on')).toHaveTextContent(
+      'Working on: the north wall',
+    );
+    expect(screen.getByText('Will change, 2')).toBeTruthy();
+    expect(screen.getByTestId('ws-chat-changes-state')).toHaveTextContent('Being made');
+    expect(screen.getAllByTestId('ws-chat-change-item')).toHaveLength(2);
+    expect(screen.getByText('1.')).toBeTruthy();
+    expect(screen.getByText('Stays the same, 2')).toBeTruthy();
+    expect(screen.getAllByTestId('ws-chat-keep-item')).toHaveLength(2);
+    expect(screen.queryByTestId('ws-chat-change-version')).toBeNull();
+  });
+
+  it('once applied: no working tag, the groups close, and opening shows ticked lines and the new version', () => {
+    const v3 = wsVersion(3, { kind: 'ai_edit', source_version_id: V2.id });
+    const turn = reply(2, { ...plan, status: 'done', action: { kind: 'edit', version_id: v3.id } });
+    render(<Harness start={project({ versions: [V1, V2, v3], turns: [turn] })} send={jest.fn()} />);
+    expect(screen.queryByTestId('ws-chat-working-on')).toBeNull();
+    expect(screen.getByText('Will change, 3')).toBeTruthy();
+    expect(screen.getByTestId('ws-chat-changes-state')).toHaveTextContent('Applied');
+    expect(screen.queryByTestId('ws-chat-change-item')).toBeNull();
+    fireEvent.press(screen.getByRole('button', { name: 'Show Will change, 3' }));
+    expect(screen.getByLabelText('Wall colour to warm lime, applied')).toBeTruthy();
+    expect(screen.getByTestId('ws-chat-change-version')).toBeTruthy();
+    expect(screen.getByText('New version 2')).toBeTruthy();
+    expect(screen.queryByTestId('ws-chat-keep-item')).toBeNull();
+    fireEvent.press(screen.getByRole('button', { name: 'Show Stays the same, 2' }));
+    expect(screen.getAllByTestId('ws-chat-keep-item')).toHaveLength(2);
+    fireEvent.press(screen.getByRole('button', { name: 'Hide Will change, 3' }));
+    expect(screen.queryByTestId('ws-chat-change-item')).toBeNull();
+  });
+
+  it('a blocked turn carrying an edit action shows no state tag', () => {
+    const blocked = reply(2, {
+      ...plan,
+      status: 'blocked',
+      action: { kind: 'edit', edit_id: wsId(200) },
+    });
+    render(
+      <Harness
+        start={project({ turns: [blocked], edits: [wsEdit({ status: 'running' })] })}
+        send={jest.fn()}
+      />,
+    );
+    expect(screen.getByText('Will change, 2')).toBeTruthy();
+    expect(screen.queryByTestId('ws-chat-changes-state')).toBeNull();
+    expect(screen.queryByTestId('ws-chat-working-on')).toBeNull();
+  });
+
+  it('a failed turn says Not made; a settings turn says it is saved, not made', () => {
+    const failed = reply(2, { ...plan, status: 'failed', action: { kind: 'edit' } });
+    const first = render(<Harness start={project({ turns: [failed] })} send={jest.fn()} />);
+    expect(screen.getByTestId('ws-chat-changes-state')).toHaveTextContent('Not made');
+    first.unmount();
+    const saved = reply(2, { ...plan, status: 'done', action: { kind: 'settings' } });
+    render(<Harness start={project({ turns: [saved] })} send={jest.fn()} />);
+    expect(screen.getByTestId('ws-chat-changes-state')).toHaveTextContent('Saved, not made yet');
+  });
+
+  it('reads the turn from GET /workspace/projects/:id through the real client', async () => {
+    const turn = reply(2, {
+      ...plan,
+      status: 'queued',
+      action: { kind: 'edit', edit_id: wsId(200) },
+    });
+    const payload = project({ turns: [turn], edits: [wsEdit({ status: 'running' })] });
+    mockRequest.mockImplementation((path, opts) => {
+      if (path === `/workspace/projects/${WS_PROJECT}` && !opts?.method)
+        return Promise.resolve(payload);
+      if (path.startsWith(`/workspace/projects/${WS_PROJECT}/turns?`))
+        return Promise.resolve({ items: [], next: null });
+      return Promise.reject(new Error(`unexpected ${path}`));
+    });
+    function Connected() {
+      const ws = useWorkspaceProject(WS_PROJECT);
+      if (!ws.project) return null;
+      return (
+        <ChatPanel
+          project={ws.project}
+          versionId={V1.id}
+          offline={false}
+          selection={null}
+          send={jest.fn()}
+          loadEarlier={jest.fn()}
+          onSeeVersion={jest.fn()}
+          onSeeDesigns={jest.fn()}
+          askConsent={jest.fn()}
+        />
+      );
+    }
+    const view = render(<Connected />);
+    await flush();
+    expect(mockRequest).toHaveBeenCalledWith(
+      `/workspace/projects/${WS_PROJECT}`,
+      expect.anything(),
+    );
+    expect(screen.getByTestId('ws-chat-working-on')).toHaveTextContent(
+      'Working on: the north wall',
+    );
+    expect(screen.getByText('Wall colour to warm lime')).toBeTruthy();
+    view.unmount();
   });
 });

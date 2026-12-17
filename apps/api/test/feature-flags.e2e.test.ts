@@ -220,6 +220,13 @@ describe('GET /admin/features (EC-A-01, EC-A-10)', () => {
       defaults: { local: false, staging: false, production: false },
       here: { state: 'off', source: 'switch' },
     });
+    // AHS-P08.2 (C9): the phone 3D viewer has its own switch, stored off (seed 153).
+    expect(status.flags.find((f) => f.id === 'phone_3d')).toMatchObject({
+      built: true,
+      backing: ['features.phone_3d#enabled'],
+      defaults: { local: false, staging: false, production: false },
+      here: { state: 'off' },
+    });
     // EC-010: product matching is built, needs the catalogue and the AI redesign.
     const matching = status.flags.find((f) => f.id === 'product_matching')!;
     expect(matching).toMatchObject({ built: true, requires: ['catalogue', 'ai_redesign'] });

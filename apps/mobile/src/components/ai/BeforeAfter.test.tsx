@@ -1,0 +1,114 @@
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { State } from 'react-native-gesture-handler';
+import { fireGestureHandler, getByGestureTestId } from 'react-native-gesture-handler/jest-utils';
+import { BeforeAfter } from './BeforeAfter';
+
+// AHS-P08.5: the phone's before and after viewer with the photo tools words. The file ids are
+// TEST FIXTURES; the pictures are not loaded (PrivateImage is mocked).
+
+jest.mock('./PrivateImage', () => ({ PrivateImage: () => null }));
+
+const LABELS = {
+  before: 'Before',
+  after: 'After',
+  divider: 'Before and after divider',
+  showBefore: 'Show original',
+  showAfter: 'Show idea',
+};
+const BEFORE = '00000000-0000-4000-8000-000000000001';
+const AFTER = '00000000-0000-4000-8000-000000000002';
+
+/** How much of the frame the idea covers, in percent (the clip from the left). */
+const ideaShown = () => {
+  const clip = screen.getByTestId('before-after-frame').children[1] as unknown as {
+    props: { style: { width: string }[] };
+  };
+  const style = Object.assign({}, ...[clip.props.style].flat()) as { width: string };
+  return style.width;
+};
+const dividerAt = () =>
+  (
+    screen.getByLabelText('Before and after divider').props as {
+      accessibilityValue: { now: number };
+    }
+  ).accessibilityValue.now;
+
+function show(perFrame = true) {
+  render(
+    <BeforeAfter
+      beforeId={BEFORE}
+      afterId={AFTER}
+      afterLabel="Concept 2"
+      labels={LABELS}
+      perFrame={perFrame}
+      ideaLabel={perFrame ? 'Tatva AI visual idea' : undefined}
+    />,
+  );
+  fireEvent(screen.getByTestId('before-after-frame'), 'layout', {
+    nativeEvent: { layout: { width: 390, height: 292 } },
+  });
+}
+
+describe('BeforeAfter (photo tools)', () => {
+  it('the label stays whatever the divider shows', () => {
+    show();
+    expect(screen.getByTestId('before-after-idea-label').props.children).toBe(
+      'Tatva AI visual idea',
+    );
+    fireEvent.press(screen.getByText('Show original'));
+    expect(screen.getByText('Tatva AI visual idea')).toBeTruthy();
+    fireEvent.press(screen.getByText('Show idea'));
+    expect(screen.getByText('Tatva AI visual idea')).toBeTruthy();
+  });
+
+  it('"Show original" shows only the photo; "Show idea" only the idea', () => {
+    show();
+    expect(ideaShown()).toBe('50%');
+    fireEvent.press(screen.getByText('Show original'));
+    expect(ideaShown()).toBe('0%');
+    fireEvent.press(screen.getByText('Show idea'));
+    expect(ideaShown()).toBe('100%');
+  });
+
+  it('one finger drag: the divider is drawn once per frame, at the newest position', () => {
+    jest.useFakeTimers();
+    try {
+      show();
+      act(() =>
+        fireGestureHandler(getByGestureTestId('before-after-drag'), [
+          { state: State.BEGAN, x: 39 },
+          { state: State.ACTIVE, x: 117 },
+          { x: 195 },
+          { x: 312 },
+        ]),
+      );
+      // Several touch events, no frame yet: nothing drawn.
+      expect(dividerAt()).toBe(50);
+      act(() => jest.advanceTimersByTime(20));
+      expect(dividerAt()).toBe(80);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('without the photo tools: every touch moves the divider at once, and no label', () => {
+    show(false);
+    act(() =>
+      fireGestureHandler(getByGestureTestId('before-after-drag'), [
+        { state: State.BEGAN, x: 39 },
+        { state: State.ACTIVE, x: 78 },
+        { x: 117 },
+      ]),
+    );
+    expect(dividerAt()).toBe(30);
+    expect(screen.queryByTestId('before-after-idea-label')).toBeNull();
+  });
+
+  it('screen reader: the divider is adjustable by a tenth', () => {
+    show();
+    fireEvent(screen.getByLabelText('Before and after divider'), 'accessibilityAction', {
+      nativeEvent: { actionName: 'increment' },
+    });
+    expect(dividerAt()).toBe(60);
+  });
+});

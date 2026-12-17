@@ -7,6 +7,7 @@ import { MEASUREMENT_RE, MONEY_RE } from '../hooks';
 import {
   DEFAULT_EDIT_FRAGMENTS,
   DEFAULT_EDIT_FRAGMENTS_V6,
+  DEFAULT_EDIT_FRAGMENTS_V7,
   DEFAULT_FRAGMENTS_V10,
   DEFAULT_FRAGMENTS_V9,
   EDIT_FRAGMENT_KEYS_V7,
@@ -387,7 +388,7 @@ describe('compiler v10: limits, older versions, seed 086', () => {
     };
     expect(parsed.compiler_version).toBe('e7');
     expect(Object.keys(parsed.fragments).sort()).toEqual([...EDIT_FRAGMENT_KEYS_V7].sort());
-    expect(parsed.fragments).toEqual(DEFAULT_EDIT_FRAGMENTS);
+    expect(parsed.fragments).toEqual(DEFAULT_EDIT_FRAGMENTS_V7);
     expect(editVersionFrom(parsed)).toBe('e7');
     expect(sql).not.toMatch(/—/);
     expect(sql).not.toMatch(/, true\)/);

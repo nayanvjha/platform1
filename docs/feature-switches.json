@@ -752,8 +752,96 @@
       "production": "off"
     },
     {
+      "id": "part_model_ai",
+      "title": "Tatva AI furniture part proposals",
+      "area": "House plans",
+      "own_switch": true,
+      "staging": "off",
+      "production": "off"
+    },
+    {
       "id": "enquiry_project_share",
       "title": "Share a project with an enquiry",
+      "area": "People and projects",
+      "own_switch": true,
+      "staging": "off",
+      "production": "off"
+    },
+    {
+      "id": "portfolio_consent",
+      "title": "Portfolio permission from a client",
+      "area": "People and projects",
+      "own_switch": true,
+      "staging": "off",
+      "production": "off"
+    },
+    {
+      "id": "ahs_photo_tools",
+      "title": "Tatva AI photo tools",
+      "area": "Room photo and Tatva AI",
+      "own_switch": true,
+      "staging": "off",
+      "production": "off"
+    },
+    {
+      "id": "plan_app_furniture",
+      "title": "Furniture in the phone plan editor",
+      "area": "House plans",
+      "own_switch": true,
+      "staging": "off",
+      "production": "off"
+    },
+    {
+      "id": "plan_picture_from_view",
+      "title": "Picture from a 3D view",
+      "area": "Tatva AI helpers",
+      "own_switch": true,
+      "staging": "off",
+      "production": "off"
+    },
+    {
+      "id": "phone_plan_edit",
+      "title": "Plan editing on the phone",
+      "area": "House plans",
+      "own_switch": true,
+      "staging": "off",
+      "production": "off"
+    },
+    {
+      "id": "phone_3d",
+      "title": "Phone 3D plan viewer",
+      "area": "House plans",
+      "own_switch": true,
+      "staging": "off",
+      "production": "off"
+    },
+    {
+      "id": "plan_app_review",
+      "title": "Plan review on the phone",
+      "area": "House plans",
+      "own_switch": true,
+      "staging": "off",
+      "production": "off"
+    },
+    {
+      "id": "plan_site_visit",
+      "title": "Site visits and site capture",
+      "area": "House plans",
+      "own_switch": true,
+      "staging": "off",
+      "production": "off"
+    },
+    {
+      "id": "smc_design_layer",
+      "title": "Studio and community design layer",
+      "area": "Ideas and boards",
+      "own_switch": true,
+      "staging": "off",
+      "production": "off"
+    },
+    {
+      "id": "quotation_studio",
+      "title": "Quotation studio",
       "area": "People and projects",
       "own_switch": true,
       "staging": "off",

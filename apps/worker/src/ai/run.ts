@@ -16,6 +16,7 @@ import {
   RoomFindingDetails,
   RoomReadingV3,
   deriveRoomFindings,
+  type PlanPictureChecks,
 } from '@tatva/contracts';
 import {
   appendWorkflowContext,
@@ -49,6 +50,8 @@ import { FitRefusal, fitImageRequest } from './fit-request';
 import { JSON_ONLY, malformedReason, runWorkspaceGeneration } from './workspace-generate';
 import { resolveMemberReferences, runReferenceAnalysis } from './reference-analysis';
 import { runRoomEdit, runRoomSegment } from './workspace-edit';
+import { isPlanPicture, pictureChecks, pictureInstructionFor, pictureSource } from './plan-picture';
+import { tryPictureDrift } from './picture-drift';
 import {
   aiSettings,
   DEFAULT_CONCURRENCY,
@@ -64,7 +67,7 @@ import {
  * place (they were a hand-written chain of 2 to 12). A new compiler version is added here.
  */
 export const WORKSPACE_COMPILER_VERSIONS: ReadonlySet<number> = new Set([
-  2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12,
+  2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15,
 ]);
 
 /** Retry ladder inside a run on 429 and 5xx (21/04 section 6.2): three attempts after the first. */
@@ -870,7 +873,28 @@ export async function runAiJob(deps: RunDeps, runId: string): Promise<RunOutcome
     }
 
     if (op === 'editImage') {
-      const n = Math.min(4, Math.max(1, Number(params.concepts ?? 3) || 3));
+      // AHS-P07.1: a picture from a 3D view is one concept, the render as `base`, the pinned prompt
+      // row's fixed words only, and `checks.source` on its output (plan-picture.ts).
+      const picture = isPlanPicture(cap, params);
+      const source = picture ? pictureSource(params) : null;
+      if (picture && (!source || resolved.length !== 1))
+        return await finish({ status: 'failed', error_code: 'INPUT_UNAVAILABLE' });
+      const [pinned] = picture
+        ? await sql<{ template: string; schema: unknown }[]>`
+            SELECT template, schema FROM ai_prompts
+             WHERE capability = 'plan_render' AND version = ${run.prompt_version}`
+        : [];
+      if (picture && !pinned)
+        return await finish({ status: 'failed', error_code: 'INPUT_UNAVAILABLE' });
+      // AHS-P07.2: the pinned row's fixed words, then the compiled room description (if it names one).
+      const pictureWords = picture ? pictureInstructionFor(pinned!, params) : null;
+      if (pictureWords && !pictureWords.ok)
+        return await finish(
+          pictureWords.reason === 'policy'
+            ? { status: 'blocked_policy', error_code: 'POLICY_BLOCKED' }
+            : { status: 'failed', error_code: 'INPUT_UNAVAILABLE' },
+        );
+      const n = picture ? 1 : Math.min(4, Math.max(1, Number(params.concepts ?? 3) || 3));
       if (resolved.length === 0)
         return await finish({ status: 'failed', error_code: 'INPUT_UNAVAILABLE' });
       let stored = 0;
@@ -884,7 +908,13 @@ export async function runAiJob(deps: RunDeps, runId: string): Promise<RunOutcome
       // Roles (D-ARD-08): the first input is the room photo, catalogue images are products, and any
       // other views of the same room are layout references.
       const roleOf = (fileId: string, index: number): ImageRole =>
-        index === 0 ? 'room' : refIds.includes(fileId) ? 'product' : 'reference_layout';
+        index === 0
+          ? picture
+            ? 'base'
+            : 'room'
+          : refIds.includes(fileId)
+            ? 'product'
+            : 'reference_layout';
       const seed =
         typeof params.seed === 'number' && Number.isInteger(params.seed) ? params.seed : undefined;
       for (let i = 0; i < n; i++) {
@@ -909,10 +939,11 @@ export async function runAiJob(deps: RunDeps, runId: string): Promise<RunOutcome
           capability: cap,
           model_id: modelId,
           prompt_version: run.prompt_version,
-          instruction:
-            `${prompt?.template ?? ''} ${typeof params.instruction === 'string' ? params.instruction : ''}`
-              .trim()
-              .slice(0, 4000),
+          instruction: pictureWords?.ok
+            ? pictureWords.instruction
+            : `${prompt?.template ?? ''} ${typeof params.instruction === 'string' ? params.instruction : ''}`
+                .trim()
+                .slice(0, 4000),
           images: images.map((img, k) => ({ ...img, role: roleOf(img.file_id, k) })),
           concepts: 1,
           ...(seed !== undefined ? { seed } : {}),
@@ -957,6 +988,23 @@ export async function runAiJob(deps: RunDeps, runId: string): Promise<RunOutcome
             model: result.model_id,
           });
           await moderateStored(deps, runId, savedOut, `moderating:${i + 1}`, event);
+          if (source) {
+            const checks: PlanPictureChecks = pictureChecks(source, result.notes);
+            // AHS-P07.3: drift from the plan's line drawing of the same camera (report only).
+            const drift = await tryPictureDrift(
+              deps,
+              {
+                source,
+                camera: params.camera,
+                picture: concept.bytes,
+                render_delivered: checks.render_delivered,
+              },
+              runId,
+            );
+            if (drift) checks.drift = drift;
+            await sql`UPDATE ai_run_outputs SET checks = ${JSON.stringify(checks)}::jsonb
+                       WHERE run_id = ${runId} AND variant_index = ${i}`;
+          }
           if (result.seed_used !== null) {
             await sql`UPDATE ai_run_outputs SET seed_used = ${result.seed_used}
                        WHERE run_id = ${runId} AND variant_index = ${i}`;

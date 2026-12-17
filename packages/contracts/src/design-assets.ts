@@ -288,10 +288,26 @@ export const VariantModelList = z
   .strict();
 export type VariantModelList = z.infer<typeof VariantModelList>;
 
-/** `GET /plans/{id}/exports/glb?version=`: the stored version to export (default the latest). */
+/**
+ * `GET /plans/{id}/exports/glb?version=`: the stored version to export (default the latest).
+ * AHS-P08.2: `profile=phone` sends one floor (`level_id`, default the lowest) as true-size boxes,
+ * with real models only for a single-room view (`room_id`, at most three) and a 10 MB model budget
+ * (estimates, doc 24 section 4.6). `level_id` and `room_id` apply only to the phone profile.
+ */
+export const PlanGlbProfile = z.enum(['full', 'phone']);
+export type PlanGlbProfile = z.infer<typeof PlanGlbProfile>;
+
 export const PlanGlbQuery = z
-  .object({ version: z.coerce.number().int().min(1).optional() })
-  .strict();
+  .object({
+    version: z.coerce.number().int().min(1).optional(),
+    profile: PlanGlbProfile.default('full'),
+    level_id: z.string().min(1).max(60).optional(),
+    room_id: z.string().min(1).max(60).optional(),
+  })
+  .strict()
+  .refine((q) => q.profile === 'phone' || (q.level_id === undefined && q.room_id === undefined), {
+    message: 'level_id and room_id need profile=phone',
+  });
 export type PlanGlbQuery = z.infer<typeof PlanGlbQuery>;
 
 // Supplier 3D uploads ------------------------------------------------------------------------------

@@ -85,7 +85,11 @@ const CID = id(500);
 const HOMEOWNER = { id: id(1), roles: ['homeowner'], active_role: 'homeowner' } as unknown as Me;
 const PRO = { id: id(2), roles: ['professional'], active_role: 'professional' } as unknown as Me;
 const mockAuth = { state: { kind: 'signed_in', me: HOMEOWNER } as { kind: string; me?: Me } };
-jest.mock('@/lib/auth', () => ({ useAuth: () => mockAuth }));
+jest.mock('@/lib/auth', () => ({
+  useAuth: () => mockAuth,
+  // 079 V3: the sender name above a group of the viewer's own messages.
+  useSignedInName: () => 'Ananya Rao',
+}));
 
 const { ApiError, NetworkError } = jest.requireActual<typeof ApiModule>('@/lib/api');
 const apiError = (code: string, status: number, details: Record<string, unknown> = {}) =>
@@ -289,7 +293,7 @@ describe('mergeMessages', () => {
 describe('M-02 homeowner', () => {
   it('default: header, thread, the enquiry-sent line, the read marker and conversation_opened', async () => {
     await open();
-    expect(screen.getByText('Ananya Sethi')).toBeTruthy();
+    expect(screen.getAllByText('Ananya Sethi').length).toBeGreaterThan(0);
     expect(screen.getByText('Interior Designer')).toBeTruthy();
     expect(screen.getByText('Hello Ananya, we have a 3 BHK in Sector 56.')).toBeTruthy();
     expect(screen.getByText('Enquiry sent. Ananya has been notified.')).toBeTruthy();
@@ -297,7 +301,7 @@ describe('M-02 homeowner', () => {
     // The thread's messages are up to 60 minutes old, so in the first hour after midnight IST
     // the day line reads Yesterday.
     expect(screen.getAllByText(/^(Today|Yesterday)$/).length).toBeGreaterThan(0);
-    expect(screen.getByLabelText('Message Ananya')).toBeTruthy();
+    expect(screen.getByLabelText('Write a message')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Share a call link' })).toBeNull();
     expect(mockRequest).toHaveBeenCalledWith(
       `/conversations/${CID}/read`,
@@ -371,11 +375,11 @@ describe('M-02 homeowner', () => {
           );
       });
     await open();
-    type('Message Ananya', 'The living room faces east.');
+    type('Write a message', 'The living room faces east.');
     await press('Send');
     expect(screen.getByText('The living room faces east.')).toBeTruthy();
     expect(screen.getByText('Sending')).toBeTruthy();
-    expect(screen.getByLabelText('Message Ananya').props.value).toBe('');
+    expect(screen.getByLabelText('Write a message').props.value).toBe('');
     expect(sends()[0]![1]!.body).toMatchObject({ body: 'The living room faces east.' });
     await act(async () => {
       release(null);
@@ -391,7 +395,7 @@ describe('M-02 homeowner', () => {
   it('not sent: the bubble stays and a retry reuses the same client_msg_id', async () => {
     onSend = () => Promise.reject(new NetworkError('r', false));
     await open();
-    type('Message Ananya', 'Is Saturday fine?');
+    type('Write a message', 'Is Saturday fine?');
     await press('Send');
     expect(screen.getByText('Not sent. Tap to retry.')).toBeTruthy();
     const firstId = (sends()[0]![1]!.body as { client_msg_id: string }).client_msg_id;
@@ -405,7 +409,7 @@ describe('M-02 homeowner', () => {
   it('message limit: the wait counts down, the draft stays and Send waits', async () => {
     onSend = () => Promise.reject(apiError('RATE_LIMITED', 429, { retry_after_s: 760 }));
     await open();
-    type('Message Ananya', 'One more thing.');
+    type('Write a message', 'One more thing.');
     await press('Send');
     expect(
       screen.getByText(
@@ -436,7 +440,7 @@ describe('M-02 homeowner', () => {
           created_at: at(1),
         }),
       ]);
-    type('Message Ananya', 'Can we start sooner?');
+    type('Write a message', 'Can we start sooner?');
     await press('Send');
     expect(screen.getByText('This enquiry was closed before your message was sent.')).toBeTruthy();
     expect(
@@ -534,7 +538,7 @@ describe('M-02 homeowner', () => {
     await open();
     expect(screen.getByText('Ananya declined this enquiry. Reason: Other reason.')).toBeTruthy();
     expect(screen.getByText('Ananya: "I am moving my practice to Jaipur."')).toBeTruthy();
-    expect(screen.queryByLabelText('Message Ananya')).toBeNull();
+    expect(screen.queryByLabelText('Write a message')).toBeNull();
     await press('Find other professionals');
     expect(mockNavigate).toHaveBeenCalledWith('/');
     expect(mockTrack.mock.calls[0]![1]).toMatchObject({ is_read_only: true });
@@ -568,7 +572,7 @@ describe('M-02 homeowner', () => {
     expect(
       screen.getByText('This member has left Tatva. You can read earlier messages.'),
     ).toBeTruthy();
-    expect(screen.queryByLabelText('Message Ananya')).toBeNull();
+    expect(screen.queryByLabelText('Write a message')).toBeNull();
   });
 
   it('counterpart unavailable: the reason is never shown', async () => {
@@ -584,7 +588,7 @@ describe('M-02 homeowner', () => {
     await open();
     expect(screen.getByText("Ananya isn't taking new enquiries right now")).toBeTruthy();
     expect(screen.getByText('You can continue this conversation.')).toBeTruthy();
-    expect(screen.getByLabelText('Message Ananya')).toBeTruthy();
+    expect(screen.getByLabelText('Write a message')).toBeTruthy();
   });
 
   it('own account suspended: the banner with See details and the paused footer', async () => {
@@ -603,25 +607,31 @@ describe('M-02 homeowner', () => {
   it('offline: messages stay, Send waits, the draft is kept', async () => {
     await open();
     act(() => netinfo().__emit({ isConnected: false, isInternetReachable: false }));
-    type('Message Ananya', 'Saved for later.');
-    expect(
-      screen.getByText("You're offline. Your message will stay here until you're back online."),
-    ).toBeTruthy();
+    type('Write a message', 'Saved for later.');
+    expect(screen.getByText("You're offline. Try again when connected.")).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Send' })).toBeDisabled();
     expect([...mockFiles.values()]).toContain('Saved for later.');
   });
 
+  it('offline: the thread says what can still be done, in place of the global strip (080)', async () => {
+    await open();
+    act(() => netinfo().__emit({ isConnected: false, isInternetReachable: false }));
+    expect(screen.getByTestId('thread-offline')).toHaveTextContent(
+      /^You're offline\.You can read this conversation\. Sending needs a connection\.$/,
+    );
+  });
+
   it('the draft comes back when the thread opens again', async () => {
     await open();
-    type('Message Ananya', 'Half a thought');
+    type('Write a message', 'Half a thought');
     screen.unmount();
     await open();
-    expect(screen.getByLabelText('Message Ananya').props.value).toBe('Half a thought');
+    expect(screen.getByLabelText('Write a message').props.value).toBe('Half a thought');
   });
 
   it('the phone notice once, then "Send anyway" sends as typed', async () => {
     await open();
-    type('Message Ananya', 'Call me on 98765 43210 after six.');
+    type('Write a message', 'Call me on 98765 43210 after six.');
     await press('Send');
     expect(screen.getByText('Before you share a number')).toBeTruthy();
     expect(sends()).toHaveLength(0);
@@ -704,7 +714,7 @@ describe('M-02 professional', () => {
 
   it('new enquiry: the strip, Decline, the helper and "Reply to Ritu"', async () => {
     await open();
-    expect(screen.getByText('Ritu Sharma')).toBeTruthy();
+    expect(screen.getAllByText('Ritu Sharma').length).toBeGreaterThan(0);
     expect(screen.getAllByText('Sector 56').length).toBeGreaterThanOrEqual(2);
     expect(screen.getByText('New enquiry')).toBeTruthy();
     expect(screen.getByText('Interior Designer')).toBeTruthy();
@@ -747,7 +757,7 @@ describe('M-02 professional', () => {
     expect(
       screen.queryByText('Replying accepts this enquiry. You can decline instead.'),
     ).toBeNull();
-    expect(screen.getByLabelText('Message Ritu')).toBeTruthy();
+    expect(screen.getByLabelText('Write a message')).toBeTruthy();
   });
 
   it('decline: reason, submit, the closed footer', async () => {
@@ -789,7 +799,7 @@ describe('M-02 professional', () => {
     expect(
       screen.getAllByText('You declined this enquiry. This conversation is closed.').length,
     ).toBeGreaterThan(0);
-    expect(screen.queryByLabelText('Message Ritu')).toBeNull();
+    expect(screen.queryByLabelText('Write a message')).toBeNull();
   });
 
   it('decline after a reply elsewhere: the 409 answer', async () => {
@@ -807,7 +817,7 @@ describe('M-02 professional', () => {
     onDetail = () => detail({ counterpart: HO_CP });
     onSend = () => Promise.reject(apiError('RATE_LIMITED', 429, { retry_after_s: 30 }));
     await open();
-    type('Message Ritu', 'Also, please bring the drawing.');
+    type('Write a message', 'Also, please bring the drawing.');
     await press('Send');
     expect(screen.getByText('Not sent. Tap to try again')).toBeTruthy();
     expect(
@@ -818,9 +828,9 @@ describe('M-02 professional', () => {
   it('the counter from 3,500 and the limit at 4,000', async () => {
     onDetail = () => detail({ counterpart: HO_CP });
     await open();
-    type('Message Ritu', 'a'.repeat(3600));
+    type('Write a message', 'a'.repeat(3600));
     expect(screen.getByText('3,600 / 4,000')).toBeTruthy();
-    type('Message Ritu', 'a'.repeat(4100));
+    type('Write a message', 'a'.repeat(4100));
     expect(screen.getByText('Messages can be up to 4,000 characters.')).toBeTruthy();
   });
 
@@ -890,7 +900,7 @@ describe('M-02 professional', () => {
         "Your profile is hidden, so you won't receive new enquiries. This conversation stays open.",
       ),
     ).toBeTruthy();
-    expect(screen.getByLabelText('Message Ritu')).toBeTruthy();
+    expect(screen.getByLabelText('Write a message')).toBeTruthy();
   });
 
   it('former member (the homeowner left): the footer and no composer', async () => {
@@ -1032,7 +1042,7 @@ describe('M-02 block and report (P10, phase 5.6)', () => {
     onDetail = () => detail({ can_send: false, read_only_reason: 'blocked' });
     await open();
     expect(screen.getByText("You can't message this person.")).toBeTruthy();
-    expect(screen.queryByLabelText(/Message Ananya/)).toBeNull();
+    expect(screen.queryByLabelText(/Write a message/)).toBeNull();
   });
 
   it('a send refused with BLOCKED keeps the draft and reads the conversation again', async () => {
@@ -1040,7 +1050,7 @@ describe('M-02 block and report (P10, phase 5.6)', () => {
     await open();
     const before = calls(`/conversations/${CID}`).length;
     onDetail = () => detail({ can_send: false, read_only_reason: 'blocked' });
-    type(/Message Ananya/, 'Are you there?');
+    type(/Write a message/, 'Are you there?');
     await press('Send');
     expect(calls(`/conversations/${CID}`).length).toBeGreaterThan(before);
     expect(screen.getByText("You can't message this person.")).toBeTruthy();
@@ -1095,7 +1105,7 @@ describe('M-02 composer menus (Amendment A, D-NG-21 to D-NG-24)', () => {
     it('boards off: no menu button, the field and Send only', async () => {
       await open();
       expect(screen.queryByRole('button', { name: 'More actions' })).toBeNull();
-      expect(screen.getByLabelText('Message Ananya')).toBeTruthy();
+      expect(screen.getByLabelText('Write a message')).toBeTruthy();
     });
 
     it('boards on: the plus opens "Add to this conversation" with Share a board only', async () => {

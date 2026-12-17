@@ -19,6 +19,8 @@ import { registerCanvasFeed } from './canvas-feed';
 import { registerStudioAdmin } from './studio-admin';
 import { registerNotifications } from './notifications';
 import { registerPortfolio } from './portfolio';
+import { registerPortfolioConsent } from './portfolio-consent';
+import { registerSiteCapture } from './site-capture';
 import { registerSafety } from './safety';
 import { registerVerification } from './verification';
 import { registerCommunity } from './community';
@@ -29,6 +31,7 @@ import { registerPlanExports } from './plan-exports';
 import { registerSpecification } from './specification';
 import { registerCabinets } from './cabinets';
 import { registerPlanParts } from './plan-parts';
+import { registerPlanPictures } from './plan-pictures';
 import { registerPanels } from './panels';
 import { registerPlanEstimate } from './plan-estimate';
 import { registerProTools } from './pro-tools';
@@ -200,6 +203,8 @@ export function buildOpenApiDocument(version = '0.1.0') {
   });
 
   registerPortfolio(registry, { error, requestIdHeader });
+  registerPortfolioConsent(registry, { error, requestIdHeader });
+  registerSiteCapture(registry, { error, requestIdHeader });
   registerVerification(registry, { error, requestIdHeader });
   registerDiscovery(registry, { error, requestIdHeader });
   registerConversations(registry, { error, requestIdHeader });
@@ -236,6 +241,7 @@ export function buildOpenApiDocument(version = '0.1.0') {
   registerSpecification(registry, { error, requestIdHeader });
   registerCabinets(registry, { error, requestIdHeader });
   registerPlanParts(registry, { error, requestIdHeader });
+  registerPlanPictures(registry, { error, requestIdHeader });
   registerPanels(registry, { error, requestIdHeader });
 
   return new OpenApiGeneratorV31(registry.definitions).generateDocument({

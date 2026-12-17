@@ -216,7 +216,8 @@ export const EnvSchema = z
      * C-1: the last day (YYYY-MM-DD, UTC) on which production accepts the fixed test code, and only
      * for the allow-listed internal numbers. Absent means production refuses test sign-in. It may be
      * at most 31 days ahead when the API starts, so it always runs out; real customers still get
-     * real SMS (msg91 stays required).
+     * real SMS (msg91 stays required). Once it has passed the API still starts, with test sign-in
+     * off, so a forgotten date can never keep production down.
      */
     OTP_TEST_PRODUCTION_UNTIL: z
       .string()
@@ -272,7 +273,8 @@ export const EnvSchema = z
     if (env.OTP_TEST_NUMBERS.length > 0 || env.OTP_TEST_CODE) {
       if (env.APP_ENV === 'production') {
         const reason = productionTestSignInProblem(env.OTP_TEST_PRODUCTION_UNTIL, Date.now());
-        if (reason) {
+        // A date that has simply passed must not stop the server: loadEnv switches test sign-in off.
+        if (reason && !productionTestSignInExpired(env.OTP_TEST_PRODUCTION_UNTIL, Date.now())) {
           ctx.addIssue({ code: 'custom', path: ['OTP_TEST_NUMBERS'], message: reason });
         }
         if (env.OTP_TEST_NUMBERS.length > 5) {
@@ -488,7 +490,14 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
       result.error.issues.map((i) => `${i.path.join('.') || '(root)'}: ${i.message}`),
     );
   }
-  return result.data;
+  const env = result.data;
+  if (
+    env.APP_ENV === 'production' &&
+    productionTestSignInExpired(env.OTP_TEST_PRODUCTION_UNTIL, Date.now())
+  ) {
+    return { ...env, OTP_TEST_NUMBERS: [], OTP_TEST_CODE: undefined };
+  }
+  return env;
 }
 
 export const ENV = Symbol('ENV');
@@ -500,6 +509,12 @@ export function endOfUtcDay(day: string): number | null {
   const start = Date.parse(`${day}T00:00:00Z`);
   if (Number.isNaN(start) || new Date(start).toISOString().slice(0, 10) !== day) return null;
   return start + 86_400_000;
+}
+
+/** C-1: true once the production test switch names a real day that has ended. */
+export function productionTestSignInExpired(until: string | undefined, now: number): boolean {
+  const end = until ? endOfUtcDay(until) : null;
+  return end !== null && end <= now;
 }
 
 /**

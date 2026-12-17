@@ -1,26 +1,145 @@
 import type { PlanScene } from '@tatva/contracts';
-import { analysePlan, pointAt } from '@tatva/design';
+import {
+  analysePlan,
+  furnitureFootprint,
+  pointAt,
+  roomSides,
+  type PlanCommand,
+  type Point,
+  type SimpleUnits,
+} from '@tatva/design';
 import { useMemo, useState } from 'react';
-import { StyleSheet, View, type LayoutChangeEvent } from 'react-native';
-import { Gesture, GestureDetector } from 'react-native-gesture-handler';
+import { Pressable, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
+import { Gesture, GestureDetector, type PanGesture } from 'react-native-gesture-handler';
 import Svg, { G, Line, Path, Polygon, Text as SvgText } from 'react-native-svg';
 import { Button } from '@/components/Button';
-import { color, radius, space } from '@/theme';
+import { Text } from '@/components/Text';
+import { color, radius, size, space } from '@/theme';
+import {
+  alongWallNormal,
+  moveRoomCommand,
+  moveWallCommand,
+  roomEdgeCommand,
+  snapToStep,
+  stepText,
+} from '@/lib/plan-edit';
+import { piecesOnLevel } from '@/lib/plan-furniture';
 import type { RoomRow } from '@/lib/plan-view-model';
+import { PLAN_EDIT } from '../plan-edit/copy';
 import { PLAN_APP } from './copy';
 
 /**
- * DS-041 item 6 (BF-151): the read-only 2D plan of one floor. Walls, doors with their swing arcs,
- * windows and room fills come from the engine's analysis (`analysePlan`); each room shows its name
- * and size when it fits. Pinch to zoom and drag to pan (the installed gesture handler, no new
- * native module); "Fit" puts the whole floor back. Tapping a room selects it (for "this room" in
- * the sheet and for the room list). Nothing here edits the plan.
+ * DS-041 item 6 (BF-151): the 2D plan of one floor. Walls, doors with their swing arcs, windows
+ * and room fills come from the engine's analysis (`analysePlan`); each room shows its name and
+ * size when it fits. Pinch to zoom and drag to pan (the installed gesture handler, no new native
+ * module); "Fit" puts the whole floor back. Tapping a room selects it (for "this room" in the
+ * sheet and for the room list).
+ *
+ * Design parity P4.1 (tracker decision 3 supersedes the read-only rule of D-BF-1512 and
+ * D-BF-1517): with `edit` the plan also offers editing. The BF-151 record gives no reason for
+ * read-only beyond "on a laptop or tablet for now" (D-BF-1511); the editing is built against the
+ * likely one, a one-finger edit landing wrong on a small screen:
+ * - nothing moves from a plain drag: a person first selects a room or a wall, and only then do
+ *   handles appear; a drag anywhere else still pans;
+ * - each handle is at least the 44 pt touch target in screen space, whatever the zoom, and a side
+ *   handle is drawn only where the side is long enough on screen to hold it;
+ * - a drag snaps to the chosen step and says what it will do while it moves; the step buttons
+ *   (in the editor) send the very same command;
+ * - something locked shows no handle at all.
+ * This view never saves: it hands each finished drag to `edit.onCommand` as a `PlanCommand`.
  */
+
+/** Editing, for an owner or editor in the plan editor. Left out, the plan is view only. */
+export interface PlanEditing {
+  selectedWallId: string | null;
+  onSelectWall: (id: string | null) => void;
+  /** Whether a room's geometry may change (no layer lock, no kept lock). */
+  canEditRoom: (id: string) => boolean;
+  canEditWall: (id: string) => boolean;
+  stepMm: number;
+  units: SimpleUnits;
+  onCommand: (cmd: PlanCommand) => void;
+}
+
+/**
+ * Design parity P2.13 (066): furniture on the floor, behind `plan_app_furniture`. Each piece is its
+ * footprint; a tap selects it (the editor also lists the room's pieces in 44 pt rows, so a small
+ * piece never needs a precise tap). Left out, no furniture is drawn, as before.
+ */
+export interface PlanFurnitureView {
+  selectedId: string | null;
+  onSelect: (id: string | null) => void;
+}
+
+/** Design parity P2.18 (076): one comment pin, at a point of the plan in millimetres. */
+export interface PlanPin {
+  id: string;
+  /** The pin's number, as the comment list shows it. */
+  label: string;
+  at: Point;
+  resolved: boolean;
+  /** What a screen reader says for the pin. */
+  accessibilityLabel: string;
+}
+
+/**
+ * Design parity P2.18 (076): comment pins over the plan. Each pin is a 44 pt marker at its point,
+ * whatever the zoom; a tap selects it. With `onPlace`, a single tap on the plan gives the point it
+ * landed on, in plan millimetres (a drag still pans and a pinch still zooms). Left out, no pins are
+ * drawn and the plan behaves as before.
+ */
+export interface PlanPinsView {
+  pins: readonly PlanPin[];
+  selectedId: string | null;
+  onSelect: (id: string) => void;
+  onPlace?: (at: Point) => void;
+}
+
+/** How the plan's millimetres sit on screen: the SVG's "meet" fit, then zoom and pan. */
+export interface PlanViewGeometry {
+  box: { minX: number; minY: number; w: number; h: number };
+  width: number;
+  height: number;
+  /** Screen points per millimetre at zoom 1. */
+  k: number;
+  view: { s: number; tx: number; ty: number };
+}
+
+/** Plan millimetres to screen points (React Native scales about the view's centre). */
+export function planToScreen(p: Point, g: PlanViewGeometry): Point {
+  const ox = (g.width - g.box.w * g.k) / 2;
+  const oy = (g.height - g.box.h * g.k) / 2;
+  const sx = ox + (p.x - g.box.minX) * g.k;
+  const sy = oy + (p.y - g.box.minY) * g.k;
+  return {
+    x: g.width / 2 + g.view.tx + g.view.s * (sx - g.width / 2),
+    y: g.height / 2 + g.view.ty + g.view.s * (sy - g.height / 2),
+  };
+}
+
+/** Screen points back to plan millimetres: the inverse of `planToScreen`. */
+export function screenToPlan(p: Point, g: PlanViewGeometry): Point {
+  const ox = (g.width - g.box.w * g.k) / 2;
+  const oy = (g.height - g.box.h * g.k) / 2;
+  const sx = (p.x - g.width / 2 - g.view.tx) / g.view.s + g.width / 2;
+  const sy = (p.y - g.height / 2 - g.view.ty) / g.view.s + g.height / 2;
+  return { x: g.box.minX + (sx - ox) / g.k, y: g.box.minY + (sy - oy) / g.k };
+}
+
+type HandleKind =
+  | { kind: 'room'; roomId: string; name: string }
+  | { kind: 'side'; roomId: string; wallId: string; index: number; normal: Point }
+  | { kind: 'wall'; wallId: string };
+type Handle = HandleKind & { key: string; at: Point };
+type Drag = { key: string; dx: number; dy: number };
 
 const ROOM_FILL = color.bgSubtle;
 const ROOM_FILL_SELECTED = color.surfaceSelected;
 const WALL = color.textPrimary;
 const WINDOW = color.infoText;
+const SELECTED = color.actionPrimary;
+const PIECE_FILL = color.surfaceCard;
+const PIECE_LINE = color.textSecondary;
 const PAD_MM = 600;
 const MIN_SCALE = 1;
 const MAX_SCALE = 6;
@@ -34,16 +153,23 @@ export function PlanView2D({
   rows,
   selectedRoomId,
   onSelectRoom,
+  edit,
+  furniture,
+  pins,
 }: {
   plan: PlanScene;
   levelId: string;
   rows: readonly RoomRow[];
   selectedRoomId: string | null;
   onSelectRoom: (id: string | null) => void;
+  edit?: PlanEditing;
+  furniture?: PlanFurnitureView;
+  pins?: PlanPinsView;
 }) {
   const [width, setWidth] = useState(0);
   const [view, setView] = useState<View2>(FIT);
   const [start, setStart] = useState<View2>(FIT);
+  const [drag, setDrag] = useState<Drag | null>(null);
   const an = useMemo(() => analysePlan(plan, levelId), [plan, levelId]);
   const box = useMemo(() => {
     const xs: number[] = [];
@@ -74,7 +200,106 @@ export function PlanView2D({
     .onUpdate((e) =>
       setView((v) => ({ ...v, tx: start.tx + e.translationX, ty: start.ty + e.translationY })),
     );
-  const gesture = Gesture.Simultaneous(pinch, pan);
+  // Plan millimetres to screen points: the SVG's "meet" fit, then the zoom and pan transform
+  // (React Native scales about the view's centre).
+  const k = 1 / mmPerPx;
+  const geo: PlanViewGeometry | null = box && width ? { box, width, height, k, view } : null;
+  const toScreen = (p: Point): Point => (geo ? planToScreen(p, geo) : { x: 0, y: 0 });
+  // P2.18: while a pin is being placed, a single tap gives its point (pans and pinches still work).
+  const onPlace = pins?.onPlace;
+  const place = Gesture.Tap()
+    .runOnJS(true)
+    .withTestId('plan-place-pin')
+    .onEnd((e, success) => {
+      if (!success || !geo || !onPlace) return;
+      onPlace(screenToPlan({ x: e.x, y: e.y }, geo));
+    });
+  const gesture = onPlace
+    ? Gesture.Simultaneous(pinch, pan, place)
+    : Gesture.Simultaneous(pinch, pan);
+  const handles = useMemo((): Handle[] => {
+    if (!edit) return [];
+    const out: Handle[] = [];
+    if (selectedRoomId && edit.canEditRoom(selectedRoomId)) {
+      const g = an.rooms.find((x) => x.room.id === selectedRoomId);
+      if (g?.polygon) {
+        const xs = g.polygon.map((p) => p.x);
+        const ys = g.polygon.map((p) => p.y);
+        const at = {
+          x: (Math.max(...xs) + Math.min(...xs)) / 2,
+          y: (Math.max(...ys) + Math.min(...ys)) / 2,
+        };
+        out.push({ key: 'room', kind: 'room', roomId: g.room.id, name: g.room.name, at });
+        for (const side of roomSides(an, g.room.id)) {
+          // A side handle only where the side holds two touch targets on screen.
+          if (side.length_mm * k * view.s < size.target * 2) continue;
+          out.push({
+            key: `side-${side.index}`,
+            kind: 'side',
+            roomId: g.room.id,
+            wallId: side.wall_id,
+            index: side.index,
+            normal: side.normal,
+            at: { x: (side.a.x + side.b.x) / 2, y: (side.a.y + side.b.y) / 2 },
+          });
+        }
+      }
+    }
+    if (edit.selectedWallId && edit.canEditWall(edit.selectedWallId)) {
+      const w = an.walls.get(edit.selectedWallId);
+      if (w)
+        out.push({
+          key: 'wall',
+          kind: 'wall',
+          wallId: w.wall.id,
+          at: { x: (w.a.x + w.b.x) / 2, y: (w.a.y + w.b.y) / 2 },
+        });
+    }
+    return out;
+  }, [edit, selectedRoomId, an, k, view.s]);
+
+  /** The command a drag of `h` by screen points (dx, dy) would send, or null when it rounds to 0. */
+  const dragCommand = (h: Handle, dxPt: number, dyPt: number): PlanCommand | null => {
+    if (!edit) return null;
+    const dx = dxPt / (view.s * k);
+    const dy = dyPt / (view.s * k);
+    const step = edit.stepMm;
+    if (h.kind === 'room') {
+      const x = snapToStep(dx, step);
+      const y = snapToStep(dy, step);
+      return x || y ? moveRoomCommand(h.roomId, x, y) : null;
+    }
+    if (h.kind === 'side') {
+      const delta = snapToStep(dx * h.normal.x + dy * h.normal.y, step);
+      return delta ? roomEdgeCommand(h.roomId, h.wallId, delta) : null;
+    }
+    return moveWallCommand(an, h.wallId, alongWallNormal(an, h.wallId, dx, dy), step);
+  };
+  const dragWords = (cmd: PlanCommand | null): string | null => {
+    if (!edit || !cmd) return null;
+    const t = (mm: number) => stepText(mm, edit.units);
+    if (cmd.type === 'move_room') return PLAN_EDIT.dragRoom(t(cmd.dx_mm), t(cmd.dy_mm));
+    if (cmd.type === 'move_room_edge') return PLAN_EDIT.dragSide(cmd.delta_mm > 0, t(cmd.delta_mm));
+    if (cmd.type === 'move_wall') return PLAN_EDIT.dragWall(t(Math.hypot(cmd.dx_mm, cmd.dy_mm)));
+    return null;
+  };
+  const handlePan = (h: Handle): PanGesture =>
+    Gesture.Pan()
+      .runOnJS(true)
+      .withTestId(`plan-handle-${h.key}`)
+      .minDistance(1)
+      .blocksExternalGesture(pan, pinch)
+      .onUpdate((e) => setDrag({ key: h.key, dx: e.translationX, dy: e.translationY }))
+      .onEnd((e, success) => {
+        setDrag(null);
+        if (!success) return;
+        const cmd = dragCommand(h, e.translationX, e.translationY);
+        if (cmd) edit?.onCommand(cmd);
+      })
+      .onFinalize(() => setDrag(null));
+  const active = drag ? handles.find((h) => h.key === drag.key) : undefined;
+  const live = active && drag ? dragWords(dragCommand(active, drag.dx, drag.dy)) : null;
+  const wallHit = Math.max(1, ((size.target / 2) * mmPerPx) / view.s);
 
   const label = `Plan of ${plan.name}, ${rows.length} rooms. ${PLAN_APP.roomList} has every room in words.`;
   const pts = (ps: readonly { x: number; y: number }[]) => ps.map((p) => `${p.x},${p.y}`).join(' ');
@@ -106,11 +331,29 @@ export function PlanView2D({
                       key={g.room.id}
                       points={pts(g.polygon)}
                       fill={g.room.id === selectedRoomId ? ROOM_FILL_SELECTED : ROOM_FILL}
+                      stroke={edit && g.room.id === selectedRoomId ? SELECTED : undefined}
+                      strokeWidth={edit && g.room.id === selectedRoomId ? mmPerPx * 3 : undefined}
                       onPress={() => onSelectRoom(g.room.id === selectedRoomId ? null : g.room.id)}
                       testID={`plan-room-${g.room.id}`}
                     />
                   ) : null,
                 )}
+                {furniture
+                  ? piecesOnLevel(plan, levelId).map((f) => {
+                      const on = f.id === furniture.selectedId;
+                      return (
+                        <Polygon
+                          key={`piece-${f.id}`}
+                          points={pts(furnitureFootprint(f))}
+                          fill={on ? ROOM_FILL_SELECTED : PIECE_FILL}
+                          stroke={on ? SELECTED : PIECE_LINE}
+                          strokeWidth={mmPerPx * (on ? 3 : 1.5)}
+                          onPress={() => furniture.onSelect(on ? null : f.id)}
+                          testID={`plan-piece-${f.id}`}
+                        />
+                      );
+                    })
+                  : null}
                 {[...an.walls.values()].map((g) => (
                   <Line
                     key={g.wall.id}
@@ -118,11 +361,30 @@ export function PlanView2D({
                     y1={g.a.y}
                     x2={g.b.x}
                     y2={g.b.y}
-                    stroke={WALL}
+                    stroke={edit?.selectedWallId === g.wall.id ? SELECTED : WALL}
                     strokeWidth={g.wall.thickness_mm}
                     strokeLinecap="square"
                   />
                 ))}
+                {edit
+                  ? [...an.walls.values()].map((g) => (
+                      // A wider, invisible line over each wall, so a finger can select it.
+                      <Line
+                        key={`${g.wall.id}-hit`}
+                        x1={g.a.x}
+                        y1={g.a.y}
+                        x2={g.b.x}
+                        y2={g.b.y}
+                        stroke={WALL}
+                        strokeOpacity={0}
+                        strokeWidth={Math.max(g.wall.thickness_mm, wallHit)}
+                        onPress={() =>
+                          edit.onSelectWall(edit.selectedWallId === g.wall.id ? null : g.wall.id)
+                        }
+                        testID={`plan-wall-${g.wall.id}`}
+                      />
+                    ))
+                  : null}
                 {an.openings.map((o) => {
                   const w = o.wall;
                   if (!w || !o.fits) return null;
@@ -212,6 +474,72 @@ export function PlanView2D({
               </Svg>
             </View>
           ) : null}
+          {box && width
+            ? handles.map((h) => {
+                const p = toScreen(h.at);
+                const moving = drag?.key === h.key ? drag : null;
+                const label =
+                  h.kind === 'room'
+                    ? PLAN_EDIT.handleRoom(h.name)
+                    : h.kind === 'side'
+                      ? PLAN_EDIT.handleSide(h.index)
+                      : PLAN_EDIT.handleWall;
+                return (
+                  <GestureDetector key={h.key} gesture={handlePan(h)}>
+                    <View
+                      style={[
+                        styles.handle,
+                        h.kind === 'room' ? styles.handleMove : null,
+                        {
+                          left: p.x - size.target / 2 + (moving?.dx ?? 0),
+                          top: p.y - size.target / 2 + (moving?.dy ?? 0),
+                        },
+                      ]}
+                      accessible
+                      accessibilityLabel={label}
+                      accessibilityHint={PLAN_EDIT.handleHint}
+                      testID={`plan-handle-${h.key}`}
+                    >
+                      <View style={styles.handleDot} />
+                    </View>
+                  </GestureDetector>
+                );
+              })
+            : null}
+          {geo && pins
+            ? pins.pins.map((pin) => {
+                const p = toScreen(pin.at);
+                const on = pin.id === pins.selectedId;
+                return (
+                  <Pressable
+                    key={`pin-${pin.id}`}
+                    onPress={() => pins.onSelect(pin.id)}
+                    style={[
+                      styles.pin,
+                      pin.resolved ? styles.pinResolved : null,
+                      on ? styles.pinSelected : null,
+                      { left: p.x - size.target / 2, top: p.y - size.target / 2 },
+                    ]}
+                    accessibilityRole="button"
+                    accessibilityLabel={pin.accessibilityLabel}
+                    accessibilityState={{ selected: on }}
+                    testID={`plan-pin-${pin.id}`}
+                  >
+                    <Text
+                      variant="label"
+                      style={pin.resolved ? styles.pinTextResolved : styles.pinText}
+                    >
+                      {pin.resolved ? '\u2713' : pin.label}
+                    </Text>
+                  </Pressable>
+                );
+              })
+            : null}
+          {live ? (
+            <View style={styles.live} pointerEvents="none" testID="plan-drag-live">
+              <Text variant="label">{live}</Text>
+            </View>
+          ) : null}
         </View>
       </GestureDetector>
       <Button
@@ -235,5 +563,47 @@ const styles = StyleSheet.create({
     borderColor: color.borderSubtle,
     borderWidth: 1,
     borderRadius: radius.tile,
+  },
+  handle: {
+    position: 'absolute',
+    width: size.target,
+    height: size.target,
+    borderRadius: radius.round,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: color.surfaceCard,
+    borderWidth: size.indicator,
+    borderColor: color.actionPrimary,
+  },
+  handleMove: { backgroundColor: color.surfaceSelected },
+  handleDot: {
+    width: space[8],
+    height: space[8],
+    borderRadius: radius.round,
+    backgroundColor: color.actionPrimary,
+  },
+  pin: {
+    position: 'absolute',
+    width: size.target,
+    height: size.target,
+    borderRadius: radius.round,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: color.actionPrimary,
+    borderWidth: size.indicator,
+    borderColor: color.surfaceCard,
+  },
+  pinResolved: { backgroundColor: color.surfaceInverse },
+  pinSelected: { borderColor: color.focusRing },
+  pinText: { color: color.textOnAction },
+  pinTextResolved: { color: color.textOnInverse },
+  live: {
+    position: 'absolute',
+    top: space[8],
+    left: space[8],
+    paddingHorizontal: space[8],
+    paddingVertical: space[4],
+    backgroundColor: color.surfaceCard,
+    borderRadius: radius.xs,
   },
 });

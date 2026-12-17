@@ -144,8 +144,7 @@ export const SPINE_COPY = {
   projectsRow: 'Your home projects and the people on them',
   libraryRow: 'Everything saved in your projects',
   emptyProjects: 'No projects yet',
-  emptyProjectsBody:
-    'Save a design from Collections or start a plan, and it will have a home here.',
+  emptyProjectsBody: 'Name your home to keep ideas, plans and people together.',
   emptyProject: 'Nothing here yet',
   emptyProjectBody:
     'Save designs from Collections into this project, and your plans and room versions will join them.',
@@ -203,8 +202,16 @@ export const SPINE_COPY = {
   restore: 'Restore',
   delete: 'Delete',
   deleteTitle: (name: string) => `Delete ${name}?`,
-  deleteConfirm: (name: string, n: number) =>
-    `Delete "${name}" and its ${n === 1 ? '1 design' : `${n} designs`}? You cannot undo this here.`,
+  /**
+   * 021 V3: the body says what is lost, in the reference's words. The title already asks the
+   * question and names the project, so the body does not ask it again.
+   */
+  deleteConfirm: () =>
+    'Its plans, canvases and saved items will no longer open for you or the people on it. Jobs with professionals keep their own record.',
+  /** 021: said on its own line, in bold, above the type-the-name field. */
+  deleteUndo: 'You cannot undo this here.',
+  deleteTypeLabel: 'Type the project name to confirm',
+  deleteTypeHelp: 'Type the name to turn this on.',
   yesDelete: 'Delete project',
   deleting: 'Deleting project',
   cancel: 'Cancel',

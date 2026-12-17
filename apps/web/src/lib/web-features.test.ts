@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { editor3dOn, webEnv, webFlagOn } from './web-features';
+import { editor3dOn, phone3dOn, pictureFromViewOn, webEnv, webFlagOn } from './web-features';
 
 describe('web feature switches (EC-003, D-EC-01)', () => {
   it('unset takes the registry default: on in local and staging, off in production', () => {
@@ -65,5 +65,39 @@ describe('editor3dOn precedence (AHS-P05.2)', () => {
       false,
     );
     expect(editor3dOn('on', { APP_ENV: 'staging' })).toBe(true);
+  });
+});
+
+describe('phone3dOn precedence (AHS-P08.2)', () => {
+  const prod = { APP_ENV: 'production', PLAN_STUDIO: 'on' };
+  it('is off by default: unreadable API, stored off, or Plan Studio off', () => {
+    expect(phone3dOn(null, prod)).toBe(false);
+    expect(phone3dOn('off', prod)).toBe(false);
+    expect(phone3dOn('not_set_up', prod)).toBe(false);
+    expect(phone3dOn('on', { APP_ENV: 'production' })).toBe(false);
+    expect(phone3dOn('on', { ...prod, PLAN_STUDIO: 'off', PHONE_3D: 'on' })).toBe(false);
+  });
+  it('follows the stored switch, and PHONE_3D on this server wins', () => {
+    expect(phone3dOn('on', prod)).toBe(true);
+    expect(phone3dOn('off', { ...prod, PHONE_3D: 'on' })).toBe(true);
+    expect(phone3dOn('on', { ...prod, PHONE_3D: 'off' })).toBe(false);
+  });
+  it('is not the web editor switch (C9)', () => {
+    expect(phone3dOn(null, { ...prod, EDITOR_3D: 'on' })).toBe(false);
+  });
+});
+
+describe('pictureFromViewOn (AHS-P07.1)', () => {
+  const prod = { APP_ENV: 'production', PLAN_STUDIO: 'on' };
+  it('is off unless the API says on, and off with Plan Studio off', () => {
+    expect(pictureFromViewOn('on', prod)).toBe(true);
+    expect(pictureFromViewOn('off', prod)).toBe(false);
+    expect(pictureFromViewOn('not_set_up', prod)).toBe(false);
+    expect(pictureFromViewOn(null, prod)).toBe(false);
+    expect(pictureFromViewOn('on', { APP_ENV: 'production', PLAN_STUDIO: 'off' })).toBe(false);
+  });
+  it('lets PLAN_PICTURE_FROM_VIEW on or off on this server win', () => {
+    expect(pictureFromViewOn('off', { ...prod, PLAN_PICTURE_FROM_VIEW: 'on' })).toBe(true);
+    expect(pictureFromViewOn('on', { ...prod, PLAN_PICTURE_FROM_VIEW: 'off' })).toBe(false);
   });
 });

@@ -28,10 +28,11 @@ async function ensureGroupRoles(admin: postgres.Sql): Promise<void> {
 
 /**
  * Creates a throwaway database on the local or CI PostgreSQL 16 server, migrates and seeds it.
+ * `migrationsDir` migrates from another folder (a test of files that land out of order).
  * TEST_DATABASE_ADMIN_URL points at a database the test user can CREATE DATABASE from.
  */
 export async function createTempDatabase(
-  options: { seed?: boolean } = {},
+  options: { seed?: boolean; migrationsDir?: string } = {},
 ): Promise<DbHandle & { url: string; drop(): Promise<void> }> {
   const adminUrl =
     process.env.TEST_DATABASE_ADMIN_URL ?? 'postgres://postgres@127.0.0.1:5433/postgres';
@@ -42,7 +43,7 @@ export async function createTempDatabase(
   const url = new URL(adminUrl);
   url.pathname = `/${name}`;
   const handle = createDb({ url: url.toString(), max: 4, applicationName: 'tatva-test' });
-  await migrate(handle.sql);
+  await migrate(handle.sql, options.migrationsDir);
   if (options.seed !== false) await seed(handle.sql);
   return {
     ...handle,

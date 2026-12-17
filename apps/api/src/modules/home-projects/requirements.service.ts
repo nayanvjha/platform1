@@ -51,7 +51,11 @@ export class RequirementsService {
     return this.handle.db;
   }
 
-  private async load(tx: Runner, projectId: string, planId: string | null) {
+  /**
+   * P2.3: the stored requirements, confirmations, board rows and the chosen (or most recent) plan,
+   * read in the caller's transaction. The Project Brain reads the same snapshot the list does.
+   */
+  async load(tx: Runner, projectId: string, planId: string | null) {
     const [p] = (await tx.execute(sql`
       SELECT requirements, design FROM home_projects WHERE id = ${projectId}`)) as unknown as ProjectRow[];
     const req = HomeRequirements.safeParse(json(p?.requirements));
@@ -60,12 +64,13 @@ export class RequirementsService {
     const boardRows = BoardRows.safeParse(design?.board_rows ?? []);
     // The chosen plan, or the project's most recently updated live plan.
     const [plan] = (await tx.execute(sql`
-      SELECT p.id, p.current_version, v.scene FROM home_plans p
+      SELECT p.id, p.title, p.current_version, v.scene FROM home_plans p
         JOIN home_plan_versions v ON v.plan_id = p.id AND v.version = p.current_version
        WHERE p.project_id = ${projectId} AND p.deleted_at IS NULL
          ${planId ? sql`AND p.id = ${planId}` : sql``}
        ORDER BY p.updated_at DESC, p.id LIMIT 1`)) as unknown as {
       id: string;
+      title: string;
       current_version: number;
       scene: unknown;
     }[];
@@ -77,6 +82,7 @@ export class RequirementsService {
       plan: plan
         ? {
             id: plan.id,
+            title: plan.title,
             version: Number(plan.current_version),
             scene: readStoredPlan(plan.id, plan.scene),
           }
@@ -91,19 +97,24 @@ export class RequirementsService {
       return {
         plan_id: s.plan?.id ?? null,
         version: s.plan?.version ?? null,
-        rows: s.req
-          ? evaluateRequirements(
-              s.req,
-              s.plan ? { scene: s.plan.scene, version: s.plan.version } : null,
-              s.confirmations,
-              s.boardRows,
-            )
-          : // W2.02: a canvas-first project with no requirements yet still lists its board rows.
-            evaluateRequirements(emptyRequirements(), null, s.confirmations, s.boardRows).filter(
-              (r) => r.source === 'board',
-            ),
+        rows: RequirementsService.rows(s),
       };
     });
+  }
+
+  /** The requirement rows of a loaded snapshot (statuses computed, never stored). */
+  static rows(s: Awaited<ReturnType<RequirementsService['load']>>): RequirementRow[] {
+    return s.req
+      ? evaluateRequirements(
+          s.req,
+          s.plan ? { scene: s.plan.scene, version: s.plan.version } : null,
+          s.confirmations,
+          s.boardRows,
+        )
+      : // W2.02: a canvas-first project with no requirements yet still lists its board rows.
+        evaluateRequirements(emptyRequirements(), null, s.confirmations, s.boardRows).filter(
+          (r) => r.source === 'board',
+        );
   }
 
   async confirm(

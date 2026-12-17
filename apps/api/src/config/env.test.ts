@@ -26,6 +26,31 @@ const discoveryKeys = {
 };
 const deployedKeys = { ...verificationKeys, ...discoveryKeys };
 
+/** A UTC day (YYYY-MM-DD) this many days from now. */
+function utcDay(offset: number): string {
+  return new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
+}
+
+/** A complete production environment with one internal test number (C-1), without its date. */
+function productionTestEnv() {
+  return {
+    ...base,
+    ...deployedKeys,
+    APP_ENV: 'production',
+    DATABASE_URL: 'postgres://u@db.example:5432/tatva?sslmode=require',
+    TRUST_PROXY_HOPS: '2',
+    SMS_PROVIDER: 'msg91',
+    MSG91_AUTH_KEY: 'm'.repeat(20),
+    MSG91_OTP_TEMPLATE_ID: 'tmpl-123',
+    SENTRY_DSN: 'https://k@o1.ingest.sentry.io/1',
+    S3_ENDPOINT: 'https://t3.storageapi.dev',
+    S3_ACCESS_KEY_ID: 'tid_abc',
+    S3_SECRET_ACCESS_KEY: 'x'.repeat(20),
+    OTP_TEST_NUMBERS: '9876543210',
+    OTP_TEST_CODE: '482915',
+  };
+}
+
 describe('loadEnv', () => {
   it('parses a valid local environment with defaults', () => {
     const env = loadEnv(base);
@@ -144,27 +169,10 @@ describe('loadEnv', () => {
   });
 
   it('allows production test sign-in only for listed numbers with a dated switch and msg91 (C-1)', () => {
-    const day = (offset: number) =>
-      new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
-    const prod = {
-      ...base,
-      ...deployedKeys,
-      APP_ENV: 'production',
-      DATABASE_URL: 'postgres://u@db.example:5432/tatva?sslmode=require',
-      TRUST_PROXY_HOPS: '2',
-      SMS_PROVIDER: 'msg91',
-      MSG91_AUTH_KEY: 'm'.repeat(20),
-      MSG91_OTP_TEMPLATE_ID: 'tmpl-123',
-      SENTRY_DSN: 'https://k@o1.ingest.sentry.io/1',
-      S3_ENDPOINT: 'https://t3.storageapi.dev',
-      S3_ACCESS_KEY_ID: 'tid_abc',
-      S3_SECRET_ACCESS_KEY: 'x'.repeat(20),
-      OTP_TEST_NUMBERS: '9876543210',
-      OTP_TEST_CODE: '482915',
-    };
+    const day = utcDay;
+    const prod = productionTestEnv();
     expect(() => loadEnv(prod)).toThrow(/OTP_TEST_PRODUCTION_UNTIL is set/);
     expect(loadEnv({ ...prod, OTP_TEST_PRODUCTION_UNTIL: day(10) }).OTP_TEST_CODE).toBe('482915');
-    expect(() => loadEnv({ ...prod, OTP_TEST_PRODUCTION_UNTIL: day(-1) })).toThrow(/has passed/);
     expect(() => loadEnv({ ...prod, OTP_TEST_PRODUCTION_UNTIL: day(60) })).toThrow(/31 days/);
     expect(() => loadEnv({ ...prod, OTP_TEST_PRODUCTION_UNTIL: '2026-02-30' })).toThrow(
       /real date/,
@@ -184,6 +192,32 @@ describe('loadEnv', () => {
     expect(() => loadEnv({ ...base, OTP_TEST_PRODUCTION_UNTIL: day(10) })).toThrow(
       /only for production/,
     );
+  });
+
+  it('starts production after the test switch has expired, with test sign-in switched off (C-1)', () => {
+    const expired = loadEnv({ ...productionTestEnv(), OTP_TEST_PRODUCTION_UNTIL: utcDay(-1) });
+    expect(expired.OTP_TEST_NUMBERS).toEqual([]);
+    expect(expired.OTP_TEST_CODE).toBeUndefined();
+    // The date stays readable, so the start can say why test sign-in is off.
+    expect(expired.OTP_TEST_PRODUCTION_UNTIL).toBe(utcDay(-1));
+    // Expiry excuses nothing else: the other production rules still stop the start.
+    expect(() =>
+      loadEnv({
+        ...productionTestEnv(),
+        OTP_TEST_PRODUCTION_UNTIL: utcDay(-1),
+        SMS_PROVIDER: 'disabled',
+      }),
+    ).toThrow(/SMS_PROVIDER/);
+    expect(() =>
+      loadEnv({
+        ...productionTestEnv(),
+        OTP_TEST_PRODUCTION_UNTIL: utcDay(-1),
+        OTP_TEST_CODE: '111111',
+      }),
+    ).toThrow(/too easy/);
+    // Staging keeps its own test sign-in, which has no date.
+    const staging = { OTP_TEST_NUMBERS: '9876543210', OTP_TEST_CODE: '482915' };
+    expect(loadEnv({ ...base, ...staging }).OTP_TEST_CODE).toBe('482915');
   });
 
   it('expires the production test switch at the end of its UTC day (C-1)', () => {

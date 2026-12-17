@@ -43,6 +43,8 @@ export const WEB_FLAG_VARS = {
   // AHS-P05.1 (C9 option A): the web 3D editor workspace. AHS-P05.2: read through `editor3dOn`,
   // which follows the stored switch from `GET /app/features` unless this variable says on or off.
   editor_3d: 'EDITOR_3D',
+  // AHS-P07.1: "Picture from this view"; read through `pictureFromViewOn` (as `editor3dOn`).
+  plan_picture_from_view: 'PLAN_PICTURE_FROM_VIEW',
 } as const satisfies Partial<Record<FeatureFlagId, string>>;
 
 export type WebFlag = keyof typeof WEB_FLAG_VARS;
@@ -85,6 +87,42 @@ export function editor3dOn(
   const own = env[WEB_FLAG_VARS.editor_3d];
   if (own === 'on') return true;
   if (own === 'off') return false;
+  return apiState === 'on';
+}
+
+/**
+ * AHS-P07.1: whether "Picture from this view" shows. The same precedence as `editor3dOn`: Plan
+ * Studio off here is off; `PLAN_PICTURE_FROM_VIEW=on|off` on this server wins; otherwise the API's
+ * resolved `plan_picture_from_view` state (its stored switch, `plan_ai` and `ai`) must be `on`; an
+ * unreadable API is off.
+ */
+export function pictureFromViewOn(
+  apiState: string | null | undefined,
+  env: Record<string, string | undefined>,
+): boolean {
+  if (!webFlagOn('plan_generation', env)) return false;
+  const own = env[WEB_FLAG_VARS.plan_picture_from_view];
+  if (own === 'on') return true;
+  if (own === 'off') return false;
+  return apiState === 'on';
+}
+
+/**
+ * AHS-P08.2 (C9): whether the phone 3D viewer's web page (`/studio/plan/phone-3d`) exists. The page
+ * is what the phone app shows in a WebView; it holds nothing until the app hands it a plan.
+ * Precedence, first match wins (as `editor3dOn`):
+ * 1. Plan Studio off on this server: off (the page mounts Plan Studio's own 3D view).
+ * 2. `PHONE_3D=on` or `PHONE_3D=off` on this server: that (a web-side kill switch).
+ * 3. Otherwise the API's resolved state of `phone_3d` from `GET /app/features`: on only when `on`.
+ * 4. The API could not be read: off.
+ */
+export function phone3dOn(
+  apiState: string | null | undefined,
+  env: Record<string, string | undefined>,
+): boolean {
+  if (!webFlagOn('plan_generation', env)) return false;
+  if (env.PHONE_3D === 'on') return true;
+  if (env.PHONE_3D === 'off') return false;
   return apiState === 'on';
 }
 

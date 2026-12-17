@@ -1929,6 +1929,17 @@ export const P2_5_ENQUIRY_SHARE_TABLES = [
   'enquiry_project_shares',
   'enquiry_project_share_items',
 ] as const;
+/** P2.6 design parity (0143): a homeowner's permission for a portfolio project, and its proof. */
+export const P2_6_PORTFOLIO_CONSENT_TABLES = [
+  'portfolio_consents',
+  'portfolio_consent_events',
+] as const;
+/** P2.10 design parity (0144): site capture, room by room, over a home plan's own rooms. */
+export const P2_10_SITE_CAPTURE_TABLES = [
+  'site_capture_measurements',
+  'site_capture_photos',
+  'site_capture_notes',
+] as const;
 
 /** DQ-2 quotation studio (0142): business details, numbering, rate library, fee options, shares. */
 export const DQ_QUOTATION_STUDIO_TABLES = [
@@ -2020,6 +2031,8 @@ export const ALL_TABLES = [
   ...AHS_GEOMETRY_TABLES,
   ...P2_5_ENQUIRY_SHARE_TABLES,
   ...DQ_QUOTATION_STUDIO_TABLES,
+  ...P2_6_PORTFOLIO_CONSENT_TABLES,
+  ...P2_10_SITE_CAPTURE_TABLES,
 ] as const;
 
 // ---------------------------------------------------------------------------------------------
@@ -5282,3 +5295,101 @@ export const projectEstimateFeeChoices = pgTable('project_estimate_fee_choices',
   kind: text('kind').notNull(),
   at: tstz('at').notNull().defaultNow(),
 });
+
+/**
+ * P2.6 design parity (0143): one request by a professional to show a portfolio project made from a
+ * job, and its state. `image_ids` and `content_sha256` freeze what was asked.
+ */
+export const portfolioConsents = pgTable('portfolio_consents', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  portfolioProjectId: uuid('portfolio_project_id').references(() => portfolioProjects.id, {
+    onDelete: 'set null',
+  }),
+  projectId: uuid('project_id').references(() => projects.id, { onDelete: 'set null' }),
+  professionalId: uuid('professional_id')
+    .notNull()
+    .references(() => professionals.id, { onDelete: 'restrict' }),
+  homeownerUserId: uuid('homeowner_user_id')
+    .notNull()
+    .references(() => users.id, { onDelete: 'restrict' }),
+  status: text('status').notNull().default('pending'),
+  wordingVersion: text('wording_version').notNull(),
+  imageIds: uuid('image_ids').array().notNull(),
+  contentSha256: text('content_sha256').notNull(),
+  requestedAt: tstz('requested_at').notNull().defaultNow(),
+  grantedAt: tstz('granted_at'),
+  declinedAt: tstz('declined_at'),
+  revokedAt: tstz('revoked_at'),
+  revokeReason: text('revoke_reason'),
+  cancelledAt: tstz('cancelled_at'),
+  cancelReason: text('cancel_reason'),
+});
+
+/** P2.6 (0143): the append-only proof of each act on a portfolio consent request. */
+export const portfolioConsentEvents = pgTable('portfolio_consent_events', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  consentId: uuid('consent_id')
+    .notNull()
+    .references(() => portfolioConsents.id, { onDelete: 'restrict' }),
+  action: text('action').notNull(),
+  actorUserId: uuid('actor_user_id').references(() => users.id, { onDelete: 'restrict' }),
+  wordingVersion: text('wording_version').notNull(),
+  contentSha256: text('content_sha256').notNull(),
+  channel: text('channel').notNull().default('app'),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+});
+
+/** P2.10 (0144): one site reading of a plan room; `state` is recomputed from source (D-TB-03). */
+export const siteCaptureMeasurements = pgTable('site_capture_measurements', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  planId: uuid('plan_id')
+    .notNull()
+    .references(() => homePlans.id, { onDelete: 'cascade' }),
+  roomId: text('room_id').notNull(),
+  kind: text('kind').notNull(),
+  label: text('label'),
+  valueMm: integer('value_mm').notNull(),
+  source: text('source').notNull(),
+  onSiteConfirmed: boolean('on_site_confirmed').notNull().default(false),
+  state: text('state').notNull(),
+  note: text('note'),
+  measuredByUserId: uuid('measured_by_user_id').references(() => users.id, {
+    onDelete: 'set null',
+  }),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+  updatedAt: tstz('updated_at').notNull().defaultNow(),
+});
+
+/** P2.10 (0144): a plan room's site photos (the uploader's own `site_photo` files). */
+export const siteCapturePhotos = pgTable(
+  'site_capture_photos',
+  {
+    planId: uuid('plan_id')
+      .notNull()
+      .references(() => homePlans.id, { onDelete: 'cascade' }),
+    roomId: text('room_id').notNull(),
+    fileId: uuid('file_id')
+      .notNull()
+      .references(() => files.id, { onDelete: 'cascade' }),
+    addedByUserId: uuid('added_by_user_id').references(() => users.id, { onDelete: 'set null' }),
+    createdAt: tstz('created_at').notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.planId, t.roomId, t.fileId] })],
+);
+
+/** P2.10 (0144): a plan room's site note. */
+export const siteCaptureNotes = pgTable(
+  'site_capture_notes',
+  {
+    planId: uuid('plan_id')
+      .notNull()
+      .references(() => homePlans.id, { onDelete: 'cascade' }),
+    roomId: text('room_id').notNull(),
+    note: text('note').notNull(),
+    updatedByUserId: uuid('updated_by_user_id').references(() => users.id, {
+      onDelete: 'set null',
+    }),
+    updatedAt: tstz('updated_at').notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.planId, t.roomId] })],
+);

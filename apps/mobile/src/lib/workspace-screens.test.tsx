@@ -2121,3 +2121,55 @@ describe('T2 lock elements: Keep parts and redesign the rest', () => {
     expect(screen.queryByTestId('ws-keep-parts-open')).toBeNull();
   });
 });
+
+describe('AHS-P08.5: the photo tools on the project screen', () => {
+  const ON: Flags = { ai: 'on', ai_workspace: 'on', ai_redesign: 'on', ahs_photo_tools: 'on' };
+  const project = () => {
+    const v = wsVersion(1);
+    return wsProject({
+      edits_state: 'on',
+      runs: [
+        wsRun({
+          run_id: wsId(20),
+          status: 'done',
+          stage: 'done',
+          concept: 2,
+          of: 2,
+          concepts: [wsConcept(1, false, { version_id: v.id }), wsConcept(2)],
+        }),
+      ],
+      versions: [v],
+    });
+  };
+
+  it('switch off: no room state step, no Change photo, no Continue from this', async () => {
+    serve({ flags: { ai: 'on', ai_workspace: 'on', ai_redesign: 'on' }, project: project() });
+    await openProject();
+    expect(screen.queryByTestId('ws-room-state')).toBeNull();
+    expect(screen.queryByTestId('ws-change-photo')).toBeNull();
+    expect(screen.queryByTestId('ws-continue')).toBeNull();
+    expect(screen.queryByTestId('ws-idea-label')).toBeNull();
+  });
+
+  it('switch not set up: still off (the phone fails closed)', async () => {
+    serve({ flags: { ...ON, ahs_photo_tools: 'not_set_up' }, project: project() });
+    await openProject();
+    expect(screen.queryByTestId('ws-room-state')).toBeNull();
+    expect(screen.queryByTestId('ws-change-photo')).toBeNull();
+  });
+
+  it('switch on: room state, Change photo beside Generate, the label and Continue from this', async () => {
+    serve({ flags: ON, project: project() });
+    await openProject();
+    expect(screen.getByTestId('ws-room-state')).toBeTruthy();
+    expect(screen.getByText('Tatva AI visual idea')).toBeTruthy();
+    await press(screen.getByTestId('ws-change-photo'));
+    expect(mockPush).toHaveBeenLastCalledWith({
+      pathname: '/ai/workspace',
+      params: { new: '1' },
+    });
+    // Continue from this opens "Change one part" on this idea's own version.
+    await press(screen.getByTestId('ws-continue'));
+    expect(screen.queryByTestId('ws-result-actions')).toBeNull();
+  });
+});

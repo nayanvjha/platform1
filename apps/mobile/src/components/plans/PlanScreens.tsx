@@ -18,12 +18,14 @@ import { groupPlans, planUnits, roomRows } from '@/lib/plan-view-model';
 import { PlanTooNewError, plansApi, rememberedPlan, rememberPlan } from '@/lib/plans';
 import { space } from '@/theme';
 import { ConversationSheet } from './ConversationSheet';
-import { featureOn, useFeatures } from '@/lib/features';
+import { featureOn, featureState, useFeatures } from '@/lib/features';
+import { PLAN_REVIEW } from '../plan-review/copy';
 import { PLAN_APP, STEP_WORDS } from './copy';
 import { PlanChecks } from './PlanChecks';
 import { SpatialPanel } from './SpatialPanel';
 import { PlanEstimate } from './PlanEstimate';
 import { PlanIso } from './PlanIso';
+import { Plan3DViewer } from './Plan3DViewer';
 import { PlanView2D } from './PlanView2D';
 import { RoomList } from './RoomList';
 
@@ -170,6 +172,9 @@ function PlanViewer({
   // SI (mobile): the Spatial tab shows only when the index feature is on (server gates the data too).
   const features = useFeatures();
   const spatialOn = featureOn(features, 'spatial_index');
+  // AHS-P08.2 (C9): the 3D tab shows the web 3D view while the phone's own switch is on; off, it
+  // stays the Isometric view it has always been.
+  const phone3dOn = featureOn(features, 'phone_3d');
   const [tab, setTab] = useState<Tab>('plan');
   const [sheet, setSheet] = useState(ask);
   const [selected, setSelected] = useState<string | null>(null);
@@ -205,6 +210,20 @@ function PlanViewer({
         onPress={() => router.push(`/plans/samples/${detail.id}`)}
         testID="open-samples"
       />
+      {/* Design parity P2.18 (076): review the current version, with pin comments. Only for the
+          people on the plan who may comment (owner, editor, commenter); a viewer has neither.
+          Shown only while `plan_app_review` is on (seed 146, off). */}
+      {featureState(features, 'plan_app_review') === 'on' &&
+      detail.my_role &&
+      detail.my_role !== 'viewer' ? (
+        <Button
+          label={PLAN_REVIEW.open}
+          variant="secondary"
+          icon="comment"
+          onPress={() => router.push(`/plans/review/${detail.id}`)}
+          testID="open-review"
+        />
+      ) : null}
       <Tabs
         tabs={[
           { key: 'plan', label: PLAN_APP.tabs.plan },
@@ -243,7 +262,13 @@ function PlanViewer({
       {tab === 'rooms' ? (
         <RoomList rows={levelRows} selectedRoomId={selected} onSelectRoom={setSelected} />
       ) : null}
-      {tab === 'iso' ? <PlanIso plan={plan} levelId={levelId} /> : null}
+      {tab === 'iso' ? (
+        phone3dOn ? (
+          <Plan3DViewer detail={detail} levelId={levelId} stale={stale} />
+        ) : (
+          <PlanIso plan={plan} levelId={levelId} />
+        )
+      ) : null}
       {tab === 'checks' ? <PlanChecks plan={plan} findings={detail.findings} /> : null}
       {tab === 'estimate' ? <PlanEstimate plan={plan} /> : null}
       {tab === 'spatial' ? <SpatialPanel planId={detail.id} /> : null}

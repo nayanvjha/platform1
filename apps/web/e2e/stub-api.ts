@@ -3263,7 +3263,12 @@ createServer((req, res) => {
   if (req.url?.startsWith('/e3d/')) {
     if (req.url.split('?')[0] === '/e3d/api/v1/app/features')
       return json(res, 200, {
-        flags: { ...EC_FEATURES.flags, editor_3d: { state: 'on', missing: [] } },
+        flags: {
+          ...EC_FEATURES.flags,
+          editor_3d: { state: 'on', missing: [] },
+          // AHS-P08.2: the phone 3D viewer's page (plan-phone-3d), stored switch on here only.
+          phone_3d: { state: 'on', missing: [] },
+        },
       });
     req.url = req.url.slice('/e3d'.length);
   }
