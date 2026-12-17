@@ -2,7 +2,8 @@ import { fireEvent, render, screen } from '@testing-library/react-native';
 import type { MeHome, MeHomeWaitingItem } from '@tatva/contracts';
 import { activeWhen, editedAgo, lastLoaded, waitingLine } from '@/lib/me-home';
 import { inr } from '@/lib/project-record';
-import { HomeBlocks, waitingHref, waitingSub, waitingTitle } from './HomeBlocks';
+import { resetLocale, setLocaleOverride } from '@/lib/i18n';
+import { HOME_BLOCKS_COPY, HomeBlocks, waitingHref, waitingSub, waitingTitle } from './HomeBlocks';
 
 /**
  * R-05-home (design parity 015 homeowner, 017 offline): the Home blocks drawn from `GET /me/home`.
@@ -206,6 +207,34 @@ describe('wording', () => {
     expect(activeWhen('2026-12-10T01:00:00Z', now)).toBe('active this week');
     expect(activeWhen('2026-11-20T01:00:00Z', now)).toBe('active last month');
     expect(lastLoaded('2026-12-13T08:00:00Z', now)).toBe('last loaded yesterday');
+  });
+
+  it('114: what each waiting row asks for is in Hindi, the amount and names as written', async () => {
+    await setLocaleOverride('hi');
+    try {
+      expect(HOME_BLOCKS_COPY.waiting).toBe('आपके लिए रुके काम');
+      expect(waitingTitle(estimate)).toBe('देखने के लिए अनुमान');
+      expect(waitingSub(estimate)).toBe(`Rao residence, ${inr(124_000_000)}`);
+      const kinds: MeHomeWaitingItem['kind'][] = [
+        'review_estimate',
+        'review_change',
+        'send_estimate',
+        'confirm_milestones',
+        'check_snags',
+        'accept_handover',
+        'invite',
+        'plan_review',
+        'site_visit',
+        'plan_approval',
+      ];
+      for (const kind of kinds)
+        for (const count of [1, 3])
+          expect(waitingTitle({ ...estimate, kind, count, actor_first_name: null })).not.toMatch(
+            /[A-Za-z]/,
+          );
+    } finally {
+      resetLocale();
+    }
   });
 
   it('never names the project of an invitation, and opens the right screens', () => {

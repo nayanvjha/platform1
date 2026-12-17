@@ -32,6 +32,7 @@ import { color, radius, size, space } from '@/theme';
 import { Button } from '../Button';
 import { Avatar, VerifiedBadge } from '../Display';
 import { EmptyState } from '../EmptyState';
+import { OfflineLine } from '../OfflineLine';
 import { Dialog } from '../Overlays';
 import { PushedScreen } from '../PushedScreen';
 import { RoleSwitchSheet } from '../RoleSwitchSheet';
@@ -270,6 +271,11 @@ export function EnquiryScreen({
     <PushedScreen
       title={ENQUIRY.title(first)}
       onBack={back}
+      banner={
+        offline ? (
+          <OfflineLine title={ENQUIRY.offlineTitle} message={ENQUIRY.offlineBody} />
+        ) : undefined
+      }
       footer={
         <View style={styles.footer}>
           {/* Why a send did not go, beside the button just pressed: at the top of a long form it
@@ -505,7 +511,7 @@ function ProjectShareBlock({
 }
 
 function bannerFor(problem: EnquiryProblem | null, first: string, offline: boolean) {
-  if (offline) return null; // the global offline banner says it (A-15)
+  if (offline) return null; // the offline line under the app bar says it (086)
   if (!problem) return null;
   switch (problem.kind) {
     case 'limit':

@@ -14,9 +14,11 @@ import {
   CreateHomeProject,
   CreateHomeProjectStep,
   DuplicateHomeProject,
+  HomeProjectActivityQuery,
   HomeProjectListQuery,
   UpdateHomeProject,
   UpdateHomeProjectStep,
+  type HomeProjectActivity,
   type HomeProjectDetail,
   type HomeProjectList,
   type HomeProjectPeople,
@@ -30,6 +32,7 @@ import { RateLimit } from '../../common/rate-limit/rate-limit.decorator';
 import { ZodPipe } from '../../common/validation/zod.pipe';
 import { HomeProjectTeamService } from './home-project-team.service';
 import { HomeProjectsService } from './home-projects.service';
+import { HomeProjectActivityService } from './home-project-activity.service';
 import { ProjectBrainService } from './project-brain.service';
 
 const uuid = new ParseUUIDPipe({ exceptionFactory: () => new ApiError('NOT_FOUND') });
@@ -60,6 +63,7 @@ export class HomeProjectsController {
     private readonly projects: HomeProjectsService,
     private readonly team: HomeProjectTeamService,
     private readonly brain: ProjectBrainService,
+    private readonly activity: HomeProjectActivityService,
   ) {}
 
   @Get()
@@ -148,6 +152,17 @@ export class HomeProjectsController {
   @Access(READ)
   readBrain(@CurrentUser() actor: UserActor, @Param('id', uuid) id: string): Promise<ProjectBrain> {
     return this.brain.read(actor, id);
+  }
+
+  /** 023, 026: what happened on the project, read from the dated records it already keeps. */
+  @Get(':id/activity')
+  @Access(READ)
+  readActivity(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+    @Query(new ZodPipe(HomeProjectActivityQuery)) query: HomeProjectActivityQuery,
+  ): Promise<HomeProjectActivity> {
+    return this.activity.read(actor, id, query);
   }
 
   @Get(':id/people')

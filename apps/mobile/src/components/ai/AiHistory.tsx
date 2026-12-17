@@ -1,8 +1,8 @@
-import type { AiCapability, AiRunSummary } from '@tatva/contracts';
+import type { AiRunSummary } from '@tatva/contracts';
 import { router } from 'expo-router';
 import { Icon } from '@tatva/icons/native';
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { Button } from '@/components/Button';
 import { FilterChip, StatusPill } from '@/components/Display';
 import { EmptyState } from '@/components/EmptyState';
@@ -15,76 +15,54 @@ import { Text } from '@/components/Text';
 import {
   AI_UNDO_MS,
   aiApi,
+  askedFor,
   IMAGE_CAPABILITIES,
   isAiRunReported,
   isTerminalShown,
   keepRun,
   loadAiRuns,
   rememberAiRuns,
+  runState,
   useAiStatus,
   type RunsLoad,
+  type RunState,
 } from '@/lib/ai';
 import { useAuth } from '@/lib/auth';
 import { useIsOffline } from '@/lib/connection';
 import { formatDay } from '@/lib/dates';
 import { color, radius, size, space } from '@/theme';
 import { AIConsentSheet } from './AIConsentSheet';
-import { AiFeedbackSheet } from './AiFeedbackSheet';
+import { AiFeedbackPanel } from './AiFeedbackPanel';
 import { AITagCorner } from './AITag';
-import {
-  AI_TAG,
-  CAPABILITY_NAME,
-  deleteTitle,
-  FEEDBACK,
-  HISTORY,
-  HISTORY_FILTERS,
-  type AiRole,
-} from './copy';
+import { AI_TAG, CAPABILITY_NAME, deleteTitle, FEEDBACK, HISTORY, type AiRole } from './copy';
+import { openHref, RunRow, runPill, runPlace } from './RunRow';
 import { UsageMeter } from './UsageMeter';
 import { useAiConsent } from './useAiConsent';
 
-type Filter = AiCapability | 'all';
+const STATES: readonly RunState[] = ['any', 'going', 'ready', 'failed'];
 
-/** Splits the list into the two AI-10 groups (68.1): "Not kept yet" first, then "Kept". */
-export function historyGroups(runs: AiRunSummary[], filter: Filter = 'all') {
-  const shown = runs
-    .filter(isTerminalShown)
-    .filter((r) => filter === 'all' || r.capability === filter);
+/**
+ * Splits the list into its groups: what is still going or did not work first (058 V3), then the two
+ * AI-10 groups (68.1), "Not kept yet" and "Kept".
+ */
+export function historyGroups(runs: AiRunSummary[], state: RunState = 'any') {
+  const mine = runs.filter((r) => state === 'any' || runState(r) === state);
+  const shown = mine.filter(isTerminalShown);
   const byNewest = (a: AiRunSummary, b: AiRunSummary) => b.created_at.localeCompare(a.created_at);
   return {
+    open: mine.filter((r) => !isTerminalShown(r) && askedFor(r)).sort(byNewest),
     notKept: shown.filter((r) => r.kept_count === 0).sort(byNewest),
     kept: shown.filter((r) => r.kept_count > 0).sort(byNewest),
   };
 }
 
-const PICTURE_RUNS: readonly AiRunSummary['capability'][] = [
-  'image_generate',
-  'image_outpaint',
-  'image_enhance',
-  'image_upscale',
-];
-
 function statusLine(run: AiRunSummary): string {
-  const parts: string[] = [run.kept_count > 0 ? HISTORY.kept : HISTORY.notKept];
+  const parts: string[] = [
+    runPill(run.status).label,
+    run.kept_count > 0 ? HISTORY.kept : HISTORY.notKept,
+  ];
   if (isAiRunReported(run.id)) parts.push(HISTORY.underReview);
   return parts.join(' · ');
-}
-
-/**
- * TB-3: a finished brief, moodboard or room reading opens its own screen from AI-10 (AI-05, AI-06,
- * AI-03). ARD 04B: a finished or partial room redesign opens `/ai/redesign/<runId>`, which hands off
- * into the AI Redesign workspace while `ai_workspace` is on, or shows the old run view while off.
- */
-export function openHref(run: AiRunSummary): string | null {
-  if (run.capability === 'room_redesign' && (run.status === 'done' || run.status === 'partial'))
-    return `/ai/redesign/${run.id}`;
-  if (run.status !== 'done') return null;
-  if (run.capability === 'design_brief') return `/ai/brief/${run.id}`;
-  if (run.capability === 'moodboard') return `/ai/moodboard/${run.id}`;
-  if (run.capability === 'room_analysis') return `/ai/room/${run.id}`;
-  // "Start from an idea" (AI3-07) and the picture tools: the pictures screen reads all of them.
-  if (PICTURE_RUNS.includes(run.capability)) return `/ai/workspace/idea/${run.id}`;
-  return null;
 }
 
 function HistoryRow({
@@ -96,6 +74,7 @@ function HistoryRow({
   onDiscard,
   onDelete,
   onFeedback,
+  feedback,
 }: {
   run: AiRunSummary;
   /** Opened from H-11 or a link at this design (A1, D-A1-29): drawn selected. */
@@ -107,12 +86,15 @@ function HistoryRow({
   onDelete: () => void;
   /** P2.8 (screen 059): "Was this useful?" on a finished result with an output to note it on. */
   onFeedback?: () => void;
+  /** 059: the open question, under this row. */
+  feedback?: ReactNode;
 }) {
   const name = CAPABILITY_NAME[run.capability];
   const date = formatDay(run.created_at);
   const image = IMAGE_CAPABILITIES.includes(run.capability);
   const kept = run.kept_count > 0;
   const review = isAiRunReported(run.id);
+  const pill = runPill(run.status);
   const what = `${name.title}, ${date}`;
   return (
     <View
@@ -124,7 +106,9 @@ function HistoryRow({
         style={styles.rowMain}
         accessible
         accessibilityRole={openHref(run) ? 'button' : undefined}
-        accessibilityLabel={[name.title, AI_TAG.toLowerCase(), date, statusLine(run)].join(', ')}
+        accessibilityLabel={[name.title, AI_TAG.toLowerCase(), runPlace(run), statusLine(run)].join(
+          ', ',
+        )}
         disabled={!openHref(run)}
         onPress={() => {
           const href = openHref(run);
@@ -145,16 +129,14 @@ function HistoryRow({
           <Text variant="body" numberOfLines={2}>
             {name.title}
           </Text>
+          {/* 058: the group above already says kept or not; the pill says how it came out. */}
+          <View style={styles.pills}>
+            <StatusPill tone={pill.tone} icon={pill.icon} label={pill.label} />
+            {review ? <StatusPill tone="neutral" icon="show" label={HISTORY.underReview} /> : null}
+          </View>
           <Text variant="caption" tone="tertiary">
-            {date}
+            {runPlace(run)}
           </Text>
-          {review ? (
-            <StatusPill tone="neutral" icon="show" label={HISTORY.underReview} />
-          ) : (
-            <Text variant="caption" tone="secondary">
-              {kept ? HISTORY.kept : HISTORY.notKept}
-            </Text>
-          )}
         </View>
       </Pressable>
       {/* Their own line: beside the name they left it no width on a phone. */}
@@ -201,6 +183,7 @@ function HistoryRow({
           </>
         )}
       </View>
+      {feedback}
     </View>
   );
 }
@@ -222,14 +205,15 @@ export function AiHistory({ focus }: { focus?: string } = {}) {
 
   const [load, setLoad] = useState<RunsLoad>({ kind: 'loading' });
   const [attempt, setAttempt] = useState(0);
-  const [filter, setFilter] = useState<Filter>('all');
+  const [filter, setFilter] = useState<RunState>('any');
+  const [loadingMore, setLoadingMore] = useState(false);
   const [hidden, setHidden] = useState<ReadonlySet<string>>(new Set());
   const [busyId, setBusyId] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [target, setTarget] = useState<AiRunSummary | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
-  const [feedbackFor, setFeedbackFor] = useState<AiRunSummary | null>(null);
+  const [feedbackFor, setFeedbackFor] = useState<string | null>(null);
   const timers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
 
   useEffect(() => {
@@ -250,6 +234,23 @@ export function AiHistory({ focus }: { focus?: string } = {}) {
       return { ...l, runs: next };
     });
   }, []);
+
+  const next = load.kind === 'ready' ? load.next : null;
+  /** 058 V7: the runs before the last one shown. A run that moved between two reads shows once. */
+  async function loadMore() {
+    if (!next || loadingMore) return;
+    setLoadingMore(true);
+    setProblem(null);
+    try {
+      const older = await aiApi.runs({ cursor: next });
+      setRuns((all) => [...all, ...older.data.filter((o) => !all.some((r) => r.id === o.id))]);
+      setLoad((l) => (l.kind === 'ready' && !l.cached ? { ...l, next: older.next_cursor } : l));
+    } catch {
+      setProblem(HISTORY.loadMoreFailed);
+    } finally {
+      setLoadingMore(false);
+    }
+  }
 
   // A discard still reaches the server when the screen closes inside the Undo window.
   useEffect(() => {
@@ -332,17 +333,23 @@ export function AiHistory({ focus }: { focus?: string } = {}) {
   }
 
   const title = role === 'professional' ? HISTORY.titleProfessional : HISTORY.titleHomeowner;
-  const filters = HISTORY_FILTERS[role];
   const visible = runs.filter((r) => !hidden.has(r.id));
   // The design H-11 or a link opened leads its group, so it is in view without scrolling (D-A1-29).
   const lead = (list: AiRunSummary[]) =>
     focus ? [...list.filter((r) => r.id === focus), ...list.filter((r) => r.id !== focus)] : list;
-  const grouped = historyGroups(visible, filter);
-  const groups = { notKept: lead(grouped.notKept), kept: lead(grouped.kept) };
-  const anyShown = historyGroups(visible).notKept.length + historyGroups(visible).kept.length > 0;
+  // 061: offline the chips are off, so a state picked earlier must not hide part of the saved list.
+  const state = offline ? 'any' : filter;
+  const grouped = historyGroups(visible, state);
+  const groups = {
+    open: grouped.open,
+    notKept: lead(grouped.notKept),
+    kept: lead(grouped.kept),
+  };
+  const all = historyGroups(visible);
+  const anyMade = all.notKept.length + all.kept.length > 0;
+  const anyShown = anyMade || all.open.length > 0;
   const suspended = me !== null && (me.status === 'suspended' || me.suspension !== null);
-  const withdrawn = status !== null && status.consent.given_at === null && anyShown;
-  const filterLabel = filters.find((f) => f.capability === filter)?.label;
+  const withdrawn = status !== null && status.consent.given_at === null && anyMade;
 
   const row = (run: AiRunSummary) => (
     <HistoryRow
@@ -358,10 +365,26 @@ export function AiHistory({ focus }: { focus?: string } = {}) {
         setTarget(run);
       }}
       onFeedback={
-        run.status === 'done' && run.cover_output_id ? () => setFeedbackFor(run) : undefined
+        run.status === 'done' && run.cover_output_id
+          ? () => setFeedbackFor((open) => (open === run.id ? null : run.id))
+          : undefined
+      }
+      feedback={
+        feedbackFor === run.id && run.cover_output_id ? (
+          <AiFeedbackPanel
+            run={run}
+            outputId={run.cover_output_id}
+            onClose={() => setFeedbackFor(null)}
+            onSent={() => toast(FEEDBACK.thanks)}
+          />
+        ) : undefined
       }
     />
   );
+
+  /** 058 V3, V5: a count beside the group, once the whole list is here to count. */
+  const heading = (label: string, list: AiRunSummary[]) =>
+    next || (load.kind === 'ready' && load.cached) ? label : `${label} (${list.length})`;
 
   let body;
   if (load.kind === 'loading') {
@@ -383,7 +406,7 @@ export function AiHistory({ focus }: { focus?: string } = {}) {
         }}
       />
     );
-  } else if (!anyShown) {
+  } else if (!anyShown && !next) {
     const pro = role === 'professional';
     body = (
       <EmptyState
@@ -398,28 +421,41 @@ export function AiHistory({ focus }: { focus?: string } = {}) {
         }
       />
     );
-  } else if (groups.notKept.length + groups.kept.length === 0) {
+  } else if (groups.open.length + groups.notKept.length + groups.kept.length === 0) {
     body = (
       <View style={styles.group}>
         <Text variant="body" tone="secondary">
-          {HISTORY.filterEmpty(filterLabel ?? HISTORY.filterAll)}
+          {state === 'any' ? HISTORY.emptyTitle : HISTORY.stateEmpty[state]}
+          {next ? ` ${HISTORY.stateEmptyMore}` : ''}
         </Text>
-        <Button
-          label={HISTORY.showAll}
-          variant="secondary"
-          size="md"
-          fullWidth={false}
-          onPress={() => setFilter('all')}
-        />
+        {state === 'any' ? null : (
+          <Button
+            label={HISTORY.showAll}
+            variant="secondary"
+            size="md"
+            fullWidth={false}
+            onPress={() => setFilter('any')}
+          />
+        )}
       </View>
     );
   } else {
     body = (
       <>
+        {groups.open.length > 0 ? (
+          <View style={styles.group} testID="ai-group-open">
+            <Text variant="eyebrow" tone="tertiary" accessibilityRole="header">
+              {heading(HISTORY.open, groups.open)}
+            </Text>
+            {groups.open.map((run) => (
+              <RunRow key={run.id} run={run} />
+            ))}
+          </View>
+        ) : null}
         {groups.notKept.length > 0 ? (
           <View style={[styles.group, styles.notKept]} testID="ai-group-not-kept">
             <Text variant="eyebrow" tone="tertiary" accessibilityRole="header">
-              {HISTORY.notKept}
+              {heading(HISTORY.notKept, groups.notKept)}
             </Text>
             {groups.notKept.map(row)}
           </View>
@@ -427,7 +463,7 @@ export function AiHistory({ focus }: { focus?: string } = {}) {
         {groups.kept.length > 0 ? (
           <View style={styles.group} testID="ai-group-kept">
             <Text variant="eyebrow" tone="tertiary" accessibilityRole="header">
-              {HISTORY.kept}
+              {heading(HISTORY.kept, groups.kept)}
             </Text>
             {groups.kept.map(row)}
           </View>
@@ -477,30 +513,36 @@ export function AiHistory({ focus }: { focus?: string } = {}) {
       ) : null}
       {problem ? <Banner tone="danger" title={problem} urgent /> : null}
 
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={styles.chips}
+      <View
+        style={styles.chips}
         accessibilityRole="radiogroup"
+        accessibilityLabel={HISTORY.statesLabel}
       >
-        <FilterChip
-          single
-          label={HISTORY.filterAll}
-          selected={filter === 'all'}
-          onPress={() => setFilter('all')}
-        />
-        {filters.map((f) => (
+        {STATES.map((s) => (
           <FilterChip
-            key={f.capability}
+            key={s}
             single
-            label={f.label}
-            selected={filter === f.capability}
-            onPress={() => setFilter(f.capability)}
+            label={HISTORY.states[s]}
+            selected={state === s}
+            disabled={offline}
+            onPress={() => setFilter(s)}
+            testID={`ai-state-${s}`}
           />
         ))}
-      </ScrollView>
+      </View>
 
       {body}
+
+      {next ? (
+        <Button
+          label={HISTORY.loadMore}
+          variant="secondary"
+          disabled={offline}
+          loading={loadingMore}
+          onPress={() => void loadMore()}
+          testID="ai-load-more"
+        />
+      ) : null}
 
       <View style={styles.foot}>
         <UsageMeter
@@ -523,24 +565,13 @@ export function AiHistory({ focus }: { focus?: string } = {}) {
         onConfirm={() => void confirmDelete()}
         onCancel={() => setTarget(null)}
       />
-      {feedbackFor?.cover_output_id ? (
-        <AiFeedbackSheet
-          key={feedbackFor.id}
-          visible
-          onClose={() => setFeedbackFor(null)}
-          runId={feedbackFor.id}
-          outputId={feedbackFor.cover_output_id}
-          mode="useful"
-          onSent={() => toast(FEEDBACK.thanks)}
-        />
-      ) : null}
       <AIConsentSheet {...consent.sheet} />
     </PushedScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  chips: { gap: space[8], paddingVertical: space[4] },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space[8], paddingVertical: space[4] },
   group: { gap: space[8] },
   notKept: {
     backgroundColor: color.bgSubtle,
@@ -557,6 +588,7 @@ const styles = StyleSheet.create({
   rowFocused: { backgroundColor: color.surfaceSelected, borderRadius: radius.tile },
   rowMain: { flexDirection: 'row', alignItems: 'center', gap: space[12] },
   rowText: { flex: 1, gap: space[2], alignItems: 'flex-start' },
+  pills: { flexDirection: 'row', flexWrap: 'wrap', gap: space[8] },
   rowActions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space[8] },
   thumb: {
     width: space[56],

@@ -19,6 +19,11 @@ jest.mock('@/lib/api', () => {
   };
 });
 
+let mockUnsaved = 0;
+jest.mock('@/lib/kept-canvases', () => ({
+  countUnsavedCanvases: () => Promise.resolve(mockUnsaved),
+}));
+
 const mockReplace = jest.fn<void, unknown[]>();
 const mockPush = jest.fn<void, unknown[]>();
 jest.mock('expo-router', () => ({
@@ -262,6 +267,27 @@ describe('A-09 homeowner', () => {
       await Promise.resolve();
     });
     await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/'));
+  });
+
+  it('both ways out say when a canvas on this phone has changes Tatva has not received', async () => {
+    serve(baseMe);
+    mockUnsaved = 1;
+    show(<AccountScreen />);
+    const one = '1 canvas or board has changes Tatva has not received';
+    fireEvent.press(await screen.findByRole('button', { name: 'Log out' }));
+    expect(await screen.findByText(one)).toBeTruthy();
+    fireEvent.press(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByText(one)).toBeNull();
+    mockUnsaved = 2;
+    fireEvent.press(screen.getByRole('button', { name: 'Sign out of all devices' }));
+    expect(
+      await screen.findByText('2 canvases or boards have changes Tatva has not received'),
+    ).toBeTruthy();
+    fireEvent.press(screen.getByRole('button', { name: 'Cancel' }));
+    mockUnsaved = 0;
+    fireEvent.press(screen.getByRole('button', { name: 'Log out' }));
+    await act(() => Promise.resolve());
+    expect(screen.queryByText(/has not received/)).toBeNull();
   });
 
   it('sign out of all devices: confirm, signing out, failure keeps the sheet', async () => {

@@ -998,6 +998,9 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     built: true,
     backing: [feature('image_upscale')],
     requires: ['ai'],
+    // The server starts an enlargement only with its capability on and a route that can run here.
+    needs: ['ai_key'],
+    uses: ['image_upscale'],
     testingDefault: false,
     note: 'G-11: upscale (POST /ai/images/{outputId}/upscale). Only the fixed Lanczos tier runs (labelled Enlarged, no detail added) until an upscale adapter is chosen by a written bake-off. Needs ai.capabilities.image_upscale.',
   },

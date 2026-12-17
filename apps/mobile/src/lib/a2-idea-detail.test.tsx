@@ -30,6 +30,11 @@ const mockReplace = jest.fn<void, unknown[]>();
 const mockBack = jest.fn<void, []>();
 const mockNavigate = jest.fn<void, unknown[]>();
 let mockParams: Record<string, string> = {};
+const mockShare = jest.fn<Promise<boolean>, [string, string]>(() => Promise.resolve(true));
+jest.mock('@/lib/share', () => ({
+  publicUrl: (p: string) => `https://tatva.test${p}`,
+  shareLink: (title: string, url: string) => mockShare(title, url),
+}));
 jest.mock('expo-router', () => {
   const { useEffect } = jest.requireActual<typeof ReactModule>('react');
   return {
@@ -607,6 +612,14 @@ describe('C-02 proof frames (T-D11)', () => {
     expect(screen.getByTestId('idea-hero')).toBeTruthy();
     const bar = screen.getByTestId('idea-action-bar');
     expect(within(bar).getByText('Connect to save or message.')).toBeTruthy();
+    // 035 V3: sharing needs no connection.
+    fireEvent.press(
+      within(bar).getByRole('button', { name: 'Share this project', disabled: false }),
+    );
+    expect(mockShare).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.stringMatching(/^https:\/\/tatva\.test\/professionals\/[^/]+\/work\/[0-9a-f-]{36}$/),
+    );
     expect(within(bar).getByLabelText('Save')).toBeDisabled();
     expect(within(bar).getByLabelText('Message Kavya')).toBeDisabled();
     // Back online, both are usable again without a reload.

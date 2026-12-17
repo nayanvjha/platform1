@@ -579,6 +579,13 @@ export function CanvasScreen({ id }: { id: string }) {
           message="Your changes save on this phone and sync when you are back. Comments and photos wait."
         />
       ) : null}
+      {c.pictureGone ? (
+        <Banner
+          tone="warning"
+          title="That picture is no longer available"
+          message="Its owner removed it, so it was not brought back. Nothing else changed."
+        />
+      ) : null}
       <GestureDetector gesture={gestures}>
         <View style={[styles.canvas, { backgroundColor: PAPER }]} collapsable={false}>
           <View

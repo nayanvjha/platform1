@@ -36,6 +36,7 @@ export function ResultActionRow({
   onMoreLike,
   onAll,
   onDetails,
+  board,
   moodboard,
   plan3d,
   project,
@@ -70,6 +71,8 @@ export function ResultActionRow({
   onAll?: () => void;
   /** AIA-5: "Design details" (only for an AI concept with a stored report source). */
   onDetails?: () => void;
+  /** 050: "Send to board", this picture onto a board the member has; off while it is checked. */
+  board?: { onOpen: () => void };
   /** T2-3: "Make the moodboard" from this concept (an AI concept only); `busy` while it is made. */
   moodboard?: { busy: boolean; onMake: () => void };
   /** T2-7a: "Plan this room in 3D" (an AI concept, while the approximate room is on). */
@@ -99,6 +102,7 @@ export function ResultActionRow({
     (editInMenu ? 1 : 0) +
     (onAll ? 1 : 0) +
     (onDetails ? 1 : 0) +
+    (board ? 1 : 0) +
     (moodboard ? 1 : 0) +
     (plan3d ? 1 : 0) +
     (project ? 1 : 0) +
@@ -260,6 +264,16 @@ export function ResultActionRow({
               small
               disabled={keepParts.disabled}
               onPress={keepParts.onOpen}
+            />
+          ) : null}
+          {board ? (
+            <WsButton
+              testID="ws-send-board"
+              label={t('ws.board.open')}
+              variant="secondary"
+              small
+              disabled={closed}
+              onPress={board.onOpen}
             />
           ) : null}
           {moodboard ? (

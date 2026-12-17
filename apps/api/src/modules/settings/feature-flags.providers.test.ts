@@ -39,6 +39,7 @@ function service(keys: Partial<Env>, more: Record<string, unknown> = {}) {
   };
   const settings = {
     raw: (k: string) => Promise.resolve(raw[k]),
+    getOptional: (k: string) => Promise.resolve(raw[k]),
     flagOverrides: () => Promise.resolve({}),
   };
   const db = { sql: () => Promise.resolve([]) };
@@ -146,7 +147,24 @@ describe('the image tools are set up by the capability they run on', () => {
     expect(await state({ GEMINI_API_KEY: 'k' }, 'image_edit')).toBe('not_set_up');
   });
 
-  it('enlarging needs no provider, so no key', async () => {
-    expect(await state({}, 'image_upscale')).toBe('on');
+  it('enlarging is on only with its capability on and a route that can run', async () => {
+    const upscale = async (keys: Partial<Env>, capability: boolean) =>
+      (
+        await service(keys, {
+          ...more,
+          'ai.capabilities': { image_upscale: capability },
+          'ai.routes': {
+            image_upscale: {
+              primary: 'gemini',
+              model_id: 'gemini-nano-banana-2.1',
+              region: 'global',
+            },
+          },
+        }).forApp()
+      ).flags.image_upscale?.state;
+    expect(await upscale({ GEMINI_API_KEY: 'k' }, true)).toBe('on');
+    // The server refuses these two, so the app must not show the tool as on.
+    expect(await upscale({ GEMINI_API_KEY: 'k' }, false)).toBe('not_set_up');
+    expect(await upscale({}, true)).toBe('not_set_up');
   });
 });

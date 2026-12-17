@@ -130,6 +130,24 @@ export const LibraryQuery = ProjectAssetListQuery.extend({
 }).strict();
 export type LibraryQuery = z.infer<typeof LibraryQuery>;
 
+/** `GET /me/library/search` (design 039): items by title across the projects the member can view. */
+export const LibrarySearchQuery = z
+  .object({
+    q: z.string().trim().min(1).max(100),
+    limit: z.coerce.number().int().min(1).max(20).optional(),
+  })
+  .strict();
+export type LibrarySearchQuery = z.infer<typeof LibrarySearchQuery>;
+
+export const LibrarySearch = z
+  .object({
+    items: z.array(z.object({ asset: ProjectAsset, project_name: z.string() }).strict()),
+    /** Every item that matches, so "See all" can say there are more. */
+    total: z.number().int().min(0),
+  })
+  .strict();
+export type LibrarySearch = z.infer<typeof LibrarySearch>;
+
 const title = z.string().trim().min(1).max(120).optional();
 /**
  * Kind plus its typed id. Canvas documents and videos are not created here (G-13, G-18 add them

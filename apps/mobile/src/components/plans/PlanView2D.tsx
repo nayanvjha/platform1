@@ -165,6 +165,7 @@ export function PlanView2D({
   edit,
   furniture,
   pins,
+  caption,
 }: {
   plan: PlanScene;
   levelId: string;
@@ -174,6 +175,8 @@ export function PlanView2D({
   edit?: PlanEditing;
   furniture?: PlanFurnitureView;
   pins?: PlanPinsView;
+  /** One quiet line under the drawing: which version it is (006). */
+  caption?: string;
 }) {
   const [width, setWidth] = useState(0);
   const [view, setView] = useState<View2>(FIT);
@@ -598,20 +601,28 @@ export function PlanView2D({
           ) : null}
         </View>
       </GestureDetector>
-      <Button
-        label={PLAN_APP.fit}
-        variant="secondary"
-        size="md"
-        fullWidth={false}
-        onPress={() => setView(FIT)}
-        accessibilityLabel="Fit the whole plan on screen"
-      />
+      <View style={styles.under}>
+        <Button
+          label={PLAN_APP.fit}
+          variant="secondary"
+          size="md"
+          fullWidth={false}
+          onPress={() => setView(FIT)}
+          accessibilityLabel="Fit the whole plan on screen"
+        />
+        {caption ? (
+          <Text variant="caption" tone="tertiary" testID="plan-caption">
+            {caption}
+          </Text>
+        ) : null}
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   frame: { gap: space[8], alignItems: 'flex-start' },
+  under: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space[12] },
   box: {
     width: '100%',
     overflow: 'hidden',

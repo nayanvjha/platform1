@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import * as SecureStore from 'expo-secure-store';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { CONTACT, FACTS, HOME, PROFILE, REPLIES, repliesIn } from '@/components/discovery/copy';
+import { HOME_BLOCKS_COPY } from '@/components/home/HomeBlocks';
 import { START_COPY, StartChooser } from '@/components/home/StartChooser';
 import { LANGUAGE_COPY, LanguageRow } from '@/components/LanguageRow';
 import { H11, INBOX, PILL, ROW } from '@/components/messaging/copy';
@@ -11,6 +12,7 @@ import { MODE_COPY } from '@/components/projects/project-modes';
 import { START_COPY as PROJECT_START } from '@/components/projects/ProjectStart';
 import { TEAM_APP, briefSummary } from '@/components/plans/HomeProjectScreen';
 import { REQUIREMENTS_APP } from '@/components/plans/RequirementsList';
+import { BRIEF_TABS } from '@/components/projects/BriefTabs';
 import { BRIEF } from '@/lib/project-brief';
 import { CAPTURE, KIND_LABEL, METHOD_LABEL, STATE_CHIP } from '@/components/capture/capture-copy';
 import { requirementSentence, requirementStatusWord, roomWord } from '@/lib/requirement-words';
@@ -33,6 +35,7 @@ jest.mock('expo-router', () => ({
 
 const TABLES = {
   HOME,
+  HOME_BLOCKS_COPY,
   PROFILE,
   CONTACT,
   REPLIES,
@@ -283,6 +286,11 @@ describe('the brief in Hindi (116)', () => {
         typeof briefSummary
       >[0]),
     ).toBe('विला · 3 शयनकक्ष · 2 बाथरूम · खुली रसोई');
+  });
+
+  it('names the five tabs as the design does', async () => {
+    await act(() => setLocaleOverride('hi'));
+    expect(Object.values(BRIEF_TABS.tabs)).toEqual(['माँगा गया', 'कमरे', 'बजट', 'फ़ैसले', 'बोर्ड']);
   });
 
   it('English is untouched', () => {

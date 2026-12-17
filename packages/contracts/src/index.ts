@@ -118,6 +118,7 @@ export * from './plan-locks';
 export * from './drawing-issues';
 export * from './requirement-status';
 export * from './project-brain';
+export * from './home-project-activity';
 export * from './board-brief';
 export * from './board-check';
 export * from './ai-workflows';

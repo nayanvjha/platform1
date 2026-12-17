@@ -1,3 +1,4 @@
+import type * as ReactModule from 'react';
 import { act, fireEvent, screen } from '@testing-library/react-native';
 import type { AiRun, AiStatus, BriefCardPayload, Me, Message } from '@tatva/contracts';
 import * as RN from 'react-native';
@@ -34,6 +35,10 @@ jest.mock('expo-router', () => ({
     replace: (...a: unknown[]) => mockReplace(...a),
     back: jest.fn(),
     canGoBack: () => true,
+  },
+  useFocusEffect: (cb: () => void) => {
+    const React = jest.requireActual<typeof ReactModule>('react');
+    React.useEffect(cb, [cb]);
   },
 }));
 

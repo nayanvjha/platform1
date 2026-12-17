@@ -322,6 +322,18 @@ describe('066: edit the plan on the phone', () => {
     expect(screen.getByTestId('plan-handle-wall')).toBeTruthy();
   });
 
+  it('009: opened from a room, that room is picked; one no longer on the plan picks nothing', async () => {
+    serve();
+    const { unmount } = show(<PlanEditScreen id={PLAN_ID} room={LIVING} />);
+    await flush();
+    expect(screen.getByTestId('plan-edit-room')).toBeTruthy();
+    unmount();
+    show(<PlanEditScreen id={PLAN_ID} room="gone" />);
+    await flush();
+    expect(screen.getByTestId('plan-2d')).toBeTruthy();
+    expect(screen.queryByTestId('plan-edit-room')).toBeNull();
+  });
+
   it('a failed locks read shows a retry, never handles on a kept room', async () => {
     serve({ extra: { [`GET /plans/${PLAN_ID}/locks`]: apiError(500, 'INTERNAL') } });
     show(<PlanEditScreen id={PLAN_ID} />);

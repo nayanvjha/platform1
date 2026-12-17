@@ -23,6 +23,7 @@ import { CANVAS_FIRST_PAGE_CACHE, canvasPath } from './canvas-feed';
 import { resetDiscoveryCache } from './discovery';
 import { writeCache } from './offline-cache';
 import { ROUTE_SCREENS } from './screen-ids';
+import { emitConnection } from './testing/fixtures';
 import { resetStudioStatus, STUDIO_FEED_FIRST_PAGE_CACHE, studioFeedPath } from './studio';
 
 /**
@@ -518,6 +519,30 @@ describe('ST-02 facts and Message (TC2.5, D-TC-15, D-TC-16)', () => {
     const call = mockRequest.mock.calls.find(([p]) => p === '/conversations')!;
     expect((call[1]!.body as { origin?: string }).origin).toBe('studio_design');
     expect(paths().filter((p) => p.startsWith('/ideas'))).toHaveLength(0);
+  });
+
+  it('086 offline: says so once under the bar, keeps what was typed and sends nothing', async () => {
+    routes['GET /professionals/kavya-rao'] = () => profile();
+    routes['GET /locations'] = () => ({ data: [] });
+    await show(<EnquiryScreen slug="kavya-rao" />);
+    act(() => emitConnection(false, false));
+    expect(screen.getByText("You're offline.")).toBeTruthy();
+    expect(
+      screen.getByText(
+        'Try again when connected. You can read this enquiry; sending needs a connection.',
+      ),
+    ).toBeTruthy();
+    const words = 'Could you help with our living room this spring?';
+    await act(async () => {
+      fireEvent.changeText(screen.getByLabelText(/^Your message/), words);
+      await Promise.resolve();
+    });
+    expect(screen.getByText("You're offline. Try again when connected.")).toBeTruthy();
+    fireEvent.press(screen.getByRole('button', { name: 'Send enquiry' }));
+    await flush();
+    expect(screen.getByDisplayValue(words)).toBeTruthy();
+    expect(mockRequest.mock.calls.find(([p]) => p === '/conversations')).toBeUndefined();
+    act(() => emitConnection(true, true));
   });
 });
 

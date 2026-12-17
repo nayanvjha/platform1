@@ -550,3 +550,36 @@ describe('W0.02 shared files', () => {
     }
   });
 });
+
+describe('an earlier version and a picture its owner has removed', () => {
+  it('brings back the place it had, never the picture, so the purge still removes it', async () => {
+    const id = CanvasDocument.parse(
+      (
+        await as(owner.token)
+          .post('/canvas/documents', { title: 'Old', home_project_id: projectId }, randomUUID())
+          .expect(201)
+      ).body,
+    ).id;
+    const f = randomUUID();
+    await h.db.sql`
+      INSERT INTO files (id, owner_user_id, purpose, visibility, storage_key, mime, size_bytes, width, height, sha256,
+                         scan_status, moderation_status, exif_stripped, upload_completed_at)
+      VALUES (${f}, ${owner.userId}, 'canvas_asset', 'private', ${`files/${f}/x.jpg`}, 'image/jpeg', 10, 12, 9,
+              ${'d'.repeat(64)}, 'clean', 'pending', true, now())`;
+    await as(owner.token)
+      .post(`/canvas/documents/${id}/ops`, {
+        base_version: 1,
+        ops: [{ op: 'create', element: { ...shape(), type: 'image', props: { file_id: f } } }],
+      })
+      .expect(200);
+    await as(owner.token).post(`/canvas/documents/${id}/versions`, {}).expect(201);
+    await h.db.sql`UPDATE files SET deleted_at = now() WHERE id = ${f}`;
+    const r = CanvasVersionRestored.parse(
+      (await as(owner.token).post(`/canvas/documents/${id}/versions/1/restore`).expect(200)).body,
+    );
+    expect(r.elements.map((e) => [e.type, e.file_id])).toEqual([['image', null]]);
+    const [live] = await h.db.sql<{ n: number }[]>`
+      SELECT count(*)::int AS n FROM canvas_elements WHERE file_id = ${f} AND deleted_at IS NULL`;
+    expect(live!.n).toBe(0);
+  });
+});

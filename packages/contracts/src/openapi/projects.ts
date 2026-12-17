@@ -1,6 +1,8 @@
 import type { OpenAPIRegistry, ResponseConfig } from '@asteasolutions/zod-to-openapi';
 import {
   LibraryQuery,
+  LibrarySearch,
+  LibrarySearchQuery,
   ProjectAsset,
   ProjectAssetCreate,
   ProjectAssetList,
@@ -19,6 +21,8 @@ import {
 import { HomeProjectJobList } from '../project-record';
 import { Approval, ApprovalCreate, ApprovalList } from '../approvals';
 import { ApprovalInbox } from '../approval-inbox';
+import { MeHomeMore } from '../home';
+import { HomeProjectActivity, HomeProjectActivityQuery } from '../home-project-activity';
 import { ProjectBrain } from '../project-brain';
 import { z } from '../zod';
 
@@ -73,6 +77,20 @@ export function registerProjects(registry: OpenAPIRegistry, { error, requestIdHe
     security,
     request: { query: LibraryQuery },
     responses: { 200: ok('Assets', assets), 404: missing, 429: limited },
+  });
+  registry.registerPath({
+    method: 'get',
+    path: '/me/library/search',
+    operationId: 'searchMyLibrary',
+    summary: 'Items by title across the projects the member can view, with the project name (039)',
+    tags,
+    security,
+    request: { query: LibrarySearchQuery },
+    responses: {
+      200: ok('Items', registry.register('LibrarySearch', LibrarySearch)),
+      404: missing,
+      429: limited,
+    },
   });
   registry.registerPath({
     method: 'get',
@@ -208,6 +226,19 @@ export function registerProjects(registry: OpenAPIRegistry, { error, requestIdHe
   });
   registry.registerPath({
     method: 'get',
+    path: '/me/home/more',
+    operationId: 'readMyHomeMore',
+    summary:
+      'Screens 088 and 016, professional Home: what the professional sent that the client has not answered, projects shared with an enquiry and not read yet, and the other professionals on their home projects (public profiles only, nobody blocked either way). Each block is ok, failed or off on its own',
+    tags,
+    security,
+    responses: {
+      200: ok('Blocks', registry.register('MeHomeMore', MeHomeMore)),
+      429: limited,
+    },
+  });
+  registry.registerPath({
+    method: 'get',
     path: '/home-projects/{id}/brain',
     operationId: 'readProjectBrain',
     summary:
@@ -217,6 +248,22 @@ export function registerProjects(registry: OpenAPIRegistry, { error, requestIdHe
     request: { params: project },
     responses: {
       200: ok('Project Brain', registry.register('ProjectBrain', ProjectBrain)),
+      404: error('NOT_FOUND'),
+      429: limited,
+    },
+  });
+  registry.registerPath({
+    method: 'get',
+    path: '/home-projects/{id}/activity',
+    operationId: 'readHomeProjectActivity',
+    summary:
+      'Screens 023 and 026: what happened on the project, newest first, read from its dated records (plan saves, drawing issues, items, checklist, comments, decisions, people). Any member (view); a stranger gets 404 NOT_FOUND. Comments never carry their text, and one from a person blocked either way is left out. Decisions and items drop out while features.project_spine is off. The cursor is signed and bound to the project and the group',
+    tags,
+    security,
+    request: { params: project, query: HomeProjectActivityQuery },
+    responses: {
+      200: ok('Activity', registry.register('HomeProjectActivity', HomeProjectActivity)),
+      400: error('VALIDATION_FAILED or INVALID_CURSOR'),
       404: error('NOT_FOUND'),
       429: limited,
     },

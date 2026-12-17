@@ -60,7 +60,7 @@ const sofaMoved: DesignSceneV2 = {
   objects: scene.objects.map((o) => (o.id === 'sofa-1' ? { ...o, y_mm: o.y_mm + 900 } : o)),
 };
 
-function setup(pictures: Buffer[], look = true, slow = 0) {
+function setup(pictures: Buffer[], look = true, slow = 0, on: () => boolean = () => true) {
   const asked: ImageEditRequest[] = [];
   class Painter extends FakeAdapter {
     override async editImage(req: ImageEditRequest): Promise<ImageResult> {
@@ -77,6 +77,7 @@ function setup(pictures: Buffer[], look = true, slow = 0) {
     if (text.includes('FROM ai_prompts'))
       return [{ system: 'Answer JSON.', template: 'Make it real. Keep the room.' }];
     if (text.includes('FROM settings')) {
+      if (values[1] === 'features.room_visualise') return [{ on: on() }];
       const key = values[0];
       if (key === 'ai.capabilities')
         return [
@@ -156,6 +157,14 @@ function setup(pictures: Buffer[], look = true, slow = 0) {
 }
 
 describe('room to real: one run', () => {
+  it('a run that waited while room pictures were switched off ends with nothing sent', async () => {
+    const t = setup([await drawn(scene)], true, 0, () => false);
+    await runRoomVisual(t.ctx);
+    expect(t.asked).toHaveLength(0);
+    expect(t.stages).toEqual([]);
+    expect(t.finish.mock.calls[0]![0]).toMatchObject({ status: 'cancelled', cost: 0 });
+  });
+
   it('draws the room, goes through six stages, checks the picture and keeps the drawing', async () => {
     const t = setup([await drawn(scene)]);
     await runRoomVisual(t.ctx);

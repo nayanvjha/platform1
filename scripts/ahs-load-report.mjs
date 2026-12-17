@@ -94,7 +94,10 @@ export function parseJobRows(text) {
       status: r.status ?? null,
       error_code: r.error_code === '' ? null : (r.error_code ?? null),
       executor_id: r.executor_id === '' ? null : (r.executor_id ?? null),
-      cache_copy: bool(r.cache_copy),
+      // Nothing ran for a cache copy, so it keeps no run time at all. A `ts-box` build keeps its
+      // run time but never a CPU time, and older query results flagged it as a copy: the row's own
+      // times decide, not the flag.
+      cache_copy: bool(r.cache_copy) && num(r.wall_ms) === null && num(r.cpu_ms) === null,
       queue_ms: num(r.queue_ms),
       wall_ms: num(r.wall_ms),
       cpu_ms: num(r.cpu_ms),

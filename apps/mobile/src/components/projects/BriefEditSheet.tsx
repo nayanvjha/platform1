@@ -107,6 +107,9 @@ export function patchOf(
 /**
  * 030: one answer of the brief, in a sheet. With no field it first asks what the person needs. A
  * wish row opens on that wish, to take it off. Only the owner opens it (the server refuses others).
+ *
+ * Different from the design on purpose: 030 draws a typed number box. Bedrooms here can only be 1 to
+ * 4, so plus and minus cannot hold a number the plan engine refuses, and no keyboard covers Save.
  */
 export function BriefEditSheet({
   projectId,
