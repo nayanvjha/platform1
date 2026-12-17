@@ -41,6 +41,7 @@ const client = vi.hoisted(() => ({
   listBoardBriefs: vi.fn(),
   listRoomImages: vi.fn(),
   importInto: vi.fn(),
+  fillFromBoard: vi.fn(),
 }));
 vi.mock('./canvas-client', async (real) => ({ ...(await real<object>()), ...client }));
 const live = vi.hoisted(() => ({ status: 'off', others: [] as object[] }));
@@ -56,6 +57,7 @@ vi.mock('./realtime', async (real) => ({
   }),
 }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));
+vi.mock('./templates/use-boards', () => ({ useBoards: () => [{ id: 'b', name: 'My board' }] }));
 const flags = vi.hoisted(() => ({ on: [] as string[] }));
 vi.mock('@/lib/site-features', () => ({
   readAppFeatures: () =>
@@ -490,5 +492,56 @@ describe('the export dialog', () => {
     await act(() => vi.advanceTimersByTimeAsync(1500));
     vi.useRealTimers();
     expect(dialog.textContent).toContain('The export failed. Try again.');
+  });
+});
+
+describe('filling from a board', () => {
+  const PLACE = {
+    ...TEXT,
+    id: '00000000-0000-4000-8000-000000000003',
+    type: 'frame',
+    props: { slot: { kind_hint: 'image', order: 0, placeholder: true } },
+  };
+  const PICTURE = {
+    ...TEXT,
+    id: '00000000-0000-4000-8000-000000000004',
+    type: 'image',
+    parent_id: PLACE.id,
+    version: 2,
+    file_id: null,
+    props: { file_id: 'f' },
+  };
+  const fill = async (elements: object[]) => {
+    client.fillFromBoard.mockImplementation((_d: string, _b: string, apply: boolean) =>
+      ok({
+        assignments: [{ slot_id: PLACE.id, item_id: 'i' }],
+        slots_left: 0,
+        result: apply ? { version: 2, merged: false, elements } : null,
+      }),
+    );
+    await open(false, [PLACE]);
+    click(named(host, 'Templates'));
+    const panel = host.querySelector('section[aria-label="Fill from a board"]')!;
+    const board = panel.querySelector('select')!;
+    act(() => {
+      board.value = 'b';
+      board.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    await tick();
+    click(named(panel, 'Fill from board'));
+    await tick();
+    return panel;
+  };
+
+  it('offers Undo for the step the fill made, and for nothing else', async () => {
+    const made = await fill([PICTURE]);
+    expect(made.textContent).toContain('Filled from your board.');
+    expect(named(made, 'Undo')).toBeTruthy();
+    act(() => root.unmount());
+    root = createRoot(host);
+    // Nothing changed here, so the step on top, if any, is the person's own.
+    const same = await fill([]);
+    expect(client.fillFromBoard).toHaveBeenLastCalledWith(ID, 'b', true);
+    expect(named(same, 'Undo')).toBeUndefined();
   });
 });

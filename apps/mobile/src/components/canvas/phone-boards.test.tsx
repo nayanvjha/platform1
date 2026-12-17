@@ -17,6 +17,7 @@ const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')
 const DOC = id(1);
 const PROJECT = id(2);
 const mockBoard = id(3);
+const mockSecond = id(4);
 
 const render = (ui: ReactElement) =>
   mount(
@@ -93,7 +94,13 @@ jest.mock('@/lib/features', () => ({
 }));
 jest.mock('@/lib/boards', () => ({
   boardsApi: {
-    list: () => Promise.resolve({ data: [{ id: mockBoard, name: 'Living room ideas' }] }),
+    list: () =>
+      Promise.resolve({
+        data: [
+          { id: mockBoard, name: 'Living room ideas' },
+          { id: mockSecond, name: 'Kitchen ideas' },
+        ],
+      }),
   },
 }));
 jest.mock('@/lib/session/store', () => ({
@@ -143,6 +150,15 @@ const pick = (field: RegExp, option: string) => {
   fireEvent.press(screen.getByLabelText(field));
   fireEvent.press(screen.getByRole('radio', { name: option }));
 };
+
+/** An answer arrives, and what waited for it has run. */
+const arrive = (answer: () => void) =>
+  act(() => {
+    answer();
+    return Promise.resolve();
+  });
+const isOff = (field: RegExp) =>
+  (screen.getByLabelText(field).props.accessibilityState as { disabled?: boolean })?.disabled;
 
 const ALL = ['canvas_phone', 'smc_phone_boards', 'smc_templates', 'board_brief', 'plan_generation'];
 beforeEach(() => {
@@ -296,6 +312,51 @@ describe('Fill from board', () => {
     expect(mockApi.ops.mock.calls[0]![2]).toContainEqual({ op: 'delete', id: id(31) });
   });
 
+  it('shows the plan of the board chosen last, whichever answer comes last', async () => {
+    const answer: Record<string, { ok: (v: unknown) => void; no: (e: Error) => void }> = {};
+    mockApi.fillFromBoard.mockImplementation(
+      (_d, b) => new Promise((ok, no) => (answer[b as string] = { ok, no })),
+    );
+    await open([place(20), place(21, { x: 200 })]);
+    fireEvent.press(screen.getByLabelText('Templates'));
+    await waitFor(() => screen.getByLabelText(/^Fill from a board/));
+    await act(async () => Promise.resolve());
+    const two = '2 places will be filled and 0 will stay as they are. Nothing has changed yet.';
+    const last = { assignments: planned.assignments, slots_left: 1, result: null };
+    pick(/^Fill from a board/, 'Living room ideas');
+    pick(/^Fill from a board/, 'Kitchen ideas');
+    await arrive(() => answer[mockSecond]!.ok(last));
+    const words = screen.getByText(/^1 place will be filled/);
+    await arrive(() =>
+      answer[mockBoard]!.ok({
+        assignments: [...planned.assignments, { slot_id: id(21), item_id: id(32) }],
+        slots_left: 0,
+        result: null,
+      }),
+    );
+    expect(words).toBeTruthy();
+    expect(screen.getByText(/^1 place will be filled/)).toBeTruthy();
+    expect(screen.queryByText(two)).toBeNull();
+
+    // Nor does a late failure, and while the server writes no other board can be chosen.
+    pick(/^Fill from a board/, 'Living room ideas');
+    pick(/^Fill from a board/, 'Kitchen ideas');
+    await arrive(() => answer[mockSecond]!.ok(last));
+    await arrive(() => answer[mockBoard]!.no(new Error('late')));
+    expect(screen.getByText(/^1 place will be filled/)).toBeTruthy();
+    fireEvent.press(screen.getByLabelText('Fill from board'));
+    expect(mockApi.fillFromBoard).toHaveBeenLastCalledWith(DOC, mockSecond, true);
+    expect(isOff(/^Fill from a board/)).toBe(true);
+    await arrive(() =>
+      answer[mockSecond]!.ok({
+        ...last,
+        result: { version: 5, merged: false, elements: [place(20), made] },
+      }),
+    );
+    expect(screen.getByText('Filled from your board.')).toBeTruthy();
+    expect(screen.getByTestId(`el-${id(31)}`)).toBeTruthy();
+  });
+
   it('a canvas with no places leads to the templates, in the same project', async () => {
     await open([el(11)]);
     fireEvent.press(screen.getByLabelText('Templates'));
@@ -431,6 +492,22 @@ describe('the template gallery', () => {
     pick(/^Closest to my board:/, 'Living room ideas');
     await screen.findByText('Like your board: Calm');
     expect(mockApi.templates).toHaveBeenLastCalledWith(mockBoard);
+  });
+
+  it('shows the order for the board chosen last, and no old order while it is read', async () => {
+    render(<TemplatesScreen projectId={PROJECT} />);
+    await screen.findByLabelText(/^Quiet living room/);
+    const answer: Record<string, (v: unknown) => void> = {};
+    mockApi.templates.mockImplementation((b) => new Promise((r) => (answer[b as string] = r)));
+    pick(/^Closest to my board:/, 'Living room ideas');
+    // The choices stay; the cards of the old order do not.
+    expect(screen.queryByLabelText(/^Quiet living room/)).toBeNull();
+    pick(/^Closest to my board:/, 'Kitchen ideas');
+    await arrive(() => answer[mockSecond]!({ data: [kitchen] }));
+    expect(screen.getByLabelText(/^Bright kitchen/)).toBeTruthy();
+    await arrive(() => answer[mockBoard]!({ data: [living] }));
+    expect(screen.getByLabelText(/^Bright kitchen/)).toBeTruthy();
+    expect(screen.queryByLabelText(/^Quiet living room/)).toBeNull();
   });
 
   it('a preview makes one new canvas in the project, even after a lost answer', async () => {
