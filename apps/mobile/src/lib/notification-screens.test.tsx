@@ -4,10 +4,14 @@ import * as Notifications from 'expo-notifications';
 import type * as ReactModule from 'react';
 import type * as Zod from 'zod';
 import { A13, A19 } from '@/components/notifications/copy';
-import { resetNotificationSnapshots } from '@/components/notifications/NotificationCentre';
+import {
+  NotificationCentre,
+  resetNotificationSnapshots,
+} from '@/components/notifications/NotificationCentre';
 import NotificationsRoute from '@/app/notifications';
 import NotificationPreferencesRoute from '@/app/account/notifications';
 import type * as ApiModule from '@/lib/api';
+import { resetLocale, setLocaleOverride } from '@/lib/i18n';
 import { baseMe, emitConnection, proMe, show } from '@/lib/testing/fixtures';
 
 /**
@@ -214,6 +218,147 @@ describe('A-13 Notification centre', () => {
     expect(screen.getByText(A13.staleScreenBody)).toBeTruthy();
     fireEvent.press(screen.getByRole('button', { name: A13.backToList }));
     expect(screen.getByText('Notice 1')).toBeTruthy();
+  });
+
+  // 078 and 117: the grouped inbox.
+  const RAO = { id: id(501), name: 'Rao residence' };
+  const IYER = { id: id(502), name: 'Iyer apartment' };
+  const headers = () =>
+    screen.getAllByRole('header').map((e) => {
+      const c: unknown = e.props.children;
+      return typeof c === 'string' ? c : '';
+    });
+  const pressNamed = async (name: string) => {
+    act(() => {
+      fireEvent.press(screen.getByRole('button', { name }));
+    });
+    await flush();
+  };
+
+  it('groups each day by project, newest project first and "Other" last', async () => {
+    const old = '2026-10-20T06:00:00.000Z';
+    list = () => ({
+      data: [
+        notice(1),
+        notice(2, { home_project: RAO }),
+        notice(3, { home_project: IYER }),
+        notice(4, { home_project: RAO }),
+        // A day with no project on any row has no labels.
+        notice(5, { created_at: old }),
+      ],
+      next_cursor: null,
+      unread_count: 5,
+    });
+    show(<NotificationCentre now={NOW} />);
+    await flush();
+    expect(headers()).toEqual([
+      'Notifications',
+      'Today',
+      'Rao residence',
+      'Iyer apartment',
+      'Other',
+      'Earlier',
+    ]);
+    expect(screen.getAllByText(/^Notice \d$/).map((t) => String(t.props.children))).toEqual([
+      'Notice 2',
+      'Notice 4',
+      'Notice 3',
+      'Notice 1',
+      'Notice 5',
+    ]);
+  });
+
+  it('has no project labels when no notice names one', async () => {
+    show(<NotificationCentre now={NOW} />);
+    await flush();
+    expect(headers()).toEqual(['Notifications', 'Today', 'Earlier']);
+  });
+
+  it('"New" on an unread row only', async () => {
+    show(<NotificationCentre now={NOW} />);
+    await flush();
+    expect(screen.getAllByText('New')).toHaveLength(1);
+  });
+
+  it('More actions: marks one as read, and a failure puts the dot back', async () => {
+    list = () => ({ data: [notice(1), notice(2)], next_cursor: null, unread_count: 2 });
+    show(<NotificationCentre now={NOW} />);
+    await flush();
+    await pressNamed('More actions: Notice 2');
+    await pressNamed('Mark as read');
+    expect(mockRequest).toHaveBeenCalledWith(
+      '/notifications/read',
+      expect.objectContaining({ body: { ids: [id(2)] } }),
+    );
+    expect(mockPush).not.toHaveBeenCalled();
+    expect(screen.getAllByText('New')).toHaveLength(1);
+    markRead = () => Promise.reject(new Error('down'));
+    await pressNamed('More actions: Notice 1');
+    await pressNamed('Mark as read');
+    expect(screen.getAllByText('New')).toHaveLength(1);
+    expect(screen.getByText(A13.markFailed)).toBeTruthy();
+  });
+
+  it('More actions: open, the project and the settings', async () => {
+    list = () => ({
+      data: [notice(1, { home_project: RAO, read_at: NOW.toISOString() })],
+      next_cursor: null,
+      unread_count: 0,
+    });
+    show(<NotificationCentre now={NOW} />);
+    await flush();
+    await pressNamed('More actions: Notice 1');
+    expect(screen.queryByRole('button', { name: 'Mark as read' })).toBeNull();
+    await pressNamed('Open');
+    expect(mockPush).toHaveBeenLastCalledWith(`/messages/${id(901)}`);
+    await pressNamed('More actions: Notice 1');
+    await pressNamed('Go to Rao residence');
+    expect(mockPush).toHaveBeenLastCalledWith({
+      pathname: '/home-projects/[id]',
+      params: { id: RAO.id },
+    });
+    await pressNamed('More actions: Notice 1');
+    await pressNamed('Notification settings');
+    expect(mockPush).toHaveBeenLastCalledWith('/account/notifications');
+  });
+
+  it('a notice whose subject is gone offers nothing to open', async () => {
+    list = () => ({ data: [notice(1, { stale: true })], next_cursor: null, unread_count: 1 });
+    show(<NotificationCentre now={NOW} />);
+    await flush();
+    await pressNamed(`More actions: ${A13.staleTitle}`);
+    expect(screen.queryByRole('button', { name: 'Open' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Mark as read' })).toBeTruthy();
+  });
+
+  it('offline: the actions stay readable and "Mark as read" waits', async () => {
+    show(<NotificationCentre now={NOW} />);
+    await flush();
+    act(() => emitConnection(false, false));
+    await flush();
+    await pressNamed('More actions: Notice 1');
+    expect(
+      screen.getByRole('button', { name: 'Mark as read' }).props.accessibilityState,
+    ).toMatchObject({ disabled: true });
+  });
+
+  it('Hindi (117): the page speaks Hindi, dates and the notices stay as they are', async () => {
+    void setLocaleOverride('hi');
+    try {
+      list = () => ({
+        data: [notice(1, { home_project: RAO }), notice(2)],
+        next_cursor: 'abc',
+        unread_count: 2,
+      });
+      show(<NotificationCentre now={NOW} />);
+      await flush();
+      expect(headers()).toEqual(['सूचनाएँ', 'आज', 'Rao residence', 'अन्य']);
+      expect(screen.getAllByText('नया')).toHaveLength(2);
+      expect(screen.getByRole('button', { name: 'और विकल्प: Notice 1' })).toBeTruthy();
+      expect(screen.getByRole('button', { name: 'और लोड करें' })).toBeTruthy();
+    } finally {
+      resetLocale();
+    }
   });
 
   it('paging: "Load more" appends the next page', async () => {

@@ -16,11 +16,13 @@ import { useIsOffline } from '@/lib/connection';
 import { formatTime } from '@/lib/dates';
 import { useLoad } from '@/lib/design';
 import { firstOf, inr, recordProblemOf, shortDay } from '@/lib/project-record';
+import { OwnsOfflineNotice } from '@/lib/screen-offline';
 import { color, size, space } from '@/theme';
 import { APPROVALS, decisionWord, historyTitle, itemTitle } from './approvals-copy';
 
-/** Where a live item opens: the job's own estimate or milestone page, which carries the decision. */
+/** Where a live item opens: the job's own estimate, milestone or handover page, which carries the decision. */
 export function itemHref(i: ApprovalInboxItem): Href {
+  if (i.kind === 'handover') return `/record/${i.job_id}/handover`;
   return i.kind === 'estimate'
     ? `/record/${i.job_id}/estimate/${i.version}`
     : `/record/${i.job_id}/milestones/${i.milestone_id}`;
@@ -123,6 +125,7 @@ export function ApprovalsInboxScreen() {
         </Text>
         {stale ? (
           <View style={styles.banner} testID="approvals-stale">
+            <OwnsOfflineNotice />
             <Banner
               tone="warning"
               icon="offline"
@@ -257,14 +260,15 @@ function ItemRow({
 }) {
   const title = itemTitle(item);
   const day = shortDay(item.at);
-  const sub =
-    item.kind === 'estimate'
-      ? APPROVALS.estimateSub(item.counterpart_name, day, mine)
-      : APPROVALS.milestoneSub(item.counterpart_name, day, mine);
+  const sub = {
+    estimate: APPROVALS.estimateSub,
+    milestone: APPROVALS.milestoneSub,
+    handover: APPROVALS.handoverSub,
+  }[item.kind](item.counterpart_name, day, mine);
   const pill = mine
     ? APPROVALS.pillWaitingOn(firstOf(item.counterpart_name))
     : APPROVALS.pillWaiting;
-  const action = !mine && item.kind === 'estimate' ? APPROVALS.review : APPROVALS.openAction;
+  const action = !mine && item.kind !== 'milestone' ? APPROVALS.review : APPROVALS.openAction;
   return (
     <View style={[styles.row, !first && styles.rowEdge]} testID={`approvals-item-${item.job_id}`}>
       <View style={styles.iconBox}>

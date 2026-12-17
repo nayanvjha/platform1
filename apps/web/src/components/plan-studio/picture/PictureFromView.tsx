@@ -12,11 +12,12 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { readRun, uploadRoomPhoto } from '@/components/ai-helpers/ai-client';
 import { memberFetch } from '@/lib/member-api';
 import {
-  cropFrame,
+  cutView,
   PICTURE_COPY,
   pictureError,
   runFinished,
   type PictureState,
+  type ViewCapture,
 } from './picture-capture';
 import styles from './picture.module.css';
 
@@ -34,28 +35,18 @@ export interface View3DPicture {
   pollMs?: number;
 }
 
-/** What the 3D view hands over at the moment of the press. */
-export interface ViewCapture {
-  canvas: HTMLCanvasElement;
-  camera: PlanCamera;
-  fov_deg: number;
-}
+export type { ViewCapture } from './picture-capture';
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const key = () => crypto.randomUUID();
 
 /** The 3D view's canvas cut and scaled to the one picture size, as a PNG file. */
 async function capturePng(c: ViewCapture): Promise<{ file: File; fov_deg: number } | null> {
-  const f = cropFrame(c.canvas.width, c.canvas.height, c.fov_deg);
-  const out = document.createElement('canvas');
-  out.width = PLAN_PICTURE_SIZE.width_px;
-  out.height = PLAN_PICTURE_SIZE.height_px;
-  const g = out.getContext('2d');
-  if (!g) return null;
-  g.drawImage(c.canvas, f.sx, f.sy, f.sw, f.sh, 0, 0, out.width, out.height);
-  const blob: Blob | null = await new Promise((r) => out.toBlob(r, 'image/png'));
+  const cut = cutView(c);
+  if (!cut) return null;
+  const blob: Blob | null = await new Promise((r) => cut.canvas.toBlob(r, 'image/png'));
   if (!blob) return null;
-  return { file: new File([blob], 'view.png', { type: 'image/png' }), fov_deg: f.fov_deg };
+  return { file: new File([blob], 'view.png', { type: 'image/png' }), fov_deg: cut.fov_deg };
 }
 
 /**

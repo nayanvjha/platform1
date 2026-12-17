@@ -145,7 +145,28 @@ async function call<T>(path: string, req: RequestOptions<T>): Promise<WsResult<T
 
 type Opts = { signal?: AbortSignal };
 
+/** The finishing tools of the AI image engine, each with the one fixed choice the app offers. */
+const PICTURE_TOOL_BODY = {
+  outpaint: { target_aspect: '16:9' },
+  enhance: { tier: 'basic' },
+  upscale: { factor: 2 },
+} as const;
+export type PictureTool = keyof typeof PICTURE_TOOL_BODY;
+
 export const workspaceApi = {
+  /** Make a picture wider, adjust its light, or enlarge it: always a new run and a new picture. */
+  startPictureTool: async (tool: PictureTool, pictureId: string, pressId: string) => {
+    const action = `ws-tool:${tool}:${pressId}`;
+    const r = await call(`/ai/images/${enc(pictureId)}/${tool}`, {
+      method: 'POST',
+      body: PICTURE_TOOL_BODY[tool],
+      schema: AiImageRun,
+      idempotencyKey: keys.keyFor(action),
+      screenId: WS_SCREEN.idea,
+    });
+    if (r.ok) keys.release(action);
+    return r;
+  },
   /**
    * AI3-07 "Start from an idea" (`POST /ai/images/concepts`): one idempotency key per press,
    * released after success, so a retry after a lost answer is the same run.

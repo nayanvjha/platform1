@@ -9,7 +9,7 @@ const PUBLIC = 'http://localhost:3000';
 /** Spec 12.13.4: words no screen may use (the ladder words are checked in approval-words.test). */
 const BANNED = [/\u2014/, /vastu compliant/i, /100\s?%/, /guaranteed/i];
 /** Spec 12.3.5 and D-EC-12: enquiries only, no checkout, cart, payment or price. */
-const NO_SHOP = [/add to cart/i, /checkout/i, /buy now/i, /\bpay now\b/i, /₹/];
+const NO_SHOP = [/add to cart/i, /checkout/i, /buy now/i, /\bpay now\b/i, /₹|\bRs\b/];
 
 async function mainText(page: Page): Promise<string> {
   return (await page.locator('body').innerText()).replace(/\s+/g, ' ');

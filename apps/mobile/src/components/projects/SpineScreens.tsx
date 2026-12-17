@@ -5,8 +5,8 @@ import type {
   ProjectMemberList,
   SpineProject,
 } from '@tatva/contracts';
-import { router } from 'expo-router';
-import { type ReactNode, useCallback, useEffect, useState } from 'react';
+import { router, useFocusEffect } from 'expo-router';
+import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { ApiError } from '@/lib/api';
 import { useFeatureSnapshot } from '@/lib/features';
@@ -30,6 +30,8 @@ import { EmptyState } from '../EmptyState';
 import { PushedScreen } from '../PushedScreen';
 import { ErrorState, Skeleton } from '../States';
 import { Text } from '../Text';
+import { Dialog } from '../Overlays';
+import { InvitePerson } from './InvitePerson';
 import { useNewProject } from './NewProjectSheet';
 import { ProjectMenuButton, useProjectActions } from './ProjectActions';
 
@@ -126,7 +128,15 @@ function ManagedRow({
 }
 
 /** HP-01: the member's projects and open invitations (no project name until accepted). */
-export function SpineProjectsScreen() {
+export function SpineProjectsScreen({
+  frame,
+  refreshKey = 0,
+}: {
+  /** SMC-16: the Projects tab draws the list in its own root frame; alone it is a pushed screen. */
+  frame?: (parts: { body: ReactNode; onNew?: () => void }) => ReactNode;
+  /** A new value reads the list again, keeping what is shown until it answers. */
+  refreshKey?: number;
+} = {}) {
   const [state, setState] = useState<Load<SpineProject[]>>({ kind: 'loading' });
   const [tick, setTick] = useState(0);
   const canCreate = planCreateOn(useFeatureSnapshot());
@@ -151,7 +161,7 @@ export function SpineProjectsScreen() {
     return () => {
       live = false;
     };
-  }, [tick, canCreate]);
+  }, [tick, canCreate, refreshKey]);
   // With the switch off nothing was fetched, so a list from before it went off is not shown.
   const own = canCreate ? ownLoaded : null;
   const archived = own ? [...own.values()].filter((p) => p.archived) : [];
@@ -160,21 +170,8 @@ export function SpineProjectsScreen() {
       () => setTick((n) => n + 1),
       () => setTick((n) => n + 1),
     );
-  return (
-    <PushedScreen
-      title={SPINE_COPY.projects}
-      actions={
-        canCreate
-          ? [
-              {
-                icon: 'add',
-                label: SPINE_COPY.newProjectEntry,
-                onPress: newProject.open,
-              },
-            ]
-          : undefined
-      }
-    >
+  const body = (
+    <>
       {canCreate ? newProject.sheet : null}
       {state.kind === 'loading' ? <Skeleton lines={4} /> : null}
       {state.kind === 'failed' || state.kind === 'gone' ? (
@@ -267,6 +264,27 @@ export function SpineProjectsScreen() {
         </View>
       ) : null}
       {canCreate ? actions.sheets : null}
+    </>
+  );
+  // With nothing in the list, the empty state carries the one "New project" button (design 019).
+  const empty = state.kind === 'ready' && state.data.length === 0;
+  if (frame) return frame({ body, onNew: canCreate && !empty ? newProject.open : undefined });
+  return (
+    <PushedScreen
+      title={SPINE_COPY.projects}
+      actions={
+        canCreate
+          ? [
+              {
+                icon: 'add',
+                label: SPINE_COPY.newProjectEntry,
+                onPress: newProject.open,
+              },
+            ]
+          : undefined
+      }
+    >
+      {body}
     </PushedScreen>
   );
 }
@@ -314,6 +332,37 @@ export function SpineProjectScreen({ id }: { id: string }) {
       live = false;
     };
   }, [id, kind, tick]);
+
+  // Back from a saved picture, a board or a plan: what was removed or renamed there is gone here.
+  const focused = useRef(false);
+  useFocusEffect(
+    useCallback(() => {
+      if (focused.current) setTick((n) => n + 1);
+      focused.current = true;
+    }, []),
+  );
+
+  // The owner takes back an invitation, or removes someone who has joined (asked first).
+  const [removing, setRemoving] = useState<{ id: string; name: string } | null>(null);
+  const [takingOff, setTakingOff] = useState(false);
+  const [offError, setOffError] = useState<string | null>(null);
+  const takeOff = (memberId: string) => {
+    setTakingOff(true);
+    setOffError(null);
+    spineApi
+      .leave(id, memberId)
+      .then(
+        () => setRemoving(null),
+        () => {
+          setRemoving(null);
+          setOffError(SPINE_COPY.removeFailed);
+        },
+      )
+      .finally(() => {
+        setTakingOff(false);
+        setTick((n) => n + 1);
+      });
+  };
 
   const leave = useCallback(() => {
     if (!people?.viewer_member_id) return;
@@ -364,16 +413,56 @@ export function SpineProjectScreen({ id }: { id: string }) {
         </Text>
         <ListRow title={people?.owner_first_name ?? ROLE_LABEL.owner} value={ROLE_LABEL.owner} />
         {(people?.data ?? []).map((m) => (
-          <ListRow
-            key={m.id}
-            title={
-              m.first_name ??
-              (m.phone_last4 ? SPINE_COPY.numberEnding(m.phone_last4) : SPINE_COPY.invitedNotJoined)
-            }
-            supporting={m.status === 'invited' ? SPINE_COPY.invitedNotJoined : undefined}
-            value={ROLE_LABEL[m.role]}
-          />
+          <View key={m.id}>
+            <ListRow
+              title={
+                m.first_name ??
+                (m.phone_last4
+                  ? SPINE_COPY.numberEnding(m.phone_last4)
+                  : SPINE_COPY.invitedNotJoined)
+              }
+              supporting={m.status === 'invited' ? SPINE_COPY.invitedNotJoined : undefined}
+              value={ROLE_LABEL[m.role]}
+            />
+            {p.role === 'owner' ? (
+              <View style={styles.personAction}>
+                <Button
+                  label={m.status === 'invited' ? SPINE_COPY.inviteCancel : SPINE_COPY.remove}
+                  accessibilityLabel={
+                    m.status === 'invited' ? undefined : SPINE_COPY.removeA11y(m.first_name ?? '')
+                  }
+                  variant="tertiary"
+                  size="md"
+                  fullWidth={false}
+                  onPress={() =>
+                    m.status === 'invited'
+                      ? takeOff(m.id)
+                      : setRemoving({ id: m.id, name: m.first_name ?? SPINE_COPY.people })
+                  }
+                />
+              </View>
+            ) : null}
+          </View>
         ))}
+        {offError ? (
+          <Text variant="small" tone="danger" accessibilityLiveRegion="polite">
+            {offError}
+          </Text>
+        ) : null}
+        <Dialog
+          visible={removing !== null}
+          title={SPINE_COPY.removeTitle(removing?.name ?? '')}
+          body={SPINE_COPY.removeBody}
+          confirmLabel={SPINE_COPY.remove}
+          destructive
+          submitting={takingOff}
+          submittingLabel={SPINE_COPY.removing}
+          onCancel={() => setRemoving(null)}
+          onConfirm={() => removing && takeOff(removing.id)}
+        />
+        {p.role === 'owner' && people ? (
+          <InvitePerson projectId={id} onInvited={() => setTick((n) => n + 1)} />
+        ) : null}
         {people?.viewer_member_id ? (
           <Button label={SPINE_COPY.leave} variant="secondary" onPress={leave} />
         ) : null}
@@ -446,6 +535,7 @@ export function SpineLibraryScreen() {
 }
 
 const styles = StyleSheet.create({
+  personAction: { alignItems: 'flex-start' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space[8], paddingVertical: space[8] },
   section: { gap: space[8], marginTop: space[24] },
   invite: { gap: space[8], paddingVertical: space[12] },

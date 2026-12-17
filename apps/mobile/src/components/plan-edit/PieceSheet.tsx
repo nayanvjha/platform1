@@ -1,12 +1,13 @@
 import type { PlanFurniture, PlanScene } from '@tatva/contracts';
-import type { PlanCommand, SimpleUnits } from '@tatva/design';
+import { partFamilyOfPiece, type PlanCommand, type SimpleUnits } from '@tatva/design';
 import { StyleSheet, View } from 'react-native';
 import { Button } from '@/components/Button';
 import { SizeField } from '@/components/design/SizeField';
 import { IconButton } from '@/components/IconButton';
-import { planStudioWebAddress } from '@/components/plans/PlanScreens';
+import { AskPiece } from '@/components/part-proposals/AskPiece';
 import { Text } from '@/components/Text';
 import { nudgeDelta, stepText, type Nudge } from '@/lib/plan-edit';
+import { useRevealInSheet } from '@/lib/sheet-reveal';
 import {
   canDuplicate,
   newPieceId,
@@ -35,35 +36,45 @@ const NUDGES: { dir: Nudge; label: string }[] = [
  * while a piece moves. Name, size and lock; four arrows of 50 mm, Turn 90, Size, Duplicate and
  * Delete. Every action is one `PlanCommand` step in the editor's own `run` (so the engine's
  * refusals, the kept locks, undo and the one Save all apply); this sheet sends nothing. A locked
- * piece shows no action. What the phone does not do says "This is on the web".
+ * piece shows only Unlock. A bigger change is asked of Tatva AI (`AskPiece`), and accepted on its own
+ * review screen; it is offered only on a piece Tatva can rebuild (not a bed or a sofa).
  */
 export function PieceSheet({
   scene,
   piece,
   units,
   layerLocked,
+  saved,
   onRun,
   onClose,
+  onReplace,
+  reveal = false,
 }: {
   scene: PlanScene;
   piece: PlanFurniture;
   units: SimpleUnits;
   /** The furniture layer is locked (the engine refuses every change to a piece). */
   layerLocked: boolean;
+  /** The plan on the server, for the question to Tatva AI. */
+  saved?: { planId: string; version: number; unsaved: boolean };
   /** One undo step; false when the engine or a kept lock refused it (the editor shows why). */
   onRun: (cmds: PlanCommand[], label: string, done?: string) => boolean;
+  /** Opens Replace for this piece; left out when nothing may replace it. */
+  onReplace?: () => void;
   onClose: () => void;
+  /** Scroll to this sheet when it opens: the piece was chosen further down the screen. */
+  reveal?: boolean;
 }) {
+  const shown = useRevealInSheet<View>(reveal);
   const t = (mm: number) => stepText(mm, units);
   const name = piece.item.label;
   const locked = piece.locked || layerLocked;
   const fixed = sizeLock(piece);
-  const web = planStudioWebAddress();
   const range = PLAN_EDIT.sizeRange(t(PIECE_SIZE_RANGE_MM.min), t(PIECE_SIZE_RANGE_MM.max));
   const { width_mm: w, depth_mm: d } = piece.size;
 
   return (
-    <View style={styles.sheet} testID="piece-sheet" accessibilityLabel={name}>
+    <View {...shown} style={styles.sheet} testID="piece-sheet" accessibilityLabel={name}>
       <View style={styles.head}>
         <View style={styles.headText}>
           <Text variant="title3" accessibilityRole="header" testID="piece-sheet-name">
@@ -74,7 +85,9 @@ export function PieceSheet({
           </Text>
           {locked ? (
             <Text variant="small" tone="secondary" testID="piece-sheet-locked">
-              {`${PLAN_EDIT.lockedBadge}. ${PLAN_EDIT.pieceLockedLine}`}
+              {layerLocked
+                ? PLAN_EDIT.layerLockedLine
+                : `${PLAN_EDIT.lockedBadge}. ${PLAN_EDIT.pieceLockedLine}`}
             </Text>
           ) : null}
         </View>
@@ -121,7 +134,7 @@ export function PieceSheet({
                 ? `${PLAN_EDIT.catalogueSize}. ${PLAN_EDIT.fixedSizeNote}`
                 : fixed === 'measured'
                   ? `${PLAN_EDIT.measuredSize}. ${PLAN_EDIT.measuredSizeNote}`
-                  : `${PLAN_EDIT.partsSize}. ${PLAN_EDIT.onTheWeb}`}
+                  : `${PLAN_EDIT.partsSize}. ${PLAN_EDIT.partsSizeNote}`}
             </Text>
           ) : (
             <View style={styles.row}>
@@ -159,6 +172,17 @@ export function PieceSheet({
           )}
 
           <View style={styles.row}>
+            {onReplace ? (
+              <Button
+                label={PLAN_EDIT.replace}
+                variant="secondary"
+                size="md"
+                fullWidth={false}
+                accessibilityLabel={PLAN_EDIT.replaceA11y(name)}
+                onPress={onReplace}
+                testID="piece-replace"
+              />
+            ) : null}
             {canDuplicate(piece) ? (
               <Button
                 label={PLAN_EDIT.duplicate}
@@ -195,12 +219,37 @@ export function PieceSheet({
         </>
       )}
 
-      <View style={styles.web} testID="piece-on-web">
-        <Text variant="label">{PLAN_EDIT.onTheWeb}</Text>
-        <Text variant="small" tone="secondary">
-          {web ? `${PLAN_EDIT.onTheWebWhat} ${PLAN_EDIT.onTheWebAt(web)}` : PLAN_EDIT.onTheWebWhat}
-        </Text>
-      </View>
+      {layerLocked ? null : (
+        <View style={styles.row}>
+          <Button
+            label={piece.locked ? PLAN_EDIT.unlock : PLAN_EDIT.lock}
+            variant="secondary"
+            size="md"
+            fullWidth={false}
+            accessibilityLabel={
+              piece.locked ? PLAN_EDIT.unlockA11y(name) : PLAN_EDIT.lockA11y(name)
+            }
+            onPress={() =>
+              onRun(
+                [{ type: 'set_furniture_lock', id: piece.id, locked: !piece.locked }],
+                piece.locked ? PLAN_EDIT.unlockA11y(name) : PLAN_EDIT.lockA11y(name),
+                piece.locked ? PLAN_EDIT.unlocked(name) : PLAN_EDIT.locked(name),
+              )
+            }
+            testID="piece-lock"
+          />
+        </View>
+      )}
+
+      {locked || !saved || !partFamilyOfPiece(piece) ? null : (
+        <AskPiece
+          key={piece.id}
+          planId={saved.planId}
+          version={saved.version}
+          pieceId={piece.id}
+          unsaved={saved.unsaved}
+        />
+      )}
     </View>
   );
 }
@@ -218,5 +267,4 @@ const styles = StyleSheet.create({
   headText: { flex: 1, gap: space[4] },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: space[8] },
   field: { flexGrow: 1, minWidth: 120 },
-  web: { gap: space[4], paddingTop: space[8] },
 });

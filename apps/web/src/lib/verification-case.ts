@@ -257,6 +257,8 @@ const FIELD_NAME: Record<string, string> = {
 /** The Verify dialog's consequence: a re-review replaces the public value. */
 export function verifyBody(c: Case): string | undefined {
   if (c.kind !== 're_review' || !c.proposed_change) return undefined;
+  if (c.proposed_change.field === 'profile_details')
+    return 'All the new details replace the public ones. They will be notified.';
   const field = FIELD_NAME[c.proposed_change.field] ?? c.proposed_change.field.replace(/_/g, ' ');
   return `The new ${field} replaces the public value. They will be notified.`;
 }

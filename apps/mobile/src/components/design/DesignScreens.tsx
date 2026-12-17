@@ -1,11 +1,12 @@
 import type { AdaptResultV2, DesignSceneV2, RoomType } from '@tatva/contracts';
 import { ROOM_LABEL } from '@tatva/core';
-import { formatMm, quantities } from '@tatva/design';
-import { router } from 'expo-router';
-import { useState } from 'react';
+import { canLayOut, formatMm, quantities } from '@tatva/design';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Button } from '@/components/Button';
 import { Card, Disclosure, Divider, FilterChip, ListRow } from '@/components/Display';
+import { Dialog } from '@/components/Overlays';
 import { PushedScreen } from '@/components/PushedScreen';
 import { ApproximateBanner } from './ApproximateBanner';
 import { PlanLinkBanner } from './PlanLinkBanner';
@@ -15,11 +16,18 @@ import { Text } from '@/components/Text';
 import { ApiError } from '@/lib/api';
 import { useCopyLink } from '@/lib/copy-link';
 import { designApi, shareLink, useLoad } from '@/lib/design';
+import { featureOn, useFeatures } from '@/lib/features';
+import { editedAgo } from '@/lib/me-home';
+import { openRoomReal } from '@/lib/room-visual';
+import { shareLink as openShareSheet } from '@/lib/share';
+import { workspaceApi } from '@/lib/workspace';
 import { space } from '@/theme';
 import { CORNER_LABEL, DS, READINESS_LABEL, STATE_LABEL, saveErrorText } from './copy';
+import { Arrives } from './Arrives';
 import { Findings } from './Findings';
 import { LayoutCandidates } from './LayoutCandidates';
 import { PlanView } from './PlanView';
+import { REAL } from './real-copy';
 import { RoomForm } from './RoomForm';
 import { FromThisDesignLinks } from '../ai-workspace/Plan3d';
 
@@ -28,13 +36,48 @@ const ROOMS: RoomType[] = [
   'master_bedroom',
   'kids_bedroom',
   'living',
+  'kitchen',
+  'bathroom',
   'study',
   'dining',
 ];
 
+/**
+ * A photo redesign and a room layout share one list of designs, so a card for a redesign (Home's
+ * "Continue", the list below) used to open an empty room form and the pictures looked lost. A
+ * design with no room yet is asked for as a redesign first, and opens there when it is one.
+ */
+function useOpensAsRedesign(id: string, noRoomYet: boolean): boolean {
+  const [checkedId, setCheckedId] = useState<string | null>(null);
+  useEffect(() => {
+    if (!noRoomYet) return;
+    const ctl = new AbortController();
+    void workspaceApi.get(id, { signal: ctl.signal }).then((r) => {
+      if (ctl.signal.aborted) return;
+      if (r.ok)
+        router.replace({ pathname: '/ai/workspace/[projectId]', params: { projectId: id } });
+      else setCheckedId(id);
+    });
+    return () => ctl.abort();
+  }, [id, noRoomYet]);
+  return noRoomYet && checkedId !== id;
+}
+
 /** DS-01: the member's room designs. */
 export function DesignProjectsScreen() {
   const { data, error, reload } = useLoad(() => designApi.list(), 'list');
+  // Back from a room: it may have been changed or deleted there.
+  const seen = useRef(false);
+  useFocusEffect(
+    useCallback(() => {
+      if (seen.current) reload();
+      seen.current = true;
+    }, [reload]),
+  );
+  // A photo redesign is in this list too, with no size yet: those sit apart, with when they changed,
+  // so the measured rooms are not lost among rows that read the same.
+  const sized = data?.items.filter((p) => p.version > 0) ?? [];
+  const unsized = data?.items.filter((p) => p.version === 0) ?? [];
   return (
     <PushedScreen title={DS.listTitle}>
       <Text variant="eyebrow" tone="tertiary">
@@ -57,14 +100,29 @@ export function DesignProjectsScreen() {
           {DS.empty}
         </Text>
       ) : null}
-      {data?.items.map((p) => (
+      {sized.map((p) => (
         <ListRow
           key={p.id}
           title={p.title}
-          supporting={`${ROOM_LABEL[p.room_type]} · ${p.readiness ? READINESS_LABEL[p.readiness] : 'Room size needed'}${p.errors ? ` · ${p.errors} to fix` : ''}`}
+          supporting={`${ROOM_LABEL[p.room_type]} · ${p.readiness ? READINESS_LABEL[p.readiness] : DS.sizeNeeded}${p.errors ? ` · ${p.errors} to fix` : ''}`}
           onPress={() => router.push(`/design/${p.id}`)}
         />
       ))}
+      {unsized.length > 0 ? (
+        <View style={styles.group} testID="designs-unsized">
+          <Text variant="title3" accessibilityRole="header">
+            {DS.unsizedTitle}
+          </Text>
+          {unsized.map((p) => (
+            <ListRow
+              key={p.id}
+              title={p.title}
+              supporting={`${DS.sizeNeeded} · ${editedAgo(p.updated_at)}`}
+              onPress={() => router.push(`/design/${p.id}`)}
+            />
+          ))}
+        </View>
+      ) : null}
     </PushedScreen>
   );
 }
@@ -152,7 +210,10 @@ export function DesignProjectScreen({ id }: { id: string }) {
   const [adapting, setAdapting] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [token, setToken] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState<'ask' | 'busy' | 'failed' | null>(null);
   const copy = useCopyLink();
+  const canReal = featureOn(useFeatures(), 'room_visualise');
+  const checking = useOpensAsRedesign(id, !!project && project.version === 0 && !project.scene);
 
   if (error)
     return (
@@ -164,7 +225,7 @@ export function DesignProjectScreen({ id }: { id: string }) {
         />
       </PushedScreen>
     );
-  if (!project)
+  if (!project || checking)
     return (
       <PushedScreen title={DS.listTitle}>
         <Skeleton lines={4} />
@@ -191,7 +252,7 @@ export function DesignProjectScreen({ id }: { id: string }) {
     try {
       const out = await designApi.adapt(project.id);
       setAdapt(out);
-      if (!out.candidates.length) setNotice(DS.bedroomsOnly);
+      if (!out.candidates.length) setNotice(DS.nothingFits);
     } catch {
       setNotice("Couldn't lay out the room. Try again.");
     } finally {
@@ -279,32 +340,62 @@ export function DesignProjectScreen({ id }: { id: string }) {
       {scene ? (
         <>
           <Divider />
-          {scene.objects.length ? (
-            <PlanView scene={scene} report={project.validation} interactive={false} />
+          <PlanView scene={scene} report={project.validation} interactive={false} />
+          {/* An empty room is furnished first; its picture comes after. */}
+          {canReal && scene.objects.length ? (
+            <>
+              <Button
+                label={REAL.visualise}
+                onPress={() => openRoomReal(project.id, project.version, 'picture')}
+                testID="design-real"
+              />
+              <Button
+                label={REAL.view3d}
+                variant="secondary"
+                onPress={() => openRoomReal(project.id, project.version, '3d')}
+                testID="design-view3d"
+              />
+            </>
           ) : null}
-          <Button
-            label={DS.adapt}
-            variant={scene.objects.length ? 'secondary' : 'primary'}
-            loading={adapting}
-            loadingLabel={DS.adapting}
-            onPress={() => void runAdapt()}
-          />
-          {scene.objects.length ? (
+          {canLayOut(scene.room.room_type) ? (
             <Button
-              label={DS.openEditor}
-              onPress={() => router.push(`/design/${project.id}/edit`)}
+              label={DS.adapt}
+              variant={scene.objects.length ? 'secondary' : 'primary'}
+              loading={adapting}
+              loadingLabel={DS.adapting}
+              onPress={() => void runAdapt()}
             />
-          ) : null}
-          {adapt ? (
-            <LayoutCandidates
-              candidates={adapt.candidates}
-              lead={DS.ruleBased}
-              saving={saving}
-              onUse={(c) => void saveScene(c, () => router.push(`/design/${project.id}/edit`))}
-            />
+          ) : (
+            <Text variant="caption" tone="tertiary">
+              {DS.bedroomsOnly}
+            </Text>
+          )}
+          <Button
+            label={DS.openEditor}
+            variant={
+              scene.objects.length || !canLayOut(scene.room.room_type) ? 'primary' : 'secondary'
+            }
+            onPress={() => router.push(`/design/${project.id}/edit`)}
+          />
+          {adapt?.candidates.length ? (
+            <Arrives key={adapt.candidates.map((c) => c.strategy).join()}>
+              <LayoutCandidates
+                candidates={adapt.candidates}
+                lead={DS.ruleBased}
+                saving={saving}
+                onUse={(c) => void saveScene(c, () => router.push(`/design/${project.id}/edit`))}
+                onReal={
+                  canReal
+                    ? (c, what) => openRoomReal(project.id, project.version, what, c)
+                    : undefined
+                }
+              />
+            </Arrives>
           ) : null}
 
-          {project.validation ? (
+          {/* An empty measured room has nothing to check, so it is not called ready for a review. */}
+          {project.validation &&
+          (scene.objects.length || project.validation.readiness !== 'ready_for_review') ? (
             <>
               <Divider />
               <Findings report={project.validation} />
@@ -328,10 +419,23 @@ export function DesignProjectScreen({ id }: { id: string }) {
           {project.visibility === 'link' ? (
             <View style={styles.group}>
               {token ? (
-                <Text variant="caption" tone="secondary" selectable testID="share-link">
-                  {shareLink(token)}
+                <Arrives>
+                  <Text variant="caption" tone="secondary" selectable testID="share-link">
+                    {shareLink(token)}
+                  </Text>
+                  <Button
+                    label={DS.sendLink}
+                    icon="share"
+                    onPress={() =>
+                      void openShareSheet(project.title, shareLink(token)).catch(() => undefined)
+                    }
+                  />
+                </Arrives>
+              ) : (
+                <Text variant="small" tone="secondary">
+                  {DS.sharedNow}
                 </Text>
-              ) : null}
+              )}
               <Button
                 label={DS.stopSharing}
                 variant="secondary"
@@ -343,6 +447,30 @@ export function DesignProjectScreen({ id }: { id: string }) {
           )}
         </>
       ) : null}
+      <Button
+        label={DS.deleteRoom}
+        variant="tertiary"
+        onPress={() => setDeleting('ask')}
+        testID="design-delete"
+      />
+      <Dialog
+        visible={deleting !== null}
+        title={DS.deleteAsk}
+        body={DS.deleteBody}
+        confirmLabel="Delete"
+        submittingLabel="Deleting"
+        destructive
+        submitting={deleting === 'busy'}
+        error={deleting === 'failed' ? DS.deleteFailed : undefined}
+        onConfirm={() => {
+          setDeleting('busy');
+          designApi
+            .remove(project.id)
+            .then(() => (router.canGoBack() ? router.back() : router.replace('/design')))
+            .catch(() => setDeleting('failed'));
+        }}
+        onCancel={() => setDeleting(null)}
+      />
     </PushedScreen>
   );
 }

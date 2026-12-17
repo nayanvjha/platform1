@@ -31,10 +31,15 @@ const providers = {
   fal: { enabled: true },
 };
 
-function service(keys: Partial<Env>) {
-  const raw: Record<string, unknown> = { 'ai.routes': routes, 'ai.providers': providers };
+function service(keys: Partial<Env>, more: Record<string, unknown> = {}) {
+  const raw: Record<string, unknown> = {
+    'ai.routes': routes,
+    'ai.providers': providers,
+    ...more,
+  };
   const settings = {
     raw: (k: string) => Promise.resolve(raw[k]),
+    getOptional: (k: string) => Promise.resolve(raw[k]),
     flagOverrides: () => Promise.resolve({}),
   };
   const db = { sql: () => Promise.resolve([]) };
@@ -113,5 +118,53 @@ describe('provider rows (ARD 03B, D.3)', () => {
         .map((r) => r.name);
       expect(configured).toEqual([name]);
     }
+  });
+});
+
+describe('the image tools are set up by the capability they run on', () => {
+  const on = { enabled: true };
+  const more = {
+    'features.ai': on,
+    'features.image_generate': on,
+    'features.image_edit': on,
+    'features.image_upscale': on,
+    'ai.capabilities': { image_generate: true, room_edit: true },
+    'ai.routes': {
+      ...routes,
+      image_generate: { primary: 'gemini', model_id: 'gemini-nano-banana-2.1', region: 'global' },
+    },
+  };
+  const state = async (keys: Partial<Env>, id: string) =>
+    (await service(keys, more).forApp()).flags[id as 'ai']?.state;
+
+  it('a picture from words is on with a key its route can use, and says not set up without', async () => {
+    expect(await state({ GEMINI_API_KEY: 'k' }, 'image_generate')).toBe('on');
+    expect(await state({}, 'image_generate')).toBe('not_set_up');
+  });
+
+  it('a part edit follows the room_edit route, so another provider key does not set it up', async () => {
+    expect(await state({ OPENAI_API_KEY: 'k' }, 'image_edit')).toBe('on');
+    expect(await state({ GEMINI_API_KEY: 'k' }, 'image_edit')).toBe('not_set_up');
+  });
+
+  it('enlarging is on only with its capability on and a route that can run', async () => {
+    const upscale = async (keys: Partial<Env>, capability: boolean) =>
+      (
+        await service(keys, {
+          ...more,
+          'ai.capabilities': { image_upscale: capability },
+          'ai.routes': {
+            image_upscale: {
+              primary: 'gemini',
+              model_id: 'gemini-nano-banana-2.1',
+              region: 'global',
+            },
+          },
+        }).forApp()
+      ).flags.image_upscale?.state;
+    expect(await upscale({ GEMINI_API_KEY: 'k' }, true)).toBe('on');
+    // The server refuses these two, so the app must not show the tool as on.
+    expect(await upscale({ GEMINI_API_KEY: 'k' }, false)).toBe('not_set_up');
+    expect(await upscale({}, true)).toBe('not_set_up');
   });
 });

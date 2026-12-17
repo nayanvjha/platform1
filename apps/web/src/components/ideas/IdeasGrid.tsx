@@ -1,5 +1,6 @@
 import {
   INSPIRATION_LABEL,
+  type CityItem,
   type Idea,
   type InspirationBudgetBand,
   type InspirationHomeType,
@@ -19,6 +20,8 @@ export const WEB_IDEAS_COPY = {
   clear: 'Clear filters',
   failed: "We couldn't load ideas. Try again in a moment.",
   filters: 'Filter by home, budget and size',
+  city: 'City',
+  filtersCity: 'Filter by city, home, budget and size',
   filtersHelp: 'Only projects the professional tagged are shown.',
   related: 'Related ideas',
   back: 'All ideas',
@@ -29,6 +32,8 @@ export interface WebBands {
   home_type?: InspirationHomeType;
   budget?: InspirationBudgetBand;
   room_size?: InspirationRoomSize;
+  /** SMC-07: one city slug, only ever one the server listed. */
+  city?: string;
 }
 
 /** The query string for the web feed: tag filters and a cursor only (no free text). */
@@ -37,6 +42,7 @@ export function ideasHref(bands: WebBands, cursor?: string | null): string {
   if (bands.home_type) p.set('home_type', bands.home_type);
   if (bands.budget) p.set('budget', bands.budget);
   if (bands.room_size) p.set('room_size', bands.room_size);
+  if (bands.city) p.set('city', bands.city);
   if (cursor) p.set('cursor', cursor);
   const q = p.toString();
   return q ? `/ideas?${q}` : '/ideas';
@@ -74,15 +80,36 @@ export function IdeasGrid({ ideas }: { ideas: readonly Idea[] }) {
   );
 }
 
-/** The three tag filters as plain links (works without script); one choice per group. */
-export function BandLinks({ bands }: { bands: WebBands }) {
-  const groups = [
+/**
+ * The three tag filters, and the city when there are two or more (SMC-07), as plain links (works
+ * without script); one choice per group.
+ */
+export function BandLinks({
+  bands,
+  cities = [],
+}: {
+  bands: WebBands;
+  cities?: readonly CityItem[];
+}) {
+  const groups: readonly (readonly [keyof WebBands, string, Record<string, string>])[] = [
+    ...(cities.length > 1
+      ? [
+          [
+            'city',
+            WEB_IDEAS_COPY.city,
+            Object.fromEntries(cities.map((c) => [c.slug, c.name])),
+          ] as const,
+        ]
+      : []),
     ['home_type', 'Home type', INSPIRATION_LABEL.home_type],
     ['budget', 'Budget', INSPIRATION_LABEL.budget],
     ['room_size', 'Room size', INSPIRATION_LABEL.room_size],
-  ] as const;
+  ];
   return (
-    <nav aria-label={WEB_IDEAS_COPY.filters} className={styles.filters}>
+    <nav
+      aria-label={cities.length > 1 ? WEB_IDEAS_COPY.filtersCity : WEB_IDEAS_COPY.filters}
+      className={styles.filters}
+    >
       <p className="t-small">{WEB_IDEAS_COPY.filtersHelp}</p>
       {groups.map(([key, label, values]) => (
         <div key={key} className={styles.group} role="group" aria-label={label}>

@@ -72,4 +72,18 @@ export const AdminMe = z
   .strict();
 export type AdminMe = z.infer<typeof AdminMe>;
 
+/**
+ * The answer to a correct password when the server runs with `STAFF_TWO_STEP_OFF` (never in
+ * production) and the person has no authenticator: signed in, the session cookie is set.
+ */
+export const AdminSignedIn = z.object({ needs_2fa: z.literal(false), me: AdminMe }).strict();
+export type AdminSignedIn = z.infer<typeof AdminSignedIn>;
+
+/** POST /admin/auth/login and /admin/auth/password/set. */
+export const AdminPasswordResult = z.discriminatedUnion('needs_2fa', [
+  AdminChallenge,
+  AdminSignedIn,
+]);
+export type AdminPasswordResult = z.infer<typeof AdminPasswordResult>;
+
 export const ADMIN_SESSION_COOKIE = '__Host-tatva_admin';

@@ -68,6 +68,15 @@ export function TabIcon({
   );
 }
 
+/** SMC-16 (3a.4): the centre Create, the one bronze disc in the bar, plus on the action role. */
+export function CreateTabIcon() {
+  return (
+    <View style={styles.create} testID="create-disc">
+      <Icon name="add" size={size.iconMd} color={color.textOnAction} />
+    </View>
+  );
+}
+
 /**
  * Tab label: caption 500, one line. It scales with the system text size up to 115 percent (13
  * becomes 15) and stops (mobile foundations, QA Q33 default); on the narrowest phones it shrinks
@@ -88,7 +97,7 @@ export function TabLabel({ children, focused }: { children: string; focused: boo
 }
 
 /** expo-router marks a tab hidden with `href: null` as `display: 'none'` (TabsClient). */
-function hidden(style: unknown): boolean {
+export function isTabHidden(style: unknown): boolean {
   return (StyleSheet.flatten(style as ViewStyle) as ViewStyle | undefined)?.display === 'none';
 }
 
@@ -100,7 +109,9 @@ function hidden(style: unknown): boolean {
  */
 export function FloatingTabBar({ state, descriptors, navigation, insets }: BarProps) {
   const reduce = useReducedMotion();
-  const routes = state.routes.filter((r) => !hidden(descriptors[r.key]?.options.tabBarItemStyle));
+  const routes = state.routes.filter(
+    (r) => !isTabHidden(descriptors[r.key]?.options.tabBarItemStyle),
+  );
   const active = routes.findIndex((r) => r.key === state.routes[state.index]?.key);
   const [width, setWidth] = useState(0);
   const slot = routes.length > 0 ? width / routes.length : 0;
@@ -224,5 +235,15 @@ const styles = StyleSheet.create({
   pressed: { opacity: 0.6 },
   label: { ...typography.caption, fontFamily: FONT.textMedium },
   iconWrap: { alignItems: 'center' },
+  create: {
+    width: size.target,
+    height: space[32],
+    // Taller than the other icons: the overhang keeps "Create" on the same line as its neighbours.
+    marginVertical: (size.iconLg - space[32]) / 2,
+    borderRadius: radius.ctl,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: color.actionPrimary,
+  },
   badge: { position: 'absolute', top: -space[4], left: '50%', marginLeft: space[8] },
 });

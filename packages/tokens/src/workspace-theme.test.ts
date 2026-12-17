@@ -62,6 +62,7 @@ describe('workspace theme', () => {
         'css/tatva-tokens.css',
         'css/tatva-workspace.css',
         'css/tatva-dark.css',
+        'css/tatva-accessibility.css',
       ])
         copyFileSync(join(root, rel), join(tmp, rel));
       const check = () =>

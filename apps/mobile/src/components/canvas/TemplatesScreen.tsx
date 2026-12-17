@@ -1,4 +1,4 @@
-import type { CanvasTemplate, CanvasTemplateFull } from '@tatva/contracts';
+import type { CanvasTemplate, CanvasTemplateFull, DeclaredAi } from '@tatva/contracts';
 import { ROOM_LABEL, scene } from '@tatva/core';
 import * as Crypto from 'expo-crypto';
 import { router } from 'expo-router';
@@ -22,6 +22,9 @@ import { useBoardChoices } from './use-board-choices';
 
 const ANY = '';
 const any = (label: string) => ({ value: ANY, label });
+
+/** The preview is decorative; a canvas made from the template reads its own picture labels. */
+const NO_LABELS: ReadonlyMap<string, DeclaredAi> = new Map();
 
 /** The first page of a template, drawn by the canvas renderer inside a box. Decorative. */
 function Drawing({
@@ -76,6 +79,7 @@ function Drawing({
           files={drawn.files}
           selected={[]}
           visible={drawn.visible}
+          declared={NO_LABELS}
         />
       </View>
     </View>

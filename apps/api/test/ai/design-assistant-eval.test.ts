@@ -159,3 +159,57 @@ describe(`${set.set} on the fake adapter`, () => {
     });
   }
 });
+
+describe('answers from a real model', () => {
+  const answered = (output: unknown) => ({
+    output,
+    tokens_in: 1,
+    tokens_out: 1,
+    cost_paise: 0,
+    provider: 'x',
+    model_id: 'x',
+    region: 'x',
+  });
+  const base = () => ({
+    brief: emptyBrief(),
+    state: 'intake' as const,
+    scene: null,
+    memberText: 'Family of four, we watch TV here',
+  });
+
+  it('reads "ask": null as no question', async () => {
+    const o = await assistantTurn({
+      ...base(),
+      call: () =>
+        Promise.resolve(
+          answered({
+            reply: 'Noted: a family of four and a TV.',
+            ask: null,
+            brief_patch: { room_use: 'living', people: 4, wants: { tv: true } },
+            intent: 'continue',
+          }),
+        ),
+    });
+    expect(o).toMatchObject({ blocked: null, calls: 1, ask: null });
+    expect(o.brief).toMatchObject({ room_use: 'living', people: 4 });
+  });
+
+  it('tells a retry which fields were wrong', async () => {
+    const heard: (readonly string[] | undefined)[] = [];
+    const o = await assistantTurn({
+      ...base(),
+      call: (attempt, wrong) => {
+        heard.push(wrong);
+        return Promise.resolve(
+          answered({
+            reply: 'Noted.',
+            brief_patch: { room_use: attempt === 0 ? 'Living room' : 'living' },
+            intent: 'continue',
+          }),
+        );
+      },
+    });
+    expect(heard).toEqual([[], ['schema:$.brief_patch.room_use']]);
+    expect(o.blocked).toBeNull();
+  });
+});

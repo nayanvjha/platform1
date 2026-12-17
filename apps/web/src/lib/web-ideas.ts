@@ -1,5 +1,7 @@
 import {
   AppFeatures,
+  CityList,
+  type CityItem,
   IdeaDetail,
   IdeaList,
   InspirationBudgetBand,
@@ -19,16 +21,30 @@ export async function ideasOn(): Promise<boolean> {
   return res.kind === 'ok' && (res.data.flags.inspiration_feed?.state ?? 'off') !== 'off';
 }
 
+/**
+ * SMC-07: the cities the filter offers. The server answers none while the filter is switched off;
+ * below two there is nothing to choose, so the page is told of none and reads no city at all.
+ */
+export async function readCities(): Promise<readonly CityItem[]> {
+  const res = await publicRead('/taxonomy/cities', CityList);
+  return res.kind === 'ok' && res.data.data.length > 1 ? res.data.data : [];
+}
+
 /** Tag filters from the address; anything unknown is dropped, never passed on. */
-export function bandsFrom(sp: Record<string, string | string[] | undefined>): WebBands {
+export function bandsFrom(
+  sp: Record<string, string | string[] | undefined>,
+  cities: readonly CityItem[] = [],
+): WebBands {
   const one = (v: string | string[] | undefined) => (typeof v === 'string' ? v : undefined);
   const h = InspirationHomeType.safeParse(one(sp.home_type));
   const b = InspirationBudgetBand.safeParse(one(sp.budget));
   const r = InspirationRoomSize.safeParse(one(sp.room_size));
+  const city = cities.find((c) => c.slug === one(sp.city))?.slug;
   return {
     ...(h.success ? { home_type: h.data } : {}),
     ...(b.success ? { budget: b.data } : {}),
     ...(r.success ? { room_size: r.data } : {}),
+    ...(city ? { city } : {}),
   };
 }
 
@@ -37,6 +53,7 @@ export function feedPath(bands: WebBands, cursor: string | undefined): string {
   if (bands.home_type) p.set('home_type', bands.home_type);
   if (bands.budget) p.set('budget', bands.budget);
   if (bands.room_size) p.set('room_size', bands.room_size);
+  if (bands.city) p.set('city', bands.city);
   if (cursor && cursor.length <= 2048) p.set('cursor', cursor);
   return `/ideas?${p.toString()}`;
 }

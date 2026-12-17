@@ -12,6 +12,7 @@ import { siteUrl } from '@/lib/links';
 import { makerVerifiedNow, tileUri } from '@/lib/ideas';
 import { studioApi, useStudioPart } from '@/lib/studio';
 import { color, radius, size, space } from '@/theme';
+import { DeclaredAiChip } from '../ai/DeclaredAiChip';
 import { Button } from '../Button';
 import { clampAspect } from '../canvas/masonry-layout';
 import { MasonryGrid, type MasonryItem } from '../canvas/MasonryGrid';
@@ -290,7 +291,9 @@ export function StudioDesignScreen({ id }: { id: string }) {
             <Text variant="body" tone="secondary">
               {STUDIO.aiLine}
             </Text>
-          ) : null}
+          ) : (
+            <DeclaredAiChip value={d.declared_ai} />
+          )}
           {d.summary ? <Text variant="bodyLg">{d.summary}</Text> : null}
           <Text variant="small" tone="secondary">
             {meta.join(' · ')}

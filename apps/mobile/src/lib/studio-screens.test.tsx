@@ -391,6 +391,16 @@ describe('ST-02 Design detail', () => {
     ).toBeNull();
   });
 
+  it("SMC-07: says when the photo's own file declares AI, and nothing otherwise", async () => {
+    routes[`GET /studio/designs/${D.id}`] = () => ({ ...D, declared_ai: 'other_tool_edited' });
+    await show(<StudioDesignScreen id={D.id} />);
+    expect(screen.getByRole('button', { name: 'Edited with AI by another tool' })).toBeTruthy();
+    screen.unmount();
+    routes[`GET /studio/designs/${D.id}`] = () => D;
+    await show(<StudioDesignScreen id={D.id} />);
+    expect(screen.queryByTestId('declared-ai')).toBeNull();
+  });
+
   it('says a seed design is a sample', async () => {
     const seed = detailOf({ is_seed: true, related: [] });
     routes[`GET /studio/designs/${seed.id}`] = () => seed;

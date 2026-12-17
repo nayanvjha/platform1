@@ -277,6 +277,12 @@ describe('message preview (D-P9-20, P9.13-2)', () => {
     expect(messagePreview({ kind: 'board', snippet: null, senderIsMe: true, title: null })).toBe(
       'You: Shared a board',
     );
+    const card = { snippet: 'Project: Study room shelves', senderIsMe: true };
+    expect(messagePreview({ kind: 'project_event', ...card })).toBe('Project: Study room shelves');
+    expect(messagePreview({ kind: 'plan', snippet: 'Sent a plan: Home', senderIsMe: true })).toBe(
+      'You: Sent a plan: Home',
+    );
+    expect(messagePreview({ kind: 'document', snippet: null, senderIsMe: false })).toBeNull();
     expect(messagePreview({ kind: 'future_kind', snippet: null, senderIsMe: false })).toBeNull();
     expect(RESERVED_CARD_PREVIEWS.order()).toBe('Shared an order');
   });

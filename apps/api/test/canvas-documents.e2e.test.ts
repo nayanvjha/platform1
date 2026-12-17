@@ -10,6 +10,7 @@ import {
 } from '@tatva/contracts';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { READS_LABEL, saidByFile, setLabels } from './declared-ai-kit';
 import { createHarness, type Harness } from './harness';
 import { bearer, memberFactory } from './member';
 
@@ -274,6 +275,19 @@ describe('ops and the field merge', () => {
     await as(editor.token)
       .post(`/canvas/documents/${doc}/import`, { source: 'file', file_id: f, x: 0, y: 0 })
       .expect(404);
+    // SMC-07: the canvas names the pictures whose own file declared AI, and nothing about the rest.
+    const open = async (headers: Record<string, string>) =>
+      CanvasDocumentFull.parse(
+        (await as(owner.token).get(`/canvas/documents/${doc}`).set(headers).expect(200)).body,
+      );
+    await saidByFile(h, f, 'trained_algorithmic');
+    expect(await open(READS_LABEL)).not.toHaveProperty('declared_ai');
+    await setLabels(h, true);
+    expect(await open({})).not.toHaveProperty('declared_ai');
+    expect((await open(READS_LABEL)).declared_ai).toEqual([{ file_id: f, value: 'other_tool' }]);
+    await saidByFile(h, f, 'other');
+    expect((await open(READS_LABEL)).declared_ai).toEqual([]);
+    await setLabels(h, false);
     const [own] = await h.db.sql<{ v: boolean }[]>`SELECT ai_file_is_owned_by_project(${f}) AS v`;
     expect(own!.v).toBe(true);
     // G-14 gap: the same Idempotency-Key places the item once and answers the same element again.
@@ -486,6 +500,35 @@ describe('undoing a delete', () => {
     await ops(id, 7, [
       { op: 'create', element: { ...plain, props: { file_id: await picture() } } },
     ]).expect(404);
+  });
+
+  it('never brings back a picture its owner has removed since, even for its owner', async () => {
+    const id = await make();
+    const f = randomUUID();
+    await h.db.sql`
+      INSERT INTO files (id, owner_user_id, purpose, visibility, storage_key, mime, size_bytes, width, height, sha256,
+                         scan_status, moderation_status, exif_stripped, upload_completed_at)
+      VALUES (${f}, ${owner.userId}, 'canvas_asset', 'private', ${`files/${f}/x.jpg`}, 'image/jpeg', 10, 12, 9,
+              ${'d'.repeat(64)}, 'clean', 'pending', true, now())`;
+    const image = shape({ type: 'image', props: { file_id: f } });
+    await ops(id, 1, [{ op: 'create', element: image }]).expect(200);
+    await ops(id, 2, [{ op: 'delete', id: image.id }]).expect(200);
+    await h.db.sql`UPDATE files SET deleted_at = now() WHERE id = ${f}`;
+
+    const other = shape();
+    const refused = await ops(id, 3, [
+      { op: 'create', element: image },
+      { op: 'create', element: other },
+    ]).expect(404);
+    expect(ErrorEnvelope.parse(refused.body).error.details).toEqual({
+      element_id: image.id,
+      reason: 'picture_removed',
+    });
+    expect(await read(id)).toEqual([]);
+
+    const [file] = await h.db.sql<{ deleted_at: Date | null }[]>`
+      SELECT deleted_at FROM files WHERE id = ${f}`;
+    expect(file!.deleted_at).not.toBeNull();
   });
 });
 

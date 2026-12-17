@@ -1,0 +1,11 @@
+-- 0181 analytics linking grant. The API may change who an analytics row belongs to, and nothing else.
+--
+-- 0001 revoked UPDATE on `analytics_events` from `tatva_app`. Two later API paths need it: linking a
+-- device's guest events at sign-in (D-P15-13, AuthService.linkGuest) and unlinking them when a new
+-- member declines consent (ConsentService). Both failed with "permission denied" on any environment
+-- where the API connects as its own role; the tests connect as the owner, so they passed. On staging
+-- this answered the first correct sign-in code with a 500 and every retry with OTP_EXPIRED.
+--
+-- Column grants only: names, props and times stay append-only, and DELETE stays revoked. Additive.
+-- Rollback: REVOKE UPDATE (user_id, actor_type, forward_state) ON analytics_events FROM tatva_app.
+GRANT UPDATE (user_id, actor_type, forward_state) ON analytics_events TO tatva_app;

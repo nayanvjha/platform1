@@ -1,11 +1,12 @@
 'use client';
 
+import type { DeclaredAi } from '@tatva/contracts';
 import type { scene } from '@tatva/core';
 import { Icon } from '@tatva/icons/web';
 import type { IconName } from '@tatva/icons';
 import { useState } from 'react';
 import { alignOps, boxEdit, distributeOps, type BoxField } from './geometry';
-import { layerRows, moveLayer } from './layers';
+import { declaredLabel, layerRows, moveLayer } from './layers';
 import { FramePageSize } from './templates/PageSizeTiles';
 import { pageOps } from './templates/template-model';
 import styles from './canvas.module.css';
@@ -41,6 +42,7 @@ export function LayersPanel({
   onToggleHidden,
   apply,
   pageSizes = false,
+  declared,
 }: {
   sc: scene.Scene;
   selected: string[];
@@ -50,9 +52,16 @@ export function LayersPanel({
   apply: (ops: scene.SceneOp[]) => void;
   /** SMC-02: a selected frame can be cut to a named page size. */
   pageSizes?: boolean;
+  /** SMC-07 C: what each picture's own file said about AI, by file. */
+  declared: ReadonlyMap<string, DeclaredAi>;
 }) {
   const rows = layerRows(sc);
   const sel = selected.filter((s) => sc.has(s));
+  const saidOf = (id: string) => {
+    const el = sc.get(id);
+    const said = el && declaredLabel(el, declared);
+    return said ? ` · ${said}` : '';
+  };
   const one = sel.length === 1 ? sc.get(sel[0]!) : undefined;
   return (
     <aside className={styles.outline} aria-label="Layers">
@@ -121,6 +130,7 @@ export function LayersPanel({
               {r.label}
               {r.locked ? ' · locked' : ''}
               {r.ai ? ' · Made with Tatva AI' : ''}
+              {saidOf(r.id)}
               {r.hidden ? ' · hidden' : ''}
             </button>
             {canEdit ? (

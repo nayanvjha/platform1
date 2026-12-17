@@ -37,6 +37,8 @@
     "./states/states.module.css": "./src/states/states.module.css",
     "./kit/ActionToast": "./src/kit/ActionToast.tsx",
     "./kit/ApprovalSheet": "./src/kit/ApprovalSheet.tsx",
+    "./kit/Combobox.module.css": "./src/kit/Combobox.module.css",
+    "./kit/Combobox": "./src/kit/Combobox.tsx",
     "./kit/DialogFrame.module.css": "./src/kit/DialogFrame.module.css",
     "./kit/DialogFrame": "./src/kit/DialogFrame.tsx",
     "./kit/IconButton.module.css": "./src/kit/IconButton.module.css",

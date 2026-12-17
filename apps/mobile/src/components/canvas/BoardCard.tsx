@@ -5,7 +5,6 @@ import { useReducedMotion } from '@/lib/use-reduced-motion';
 import { color, radius, size, space } from '@/theme';
 import { Tag } from '../Display';
 import { Text } from '../Text';
-import { AITagCorner } from './AITag';
 import { COPY, fmt } from './copy';
 import { decodeThumbhashToDataUri } from './placeholder';
 
@@ -14,7 +13,7 @@ export interface BoardCover {
   placeholderHash?: string | null;
 }
 
-/** "Shared" wins over "Made with Tatva AI"; the AITag still sits on the cover corner (prompt 61.1). */
+/** "Shared" wins over "Made with Tatva AI" (prompt 61.1). */
 export function boardTag(shared: boolean, madeWithAi: boolean): string | null {
   if (shared) return COPY['B01.tag.shared'];
   return madeWithAi ? COPY['B01.tag.ai'] : null;
@@ -25,8 +24,8 @@ const ROW_THUMB = space[56];
 
 /**
  * BoardCard (component 69.14, prompt 61.1, resolution R3): a 4:5 cover (the owner's cover, else
- * the first image, else a 2 by 2 mosaic of up to four thumbnails, else the board name set in
- * Spectral on subtle ground), the name in label 15, the meta line "Living room · 9 items", the
+ * the first image, else a 2 by 2 mosaic of up to four thumbnails, else the board's own colours in
+ * bands, else the board name set in Spectral on subtle ground), the name in label 15, the meta line "Living room · 9 items", the
  * privacy line every card prints ("Private" with a lock, "Shared") and the "Made with Tatva AI" Tag
  * when it applies. An empty board draws sunken ground with "No items yet". `variant="row"` is the
  * C-04 and H-11 form: a 56 thumbnail, the name, the item count and a check when selected or
@@ -43,6 +42,7 @@ export function BoardCard({
   roomLabel,
   cover,
   thumbs = [],
+  swatches = [],
   shared = false,
   madeWithAi = false,
   selected = false,
@@ -65,6 +65,8 @@ export function BoardCard({
   cover?: BoardCover | null;
   /** First images of the board for the mosaic fallback, at most four are drawn. */
   thumbs?: readonly string[];
+  /** The board's own colours (`cover_swatches`), drawn when it holds no picture. */
+  swatches?: readonly string[];
   shared?: boolean;
   madeWithAi?: boolean;
   /** C-04: the row is the chosen board. SMC-06: the card of the board open beside the list. */
@@ -109,7 +111,14 @@ export function BoardCard({
         style={({ pressed }) => [styles.row, pressed && styles.rowPressed, off && styles.rowOff]}
       >
         <View style={[styles.thumb, { width: ROW_THUMB, height: ROW_THUMB }]}>
-          <CoverArt cover={cover} thumbs={thumbs} name={name} itemCount={itemCount} compact />
+          <CoverArt
+            cover={cover}
+            thumbs={thumbs}
+            swatches={swatches}
+            name={name}
+            itemCount={itemCount}
+            compact
+          />
         </View>
         <View style={styles.rowText}>
           <Text variant="label" numberOfLines={1}>
@@ -158,7 +167,14 @@ export function BoardCard({
         ]}
       >
         <View style={[styles.thumb, { width: ROW_THUMB, height: ROW_THUMB }]}>
-          <CoverArt cover={cover} thumbs={thumbs} name={name} itemCount={itemCount} compact />
+          <CoverArt
+            cover={cover}
+            thumbs={thumbs}
+            swatches={swatches}
+            name={name}
+            itemCount={itemCount}
+            compact
+          />
         </View>
         <View style={styles.rowText}>
           <Text variant="label" numberOfLines={1}>
@@ -200,9 +216,14 @@ export function BoardCard({
             </Text>
           </View>
         ) : (
-          <CoverArt cover={cover} thumbs={thumbs} name={name} itemCount={itemCount} />
+          <CoverArt
+            cover={cover}
+            thumbs={thumbs}
+            swatches={swatches}
+            name={name}
+            itemCount={itemCount}
+          />
         )}
-        {madeWithAi ? <AITagCorner /> : null}
       </View>
       <Text variant="label" numberOfLines={2} style={styles.name}>
         {name}
@@ -232,15 +253,28 @@ export function BoardCard({
   );
 }
 
+/** The board's own colours in up to four bands, filling the cover they are drawn in. */
+export function BoardColours({ hexes }: { hexes: readonly string[] }) {
+  return (
+    <View style={styles.bands} testID="board-colours">
+      {hexes.slice(0, 4).map((hex, i) => (
+        <View key={`${hex}-${i}`} style={[styles.band, { backgroundColor: hex }]} />
+      ))}
+    </View>
+  );
+}
+
 function CoverArt({
   cover,
   thumbs,
+  swatches,
   name,
   itemCount,
   compact = false,
 }: {
   cover?: BoardCover | null;
   thumbs: readonly string[];
+  swatches: readonly string[];
   name: string;
   itemCount: number;
   compact?: boolean;
@@ -281,6 +315,9 @@ function CoverArt({
   if (!failed && thumbs.length === 1) {
     return <Image source={{ uri: thumbs[0]! }} style={styles.fill} resizeMode="cover" />;
   }
+  if (!failed && swatches.length > 0) {
+    return <BoardColours hexes={swatches} />;
+  }
   if (itemCount === 0 && !failed) {
     return (
       <View style={styles.emptyCover} testID="board-empty-cover">
@@ -297,9 +334,16 @@ function CoverArt({
       </View>
     );
   }
+  // A 56 thumbnail is too small for a name (it was cut off mid-word), and the row prints it anyway.
+  if (compact)
+    return (
+      <View style={styles.emptyCover} testID="board-typographic-cover">
+        <Icon name="dashboard" size={size.iconSm} color={color.textTertiary} />
+      </View>
+    );
   return (
     <View style={styles.typographic} testID="board-typographic-cover">
-      <Text variant={compact ? 'caption' : 'title3'} numberOfLines={3} style={styles.display}>
+      <Text variant="title3" numberOfLines={3} style={styles.display}>
         {name}
       </Text>
     </View>
@@ -320,6 +364,8 @@ const styles = StyleSheet.create({
   },
   fill,
   mosaic: { ...fill, flexDirection: 'row', flexWrap: 'wrap', gap: size.indicator },
+  bands: { ...fill, flexDirection: 'row' },
+  band: { flex: 1 },
   mosaicCell: { width: '49%', height: '49%', backgroundColor: color.bgSunken },
   emptyCover: {
     ...fill,

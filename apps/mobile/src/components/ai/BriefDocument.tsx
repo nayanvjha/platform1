@@ -326,9 +326,20 @@ export function BriefDocument({ id }: { id: string }) {
       >
         {conversations === null ? <Skeleton lines={3} /> : null}
         {conversations?.length === 0 ? (
-          <Text variant="small" tone="secondary">
-            {BRIEF.noConversations}
-          </Text>
+          <View style={styles.stack}>
+            <Text variant="small" tone="secondary">
+              {BRIEF.noConversations}
+            </Text>
+            <Button
+              label={BRIEF.findProfessional}
+              onPress={() => {
+                setSendSheet(false);
+                // Read again on the way back, when there may be a conversation to send it to.
+                setConversations(null);
+                router.push('/');
+              }}
+            />
+          </View>
         ) : null}
         {conversations?.map((c) => {
           const closed = c.status === 'declined' || c.status === 'closed';

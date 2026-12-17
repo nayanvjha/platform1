@@ -1,5 +1,5 @@
 import type { DesignSceneAny, Measurement } from '@tatva/contracts';
-import { footprint, type Point, type Polygon } from './geometry';
+import { drawnOutline, type Point, type Polygon } from './geometry';
 import { libraryMaterial } from './library';
 import { beamRect, beamsOf, columnRect, columnsOf, rectPolygon, upgradeScene } from './outline';
 import { outlineSegments, estimatedMeasurementCount } from './export-dxf';
@@ -308,7 +308,7 @@ export function sceneToGlb(input: DesignSceneAny): Uint8Array {
   }
   for (const o of scene.objects) {
     const mesh = new MeshBuilder();
-    mesh.prism(footprint(o), o.elevation_mm, o.elevation_mm + o.height_mm);
+    mesh.prism(drawnOutline(o), o.elevation_mm, o.elevation_mm + o.height_mm);
     const material = libraryMaterial(o.material_id);
     nodes.push({
       name: `${o.id} ${o.label}`,

@@ -22,6 +22,7 @@ import { equalHex, hmacHex } from '../../common/crypto';
 import { ApiError } from '../../common/errors/api-error';
 import { ENV, type Env } from '../../config/env';
 import { DB, MEDIA_JOBS, STORAGE } from '../../infra/infra.module';
+import { writesAnyPlan } from '../plans/plan-access';
 import { SETTING } from '../settings/keys';
 import { FeatureFlagsService } from '../settings/feature-flags.service';
 import { SettingsService } from '../settings/settings.service';
@@ -40,6 +41,7 @@ function variantType(variant: string): string {
 /** Purposes that need the professional role held (08 §2.7 purpose rules). */
 // BF-141 / DS-055: `site_photo` (a wall photo on a site visit) is a professional's upload; it is
 // attached to a measurement only for a visit that professional is recording (site visits service).
+// P2.10: a homeowner may upload one too once they own or may edit a plan (site capture, 108).
 const PROFESSIONAL_PURPOSES = new Set(['cover', 'portfolio', 'verification', 'site_photo']);
 /** Never sent to Rekognition: they never become public (10 §6.2 step 7). */
 // SI-003: an uploaded plan image is private to its owner and never shown to anyone else, so it is
@@ -159,8 +161,11 @@ export class FilesService {
         .select({ role: schema.userRoles.role })
         .from(schema.userRoles)
         .where(and(eq(schema.userRoles.userId, userId), eq(schema.userRoles.role, 'professional')));
-      if (held.length === 0)
-        throw new ApiError('FILE_PURPOSE_NOT_ALLOWED', { purpose: body.purpose });
+      // Screens 108 and 110: a homeowner photographs the rooms of a plan they own or may edit.
+      const allowed =
+        held.length > 0 ||
+        (body.purpose === 'site_photo' && (await writesAnyPlan(this.db.db, userId)));
+      if (!allowed) throw new ApiError('FILE_PURPOSE_NOT_ALLOWED', { purpose: body.purpose });
     }
     if (body.size_bytes > MAX_UPLOAD_BYTES) {
       throw new ApiError('FILE_TOO_LARGE', { max_bytes: MAX_UPLOAD_BYTES });
@@ -501,11 +506,7 @@ export class FilesService {
       .where(and(eq(schema.files.id, id), eq(schema.files.ownerUserId, userId)));
     if (!file) throw new ApiError('NOT_FOUND');
     if (file.deletedAt) return;
-    const [cover] = await this.db.db
-      .select({ id: schema.professionals.id })
-      .from(schema.professionals)
-      .where(eq(schema.professionals.coverFileId, id));
-    if (cover) throw new ApiError('FILE_IN_USE', { used_as: 'cover' });
+    if (file.purpose === 'cover') return this.removeCover(userId, id);
     // A portfolio photo is removed through its project (DELETE .../images/{imageId}).
     const [image] = await this.db.db
       .select({ id: schema.portfolioImages.id })
@@ -539,6 +540,34 @@ export class FilesService {
       .update(schema.files)
       .set({ deletedAt: sql`now()` })
       .where(and(eq(schema.files.id, id), isNull(schema.files.deletedAt)));
+  }
+
+  /**
+   * A profile photo or logo: refused while it is shown, else it also stops waiting for approval (0202).
+   * The professional row first, as every owner write and staff decision takes it, so an approval at the
+   * same moment is either seen here or sees the deletion.
+   */
+  private async removeCover(userId: string, id: string): Promise<void> {
+    await this.db.db.transaction(async (tx) => {
+      const pro = schema.professionals;
+      const [row] = await tx.select().from(pro).where(eq(pro.userId, userId)).for('update');
+      if (row && (row.coverFileId === id || row.logoFileId === id))
+        throw new ApiError('FILE_IN_USE', { used_as: row.coverFileId === id ? 'cover' : 'logo' });
+      if (row && (row.waitingCoverFileId === id || row.waitingLogoFileId === id)) {
+        await tx
+          .update(pro)
+          .set(
+            row.waitingCoverFileId === id
+              ? { waitingCoverFileId: null }
+              : { waitingLogoFileId: null },
+          )
+          .where(eq(pro.id, row.id));
+      }
+      await tx
+        .update(schema.files)
+        .set({ deletedAt: sql`now()` })
+        .where(and(eq(schema.files.id, id), isNull(schema.files.deletedAt)));
+    });
   }
 
   private async own(userId: string, id: string): Promise<FileRow> {

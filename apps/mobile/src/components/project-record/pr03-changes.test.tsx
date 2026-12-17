@@ -94,11 +94,11 @@ describe('PR-03 changes to accept', () => {
     expect(within(added).getByText('Tall unit with pull-out larder')).toBeTruthy();
     const changed = screen.getByTestId('changes-changed');
     expect(within(changed).getByText('Changed, 2 lines')).toBeTruthy();
-    expect(within(changed).getByText('₹19,000')).toBeTruthy(); // old amount, struck
+    expect(within(changed).getByText('Rs 19,000')).toBeTruthy(); // old amount, struck
     expect(
-      within(changed).getByText('8 running ft at ₹1,900 (Quantity was 10 running ft)'),
+      within(changed).getByText('8 running ft at Rs 1,900 (Quantity was 10 running ft)'),
     ).toBeTruthy();
-    expect(within(changed).getByText('26 sq ft at ₹520 (Rate was ₹450)')).toBeTruthy();
+    expect(within(changed).getByText('26 sq ft at Rs 520 (Rate was Rs 450)')).toBeTruthy();
     const removed = screen.getByTestId('changes-removed');
     expect(within(removed).getByText('False ceiling, gypsum with cove')).toBeTruthy();
     expect(screen.getByText('3 lines as before')).toBeTruthy();
@@ -153,7 +153,7 @@ describe('PR-03 changes to accept', () => {
     });
     await show();
     expect(screen.getByText('Split the last payment into two.')).toBeTruthy();
-    expect(screen.getByText('No change, ₹1,26,378')).toBeTruthy();
+    expect(screen.getByText('No change, Rs 1,26,378')).toBeTruthy();
     expect(screen.getByText('Payment terms changed')).toBeTruthy();
     expect(screen.getByText(from.payment_terms)).toBeTruthy();
     expect(screen.queryByTestId('changes-added')).toBeNull();

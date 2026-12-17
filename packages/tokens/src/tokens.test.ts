@@ -11,6 +11,7 @@ const OUTPUTS = [
   'css/tatva-tokens.css',
   'css/tatva-workspace.css',
   'css/tatva-dark.css',
+  'css/tatva-accessibility.css',
 ];
 
 /** Copies the generator and its outputs, so a hand edit never touches the real files. */
@@ -113,6 +114,28 @@ describe('design tokens', () => {
     expect(tokens.radius.ctl).toBe(9999);
     expect(tokens.radius.none).toBe(0);
     expect(tokens.layout.gutter.compact).toBe(20);
+  });
+
+  it('accessibility rules need an attribute on <html>, and cover every type size at every width', () => {
+    const css = readFileSync(join(root, 'css/tatva-accessibility.css'), 'utf8');
+    const main = readFileSync(join(root, 'css/tatva-tokens.css'), 'utf8');
+    const selectors = [...css.matchAll(/^\s*([^\s@/*-][^{}\n]*?)[,{]/gm)].map((m) => m[1]!.trim());
+    expect(selectors.length).toBeGreaterThan(8);
+    for (const s of selectors) expect(s).toMatch(/^:root\[data-(text-step|motion|contrast)="/);
+    const type = (text: string) =>
+      [...text.matchAll(/(--tv-type-[a-z0-9-]+-(?:size|line)): ([\d.]+)px;/g)].map(
+        (m) => [m[1], Number(m[2])] as const,
+      );
+    const base = type(main);
+    expect(base.length).toBeGreaterThan(20);
+    const steps = type(css);
+    expect(steps).toHaveLength(base.length * 2);
+    for (const [k, by] of [1.125, 1.25].entries())
+      expect(steps.slice(k * base.length, (k + 1) * base.length)).toEqual(
+        base.map(([name, px]) => [name, Math.round(px * by)]),
+      );
+    // No colour value of its own: contrast only points roles at existing roles.
+    expect(css).not.toMatch(/#[0-9a-f]{3,8}\b|rgba?\(/i);
   });
 
   it('dark set ships off: only :root[data-theme="dark"] or the guarded media block apply it', () => {

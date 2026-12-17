@@ -190,14 +190,20 @@ function OverrideSheet({
         <TextField
           label={DS.overrideValue}
           value={value}
-          onChangeText={setValue}
+          onChangeText={(v) => {
+            setValue(v);
+            setErrors(({ reason: r }) => (r ? { reason: r } : {}));
+          }}
           error={errors.value}
           testID="override-value"
         />
         <TextField
           label={DS.overrideReason}
           value={reason}
-          onChangeText={setReason}
+          onChangeText={(v) => {
+            setReason(v);
+            setErrors(({ value: w }) => (w ? { value: w } : {}));
+          }}
           helper={`${DS.overrideReasonHint} ${reason.trim().length} of 300.`}
           error={errors.reason}
           maxLength={300}

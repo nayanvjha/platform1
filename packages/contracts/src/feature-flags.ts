@@ -176,6 +176,8 @@ export const FeatureFlagId = z.enum([
   'plan_app_review',
   // BF-141 / DS-055 site visits and P2.10 design parity site capture (106 to 111): one legal gate.
   'plan_site_visit',
+  // SMC-04: crop, flip, opacity and paste between canvases; off everywhere (seed 193).
+  'smc_canvas_edit',
   // SMC-01: board sections and discovery from a board; off everywhere (seed 194).
   'smc_board_sections',
   'smc_board_discovery',
@@ -185,6 +187,21 @@ export const FeatureFlagId = z.enum([
   'smc_phone_boards',
   // SMC-17: the shared Studio, moodboard and community design layer; off everywhere (seed 168).
   'smc_design_layer',
+  // SMC-16 (Revision V4): navigation V3 shell (doc 19 section 3a); off everywhere (seed 190).
+  'smc_nav_v3',
+  // SMC-09: Check this board on the canvas, read only; off everywhere (seed 192).
+  'smc_board_check',
+  // SMC-29: accessibility settings on web and phone (S-26); off everywhere (seed 195).
+  'smc_accessibility_settings',
+  'room_visualise',
+  // DQ-2: the professional quotation studio (rate library, priced lines, fees, share links).
+  'quotation_studio',
+  // SMC-07 A and B: suggestions in the web search box and the city filter for Ideas.
+  'smc_search_suggest',
+  // SMC-07 C: what a picture's own file says about AI.
+  'smc_provenance_labels',
+  // SMC-10: search by sentence.
+  'smc_nl_search',
 ]);
 export type FeatureFlagId = z.infer<typeof FeatureFlagId>;
 
@@ -239,6 +256,11 @@ export interface FeatureFlagDef {
   follows?: FeatureFlagId;
   requires?: readonly FeatureFlagId[];
   needs?: readonly FeatureNeed[];
+  /**
+   * The Tatva AI capabilities the feature runs on when it does not own their switches (`backing`):
+   * its `ai_key` need is met when these can run here. Named as in `ai.capabilities`.
+   */
+  uses?: readonly string[];
   /**
    * False for a legal or consent gate that ON must not bypass (Part 4), or a scope gate the founder
    * has not opened yet (AHS-P05.1 `editor_3d`): local and staging keep the stored switch.
@@ -756,6 +778,7 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     backing: [],
     requires: ['ai_workspace_edits'],
     needs: ['ai_key'],
+    uses: ['room_segment'],
     note: 'Tap an object to select it (room_segment, ARD 09). Needs a segmentation service that never trains on inputs: fal (FAL_KEY) allows training, so the registry refuses it for member photos and tap-to-select answers not set up; drawing still works.',
   },
   {
@@ -928,6 +951,7 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     backing: [feature('image_edit')],
     requires: ['ai'],
     needs: ['ai_key'],
+    uses: ['room_edit'],
     testingDefault: false,
     note: 'G-11: masked edits (POST /workspace/projects/{id}/masked-edits): only the painted part changes; the composite keeps every pixel outside the mask (outside_changed_px 0) and makes a new ai_edit version. Also needs ai.capabilities.room_edit and the image key; without the key it answers not set up yet.',
   },
@@ -942,6 +966,7 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     backing: [feature('image_generate')],
     requires: ['ai'],
     needs: ['ai_key'],
+    uses: ['image_generate'],
     testingDefault: false,
     note: 'G-11 and AI3-07: text to image (POST /ai/images/generate) and Start from an idea (POST /ai/images/concepts: furniture, ceiling, wall and exterior concepts). No route is seeded: seed 102 records why (Gemini text to image not yet confirmed from vendor docs); staff add the route (gemini, fallback openai-image) after a staging check. It also needs ai.capabilities.image_generate and an image key, and stays off by seed until the founder switches it on.',
   },
@@ -956,6 +981,7 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     backing: [feature('image_outpaint')],
     requires: ['ai'],
     needs: ['ai_key'],
+    uses: ['image_outpaint'],
     testingDefault: false,
     note: 'G-11: widen a picture (POST /ai/images/{outputId}/outpaint): pad, a generated mask for the new area, the edit call and the composite. Needs ai.capabilities.image_outpaint and the image key.',
   },
@@ -970,6 +996,7 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     backing: [feature('image_enhance')],
     requires: ['ai'],
     needs: ['ai_key'],
+    uses: ['image_enhance'],
     testingDefault: false,
     note: 'G-11: enhance (POST /ai/images/{outputId}/enhance). The basic tier is a fixed adjustment with no Tatva AI (labelled Adjusted, no Tatva AI); the ai tier is an edit call. Needs ai.capabilities.image_enhance; the ai tier also needs the image key.',
   },
@@ -983,7 +1010,9 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     built: true,
     backing: [feature('image_upscale')],
     requires: ['ai'],
+    // The server starts an enlargement only with its capability on and a route that can run here.
     needs: ['ai_key'],
+    uses: ['image_upscale'],
     testingDefault: false,
     note: 'G-11: upscale (POST /ai/images/{outputId}/upscale). Only the fixed Lanczos tier runs (labelled Enlarged, no detail added) until an upscale adapter is chosen by a written bake-off. Needs ai.capabilities.image_upscale.',
   },
@@ -1303,6 +1332,7 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     backing: [feature('plan_picture_from_view')],
     requires: ['plan_ai', 'ai'],
     needs: ['ai_key'],
+    uses: ['plan_render'],
     testingDefault: false,
     note: "AHS-P07.1: in the web 3D view of a plan saved to the account, 'Picture from this view' captures the view at a saved camera and asks Tatva AI for a visual idea made from it (one plan_render run through J-30, the render as the base image of an edit, fixed keep-the-geometry words, no member text). POST /plans/{id}/pictures answers 404 while off. Every output carries checks.source (plan version, spec hashes, camera hash, render sha256, line reference sha256). A gate: D-AHS-06 (counsel on images leaving India) is not recorded, so local and staging keep the stored switch too. Off everywhere (seed 155).",
   },
@@ -1363,6 +1393,17 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     testingDefault: false,
     note: "BF-141 / DS-055 site visits (a plan's reviewing professional measures walls on site; only the visit submit writes site_verified lengths) and P2.10 design parity site capture (screens 106 to 111: each plan room's photos, measured sizes with their method and on-site confirmation, and a note, in site_capture_measurements, site_capture_photos and site_capture_notes). Capture never changes the plan. Every /site-visits and /plans/{id}/site-capture route answers 404 while off. A legal gate: the wording waits for counsel, so local and staging keep the stored switch too. Off everywhere (seed 050).",
   },
+  {
+    id: 'smc_canvas_edit',
+    title: 'Crop, flip and paste on the canvas',
+    area: 'Ideas and boards',
+    brief: false,
+    built: true,
+    backing: [feature('smc_canvas_edit')],
+    requires: ['canvas_web'],
+    testingDefault: false,
+    note: 'SMC-04 (TATVA-DOCS/50): crop, flip and opacity on canvas items, a suggested crop worked out by code and applied only on a tap, and paste between canvases with every picture checked again by the server. The phone also needs canvas_phone. Off: the paste and focus routes answer 404, no control shows and no focus box is worked out; values already stored are still drawn. Off everywhere (seed 193) until the founder walk.',
+  },
   // SMC-01: sections in a board, and what else on Tatva shares the board's styles and rooms.
   {
     id: 'smc_board_sections',
@@ -1420,6 +1461,100 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     backing: [feature('smc_design_layer')],
     testingDefault: false,
     note: 'SMC-17 (TATVA-DOCS/50): the shared components the Studio, moodboard and community screens use (label chips in words, verified price chip, estimate band chip, Tatva AI suggestion card, state blocks, skeletons, named motions with reduced motion). No route, table or API of its own; a screen switches to the layer only when its own flag and this flag are both on. Off everywhere (seed 168) until the founder walk.',
+  },
+  // SMC-16 Revision V4: the navigation V3 shell (TATVA-DOCS/50 doc 19 section 3a). With it off, the
+  // web header, member rail and phone tab bars are exactly today's.
+  {
+    id: 'smc_nav_v3',
+    title: 'Navigation with Community and Create',
+    area: 'Web',
+    brief: false,
+    built: true,
+    backing: [feature('smc_nav_v3')],
+    testingDefault: false,
+    note: 'SMC-16 (TATVA-DOCS/50, doc 19 section 3a): the regrouped navigation. Web header Ideas, Studio, Plan, Products, Community with a Create menu for members and Help as a "?" icon; a public /community page (verified professionals and their projects from live data); member rail Home, Projects, Ideas, Community, Products, Plans, Library. Phone tab bars per role with a centre Create sheet and a Community tab follow in their own change. Off everywhere (seed 190) until the founder walk.',
+  },
+  {
+    id: 'smc_board_check',
+    title: 'Check this board',
+    area: 'Ideas and boards',
+    brief: false,
+    built: true,
+    backing: [feature('smc_board_check')],
+    requires: ['canvas_web'],
+    testingDefault: false,
+    note: 'SMC-09 (TATVA-DOCS/50): a panel on the web canvas and a sheet on the phone canvas that list named findings from code (colours, duplicate pictures, room essentials, credits, labels, catalogue). It reads the canvas and never changes it. The phone also needs canvas_phone. Off: POST /canvas/documents/{id}/check answers 404 and no control shows. Off everywhere (seed 192) until the founder walk.',
+  },
+  {
+    id: 'smc_accessibility_settings',
+    title: 'Accessibility settings',
+    area: 'People and projects',
+    brief: false,
+    built: true,
+    backing: [feature('smc_accessibility_settings')],
+    testingDefault: false,
+    note: "SMC-29 (TATVA-DOCS/50, S-26): a member's own text size, motion, contrast and vibration choices, one record per account. The web account page has the screen and the phone app applies the choices; the phone screen is built but not linked until its route lands. Off: the screens hide, `GET` and `PUT /me/accessibility-preferences` answer 404, the device's own settings apply and saved choices are kept. Off everywhere (seed 195) until the founder walk.",
+  },
+  {
+    id: 'room_visualise',
+    title: 'See the room for real',
+    area: 'Tatva AI helpers',
+    brief: false,
+    built: true,
+    backing: [feature('room_visualise')],
+    requires: ['ai', 'design_canvas'],
+    needs: ['ai_key'],
+    uses: ['plan_render', 'design_spec', 'room_check', 'design_assistant'],
+    testingDefault: false,
+    note: 'Room to real: a Tatva AI visual idea made from the exact drawing of a room designed in Tatva (one plan_render run through J-30: code draws the stored room, Claude chooses finishes from closed lists, the image model makes the drawing look real, code and Claude check it against the room, one correction at most), and changes to the room in words. The room stays the source of sizes; a picture is never called exact. The drawing leaves India as the base image, so it stays a stored switch everywhere. Off: the three routes under /design/projects/{id} answer 404 and no control shows. Off everywhere (seed 210) until switched on in staging.',
+  },
+  // DQ-2 (Decorics parity run): the schema and pricing engine exist; routes and screens follow.
+  {
+    id: 'quotation_studio',
+    title: 'Quotation studio',
+    area: 'People and projects',
+    brief: false,
+    built: false,
+    backing: [feature('quotation_studio')],
+    requires: ['project_management'],
+    testingDefault: false,
+    note: 'DQ-1 and DQ-2: a professional quotation on the project estimate: own rate library (project type, room, item), area, unit and lump-sum lines, line and document discounts, per-line GST with CGST + SGST or IGST by place of supply, design-fee alternatives, percentage milestones, financial-year numbers, expiring share links (a link never accepts). Migration 0142 and the contracts quotation engine; routes and screens not built yet. Off everywhere (seed 142).',
+  },
+  // SMC-07 A and B.
+  {
+    id: 'smc_search_suggest',
+    title: 'Search suggestions and the city filter',
+    area: 'Ideas and boards',
+    brief: false,
+    built: true,
+    backing: [feature('smc_search_suggest')],
+    requires: ['inspiration_feed'],
+    testingDefault: false,
+    note: 'SMC-07 (TATVA-DOCS/50): suggestions under the search box on the website (the existing word-list route, nothing typed is stored) and a city filter for Ideas on the website and the phone. While off, GET /taxonomy/cities answers an empty list, a city filter is refused and GET /locations refuses any city but Gurugram. The city group hides itself below two cities with Ideas. Off everywhere (seed 222) until the founder walk.',
+  },
+  // SMC-07 C.
+  {
+    id: 'smc_provenance_labels',
+    title: 'Labels on pictures made with other tools',
+    area: 'Ideas and boards',
+    brief: false,
+    built: true,
+    backing: [feature('smc_provenance_labels')],
+    requires: ['inspiration_feed'],
+    testingDefault: false,
+    note: 'SMC-07 (TATVA-DOCS/50): when a picture file says AI was used, its own page, the canvas and the staff image list say "Made with AI by another tool". The upload worker records what the file said whether this is on or off; nothing is checked or verified, and pictures uploaded before migration 0211 have no record. Off everywhere (seed 226). Production waits for counsel to agree the words (OD-15).',
+  },
+  // SMC-10.
+  {
+    id: 'smc_nl_search',
+    title: 'Search by sentence',
+    area: 'Ideas and boards',
+    brief: false,
+    built: true,
+    backing: [feature('smc_nl_search')],
+    requires: ['inspiration_feed'],
+    testingDefault: false,
+    note: 'SMC-10 (TATVA-DOCS/50): "Describe it" in Ideas and Studio search. POST /search/parse turns a sentence into filters the person can remove before anything is searched; it answers 404 while off, and POST /ideas/search refuses the budget, colour and material filters and a search without words. Works from the word lists alone. Tatva AI reads the words left over only for a signed-in member who agreed to Tatva AI, while ai.capabilities.search_parse is on (its own switch on the Tatva AI page, seed 223, off everywhere; needs D-EC-03). The sentence is never stored. An amount of money never becomes a budget band. Off everywhere (seed 223).',
   },
 ];
 

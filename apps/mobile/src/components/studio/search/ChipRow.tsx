@@ -1,4 +1,4 @@
-import type { Chip } from '@tatva/contracts';
+import type { Chip, ParsedChip } from '@tatva/contracts';
 import { Icon } from '@tatva/icons/native';
 import { Pressable, ScrollView, StyleSheet } from 'react-native';
 import { color, radius, size, space } from '@/theme';
@@ -9,16 +9,19 @@ import { STUDIO } from '../copy';
  * ChipRow (ST-03, TC-4b, D-TC-61): the chips a Studio search is using, in the order they were
  * added, as one sideways-scrolling row with "Clear all" at its end. Each chip is one 44 pt control
  * named "{kind}, {label}, remove" (Style, Japandi, remove); pressing it removes the chip. Labels
- * come from Tatva's own word lists, never from what was typed.
+ * come from Tatva's own word lists, never from what was typed. SMC-10: `noteOf` adds a few words to a
+ * chip, seen and spoken ("From Tatva AI").
  */
-export function ChipRow({
+export function ChipRow<C extends Chip | ParsedChip>({
   chips,
+  noteOf,
   onRemove,
   onClearAll,
   disabled = false,
 }: {
-  chips: readonly Chip[];
-  onRemove: (chip: Chip) => void;
+  chips: readonly C[];
+  noteOf?: (chip: C) => string;
+  onRemove: (chip: C) => void;
   onClearAll: () => void;
   disabled?: boolean;
 }) {
@@ -37,6 +40,7 @@ export function ChipRow({
           key={`${c.kind}:${c.slug}`}
           accessibilityRole="button"
           accessibilityLabel={STUDIO.chipRemove(STUDIO.chipKind[c.kind], c.label)}
+          accessibilityHint={noteOf?.(c)}
           accessibilityState={{ disabled }}
           disabled={disabled}
           onPress={() => onRemove(c)}
@@ -45,6 +49,11 @@ export function ChipRow({
           <Text variant="label" style={s.on}>
             {c.label}
           </Text>
+          {noteOf ? (
+            <Text variant="caption" style={s.on}>
+              {noteOf(c)}
+            </Text>
+          ) : null}
           <Icon name="close" size={size.iconSm} color={color.selectedText} />
         </Pressable>
       ))}
