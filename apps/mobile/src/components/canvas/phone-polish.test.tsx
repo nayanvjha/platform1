@@ -303,6 +303,14 @@ describe('with the switch on', () => {
     fireEvent.press(screen.getAllByLabelText('More options').at(-1)!);
     expect(top()).toBeLessThan(before);
     expect(top()).toBeLessThan(300);
+    // The room is measured, not guessed: a narrow canvas still holds the whole toolbar.
+    fireEvent(screen.getByTestId('canvas-area'), 'layout', {
+      nativeEvent: { layout: { x: 0, y: 0, width: 160, height: 600 } },
+    });
+    const at = StyleSheet.flatten(screen.getByTestId('canvas-mini').props.style as object) as {
+      left: number;
+    };
+    expect(at.left + 3 * MINI_TARGET).toBeLessThanOrEqual(160);
   });
 
   it('a tablet has the tools down the left and the panels along the bottom', async () => {
