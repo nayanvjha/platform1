@@ -5,7 +5,7 @@ import {
   type ProjectAssetKind,
   type ProjectProgress,
 } from '@tatva/contracts';
-import { router, type Href } from 'expo-router';
+import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { featureOn, type Features } from '@/lib/features';
