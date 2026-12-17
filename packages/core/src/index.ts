@@ -33,5 +33,6 @@ export * from './catalogue-ingest';
 export * as scene from './scene';
 export * from './approvals';
 export * from './error-report-scrub';
+export * from './release-name';
 /** P0.1: the locale string layer (pure; the app holds the active-locale store). */
 export * from './i18n';
