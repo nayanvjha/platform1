@@ -137,11 +137,13 @@ export class FeatureFlagsService {
 
   /** Every flag resolved for this environment. */
   async resolve(): Promise<Record<FeatureFlagId, ResolvedFlag>> {
-    const [overrides, stored, runnable, sources] = await Promise.all([
+    const [overrides, stored, runnable, sources, capabilities] = await Promise.all([
       this.settings.flagOverrides(),
       this.stored(),
       this.aiRunnable(),
       this.sources(),
+      // With the overlay, as the gateway reads it before every run.
+      this.settings.getOptional(SETTING.aiCapabilities.key, SETTING.aiCapabilities.schema),
     ]);
     return resolveFeatureFlags({
       appEnv: this.env.APP_ENV,
@@ -159,6 +161,9 @@ export class FeatureFlagsService {
         // answered not set up, so variations stayed off while ai_redesign was on.
         // `uses` names them for a flag whose capability another switch owns. Without it the image
         // tools (G-11) required only `ai`, which owns none, and could never be set up.
+        // When every capability it names is switched off the gateway refuses every run, so the flag
+        // must not say "on" (image_upscale did, in production).
+        if (def.uses && !def.uses.some((c) => capabilities?.[c as AiCapability])) return false;
         const owned = capabilitiesOf(def);
         const caps = def.uses
           ? (def.uses as readonly AiCapability[])
