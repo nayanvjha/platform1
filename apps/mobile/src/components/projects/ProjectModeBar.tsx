@@ -54,10 +54,13 @@ export function ProjectModeBar({
   const open = (r: ResolvedMode) => {
     if (r.target.kind === 'route') {
       // 104 V1: the execution shortcut pushes straight into a job tab, skipping the job overview,
-      // so without this the tab opens on a bare bar. The hub holds a job summary with no waiting
-      // count, so the header is partial and the strip draws no badge until the read lands.
+      // so without this the tab opens on a bare bar. Option 1 added the server's own waiting count
+      // to the job summary, so the strip can now draw the badge on this route too. An older server
+      // sends no count and a member who is party to neither side gets null; both leave the header
+      // partial and the strip unbadged until the read lands.
       const job = jobOfHref(r.target.href, ctx.jobs);
-      if (job) rememberPartialJobHeader(job.id, job.title, job.professional_name ?? '');
+      if (job)
+        rememberPartialJobHeader(job.id, job.title, job.professional_name ?? '', job.waiting_count);
       router.push(r.target.href);
       return;
     }

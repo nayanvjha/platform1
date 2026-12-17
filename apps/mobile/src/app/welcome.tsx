@@ -1,7 +1,7 @@
 import { BrandMark } from '@tatva/icons/native';
-import { Redirect, router } from 'expo-router';
+import { Redirect, router, useFocusEffect } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { Image, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button } from '@/components/Button';
@@ -33,6 +33,14 @@ export default function WelcomeScreen() {
   const offline = useScreenOffline();
   const insets = useSafeAreaInsets();
   const [photoFailed, setPhotoFailed] = useState(false);
+  // This screen stays under Sign in: its light status bar must not follow onto the ivory screens.
+  const [inFront, setInFront] = useState(true);
+  useFocusEffect(
+    useCallback(() => {
+      setInFront(true);
+      return () => setInFront(false);
+    }, []),
+  );
 
   if (state.kind === 'loading') return <SessionCheck />;
   if (state.kind === 'signed_in') return <Redirect href={homeFor(state.me)} />;
@@ -103,7 +111,7 @@ export default function WelcomeScreen() {
 
   return (
     <View style={[styles.screen, !onPhoto && styles.plain]}>
-      <StatusBar style={onPhoto ? 'light' : 'dark'} />
+      <StatusBar style={onPhoto && inFront ? 'light' : 'dark'} />
       {onPhoto ? (
         <Image
           source={hero}

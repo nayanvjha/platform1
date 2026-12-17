@@ -49,6 +49,13 @@ export function messagePreview(input: PreviewInput): string | null {
     case 'quotation_draft':
     case 'order':
       return `${you}${RESERVED_CARD_PREVIEWS[input.kind]()}`;
+    // The server writes these lines whole ("Project: Study room shelves"); a hidden one has none.
+    case 'document':
+    case 'plan':
+    case 'project_share':
+      return input.snippet ? `${you}${input.snippet}` : null;
+    case 'project_event':
+      return input.snippet;
     default:
       return null;
   }

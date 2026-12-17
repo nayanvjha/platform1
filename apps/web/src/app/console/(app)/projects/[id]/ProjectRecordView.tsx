@@ -232,7 +232,12 @@ const ISSUE_COLUMNS = [
   },
   { key: 'status', label: 'Status', render: (i: AdminIssue) => ISSUE_STATUS_LABEL[i.status] },
   { key: 'owner', label: 'Owner', render: (i: AdminIssue) => sideLabel(i.owner) },
-  { key: 'due', label: 'Due', render: (i: AdminIssue) => dateInWords(i.due_date) },
+  {
+    key: 'due',
+    label: 'Due',
+    // Optional since R-05-snag (migration 0180).
+    render: (i: AdminIssue) => (i.due_date ? dateInWords(i.due_date) : 'No due date'),
+  },
   {
     key: 'overdue',
     label: 'Overdue',

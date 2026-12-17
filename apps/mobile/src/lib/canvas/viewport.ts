@@ -36,7 +36,6 @@ export function visibleRect(v: View, w: number, h: number): scene.Rect {
   return { x: -v.x / v.scale, y: -v.y / v.scale, w: w / v.scale, h: h / v.scale };
 }
 
-/** The top-most element under a canvas point (children before parents, by z), or null. */
 /** G-17 gap: an element someone hid (on the web), or one inside a hidden group or frame. */
 export function isHidden(sc: Map<string, scene.SceneElement>, id: string): boolean {
   for (
@@ -48,6 +47,7 @@ export function isHidden(sc: Map<string, scene.SceneElement>, id: string): boole
   return false;
 }
 
+/** The top-most element under a canvas point (children before parents, by z), or null. */
 export function hitTest(
   sc: Map<string, scene.SceneElement>,
   p: { x: number; y: number },
@@ -65,3 +65,51 @@ export function hitTest(
 
 /** 15 degree rotation snap, as the web. */
 export const snapAngle = (deg: number) => Math.round(deg / 15) * 15;
+
+export type HandleKind = 'resize' | 'rotate';
+
+/** Where the two handles of a selected item sit on the screen: its corner, and above its middle. */
+export function handleSpots(v: View, r: scene.Rect, gap: number) {
+  return {
+    resize: { x: v.x + (r.x + r.w) * v.scale, y: v.y + (r.y + r.h) * v.scale },
+    rotate: { x: v.x + (r.x + r.w / 2) * v.scale, y: v.y + r.y * v.scale - gap },
+  };
+}
+
+/** The handle a finger landed on, if any. The handles share the page's one drag, so they never
+ * compete with it for the finger. */
+export function handleAt(
+  v: View,
+  r: scene.Rect,
+  p: { x: number; y: number },
+  gap: number,
+  target: number,
+): HandleKind | null {
+  const spots = handleSpots(v, r, gap);
+  const on = (s: { x: number; y: number }) =>
+    Math.abs(p.x - s.x) <= target / 2 && Math.abs(p.y - s.y) <= target / 2;
+  return on(spots.resize) ? 'resize' : on(spots.rotate) ? 'rotate' : null;
+}
+
+/** What an item becomes when a handle is dragged from `from` to `to` (screen points). A picture
+ * keeps its proportions; turning follows the finger round the middle and snaps to 15 degrees. */
+export function draggedBy(
+  kind: HandleKind,
+  el: scene.SceneElement,
+  r: scene.Rect,
+  v: View,
+  from: { x: number; y: number },
+  to: { x: number; y: number },
+): { w: number; h: number } | { rotation: number } {
+  if (kind === 'rotate') {
+    const c = { x: v.x + (r.x + r.w / 2) * v.scale, y: v.y + (r.y + r.h / 2) * v.scale };
+    const at = (p: { x: number; y: number }) => (Math.atan2(p.x - c.x, c.y - p.y) * 180) / Math.PI;
+    const turned = snapAngle(el.rotation + at(to) - at(from));
+    return { rotation: ((((turned + 180) % 360) + 360) % 360) - 180 };
+  }
+  const w = Math.max(8, el.w + (to.x - from.x) / v.scale);
+  const h = Math.max(8, el.h + (to.y - from.y) / v.scale);
+  if (el.type !== 'image') return { w: Math.round(w), h: Math.round(h) };
+  const k = Math.max(w / el.w, h / el.h);
+  return { w: Math.round(el.w * k), h: Math.round(el.h * k) };
+}

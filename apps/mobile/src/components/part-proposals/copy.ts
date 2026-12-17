@@ -41,7 +41,6 @@ export const PART_PROPOSAL = localised({
     note: 'Note',
     repairs: (n: number) =>
       `Tatva AI corrected its suggestion ${n === 1 ? 'once' : `${n} times`} to pass the checks.`,
-    previewOnWeb: 'A picture of the change is on the web. Open the plan on a laptop or tablet.',
     // Buttons
     accept: 'Accept change',
     accepting: 'Accepting the change',
@@ -53,8 +52,12 @@ export const PART_PROPOSAL = localised({
     askSend: 'Ask Tatva AI',
     asking: 'Tatva AI is working on your change. Nothing has changed yet.',
     askCancel: 'Never mind',
+    askPieceHeading: 'Ask Tatva AI to change this piece',
+    askSaveFirst: 'Save your changes first. Tatva AI works on the saved plan.',
     question: 'Tatva AI asks',
     route: 'Moving or adding a piece is a plan change. Use Edit plan for that.',
+    routeHere:
+      'Moving or adding a piece is a plan change. Use the buttons here, or Add a piece in the room.',
     // Done
     accepted: (version: number, from: number) =>
       `Change accepted and saved as version ${version}. Version ${from} is still kept.`,

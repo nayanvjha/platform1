@@ -44,7 +44,7 @@ test.describe('Bill of quantities walk (DS-056)', () => {
     await expect(view.getByRole('table').first()).toBeVisible();
     await expect(view.getByText('Floor finish area').first()).toBeVisible();
     await expect(view.getByRole('button', { name: 'Get prices' })).toBeDisabled();
-    await expect(view).not.toContainText('₹');
+    await expect(view).not.toContainText(/₹|\bRs\s?\d/);
     await shot(page, '1-by-room');
 
     // 2. Feet, then the formula of the first line.

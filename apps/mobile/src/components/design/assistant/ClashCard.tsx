@@ -51,16 +51,19 @@ export function ClashCard({
       <Text variant="caption" style={styles.text}>
         {conflict.rule_id} · {clashRuleName(conflict)}
       </Text>
-      {conflict.numbers.map((n, i) => (
-        <Text
-          key={`${n.source}-${i}`}
-          variant="caption"
-          style={styles.text}
-          testID={`clash-${conflict.id}-number-${i}`}
-        >
-          {numberLine(n)}
-        </Text>
-      ))}
+      {/* "None drawn" is already said in the line above, so a count of 0 is not repeated. */}
+      {conflict.numbers
+        .filter((n) => n.unit !== 'nos' || n.value > 0)
+        .map((n, i) => (
+          <Text
+            key={`${n.source}-${i}`}
+            variant="caption"
+            style={styles.text}
+            testID={`clash-${conflict.id}-number-${i}`}
+          >
+            {numberLine(n)}
+          </Text>
+        ))}
       <Button
         label={DS.changeBrief}
         variant="tertiary"

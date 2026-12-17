@@ -120,7 +120,7 @@ jest.mock('@/lib/inbox', () => {
   return { ...actual, useBadgeRefresh: () => undefined, useUnreadBadge: () => 0 };
 });
 
-const { ApiError } = jest.requireActual<typeof ApiModule>('@/lib/api');
+const { ApiError, NetworkError } = jest.requireActual<typeof ApiModule>('@/lib/api');
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const netinfo = () => require('@react-native-community/netinfo') as { __emit: (s: object) => void };
 const goOnline = () =>
@@ -329,6 +329,38 @@ describe('C-02 states (T-D01 to T-D03)', () => {
     fireEvent.press(screen.getByLabelText('Try again'));
     await flush();
     expect(screen.getByText('Warm kitchen, Sector 56')).toBeTruthy();
+  });
+
+  it('035: an idea opened before is still there with no connection', async () => {
+    routes[`GET /ideas/${D.id}`] = () => D;
+    await show(<IdeaScreen id={D.id} />);
+    await flush();
+    screen.unmount();
+    routes[`GET /ideas/${D.id}`] = () => {
+      throw new NetworkError('req', false);
+    };
+    await show(<IdeaScreen id={D.id} />);
+    await flush();
+    expect(screen.getByText('Warm kitchen, Sector 56')).toBeTruthy();
+    expect(screen.queryByText("We couldn't load this idea.")).toBeNull();
+  });
+
+  it('035: an idea that has gone loses its copy, so it cannot come back offline', async () => {
+    routes[`GET /ideas/${D.id}`] = () => D;
+    await show(<IdeaScreen id={D.id} />);
+    await flush();
+    screen.unmount();
+    routes[`GET /ideas/${D.id}`] = fail(new ApiError('IDEA_NOT_FOUND', 404, 'req'));
+    await show(<IdeaScreen id={D.id} />);
+    await flush();
+    screen.unmount();
+    routes[`GET /ideas/${D.id}`] = () => {
+      throw new NetworkError('req', false);
+    };
+    await show(<IdeaScreen id={D.id} />);
+    await flush();
+    expect(screen.queryByText('Warm kitchen, Sector 56')).toBeNull();
+    expect(screen.getByText("We couldn't load this idea.")).toBeTruthy();
   });
 
   it('C-02 / Loading / 390: the action bar is there at once; Message waits for the maker', async () => {

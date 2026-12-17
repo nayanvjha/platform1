@@ -1,20 +1,23 @@
-import type { SpatialIndex } from '@tatva/contracts';
+import type { SpatialExplainResult, SpatialFinding, SpatialIndex } from '@tatva/contracts';
 import { SPATIAL_BAND_LABELS, SPATIAL_PILLAR_LABELS } from '@tatva/contracts';
 import { recommendationsForIndex, selectFindings } from '@tatva/design';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
+import { Button } from '@/components/Button';
 import { Banner } from '@/components/States';
 import { Text } from '@/components/Text';
 import { useLoad } from '@/lib/design';
 import { featureOn, useFeatures } from '@/lib/features';
+import { explainFinding } from '@/lib/plan-assistant';
 import { plansApi } from '@/lib/plans';
 import { color, radius, space } from '@/theme';
+import { SPATIAL_APP } from './copy';
 
 /**
  * SI (mobile): the read-only Spatial Intelligence panel for the phone plan viewer. It fetches the
  * server-computed index (which uses the project's city), then derives the findings and
- * recommendations on-device with the deterministic `@tatva/design` engine. Read-only: the phone has
- * no editor, so there is no overlay, rescore, PDF or capture here. The index is an estimate and is
+ * recommendations on-device with the deterministic `@tatva/design` engine. Read-only: no overlay,
+ * rescore, PDF or capture here; "Explain" asks the server to put one finding in plain words. The index is an estimate and is
  * never shown as a professional assessment (the caveat is fixed). Each part shows only when its
  * feature flag is on.
  */
@@ -84,9 +87,7 @@ export function SpatialPanel({ planId }: { planId: string }) {
         <View style={styles.group} testID="spatial-findings">
           <Text variant="title3">What stands out</Text>
           {findings.map((f) => (
-            <Text key={f.id} variant="bodyLg">
-              • {f.statement}
-            </Text>
+            <Finding key={f.id} planId={planId} finding={f} />
           ))}
         </View>
       ) : null}
@@ -95,7 +96,7 @@ export function SpatialPanel({ planId }: { planId: string }) {
         <View style={styles.group} testID="spatial-recommendations">
           <Text variant="title3">What you could change</Text>
           <Text variant="small" tone="tertiary">
-            Easy fixes first. Make changes on a laptop; nothing changes on its own.
+            {SPATIAL_APP.fixes}
           </Text>
           {recommendations.map((r) => (
             <Text key={r.id} variant="bodyLg">
@@ -118,6 +119,57 @@ export function SpatialPanel({ planId }: { planId: string }) {
           ))}
         </View>
       ) : null}
+    </View>
+  );
+}
+
+/** One finding, its reason, and "Explain in plain words" (it says who worded the answer). */
+function Finding({ planId, finding }: { planId: string; finding: SpatialFinding }) {
+  const [busy, setBusy] = useState(false);
+  const [said, setSaid] = useState<SpatialExplainResult | 'failed' | null>(null);
+  const explain = async () => {
+    setBusy(true);
+    setSaid((await explainFinding(planId, finding.id)) ?? 'failed');
+    setBusy(false);
+  };
+  return (
+    <View style={styles.row} testID={`spatial-finding-${finding.id}`}>
+      <Text variant="bodyLg">{finding.statement}</Text>
+      {said && said !== 'failed' ? (
+        <View style={styles.group} testID={`spatial-explained-${finding.id}`}>
+          <Text variant="body">{said.explanation}</Text>
+          <Text variant="caption" tone="tertiary">
+            {said.reader === 'model' ? SPATIAL_APP.byModel : SPATIAL_APP.byTatva}
+          </Text>
+          {said.fallbackReason === 'consent_required' ? (
+            <Text variant="caption" tone="tertiary">
+              {SPATIAL_APP.consent}
+            </Text>
+          ) : null}
+        </View>
+      ) : (
+        <>
+          <Text variant="small" tone="secondary">
+            {finding.reason}
+          </Text>
+          {said === 'failed' ? (
+            <Text variant="small" tone="secondary">
+              {SPATIAL_APP.explainFailed}
+            </Text>
+          ) : null}
+          <Button
+            label={SPATIAL_APP.explain}
+            accessibilityLabel={SPATIAL_APP.explainA11y(finding.statement)}
+            variant="tertiary"
+            size="md"
+            fullWidth={false}
+            loading={busy}
+            loadingLabel={SPATIAL_APP.explaining}
+            onPress={() => void explain()}
+            testID={`spatial-explain-${finding.id}`}
+          />
+        </>
+      )}
     </View>
   );
 }

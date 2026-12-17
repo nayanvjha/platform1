@@ -394,6 +394,9 @@ export const CLIENT_EVENT_PROPS = {
         'search',
         // G-07 (0.141.0)
         'collections',
+        // SMC-16: navigation V3 (`smc_nav_v3`).
+        'community',
+        'create',
       ]),
       placement: z.enum(['header', 'menu', 'footer', 'home', 'member_rail', 'member_bar']),
     })

@@ -65,6 +65,21 @@ export interface ProjectRow {
   fixed_for_pro?: number | string;
 }
 
+/**
+ * Design-parity R-01 and 104 V1 (option 1): the three counts the waiting formula reads, as one
+ * fragment so every query that reports a waiting count counts the same things. Assumes `p` is
+ * `projects` and `pr` is the joined `professionals` row.
+ */
+export const WAITING_COUNT_COLUMNS = sql`
+  (SELECT count(*) FROM project_milestones m
+    WHERE m.project_id = p.id AND m.status = 'submitted')::int AS submitted_milestones,
+  (SELECT count(*) FROM project_issues i WHERE i.project_id = p.id AND i.status = 'fixed'
+      AND i.raised_by_user_id = p.homeowner_user_id)::int AS fixed_for_ho,
+  (SELECT count(*) FROM project_issues i WHERE i.project_id = p.id AND i.status = 'fixed'
+      AND i.raised_by_user_id = pr.user_id)::int AS fixed_for_pro,
+  (p.status = 'handover' AND NOT EXISTS (SELECT 1 FROM project_handover_lines hl
+      WHERE hl.project_id = p.id AND hl.result IS NULL)) AS handover_ready`;
+
 export const PROJECT_COLUMNS = sql`
   p.id, p.conversation_id, c.status::text AS conversation_status, p.homeowner_user_id, p.professional_id,
   pr.user_id AS pro_user_id, p.professional_name, p.title, p.status::text AS status, p.design_project_id,
@@ -82,12 +97,7 @@ export const PROJECT_COLUMNS = sql`
   ${sql.raw(blockedBetweenSql('p.homeowner_user_id', 'pr.user_id'))} AS blocked,
   (SELECT hp.name FROM home_projects hp
     WHERE hp.id = p.home_project_id AND hp.deleted_at IS NULL) AS home_project_name,
-  (SELECT count(*) FROM project_milestones m
-    WHERE m.project_id = p.id AND m.status = 'submitted')::int AS submitted_milestones,
-  (SELECT count(*) FROM project_issues i WHERE i.project_id = p.id AND i.status = 'fixed'
-      AND i.raised_by_user_id = p.homeowner_user_id)::int AS fixed_for_ho,
-  (SELECT count(*) FROM project_issues i WHERE i.project_id = p.id AND i.status = 'fixed'
-      AND i.raised_by_user_id = pr.user_id)::int AS fixed_for_pro`;
+  ${WAITING_COUNT_COLUMNS}`;
 
 export const PROJECT_JOINS = sql`
   FROM projects p
@@ -344,6 +354,70 @@ export function needsOf(
   return status === 'proposed' && !hasSent ? ['send_estimate'] : [];
 }
 
+/**
+ * 104 V1 (option 1): the viewer's side for one job, or **null** when they are party to neither
+ * side of it.
+ *
+ * `sideOfProject` answers "homeowner or professional" and is only safe behind `loadProject`, whose
+ * WHERE clause has already proved the caller is one of the two. The jobs list on a home project has
+ * no such clause: `professional` passes `view` in the project CAN table, and so do `editor`,
+ * `commenter` and `viewer`. Handing any of them `sideOfProject`'s answer would call every
+ * non-homeowner a professional and give them that side's count.
+ */
+export const jobSideOf = (
+  row: { homeowner_user_id: string; pro_user_id: string },
+  me: string,
+): ProjectSide | null => {
+  if (row.homeowner_user_id === me) return 'homeowner';
+  if (row.pro_user_id === me) return 'professional';
+  return null;
+};
+
+export interface WaitingCountRow {
+  status: Project['status'];
+  blocked: boolean;
+  accepted_estimate_version: number | null;
+  has_sent: boolean;
+  submitted_milestones?: number | string;
+  fixed_for_ho?: number | string;
+  fixed_for_pro?: number | string;
+  /** The professional asked for handover and checked every line: the homeowner's to accept. */
+  handover_ready?: boolean;
+}
+
+/** A handover the homeowner can accept now: asked for, every line checked, the pair not blocked. */
+export function handoverWaits(row: WaitingCountRow, side: ProjectSide): boolean {
+  return (
+    side === 'homeowner' && row.status === 'handover' && !row.blocked && row.handover_ready === true
+  );
+}
+
+/**
+ * Design-parity R-01 and 104 V1: the job tab strip's "Needs you" count. The estimate needs, then
+ * what waits on this side: a milestone to confirm (homeowner) and a fixed snag the viewer raised to
+ * accept. During handover only the handover itself waits, on the homeowner, once every line is
+ * checked. Nothing waits while the job is frozen by a block, closed or cancelled.
+ *
+ * One formula for every caller, so the hub's badge and the job's own badge cannot drift. `toProject`
+ * and `GET /home-projects/{id}/jobs` both read it.
+ */
+export function waitingCountOf(row: WaitingCountRow, side: ProjectSide): number {
+  if (handoverWaits(row, side)) return 1;
+  if (row.blocked || !isOpen(row.status)) return 0;
+  const needs = needsOf(
+    row.status,
+    side,
+    row.has_sent,
+    row.accepted_estimate_version !== null,
+    row.blocked,
+  );
+  const mine =
+    side === 'homeowner'
+      ? Number(row.submitted_milestones ?? 0) + Number(row.fixed_for_ho ?? 0)
+      : Number(row.fixed_for_pro ?? 0);
+  return needs.length + mine;
+}
+
 export function toProject(row: ProjectRow, me: string, estimates: EstimateRow[]): Project {
   const side = sideOfProject(row, me);
   const visible = side === 'homeowner' ? estimates.filter((e) => e.status !== 'draft') : estimates;
@@ -357,22 +431,16 @@ export function toProject(row: ProjectRow, me: string, estimates: EstimateRow[])
     row.accepted_estimate_version !== null,
     row.blocked,
   );
-  // Design-parity R-01: the job tab strip's "Needs you" count. The estimate needs, then what waits on
-  // this side: a milestone to confirm (homeowner) and a fixed snag the viewer raised to accept.
-  const waiting =
-    row.blocked || !isOpen(row.status)
-      ? 0
-      : needs.length +
-        (side === 'homeowner'
-          ? Number(row.submitted_milestones ?? 0) + Number(row.fixed_for_ho ?? 0)
-          : Number(row.fixed_for_pro ?? 0));
+  // Design-parity R-01 and 104 V1: one shared formula, so this badge and the hub's cannot drift.
+  const waiting = waitingCountOf({ ...row, has_sent: hasSent }, side);
   return {
     id: row.id,
     conversation_id: row.conversation_id,
     title: row.title,
     status: row.status,
     my_side: side,
-    professional_name: row.professional_name,
+    // The live name until the first send fixes it, so nobody at work reads as a former member.
+    professional_name: proNameOf(row),
     homeowner: { display_name: ho.name, is_former_member: ho.former },
     design:
       row.design_project_id && row.design_version !== null

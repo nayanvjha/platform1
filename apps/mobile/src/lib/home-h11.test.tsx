@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
 import type { Me } from '@tatva/contracts';
 import type * as ReactModule from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -344,7 +344,7 @@ describe('H-10 Design with Tatva AI band (70.1, D-A1-05)', () => {
     show(<HomeownerHome />);
     await flush();
     expect(band()!.props.accessibilityLabel).toMatch(
-      /You've used this month's designs\. They renew on Sun 1 Nov 2026\./,
+      /You've used your Tatva AI designs for now\. They renew on Sun 1 Nov 2026\./,
     );
   });
 
@@ -364,15 +364,15 @@ describe('H-10 Design with Tatva AI band (70.1, D-A1-05)', () => {
     expect(band()!.props.accessibilityLabel).toMatch(/Photograph your room/);
   });
 
-  it('Shop not launched: Professionals, then Canvas full width, then the band', async () => {
+  it('Shop not launched: Professionals, then Ideas full width, then the band', async () => {
     flagsOn = { canvas: true, boards: true, canvas_prefs: false, ai: true };
     show(<HomeownerHome />);
     await flush();
     const links = screen.getAllByRole('link').map((l) => String(l.props.accessibilityLabel));
-    const tiles = links.filter((l) => /^(Professionals|Canvas|Design with Tatva AI)\./.test(l));
+    const tiles = links.filter((l) => /^(Professionals|Ideas|Design with Tatva AI)\./.test(l));
     expect(tiles.map((l) => l.split('.')[0])).toEqual([
       'Professionals',
-      'Canvas',
+      'Ideas',
       'Design with Tatva AI',
     ]);
   });
@@ -511,5 +511,182 @@ describe('H-11 continue rows (70.2, D-70-3, D-A1-03)', () => {
     expect(screen.queryByLabelText('Made with Tatva AI')).toBeNull();
     expect(screen.queryByRole('link', { name: /^Canvas\./ })).toBeNull();
     expect(screen.queryByRole('link', { name: /^Design with Tatva AI\./ })).toBeNull();
+  });
+});
+
+describe('R-05-home: the Home blocks from GET /me/home (015, 017)', () => {
+  const J = '33333333-3333-4333-8333-333333333333';
+  const P = '11111111-1111-4111-8111-111111111111';
+  const meHome = {
+    face: 'homeowner',
+    order: ['continue', 'projects', 'waiting', 'saved'],
+    // A Continue item, so the new block has something to show and H-11 gives way to it.
+    continue: {
+      status: 'ok',
+      items: [
+        {
+          kind: 'plan',
+          id: '44444444-4444-4444-8444-444444444444',
+          title: 'Kitchen plan',
+          updated_at: new Date().toISOString(),
+          home_project: { id: P, name: 'Rao residence' },
+          image: null,
+        },
+      ],
+    },
+    projects: {
+      status: 'ok',
+      total: 1,
+      items: [
+        {
+          id: P,
+          name: 'Rao residence',
+          role: 'owner',
+          has_cover: false,
+          asset_count: 2,
+          last_activity_at: new Date().toISOString(),
+          waiting_count: 3,
+        },
+      ],
+    },
+    waiting: {
+      status: 'ok',
+      total: 3,
+      items: [
+        {
+          kind: 'review_estimate',
+          id: `${J}:review_estimate`,
+          subject_id: J,
+          count: 1,
+          actor_first_name: 'Meera',
+          job_title: 'Kitchen',
+          home_project: { id: P, name: 'Rao residence' },
+          amount_paise: 124_000_000,
+          created_at: new Date().toISOString(),
+        },
+      ],
+    },
+    jobs: { status: 'off' },
+    saved: { status: 'ok', items: [] },
+  };
+  const answer = () => {
+    const base = mockRequest.getMockImplementation()!;
+    mockRequest.mockImplementation((path, opts) =>
+      path === '/me/home' ? Promise.resolve(meHome) : base(path, opts),
+    );
+  };
+
+  it('draws the blocks, spells out the waiting count, and replaces H-11', async () => {
+    answer();
+    onContinue = () => continueOf({ boards: { status: 'ok', items: [board(1)] } });
+    show(<HomeownerHome />);
+    await flush();
+    expect(screen.getByText('Three things are waiting for you.')).toBeTruthy();
+    expect(screen.getByText('Your projects')).toBeTruthy();
+    expect(screen.getByText('3 waiting')).toBeTruthy();
+    expect(screen.getByText('Estimate to review')).toBeTruthy();
+    expect(screen.queryByText('Pick up where you left off')).toBeNull();
+    expect(screen.getByLabelText('Search')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Start' })).toBeTruthy();
+  });
+
+  it('a professional face answer (after a role switch) is not drawn on the homeowner Home', async () => {
+    const base = mockRequest.getMockImplementation()!;
+    mockRequest.mockImplementation((path, opts) =>
+      path === '/me/home' ? Promise.resolve({ ...meHome, face: 'professional' }) : base(path, opts),
+    );
+    onContinue = () => continueOf({ boards: { status: 'ok', items: [board(1)] } });
+    show(<HomeownerHome />);
+    await flush();
+    expect(screen.queryByText('Three things are waiting for you.')).toBeNull();
+    expect(screen.queryByTestId('home-blocks')).toBeNull();
+    expect(screen.getByText('Pick up where you left off')).toBeTruthy();
+  });
+
+  it('without an answer from /me/home, Home stays as it was', async () => {
+    onContinue = () => continueOf({ boards: { status: 'ok', items: [board(1)] } });
+    show(<HomeownerHome />);
+    await flush();
+    expect(screen.getByText('Pick up where you left off')).toBeTruthy();
+    expect(screen.queryByText('Waiting on you')).toBeNull();
+  });
+
+  it('017 offline: its own banner wording, no waiting count, the copy still shows', async () => {
+    answer();
+    show(<HomeownerHome />);
+    await flush();
+    act(() => netinfo().__emit({ isConnected: false, isInternetReachable: false }));
+    await flush();
+    expect(screen.getByText("You're offline.")).toBeTruthy();
+    expect(screen.getByText('Showing what was loaded. Changes need a connection.')).toBeTruthy();
+    expect(screen.queryByText('Three things are waiting for you.')).toBeNull();
+    expect(screen.queryByText('Waiting on you')).toBeNull();
+    expect(screen.getByText('Rao residence')).toBeTruthy();
+  });
+});
+
+describe('R-05-home: empty or failed blocks never strand Home', () => {
+  it('with no projects and a failed Continue, the older sections stay', async () => {
+    const empty = {
+      face: 'homeowner',
+      order: ['continue', 'projects', 'waiting', 'saved'],
+      continue: { status: 'failed' },
+      projects: { status: 'failed' },
+      waiting: { status: 'ok', total: 0, items: [] },
+      jobs: { status: 'off' },
+      saved: { status: 'ok', items: [] },
+    };
+    const base = mockRequest.getMockImplementation()!;
+    mockRequest.mockImplementation((path, opts) =>
+      path === '/me/home' ? Promise.resolve(empty) : base(path, opts),
+    );
+    onContinue = () => continueOf({ boards: { status: 'ok', items: [board(1)] } });
+    show(<HomeownerHome />);
+    await flush();
+    expect(screen.getByText('Pick up where you left off')).toBeTruthy();
+    expect(screen.queryByText('Your projects')).toBeNull();
+    expect(screen.queryByText('Waiting on you')).toBeNull();
+  });
+});
+
+describe('R-05-home: an older copy shown online says so', () => {
+  it('the live read failing after a copy was saved: the blocks show with "Last updated"', async () => {
+    const copy = {
+      face: 'homeowner',
+      order: ['continue', 'projects', 'waiting', 'saved'],
+      continue: { status: 'failed' },
+      projects: {
+        status: 'ok',
+        total: 1,
+        items: [
+          {
+            id: '55555555-5555-4555-8555-555555555555',
+            name: 'Kasauli cottage',
+            role: 'owner',
+            has_cover: false,
+            asset_count: 0,
+            last_activity_at: new Date().toISOString(),
+            waiting_count: 0,
+          },
+        ],
+      },
+      waiting: { status: 'ok', total: 0, items: [] },
+      jobs: { status: 'off' },
+      saved: { status: 'ok', items: [] },
+    };
+    const base = mockRequest.getMockImplementation()!;
+    mockRequest.mockImplementation((path, opts) =>
+      path === '/me/home' ? Promise.resolve(copy) : base(path, opts),
+    );
+    const first = show(<HomeownerHome />);
+    await flush();
+    expect(within(screen.getByTestId('home-blocks')).queryByText(/^Last updated /)).toBeNull();
+    first.unmount();
+    // Online, but the next read fails: the saved copy shows, dated, never as live.
+    mockRequest.mockImplementation(base);
+    show(<HomeownerHome />);
+    await flush();
+    expect(screen.getByText('Kasauli cottage')).toBeTruthy();
+    expect(within(screen.getByTestId('home-blocks')).getByText(/^Last updated /)).toBeTruthy();
   });
 });

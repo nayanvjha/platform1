@@ -84,11 +84,16 @@ const withPhoto = {
   cover_file_id: '00000000-0000-4000-8000-0000000000aa',
   cover_image_url: 'https://cdn.example/me.jpg',
 } as ProfessionalSelf;
-const mount = (p: ProfessionalSelf = pro, onChanged = jest.fn(), offline = false) =>
+const mount = (
+  p: ProfessionalSelf = pro,
+  onChanged = jest.fn(),
+  offline = false,
+  sentBefore = false,
+) =>
   render(
     <SafeAreaProvider initialMetrics={metrics}>
       <ToastProvider>
-        <ProfileImage pro={p} onChanged={onChanged} offline={offline} />
+        <ProfileImage pro={p} onChanged={onChanged} offline={offline} sentBefore={sentBefore} />
       </ToastProvider>
     </SafeAreaProvider>,
   );
@@ -158,6 +163,12 @@ describe('profile image upload', () => {
     expect(
       screen.getByText("Shown at the top of your public profile once you're verified."),
     ).toBeTruthy();
+  });
+
+  it('a photo sent on an earlier visit: says it is being checked, and another can be chosen', () => {
+    mount(pro, undefined, false, true);
+    expect(screen.getByText(/^Your photo is being checked\. It goes on your profile/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Choose photo' })).toBeTruthy();
   });
 
   it('a photo: Change photo, Take photo and Remove, which asks first', async () => {

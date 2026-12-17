@@ -172,6 +172,12 @@ export const AssistantStep = z
   .strict();
 export type AssistantStep = z.infer<typeof AssistantStep>;
 
+/**
+ * The same shape as a JSON schema, sent with every call. Without it the model is told to "match the
+ * schema" and is shown none, so it guesses the room use and the intent and every answer is refused.
+ */
+export const ASSISTANT_STEP_JSON_SCHEMA = z.toJSONSchema(AssistantStep) as Record<string, unknown>;
+
 // ---------------------------------------------------------------------------------------------
 // Numbers and conflicts (D-TB-72, D-TB-77)
 

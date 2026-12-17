@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { createTempDatabase } from '@tatva/db/testing';
+import { connectAs, createTempDatabase } from '@tatva/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { runDeletion } from '../src/jobs/deletion';
 
@@ -15,6 +15,8 @@ import { runDeletion } from '../src/jobs/deletion';
 
 type TempDb = Awaited<ReturnType<typeof createTempDatabase>>;
 let temp: TempDb;
+/** The job runs with the worker's own rights, so a missing GRANT fails here (0203). */
+let worker: ReturnType<typeof connectAs>;
 
 /** What stays after erasure, and why. Each kept row is also checked for personal text below. */
 const KEEP: Record<string, string> = {
@@ -144,6 +146,7 @@ async function seedEverything(): Promise<void> {
             VALUES (${erased}, ${notice!.id}, '{core}', 'given')`;
   await sql`INSERT INTO notification_preferences (user_id, event_group, channel, enabled)
             VALUES (${erased}, 'updates', 'push', false)`;
+  await sql`INSERT INTO accessibility_preferences (user_id, text_step) VALUES (${erased}, 2)`;
   await sql`INSERT INTO notifications (user_id, event_code, event_group, title)
             VALUES (${erased}, 'NTF-37', 'security', 'Your account will be deleted')`;
   // W4.05: a verified notice address and a queued email row; erasure clears the address and the
@@ -723,12 +726,14 @@ async function seedEverything(): Promise<void> {
 
 beforeAll(async () => {
   temp = await createTempDatabase();
+  worker = connectAs(temp.url, 'tatva_worker');
   await seedEverything();
   columns = await userColumns();
   before = await countsFor(erased, columns);
 });
 
 afterAll(async () => {
+  await worker?.end();
   await temp?.drop();
 });
 
@@ -742,7 +747,7 @@ describe('the deletion diff (D-TC-111)', () => {
   });
 
   it('leaves no row pointing at the erased member outside the keep list', async () => {
-    expect(await runDeletion(temp.sql)).toEqual({ erased: 1 });
+    expect(await runDeletion(worker)).toEqual({ erased: 1 });
     const after = await countsFor(erased, columns);
     const left = Object.entries(after)
       .filter(([col, n]) => n > 0 && !(col in KEEP))

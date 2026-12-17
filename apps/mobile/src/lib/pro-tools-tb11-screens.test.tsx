@@ -231,7 +231,7 @@ describe('client brief (AI-07, option 2)', () => {
     );
     expect(create?.[1]?.body).toEqual({ tool: 'client_brief', run_id: RUN });
     expect(screen.getByTestId('pro-editing')).toBeTruthy();
-    expect(screen.getByText(PRO.figuresRemoved)).toBeTruthy();
+    expect(screen.getByText(PRO.figuresRemovedBrief)).toBeTruthy();
   });
 });
 
@@ -324,7 +324,7 @@ describe('quotation (AI-08)', () => {
     );
     fireEvent.changeText(screen.getByTestId('line-qty-0'), '14');
     fireEvent.changeText(screen.getByTestId('line-rate-0'), '9,500');
-    expect(screen.getByTestId('line-amount-0').props.children).toBe('Amount: ₹1,33,000');
+    expect(screen.getByTestId('line-amount-0').props.children).toBe('Amount: Rs 1,33,000');
     fireEvent.press(screen.getByTestId('pro-review'));
     await flush();
     expect(screen.getByText(REVIEW.incomplete)).toBeTruthy();
@@ -477,7 +477,7 @@ describe('document card (67.4, D-TB-104)', () => {
     };
     wrap(<DocumentMessageCard doc={card} mine={false} time="1:30 pm" />);
     expect(screen.getByText(DOC_CARD.quotationTitle('Khanna Design Studio'))).toBeTruthy();
-    expect(screen.getByText('Total ₹1,56,940 excl. GST')).toBeTruthy();
+    expect(screen.getByText('Total Rs 1,56,940 excl. GST')).toBeTruthy();
     fireEvent.press(screen.getByTestId('document-card'));
     expect(screen.getByText(DOC_CARD.footer)).toBeTruthy();
     expect(screen.queryByText(/accept|pay now|approve/i)).toBeNull();

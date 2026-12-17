@@ -141,6 +141,8 @@ export function useCanvasDoc(id: string) {
     retry: () => update((s) => ({ ...s, retries: 0, status: 'unsaved' })),
     keepMine: keepMineNow,
     useTheirs: reload,
+    /** The title the server now holds, after a rename. */
+    renamed: setMeta,
     canEdit: meta?.role === 'owner' || meta?.role === 'editor',
     canComment: meta?.role === 'owner' || meta?.role === 'editor' || meta?.role === 'commenter',
   };

@@ -277,10 +277,24 @@ async function eraseUser(tx: TransactionSql, userId: string): Promise<void> {
   // and proposed changes cleared. The photos are marked deleted with the person's other files
   // below. History rows stay: they hold kinds, dates, staff ids and reason codes only.
   await eraseVerification(tx, userId);
+  // 0200: internal staff notes may describe the person. The professional row stays as a tombstone,
+  // so the cascade never fires and the notes are deleted here.
+  await tx`
+    DELETE FROM professional_notes WHERE professional_id IN
+      (SELECT id FROM professionals WHERE user_id = ${userId})`;
+  // 0201: what the person said about themself and their prices go for the same reason. Their
+  // declarations stay with the kept verification cases: a wording version and a time, nothing typed.
+  await tx`
+    DELETE FROM professional_qualifications WHERE professional_id IN
+      (SELECT id FROM professionals WHERE user_id = ${userId})`;
+  await tx`
+    DELETE FROM professional_rates WHERE professional_id IN
+      (SELECT id FROM professionals WHERE user_id = ${userId})`;
   await tx`
     UPDATE professionals
     SET display_name = 'Former member', business_name = NULL, headline = NULL, bio = NULL,
-        gstin = NULL, coa_registration_no = NULL, cover_file_id = NULL, previous_slugs = '{}',
+        gstin = NULL, coa_registration_no = NULL, cover_file_id = NULL, logo_file_id = NULL,
+        waiting_cover_file_id = NULL, waiting_logo_file_id = NULL, previous_slugs = '{}',
         slug = 'former-' || replace(id::text, '-', ''), deleted_at = coalesce(deleted_at, now())
     WHERE user_id = ${userId}`;
   // BF-131 / DS-058 (D-DS-331, [COUNSEL]): a homeowner's linked copy of this professional's
@@ -571,6 +585,7 @@ async function eraseUser(tx: TransactionSql, userId: string): Promise<void> {
   await tx`DELETE FROM data_requests WHERE user_id = ${userId} AND kind = 'export'`;
   await tx`DELETE FROM user_roles WHERE user_id = ${userId}`;
   await tx`DELETE FROM notification_preferences WHERE user_id = ${userId}`;
+  await tx`DELETE FROM accessibility_preferences WHERE user_id = ${userId}`; // SMC-29
   await tx`DELETE FROM notifications WHERE user_id = ${userId}`; // deliveries cascade
   // P10 (07 step 5, blocks ERASE): the person's blocks, both ways. The user row stays as a
   // tombstone, so the foreign key cascade alone would never remove them.

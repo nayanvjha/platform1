@@ -72,6 +72,20 @@ describe('AHS-P08.2 phone 3D page bridge', () => {
     ).toBe(view.state);
   });
 
+  it('"Picture from this view" is counted once the plan is up, and refused before it', () => {
+    const ask = JSON.stringify({ v: 1, type: 'picture' });
+    expect(onAppMessage(EMPTY_PAGE, ask)).toEqual({
+      state: EMPTY_PAGE,
+      reply: { v: 1, type: 'picture_failed' },
+    });
+    const shown = onAppMessage(EMPTY_PAGE, show).state;
+    const r = onAppMessage(shown, ask);
+    expect(r.reply).toBeNull();
+    expect(r.state.picture).toBe(shown.picture + 1);
+    // The view the person turned to is the one taken: asking never moves it.
+    expect({ ...r.state, picture: 0 }).toEqual({ ...shown, picture: 0 });
+  });
+
   it('only a WebView gives the page a way to answer', () => {
     expect(nativeBridge({})).toBeNull();
     expect(nativeBridge(null)).toBeNull();

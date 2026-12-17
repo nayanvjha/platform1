@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import {
   AdminProjectRecord,
+  CLIENT_FEATURE,
   Estimate,
   HEADER,
   HandoverLine,
@@ -364,6 +365,49 @@ describe('back to active', () => {
     const line = again.rooms.flatMap((r) => r.lines).find((l) => l.line_key === key)!;
     expect(line.result).toBe('as_agreed');
     expect(again.checked_count).toBe(1);
+  });
+});
+
+describe('a handover ready to accept waits on the homeowner', () => {
+  const read = (path: string, token: string, knows: boolean) =>
+    request(server())
+      .get(`${API}${path}`)
+      .set({
+        ...bearer(token),
+        ...(knows ? { [HEADER.clientFeatures]: CLIENT_FEATURE.handoverWaits } : {}),
+      })
+      .expect(200);
+  type Row = { kind: string; job_id: string };
+  const waits = async (pid: string, knows = true) => {
+    const inbox = (await read('/me/approvals', ho.token, knows)).body as { waiting: Row[] };
+    const home = (await read('/me/home', ho.token, knows)).body as {
+      waiting: { status: string; items?: { kind: string; subject_id: string }[] };
+    };
+    const job = (await read(`/projects/${pid}`, ho.token, knows)).body as { waiting_count: number };
+    return {
+      inbox: inbox.waiting.filter((i) => i.job_id === pid).map((i) => i.kind),
+      home: (home.waiting.items ?? []).filter((i) => i.subject_id === pid).map((i) => i.kind),
+      badge: job.waiting_count,
+    };
+  };
+
+  it('only once every line is checked, and never as a kind an older app cannot read', async () => {
+    const { project, summary } = await inHandover();
+    expect(await waits(project.id)).toEqual({ inbox: [], home: [], badge: 0 });
+    for (const key of lineKeys(summary))
+      await call('put', `/projects/${project.id}/handover/lines/${key}`, pro.token, {
+        result: 'as_agreed',
+      }).expect(200);
+    expect(await waits(project.id)).toEqual({
+      inbox: ['handover'],
+      home: ['accept_handover'],
+      badge: 1,
+    });
+    expect(await waits(project.id, false)).toEqual({ inbox: [], home: [], badge: 1 });
+    const theirs = (await read('/me/approvals', pro.token, true)).body as { open: Row[] };
+    expect(theirs.open.filter((i) => i.job_id === project.id).map((i) => i.kind)).toEqual([
+      'handover',
+    ]);
   });
 });
 

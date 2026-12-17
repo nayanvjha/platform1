@@ -10,6 +10,7 @@ import type {
   SetLocalities,
   UpdateProfessional,
 } from '@tatva/contracts';
+import { rateBasesFor } from '@tatva/core';
 import { RESERVED_SLUGS as PUBLIC_RESERVED_SLUGS, type ServerEventProps } from '@tatva/contracts';
 import { type DbHandle, readyPortfolioImageCountSql, schema } from '@tatva/db';
 import type { Storage, VerificationSlaData } from '@tatva/storage';
@@ -24,16 +25,18 @@ import { AuditService } from '../../common/audit/audit.service';
 import type { Tx } from '../../common/database/transaction';
 import { ApiError } from '../../common/errors/api-error';
 import { DB, MAINTENANCE_JOBS, STORAGE } from '../../infra/infra.module';
-import { isReady } from '../files/files.service';
 import { PortfolioViews } from '../portfolio/portfolio-views';
-import { ownerPublicReason } from '../portfolio/rules';
+import { ownerPublicReason, wireReason } from '../portfolio/rules';
 import { SETTING } from '../settings/keys';
 import { SettingsService } from '../settings/settings.service';
 import { TaxonomyService, toCategory, toLocality, toService } from '../taxonomy/taxonomy.service';
 import { requirementsStandard } from '../verification/requirements';
 import {
   GUARDED_PROFILE_FIELDS,
+  coaNumberWith,
+  dropCoaCheck,
   proposeChanges,
+  proposedCategorySet,
   type CategorySet,
   type GuardedProfileField,
   type ProposedChanges,
@@ -46,6 +49,7 @@ import {
   verificationStillMissing,
   type CaseRow,
 } from '../verification/verification-reads';
+import { checkProfileImage, dropWaitingFile, ownImageUrl } from './profile-image';
 
 type Runner = DbHandle['db'] | Tx;
 type ProRow = typeof schema.professionals.$inferSelect;
@@ -86,7 +90,7 @@ export class ProfessionalsService {
    * naming the changed keys, never their values. Onboarding writes are the client's
    * `pro_onboarding_step_completed` instead.
    */
-  private async edited(
+  async edited(
     tx: Tx,
     row: ProRow,
     fields: ServerEventProps<'pro_profile_edited'>['fields_changed'],
@@ -176,8 +180,14 @@ export class ProfessionalsService {
       if (body.onboarding_step !== undefined) set.onboardingStep = body.onboarding_step;
       if (body.cover_file_id !== undefined && body.cover_file_id !== row.coverFileId) {
         if (body.cover_file_id !== null)
-          await this.checkCover(caller.userId, body.cover_file_id, tx);
+          await checkProfileImage(tx, caller.userId, body.cover_file_id, {
+            field: 'cover_file_id',
+            other: row.logoFileId,
+          });
         set.coverFileId = body.cover_file_id;
+        set.waitingCoverFileId = null;
+        if (row.waitingCoverFileId !== body.cover_file_id)
+          await dropWaitingFile(tx, row.waitingCoverFileId);
         // The replaced image has no other use (D-P5-09); J-15 removes it.
         if (row.coverFileId) {
           await tx
@@ -208,6 +218,12 @@ export class ProfessionalsService {
           delete set[setKey[field]];
           if (value !== current[field]) changes[field] = { from: current[field], to: value };
         }
+      }
+      // A register check belongs to the number it was made for: a new number needs a new one.
+      if (set.coaRegistrationNo !== undefined && set.coaRegistrationNo !== row.coaRegistrationNo) {
+        set.coaCheckedAt = null;
+        set.coaCheckedByStaffId = null;
+        await dropCoaCheck(tx, row.id);
       }
       if (Object.keys(set).length > 0) {
         await tx.update(schema.professionals).set(set).where(eq(schema.professionals.id, row.id));
@@ -260,7 +276,7 @@ export class ProfessionalsService {
         body.additional_category_ids,
         tx,
       );
-      this.checkCoa(categories, row.coaRegistrationNo);
+      this.checkCoa(categories, await this.coaNumberFor(row, tx));
       const before = [row.primaryCategoryId, ...(await this.additionalIds(row.id, tx))];
       const held = [body.primary_category_id, ...body.additional_category_ids];
       // A verified professional's new primary category, or a new category that needs COA
@@ -323,7 +339,7 @@ export class ProfessionalsService {
   }
 
   /**
-   * Writes a categories set: primary, additional, and drops services no held category offers.
+   * Writes a categories set: primary, additional, and drops services and prices no held category offers.
    * Shared by the owner route and the re-review decision (D-P7-17).
    */
   private async applyCategories(tx: Tx, professionalId: string, set: CategorySet): Promise<void> {
@@ -340,8 +356,17 @@ export class ProfessionalsService {
         .insert(schema.professionalCategories)
         .values(additional.map((categoryId) => ({ professionalId, categoryId })));
     }
-    // Services must belong to a held category: drop the ones that no longer do.
+    // Services and price bases must belong to a held category: drop the ones that no longer do.
     const held = [set.primary_category_id, ...additional];
+    const bases = rateBasesFor((await this.taxonomy.categoriesByIds(held, tx)).map((c) => c.slug));
+    await tx
+      .delete(schema.professionalRates)
+      .where(
+        and(
+          eq(schema.professionalRates.professionalId, professionalId),
+          notInArray(schema.professionalRates.basis, bases),
+        ),
+      );
     await tx
       .delete(schema.professionalServices)
       .where(
@@ -372,14 +397,19 @@ export class ProfessionalsService {
     const set: Partial<typeof schema.professionals.$inferInsert> = {};
     if (c.business_name) set.businessName = c.business_name.to;
     if (c.gstin) set.gstin = c.gstin.to;
-    if (c.coa_registration_no) set.coaRegistrationNo = c.coa_registration_no.to;
+    if (c.coa_registration_no) {
+      set.coaRegistrationNo = c.coa_registration_no.to;
+      // The old number's check goes with it; the decision then writes the one staff just made.
+      set.coaCheckedAt = null;
+      set.coaCheckedByStaffId = null;
+    }
     if (Object.keys(set).length > 0) {
       await tx
         .update(schema.professionals)
         .set(set)
         .where(eq(schema.professionals.id, professionalId));
     }
-    const categories = c.primary_category?.to ?? c.coa_category?.to;
+    const categories = proposedCategorySet(changes);
     if (categories) {
       const rows = await this.checkCategories(
         categories.primary_category_id,
@@ -505,7 +535,7 @@ export class ProfessionalsService {
     });
   }
 
-  private async row(userId: string, runner: Runner = this.db.db): Promise<ProRow | null> {
+  async row(userId: string, runner: Runner = this.db.db): Promise<ProRow | null> {
     const [row] = await runner
       .select()
       .from(schema.professionals)
@@ -513,7 +543,7 @@ export class ProfessionalsService {
     return row && !row.deletedAt ? row : null;
   }
 
-  private async requireRow(userId: string, tx: Tx, lock = false): Promise<ProRow> {
+  async requireRow(userId: string, tx: Tx, lock = false): Promise<ProRow> {
     const row = lock ? await this.lockedRow(userId, tx) : await this.row(userId, tx);
     if (!row) throw new ApiError('NOT_FOUND', { reason: 'not_started' });
     return row;
@@ -537,7 +567,7 @@ export class ProfessionalsService {
     return rows.map((r) => r.id);
   }
 
-  private async heldCategories(row: ProRow, runner: Runner): Promise<CategoryRow[]> {
+  async heldCategories(row: ProRow, runner: Runner): Promise<CategoryRow[]> {
     return this.taxonomy.categoriesByIds(
       [row.primaryCategoryId, ...(await this.additionalIds(row.id, runner))],
       runner,
@@ -560,6 +590,26 @@ export class ProfessionalsService {
     const inactive = ids.filter((id) => rows.find((r) => r.id === id)?.status !== 'active');
     if (inactive.length > 0) throw new ApiError('CATEGORY_INACTIVE', { category_ids: inactive });
     return rows;
+  }
+
+  /**
+   * The number a category change is checked against. A verified professional's new number waits on
+   * their open re-review (D-P7-17), so a category sent with it must count the waiting one: staff
+   * decide both together.
+   */
+  private async coaNumberFor(row: ProRow, tx: Tx): Promise<string | null> {
+    if (row.verificationStatus !== 'verified') return row.coaRegistrationNo;
+    const [open] = await tx
+      .select({ changes: schema.verificationCases.proposedChanges })
+      .from(schema.verificationCases)
+      .where(
+        and(
+          eq(schema.verificationCases.professionalId, row.id),
+          eq(schema.verificationCases.kind, 're_review'),
+          inArray(schema.verificationCases.status, ['pending', 'needs_more']),
+        ),
+      );
+    return coaNumberWith(open?.changes ?? null, row.coaRegistrationNo);
   }
 
   /** SC-07, FND-PRO-4: a category requiring COA registration needs the number. */
@@ -597,40 +647,6 @@ export class ProfessionalsService {
       if (!taken) return candidate;
     }
     throw new ApiError('INTERNAL_ERROR');
-  }
-
-  /** 08 §2.6: own file, purpose `cover`, clean and approved (422 `FILE_NOT_READY` otherwise). */
-  private async checkCover(userId: string, fileId: string, tx: Tx): Promise<void> {
-    const [file] = await tx
-      .select()
-      .from(schema.files)
-      .where(
-        and(
-          eq(schema.files.id, fileId),
-          eq(schema.files.ownerUserId, userId),
-          eq(schema.files.purpose, 'cover'),
-          sql`${schema.files.deletedAt} IS NULL`,
-        ),
-      );
-    if (!file) {
-      throw new ApiError('VALIDATION_FAILED', {
-        fields: [{ field: 'cover_file_id', rule: 'not_own_cover_file' }],
-      });
-    }
-    if (!isReady(file)) {
-      throw new ApiError('FILE_NOT_READY', {
-        scan_status: file.scanStatus,
-        moderation_status: file.moderationStatus,
-      });
-    }
-  }
-
-  /** The owner's view: a fresh 5-minute signed link to the display derivative (10 §6.3). */
-  private async coverUrl(fileId: string | null, runner: Runner): Promise<string | null> {
-    if (!fileId) return null;
-    const [file] = await runner.select().from(schema.files).where(eq(schema.files.id, fileId));
-    if (!file || file.deletedAt || !isReady(file) || !file.variants.display) return null;
-    return (await this.storage.signedRead(file.variants.display, 'image/jpeg')).url;
   }
 
   /**
@@ -752,6 +768,7 @@ export class ProfessionalsService {
     const reason = ownerPublicReason({
       userStatus: user?.status ?? 'active',
       verificationStatus: row.verificationStatus,
+      listingHidden: row.listingHiddenAt !== null,
       hasActiveCategory: categories.some((c) => c.status === 'active'),
     });
     const ownProjects = await this.portfolio.ownList(row, runner);
@@ -769,7 +786,7 @@ export class ProfessionalsService {
       years_experience: row.yearsExperience,
       team_size: row.teamSize,
       cover_file_id: row.coverFileId,
-      cover_image_url: await this.coverUrl(row.coverFileId, runner),
+      cover_image_url: await ownImageUrl(runner, this.storage, row.coverFileId),
       verification: {
         verified_at: row.verifiedAt?.toISOString() ?? null,
         checked_doc_types: await checkedDocTypes(runner, row.id, row.verificationStatus),
@@ -788,7 +805,7 @@ export class ProfessionalsService {
       pending_changes: await this.pendingChanges(row.id, runner),
       own_projects: ownProjects,
       public: reason === null,
-      public_reason: reason,
+      public_reason: wireReason(reason),
     };
   }
 }

@@ -1,4 +1,5 @@
 import {
+  HomeBlocksSetting,
   JobFailuresSetting,
   NoticeChannelsSetting,
   ProjectJobBackfillSetting,
@@ -53,6 +54,7 @@ import {
   ProjectMembersSetting,
   AiEditSetting,
   CanvasLimitsSetting,
+  BoardCheckEssentialsSetting,
   CanvasCollabSetting,
   RealtimeSetting,
   CanvasExportFeatureSetting,
@@ -355,6 +357,11 @@ export const SETTING = {
     key: 'features.design_collections_app',
     schema: FeatureSwitchSetting,
   },
+  /**
+   * R-05-home (015, 016, 017): the block order of the signed-in Home per face. No seed row: a
+   * missing or invalid row uses `HOME_BLOCKS_DEFAULT` from the contract (D-NS-01 stays open).
+   */
+  homeBlocks: { key: 'home.blocks', schema: HomeBlocksSetting },
   /** G-10 (seed 072): the project spine; off in production, on in local and staging. */
   projectSpineFeatures: { key: 'features.project_spine', schema: FeatureSwitchSetting },
   /** G-10 (seed 072): people on one project besides the owner; a target. */
@@ -422,8 +429,29 @@ export const SETTING = {
   phonePlanEditFeatures: { key: 'features.phone_plan_edit', schema: FeatureSwitchSetting },
   // P2.18 design parity (seed 146): plan review with pin comments on the phone; off until staff turn it on.
   planAppReviewFeatures: { key: 'features.plan_app_review', schema: FeatureSwitchSetting },
+  // SMC-04 (seed 193): crop, flip, opacity and paste between canvases.
+  smcCanvasEditFeatures: { key: 'features.smc_canvas_edit', schema: FeatureSwitchSetting },
+  // SMC-01 (seed 194): board sections, and ideas and professionals for a board.
+  smcBoardSectionsFeatures: { key: 'features.smc_board_sections', schema: FeatureSwitchSetting },
+  smcBoardDiscoveryFeatures: { key: 'features.smc_board_discovery', schema: FeatureSwitchSetting },
   // SMC-17 (seed 168): the shared Studio and community design layer; read by screens, no route.
   smcDesignLayerFeatures: { key: 'features.smc_design_layer', schema: FeatureSwitchSetting },
+  // SMC-16 (seed 190): navigation V3 (web header, /community, member rail; phone tab bars later).
+  smcNavV3Features: { key: 'features.smc_nav_v3', schema: FeatureSwitchSetting },
+  // SMC-09 (seed 192): Check this board. The essentials table is not seeded: the code default
+  // (`BOARD_ESSENTIALS_DEFAULT`, PROPOSED) applies until staff store their own.
+  smcBoardCheckFeatures: { key: 'features.smc_board_check', schema: FeatureSwitchSetting },
+  boardCheckEssentials: {
+    key: 'canvas.board_check_essentials',
+    schema: BoardCheckEssentialsSetting,
+  },
+  // SMC-29 (seed 195): accessibility settings; off hides the screens and both routes.
+  smcAccessibilityFeatures: {
+    key: 'features.smc_accessibility_settings',
+    schema: FeatureSwitchSetting,
+  },
+  // Room to real (seed 210): a Tatva AI visual idea of a designed room, and changes in words.
+  roomVisualiseFeatures: { key: 'features.room_visualise', schema: FeatureSwitchSetting },
   // DQ-2 (seed 142): the professional quotation studio; off until the founder switches it on.
   quotationStudioFeatures: { key: 'features.quotation_studio', schema: FeatureSwitchSetting },
   // AHS-P02.4 (seed 119): geometry previews running at once across the workers.

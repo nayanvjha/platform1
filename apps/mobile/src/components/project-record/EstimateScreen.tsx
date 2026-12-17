@@ -44,7 +44,7 @@ type Load =
   | { kind: 'ready'; project: Project; estimate: Estimate };
 
 /** The newest version that replaced the one on screen, when a refresh or a refusal finds it. */
-type Stale = { newest: number | null } | null;
+type Stale = { newest: number | null; agreed?: boolean } | null;
 
 /** "Ask for changes" (PR-02, PR-03): the chat composer with the prefix filled in; declines nothing. */
 export function askForChanges(conversationId: string) {
@@ -98,7 +98,10 @@ export function EstimateScreen({ id, version }: { id: string; version: number })
         // A refresh that finds a newer sent version shows the stale frame too.
         const cur = project.current_estimate;
         if (estimate.status === 'withdrawn' && cur && cur.version > version)
-          setStale({ newest: cur.version });
+          setStale({
+            newest: cur.version,
+            agreed: project.accepted_estimate_version === cur.version,
+          });
       },
       (err: unknown) => {
         if (live)
@@ -237,7 +240,25 @@ export function EstimateScreen({ id, version }: { id: string; version: number })
   };
 
   let top: ReactNode = null;
-  if (stale) {
+  if (stale?.newest && stale.agreed) {
+    const v = stale.newest;
+    top = (
+      <Banner
+        tone="neutral"
+        title={ESTIMATE.replacedTitle(v)}
+        message={ESTIMATE.replacedBody}
+        action={
+          <Button
+            label={ESTIMATE.replacedAction(v)}
+            variant="secondary"
+            size="sm"
+            fullWidth={false}
+            onPress={() => router.replace(`/record/${id}/estimate/${v}`)}
+          />
+        }
+      />
+    );
+  } else if (stale) {
     top = (
       <Banner
         tone="warning"
@@ -323,8 +344,14 @@ export function EstimateScreen({ id, version }: { id: string; version: number })
       <AppBar
         variant="back"
         title={
-          <View style={styles.flex}>
-            <Text variant="title3" accessibilityRole="header" numberOfLines={1}>
+          <View>
+            <Text
+              variant="title3"
+              accessibilityRole="header"
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.8}
+            >
               {ESTIMATE.barTitle(e.version, ESTIMATE.scopeCommercial)}
             </Text>
             <Text variant="caption" tone="secondary" numberOfLines={1}>
