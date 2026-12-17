@@ -7,6 +7,7 @@ import {
   moveRows,
   pickUpRefusal,
   proposalPaused,
+  readGeomControls,
   reapAfterMs,
   writePreviewEvents,
   type GeomControls,
@@ -33,6 +34,14 @@ function fakeSql(answer: (values: unknown[]) => unknown = () => Object.assign([]
   }) as unknown as Sql;
   return { sql, calls };
 }
+
+describe('the settings read before a geometry job', () => {
+  it('leave out a capability a newer release named, instead of failing the job', async () => {
+    const value = { geom_eval: 12_000, a_later_one: 60_000 };
+    const { sql } = fakeSql(() => [{ key: 'ai.timeouts_ms', value }]);
+    expect((await readGeomControls(sql)).timeoutMs).toBe(12_000);
+  });
+});
 
 describe('geometry job status machine', () => {
   it('only moves forward', () => {
