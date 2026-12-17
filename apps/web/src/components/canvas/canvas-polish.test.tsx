@@ -189,11 +189,11 @@ describe('with the switch off', () => {
 
 // SMC-26: `/canvas/{id}?do=plan`, from "Convert to plan" on a project or from a shared link.
 describe('a link that asks for the plan', () => {
-  const page = async (search?: Record<string, string>, on = PLAN) => {
+  const page = async (search?: Record<string, string>, on = PLAN, project: string | null = ID) => {
     flags.on = on;
     client.readDocument.mockReturnValue(
       ok({
-        document: { title: 'Living room', role: 'owner', project_id: ID, version: 1 },
+        document: { title: 'Living room', role: 'owner', project_id: project, version: 1 },
         elements: [TEXT],
       }),
     );
@@ -260,6 +260,9 @@ describe('a link that asks for the plan', () => {
       expect(byId('brief-make')).toBeNull();
       act(() => root.render(<div />));
     }
+    // A canvas outside any project has nothing to plan from.
+    await page({ do: 'plan' }, PLAN, null);
+    expect(byId('brief-make')).toBeNull();
   });
 });
 
