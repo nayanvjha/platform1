@@ -613,6 +613,7 @@ export function CaseWorkspace({ caseId }: { caseId: string }) {
       <RequestMoreDialog
         open={open === 'more'}
         name={name}
+        change={c.kind === 're_review'}
         items={requestMoreItems(c)}
         submitting={submitting !== null}
         failure={failure}
@@ -626,6 +627,7 @@ export function CaseWorkspace({ caseId }: { caseId: string }) {
       <RejectDialog
         open={open === 'reject'}
         name={name}
+        change={c.kind === 're_review'}
         submitting={submitting !== null}
         failure={failure}
         draft={dialogDraft('reject')}

@@ -175,6 +175,9 @@ describe('push deep links (D-P11-14)', () => {
       ['NTF-49', m.ntf49ChangeApproved('bio').deepLink],
       ['NTF-50', m.ntf50ChangeNotApproved('bio', 'x').deepLink],
       ['NTF-51', m.ntf51Reinstated().deepLink],
+      ['NTF-69', m.ntf69PictureApproved('logo').deepLink],
+      ['NTF-69', m.ntf69PictureRefused('profile_photo', false).deepLink],
+      ['NTF-69', m.ntf69ProjectPhotosApproved('Kitchen', id, false).deepLink],
       ['NTF-70', '/app/update'],
       ['NTF-71', `/record/${id}`],
     ];

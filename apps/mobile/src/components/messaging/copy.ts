@@ -290,7 +290,9 @@ export const ENQUIRY = {
   notAcceptingTitle: (name: string) => `${name} isn't accepting new enquiries right now`,
   notAcceptingBody: "Your message wasn't sent.",
   findSimilar: 'Find similar professionals',
-  notFoundTitle: (name: string) => `${name} isn't available on Tatva right now`,
+  /** The profile may be gone before its name was read, or hidden while this screen was open. */
+  notFoundTitle: (name: string) =>
+    `${name || 'This professional'} isn't available on Tatva right now`,
   notFoundBody: 'You can look for other professionals near you.',
   backToDiscover: 'Back to professionals',
   failedTitle: "We couldn't send your enquiry",
