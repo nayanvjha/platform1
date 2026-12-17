@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { buttonClass } from '@tatva/ui-web';
 import Link from 'next/link';
+import { DescribeSearch } from '@/components/site/DescribeSearch';
 import { SiteSearchBox } from '@/components/site/SiteSearchBox';
 import { SiteSection } from '@/components/site/SiteSection';
 import styles from '@/components/site/site.module.css';
@@ -65,6 +66,7 @@ export default async function SearchPage({
         </form>
         <p className={styles.muted}>{C.photo}</p>
       </header>
+      {f.describeSearch ? <DescribeSearch products={f.productSearch} /> : null}
       {outcome.kind === 'results' ? (
         <SiteSection
           page="search"
