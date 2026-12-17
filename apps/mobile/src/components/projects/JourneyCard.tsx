@@ -78,7 +78,7 @@ export function JourneyCard({
   }, [id]);
   if (!p) return null;
 
-  const go = (href: string) => router.push(href as Href);
+  const go = (href: string) => router.push(href);
   const open = (key: JourneyCountKey) => {
     switch (key) {
       case 'designs':

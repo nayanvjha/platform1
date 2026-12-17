@@ -3,6 +3,7 @@ import type { ProjectProgress, SpineProject as SpineProjectRow } from '@tatva/co
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type * as SiteFeaturesModule from '@/lib/site-features';
 
 /** SMC-26: the home journey card on the web. Every name and figure is a TEST FIXTURE. */
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -18,7 +19,7 @@ vi.mock('next/navigation', () => ({
 }));
 const flags = vi.hoisted(() => ({ on: [] as string[] }));
 vi.mock('@/lib/site-features', async (real) => {
-  const actual = await real<typeof import('@/lib/site-features')>();
+  const actual = await real<typeof SiteFeaturesModule>();
   return {
     ...actual,
     siteFeatures: () =>
@@ -26,7 +27,7 @@ vi.mock('@/lib/site-features', async (real) => {
         actual.siteFeaturesFrom(
           {
             flags: Object.fromEntries(flags.on.map((k) => [k, { state: 'on', missing: [] }])),
-          } as never,
+          },
           {},
         ),
       ),
