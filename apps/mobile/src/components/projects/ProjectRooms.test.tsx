@@ -1,4 +1,4 @@
-import { act, fireEvent, screen } from '@testing-library/react-native';
+import { act, fireEvent, screen, within } from '@testing-library/react-native';
 import { SavePlan, type Me, type PlanDetail } from '@tatva/contracts';
 import type * as ReactModule from 'react';
 import type * as Zod from 'zod';
@@ -265,6 +265,12 @@ describe('Rooms in the project hub (P2.9)', () => {
     await openRooms();
     await press(screen.getByTestId('rooms-add'));
     expect(screen.getByTestId('add-room-sheet')).toBeTruthy();
+    // 005: a page of its own, with the project under the title and Save in the bar.
+    expect(screen.getByRole('header', { name: 'Add a room' })).toBeTruthy();
+    expect(
+      within(screen.getByTestId('add-room-sheet')).getByTestId('app-bar-subtitle'),
+    ).toHaveTextContent('TEST Rao residence');
+    expect(screen.getByRole('button', { name: 'Save' })).toBeTruthy();
     // The project is read only in the form.
     expect(screen.getByTestId('add-room-project').props.value).toBe('TEST Rao residence');
     fireEvent.changeText(screen.getByTestId('add-room-name'), 'TEST Puja room');
@@ -304,6 +310,27 @@ describe('Rooms in the project hub (P2.9)', () => {
       ),
     ).toBeTruthy();
     expect(reads()).toBe(first + 1);
+  });
+
+  it('005: closing says it does not save, and nothing is sent', async () => {
+    serve();
+    await openRooms();
+    await press(screen.getByTestId('rooms-add'));
+    fireEvent.changeText(screen.getByTestId('add-room-name'), 'TEST Puja room');
+    await press(screen.getByLabelText('Close without saving'));
+    expect(screen.queryByTestId('add-room-sheet')).toBeNull();
+    expect(mockCalls.some((c) => c.method === 'PUT')).toBe(false);
+  });
+
+  it('005: a connection lost while it is open turns Save off and says why', async () => {
+    serve();
+    await openRooms();
+    await press(screen.getByTestId('rooms-add'));
+    act(() => emitConnection(false, false));
+    const page = within(screen.getByTestId('add-room-sheet'));
+    expect(page.getByText("You're offline. Connect to add a room.")).toBeTruthy();
+    expect(page.getByTestId('add-room-save')).toBeDisabled();
+    act(() => emitConnection(true, true));
   });
 
   it('only one of width and depth is refused before anything is sent', async () => {

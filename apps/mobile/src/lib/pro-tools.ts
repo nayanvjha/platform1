@@ -75,6 +75,9 @@ export const proToolsApi = {
     }),
   remove: (id: string) =>
     api.request(`/pro-documents/${enc(id)}`, { method: 'DELETE', schema: NoContent }),
+  /** A fresh draft from a sent document; the sent one stays as it was. No Tatva AI run is used. */
+  newVersion: (id: string) =>
+    api.request(`/pro-documents/${enc(id)}/new-version`, { method: 'POST', schema: ProDocument }),
   send: async (id: string) => {
     const action = `pro-send:${id}`;
     const message = await api.request(`/pro-documents/${enc(id)}/send`, {

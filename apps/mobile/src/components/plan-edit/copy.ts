@@ -235,7 +235,7 @@ export const PLAN_EDIT = localised({
     byMaterial: 'By material',
     quantities: 'Quantities',
     quantitiesLine: 'Worked out from this plan. They change when the plan changes.',
-    sourcePlan: 'Source: Plan',
+    sourcePlan: (version: number) => `Source: Plan version ${version}`,
     roomNotMeasured: 'This room is not closed yet, so it has no quantities.',
     noLines: 'Nothing counted for this room yet.',
     materialEmpty: 'No closed rooms to measure yet.',

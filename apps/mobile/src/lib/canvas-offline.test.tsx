@@ -116,7 +116,7 @@ it('opened without a connection, it still carries its own name', async () => {
   first.unmount();
   mockState = 'offline';
   mockKept = { version: 1, elements: [SHAPE], pending: [] };
-  mockRead.mockRejectedValue(new NetworkError());
+  mockRead.mockRejectedValue(new NetworkError('req-1', false));
   render(<Page />);
   expect(await screen.findByText('Our home')).toBeTruthy();
   expect(screen.queryByText('Canvas')).toBeNull();

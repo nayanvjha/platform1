@@ -114,6 +114,9 @@ function Groups({
   );
 }
 
+/** The three ways the estimate is listed. */
+export type EstimateGroup = 'trade' | 'room' | 'material';
+
 /**
  * EC-C-01 on the phone (EC-019; 016 left the phone budget screen to 019): "What it takes to build
  * your home" for a saved plan, read only. Quantities by trade (building and interior apart) from
@@ -124,7 +127,19 @@ function Groups({
  * total of any kind, and no figure this file writes itself (every rupee string comes from
  * `viewBands`).
  */
-export function PlanEstimate({ plan, rates }: { plan: PlanScene; rates?: RatesInput }) {
+export function PlanEstimate({
+  plan,
+  version,
+  rates,
+  by = 'trade',
+}: {
+  plan: PlanScene;
+  /** The plan version these quantities are counted from; each room line names it (068). */
+  version: number;
+  rates?: RatesInput;
+  /** The list that opens first: a project's Materials opens on By material (007). */
+  by?: EstimateGroup;
+}) {
   const view = useMemo(() => estimateView(plan, null), [plan]);
   const [read, setRead] = useState<RatesInput | null>(rates ?? null);
   useEffect(() => {
@@ -139,7 +154,7 @@ export function PlanEstimate({ plan, rates }: { plan: PlanScene; rates?: RatesIn
   }, [rates]);
   const bands = useMemo(() => viewBands(view, read ?? { state: 'off' }), [view, read]);
   // Design parity P4.1 (068): By room and By material beside the EC-019 trade view (the default).
-  const [group, setGroup] = useState<'trade' | 'room' | 'material'>('trade');
+  const [group, setGroup] = useState<EstimateGroup>(by);
 
   if (view.empty)
     return (
@@ -203,7 +218,7 @@ export function PlanEstimate({ plan, rates }: { plan: PlanScene; rates?: RatesIn
             {PLAN_EDIT.quantitiesLine}
           </Text>
           {group === 'room' ? (
-            <RoomQuantities boq={view.boq} />
+            <RoomQuantities boq={view.boq} version={version} />
           ) : (
             <MaterialQuantities plan={plan} />
           )}

@@ -436,6 +436,15 @@ describe('the viewer (DS-041 items 5 to 13, BF-151 items 1 to 3, 10)', () => {
     expect(screen.getAllByText('Needs attention').length).toBeGreaterThan(0);
   });
 
+  it('007, 068: a link can open the plan on its materials, and a room line names the plan version', async () => {
+    viewer();
+    show(<PlanViewerScreen id={PLAN_ID} start={{ tab: 'estimate', by: 'material' }} />);
+    await flush();
+    expect(screen.getByTestId('estimate-by-material')).toBeTruthy();
+    fireEvent.press(screen.getByRole('tab', { name: 'By room' }));
+    expect(screen.getAllByText('Source: Plan version 3').length).toBeGreaterThan(0);
+  });
+
   it('`?ask=1` opens the viewer with "Ask about this plan" open', async () => {
     viewer();
     show(<PlanViewerScreen id={PLAN_ID} ask />);

@@ -218,7 +218,9 @@ describe('client brief (AI-07, option 2)', () => {
     });
     wrap(<ProToolScreen conversationId={CONV} tool="client_brief" />);
     await flush();
-    expect(screen.getByText(PRO.scopeBrief)).toBeTruthy();
+    // 090: the heading, then what is sent and what is taken out.
+    expect(screen.getByText('What Tatva AI may read')).toBeTruthy();
+    expect(screen.getByText(`${PRO.scopeBrief} ${PRO.piiLine}`)).toBeTruthy();
     expect(screen.getByText('Kitchen ideas')).toBeTruthy();
     fireEvent.changeText(screen.getByTestId('pro-notes'), 'Arjun wants tall storage.');
     fireEvent.press(screen.getByTestId('pro-draft'));
@@ -364,7 +366,7 @@ describe('P2.12 quotation stages (67.2 Stages A to D, D-TB-105)', () => {
 
     // Stage A: the start-from choice and the scope line; no tick and no Send yet.
     expect(screen.getByTestId('pro-input')).toBeTruthy();
-    expect(screen.getByText(PRO.scopeQuotation)).toBeTruthy();
+    expect(screen.getByText(`${PRO.scopeQuotation} ${PRO.piiLine}`)).toBeTruthy();
     expect(screen.queryByTestId('pro-send')).toBeNull();
     expect(screen.queryByLabelText(REVIEW.tick.quotation)).toBeNull();
     // Boards are a client brief input (D-TB-98); the quotation never offers them.
@@ -411,6 +413,54 @@ describe('P2.12 quotation stages (67.2 Stages A to D, D-TB-105)', () => {
     await flush();
     const draft = mockRequest.mock.calls.find(([p]) => p.endsWith('/quotation/drafts'));
     expect(draft?.[1]?.body).toEqual({ notes: 'Kitchen base units and a wardrobe.' });
+  });
+});
+
+describe('090: a new version of what was already sent', () => {
+  const SENT = '0192f000-0000-7000-8000-0000000009a1';
+  const OLDER = '0192f000-0000-7000-8000-0000000009a2';
+  const sent: ProDocument = {
+    ...quoteDoc,
+    id: SENT,
+    version: 2,
+    sent_at: AT,
+    title: 'Kitchen, version 2',
+    replaces_document_id: OLDER,
+  };
+  const older: ProDocument = { ...quoteDoc, id: OLDER, sent_at: AT, title: 'Kitchen' };
+  const open = async (extra: Record<string, unknown> = {}) => {
+    routes({
+      [`GET /conversations/${CONV}/pro-documents`]: { data: [sent, older] },
+      ...extra,
+    });
+    wrap(<ProToolScreen conversationId={CONV} tool="quotation" />);
+    await flush();
+  };
+
+  it('offers only the newest one sent, and opens the new draft to edit', async () => {
+    await open({
+      [`POST /pro-documents/${SENT}/new-version`]: {
+        ...quoteDoc,
+        title: 'Kitchen, version 3',
+        version: 3,
+        replaces_document_id: SENT,
+      },
+    });
+    expect(screen.queryByTestId(`pro-sent-${OLDER}`)).toBeNull();
+    fireEvent.press(screen.getByTestId(`pro-sent-${SENT}`));
+    await flush();
+    expect(screen.getByTestId('pro-editing')).toBeTruthy();
+    expect(screen.getByTestId('doc-title').props.value).toBe('Kitchen, version 3');
+    // No Tatva AI draft is spent on it.
+    expect(mockRequest.mock.calls.some(([p]) => p.includes('/drafts'))).toBe(false);
+  });
+
+  it('says so when it could not be made, and keeps the page', async () => {
+    await open();
+    fireEvent.press(screen.getByTestId(`pro-sent-${SENT}`));
+    await flush();
+    expect(screen.getByText(PRO.newVersionFailed)).toBeTruthy();
+    expect(screen.getByTestId('pro-input')).toBeTruthy();
   });
 });
 

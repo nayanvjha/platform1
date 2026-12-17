@@ -2,7 +2,8 @@ import type { HomeProjectPlan, PlanDetail, RoomType } from '@tatva/contracts';
 import { ROOM_LABEL } from '@tatva/core';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useMemo, useRef, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { KeyboardAvoidingView, ScrollView, StyleSheet, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { Icon } from '@tatva/icons/native';
 import { ApiError } from '@/lib/api';
 import { formatDay } from '@/lib/dates';
@@ -20,6 +21,7 @@ import {
 import { planOnPhoneOn } from '@/lib/plan-create';
 import { shareLink } from '@/lib/share';
 import { color, size, space } from '@/theme';
+import { AppBar } from '../AppBar';
 import { Button } from '../Button';
 import { useSiteCaptureOn } from '../capture/SiteCaptureGate';
 import { FilterChip, ListRow } from '../Display';
@@ -27,6 +29,7 @@ import { BottomSheet } from '../Overlays';
 import { Banner, Skeleton, useOffline } from '../States';
 import { Text } from '../Text';
 import { TextField } from '../TextField';
+import { TurnModal } from '../TurnModal';
 import { PLAN_EDIT } from '../plan-edit/copy';
 import { NEW_PLAN } from '../plans/copy';
 import { RoomFacts } from './RoomFacts';
@@ -414,107 +417,116 @@ export function AddRoomSheet({
     }
   };
 
+  const leave = () => !busy && onClose();
+  // 005: a page of its own, the close on the left and Save on the right. The bar stays above the
+  // keyboard, and why a save did not go is said right under it.
   return (
-    <BottomSheet
-      visible
-      onClose={onClose}
-      dismissible={!busy}
-      title={ROOMS.addTitle}
-      footer={
-        <View style={styles.sheetFooter}>
-          <Button
-            label={ROOMS.add}
-            loading={busy}
-            loadingLabel={ROOMS.saving}
-            disabled={offline}
-            reason={offline ? ROOMS.offline : undefined}
-            onPress={() => void save()}
-            testID="add-room-save"
-          />
-          <Button label={ROOMS.cancel} variant="tertiary" disabled={busy} onPress={onClose} />
-        </View>
-      }
-    >
-      <View style={styles.form} testID="add-room-sheet">
-        <TextField
-          label={ROOMS.roomName}
-          helper={ROOMS.roomNameHelp}
-          value={name}
-          onChangeText={setName}
-          placeholder={ROOM_LABEL[type]}
-          maxLength={40}
-          testID="add-room-name"
+    <TurnModal visible animationType="slide" presentationStyle="fullScreen" onRequestClose={leave}>
+      <SafeAreaView style={styles.page} testID="add-room-sheet">
+        <AppBar
+          variant="modal"
+          strip={false}
+          scrolled
+          title={ROOMS.addTitle}
+          subtitle={projectName}
+          onClose={leave}
+          closeLabel={ROOMS.closeUnsaved}
+          action={{
+            label: ROOMS.save,
+            onPress: () => void save(),
+            disabled: offline,
+            loading: busy,
+            testID: 'add-room-save',
+          }}
         />
-        <View style={styles.group}>
-          <Text variant="label">{ROOMS.roomType}</Text>
-          <View style={styles.chips} accessibilityRole="radiogroup">
-            {ROOM_TYPES.map((t) => (
-              <FilterChip
-                key={t}
-                single
-                label={ROOM_LABEL[t]}
-                selected={type === t}
-                onPress={() => setType(t)}
-                testID={`add-room-type-${t}`}
-              />
-            ))}
+        {offline || error ? (
+          <View style={styles.pageNote} accessibilityLiveRegion="polite">
+            {offline ? <Banner tone="neutral" icon="offline" title={ROOMS.offline} /> : null}
+            {error ? <Banner tone="danger" title={error} /> : null}
           </View>
-        </View>
-        <View style={styles.group}>
-          <Text variant="label">{ROOMS.nextTo}</Text>
-          <View style={styles.chips} accessibilityRole="radiogroup">
-            {rows.map((r) => (
-              <FilterChip
-                key={r.id}
-                single
-                label={r.name}
-                selected={near === r.id}
-                onPress={() => setNear(r.id)}
-                testID={`add-room-near-${r.id}`}
-              />
-            ))}
-          </View>
-          <Text variant="caption" tone="tertiary">
-            {ROOMS.nextToHelp}
-          </Text>
-        </View>
-        <View style={styles.sizes}>
-          <View style={styles.size}>
+        ) : null}
+        <KeyboardAvoidingView style={styles.flex} behavior="padding">
+          <ScrollView contentContainerStyle={styles.pageBody} keyboardShouldPersistTaps="handled">
             <TextField
-              label={ROOMS.width}
-              value={width}
-              onChangeText={setWidth}
-              keyboardType="decimal-pad"
-              suffix={unitWord}
-              optional
-              testID="add-room-width"
+              label={ROOMS.roomName}
+              helper={ROOMS.roomNameHelp}
+              value={name}
+              onChangeText={setName}
+              placeholder={ROOM_LABEL[type]}
+              maxLength={40}
+              testID="add-room-name"
             />
-          </View>
-          <View style={styles.size}>
+            <View style={styles.group}>
+              <Text variant="label">{ROOMS.roomType}</Text>
+              <View style={styles.chips} accessibilityRole="radiogroup">
+                {ROOM_TYPES.map((t) => (
+                  <FilterChip
+                    key={t}
+                    single
+                    label={ROOM_LABEL[t]}
+                    selected={type === t}
+                    onPress={() => setType(t)}
+                    testID={`add-room-type-${t}`}
+                  />
+                ))}
+              </View>
+            </View>
+            <View style={styles.group}>
+              <Text variant="label">{ROOMS.nextTo}</Text>
+              <View style={styles.chips} accessibilityRole="radiogroup">
+                {rows.map((r) => (
+                  <FilterChip
+                    key={r.id}
+                    single
+                    label={r.name}
+                    selected={near === r.id}
+                    onPress={() => setNear(r.id)}
+                    testID={`add-room-near-${r.id}`}
+                  />
+                ))}
+              </View>
+              <Text variant="caption" tone="tertiary">
+                {ROOMS.nextToHelp}
+              </Text>
+            </View>
+            <View style={styles.sizes}>
+              <View style={styles.size}>
+                <TextField
+                  label={ROOMS.width}
+                  value={width}
+                  onChangeText={setWidth}
+                  keyboardType="decimal-pad"
+                  suffix={unitWord}
+                  optional
+                  testID="add-room-width"
+                />
+              </View>
+              <View style={styles.size}>
+                <TextField
+                  label={ROOMS.depth}
+                  value={depth}
+                  onChangeText={setDepth}
+                  keyboardType="decimal-pad"
+                  suffix={unitWord}
+                  optional
+                  testID="add-room-depth"
+                />
+              </View>
+            </View>
+            <Text variant="caption" tone="tertiary">
+              {ROOMS.sizeHelp}
+            </Text>
             <TextField
-              label={ROOMS.depth}
-              value={depth}
-              onChangeText={setDepth}
-              keyboardType="decimal-pad"
-              suffix={unitWord}
-              optional
-              testID="add-room-depth"
+              label={ROOMS.project}
+              value={projectName}
+              readOnly
+              helper={ROOMS.readOnly}
+              testID="add-room-project"
             />
-          </View>
-        </View>
-        <Text variant="caption" tone="tertiary">
-          {ROOMS.sizeHelp}
-        </Text>
-        <TextField
-          label={ROOMS.project}
-          value={projectName}
-          readOnly
-          helper={ROOMS.readOnly}
-          testID="add-room-project"
-        />
-        {error ? <Banner tone="danger" title={error} /> : null}
-      </View>
-    </BottomSheet>
+          </ScrollView>
+        </KeyboardAvoidingView>
+      </SafeAreaView>
+    </TurnModal>
   );
 }
 
@@ -664,7 +676,10 @@ function ShareSheet({ plan, onClose }: { plan: PlanDetail; onClose: () => void }
 
 const styles = StyleSheet.create({
   root: { gap: space[16] },
-  sheetFooter: { gap: space[8] },
+  flex: { flex: 1 },
+  page: { flex: 1, backgroundColor: color.bgPage },
+  pageNote: { gap: space[8], paddingHorizontal: size.gutter, paddingTop: space[12] },
+  pageBody: { padding: size.gutter, gap: space[16], paddingBottom: space[32] },
   planActions: { flexDirection: 'row', flexWrap: 'wrap', gap: space[8] },
   heading: { flexDirection: 'row', alignItems: 'center', gap: space[8] },
   headingText: { flex: 1, gap: space[2] },

@@ -78,6 +78,7 @@ export function EnquiryScreen({
   const peek = peekOf(slug);
   const name = p?.display_name ?? peek?.display_name ?? '';
   const first = firstOf(name);
+  const to = name ? ENQUIRY.to(name, p?.primary_category.name ?? null) : undefined;
   const business = p?.business_name ?? peek?.business_name ?? null;
   const localities = useLocalities();
 
@@ -235,7 +236,7 @@ export function EnquiryScreen({
   }
   if (problem?.kind === 'not_accepting') {
     return (
-      <PushedScreen title={ENQUIRY.title(first)} onBack={() => router.back()}>
+      <PushedScreen title={ENQUIRY.title} subtitle={to} onBack={() => router.back()}>
         <EmptyState
           icon="status-unavailable"
           title={ENQUIRY.notAcceptingTitle(business ?? name)}
@@ -269,7 +270,8 @@ export function EnquiryScreen({
 
   return (
     <PushedScreen
-      title={ENQUIRY.title(first)}
+      title={ENQUIRY.title}
+      subtitle={to}
       onBack={back}
       banner={
         offline ? (
@@ -284,14 +286,26 @@ export function EnquiryScreen({
           <Text variant="small" tone="secondary">
             {localityId ? ENQUIRY.privacyArea(first) : ENQUIRY.privacy(first)}
           </Text>
-          <Button
-            label={ENQUIRY.send}
-            loading={sending}
-            loadingLabel={ENQUIRY.sending}
-            onPress={() => void send()}
-            disabled={offline || !p || blocked}
-            reason={offline ? ENQUIRY.offlineReason : undefined}
-          />
+          <View style={styles.footerRow}>
+            {/* 083 V8, I5: the way out beside Send. It asks first when something was written. */}
+            <Button
+              label={ENQUIRY.cancel}
+              variant="tertiary"
+              fullWidth={false}
+              disabled={sending}
+              onPress={back}
+            />
+            <View style={styles.footerSend}>
+              <Button
+                label={ENQUIRY.send}
+                loading={sending}
+                loadingLabel={ENQUIRY.sending}
+                onPress={() => void send()}
+                disabled={offline || !p || blocked}
+                reason={offline ? ENQUIRY.offlineReason : undefined}
+              />
+            </View>
+          </View>
         </View>
       }
     >
@@ -556,6 +570,8 @@ function bannerFor(problem: EnquiryProblem | null, first: string, offline: boole
 
 const styles = StyleSheet.create({
   footer: { gap: space[8] },
+  footerRow: { flexDirection: 'row', alignItems: 'flex-start', gap: space[8] },
+  footerSend: { flex: 1 },
   strip: { flexDirection: 'row', alignItems: 'center', gap: space[12], paddingVertical: space[8] },
   stripText: { flex: 1, gap: space[4] },
   row: { flexDirection: 'row', alignItems: 'center', gap: space[8] },

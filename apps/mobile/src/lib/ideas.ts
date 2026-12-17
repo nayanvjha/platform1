@@ -9,6 +9,7 @@ import {
   RecentIdeas,
   RelatedIdeas,
   StyleList,
+  TagList,
   TrendingIdeas,
   type Chip,
   type InspirationBudgetBand,
@@ -82,6 +83,11 @@ export const ideasApi = {
   detail: (id: string) =>
     api.request(`/ideas/${enc(id)}`, { schema: IdeaDetail, screenId: 'C-02' }),
   styles: () => api.request('/taxonomy/styles', { schema: StyleList }),
+  /** 033: the colour families a photo can carry, from the public list of tags. */
+  colours: () =>
+    api
+      .request('/taxonomy/tags', { schema: TagList })
+      .then((r) => r.tags.filter((t) => t.kind === 'colour_family')),
   /** C-03: the text travels only in the POST body (MVP-D-077); later pages send the cursor back. */
   /** SMC-10: `q` is left out when it is empty; only filters read from a sentence are sent so. */
   search: (q: string, filters: IdeasSearchFilters = {}, cursor?: string | null, limit = 20) =>

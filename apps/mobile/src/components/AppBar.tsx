@@ -28,6 +28,7 @@ export interface AppBarTextAction {
   onPress: () => void;
   disabled?: boolean;
   loading?: boolean;
+  testID?: string;
 }
 
 export interface AppBarProps {
@@ -49,6 +50,8 @@ export interface AppBarProps {
   backLabel?: string;
   /** modal variant: closes the task. */
   onClose?: () => void;
+  /** modal variant: what the close button says to a screen reader, when closing drops something. */
+  closeLabel?: string;
   /** At most two trailing icon actions. */
   actions?: AppBarAction[];
   /** modal (and back) variant: one text action. */
@@ -90,6 +93,7 @@ export function AppBar({
   onBack = goBack,
   backLabel = 'Back',
   onClose = goBack,
+  closeLabel = 'Close',
   actions = [],
   action,
   trailing: ownTrailing,
@@ -122,7 +126,7 @@ export function AppBar({
         mark
       )
     ) : variant === 'modal' ? (
-      <IconButton icon="close" label="Close" onPress={onClose} />
+      <IconButton icon="close" label={closeLabel} onPress={onClose} />
     ) : back ? (
       <IconButton icon="back" label={backLabel} onPress={onBack} />
     ) : null;
@@ -160,6 +164,7 @@ export function AppBar({
             disabled={action.disabled || action.loading}
             onPress={action.onPress}
             style={styles.textAction}
+            testID={action.testID}
           >
             {action.loading ? (
               <ActivityIndicator size="small" color={color.textLink} />

@@ -256,7 +256,11 @@ export const PILL = {
 
 /** M-03 Start an enquiry (tatva-messaging-homeowner section m-03, prompt 14.1). */
 export const ENQUIRY = {
-  title: (first: string) => `Message ${first}`,
+  // 083 V1: the task, then who it goes to and their trade (the trade once the profile is read).
+  title: 'Send an enquiry',
+  to: (name: string, trade: string | null) =>
+    trade ? `To ${name}, ${trade.charAt(0).toLowerCase()}${trade.slice(1)}` : `To ${name}`,
+  cancel: 'Cancel',
   /** M-03 "Blocked" (messaging-homeowner 252), the same for both directions (P10). */
   blocked: "You can't message this professional",
   category: 'What is it about?',

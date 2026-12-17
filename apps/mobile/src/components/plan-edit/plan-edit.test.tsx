@@ -1020,12 +1020,12 @@ describe('068: the estimate by room and by material', () => {
   jest.setTimeout(240_000);
 
   it('room chips pick a room and show its quantities with where they came from', async () => {
-    show(<PlanEstimate plan={scene} rates={{ state: 'off' }} />);
+    show(<PlanEstimate version={3} plan={scene} rates={{ state: 'off' }} />);
     await flush(5);
     await press(screen.getByRole('tab', { name: 'By room' }));
     expect(screen.getByTestId('estimate-by-room')).toBeTruthy();
     await press(screen.getByTestId(`estimate-room-${KITCHEN}`));
-    expect(screen.getAllByText('Source: Plan').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Source: Plan version 3').length).toBeGreaterThan(0);
     await press(screen.getByRole('tab', { name: 'By material' }));
     expect(screen.getByTestId('estimate-by-material')).toBeTruthy();
     // No rupee figure appears in these views.

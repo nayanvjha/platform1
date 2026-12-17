@@ -157,6 +157,15 @@ describe('project modes (data)', () => {
     expect(drawings({ planIds: [PLAN] })).toEqual([]);
   });
 
+  it('007: Materials opens the only plan on its By material list, never a guess among several', () => {
+    const materials = (planIds: string[] | null) =>
+      hrefs(resolveModes(ctx({ planIds })).more.filter((r) => r.mode.key === 'materials'));
+    expect(materials([PLAN])).toEqual([`/plans/${PLAN}?tab=estimate&by=material`]);
+    expect(materials([PLAN, PLAN2])).toEqual([]);
+    expect(materials([])).toEqual([]);
+    expect(materials(null)).toEqual([]);
+  });
+
   it('the Estimate mode opens the live job first, then the most recently changed', () => {
     const jobs = [
       job({ id: JOB_A, status: 'closed', updated_at: '2026-12-05T06:00:00.000Z' }),
@@ -567,8 +576,36 @@ describe('HomeProjectScreen mode bar', () => {
       await open(people(me('viewer'), PRO));
       await press(screen.getByTestId('hub-professional'));
       expect(mockPush).not.toHaveBeenCalled();
-      expect(screen.queryByLabelText(/^Manage|options|menu/i)).toBeNull();
       expect(screen.getByLabelText('Meera. Professional')).toBeTruthy();
+    });
+
+    it('014: someone it is shared with gets a menu that only opens pages, never the owner actions', async () => {
+      mockSpine.on = true;
+      await open(people(me('viewer'), PRO));
+      await press(screen.getByLabelText(SPINE_COPY.projectMenu('TEST Rao residence')));
+      expect(screen.queryByTestId('project-rename')).toBeNull();
+      expect(screen.queryByTestId('project-delete')).toBeNull();
+      await press(screen.getByTestId('member-activity'));
+      expect(mockPush).toHaveBeenLastCalledWith({
+        pathname: '/home-projects/activity/[id]',
+        params: { id: HP, name: 'TEST Rao residence' },
+      });
+      await press(screen.getByLabelText(SPINE_COPY.projectMenu('TEST Rao residence')));
+      await press(screen.getByTestId('member-files'));
+      expect(mockPush).toHaveBeenLastCalledWith({
+        pathname: '/home-projects/[id]',
+        params: { id: HP, view: 'files' },
+      });
+    });
+
+    it('014: without the files page the menu leaves it out, and the professional has no menu here', async () => {
+      await open(people(me('viewer'), PRO));
+      await press(screen.getByLabelText(SPINE_COPY.projectMenu('TEST Rao residence')));
+      expect(screen.getByTestId('member-activity')).toBeTruthy();
+      expect(screen.queryByTestId('member-files')).toBeNull();
+      screen.unmount();
+      await open(people(me('professional')));
+      expect(screen.queryByLabelText(SPINE_COPY.projectMenu('TEST Rao residence'))).toBeNull();
     });
 
     it('More renames it here, and a deleted project is left', async () => {

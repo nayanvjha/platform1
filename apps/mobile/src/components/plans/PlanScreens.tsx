@@ -36,7 +36,7 @@ import { planOnPhoneOn } from '@/lib/plan-create';
 import { NEW_PLAN, PLAN_APP, STEP_WORDS } from './copy';
 import { PlanChecks } from './PlanChecks';
 import { SpatialPanel } from './SpatialPanel';
-import { PlanEstimate } from './PlanEstimate';
+import { PlanEstimate, type EstimateGroup } from './PlanEstimate';
 import { PlanIso } from './PlanIso';
 import { Plan3DViewer } from './Plan3DViewer';
 import { PlanView2D } from './PlanView2D';
@@ -126,15 +126,23 @@ const PLAN_PAGE_MODES = PROJECT_MODES.filter((m) => m.key !== 'rooms');
 
 type Tab = 'plan' | 'rooms' | 'iso' | 'checks' | 'estimate' | 'spatial';
 
+/** What a link may open the plan on: the estimate, listed by trade, room or material (007). */
+export interface PlanStart {
+  tab: 'estimate';
+  by: EstimateGroup;
+}
+
 /** DS-041 items 5 to 13 and BF-151 section 7: the read-only viewer and the conversation sheet. */
 export function PlanViewerScreen({
   id,
   ask = false,
   from = 'link',
+  start,
 }: {
   id: string;
   ask?: boolean;
   from?: 'list' | 'link';
+  start?: PlanStart;
 }) {
   const offline = useIsOffline();
   const { data, error, reload, setData } = useLoad(() => plansApi.get(id), `plan:${id}`);
@@ -202,6 +210,7 @@ export function PlanViewerScreen({
       stale={!data}
       ask={ask}
       from={from}
+      start={start}
       onSaved={setData}
     />
   );
@@ -213,6 +222,7 @@ function PlanViewer({
   stale,
   ask,
   from,
+  start,
   onSaved,
 }: {
   detail: PlanDetail;
@@ -220,6 +230,7 @@ function PlanViewer({
   stale: boolean;
   ask: boolean;
   from: 'list' | 'link';
+  start?: PlanStart;
   onSaved: (next: PlanDetail) => void;
 }) {
   const plan = detail.scene;
@@ -230,7 +241,7 @@ function PlanViewer({
   // AHS-P08.2 (C9): the 3D tab shows the web 3D view while the phone's own switch is on; off, it
   // stays the Isometric view it has always been.
   const phone3dOn = featureOn(features, 'phone_3d');
-  const [tab, setTab] = useState<Tab>('plan');
+  const [tab, setTab] = useState<Tab>(start?.tab ?? 'plan');
   const [sheet, setSheet] = useState(ask);
   const [selected, setSelected] = useState<string | null>(null);
   const [detent, setDetent] = useState<Detent>('peek');
@@ -422,7 +433,9 @@ function PlanViewer({
         )
       ) : null}
       {tab === 'checks' ? <PlanChecks plan={plan} findings={detail.findings} /> : null}
-      {tab === 'estimate' ? <PlanEstimate plan={plan} /> : null}
+      {tab === 'estimate' ? (
+        <PlanEstimate plan={plan} version={detail.current_version} by={start?.by} />
+      ) : null}
       {tab === 'spatial' ? <SpatialPanel planId={detail.id} /> : null}
       {/* W3.02: the specification lines and their physical samples (hidden screen answers 404). */}
       <Button

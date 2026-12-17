@@ -526,6 +526,23 @@ describe('ST-02 facts and Message (TC2.5, D-TC-15, D-TC-16)', () => {
     expect(paths().filter((p) => p.startsWith('/ideas'))).toHaveLength(0);
   });
 
+  it('083: names the task and who it goes to, and Cancel asks before it drops what was written', async () => {
+    routes['GET /professionals/kavya-rao'] = () => profile();
+    routes['GET /locations'] = () => ({ data: [] });
+    await show(<EnquiryScreen slug="kavya-rao" />);
+    expect(screen.getByRole('header', { name: 'Send an enquiry' })).toBeTruthy();
+    expect(screen.getByTestId('app-bar-subtitle')).toHaveTextContent(
+      `To ${PRO.display_name}, interior designer`,
+    );
+    await act(async () => {
+      fireEvent.changeText(screen.getByLabelText(/^Your message/), 'Could you help us?');
+      await Promise.resolve();
+    });
+    fireEvent.press(screen.getByRole('button', { name: 'Cancel' }));
+    expect(mockBack).not.toHaveBeenCalled();
+    expect(screen.getByText('Discard this message?')).toBeTruthy();
+  });
+
   it('086 offline: says so once under the bar, keeps what was typed and sends nothing', async () => {
     routes['GET /professionals/kavya-rao'] = () => profile();
     routes['GET /locations'] = () => ({ data: [] });
