@@ -32,6 +32,15 @@ function inTwo(name: string): string[] | null {
   return best;
 }
 
+/** How much of the drawing the words themselves take, without the margin. */
+export function labelExtent({ name, size }: RoomLabel, font: number): { w: number; h: number } {
+  const wide = Math.max(
+    ...name.map((l) => l.length * LETTER_EM),
+    ...size.map((l) => l.length * SIZE_LETTER_EM * SIZE_EM),
+  );
+  return { w: wide * font, h: (name.length + size.length) * LINE_EM * font };
+}
+
 /**
  * The fullest label that fits a room of `w` by `h`: name and size, then the name alone, the name on
  * one line or two. `sizes` holds the ways to write the size, best first. Null when even the name does
@@ -47,12 +56,8 @@ export function roomLabel(
   const two = inTwo(name);
   const names = two ? [[name], two] : [[name]];
   const fits = (lines: string[], size: readonly string[]) => {
-    const wide = Math.max(
-      ...lines.map((l) => l.length * LETTER_EM),
-      ...size.map((l) => l.length * SIZE_LETTER_EM * SIZE_EM),
-    );
-    const tall = (lines.length + size.length) * LINE_EM;
-    return (wide + MARGIN_EM) * font <= w && (tall + MARGIN_EM / 2) * font <= h;
+    const words = labelExtent({ name: lines, size }, font);
+    return words.w + MARGIN_EM * font <= w && words.h + (MARGIN_EM / 2) * font <= h;
   };
   for (const size of [...sizes, []])
     for (const lines of names) if (fits(lines, size)) return { name: lines, size };
