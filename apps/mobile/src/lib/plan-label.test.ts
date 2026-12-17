@@ -1,4 +1,4 @@
-import { labelBox, labelBoxes, roomLabel, sizeLines } from './plan-label';
+import { clearMiddle, labelBox, labelBoxes, roomLabel, sizeLines } from './plan-label';
 
 describe('roomLabel', () => {
   it('gives the name and size to a room that holds them', () => {
@@ -119,5 +119,36 @@ describe('labelBox', () => {
       { x: 0, y: 40 },
     ];
     expect(labelBox(room)).toEqual({ cx: 25, cy: 20, w: 50, h: 40 });
+  });
+});
+
+describe('clearMiddle', () => {
+  it('stays in the middle when nothing covers it', () => {
+    expect(clearMiddle(50, 20, [0, 100], [])).toBe(50);
+    expect(clearMiddle(50, 20, [0, 100], [[0, 30]])).toBe(50);
+  });
+
+  it('moves to the nearest clear place beside a mark', () => {
+    expect(clearMiddle(50, 20, [0, 100], [[45, 60]])).toBe(35);
+    expect(clearMiddle(50, 20, [0, 100], [[40, 55]])).toBe(65);
+  });
+
+  it('passes over a place another mark takes, or that runs off the drawing', () => {
+    expect(
+      clearMiddle(
+        50,
+        20,
+        [0, 100],
+        [
+          [45, 60],
+          [20, 30],
+        ],
+      ),
+    ).toBe(70);
+    expect(clearMiddle(50, 20, [30, 100], [[45, 60]])).toBe(70);
+  });
+
+  it('stays in the middle when no place is clear', () => {
+    expect(clearMiddle(50, 20, [40, 60], [[45, 55]])).toBe(50);
   });
 });
