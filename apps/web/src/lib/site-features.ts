@@ -31,6 +31,8 @@ export interface SiteFeatures {
   projectSpine: boolean;
   /** SMC-26: the home journey card (`smc_journey`, which needs the project spine). */
   journey: boolean;
+  /** SMC-26: "Convert to plan" on a project's canvas: every switch the canvas asks for is on. */
+  canvasToPlan: boolean;
 }
 
 export const readAppFeatures = cache(async (): Promise<AppFeatures | null> => {
@@ -61,6 +63,11 @@ export function siteFeaturesFrom(
     // in the registry yet, so this is false and there is no page and no link.
     projectSpine: (flags?.flags.project_spine?.state ?? 'off') === 'on',
     journey: (flags?.flags.smc_journey?.state ?? 'off') === 'on',
+    canvasToPlan:
+      webFlagOn('plan_generation', env) &&
+      (['smc_journey', 'canvas_web', 'board_brief', 'plan_generation'] as const).every(
+        (k) => flags?.flags[k]?.state === 'on',
+      ),
     canvas:
       (flags?.flags as Record<string, { state: string } | undefined> | undefined)?.canvas_web
         ?.state === 'on',

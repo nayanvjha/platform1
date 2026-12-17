@@ -64,6 +64,8 @@ export const ROUTE_SCREENS: Readonly<Record<string, string | null>> = {
   'app/update': 'A-16',
   'boards/[id]/edit': 'B-03',
   'boards/[id]': 'B-02',
+  // SMC-26: the board's products, each with its own question to a supplier.
+  'boards/[id]/quotes': 'EC-P-06',
   'boards/[id]/share': 'B-05',
   'boards/[id]/preview': 'B-06',
   'boards/[id]/canvas': 'B-04',

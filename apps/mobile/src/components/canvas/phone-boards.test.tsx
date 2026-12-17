@@ -131,12 +131,12 @@ const place = (n: number, o: Partial<CanvasElement> = {}) =>
     props: { name: 'Sofa', slot: { label: 'Sofa', kind_hint: 'image' } },
     ...o,
   });
-const open = async (elements: CanvasElement[], role = 'owner') => {
+const open = async (elements: CanvasElement[], role = 'owner', openPlan = false) => {
   mockApi.read.mockResolvedValue({
     document: { id: DOC, title: 'Our home', version: 4, role, project_id: PROJECT },
     elements,
   });
-  render(<CanvasScreen id={DOC} />);
+  render(<CanvasScreen id={DOC} openPlan={openPlan} />);
   await screen.findByLabelText('Layers');
 };
 const pick = (field: RegExp, option: string) => {
@@ -308,6 +308,23 @@ describe('Plan this', () => {
     words_only_ids: [],
     used: false,
     version: 1,
+  });
+
+  it('SMC-26: a link opens the panel once, reads only, and not for a viewer', async () => {
+    mockApi.briefs.mockResolvedValue({ items: [brief(51, 'approved')] });
+    await open([el(11)], 'owner', true);
+    await screen.findByLabelText('Start the plan');
+    expect(mockApi.toPlan).not.toHaveBeenCalled();
+    fireEvent.press(screen.getByLabelText('Close'));
+    await waitFor(() => expect(screen.queryByLabelText('Start the plan')).toBeNull());
+    screen.unmount();
+    mockApi.briefs.mockClear();
+    await open([el(11)], 'viewer', true);
+    expect(mockApi.briefs).not.toHaveBeenCalled();
+    screen.unmount();
+    mockOn = ALL.filter((k) => k !== 'board_brief');
+    await open([el(11)], 'owner', true);
+    expect(mockApi.briefs).not.toHaveBeenCalled();
   });
 
   it('needs an approved brief first', async () => {

@@ -23,6 +23,7 @@ const ALL_ON: SiteFeatures = {
   canvas: false,
   projectSpine: false,
   journey: false,
+  canvasToPlan: false,
   collections: false,
 };
 const ALL_OFF: SiteFeatures = {
@@ -38,6 +39,7 @@ const ALL_OFF: SiteFeatures = {
   canvas: false,
   projectSpine: false,
   journey: false,
+  canvasToPlan: false,
   collections: false,
 };
 

@@ -81,6 +81,8 @@ export function AskSupplierSheet({
   mode = 'question',
   productName = '',
   variants = [],
+  initialText = '',
+  onSent,
 }: {
   visible: boolean;
   onClose: () => void;
@@ -89,11 +91,14 @@ export function AskSupplierSheet({
   mode?: 'question' | 'sample';
   productName?: string;
   variants?: readonly CatalogueVariant[];
+  /** SMC-26: the question to start from; the member reads it, may change it, and agrees to it. */
+  initialText?: string;
+  onSent?: () => void;
 }) {
   const offline = useOffline();
   const spine = spineOn(useFeatureSnapshot());
   const sample = mode === 'sample';
-  const [text, setText] = useState('');
+  const [text, setText] = useState(initialText);
   const [consent, setConsent] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -137,6 +142,7 @@ export function AskSupplierSheet({
       const r = await productsApi.ask(productId, body, clientId.current);
       setSentId(r.enquiry.id);
       clientId.current = uuidV4();
+      onSent?.();
     } catch (e) {
       setError(askError(e, sample ? SAMPLE_APP.failed : A.failed));
     } finally {
@@ -147,7 +153,7 @@ export function AskSupplierSheet({
   const close = () => {
     onClose();
     if (sentId) {
-      setText('');
+      setText(initialText);
       setConsent(false);
       setSentId(null);
       setVariantId(null);

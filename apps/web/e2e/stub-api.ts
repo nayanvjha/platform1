@@ -1496,10 +1496,14 @@ export function ecPublicRoute(path: string, res: ServerResponse): boolean {
             web_member_shell: { state: 'on', missing: [] },
             project_spine: { state: 'on', missing: [] },
             // SMC-26: STUB_JOURNEY=on (project-journey.spec.ts only).
-            smc_journey: {
-              state: process.env.STUB_JOURNEY === 'on' ? 'on' : 'off',
-              missing: [],
-            },
+            ...(process.env.STUB_JOURNEY === 'on'
+              ? Object.fromEntries(
+                  ['smc_journey', 'canvas_web', 'board_brief', 'plan_generation'].map((k) => [
+                    k,
+                    { state: 'on', missing: [] },
+                  ]),
+                )
+              : {}),
           },
         }),
         true
