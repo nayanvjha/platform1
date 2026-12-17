@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import postgres from 'postgres';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { ensureLoginRoles } from './roles';
+import { ensureLoginRoles, loginThrough } from './roles';
 import { createTempDatabase } from './testing/temp-database';
 
 type Temp = Awaited<ReturnType<typeof createTempDatabase>>;
@@ -49,6 +49,26 @@ describe('ensureLoginRoles (D-RW-05)', () => {
     } finally {
       await asLogin.end();
     }
+  });
+
+  it('leaves a password that already works alone, and still applies the rest', async () => {
+    const role = { name: login, password: 'k'.repeat(30), groups: [group], connectionLimit: 3 };
+    const secret = async () =>
+      (
+        await temp.sql<{ s: string; n: number }[]>`
+          SELECT a.rolpassword AS s, a.rolconnlimit AS n FROM pg_authid a WHERE a.rolname = ${login}`
+      )[0]!;
+    await ensureLoginRoles(temp.sql, [role]);
+    const before = await secret();
+    await ensureLoginRoles(temp.sql, [{ ...role, connectionLimit: 4 }]);
+    expect(await secret()).toEqual({ s: before.s, n: 4 });
+    await ensureLoginRoles(temp.sql, [{ ...role, password: 'm'.repeat(30) }]);
+    expect((await secret()).s).not.toBe(before.s);
+  });
+
+  it('names the login the way the owner is named: alone, or with the pooler project', () => {
+    expect(loginThrough('postgres', 'tatva_api')).toBe('tatva_api');
+    expect(loginThrough('postgres.abcdef', 'tatva_api')).toBe('tatva_api.abcdef');
   });
 
   it('refuses odd role names and short passwords', async () => {
