@@ -2,6 +2,7 @@ import { CanvasFeedList, IdeaList, type CanvasFeedItem } from '@tatva/contracts'
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { conversationKit, errorOf } from './conversations';
+import { forgeCursor } from './cursors';
 import { createHarness, type Harness } from './harness';
 import { bearer } from './member';
 
@@ -256,7 +257,7 @@ describe('one Canvas feed (TC2.2)', () => {
       `${IDEAS}?limit=2&cursor=${encodeURIComponent(feedPage.next_cursor!)}`,
     );
     expect(errorOf(fromFeed.body).code).toBe('INVALID_CURSOR');
-    const forged = `${feedPage.next_cursor!.slice(0, -2)}xx`;
+    const forged = forgeCursor(feedPage.next_cursor!);
     expect(
       errorOf((await guest(`${FEED}?limit=2&cursor=${encodeURIComponent(forged)}`)).body).code,
     ).toBe('INVALID_CURSOR');

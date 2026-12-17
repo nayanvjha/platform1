@@ -9,6 +9,7 @@ import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createHarness, type Harness } from './harness';
 import { CONV, conversationKit, errorOf, FIRST } from './conversations';
+import { forgeCursor } from './cursors';
 import { bearer } from './member';
 
 /**
@@ -431,7 +432,7 @@ describe('reading conversations (MSG-001, 002, 005, 006)', () => {
       .expect(400);
     expect(errorOf(both.body).code).toBe('VALIDATION_FAILED');
     const tampered = await request(k.server())
-      .get(`${CONV}/${id}/messages?cursor=${page1.next_cursor!.slice(0, -2)}xx`)
+      .get(`${CONV}/${id}/messages?cursor=${forgeCursor(page1.next_cursor!)}`)
       .set(bearer(reader.token))
       .expect(400);
     expect(errorOf(tampered.body).code).toBe('INVALID_CURSOR');
