@@ -1,14 +1,18 @@
 import { LIBRARY_HOLDER_USER_ID } from '@tatva/db';
-import { createTempDatabase } from '@tatva/db/testing';
+import { connectAs, createTempDatabase } from '@tatva/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { runDeletion } from '../src/jobs/deletion';
 
 type TempDb = Awaited<ReturnType<typeof createTempDatabase>>;
 let temp: TempDb;
+/** The job runs with the worker's own rights, so a missing GRANT fails here (0203). */
+let worker: ReturnType<typeof connectAs>;
 beforeAll(async () => {
   temp = await createTempDatabase();
+  worker = connectAs(temp.url, 'tatva_worker');
 });
 afterAll(async () => {
+  await worker?.end();
   await temp?.drop();
 });
 
@@ -64,7 +68,7 @@ describe('J-10 deletion', () => {
       VALUES (${LIBRARY_HOLDER_USER_ID}, 'deletion', 'pending', now() - interval '15 days',
               now() - interval '1 hour')
       RETURNING id`;
-    expect(await runDeletion(sql)).toEqual({ erased: 0 });
+    expect(await runDeletion(worker)).toEqual({ erased: 0 });
     const [row] = await sql<{ status: string; exception_note: string }[]>`
       SELECT status::text, exception_note FROM data_requests WHERE id = ${request!.id}`;
     expect(row).toEqual({
@@ -81,7 +85,7 @@ describe('J-10 deletion', () => {
     const due = await memberInGrace('+919800000020', "now() - interval '1 hour'");
     const waiting = await memberInGrace('+919800000021', "now() + interval '2 days'");
 
-    expect(await runDeletion(sql)).toEqual({ erased: 1 });
+    expect(await runDeletion(worker)).toEqual({ erased: 1 });
 
     const [tomb] = await sql`
       SELECT status, phone, name, email, active_role, deleted_at FROM users WHERE id = ${due.id}`;
@@ -100,6 +104,7 @@ describe('J-10 deletion', () => {
       'idempotency_keys',
       'notifications',
       'notification_preferences',
+      'accessibility_preferences',
       'devices',
     ]) {
       const rows = await sql`SELECT 1 FROM ${sql(table)} WHERE user_id = ${due.id}`;
@@ -148,11 +153,11 @@ describe('J-10 deletion', () => {
 
   it('is safe to run again and resumes a stuck processing row', async () => {
     const sql = temp.sql;
-    expect(await runDeletion(sql)).toEqual({ erased: 0 });
+    expect(await runDeletion(worker)).toEqual({ erased: 0 });
     const stuck = await memberInGrace('+919800000022', "now() - interval '1 hour'");
     await sql`UPDATE data_requests SET status = 'processing', started_at = now() - interval '20 minutes'
               WHERE id = ${stuck.requestId}`;
-    expect(await runDeletion(sql)).toEqual({ erased: 1 });
+    expect(await runDeletion(worker)).toEqual({ erased: 1 });
     const [user] = await sql`SELECT status FROM users WHERE id = ${stuck.id}`;
     expect(user!.status).toBe('deleted');
   });
@@ -173,7 +178,7 @@ describe('J-10 deletion', () => {
              (gen_random_uuid(), 'portfolio_project_viewed', 1, 'client', 'user', ${viewer!.id}, ${project},
               ${JSON.stringify({ professional_id: pro!.id, project_id: project, image_count: 3, source_screen_id: null })}::jsonb, now())`;
 
-    expect(await runDeletion(sql)).toEqual({ erased: 1 });
+    expect(await runDeletion(worker)).toEqual({ erased: 1 });
 
     const rows = await sql<
       { name: string; user_id: string; entity_id: string | null; props: Record<string, unknown> }[]
@@ -215,7 +220,7 @@ describe('J-10 deletion', () => {
                 (${who}, 'material', ${tag}, 'chosen'), (${who}, 'colour_family', ${crypto.randomUUID()}, 'chosen')`;
     }
 
-    expect(await runDeletion(sql)).toEqual({ erased: 1 });
+    expect(await runDeletion(worker)).toEqual({ erased: 1 });
 
     const left = async (who: string) => {
       const [r] = await sql<{ h: number; i: number }[]>`
@@ -241,7 +246,7 @@ describe('J-10 deletion', () => {
               VALUES (${due.id}, ${other!.id}, 'message', ${target}, 'other', 'Asked me to pay in cash'),
                      (${other!.id}, ${due.id}, 'user', ${due.id}, 'spam', 'Kept sending links')`;
 
-    expect(await runDeletion(sql)).toEqual({ erased: 1 });
+    expect(await runDeletion(worker)).toEqual({ erased: 1 });
 
     const blocks = await sql<{ blocker_user_id: string; blocked_user_id: string }[]>`
       SELECT blocker_user_id, blocked_user_id FROM blocks
@@ -291,7 +296,7 @@ describe('J-10 deletion', () => {
       INSERT INTO board_items (board_id, kind, portfolio_image_id, snapshot, added_by_user_id)
       VALUES (${theirs!.id}, 'idea', ${image!.id}, '{"title":"Painted hall"}', ${other!.id}) RETURNING id`;
 
-    expect(await runDeletion(sql)).toEqual({ erased: 1 });
+    expect(await runDeletion(worker)).toEqual({ erased: 1 });
 
     const [counts] = await sql<{ boards: number; items: number }[]>`
       SELECT (SELECT count(*)::int FROM boards WHERE owner_user_id = ${due.id}) AS boards,
@@ -351,7 +356,7 @@ describe('J-10 deletion and the project record (PR-1, D-PR1-14)', () => {
     await sql`INSERT INTO project_estimates (project_id, version, status, sent_at, decided_at, decided_by_user_id, total_paise, subtotal_paise)
               VALUES (${project!.id}, 1, 'accepted', now(), now(), ${due.id}, 500000, 500000)`;
 
-    expect(await runDeletion(sql)).toEqual({ erased: 1 });
+    expect(await runDeletion(worker)).toEqual({ erased: 1 });
 
     const [row] = await sql`
       SELECT status::text, homeowner_user_id, design_project_id, design_version, cancel_code
@@ -393,7 +398,7 @@ describe('J-10 deletion and the project record (PR-1, D-PR1-14)', () => {
     await sql`UPDATE project_estimates SET status = 'sent', sent_at = now(), subtotal_paise = 217350, total_paise = 217350
                WHERE project_id = ${open!.id}`;
 
-    expect(await runDeletion(sql)).toEqual({ erased: 1 });
+    expect(await runDeletion(worker)).toEqual({ erased: 1 });
 
     const [p] = await sql`
       SELECT status::text, cancel_code, cancelled_at IS NOT NULL AS cancelled, professional_name
@@ -456,7 +461,7 @@ describe('J-10 deletion and the project record (PR-1, D-PR1-14)', () => {
     await sql`INSERT INTO project_events (project_id, kind, actor_user_id, message_id)
               VALUES (${project!.id}, 'estimate_sent', ${goneUser}, ${msg!.id})`;
 
-    expect(await runDeletion(sql)).toEqual({ erased: 1 });
+    expect(await runDeletion(worker)).toEqual({ erased: 1 });
 
     const [left] = await sql<{ p: number; e: number; l: number; v: number; c: number }[]>`
       SELECT (SELECT count(*)::int FROM projects WHERE id = ${project!.id}) AS p,
@@ -486,7 +491,7 @@ describe('J-10 deletion and drawing sheets (DS-063, D-DS-252)', () => {
     await sql`INSERT INTO plan_exports (plan_id, version, requested_by_user_id)
               VALUES (${plan!.id}, 1, ${due.id})`;
 
-    expect(await runDeletion(sql)).toEqual({ erased: 1 });
+    expect(await runDeletion(worker)).toEqual({ erased: 1 });
 
     const [left] = await sql<{ exports: number; plans: number; pdf_gone: boolean }[]>`
       SELECT (SELECT count(*)::int FROM plan_exports WHERE requested_by_user_id = ${due.id}) AS exports,
@@ -497,6 +502,56 @@ describe('J-10 deletion and drawing sheets (DS-063, D-DS-252)', () => {
 });
 
 describe('J-10 deletion and quote records (W0.02, FD-03 register 3)', () => {
+  it('erases internal staff notes about the professional, whose row stays as a tombstone (0200)', async () => {
+    const sql = temp.sql;
+    const due = await memberInGrace('+919810000311', "now() - interval '1 hour'");
+    const kept = await memberInGrace('+919810000312', "now() + interval '5 days'");
+    const [staff] = await sql<{ id: string }[]>`
+      INSERT INTO staff (email, name, role) VALUES ('notes@tatva.test', 'Ops Person', 'ops')
+      RETURNING id`;
+    await sql`INSERT INTO professional_notes (professional_id, staff_id, body)
+              SELECT id, ${staff!.id}, 'Met at the workshop' FROM professionals
+               WHERE user_id IN (${due.id}, ${kept.id})`;
+    expect(await runDeletion(worker)).toEqual({ erased: 1 });
+    expect(
+      await sql`SELECT p.user_id FROM professional_notes n JOIN professionals p ON p.id = n.professional_id`,
+    ).toEqual([{ user_id: kept.id }]);
+  });
+
+  it('erases the logo, qualifications and prices, and keeps the declaration (0201)', async () => {
+    const sql = temp.sql;
+    const due = await memberInGrace('+919810000313', "now() - interval '1 hour'");
+    const kept = await memberInGrace('+919810000314', "now() + interval '5 days'");
+    for (const userId of [due.id, kept.id]) {
+      const [logo] = await sql<{ id: string }[]>`
+        INSERT INTO files (owner_user_id, purpose, storage_key, mime, size_bytes)
+        VALUES (${userId}, 'cover', ${`incoming/logo-${userId}`}, 'image/jpeg', 1000) RETURNING id`;
+      await sql`UPDATE professionals SET logo_file_id = ${logo!.id} WHERE user_id = ${userId}`;
+    }
+    const pros = sql`SELECT id FROM professionals WHERE user_id IN (${due.id}, ${kept.id})`;
+    await sql`INSERT INTO professional_qualifications (professional_id, kind, title)
+              SELECT id, 'diploma', 'Diploma in Interior Design' FROM (${pros}) p`;
+    await sql`INSERT INTO professional_rates (professional_id, basis, amount_min_paise)
+              SELECT id, 'per_day', 150000 FROM (${pros}) p`;
+    await sql`INSERT INTO professional_declarations (professional_id, version)
+              SELECT id, '2026-12-draft-1' FROM (${pros}) p`;
+
+    expect(await runDeletion(worker)).toEqual({ erased: 1 });
+
+    const left = (userId: string) => sql`
+      SELECT logo_file_id IS NOT NULL AS logo,
+             (SELECT count(*)::int FROM professional_qualifications WHERE professional_id = p.id) AS qualifications,
+             (SELECT count(*)::int FROM professional_rates WHERE professional_id = p.id) AS rates,
+             (SELECT count(*)::int FROM professional_declarations WHERE professional_id = p.id) AS declarations
+        FROM professionals p WHERE user_id = ${userId}`;
+    expect(await left(due.id)).toEqual([
+      { logo: false, qualifications: 0, rates: 0, declarations: 1 },
+    ]);
+    expect(await left(kept.id)).toEqual([
+      { logo: true, qualifications: 1, rates: 1, declarations: 1 },
+    ]);
+  });
+
   it("FD-03 (register 3) erasing a professional keeps the homeowner's quote and acceptance, named 'Former Tatva professional'", async () => {
     const sql = temp.sql;
     const due = await memberInGrace('+919810000301', "now() - interval '1 hour'");
@@ -534,7 +589,7 @@ describe('J-10 deletion and quote records (W0.02, FD-03 register 3)', () => {
                                                   by_name_snapshot)
               VALUES (${theirs}, 'withdrawn', ${due.id}, 'qa-1', ${'d'.repeat(64)}, 'Asha Rao')`;
 
-    expect(await runDeletion(sql)).toEqual({ erased: 1 });
+    expect(await runDeletion(worker)).toEqual({ erased: 1 });
 
     expect(
       await sql`SELECT id, professional_name_snapshot AS pro, linked_by_name_snapshot AS linker

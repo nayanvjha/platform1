@@ -33,6 +33,7 @@ import { useCommunityEnabled } from '@/lib/community';
 import { boardDetailsApi, DESCRIPTION_MAX } from '@/lib/member-controls';
 import { MEMBER } from '../community/copy';
 import { useReadOnlyBoards } from './MyBoards';
+import { spineApi } from '@/lib/project-spine';
 
 const NAME_MAX = 60;
 const COUNTER_FROM = 50;
@@ -53,7 +54,14 @@ const ROOMS = RoomType.options.map((id) => ({ id, label: ROOM_LABEL[id] }));
  * expired session mid-task keeps the typed name and room for the next open of the form and
  * returns to Boards (a new board) or the board (an edit) after sign-in (T-G01, D-A3-23).
  */
-export function BoardEditor({ boardId }: { boardId?: string }) {
+export function BoardEditor({
+  boardId,
+  projectId,
+}: {
+  boardId?: string;
+  /** A new board made from a home project joins it (023). */
+  projectId?: string;
+}) {
   const editing = boardId !== undefined;
   // A4: the delete sentence names the canvas layout when the board has one.
   const canvasSummary = useCanvasSummary(boardId ?? '', editing);
@@ -156,7 +164,18 @@ export function BoardEditor({ boardId }: { boardId?: string }) {
           router.back();
         } else {
           keys.current.release('create');
-          toast(BOARDS.boardCreated);
+          if (projectId) {
+            // The board is safe either way; a failed link says where to add it.
+            spineApi.attachBoard(projectId, saved.id, keys.current.keyFor('attach')).then(
+              () => {
+                keys.current.release('attach');
+                toast(BOARDS.boardCreatedInProject);
+              },
+              () => toast(BOARDS.boardNotInProject),
+            );
+          } else {
+            toast(BOARDS.boardCreated);
+          }
           // A4 (tatva-boards "B-01 / First board tip"): after the first board, the tip once.
           boardsApi.limits().then(
             (l) => {

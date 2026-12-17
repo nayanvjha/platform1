@@ -38,7 +38,7 @@ import { readCache } from '@/lib/offline-cache';
 import { color, radius, size, space, typography } from '@/theme';
 import { AppBar } from '../AppBar';
 import { Button } from '../Button';
-import { BoardCard } from '../canvas/BoardCard';
+import { BoardCard, BoardColours } from '../canvas/BoardCard';
 import { COPY, fmt } from '../canvas/copy';
 import { ListRow } from '../Display';
 import { FilterChips } from '../canvas/FilterChips';
@@ -565,6 +565,10 @@ export function BoardDetailScreen({ id }: { id: string }) {
           accessibilityIgnoresInvertColors
           accessible={false}
         />
+      ) : board.cover_swatches.length > 0 ? (
+        <View style={[styles.cover, styles.clip]}>
+          <BoardColours hexes={board.cover_swatches.map((c) => c.hex)} />
+        </View>
       ) : (
         <View style={[styles.cover, styles.typoCover]} testID="board-typographic-cover">
           <Text variant="title3" numberOfLines={3} style={styles.typoText} accessible={false}>
@@ -582,7 +586,11 @@ export function BoardDetailScreen({ id }: { id: string }) {
         </Text>
       ) : null}
       {/* TB-6 (D-TB-41): a board the AI made says so on its own screen. */}
-      {board.tag === 'made_with_ai' ? <AITag /> : null}
+      {board.tag === 'made_with_ai' ? (
+        <View style={styles.start}>
+          <AITag />
+        </View>
+      ) : null}
       {board.tag === 'made_with_ai' ? (
         // W1.01: a board with a Tatva AI picture is a visual idea, level 1.
         <OutputLevelBadge level={1} reason={AI_PICTURE_LEVEL.output_level_reason} />
@@ -900,6 +908,7 @@ export function BoardDetailScreen({ id }: { id: string }) {
               itemCount={b.item_count}
               roomLabel={b.room_type ? ROOM_LABEL[b.room_type] : null}
               thumbs={b.thumbs.map((t) => t.url)}
+              swatches={b.cover_swatches.map((c) => c.hex)}
               onPress={() => {
                 const item = moving;
                 setMoving(null);
@@ -1089,6 +1098,9 @@ const styles = StyleSheet.create({
     borderRadius: radius.img,
     backgroundColor: color.bgSunken,
   },
+  // No photo: the board's own colours, as its card in the list shows them.
+  clip: { overflow: 'hidden' },
+  start: { alignItems: 'flex-start' },
   // No photo yet: the board name in Spectral on the subtle ground (sheet x-cover--typo).
   typoCover: {
     alignItems: 'center',

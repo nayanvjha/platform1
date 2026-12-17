@@ -34,6 +34,7 @@ export function PrivateImage({
   states,
   resizeMode,
   onSize,
+  via,
 }: {
   fileId: string;
   variant?: 'display' | 'thumb';
@@ -44,6 +45,8 @@ export function PrivateImage({
   resizeMode?: 'contain' | 'cover';
   /** The picture's own size once it has loaded (the canvas uses it for the compare frame). */
   onSize?: (width: number, height: number) => void;
+  /** The link route for a picture that belongs to someone else on the project (024). */
+  via?: string;
 }) {
   const [attempt, setAttempt] = useState(0);
   // Per picture: whether the quiet retry has been used, and the outcome for one address.
@@ -56,7 +59,7 @@ export function PrivateImage({
     setOutcome(null);
     setAttempt(0);
   }
-  const link = usePrivateLink(fileId, variant, attempt);
+  const link = usePrivateLink(fileId, variant, attempt, via);
   const url = link.url;
   const phase: 'loading' | 'ready' | 'failed' = link.failed
     ? 'failed'

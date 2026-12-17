@@ -11,6 +11,7 @@ import { ShareButton } from '@/components/collections/ShareButton';
 import { ViewBeacon } from '@/components/collections/ViewBeacon';
 import styles from '@/components/collections/collections.module.css';
 import { SiteImage } from '@/components/images/SiteImage';
+import { DeclaredAiLabel } from '@/components/site/DeclaredAiLabel';
 import { cspNonce } from '@/lib/public-pages';
 import { publicOrigin } from '@/lib/public-api';
 import { designGraph, serializeJsonLd } from '@/lib/seo';
@@ -123,6 +124,7 @@ export default async function DesignPage({ params }: P) {
         ) : d.item.credit ? (
           <span className={styles.credit}>{d.item.credit}</span>
         ) : null}
+        {d.item.made_with_ai ? null : <DeclaredAiLabel value={d.declared_ai} />}
         {d.summary ? <p className={styles.muted}>{d.summary}</p> : null}
       </header>
       <div className={styles.actions}>

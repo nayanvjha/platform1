@@ -23,8 +23,8 @@ type Load =
 /**
  * P2.5 (087) Shared project: what a homeowner shared from one of their projects with this
  * enquiry, read from `GET /conversations/{id}/project-shares/{shareId}`. The brief shows read-only
- * in the project page's own words; a board opens B-06 through its conversation share; a plan is
- * listed (the phone has no read of a received plan yet; it opens on the web). Something revoked or
+ * in the project page's own words; a board opens B-06 through its conversation share; a plan
+ * opens to look at (`ReceivedPlanScreen`). Something revoked or
  * deleted since says so and does not open. "Join the project" from the reference is not built: no
  * route turns an enquiry into project membership (reported with P2.5), so no button pretends to.
  */
@@ -122,7 +122,14 @@ export function SharedProjectScreen({
                     params: { id: boardId, conversationId },
                   })
             }
-            onOpenPlan={mine ? (planId) => router.push(`/plans/${planId}`) : undefined}
+            onOpenPlan={(planId) =>
+              mine
+                ? router.push(`/plans/${planId}`)
+                : router.push({
+                    pathname: '/messages/plan/[planId]',
+                    params: { planId, conversationId },
+                  })
+            }
           />
         ))}
       </View>
@@ -143,7 +150,7 @@ function ItemRow({
   briefOpen: boolean;
   onToggleBrief: () => void;
   onOpenBoard: (boardId: string) => void;
-  onOpenPlan?: (planId: string) => void;
+  onOpenPlan: (planId: string) => void;
 }) {
   let icon: IconName;
   let label: string;
@@ -163,8 +170,7 @@ function ItemRow({
     icon = 'plan-view';
     label = PROJECT_SHARE.planRow(item.version, item.title);
     if (!item.available) caption = PROJECT_SHARE.noLongerShared;
-    else if (onOpenPlan) onPress = () => onOpenPlan(item.plan_id);
-    else caption = PROJECT_SHARE.planOnWeb;
+    else onPress = () => onOpenPlan(item.plan_id);
   }
   const content = (
     <>

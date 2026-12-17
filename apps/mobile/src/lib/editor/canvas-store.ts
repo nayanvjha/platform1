@@ -7,7 +7,7 @@ import { cacheFileName } from '../offline-cache';
  * B-04's copy on the phone (D-A4-16): the last canvas read, the document being edited, the server
  * version it is based on and whether it holds changes the server has not accepted, plus the last
  * zoom for "Returning, last zoom". Kept in the documents directory with no expiry, unlike the 24
- * hour read cache, because it may hold unsaved work. Removed when the board is deleted. Every
+ * hour read cache, because it may hold unsaved work. Removed when the board is deleted and on sign-out (`dropAllKeptCanvases`). Every
  * failure reads as "nothing kept"; a broken copy never blocks the editor.
  */
 export const KeptCanvasSchema = z

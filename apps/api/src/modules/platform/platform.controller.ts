@@ -8,6 +8,7 @@ import type {
   HealthLive,
   HealthReady,
 } from '@tatva/contracts';
+import { commitOf } from '@tatva/core';
 import type { DbHandle } from '@tatva/db';
 import type { Response } from 'express';
 import type { Redis } from 'ioredis';
@@ -28,20 +29,6 @@ function withTimeout<T>(promise: Promise<T>): Promise<T> {
       setTimeout(() => reject(new Error('probe timeout')), PROBE_TIMEOUT_MS),
     ),
   ]);
-}
-
-const COMMIT_RE = /^[0-9a-f]{7,40}$/;
-
-/**
- * MVP-T11: the commit id GET /version shows. GIT_COMMIT_SHA (any deploy source) wins over the
- * RAILWAY_GIT_COMMIT_SHA Railway sets on GitHub deploys; anything that is not a lowercase hex id
- * of 7 to 40 characters is shown as null, so a stray value is never echoed back.
- */
-export function commitOf(
-  env: Pick<Env, 'GIT_COMMIT_SHA' | 'RAILWAY_GIT_COMMIT_SHA'>,
-): string | null {
-  const raw = (env.GIT_COMMIT_SHA ?? env.RAILWAY_GIT_COMMIT_SHA ?? '').trim().toLowerCase();
-  return COMMIT_RE.test(raw) ? raw : null;
 }
 
 /** A1 Platform (P1): liveness, readiness and GET /app/status (08 §2.3). */

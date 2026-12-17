@@ -120,6 +120,8 @@ export default function PhoneScreen() {
   return (
     <TaskScreen
       title="Enter your mobile number"
+      appBarTitle="Sign in"
+      appBarAction={{ label: 'Need help?', onPress: openSignInHelp }}
       lede="We'll send a 6-digit code by SMS to confirm it's you."
       context={flow.context ?? undefined}
       lead={lead}
@@ -128,8 +130,18 @@ export default function PhoneScreen() {
         <>
           <Text variant="caption" tone="tertiary">
             By continuing you agree to Tatva&apos;s{' '}
-            <TextLink label="Terms of Use" onPress={() => void openNotice('terms')} /> and{' '}
-            <TextLink label="Privacy Notice" onPress={() => void openNotice('privacy')} />.
+            <TextLink
+              variant="caption"
+              label="Terms of Use"
+              onPress={() => void openNotice('terms')}
+            />{' '}
+            and{' '}
+            <TextLink
+              variant="caption"
+              label="Privacy Notice"
+              onPress={() => void openNotice('privacy')}
+            />
+            .
           </Text>
           {waiting ? (
             <CountdownButton label={`Send code in ${time}`} />

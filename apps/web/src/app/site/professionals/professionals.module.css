@@ -4,6 +4,11 @@
   gap: var(--tv-space-16);
 }
 
+/* Below the "For professionals" block: a new part of the page, not the next line of that block. */
+section + .page {
+  margin-top: var(--tv-space-48);
+}
+
 .lede {
   margin: 0;
   color: var(--tv-text-secondary);

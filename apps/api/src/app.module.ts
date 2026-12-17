@@ -55,6 +55,7 @@ import { PortfolioModule } from './modules/portfolio/portfolio.module';
 import { SettingsModule } from './modules/settings/settings.module';
 import { StaffModule } from './modules/staff/staff.module';
 import { VerificationModule } from './modules/verification/verification.module';
+import { AdminProfessionalsModule } from './modules/admin-professionals/admin-professionals.module';
 import { AdminVerificationModule } from './modules/admin-verification/admin-verification.module';
 
 /** Feature modules of the modular monolith, in dependency order. */
@@ -76,6 +77,7 @@ export const FEATURE_MODULES: Type[] = [
   StaffModule,
   VerificationModule,
   AdminVerificationModule,
+  AdminProfessionalsModule,
   DiscoveryModule,
   SeoModule,
   CollectionsModule,

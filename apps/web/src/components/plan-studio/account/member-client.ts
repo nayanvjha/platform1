@@ -7,6 +7,7 @@ import {
   WebSignInResult,
   WebSignInStatus,
 } from '@tatva/contracts';
+import { forgetAccessibility } from '@/lib/accessibility';
 import { memberFetch, type MemberResult } from '@/lib/member-api';
 
 /**
@@ -52,7 +53,7 @@ export const verifyCode = (phone: string, code: string, fetcher?: Fetcher) =>
     WebSignInResult,
     { method: 'POST', body: { phone, code } },
     fetcher,
-  );
+  ).then(forgetOnOk);
 
 /** Records the current notices with the same notice ids and purposes as the phone app. */
 export async function giveConsent(fetcher?: Fetcher): Promise<MemberResult<unknown>> {
@@ -84,11 +85,17 @@ export const listSessions = (fetcher?: Fetcher) =>
 export const revokeSession = (id: string, fetcher?: Fetcher) =>
   memberFetch(`/auth/sessions/${id}`, null, { method: 'DELETE' }, fetcher);
 
+/** SMC-29: one member's settings must not greet the next person in this browser. */
+const forgetOnOk = <T>(r: MemberResult<T>): MemberResult<T> => {
+  if (r.ok) forgetAccessibility();
+  return r;
+};
+
 export const signOut = (fetcher?: Fetcher) =>
-  memberFetch('/auth/web/logout', null, { method: 'POST' }, fetcher);
+  memberFetch('/auth/web/logout', null, { method: 'POST' }, fetcher).then(forgetOnOk);
 
 export const signOutEverywhere = (fetcher?: Fetcher) =>
-  memberFetch('/auth/logout-all', null, { method: 'POST' }, fetcher);
+  memberFetch('/auth/logout-all', null, { method: 'POST' }, fetcher).then(forgetOnOk);
 
 /** DS-008 section 12 words for sign-in errors, by error code. */
 export function signInError(r: Extract<MemberResult<unknown>, { ok: false }>): string {

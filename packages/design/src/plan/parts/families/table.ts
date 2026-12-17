@@ -67,7 +67,8 @@ function resolve(raw: PartSpecParams): {
       continue;
     }
     const [lo, hi] = TABLE_RANGES[k]!;
-    if (v < lo || v > hi) f.push(finding('PS-03', `${k} ${v} mm is outside ${lo} to ${hi} mm`));
+    if (v < lo || v > hi)
+      f.push(finding('PS-03', `${k.replace(/_/g, ' ')} ${v} mm is outside ${lo} to ${hi} mm`));
     p[k] = v;
   }
   const drawerKeys = DRAWER.filter((k) => raw[k] !== undefined);
@@ -112,19 +113,24 @@ function resolve(raw: PartSpecParams): {
     const dt = t.drawer_wall as number;
     const inner = L - 2 * legInset(t) - 2 * S;
     if (dw > inner)
-      f.push(finding('G-12', `drawer_width ${dw} mm does not fit between the legs (max ${inner})`));
+      f.push(
+        finding(
+          'G-12',
+          `a drawer ${dw} mm wide does not fit between the legs (${inner} mm at most)`,
+        ),
+      );
     if (dd > W) f.push(finding('G-12', 'the drawer is deeper than the table'));
     if (H - t.top_thickness - dh < 100)
       f.push(finding('G-12', 'the drawer leaves under 100 mm below it'));
     if (2 * dt >= Math.min(dw, dd) || dt >= dh)
-      f.push(finding('G-12', 'drawer_wall is too thick for the drawer'));
+      f.push(finding('G-12', 'the drawer sides are too thick for the drawer'));
   }
   const din = furnitureRule('dining_table', 'table_height');
   if (din && ((din.min !== null && H < din.min) || (din.max !== null && H > din.max)))
     f.push(
       finding(
         'PS-12',
-        `table_height ${H} mm is outside the dining range ${din.min} to ${din.max} mm (${din.id}); fine for a low or work table`,
+        `At ${H} mm it is ${din.min !== null && H < din.min ? 'lower' : 'higher'} than a dining table (${din.min} to ${din.max} mm). That is fine for a side, coffee or work table.`,
         'warning',
       ),
     );

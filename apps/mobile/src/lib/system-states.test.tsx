@@ -41,6 +41,13 @@ jest.mock('expo-router', () => ({
 }));
 const mockSetMe = jest.fn();
 jest.mock('@/lib/auth', () => ({ useAuth: () => ({ setMe: mockSetMe }) }));
+/** What this phone kept for a launch without a connection. */
+const mockKept = new Map<string, unknown>();
+jest.mock('@/lib/offline-cache', () => ({
+  ...jest.requireActual<object>('@/lib/offline-cache'),
+  readLaunch: (key: string) => Promise.resolve(mockKept.get(key) ?? null),
+  writeLaunch: (key: string, value: unknown) => void mockKept.set(key, value),
+}));
 
 const status = (maintenance: Partial<AppStatus['maintenance']> = {}): AppStatus => ({
   maintenance: {
@@ -90,6 +97,7 @@ beforeEach(() => {
   mockReplace.mockReset();
   mockSetMe.mockReset();
   mockListeners.clear();
+  mockKept.clear();
 });
 
 describe('dates', () => {
@@ -174,6 +182,35 @@ describe('A-15 full screen at launch', () => {
       await Promise.resolve();
     });
     expect(await screen.findByText('Draft kept 0')).toBeTruthy();
+  });
+
+  it('no connection, signed in here before: goes on to what was kept, then asks when back', async () => {
+    mockKept.set('me', { id: 'me' });
+    mockKept.set('status', status());
+    mockRequest.mockRejectedValue(new NetworkError('r', false));
+    act(() => emitConnection(false, false));
+    app();
+    act(() => emitConnection(false, false));
+    expect(await screen.findByText('Draft kept 0')).toBeTruthy();
+    expect(screen.queryByText("We can't reach Tatva right now.")).toBeNull();
+    const asked = mockRequest.mock.calls.length;
+    mockRequest.mockResolvedValue(status({ enabled: true }));
+    await act(async () => {
+      emitConnection(true, true);
+      await Promise.resolve();
+    });
+    expect(mockRequest.mock.calls.length).toBeGreaterThan(asked);
+    expect(await screen.findByText('Tatva is being updated.')).toBeTruthy();
+  });
+
+  it('the kept status is still obeyed: maintenance stays closed without a connection', async () => {
+    mockKept.set('me', { id: 'me' });
+    mockKept.set('status', status({ enabled: true }));
+    mockRequest.mockRejectedValue(new NetworkError('r', false));
+    app();
+    act(() => emitConnection(false, false));
+    expect(await screen.findByText('Tatva is being updated.')).toBeTruthy();
+    expect(screen.queryByText('Draft kept 0')).toBeNull();
   });
 
   it('device online but Tatva not responding: variant C', async () => {

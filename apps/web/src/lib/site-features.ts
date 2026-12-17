@@ -29,6 +29,15 @@ export interface SiteFeatures {
   canvas: boolean;
   /** G-10: the project spine (`project_spine`): project assets, people and the library. */
   projectSpine: boolean;
+  /**
+   * SMC-16: navigation V3 (`smc_nav_v3`, doc 19 section 3a). Present only while the flag is on, so
+   * with it off this object, and everything drawn from it, is exactly today's.
+   */
+  navV3?: true;
+  /** SMC-07: suggestions under the search box (`smc_search_suggest`). */
+  searchSuggest: boolean;
+  /** SMC-10: "Describe it" on the search page (`smc_nl_search`). */
+  describeSearch: boolean;
 }
 
 export const readAppFeatures = cache(async (): Promise<AppFeatures | null> => {
@@ -58,9 +67,13 @@ export function siteFeaturesFrom(
     // G-04: `/canvas` exists only once `features.canvas_web` exists (G-13) and is on. It is not
     // in the registry yet, so this is false and there is no page and no link.
     projectSpine: (flags?.flags.project_spine?.state ?? 'off') === 'on',
+    searchSuggest:
+      on('inspiration_feed') && (flags?.flags.smc_search_suggest?.state ?? 'off') === 'on',
+    describeSearch: on('inspiration_feed') && (flags?.flags.smc_nl_search?.state ?? 'off') === 'on',
     canvas:
       (flags?.flags as Record<string, { state: string } | undefined> | undefined)?.canvas_web
         ?.state === 'on',
+    ...((flags?.flags.smc_nav_v3?.state ?? 'off') === 'on' ? { navV3: true as const } : {}),
   };
 }
 

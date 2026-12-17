@@ -9,6 +9,7 @@ import { BoardCard } from '@/components/canvas/BoardCard';
 import { ROOM_LABEL } from '@tatva/core';
 import { coverOf, loadBoardList, useAppFlags } from '@/lib/boards';
 import { P10_COPY } from '@/lib/dashboard';
+import { boardsHref } from '@/lib/nav-v3';
 import { space } from '@/theme';
 
 type Load =
@@ -80,6 +81,7 @@ export function ProBoardsBlock({ load, onRetry }: { load: ProBoardLoad; onRetry:
           roomLabel={board.room_type ? ROOM_LABEL[board.room_type] : null}
           cover={coverOf(board)}
           thumbs={board.thumbs.map((t) => t.url)}
+          swatches={board.cover_swatches.map((c) => c.hex)}
           shared={board.tag === 'shared'}
           madeWithAi={board.tag === 'made_with_ai'}
           onPress={() => router.push(`/boards/${board.id}`)}
@@ -91,7 +93,7 @@ export function ProBoardsBlock({ load, onRetry }: { load: ProBoardLoad; onRetry:
           variant="tertiary"
           size="sm"
           fullWidth={false}
-          onPress={() => router.navigate('/canvas')}
+          onPress={() => router.navigate(boardsHref('professional'))}
         />
       </View>
     </Card>

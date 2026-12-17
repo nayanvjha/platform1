@@ -60,6 +60,19 @@ describe('request logs (08 §1.17 P-3)', () => {
       expect(lines[0]).not.toContain(secret);
   });
 
+  it('name the deployed commit, not an old RELEASE left on the server', () => {
+    const named = (env: Partial<Env>) => {
+      const http = loggerParams({ LOG_LEVEL: 'info', APP_ENV: 'test', ...env } as Env)
+        .pinoHttp as Options;
+      const props = http.customProps as (req: object, res: object) => { release: string };
+      return props({}, {}).release;
+    };
+    expect(named({ RELEASE: 'prod-20261125', RAILWAY_GIT_COMMIT_SHA: '2322b0a1' })).toBe(
+      '2322b0a1',
+    );
+    expect(named({ RELEASE: 'ci' })).toBe('ci');
+  });
+
   it('keep message text, decline notes and call links out of the log (MSG-018, P9.4-5)', async () => {
     const lines: string[] = [];
     const stream = { write: (line: string) => lines.push(line) };

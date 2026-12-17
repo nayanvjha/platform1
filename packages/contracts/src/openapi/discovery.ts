@@ -2,6 +2,7 @@ import type { OpenAPIRegistry, ResponseConfig } from '@asteasolutions/zod-to-ope
 import {
   CanonicalSlug,
   CreateLead,
+  DiscoveryRevision,
   HomeFeed,
   LeadCreated,
   ListProfessionalsQuery,
@@ -35,6 +36,7 @@ export function registerDiscovery(registry: OpenAPIRegistry, { error, requestIdH
   const homeContinue = registry.register('HomeContinue', HomeContinue);
   const sitemap = registry.register('SitemapEntries', SitemapEntries);
   const leadCreated = registry.register('LeadCreated', LeadCreated);
+  const revision = registry.register('DiscoveryRevision', DiscoveryRevision);
 
   const tags = ['Discovery'];
   const optional: Record<string, string[]>[] = [{}, { session: [] }];
@@ -64,6 +66,20 @@ export function registerDiscovery(registry: OpenAPIRegistry, { error, requestIdH
         'VALIDATION_FAILED (a q or availability parameter, a bad filter) or INVALID_CURSOR',
       ),
       429: error('Rate limited (L-13)'),
+      503: error('SERVICE_UNAVAILABLE (statement timeout)'),
+    },
+  });
+
+  registry.registerPath({
+    method: 'get',
+    path: '/discovery/revision',
+    operationId: 'getDiscoveryRevision',
+    summary: 'An opaque value that changes when the marketplace changes; open screens compare it',
+    tags,
+    security: optional,
+    responses: {
+      200: ok('OK', revision),
+      429: error('Rate limited (L-42)'),
       503: error('SERVICE_UNAVAILABLE (statement timeout)'),
     },
   });

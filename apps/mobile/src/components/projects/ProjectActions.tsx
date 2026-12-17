@@ -27,6 +27,9 @@ export function manageProblem(e: unknown): string {
   return SPINE_COPY.manageFailed;
 }
 
+/** What was just done, for a screen that must answer each differently (the project's own page). */
+export type ProjectAction = 'renamed' | 'duplicated' | 'archived' | 'restored' | 'deleted';
+
 /**
  * 018/021 (P2.2): the per-project menu on the Projects screen and the sheets behind it, on the
  * routes the web projects page (DS-009, BF-081) already uses: `PATCH /home-projects/:id`,
@@ -37,7 +40,7 @@ export function manageProblem(e: unknown): string {
  * another is in flight (none of these routes takes an idempotency key) and while offline. A
  * failure keeps its sheet open with the web's words; success closes it and runs `onChanged`.
  */
-export function useProjectActions(onChanged: () => void) {
+export function useProjectActions(onChanged: (what: ProjectAction) => void) {
   const [menu, setMenu] = useState<Manageable | null>(null);
   const [renaming, setRenaming] = useState<{ p: Manageable; name: string } | null>(null);
   const [deleting, setDeleting] = useState<Manageable | null>(null);
@@ -48,7 +51,7 @@ export function useProjectActions(onChanged: () => void) {
   const gate = useOfflineGate();
   const blocked = busy || gate.disabled;
 
-  const run = async (fn: () => Promise<unknown>, done: () => void) => {
+  const run = async (what: ProjectAction, fn: () => Promise<unknown>, done: () => void) => {
     if (blocked) return;
     setBusy(true);
     setError(null);
@@ -56,7 +59,7 @@ export function useProjectActions(onChanged: () => void) {
       await fn();
       setBusy(false);
       done();
-      onChanged();
+      onChanged(what);
     } catch (e) {
       setBusy(false);
       setError(manageProblem(e));
@@ -103,6 +106,7 @@ export function useProjectActions(onChanged: () => void) {
           disabledReason={gate.reason}
           onPress={() =>
             void run(
+              'duplicated',
               () => spineApi.duplicate(menu.id),
               () => setMenu(null),
             )
@@ -118,6 +122,7 @@ export function useProjectActions(onChanged: () => void) {
           disabledReason={gate.reason}
           onPress={() =>
             void run(
+              menu.archived ? 'restored' : 'archived',
               () => spineApi.archive(menu.id, !menu.archived),
               () => setMenu(null),
             )
@@ -171,6 +176,7 @@ export function useProjectActions(onChanged: () => void) {
           onPress={() =>
             renaming &&
             void run(
+              'renamed',
               () => spineApi.rename(renaming.p.id, trimmed),
               () => {
                 setRenaming(null);
@@ -216,6 +222,7 @@ export function useProjectActions(onChanged: () => void) {
             onPress={() =>
               deleting &&
               void run(
+                'deleted',
                 () => spineApi.remove(deleting.id),
                 () => {
                   setDeleting(null);

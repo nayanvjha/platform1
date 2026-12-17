@@ -1,7 +1,8 @@
-import { SharedDesign } from '@tatva/contracts';
+import { HEADER, SharedDesign, SharedDesignV2 } from '@tatva/contracts';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { z } from 'zod';
 import { DesignPlanDrawing } from '@/components/sharing/DesignPlanDrawing';
 import { ShareOpened } from '@/components/sharing/ShareOpened';
 import { SHARE_TOKEN } from '@/components/sharing/share-check';
@@ -23,6 +24,14 @@ export const metadata: Metadata = {
 
 export const dynamic = 'force-dynamic';
 
+/**
+ * A room edited with the newer tools (an L shape, columns, its own values) is a version 2 scene. The
+ * API tells a reader that does not say it reads version 2 that the scene is newer, and this page
+ * then told the visitor a good link was private.
+ */
+const AnyShared = z.union([SharedDesignV2, SharedDesign]);
+const READS = { [HEADER.sceneVersions]: '1,2' };
+
 const metres = (mm: number) => `${(mm / 1000).toFixed(2)} m`;
 
 export default async function SharedDesignRoute({
@@ -32,7 +41,7 @@ export default async function SharedDesignRoute({
 }) {
   const { token } = await params;
   if (!SHARE_TOKEN.test(token)) notFound();
-  const res = await publicRead(`/design/shared/${encodeURIComponent(token)}`, SharedDesign);
+  const res = await publicRead(`/design/shared/${encodeURIComponent(token)}`, AnyShared, READS);
   if (res.kind === 'gone' || (res.kind === 'failed' && res.status >= 400 && res.status < 500))
     notFound();
   if (res.kind !== 'ok')

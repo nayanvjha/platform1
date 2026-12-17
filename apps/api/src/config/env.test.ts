@@ -51,6 +51,28 @@ function productionTestEnv() {
   };
 }
 
+describe('STAFF_TWO_STEP_OFF (D-PM-12, testing only)', () => {
+  it('is off unless it says true', () => {
+    expect(loadEnv(base).STAFF_TWO_STEP_OFF).toBe(false);
+    expect(loadEnv({ ...base, STAFF_TWO_STEP_OFF: '' }).STAFF_TWO_STEP_OFF).toBe(false);
+    expect(loadEnv({ ...base, STAFF_TWO_STEP_OFF: 'false' }).STAFF_TWO_STEP_OFF).toBe(false);
+    expect(loadEnv({ ...base, STAFF_TWO_STEP_OFF: 'true' }).STAFF_TWO_STEP_OFF).toBe(true);
+    expect(() => loadEnv({ ...base, STAFF_TWO_STEP_OFF: '1' })).toThrow(/STAFF_TWO_STEP_OFF/);
+  });
+
+  it('production refuses to start with it, and starts without it', () => {
+    const production = {
+      ...productionTestEnv(),
+      OTP_TEST_NUMBERS: undefined,
+      OTP_TEST_CODE: undefined,
+    };
+    expect(loadEnv(production).STAFF_TWO_STEP_OFF).toBe(false);
+    expect(() => loadEnv({ ...production, STAFF_TWO_STEP_OFF: 'true' })).toThrow(
+      /STAFF_TWO_STEP_OFF: staff two-step verification cannot be turned off in production/,
+    );
+  });
+});
+
 describe('loadEnv', () => {
   it('parses a valid local environment with defaults', () => {
     const env = loadEnv(base);

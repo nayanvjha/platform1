@@ -42,10 +42,28 @@ export const Locality = z
   .strict();
 export type Locality = z.infer<typeof Locality>;
 
+/** A `localities.city_slug`: lower-case words joined by hyphens. */
+export const CitySlug = z
+  .string()
+  .max(60)
+  .regex(/^[a-z0-9]+(-[a-z0-9]+)*$/);
+
+/**
+ * SMC-07 `GET /taxonomy/cities`: the cities with at least one Idea on show, most Ideas first. Empty
+ * while `features.smc_search_suggest` is off. The clients hide the filter below two cities.
+ */
+export const CityItem = z
+  .object({ slug: z.string(), name: z.string(), idea_count: z.number().int().min(1) })
+  .strict();
+export type CityItem = z.infer<typeof CityItem>;
+export const CityList = z.object({ data: z.array(CityItem) }).strict();
+export type CityList = z.infer<typeof CityList>;
+
 export const LocalityList = z.object({ data: z.array(Locality) }).strict();
 export type LocalityList = z.infer<typeof LocalityList>;
 
-export const LocationsQuery = z.object({ city: z.literal('gurugram').optional() }).strict();
+/** One city's areas. Gurugram when absent; another city answers only while SMC-07 is on. */
+export const LocationsQuery = z.object({ city: CitySlug.optional() }).strict();
 export type LocationsQuery = z.infer<typeof LocationsQuery>;
 
 /** MB-2 controlled vocabulary (21/04 section 5): kinds of `tags`. Styles live in `styles` (MB-4). */

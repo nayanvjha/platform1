@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { track } from '@/lib/analytics';
 import { designHref, FAMILY_TITLES, loadHome, loadTree } from '@/lib/collections';
-import { color, radius, space } from '@/theme';
+import { color, radius, size, space } from '@/theme';
 import { MasonryGrid } from '../canvas/MasonryGrid';
 import { ErrorState, Skeleton } from '../States';
 import { Text } from '../Text';
@@ -78,7 +78,9 @@ export function CollectionsHomeView({ header }: { header?: React.ReactNode }) {
             {s.title}
           </Text>
           {s.grid.length ? (
-            <MasonryGrid items={s.grid} status="end" listLabel={s.title} nested />
+            <View style={styles.grid}>
+              <MasonryGrid items={s.grid} status="end" listLabel={s.title} nested />
+            </View>
           ) : null}
           {s.tiles.map((t) => (
             <Pressable
@@ -105,6 +107,8 @@ export function CollectionsHomeView({ header }: { header?: React.ReactNode }) {
 }
 
 const styles = StyleSheet.create({
+  // A nested grid measures the whole window and has its own outer margin, so it leaves the page's.
+  grid: { marginHorizontal: -size.gutter },
   body: { gap: space[12] },
   section: { gap: space[8], marginTop: space[12] },
   family: {

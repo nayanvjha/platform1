@@ -19,11 +19,14 @@ import {
   CanvasFileVariant,
   CanvasImportTab,
   CanvasOpBatch,
+  CanvasPasteBody,
+  type CanvasFocus,
   type CanvasImportList,
   type CanvasDocument,
   type CanvasDocumentFull,
   type CanvasDocumentList,
   type CanvasOpResult,
+  type CanvasPasteResult,
 } from '@tatva/contracts';
 import type { Response } from 'express';
 import { Access, WebSession } from '../../common/access/access.decorator';
@@ -33,6 +36,7 @@ import { ApiError } from '../../common/errors/api-error';
 import { RateLimit } from '../../common/rate-limit/rate-limit.decorator';
 import { ZodPipe } from '../../common/validation/zod.pipe';
 import { CanvasDocumentsService } from './canvas-documents.service';
+import { CanvasPasteService } from './canvas-paste.service';
 
 const uuid = new ParseUUIDPipe({ exceptionFactory: () => new ApiError('NOT_FOUND') });
 /** Targets set at build: reads 240, op batches 120 (one about every second while editing), others 30 a minute. */
@@ -52,7 +56,10 @@ const L_FILE = { id: 'canvas.file', limit: 1200, windowS: 60, key: 'user' } as c
 @Controller('canvas/documents')
 @WebSession()
 export class CanvasDocumentsController {
-  constructor(private readonly docs: CanvasDocumentsService) {}
+  constructor(
+    private readonly docs: CanvasDocumentsService,
+    private readonly pastes: CanvasPasteService,
+  ) {}
 
   @Get()
   @Access(MEMBER_READ)
@@ -125,6 +132,31 @@ export class CanvasDocumentsController {
     @Headers('idempotency-key') key: string | undefined,
   ): Promise<CanvasOpResult> {
     return this.docs.importInto(actor, id, body, key);
+  }
+
+  /** SMC-04: items copied from another canvas; every picture's rights are checked again. */
+  @Post(':id/paste')
+  @Access(MEMBER_WRITE)
+  @RateLimit(L_IMPORT)
+  @HttpCode(200)
+  paste(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+    @Body(new ZodPipe(CanvasPasteBody)) body: CanvasPasteBody,
+  ): Promise<CanvasPasteResult> {
+    return this.pastes.paste(actor, id, body);
+  }
+
+  /** SMC-04: where a picture's detail is, for a suggested crop. */
+  @Get(':id/files/:fileId/focus')
+  @Access(MEMBER_READ)
+  @RateLimit(L_READ)
+  focus(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+    @Param('fileId', uuid) fileId: string,
+  ): Promise<CanvasFocus> {
+    return this.pastes.focus(actor, id, fileId);
   }
 
   /** G-14: one tab of the import panel (uploads and project assets with the canvas; the rest with the interior tools). */

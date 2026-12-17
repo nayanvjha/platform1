@@ -58,6 +58,30 @@ test('CSV: quotes, doubled quotes, CRLF and a blank last line', () => {
   ]);
 });
 
+test('a simplified build is a build, even when an older query flagged it as a cache copy', () => {
+  const rows = parseJobRows(
+    JSON.stringify([
+      row(1, { executor_id: 'ts-box', cache_copy: true, wall_ms: 0, cpu_ms: null }),
+      row(2, { executor_id: 'ts-box', cache_copy: true, wall_ms: null, cpu_ms: null }),
+    ]),
+  );
+  assert.deepEqual(
+    rows.map((r) => r.cache_copy),
+    [false, true],
+  );
+  const r = buildReport(results([sample(1, 1), sample(1, 2, 'to_done_cached', 90)]), rows);
+  assert.equal(r.counts.built, 1);
+  assert.equal(r.counts.cache_copies, 1);
+  assert.equal(r.simplified_builds, 1);
+});
+
+test('the SQL calls a job a cache copy only when it has no run time at all', () => {
+  const sql = readFileSync(new URL('../infra/load/sql/ahs-geom-load.sql', import.meta.url), 'utf8');
+  const flags = sql.split('\n').filter((l) => l.includes('AS cache_copy'));
+  assert.equal(flags.length, 2);
+  for (const l of flags) assert.match(l, /wall_ms IS NULL AND cpu_ms IS NULL AND status = 'done'/);
+});
+
 test('job rows from psql CSV: types, booleans and empty values', () => {
   const csv = [
     'job_id,status,error_code,executor_id,cache_copy,queue_ms,wall_ms,cpu_ms,peak_rss_kb,exit_code,total_ms,cancel_asked',

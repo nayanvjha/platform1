@@ -4,6 +4,8 @@
  * frame draws are marked PROPOSED. Push text itself lives in `@tatva/core` (push.ts).
  */
 
+import { localised } from '@/lib/i18n';
+
 export type Side = 'homeowner' | 'professional';
 
 export const A08 = {
@@ -36,47 +38,113 @@ export const A08 = {
   openSettings: 'Open phone settings',
 };
 
-export const A13 = {
-  title: 'Notifications',
-  markAll: 'Mark all read',
-  today: 'Today',
-  earlier: 'Earlier',
-  unread: 'Unread',
-  rowA11y: (unread: boolean, title: string, body: string | null, time: string) =>
-    [unread ? 'Unread' : null, title, body, time]
-      .filter((p): p is string => Boolean(p))
-      .map((p) => p.replace(/\.+$/, ''))
-      .join('. '),
-  empty: "You're all caught up.",
-  errorTitle: "We couldn't load your notifications",
-  errorBody: 'Check your connection and try again.',
-  retry: 'Try again',
-  markFailed: "Couldn't update. Try again.",
-  offlineTitle: 'You are offline',
-  offlineBody: 'You can read what is already loaded. Connect to make changes.',
-  lastUpdated: (time: string) => `Last updated ${time}`,
-  staleTitle: 'This item is no longer available',
-  staleRow: 'The enquiry this notice was about has been removed.',
-  staleScreenBody: 'It was removed or hidden after the notice was sent. Nothing else has changed.',
-  backToList: 'Back to notifications',
-  newPill: 'New notifications',
-  loadMore: 'Load more',
-  loading: 'Loading',
-  pushOff: 'Notifications are off on this phone.',
-  turnOn: 'Turn on',
-};
+const rowA11y = (unread: string | null, title: string, body: string | null, time: string) =>
+  [unread, title, body, time]
+    .filter((p): p is string => Boolean(p))
+    .map((p) => p.replace(/[.।]+$/, ''))
+    .join('. ');
 
-export const ROLE_PROMPT = {
-  title: (to: Side) =>
-    `Switch to ${to === 'professional' ? 'Professional' : 'Homeowner'} to open this?`,
-  body: (to: Side) =>
-    `This notice belongs to your ${to === 'professional' ? 'Professional' : 'Homeowner'} role. You can switch back from the menu at any time.`,
-  confirm: (to: Side) => `Switch to ${to === 'professional' ? 'Professional' : 'Homeowner'}`,
-  switching: 'Switching', // PROPOSED
-  cancel: 'Cancel',
-  done: (to: Side) => `Switched to ${to === 'professional' ? 'Professional' : 'Homeowner'}`,
-  tag: (side: Side) => (side === 'professional' ? 'Professional' : 'Homeowner'),
-};
+/**
+ * A-13. Hindi follows design 117 where it draws the words and awaits review
+ * (TODO(P3.1-hi-review)); read inside render. The notices' own titles and lines are stored when
+ * they are sent and stay as sent.
+ */
+export const A13 = localised({
+  en: {
+    title: 'Notifications',
+    markAll: 'Mark all read',
+    today: 'Today',
+    earlier: 'Earlier',
+    unread: 'Unread',
+    rowA11y: (unread: boolean, title: string, body: string | null, time: string) =>
+      rowA11y(unread ? 'Unread' : null, title, body, time),
+    empty: "You're all caught up.",
+    errorTitle: "We couldn't load your notifications",
+    errorBody: 'Check your connection and try again.',
+    retry: 'Try again',
+    markFailed: "Couldn't update. Try again.",
+    offlineTitle: 'You are offline',
+    offlineBody: 'You can read what is already loaded. Connect to make changes.',
+    lastUpdated: (time: string) => `Last updated ${time}`,
+    staleTitle: 'This item is no longer available',
+    staleRow: 'The enquiry this notice was about has been removed.',
+    staleScreenBody:
+      'It was removed or hidden after the notice was sent. Nothing else has changed.',
+    backToList: 'Back to notifications',
+    newPill: 'New notifications',
+    loadMore: 'Load more',
+    loading: 'Loading',
+    pushOff: 'Notifications are off on this phone.',
+    turnOn: 'Turn on',
+    // 078: the project a group of notices is about, and one row's actions.
+    other: 'Other',
+    newTag: 'New',
+    more: (title: string) => `More actions: ${title}`,
+    open: 'Open',
+    markRead: 'Mark as read',
+    goToProject: (name: string) => `Go to ${name}`,
+    settings: 'Notification settings',
+  },
+  hi: {
+    title: 'सूचनाएँ',
+    markAll: 'सभी को पढ़ा हुआ करें',
+    today: 'आज',
+    earlier: 'पहले के',
+    unread: 'नहीं पढ़ा',
+    rowA11y: (unread: boolean, title: string, body: string | null, time: string) =>
+      rowA11y(unread ? 'नहीं पढ़ा' : null, title, body, time),
+    empty: 'सब देख लिया है।',
+    errorTitle: 'सूचनाएँ लोड नहीं हुईं',
+    errorBody: 'अपना कनेक्शन देखें और फिर कोशिश करें।',
+    retry: 'फिर कोशिश करें',
+    markFailed: 'अपडेट नहीं हुआ। फिर कोशिश करें।',
+    offlineTitle: 'आप ऑफ़लाइन हैं',
+    offlineBody: 'जो लोड हो चुका है, उसे पढ़ सकते हैं। बदलाव के लिए कनेक्ट करें।',
+    lastUpdated: (time: string) => `${time} पर अपडेट हुआ`,
+    staleTitle: 'यह अब उपलब्ध नहीं है',
+    staleRow: 'जिस पूछताछ के बारे में यह सूचना थी, वह हटा दी गई है।',
+    staleScreenBody: 'सूचना भेजने के बाद इसे हटाया या छिपाया गया। और कुछ नहीं बदला।',
+    backToList: 'सूचनाओं पर वापस जाएँ',
+    newPill: 'नई सूचनाएँ',
+    loadMore: 'और लोड करें',
+    loading: 'लोड हो रहा है',
+    pushOff: 'इस फ़ोन पर सूचनाएँ बंद हैं।',
+    turnOn: 'चालू करें',
+    other: 'अन्य',
+    newTag: 'नया',
+    more: (title: string) => `और विकल्प: ${title}`,
+    open: 'खोलें',
+    markRead: 'पढ़ा हुआ करें',
+    goToProject: (name: string) => `${name} पर जाएँ`,
+    settings: 'सूचना सेटिंग',
+  },
+});
+
+const sideWord = (to: Side) => (to === 'professional' ? 'Professional' : 'Homeowner');
+const sideWordHi = (to: Side) => (to === 'professional' ? 'प्रोफ़ेशनल' : 'घर मालिक');
+
+export const ROLE_PROMPT = localised({
+  en: {
+    title: (to: Side) => `Switch to ${sideWord(to)} to open this?`,
+    body: (to: Side) =>
+      `This notice belongs to your ${sideWord(to)} role. You can switch back from the menu at any time.`,
+    confirm: (to: Side) => `Switch to ${sideWord(to)}`,
+    switching: 'Switching', // PROPOSED
+    cancel: 'Cancel',
+    done: (to: Side) => `Switched to ${sideWord(to)}`,
+    tag: sideWord,
+  },
+  hi: {
+    title: (to: Side) => `इसे खोलने के लिए ${sideWordHi(to)} पर जाएँ?`,
+    body: (to: Side) =>
+      `यह सूचना आपकी ${sideWordHi(to)} भूमिका की है। आप मेन्यू से कभी भी वापस आ सकते हैं।`,
+    confirm: (to: Side) => `${sideWordHi(to)} पर जाएँ`,
+    switching: 'बदल रहा है',
+    cancel: 'रद्द करें',
+    done: (to: Side) => `${sideWordHi(to)} पर आ गए`,
+    tag: sideWordHi,
+  },
+});
 
 export const A19 = {
   title: 'Notifications',
