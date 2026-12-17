@@ -1,5 +1,5 @@
 import { fireEvent, screen } from '@testing-library/react-native';
-import { Image } from 'react-native';
+import { Image, StyleSheet, type TextStyle } from 'react-native';
 import { rgbaToThumbHash } from 'thumbhash';
 import { IdeaTile } from './IdeaTile';
 import { hitArea, pressedStyle, styleOf, TARGET, wrap } from './test-utils';
@@ -34,6 +34,20 @@ describe('IdeaTile', () => {
     wrap(<IdeaTile {...base} />);
     expect(screen.getByText('Bedroom')).toBeTruthy();
     expect(screen.getByText('Kavya R.')).toBeTruthy();
+  });
+
+  it('032: a title takes the room’s place on up to two lines; without one nothing changes', () => {
+    const { rerender } = wrap(<IdeaTile {...base} title="Warm kitchen" />);
+    expect(screen.getByText('Warm kitchen').props.numberOfLines).toBe(2);
+    expect(screen.queryByText('Bedroom')).toBeNull();
+    // Collections and Studio designs give no title and keep their one quiet line; so does "".
+    for (const title of [undefined, '']) {
+      rerender(<IdeaTile {...base} title={title} />);
+      expect(screen.getByText('Bedroom').props.numberOfLines).toBe(1);
+      const weight = (words: string) =>
+        StyleSheet.flatten(screen.getByText(words).props.style as TextStyle).fontFamily;
+      expect(weight('Bedroom')).toBe(weight('Kavya R.'));
+    }
   });
 
   it('reserves its exact height from the stored size before the image loads', () => {
