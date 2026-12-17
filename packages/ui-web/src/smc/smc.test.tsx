@@ -80,17 +80,17 @@ describe('SMC-17 labels (fails on old code: the layer did not exist)', () => {
 
 describe('SMC-17 price and band chips', () => {
   it('formats a verified price by code from paise, with source and as-of date', () => {
-    expect(formatRupees(1_240_000)).toBe('₹12,400');
-    expect(formatRupees(12_000_000)).toBe('₹1,20,000');
+    expect(formatRupees(1_240_000)).toBe('Rs 12,400');
+    expect(formatRupees(12_000_000)).toBe('Rs 1,20,000');
     expect(formatAsOf('2026-12-13')).toBe('13 Dec 2026');
-    expect(verifiedPriceWords(price)).toBe('₹12,400 (MRP), Hometown Living, as of 13 Dec 2026');
+    expect(verifiedPriceWords(price)).toBe('Rs 12,400 (MRP), Hometown Living, as of 13 Dec 2026');
     expect(text(<PriceChip price={price} />)).toContain('as of 13 Dec 2026');
   });
 
   it('without a verified price it asks the supplier and shows no number', () => {
     const out = text(<PriceChip price={null} onEnquire={vi.fn()} />);
     expect(out).toContain('Ask the supplier for a price');
-    expect(out).not.toMatch(/₹|\d/);
+    expect(out).not.toMatch(/₹|\bRs\b|\d/);
   });
 
   it('accepts only a VerifiedPrice, never a raw number (type test)', () => {
@@ -108,7 +108,7 @@ describe('SMC-17 price and band chips', () => {
       as_of: '2026-12-01',
       basis: 'From traced rates for 6 of 6 items',
     } as const;
-    expect(bandWords(band)).toBe('Estimate ₹1,20,000 to ₹1,80,000, as of 1 Dec 2026');
+    expect(bandWords(band)).toBe('Estimate Rs 1,20,000 to Rs 1,80,000, as of 1 Dec 2026');
     const out = text(<BudgetBandChip band={band} />);
     expect(out).toContain('Estimate');
     expect(out).toContain('From traced rates');
@@ -124,7 +124,7 @@ describe('SMC-17 price and band chips', () => {
       />,
     );
     expect(hidden).toContain('No room estimate yet');
-    expect(hidden).not.toMatch(/₹/);
+    expect(hidden).not.toMatch(/₹|\bRs\b/);
   });
 });
 

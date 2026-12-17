@@ -191,7 +191,7 @@ const s = StyleSheet.create({
   wrap: { gap: space[8] },
   frame: {
     width: '100%',
-    borderRadius: radius.ctl,
+    borderRadius: radius.img,
     overflow: 'hidden',
     backgroundColor: color.bgSunken,
   },

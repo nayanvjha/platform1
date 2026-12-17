@@ -156,7 +156,7 @@ export const RESULT = {
 /** Plain words for the redesign API's error codes; anything else falls back to Tatva AI helpers'. */
 export const WALL_ERRORS: Record<string, string> = {
   NETWORK: 'You seem to be offline. Check your connection and try again.',
-  AI_LIMIT_REACHED: "You've used this month's Tatva AI designs. You can make more next month.",
+  AI_LIMIT_REACHED: "You've used your Tatva AI designs for now. You can make more when they renew.",
   AI_RUN_IN_PROGRESS: 'Another design is still being made. Wait for it to finish, then try again.',
   AI_DISABLED: 'Designs are paused for now. Try again later.',
   NOT_FOUND: "We couldn't find this photo any more. Choose another.",

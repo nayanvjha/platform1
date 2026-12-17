@@ -14,8 +14,9 @@ import { Directions, Gesture, GestureDetector } from 'react-native-gesture-handl
 import { BeforeAfter } from '@/components/ai/BeforeAfter';
 import { OutputLevelBadge } from '@/components/ai/OutputLevelBadge';
 import { PrivateImage } from '@/components/ai/PrivateImage';
-import { radius, space } from '@/theme';
+import { radius, size, space } from '@/theme';
 import { workspaceColor as c } from '@/theme/workspace';
+import { usePageScrollLock } from './page-scroll';
 import { t } from './workspace-copy';
 import { WsText } from './ws-kit';
 
@@ -80,12 +81,17 @@ export function DesignCanvas({
     return { scale, x: Math.max(-mx, Math.min(mx, x)), y: Math.max(-my, Math.min(my, y)) };
   };
 
+  const zoomed = zoom.scale > 1;
+  const pageScroll = usePageScrollLock(zoomed && !!image && !compare);
   const pinch = Gesture.Pinch()
     .runOnJS(true)
     .onStart(() => setBase(zoom))
     .onUpdate((e) => setZoom(bound(clampZoom(base.scale * e.scale), base.x, base.y)));
+  if (pageScroll) pinch.simultaneousWithExternalGesture(pageScroll);
+  // At fit size a drag belongs to the page, which scrolls; zoomed in, it moves the picture.
   const pan = Gesture.Pan()
     .runOnJS(true)
+    .enabled(zoomed)
     .minPointers(1)
     .maxPointers(2)
     .onStart(() => setBase(zoom))
@@ -219,21 +225,27 @@ export function DesignCanvas({
       ) : null}
       {image?.ai ? (
         // W1.01: under the picture, never over the burned-in tag.
-        <OutputLevelBadge level={1} reason={AI_PICTURE_LEVEL.output_level_reason} />
+        <View style={s.level}>
+          <OutputLevelBadge level={1} reason={AI_PICTURE_LEVEL.output_level_reason} />
+        </View>
       ) : null}
       {image && corner ? <View style={s.corner}>{corner}</View> : null}
-      {overlay ? <View style={s.overlay}>{overlay}</View> : null}
+      {overlay ? (
+        <View style={[s.overlay, image && corner ? s.overlayUnderCorner : null]}>{overlay}</View>
+      ) : null}
       {below ? <View style={s.below}>{below}</View> : null}
     </View>
   );
 }
 
 const s = StyleSheet.create({
-  canvas: { flex: 1, backgroundColor: c.bgSunken, overflow: 'hidden' },
+  // Grows past its share when the compare view needs more room, so nothing sits on its buttons.
+  canvas: { flexGrow: 1, backgroundColor: c.bgSunken, overflow: 'hidden' },
   stage: { flex: 1, overflow: 'hidden' },
   image: { width: '100%', height: '100%', backgroundColor: c.bgSunken },
   empty: { flex: 1, justifyContent: 'center', padding: space[16], gap: space[12] },
-  compare: { flex: 1, justifyContent: 'center', padding: space[8] },
+  level: { paddingHorizontal: space[8], paddingVertical: space[4] },
+  compare: { flexGrow: 1, justifyContent: 'center', padding: space[8] },
   idea: { paddingHorizontal: space[8], paddingTop: space[4], gap: space[2] },
   chip: {
     position: 'absolute',
@@ -252,5 +264,7 @@ const s = StyleSheet.create({
     backgroundColor: c.surfaceCard,
   },
   overlay: { position: 'absolute', left: space[8], right: space[8], top: space[40] },
+  // Clear of the corner button, which stays in use while a run goes on.
+  overlayUnderCorner: { top: size.target + space[24] },
   below: { backgroundColor: c.bgSubtle },
 });

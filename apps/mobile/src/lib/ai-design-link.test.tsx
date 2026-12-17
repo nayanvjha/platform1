@@ -77,11 +77,58 @@ describe('/ai/designs/{id}', () => {
     expect(mockReplace).toHaveBeenCalledWith({ pathname: '/ai/history', params: { focus: ID } });
   });
 
-  it('a design still generating opens AI-01', async () => {
-    mockRequest.mockImplementation(() => Promise.resolve(run('running')));
+  it('a design being made shows its steps, reads again, and opens once it is finished', async () => {
+    jest.useFakeTimers();
+    try {
+      mockRequest.mockImplementationOnce(() =>
+        Promise.resolve({ ...run('running'), progress: { stage: 'generating' } }),
+      );
+      mockRequest.mockImplementation(() => Promise.resolve(run('done')));
+      show();
+      await flush();
+      expect(screen.getByText('Making it now')).toBeTruthy();
+      expect(screen.getByLabelText('Reading the photo, Done')).toBeTruthy();
+      expect(screen.getByLabelText('Making the redesign, Now')).toBeTruthy();
+      expect(screen.getByLabelText('Checking the result, Next')).toBeTruthy();
+      expect(mockReplace).not.toHaveBeenCalled();
+      act(() => jest.advanceTimersByTime(2_100));
+      await flush();
+      expect(mockReplace).toHaveBeenCalledWith({ pathname: '/ai/history', params: { focus: ID } });
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('Cancel stops it and the page says so', async () => {
+    mockRequest.mockImplementationOnce(() => Promise.resolve(run('queued')));
+    mockRequest.mockImplementation(() => Promise.resolve(run('cancelled')));
     show();
     await flush();
-    expect(mockReplace).toHaveBeenCalledWith('/ai');
+    expect(screen.getByText('Waiting to start')).toBeTruthy();
+    fireEvent.press(screen.getByTestId('run-cancel'));
+    await flush();
+    expect(mockRequest).toHaveBeenCalledWith(
+      `/ai/runs/${ID}/cancel`,
+      expect.objectContaining({ method: 'POST' }),
+    );
+    expect(screen.getByText('You cancelled this')).toBeTruthy();
+    expect(screen.getByText('Nothing was used up.')).toBeTruthy();
+  });
+
+  it('one that did not work says why, what was used, and starts a new one', async () => {
+    mockRequest.mockImplementation(() =>
+      Promise.resolve({ ...run('failed'), error_code: 'INTERNAL' }),
+    );
+    show();
+    await flush();
+    expect(screen.getByText('This did not work')).toBeTruthy();
+    expect(screen.getByText('We could not make this redesign. Please try again.')).toBeTruthy();
+    expect(screen.getByText('Nothing was used up.')).toBeTruthy();
+    fireEvent.press(screen.getByTestId('run-try-again'));
+    expect(mockReplace).toHaveBeenCalledWith({
+      pathname: '/ai/room-photo',
+      params: { intent: 'redesign' },
+    });
   });
 
   it('missing, deleted or another person\'s: "This is no longer available." with the way to AI-10', async () => {

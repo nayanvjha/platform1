@@ -319,7 +319,7 @@ describe('POST /conversations/{id}/projects', () => {
     expect(p).toMatchObject({
       status: 'proposed',
       my_side: 'professional',
-      professional_name: null,
+      professional_name: 'Ankit Sharma',
       homeowner: { display_name: 'Priya Kapoor', is_former_member: false },
       current_estimate: { version: 1, status: 'draft', total_paise: 0, line_count: 0 },
       needs_me: ['send_estimate'],
@@ -1200,6 +1200,49 @@ describe('a professional who is not verified now (MVP brief 7.4, MVP-D-132)', ()
   });
 });
 
+describe('a job started from a chat joins the home shared there when it is accepted', () => {
+  const homeWithPlan = async (shared: boolean) => {
+    const [home] = await h.db.sql<{ id: string }[]>`
+      INSERT INTO home_projects (owner_user_id, name) VALUES (${ho.userId}, 'Chat home') RETURNING id`;
+    const [plan] = await h.db.sql<{ id: string }[]>`
+      INSERT INTO home_plans (owner_user_id, title, project_id)
+      VALUES (${ho.userId}, 'Chat plan', ${home!.id}) RETURNING id`;
+    if (shared)
+      await h.db.sql`
+        INSERT INTO plan_shares (plan_id, kind, conversation_id, created_by)
+        VALUES (${plan!.id}, 'conversation', ${conv}, ${ho.userId})`;
+    return home!.id;
+  };
+  const homeOf = async (id: string) =>
+    (
+      await h.db.sql<{ home_project_id: string | null }[]>`
+        SELECT home_project_id FROM projects WHERE id = ${id}`
+    )[0]!.home_project_id;
+
+  it('links the one home shared in the chat, and guesses nothing when there are two', async () => {
+    await homeWithPlan(false);
+    const home = await homeWithPlan(true);
+    await closeOpen();
+    const a = await sentProject();
+    expect(await homeOf(a.project.id)).toBeNull();
+    await accept(a.project.id, 1, a.v1.total_paise).expect(200);
+    expect(await homeOf(a.project.id)).toBe(home);
+
+    await homeWithPlan(true);
+    await closeOpen();
+    const b = await sentProject();
+    await accept(b.project.id, 1, b.v1.total_paise).expect(200);
+    expect(await homeOf(b.project.id)).toBeNull();
+    // One person may hold 20 homes, and the suites below make theirs, so these do not stay.
+    await h.db.sql`DELETE FROM plan_shares WHERE conversation_id = ${conv}`;
+    await h.db
+      .sql`DELETE FROM home_plans WHERE owner_user_id = ${ho.userId} AND title = 'Chat plan'`;
+    await h.db.sql`UPDATE projects SET home_project_id = NULL WHERE id = ${a.project.id}`;
+    await h.db
+      .sql`DELETE FROM home_projects WHERE owner_user_id = ${ho.userId} AND name = 'Chat home'`;
+  });
+});
+
 describe('POST /projects/{id}/nudge', () => {
   it('reminds the homeowner once a day of a version waiting for them', async () => {
     const p = await newProject();
@@ -1290,6 +1333,22 @@ describe('fill the draft from the plan (Scenario 2 W3.06)', () => {
     const [event] = await h.db.sql<{ payload: { change: string } }[]>`
       SELECT payload FROM project_events WHERE project_id = ${id} AND payload->>'change' = 'estimate_filled_from_plan' LIMIT 1`;
     expect(event?.payload.change).toBe('estimate_filled_from_plan');
+
+    // A job started from the chat has no linked home: it fills only from a plan still shared there.
+    // (In this test so the suite makes no more homes: each person may hold 20.)
+    await h.db.sql`UPDATE projects SET home_project_id = NULL WHERE id = ${id}`;
+    const recalc = () =>
+      call('post', `/projects/${id}/estimates/draft/recalculate-from-plan`, pro.token, {});
+    expect(JSON.stringify((await fillPlan(id).expect(404)).body)).toMatch(/no_plan/);
+    const [share] = await h.db.sql<{ id: string }[]>`
+      INSERT INTO plan_shares (plan_id, kind, conversation_id, created_by)
+      SELECT ${planId}, 'conversation', conversation_id, ${ho.userId} FROM projects WHERE id = ${id}
+      RETURNING id`;
+    expect(FillFromPlanResult.parse((await fillPlan(id).expect(200)).body).plan_id).toBe(planId);
+    await recalc().expect(200);
+    await h.db.sql`UPDATE plan_shares SET revoked_at = now() WHERE id = ${share!.id}`;
+    expect(JSON.stringify((await fillPlan(id).expect(404)).body)).toMatch(/no_plan/);
+    expect(JSON.stringify((await recalc().expect(404)).body)).toMatch(/plan_unavailable/);
   });
 
   it('AC-03: a fill that would pass 300 lines is refused and the draft is unchanged', async () => {

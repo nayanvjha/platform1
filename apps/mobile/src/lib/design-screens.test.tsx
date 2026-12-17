@@ -30,14 +30,16 @@ const { ApiError } = jest.requireActual<typeof ApiModule>('@/lib/api');
 
 const mockPush = jest.fn<void, unknown[]>();
 const mockReplace = jest.fn<void, unknown[]>();
+const mockBack = jest.fn<void, []>();
 jest.mock('expo-router', () => ({
   router: {
     push: (...a: unknown[]) => mockPush(...a),
     replace: (...a: unknown[]) => mockReplace(...a),
-    back: jest.fn(),
+    back: () => mockBack(),
     canGoBack: () => true,
   },
   Redirect: () => null,
+  useFocusEffect: () => undefined,
 }));
 jest.mock('expo-clipboard', () => ({ setStringAsync: jest.fn(() => Promise.resolve(true)) }));
 
@@ -226,6 +228,71 @@ describe('room project', () => {
     expect(mockPush).toHaveBeenCalledWith(`/design/${ID}/edit`);
   });
 
+  it('sends a room it cannot lay out to the editor, and does not call it ready while empty', async () => {
+    const scene = createBlankScene({
+      name: 'Study',
+      roomType: 'study',
+      width: measurement(3_048, 'tape', { onSite: true }),
+      depth: measurement(3_600, 'tape', { onSite: true }),
+      ceilingHeight: measurement(2_900, 'tape', { onSite: true }),
+    });
+    mockRequest.mockResolvedValue(project(scene));
+    wrap(<DesignProjectScreen id={ID} />);
+    await flush();
+    expect(screen.queryByText('Adapt to my room')).toBeNull();
+    expect(screen.queryByText('Ready for a professional review')).toBeNull();
+    expect(screen.getByTestId('plan-view')).toBeTruthy();
+    fireEvent.press(screen.getByText('Open the editor'));
+    expect(mockPush).toHaveBeenCalledWith(`/design/${ID}/edit`);
+  });
+
+  it('deletes the room only after the question, then goes back; a failure stays on the page', async () => {
+    const scene = createBlankScene({
+      name: 'Study',
+      roomType: 'study',
+      width: measurement(3_048, 'tape', { onSite: true }),
+      depth: measurement(3_600, 'tape', { onSite: true }),
+      ceilingHeight: measurement(2_900, 'tape', { onSite: true }),
+    });
+    let fail = true;
+    const deletes = () => mockRequest.mock.calls.filter(([, o]) => o?.method === 'DELETE');
+    mockRequest.mockImplementation((_path, o) =>
+      o?.method === 'DELETE' && fail
+        ? Promise.reject(new Error('down'))
+        : Promise.resolve(o?.method === 'DELETE' ? undefined : project(scene)),
+    );
+    wrap(<DesignProjectScreen id={ID} />);
+    await flush();
+    fireEvent.press(screen.getByTestId('design-delete'));
+    expect(deletes()).toHaveLength(0);
+    fireEvent.press(screen.getByText('Delete'));
+    await flush();
+    expect(screen.getByText('It was not deleted. Try again.')).toBeTruthy();
+    expect(mockBack).not.toHaveBeenCalled();
+    fail = false;
+    fireEvent.press(screen.getByText('Delete'));
+    await flush();
+    expect(deletes().at(-1)![0]).toBe(`/design/projects/${ID}`);
+    expect(mockBack).toHaveBeenCalledTimes(1);
+  });
+
+  it('opens a photo redesign where its pictures are, not on an empty room form', async () => {
+    mockRequest.mockImplementation((path) =>
+      path === `/design/projects/${ID}`
+        ? Promise.resolve(project(null))
+        : path === `/workspace/projects/${ID}`
+          ? Promise.resolve({ id: ID })
+          : Promise.reject(new Error(`unexpected ${path}`)),
+    );
+    wrap(<DesignProjectScreen id={ID} />);
+    await flush();
+    expect(mockReplace).toHaveBeenCalledWith({
+      pathname: '/ai/workspace/[projectId]',
+      params: { projectId: ID },
+    });
+    expect(screen.queryByTestId('room-width')).toBeNull();
+  });
+
   it('sends the on-site confirmation with a tape room (D-TB-03)', async () => {
     mockRequest.mockImplementation((path, opts) => {
       if (path === `/design/projects/${ID}` && !opts?.method) return Promise.resolve(project(null));
@@ -265,7 +332,11 @@ describe('room project', () => {
   });
 
   it('refuses an unreadable size without saving', async () => {
-    mockRequest.mockResolvedValue(project(null));
+    mockRequest.mockImplementation((path) =>
+      path === `/design/projects/${ID}`
+        ? Promise.resolve(project(null))
+        : Promise.reject(new Error(`unexpected ${path}`)),
+    );
     wrap(<DesignProjectScreen id={ID} />);
     await flush();
     fireEvent.changeText(screen.getByTestId('room-width'), 'about twelve');

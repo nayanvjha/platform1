@@ -40,6 +40,9 @@ export type CanvasCommand =
   | { kind: 'title_block' }
   | { kind: 'edit_in_studio' }
   | { kind: 'palette' }
+  // SMC-04: menu and selection bar only.
+  | { kind: 'crop' }
+  | { kind: 'flip'; axis: 'x' | 'y' }
   | { kind: 'present' };
 
 export interface KeyLike {

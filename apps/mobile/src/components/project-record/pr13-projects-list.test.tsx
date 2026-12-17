@@ -84,7 +84,7 @@ describe('PR-13 projects list', () => {
     expect(within(waiting).getByText('Waiting for Priya')).toBeTruthy();
     expect(
       within(screen.getByTestId('group-active')).getByText(
-        'Sanjana Iyer. Estimate total ₹6,40,000',
+        'Sanjana Iyer. Estimate total Rs 6,40,000',
       ),
     ).toBeTruthy();
     expect(

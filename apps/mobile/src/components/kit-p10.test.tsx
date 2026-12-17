@@ -218,7 +218,7 @@ describe('A-22 Block and report (P10)', () => {
     for (const line of [
       "You won't be able to message each other.",
       'Your conversation stays readable but closed.',
-      "You won't see each other in Discover.",
+      "You won't see each other in search or Community.",
       "Rohit won't be told.",
     ])
       expect(screen.getByText(line)).toBeTruthy();

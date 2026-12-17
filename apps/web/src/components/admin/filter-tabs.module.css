@@ -6,6 +6,9 @@
   border-bottom: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
   scrollbar-width: none;
 }
+.wrap {
+  flex-wrap: wrap;
+}
 .tab {
   flex: none;
   display: inline-flex;

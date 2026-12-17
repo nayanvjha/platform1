@@ -433,6 +433,14 @@ describe('region edit flow', () => {
     expect(screen.queryByTestId('edit-open')).toBeNull();
   });
 
+  it('only Lighting says the whole picture changes, before anything is marked', () => {
+    setup();
+    for (const name of ['Colour', 'Replace', 'Remove']) {
+      fireEvent.press(screen.getByRole('radio', { name }));
+      expect(screen.getByTestId('ws-edit-scope')).toHaveTextContent(t('ws.edit.rest_kept'));
+    }
+  });
+
   it('Lighting with nothing selected sends no selection', async () => {
     const { ws } = setup();
     fireEvent.press(screen.getByRole('radio', { name: 'Lighting' }));

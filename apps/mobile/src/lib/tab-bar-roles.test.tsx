@@ -35,7 +35,7 @@ jest.mock('expo-router', () => {
     });
     return null;
   };
-  return { Tabs, Redirect: () => null };
+  return { Tabs, Redirect: () => null, usePathname: () => '/home' };
 });
 
 const mock: { state: unknown; flags: Record<string, boolean> } = {

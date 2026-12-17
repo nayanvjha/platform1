@@ -1,0 +1,55 @@
+/* What a professional added about themselves (WEB-PROFILE). Tokens only. */
+.head {
+  display: flex;
+  align-items: center;
+  gap: var(--tv-space-16);
+  min-width: 0;
+}
+
+.head h2 {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Whole on a square, never cropped again; a logo that does not load keeps its alt text. */
+.logo {
+  flex: none;
+  width: var(--tv-space-80);
+  height: var(--tv-space-80);
+  border: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
+  border-radius: var(--tv-radius-tile);
+  background: var(--tv-surface-card);
+  color: var(--tv-text-secondary);
+  font-size: var(--tv-type-caption-size);
+  object-fit: contain;
+}
+
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tv-space-12);
+}
+
+.group + .group {
+  margin-top: var(--tv-space-16);
+}
+
+.group p {
+  margin: 0;
+}
+
+.items {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tv-space-16);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tv-space-2);
+  overflow-wrap: anywhere;
+}

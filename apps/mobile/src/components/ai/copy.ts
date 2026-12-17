@@ -397,7 +397,7 @@ export function aiStateCopy(
         trigger: '2 or fewer left',
         icon: 'gauge',
         tone: 'warning',
-        title: `${vars.n ?? 2} left this month`,
+        title: `${vars.n ?? 2} left`,
         body: vars.resetDate ? `Resets ${vars.resetDate}.` : null,
         actions: [],
       };
@@ -406,7 +406,7 @@ export function aiStateCopy(
         trigger: '0 left',
         icon: 'gauge',
         tone: 'neutral',
-        title: "You've used this month's Tatva AI designs",
+        title: "You've used your Tatva AI designs for now",
         body: [
           vars.resetDate ? `You can make more after ${vars.resetDate}.` : null,
           pro
@@ -592,10 +592,37 @@ export const PROGRESS = {
   done: 'done', // PROPOSED: screen reader suffix for a completed stage
 } as const;
 
+/** One Tatva AI design being made (design 047) or that did not work (design 048). */
+export const RUN_STATUS = {
+  title: 'Tatva AI',
+  making: 'Making it now',
+  waiting: 'Waiting to start',
+  steps: (noun: string, photo: boolean) =>
+    photo
+      ? ['Reading the photo', `Making the ${noun}`, 'Checking the result']
+      : ['Reading what you chose', `Making the ${noun}`, 'Checking the result'],
+  done: 'Done',
+  now: 'Now',
+  next: 'Next',
+  leave: 'You can leave this screen. It keeps going.',
+  cancel: 'Cancel',
+  cancelFailed: "We couldn't cancel it. Check your connection and try again.",
+  failedTitle: 'This did not work',
+  failedBody: (noun: string) => `We could not make this ${noun}. Please try again.`,
+  blockedBody: (noun: string) =>
+    `We could not make this ${noun} from that request. Try different words.`,
+  cancelledTitle: 'You cancelled this',
+  cancelledBody: (noun: string) => `The ${noun} was not made.`,
+  nothingUsed: 'Nothing was used up.',
+  kept: 'Your project and your earlier designs are kept as they were.',
+  tryAgain: 'Try again',
+  startAgain: 'Start again',
+} as const;
+
 export const USAGE = {
   plenty: (n: number, kind: 'designs' | 'drafts', reset: string | null) =>
-    `${n} Tatva AI ${kind} left this month${reset ? ` · Resets ${reset}` : ''}`,
-  low: (n: number) => `${n} left this month`,
+    `${n} Tatva AI ${kind} left${reset ? ` · Resets ${reset}` : ''}`,
+  low: (n: number) => `${n} left`,
   resets: (reset: string) => `Resets ${reset}.`,
 } as const;
 

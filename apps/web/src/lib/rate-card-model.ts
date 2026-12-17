@@ -41,7 +41,7 @@ const BAND_LABEL: Record<NonNullable<RateCardItem['budget_band']>, string> = {
   premium: 'Premium',
 };
 
-/** "₹100 to ₹150 per sq m" (staff screens only). */
+/** "{low} to {high} per sq m" (staff screens only). */
 export function itemRange(i: Pick<RateCardItem, 'low_paise' | 'high_paise' | 'unit'>): string {
   return `${rupees(i.low_paise)} to ${rupees(i.high_paise)} per ${QUOTATION_UNIT_LABEL[i.unit]}`;
 }

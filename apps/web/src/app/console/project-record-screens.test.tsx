@@ -659,8 +659,8 @@ describe('ADM-PR-01 project view (PR1.4)', () => {
   it('uses the quotation unit labels and the contracts totals', () => {
     expect(model.quantityText({ quantity: 12.5, unit: 'sq_ft' })).toMatch(/^12\.5 /);
     expect(model.totalsMatch(v2)).toBe(true);
-    expect(model.inr(12_637_800)).toBe('₹1,26,378');
-    expect(model.inr(150)).toBe('₹1.50');
+    expect(model.inr(12_637_800)).toBe('Rs 1,26,378');
+    expect(model.inr(150)).toBe('Rs 1.50');
   });
 });
 

@@ -4,6 +4,7 @@ import { AppFlags, AppStatus, ServerVersion, HealthLive, HealthReady } from '../
 import { TagList } from '../taxonomy';
 import { AdminFeatureStatus, AppFeatures } from '../feature-flags';
 import { registerAdminOps } from './admin-ops';
+import { registerAdminProfessionals } from './admin-professionals';
 import { registerBoards } from './boards';
 import { registerConversations } from './conversations';
 import { registerDesign } from './design';
@@ -32,10 +33,12 @@ import { registerSpecification } from './specification';
 import { registerCabinets } from './cabinets';
 import { registerPlanParts } from './plan-parts';
 import { registerPlanPictures } from './plan-pictures';
+import { registerRoomVisuals } from './room-visuals';
 import { registerPanels } from './panels';
 import { registerPlanEstimate } from './plan-estimate';
 import { registerProTools } from './pro-tools';
 import { registerProjectRecord } from './project-record';
+import { registerProfessionalExtras } from './professional-extras';
 import { registerWorkspace } from './workspace';
 import { registerWorkspaceSpatial } from './workspace-spatial';
 import { registerSite } from './site';
@@ -217,6 +220,8 @@ export function buildOpenApiDocument(version = '0.1.0') {
   registerRedesignVersions(registry, { error, requestIdHeader });
   registerSharing(registry, { error, requestIdHeader });
   registerAdminOps(registry, { error, requestIdHeader });
+  registerAdminProfessionals(registry, { error, requestIdHeader });
+  registerProfessionalExtras(registry, { error, requestIdHeader });
   registerStudio(registry, { error, requestIdHeader });
   registerCanvasFeed(registry, { error, requestIdHeader });
   registerStudioAdmin(registry, { error, requestIdHeader });
@@ -242,6 +247,7 @@ export function buildOpenApiDocument(version = '0.1.0') {
   registerCabinets(registry, { error, requestIdHeader });
   registerPlanParts(registry, { error, requestIdHeader });
   registerPlanPictures(registry, { error, requestIdHeader });
+  registerRoomVisuals(registry, { error, requestIdHeader });
   registerPanels(registry, { error, requestIdHeader });
 
   return new OpenApiGeneratorV31(registry.definitions).generateDocument({

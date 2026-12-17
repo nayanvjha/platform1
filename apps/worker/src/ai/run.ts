@@ -52,6 +52,7 @@ import { resolveMemberReferences, runReferenceAnalysis } from './reference-analy
 import { runRoomEdit, runRoomSegment } from './workspace-edit';
 import { isPlanPicture, pictureChecks, pictureInstructionFor, pictureSource } from './plan-picture';
 import { tryPictureDrift } from './picture-drift';
+import { isRoomVisual, runRoomVisual } from './room-visual';
 import {
   aiSettings,
   DEFAULT_CONCURRENCY,
@@ -869,6 +870,24 @@ export async function runAiJob(deps: RunDeps, runId: string): Promise<RunOutcome
         resolveImages,
         mapError: mapAndLog,
         allowTestHooks: deps.allowTestHooks === true,
+      });
+    }
+
+    // Room to real: the exact drawing, Claude's choices, the picture and its checks (room-visual.ts).
+    if (isRoomVisual(cap, params)) {
+      return await runRoomVisual({
+        deps,
+        runId,
+        userId: run.user_id,
+        promptVersion: run.prompt_version,
+        params,
+        route,
+        test,
+        finish,
+        event,
+        progress,
+        attempt,
+        mapError: mapAndLog,
       });
     }
 

@@ -33,6 +33,14 @@ const keyOf = (file: string) =>
 
 /** Where a `'self'` route records its own id (D-P15-07). */
 const SELF_SOURCES: Record<string, string[]> = {
+  // SMC-16: H-30 from the Discover view, which "/" and Community both show.
+  '(tabs)': ['components/discovery/DiscoverView.tsx'],
+  '(tabs)/community': ['components/discovery/DiscoverView.tsx'],
+  // SMC-16: HP-01 from the Homes segment; Boards records B-01 itself.
+  '(tabs)/projects': [
+    'components/projects/ProjectsTabScreen.tsx',
+    'components/boards/MyBoards.tsx',
+  ],
   // H-10 or H-11 from HomeownerHome once it knows its face (A1); P-10 and P-01 from the route.
   '(tabs)/home': ['app/(tabs)/home.tsx', 'components/home/HomeownerHome.tsx'],
   '(tabs)/canvas': ['components/ideas/IdeasFeed.tsx', 'components/boards/MyBoards.tsx'],

@@ -28,11 +28,15 @@ The promise to professionals is "Under review, usually within 24 hours". That ho
    - **Rejected** when it cannot be fixed. Pick the case reason and write a note the professional will read.
 9. The console moves to the next case.
 
+**Qualifications and prices** on the professional's record are what the person says about themself. They are public at once and do not hold up a decision. When you have seen proof of a qualification, mark it as checked on the record; if the person edits it, the mark goes away. A **declaration** of "not recorded" only means the details came from an app version that does not ask for it.
+
 ## Special cases
 
 - **Needs more, again.** Review only the replaced documents. **[PROPOSED]** After a third needs-more on the same document you may reject instead.
 - **Altered documents or impersonation.** Reject, then consider suspending the account (see [suspension.md](suspension.md), reason `FALSE_DOCUMENTS`).
-- **Revoking verification later** (no screen yet):
+- **Suspending verification later.** Open **Professionals**, find the person, open their record and choose **Suspend verification**. Pick the reason they will see and write yours (at least 10 characters). The profile leaves the marketplace within seconds and the person is told. **Reinstate verification** on the same record reverses it.
+- **Hiding a listing** without touching verification: **Hide listing** on the same record. The person is not told automatically, so contact them if they need to know. **Show listing** reverses it, by anyone in Ops.
+- **If the console is down**, the same two verification actions run from the command line:
 
   ```
   railway ssh --service api -- node dist/cli/verification.js revoke --professional <id or slug> --by <your email> --reason-code <code> --reason "<at least 10 characters>"

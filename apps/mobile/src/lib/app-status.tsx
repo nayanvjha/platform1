@@ -1,4 +1,4 @@
-import { AppStatus } from '@tatva/contracts';
+import { AppStatus, Me } from '@tatva/contracts';
 import {
   createContext,
   useCallback,
@@ -9,16 +9,38 @@ import {
   type ReactNode,
 } from 'react';
 import { AppState } from 'react-native';
-import { api, onApiError } from './api';
+import { api, NetworkError, onApiError } from './api';
+import { offlineNow } from './connection';
+import { readLaunch, writeLaunch } from './offline-cache';
 
 export type AppStatusState =
-  { kind: 'loading' } | { kind: 'ready'; status: AppStatus } | { kind: 'error'; error: unknown };
+  | { kind: 'loading' }
+  /** `kept`: this phone's last answer, used because there is no connection. */
+  | { kind: 'ready'; status: AppStatus; kept?: true }
+  | { kind: 'error'; error: unknown };
 
 function fetchStatus(): Promise<AppStatusState> {
   return api.request('/app/status', { schema: AppStatus }).then(
-    (status): AppStatusState => ({ kind: 'ready', status }),
-    (error: unknown): AppStatusState => ({ kind: 'error', error }),
+    (status): AppStatusState => {
+      writeLaunch('status', status);
+      return { kind: 'ready', status };
+    },
+    async (error: unknown): Promise<AppStatusState> => {
+      const status = await keptStatus(error);
+      return status ? { kind: 'ready', status, kept: true } : { kind: 'error', error };
+    },
   );
+}
+
+/**
+ * The last status, for someone already signed in here who opens the app with no connection: they go
+ * on to what was kept for reading, under the offline strip. The version floor and maintenance in it
+ * still hold. Everyone else, and a server that does not answer, keeps the A-15 screen.
+ */
+async function keptStatus(error: unknown): Promise<AppStatus | null> {
+  if (!(error instanceof NetworkError) || !(await offlineNow())) return null;
+  if (!(await readLaunch('me', Me))) return null;
+  return readLaunch('status', AppStatus);
 }
 
 interface AppStatusValue {

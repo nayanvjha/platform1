@@ -55,17 +55,20 @@ export function BoardMessageCard({
         </Text>
         {madeWithAi ? <AITag /> : null}
       </View>
-      <View style={styles.cover} testID={closed ? 'card-cover-closed' : 'card-cover'}>
-        {closed ? (
-          <View style={styles.closed}>
-            <Text variant="label" numberOfLines={2} style={styles.display}>
-              {boardName}
-            </Text>
-          </View>
-        ) : (
-          <ThreeUp uris={cover.slice(0, 3)} />
-        )}
-      </View>
+      {/* A board with no picture has nothing to show here; an empty block read as a failed photo. */}
+      {closed || cover.length > 0 ? (
+        <View style={styles.cover} testID={closed ? 'card-cover-closed' : 'card-cover'}>
+          {closed ? (
+            <View style={styles.closed}>
+              <Text variant="label" numberOfLines={2} style={styles.display}>
+                {boardName}
+              </Text>
+            </View>
+          ) : (
+            <ThreeUp uris={cover.slice(0, 3)} />
+          )}
+        </View>
+      ) : null}
       <Text variant="label" numberOfLines={2}>
         {boardName}
       </Text>

@@ -36,6 +36,15 @@ describe('BoardCanvas (A4 kit)', () => {
     expect(screen.getByText('#EAE4D8')).toBeTruthy();
   });
 
+  it('scales the swatch caption with the page, so neighbouring colour names never overprint', () => {
+    const scale = 0.4;
+    wrap(<BoardCanvas doc={SAMPLE_DOC} items={itemMap()} scale={scale} mode="edit" />);
+    // Nine page units, like the PDF export, whatever the reader's text role is.
+    expect(flat(screen.getByText('Limewash sand'))).toMatchObject({ fontSize: 9 * scale });
+    expect(flat(screen.getByText('#EAE4D8'))).toMatchObject({ fontSize: 9 * scale });
+    expect(flat(screen.getByTestId('swatch-caption')).paddingTop).toBe(2 * scale);
+  });
+
   it('pins Tatva AI tag to the visible corner, also after a crop, and collapses it when small', () => {
     const cropped = { ...PLACED.ai, crop: { t: 0, r: 0.25, b: 0, l: 0 } };
     wrap(
