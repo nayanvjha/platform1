@@ -2,12 +2,13 @@ import { ProfessionalUpdateResult, ServiceList, type ProfessionalSelf } from '@t
 import type { Href } from 'expo-router';
 import { router, useFocusEffect, useNavigation } from 'expo-router';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { StyleSheet, View, type TextInput } from 'react-native';
+import { StyleSheet, View, type ScrollView, type TextInput } from 'react-native';
 import { Button } from '@/components/Button';
 import { ListRow } from '@/components/Display';
 import { EmptyState } from '@/components/EmptyState';
 import { Stack } from '@/components/Layout';
 import { Dialog, useToast } from '@/components/Overlays';
+import { ExtrasRow } from '@/components/pro/extras/ExtrasRow';
 import { Bone, Bones, FinishList } from '@/components/pro/parts';
 import { ProScreen, StepAction } from '@/components/pro/ProScreen';
 import { ProfileImage } from '@/components/ProfileImage';
@@ -24,9 +25,9 @@ import {
   useProfessionalRole,
   useRateLimit,
 } from '@/lib/pro-onboarding';
+import { missingLabel, usePhotoChecks } from '@/lib/photo-checks';
 import {
   fieldErrors,
-  MISSING_LABEL,
   MISSING_LATER,
   MISSING_ORDER,
   MISSING_ROUTE,
@@ -110,6 +111,7 @@ function validate(f: Form, needsCoa: boolean): Partial<Record<Key, string>> {
  */
 export default function EditProfile() {
   const { pro, error: loadError, errorCode, reload, refresh, loading } = useProfessional();
+  const checks = usePhotoChecks();
   const toast = useToast();
   const offline = useOffline();
   const { forget } = useAuth();
@@ -129,6 +131,7 @@ export default function EditProfile() {
   const pending = useRef<(() => void) | null>(null);
   const changedRef = useRef(0);
   const refs = useRef<Partial<Record<Key, TextInput | null>>>({});
+  const scroll = useRef<ScrollView>(null);
 
   if (pro && form === null) {
     setForm(formOf(pro));
@@ -225,6 +228,7 @@ export default function EditProfile() {
       });
       setSaved(form);
       toast('Saved');
+      refresh(); // "Finish your profile" lists what is still missing
     } catch (err) {
       if (err instanceof ApiError && err.code === 'COA_REQUIRED') {
         setErrors({ coa_registration_no: MSG.coa_registration_no });
@@ -238,7 +242,11 @@ export default function EditProfile() {
         else if (problem.kind === 'session') {
           await forget();
           router.replace('/sign-in');
-        } else setFailed(true);
+        } else {
+          // The message is at the top of a long form: bring it into view, or Save seems to do nothing.
+          setFailed(true);
+          scroll.current?.scrollTo({ y: 0, animated: true });
+        }
       }
     } finally {
       setSaving(false);
@@ -292,6 +300,7 @@ export default function EditProfile() {
           ? undefined
           : { label: 'Preview', onPress: () => go('/onboarding/pro/preview') }
       }
+      scrollRef={scroll}
       footer={
         <StepAction
           label="Save"
@@ -368,7 +377,7 @@ export default function EditProfile() {
               items={missingItems.map((m) => {
                 const route = MISSING_ROUTE[m];
                 return {
-                  label: MISSING_LABEL[m],
+                  label: missingLabel(m, checks),
                   later: MISSING_LATER[m],
                   onPress:
                     m === 'business_name'
@@ -383,7 +392,13 @@ export default function EditProfile() {
             />
           ) : null}
           <Section title="Identity">
-            <ProfileImage pro={pro} offline={offline} onChanged={refresh} onPhase={setPhotoPhase} />
+            <ProfileImage
+              pro={pro}
+              sentBefore={!!checks?.profile_photo}
+              offline={offline}
+              onChanged={refresh}
+              onPhase={setPhotoPhase}
+            />
             <TextField
               ref={(r) => {
                 refs.current.display_name = r;
@@ -560,6 +575,7 @@ export default function EditProfile() {
                 }
               />
             )}
+            <ExtrasRow onChange={() => go('/onboarding/pro/extras?from=edit')} />
           </Section>
         </>
       )}

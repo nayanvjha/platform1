@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type { Category, Locality, Service, StyleList, TagList } from '@tatva/contracts';
+import type { Category, CityList, Locality, Service, StyleList, TagList } from '@tatva/contracts';
+import { cityName } from '@tatva/core';
 import { categoryListedSql, type DbHandle, schema } from '@tatva/db';
 import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import { ApiError } from '../../common/errors/api-error';
@@ -121,11 +122,36 @@ export class TaxonomyService {
     return rows.map(toService);
   }
 
-  async activeLocalities(): Promise<Locality[]> {
+  private async cityFilterOn(): Promise<boolean> {
+    const s = SETTING.smcSearchSuggestFeatures;
+    return (await this.settings.get(s.key, s.schema)).enabled;
+  }
+
+  /**
+   * SMC-07: the cities with an Idea on show (the `ideas` view, so exactly what the feed lists),
+   * most first. Empty while the city filter or Ideas itself is off.
+   */
+  async ideaCities(): Promise<CityList> {
+    const ideas = SETTING.canvasFeatures;
+    if (!(await this.cityFilterOn()) || !(await this.settings.get(ideas.key, ideas.schema)).enabled)
+      return { data: [] };
+    const rows = await this.db.sql<{ slug: string; idea_count: number }[]>`
+      SELECT l.city_slug AS slug, count(*)::int AS idea_count
+        FROM ideas i JOIN localities l ON l.id = i.locality_id
+       GROUP BY l.city_slug
+       ORDER BY count(*) DESC, l.city_slug`;
+    return { data: rows.map((r) => ({ ...r, name: cityName(r.slug) })) };
+  }
+
+  /** Gurugram's areas; another city's only while the city filter is on (SMC-07), else none. */
+  async activeLocalities(city = 'gurugram'): Promise<Locality[]> {
+    // Refused, as before SMC-07, until the city filter is switched on.
+    if (city !== 'gurugram' && !(await this.cityFilterOn()))
+      throw new ApiError('VALIDATION_FAILED');
     const rows = await this.db.db
       .select()
       .from(schema.localities)
-      .where(and(eq(schema.localities.citySlug, 'gurugram'), eq(schema.localities.active, true)))
+      .where(and(eq(schema.localities.citySlug, city), eq(schema.localities.active, true)))
       .orderBy(asc(schema.localities.sortOrder), asc(schema.localities.name));
     return rows.map(toLocality);
   }

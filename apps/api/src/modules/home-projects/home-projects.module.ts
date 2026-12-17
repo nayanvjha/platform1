@@ -6,6 +6,7 @@ import { HomeProjectTeamService } from './home-project-team.service';
 import { ProjectRequirementsController } from './requirements.controller';
 import { RequirementsService } from './requirements.service';
 import { HomeProjectsService } from './home-projects.service';
+import { HomeProjectActivityService } from './home-project-activity.service';
 import { ProjectBrainService } from './project-brain.service';
 import { ProjectProgressService } from './project-progress.service';
 
@@ -18,6 +19,7 @@ import { ProjectProgressService } from './project-progress.service';
     HomeProjectTeamService,
     RequirementsService,
     ProjectBrainService,
+    HomeProjectActivityService,
     ProjectProgressService,
   ],
   exports: [HomeProjectsService],

@@ -44,7 +44,8 @@ function offlineBody(state: AppStatusState, deviceOnline: boolean, retried: bool
  * Checks GET /app/status before showing the app (global-states flow "At launch"):
  * - A-15: no response at launch is a full screen with "Try again" ("Trying again" while it
  *   runs, "Still offline" after a failed retry, the not-responding variant when the device is
- *   online); it reconnects by itself when the connection returns.
+ *   online); it reconnects by itself when the connection returns. Someone already signed in here
+ *   whose phone has no connection goes on to their kept pages instead (`app-status`).
  * - A-16: below the server's minimum version, the update screen (MVP-D-118).
  * - A-23: maintenance, with "Check again" ("Checking"), "Still updating" after a check that
  *   finds it still on, and a re-check every 60 s in the foreground.
@@ -62,6 +63,7 @@ export function AppStatusGate({ children }: { children: ReactNode }) {
   const lastConnection = useRef(connection);
 
   const status = state.kind === 'ready' ? state.status : null;
+  const unanswered = state.kind === 'error' || (state.kind === 'ready' && state.kept === true);
   const maintenance = status?.maintenance.enabled ? status.maintenance : null;
   const platform = Platform.OS === 'ios' ? 'ios' : 'android';
   const blockedByVersion =
@@ -77,8 +79,8 @@ export function AppStatusGate({ children }: { children: ReactNode }) {
   useEffect(() => {
     const before = lastConnection.current;
     lastConnection.current = connection;
-    if (state.kind === 'error' && before !== 'online' && connection === 'online') void refresh();
-  }, [connection, state.kind, refresh]);
+    if (unanswered && before !== 'online' && connection === 'online') void refresh();
+  }, [connection, unanswered, refresh]);
 
   // A-23: re-check every 60 s while the app is in the foreground.
   useEffect(() => {

@@ -5,7 +5,7 @@
 export const IDEAS = {
   // C-01 hero and ordering line (tatva-canvas C-01 Default, F4 "How ideas are ordered")
   heroEyebrow: 'Ideas from real homes',
-  heroTitle: 'Canvas',
+  heroTitle: 'Ideas',
   heroBody:
     'Rooms finished by verified professionals in Gurugram. Save what you like into boards, and message the person who made it.',
   createBoard: 'Create a board',
@@ -13,6 +13,7 @@ export const IDEAS = {
   createBoardGuest: 'Sign in to make a board',
   heroOffline: 'Connect to continue.', // PROPOSED
   orderLink: 'How ideas are ordered',
+  orderShort: 'Order',
   orderTitle: 'How ideas are ordered',
   orderBody:
     "Ideas show work only from professionals Tatva has verified. We show each project's main photo first, spread work across different professionals, and show newer work first. No one pays to appear higher, and saves never change the order.",
@@ -68,6 +69,7 @@ export const IDEAS = {
   rooms: 'Room',
   stylesGroup: 'Style',
   trades: 'Trade',
+  city: 'City',
   areas: 'Area',
   pairsGroup: 'Before and after',
   pairsOnly: 'Only show before and after',

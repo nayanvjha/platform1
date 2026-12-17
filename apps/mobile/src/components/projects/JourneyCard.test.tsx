@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import type { ProjectProgress, SpineProject } from '@tatva/contracts';
 import { router } from 'expo-router';
+import type * as ReactModule from 'react';
 import { StyleSheet } from 'react-native';
 import type * as ApiModule from '@/lib/api';
 import { flush, wrap } from '../project-record/testing';
@@ -15,7 +16,8 @@ jest.mock('@/lib/api', () => {
 });
 jest.mock('expo-router', () => ({
   router: { push: jest.fn(), back: jest.fn(), canGoBack: () => true },
-  useFocusEffect: (fn: () => void) => fn(),
+  useFocusEffect: (fn: () => void) =>
+    jest.requireActual<typeof ReactModule>('react').useEffect(fn, [fn]),
   useLocalSearchParams: () => ({}),
 }));
 let mockWidth = 390;

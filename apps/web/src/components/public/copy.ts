@@ -28,6 +28,17 @@ export const PROFILE = {
   after: 'After',
 } as const;
 
+/** What a professional added about themselves (D-PM-06 to D-PM-09), as the phone words it. */
+export const EXTRAS = {
+  more: (first: string) => `More about ${first}`,
+  qualifications: 'Qualifications',
+  stated: (first: string) => `Stated by ${first}. Not checked by Tatva.`,
+  checked: 'Checked by Tatva',
+  prices: 'Typical prices',
+  pricesNote: (first: string) =>
+    `Typical prices, set by ${first}. Ask for a quotation for your home.`,
+} as const;
+
 export const VERIFIED = {
   title: 'What Tatva verified',
   limitTitle: "What this doesn't mean",

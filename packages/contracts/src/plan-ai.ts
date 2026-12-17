@@ -30,13 +30,15 @@ export type PlanAiCapability = z.infer<typeof PlanAiCapability>;
 
 /** The capabilities that run inline in the API (D-DS-202); `plan_render` runs through J-30. SI-008
  * adds `spatial_explain` (Spatial explanations), which runs through the same inline gateway.
- * AHS-P02.7 adds `part_model` (furniture part proposals, `POST /plans/{id}/parts/proposals`). */
+ * AHS-P02.7 adds `part_model` (furniture part proposals, `POST /plans/{id}/parts/proposals`).
+ * SMC-10 adds `search_parse` (`POST /search/parse`), which stores counts and never the text. */
 export const PlanAiInlineCapability = z.enum([
   'plan_brief',
   'plan_edit',
   'plan_explain',
   'spatial_explain',
   'part_model',
+  'search_parse',
 ]);
 export type PlanAiInlineCapability = z.infer<typeof PlanAiInlineCapability>;
 

@@ -42,6 +42,8 @@ const aiWorkspace = process.env.AI_WORKSPACE_E2E === 'on';
 const spine = process.env.SPINE_E2E === 'on';
 // G-13: the canvas run (canvas_web on in the stub).
 const canvas = process.env.CANVAS_E2E === 'on';
+// SMC-16: the navigation V3 run (`smc_nav_v3` on in the stub).
+const navV3 = process.env.NAV_V3_E2E === 'on';
 const AI_WORKSPACE_SPECS = /ai-workspace.*\.spec\.ts$/;
 // W0.07 (WP-06): REAL_API_E2E=on runs only the `real-api` projects, against the real API, worker and
 // a temporary database (e2e/real-api/stack.ts), with the web test server pointed at that API. The
@@ -127,6 +129,7 @@ export default defineConfig({
                 ...(spine ? { STUB_SPINE: 'on' } : {}),
                 ...(process.env.JOURNEY_E2E === 'on' ? { STUB_JOURNEY: 'on' } : {}),
                 ...(canvas ? { STUB_CANVAS: 'on' } : {}),
+                ...(navV3 ? { STUB_NAV_V3: 'on' } : {}),
                 ...(process.env.CANVAS_POLISH === 'on' ? { STUB_CANVAS_POLISH: 'on' } : {}),
               },
               url: 'http://127.0.0.1:4100/healthz',

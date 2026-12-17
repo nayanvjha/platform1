@@ -486,6 +486,7 @@ export function useSaveToBoard(
           roomLabel: b.room_type ? ROOM_LABEL[b.room_type] : null,
           cover: coverOf(b),
           thumbs: b.thumbs.map((th) => th.url),
+          swatches: b.cover_swatches.map((c) => c.hex),
           full,
           hasItem,
           pending: pending.has(b.id),

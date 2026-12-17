@@ -1,7 +1,7 @@
 import {
+  IdeaDetail,
   PortfolioProjectPublic,
   ProfessionalProfile,
-  type IdeaDetail,
   type PublicProjectImage,
 } from '@tatva/contracts';
 import { istMonth, ROOM_LABEL } from '@tatva/core';
@@ -28,9 +28,11 @@ import { formatDay } from '@/lib/dates';
 import { discoveryApi, lastOrderingText, usePublicRead } from '@/lib/discovery';
 import { ideasApi, makerVerifiedNow, tileUri } from '@/lib/ideas';
 import { siteUrl } from '@/lib/links';
+import { dropCache, readCache, writeCache } from '@/lib/offline-cache';
 import { onSafetyChange } from '@/lib/safety';
 import { signInFlow } from '@/lib/sign-in-flow';
 import { color, radius, size, space } from '@/theme';
+import { DeclaredAiChip } from '../ai/DeclaredAiChip';
 import { AppBar } from '../AppBar';
 import { Button } from '../Button';
 import { COPY } from '../canvas/copy';
@@ -62,6 +64,7 @@ import { RelatedRail } from './RelatedRail';
 import { useIdeaToProject } from './useIdeaToProject';
 import { AdaptToRoom } from '@/components/design/AdaptToRoom';
 import { track } from '@/lib/analytics';
+import { publicUrl, shareLink } from '@/lib/share';
 
 const SCREEN = 'C-02';
 /** Photos on the "More from this project" strip before "See the whole project". */
@@ -175,15 +178,21 @@ export function IdeaScreen({ id, depth = 1 }: { id: string; depth?: number }) {
     const mine = ++seq.current;
     ideasApi.detail(id).then(
       (value) => {
+        writeCache(`idea:${id}`, value);
         if (mine === seq.current) setLoad({ kind: 'ready', idea: value });
       },
-      (err: unknown) => {
+      async (err: unknown) => {
+        const gone =
+          err instanceof ApiError && (err.code === 'IDEA_NOT_FOUND' || err.status === 404);
+        // 035: with no connection, an idea opened in the last day is still readable. One that is
+        // gone or blocked loses its copy at once, so it can never come back from the phone.
+        if (gone) dropCache(`idea:${id}`);
+        const noConnection = err instanceof NetworkError;
+        const copy = noConnection ? await readCache(`idea:${id}`, IdeaDetail) : null;
         if (mine !== seq.current) return;
-        if (err instanceof ApiError && (err.code === 'IDEA_NOT_FOUND' || err.status === 404)) {
-          setLoad({ kind: 'gone' });
-        } else {
-          setLoad({ kind: 'failed', offline: err instanceof NetworkError });
-        }
+        if (gone) setLoad({ kind: 'gone' });
+        else if (copy) setLoad({ kind: 'ready', idea: copy.value });
+        else setLoad({ kind: 'failed', offline: noConnection });
       },
     );
   }, [id]);
@@ -393,6 +402,8 @@ export function IdeaScreen({ id, depth = 1 }: { id: string; depth?: number }) {
           : undefined;
 
   const projectHref = `/professionals/${pro.slug}/work/${idea.project_id}`;
+  // The project's public page carries the photo and its maker; the link says nothing of the viewer.
+  const shareUrl = publicUrl(projectHref);
   const projectStrip: StripItem[] = positions
     .map((p, i) => ({ p, i }))
     .filter(({ i }) => i !== here)
@@ -459,6 +470,8 @@ export function IdeaScreen({ id, depth = 1 }: { id: string; depth?: number }) {
               <StatusPill tone="info" icon="status-info" label={DETAIL.aiDeclared} />
             </View>
           ) : null}
+          {/* About this idea's own photo, so not while the other side of a pair is shown. */}
+          {other ? null : <DeclaredAiChip value={idea.declared_ai} />}
           {caption ? (
             <Text variant="small" tone="tertiary">
               {caption}
@@ -567,6 +580,11 @@ export function IdeaScreen({ id, depth = 1 }: { id: string; depth?: number }) {
         first={first}
         onSave={flags.boards ? () => saveIdea() : undefined}
         saved={saver.saved.has(idea.id) || (!saveOpened && seeded)}
+        onShare={
+          shareUrl
+            ? () => void shareLink(idea.project_title, shareUrl).catch(() => undefined)
+            : undefined
+        }
         onMessage={message.onMessage}
         own={own}
         offline={offline}

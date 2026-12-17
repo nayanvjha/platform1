@@ -42,6 +42,8 @@ export default async function CanvasPage({
           on('plan_studio') ||
           (on('smc_journey') && on('plan_generation') && webFlagOn('plan_generation', process.env)),
         revisionReasons: on('dataset_signals'),
+        boardCheck: on('smc_board_check'),
+        edit: on('smc_canvas_edit'),
         templates: on('smc_templates'),
         polish: on('smc_canvas_polish'),
       }}

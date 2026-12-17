@@ -17,6 +17,11 @@ async function bootstrap(): Promise<void> {
       'OTP_TEST_PRODUCTION_UNTIL has passed: production test sign-in is off. Remove OTP_TEST_NUMBERS, OTP_TEST_CODE and OTP_TEST_PRODUCTION_UNTIL.\n',
     );
   }
+  if (env.STAFF_TWO_STEP_OFF) {
+    process.stderr.write(
+      'STAFF_TWO_STEP_OFF is set: staff without an authenticator sign in with the password alone. Testing only; remove it before real documents arrive.\n',
+    );
+  }
   const app = await NestFactory.create<NestExpressApplication>(AppModule.register(), {
     bodyParser: false,
     bufferLogs: true,

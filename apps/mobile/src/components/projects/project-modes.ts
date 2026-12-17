@@ -16,7 +16,17 @@ import { localised } from '@/lib/i18n';
  * under `tab === 'iso'`), so Plan opens it.
  */
 export type ProjectModeKey =
-  'brief' | 'board' | 'plan' | 'rooms' | 'estimate' | 'files' | 'execution' | 'brain';
+  | 'brief'
+  | 'board'
+  | 'plan'
+  | 'rooms'
+  | 'drawings'
+  | 'estimate'
+  | 'approvals'
+  | 'files'
+  | 'canvas'
+  | 'execution'
+  | 'brain';
 
 export type ModeTarget = { kind: 'inline' } | { kind: 'route'; href: string };
 
@@ -34,6 +44,10 @@ export interface ProjectModeContext {
   boardIds: string[] | null;
   /** `features.project_spine`: the project's files list (HP-02) exists only with it on. */
   spine: boolean;
+  /** `features.canvas_phone`: the free canvas (G-17) opens on this phone. */
+  canvas?: boolean;
+  /** `features.phone_plan_edit`: a plan's drawing issues open on this phone (067). */
+  drawings?: boolean;
 }
 
 export interface ProjectMode {
@@ -65,10 +79,16 @@ const MODE_COPY_EN = {
   estimateSub: (name: string | null) => (name ? `From ${name}` : 'From your professional'),
   filesSub: 'Uploads, designs and photos',
   executionSub: 'The stages you agreed, with dates and photos',
+  canvas: 'Canvas',
+  canvasSub: 'Arrange photos, notes and text on a free page',
   brain: 'Project Brain',
   brainSub: 'What this project knows, and where each fact came from',
   rooms: 'Rooms',
   roomsSub: 'The rooms on the current plan',
+  drawings: 'Drawings',
+  drawingsSub: 'Sheets for the people building it',
+  approvals: 'Approvals',
+  approvalsSub: 'What waits for a yes, and what was decided',
 } as const;
 
 /** P3.1 (115): Hindi needs a native speaker's review before it is switched on (TODO(P3.1-hi-review)). */
@@ -91,9 +111,15 @@ export const MODE_COPY = localised({
     estimateSub: (name: string | null) => (name ? `${name} से` : 'आपके प्रोफ़ेशनल से'),
     filesSub: 'अपलोड, डिज़ाइन और फ़ोटो',
     executionSub: 'तय किए गए चरण, तारीख़ों और फ़ोटो के साथ',
+    canvas: 'कैनवस',
+    canvasSub: 'फ़ोटो, नोट और शब्द एक खुले पन्ने पर सजाएँ',
     brainSub: 'यह प्रोजेक्ट क्या जानता है, और हर बात कहाँ से आई',
     rooms: 'कमरे',
     roomsSub: 'मौजूदा नक्शे के कमरे',
+    drawings: 'ड्रॉइंग',
+    drawingsSub: 'बनाने वालों के लिए शीट',
+    approvals: 'मंज़ूरियाँ',
+    approvalsSub: 'किसकी मंज़ूरी बाकी है और क्या तय हुआ',
   },
 });
 
@@ -175,6 +201,21 @@ export const PROJECT_MODES: readonly ProjectMode[] = [
     target: (c) => (c.planIds === null ? null : { kind: 'inline' }),
   },
   {
+    // 007 V4, 067: the one plan's drawing issues. With several plans the drawings are reached from
+    // the plan itself, so this never opens the wrong one.
+    key: 'drawings',
+    get label() {
+      return MODE_COPY.drawings;
+    },
+    icon: 'drawing-set',
+    placement: 'more',
+    sub: () => MODE_COPY.drawingsSub,
+    target: (c) =>
+      c.drawings && c.planIds?.length === 1
+        ? { kind: 'route', href: `/plans/drawings/${enc(c.planIds[0]!)}` }
+        : null,
+  },
+  {
     key: 'estimate',
     get label() {
       return MODE_COPY.labels.estimate;
@@ -188,6 +229,18 @@ export const PROJECT_MODES: readonly ProjectMode[] = [
     },
   },
   {
+    // 007 V6: the approvals inbox. No count here: a job's `waiting_count` also holds fixed snags,
+    // which the inbox does not list, so the two numbers would disagree.
+    key: 'approvals',
+    get label() {
+      return MODE_COPY.approvals;
+    },
+    icon: 'check',
+    placement: 'more',
+    sub: () => MODE_COPY.approvalsSub,
+    target: (c) => (primaryJob(c.jobs) ? { kind: 'route', href: '/approvals' } : null),
+  },
+  {
     key: 'files',
     get label() {
       return MODE_COPY.labels.files;
@@ -195,7 +248,20 @@ export const PROJECT_MODES: readonly ProjectMode[] = [
     icon: 'library',
     placement: 'more',
     sub: () => MODE_COPY.filesSub,
-    target: (c) => (c.spine ? { kind: 'route', href: `/home-projects/${enc(c.projectId)}` } : null),
+    target: (c) =>
+      c.spine ? { kind: 'route', href: `/home-projects/${enc(c.projectId)}?view=files` } : null,
+  },
+  {
+    // G-17: the project's free canvases. The phone could open one, but nothing here led to one.
+    key: 'canvas',
+    get label() {
+      return MODE_COPY.canvas;
+    },
+    icon: 'layers',
+    placement: 'more',
+    sub: () => MODE_COPY.canvasSub,
+    target: (c) =>
+      c.canvas ? { kind: 'route', href: `/canvases?project=${enc(c.projectId)}` } : null,
   },
   {
     key: 'execution',

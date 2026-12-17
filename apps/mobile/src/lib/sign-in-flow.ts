@@ -145,11 +145,12 @@ export function shortDate(iso: string): string {
  * Only in-app discovery screens may be returned to (D-P8-35b): a profile, a project or, since P9,
  * M-03 for one professional (AUTH-014: the guest lands on the action they asked for), and since
  * A1 the Amendment A links that need a session (70.10: an idea, a board, an AI design), and since
- * A2 the Canvas tab itself (T-G01: "Create a board" and a tile save from C-01). Never a full URL
- * or another flow, so a crafted link cannot send someone elsewhere after sign-in.
+ * A2 the Canvas tab itself (T-G01: "Create a board" and a tile save from C-01). Since 16 Dec 2026 the
+ * member's own project, job, approvals and notifications pages too (`SignedOutLinks`), read-only pages
+ * only. Never a full URL or another flow, so a crafted link cannot send someone elsewhere after sign-in.
  */
 export function isReturnPath(path: string): boolean {
-  return /^\/(canvas|professionals\/[a-z0-9-]+(\/work\/[0-9a-f-]{36})?|projects\/[0-9a-f-]{36}|messages\/new\/[a-z0-9-]+|(ideas|boards|ai\/designs)\/[0-9a-f-]{36}|boards\/[0-9a-f-]{36}(\/quotes|\?do=(project|compare))|canvases\/[0-9a-f-]{36}\?do=plan)$/.test(
+  return /^\/(canvas|professionals\/[a-z0-9-]+(\/work\/[0-9a-f-]{36})?|projects\/[0-9a-f-]{36}|messages\/new\/[a-z0-9-]+|(ideas|boards|ai\/designs)\/[0-9a-f-]{36}|boards\/[0-9a-f-]{36}(\/quotes|\?do=(project|compare))|canvases\/[0-9a-f-]{36}\?do=plan|notifications|approvals|home-projects(\/[0-9a-f-]{36})?|record\/[0-9a-f-]{36}(\/(milestones|issues|estimate)\/[0-9a-f-]{1,36}|\/(milestones|issues|handover|activity))?)$/.test(
     path,
   );
 }

@@ -40,9 +40,13 @@ export class Msg91SmsSender implements SmsSender {
       });
       if (!res.ok) throw new Error(`MSG91 responded ${res.status}`);
       const body = (await res.json().catch(() => ({}))) as {
+        type?: unknown;
         request_id?: unknown;
         message?: unknown;
       };
+      // MSG91 can answer 200 for a refusal (a bad key, for example). The worker's sender has the
+      // same rule. Its text is left out: it may repeat the number.
+      if (body.type === 'error') throw new Error('MSG91 refused the message');
       const ref =
         typeof body.request_id === 'string'
           ? body.request_id

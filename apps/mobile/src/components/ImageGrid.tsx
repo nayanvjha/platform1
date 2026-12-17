@@ -2,7 +2,6 @@ import type { ImageCrop, ImageStage } from '@tatva/contracts';
 import { Icon, type IconName } from '@tatva/icons/native';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
-  ActivityIndicator,
   Image,
   Pressable,
   StyleSheet,
@@ -139,12 +138,12 @@ const TONE_INK: Record<Tone, string> = {
 /** Strip words, icon and the name's words per state (media-upload 23.3 in-tile form). */
 const TILE: Record<
   Exclude<TilePhase, 'ready'>,
-  { line: string; spoken: string; icon: IconName | 'spin' | null; tone: Tone }
+  { line: string; spoken: string; icon: IconName | null; tone: Tone }
 > = {
   queued: { line: 'Queued', spoken: 'queued', icon: 'status-pending', tone: 'neutral' },
   preparing: { line: 'Preparing', spoken: 'preparing', icon: null, tone: 'neutral' },
   uploading: { line: 'Uploading', spoken: 'uploading', icon: null, tone: 'neutral' },
-  checking: { line: 'Checking photo', spoken: 'checking photo', icon: 'spin', tone: 'neutral' },
+  checking: { line: 'Checking photo', spoken: 'checking photo', icon: null, tone: 'neutral' },
   failed: {
     line: 'Upload failed',
     spoken: 'upload failed',
@@ -292,15 +291,12 @@ export function UploadTile({
     name = `Photo ${position} of ${total}, ${spoken}${slow ? `. ${SLOW_CAPTION}` : ''}`;
     actions = phase === 'checking' || phase === 'held' ? [] : ACTIONS[phase];
     const ink = TONE_INK[t.tone];
-    const glyph = t.icon && t.icon !== 'spin' ? t.icon : null;
     strip = (
       <View style={styles.strip}>
         <View style={styles.line}>
-          {t.icon === 'spin' ? (
-            <ActivityIndicator size="small" color={color.textSecondary} style={styles.spin} />
-          ) : glyph ? (
+          {t.icon ? (
             <View style={styles.lineIcon}>
-              <Icon name={glyph} size={size.iconSm} color={ink} />
+              <Icon name={t.icon} size={size.iconSm} color={ink} />
             </View>
           ) : null}
           <Text variant="caption" style={styles.lineText}>
@@ -330,7 +326,9 @@ export function UploadTile({
   const ground = !showImage ? styles.noImage : null;
   const GroundIcon = NoImage ?? 'image';
   return (
-    <View style={[styles.tile, ground]}>
+    // Android stops drawing what is inside a clipped view when its border goes away in place, which
+    // left the tile blank as a photo arrived: a new view for the photo, not the same one restyled.
+    <View key={ground ? 'ground' : 'photo'} style={[styles.tile, ground]}>
       <View
         accessible
         accessibilityLabel={name}
@@ -661,7 +659,6 @@ const styles = StyleSheet.create({
   line: { flexDirection: 'row', alignItems: 'flex-start', gap: space[8] },
   lineIcon: { paddingTop: space[2] },
   lineText: { flex: 1, color: color.textPrimary },
-  spin: { transform: [{ scale: 0.7 }] },
   track: {
     height: space[4],
     borderRadius: radius.ctl,

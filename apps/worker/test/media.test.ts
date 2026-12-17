@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { createTempDatabase } from '@tatva/db/testing';
+import { connectAs, createTempDatabase } from '@tatva/db/testing';
 import { keys, Storage } from '@tatva/storage';
 import sharp from 'sharp';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -28,8 +28,11 @@ const approve: ImageModerator = {
   check: vi.fn(() => Promise.resolve({ flagged: false, categories: [] })),
 };
 
+/** The job runs with the worker's own rights, so a missing GRANT fails here (0203, 0211). */
+let worker: ReturnType<typeof connectAs>;
 beforeAll(async () => {
   temp = await createTempDatabase();
+  worker = connectAs(temp.url, 'tatva_worker');
   await storage.ensureBuckets();
   const [u] = await temp.sql<{ id: string }[]>`
     INSERT INTO users (phone, name, status, active_role) VALUES ('+919800000020', 'Asha', 'active', 'professional')
@@ -37,6 +40,7 @@ beforeAll(async () => {
   owner = u!.id;
 });
 afterAll(async () => {
+  await worker?.end();
   await temp?.drop();
 });
 
@@ -59,7 +63,7 @@ async function uploaded(
   return row!.id;
 }
 const fileRow = async (id: string) => (await temp.sql`SELECT * FROM files WHERE id = ${id}`)[0]!;
-const deps = (moderator: ImageModerator = approve) => ({ sql: temp.sql, storage, moderator, log });
+const deps = (moderator: ImageModerator = approve) => ({ sql: worker, storage, moderator, log });
 
 /** A 1200 x 800 photo-like JPEG carrying GPS EXIF and orientation 6 (rotate 90°). */
 async function phonePhoto(): Promise<Buffer> {
@@ -126,6 +130,76 @@ describe('J-12 processing', () => {
       });
     }
     expect(await processFile(deps(), id)).toEqual({ result: 'skipped' });
+  });
+
+  it('SMC-07: keeps what the file said about AI, beside the file and as one statement in each copy', async () => {
+    const CV = 'http://cv.iptc.org/newscodes/digitalsourcetype/';
+    const said = (code: string, more = '') =>
+      `<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"><rdf:Description xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:Iptc4xmpExt="http://iptc.org/std/Iptc4xmpExt/2008-02-29/" dc:creator="Canary Person" ${more} Iptc4xmpExt:DigitalSourceType="${CV}${code}"/></rdf:RDF></x:xmpmeta>`;
+    const photo = (xmp: string) =>
+      sharp({ create: { width: 900, height: 600, channels: 3, background: '#987' } })
+        .jpeg()
+        .withXmp(xmp)
+        .toBuffer();
+    const facts = async (id: string) =>
+      (
+        await temp.sql`SELECT digital_source_type, c2pa_manifest_present, tatva_run_id,
+                              tatva_run_matched, read_error FROM file_provenance WHERE file_id = ${id}`
+      )[0];
+    const none = {
+      c2pa_manifest_present: false,
+      tatva_run_id: null,
+      tatva_run_matched: false,
+      read_error: false,
+    };
+
+    const made = await uploaded(await photo(said('trainedAlgorithmicMedia')));
+    expect((await processFile(deps(), made)).result).toBe('processed');
+    expect(await facts(made)).toEqual({ ...none, digital_source_type: 'trained_algorithmic' });
+    const row = await fileRow(made);
+    const copies = Object.entries(row.variants as Record<string, string>);
+    expect(copies.map(([k]) => k).sort()).toEqual(['display', 'original', 'thumb', 'w400', 'w800']);
+    for (const [, key] of copies) {
+      const out = await storage.read(key, 20_000_000);
+      const meta = await sharp(out).metadata();
+      expect(meta.xmp!.toString()).toContain(`DigitalSourceType="${CV}trainedAlgorithmicMedia"`);
+      expect(out.includes(Buffer.from('Canary'))).toBe(false);
+      expect(out.includes(Buffer.from('tatva'))).toBe(false);
+      expect(meta.exif).toBeUndefined();
+    }
+
+    // A camera's own statement is recorded, and nothing is written into the copies.
+    const shot = await uploaded(await photo(said('digitalCapture')));
+    await processFile(deps(), shot);
+    expect(await facts(shot)).toEqual({ ...none, digital_source_type: 'other' });
+    const display = await storage.read(keys.variant(shot, 'display'), 20_000_000);
+    expect((await sharp(display).metadata()).xmp).toBeUndefined();
+
+    // A file that says nothing is recorded as read, with nothing said.
+    const quiet = await uploaded(await phonePhoto());
+    await processFile(deps(), quiet);
+    expect(await facts(quiet)).toEqual({ ...none, digital_source_type: null });
+
+    // A Tatva AI run id counts only when it is a run of ours.
+    const [run] = await temp.sql<{ id: string }[]>`
+      INSERT INTO ai_runs (user_id, capability, prompt_version, input_hash, consent_version, data_left_india)
+      VALUES (${owner}, 'design_brief', 'v1', ${'a'.repeat(64)}, 'v1', false) RETURNING id`;
+    const ours = (id: string) =>
+      said(
+        'trainedAlgorithmicMedia',
+        `xmlns:tatva="https://tatva.in/ns/ai/1.0/" tatva:ai_run_id="${id}"`,
+      );
+    const back = await uploaded(await photo(ours(run!.id)));
+    await processFile(deps(), back);
+    expect(await facts(back)).toMatchObject({ tatva_run_id: run!.id, tatva_run_matched: true });
+    const claim = '5f1b8c2e-3a4d-4e5f-8a6b-7c8d9e0f1a2b';
+    const forged = await uploaded(await photo(ours(claim)));
+    await processFile(deps(), forged);
+    expect(await facts(forged)).toMatchObject({ tatva_run_id: claim, tatva_run_matched: false });
+
+    // The facts go with the file.
+    await temp.sql`DELETE FROM files WHERE id = ${forged}`;
+    expect(await facts(forged)).toBeUndefined();
   });
 
   it('keeps the display image at or under 1.5 MB even for a large noisy photo', async () => {

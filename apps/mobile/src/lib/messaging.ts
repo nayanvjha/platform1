@@ -12,6 +12,7 @@ import { File, Paths } from 'expo-file-system';
 import { z } from 'zod';
 import * as SecureStore from 'expo-secure-store';
 import { api, ApiError, NetworkError } from './api';
+import { cacheFileName } from './offline-cache';
 
 /**
  * Messaging data for the phone (P9, phases 4.6 to 4.8). Text only; nothing here logs or
@@ -120,12 +121,25 @@ export function enquiryProblem(err: unknown): EnquiryProblem {
 // Drafts (MVP-D-053, D-P9-26): one per professional (M-03) or conversation (M-02), on the device
 // only, never sent anywhere. Kept as files in the app's documents, so they survive a restart.
 
+// Removed on sign-out (`dropKeptWork`).
+
+/** Named for the account too: two people on one phone may write to the same professional. */
 const draftFile = (key: string) =>
+  new File(Paths.document, cacheFileName(`draft:${key}`).replace('discovery', 'draft'));
+
+/** The name until 17 December 2026, without the account. The first read moves it to the new one. */
+const oldDraftFile = (key: string) =>
   new File(Paths.document, `draft-${key.replace(/[^a-z0-9-]/gi, '_').slice(0, 80)}.txt`);
 
 export const drafts = {
   async read(key: string): Promise<string | null> {
     try {
+      const old = oldDraftFile(key);
+      if (old.exists) {
+        const kept = await old.text();
+        old.delete();
+        if (!draftFile(key).exists) drafts.write(key, kept);
+      }
       const file = draftFile(key);
       if (!file.exists) return null;
       const text = await file.text();

@@ -4,6 +4,7 @@
 // with fixed rows. The real endpoints are covered by apps/api/test. The cookie value picks the
 // staff role; an "expired" value answers 401 SESSION_EXPIRED with its reason, anything else 401.
 // Browser-side writes are intercepted per test with page.route (see the specs).
+import { scene } from '@tatva/core';
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
@@ -714,6 +715,28 @@ export const PROFILE = {
   viewer: null,
 };
 
+/** SMC-16: the professionals list card for PROFILE (STUB_NAV_V3 only). */
+const NAV_V3_PROS = {
+  data: [
+    {
+      id: PROFILE.id,
+      slug: PROFILE.slug,
+      display_name: PROFILE.display_name,
+      business_name: PROFILE.business_name,
+      primary_category: PROFILE.primary_category,
+      categories: PROFILE.categories,
+      localities: PROFILE.localities,
+      years_experience: PROFILE.years_experience,
+      cover: PROFILE.cover,
+      verified_at: AT,
+      first_reply_median_s: null,
+      is_sample: false,
+    },
+  ],
+  next_cursor: null,
+  meta: null,
+};
+
 const HINDI = {
   ...PROFILE,
   slug: 'rohit-hindi',
@@ -721,6 +744,53 @@ const HINDI = {
   business_name: 'स्टूडियो आँगन',
   cover: null,
   projects: [],
+};
+
+/** A made-up professional who added a logo, qualifications and prices; the other two are the edges. */
+const ASHA = {
+  ...PROFILE,
+  slug: 'asha-wiring',
+  display_name: 'Asha Verma',
+  business_name: 'Asha Wiring Works',
+  primary_category: ref(9102, 'Electrician'),
+  categories: [ref(9102, 'Electrician')],
+};
+const EXTRAS: Record<string, unknown> = {
+  [PROFILE.slug]: { logo: null, qualifications: [], rates: [] },
+  [ASHA.slug]: {
+    logo: {
+      file_id: pid(9810),
+      url: 'http://127.0.0.1:4100/img/logo.png',
+      width: 512,
+      height: 512,
+      alt: 'Logo of Asha Verma',
+    },
+    qualifications: [
+      {
+        kind: 'licence',
+        title: 'Wireman licence',
+        institution: 'Sample State Licensing Board',
+        year: 2014,
+        checked: true,
+      },
+      {
+        kind: 'certificate',
+        title: 'Home automation course',
+        institution: null,
+        year: null,
+        checked: false,
+      },
+    ],
+    rates: [
+      {
+        basis: 'per_point',
+        amount_min_paise: 45_000,
+        amount_max_paise: 60_000,
+        note: 'Wire and switches included',
+      },
+      { basis: 'per_project', amount_min_paise: 15_000_000, amount_max_paise: null, note: null },
+    ],
+  },
 };
 
 const PROJECT = {
@@ -782,6 +852,8 @@ export function publicRoute(path: string, res: ServerResponse, ifNoneMatch?: str
     const slug = m[1];
     if (slug === PROFILE.slug) send(res, 200, PROFILE);
     else if (slug === HINDI.slug) send(res, 200, HINDI);
+    else if (slug === ASHA.slug) send(res, 200, ASHA);
+    else if (slug === 'extras-broken') send(res, 200, { ...PROFILE, slug });
     else if (slug === 'studio-aangan-old')
       send(
         res,
@@ -790,6 +862,16 @@ export function publicRoute(path: string, res: ServerResponse, ifNoneMatch?: str
         { location: `/api/v1/professionals/${PROFILE.slug}` },
       );
     else if (slug === 'broken-pro')
+      send(res, 500, {
+        error: { code: 'INTERNAL_ERROR', message: 'x', details: {}, request_id: 'e2e' },
+      });
+    else notFound(res);
+    return true;
+  }
+  m = /^\/api\/v1\/professionals\/([a-z0-9-]+)\/extras$/.exec(path);
+  if (m) {
+    if (EXTRAS[m[1]!]) send(res, 200, EXTRAS[m[1]!]);
+    else if (m[1] === 'extras-broken')
       send(res, 500, {
         error: { code: 'INTERNAL_ERROR', message: 'x', details: {}, request_id: 'e2e' },
       });
@@ -1227,6 +1309,10 @@ export const EC_FEATURES = {
     // G-07: the public collections pages.
     design_collections: { state: 'on', missing: [] },
     photo_analysis: { state: 'not_set_up', missing: ['ai_key'] },
+    // SMC-07: suggestions in the search box and the city filter.
+    smc_search_suggest: { state: 'on', missing: [] },
+    // SMC-10: "Describe it" on the search page.
+    smc_nl_search: { state: 'on', missing: [] },
   },
 };
 
@@ -1387,6 +1473,8 @@ function collectionsStub(url: URL): { status: number; body: unknown } | null {
             ]
           : [],
         label: x.made_with_ai ? 'Made with AI' : (x.credit ?? ''),
+        // SMC-07 C: one design whose own picture file says AI was used.
+        declared_ai: x.id.endsWith('c7102') ? 'other_tool' : null,
         similar: C_ITEMS.filter((i) => i.id !== x.id)
           .slice(0, 4)
           .map(card),
@@ -1429,6 +1517,46 @@ function collectionsStub(url: URL): { status: number; body: unknown } | null {
   return null;
 }
 
+const SAID_IDEA = '00000000-0000-4000-8000-0000000d0701';
+const saidIdea = () => ({
+  id: SAID_IDEA,
+  project_id: '00000000-0000-4000-8000-0000000d0702',
+  project_title: 'Courtyard kitchen',
+  professional: {
+    id: '00000000-0000-4000-8000-0000000d0703',
+    slug: 'stub-studio',
+    display_name: 'Stub Studio',
+    verified: true,
+  },
+  image: {
+    file_id: '00000000-0000-4000-8000-0000000d0704',
+    display: '/said-photo.jpg',
+    thumb: null,
+    w400: null,
+    w800: null,
+    width: 1200,
+    height: 800,
+    placeholder_hash: null,
+    alt: 'Courtyard kitchen, photo 1',
+  },
+  room_type: 'kitchen',
+  styles: [],
+  caption: 'Morning light on the counter.',
+  is_main: true,
+  pair: null,
+  published_at: '2026-12-01T00:00:00.000Z',
+  is_sample: false,
+  colours: [],
+  position: { index: 1, count: 1 },
+  category: {
+    id: '00000000-0000-4000-8000-0000000d0705',
+    slug: 'interior-design',
+    name: 'Interior design',
+  },
+  locality: null,
+  declared_ai: 'other_tool',
+});
+
 /** Answers the EC guest reads; false when the path is not one of them. */
 export function ecPublicRoute(path: string, res: ServerResponse): boolean {
   const url = new URL(path, 'http://stub');
@@ -1442,8 +1570,15 @@ export function ecPublicRoute(path: string, res: ServerResponse): boolean {
         }),
         true
       );
+    // SMC-16: with STUB_NAV_V3=on (the navigation V3 run only), one verified professional, so the
+    // Community page has a card and a project to show (TEST FIXTURES only).
+    if (process.env.STUB_NAV_V3 === 'on') return (ecSend(res, 200, NAV_V3_PROS), true);
     return (ecSend(res, 200, { data: [], next_cursor: null, meta: null }), true);
   }
+  // SMC-07 C: one idea whose own picture file says AI was used.
+  if (url.pathname === `/api/v1/ideas/${SAID_IDEA}/related`)
+    return (ecSend(res, 200, { data: [], next_cursor: null }), true);
+  if (url.pathname === `/api/v1/ideas/${SAID_IDEA}`) return (ecSend(res, 200, saidIdea()), true);
   const share = SHARE_READ.exec(url.pathname);
   if (share) {
     const known = SHARES.get(url.pathname);
@@ -1474,6 +1609,8 @@ export function ecPublicRoute(path: string, res: ServerResponse): boolean {
             canvas_comments: { state: 'on', missing: [] },
             canvas_sharing: { state: 'on', missing: [] },
             canvas_realtime: { state: 'on', missing: [] },
+            smc_board_check: { state: 'on', missing: [] },
+            smc_canvas_edit: { state: 'on', missing: [] },
             smc_templates: { state: 'on', missing: [] },
             // SMC-15: CANVAS_POLISH=on (canvas-polish.spec.ts only).
             smc_canvas_polish: {
@@ -1511,6 +1648,18 @@ export function ecPublicRoute(path: string, res: ServerResponse): boolean {
     const r = spineStub(url);
     if (r) return (ecSend(res, r.status, r.body), true);
   }
+  // SMC-16: with STUB_NAV_V3=on, navigation V3 and the member shell are on (TEST FIXTURES only).
+  if (process.env.STUB_NAV_V3 === 'on' && url.pathname === '/api/v1/app/features')
+    return (
+      ecSend(res, 200, {
+        flags: {
+          ...EC_FEATURES.flags,
+          smc_nav_v3: { state: 'on', missing: [] },
+          web_member_shell: { state: 'on', missing: [] },
+        },
+      }),
+      true
+    );
   if (url.pathname === '/api/v1/app/features') return (ecSend(res, 200, EC_FEATURES), true);
   if (url.pathname.startsWith('/api/v1/collections') || url.pathname === '/api/v1/taxonomy/nodes') {
     const r = collectionsStub(url);
@@ -1528,6 +1677,28 @@ export function ecPublicRoute(path: string, res: ServerResponse): boolean {
         data: [
           { kind: 'room', slug: 'pooja-room', label: 'Pooja room', source: 'exact' },
           { kind: 'style', slug: 'minimal', label: 'Minimal', source: 'exact' },
+        ],
+      }),
+      true
+    );
+  if (url.pathname === '/api/v1/studio/search/suggest') {
+    const q = (url.searchParams.get('q') ?? '').toLowerCase();
+    const words = [
+      { kind: 'room', slug: 'living', label: 'Living room' },
+      { kind: 'style', slug: 'living-coral', label: 'Living coral' },
+      { kind: 'feature', slug: 'living-wall', label: 'Living wall' },
+    ];
+    return (
+      ecSend(res, 200, { data: words.filter((w) => w.label.toLowerCase().startsWith(q)) }),
+      true
+    );
+  }
+  if (url.pathname === '/api/v1/taxonomy/cities')
+    return (
+      ecSend(res, 200, {
+        data: [
+          { slug: 'gurugram', name: 'Gurugram', idea_count: 9 },
+          { slug: 'new-delhi', name: 'New Delhi', idea_count: 2 },
         ],
       }),
       true
@@ -4120,6 +4291,42 @@ function canvasStub(
       els: new Map(),
     });
     return { status: 201, body: canvasDocView(id, canvasDocs.get(id)!) };
+  }
+  // SMC-09: Check this board. The real rules on the stub's own elements (the API gathers more facts).
+  const chk = /^\/canvas\/documents\/([0-9a-f-]{36})\/check$/.exec(p);
+  const cd = chk ? canvasDocs.get(chk[1]!) : undefined;
+  if (chk && cd && method === 'POST') {
+    const room = (body as { room_type?: string } | null)?.room_type ?? null;
+    const prop = (e: StubEl, k: string) => {
+      const v = (e.props as Record<string, unknown> | undefined)?.[k];
+      return typeof v === 'string' ? v : null;
+    };
+    return {
+      status: 200,
+      body: {
+        ...scene.checkBoard(
+          {
+            elements: [...cd.els.values()].map((e) => ({
+              id: e.id,
+              type: String(e.type),
+              parent_id: typeof e.parent_id === 'string' ? e.parent_id : null,
+              file_id: prop(e, 'file_id'),
+              product_id: prop(e, 'product_id'),
+              hex: prop(e, 'hex'),
+            })),
+            files: new Map(),
+            products: new Map(),
+            room_type: room,
+          },
+          {
+            off_palette_delta_e: scene.OFF_PALETTE_DELTA_E,
+            phash_hamming_max: 6,
+            essentials: scene.BOARD_ESSENTIALS_DEFAULT,
+          },
+        ),
+        room_type: room,
+      },
+    };
   }
   // G-14: the import panel lists and the interior imports (finishes, a board swatch, a product card).
   const g14 = /^\/canvas\/documents\/([0-9a-f-]{36})\/(import-candidates|import)$/.exec(p);

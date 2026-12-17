@@ -1,3 +1,4 @@
+import type * as ReactModule from 'react';
 import { act, fireEvent, screen, within } from '@testing-library/react-native';
 import type {
   AppFeatures,
@@ -31,6 +32,10 @@ jest.mock('expo-router', () => ({
     replace: jest.fn(),
     back: jest.fn(),
     canGoBack: () => true,
+  },
+  useFocusEffect: (cb: () => void) => {
+    const React = jest.requireActual<typeof ReactModule>('react');
+    React.useEffect(cb, [cb]);
   },
 }));
 

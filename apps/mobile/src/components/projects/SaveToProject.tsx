@@ -1,6 +1,6 @@
-import type { SpineProject } from '@tatva/contracts';
+import type { ProjectAssetCreate, SpineProject } from '@tatva/contracts';
 import { uuidV4 } from '@tatva/core';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { SPINE_COPY, spineApi } from '@/lib/project-spine';
 import { JOURNEY_BOARD } from '../boards/journey-copy';
 import { Button } from '../Button';
@@ -15,6 +15,30 @@ import { useNewProject } from './NewProjectSheet';
  * already there. Boards keep their own Save.
  */
 export function useSaveToProject(itemId: string) {
+  return useProjectPicker(async (p, key) =>
+    (await spineApi.saveToProject(itemId, p.id, key)).already_present
+      ? SPINE_COPY.alreadyIn(p.name)
+      : SPINE_COPY.savedTo(p.name),
+  );
+}
+
+/** 024: the same sheet for a picture the member made (a room design version, a Tatva AI picture). */
+export function useAttachToProject() {
+  const body = useRef<ProjectAssetCreate | null>(null);
+  const pick = useProjectPicker(async (p, key) => {
+    if (body.current) await spineApi.attach(p.id, body.current, key);
+    return SPINE_COPY.savedTo(p.name);
+  });
+  return {
+    ...pick,
+    open: (what: ProjectAssetCreate) => {
+      body.current = what;
+      pick.open();
+    },
+  };
+}
+
+function useProjectPicker(saveInto: (p: SpineProject, key: string) => Promise<string>) {
   const [visible, setVisible] = useState(false);
   const [projects, setProjects] = useState<SpineProject[] | null>(null);
   const [note, setNote] = useState<string | null>(null);
@@ -22,6 +46,7 @@ export function useSaveToProject(itemId: string) {
 
   const open = () => {
     setKey(uuidV4());
+    setNote(null);
     setVisible(true);
     setProjects(null);
     spineApi.projects().then(
@@ -33,10 +58,10 @@ export function useSaveToProject(itemId: string) {
     );
   };
   const save = (p: SpineProject) =>
-    spineApi.saveToProject(itemId, p.id, key).then(
-      (r) => {
+    saveInto(p, key).then(
+      (said) => {
         setVisible(false);
-        setNote(r.already_present ? SPINE_COPY.alreadyIn(p.name) : SPINE_COPY.savedTo(p.name));
+        setNote(said);
       },
       () => setNote('That did not work. Try again.'),
     );

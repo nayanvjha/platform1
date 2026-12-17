@@ -1123,7 +1123,7 @@ describe('A3 B-06 Shared board view (phase 10.3)', () => {
     await show(<SharedBoardScreen boardId={B1} conversationId={CONV} />);
     expect(screen.getByText('This board is no longer shared')).toBeTruthy();
     expect(screen.queryByText(/Priya|Living room/)).toBeNull();
-    fireEvent.press(screen.getByLabelText('Discover professionals'));
+    fireEvent.press(screen.getByLabelText('Find a professional'));
     expect(mockReplace).toHaveBeenCalledWith('/');
     fireEvent.press(screen.getByLabelText('Go to Home'));
     expect(mockReplace).toHaveBeenCalledWith('/home');

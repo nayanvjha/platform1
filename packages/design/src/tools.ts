@@ -198,6 +198,7 @@ export function proposeLayouts(
     rules,
     weights: ctx.brief.weights,
     people: ctx.brief.people,
+    brief: ctx.brief,
     ...(ctx.library ? { library: ctx.library } : {}),
   });
   const v2: AdaptCandidateV2[] = candidates.map((c) => ({ ...c, scene: upgradeScene(c.scene) }));

@@ -186,12 +186,16 @@ export const ESTIMATE = {
   /** 075 V1: the bar names the version and the scope it covers. */
   barTitle: (version: number, scope: string) => `Estimate version ${version}, ${scope}`,
   staleTitle: 'A newer estimate arrived',
+  /** An old version opened from the history, once a later one is agreed: nothing is waiting. */
+  replacedTitle: (v: number) => `Version ${v} replaced this one`,
+  replacedBody: 'This version is kept for your records.',
+  replacedAction: (v: number) => `See version ${v}`,
   // Scenario 2 W3.07: the plan changed after this estimate was filled from it.
   planChangedTitle: 'Plan changed since this estimate',
   planChangedBody: (first: string) =>
     `Some measured quantities or codes changed. ${first} needs to recalculate and send it again before it can be accepted.`,
   planChangedPro:
-    'Some measured quantities or codes changed. Recalculate from the plan in the draft, check it and send it again.',
+    'Some measured quantities or codes changed. Update the draft from the plan, check it and send it again.',
   planLineChange: (label: string, from: number | null, to: number | null, unit: string) =>
     `${label}: ${from ?? 'none'} ${unit} before, ${to ?? 'none'} ${unit} now`,
   planCodeChange: (label: string, from: string | null, to: string | null) =>
@@ -288,6 +292,11 @@ export const EDITOR = {
   title: 'Estimate',
   more: 'More options',
   openProject: 'Open project',
+  removeUnpriced: 'Remove lines with no rate',
+  removeUnpricedTitle: (n: number) => `Remove ${n} lines?`,
+  removeUnpricedBody:
+    'Only lines with a rate stay in this estimate. You can fill from the plan or design again later.',
+  removeUnpricedKeep: 'Keep them',
   emptyTitle: 'Add the first line',
   emptyBody: (first: string) =>
     `Add lines by hand, or fill them from the design ${first} linked or from a quotation you sent.`,
@@ -391,9 +400,9 @@ export const EDITOR = {
     'Each measured item of the home plan (floors, walls, ceilings, doors, windows, furniture, cabinets) is added with its quantity and unit, marked "From plan". Lines already filled from this plan version are not added again. You add the rates.',
   fillPlanGo: 'Add the plan lines',
   fillPlanNone:
-    'No plan is linked to this job yet. Ask the homeowner to add their plan to the home project.',
+    'No plan is shared for this job. Ask the homeowner to share their plan in the chat.',
   fromPlan: (v: number) => `From plan v${v}`,
-  recalculatePlan: 'Recalculate from plan',
+  recalculatePlan: 'Update from plan',
   recalculated: 'Quantities updated from the plan. Check the rates and send.',
 };
 

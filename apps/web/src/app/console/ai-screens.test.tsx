@@ -201,8 +201,8 @@ describe('Tatva AI runs list (MB-8 T18)', () => {
     expect(out).toContain('Room redesign');
     expect(out).toContain('Room analysis');
     expect(out).toContain('Blocked by policy');
-    expect(out).toContain('₹1.20');
-    expect(out).toContain('₹0.35');
+    expect(out).toContain('Rs 1.20');
+    expect(out).toContain('Rs 0.35');
     expect(out).not.toContain('<img');
   });
 

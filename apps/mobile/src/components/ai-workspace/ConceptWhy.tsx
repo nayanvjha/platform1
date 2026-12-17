@@ -31,12 +31,16 @@ export function ConceptWhy({
           <View style={s.chips}>
             {run.brief_source === 'controls' ? (
               <View style={s.chip} testID="ws-why-from-choices">
-                <WsText variant="caption">{t('ws.canvas.why_from_choices')}</WsText>
+                <WsText variant="caption" tone="onInverse">
+                  {t('ws.canvas.why_from_choices')}
+                </WsText>
               </View>
             ) : null}
             {concept.preservation === 'conceptual' ? (
               <View style={s.chip} testID="ws-why-conceptual">
-                <WsText variant="caption">{t('ws.stays.conceptual_label')}</WsText>
+                <WsText variant="caption" tone="onInverse">
+                  {t('ws.stays.conceptual_label')}
+                </WsText>
               </View>
             ) : null}
           </View>

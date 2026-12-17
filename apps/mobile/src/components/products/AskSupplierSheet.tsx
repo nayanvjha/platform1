@@ -177,15 +177,19 @@ export function AskSupplierSheet({
             }}
           />
         ) : (
-          <Button
-            label={sample ? SAMPLE_APP.send : A.send}
-            loading={busy}
-            loadingLabel={A.sending}
-            disabled={offline}
-            reason={offline ? (sample ? SAMPLE_APP.offline : A.offline) : undefined}
-            onPress={() => void send()}
-            testID="ask-send"
-          />
+          // Said beside the button: the sheet is longer than the phone, so a note at its end is missed.
+          <View style={styles.footer}>
+            {error ? <Banner tone="danger" title={error} /> : null}
+            <Button
+              label={sample ? SAMPLE_APP.send : A.send}
+              loading={busy}
+              loadingLabel={A.sending}
+              disabled={offline}
+              reason={offline ? (sample ? SAMPLE_APP.offline : A.offline) : undefined}
+              onPress={() => void send()}
+              testID="ask-send"
+            />
+          </View>
         )
       }
     >
@@ -254,7 +258,6 @@ export function AskSupplierSheet({
           <Text variant="caption" tone="tertiary">
             {SAMPLE_APP.decides}
           </Text>
-          {error ? <Banner tone="danger" title={error} /> : null}
         </View>
       ) : (
         <View style={styles.body}>
@@ -268,7 +271,6 @@ export function AskSupplierSheet({
             testID="ask-text"
           />
           <Checkbox label={A.consent(supplierName)} checked={consent} onChange={setConsent} />
-          {error ? <Banner tone="danger" title={error} /> : null}
         </View>
       )}
     </BottomSheet>
@@ -372,6 +374,7 @@ function ProjectMention({
 }
 
 const styles = StyleSheet.create({
+  footer: { gap: space[12] },
   body: { gap: space[16] },
   choice: { gap: space[4] },
   preview: {

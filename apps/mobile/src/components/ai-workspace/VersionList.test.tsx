@@ -21,6 +21,8 @@ jest.mock('@/lib/api', () => {
   };
 });
 jest.mock('@/lib/offline-cache', () => ({
+  readLaunch: () => Promise.resolve(null),
+  writeLaunch: () => undefined,
   readCache: () => Promise.resolve(null),
   writeCache: () => undefined,
   dropCache: () => undefined,

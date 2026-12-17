@@ -14,7 +14,14 @@ import { IDEAS } from './copy';
  * cannot be changed, so the sheet has no controls. Offline the line also says when the cached
  * page was loaded ("Last updated 8:40 pm").
  */
-export function OrderLine({ updatedAt }: { updatedAt?: string | null }) {
+export function OrderLine({
+  updatedAt,
+  short = false,
+}: {
+  updatedAt?: string | null;
+  /** Beside the band filters there is room for one word; a screen reader still hears it whole. */
+  short?: boolean;
+}) {
   const [open, setOpen] = useState(false);
   return (
     <View style={styles.row}>
@@ -31,7 +38,7 @@ export function OrderLine({ updatedAt }: { updatedAt?: string | null }) {
       >
         <Icon name="status-info" size={size.iconSm} color={color.textLink} />
         <Text variant="small" tone="link">
-          {IDEAS.orderLink}
+          {short ? IDEAS.orderShort : IDEAS.orderLink}
         </Text>
       </Pressable>
       <BottomSheet

@@ -5,6 +5,8 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import * as featuresModule from '../src/media/features';
 import { runDeletion } from '../src/jobs/deletion';
 import { runFeaturesBackfill } from '../src/media/backfill-features';
+import { runFocusBackfill } from '../src/media/focus';
+import { readDigitalSourceType, sourceTypeXmp } from '../src/media/provenance';
 import type { ImageModerator } from '../src/media/moderation';
 import { processFile } from '../src/media/process-file';
 import { runFilePurge } from '../src/media/purge-files';
@@ -249,6 +251,21 @@ describe('J-33 features backfill', () => {
     await temp.sql`UPDATE files SET deleted_at = now() WHERE id = ${gone}`;
   });
 
+  it('SMC-07: a rung filled in later keeps the one statement that AI was used', async () => {
+    const id = await legacyFile();
+    const jpeg = await scene('kitchen', 1200, 900);
+    await storage.write(
+      keys.variant(id, 'original'),
+      await sharp(jpeg).jpeg().withXmp(sourceTypeXmp('composite_trained_algorithmic')!).toBuffer(),
+      'image/jpeg',
+    );
+    await runFeaturesBackfill({ sql: temp.sql, storage, log, sleep: () => Promise.resolve() });
+    for (const name of ['w800', 'w400'] as const) {
+      const meta = await sharp(await storage.read(keys.variant(id, name), 20_000_000)).metadata();
+      expect(readDigitalSourceType(meta.xmp)).toBe('composite_trained_algorithmic');
+    }
+  });
+
   it('stops at the batch size and resumes on the next run; does nothing while switched off', async () => {
     const a = await legacyFile();
     const b = await legacyFile();
@@ -323,5 +340,42 @@ describe('J-10 account deletion and the MB-2 rows (AM-026 part)', () => {
              (SELECT count(*)::int FROM file_features WHERE file_id = ${id}) AS features,
              (SELECT count(*)::int FROM file_tags WHERE file_id = ${id}) AS tags`;
     expect(left).toEqual({ files: 0, features: 0, tags: 0 });
+  });
+});
+
+describe('SMC-04: where a picture’s detail is', () => {
+  const switchTo = (enabled: boolean) =>
+    temp.sql`
+      INSERT INTO settings (key, value, description)
+      VALUES ('features.smc_canvas_edit', ${JSON.stringify({ enabled })}::jsonb, 'test')
+      ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`;
+  const boxOf = async (id: string) =>
+    (
+      await temp.sql<{ focus_box: unknown }[]>`
+        SELECT focus_box FROM file_features WHERE file_id = ${id}`
+    )[0]?.focus_box;
+
+  it('is worked out for a new picture, and later for one on a canvas, only while the switch is on', async () => {
+    await switchTo(false);
+    const before = await uploaded(await scene('living'));
+    expect(await processFile(deps(), before)).toBeTruthy();
+    expect(await boxOf(before)).toBeNull();
+    const run = () => runFocusBackfill({ sql: temp.sql, storage, log, sleep: async () => {} });
+    expect(await run()).toMatchObject({ disabled: true });
+
+    await switchTo(true);
+    const after = await uploaded(await scene('living'));
+    await processFile(deps(), after);
+    expect(await boxOf(after)).toMatchObject({ version: 1 });
+    // The first picture is filled only once it is on a canvas.
+    expect(await run()).toEqual({ filled: 0, unreadable: 0 });
+    const [doc] = await temp.sql<{ id: string }[]>`
+      INSERT INTO canvas_documents (owner_user_id, title) VALUES (${owner}, 'Board') RETURNING id`;
+    await temp.sql`
+      INSERT INTO canvas_elements (document_id, type, z, x, y, w, h, rotation, props, file_id, locked, created_by)
+      VALUES (${doc!.id}, 'image', 1, 0, 0, 10, 10, 0, '{}'::jsonb, ${before}, false, ${owner})`;
+    expect(await run()).toEqual({ filled: 1, unreadable: 0 });
+    expect(await boxOf(before)).toEqual(await boxOf(after));
+    await switchTo(false);
   });
 });

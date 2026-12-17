@@ -5,7 +5,7 @@ import type { ReactElement } from 'react';
 import { BackHandler, Image, StyleSheet, useWindowDimensions } from 'react-native';
 import { State } from 'react-native-gesture-handler';
 import { fireGestureHandler, getByGestureTestId } from 'react-native-gesture-handler/jest-utils';
-import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { fitRect } from '@/lib/canvas/viewport';
 import type { KeptDoc } from '@/lib/canvas/store';
 import { CanvasScreen } from './CanvasScreen';
@@ -137,7 +137,7 @@ const open = async (elements: CanvasElement[], role = 'owner', openPlan = false)
     elements,
   });
   render(<CanvasScreen id={DOC} openPlan={openPlan} />);
-  await screen.findByLabelText('Layers');
+  await screen.findByText('Our home');
 };
 const pick = (field: RegExp, option: string) => {
   fireEvent.press(screen.getByLabelText(field));
@@ -188,9 +188,18 @@ describe('what the phone canvas offers', () => {
     const items = [el(11, { x: 0, y: 0 }), el(12, { x: 40, y: 200 }), el(13, { x: 90, y: 400 })];
     await open(items);
     let win = { width: 0, height: 0 };
-    const Size = () => ((win = useWindowDimensions()), null);
+    let edge = { top: 0, bottom: 0 };
+    const Size = () => {
+      win = useWindowDimensions();
+      edge = useSafeAreaInsets();
+      return null;
+    };
     render(<Size />);
-    const v = fitRect({ x: 0, y: 0, w: 190, h: 500 }, win.width, win.height - 160);
+    const v = fitRect(
+      { x: 0, y: 0, w: 190, h: 500 },
+      win.width,
+      win.height - 180 - edge.top - edge.bottom,
+    );
     screen.unmount();
     await open(items);
     for (const e of items)
@@ -432,7 +441,10 @@ describe('the template gallery', () => {
     await screen.findByText('Places for 1 picture');
     // A template's pictures come through the template's own route: small on a card, large here.
     const uris = () =>
-      screen.UNSAFE_getAllByType(Image).map((n) => (n.props.source as { uri?: string })?.uri ?? '');
+      screen
+        .UNSAFE_getAllByType(Image)
+        .flatMap((n) => n.props.source as { uri?: string } | { uri?: string }[])
+        .map((s) => s?.uri ?? '');
     const picture = `/canvas/templates/${living.id}/files/${id(83)}?variant=`;
     await waitFor(() => expect(uris().some((u) => u.endsWith(`${picture}thumb`))).toBe(true));
     expect(uris().some((u) => u.endsWith(`${picture}display`))).toBe(true);
@@ -465,6 +477,12 @@ describe('the template gallery', () => {
 
 describe('sheets beside the canvas on a tablet', () => {
   const panel = () => screen.queryByTestId('canvas-dock');
+  // Templates is a tool; the other panels are listed under More options.
+  const openPanel = (name: string) => {
+    if (name === 'Templates') return fireEvent.press(screen.getByLabelText(name));
+    fireEvent.press(screen.getByLabelText('More options'));
+    fireEvent.press(screen.getByText(name));
+  };
 
   it('stand at the side at 768 and 1024, and come from the bottom at 767 or with the switch off', async () => {
     for (const [width, on, beside] of [
@@ -477,7 +495,7 @@ describe('sheets beside the canvas on a tablet', () => {
       mockOn = [...on];
       await open([el(11)]);
       for (const name of ['Layers', 'Comments', 'Versions', ...(beside ? ['Templates'] : [])]) {
-        fireEvent.press(screen.getByLabelText(name));
+        openPanel(name);
         await act(async () => Promise.resolve());
         expect(panel() !== null).toBe(beside);
         if (beside) expect(panel()!.props.accessibilityLabel).toBe(name);
@@ -497,9 +515,9 @@ describe('sheets beside the canvas on a tablet', () => {
       return (t?.find((x) => 'scale' in x) as { scale: number } | undefined)?.scale;
     };
     const wide = scale();
-    fireEvent.press(screen.getByLabelText('Layers'));
+    openPanel('Layers');
     expect(panel()).not.toBeNull();
-    expect(scale()).toBeCloseTo(fitRect({ x: 0, y: 0, w: 1000, h: 100 }, 1024 - 360, 684).scale);
+    expect(scale()).toBeCloseTo(fitRect({ x: 0, y: 0, w: 1000, h: 100 }, 1024 - 360, 583).scale);
     expect(scale()).toBeLessThan(wide!);
     const press = back.mock.calls
       .filter(([e]) => e === 'hardwareBackPress')
@@ -539,7 +557,7 @@ describe('a photo that did not finish', () => {
     const enabled = () => mockUse.mock.calls.at(-1)!.slice(0, 2);
     await open([el(11)]);
     expect(enabled()).toEqual([DOC, true]);
-    fireEvent.press(screen.getByLabelText('Add a photo'));
+    fireEvent.press(screen.getByLabelText('Photo'));
     await waitFor(() => expect(mockUploads.add).toHaveBeenCalledTimes(1));
     expect(mockUpload).not.toHaveBeenCalled();
     screen.unmount();
@@ -547,7 +565,7 @@ describe('a photo that did not finish', () => {
     mockOn = ['canvas_phone'];
     await open([el(11)]);
     expect(enabled()).toEqual([DOC, false]);
-    fireEvent.press(screen.getByLabelText('Add a photo'));
+    fireEvent.press(screen.getByLabelText('Photo'));
     await waitFor(() => expect(mockUpload).toHaveBeenCalledTimes(1));
     screen.unmount();
 

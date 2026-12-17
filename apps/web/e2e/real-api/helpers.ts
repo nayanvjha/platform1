@@ -20,6 +20,8 @@ export const PHONES = {
   share: TEST_PHONES[5]!,
   sharePhone: TEST_PHONES[6]!,
   export: TEST_PHONES[7]!,
+  accessibility: TEST_PHONES[8]!,
+  accessibilityOther: TEST_PHONES[9]!,
 } as const;
 
 /** The ten digits the sign-in field takes ("+91" is shown beside it). */

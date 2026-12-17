@@ -276,7 +276,10 @@ export const ENQUIRY = {
   /** The editable first line when the enquiry starts from a C-02 idea (spec 60.2, D-A2-13). */
   ideaDraft: (first: string, title: string) =>
     `Hi ${first}, I saw your project '${title}' on Tatva.`,
-  offlineReason: 'Connect to send a message.', // PROPOSED
+  // 086 V1 and V3.
+  offlineTitle: "You're offline.",
+  offlineBody: 'Try again when connected. You can read this enquiry; sending needs a connection.',
+  offlineReason: "You're offline. Try again when connected.",
   limitTitle: (n: number) =>
     `You've started ${n} new enquiries in the last 24 hours, which is the limit`,
   limitBody: (time: string) =>
@@ -287,9 +290,11 @@ export const ENQUIRY = {
   notAcceptingTitle: (name: string) => `${name} isn't accepting new enquiries right now`,
   notAcceptingBody: "Your message wasn't sent.",
   findSimilar: 'Find similar professionals',
-  notFoundTitle: (name: string) => `${name} isn't available on Tatva right now`,
+  /** The profile may be gone before its name was read, or hidden while this screen was open. */
+  notFoundTitle: (name: string) =>
+    `${name || 'This professional'} isn't available on Tatva right now`,
   notFoundBody: 'You can look for other professionals near you.',
-  backToDiscover: 'Back to Discover',
+  backToDiscover: 'Back to professionals',
   failedTitle: "We couldn't send your enquiry",
   failedBody: 'Your message is saved here. Try again.',
   discardTitle: 'Discard this message?',
@@ -304,10 +309,16 @@ export const ENQUIRY = {
 } as const;
 
 /** The contact bar's P9 states (H-32 and H-34 contact frames, prompt 14.3). */
-export const CONTACT_P9 = {
-  openConversation: 'Open conversation', // PROPOSED
-  waiting: (first: string, date: string) => `You can message ${first} again from ${date}.`,
-} as const;
+export const CONTACT_P9 = localised({
+  en: {
+    openConversation: 'Open conversation', // PROPOSED
+    waiting: (first: string, date: string) => `You can message ${first} again from ${date}.`,
+  },
+  hi: {
+    openConversation: 'बातचीत खोलें',
+    waiting: (first: string, date: string) => `${date} से आप ${first} को फिर संदेश भेज सकते हैं।`,
+  },
+});
 
 /** M-01 Inbox, both faces (tatva-messaging-homeowner, tatva-messaging-professional, global states). */
 const INBOX_EN = {
@@ -316,7 +327,7 @@ const INBOX_EN = {
   newEnquiries: (n: number | null) => (n ? `New enquiries ${n > 99 ? '99+' : n}` : 'New enquiries'),
   emptyHomeTitle: 'No messages yet',
   emptyHomeBody: 'Find a professional and message them from their profile.',
-  discover: 'Discover professionals',
+  discover: 'Find a professional',
   emptyProTitle: 'No conversations yet',
   emptyProVerified: 'Enquiries from homeowners appear here.',
   improvePortfolio: 'Improve your portfolio',
@@ -502,6 +513,7 @@ export const PROJECT_SHARE = {
   loadFailedBody: 'Check your connection and try again.',
   brief: 'The brief',
   noBrief: 'This project has no brief yet.',
+  needs: 'What you need',
   board: 'A board',
   plan: 'A plan version',
   planLine: (title: string, v: number) => `${title}, version ${v}`,
@@ -520,7 +532,13 @@ export const PROJECT_SHARE = {
   briefRow: (project: string) => `Brief, ${project}`,
   boardRow: (title: string) => `Board, ${title}`,
   planRow: (v: number, title: string) => `Plan version ${v}, ${title}`,
-  planOnWeb: 'Plans open on the web for now.',
+  planTitle: 'Shared plan',
+  planGone: 'This plan is no longer shared with you.',
+  /** The share shows the plan as it is now, so it says when that is newer than what was sent. */
+  planFrom: (first: string | null, version: number, sent: number, step: string) =>
+    `Shared by ${first ?? 'the homeowner'}. Version ${version}${
+      version > sent ? ` (version ${sent} was sent)` : ''
+    }. ${step}. View only.`,
   noLongerShared: 'No longer shared',
   readFailed: "We couldn't load what was shared",
   notFound: 'This share is no longer available.',

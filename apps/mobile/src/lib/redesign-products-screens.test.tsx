@@ -128,7 +128,7 @@ describe('EC-R-05b products to use (EC-010)', () => {
         'No rugs on Tatva yet. Tatva AI will draw one, labelled "Tatva AI approximation".',
       ),
     ).toBeTruthy();
-    expect(screen.queryByText(/₹|Price:/)).toBeNull();
+    expect(screen.queryByText(/₹|\bRs\b|Price:/)).toBeNull();
     await act(async () => {
       fireEvent.press(screen.getByRole('checkbox', { name: 'Use TEST Velvet sofa' }));
       await Promise.resolve();
@@ -206,6 +206,6 @@ describe('EC-R-09 products in this design (EC-010)', () => {
       ),
     ).toBeTruthy();
     expect(screen.getByText('1 product is no longer listed.')).toBeTruthy();
-    expect(screen.queryByText(/₹/)).toBeNull();
+    expect(screen.queryByText(/₹|\bRs\b/)).toBeNull();
   });
 });

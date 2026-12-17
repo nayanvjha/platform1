@@ -14,6 +14,8 @@ import {
 } from '@nestjs/common';
 import {
   LibraryQuery,
+  type LibrarySearch,
+  LibrarySearchQuery,
   ProjectAssetCreate,
   ProjectAssetListQuery,
   ProjectAssetPatch,
@@ -82,6 +84,16 @@ export class ProjectsController {
     return this.assets.library(actor, q);
   }
 
+  @Get('me/library/search')
+  @Access(MEMBER_READ)
+  @RateLimit(L_LIST)
+  searchLibrary(
+    @CurrentUser() actor: UserActor,
+    @Query(new ZodPipe(LibrarySearchQuery)) q: LibrarySearchQuery,
+  ): Promise<LibrarySearch> {
+    return this.assets.searchLibrary(actor, q);
+  }
+
   @Get('home-projects/:id/assets')
   @Access(MEMBER_READ)
   @RateLimit(L_LIST)
@@ -147,6 +159,21 @@ export class ProjectsController {
     const url = await this.assets.assetImage(actor, id, assetId, q.variant);
     res.setHeader('Cache-Control', 'private, no-store');
     res.redirect(302, url);
+  }
+
+  /** The same picture as data for the phone: a five-minute address on this API (LIVE-03). */
+  @Get('home-projects/:id/assets/:assetId/link')
+  @Access(MEMBER_READ)
+  @RateLimit(L_IMAGE)
+  link(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+    @Param('assetId', uuid) assetId: string,
+    @Query(new ZodPipe(ProjectImageQuery)) q: ProjectImageQuery,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<{ url: string; path: string; expires_at: string }> {
+    res.setHeader('Cache-Control', 'private, no-store');
+    return this.assets.assetLink(actor, id, assetId, q.variant);
   }
 
   @Post('home-projects/:id/assets/:assetId/cover')
