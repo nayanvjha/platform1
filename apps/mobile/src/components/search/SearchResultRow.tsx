@@ -1,13 +1,19 @@
 import { Icon } from '@tatva/icons/native';
 import { useState } from 'react';
 import { Image, Pressable, StyleSheet, View } from 'react-native';
-import { Avatar, SampleTag, VerifiedBadge } from '@/components/Display';
+import { PrivateImage } from '@/components/ai/PrivateImage';
+import { Avatar, SampleTag, Tag, VerifiedBadge } from '@/components/Display';
 import { Text } from '@/components/Text';
 import type { SearchEntityKind, SearchHit } from '@/lib/universal-search';
 import { color, radius, size, space } from '@/theme';
 
-const KIND_ICON: Record<SearchEntityKind, 'project' | 'image' | 'people' | 'dashboard'> = {
+const KIND_ICON: Record<
+  SearchEntityKind,
+  'project' | 'file-upload' | 'image' | 'people' | 'dashboard' | 'furniture-seating'
+> = {
   projects: 'project',
+  items: 'file-upload',
+  products: 'furniture-seating',
   ideas: 'image',
   people: 'people',
   collections: 'dashboard',
@@ -32,7 +38,14 @@ export function SearchResultRow({
   testID?: string;
 }) {
   const [failed, setFailed] = useState(false);
-  const spoken = [hit.title, line, hit.verified ? 'Verified' : null, hit.sample ? 'Sample' : null];
+  const spoken = [
+    hit.title,
+    line,
+    hit.note,
+    hit.level,
+    hit.verified ? 'Verified' : null,
+    hit.sample ? 'Sample' : null,
+  ];
   return (
     <Pressable
       accessibilityRole="button"
@@ -54,6 +67,16 @@ export function SearchResultRow({
       ) : (
         <View style={[styles.thumb, styles.tile]}>
           <Icon name={KIND_ICON[kind]} size={size.iconMd} color={color.textSecondary} />
+          {hit.member ? (
+            <PrivateImage
+              fileId={hit.member.fileId}
+              via={hit.member.via}
+              variant="thumb"
+              resizeMode="cover"
+              style={StyleSheet.absoluteFill}
+              label={hit.title}
+            />
+          ) : null}
         </View>
       )}
       <View style={styles.text}>
@@ -62,6 +85,16 @@ export function SearchResultRow({
           <Text variant="small" tone="tertiary">
             {line}
           </Text>
+        ) : null}
+        {hit.note ? (
+          <Text variant="small" tone="tertiary">
+            {hit.note}
+          </Text>
+        ) : null}
+        {hit.level ? (
+          <View style={styles.level}>
+            <Tag label={hit.level} />
+          </View>
         ) : null}
       </View>
       {hit.sample ? <SampleTag /> : null}
@@ -80,6 +113,12 @@ const styles = StyleSheet.create({
   },
   pressed: { backgroundColor: color.bgSubtle },
   thumb: { width: size.avatar.md, height: size.avatar.md, borderRadius: radius.ctl },
-  tile: { alignItems: 'center', justifyContent: 'center', backgroundColor: color.bgSunken },
+  tile: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
+    backgroundColor: color.bgSunken,
+  },
+  level: { flexDirection: 'row' },
   text: { flex: 1, minWidth: 0 },
 });

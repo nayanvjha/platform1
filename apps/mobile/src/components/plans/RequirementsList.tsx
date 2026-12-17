@@ -143,7 +143,7 @@ function RequirementCard({
         </View>
       )}
       <View style={styles.actions}>
-        <View>
+        <View style={styles.from}>
           <Tag
             label={
               r.assumed
@@ -318,4 +318,6 @@ const styles = StyleSheet.create({
   head: { flexDirection: 'row', alignItems: 'flex-start', gap: space[8] },
   flex: { flex: 1 },
   actions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space[8] },
+  // 029: where it came from sits at the left, what can be done about it at the right.
+  from: { marginRight: 'auto' },
 });

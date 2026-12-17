@@ -40,6 +40,8 @@ export const CLIENT_FEATURE = {
    * `.strict()`, so one unknown key would fail the whole read.
    */
   aiRunProject: 'ai_run_project',
+  /** 078: a notice carries the home project it belongs to. Older builds parse a notice strictly. */
+  noticeProject: 'notice_project',
 } as const;
 
 export const API_PREFIX = '/api/v1';

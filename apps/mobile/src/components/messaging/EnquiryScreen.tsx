@@ -224,7 +224,7 @@ export function EnquiryScreen({
       <PushedScreen onBack={back}>
         <EmptyState
           icon="search-empty"
-          title={ENQUIRY.notFoundTitle(business ?? (name || first))}
+          title={ENQUIRY.notFoundTitle(business || name || first)}
           body={ENQUIRY.notFoundBody}
           action={
             <Button label={ENQUIRY.backToDiscover} onPress={() => router.replace(discoverHref())} />

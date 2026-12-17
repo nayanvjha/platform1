@@ -1,5 +1,6 @@
-import { MeHome, type ProjectRole } from '@tatva/contracts';
+import { MeHome, MeHomeMore, type ProjectRole } from '@tatva/contracts';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import type { z } from 'zod';
 import { api } from './api';
 import { localised } from './i18n';
 import { readCache, writeCache } from './offline-cache';
@@ -13,12 +14,15 @@ import { readCache, writeCache } from './offline-cache';
 
 export const meHomeApi = {
   read: () => api.request('/me/home', { schema: MeHome, screenId: 'H-10' }),
+  more: () => api.request('/me/home/more', { schema: MeHomeMore, screenId: 'P-10' }),
 };
 
 const CACHE_KEY = 'me-home';
 
-export interface MeHomeRead {
-  data: MeHome | null;
+const MORE_CACHE_KEY = 'me-home-more';
+
+interface HomeRead<T> {
+  data: T | null;
   /** When `data` was fetched (now, or when the offline copy was saved). */
   loadedAt: string | null;
   /** `data` is the offline copy, not this visit's answer. */
@@ -27,9 +31,17 @@ export interface MeHomeRead {
   failed: boolean;
   retry: () => void;
 }
+export type MeHomeRead = HomeRead<MeHome>;
 
-export function useMeHome(enabled: boolean, refreshKey = 0): MeHomeRead {
-  const [data, setData] = useState<MeHome | null>(null);
+/** `schema` and `read` must be module constants: a new one each render would read again. */
+function useHomeRead<T>(
+  key: string,
+  schema: z.ZodType<T>,
+  read: () => Promise<T>,
+  enabled: boolean,
+  refreshKey: number,
+): HomeRead<T> {
+  const [data, setData] = useState<T | null>(null);
   const [loadedAt, setLoadedAt] = useState<string | null>(null);
   const [fromCache, setFromCache] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -40,7 +52,7 @@ export function useMeHome(enabled: boolean, refreshKey = 0): MeHomeRead {
     if (!enabled) return;
     let live = true;
     // The copy first, so an offline open shows the last home at once (017); a live answer wins.
-    void readCache(CACHE_KEY, MeHome).then((c) => {
+    void readCache(key, schema).then((c) => {
       if (!live || !c || haveLive.current) return;
       setData(c.value);
       setLoadedAt(c.savedAt);
@@ -48,12 +60,12 @@ export function useMeHome(enabled: boolean, refreshKey = 0): MeHomeRead {
     });
     // Through a resolved promise, so a stubbed client that returns nothing only means no answer.
     Promise.resolve()
-      .then(() => meHomeApi.read())
+      .then(read)
       .then((home) => {
         if (!live) return;
         haveLive.current = true;
         const now = new Date();
-        writeCache(CACHE_KEY, home, now);
+        writeCache(key, home, now);
         setData(home);
         setLoadedAt(now.toISOString());
         setFromCache(false);
@@ -63,11 +75,18 @@ export function useMeHome(enabled: boolean, refreshKey = 0): MeHomeRead {
     return () => {
       live = false;
     };
-  }, [enabled, refreshKey, attempt]);
+  }, [key, schema, read, enabled, refreshKey, attempt]);
 
   const retry = useCallback(() => setAttempt((n) => n + 1), []);
   return { data, loadedAt, fromCache, failed, retry };
 }
+
+export const useMeHome = (enabled: boolean, refreshKey = 0): MeHomeRead =>
+  useHomeRead(CACHE_KEY, MeHome, meHomeApi.read, enabled, refreshKey);
+
+/** 088 and 016: the professional Home's later blocks, `GET /me/home/more`. */
+export const useMeHomeMore = (enabled: boolean, refreshKey = 0): HomeRead<MeHomeMore> =>
+  useHomeRead(MORE_CACHE_KEY, MeHomeMore, meHomeApi.more, enabled, refreshKey);
 
 // ---------------------------------------------------------------------------------------------
 // Wording (015 to 017). Dates are India time, as `dates.ts`.

@@ -387,6 +387,7 @@ export class PublicService {
        WHERE c.professional_id = ${professionalId} AND c.status = 'verified' AND d.status = 'accepted'
        GROUP BY d.doc_type
        ORDER BY d.doc_type`;
+    // An approved change (a re-review) carries no references: the application's own ones still stand.
     const [refs] = await sql<{ confirmed: number; checked_at: string | null }[]>`
       SELECT count(*) FILTER (WHERE r.item->>'outcome' = 'confirmed')::int AS confirmed,
              ${sql.unsafe(
@@ -394,7 +395,7 @@ export class PublicService {
                          FILTER (WHERE r.item->>'outcome' = 'confirmed')`),
              )} AS checked_at
         FROM (SELECT references_data FROM verification_cases
-               WHERE professional_id = ${professionalId} AND status = 'verified'
+               WHERE professional_id = ${professionalId} AND status = 'verified' AND kind = 'initial'
                ORDER BY decided_at DESC NULLS LAST LIMIT 1) latest,
              jsonb_array_elements(latest.references_data) AS r(item)`;
     const checks: PublicCheck[] = docs.map((d) => ({

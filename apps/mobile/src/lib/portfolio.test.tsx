@@ -319,16 +319,23 @@ describe('portfolio copy', () => {
       projectMeta({ room_type: null, locality: { id: IMAGE, name: 'DLF Phase 3' }, year: 2026 }),
     ).toBe('DLF Phase 3 · 2026');
     expect(projectMeta({ room_type: null, locality: null, year: null })).toBe('');
-    expect(projectExtra({ held_image_count: 0, checking_image_count: 0 })).toBeNull();
-    expect(projectExtra({ held_image_count: 1, checking_image_count: 0 })).toBe(
+    expect(
+      projectExtra({ held_image_count: 0, checking_image_count: 0, ai_edited: false }),
+    ).toBeNull();
+    expect(projectExtra({ held_image_count: 1, checking_image_count: 0, ai_edited: false })).toBe(
       '1 photo held for review',
     );
-    expect(projectExtra({ held_image_count: 2, checking_image_count: 0 })).toBe(
+    expect(projectExtra({ held_image_count: 2, checking_image_count: 0, ai_edited: false })).toBe(
       '2 photos held for review',
     );
-    expect(projectExtra({ held_image_count: 0, checking_image_count: 3 })).toBe('3 being checked');
-    expect(projectExtra({ held_image_count: 1, checking_image_count: 3 })).toBe(
+    expect(projectExtra({ held_image_count: 0, checking_image_count: 3, ai_edited: false })).toBe(
+      '3 being checked',
+    );
+    expect(projectExtra({ held_image_count: 1, checking_image_count: 3, ai_edited: false })).toBe(
       '1 photo held for review · 3 being checked',
+    );
+    expect(projectExtra({ held_image_count: 0, checking_image_count: 1, ai_edited: true })).toBe(
+      '1 being checked · Edited or created with AI',
     );
   });
 });
