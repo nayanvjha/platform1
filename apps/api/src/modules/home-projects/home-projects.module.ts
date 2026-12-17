@@ -7,6 +7,7 @@ import { ProjectRequirementsController } from './requirements.controller';
 import { RequirementsService } from './requirements.service';
 import { HomeProjectsService } from './home-projects.service';
 import { ProjectBrainService } from './project-brain.service';
+import { ProjectProgressService } from './project-progress.service';
 
 /** BF-081 running DS-009: home projects, the list above plans (`PlansModule` imports it). */
 @Module({
@@ -17,6 +18,7 @@ import { ProjectBrainService } from './project-brain.service';
     HomeProjectTeamService,
     RequirementsService,
     ProjectBrainService,
+    ProjectProgressService,
   ],
   exports: [HomeProjectsService],
 })

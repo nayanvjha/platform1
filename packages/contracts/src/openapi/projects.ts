@@ -20,6 +20,7 @@ import { HomeProjectJobList } from '../project-record';
 import { Approval, ApprovalCreate, ApprovalList } from '../approvals';
 import { ApprovalInbox } from '../approval-inbox';
 import { ProjectBrain } from '../project-brain';
+import { ProjectProgress } from '../project-progress';
 import { z } from '../zod';
 
 interface Helpers {
@@ -203,6 +204,21 @@ export function registerProjects(registry: OpenAPIRegistry, { error, requestIdHe
     responses: {
       200: ok('The approvals inbox', registry.register('ApprovalInbox', ApprovalInbox)),
       404: error('NOT_FOUND'),
+      429: limited,
+    },
+  });
+  registry.registerPath({
+    method: 'get',
+    path: '/home-projects/{id}/progress',
+    operationId: 'readProjectProgress',
+    summary:
+      'SMC-26: how many designs, boards, canvases, plans, sent estimates and recorded decisions a home project holds, for the five-step journey card, each following the switch and access rule of the list it links to (null: not available to the caller). Counts and two ids only, no price. Any member (view); a stranger gets 404 PROJECT_NOT_FOUND; 404 FEATURE_OFF while features.smc_journey or features.project_spine is off',
+    tags,
+    security,
+    request: { params: project },
+    responses: {
+      200: ok('Project progress', registry.register('ProjectProgress', ProjectProgress)),
+      404: error('FEATURE_OFF, PROJECT_NOT_FOUND'),
       429: limited,
     },
   });

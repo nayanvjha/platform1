@@ -9,7 +9,7 @@ import { router } from 'expo-router';
 import { type ReactNode, useCallback, useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { ApiError } from '@/lib/api';
-import { useFeatureSnapshot } from '@/lib/features';
+import { featureOn, useFeatureSnapshot } from '@/lib/features';
 import {
   assetMeta,
   assetRoute,
@@ -30,6 +30,7 @@ import { EmptyState } from '../EmptyState';
 import { PushedScreen } from '../PushedScreen';
 import { ErrorState, Skeleton } from '../States';
 import { Text } from '../Text';
+import { JourneyCard } from './JourneyCard';
 import { useNewProject } from './NewProjectSheet';
 import { ProjectMenuButton, useProjectActions } from './ProjectActions';
 
@@ -273,6 +274,7 @@ export function SpineProjectsScreen() {
 
 /** HP-02: one project, its assets by kind, and the People section (replacing the older people view). */
 export function SpineProjectScreen({ id }: { id: string }) {
+  const features = useFeatureSnapshot();
   const [head, setHead] = useState<Load<SpineProject>>({ kind: 'loading' });
   const [assets, setAssets] = useState<ProjectAsset[]>([]);
   const [counts, setCounts] = useState<Partial<Record<ProjectAssetKind, number>>>({});
@@ -348,6 +350,15 @@ export function SpineProjectScreen({ id }: { id: string }) {
   const p = head.data;
   return (
     <PushedScreen title={p.name}>
+      {featureOn(features, 'smc_journey') ? (
+        <JourneyCard
+          id={id}
+          owner={p.role === 'owner'}
+          canEdit={p.role === 'owner' || p.role === 'editor' || p.role === 'professional'}
+          features={features}
+          onShow={setKind}
+        />
+      ) : null}
       <KindChips counts={counts} current={kind} onPick={setKind} />
       {assets.length === 0 ? (
         <EmptyState

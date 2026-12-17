@@ -185,6 +185,8 @@ export const FeatureFlagId = z.enum([
   'smc_phone_boards',
   // SMC-15: the Creative Canvas polish on web and phone; off everywhere (seed 224).
   'smc_canvas_polish',
+  // SMC-26: the home journey card and the links between tools; off everywhere (seed 225).
+  'smc_journey',
   // SMC-17: the shared Studio, moodboard and community design layer; off everywhere (seed 168).
   'smc_design_layer',
 ]);
@@ -1420,6 +1422,17 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     requires: ['canvas_web'],
     testingDefault: false,
     note: 'SMC-15 (TATVA-DOCS/50): chrome only, no new tool. Web: named tools, the save state beside the title, Layers, Comments and Versions as one panel that also opens on a narrow window, a first step on an empty canvas, a skeleton while it loads, and the share dialog says when other people see a change. Phone (also needs canvas_phone): named tools, larger targets and the save state under the title. Off: both editors are as they were. Off everywhere (seed 224) until the founder walk.',
+  },
+  {
+    id: 'smc_journey',
+    title: 'Home journey',
+    area: 'People and projects',
+    brief: false,
+    built: true,
+    backing: [feature('smc_journey')],
+    requires: ['project_spine'],
+    testingDefault: false,
+    note: 'SMC-26 (TATVA-DOCS/50): five steps (Discover, Create, Design, Specify and estimate, Execute) on a home project, each with how many records it holds and a link to them, counted by the server. No percentage, no stage and no price. Off: the progress route answers 404 and the project pages are as they were. Off everywhere (seed 225) until the founder walk.',
   },
   // SMC-17: the shared design layer (labels, price and band chips, suggestion card, state blocks,
   // skeletons, motion). Inert until a screen uses it; a screen uses it when its own flag is on AND

@@ -14,8 +14,16 @@ export const metadata: Metadata = { title: { absolute: 'Project | Tatva' } };
 export default async function MemberProject({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   if (!z.uuid().safeParse(id).success) notFound();
-  return (await siteFeatures()).projectSpine ? (
-    <SpineProject id={id} />
+  const f = await siteFeatures();
+  return f.projectSpine ? (
+    <SpineProject
+      id={id}
+      journey={
+        f.journey
+          ? { ideas: f.ideas, collections: f.collections, canvas: f.canvas, plan: f.plan }
+          : undefined
+      }
+    />
   ) : (
     <ProjectOverview id={id} />
   );

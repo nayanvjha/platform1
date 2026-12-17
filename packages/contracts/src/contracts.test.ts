@@ -310,6 +310,7 @@ describe('openapi', () => {
       '/home-projects/{id}/jobs',
       '/home-projects/{id}/members',
       '/home-projects/{id}/members/{memberId}',
+      '/home-projects/{id}/progress',
       '/home/continue',
       '/ideas',
       '/ideas/recently-viewed',
