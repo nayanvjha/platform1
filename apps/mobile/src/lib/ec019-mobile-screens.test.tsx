@@ -637,6 +637,30 @@ describe('EC-J-06 a home project on the phone', () => {
     expect(screen.getByLabelText(/^Open: A sunny reading corner\./)).toBeTruthy();
   });
 
+  it('004, 014: says what each professional does and their city, from their public profile', async () => {
+    const pro = { status: 'active' as const, phone_last4: null, is_me: false, plans: [] };
+    const listed = { trade: 'Interior Designer', city: 'Gurugram' };
+    serve({
+      [`/home-projects/${HP}/people`]: () =>
+        Promise.resolve({
+          project_id: HP,
+          people: [
+            { ...people.people[0]!, trade: null, city: null },
+            { ...pro, role: 'editor', first_name: 'Meera', ...listed },
+            { ...pro, role: 'professional', first_name: 'Ankit', ...listed },
+            { ...pro, role: 'viewer', first_name: 'Dev', trade: null, city: null },
+          ],
+        }),
+      [`/home-projects/${HP}/steps`]: () => Promise.resolve(steps(false)),
+    });
+    show(<HomeProjectScreen id={HP} name="TEST Home" />);
+    await flush();
+    expect(screen.getByLabelText('Meera. Can edit, interior designer, Gurugram')).toBeTruthy();
+    expect(screen.getByLabelText('Ankit. Interior Designer, Gurugram')).toBeTruthy();
+    expect(screen.getByLabelText('Dev. Can view')).toBeTruthy();
+    expect(screen.getByLabelText('You. Owner')).toBeTruthy();
+  });
+
   it('lists the people and lets the owner tick a step', async () => {
     serve({
       [`/home-projects/${HP}/people`]: () => Promise.resolve(people),

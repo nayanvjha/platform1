@@ -1,4 +1,4 @@
-import type { ProjectStatus } from '@tatva/contracts';
+import { HomeProjectJobList, type ProjectStatus } from '@tatva/contracts';
 import { describe, expect, it, vi } from 'vitest';
 import { runWithContext } from '../../common/request-context';
 import type { FeatureFlagsService } from '../settings/feature-flags.service';
@@ -34,6 +34,7 @@ const jobRow = (over: Record<string, unknown> = {}) => ({
   submitted_milestones: 1,
   fixed_for_ho: 1,
   fixed_for_pro: 2,
+  accepted_total_paise: '124000000',
   ...over,
 });
 
@@ -70,6 +71,37 @@ const listForOldClient = async (userId: string, rows = [jobRow()]) => {
   );
   return out.data;
 };
+
+describe('007: the agreed total each viewer gets on the jobs list', () => {
+  const totals = async (
+    userId: string,
+    over = {},
+    fields = ['waiting_count', 'agreed_total_paise'],
+  ) => {
+    const { service } = serviceWith([jobRow(over)]);
+    const out = await runWithContext({ requestId: 'r', jobFields: fields }, () =>
+      service.list({ userId } as never, HOME),
+    );
+    return HomeProjectJobList.parse(out).data[0]!;
+  };
+
+  it('is the accepted total for the two parties to the job, and nobody else', async () => {
+    expect((await totals(HO)).agreed_total_paise).toBe(124_000_000);
+    expect((await totals(PRO)).agreed_total_paise).toBe(124_000_000);
+    expect((await totals(BYSTANDER)).agreed_total_paise).toBeNull();
+  });
+
+  it('is null until an estimate is accepted', async () => {
+    expect((await totals(HO, { accepted_total_paise: null })).agreed_total_paise).toBeNull();
+  });
+
+  it('goes only to a client that named it, beside or without the count', async () => {
+    expect(await totals(HO, {}, ['waiting_count'])).not.toHaveProperty('agreed_total_paise');
+    const only = await totals(HO, {}, ['agreed_total_paise']);
+    expect(only.agreed_total_paise).toBe(124_000_000);
+    expect(only).not.toHaveProperty('waiting_count');
+  });
+});
 
 describe('the waiting count each viewer gets on the jobs list', () => {
   it('gives the homeowner the homeowner-side count', async () => {
@@ -122,6 +154,7 @@ describe('the waiting count each viewer gets on the jobs list', () => {
       'updated_at',
     ]);
     expect(row).not.toHaveProperty('waiting_count');
+    expect(row).not.toHaveProperty('agreed_total_paise');
   });
 
   it('sends the key to a client that asked, even when the answer is null', async () => {

@@ -1,6 +1,7 @@
 import { act, fireEvent, screen } from '@testing-library/react-native';
 import type { HomeProjectJob, Me } from '@tatva/contracts';
 import { BUDGET_CHOICE_LABEL } from '@tatva/design';
+import { inr } from '@/lib/project-record';
 import { SPINE_COPY } from '@/lib/project-spine';
 import { useState } from 'react';
 import { Text as RNText } from 'react-native';
@@ -773,5 +774,12 @@ describe('Hindi (P3.1, screen 115): the hub mode bar', () => {
     void setLocaleOverride('en');
     expect(estimate.label).toBe('Estimate');
     expect(estimate.sub(jobsCtx)).toBe('From Meera Nair');
+    // 007: the agreed total where the server gives one; null (not a party, nothing agreed) does not.
+    const at = (agreed_total_paise: number | null) => ({
+      ...ctx(),
+      jobs: [job({ professional_name: 'Meera Nair', agreed_total_paise })],
+    });
+    expect(estimate.sub(at(124_000_000))).toBe(`${inr(124_000_000)} agreed so far`);
+    expect(estimate.sub(at(null))).toBe('From Meera Nair');
   });
 });

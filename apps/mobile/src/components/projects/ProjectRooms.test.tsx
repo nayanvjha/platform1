@@ -347,7 +347,7 @@ describe('Rooms in the project hub (P2.9)', () => {
       await openRooms();
       await flush();
       const thumb = within(screen.getByTestId(`rooms-row-${first!.id}`)).getByTestId('room-thumb');
-      expect((thumb.props.source as { uri: string }).uri).toContain('/files/x/content?s=1');
+      expect((thumb.props.source as { uri: string }[])[0]!.uri).toContain('/files/x/content?s=1');
       expect(screen.getAllByTestId('room-thumb')).toHaveLength(1);
       fireEvent(thumb, 'error');
       expect(screen.queryByTestId('room-thumb')).toBeNull();

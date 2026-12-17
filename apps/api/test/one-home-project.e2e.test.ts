@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import {
   AdminJobHomeLinkList,
+  CLIENT_FEATURE,
   CanvasDocument,
   ErrorEnvelope,
   HEADER,
@@ -250,6 +251,56 @@ describe('one membership opens plan, canvas, brief and steps (AC-01, AC-02, AC-0
       .expect(404);
     await as(pro.token).post(`/home-projects/${projectId}/archive`).expect(404);
     await as(pro.token).del(`/home-projects/${projectId}`).expect(404);
+  });
+
+  it('004, 014: says what a listed professional does and their city, only to a client that reads it', async () => {
+    const path = `/home-projects/${projectId}/people`;
+    const asked = async () =>
+      HomeProjectPeople.parse(
+        (
+          await as(ho.token)
+            .get(path)
+            .set(HEADER.clientFeatures, CLIENT_FEATURE.personTrade)
+            .expect(200)
+        ).body,
+      ).people;
+    const [area] = await h.db.sql<{ id: string }[]>`
+      INSERT INTO localities (city_slug, slug, name) VALUES ('gurugram', 'e2e-sector-54', 'Sector 54')
+      ON CONFLICT (city_slug, slug) DO UPDATE SET name = EXCLUDED.name RETURNING id`;
+    await h.db.sql`DELETE FROM professional_localities WHERE professional_id = ${pro.proId}`;
+    await h.db.sql`
+      INSERT INTO professional_localities (professional_id, locality_id) VALUES (${pro.proId}, ${area!.id})`;
+    const [cat] = await h.db.sql<{ name: string }[]>`
+      SELECT c.name FROM professionals p JOIN categories c ON c.id = p.primary_category_id
+       WHERE p.id = ${pro.proId}`;
+    const people = await asked();
+    expect(people.find((p) => p.role === 'professional')).toMatchObject({
+      trade: cat!.name,
+      city: 'Gurugram',
+    });
+    // Somebody with no public profile has neither, and neither does the owner.
+    for (const p of people.filter((x) => x.role !== 'professional'))
+      expect(p).toMatchObject({ trade: null, city: null });
+    expect(people[0]!.role).toBe('owner');
+
+    // Areas in two cities: there is no one city to name.
+    const [far] = await h.db.sql<{ id: string }[]>`
+      INSERT INTO localities (city_slug, slug, name) VALUES ('noida', 'e2e-sector-62', 'Sector 62')
+      ON CONFLICT (city_slug, slug) DO UPDATE SET name = EXCLUDED.name RETURNING id`;
+    await h.db.sql`
+      INSERT INTO professional_localities (professional_id, locality_id) VALUES (${pro.proId}, ${far!.id})`;
+    expect((await asked()).find((p) => p.role === 'professional')!.city).toBeNull();
+
+    // A profile nobody can open says nothing here either.
+    await h.db.sql`UPDATE professionals SET deleted_at = now() WHERE id = ${pro.proId}`;
+    expect((await asked()).find((p) => p.role === 'professional')!.trade).toBeNull();
+    await h.db.sql`UPDATE professionals SET deleted_at = NULL WHERE id = ${pro.proId}`;
+
+    const old = HomeProjectPeople.parse((await as(ho.token).get(path).expect(200)).body).people;
+    for (const p of old) {
+      expect(p).not.toHaveProperty('trade');
+      expect(p).not.toHaveProperty('city');
+    }
   });
 
   it('People and Members show the same people, with the professional role', async () => {

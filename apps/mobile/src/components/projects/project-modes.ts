@@ -1,6 +1,7 @@
 import type { HomeProjectJob, ProjectStatus } from '@tatva/contracts';
 import type { IconName } from '@tatva/icons';
 import { localised } from '@/lib/i18n';
+import { inr } from '@/lib/project-record';
 
 /**
  * P0.3 (design parity 006, 007): the home project's mode bar, as data. Each mode names an
@@ -78,6 +79,8 @@ const MODE_COPY_EN = {
   boardSub: 'Saved ideas for this project',
   briefSub: 'What the home needs',
   estimateSub: (name: string | null) => (name ? `From ${name}` : 'From your professional'),
+  /** 007: a change the two agree on makes a new version, so this is the total up to now. */
+  estimateAgreed: (amount: string) => `${amount} agreed so far`,
   filesSub: 'Uploads, designs and photos',
   executionSub: 'The stages you agreed, with dates and photos',
   canvas: 'Canvas',
@@ -112,6 +115,7 @@ export const MODE_COPY = localised({
     boardSub: 'इस प्रोजेक्ट के लिए सहेजे गए आइडिया',
     briefSub: 'घर को क्या चाहिए',
     estimateSub: (name: string | null) => (name ? `${name} से` : 'आपके प्रोफ़ेशनल से'),
+    estimateAgreed: (amount: string) => `अब तक ${amount} पर सहमति`,
     filesSub: 'अपलोड, डिज़ाइन और फ़ोटो',
     executionSub: 'तय किए गए चरण, तारीख़ों और फ़ोटो के साथ',
     canvas: 'कैनवस',
@@ -227,7 +231,13 @@ export const PROJECT_MODES: readonly ProjectMode[] = [
     },
     icon: 'estimate',
     placement: 'more',
-    sub: (c) => MODE_COPY.estimateSub(primaryJob(c.jobs)?.professional_name ?? null),
+    sub: (c) => {
+      const j = primaryJob(c.jobs);
+      // Null for anyone who is not party to the job, and before anything is accepted.
+      return j?.agreed_total_paise
+        ? MODE_COPY.estimateAgreed(inr(j.agreed_total_paise))
+        : MODE_COPY.estimateSub(j?.professional_name ?? null);
+    },
     target: (c) => {
       const j = primaryJob(c.jobs);
       return j ? { kind: 'route', href: `/record/${enc(j.id)}` } : null;

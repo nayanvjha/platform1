@@ -1,4 +1,5 @@
 import { CLIENT_FEATURE, HEADER } from '@tatva/contracts';
+import { APP_JOB_FIELDS, CLIENT_FEATURES } from '@/lib/api/client';
 import { currentFeatures, refreshFeatures, resetFeatures } from '@/lib/features';
 
 /**
@@ -31,4 +32,15 @@ it('reads a list that names a switch it does not know, without falling back to /
   expect(mockSent.map((s) => s.path)).toEqual(['/app/features']);
   expect(HEADER.clientFeatures).toBe('x-tatva-client-features');
   expect(mockSent[0]?.words).toContain(CLIENT_FEATURE.openFlags);
+});
+
+it('names every newer shape it reads: without the word the server leaves the field out', () => {
+  // 088, 004 and 014, 007: each key goes only to an app that says it can read it.
+  expect(CLIENT_FEATURES.split(',')).toEqual(
+    expect.arrayContaining([CLIENT_FEATURE.jobPhoto, CLIENT_FEATURE.personTrade]),
+  );
+  expect(APP_JOB_FIELDS).toContain('agreed_total_paise');
+  // The server reads at most 300 characters and 20 words of the list.
+  expect(CLIENT_FEATURES.length).toBeLessThan(300);
+  expect(CLIENT_FEATURES.split(',').length).toBeLessThanOrEqual(20);
 });
