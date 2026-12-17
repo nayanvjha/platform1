@@ -118,6 +118,14 @@ describe('unsaved changes from an earlier visit', () => {
     await waitFor(() => expect(mockKept!.pending).toEqual([]));
   });
 
+  it('Restore after a photo arrived puts them back once', async () => {
+    const h = await open(true);
+    await act(async () => h.result.current.reload());
+    act(() => h.result.current.restore());
+    expect(x(h)).toBe(50);
+    expect(h.result.current.doc!.pending).toEqual([move]);
+  });
+
   it('an answer given while the canvas is being read again is kept, once', async () => {
     const h = await open(true);
     let answer: (v: unknown) => void = () => undefined;

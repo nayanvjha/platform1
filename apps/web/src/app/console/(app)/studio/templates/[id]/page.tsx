@@ -28,10 +28,9 @@ export default async function TemplatePage({ params }: { params: Promise<{ id: s
     adminGet(`/canvas/templates/${encodeURIComponent(id)}`, AdminCanvasTemplateFull),
     adminGet('/taxonomy/styles', AdminStyleList),
   ]);
-  if (!res.ok) {
-    if (res.status === 401) await signInAgain(res.ended ?? null);
-    notFound();
-  }
+  if (!res.ok && res.status === 401) await signInAgain(res.ended ?? null);
+  if (!res.ok && res.status === 404) notFound();
+  if (!res.ok) return <p role="alert">We couldn&apos;t load this template. Reload to try again.</p>;
   const t = res.data.template;
   return (
     <>

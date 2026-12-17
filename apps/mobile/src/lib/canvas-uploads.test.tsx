@@ -127,6 +127,23 @@ describe('a photo on its way to a canvas', () => {
     expect(mockFiles.size).toBe(0);
   });
 
+  it('still on its way at sign-out is not written down again when it arrives', async () => {
+    let arrive: (v: { fileId: string }) => void = () => undefined;
+    mockUpload.mockImplementationOnce(() => new Promise((r) => (arrive = r)));
+    mockRequest.mockImplementationOnce(never);
+    const h = open();
+    act(() => void h.result.current.add(PICKED, { x: 1, y: 2 }));
+    await waitFor(() => expect(notes()).toHaveLength(1));
+    h.unmount();
+    mockFiles.clear(); // What signing out does to the notes.
+    await act(() => {
+      arrive({ fileId: FILE });
+      return Promise.resolve();
+    });
+    await waitFor(() => expect(mockRequest).toHaveBeenCalledTimes(1));
+    expect(notes()).toEqual([]);
+  });
+
   it('the phone no longer has is said to be gone, and is not sent', async () => {
     mockUpload.mockImplementationOnce(never);
     const first = open();

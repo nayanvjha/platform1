@@ -9,9 +9,12 @@ import { localised } from '@/lib/i18n';
 export type Side = 'homeowner' | 'professional';
 
 export const A08 = {
+  /** A professional who has just sent documents; anyone else has nothing being checked. */
+  checkingTitle: "Know when we've checked your documents",
+  checkingReason: 'Your verification is decided',
   title: {
     homeowner: 'Know when someone replies',
-    professional: "Know when we've checked your documents",
+    professional: 'Know when a homeowner writes to you',
   } as Record<Side, string>,
   reasons: {
     homeowner: [
@@ -19,11 +22,7 @@ export const A08 = {
       "A professional can't take your enquiry, so you can look elsewhere",
       'Something important changes on your account',
     ],
-    professional: [
-      'Your verification is decided',
-      'A new enquiry arrives',
-      'A homeowner replies to you',
-    ],
+    professional: ['A new enquiry arrives', 'A homeowner replies to you'],
   } as Record<Side, string[]>,
   promise: 'We never send marketing notifications.',
   allow: 'Turn on notifications',

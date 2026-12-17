@@ -58,6 +58,8 @@ export function exportBody(o: {
 
 /** Reads of the progress that may fail one after the other: about half a minute. */
 const MAX_MISSES = 20;
+/** Asking again cannot help: signed out, not allowed, or gone. */
+const NO_USE = [401, 403, 404];
 
 export function ExportDialog({
   docId,
@@ -94,7 +96,7 @@ export function ExportDialog({
     if (!job || !busy || lost) return;
     const t = setTimeout(() => {
       void readExport(job.id).then((r) => {
-        if (!r.ok) return setMisses((n) => n + 1);
+        if (!r.ok) return setMisses((n) => (NO_USE.includes(r.status) ? MAX_MISSES : n + 1));
         setMisses(0);
         setJob(r.data);
       });

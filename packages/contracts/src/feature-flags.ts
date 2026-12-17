@@ -1556,7 +1556,7 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     backing: [feature('smc_search_suggest')],
     requires: ['inspiration_feed'],
     testingDefault: false,
-    note: 'SMC-07 (TATVA-DOCS/50): suggestions under the search box on the website (the existing word-list route, nothing typed is stored) and a city filter for Ideas on the website and the phone. While off, GET /taxonomy/cities answers an empty list, a city filter is refused and GET /locations refuses any city but Gurugram. The city group hides itself below two cities with Ideas. Off everywhere (seed 222) until the founder walk.',
+    note: 'SMC-07 (TATVA-DOCS/50): suggestions under the search box on the website (the existing word-list route, nothing typed is stored) and a city filter for Ideas on the website and the phone. While off, GET /taxonomy/cities answers an empty list, a city filter is refused and GET /locations refuses any city but Gurugram. The city group hides itself below two cities with Ideas. The letters being typed travel in the address of /studio/search/suggest: our own log leaves them out, and before this is switched on someone must check that the log of the service in front of it does too. Off everywhere (seed 222) until the founder walk.',
   },
   // SMC-07 C.
   {

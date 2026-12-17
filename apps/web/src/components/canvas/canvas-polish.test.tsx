@@ -464,9 +464,22 @@ describe('the export dialog', () => {
     });
     for (let i = 0; i < 40; i += 1) await act(() => vi.advanceTimersByTimeAsync(1500));
     expect(client.readExport).toHaveBeenCalledTimes(20);
-    expect(dialog.textContent).toContain(
-      'We cannot see how this export is doing. It may still finish.',
-    );
+    const LOST = 'We cannot see how this export is doing. It may still finish.';
+    expect(dialog.textContent).toContain(LOST);
+    // Signed out, not allowed or gone: one answer is enough.
+    for (const status of [401, 403, 404]) {
+      client.readExport
+        .mockReset()
+        .mockResolvedValue({ ok: false, status, code: 'UNKNOWN', details: {} });
+      await act(() => {
+        named(dialog, 'Check again').click();
+        return Promise.resolve();
+      });
+      expect(dialog.textContent).not.toContain(LOST);
+      for (let i = 0; i < 4; i += 1) await act(() => vi.advanceTimersByTimeAsync(1500));
+      expect(client.readExport).toHaveBeenCalledTimes(1);
+      expect(dialog.textContent).toContain(LOST);
+    }
     client.readExport.mockReturnValue(
       ok({ ...JOB, status: 'failed', progress: 60, error_code: null }),
     );

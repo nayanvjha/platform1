@@ -48,14 +48,18 @@ async function readUploads(docId: string): Promise<KeptUpload[]> {
   }
 }
 
-function writeUploads(docId: string, list: readonly KeptUpload[]): void {
+/** `made`: only a note that is still there. Signing out while a photo is on its way removes it. */
+function writeUploads(docId: string, list: readonly KeptUpload[], made = false): void {
   try {
     const f = fileFor(docId);
     if (!list.length) {
       if (f.exists) f.delete();
       return;
     }
-    if (!f.exists) f.create();
+    if (!f.exists) {
+      if (made) return;
+      f.create();
+    }
     f.write(JSON.stringify(list));
   } catch {
     // Nothing kept: the upload itself still goes ahead.
@@ -114,9 +118,9 @@ export function useCanvasUploads(docId: string, on: boolean, placed: () => void)
   }, [placed]);
 
   const save = useCallback(
-    (next: KeptUpload[]) => {
+    (next: KeptUpload[], made = false) => {
       kept.current = next;
-      writeUploads(docId, next);
+      writeUploads(docId, next, made);
       setList(next);
     },
     [docId],
@@ -139,10 +143,16 @@ export function useCanvasUploads(docId: string, on: boolean, placed: () => void)
             );
             u = { ...u, file_id: up.fileId };
             const has = u;
-            save(kept.current.map((k) => (k.id === has.id ? has : k)));
+            save(
+              kept.current.map((k) => (k.id === has.id ? has : k)),
+              true,
+            );
           }
           await place(docId, u);
-          save(kept.current.filter((k) => k.id !== u.id));
+          save(
+            kept.current.filter((k) => k.id !== u.id),
+            true,
+          );
           letGo(u);
           done.current();
           break;
