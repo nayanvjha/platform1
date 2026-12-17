@@ -126,7 +126,7 @@ export function studioFindOf(
   sentence: string,
 ): { q?: string; chips?: ChipRef[] } {
   const refs = chips.flatMap((c) =>
-    c.kind === 'budget' || c.kind === 'city' ? [] : [{ kind: c.kind, slug: c.slug } as ChipRef],
+    c.kind === 'budget' || c.kind === 'city' ? [] : [{ kind: c.kind, slug: c.slug }],
   );
   return refs.length > 0 ? { chips: refs.slice(0, 12) } : { q: sentence };
 }

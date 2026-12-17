@@ -1,6 +1,16 @@
-import { describe, expect, it } from 'vitest';
-// @ts-expect-error a plain script, kept out of the build
-import { readRows, score } from '../eval/search-parse.mjs';
+import { join } from 'node:path';
+import { beforeAll, describe, expect, it } from 'vitest';
+
+// A plain script, kept out of the build, so its two functions are typed here.
+interface Script {
+  readRows: (jsonl: string) => unknown[];
+  score: (rows: unknown[], results: unknown[]) => Record<string, number>;
+}
+let script: Script;
+beforeAll(async () => {
+  const file = join(__dirname, '../eval/search-parse.mjs');
+  script = (await import(file)) as Script;
+});
 
 /** SMC-10: the scoring of the sentence evaluation. The slugs are made up; no sentence is stored here. */
 const chip = (kind: string, slug: string, source = 'exact') => ({
@@ -22,7 +32,7 @@ describe('search-parse evaluation', () => {
       { chips: [chip('room', 'r1'), chip('style', 's2', 'tatva_ai')], mode: 'tatva_ai', ms: 10 },
       { chips: [], mode: 'words_only', reason: 'limit_reached', ms: 20 },
     ];
-    expect(score(rows, results)).toEqual({
+    expect(script.score(rows, results)).toEqual({
       sentences: 3,
       exact: 2,
       unexpected_from_tatva_ai: 1,
@@ -33,9 +43,9 @@ describe('search-parse evaluation', () => {
   });
 
   it('refuses a line without its expected filters', () => {
-    expect(readRows('{"sentence":"x","filters":[]}\n\n')).toEqual([
+    expect(script.readRows('{"sentence":"x","filters":[]}\n\n')).toEqual([
       { sentence: 'x', surface: 'ideas', filters: [] },
     ]);
-    expect(() => readRows('{"sentence":"x"}')).toThrow('line 1');
+    expect(() => script.readRows('{"sentence":"x"}')).toThrow('line 1');
   });
 });
