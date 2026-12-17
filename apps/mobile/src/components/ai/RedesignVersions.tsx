@@ -20,6 +20,8 @@ import { color, radius, space } from '@/theme';
 import { BeforeAfter } from './BeforeAfter';
 import { OutputLevelBadge } from './OutputLevelBadge';
 import { PrivateImage } from './PrivateImage';
+import { SPINE_COPY } from '@/lib/project-spine';
+import { useAttachToProject } from '../projects/SaveToProject';
 import { RedesignExportSheet } from './RedesignExportSheet';
 import { RedesignShareSheet } from './RedesignShareSheet';
 import { EXPORT, REDESIGN, SHARE, VERSIONS } from './redesign-copy';
@@ -63,6 +65,7 @@ export function RedesignVersions({
   // EC-018 (EC-J-04, EC-J-07, EC-M-03): the version whose share sheet is open.
   const [sharingVersion, setSharingVersion] = useState<RedesignVersion | null>(null);
   const offline = useOffline();
+  const keep = useAttachToProject();
 
   const show = useCallback((next: RedesignVersionList, select?: string | null) => {
     setList(next);
@@ -343,6 +346,25 @@ export function RedesignVersions({
             onPress={() => void duplicate()}
           />
           <View style={s.actions}>
+            <Text variant="label">{SPINE_COPY.projectHeading}</Text>
+            <Button
+              label={SPINE_COPY.saveToProject}
+              variant="secondary"
+              disabled={offline}
+              reason={offline ? EXPORT.needsConnection : undefined}
+              onPress={() =>
+                selectedId &&
+                keep.open({ kind: 'redesign_version', redesign_version_id: selectedId })
+              }
+              testID="version-save-to-project"
+            />
+            {keep.note ? (
+              <Text variant="small" tone="secondary" accessibilityLiveRegion="polite">
+                {keep.note}
+              </Text>
+            ) : null}
+          </View>
+          <View style={s.actions}>
             <Text variant="label">{SHARE.heading}</Text>
             <Button
               label={SHARE.open}
@@ -379,6 +401,7 @@ export function RedesignVersions({
         version={sharingVersion}
         onClose={() => setSharingVersion(null)}
       />
+      {keep.sheet}
       <RedesignExportSheet
         versionId={exporting?.id ?? null}
         kind={exporting?.kind ?? 'image'}
@@ -392,7 +415,7 @@ const s = StyleSheet.create({
   hero: {
     width: '100%',
     aspectRatio: 4 / 3,
-    borderRadius: radius.ctl,
+    borderRadius: radius.img,
     backgroundColor: color.bgSunken,
   },
   pair: { flexDirection: 'row', gap: space[8] },
@@ -400,7 +423,7 @@ const s = StyleSheet.create({
   halfImage: {
     width: '100%',
     aspectRatio: 3 / 4,
-    borderRadius: radius.ctl,
+    borderRadius: radius.img,
     backgroundColor: color.bgSunken,
   },
   tags: { flexDirection: 'row', flexWrap: 'wrap', gap: space[8] },

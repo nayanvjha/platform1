@@ -27,6 +27,8 @@ import { aiApi, isTestAnswer, useAiStatus } from '@/lib/ai';
 import { ApiError } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { useIsOffline } from '@/lib/connection';
+import { featureOn, useFeatures } from '@/lib/features';
+import { openRoomReal } from '@/lib/room-visual';
 import { formatDay } from '@/lib/dates';
 import { designApi, useLoad } from '@/lib/design';
 import {
@@ -38,6 +40,7 @@ import {
   type PendingTurn,
 } from '@/lib/design-assistant';
 import { space } from '@/theme';
+import { Arrives } from '../Arrives';
 import { DS, WEIGHT_LABEL, saveErrorText } from '../copy';
 import { LayoutCandidates } from '../LayoutCandidates';
 import { AssistantBubble, MemberBubble } from './Bubble';
@@ -83,6 +86,7 @@ export function AssistantScreen({ id }: { id: string }) {
   const { status, reload: reloadStatus } = useAiStatus();
   const consent = useAiConsent({ status, role, onChanged: reloadStatus });
   const offline = useIsOffline();
+  const canReal = featureOn(useFeatures(), 'room_visualise');
   const toast = useToast();
   const input = useRef<TextInput>(null);
   const [text, setText] = useState('');
@@ -323,7 +327,7 @@ export function AssistantScreen({ id }: { id: string }) {
           </Text>
         ) : null}
         {s.turns.map((t, n) => (
-          <View key={t.id} style={styles.turn}>
+          <Arrives key={t.id} on={n === s.turns.length - 1}>
             <MemberBubble text={t.member_text} n={n} />
             <AssistantBubble
               text={t.ask && !t.blocked ? `${t.reply}\n\n${t.ask.question}` : t.reply}
@@ -333,8 +337,21 @@ export function AssistantScreen({ id }: { id: string }) {
               reported={reported.includes(t.id)}
               onReport={t.run_id ? () => setReporting(t) : undefined}
             />
-          </View>
+          </Arrives>
         ))}
+        {sending && pending ? (
+          <Arrives key="sending">
+            <MemberBubble text={pending.text} n={s.turns.length} />
+            <Text
+              variant="small"
+              tone="secondary"
+              accessibilityLiveRegion="polite"
+              testID="assistant-reading"
+            >
+              {DS.reading}
+            </Text>
+          </Arrives>
+        ) : null}
         {last?.ask && !last.blocked && last.ask.suggestions.length ? (
           <View style={styles.chips} testID="assistant-suggestions">
             {last.ask.suggestions.map((sug, i) => (
@@ -385,7 +402,7 @@ export function AssistantScreen({ id }: { id: string }) {
       ) : null}
 
       {layouts ? (
-        <View style={styles.group}>
+        <Arrives key="layouts">
           <Text variant="title3" accessibilityRole="header">
             {DS.layoutsTitle}
           </Text>
@@ -395,8 +412,13 @@ export function AssistantScreen({ id }: { id: string }) {
             saving={saving}
             onUse={(scene) => void applyLayout(scene)}
             why={(c) => whyLine(c, layouts, s.brief.people)}
+            onReal={
+              canReal && project.data
+                ? (c, what) => openRoomReal(id, project.data!.version, what, c)
+                : undefined
+            }
           />
-        </View>
+        </Arrives>
       ) : null}
 
       <Dialog
@@ -431,7 +453,6 @@ const styles = StyleSheet.create({
   footer: { flexDirection: 'row', gap: space[8], alignItems: 'flex-end' },
   flex: { flex: 1 },
   chat: { gap: space[12] },
-  turn: { gap: space[8] },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space[8] },
   group: { gap: space[12] },
 });

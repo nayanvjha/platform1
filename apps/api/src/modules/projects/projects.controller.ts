@@ -149,6 +149,21 @@ export class ProjectsController {
     res.redirect(302, url);
   }
 
+  /** The same picture as data for the phone: a five-minute address on this API (LIVE-03). */
+  @Get('home-projects/:id/assets/:assetId/link')
+  @Access(MEMBER_READ)
+  @RateLimit(L_IMAGE)
+  link(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+    @Param('assetId', uuid) assetId: string,
+    @Query(new ZodPipe(ProjectImageQuery)) q: ProjectImageQuery,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<{ url: string; path: string; expires_at: string }> {
+    res.setHeader('Cache-Control', 'private, no-store');
+    return this.assets.assetLink(actor, id, assetId, q.variant);
+  }
+
   @Post('home-projects/:id/assets/:assetId/cover')
   @Access(MEMBER_WRITE)
   @RateLimit(L_WRITE)

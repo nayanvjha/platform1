@@ -42,6 +42,12 @@ describe('NoteCard', () => {
     });
   });
 
+  it('never cuts a note that has no More to open it', () => {
+    wrap(<NoteCard text={SHORT} />);
+    expect(screen.queryByRole('button', { name: 'More' })).toBeNull();
+    expect(screen.getByLabelText(`Note: ${SHORT}`).props.numberOfLines).toBeUndefined();
+  });
+
   it('edits and removes through 44 point buttons', () => {
     const onEdit = jest.fn();
     const onRemove = jest.fn();

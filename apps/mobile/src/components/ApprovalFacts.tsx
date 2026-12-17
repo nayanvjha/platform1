@@ -15,7 +15,8 @@ export const APPROVAL_FACTS_COPY = {
   scope: {
     commercial: 'Price and terms',
     design: 'Design',
-    execution: 'Ready to build',
+    // On the phone this scope is only ever a finished stage or the handover.
+    execution: 'The finished work',
   } satisfies Record<ApprovalScopeWord, string>,
   decision: {
     approved: 'Approved',

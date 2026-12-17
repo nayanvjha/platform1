@@ -77,6 +77,7 @@ import {
 } from '@/lib/verification-session';
 import { CaseMeta, ChecksSummary, DocumentPill, PreviewContent, ProfileRegion } from './CaseParts';
 import styles from './case.module.css';
+import { StatedFacts } from './StatedFacts';
 import { useCaseViewer } from './useCaseViewer';
 
 type Case = AdminVerificationCase;
@@ -114,6 +115,7 @@ export function CaseWorkspace({ caseId }: { caseId: string }) {
   const [signIn, setSignIn] = useState<string | null>(null);
   const [restored, setRestored] = useState<CaseDraft | null>(null);
   const [profileOpen, setProfileOpen] = useState(false);
+  const [reasonsGiven, setReasonsGiven] = useState(0);
   const draft = useRef<CaseDraft>({ documents: {}, dialog: null });
 
   const load = useCallback(
@@ -173,6 +175,7 @@ export function CaseWorkspace({ caseId }: { caseId: string }) {
 
   function giveReason(reason: string) {
     rememberReason(caseId, reason);
+    setReasonsGiven((n) => n + 1);
     if (phase === 'reason' || !c) {
       setPhase('loading');
       void load(reason);
@@ -570,6 +573,12 @@ export function CaseWorkspace({ caseId }: { caseId: string }) {
             ) : null}
           </Region>
         </div>
+        <StatedFacts
+          caseId={caseId}
+          professionalId={c.professional.id}
+          reasonsGiven={reasonsGiven}
+          onNeedReason={() => setOpen('reason')}
+        />
       </Workspace>
 
       {decided && c.decided && decidedOutcome ? (
@@ -604,6 +613,7 @@ export function CaseWorkspace({ caseId }: { caseId: string }) {
       <RequestMoreDialog
         open={open === 'more'}
         name={name}
+        change={c.kind === 're_review'}
         items={requestMoreItems(c)}
         submitting={submitting !== null}
         failure={failure}
@@ -617,6 +627,7 @@ export function CaseWorkspace({ caseId }: { caseId: string }) {
       <RejectDialog
         open={open === 'reject'}
         name={name}
+        change={c.kind === 're_review'}
         submitting={submitting !== null}
         failure={failure}
         draft={dialogDraft('reject')}

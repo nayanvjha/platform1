@@ -46,3 +46,10 @@
 .page ul[aria-label='Furniture in 3D'] > li {
   flex: none;
 }
+
+/* The selected piece's name and size, under that row (bottom left is behind "View" on a phone). */
+.page p[data-testid='furniture-3d-label'] {
+  top: calc(var(--tv-target-min) + var(--tv-space-16));
+  bottom: auto;
+  z-index: 1;
+}

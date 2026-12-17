@@ -8,7 +8,7 @@ export const COMPILER_VERSION = 'parts-compiler@1';
  * The finish table a program takes its colours from. Bump it when `CODE_FINISHES` changes ids
  * or colours; `spec-hash.test.ts` pins the fingerprint so a change cannot slip through.
  */
-export const FINISH_TABLE_VERSION = 'code-finishes@1';
+export const FINISH_TABLE_VERSION = 'code-finishes@2';
 
 /** The fingerprint `FINISH_TABLE_VERSION` names (ids and colours, in order). */
 export const finishTableFingerprint = () => canonicalJson(CODE_FINISHES.map((f) => [f.id, f.hex]));

@@ -119,6 +119,10 @@ export function ProductBrowseScreen({
   };
   const filtered =
     !!query.verified_only || !!query.in_city || (!!query.category && !category.success);
+  // Nothing is asked for and nothing is there: the catalogue itself is empty, so sorting and
+  // filtering it would only lead back here.
+  const narrowed = filtered || !!query.q;
+  const bare = !narrowed && load.kind === 'ready' && load.result.total === 0;
   const title = category.success ? CATALOGUE_CATEGORY_LABEL[category.data] : C.title;
   const sort = query.sort ?? (query.q ? 'relevance' : 'name');
 
@@ -134,49 +138,53 @@ export function ProductBrowseScreen({
         disabled={offline}
         disabledReason={C.offline}
       />
-      <View style={styles.chips} accessibilityLabel={C.sortLabel}>
-        {SORTS.filter((s) => s !== 'relevance' || query.q).map((s) => (
-          <FilterChip
-            key={s}
-            single
-            label={C.sort[s]}
-            selected={sort === s}
-            onPress={() => set({ sort: s })}
-          />
-        ))}
-      </View>
-      <View style={styles.chips}>
-        <FilterChip
-          label={C.verifiedOnly}
-          selected={!!query.verified_only}
-          onPress={() => set({ verified_only: query.verified_only ? undefined : true })}
-        />
-        <FilterChip
-          label={C.inCity}
-          selected={!!query.in_city}
-          onPress={() => set({ in_city: query.in_city ? undefined : 'gurugram' })}
-        />
-        {!category.success && load.kind === 'ready'
-          ? load.result.facets.categories
-              .filter((f) => f.count > 0)
-              .map((f) => (
-                <FilterChip
-                  key={f.value}
-                  label={`${f.label} (${f.count})`}
-                  selected={query.category === f.value}
-                  onPress={() =>
-                    set({
-                      category:
-                        query.category === f.value
-                          ? undefined
-                          : (f.value as ProductQuery['category']),
-                    })
-                  }
-                />
-              ))
-          : null}
-      </View>
-      {load.kind === 'ready' ? (
+      {bare ? null : (
+        <>
+          <View style={styles.chips} accessibilityLabel={C.sortLabel}>
+            {SORTS.filter((s) => s !== 'relevance' || query.q).map((s) => (
+              <FilterChip
+                key={s}
+                single
+                label={C.sort[s]}
+                selected={sort === s}
+                onPress={() => set({ sort: s })}
+              />
+            ))}
+          </View>
+          <View style={styles.chips}>
+            <FilterChip
+              label={C.verifiedOnly}
+              selected={!!query.verified_only}
+              onPress={() => set({ verified_only: query.verified_only ? undefined : true })}
+            />
+            <FilterChip
+              label={C.inCity}
+              selected={!!query.in_city}
+              onPress={() => set({ in_city: query.in_city ? undefined : 'gurugram' })}
+            />
+            {!category.success && load.kind === 'ready'
+              ? load.result.facets.categories
+                  .filter((f) => f.count > 0)
+                  .map((f) => (
+                    <FilterChip
+                      key={f.value}
+                      label={`${f.label} (${f.count})`}
+                      selected={query.category === f.value}
+                      onPress={() =>
+                        set({
+                          category:
+                            query.category === f.value
+                              ? undefined
+                              : (f.value as ProductQuery['category']),
+                        })
+                      }
+                    />
+                  ))
+              : null}
+          </View>
+        </>
+      )}
+      {load.kind === 'ready' && !bare ? (
         <Text variant="small" tone="secondary" accessibilityLiveRegion="polite">
           {C.count(load.result.total)}
         </Text>
@@ -224,8 +232,10 @@ export function ProductBrowseScreen({
             <View style={styles.block}>
               <EmptyState
                 icon="product-search"
-                title={C.empty}
-                body={category.success && !filtered ? C.emptyCategory : C.emptyCatalogue}
+                title={bare ? C.emptyTitle : C.empty}
+                body={
+                  bare ? (category.success ? C.emptyCategory : C.emptyCatalogue) : C.noMatchBody
+                }
               />
               {filtered ? (
                 <Button

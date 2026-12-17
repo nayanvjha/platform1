@@ -13,11 +13,11 @@ import { V1_LINES } from '@/components/project-record/fixtures';
 
 describe('project record helpers (PR1.3)', () => {
   it('formats money in the Indian grouping, paise only when not zero', () => {
-    expect(inr(12_637_800)).toBe('₹1,26,378');
-    expect(inr(150)).toBe('₹1.50');
-    expect(signedInr(344_600)).toBe('+₹3,446');
-    expect(signedInr(-120_000)).toBe('-₹1,200');
-    expect(signedInr(0)).toBe('₹0');
+    expect(inr(12_637_800)).toBe('Rs 1,26,378');
+    expect(inr(150)).toBe('Rs 1.50');
+    expect(signedInr(344_600)).toBe('+Rs 3,446');
+    expect(signedInr(-120_000)).toBe('-Rs 1,200');
+    expect(signedInr(0)).toBe('Rs 0');
   });
 
   it('writes quantities, specs and days as the sheet does', () => {

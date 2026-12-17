@@ -196,6 +196,23 @@ describe('migrations', () => {
       '0143',
       // Design parity P2.10 site capture uses the next free number.
       '0144',
+      // Design parity R-05-snag (optional snag due date) uses this programme's claimed 0180.
+      '0180',
+      '0181',
+      // Grants 0140 left out (a project shared with an enquiry).
+      '0182',
+      // SMC-04: a nullable column, file_features.focus_box.
+      '0190',
+      // SMC-01: board_sections, and board_items.section_id (nullable).
+      '0191',
+      // SMC-29 accessibility preferences (0180 to 0191 are held by open pull requests).
+      '0192',
+      // Professional management: listing hide, review start, staff notes (0193 to 0199 left free).
+      '0200',
+      // Professional extras: logo, qualifications, typical prices, submission declaration.
+      '0201',
+      // A profile photo and logo that wait for staff to approve them.
+      '0202',
     ]);
     expect((await status(temp.sql)).every((m) => m.applied)).toBe(true);
   });
@@ -233,6 +250,23 @@ describe('migrations', () => {
 });
 
 describe('seeds', () => {
+  it('200 opens Furniture once, and a later deploy never undoes a staff switch-off (D-PM-11)', async () => {
+    await seed(temp.sql);
+    const furniture = async () =>
+      (
+        await temp.sql<{ status: string; at: string | null; version: number }[]>`
+          SELECT status::text, published_at::text AS at, version FROM categories WHERE slug = 'furniture'`
+      )[0]!;
+    const opened = await furniture();
+    expect(opened).toMatchObject({ status: 'active' });
+    expect(opened.at).not.toBeNull();
+    // What ADM-14 writes when staff turn a trade off: `published_at` stays.
+    await temp.sql`UPDATE categories SET status = 'inactive' WHERE slug = 'furniture'`;
+    await seed(temp.sql);
+    expect(await furniture()).toEqual({ ...opened, status: 'inactive' });
+    await temp.sql`UPDATE categories SET status = 'active' WHERE slug = 'furniture'`;
+  });
+
   it('are idempotent', async () => {
     await seed(temp.sql);
     const [settingsCount] = await temp.sql<
@@ -321,11 +355,19 @@ describe('seeds', () => {
     // AHS-P08.2 adds `features.phone_plan_edit` (seed 165, D-AHS-17).
     // P2.18 adds `features.plan_app_review` (seed 146); AHS-P08.2 adds `features.phone_3d` (seed 153).
     // SMC-17 adds `features.smc_design_layer` (seed 168).
-    expect(settingsCount?.n).toBe(191);
+    // Design parity R-05-home adds `home.blocks` (seed 180).
+    // SMC-17 adds `features.smc_design_layer` (seed 168); SMC-16 `features.smc_nav_v3` (seed 190).
+    // SMC-09 adds `features.smc_board_check` (seed 192).
+    // SMC-04 adds `features.smc_canvas_edit` (seed 193).
+    // SMC-01 adds `features.smc_board_sections` and `features.smc_board_discovery` (seed 194).
+    // SMC-29 adds `features.smc_accessibility_settings` (seed 195).
+    // Room to real adds `features.room_visualise` (seed 210).
+    expect(settingsCount?.n).toBe(199);
     expect(noticeCount?.n).toBe(3);
     const [categories] = await temp.sql<{ active: number; total: number }[]>`
       SELECT count(*) FILTER (WHERE status = 'active')::int AS active, count(*)::int AS total FROM categories`;
-    expect(categories).toEqual({ active: 15, total: 16 });
+    // Seed 200 opens Furniture (D-PM-11).
+    expect(categories).toEqual({ active: 16, total: 16 });
     const [localities] = await temp.sql<{ n: number }[]>`SELECT count(*)::int AS n FROM localities`;
     expect(localities?.n).toBe(26);
   });

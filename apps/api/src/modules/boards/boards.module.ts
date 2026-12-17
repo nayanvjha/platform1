@@ -7,6 +7,8 @@ import { BoardsController, SharedBoardsController } from './boards.controller';
 import { BoardsService } from './boards.service';
 import { CanvasService } from './canvas.service';
 import { ExportsService } from './exports.service';
+import { BoardSectionsController } from './sections.controller';
+import { BoardSectionsService } from './sections.service';
 import { SharesService } from './shares.service';
 
 /**
@@ -15,8 +17,15 @@ import { SharesService } from './shares.service';
  */
 @Module({
   imports: [ConversationsModule, LibraryModule, CatalogueModule],
-  controllers: [BoardsController, SharedBoardsController],
-  providers: [BoardAccess, BoardsService, SharesService, CanvasService, ExportsService],
-  exports: [BoardsService, SharesService],
+  controllers: [BoardSectionsController, BoardsController, SharedBoardsController],
+  providers: [
+    BoardAccess,
+    BoardSectionsService,
+    BoardsService,
+    SharesService,
+    CanvasService,
+    ExportsService,
+  ],
+  exports: [BoardSectionsService, BoardsService, SharesService],
 })
 export class BoardsModule {}

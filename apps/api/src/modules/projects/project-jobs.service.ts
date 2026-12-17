@@ -1,11 +1,17 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { HomeProjectJobList, ProjectStatus } from '@tatva/contracts';
-import type { DbHandle } from '@tatva/db';
+import { type DbHandle, blockedBetweenSql } from '@tatva/db';
 import { sql } from 'drizzle-orm';
 import type { UserActor } from '../../common/access/current-user.decorator';
 import { ApiError } from '../../common/errors/api-error';
+import { clientReadsJobField } from '../../common/request-context';
 import { DB } from '../../infra/infra.module';
 import { FeatureFlagsService } from '../settings/feature-flags.service';
+import {
+  WAITING_COUNT_COLUMNS,
+  jobSideOf,
+  waitingCountOf,
+} from '../project-record/project-record.views';
 import { projectAccess } from './project-access';
 
 const iso = (v: string | Date) => new Date(v).toISOString().replace(/\.\d{3}Z$/, '.000Z');
@@ -28,9 +34,18 @@ export class ProjectJobsService {
     if (!(await this.features.isOn('project_spine'))) throw new ApiError('FEATURE_OFF');
     await projectAccess(this.handle.db, actor.userId, projectId, 'view');
     const rows = (await this.handle.db.execute(sql`
-      SELECT p.id, p.title, p.status::text AS status, p.professional_name,
-             p.accepted_estimate_version, p.updated_at
+      SELECT p.id, p.title, p.status::text AS status,
+             COALESCE(p.professional_name, CASE WHEN pr.deleted_at IS NULL
+               THEN left(COALESCE(NULLIF(btrim(pr.business_name), ''), pr.display_name), 120) END)
+               AS professional_name,
+             p.accepted_estimate_version, p.updated_at,
+             p.homeowner_user_id, pr.user_id AS pro_user_id,
+             ${sql.raw(blockedBetweenSql('p.homeowner_user_id', 'pr.user_id'))} AS blocked,
+             EXISTS (SELECT 1 FROM project_estimates se
+                      WHERE se.project_id = p.id AND se.status = 'sent') AS has_sent,
+             ${WAITING_COUNT_COLUMNS}
         FROM projects p
+        JOIN professionals pr ON pr.id = p.professional_id
        WHERE p.home_project_id = ${projectId}
        ORDER BY p.updated_at DESC, p.id DESC
        LIMIT 100`)) as unknown as {
@@ -40,16 +55,36 @@ export class ProjectJobsService {
       professional_name: string | null;
       accepted_estimate_version: number | null;
       updated_at: string | Date;
+      homeowner_user_id: string;
+      pro_user_id: string;
+      blocked: boolean;
+      has_sent: boolean;
+      submitted_milestones: number | string;
+      fixed_for_ho: number | string;
+      fixed_for_pro: number | string;
     }[];
+    // 104 V1 (option 1): only a client that says it can read `waiting_count` is sent one. Both
+    // clients parse this list with `.strict()` and `client.ts` throws UNEXPECTED_RESPONSE on any
+    // unknown key, so an installed build that has never heard of the field would fail the whole
+    // hub read. Older builds send no header and get exactly the keys they had.
+    const sendWaiting = clientReadsJobField('waiting_count');
     return {
-      data: rows.map((r) => ({
-        id: r.id,
-        title: r.title,
-        status: r.status,
-        professional_name: r.professional_name,
-        accepted_estimate_version: r.accepted_estimate_version,
-        updated_at: iso(r.updated_at),
-      })),
+      data: rows.map((r) => {
+        const base = {
+          id: r.id,
+          title: r.title,
+          status: r.status,
+          professional_name: r.professional_name,
+          accepted_estimate_version: r.accepted_estimate_version,
+          updated_at: iso(r.updated_at),
+        };
+        if (!sendWaiting) return base;
+        // The count is the viewer's own, and this list is not homeowner-only. A member who is party
+        // to neither side gets null, never 0: saying nothing waits on you is a claim, and there is
+        // no count to give.
+        const side = jobSideOf(r, actor.userId);
+        return { ...base, waiting_count: side === null ? null : waitingCountOf(r, side) };
+      }),
     };
   }
 }

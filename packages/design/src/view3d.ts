@@ -1,5 +1,5 @@
 import type { DesignSceneAny } from '@tatva/contracts';
-import { footprint, type Point, type Polygon } from './geometry';
+import { drawnOutline, isRound, type Point, type Polygon } from './geometry';
 import { libraryMaterial } from './library';
 import { beamRect, beamsOf, columnRect, columnsOf, rectPolygon, roomOutline } from './outline';
 
@@ -15,6 +15,8 @@ export interface Face {
   points: Point[];
   fill: string;
   shade: number;
+  /** One strip of a curved side: drawn without its own edges, so the curve reads as one surface. */
+  curved?: true;
 }
 
 const COS = Math.cos(Math.PI / 6);
@@ -84,14 +86,16 @@ export function isometricFaces(scene: DesignSceneAny, turn = 0): Face[] {
     z1: number;
     fill: string;
     low: boolean;
+    round?: boolean;
   }[] = [
     ...scene.objects.map((o) => ({
       id: o.id,
-      poly: footprint(o),
+      poly: drawnOutline(o),
       z0: o.elevation_mm,
       z1: o.elevation_mm + o.height_mm,
       fill: libraryMaterial(o.material_id)?.swatch_hex ?? '#BDB5A6',
       low: o.floor_layer,
+      round: isRound(o),
     })),
     ...columnsOf(scene).map((c) => ({
       id: c.id,
@@ -126,11 +130,14 @@ export function isometricFaces(scene: DesignSceneAny, turn = 0): Face[] {
           depthKey((t[0].x + t[1].x) / 2, (t[0].y + t[1].y) / 2),
       );
     for (const [a, b] of sides) {
+      const across = Math.abs(a.x - b.x);
+      const down = Math.abs(a.y - b.y);
       faces.push({
         object_id: box.id,
         points: [pr(a.x, a.y, z0), pr(b.x, b.y, z0), pr(b.x, b.y, z1), pr(a.x, a.y, z1)],
         fill,
-        shade: Math.abs(a.x - b.x) > Math.abs(a.y - b.y) ? 0.18 : 0.3,
+        shade: box.round ? 0.3 - (0.12 * across) / (across + down) : across > down ? 0.18 : 0.3,
+        ...(box.round ? { curved: true as const } : {}),
       });
     }
     faces.push({ object_id: box.id, points: poly.map((p) => pr(p.x, p.y, z1)), fill, shade: 0 });

@@ -29,6 +29,8 @@ jest.mock('@/lib/api', () => {
 jest.mock('@/lib/analytics', () => ({ track: jest.fn(), useScreenView: () => undefined }));
 const mockPush = jest.fn<void, unknown[]>();
 const mockBack = jest.fn<void, unknown[]>();
+/** What each part does when the page is in front again (`mockFocus` runs on a return). */
+const mockFocus = new Set<() => void | (() => void)>();
 jest.mock('expo-router', () => {
   const React = jest.requireActual<typeof ReactModule>('react');
   return {
@@ -40,7 +42,10 @@ jest.mock('expo-router', () => {
     },
     Redirect: () => null,
     useLocalSearchParams: () => ({}),
-    useFocusEffect: (cb: () => void | (() => void)) => React.useEffect(cb, [cb]),
+    useFocusEffect: (cb: () => void | (() => void)) => {
+      mockFocus.add(cb);
+      React.useEffect(cb, [cb]);
+    },
   };
 });
 const mockSpine = { on: false };
@@ -128,7 +133,7 @@ describe('project modes (data)', () => {
     expect(keys(more)).toEqual(['estimate', 'files', 'execution', 'brain']);
     expect(hrefs(more)).toEqual([
       `/record/${JOB_A}`,
-      `/home-projects/${HP}`,
+      `/home-projects/${HP}?view=files`,
       `/record/${JOB_A}/milestones`,
       'inline',
     ]);
@@ -224,6 +229,10 @@ const routes = (over: Routes = {}): Routes => ({
   ...over,
 });
 
+const net = jest.requireMock<{
+  __emit: (s: { isConnected: boolean; isInternetReachable: boolean }) => void;
+}>('@react-native-community/netinfo');
+
 describe('HomeProjectScreen mode bar', () => {
   // The first render loads the whole screen module graph; on a busy machine that is slow.
   jest.setTimeout(180_000);
@@ -232,6 +241,35 @@ describe('HomeProjectScreen mode bar', () => {
     mockPush.mockReset();
     mockBack.mockReset();
     mockSpine.on = false;
+    mockFocus.clear();
+  });
+
+  it('without a connection, only what is already made can be opened, and the page says why', async () => {
+    serve(routes());
+    show(<HomeProjectScreen id={HP} name="TEST Rao residence" />);
+    await flush();
+    act(() => net.__emit({ isConnected: false, isInternetReachable: false }));
+    expect(screen.getByTestId('project-start-picture')).toBeDisabled();
+    expect(screen.getByTestId('project-start-board')).toBeDisabled();
+    expect(screen.getByTestId('project-start-plan')).toBeEnabled();
+    expect(screen.getByText('Starting something new needs a connection.')).toBeTruthy();
+    act(() => net.__emit({ isConnected: true, isInternetReachable: true }));
+    expect(screen.getByTestId('project-start-board')).toBeEnabled();
+  });
+
+  it('coming back from a plan made here, the overview offers that plan, not a new one', async () => {
+    let plans: string[] = [];
+    serve(routes({ [`/home-projects/${HP}`]: () => Promise.resolve(detail(plans)) }));
+    show(<HomeProjectScreen id={HP} name="TEST Rao residence" />);
+    await flush();
+    expect(screen.getByText('Start a plan')).toBeTruthy();
+    plans = [PLAN];
+    act(() => {
+      for (const again of mockFocus) again();
+    });
+    await flush();
+    expect(screen.getByText('Open the plan')).toBeTruthy();
+    expect(screen.queryByText('Start a plan')).toBeNull();
   });
 
   it('draws Brief and Plan in the bar and keeps the overview as it was', async () => {
@@ -330,7 +368,7 @@ describe('HomeProjectScreen mode bar', () => {
     expect(mockPush).toHaveBeenCalledWith(`/boards/${BOARD}`);
     await press(screen.getByRole('tab', { name: 'More' }));
     await press(screen.getByTestId('mode-more-files'));
-    expect(mockPush).toHaveBeenCalledWith(`/home-projects/${HP}`);
+    expect(mockPush).toHaveBeenCalledWith(`/home-projects/${HP}?view=files`);
   });
 });
 

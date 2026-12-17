@@ -1,4 +1,4 @@
-import { act, fireEvent, screen } from '@testing-library/react-native';
+import { act, fireEvent, screen, within } from '@testing-library/react-native';
 import type { AppFeatures, FeatureFlagId, Me, PlanRoomLink } from '@tatva/contracts';
 import { CHECKS_SCREENING_LINE, gridPlan } from '@tatva/design';
 import { readFileSync } from 'node:fs';
@@ -234,14 +234,30 @@ describe('the viewer (DS-041 items 5 to 13, BF-151 items 1 to 3, 10)', () => {
     });
   });
 
+  it('a room tapped on the plan says its name and size, and opens Rooms (008)', async () => {
+    viewer();
+    show(<PlanViewerScreen id={PLAN_ID} />);
+    await flush();
+    expect(screen.queryByTestId('picked-room')).toBeNull();
+    fireEvent.press(screen.getByText('Rooms'));
+    fireEvent.press(screen.getByLabelText('Kitchen, 13 ft 1 in by 11 ft 10 in, north-west'));
+    fireEvent.press(screen.getByText('Plan'));
+    const row = screen.getByTestId('picked-room');
+    expect(within(row).getByText('Kitchen')).toBeTruthy();
+    expect(within(row).getByText('13 ft 1 in x 11 ft 10 in')).toBeTruthy();
+    fireEvent.press(row);
+    expect(screen.getByTestId('room-list')).toBeTruthy();
+    expect(screen.queryByTestId('picked-room')).toBeNull();
+  });
+
   it('Rooms: names, sizes, provenance words, direction, and the room designer link', async () => {
     viewer();
     show(<PlanViewerScreen id={PLAN_ID} />);
     await flush();
     fireEvent.press(screen.getByText('Rooms'));
     expect(screen.getByLabelText('Kitchen, 13 ft 1 in by 11 ft 10 in, north-west')).toBeTruthy();
-    expect(screen.getByText('Kitchen, 13 ft 1 in x 11 ft 10 in, 146 sq ft')).toBeTruthy();
-    expect(screen.getAllByText(/^Tatva's guess, please check, /).length).toBe(4);
+    expect(screen.getByText('13 ft 1 in x 11 ft 10 in, 146 sq ft')).toBeTruthy();
+    expect(screen.getAllByText(/^Tatva's guess, please check\. /).length).toBe(4);
     fireEvent.press(screen.getByText(PLAN_APP.openRoom));
     expect(mockPush).toHaveBeenCalledWith(`/design/${DESIGN}`);
     // The three rooms with no link say why.

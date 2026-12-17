@@ -79,7 +79,7 @@ test.describe('collections on the web (G-07)', () => {
     expect(robots).toContain('noindex');
     await page.goBack();
     await expect(page).toHaveURL(`${PUBLIC}/collections/rooms/kitchen`);
-    expect(await page.locator('main').innerText()).not.toMatch(/₹|price|rating/i);
+    expect(await page.locator('main').innerText()).not.toMatch(/₹|\bRs\b|price|rating/i);
   });
 
   test('numbered pages differ; past the last page is 404; a retired path 301s', async ({

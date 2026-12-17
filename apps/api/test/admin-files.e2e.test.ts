@@ -162,6 +162,38 @@ describe('image review queue (D-RW-04)', () => {
     await read('support', waiting).expect(200);
   });
 
+  it('a professional photo behind a hundred Tatva AI images can still be reached', async () => {
+    await h.db.sql`
+      INSERT INTO files (owner_user_id, purpose, storage_key, mime, size_bytes, scan_status,
+                         exif_stripped, moderation_status, upload_completed_at, created_at, source_kind, visibility)
+      SELECT ${owner}, 'ai_output', 'k-old-' || n, 'image/jpeg', 10, 'clean', true, 'pending', now(),
+             now() - interval '20 days', 'ai_output', 'private'
+        FROM generate_series(1, 105) n`;
+    const photo = await file('cover', { moderation: 'pending' });
+    const read = async (q: string) =>
+      AdminReviewList.parse(
+        (
+          await request(server())
+            .get(`/api/v1/admin/files/review${q}`)
+            .set('Cookie', cookies.ops!)
+            .expect(200)
+        ).body,
+      );
+    const first = await read('');
+    expect(first.data).toHaveLength(100);
+    expect(first.data.map((i) => i.file_id)).not.toContain(photo);
+    const rest = await read('?offset=100');
+    expect(rest.data.map((i) => i.file_id)).toContain(photo);
+    expect(first.data.length + rest.data.length).toBe(first.total);
+    expect(rest.oldest_waiting_at).toBe(first.oldest_waiting_at);
+    const photos = await read('?filter=professionals');
+    expect(photos.data.map((i) => i.file_id)).toContain(photo);
+    expect(photos.data.every((i) => i.purpose !== 'ai_output')).toBe(true);
+    const designs = await read('?filter=ai_designs');
+    expect(designs.total).toBe(first.total - photos.total);
+    await h.db.sql`DELETE FROM files WHERE storage_key LIKE 'k-old-%'`;
+  });
+
   it('lets ops approve or remove, audits the decision and refuses a second decision', async () => {
     const a = await file('cover', { moderation: 'pending' });
     const b = await file('portfolio', { moderation: 'flagged' });

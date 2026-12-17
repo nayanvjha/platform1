@@ -1622,9 +1622,9 @@
 /* Reduce motion (DS-030): no transitions or animations in the studio. The 3D walkthrough moves
    in steps instead of gliding (View3D reads the same setting). */
 @media (prefers-reduced-motion: reduce) {
-  .app *,
-  .app *::before,
-  .app *::after {
+  :global(:root:not([data-motion='full'])) .app *,
+  :global(:root:not([data-motion='full'])) .app *::before,
+  :global(:root:not([data-motion='full'])) .app *::after {
     transition: none;
     animation: none;
     scroll-behavior: auto;

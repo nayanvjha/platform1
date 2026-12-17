@@ -111,12 +111,12 @@ describe('arithmetic (DS-058 item 4)', () => {
   });
 
   it('writes rupees with Indian digit grouping', () => {
-    expect(rupees(0)).toBe('₹0');
-    expect(rupees(999_00)).toBe('₹999');
-    expect(rupees(1_000_00)).toBe('₹1,000');
-    expect(rupees(1_23_456_78)).toBe('₹1,23,457');
-    expect(rupees(12_34_56_789_00)).toBe('₹12,34,56,789');
-    expect(rangeForReaders(100_00, 250_00)).toBe('from ₹100 to ₹250');
+    expect(rupees(0)).toBe('Rs 0');
+    expect(rupees(999_00)).toBe('Rs 999');
+    expect(rupees(1_000_00)).toBe('Rs 1,000');
+    expect(rupees(1_23_456_78)).toBe('Rs 1,23,457');
+    expect(rupees(12_34_56_789_00)).toBe('Rs 12,34,56,789');
+    expect(rangeForReaders(100_00, 250_00)).toBe('from Rs 100 to Rs 250');
     expect(shortDate('2026-04-01')).toBe('1 Apr 2026');
     expect(todayInIndia(new Date('2026-11-15T20:00:00Z'))).toBe('2026-11-16');
   });
@@ -250,9 +250,9 @@ describe('viewBands (BF-131 requirements 2 to 6)', () => {
     expect(Object.keys(b.bands).length).toBeGreaterThan(0);
     for (const band of Object.values(b.bands)) {
       expect(band.text).toMatch(
-        /^Indicative estimate: ₹[\d,]+ to ₹[\d,]+\. Source: TEST FIXTURE, not a rate, Gurugram, 1 Apr 2026\.$/,
+        /^Indicative estimate: Rs\s[\d,]+ to Rs\s[\d,]+\. Source: TEST FIXTURE, not a rate, Gurugram, 1 Apr 2026\.$/,
       );
-      expect(band.spoken).toMatch(/^from ₹[\d,]+ to ₹[\d,]+$/);
+      expect(band.spoken).toMatch(/^from Rs\s[\d,]+ to Rs\s[\d,]+$/);
     }
     expect(b.under_line).toBe(
       'These ranges come from a public works rate list, not from sellers. Ask for quotations before you decide.',

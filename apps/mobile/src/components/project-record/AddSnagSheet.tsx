@@ -19,7 +19,7 @@ import { TextField } from '@/components/TextField';
 import { recordProblemOf } from '@/lib/project-record';
 import { failureMessage } from '@/lib/upload';
 import { space } from '@/theme';
-import { defaultDue, issueApi, issueProblem, otherSide } from './issue-api';
+import { issueApi, issueProblem, otherSide } from './issue-api';
 import { ISSUE } from './issue-copy';
 import { ChoiceChips, PhotoPicks, uploadPicks, type PhotoPick } from './IssueParts';
 import { todayIst } from './milestone-api';
@@ -63,7 +63,9 @@ export function AddSnagSheet({
   const [detail, setDetail] = useState('');
   const [severity, setSeverity] = useState<IssueSeverity>('minor');
   const [owner, setOwner] = useState<ProjectSide>(otherSide(mySide));
-  const [due, setDue] = useState<string | null>(() => defaultDue());
+  // Optional (R-05-snag, 098 V8): the field starts empty, and empty means no due date.
+  const [due, setDue] = useState<string | null>(null);
+  const [dueBlank, setDueBlank] = useState(true);
   const [room, setRoom] = useState<string>(NO_ROOM);
   const [place, setPlace] = useState('');
   const [picks, setPicks] = useState<PhotoPick[]>([]);
@@ -74,7 +76,8 @@ export function AddSnagSheet({
   const titleOk = title.trim().length > 0;
   const past = !!due && due < todayIst();
   const photosOk = kind !== 'snag' || picks.length > 0;
-  const dueError = !tried ? null : !due ? ISSUE.datePast : past ? ISSUE.datePast : null;
+  const dueHalf = !due && !dueBlank;
+  const dueError = !tried ? null : dueHalf ? ISSUE.dateIncomplete : past ? ISSUE.datePast : null;
 
   const close = () => {
     if (!busy) onClose();
@@ -83,7 +86,7 @@ export function AddSnagSheet({
   const send = async () => {
     setTried(true);
     setError(null);
-    if (!titleOk || !due || past || !photosOk) return;
+    if (!titleOk || dueHalf || past || !photosOk) return;
     setBusy(true);
     let ids: string[] = [];
     try {
@@ -105,7 +108,7 @@ export function AddSnagSheet({
       ...(detail.trim() ? { detail: detail.trim() } : {}),
       severity,
       owner,
-      due_date: due,
+      ...(due ? { due_date: due } : {}),
       ...(milestoneId ? { milestone_id: milestoneId } : {}),
       ...(chosen
         ? {
@@ -209,6 +212,7 @@ export function AddSnagSheet({
           label={ISSUE.fieldDue}
           initial={due}
           onChange={setDue}
+          onBlank={setDueBlank}
           error={dueError}
           testID="snag-due"
         />

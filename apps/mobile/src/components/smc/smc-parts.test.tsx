@@ -41,7 +41,7 @@ describe('SMC-17 phone layer (fails on old code: the layer did not exist)', () =
 
   it('a verified price carries source and date; none means the enquiry, no number', () => {
     wrap(<PriceChip price={price} />);
-    expect(screen.getByText('₹12,400 (MRP), Hometown Living, as of 13 Dec 2026')).toBeTruthy();
+    expect(screen.getByText('Rs 12,400 (MRP), Hometown Living, as of 13 Dec 2026')).toBeTruthy();
     const onEnquire = jest.fn();
     wrap(<PriceChip price={null} onEnquire={onEnquire} />);
     fireEvent.press(screen.getByText('Ask the supplier for a price'));

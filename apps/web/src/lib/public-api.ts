@@ -44,13 +44,18 @@ async function forwardHeaders(): Promise<Record<string, string>> {
   };
 }
 
-export async function publicRead<T>(path: string, schema: ZodType<T>): Promise<PublicRead<T>> {
+export async function publicRead<T>(
+  path: string,
+  schema: ZodType<T>,
+  /** What this page can read, for routes that answer older readers differently. */
+  accepts: Record<string, string> = {},
+): Promise<PublicRead<T>> {
   const base = process.env.API_INTERNAL_URL;
   if (!base) return { kind: 'failed', status: 503 };
   let res: Response;
   try {
     res = await fetch(`${base}/api/v1${path}`, {
-      headers: { accept: 'application/json', ...(await forwardHeaders()) },
+      headers: { accept: 'application/json', ...accepts, ...(await forwardHeaders()) },
       cache: 'no-store',
       redirect: 'manual',
     });
