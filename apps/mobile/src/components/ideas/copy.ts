@@ -68,6 +68,7 @@ export const IDEAS = {
   clearAll: 'Clear all',
   rooms: 'Room',
   stylesGroup: 'Style',
+  coloursGroup: 'Colour',
   trades: 'Trade',
   city: 'City',
   areas: 'Area',
@@ -113,6 +114,7 @@ export const IDEAS = {
   rateLimited: 'Too many searches in a short time. Wait a minute and try again.',
   filtersCleared: "Some filters weren't valid and were cleared.",
   styleLimitWarn: 'You can choose up to 2 styles.',
+  colourLimitWarn: 'You can choose up to 3 colours.',
   areaLimitWarn: 'You can choose up to 5 areas.',
   offlineTitle: "You're offline",
 } as const;

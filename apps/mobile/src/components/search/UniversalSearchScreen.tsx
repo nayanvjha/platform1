@@ -48,7 +48,7 @@ export const SEARCH_COPY = {
   seeAllItems: 'See all items in your projects',
   empty: (kind: SearchEntityKind) => `No ${SECTION_EMPTY_NOUN[kind]} matched your search.`,
   failedTitle: "That didn't load",
-  failedOffline: 'You are offline. Reconnect to see this.',
+  failedOffline: "You're offline. Reconnect to see this.",
   failedGeneric: 'Something went wrong on our side.',
 };
 

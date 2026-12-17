@@ -49,7 +49,7 @@ export const BRIEF_TABS = localised({
     approvals: 'Approvals',
     boards: 'Saved to this project',
     loadFailed: 'This could not be loaded. Try again.',
-    offline: 'You are offline. Connect to see this.',
+    offline: "You're offline. Connect to see this.",
     tryAgain: 'Try again',
   } as const,
   hi: {

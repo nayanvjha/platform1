@@ -312,6 +312,32 @@ describe('Fill from board', () => {
     expect(mockApi.ops.mock.calls[0]![2]).toContainEqual({ op: 'delete', id: id(31) });
   });
 
+  it('on a tablet, offers no Undo of the fill once something else has changed', async () => {
+    mockWidth = 1024;
+    mockApi.fillFromBoard.mockImplementation((_d, _b, apply) =>
+      Promise.resolve({
+        ...planned,
+        result: apply ? { version: 5, merged: false, elements: [place(20), made] } : null,
+      }),
+    );
+    await open([place(20), place(21, { x: 200 })]);
+    fireEvent.press(screen.getByLabelText('Templates'));
+    await waitFor(() => screen.getByLabelText(/^Fill from a board/));
+    await act(async () => Promise.resolve());
+    pick(/^Fill from a board/, 'Living room ideas');
+    await screen.findByText(/^1 place will be filled/);
+    fireEvent.press(screen.getByLabelText('Fill from board'));
+    await screen.findByText('Filled from your board.');
+    expect(screen.getAllByLabelText('Undo')).toHaveLength(2);
+    // The canvas beside the sheet is still in use: its own Undo and Redo are two later changes.
+    fireEvent.press(screen.getAllByLabelText('Undo')[0]!);
+    expect(screen.getByText('Filled from your board.')).toBeTruthy();
+    expect(screen.getAllByLabelText('Undo')).toHaveLength(1);
+    fireEvent.press(screen.getByLabelText('Redo'));
+    expect(screen.getByTestId(`el-${id(31)}`)).toBeTruthy();
+    expect(screen.getAllByLabelText('Undo')).toHaveLength(1);
+  });
+
   it('shows the plan of the board chosen last, whichever answer comes last', async () => {
     const answer: Record<string, { ok: (v: unknown) => void; no: (e: Error) => void }> = {};
     mockApi.fillFromBoard.mockImplementation(

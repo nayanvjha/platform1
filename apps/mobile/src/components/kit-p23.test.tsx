@@ -53,6 +53,23 @@ describe('AppBar', () => {
     expect(screen.queryByRole('button', { name: 'Back' })).toBeNull();
   });
 
+  it('at the largest text the line under the title keeps its end, and the bell keeps its icon', () => {
+    render(
+      <AppBar
+        title="Edit plan"
+        subtitle="My home, version 14"
+        onBack={jest.fn()}
+        actions={[
+          { icon: 'notifications', label: 'Notifications, 13', onPress: jest.fn(), badge: 13 },
+        ]}
+      />,
+    );
+    // Seen on a phone at 200 percent: "My home, version.." and a 1 above a 3 over the bell.
+    expect(screen.getByTestId('app-bar-subtitle').props.numberOfLines).toBe(2);
+    const count = screen.getByText('13', { includeHiddenElements: true });
+    expect(count.props.allowFontScaling).toBe(false);
+  });
+
   it('back: Back calls onBack; the title is a header clamped at two lines', () => {
     const onBack = jest.fn();
     render(<AppBar variant="back" title="Edit profile" onBack={onBack} />);
@@ -512,14 +529,14 @@ describe('choices', () => {
           value={false}
           onChange={jest.fn()}
           disabled
-          disabledReason="You are offline. Connect to change this."
+          disabledReason="You're offline. Connect to change this."
         />
         <Switch label="Updates" value onChange={jest.fn()} error="We could not save this." />
       </>,
     );
     const sw = screen.getByRole('switch', { name: 'New messages' });
     expect(sw.props.accessibilityState).toMatchObject({ disabled: true, checked: false });
-    expect(screen.getByText('You are offline. Connect to change this.')).toBeTruthy();
+    expect(screen.getByText("You're offline. Connect to change this.")).toBeTruthy();
     expect(screen.getByText('We could not save this.')).toBeTruthy();
   });
 });
@@ -588,12 +605,12 @@ describe('SearchField', () => {
         onChangeText={jest.fn()}
         label="Search professionals"
         disabled
-        disabledReason="You are offline. Connect to search."
+        disabledReason="You're offline. Connect to search."
       />,
     );
     expect(screen.getByLabelText('Search professionals').props.editable).toBe(false);
     expect(screen.queryByRole('button', { name: 'Clear search' })).toBeNull();
-    expect(screen.getByText('You are offline. Connect to search.')).toBeTruthy();
+    expect(screen.getByText("You're offline. Connect to search.")).toBeTruthy();
   });
 });
 
@@ -706,13 +723,13 @@ describe('display', () => {
         <ListRow
           title="Switch to professional"
           disabled
-          disabledReason="You are offline. Connect to switch."
+          disabledReason="You're offline. Connect to switch."
           onPress={jest.fn()}
         />
         <ListRow title="App version" value="1.0.0" />
       </>,
     );
-    expect(screen.getByText('You are offline. Connect to switch.')).toBeTruthy();
+    expect(screen.getByText("You're offline. Connect to switch.")).toBeTruthy();
     expect(screen.getByText('1.0.0')).toBeTruthy();
   });
 
@@ -759,7 +776,7 @@ describe('feedback', () => {
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const netinfo = require('@react-native-community/netinfo') as { __emit: (s: object) => void };
     act(() => netinfo.__emit({ isConnected: false, isInternetReachable: false }));
-    expect(screen.getByText('You are offline')).toBeTruthy();
+    expect(screen.getByText("You're offline")).toBeTruthy();
     expect(
       screen.getByText(
         'You can read what is already loaded. Changes are not saved until you reconnect.',

@@ -26,6 +26,7 @@ import { formatDay, formatTime } from './dates';
 import { refreshFeatures, resetFeatures } from './features';
 import { AT, homeDetail, homePlan, PLAN_ID, PROJECT_ID } from './plan-test-fixtures';
 import { planUnits, roomRows } from './plan-view-model';
+import PlanViewerRoute from '@/app/plans/[id]';
 import { forgetPlans } from './plans';
 
 /**
@@ -51,6 +52,7 @@ const mockPush = jest.fn<void, unknown[]>();
 const mockDismissTo = jest.fn<void, unknown[]>();
 const mockSegments = { current: ['plans'] as string[] };
 const mockRedirect = jest.fn<void, unknown[]>();
+let mockParams: Record<string, string> = {};
 jest.mock('expo-router', () => {
   const React = jest.requireActual<typeof ReactModule>('react');
   return {
@@ -66,7 +68,7 @@ jest.mock('expo-router', () => {
       return null;
     },
     Stack: () => React.createElement('Text', null, 'plans-stack'),
-    useLocalSearchParams: () => ({}),
+    useLocalSearchParams: () => mockParams,
     useSegments: () => mockSegments.current,
     useFocusEffect: (cb: () => void | (() => void)) => React.useEffect(cb, [cb]),
   };
@@ -521,6 +523,40 @@ describe('the viewer (DS-041 items 5 to 13, BF-151 items 1 to 3, 10)', () => {
     expect(screen.getAllByText('Needs attention').length).toBeGreaterThan(0);
   });
 
+  it('007, 068: a link can open the plan on its materials, and a room line names the plan version', async () => {
+    viewer();
+    show(<PlanViewerScreen id={PLAN_ID} start={{ tab: 'estimate', by: 'material' }} />);
+    await flush();
+    expect(screen.getByTestId('estimate-by-material')).toBeTruthy();
+    fireEvent.press(screen.getByRole('tab', { name: 'By room' }));
+    expect(screen.getAllByText('Source: Plan version 3').length).toBeGreaterThan(0);
+  });
+
+  it('007: the route reads the link, and an unknown list or tab opens nothing strange', async () => {
+    const at = async (params: Record<string, string>) => {
+      viewer();
+      mockParams = { id: PLAN_ID, ...params };
+      const { unmount } = show(<PlanViewerRoute />);
+      await flush();
+      const seen = {
+        material: !!screen.queryByTestId('estimate-by-material'),
+        estimate: !!screen.queryByTestId('plan-estimate'),
+      };
+      unmount();
+      mockParams = {};
+      return seen;
+    };
+    expect(await at({ tab: 'estimate', by: 'material' })).toEqual({
+      material: true,
+      estimate: true,
+    });
+    expect(await at({ tab: 'estimate', by: 'nonsense' })).toEqual({
+      material: false,
+      estimate: true,
+    });
+    expect(await at({ tab: 'nonsense' })).toEqual({ material: false, estimate: false });
+  });
+
   it('`?ask=1` opens the viewer with "Ask about this plan" open', async () => {
     viewer();
     show(<PlanViewerScreen id={PLAN_ID} ask />);
@@ -562,7 +598,7 @@ describe('the viewer (DS-041 items 5 to 13, BF-151 items 1 to 3, 10)', () => {
     serve({ [`/plans/${PLAN_ID}`]: () => Promise.reject(new NetworkError('req-1', false)) });
     const second = show(<PlanViewerScreen id={PLAN_ID} />);
     await flush();
-    expect(screen.getByText('You are offline')).toBeTruthy();
+    expect(screen.getByText("You're offline")).toBeTruthy();
     expect(
       screen.getByText('Actions are paused until you are back. You can still look at this plan.'),
     ).toBeTruthy();
@@ -627,7 +663,7 @@ describe('the connection changes while the plan is on screen (063)', () => {
     fireEvent.press(screen.getByTestId('viewer-edit-plan'));
     expect(mockPush).not.toHaveBeenCalled();
     // The plan's own words, and not the app's strip as well.
-    expect(screen.getAllByText('You are offline')).toHaveLength(1);
+    expect(screen.getAllByText("You're offline")).toHaveLength(1);
     expect(screen.getByText(PLAN_APP.offlineBody)).toBeTruthy();
     expect(screen.queryByTestId('offline-strip')).toBeNull();
     expect(screen.getByTestId('plan-2d')).toBeTruthy();

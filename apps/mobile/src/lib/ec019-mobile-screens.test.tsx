@@ -476,7 +476,7 @@ describe('EC-P-06 an enquiry thread', () => {
 describe('EC-C-01 the plan estimate tab', () => {
   it('with rate data not approved: quantities and the rupee line, no rupee figure', async () => {
     serve({});
-    show(<PlanEstimate plan={homePlan()} rates={{ state: 'off' }} />);
+    show(<PlanEstimate version={3} plan={homePlan()} rates={{ state: 'off' }} />);
     await flush();
     expect(screen.getByText('What it takes to build your home')).toBeTruthy();
     expect(screen.getByText('Rupee estimates arrive once rate data is approved')).toBeTruthy();
@@ -489,7 +489,7 @@ describe('EC-C-01 the plan estimate tab', () => {
     serve({
       '/rate-cards?city=gurugram': () => Promise.reject(new ApiError('NOT_FOUND', 404, 'r')),
     });
-    show(<PlanEstimate plan={homePlan()} />);
+    show(<PlanEstimate version={3} plan={homePlan()} />);
     await flush();
     expect(screen.getByText('Rupee estimates arrive once rate data is approved')).toBeTruthy();
   });
@@ -525,6 +525,7 @@ describe('EC-C-01 the plan estimate tab', () => {
     show(
       <PlanEstimate
         plan={homePlan()}
+        version={3}
         rates={{ state: 'ready', card: rateCard, today: '2026-11-21' }}
       />,
     );

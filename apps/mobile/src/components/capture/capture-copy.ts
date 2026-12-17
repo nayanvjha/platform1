@@ -21,7 +21,7 @@ export const CAPTURE = localised({
     notAvailable: 'Site capture is not available for this plan.',
     noRooms: 'This plan has no rooms yet. Add one to start.',
     tryAgain: 'Try again',
-    offline: 'You are offline. Try again when you have signal.',
+    offline: "You're offline. Try again when you have signal.",
     // 108
     roomLine: (name: string, n: number) => `${name}, ${n} photo${n === 1 ? '' : 's'}`,
     photosHeading: 'Photos',

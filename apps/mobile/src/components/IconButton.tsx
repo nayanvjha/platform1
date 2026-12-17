@@ -73,7 +73,7 @@ export function IconButton({
       )}
       {badge ? (
         <View style={styles.badge} pointerEvents="none">
-          <Badge count={badge} cap={badgeCap} />
+          <Badge count={badge} cap={badgeCap} onIcon />
         </View>
       ) : null}
     </Pressable>

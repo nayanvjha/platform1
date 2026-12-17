@@ -57,7 +57,7 @@ export const PLAN_REVIEW = localised({
     sending: 'Posting',
     sendFailed: 'Your comment was not posted. Try again.',
     tooMany: 'This plan has as many comments as it can hold. Resolve or remove some first.',
-    offline: 'You are offline. Connect and try again.',
+    offline: "You're offline. Connect and try again.",
     // One thread
     threadTitle: (n: number) => `Comment ${n}`,
     reply: 'Reply',

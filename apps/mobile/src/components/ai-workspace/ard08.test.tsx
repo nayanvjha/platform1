@@ -287,7 +287,7 @@ describe('Inspiration section (E.19)', () => {
     const add = screen.getByRole('button', { name: 'Add an inspiration photo' });
     expect(isDisabled(add)).toBe(true);
     expect(
-      screen.getByText('You are offline. You can add inspiration photos when you are back online.'),
+      screen.getByText("You're offline. You can add inspiration photos when you are back online."),
     ).toBeTruthy();
     expect(isDisabled(screen.getByRole('button', { name: 'Remove reference 1' }))).toBe(true);
     fireEvent.press(add);

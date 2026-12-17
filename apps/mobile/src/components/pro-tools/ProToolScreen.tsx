@@ -30,6 +30,7 @@ import { TextField } from '@/components/TextField';
 import { aiApi, useAiRun, useAiStatus } from '@/lib/ai';
 import { ApiError } from '@/lib/api';
 import { useIsOffline } from '@/lib/connection';
+import { formatDay } from '@/lib/dates';
 import { proToolsApi } from '@/lib/pro-tools';
 import { space } from '@/theme';
 import { PRO, REVIEW, TOOL_TITLE, QUOTE, UNAVAILABLE } from './copy';
@@ -88,6 +89,10 @@ export function ProToolScreen({ conversationId, tool }: { conversationId: string
   const toolStatus = tools?.tools[tool];
   const briefs = drafts.filter((d) => d.tool === 'client_brief');
   const open = drafts.filter((d) => d.tool === tool && !d.sent_at);
+  // 090: a sent document can be changed only as a new version, and only from the newest one.
+  const sent = drafts.filter(
+    (d) => d.tool === tool && d.sent_at && !drafts.some((n) => n.replaces_document_id === d.id),
+  );
   const back = () => (router.canGoBack() ? router.back() : router.replace('/messages'));
 
   async function startDraft() {
@@ -136,6 +141,20 @@ export function ProToolScreen({ conversationId, tool }: { conversationId: string
       setStage({ k: 'editing', doc });
     } catch {
       setError(PRO.failed);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function newVersion(of: ProDocument) {
+    setBusy(true);
+    setError(null);
+    try {
+      const doc = await proToolsApi.newVersion(of.id);
+      setDrafts((all) => [doc, ...all]);
+      setStage({ k: 'editing', doc });
+    } catch {
+      setError(PRO.newVersionFailed);
     } finally {
       setBusy(false);
     }
@@ -226,11 +245,14 @@ export function ProToolScreen({ conversationId, tool }: { conversationId: string
             tone={tone}
             setTone={setTone}
             open={open}
+            sent={sent}
+            offline={offline}
             enabled={!!toolStatus?.enabled && !offline}
             busy={busy}
             onDraft={() => void startDraft()}
             onWriteMyself={() => void writeMyself()}
             onContinue={(doc) => setStage({ k: 'editing', doc })}
+            onNewVersion={(doc) => void newVersion(doc)}
           />
         ) : null}
         {stage.k === 'generating' ? (
@@ -419,11 +441,14 @@ function InputStage(props: {
   tone: UpdateTone;
   setTone: (t: UpdateTone) => void;
   open: ProDocument[];
+  sent: ProDocument[];
+  offline: boolean;
   enabled: boolean;
   busy: boolean;
   onDraft: () => void;
   onWriteMyself: () => void;
   onContinue: (doc: ProDocument) => void;
+  onNewVersion: (doc: ProDocument) => void;
 }) {
   const { tool, tools, notes, setNotes, boards, setBoards } = props;
   const toggle = (id: string) =>
@@ -439,14 +464,14 @@ function InputStage(props: {
     <View style={styles.stack} testID="pro-input">
       <Banner
         tone="info"
-        title={
+        title={PRO.scopeTitle}
+        message={`${
           tool === 'client_brief'
             ? PRO.scopeBrief
             : tool === 'quotation'
               ? PRO.scopeQuotation
               : PRO.scopeUpdate
-        }
-        message={PRO.piiLine}
+        } ${PRO.piiLine}`}
       />
       {props.open.length ? (
         <View>
@@ -458,6 +483,21 @@ function InputStage(props: {
               title={d.title}
               supporting={PRO.continueDraft}
               onPress={() => props.onContinue(d)}
+            />
+          ))}
+        </View>
+      ) : null}
+      {props.sent.length ? (
+        <View>
+          <Text variant="label">{PRO.sentBefore}</Text>
+          {props.sent.map((d) => (
+            <ListRow
+              key={d.id}
+              testID={`pro-sent-${d.id}`}
+              title={d.title}
+              supporting={PRO.newVersion(formatDay(d.sent_at!))}
+              disabled={props.busy || props.offline}
+              onPress={() => props.onNewVersion(d)}
             />
           ))}
         </View>

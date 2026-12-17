@@ -3,6 +3,29 @@
  * daylight saving): "Sun 18 Oct 2026" and "5:00 pm". Built by hand rather than with
  * toLocaleString so every engine (Hermes, Node in tests) prints the same thing.
  */
+import { localised } from './i18n';
+
+/**
+ * 114, 117: the words around a date follow the language. Month and day names, digits and am/pm
+ * stay as they are, because the Hindi design writes "14 Dec 2026" too (TODO(P3.1-hi-review)).
+ */
+const WORDS = localised({
+  en: {
+    today: 'Today',
+    yesterday: 'Yesterday',
+    minutes: (n: number) => `${n} min`,
+    hours: (n: number) => `${n} h`,
+    days: (n: number) => `${n} d`,
+  },
+  hi: {
+    today: 'आज',
+    yesterday: 'कल',
+    minutes: (n: number) => `${n} मिनट`,
+    hours: (n: number) => `${n} घंटे`,
+    days: (n: number) => `${n} दिन`,
+  },
+});
+
 const IST_OFFSET_MS = (5 * 60 + 30) * 60 * 1000;
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -42,8 +65,8 @@ function sameIstDay(a: Date, b: Date): boolean {
 export function dayLabel(value: string | Date, now: Date = new Date()): string {
   const d = ist(value);
   const today = ist(now);
-  if (sameIstDay(d, today)) return 'Today';
-  if (sameIstDay(d, new Date(today.getTime() - 86_400_000))) return 'Yesterday';
+  if (sameIstDay(d, today)) return WORDS.today;
+  if (sameIstDay(d, new Date(today.getTime() - 86_400_000))) return WORDS.yesterday;
   return formatDay(value);
 }
 
@@ -55,8 +78,8 @@ export function dayLabel(value: string | Date, now: Date = new Date()): string {
 export function threadDayLabel(value: string | Date, now: Date = new Date()): string {
   const d = ist(value);
   const today = ist(now);
-  if (sameIstDay(d, today)) return 'Today';
-  if (sameIstDay(d, new Date(today.getTime() - 86_400_000))) return 'Yesterday';
+  if (sameIstDay(d, today)) return WORDS.today;
+  if (sameIstDay(d, new Date(today.getTime() - 86_400_000))) return WORDS.yesterday;
   const short = `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}`;
   return d.getUTCFullYear() === today.getUTCFullYear() ? short : `${short} ${d.getUTCFullYear()}`;
 }
@@ -66,7 +89,7 @@ export function inboxTime(value: string | Date, now: Date = new Date()): string 
   const d = ist(value);
   const today = ist(now);
   if (sameIstDay(d, today)) return formatTime(value);
-  if (sameIstDay(d, new Date(today.getTime() - 86_400_000))) return 'Yesterday';
+  if (sameIstDay(d, new Date(today.getTime() - 86_400_000))) return WORDS.yesterday;
   const short = `${DAYS[d.getUTCDay()]} ${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}`;
   return d.getUTCFullYear() === today.getUTCFullYear() ? short : `${short} ${d.getUTCFullYear()}`;
 }
@@ -77,10 +100,10 @@ export function inboxTime(value: string | Date, now: Date = new Date()): string 
  */
 export function waitingAge(since: string | Date, now: Date = new Date()): string {
   const minutes = Math.max(1, Math.floor((now.getTime() - new Date(since).getTime()) / 60_000));
-  if (minutes < 60) return `${minutes} min`;
+  if (minutes < 60) return WORDS.minutes(minutes);
   const hours = Math.floor(minutes / 60);
-  if (hours < 48) return `${hours} h`;
-  return `${Math.floor(hours / 24)} d`;
+  if (hours < 48) return WORDS.hours(hours);
+  return WORDS.days(Math.floor(hours / 24));
 }
 
 /** A notice's time (C-15): "4:12 pm" today, then "Sat 3 Oct" (the year when it differs); no "Yesterday". */

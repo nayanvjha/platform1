@@ -798,7 +798,7 @@ describe('C-03 filter sheet (A2 9.2)', () => {
     // Screen 033 draws Style, Room, Colour and City. The sheet carries every filter
     // `IdeasSearchFilters` accepts and nothing it cannot apply (P1.5). Three fields are set only by
     // a sentence read into filters (SMC-10: budget, colour_family, material), so the sheet does not
-    // draw them. City (SMC-07) shows only when two or more cities have Ideas; here the list is
+    // draw them, except Colour while that switch is on (033 Colour below). City (SMC-07) shows only when two or more cities have Ideas; here the list is
     // empty, as while it is off.
     // If the contract gains a field, this fails so the chip is added.
     expect(Object.keys(IdeasSearchFilters.shape).sort()).toEqual([
@@ -822,6 +822,75 @@ describe('C-03 filter sheet (A2 9.2)', () => {
     for (const absent of ['Colour', 'Color', 'City']) {
       expect(screen.queryByText(absent)).toBeNull();
     }
+  });
+
+  describe('033 Colour', () => {
+    const tag = (n: number, kind: string, slug: string, name: string) => ({
+      id: uuid(0xa00 + n),
+      kind,
+      slug,
+      name,
+      sort_order: n,
+      meta: {},
+    });
+    const applied = jest.fn();
+    const open = async (on: boolean) => {
+      applied.mockReset();
+      taxonomy();
+      routes['GET /app/features'] = () => ({
+        flags: { smc_nl_search: { state: on ? 'on' : 'off', missing: [] } },
+      });
+      routes['GET /taxonomy/tags'] = () => ({
+        version: 1,
+        tags: [
+          tag(0, 'colour_family', 'white', 'White'),
+          tag(1, 'colour_family', 'sage', 'Sage'),
+          tag(2, 'colour_family', 'blue', 'Blue'),
+          tag(3, 'colour_family', 'olive', 'Olive'),
+          tag(4, 'material', 'teak', 'Teak'),
+        ],
+      });
+      routes['GET /ideas'] = () => page(many(2));
+      routes['POST /ideas/search'] = () => searchResult(many(2), { result_count: 2 });
+      await show(
+        <FilterSheet
+          q=""
+          initial={{}}
+          offline={false}
+          onClose={() => undefined}
+          onApply={applied}
+        />,
+      );
+      await advance(300);
+    };
+
+    it('while the server takes colours: up to three, counted by the search, with their names', async () => {
+      await open(true);
+      expect(screen.getByText('Colour')).toBeTruthy();
+      expect(screen.queryByLabelText('Teak')).toBeNull();
+      for (const c of ['White', 'Sage', 'Blue', 'Olive']) fireEvent.press(screen.getByLabelText(c));
+      expect(screen.getByText('You can choose up to 3 colours.')).toBeTruthy();
+      await advance(300);
+      const call = mockRequest.mock.calls.filter(([p]) => p === '/ideas/search').at(-1);
+      expect((call![1]!.body as { filters: object }).filters).toEqual({
+        colour_family: ['white', 'sage', 'blue'],
+      });
+      fireEvent.press(screen.getByRole('button', { name: /^Show/ }));
+      expect(applied).toHaveBeenCalledWith(
+        { colour_family: ['white', 'sage', 'blue'] },
+        {
+          'colour_family:white': 'White',
+          'colour_family:sage': 'Sage',
+          'colour_family:blue': 'Blue',
+        },
+      );
+    });
+
+    it('while the switch is off there is no Colour and the list is not read', async () => {
+      await open(false);
+      expect(screen.queryByText('Colour')).toBeNull();
+      expect(mockRequest.mock.calls.some(([p]) => p === '/taxonomy/tags')).toBe(false);
+    });
   });
 
   describe('SMC-07 City', () => {
@@ -897,7 +966,9 @@ describe('C-03 filter sheet (A2 9.2)', () => {
       await advance(300);
       notSelected(screen.getByLabelText('New Delhi'));
       expect(screen.getByLabelText('Sector 56')).toBeTruthy();
-      expect(mockRequest.mock.calls.at(-1)![0]).toBe('/ideas?limit=50');
+      // A usage event may go out on its own timer in between, so it is left out.
+      const asked = mockRequest.mock.calls.map(([p]) => p).filter((p) => p !== '/events');
+      expect(asked.at(-1)).toBe('/ideas?limit=50');
     });
 
     it("a late answer for the city before never replaces the chosen city's areas", async () => {

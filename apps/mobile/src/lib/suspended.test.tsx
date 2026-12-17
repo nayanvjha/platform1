@@ -123,14 +123,14 @@ describe('A-17 suspended account', () => {
     expect(mockRequest).toHaveBeenCalledTimes(2);
   });
 
-  it('offline keeps the cached text and turns delete off with "You are offline"', async () => {
+  it('offline keeps the cached text and turns delete off with the offline reason', async () => {
     mockAuth.state = { kind: 'signed_in', me: suspendedPro };
     mockRequest.mockRejectedValue(new NetworkError('r', false));
     show(<SuspendedScreen />);
     act(() => emitConnection(false, false));
     expect(screen.getByText(/because of reports of spam/)).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Delete my account' })).toBeDisabled();
-    expect(screen.getByText('You are offline')).toBeTruthy();
+    expect(screen.getByText("You're offline")).toBeTruthy();
     await waitFor(() => expect(mockRequest).toHaveBeenCalled());
   });
 

@@ -28,7 +28,7 @@ export const ISSUE = {
   handoverTitle: 'This job is waiting for handover',
   handoverBody: (first: string) =>
     `Adding a snag returns the job to in progress so ${first} can fix it.`,
-  offline: 'You are offline. Connect to make changes.',
+  offline: "You're offline. Connect to make changes.",
   // Filters
   filter: { open: 'Open', overdue: 'Overdue', resolved: 'Resolved' } as Record<
     'open' | 'overdue' | 'resolved',

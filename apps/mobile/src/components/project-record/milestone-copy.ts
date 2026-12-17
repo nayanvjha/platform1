@@ -149,7 +149,7 @@ export const MILESTONE = {
   rateLimited: 'You can remind once a day for each milestone.',
   blocked: 'Remove phone numbers and links. Share them in the chat instead.',
   failed: 'That did not go through. Try again.',
-  offline: 'You are offline. Connect to make changes.',
+  offline: "You're offline. Connect to make changes.",
   // Date field
   day: 'Day',
   month: 'Month',

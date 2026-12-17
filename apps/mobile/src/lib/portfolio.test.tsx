@@ -239,7 +239,7 @@ describe('portfolio copy', () => {
     ];
     for (const [e, text] of cases) expect([e.code, portfolioErrorCopy(e)]).toEqual([e.code, text]);
     expect(portfolioErrorCopy(new NetworkError('r', false))).toBe(
-      'You are offline. Check your connection and try again.',
+      "You're offline. Check your connection and try again.",
     );
   });
 
@@ -408,7 +408,7 @@ describe('useProjects and useProject', () => {
     mockRequest.mockRejectedValueOnce(new NetworkError('r', false));
     act(() => result.current.refresh());
     await waitFor(() =>
-      expect(result.current.error).toBe('You are offline. Check your connection and try again.'),
+      expect(result.current.error).toBe("You're offline. Check your connection and try again."),
     );
     expect(result.current.projects).toEqual([]);
   });

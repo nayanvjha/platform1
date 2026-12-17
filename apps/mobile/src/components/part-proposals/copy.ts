@@ -74,7 +74,7 @@ export const PART_PROPOSAL = localised({
     retry: 'Try again',
     reviewAgain: 'Review again',
     expiresAt: (when: string) => `Kept until ${when}.`,
-    offlineReason: 'You are offline',
+    offlineReason: "You're offline",
     errors: {
       offline: 'Waiting for the network. Nothing has changed yet.',
       unavailable: 'Tatva AI is not available right now. Nothing has changed.',

@@ -129,7 +129,7 @@ export const HOME_SCREEN = {
   goToMessages: 'Go to Messages',
   failedTitle: 'The project could not load',
   failedBody: 'Check your connection and try again.',
-  offlineAccept: 'You are offline. Accepting needs a connection.',
+  offlineAccept: "You're offline. Accepting needs a connection.",
 };
 
 export const ESTIMATE = {
@@ -219,7 +219,7 @@ export const ESTIMATE = {
   failed: 'That did not go through. Try again.',
   notVerified: (first: string) =>
     `${first} isn't taking new projects right now, so this estimate cannot be accepted. You can still decline it or keep talking in the chat.`,
-  offline: 'You are offline. Connect to accept or decline.',
+  offline: "You're offline. Connect to accept or decline.",
   notFoundTitle: 'This estimate is not available',
 };
 
@@ -285,7 +285,7 @@ export const START = {
   failed: 'The project could not be created. Try again.',
   notVerified:
     'Your verification is paused, so a new project cannot start. This conversation continues.',
-  offline: 'You are offline. Connect to create the project.',
+  offline: "You're offline. Connect to create the project.",
 };
 
 export const EDITOR = {

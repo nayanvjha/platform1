@@ -22,6 +22,7 @@ export type ProjectModeKey =
   | 'rooms'
   | 'drawings'
   | 'estimate'
+  | 'materials'
   | 'approvals'
   | 'files'
   | 'canvas'
@@ -87,6 +88,8 @@ const MODE_COPY_EN = {
   roomsSub: 'The rooms on the current plan',
   drawings: 'Drawings',
   drawingsSub: 'Sheets for the people building it',
+  materials: 'Materials',
+  materialsSub: 'What the plan needs, listed by material',
   approvals: 'Approvals',
   approvalsSub: 'What waits for a yes, and what was decided',
 } as const;
@@ -118,6 +121,8 @@ export const MODE_COPY = localised({
     roomsSub: 'मौजूदा नक्शे के कमरे',
     drawings: 'ड्रॉइंग',
     drawingsSub: 'बनाने वालों के लिए शीट',
+    materials: 'सामग्री',
+    materialsSub: 'नक्शे में क्या-क्या लगेगा, सामग्री के हिसाब से',
     approvals: 'मंज़ूरियाँ',
     approvalsSub: 'किसकी मंज़ूरी बाकी है और क्या तय हुआ',
   },
@@ -227,6 +232,21 @@ export const PROJECT_MODES: readonly ProjectMode[] = [
       const j = primaryJob(c.jobs);
       return j ? { kind: 'route', href: `/record/${enc(j.id)}` } : null;
     },
+  },
+  {
+    // 007: the materials the one plan counts, on that plan's own By material list. With several
+    // plans they are reached from each plan, so this never opens the wrong one.
+    key: 'materials',
+    get label() {
+      return MODE_COPY.materials;
+    },
+    icon: 'material-masonry',
+    placement: 'more',
+    sub: () => MODE_COPY.materialsSub,
+    target: (c) =>
+      c.planIds?.length === 1
+        ? { kind: 'route', href: `/plans/${enc(c.planIds[0]!)}?tab=estimate&by=material` }
+        : null,
   },
   {
     // 007 V6: the approvals inbox. No count here: a job's `waiting_count` also holds fixed snags,
