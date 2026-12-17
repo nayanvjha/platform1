@@ -65,7 +65,7 @@ describe('EC-006 web product cards', () => {
     expect(out).toContain('Verified');
     expect(out).toContain('2 sizes');
     expect(out).toContain(C.price);
-    expect(out).not.toMatch(/₹|add to cart|buy now|checkout/i);
+    expect(out).not.toMatch(/₹|\bRs\b|add to cart|buy now|checkout/i);
   });
 
   it('a card without a photo says so instead of a broken image', () => {

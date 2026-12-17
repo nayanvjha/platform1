@@ -1,5 +1,5 @@
 import type { SpatialIndex } from '@tatva/contracts';
-import { render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { SpatialPanel } from './SpatialPanel';
 
 /**
@@ -58,6 +58,11 @@ jest.mock('@/lib/plans', () => ({
   plansApi: { spatialIndex: jest.fn() },
 }));
 
+const mockExplain = jest.fn<Promise<unknown>, [string, string]>();
+jest.mock('@/lib/plan-assistant', () => ({
+  explainFinding: (planId: string, id: string) => mockExplain(planId, id),
+}));
+
 describe('SpatialPanel (mobile SI)', () => {
   it('shows the overall, band, caveat and an assessed pillar', () => {
     render(<SpatialPanel planId="plan-1" />);
@@ -72,5 +77,28 @@ describe('SpatialPanel (mobile SI)', () => {
     expect(screen.getByTestId('spatial-findings')).toBeTruthy();
     expect(screen.getByText('Not yet assessed')).toBeTruthy();
     expect(screen.getByText('Furniture and storage')).toBeTruthy();
+  });
+
+  it('explains one finding and says who worded it; a failure keeps the reason', async () => {
+    render(<SpatialPanel planId="plan-1" />);
+    const ask = () => screen.getAllByText('Explain in plain words')[0]!;
+    const press = () =>
+      act(async () => {
+        fireEvent.press(ask());
+        await Promise.resolve();
+      });
+    mockExplain.mockResolvedValueOnce(null);
+    await press();
+    expect(screen.getByText(/The reason above still holds/)).toBeTruthy();
+    mockExplain.mockResolvedValueOnce({
+      explanation: 'Most rooms face away from the sun.',
+      reader: 'rules',
+      fallbackReason: 'not_set_up',
+    });
+    await press();
+    expect(mockExplain).toHaveBeenLastCalledWith('plan-1', expect.any(String));
+    expect(screen.getByText('Most rooms face away from the sun.')).toBeTruthy();
+    expect(screen.getByText("Tatva's own explanation.")).toBeTruthy();
+    expect(screen.queryByText(/laptop/)).toBeNull();
   });
 });

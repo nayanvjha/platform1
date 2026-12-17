@@ -209,6 +209,7 @@ describe('result actions', () => {
 
   it('switch on: Save, Continue from this and More; Refine and More like this in More', () => {
     const h = handlers();
+    const onAdd = jest.fn();
     const onContinue = jest.fn();
     const onEdit = jest.fn();
     wrap(
@@ -220,6 +221,7 @@ describe('result actions', () => {
         moreLike={{ disabled: false, line: 'Uses 1 of 4 left until 30 Nov' }}
         edit={{ notSetUp: false, onEdit }}
         photo={{ onContinue, notSetUp: false }}
+        project={{ note: 'Saved to My home.', onAdd }}
         {...h}
       />,
     );
@@ -228,6 +230,8 @@ describe('result actions', () => {
         .getAllByRole('button')
         .map((b) => (b.props as { accessibilityLabel: string }).accessibilityLabel),
     ).toEqual(['Save design', 'Continue from this', 'More for this design']);
+    // Said even when More is closed again.
+    expect(screen.getByText('Saved to My home.')).toBeTruthy();
     fireEvent.press(screen.getByTestId('ws-continue'));
     expect(onContinue).toHaveBeenCalledTimes(1);
     fireEvent.press(screen.getByTestId('ws-more'));
@@ -237,6 +241,8 @@ describe('result actions', () => {
     expect(screen.queryByRole('button', { name: 'Change one part' })).toBeNull();
     fireEvent.press(screen.getByTestId('ws-more-like'));
     expect(h.onMoreLike).toHaveBeenCalledTimes(1);
+    fireEvent.press(screen.getByRole('button', { name: 'Add to a home project' }));
+    expect(onAdd).toHaveBeenCalledTimes(1);
   });
 
   it('switch on, edits not set up: Continue from this is off with the reason', () => {

@@ -20,7 +20,7 @@ import {
 } from '@tatva/contracts';
 import * as SecureStore from 'expo-secure-store';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Image, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { PrivateImage } from '@/components/ai/PrivateImage';
 import { PHOTO } from '@/components/ai/room-copy';
 import { aiApi } from '@/lib/ai';
@@ -39,6 +39,7 @@ import {
   referenceWords,
 } from './workspace-model';
 import { WsButton, WsNote, WsSection, WsText } from './ws-kit';
+import { TurnModal } from '@/components/TurnModal';
 
 /** The one-time note is shown until the first add (kept on the phone). */
 export const REFS_NOTE_KEY = 'ws.refs.note_seen';
@@ -535,7 +536,7 @@ export function RoleSheet({
   onClose: () => void;
 }) {
   return (
-    <Modal transparent animationType="slide" visible onRequestClose={onClose}>
+    <TurnModal transparent animationType="slide" visible onRequestClose={onClose}>
       <Pressable
         style={s.scrim}
         accessibilityRole="button"
@@ -560,8 +561,10 @@ export function RoleSheet({
                 onPress={busy ? undefined : () => onPick(role)}
                 style={[s.roleRow, on && s.roleOn]}
               >
-                <WsText variant="label">{roleLabel(role)}</WsText>
-                <WsText variant="small" tone="secondary">
+                <WsText variant="label" tone={on ? 'onInverse' : 'primary'}>
+                  {roleLabel(role)}
+                </WsText>
+                <WsText variant="small" tone={on ? 'onInverse' : 'secondary'}>
                   {roleHint(role)}
                 </WsText>
               </Pressable>
@@ -570,7 +573,7 @@ export function RoleSheet({
         </View>
         <WsButton label={t('ws.refs.cancel')} variant="tertiary" small onPress={onClose} />
       </View>
-    </Modal>
+    </TurnModal>
   );
 }
 

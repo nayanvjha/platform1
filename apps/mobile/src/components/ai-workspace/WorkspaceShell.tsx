@@ -7,12 +7,15 @@
  */
 
 import { Icon } from '@tatva/icons/native';
-import { useCallback, useState, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { OfflineStripRoom } from '../OfflineStripRoom';
 import { breakpoint, size, space } from '@/theme';
 import { workspaceColor as c } from '@/theme/workspace';
-import { WorkspaceSheet, type SheetSnap } from './WorkspaceSheet';
+import { PageScroll } from './page-scroll';
+import { SHEET_PEEK, WorkspaceSheet, type SheetSnap } from './WorkspaceSheet';
 import { t } from './workspace-copy';
 import { WsText } from './ws-kit';
 
@@ -26,6 +29,8 @@ const SIDE_COLUMN = 360;
 export interface ShellControls {
   /** Opens the sheet to full (the describe box took focus). */
   openFull: () => void;
+  /** Rests the sheet (Generate was pressed), so the picture being made is in view. */
+  rest: () => void;
 }
 
 export function WorkspaceTopBar({
@@ -38,23 +43,26 @@ export function WorkspaceTopBar({
   onBack: () => void;
 }) {
   return (
-    <View style={s.top}>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={t('ws.shell.back')}
-        onPress={onBack}
-        style={s.back}
-        testID="ws-back"
-      >
-        <Icon name="back" size={size.iconMd} color={c.textPrimary} />
-      </Pressable>
-      <View style={s.titleBox}>{title}</View>
-      {saved ? (
-        <WsText variant="caption" tone="secondary" live testID="ws-saved">
-          {saved}
-        </WsText>
-      ) : null}
-    </View>
+    <>
+      <View style={s.top}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t('ws.shell.back')}
+          onPress={onBack}
+          style={s.back}
+          testID="ws-back"
+        >
+          <Icon name="back" size={size.iconMd} color={c.textPrimary} />
+        </Pressable>
+        <View style={s.titleBox}>{title}</View>
+        {saved ? (
+          <WsText variant="caption" tone="secondary" live testID="ws-saved">
+            {saved}
+          </WsText>
+        ) : null}
+      </View>
+      <OfflineStripRoom />
+    </>
   );
 }
 
@@ -84,11 +92,17 @@ export function WorkspaceShell({
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const [snap, setSnap] = useState<SheetSnap>('peek');
-  const openFull = useCallback(() => setSnap('full'), []);
+  const [peek, setPeek] = useState(SHEET_PEEK);
+  const [locked, setLocked] = useState(false);
+  const page = useMemo(() => ({ gesture: Gesture.Native(), lock: setLocked }), []);
+  const controls = useMemo<ShellControls>(
+    () => ({ openFull: () => setSnap('full'), rest: () => setSnap('peek') }),
+    [],
+  );
   const tablet = width >= breakpoint.md;
   const canvasHeight = Math.round((height - insets.top - insets.bottom) * canvasShare);
-  const stripNode = typeof strip === 'function' ? strip({ openFull }) : strip;
-  const generateNode = typeof generate === 'function' ? generate({ openFull }) : generate;
+  const stripNode = typeof strip === 'function' ? strip(controls) : strip;
+  const generateNode = typeof generate === 'function' ? generate(controls) : generate;
 
   if (tablet)
     return (
@@ -101,7 +115,7 @@ export function WorkspaceShell({
               keyboardShouldPersistTaps="handled"
               automaticallyAdjustKeyboardInsets
             >
-              {settings({ openFull })}
+              {settings(controls)}
             </ScrollView>
             <View style={[s.sideFooter, { paddingBottom: Math.max(space[16], insets.bottom) }]}>
               {generateNode}
@@ -119,18 +133,31 @@ export function WorkspaceShell({
   return (
     <View style={[s.root, { paddingTop: insets.top }]} testID="ws-shell">
       {topBar}
-      <View style={{ height: canvasHeight }}>{canvas}</View>
-      {stripNode ? <View style={s.strip}>{stripNode}</View> : null}
-      <ScrollView style={s.flex} contentContainerStyle={s.notes}>
-        {notes}
-      </ScrollView>
+      {/* The whole page scrolls, picture included, and ends above the resting sheet: the result's
+          own buttons (Save design, Refine) sat behind it on a phone with no way to reach them. */}
+      <PageScroll.Provider value={page}>
+        <GestureDetector gesture={page.gesture}>
+          <ScrollView
+            testID="ws-shell-scroll"
+            style={s.flex}
+            scrollEnabled={!locked}
+            contentContainerStyle={{ paddingBottom: peek + space[16] }}
+            keyboardShouldPersistTaps="handled"
+          >
+            <View style={{ minHeight: canvasHeight }}>{canvas}</View>
+            {stripNode ? <View style={s.strip}>{stripNode}</View> : null}
+            {notes ? <View style={s.notes}>{notes}</View> : null}
+          </ScrollView>
+        </GestureDetector>
+      </PageScroll.Provider>
       <WorkspaceSheet
         snap={snap}
         onSnap={setSnap}
+        onPeek={setPeek}
         footer={generateNode}
         footerAvoidsKeyboard={footerAvoidsKeyboard}
       >
-        {settings({ openFull })}
+        {settings(controls)}
       </WorkspaceSheet>
     </View>
   );
@@ -151,7 +178,7 @@ const s = StyleSheet.create({
   back: { width: size.target, height: size.target, alignItems: 'center', justifyContent: 'center' },
   titleBox: { flex: 1 },
   strip: { paddingHorizontal: space[16], paddingVertical: space[8] },
-  notes: { gap: space[8], paddingHorizontal: space[16], paddingBottom: space[80] + space[80] },
+  notes: { gap: space[8], paddingHorizontal: space[16] },
   columns: { flex: 1, flexDirection: 'row' },
   side: {
     width: SIDE_COLUMN,

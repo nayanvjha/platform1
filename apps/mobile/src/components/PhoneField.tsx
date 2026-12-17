@@ -68,6 +68,9 @@ export const PhoneField = forwardRef<
         {label}
       </Text>
       <View
+        /* Always its own native view. Otherwise the focus halo (a shadow) makes Android re-parent the
+        input at the moment it takes focus, which drops the focus and closes the keyboard. */
+        collapsable={false}
         style={[
           styles.field,
           focused && styles.focused,

@@ -5,6 +5,7 @@ import { StyleSheet, View } from 'react-native';
 import { useAuth } from '@/lib/auth';
 import { formatTime } from '@/lib/dates';
 import { markConversationRead, useInbox, type InboxFilter } from '@/lib/inbox';
+import { discoverHref } from '@/lib/nav-v3';
 import { useProfessional } from '@/lib/professional';
 import { color, size, space } from '@/theme';
 import { useRootBar } from '../AccountAvatar';
@@ -194,7 +195,7 @@ function Empty({
         icon="messages"
         title={INBOX.emptyHomeTitle}
         body={INBOX.emptyHomeBody}
-        action={<Button label={INBOX.discover} onPress={() => router.navigate('/')} />}
+        action={<Button label={INBOX.discover} onPress={() => router.navigate(discoverHref())} />}
       />
     );
   }

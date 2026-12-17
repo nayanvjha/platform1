@@ -121,6 +121,12 @@ export const EnvSchema = z
       .refine((v) => Buffer.from(v, 'base64').length === 32, 'must be 32 bytes, base64'),
     STAFF_SECRET_KEY_VERSION: z.coerce.number().int().min(1).max(32_000).default(1),
     /**
+     * TEMPORARY, testing only (founder, 16 Dec 2026; D-PM-12): `true` lets a staff member who has no
+     * authenticator sign in with the password alone. Unset means the second step is required.
+     * Production refuses to start with it. Remove the variable before real documents reach staging.
+     */
+    STAFF_TWO_STEP_OFF: emptyAsUnset(z.enum(['true', 'false'])).transform((v) => v === 'true'),
+    /**
      * Verification field encryption (D-P7-02; no KMS on Railway, same accepted risk as D-RW-07).
      * AES-256 key (base64, 32 bytes) for ID numbers and reference contacts, its version, and the
      * earlier keys still needed to open older values (`<version>:<base64>`, comma separated).
@@ -236,6 +242,13 @@ export const EnvSchema = z
         code: 'custom',
         path: ['SMS_PROVIDER'],
         message: 'dev_log is allowed only in local and test',
+      });
+    }
+    if (env.STAFF_TWO_STEP_OFF && env.APP_ENV === 'production') {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['STAFF_TWO_STEP_OFF'],
+        message: 'staff two-step verification cannot be turned off in production',
       });
     }
     if (env.EMAIL_PROVIDER === 'fake' && env.APP_ENV !== 'local' && env.APP_ENV !== 'test') {

@@ -210,6 +210,9 @@ export function RoomForm({
         Top of the plan is the wall you face from the door. Offsets run from the left end (top and
         bottom walls) or the top end (left and right walls).
       </Text>
+      <Text variant="small" tone="secondary">
+        Write any size your way: 10 ft 6 in, 3.2 m, 320 cm, or 3200 for millimetres.
+      </Text>
       <View style={styles.group}>
         <Text variant="label">How did you get these sizes?</Text>
         {SOURCES.map((s) => (

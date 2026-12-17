@@ -14,7 +14,7 @@ import { useAuth } from '@/lib/auth';
 import { SPINE_COPY, spineOn } from '@/lib/project-spine';
 import { useSaveToProject } from '../projects/SaveToProject';
 import { publicUrl, shareLink } from '@/lib/share';
-import { color, space } from '@/theme';
+import { color, size, space } from '@/theme';
 import { Button } from '../Button';
 import { ImageViewer } from '../ImageViewer';
 import { MasonryGrid } from '../canvas/MasonryGrid';
@@ -197,14 +197,16 @@ export function DesignScreen({ id }: { id: string }) {
             <Button
               label={COLLECTIONS.findSimilar}
               variant="tertiary"
-              onPress={() => router.push('/products')}
+              onPress={() => router.push('/products/browse')}
             />
           </View>
         ) : null}
         {similar.length ? (
           <View style={styles.spec}>
             <Text variant="title3">{COLLECTIONS.similar}</Text>
-            <MasonryGrid items={similar} status="end" listLabel={COLLECTIONS.similar} nested />
+            <View style={styles.grid}>
+              <MasonryGrid items={similar} status="end" listLabel={COLLECTIONS.similar} nested />
+            </View>
           </View>
         ) : null}
       </ScrollView>
@@ -225,6 +227,8 @@ export function DesignScreen({ id }: { id: string }) {
 }
 
 const styles = StyleSheet.create({
+  // A nested grid measures the whole window and has its own outer margin, so it leaves the page's.
+  grid: { marginHorizontal: -size.gutter },
   body: { padding: space[16], gap: space[12], backgroundColor: color.bgPage },
   pad: { padding: space[16] },
   photo: { width: '100%', aspectRatio: 3 / 2, backgroundColor: color.bgSunken },

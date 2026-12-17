@@ -11,3 +11,12 @@ export function useScreenOffline(): boolean {
   useFocusEffect(useCallback(() => claimOfflineBanner(), []));
   return offline;
 }
+
+/**
+ * Placed beside a page's own offline notice while that notice shows: the app's strip stays away, so
+ * the page does not say it twice. Draws nothing.
+ */
+export function OwnsOfflineNotice(): null {
+  useFocusEffect(useCallback(() => claimOfflineBanner(), []));
+  return null;
+}

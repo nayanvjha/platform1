@@ -7,11 +7,13 @@ import {
 } from '@tatva/contracts';
 import { verificationReasonText } from '@tatva/core';
 import * as SecureStore from 'expo-secure-store';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { slotCopy } from '@/components/verification/copy';
 import { api, ApiError } from './api';
 import { formatDay, formatTime } from './dates';
 import { messageFor } from './errors';
+import { useScreenInFront } from './screen-focus';
+import { usePolling } from './use-polling';
 
 /**
  * The verification data layer for P-06, P-11 and the header chip (P7-PLAN T28): the requirements
@@ -66,32 +68,98 @@ export const resetVerificationCache = () => {
   chipCacheAt = null;
 };
 
-/** `GET /professionals/me/verification` (P-11, P-06 mode). */
-export function useVerificationStatus() {
+/** While staff hold the submission the answer may arrive any second; otherwise it rarely moves. */
+export const WAITING_POLL_MS = 5_000;
+export const SETTLED_POLL_MS = 30_000;
+
+/**
+ * Reads the professional's standing again while the screen is in front, so a decision, a
+ * suspension or a reinstatement shows without leaving the page. Skips the turn right after an
+ * ordinary read. `read` settles with the request, so turns never overlap and failures back off.
+ */
+function useStandingPoll(
+  state: string | null | undefined,
+  lastReadAt: () => number | null,
+  read: () => Promise<void>,
+): void {
+  const front = useScreenInFront();
+  const intervalMs = state === 'pending' ? WAITING_POLL_MS : SETTLED_POLL_MS;
+  usePolling(
+    () => {
+      const at = lastReadAt();
+      return at === null || Date.now() - at >= intervalMs / 2 ? read() : Promise.resolve();
+    },
+    { enabled: front && !!state, intervalMs },
+  );
+}
+
+/**
+ * Runs `load` and hands its answer on while the screen is mounted. An answer older than the one
+ * already applied is dropped. The promise rejects when the read failed, after `failed` ran.
+ */
+function useOrderedRead<T>(
+  load: () => Promise<T>,
+  applied: (value: T) => void,
+  failed: (err: unknown) => void,
+): () => Promise<void> {
+  const fns = useRef({ load, applied, failed });
+  const order = useRef({ started: 0, shown: 0, mounted: false });
+  useEffect(() => {
+    fns.current = { load, applied, failed };
+  });
+  useEffect(() => {
+    const o = order.current;
+    o.mounted = true;
+    return () => {
+      o.mounted = false;
+    };
+  }, []);
+  return useCallback(async () => {
+    const o = order.current;
+    const my = ++o.started;
+    try {
+      const value = await fns.current.load();
+      if (!o.mounted || my < o.shown) return;
+      o.shown = my;
+      fns.current.applied(value);
+    } catch (err) {
+      if (o.mounted && my > o.shown) fns.current.failed(err);
+      throw err;
+    }
+  }, []);
+}
+const ignore = () => undefined;
+
+/**
+ * `GET /professionals/me/verification` (P-11, P-06 mode). `live` (P-11) follows the decision while the
+ * page is open; P-06 does not, so a form being filled never changes under the person.
+ */
+export function useVerificationStatus({ live = false }: { live?: boolean } = {}) {
   const [view, setView] = useState<VerificationStatusView | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [errorCode, setErrorCode] = useState<string | null>(null);
   const [version, setVersion] = useState(0);
-  useEffect(() => {
-    let active = true;
-    api
-      .request('/professionals/me/verification', { schema: VerificationStatusView })
-      .then((v) => {
-        statusCache = { view: v, at: Date.now() };
-        if (!active) return;
-        setView(v);
-        setError(null);
-        setErrorCode(null);
-      })
-      .catch((err: unknown) => {
-        if (!active) return;
-        setError(messageFor(err));
-        setErrorCode(err instanceof ApiError ? err.code : null);
+  const read = useOrderedRead(
+    async () => {
+      const v = await api.request('/professionals/me/verification', {
+        schema: VerificationStatusView,
       });
-    return () => {
-      active = false;
-    };
-  }, [version]);
+      statusCache = { view: v, at: Date.now() };
+      return v;
+    },
+    (v) => {
+      setView(v);
+      setError(null);
+      setErrorCode(null);
+    },
+    (err) => {
+      setError(messageFor(err));
+      setErrorCode(err instanceof ApiError ? err.code : null);
+    },
+  );
+  useEffect(() => {
+    read().catch(ignore);
+  }, [version, read]);
   const reload = useCallback(() => {
     setError(null);
     setErrorCode(null);
@@ -99,6 +167,8 @@ export function useVerificationStatus() {
     setVersion((v) => v + 1);
   }, []);
   const refresh = useCallback(() => setVersion((v) => v + 1), []);
+  const standing = view?.current_case?.status === 'pending' ? 'pending' : view?.verification_status;
+  useStandingPoll(live ? standing : null, () => statusCache?.at ?? null, read);
   return { view, setView, error, errorCode, reload, refresh, loading: !view && !error };
 }
 
@@ -119,28 +189,26 @@ export function useVerificationDashboard(enabled = true) {
   const [at, setAt] = useState<number | null>(chipCacheAt);
   const [error, setError] = useState<string | null>(null);
   const [version, setVersion] = useState(0);
+  const read = useOrderedRead(
+    async () => {
+      const d = await api.request('/professionals/me/dashboard', { schema: ProfessionalDashboard });
+      chipCache = d;
+      chipCacheAt = Date.now();
+      return d;
+    },
+    (d) => {
+      setDash(d);
+      setAt(chipCacheAt);
+      setError(null);
+    },
+    // The chip falls back to the profile's status; P-10 shows the failure.
+    (err) => setError(messageFor(err)),
+  );
   useEffect(() => {
-    if (!enabled) return;
-    let active = true;
-    api
-      .request('/professionals/me/dashboard', { schema: ProfessionalDashboard })
-      .then((d) => {
-        chipCache = d;
-        chipCacheAt = Date.now();
-        if (!active) return;
-        setDash(d);
-        setAt(chipCacheAt);
-        setError(null);
-      })
-      // The chip falls back to the profile's status; P-10 shows the failure.
-      .catch((err: unknown) => {
-        if (active) setError(messageFor(err));
-      });
-    return () => {
-      active = false;
-    };
-  }, [enabled, version]);
+    if (enabled) read().catch(ignore);
+  }, [enabled, version, read]);
   const refresh = useCallback(() => setVersion((v) => v + 1), []);
+  useStandingPoll(enabled ? dash?.chip.state : null, () => chipCacheAt, read);
   /** Reads again after a failure with nothing loaded ("Try again" on the error state). */
   const reload = useCallback(() => {
     setError(null);
@@ -239,6 +307,10 @@ export const P06_COPY = {
   documents: 'Documents',
   references: 'References',
   submit: 'Submit for review',
+  declaration: 'Declaration',
+  declarationReason: 'Tick the declaration to send your documents.',
+  updateApp:
+    "This version of the app can't send your documents. Nothing was submitted. Update Tatva, then try again.",
   submitting: 'Submitting',
   finishLater: 'Finish later',
   /** Onboarding with a case already open or decided (D-P7-126). */

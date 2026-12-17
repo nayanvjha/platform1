@@ -391,7 +391,8 @@ export interface EditBarState {
 /** "Make this change": the first rule that applies wins (as the web bar). */
 export function editBarState(i: EditBarInput): EditBarState {
   const local = i.hasSelection;
-  const scope = local ? t('ws.edit.rest_kept') : t('ws.edit.whole_scope');
+  // Only Lighting can change the whole picture; every other kind needs a part, marked or not yet.
+  const scope = local || i.kind !== 'lighting' ? t('ws.edit.rest_kept') : t('ws.edit.whole_scope');
   const label = i.sending
     ? t('ws.edit.submitting')
     : i.retry

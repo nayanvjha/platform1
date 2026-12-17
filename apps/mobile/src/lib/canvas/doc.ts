@@ -21,14 +21,6 @@ export interface PhoneDoc {
   status: 'saved' | 'unsaved' | 'saving' | 'offline' | 'conflict';
 }
 
-export const SAVE_WORDS: Record<PhoneDoc['status'], string> = {
-  saved: 'Saved',
-  unsaved: 'Saving soon',
-  saving: 'Saving',
-  offline: 'Saved on this phone',
-  conflict: 'This design changed on another device',
-};
-
 const strip = ({ file_id: _f, ...rest }: CanvasElement): scene.SceneElement => rest;
 
 export function fromServer(

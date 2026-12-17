@@ -1,6 +1,14 @@
-import type { ReactNode } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
+import { useCallback, useEffect, useRef, type ReactNode } from 'react';
+import {
+  KeyboardAvoidingView,
+  ScrollView,
+  StyleSheet,
+  useWindowDimensions,
+  View,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { SheetReveal, type Revealed } from '@/lib/sheet-reveal';
+import { useReducedMotion } from '@/lib/use-reduced-motion';
 import { color, size, space } from '@/theme';
 import { AppBar, type AppBarAction } from './AppBar';
 
@@ -21,6 +29,7 @@ export function PushedScreen({
   appBar = true,
   center = false,
   actions,
+  topOn = 0,
 }: {
   title?: string;
   children: ReactNode;
@@ -30,19 +39,43 @@ export function PushedScreen({
   appBar?: boolean;
   center?: boolean;
   actions?: AppBarAction[];
+  /** Raise it to bring the top of the page back into sight, where the answer to a press shows. */
+  topOn?: number;
 }) {
+  const { height } = useWindowDimensions();
+  const reduced = useReducedMotion();
+  const body = useRef<ScrollView>(null);
+  const inner = useRef<View>(null);
+  useEffect(() => {
+    if (topOn > 0) body.current?.scrollTo({ y: 0, animated: !reduced });
+  }, [topOn, reduced]);
+  // As in a sheet (see sheet-reveal): what appears out of sight is scrolled to, with what it is
+  // about still showing above it.
+  const reveal = useCallback(
+    (node: Revealed) => {
+      if (!inner.current) return;
+      node.measureLayout(inner.current, (_x, y) =>
+        body.current?.scrollTo({ y: Math.max(0, y - height * 0.3), animated: !reduced }),
+      );
+    },
+    [height, reduced],
+  );
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'bottom', 'left', 'right']}>
       <KeyboardAvoidingView
         style={styles.flex}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        // Android draws edge to edge, so the window no longer shrinks for the keyboard by itself.
+        behavior="padding"
       >
         {appBar ? <AppBar variant="back" title={title} onBack={onBack} actions={actions} /> : null}
         <ScrollView
+          ref={body}
           contentContainerStyle={[styles.scroll, center && styles.center]}
           keyboardShouldPersistTaps="handled"
         >
-          <View style={styles.column}>{children}</View>
+          <View ref={inner} collapsable={false} style={styles.column}>
+            <SheetReveal.Provider value={reveal}>{children}</SheetReveal.Provider>
+          </View>
         </ScrollView>
         {footer ? (
           <View style={[styles.footer, footerEdge && styles.footerEdge]}>

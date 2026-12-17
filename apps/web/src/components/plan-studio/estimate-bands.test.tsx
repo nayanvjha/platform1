@@ -93,7 +93,7 @@ describe('BF-131 bands (web)', () => {
       ESTIMATE_COPY.rupee_line,
     );
     expect(v.querySelectorAll('[data-testid="estimate-band"]')).toHaveLength(0);
-    expect(v.textContent).not.toMatch(/₹/);
+    expect(v.textContent).not.toMatch(/₹|\bRs\b/);
   });
 
   it('error: quantities stay, with the load-failed line', () => {
@@ -101,7 +101,7 @@ describe('BF-131 bands (web)', () => {
     expect(v.querySelector('[data-testid="estimate-bands-error"]')!.textContent).toBe(
       BAND_COPY.load_failed,
     );
-    expect(v.textContent).not.toMatch(/₹/);
+    expect(v.textContent).not.toMatch(/₹|\bRs\b/);
   });
 
   for (const phone of [false, true])
@@ -116,10 +116,10 @@ describe('BF-131 bands (web)', () => {
       for (const b of bands) {
         const shown = b.querySelector('[aria-hidden="true"]')!.textContent;
         expect(shown).toMatch(
-          /^Indicative estimate: ₹[\d,]+ to ₹[\d,]+\. Source: TEST FIXTURE, not a rate, Gurugram, 1 Apr 2026\.$/,
+          /^Indicative estimate: Rs\s[\d,]+ to Rs\s[\d,]+\. Source: TEST FIXTURE, not a rate, Gurugram, 1 Apr 2026\.$/,
         );
         expect(b.querySelector('.srOnly, [class*="srOnly"]')!.textContent).toMatch(
-          /^Indicative estimate from ₹[\d,]+ to ₹[\d,]+$/,
+          /^Indicative estimate from Rs\s[\d,]+ to Rs\s[\d,]+$/,
         );
         expect(b.textContent).toContain(BAND_COPY.no_split);
       }
@@ -127,7 +127,7 @@ describe('BF-131 bands (web)', () => {
       // Any rupee text node sits inside a band that names its source.
       const walker = document.createTreeWalker(v, NodeFilter.SHOW_TEXT);
       for (let n = walker.nextNode(); n; n = walker.nextNode())
-        if (/₹/.test(n.textContent ?? ''))
+        if (/₹|\bRs\s\d/.test(n.textContent ?? ''))
           expect(n.parentElement!.closest('[data-testid="estimate-band"]')!.textContent).toContain(
             'Source: TEST FIXTURE',
           );

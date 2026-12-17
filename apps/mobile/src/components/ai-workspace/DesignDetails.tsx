@@ -309,7 +309,7 @@ function Lines({
         return (
           <View key={`${i}-${line.text}`} style={s.line} testID={testID}>
             <View style={[s.mark, line.status === 'proposed' ? s.proposed : s.existing]}>
-              <WsText variant="caption">
+              <WsText variant="caption" tone={line.status === 'proposed' ? 'onInverse' : undefined}>
                 {line.status === 'proposed' ? t('ws.details.proposed') : t('ws.details.existing')}
               </WsText>
             </View>

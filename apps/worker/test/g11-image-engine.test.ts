@@ -396,11 +396,20 @@ describe('J-30 the other capabilities', () => {
       inputs: [out],
       params: { tier: 'ai', concepts: 1 },
     });
+    const price = vi
+      .spyOn(FakeAdapter.prototype, 'estimate')
+      .mockReturnValue({ paise: 341, basis: 'test' });
     expect(await runAiJob(deps(), ai)).toMatchObject({ status: 'done' });
+    price.mockRestore();
     const [a] = await temp.sql<
-      { provider: string; output: { labels: string[] } }[]
-    >`SELECT provider, output FROM ai_runs WHERE id = ${ai}`;
-    expect(a).toMatchObject({ provider: 'fake', output: { labels: ['made_with_ai'] } });
+      { provider: string; cost_paise: number; output: { labels: string[] } }[]
+    >`SELECT provider, cost_paise, output FROM ai_runs WHERE id = ${ai}`;
+    // An edit call costs money, so its price is on the run like a new picture's.
+    expect(a).toMatchObject({
+      provider: 'fake',
+      cost_paise: 341,
+      output: { labels: ['made_with_ai'] },
+    });
   });
 
   it('text to image stores each concept with no source picture', async () => {

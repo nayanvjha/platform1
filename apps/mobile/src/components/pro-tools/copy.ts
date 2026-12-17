@@ -61,6 +61,9 @@ export const PRO = {
   drafts: 'Your drafts',
   continueDraft: 'Continue',
   figuresRemoved: 'We removed figures Tatva AI added that were not in your notes. Check the draft.',
+  // D-TB-114: the budget is never drafted, even when the notes give one.
+  figuresRemovedBrief:
+    "Some figures were left out. Check the draft, and type the budget yourself in the client's own words.",
   figuresRemovedQuote:
     'We removed figures from Tatva AI draft. Rates and quantities are always yours to enter.',
   saved: 'Saved',
@@ -116,8 +119,9 @@ export const BRIEF_HINT = {
 
 export const QUOTE = {
   rule: 'Quantities and rates are empty until you enter them.',
+  unit: 'Unit',
   qty: 'Qty',
-  rate: 'Rate ₹',
+  rate: 'Rate (Rs)',
   amount: 'Amount',
   amountEmpty: 'Add quantity and rate',
   tbc: 'To be confirmed',
@@ -138,7 +142,6 @@ export const QUOTE = {
   terms: 'Payment terms and notes',
   writtenByYou: 'Written by you',
   validUntil: 'Valid until',
-  validHint: 'As YYYY-MM-DD, for example 2026-11-30.',
   gaps: {
     no_lines: 'Add at least one line.',
     unpriced_lines: 'Every line needs a quantity and rate, or "To be confirmed".',

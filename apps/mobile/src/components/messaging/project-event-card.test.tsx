@@ -214,7 +214,7 @@ describe('project cards', () => {
     const open = jest.fn();
     render(<>{renderMessage(message(card('project_proposed')), ctx('homeowner', open))}</>);
     expect(screen.getByText('Ankit proposed a project')).toBeTruthy();
-    expect(screen.getByText('₹1,26,378')).toBeTruthy();
+    expect(screen.getByText('Rs 1,26,378')).toBeTruthy();
     fireEvent.press(screen.getByTestId('project-card-project_proposed'));
     expect(open).toHaveBeenCalledWith(`/record/${PID}`);
   });
@@ -252,7 +252,7 @@ describe('project cards', () => {
         <>{renderMessage(message(card(k, { total_paise: undefined })), ctx('professional'))}</>,
       );
       expect(screen.getByTestId(`project-card-${k}`)).toBeTruthy();
-      expect(screen.queryByText(/₹/)).toBeNull();
+      expect(screen.queryByText(/₹|\bRs\b/)).toBeNull();
       unmount();
     }
   });

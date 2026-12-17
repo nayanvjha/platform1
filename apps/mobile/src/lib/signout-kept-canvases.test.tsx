@@ -112,7 +112,7 @@ describe('the phone copies of canvases and boards', () => {
     open();
     await waitFor(() => expect(screen.getByText('signed_in')).toBeTruthy());
     keep();
-    expect(mockFiles.size).toBe(3);
+    expect([...mockFiles.keys()].filter((k) => k.startsWith('document/'))).toHaveLength(3);
     await act(() => signOut());
     expect([...mockFiles.keys()]).toEqual(['document/draft-c1.txt']);
   });

@@ -143,7 +143,7 @@ describe('part commands', () => {
         () => applyPlanCommands(p, [set({ ...STEP1, ...DRAWER, drawer_width: 1150 })]),
         'G-12',
       ).message,
-    ).toContain('max 1050');
+    ).toContain('1050 mm at most');
     refused(() => applyPlanCommands(p, [set({ ...STEP1, corner_radius: 290 })]), 'G-12');
     refused(() => applyPlanCommands(p, [set({ ...STEP1, length_mm: 1200 })]), 'PS-01');
     refused(() => applyPlanCommands(p, [set({ ...STEP1, overall_width: 1200.5 })]), 'PS-01');

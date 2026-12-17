@@ -1,5 +1,6 @@
 import { useLocalSearchParams } from 'expo-router';
 import { CanvasScreen } from '@/components/canvas/CanvasScreen';
+import { PushedScreen } from '@/components/PushedScreen';
 import { ErrorState } from '@/components/States';
 import { featureOn, useFeatures } from '@/lib/features';
 
@@ -9,10 +10,12 @@ export default function CanvasRoute() {
   const features = useFeatures();
   if (!featureOn(features, 'canvas_phone'))
     return (
-      <ErrorState
-        title="This canvas is not available on the phone yet"
-        message="Open it on the web."
-      />
+      <PushedScreen title="Canvas">
+        <ErrorState
+          title="This canvas is not available on the phone yet"
+          message="Open it on the web."
+        />
+      </PushedScreen>
     );
   return <CanvasScreen id={id} />;
 }

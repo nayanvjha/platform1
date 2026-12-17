@@ -453,10 +453,10 @@ describe('GET /taxonomy/categories?listed=true (D-P8-07, D-P8-62)', () => {
     const all = CategoryList.parse(
       (await request(server()).get('/api/v1/taxonomy/categories').expect(200)).body,
     );
-    expect(all.data).toHaveLength(15);
-    const listed = CategoryList.parse(
-      (await request(server()).get('/api/v1/taxonomy/categories?listed=true').expect(200)).body,
-    );
+    expect(all.data).toHaveLength(16);
+    const res = await request(server()).get('/api/v1/taxonomy/categories?listed=true').expect(200);
+    expect(res.headers['cache-control']).toBe('no-cache');
+    const listed = CategoryList.parse(res.body);
     expect(listed.data.map((cat) => cat.slug).sort()).toEqual(['carpenters', 'interior-designers']);
     await h.db
       .sql`UPDATE settings SET value = '{"min_public_per_category":2}' WHERE key = 'discovery.launch'`;

@@ -88,7 +88,7 @@ describe('BOQ view groups (W2.08)', () => {
     act(() => open.click());
     expect(open.getAttribute('aria-expanded')).toBe('true');
     expect(panel.textContent).toContain('Living');
-    expect(panel.textContent).not.toMatch(/₹|\bINR\b|\brate\b|\bamount\b|\bcurrency\b/i);
+    expect(panel.textContent).not.toMatch(/₹|\bRs\b|\bINR\b|\brate\b|\bamount\b|\bcurrency\b/i);
   });
 
   it('lists every surface in the finish schedule; a row selects its room or wall', () => {

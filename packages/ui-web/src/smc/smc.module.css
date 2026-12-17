@@ -414,7 +414,7 @@ span.priceAsk {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .createDisc {
+  :global(:root:not([data-motion='full'])) .createDisc {
     transition: none;
   }
 }

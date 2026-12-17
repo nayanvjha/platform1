@@ -3,6 +3,7 @@ import {
   PHONE_3D_PATH,
   Phone3DToApp,
   readPhone3D,
+  type PlanCamera,
   type PlanScene,
   type Phone3DToPage,
 } from '@tatva/contracts';
@@ -145,5 +146,16 @@ const out = (m: Phone3DToPage): string => JSON.stringify(m);
 export const showMessage = (scene: PlanScene, levelId: string): string =>
   out({ v: PHONE_3D_BRIDGE_VERSION, type: 'show', scene, level_id: levelId });
 export const frameMessage = (): string => out({ v: PHONE_3D_BRIDGE_VERSION, type: 'frame' });
+/** "Picture from this view": the page answers with `picture` or `picture_failed`. */
+export const pictureMessage = (): string => out({ v: PHONE_3D_BRIDGE_VERSION, type: 'picture' });
+/** The view the page handed over; null when it could not be read, undefined for any other message. */
+export function takenView(
+  raw: unknown,
+): { jpeg_base64: string; camera: PlanCamera; fov_deg: number } | null | undefined {
+  const m = readPhone3D(Phone3DToApp, raw);
+  if (m?.type === 'picture_failed') return null;
+  if (m?.type !== 'picture') return undefined;
+  return { jpeg_base64: m.jpeg_base64, camera: m.camera, fov_deg: m.fov_deg };
+}
 export const viewMessage = (name: string): string =>
   out({ v: PHONE_3D_BRIDGE_VERSION, type: 'view', name });

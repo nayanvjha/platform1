@@ -94,6 +94,29 @@ export const PART_FAMILIES: ReadonlyMap<PartFamily, FamilyGenerator> = new Map<
 ]);
 
 /**
+ * The family a piece without parts is built as, from its furniture kind. Null for kinds no family
+ * makes (beds, sofas, appliances, bathroom pieces) and for chairs, whose family has no overall
+ * width: Tatva AI is not offered on those, their sizes are typed instead.
+ */
+const FAMILY_OF_CATEGORY: Readonly<Record<string, PartFamily>> = {
+  side_table: 'table',
+  coffee_table: 'table',
+  console_table: 'table',
+  desk: 'desk',
+  bookshelf: 'shelf_unit',
+  dresser: 'storage',
+  tv_unit: 'storage',
+  shoe_rack: 'storage',
+  cabinet: 'free_cabinet',
+  wardrobe: 'free_cabinet',
+};
+export function partFamilyOfPiece(
+  piece: Pick<PlanFurniture, 'category' | 'part_spec'>,
+): PartFamily | null {
+  return piece.part_spec?.family ?? FAMILY_OF_CATEGORY[piece.category] ?? null;
+}
+
+/**
  * Refuses anything but the part commands, pointing placement intents at the furniture commands.
  * `/parts/apply` uses `assertPartApplyCommandType` (AHS-P03.2), which also lets the two piece
  * transforms through.

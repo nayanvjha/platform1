@@ -686,13 +686,39 @@ export class ProjectAssetsService {
     assetId: string,
     variant: ProjectImageQuery['variant'],
   ): Promise<string> {
+    return this.sign(actor.userId, await this.pictureOf(actor, projectId, assetId), variant);
+  }
+
+  /**
+   * The same picture for the phone, as data: the address on this API (`FilesService.readerLink`),
+   * because a redirect with a bearer header did not show on iOS (LIVE-03). Same checks, same 404.
+   */
+  async assetLink(
+    actor: UserActor,
+    projectId: string,
+    assetId: string,
+    variant: ProjectImageQuery['variant'],
+  ): Promise<{ url: string; path: string; expires_at: string }> {
+    const fileId = await this.pictureOf(actor, projectId, assetId);
+    // `readerLink` signs for five minutes; counted from before the call, so never too long.
+    const expires_at = new Date(Date.now() + 300_000).toISOString();
+    try {
+      return { ...(await this.files.readerLink(actor.userId, fileId, variant)), expires_at };
+    } catch (err) {
+      if (err instanceof ApiError) throw new ApiError('PROJECT_NOT_FOUND');
+      throw err;
+    }
+  }
+
+  /** The file behind a picture asset the caller may view, or PROJECT_NOT_FOUND. */
+  private async pictureOf(actor: UserActor, projectId: string, assetId: string): Promise<string> {
     await this.assertOn();
     await projectAccess(this.db, actor.userId, projectId, 'view');
     const [row] = (await this.db.execute(sql`
       ${SELECT_ASSETS} WHERE a.id = ${assetId} AND a.project_id = ${projectId} AND a.deleted_at IS NULL`)) as unknown as AssetRow[];
     if (!row || !row.available || !row.shown_file_id || !PRIVATE_PICTURE_KINDS.has(row.kind))
       throw new ApiError('PROJECT_NOT_FOUND');
-    return this.sign(actor.userId, row.shown_file_id, variant);
+    return row.shown_file_id;
   }
 
   /** The project's cover, read the same way: only while a live picture of the project shows it. */

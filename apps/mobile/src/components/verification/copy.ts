@@ -94,9 +94,8 @@ export const VERIFICATION_COPY = {
   referencePhonePlaceholder: '10-digit mobile number',
   referenceRelation: 'How do they know your work?',
   referenceRelationPlaceholder: 'Client, 3 BHK interiors in Sector 56',
-  /** pro-onboarding India-first helper, counsel placeholder (D-P7-30). */
-  referencePhoneHelper:
-    '[Counsel text: who will see this number and why.] Tatva staff use it once to confirm your work. Homeowners never see it.',
+  /** pro-onboarding India-first helper (D-P7-30): the plain facts until counsel's wording is in. */
+  referencePhoneHelper: 'Tatva staff use it once to confirm your work. Homeowners never see it.',
   referencePhoneFormat: 'Enter a 10-digit Indian mobile number.',
   referenceOwnNumber: "A reference can't be your own number.",
   referenceSameTwice: 'Give two different references.',

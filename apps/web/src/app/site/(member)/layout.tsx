@@ -2,8 +2,10 @@ import type { Metadata } from 'next';
 import { cookies, headers } from 'next/headers';
 import { notFound, redirect } from 'next/navigation';
 import type { ReactNode } from 'react';
+import { AccessibilitySync } from '@/components/accessibility/AccessibilitySync';
 import { MemberShell } from '@/components/member/MemberShell';
 import { hasMemberSession, signInFor } from '@/lib/member-shell';
+import { accessibilityOn } from '@/lib/accessibility-server';
 import { siteFeatures } from '@/lib/site-features';
 
 export const metadata: Metadata = { robots: { index: false, follow: false } };
@@ -24,5 +26,10 @@ export default async function MemberLayout({ children }: { children: ReactNode }
   if (!hasMemberSession(cookieHeader)) {
     redirect(signInFor((await headers()).get('x-tatva-path') ?? '/home'));
   }
-  return <MemberShell features={features}>{children}</MemberShell>;
+  return (
+    <MemberShell features={features}>
+      {(await accessibilityOn()) ? <AccessibilitySync /> : null}
+      {children}
+    </MemberShell>
+  );
 }
