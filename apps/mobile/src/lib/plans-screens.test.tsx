@@ -21,6 +21,7 @@ import { swingOf } from '@/components/plans/PlanView2D';
 import { PlanListScreen, PlanViewerScreen } from '@/components/plans/PlanScreens';
 import type * as ApiModule from '@/lib/api';
 import { baseMe, emitConnection, show } from '@/lib/testing/fixtures';
+import { OfflineBanner } from '@/components/States';
 import { formatDay, formatTime } from './dates';
 import { refreshFeatures, resetFeatures } from './features';
 import { AT, homeDetail, homePlan, PLAN_ID, PROJECT_ID } from './plan-test-fixtures';
@@ -577,6 +578,102 @@ describe('the viewer (DS-041 items 5 to 13, BF-151 items 1 to 3, 10)', () => {
     await flush();
     expect(screen.getByText(PLAN_APP.offlineNoCache)).toBeTruthy();
     expect(screen.getByText(PLAN_APP.tryAgain)).toBeTruthy();
+  });
+});
+
+describe('the connection changes while the plan is on screen (063)', () => {
+  const FLAGS: FeatureFlagId[] = [
+    'plan_app_viewer',
+    'phone_plan_edit',
+    'plan_app_review',
+    'design_canvas',
+  ];
+  const serveOwner = () =>
+    serve(
+      {
+        [`/plans/${PLAN_ID}`]: () => Promise.resolve({ ...detail, my_role: 'owner' }),
+        [`/plans/${PLAN_ID}/room-links`]: () => Promise.resolve({ items: [] }),
+      },
+      FLAGS,
+    );
+  const open = async () => {
+    await act(async () => {
+      await refreshFeatures();
+    });
+    show(
+      <>
+        <PlanViewerScreen id={PLAN_ID} />
+        <OfflineBanner />
+      </>,
+    );
+    await flush();
+  };
+  const connect = async (on: boolean) => {
+    act(() => emitConnection(on, on));
+    await flush();
+  };
+  const waits = (id: string) =>
+    (screen.getByTestId(id).props.accessibilityState as { disabled?: boolean }).disabled === true;
+  const ACTIONS = ['viewer-edit-plan', 'ask-about-plan', 'open-samples', 'open-review'];
+
+  it('pauses every action, says so once, and gives them back by itself', async () => {
+    serveOwner();
+    await open();
+    expect(ACTIONS.map(waits)).toEqual([false, false, false, false]);
+    expect(screen.queryByText(PLAN_APP.offlineBody)).toBeNull();
+
+    await connect(false);
+    expect(ACTIONS.map(waits)).toEqual([true, true, true, true]);
+    fireEvent.press(screen.getByTestId('viewer-edit-plan'));
+    expect(mockPush).not.toHaveBeenCalled();
+    // The plan's own words, and not the app's strip as well.
+    expect(screen.getAllByText('You are offline')).toHaveLength(1);
+    expect(screen.getByText(PLAN_APP.offlineBody)).toBeTruthy();
+    expect(screen.queryByTestId('offline-strip')).toBeNull();
+    expect(screen.getByTestId('plan-2d')).toBeTruthy();
+    // "use Edit plan" is not said while it waits.
+    fireEvent.press(screen.getByText('3D'));
+    expect(screen.queryByText(PLAN_APP.viewOnly3d)).toBeNull();
+
+    await connect(true);
+    expect(screen.getByText(PLAN_APP.viewOnly3d)).toBeTruthy();
+    expect(ACTIONS.map(waits)).toEqual([false, false, false, false]);
+    expect(screen.queryByText(PLAN_APP.offlineBody)).toBeNull();
+    fireEvent.press(screen.getByTestId('viewer-edit-plan'));
+    expect(mockPush).toHaveBeenCalledWith(`/plans/edit/${PLAN_ID}`);
+  });
+
+  it("pauses a room's own actions too, and never tells the owner to ask the owner", async () => {
+    const room = detail.scene.rooms[0]!;
+    serveOwner();
+    await open();
+    fireEvent.press(screen.getByText('Rooms'));
+    expect(waits(`design-room-${room.id}`)).toBe(false);
+    await connect(false);
+    expect(waits(`design-room-${room.id}`)).toBe(true);
+    expect(screen.queryByText(PLAN_APP.notLinked)).toBeNull();
+    fireEvent.press(screen.getByLabelText(new RegExp(`^${room.name}, `)));
+    fireEvent.press(screen.getByText('Plan'));
+    fireEvent.press(screen.getByTestId('picked-room'));
+    expect(waits('room-sheet-edit')).toBe(true);
+    await connect(true);
+    expect(waits('room-sheet-edit')).toBe(false);
+  });
+
+  it('opened from the kept copy: the actions come back once the plan is read again', async () => {
+    serveOwner();
+    await open();
+    screen.unmount();
+    serve({ [`/plans/${PLAN_ID}`]: () => Promise.reject(new NetworkError('req-1', false)) }, FLAGS);
+    await open();
+    // The server did not answer, before the phone itself has noticed.
+    expect(ACTIONS.map(waits)).toEqual([true, true, true, true]);
+    await connect(false);
+    expect(ACTIONS.map(waits)).toEqual([true, true, true, true]);
+    serveOwner();
+    await connect(true);
+    expect(ACTIONS.map(waits)).toEqual([false, false, false, false]);
+    expect(screen.queryByText(PLAN_APP.offlineBody)).toBeNull();
   });
 });
 

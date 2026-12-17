@@ -629,6 +629,7 @@ function EditBody({
               accessibilityLabel={[
                 PLAN_EDIT.roomSelected(room.name),
                 chosen?.size?.replace(' x ', ' by '),
+                chosen?.size && chosen.estimated ? PLAN_EDIT.sizeIsEstimate : null,
               ]
                 .filter(Boolean)
                 .join(', ')}

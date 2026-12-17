@@ -22,10 +22,13 @@ export function RoomList({
   selectedRoomId,
   onSelectRoom,
   planId,
+  paused = false,
 }: {
   rows: readonly RoomRow[];
-  /** The plan, when this person may start room designs from it (its owner, online). */
+  /** The plan, when this person may start room designs from it (its owner). */
   planId?: string;
+  /** No connection: starting a design waits. */
+  paused?: boolean;
   selectedRoomId: string | null;
   onSelectRoom: (id: string | null) => void;
 }) {
@@ -100,7 +103,7 @@ export function RoomList({
                   fullWidth={false}
                   loading={opening === r.id}
                   loadingLabel={PLAN_APP.designingRoom}
-                  disabled={opening !== null && opening !== r.id}
+                  disabled={paused || (opening !== null && opening !== r.id)}
                   accessibilityLabel={`${PLAN_APP.designRoom}: ${r.name}`}
                   onPress={() => void design(r.id)}
                   testID={`design-room-${r.id}`}

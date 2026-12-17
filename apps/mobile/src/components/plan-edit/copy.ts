@@ -27,6 +27,8 @@ export const PLAN_EDIT = localised({
     stepChoice: (text: string) => `Step ${text}`,
     chooseRoom: 'Choose a room',
     selectedRoom: 'Selected room',
+    /** Said after a size the screen marks "est.". */
+    sizeIsEstimate: 'this size is an estimate',
     nothingSelected: 'Nothing selected. Choose a room above, or tap a room or a wall on the plan.',
     roomSelected: (name: string) => `${name} selected`,
     wallSelected: (length: string) => `Wall selected, ${length} long`,

@@ -1,4 +1,4 @@
-import { act, fireEvent, screen } from '@testing-library/react-native';
+import { act, fireEvent, screen, within } from '@testing-library/react-native';
 import {
   SavePlan,
   type DrawingIssue,
@@ -227,6 +227,19 @@ describe('066: edit the plan on the phone', () => {
     const side = roomSides(analysePlan(scene, level), LIVING)[0]!;
     await press(screen.getByTestId(`plan-edit-grow-${side.index}`));
     expect(screen.getByTestId('plan-edit-chosen').props.accessibilityLabel).not.toBe(said);
+  });
+
+  it('064: a size the screen marks "est." is said to be an estimate', async () => {
+    const guessed: PlanScene = {
+      ...scene,
+      walls: scene.walls.map((w) => ({ ...w, length: { ...w.length, source: 'ai_estimate' } })),
+    };
+    serve({ detail: homeDetail(guessed) });
+    await openEditor();
+    await press(screen.getByTestId(`plan-edit-pick-${LIVING}`));
+    const card = screen.getByTestId('plan-edit-chosen');
+    expect(within(card).getByText(/est\.$/)).toBeTruthy();
+    expect(card.props.accessibilityLabel).toMatch(/, this size is an estimate$/);
   });
 
   it('select first, then handles; a step button and Save send the web command once', async () => {

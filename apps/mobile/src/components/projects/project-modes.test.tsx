@@ -368,6 +368,9 @@ describe('HomeProjectScreen mode bar', () => {
       act(() => net.__emit({ isConnected: true, isInternetReachable: true }));
     }
     expect(screen.queryByText('Showing what was loaded. Try again when connected.')).toBeNull();
+    // The connection came back with the brief still on screen: so does its action.
+    expect(screen.queryByText('Needs a connection')).toBeNull();
+    expect(screen.getByRole('button', { name: 'This is done', disabled: false })).toBeTruthy();
   });
 
   const brain = (over: Record<string, unknown> = {}) => ({
