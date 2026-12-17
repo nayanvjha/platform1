@@ -286,6 +286,40 @@ describe('GET /me/home, professional face (016)', () => {
     );
   });
 
+  it('088: shows the newest progress photo, never a fault, and only to a client that reads it', async () => {
+    const photo = async (minutes: number, target: { line?: string; issue?: string }) => {
+      const id = randomUUID();
+      const key = `e2e/${id}.jpg`;
+      await h.db.sql`
+        INSERT INTO files (id, owner_user_id, purpose, visibility, storage_key, mime, size_bytes, width, height, sha256,
+                           variants, scan_status, moderation_status, exif_stripped, upload_completed_at, source_kind)
+        VALUES (${id}, ${pro.userId}, 'project_evidence', 'private', ${key}, 'image/jpeg', 2048, 2000, 1500,
+                ${createHash('sha256').update(id).digest('hex')},
+                ${JSON.stringify({ original: key, display: key, thumb: key })}::jsonb, 'clean', 'not_applicable', true,
+                now(), 'user_upload')`;
+      await h.db.sql`
+        INSERT INTO project_evidence (project_id, line_key, issue_id, role, file_id, uploaded_by_user_id, created_at)
+        VALUES (${jobId}, ${target.line ?? null}, ${target.issue ?? null}, ${target.issue ? 'report' : null},
+                ${id}, ${pro.userId}, now() + make_interval(mins => ${minutes}))`;
+      return id;
+    };
+    const jobWith = async (features?: string) => {
+      const req = request(server()).get(`${API}/me/home`).set(bearer(pro.token));
+      if (features) void req.set(HEADER.clientFeatures, features);
+      return ok(MeHome.parse((await req.expect(200)).body).jobs).items[0]!;
+    };
+    expect((await jobWith(CLIENT_FEATURE.jobPhoto)).image).toBeNull();
+    await photo(1, { line: randomUUID() });
+    const newest = await photo(2, { line: randomUUID() });
+    const [issue] = await h.db.sql<{ id: string }[]>`
+      SELECT id FROM project_issues WHERE project_id = ${jobId} LIMIT 1`;
+    await photo(3, { issue: issue!.id });
+    expect((await jobWith(CLIENT_FEATURE.jobPhoto)).image).toMatchObject({ file_id: newest });
+    // An installed app refuses a key it does not know, so it gets none.
+    expect(await jobWith()).not.toHaveProperty('image');
+    await h.db.sql`DELETE FROM project_evidence WHERE project_id = ${jobId}`;
+  });
+
   it("totals the professional's own side, which differs from the homeowner's", async () => {
     const b = await home(pro.token);
     const job = Project.parse((await as(pro.token).get(`/projects/${jobId}`).expect(200)).body);

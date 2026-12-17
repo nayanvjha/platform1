@@ -278,7 +278,11 @@ function personName(p: HomeProjectPerson): string {
 
 function personRole(p: HomeProjectPerson): string {
   const role = TEAM_APP.role[p.role];
-  return p.status === 'invited' ? `${role}. ${TEAM_APP.invited}` : role;
+  if (p.status === 'invited') return `${role}. ${TEAM_APP.invited}`;
+  // 004, 014: "Can edit, interior designer, Gurugram". Their trade says more than "Professional".
+  const what = p.trade && p.role === 'professional' ? p.trade : role;
+  const trade = p.trade && p.role !== 'professional' ? p.trade.toLowerCase() : null;
+  return [what, trade, p.city].filter(Boolean).join(', ');
 }
 
 /** W0.04: an approvals row in one line: what, version, decision in words, who and when. */

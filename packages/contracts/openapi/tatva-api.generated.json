@@ -70961,6 +70961,13 @@
                     "null"
                   ],
                   "minimum": 0
+                },
+                "agreed_total_paise": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 0
                 }
               },
               "required": [

@@ -12,7 +12,7 @@ import { Fragment, useState, type ReactNode } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Button } from '@/components/Button';
 import { Divider } from '@/components/Display';
-import { ProjectThumb, useToken } from '@/components/projects/ProjectThumb';
+import { ProjectThumb, RowThumb, useToken } from '@/components/projects/ProjectThumb';
 import { Text } from '@/components/Text';
 import { formatTime } from '@/lib/dates';
 import { localised } from '@/lib/i18n';
@@ -334,6 +334,10 @@ function JobRow({ job, offline }: { job: MeHomeJob; offline: boolean }) {
       accessibilityLabel={[who, status, job.title, next].join(', ')}
       onPress={() => router.push({ pathname: '/record/[id]', params: { id: job.id } })}
     >
+      {/* 088: the job's newest progress photo; absent from a server that does not send one. */}
+      {job.image === undefined ? null : (
+        <RowThumb uri={job.image?.url ?? null} icon="project" testID={`job-photo-${job.id}`} />
+      )}
       <View style={styles.flex}>
         <View style={styles.jobHead}>
           <Text variant="body" numberOfLines={1}>

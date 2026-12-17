@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
-import type { MeHome, MeHomeWaitingItem } from '@tatva/contracts';
+import type { MeHome, MeHomeJob, MeHomeWaitingItem } from '@tatva/contracts';
 import { activeWhen, editedAgo, lastLoaded, waitingLine } from '@/lib/me-home';
 import { inr } from '@/lib/project-record';
 import { resetLocale, setLocaleOverride } from '@/lib/i18n';
@@ -170,6 +170,41 @@ describe('015 online', () => {
       pathname: '/home-projects/[id]',
       params: { id: P2 },
     });
+  });
+});
+
+describe("088: a job's photo", () => {
+  const job = (id: string, image?: MeHomeJob['image']): MeHomeJob => ({
+    id: `00000000-0000-4000-8000-0000000088${id}`,
+    title: 'TEST Kitchen',
+    status: 'active',
+    client_first_name: 'Priya',
+    next: null,
+    updated_at: ago(D),
+    ...(image === undefined ? {} : { image }),
+  });
+  const draw = (...items: MeHomeJob[]) =>
+    render(
+      <HomeBlocks
+        home={home({
+          face: 'professional',
+          order: ['jobs'],
+          jobs: { status: 'ok', total: items.length, items },
+        })}
+        offline={false}
+        loadedAt={null}
+      />,
+    );
+  const image = { file_id: P1, url: 'https://s.test/j.jpg', width: 1, height: 1, alt: '' };
+
+  it('shows the photo, and the icon where there is none or it does not load', () => {
+    draw(job('01', image), job('02', null));
+    const photo = screen.getByTestId(`job-photo-${job('01').id}`);
+    expect(photo.props.source).toEqual([{ uri: image.url }]);
+    expect(screen.queryByTestId(`job-photo-${job('02').id}`)).toBeNull();
+    fireEvent(photo, 'error');
+    expect(screen.queryByTestId(`job-photo-${job('01').id}`)).toBeNull();
+    expect(screen.getAllByText('TEST Kitchen')).toHaveLength(2);
   });
 });
 
