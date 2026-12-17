@@ -235,7 +235,8 @@ describe('unsaved changes from earlier', () => {
   it('asks on opening; Restore saves them, Discard does not', async () => {
     mockKept = kept();
     await open([el(11)]);
-    expect(screen.getByText('You have unsaved changes from earlier')).toBeTruthy();
+    // On iOS a dialog opens one step after the page, once nothing else is closing (`TurnModal`).
+    expect(await screen.findByText('You have unsaved changes from earlier')).toBeTruthy();
     fireEvent.press(screen.getByLabelText('Restore'));
     await waitFor(() => expect(mockApi.ops).toHaveBeenCalledTimes(1), { timeout: 4000 });
     expect(screen.queryByText('You have unsaved changes from earlier')).toBeNull();
@@ -244,7 +245,7 @@ describe('unsaved changes from earlier', () => {
     mockApi.ops.mockClear();
     mockKept = kept();
     await open([el(11)]);
-    fireEvent.press(screen.getByLabelText('Discard'));
+    fireEvent.press(await screen.findByLabelText('Discard'));
     expect(screen.queryByText('You have unsaved changes from earlier')).toBeNull();
     await waitFor(() => expect(mockKept!.pending).toEqual([]));
     expect(mockApi.ops).not.toHaveBeenCalled();

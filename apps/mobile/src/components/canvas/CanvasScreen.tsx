@@ -125,6 +125,7 @@ export function CanvasScreen({
   const offline = useIsOffline();
   /** SMC-26: the link's "Plan this" has been answered. */
   const [planOpened, setPlanOpened] = useState(false);
+  const [notice, setNotice] = useState('');
   // SMC-06 (F-73): a photo that did not finish is sent again when the canvas opens or comes back.
   const uploads = useCanvasUploads(id, phoneBoards && c.canEdit && !offline, () => {
     setNotice(CANVAS_WORDS.upload.placed);
@@ -160,7 +161,6 @@ export function CanvasScreen({
   /** What a finger is doing right now: the items follow it, and are saved once on release. */
   const [live, setLive] = useState<scene.SceneElement[]>([]);
   const [present, setPresent] = useState<number | null>(null);
-  const [notice, setNotice] = useState('');
   const drag = useRef<{
     kind: 'pan' | 'move' | 'resize' | 'rotate';
     v: Vp;
