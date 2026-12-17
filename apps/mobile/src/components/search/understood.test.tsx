@@ -352,6 +352,7 @@ describe('the kept search on Ideas', () => {
   it('the filter sheet counts them with POST and keeps their names', async () => {
     routes['POST /ideas/search'] = () => results({ result_count: 4 });
     routes['GET /taxonomy/styles'] = () => ({ data: [] });
+    routes['GET /ideas'] = () => ({ ...results(), next_cursor: 'more' });
     ideasSearchSession.set(state);
     await show(<IdeasFeed />);
     await press('Filters, 3 selected');
@@ -361,6 +362,14 @@ describe('the kept search on Ideas', () => {
     fireEvent.press(screen.getByText('Show 4 ideas'));
     await flush();
     expect(screen.getByLabelText('Remove Colour: Beige')).toBeTruthy();
+
+    // Clearing them all in the sheet ends the search.
+    await press('Filters, 3 selected');
+    fireEvent.press(screen.getAllByText('Clear all').at(-1)!);
+    await act(() => new Promise((r) => setTimeout(r, 400)));
+    fireEvent.press(screen.getByText(/^Show \d* ?ideas$/));
+    await flush();
+    expect(ideasSearchSession.get()).toBeNull();
   });
 
   it('each one counts and can be removed; the last one clears the search', () => {
