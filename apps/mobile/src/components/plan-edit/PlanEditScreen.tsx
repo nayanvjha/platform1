@@ -10,9 +10,12 @@ import { Dialog } from '@/components/Overlays';
 import { PushedScreen } from '@/components/PushedScreen';
 import { Banner, Skeleton, useOffline } from '@/components/States';
 import { Text } from '@/components/Text';
+import { useBellAction } from '@/components/notifications/useBellAction';
+import { ShareSheet } from '@/components/projects/ProjectRooms';
 import { PlanIso } from '@/components/plans/PlanIso';
 import { PlanView2D } from '@/components/plans/PlanView2D';
 import { ApiError, NetworkError } from '@/lib/api';
+import { formatDay, formatTime } from '@/lib/dates';
 import { useLoad } from '@/lib/design';
 import { featureOn, useFeatures } from '@/lib/features';
 import {
@@ -43,7 +46,7 @@ import {
   pieceById,
   piecesInRoom,
 } from '@/lib/plan-furniture';
-import { planRoomsApi } from '@/lib/plan-rooms';
+import { planRoomsApi, planShareUrl } from '@/lib/plan-rooms';
 import { sizeLines } from '@/lib/plan-label';
 import { planUnits, roomRows } from '@/lib/plan-view-model';
 import { plansApi, PlanTooNewError, rememberPlan } from '@/lib/plans';
@@ -52,7 +55,15 @@ import { PLAN_3D, PLAN_EDIT } from './copy';
 import { AddPieceSheet } from './AddPieceSheet';
 import { FinishesSheet } from './FinishesSheet';
 import { PieceSheet } from './PieceSheet';
+import { PlanProjectStrip } from './PlanProjectStrip';
 import { ReplaceSheet } from './ReplaceSheet';
+
+/** 064: the line above the buttons: what is chosen on the plan, and its size where known. */
+interface Chosen {
+  hint: string;
+  size: string | null;
+}
+const NOTHING_CHOSEN: Chosen = { hint: PLAN_EDIT.pickHint, size: null };
 
 /** A refused save, in words. */
 export function editSaveProblem(err: unknown): string {
@@ -98,6 +109,9 @@ export function PlanEditScreen({
   const [notice, setNotice] = useState<Notice | null>(null);
   const [saving, setSaving] = useState(false);
   const [confirm, setConfirm] = useState<'discard' | 'leave' | null>(null);
+  const [chosen, setChosen] = useState<Chosen>(NOTHING_CHOSEN);
+  const [sharing, setSharing] = useState(false);
+  const bell = useBellAction();
   // Back with unsaved changes (app bar, Android back, the iOS swipe) asks first, as the profile
   // editor does (`beforeRemove`).
   const navigation = useNavigation();
@@ -266,33 +280,51 @@ export function PlanEditScreen({
 
   const leave = () => router.back();
   const canEdit = detail.my_role === 'owner' || detail.my_role === 'editor';
+  const canShare = detail.my_role === 'owner' && planShareUrl('x') !== null;
 
   return (
     <PushedScreen
       title={PLAN_EDIT.title}
+      subtitle={PLAN_EDIT.planLine(detail.title, detail.current_version)}
       onBack={leave}
+      actions={[
+        ...(canShare
+          ? [{ icon: 'share' as const, label: PLAN_EDIT.share, onPress: () => setSharing(true) }]
+          : []),
+        bell,
+      ]}
       footer={
         canEdit ? (
           <View style={styles.footer}>
             {/* Beside Save, so it is seen however far the plan is scrolled. */}
             {notice ? <Banner tone={notice.tone} title={notice.text} /> : null}
-            {changes > 0 ? (
-              <View style={styles.unsaved}>
-                <Text variant="caption" tone="secondary" testID="plan-edit-unsaved">
+            <View style={styles.status} testID="plan-edit-status">
+              <Text variant="caption" tone="secondary" style={styles.statusHint}>
+                {chosen.hint}
+              </Text>
+              {chosen.size ? <Text variant="label">{chosen.size}</Text> : null}
+              {changes > 0 ? (
+                <Text
+                  variant="caption"
+                  tone="secondary"
+                  style={styles.statusSaved}
+                  testID="plan-edit-unsaved"
+                >
                   {PLAN_EDIT.unsaved(changes)}
                 </Text>
-                <Button
-                  label={PLAN_EDIT.discardShort}
-                  accessibilityLabel={PLAN_EDIT.discard}
-                  variant="tertiary"
-                  size="md"
-                  fullWidth={false}
-                  disabled={saving}
-                  onPress={() => setConfirm('discard')}
-                  testID="plan-edit-discard"
-                />
-              </View>
-            ) : null}
+              ) : (
+                <Text
+                  variant="caption"
+                  tone="tertiary"
+                  style={styles.statusSaved}
+                  testID="plan-edit-saved"
+                >
+                  {PLAN_EDIT.savedAt(
+                    `${formatDay(detail.updated_at)}, ${formatTime(detail.updated_at)}`,
+                  )}
+                </Text>
+              )}
+            </View>
             <View style={styles.row}>
               <Button
                 label={PLAN_EDIT.undo}
@@ -314,6 +346,18 @@ export function PlanEditScreen({
                 onPress={() => setEdits({ key, session: redoSession(session) })}
                 testID="plan-edit-redo"
               />
+              {changes > 0 ? (
+                <Button
+                  label={PLAN_EDIT.discardShort}
+                  accessibilityLabel={PLAN_EDIT.discard}
+                  variant="tertiary"
+                  size="md"
+                  fullWidth={false}
+                  disabled={saving}
+                  onPress={() => setConfirm('discard')}
+                  testID="plan-edit-discard"
+                />
+              ) : null}
             </View>
             <Button
               label={PLAN_EDIT.save}
@@ -328,9 +372,7 @@ export function PlanEditScreen({
         ) : undefined
       }
     >
-      <Text variant="caption" tone="tertiary">
-        {PLAN_EDIT.planLine(detail.title, detail.current_version)}
-      </Text>
+      {detail.project_id ? <PlanProjectStrip projectId={detail.project_id} /> : null}
       {notice?.lines?.length ? (
         <View style={styles.group}>
           {notice.lines.map((line) => (
@@ -349,7 +391,15 @@ export function PlanEditScreen({
         saved={{ planId: detail.id, version: detail.current_version, unsaved: changes > 0 }}
         onSession={(next) => setEdits({ key, session: next })}
         onNotice={setNotice}
+        onChosen={setChosen}
       />
+      {sharing ? (
+        <ShareSheet
+          plan={detail}
+          note={changes > 0 ? PLAN_EDIT.shareUnsaved : undefined}
+          onClose={() => setSharing(false)}
+        />
+      ) : null}
       <Dialog
         visible={confirm !== null}
         title={PLAN_EDIT.discardTitle}
@@ -383,6 +433,7 @@ function EditBody({
   saved,
   onSession,
   onNotice,
+  onChosen,
 }: {
   startRoom?: string;
   scene: PlanScene;
@@ -392,6 +443,8 @@ function EditBody({
   saved: { planId: string; version: number; unsaved: boolean };
   onSession: (s: EditSession) => void;
   onNotice: (n: Notice | null) => void;
+  /** 064: what is chosen and its size, for the line above the buttons. */
+  onChosen: (c: Chosen) => void;
 }) {
   const units = planUnits(scene);
   const levels = useMemo(() => [...scene.levels].sort((a, b) => a.order - b.order), [scene]);
@@ -424,6 +477,13 @@ function EditBody({
   const chosen = room ? rows.find((r) => r.id === room.id) : undefined;
   const wall = wallId ? (an.walls.get(wallId) ?? null) : null;
   const t = (mm: number) => stepText(mm, units);
+  const hint = room
+    ? PLAN_EDIT.roomSelected(room.name)
+    : wall
+      ? PLAN_EDIT.wallChosen
+      : PLAN_EDIT.pickHint;
+  const hintSize = room ? (chosen?.size ?? null) : wall ? t(wall.length_mm) : null;
+  useEffect(() => onChosen({ hint, size: hintSize }), [onChosen, hint, hintSize]);
 
   /** One undo step through the shared design history; the engine's refusal is shown as is. */
   const run = (cmds: PlanCommand[], label: string, done?: string): boolean => {
@@ -991,7 +1051,10 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: space[8] },
   side: { gap: space[4] },
   footer: { gap: space[8] },
-  unsaved: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  // Wraps at large text rather than squeezing three parts into one line.
+  status: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space[8] },
+  statusHint: { flexGrow: 1, flexShrink: 1 },
+  statusSaved: { flexShrink: 1, textAlign: 'right' },
   piece: {
     flexDirection: 'row',
     alignItems: 'center',

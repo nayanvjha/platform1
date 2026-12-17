@@ -623,7 +623,16 @@ function RoomSheet({
 }
 
 /** 014: the plan's view-only links, owner only. The token is shown once, inside the shared link. */
-function ShareSheet({ plan, onClose }: { plan: PlanDetail; onClose: () => void }) {
+export function ShareSheet({
+  plan,
+  note,
+  onClose,
+}: {
+  plan: PlanDetail;
+  /** 064: what the link leaves out, from the editor with unsaved changes. */
+  note?: string;
+  onClose: () => void;
+}) {
   const offline = useOffline();
   const list = useLoad(() => planRoomsApi.shares(plan.id), `plan-shares:${plan.id}`);
   const [busy, setBusy] = useState(false);
@@ -674,6 +683,7 @@ function ShareSheet({ plan, onClose }: { plan: PlanDetail; onClose: () => void }
         <Text variant="body" tone="secondary">
           {ROOMS.shareLede}
         </Text>
+        {note ? <Banner tone="neutral" title={note} /> : null}
         {notice ? <Banner tone={notice.tone} title={notice.text} /> : null}
         <Button
           label={ROOMS.makeLink}

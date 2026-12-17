@@ -1,5 +1,6 @@
 import { act, fireEvent, screen, within } from '@testing-library/react-native';
 import {
+  HomeProjectDetail,
   SavePlan,
   type DrawingIssue,
   type PlanDetail,
@@ -25,6 +26,7 @@ import {
 } from '@tatva/design';
 import type * as ReactModule from 'react';
 import * as Haptics from 'expo-haptics';
+import { router } from 'expo-router';
 import { Linking } from 'react-native';
 import { Polygon, Text as SvgText } from 'react-native-svg';
 import { State } from 'react-native-gesture-handler';
@@ -78,6 +80,10 @@ jest.mock('@/lib/api', () => {
   }) as unknown as typeof fetch;
   return jest.requireActual<Record<string, unknown>>('@/lib/api');
 });
+jest.mock('@/lib/share', () => ({
+  publicUrl: (p: string) => `https://tatva.test${p}`,
+  shareLink: jest.fn(() => Promise.resolve(true)),
+}));
 jest.mock('@/lib/analytics', () => ({ track: jest.fn(), useScreenView: () => undefined }));
 const mockBack = jest.fn<void, []>();
 jest.mock('expo-router', () => {
@@ -174,6 +180,100 @@ const saved = (): SavePlan => {
 const nextDetail = (p: PlanScene): PlanDetail => ({
   ...homeDetail(p),
   current_version: homeDetail(scene).current_version + 1,
+});
+
+describe('064: the lines around the plan editor', () => {
+  jest.setTimeout(240_000);
+  const projectId = homeDetail(scene).project_id!;
+  const person = (over: object) => ({
+    role: 'viewer',
+    status: 'active',
+    first_name: 'Dev',
+    phone_last4: null,
+    is_me: false,
+    plans: [],
+    ...over,
+  });
+  const inProject = (people: object[]) => ({
+    [`GET /home-projects/${projectId}`]: ok(
+      HomeProjectDetail.parse({
+        id: projectId,
+        name: 'Rao residence',
+        archived: false,
+        plan_count: 1,
+        updated_at: AT,
+        cover: null,
+        brief: null,
+        requirements: null,
+        design: null,
+        plans: [],
+      }),
+    ),
+    [`GET /home-projects/${projectId}/people`]: ok({ project_id: projectId, people }),
+  });
+  beforeEach(() => {
+    mockCalls.length = 0;
+    jest.mocked(router.push).mockClear();
+  });
+
+  it('says what is chosen, its size, and whether it is saved, above the buttons', async () => {
+    serve();
+    await openEditor();
+    const line = () => within(screen.getByTestId('plan-edit-status'));
+    expect(line().getByText(PLAN_EDIT.pickHint)).toBeTruthy();
+    expect(line().getByTestId('plan-edit-saved').props.children).toMatch(/^Saved /);
+    await press(screen.getByTestId(`plan-edit-pick-${LIVING}`));
+    const size = () => roomRows(scene, planUnits(scene)).find((r) => r.id === LIVING)!.size!;
+    expect(line().getByText(PLAN_EDIT.roomSelected('Living room'))).toBeTruthy();
+    expect(line().getByText(size())).toBeTruthy();
+    const side = roomSides(analysePlan(scene, level), LIVING)[0]!;
+    await press(screen.getByTestId(`plan-edit-grow-${side.index}`));
+    expect(line().getByTestId('plan-edit-unsaved')).toBeTruthy();
+    expect(line().queryByTestId('plan-edit-saved')).toBeNull();
+    expect(line().queryByText(size())).toBeNull();
+  });
+
+  it('names the project and who can change it, never somebody who has not joined', async () => {
+    serve({
+      extra: inProject([
+        person({ role: 'owner', status: 'owner', first_name: 'Ananya', is_me: true }),
+        person({ role: 'editor', first_name: 'Meera' }),
+        person({}),
+        person({ role: 'editor', status: 'invited', first_name: 'Kabir' }),
+      ]),
+    });
+    await openEditor();
+    const strip = within(screen.getByTestId('plan-edit-project'));
+    expect(strip.getByText('Rao residence')).toBeTruthy();
+    expect(strip.getByText('Owner Ananya, Editor Meera')).toBeTruthy();
+  });
+
+  it('a project this person cannot open leaves the editor as it was', async () => {
+    serve({ extra: { [`GET /home-projects/${projectId}`]: apiError(404, 'NOT_FOUND') } });
+    await openEditor();
+    expect(screen.queryByTestId('plan-edit-project')).toBeNull();
+    expect(screen.getByTestId('plan-edit-save')).toBeTruthy();
+  });
+
+  it('Share opens the link sheet and says it leaves unsaved changes out; the bell opens notices', async () => {
+    serve({ extra: { [`GET /plans/${PLAN_ID}/shares`]: ok({ links: [] }) } });
+    await openEditor();
+    await press(screen.getByRole('button', { name: PLAN_EDIT.share }));
+    expect(screen.getByTestId('rooms-share-sheet')).toBeTruthy();
+    expect(screen.queryByText(PLAN_EDIT.shareUnsaved)).toBeNull();
+    await press(screen.getByTestId(`plan-edit-pick-${LIVING}`));
+    const side = roomSides(analysePlan(scene, level), LIVING)[0]!;
+    await press(screen.getByTestId(`plan-edit-grow-${side.index}`));
+    expect(screen.getByText(PLAN_EDIT.shareUnsaved)).toBeTruthy();
+    await press(screen.getByRole('button', { name: /^Notifications/ }));
+    expect(router.push).toHaveBeenCalledWith('/notifications');
+  });
+
+  it('only the owner can share the plan', async () => {
+    serve({ detail: { ...homeDetail(scene), my_role: 'editor' } });
+    await openEditor();
+    expect(screen.queryByRole('button', { name: PLAN_EDIT.share })).toBeNull();
+  });
 });
 
 describe('066: edit the plan on the phone', () => {

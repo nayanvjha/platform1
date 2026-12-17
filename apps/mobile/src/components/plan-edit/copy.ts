@@ -15,6 +15,15 @@ export const PLAN_EDIT = localised({
     planLine: (title: string, version: number) => `${title}, version ${version}`,
     howTo:
       'Tap a room or a wall to select it. Then drag a handle, or use the step buttons. Nothing is saved until you choose Save.',
+    // 064: the line above the buttons: what is chosen, its size, and whether it is saved
+    pickHint: 'Choose a room or a wall',
+    wallChosen: 'Wall selected',
+    savedAt: (at: string) => `Saved ${at}`,
+    share: 'Share this plan',
+    shareUnsaved: 'The link shows the plan as last saved, without the changes you have not saved.',
+    /** "Owner Ananya, Editor Meera": who can change this project's plans. */
+    projectRole: { owner: 'Owner', editor: 'Editor', professional: 'Professional' },
+    projectMore: (n: number) => `and ${n} more`,
     loading: 'Opening the plan',
     loadFailed: 'The plan could not be opened. Try again.',
     tooNew: 'This plan was made with a newer version of Tatva. Update the app to edit it.',
