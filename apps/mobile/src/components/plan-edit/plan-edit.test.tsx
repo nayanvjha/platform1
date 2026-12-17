@@ -223,7 +223,10 @@ describe('064: the lines around the plan editor', () => {
     expect(line().getByText(PLAN_EDIT.pickHint)).toBeTruthy();
     expect(line().getByTestId('plan-edit-saved').props.children).toMatch(/^Saved /);
     await press(screen.getByTestId(`plan-edit-pick-${LIVING}`));
-    const size = () => roomRows(scene, planUnits(scene)).find((r) => r.id === LIVING)!.size!;
+    const size = () =>
+      roomRows(scene, planUnits(scene))
+        .find((r) => r.id === LIVING)!
+        .size!.replace(' x ', ' by ');
     expect(line().getByText(PLAN_EDIT.roomSelected('Living room'))).toBeTruthy();
     expect(line().getByText(size())).toBeTruthy();
     const side = roomSides(analysePlan(scene, level), LIVING)[0]!;
@@ -231,6 +234,8 @@ describe('064: the lines around the plan editor', () => {
     expect(line().getByTestId('plan-edit-unsaved')).toBeTruthy();
     expect(line().queryByTestId('plan-edit-saved')).toBeNull();
     expect(line().queryByText(size())).toBeNull();
+    // With the line it undoes, not on a row of its own below.
+    expect(line().getByTestId('plan-edit-discard')).toBeTruthy();
   });
 
   it('names the project and who can change it, never somebody who has not joined', async () => {
@@ -340,6 +345,8 @@ describe('066: edit the plan on the phone', () => {
     const card = screen.getByTestId('plan-edit-chosen');
     expect(within(card).getByText(/est\.$/)).toBeTruthy();
     expect(card.props.accessibilityLabel).toMatch(/, this size is an estimate$/);
+    // The line above the buttons says the same size, so it says the same about it.
+    expect(within(screen.getByTestId('plan-edit-status')).getByText(/est\.$/)).toBeTruthy();
   });
 
   it('select first, then handles; a step button and Save send the web command once', async () => {

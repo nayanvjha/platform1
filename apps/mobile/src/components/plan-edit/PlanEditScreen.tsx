@@ -303,27 +303,42 @@ export function PlanEditScreen({
                 {chosen.hint}
               </Text>
               {chosen.size ? <Text variant="label">{chosen.size}</Text> : null}
-              {changes > 0 ? (
-                <Text
-                  variant="caption"
-                  tone="secondary"
-                  style={styles.statusSaved}
-                  testID="plan-edit-unsaved"
-                >
-                  {PLAN_EDIT.unsaved(changes)}
-                </Text>
-              ) : (
-                <Text
-                  variant="caption"
-                  tone="tertiary"
-                  style={styles.statusSaved}
-                  testID="plan-edit-saved"
-                >
-                  {PLAN_EDIT.savedAt(
-                    `${formatDay(detail.updated_at)}, ${formatTime(detail.updated_at)}`,
-                  )}
-                </Text>
-              )}
+              {/* Discard sits with the line it undoes: beside Undo and Redo it took a row of its own. */}
+              <View style={styles.statusSaved}>
+                {changes > 0 ? (
+                  <>
+                    <Text
+                      variant="caption"
+                      tone="secondary"
+                      style={styles.statusHint}
+                      testID="plan-edit-unsaved"
+                    >
+                      {PLAN_EDIT.unsaved(changes)}
+                    </Text>
+                    <Button
+                      label={PLAN_EDIT.discardShort}
+                      accessibilityLabel={PLAN_EDIT.discard}
+                      variant="tertiary"
+                      size="md"
+                      fullWidth={false}
+                      disabled={saving}
+                      onPress={() => setConfirm('discard')}
+                      testID="plan-edit-discard"
+                    />
+                  </>
+                ) : (
+                  <Text
+                    variant="caption"
+                    tone="tertiary"
+                    style={styles.statusHint}
+                    testID="plan-edit-saved"
+                  >
+                    {PLAN_EDIT.savedAt(
+                      `${formatDay(detail.updated_at)}, ${formatTime(detail.updated_at)}`,
+                    )}
+                  </Text>
+                )}
+              </View>
             </View>
             <View style={styles.row}>
               <Button
@@ -346,18 +361,6 @@ export function PlanEditScreen({
                 onPress={() => setEdits({ key, session: redoSession(session) })}
                 testID="plan-edit-redo"
               />
-              {changes > 0 ? (
-                <Button
-                  label={PLAN_EDIT.discardShort}
-                  accessibilityLabel={PLAN_EDIT.discard}
-                  variant="tertiary"
-                  size="md"
-                  fullWidth={false}
-                  disabled={saving}
-                  onPress={() => setConfirm('discard')}
-                  testID="plan-edit-discard"
-                />
-              ) : null}
             </View>
             <Button
               label={PLAN_EDIT.save}
@@ -482,7 +485,11 @@ function EditBody({
     : wall
       ? PLAN_EDIT.wallChosen
       : PLAN_EDIT.pickHint;
-  const hintSize = room ? (chosen?.size ?? null) : wall ? t(wall.length_mm) : null;
+  const hintSize = room
+    ? (sizeLines(chosen?.size ?? null, chosen?.estimated ?? false)[0]?.[0] ?? null)
+    : wall
+      ? t(wall.length_mm)
+      : null;
   useEffect(() => onChosen({ hint, size: hintSize }), [onChosen, hint, hintSize]);
 
   /** One undo step through the shared design history; the engine's refusal is shown as is. */
@@ -1054,7 +1061,7 @@ const styles = StyleSheet.create({
   // Wraps at large text rather than squeezing three parts into one line.
   status: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space[8] },
   statusHint: { flexGrow: 1, flexShrink: 1 },
-  statusSaved: { flexShrink: 1, textAlign: 'right' },
+  statusSaved: { width: '100%', flexDirection: 'row', alignItems: 'center', gap: space[8] },
   piece: {
     flexDirection: 'row',
     alignItems: 'center',
