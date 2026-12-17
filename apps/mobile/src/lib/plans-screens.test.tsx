@@ -455,7 +455,15 @@ describe('the viewer (DS-041 items 5 to 13, BF-151 items 1 to 3, 10)', () => {
     serve({ [`/plans/${PLAN_ID}`]: () => Promise.reject(new NetworkError('req-1', false)) });
     const second = show(<PlanViewerScreen id={PLAN_ID} />);
     await flush();
-    expect(screen.getByText('You are offline. Showing the last plan you opened.')).toBeTruthy();
+    expect(screen.getByText('You are offline')).toBeTruthy();
+    expect(
+      screen.getByText('Actions are paused until you are back. You can still look at this plan.'),
+    ).toBeTruthy();
+    // 063: the kept plan says which version it is and when it was saved, and its actions do wait.
+    expect(screen.getByText(/^Plan version \d+, saved /)).toBeTruthy();
+    expect(screen.queryByText(/View only/)).toBeNull();
+    for (const id of ['ask-about-plan', 'open-samples'])
+      expect(screen.getByTestId(id).props.accessibilityState).toMatchObject({ disabled: true });
     expect(screen.getByTestId('plan-2d')).toBeTruthy();
     second.unmount();
     forgetPlans();

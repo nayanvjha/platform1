@@ -532,6 +532,7 @@ export function IdeasFeed({
                 height: idea.image.height ?? 3,
                 placeholderHash: idea.image.placeholder_hash,
               }}
+              title={idea.project_title}
               room={roomLabel}
               professional={shortName(idea.professional.display_name)}
               sample={idea.is_sample}

@@ -307,7 +307,7 @@ describe('C-01 one feed (TC2.5, D-TC-09)', () => {
       .map((n) => String(n.props.accessibilityLabel))
       .sort();
     expect(labels).toEqual([
-      'Kitchen, by Kavya R., not saved',
+      'Courtyard home, Kitchen, by Kavya R., not saved',
       'Olive modular kitchen, by Kavya R., not saved',
       'Sample pooja niche, by Kavya R., sample, not saved',
     ]);
@@ -320,7 +320,7 @@ describe('C-01 one feed (TC2.5, D-TC-09)', () => {
     fireEvent.press(screen.getByLabelText('Olive modular kitchen, by Kavya R., not saved'));
     expect(mockPush).toHaveBeenLastCalledWith(`/studio/${design(1).id}`);
     expect(sent('studio_design_opened')).toEqual([{ design_id: design(1).id, from: 'canvas' }]);
-    fireEvent.press(screen.getByLabelText('Kitchen, by Kavya R., not saved'));
+    fireEvent.press(screen.getByLabelText('Courtyard home, Kitchen, by Kavya R., not saved'));
     expect(mockPush).toHaveBeenLastCalledWith(`/ideas/${idea(0).id}`);
   });
 
@@ -361,7 +361,7 @@ describe('C-01 one feed (TC2.5, D-TC-09)', () => {
     expect(paths()).toContain('/ideas?limit=20');
     expect(paths().filter((p) => p.startsWith('/canvas/feed'))).toHaveLength(0);
     expect(screen.queryByLabelText('Studio categories')).toBeNull();
-    expect(screen.getByLabelText('Kitchen, by Kavya R., not saved')).toBeTruthy();
+    expect(screen.getByLabelText('Courtyard home, Kitchen, by Kavya R., not saved')).toBeTruthy();
   });
 
   it('offline: the cached one-feed first page, with its designs and "Last updated"', async () => {

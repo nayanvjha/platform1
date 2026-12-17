@@ -370,11 +370,15 @@ describe('C-01 Canvas home (A2 9.2)', () => {
       await advance(600);
       expect(screen.getByText('Loading more ideas')).toBeTruthy();
       // The tiles already shown stay while it loads.
-      expect(screen.getAllByLabelText('Kitchen, by Kavya R., not saved')).toHaveLength(2);
+      expect(
+        screen.getAllByLabelText('Warm kitchen, Sector 56, Kitchen, by Kavya R., not saved'),
+      ).toHaveLength(2);
       act(() => resolve(page([idea(2)])));
       await flush();
       expect(screen.queryByText('Loading more ideas')).toBeNull();
-      expect(screen.getAllByLabelText('Kitchen, by Kavya R., not saved')).toHaveLength(3);
+      expect(
+        screen.getAllByLabelText('Warm kitchen, Sector 56, Kitchen, by Kavya R., not saved'),
+      ).toHaveLength(3);
     } finally {
       jest.useRealTimers();
     }
@@ -390,7 +394,9 @@ describe('C-01 Canvas home (A2 9.2)', () => {
     fireEvent(screen.getByLabelText('Ideas'), 'endReached');
     await flush();
     expect(screen.getByText("Couldn't load more ideas.")).toBeTruthy();
-    expect(screen.getAllByLabelText('Kitchen, by Kavya R., not saved')).toHaveLength(2);
+    expect(
+      screen.getAllByLabelText('Warm kitchen, Sector 56, Kitchen, by Kavya R., not saved'),
+    ).toHaveLength(2);
     const firstPages = ideasCalls().filter((p) => p === '/ideas?limit=20').length;
     fails = false;
     fireEvent.press(screen.getByLabelText('Try again'));
@@ -399,7 +405,9 @@ describe('C-01 Canvas home (A2 9.2)', () => {
     expect(ideasCalls().filter((p) => p === '/ideas?limit=20')).toHaveLength(firstPages);
     expect(ideasCalls().filter((p) => p.includes('cursor=c1'))).toHaveLength(2);
     expect(screen.queryByText("Couldn't load more ideas.")).toBeNull();
-    expect(screen.getAllByLabelText('Kitchen, by Kavya R., not saved')).toHaveLength(3);
+    expect(
+      screen.getAllByLabelText('Warm kitchen, Sector 56, Kitchen, by Kavya R., not saved'),
+    ).toHaveLength(3);
   });
 
   it('C-01 / Next page failed / 390: offline keeps its own row', async () => {
@@ -537,7 +545,9 @@ describe('C-03 focus page (A2 9.2)', () => {
     expect(mockBack).toHaveBeenCalled();
     await show(<IdeasFeed />);
     expect(screen.getByText('Showing 2 ideas for oak')).toBeTruthy();
-    expect(screen.getAllByLabelText('Kitchen, by Kavya R., not saved')).toHaveLength(2);
+    expect(
+      screen.getAllByLabelText('Warm kitchen, Sector 56, Kitchen, by Kavya R., not saved'),
+    ).toHaveLength(2);
     expect(postCalls()).toHaveLength(1);
     await show(<IdeasFeed />);
     expect(postCalls()).toHaveLength(2);
@@ -697,7 +707,9 @@ describe('C-03 results (A2 9.2)', () => {
     fireEvent.press(screen.getByLabelText('Try again'));
     await flush();
     expect(postCalls()).toHaveLength(2);
-    expect(screen.getByLabelText('Kitchen, by Kavya R., not saved')).toBeTruthy();
+    expect(
+      screen.getByLabelText('Warm kitchen, Sector 56, Kitchen, by Kavya R., not saved'),
+    ).toBeTruthy();
   });
 
   it('C-03 / Rate limited / 390: the warning banner in place of the results', async () => {
@@ -728,7 +740,9 @@ describe('C-03 results (A2 9.2)', () => {
     expect(screen.getByText("Some filters weren't valid and were cleared.")).toBeTruthy();
     expect(ideasSearchSession.get()).toBeNull();
     expect(ideasCalls().at(-1)).toBe('/ideas?limit=20');
-    expect(screen.getAllByLabelText('Kitchen, by Kavya R., not saved')).toHaveLength(2);
+    expect(
+      screen.getAllByLabelText('Warm kitchen, Sector 56, Kitchen, by Kavya R., not saved'),
+    ).toHaveLength(2);
   });
 
   it('C-03 / Offline, cached results / 390: the last results stay; search and filters are disabled', async () => {
@@ -738,7 +752,9 @@ describe('C-03 results (A2 9.2)', () => {
     await show(<IdeasFeed />);
     goOffline();
     await flush();
-    expect(screen.getAllByLabelText('Kitchen, by Kavya R., not saved')).toHaveLength(4);
+    expect(
+      screen.getAllByLabelText('Warm kitchen, Sector 56, Kitchen, by Kavya R., not saved'),
+    ).toHaveLength(4);
     expect(screen.getByText('Showing 4 ideas for oak')).toBeTruthy();
     expect(screen.getByLabelText('Search ideas')).toBeDisabled();
     expect(screen.getByLabelText('Filters')).toBeDisabled();

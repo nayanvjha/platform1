@@ -359,6 +359,8 @@ describe('HomeProjectScreen mode bar', () => {
       expect(screen.getByText('Elder bedroom on the ground floor')).toBeTruthy();
       const done = screen.getByRole('button', { name: 'This is done', disabled: true });
       expect(done.props.accessibilityHint).toBe('Needs a connection');
+      // 031, 116: the reason can also be read on the page.
+      expect(screen.getByText('Needs a connection')).toBeTruthy();
       await press(done);
       expect(confirm).not.toHaveBeenCalled();
       await press(screen.getByRole('button', { name: 'Why?' }));
