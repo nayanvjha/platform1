@@ -253,7 +253,7 @@ describe('A-20 step 2', () => {
         "You're now signed out on all devices. To keep your account, contact Tatva support before that date.",
       ),
     ).toBeTruthy();
-    expect(screen.getByText('Placeholder: support contact')).toBeTruthy();
+    expect(screen.getByText('Find help at tatvaenvironment.com/help')).toBeTruthy();
     const call = mockRequest.mock.calls.find(([p]) => p === '/me/deletion-request');
     expect(call?.[1]).toMatchObject({ method: 'POST', body: { otp_code: '482913' } });
     expect(call?.[1]?.idempotencyKey).toMatch(/^[0-9a-f-]{36}$/);

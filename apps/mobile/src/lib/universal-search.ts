@@ -1,9 +1,9 @@
 import { BoardList, HomeProjectList } from '@tatva/contracts';
-import { ROOM_LABEL } from '@tatva/core';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from './api';
 import { discoveryApi, NO_FILTERS, problemOf, type Problem } from './discovery';
-import { ideasApi } from './ideas';
+import { ideasApi, tileUri } from './ideas';
+import { sessionRecents } from './session-recents';
 
 /**
  * Universal search (design parity 038-040, `.wt-dp-search`): one query fanned out, client-side,
@@ -34,9 +34,9 @@ export const SEARCH_KINDS: readonly SearchEntityKind[] = [
 ];
 
 export const SEARCH_SECTION_TITLE: Record<SearchEntityKind, string> = {
-  projects: 'Projects',
+  projects: 'Your projects',
   ideas: 'Ideas',
-  people: 'People',
+  people: 'Professionals',
   collections: 'Collections',
 };
 
@@ -46,7 +46,17 @@ export interface SearchHit {
   title: string;
   meta: string | null;
   href: string | { pathname: string; params: Record<string, string> };
+  /** The row's picture; null draws the group's icon (a person: their initials). */
+  image: string | null;
+  verified?: boolean;
+  sample?: boolean;
 }
+
+/** What "Recent" keeps of an opened result: the hit and its group. */
+export type RecentHit = SearchHit & { kind: SearchEntityKind };
+
+/** 038: the last results opened from search, newest first (this session and account only). */
+export const recentHits = sessionRecents<RecentHit>(6, (h) => `${h.kind}:${h.id}`);
 
 export interface SearchSection {
   kind: SearchEntityKind;
@@ -66,8 +76,9 @@ async function projectHits(q: string): Promise<SearchHit[]> {
   return res.items.map((p) => ({
     id: p.id,
     title: p.name,
-    meta: null,
+    meta: p.plan_count === 1 ? '1 plan' : `${p.plan_count} plans`,
     href: `/home-projects/${p.id}`,
+    image: null,
   }));
 }
 
@@ -76,22 +87,27 @@ async function ideaHits(q: string): Promise<SearchHit[]> {
   return res.data.slice(0, SEARCH_PER_GROUP).map((idea) => ({
     id: idea.id,
     title: idea.project_title,
-    meta: idea.room_type ? ROOM_LABEL[idea.room_type] : null,
+    meta: `Idea by ${idea.professional.display_name}`,
     href: `/ideas/${idea.id}`,
+    image: tileUri(idea.image),
+    sample: idea.is_sample,
   }));
 }
 
 async function peopleHits(q: string): Promise<SearchHit[]> {
   const res = await discoveryApi.search(q, NO_FILTERS, undefined, SEARCH_SCREEN);
-  return res.data
-    .filter((p) => !p.is_sample)
-    .slice(0, SEARCH_PER_GROUP)
-    .map((p) => ({
-      id: p.id,
-      title: p.business_name ?? p.display_name,
-      meta: p.primary_category.name,
-      href: { pathname: '/professionals/[slug]', params: { slug: p.slug } },
-    }));
+  return res.data.slice(0, SEARCH_PER_GROUP).map((p) => ({
+    id: p.id,
+    // The person, as 038 and Discover lead with them; someone searching a name must see that name.
+    title: p.display_name,
+    meta: [p.primary_category.name, p.localities[0]?.name].filter(Boolean).join(', '),
+    href: { pathname: '/professionals/[slug]', params: { slug: p.slug } },
+    image: p.cover?.url ?? null,
+    // The list only ever holds verified professionals (DISCOVERY-007). A sample person is not a real
+    // one, so it carries "Sample" as in Discover and never the verified mark.
+    verified: !p.is_sample,
+    sample: p.is_sample,
+  }));
 }
 
 async function collectionHits(q: string): Promise<SearchHit[]> {
@@ -104,6 +120,7 @@ async function collectionHits(q: string): Promise<SearchHit[]> {
     title: b.name,
     meta: b.item_count === 1 ? '1 saved' : `${b.item_count} saved`,
     href: `/boards/${b.id}`,
+    image: b.cover?.url ?? b.thumbs[0]?.url ?? null,
   }));
 }
 

@@ -347,7 +347,7 @@ export class CanvasDocumentsService {
   }
 
   /** A picture an element may show: the caller's own clean file, or a file of an asset in the document's project. */
-  private async checkFile(
+  async checkFile(
     tx: Tx,
     me: string,
     doc: DocRow,
@@ -582,7 +582,7 @@ export class CanvasDocumentsService {
    * Scenario 2 W2.03: the generated marker of a room picture output, from the run's own facts: the
    * output belongs to a `board_room_image` run for this document and has a file. Null otherwise.
    */
-  private async generatedMarker(
+  async generatedMarker(
     exec: Pick<Tx, 'execute'>,
     documentId: string,
     outputId: string,
@@ -636,7 +636,7 @@ export class CanvasDocumentsService {
    * shows only pictures under a live display permission and never a price; plans need their owner or an
    * active member; project assets come through the document's project; boards need their owner.
    */
-  private async resolveImport(
+  async resolveImport(
     actor: UserActor,
     doc: DocRow,
     body: CanvasImport,
@@ -1092,7 +1092,7 @@ export class CanvasDocumentsService {
    * from. Only for a member who may edit the project; a canvas editor who is not one places the item
    * on the canvas only. A second import of the same item adds nothing (the assets' unique indexes).
    */
-  private async recordProvenance(
+  async recordProvenance(
     me: string,
     projectId: string,
     canvasId: string,

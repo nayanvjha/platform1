@@ -231,7 +231,7 @@ export class AccessGuard implements CanActivate {
   /**
    * Staff realm (08 §4.1): every non-GET request must come from the admin origin (CSRF, §4.1.5);
    * the member bearer token is ignored here; staff routes need the admin cookie, an active account
-   * and an allowed role (super admin holds every role).
+   * (or, with STAFF_TWO_STEP_OFF, an invited one) and an allowed role (super admin holds every role).
    */
   private async staffRealm(
     policy: Extract<AccessPolicy, { realm: 'admin' }>,
@@ -257,8 +257,15 @@ export class AccessGuard implements CanActivate {
       .select({ role: schema.staff.role, status: schema.staff.status })
       .from(schema.staff)
       .where(eq(schema.staff.id, session.staffId));
-    if (!staff || staff.status !== 'active')
+    // With STAFF_TWO_STEP_OFF a person without an authenticator stays `invited` (the database keeps
+    // `active` for enrolled people), so these sessions end the moment the setting is removed.
+    const allowed =
+      staff?.status === 'active' || (this.env.STAFF_TWO_STEP_OFF && staff?.status === 'invited');
+    if (!staff || !allowed) {
+      // Ended for good, so turning the setting on again later does not bring the session back.
+      await this.staffSessions.revoke(session.sessionId);
       throw new ApiError('SESSION_EXPIRED', { reason: 'revoked' });
+    }
     req.actor = {
       kind: 'staff',
       staffId: session.staffId,

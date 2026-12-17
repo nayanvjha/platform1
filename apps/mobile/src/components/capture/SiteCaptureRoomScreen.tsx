@@ -8,6 +8,7 @@ import { useLoad } from '@/lib/design';
 import { pickRoomPhoto } from '@/lib/room-photo';
 import { mm, photoUri, siteCaptureApi } from '@/lib/site-capture';
 import { uploadFile, type PickedImage, type PreparedImage } from '@/lib/upload';
+import { usePolling } from '@/lib/use-polling';
 import { color, radius, size, space } from '@/theme';
 import { Button } from '../Button';
 import { UploadTile, type GridPhoto } from '../ImageGrid';
@@ -16,12 +17,16 @@ import { PushedScreen } from '../PushedScreen';
 import { Banner, Skeleton, useOffline } from '../States';
 import { Text } from '../Text';
 import { TextField } from '../TextField';
+import { roomWord } from '@/lib/requirement-words';
 import { CAPTURE, KIND_LABEL } from './capture-copy';
 import { MeasurementSheet } from './MeasurementSheet';
 import { NoSizeChip, StateChip } from './StateChip';
 
 /** A transfer slower than this shows "Slow connection. Still uploading." (the portfolio rule). */
 export const SLOW_AFTER_MS = 30_000;
+/** How often a photo still being scanned is looked at again, and how many times before giving up. */
+export const CHECK_EVERY_MS = 3_000;
+const CHECKS = 40;
 
 interface Upload {
   key: string;
@@ -76,6 +81,19 @@ export function SiteCaptureRoomScreen({ planId, roomId }: { planId: string; room
     };
   }, []);
 
+  // A new photo is scanned after it is joined, so the answer to that call has no link for it yet.
+  const waiting = (room?.photos ?? []).filter((p) => !photoUri(p)).length;
+  const [checks, setChecks] = useState(0);
+  usePolling(
+    async () => {
+      const next = await siteCaptureApi.room(planId, roomId);
+      if (!live.current) return;
+      setChecks((n) => n + 1);
+      load.setData(next);
+    },
+    { enabled: waiting > 0 && checks < CHECKS && !offline, intervalMs: CHECK_EVERY_MS },
+  );
+
   const patch = (key: string, next: Partial<Upload>) => {
     if (!live.current) return;
     setUploads((list) => list.map((u) => (u.key === key ? { ...u, ...next } : u)));
@@ -114,6 +132,7 @@ export function SiteCaptureRoomScreen({ planId, roomId }: { planId: string; room
       const next = await siteCaptureApi.addPhoto(planId, roomId, fileId);
       if (!live.current) return;
       load.setData(next);
+      setChecks(0);
       setUploads((list) => list.filter((x) => x.key !== u.key));
       setAdded((a) => [...a, fileId!]);
     } catch (e) {
@@ -221,7 +240,7 @@ export function SiteCaptureRoomScreen({ planId, roomId }: { planId: string; room
   };
 
   return (
-    <PushedScreen title={room.name}>
+    <PushedScreen title={roomWord(room.name)}>
       <Text variant="caption" tone="secondary" testID="capture-room-plan">
         {room.plan_title}
       </Text>
@@ -239,7 +258,7 @@ export function SiteCaptureRoomScreen({ planId, roomId }: { planId: string; room
       <View style={styles.summary}>
         {sizeState ? <StateChip state={sizeState} /> : <NoSizeChip />}
         <Text variant="body" tone="secondary">
-          {CAPTURE.roomLine(room.name, room.photos.length)}
+          {CAPTURE.roomLine(roomWord(room.name), room.photos.length)}
         </Text>
       </View>
       {notice ? <Banner tone={notice.tone} title={notice.text} /> : null}
@@ -255,7 +274,7 @@ export function SiteCaptureRoomScreen({ planId, roomId }: { planId: string; room
                 photo={t.photo}
                 position={i + 1}
                 total={total}
-                title={room.name}
+                title={roomWord(room.name)}
                 {...(t.upload
                   ? {
                       onRetry: () => void send(t.upload!),

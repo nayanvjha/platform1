@@ -1,8 +1,10 @@
 import Constants from 'expo-constants';
 import { Platform } from 'react-native';
 import { API_BASE_URL } from '../config';
+import { offlineNow } from '../connection';
 import { sessionStore } from '../session/store';
 import { createApiClient, type ApiError } from './client';
+import { keptReads } from './kept-reads';
 
 const errorListeners = new Set<(err: ApiError) => void>();
 
@@ -23,6 +25,8 @@ export const api = createApiClient({
   getToken: () => sessionStore.get(),
   appVersion: Constants.expoConfig?.version ?? '0.0.0',
   platform: Platform.OS === 'ios' ? 'ios' : Platform.OS === 'android' ? 'android' : 'web',
+  kept: keptReads,
+  isOffline: offlineNow,
   onError: (err) => errorListeners.forEach((l) => l(err)),
 });
 

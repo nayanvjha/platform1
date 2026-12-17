@@ -21,6 +21,8 @@ export const PRODUCTS_APP = {
   sizes: (n: number) => (n === 1 ? '1 size' : `${n} sizes`),
   count: (n: number) => (n === 1 ? '1 product' : `${n} products`),
   empty: 'No products match these filters yet.',
+  emptyTitle: 'No products listed yet',
+  noMatchBody: 'Try another word, or clear the filters.',
   emptyCatalogue:
     'No products are listed yet. Tatva lists a supplier’s products only with their written permission.',
   emptyCategory:

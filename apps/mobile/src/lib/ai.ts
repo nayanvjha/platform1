@@ -315,7 +315,15 @@ export function useAiStatus(): {
 // Names
 
 /** Image capabilities show as tiles with the corner AITag; the rest are document rows. */
-export const IMAGE_CAPABILITIES: readonly AiCapability[] = ['room_redesign', 'moodboard'];
+export const IMAGE_CAPABILITIES: readonly AiCapability[] = [
+  'room_redesign',
+  'moodboard',
+  'image_generate',
+  'image_outpaint',
+  'image_enhance',
+  'image_upscale',
+  'plan_render',
+];
 
 export function isTerminalShown(run: AiRunSummary): boolean {
   return run.status === 'done' || run.status === 'partial';

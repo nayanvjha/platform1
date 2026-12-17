@@ -217,12 +217,14 @@ export function MyBoards({ onBrowseIdeas }: { onBrowseIdeas?: () => void } = {})
         />
       ) : null}
       <View style={styles.header}>
-        <Text variant="eyebrow" tone="tertiary">
-          {BOARDS.yourBoards}
-        </Text>
-        <Text variant="caption" tone="tertiary" style={styles.flex}>
-          {boards.length === 1 ? '1 board' : `${boards.length} boards`}
-        </Text>
+        <View style={styles.flex}>
+          <Text variant="eyebrow" tone="tertiary">
+            {BOARDS.yourBoards}
+          </Text>
+          <Text variant="caption" tone="tertiary">
+            {boards.length === 1 ? '1 board' : `${boards.length} boards`}
+          </Text>
+        </View>
         {readOnly ? null : (
           <Button
             label={BOARDS.create}
@@ -260,6 +262,7 @@ export function MyBoards({ onBrowseIdeas }: { onBrowseIdeas?: () => void } = {})
                 roomLabel={b.room_type ? ROOM_LABEL[b.room_type] : null}
                 cover={coverOf(b)}
                 thumbs={b.thumbs.map((t) => t.url)}
+                swatches={b.cover_swatches.map((c) => c.hex)}
                 shared={b.tag === 'shared'}
                 madeWithAi={b.tag === 'made_with_ai'}
                 unavailableOffline={blocked}
@@ -267,10 +270,12 @@ export function MyBoards({ onBrowseIdeas }: { onBrowseIdeas?: () => void } = {})
                 onLongPress={readOnly ? undefined : () => setMenuFor(b)}
               />
               {readOnly ? null : (
-                <OverflowButton
-                  label={`${BOARDS.moreActions}, ${b.name}`}
-                  onPress={() => setMenuFor(b)}
-                />
+                <View style={styles.more}>
+                  <OverflowButton
+                    label={`${BOARDS.moreActions}, ${b.name}`}
+                    onPress={() => setMenuFor(b)}
+                  />
+                </View>
               )}
             </View>
           );
@@ -397,5 +402,13 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', columnGap: space[12], rowGap: space[24] },
   cell: { width: '48%', gap: space[4] },
+  // On the cover's corner, as the Studio's save button sits; under the card it read as a stray row.
+  more: {
+    position: 'absolute',
+    top: space[8],
+    right: space[8],
+    borderRadius: radius.ctl,
+    backgroundColor: color.surfaceRaised,
+  },
   cellWide: { width: '100%' },
 });

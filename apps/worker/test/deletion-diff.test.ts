@@ -141,6 +141,7 @@ async function seedEverything(): Promise<void> {
             VALUES (${erased}, ${notice!.id}, '{core}', 'given')`;
   await sql`INSERT INTO notification_preferences (user_id, event_group, channel, enabled)
             VALUES (${erased}, 'updates', 'push', false)`;
+  await sql`INSERT INTO accessibility_preferences (user_id, text_step) VALUES (${erased}, 2)`;
   await sql`INSERT INTO notifications (user_id, event_code, event_group, title)
             VALUES (${erased}, 'NTF-37', 'security', 'Your account will be deleted')`;
   // W4.05: a verified notice address and a queued email row; erasure clears the address and the

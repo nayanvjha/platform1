@@ -10,21 +10,27 @@ import {
   type HomeProjectStep,
   type ProjectStatus,
 } from '@tatva/contracts';
+import { router } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { api, ApiError } from '@/lib/api';
 import { formatDay } from '@/lib/dates';
 import { useLoad } from '@/lib/design';
-import { useFeatures } from '@/lib/features';
+import { localised } from '@/lib/i18n';
+import { useReloadOnReturn } from '@/lib/reload-on-return';
+import { featureOn, useFeatures } from '@/lib/features';
 import { spineApi, spineOn } from '@/lib/project-spine';
 import { space } from '@/theme';
 import { APPROVAL_FACTS_COPY } from '../ApprovalFacts';
 import { Button } from '../Button';
 import { Checkbox } from '../Choice';
+import { ListRow } from '../Display';
 import { ProjectBrainSheet } from '../projects/ProjectBrainSheet';
 import { ProjectModeBar } from '../projects/ProjectModeBar';
-import { ProjectRooms } from '../projects/ProjectRooms';
+import { ProjectRooms, ViewOnlyStrip } from '../projects/ProjectRooms';
+import { ProjectStart } from '../projects/ProjectStart';
 import type { ProjectModeContext, ProjectModeKey } from '../projects/project-modes';
+import { DateField } from '../project-record/MilestoneParts';
 import { PushedScreen } from '../PushedScreen';
 import { Banner, Skeleton, useOffline } from '../States';
 import { Text } from '../Text';
@@ -61,7 +67,7 @@ export const homeProjectApi = {
       schema: HomeProjectSteps,
       screenId: 'EC-J-06',
     }),
-  addStep: (id: string, body: { title: string; who?: string | null }) =>
+  addStep: (id: string, body: { title: string; who?: string | null; due_on?: string }) =>
     api.request(`/home-projects/${enc(id)}/steps`, {
       method: 'POST',
       body,
@@ -78,75 +84,155 @@ export const homeProjectApi = {
 };
 
 /** The web's words (`TEAM_COPY`) for the same panel, so both read the same (EC-018). */
-export const TEAM_APP = {
-  title: 'People and checklist',
-  people: 'People on this project',
-  you: 'You',
-  role: {
-    owner: 'Owner',
-    editor: 'Can edit',
-    commenter: 'Can comment',
-    viewer: 'Can view',
-    professional: 'Professional',
+export const TEAM_APP = localised({
+  en: {
+    title: 'People and checklist',
+    people: 'People on this project',
+    you: 'You',
+    role: {
+      owner: 'Owner',
+      editor: 'Can edit',
+      commenter: 'Can comment',
+      viewer: 'Can view',
+      professional: 'Professional',
+    },
+    invited: 'Invited, not joined yet',
+    numberEnding: (last4: string) => `Number ending ${last4}`,
+    someone: 'Tatva member',
+    onPlans: (titles: string[]) => `On: ${titles.join(', ')}`,
+    peopleHelp: 'Each person sees only the plans they are on.',
+    invitePeople: 'Invite people to this project',
+    checklist: 'Checklist',
+    checklistEmpty: 'No steps yet. Add the things to do, who does them and a date if you have one.',
+    stepTitle: 'Step',
+    stepWho: 'Who does it (optional)',
+    add: 'Add step',
+    adding: 'Adding step',
+    due: (d: string) => `By ${d}`,
+    doneBy: (name: string | null, d: string) => (name ? `Done by ${name} on ${d}` : `Done on ${d}`),
+    noDateNote: 'Tatva never sets dates for you. Only the dates you type are shown.',
+    stepDate: 'Date (optional)',
+    stepDateClear: 'Clear the date',
+    stepDateHalf: 'Finish the date, or clear it.',
+    checklistNone: 'No steps yet.',
+    readOnly: 'Only the project owner and the professional change the checklist.',
+    brief: 'Brief',
+    briefNone: 'No brief written yet.',
+    briefReadOnly: 'Read only: the owner keeps the brief up to date.',
+    requirements: (n: number) =>
+      n > 0 ? `${n} requirement${n === 1 ? '' : 's'} noted.` : 'No requirements noted yet.',
+    approvals: 'Approvals',
+    approvalsEmpty:
+      'No approvals yet. Every sign-off on this project is listed here, newest first.',
+    kind: {
+      estimate: 'Estimate',
+      plan_quote: 'Quote',
+      execution: 'Plan ready to build',
+      redesign: 'Room design',
+      plan_version: 'Plan',
+      design_version: 'Studio design',
+      drawing_issue: 'Issued drawings',
+      sample: 'Physical sample',
+      milestone: 'Milestone',
+      handover: 'Handover accepted',
+    } satisfies Record<Approval['subject_kind'], string>,
+    approverRole: { homeowner: 'Homeowner', professional: 'Professional' } satisfies Record<
+      Approval['approver_role'],
+      string
+    >,
+    jobs: 'Jobs',
+    jobsEmpty: 'No jobs yet. When a professional starts a job for this project, it shows here.',
+    professionalFallback: 'Professional',
+    accepted: (v: number) => `Estimate version ${v} accepted`,
+    status: {
+      proposed: 'Proposed',
+      active: 'In progress',
+      handover: 'Handover',
+      closed: 'Closed',
+      cancelled: 'Cancelled',
+    } satisfies Record<ProjectStatus, string>,
+    archived: 'This project is archived. Restore it to change the checklist.',
+    badWho: 'Write a name or a role, not a phone number.',
+    blocked: 'Remove phone numbers and links from the step.',
+    limit: 'This checklist has the most steps it can have.',
+    failed: 'Something went wrong. Try again.',
+    loadFailed: 'People and checklist could not be loaded. Try again.',
+    offline: 'You are offline. Connect to change the checklist.',
+  } as const,
+  hi: {
+    title: 'लोग और काम की सूची',
+    people: 'इस प्रोजेक्ट के लोग',
+    you: 'आप',
+    role: {
+      owner: 'मालिक',
+      editor: 'बदल सकते हैं',
+      commenter: 'टिप्पणी कर सकते हैं',
+      viewer: 'देख सकते हैं',
+      professional: 'प्रोफ़ेशनल',
+    },
+    invited: 'बुलाया गया, अभी जुड़े नहीं',
+    numberEnding: (last4: string) => `नंबर का अंत ${last4}`,
+    someone: 'Tatva सदस्य',
+    onPlans: (titles: string[]) => `इन पर: ${titles.join(', ')}`,
+    peopleHelp: 'हर व्यक्ति सिर्फ़ वही नक्शे देखता है जिन पर वह है।',
+    invitePeople: 'लोगों को इस प्रोजेक्ट में बुलाएँ',
+    checklist: 'काम की सूची',
+    checklistEmpty: 'अभी कोई काम नहीं है। काम, उसे कौन करेगा और तारीख़ हो तो वह भी जोड़ें।',
+    stepTitle: 'काम',
+    stepWho: 'कौन करेगा (ज़रूरी नहीं)',
+    add: 'काम जोड़ें',
+    adding: 'काम जोड़ा जा रहा है',
+    due: (d: string) => `${d} तक`,
+    doneBy: (name: string | null, d: string) =>
+      name ? `${name} ने ${d} को पूरा किया` : `${d} को पूरा हुआ`,
+    noDateNote: 'Tatva आपके लिए तारीख़ तय नहीं करता। सिर्फ़ आपकी लिखी तारीख़ें दिखती हैं।',
+    stepDate: 'तारीख़ (ज़रूरी नहीं)',
+    stepDateClear: 'तारीख़ हटाएँ',
+    stepDateHalf: 'तारीख़ पूरी करें या हटा दें।',
+    checklistNone: 'अभी कोई काम नहीं है।',
+    readOnly: 'सूची सिर्फ़ प्रोजेक्ट के मालिक और प्रोफ़ेशनल बदलते हैं।',
+    brief: 'आपकी ज़रूरतें',
+    briefNone: 'अभी कोई ज़रूरत नहीं लिखी गई।',
+    briefReadOnly: 'सिर्फ़ पढ़ने के लिए: मालिक इसे बदलते हैं।',
+    requirements: (n: number) =>
+      n > 0 ? `${n} ज़रूरतें लिखी गईं।` : 'अभी कोई ज़रूरत नहीं लिखी गई।',
+    approvals: 'मंज़ूरियाँ',
+    approvalsEmpty:
+      'अभी कोई मंज़ूरी नहीं है। इस प्रोजेक्ट की हर मंज़ूरी यहाँ दिखती है, नई सबसे ऊपर।',
+    kind: {
+      estimate: 'अनुमान',
+      plan_quote: 'कोटेशन',
+      execution: 'बनाने के लिए तैयार नक्शा',
+      redesign: 'कमरे का डिज़ाइन',
+      plan_version: 'नक्शा',
+      design_version: 'स्टूडियो डिज़ाइन',
+      drawing_issue: 'जारी ड्रॉइंग',
+      sample: 'असली नमूना',
+      milestone: 'काम का चरण',
+      handover: 'हैंडओवर स्वीकार',
+    },
+    approverRole: { homeowner: 'घर के मालिक', professional: 'प्रोफ़ेशनल' },
+    jobs: 'काम',
+    jobsEmpty:
+      'अभी कोई काम नहीं है। जब कोई प्रोफ़ेशनल इस प्रोजेक्ट का काम शुरू करेंगे, वह यहाँ दिखेगा।',
+    professionalFallback: 'प्रोफ़ेशनल',
+    accepted: (v: number) => `अनुमान संस्करण ${v} स्वीकार`,
+    status: {
+      proposed: 'प्रस्तावित',
+      active: 'चल रहा है',
+      handover: 'हैंडओवर',
+      closed: 'बंद',
+      cancelled: 'रद्द',
+    },
+    archived: 'यह प्रोजेक्ट संग्रह में है। सूची बदलने के लिए इसे वापस लाएँ।',
+    badWho: 'फ़ोन नंबर नहीं, नाम या भूमिका लिखें।',
+    blocked: 'काम से फ़ोन नंबर और लिंक हटाएँ।',
+    limit: 'इस सूची में इससे ज़्यादा काम नहीं जुड़ सकते।',
+    failed: 'कुछ गड़बड़ हुई। फिर कोशिश करें।',
+    loadFailed: 'लोग और सूची नहीं खुल सके। फिर कोशिश करें।',
+    offline: 'आप ऑफ़लाइन हैं। सूची बदलने के लिए इंटरनेट से जुड़ें।',
   },
-  invited: 'Invited, not joined yet',
-  numberEnding: (last4: string) => `Number ending ${last4}`,
-  someone: 'Tatva member',
-  onPlans: (titles: string[]) => `On: ${titles.join(', ')}`,
-  peopleHelp:
-    "Invite people from a plan's Share button on a laptop or tablet. Each person sees only the plans they are on.",
-  checklist: 'Checklist',
-  checklistEmpty: 'No steps yet. Add the things to do, who does them and a date if you have one.',
-  stepTitle: 'Step',
-  stepWho: 'Who does it (optional)',
-  add: 'Add step',
-  adding: 'Adding step',
-  due: (d: string) => `By ${d}`,
-  doneBy: (name: string | null, d: string) => (name ? `Done by ${name} on ${d}` : `Done on ${d}`),
-  noDateNote: 'Tatva never sets dates for you. Only the dates you type are shown.',
-  datesOnComputer: 'Add a date to a step from a laptop or tablet for now.',
-  readOnly: 'Only the project owner and the professional change the checklist.',
-  brief: 'Brief',
-  briefNone: 'No brief written yet.',
-  briefReadOnly: 'Read only: the owner keeps the brief up to date.',
-  requirements: (n: number) => (n > 0 ? `${n} requirements noted.` : 'No requirements noted yet.'),
-  approvals: 'Approvals',
-  approvalsEmpty: 'No approvals yet. Every sign-off on this project is listed here, newest first.',
-  kind: {
-    estimate: 'Estimate',
-    plan_quote: 'Quote',
-    execution: 'Plan ready to build',
-    redesign: 'Room design',
-    plan_version: 'Plan',
-    design_version: 'Studio design',
-    drawing_issue: 'Issued drawings',
-    sample: 'Physical sample',
-    milestone: 'Milestone',
-    handover: 'Handover accepted',
-  } satisfies Record<Approval['subject_kind'], string>,
-  approverRole: { homeowner: 'Homeowner', professional: 'Professional' } satisfies Record<
-    Approval['approver_role'],
-    string
-  >,
-  jobs: 'Jobs',
-  jobsEmpty: 'No jobs yet. When a professional starts a job for this project, it shows here.',
-  professionalFallback: 'Professional',
-  accepted: (v: number) => `Estimate version ${v} accepted`,
-  status: {
-    proposed: 'Proposed',
-    active: 'In progress',
-    handover: 'Handover',
-    closed: 'Closed',
-    cancelled: 'Cancelled',
-  } satisfies Record<ProjectStatus, string>,
-  archived: 'This project is archived. Restore it to change the checklist.',
-  badWho: 'Write a name or a role, not a phone number.',
-  blocked: 'Remove phone numbers and links from the step.',
-  limit: 'This checklist has the most steps it can have.',
-  failed: 'Something went wrong. Try again.',
-  loadFailed: 'People and checklist could not be loaded. Try again.',
-  offline: 'You are offline. Connect to change the checklist.',
-} as const;
+});
 
 /** The words for a refused checklist write (the web's rules). */
 export function stepError(e: unknown): string {
@@ -183,12 +269,34 @@ export function jobLine(j: HomeProjectJob): string {
   return parts.join('. ');
 }
 
-const HOME_WORDS: Record<string, string> = {
-  apartment: 'Apartment',
-  independent_house: 'Independent house',
-  row_house: 'Row house',
-  villa: 'Villa',
-};
+const BRIEF_LINE = localised({
+  en: {
+    homes: {
+      apartment: 'Apartment',
+      independent_house: 'Independent house',
+      row_house: 'Row house',
+      villa: 'Villa',
+    },
+    home: 'Home',
+    bedrooms: (n: number) => `${n} bedroom${n === 1 ? '' : 's'}`,
+    bathrooms: (n: number) => `${n} bathroom${n === 1 ? '' : 's'}`,
+    open: 'open kitchen',
+    closed: 'closed kitchen',
+  },
+  hi: {
+    homes: {
+      apartment: 'अपार्टमेंट',
+      independent_house: 'अपना मकान',
+      row_house: 'रो हाउस',
+      villa: 'विला',
+    },
+    home: 'घर',
+    bedrooms: (n: number) => `${n} शयनकक्ष`,
+    bathrooms: (n: number) => `${n} बाथरूम`,
+    open: 'खुली रसोई',
+    closed: 'बंद रसोई',
+  },
+});
 
 /** W0.03: the brief in one line (the same words as the web project page). */
 export function briefLine(d: HomeProjectDetail): string | null {
@@ -198,23 +306,16 @@ export function briefLine(d: HomeProjectDetail): string | null {
 /** A brief in one line; also the read-only brief of a project shared with an enquiry (P2.5). */
 export function briefSummary(b: NonNullable<HomeProjectDetail['brief']>): string {
   return [
-    HOME_WORDS[b.home] ?? 'Home',
-    `${b.bedrooms} bedroom${b.bedrooms === 1 ? '' : 's'}`,
-    `${b.bathrooms} bathroom${b.bathrooms === 1 ? '' : 's'}`,
-    b.kitchen === 'open' ? 'open kitchen' : 'closed kitchen',
+    BRIEF_LINE.homes[b.home] ?? BRIEF_LINE.home,
+    BRIEF_LINE.bedrooms(b.bedrooms),
+    BRIEF_LINE.bathrooms(b.bathrooms),
+    b.kitchen === 'open' ? BRIEF_LINE.open : BRIEF_LINE.closed,
   ].join(' · ');
 }
 
+/** Answers with a source: said, answered or assumed (a blank or a default has none). */
 function requirementCount(d: HomeProjectDetail): number {
-  const r = d.requirements as Record<string, unknown> | null;
-  if (!r) return 0;
-  return Object.entries(r).filter(
-    ([k, v]) =>
-      !['schema', 'sources', 'city_rule_set_id'].includes(k) &&
-      v !== null &&
-      v !== undefined &&
-      !(Array.isArray(v) && v.length === 0),
-  ).length;
+  return Object.keys(d.requirements?.sources ?? {}).length;
 }
 
 function stepLine(s: HomeProjectStep): string | undefined {
@@ -248,11 +349,21 @@ export function HomeProjectScreen({ id, name }: { id: string; name?: string }) {
   const approvals = useLoad(() => homeProjectApi.approvals(id), `hp-approvals:${id}`);
   const [title, setTitle] = useState('');
   const [who, setWho] = useState('');
+  const [due, setDue] = useState<string | null>(null);
+  const [dueBlank, setDueBlank] = useState(true);
+  /** A new key empties the date's three parts. */
+  const [dueKey, setDueKey] = useState(0);
+  const clearDue = () => {
+    setDue(null);
+    setDueBlank(true);
+    setDueKey((n) => n + 1);
+  };
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   // P0.3: the mode bar. `mode` is the inline mode shown in place of the overview (null: overview).
   const [mode, setMode] = useState<ProjectModeKey | null>(null);
-  const spine = spineOn(useFeatures());
+  const features = useFeatures();
+  const spine = spineOn(features);
   // Without the project spine a board is not tied to a home project, so Board is not offered.
   const boards = useLoad(
     () =>
@@ -267,6 +378,10 @@ export function HomeProjectScreen({ id, name }: { id: string; name?: string }) {
         : Promise.resolve(null),
     `hp-boards:${id}:${spine ? 1 : 0}`,
   );
+  // Back from a plan, a board, a job or an approval made from here: the overview says so.
+  useReloadOnReturn(() => {
+    for (const part of [people, steps, detail, jobs, approvals, boards]) part.reload();
+  });
   const boardIds = spine && !boards.error ? boards.data : null;
   const owner = people.data?.people.some((p) => p.is_me && p.role === 'owner') ?? false;
   // W0.03: the project's professional adds and ticks steps too.
@@ -280,10 +395,15 @@ export function HomeProjectScreen({ id, name }: { id: string; name?: string }) {
     setBusy('add');
     setError(null);
     try {
-      const next = await homeProjectApi.addStep(id, { title: t, who: who.trim() || null });
+      const next = await homeProjectApi.addStep(id, {
+        title: t,
+        who: who.trim() || null,
+        ...(due ? { due_on: due } : {}),
+      });
       steps.setData(next);
       setTitle('');
       setWho('');
+      clearDue();
     } catch (e) {
       setError(stepError(e));
     } finally {
@@ -309,6 +429,7 @@ export function HomeProjectScreen({ id, name }: { id: string; name?: string }) {
     jobs: jobs.data?.data ?? null,
     boardIds,
     spine,
+    canvas: featureOn(features, 'canvas_phone'),
   };
   const modeBar = <ProjectModeBar ctx={modeCtx} active={mode} onInline={setMode} />;
   const brief = (
@@ -318,7 +439,9 @@ export function HomeProjectScreen({ id, name }: { id: string; name?: string }) {
           <Text variant="title3" accessibilityRole="header">
             {TEAM_APP.brief}
           </Text>
-          <Text variant="body">{briefLine(detail.data) ?? TEAM_APP.briefNone}</Text>
+          {briefLine(detail.data) || requirementCount(detail.data) === 0 ? (
+            <Text variant="body">{briefLine(detail.data) ?? TEAM_APP.briefNone}</Text>
+          ) : null}
           <Text variant="caption" tone="tertiary">
             {TEAM_APP.requirements(requirementCount(detail.data))}
             {owner ? '' : ` ${TEAM_APP.briefReadOnly}`}
@@ -326,26 +449,36 @@ export function HomeProjectScreen({ id, name }: { id: string; name?: string }) {
         </View>
       ) : null}
       {/* MVP-T18: the project's requirement list (Met, Open, Conflict), as on the web project page. */}
-      {people.data ? <RequirementsList projectId={id} canConfirm={canStep} owner={owner} /> : null}
+      {people.data ? (
+        <RequirementsList
+          projectId={id}
+          canConfirm={canStep}
+          owner={owner}
+          onChanged={detail.reload}
+        />
+      ) : null}
     </>
   );
 
+  const me = people.data?.people.find((p) => p.is_me);
+  const viewOnly = me?.role === 'viewer' || me?.role === 'commenter';
+  const ownerName = people.data?.people.find((p) => p.role === 'owner')?.first_name ?? null;
+
   if (mode === 'rooms') {
-    const me = people.data?.people.find((p) => p.is_me);
-    const ownerName = people.data?.people.find((p) => p.role === 'owner')?.first_name ?? null;
     return (
       <PushedScreen
-        title={name ?? TEAM_APP.title}
+        title={name ?? detail.data?.name ?? TEAM_APP.title}
         onBack={() => setMode(null)}
         footer={modeBar}
         footerEdge
       >
         <ProjectRooms
+          projectId={me?.role === 'owner' ? id : undefined}
           projectName={name ?? detail.data?.name ?? TEAM_APP.title}
           plans={detail.data?.plans ?? null}
           plansFailed={!!detail.error && !detail.data}
           onRetryPlans={detail.reload}
-          viewOnly={me?.role === 'viewer' || me?.role === 'commenter'}
+          viewOnly={viewOnly}
           ownerName={ownerName}
         />
       </PushedScreen>
@@ -355,7 +488,7 @@ export function HomeProjectScreen({ id, name }: { id: string; name?: string }) {
   if (mode === 'brief') {
     return (
       <PushedScreen
-        title={name ?? TEAM_APP.title}
+        title={name ?? detail.data?.name ?? TEAM_APP.title}
         onBack={() => setMode(null)}
         footer={modeBar}
         footerEdge
@@ -378,7 +511,9 @@ export function HomeProjectScreen({ id, name }: { id: string; name?: string }) {
   }
 
   return (
-    <PushedScreen title={name ?? TEAM_APP.title} footer={modeBar} footerEdge>
+    <PushedScreen title={name ?? detail.data?.name ?? TEAM_APP.title} footer={modeBar} footerEdge>
+      {/* 014: someone else's project says so first. */}
+      {viewOnly ? <ViewOnlyStrip ownerName={ownerName} testID="project-view-only" /> : null}
       {/* P2.3 (027): the Project Brain opens as a sheet over this overview. */}
       {mode === 'brain' ? (
         <ProjectBrainSheet
@@ -389,9 +524,9 @@ export function HomeProjectScreen({ id, name }: { id: string; name?: string }) {
           approvalLine={approvalLine}
         />
       ) : null}
-      <Text variant="title2" accessibilityRole="header">
-        {TEAM_APP.title}
-      </Text>
+      {owner && detail.data ? (
+        <ProjectStart projectId={id} planIds={detail.data.plans.map((p) => p.id)} />
+      ) : null}
       {failed ? (
         <View style={styles.block}>
           <Banner tone="neutral" title={offline ? PLAN_APP.offlineNoCache : TEAM_APP.loadFailed} />
@@ -417,19 +552,30 @@ export function HomeProjectScreen({ id, name }: { id: string; name?: string }) {
               {TEAM_APP.jobsEmpty}
             </Text>
           ) : null}
-          {jobs.data.data.map((j) => (
-            <View
-              key={j.id}
-              style={styles.line}
-              accessible
-              accessibilityLabel={`${j.title}. ${jobLine(j)}`}
-            >
-              <Text variant="body">{j.title}</Text>
-              <Text variant="caption" tone="tertiary">
-                {jobLine(j)}
-              </Text>
-            </View>
-          ))}
+          {jobs.data.data.map((j) =>
+            // A job opens for its two parties; other people on the project read its line only.
+            owner ? (
+              <ListRow
+                key={j.id}
+                title={j.title}
+                supporting={jobLine(j)}
+                onPress={() => router.push({ pathname: '/record/[id]', params: { id: j.id } })}
+                testID={`project-job-${j.id}`}
+              />
+            ) : (
+              <View
+                key={j.id}
+                style={styles.line}
+                accessible
+                accessibilityLabel={`${j.title}. ${jobLine(j)}`}
+              >
+                <Text variant="body">{j.title}</Text>
+                <Text variant="caption" tone="tertiary">
+                  {jobLine(j)}
+                </Text>
+              </View>
+            ),
+          )}
         </View>
       ) : null}
       {approvals.data ? (
@@ -478,6 +624,15 @@ export function HomeProjectScreen({ id, name }: { id: string; name?: string }) {
           <Text variant="caption" tone="tertiary">
             {TEAM_APP.peopleHelp}
           </Text>
+          {owner && spine ? (
+            <Button
+              label={TEAM_APP.invitePeople}
+              variant="secondary"
+              onPress={() =>
+                router.push({ pathname: '/home-projects/[id]', params: { id, view: 'files' } })
+              }
+            />
+          ) : null}
         </View>
       ) : null}
       {steps.data ? (
@@ -487,7 +642,7 @@ export function HomeProjectScreen({ id, name }: { id: string; name?: string }) {
           </Text>
           {steps.data.items.length === 0 ? (
             <Text variant="small" tone="secondary">
-              {TEAM_APP.checklistEmpty}
+              {canStep ? TEAM_APP.checklistEmpty : `${TEAM_APP.checklistNone} ${TEAM_APP.readOnly}`}
             </Text>
           ) : null}
           {steps.data.items.map((s) => (
@@ -517,15 +672,24 @@ export function HomeProjectScreen({ id, name }: { id: string; name?: string }) {
                 maxLength={60}
                 testID="step-who"
               />
-              <Text variant="caption" tone="tertiary">
-                {TEAM_APP.datesOnComputer}
-              </Text>
+              <DateField
+                key={dueKey}
+                label={TEAM_APP.stepDate}
+                initial={null}
+                onChange={setDue}
+                onBlank={setDueBlank}
+                error={!due && !dueBlank ? TEAM_APP.stepDateHalf : null}
+                testID="step-due"
+              />
+              {dueBlank ? null : (
+                <Button label={TEAM_APP.stepDateClear} variant="tertiary" onPress={clearDue} />
+              )}
               <Button
                 label={TEAM_APP.add}
                 variant="secondary"
                 loading={busy === 'add'}
                 loadingLabel={TEAM_APP.adding}
-                disabled={offline || !title.trim()}
+                disabled={offline || !title.trim() || (!due && !dueBlank)}
                 reason={offline ? TEAM_APP.offline : undefined}
                 onPress={() => void add()}
                 testID="step-add"

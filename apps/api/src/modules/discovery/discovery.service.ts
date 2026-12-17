@@ -16,6 +16,7 @@ import {
   type ServerEventActor,
 } from '../../common/analytics/server-events.service';
 import { ApiError } from '../../common/errors/api-error';
+import { isBackgroundRead } from '../../common/request-context';
 import { decodeCursor, encodeCursor, inputHash } from '../../common/pagination/cursor';
 import { ENV, type Env } from '../../config/env';
 import { DB, STORAGE } from '../../infra/infra.module';
@@ -136,7 +137,7 @@ export class DiscoveryService {
 
     if (outcome.kind === 'count') return { count: outcome.count };
     const { list, filter } = outcome;
-    if (list.meta) await this.searchEvents(actor, filter, q, list.meta);
+    if (list.meta && !isBackgroundRead()) await this.searchEvents(actor, filter, q, list.meta);
     return list;
   }
 

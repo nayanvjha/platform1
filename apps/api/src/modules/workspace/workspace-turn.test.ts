@@ -9,6 +9,8 @@ import {
   TURN_PROVIDER_FAILED_REPLY,
   TURN_SACRED_QUESTION,
   TURN_SEGMENTS_STARTED,
+  TURN_MARK_PART_QUESTION,
+  TURN_MARK_UNKNOWN_QUESTION,
   TURN_UNKNOWN_LABEL_QUESTION,
   turnKeptQuestion,
   workspaceTurn,
@@ -200,6 +202,22 @@ describe('workspaceTurn (ARD 10)', () => {
     expect(out.intent).toEqual({ kind: 'ask', question: TURN_UNKNOWN_LABEL_QUESTION });
     expect(out.action.kind).toBe('none');
     expect(t.queue_edit).not.toHaveBeenCalled();
+  });
+
+  it('asks to draw, never to tap, where tap-to-select is not connected', async () => {
+    const off = facts({ segmentation: false, segmentLabels: null });
+    const ask = async (label: string) => {
+      const step = { ...FLOOR, intent: { ...FLOOR.intent, target: { label } } };
+      return (
+        await workspaceTurn({ facts: off, injection: false, call: model(step), tools: tools() })
+      ).reply;
+    };
+    expect(await ask('sofa')).toBe(TURN_MARK_PART_QUESTION);
+    expect(await ask('chandelier')).toBe(TURN_MARK_UNKNOWN_QUESTION);
+    for (const q of [TURN_MARK_PART_QUESTION, TURN_MARK_UNKNOWN_QUESTION]) {
+      expect(q).toMatch(/draw over/i);
+      expect(q).not.toMatch(/\btap\b/i);
+    }
   });
 
   it('a selection edit without a selection asks; with one it is local', async () => {

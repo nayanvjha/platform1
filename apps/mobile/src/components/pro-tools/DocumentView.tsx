@@ -59,30 +59,32 @@ export function DocumentView(
     );
   }
   const { body, totals } = props;
+  // A group whose lines are all still to be confirmed is listed below, not as an empty heading.
+  const priced = body.groups
+    .map((g) => ({ ...g, lines: g.lines.filter((l) => !l.to_be_confirmed) }))
+    .filter((g) => g.lines.length > 0);
   const tbc = body.groups.flatMap((g) => g.lines.filter((l) => l.to_be_confirmed));
   return (
     <View style={styles.stack} testID="document-view">
-      {body.groups.map((g, gi) => (
+      {priced.map((g, gi) => (
         <View key={`${g.name}-${gi}`} style={styles.section}>
           <Text variant="label">{g.name}</Text>
-          {g.lines
-            .filter((l) => !l.to_be_confirmed)
-            .map((l, li) => {
-              const amount = lineAmountPaise(l);
-              return (
-                <View key={`${gi}-${li}`} style={styles.line}>
-                  <View style={styles.flex}>
-                    <Text variant="small">{l.description}</Text>
-                    <Text variant="caption" tone="tertiary">
-                      {`${l.qty ?? '-'} ${QUOTATION_UNIT_LABEL[l.unit]} x ${
-                        l.rate_paise === null ? '-' : rupees(l.rate_paise)
-                      }`}
-                    </Text>
-                  </View>
-                  <Text variant="small">{amount === null ? '-' : rupees(amount)}</Text>
+          {g.lines.map((l, li) => {
+            const amount = lineAmountPaise(l);
+            return (
+              <View key={`${gi}-${li}`} style={styles.line}>
+                <View style={styles.flex}>
+                  <Text variant="small">{l.description}</Text>
+                  <Text variant="caption" tone="tertiary">
+                    {`${l.qty ?? '-'} ${QUOTATION_UNIT_LABEL[l.unit]} x ${
+                      l.rate_paise === null ? '-' : rupees(l.rate_paise)
+                    }`}
+                  </Text>
                 </View>
-              );
-            })}
+                <Text variant="small">{amount === null ? '-' : rupees(amount)}</Text>
+              </View>
+            );
+          })}
         </View>
       ))}
       {tbc.length ? (

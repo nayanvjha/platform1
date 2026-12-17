@@ -103,7 +103,13 @@ export function Button({
         hitSlop={sz === 'sm' ? (size.target - dims.height) / 2 : undefined}
         style={({ pressed }) => [
           styles.base,
-          { minHeight: dims.height, paddingHorizontal: dims.padX, backgroundColor: fill.bg },
+          {
+            minHeight: dims.height,
+            // A full-width label is centred, so the wide padding only ever made two side by side
+            // buttons break their words onto two lines.
+            paddingHorizontal: fullWidth ? Math.min(dims.padX, space[12]) : dims.padX,
+            backgroundColor: fill.bg,
+          },
           fill.border ? { borderWidth: size.hairline, borderColor: fill.border } : null,
           pressed && { backgroundColor: fill.pressed, transform: [{ scale: 0.98 }] },
           disabled && styles.disabled,

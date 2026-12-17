@@ -1,5 +1,5 @@
-import { ProfessionalProfile, type PublicProjectSummary } from '@tatva/contracts';
-import { istMonth, profilePhotoOf, ROOM_LABEL } from '@tatva/core';
+import { ProfessionalProfile } from '@tatva/contracts';
+import { istMonth, profilePhotoOf } from '@tatva/core';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Icon, type IconName } from '@tatva/icons/native';
 import { useEffect, useRef, useState } from 'react';
@@ -21,6 +21,8 @@ import { monogram, PROFILE, repliesIn, firstName as firstOf } from '@/components
 import { FactsSheet } from '@/components/discovery/FactsSheet';
 import { useMessageAction } from '@/components/discovery/MessageAction';
 import { OrderingSheet } from '@/components/discovery/OrderingSheet';
+import { ProfessionalExtras } from '@/components/discovery/ProfessionalExtras';
+import { ProjectCard } from '@/components/discovery/ProjectCard';
 import { VerificationRow } from '@/components/discovery/VerificationRow';
 import { Avatar, SampleTag, Tag, VerifiedBadge } from '@/components/Display';
 import { BottomSheet } from '@/components/Overlays';
@@ -35,6 +37,7 @@ import { useAuth } from '@/lib/auth';
 import { formatDay, formatTime } from '@/lib/dates';
 import { discoveryApi, lastOrderingText, peekOf, usePublicRead } from '@/lib/discovery';
 import { siteUrl } from '@/lib/links';
+import { discoverHref } from '@/lib/nav-v3';
 import { onSafetyChange } from '@/lib/safety';
 import { signInFlow } from '@/lib/sign-in-flow';
 import { publicUrl, shareLink } from '@/lib/share';
@@ -64,68 +67,6 @@ function RoundButton({
       style={({ pressed }) => [styles.round, pressed && styles.roundPressed]}
     >
       <Icon name={icon} size={size.iconMd} color={color.textPrimary} />
-    </Pressable>
-  );
-}
-
-/** "Kitchen · 8 photos": the profile's project summary carries no locality or year (D-P8-78). */
-export function summaryMeta(p: Pick<PublicProjectSummary, 'room_type' | 'image_count'>): string {
-  return [p.room_type ? ROOM_LABEL[p.room_type] : null, PROFILE.photos(p.image_count)]
-    .filter(Boolean)
-    .join(' · ');
-}
-
-function ProjectCard({
-  project,
-  trade,
-  compact,
-  onPress,
-}: {
-  project: PublicProjectSummary;
-  trade: string;
-  compact: boolean;
-  onPress: () => void;
-}) {
-  const [failed, setFailed] = useState(false);
-  const uri = !failed ? project.cover?.url : undefined;
-  const meta = summaryMeta(project);
-  return (
-    <Pressable
-      accessibilityRole="link"
-      accessibilityLabel={`${project.title}, ${meta}${project.ai_edited ? `, ${PROFILE.aiShort}` : ''}`}
-      onPress={onPress}
-      style={({ pressed }) => [
-        styles.project,
-        compact && styles.projectCompact,
-        pressed && styles.pressed,
-      ]}
-    >
-      <View style={[styles.cover43, !uri && styles.coverMark]}>
-        {uri ? (
-          <Image
-            source={{ uri }}
-            style={styles.fill}
-            onError={() => setFailed(true)}
-            accessibilityIgnoresInvertColors
-            accessible={false}
-          />
-        ) : (
-          <Text variant="title2" tone="secondary" accessible={false}>
-            {monogram(trade)}
-          </Text>
-        )}
-      </View>
-      <Text variant={compact ? 'label' : 'title3'} numberOfLines={2}>
-        {project.title}
-      </Text>
-      <Text variant="caption" tone="tertiary" style={styles.tabular}>
-        {meta}
-      </Text>
-      {project.ai_edited ? (
-        <Text variant="caption" tone="secondary">
-          {PROFILE.aiShort}
-        </Text>
-      ) : null}
     </Pressable>
   );
 }
@@ -195,7 +136,7 @@ export default function ProfileScreen() {
     slug: p?.slug ?? slug ?? null,
     viewer: p ? p.viewer : undefined,
   });
-  const back = () => (router.canGoBack() ? router.back() : router.replace('/'));
+  const back = () => (router.canGoBack() ? router.back() : router.replace(discoverHref()));
 
   // A-22 from the top bar's overflow (SAFETY-001, D-P8-33): a person target, by profile.
   const safety = useBlockReport('H-32');
@@ -229,7 +170,12 @@ export default function ProfileScreen() {
             variant="not-available"
             title={PROFILE.goneTitle}
             message={PROFILE.goneBody}
-            action={<Button label={PROFILE.backToDiscover} onPress={() => router.replace('/')} />}
+            action={
+              <Button
+                label={PROFILE.backToDiscover}
+                onPress={() => router.replace(discoverHref())}
+              />
+            }
           />
         </View>
       </SafeAreaView>
@@ -486,6 +432,7 @@ export default function ProfileScreen() {
                   </View>
                 </View>
               ) : null}
+              <ProfessionalExtras pro={p} />
             </>
           )}
         </View>
@@ -600,18 +547,7 @@ const styles = StyleSheet.create({
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: space[12] },
   cell: { width: '47%', flexGrow: 1 },
   tags: { flexDirection: 'row', flexWrap: 'wrap', gap: space[8] },
-  project: { gap: space[8] },
-  projectCompact: { gap: space[4] },
   pressed: { transform: [{ scale: 0.98 }] },
-  cover43: {
-    width: '100%',
-    aspectRatio: 4 / 3,
-    borderRadius: radius.img,
-    overflow: 'hidden',
-    backgroundColor: color.bgSunken,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   tabular: { fontVariant: ['tabular-nums'] },
   top: { position: 'absolute', top: 0, left: 0, right: 0 },
   topSolid: {

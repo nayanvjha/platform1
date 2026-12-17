@@ -9,6 +9,7 @@ import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
+import { AccessibilitySync } from '@/lib/accessibility';
 import { useFlushOnBackground } from '@/lib/analytics';
 import { useRouteScreenViews } from '@/lib/screen-ids';
 import { StyleSheet } from 'react-native';
@@ -18,6 +19,7 @@ import { AppStatusGate } from '@/components/AppStatusGate';
 import { CrashScreen } from '@/components/CrashScreen';
 import { ToastProvider } from '@/components/Overlays';
 import { PushManager } from '@/components/notifications/PushManager';
+import { SignedOutLinks } from '@/components/SignedOutLinks';
 import { OfflineBanner } from '@/components/States';
 import { SystemNotices } from '@/components/SystemNotices';
 import { AppStatusProvider } from '@/lib/app-status';
@@ -113,6 +115,8 @@ function RootLayout() {
                   </Stack.Protected>
                 </Stack>
                 <PushManager />
+                <SignedOutLinks />
+                <AccessibilitySync />
                 <OfflineBanner />
                 <SystemNotices />
               </ToastProvider>

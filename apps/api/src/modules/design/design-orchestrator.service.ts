@@ -3,6 +3,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { INJECTION_RE, stripPii, type AiRegistry } from '@tatva/ai';
 import {
   ASSISTANT_MAX_TURNS,
+  ASSISTANT_STEP_JSON_SCHEMA,
   AssistantBrief,
   AssistantLayoutsResult,
   AssistantSession,
@@ -31,10 +32,12 @@ import { AI_REGISTRY } from '../ai/intake';
 import { SETTING } from '../settings/keys';
 import { SettingsService } from '../settings/settings.service';
 import {
+  ASSISTANT_PLAIN,
   ASSISTANT_STRICTER,
   FAKE_PLANT,
   assistantTurn,
   assistantUserText,
+  withoutEmptyAsk,
   type ModelCall,
   type TurnOutcome,
 } from './assistant-turn';
@@ -253,7 +256,7 @@ export class DesignOrchestratorService {
           system,
           user_text: userText,
           images: [],
-          schema: {},
+          schema: ASSISTANT_STEP_JSON_SCHEMA,
           max_output_tokens: MAX_OUTPUT_TOKENS,
         };
         run = await CapabilityRun.start(
@@ -269,10 +272,13 @@ export class DesignOrchestratorService {
           },
         );
         const capabilityRun = run;
-        const call = async (attempt: number): Promise<ModelCall> => {
+        const call = async (attempt: number, wrong: readonly string[] = []): Promise<ModelCall> => {
           const req = {
             ...baseReq,
-            system: attempt === 0 ? system : `${system}${ASSISTANT_STRICTER}`,
+            system:
+              attempt === 0
+                ? `${system}${ASSISTANT_PLAIN}`
+                : `${system}${ASSISTANT_PLAIN}${ASSISTANT_STRICTER}${wrong.length ? ` Wrong last time: ${wrong.join(', ')}.` : ''}`,
           };
           try {
             const res = await capabilityRun.call({
@@ -283,7 +289,7 @@ export class DesignOrchestratorService {
               timeoutMessage: 'assistant_timeout',
               // The step contract; the turn's own hook and stricter retry still read the answer.
               validate: (o) => {
-                AssistantStep.parse(o);
+                AssistantStep.parse(withoutEmptyAsk(o));
                 return o;
               },
             });

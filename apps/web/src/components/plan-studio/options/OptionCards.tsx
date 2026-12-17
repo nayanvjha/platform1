@@ -4,6 +4,7 @@ import type { HomeRequirements, PlanDisplayUnits } from '@tatva/contracts';
 import { optionFacts, optionStrengths } from '@tatva/design';
 import { Icon } from '@tatva/icons/web';
 import { useEffect, useRef, useState } from 'react';
+import { prefersReducedMotion } from '../a11y/motion';
 import { HONESTY_LABELS } from '../honesty';
 import { Modal } from '../Modal';
 import { OPTIONS_COPY as C, fill } from './copy';
@@ -72,9 +73,7 @@ export function OptionCards({
     setAt(n);
     const track = trackRef.current;
     const card = track?.children[n] as HTMLElement | undefined;
-    const still =
-      typeof window !== 'undefined' &&
-      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    const still = prefersReducedMotion();
     if (track && card && typeof track.scrollTo === 'function')
       track.scrollTo({
         left: card.offsetLeft - track.offsetLeft,

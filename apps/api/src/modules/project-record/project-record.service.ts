@@ -1001,12 +1001,25 @@ export class ProjectRecordService {
       }[];
       const noPlan = () =>
         new ApiError('NOT_FOUND', { reason: 'no_plan', message: 'Link a plan to this job first.' });
-      if (!job?.home_project_id) throw noPlan();
+      // A job linked to a home project fills from that home's plans. One with no link (the usual case
+      // when the professional starts it from a chat) fills only from a plan the homeowner shared in
+      // this conversation and still shares: never from another plan of theirs.
       const [plan] = (await tx.execute(sql`
         SELECT p.id, p.current_version FROM home_plans p
-         WHERE p.project_id = ${job.home_project_id} AND p.deleted_at IS NULL
+         WHERE p.deleted_at IS NULL
+           AND ${
+             job?.home_project_id
+               ? sql`p.project_id = ${job.home_project_id}`
+               : sql`EXISTS (SELECT 1 FROM plan_shares s JOIN projects j ON j.conversation_id = s.conversation_id
+                              WHERE j.id = ${row.id} AND s.plan_id = p.id AND s.kind = 'conversation'
+                                AND s.revoked_at IS NULL)`
+           }
            ${body.plan_id ? sql`AND p.id = ${body.plan_id}` : sql``}
-         ORDER BY p.updated_at DESC LIMIT 1`)) as unknown as {
+         -- Of a linked home's plans, one the homeowner shared in this chat comes first.
+         ORDER BY EXISTS (SELECT 1 FROM plan_shares s JOIN projects j ON j.conversation_id = s.conversation_id
+                           WHERE j.id = ${row.id} AND s.plan_id = p.id AND s.kind = 'conversation'
+                             AND s.revoked_at IS NULL) DESC,
+                  p.updated_at DESC LIMIT 1`)) as unknown as {
         id: string;
         current_version: number;
       }[];
@@ -1179,12 +1192,21 @@ export class ProjectRecordService {
     return specOf;
   }
 
-  /** W3.07: the plan's current version, BOQ and spec text, or null when the plan or version is gone. */
-  private async planNow(tx: Tx, planId: string) {
+  /**
+   * W3.07: the plan's current version, BOQ and spec text, or null when the plan or version is gone.
+   * For a job with no linked home it is null too once the homeowner has stopped sharing the plan here.
+   */
+  private async planNow(tx: Tx, jobId: string, planId: string) {
     const [plan] = (await tx.execute(sql`
       SELECT p.current_version, v.scene, v.created_at FROM home_plans p
         JOIN home_plan_versions v ON v.plan_id = p.id AND v.version = p.current_version
-       WHERE p.id = ${planId} AND p.deleted_at IS NULL`)) as unknown as {
+       WHERE p.id = ${planId} AND p.deleted_at IS NULL
+         AND EXISTS (SELECT 1 FROM projects j
+                      WHERE j.id = ${jobId}
+                        AND (j.home_project_id IS NOT NULL
+                             OR EXISTS (SELECT 1 FROM plan_shares s
+                                         WHERE s.conversation_id = j.conversation_id AND s.plan_id = p.id
+                                           AND s.kind = 'conversation' AND s.revoked_at IS NULL)))`)) as unknown as {
       current_version: number;
       scene: unknown;
       created_at: string | Date;
@@ -1208,7 +1230,11 @@ export class ProjectRecordService {
   }
 
   /** W3.07: the staleness of one estimate version's lines against the plan as it is now. */
-  private async stalenessOf(tx: Tx, lines: readonly EstimateLine[]): Promise<EstimateStaleness> {
+  private async stalenessOf(
+    tx: Tx,
+    jobId: string,
+    lines: readonly EstimateLine[],
+  ): Promise<EstimateStaleness> {
     const first = lines.find((l) => l.source?.kind === 'plan');
     const empty: EstimateStaleness = {
       stale: false,
@@ -1223,7 +1249,7 @@ export class ProjectRecordService {
     };
     if (!first || first.source?.kind !== 'plan') return empty;
     const planId = first.source.plan_id;
-    const now = await this.planNow(tx, planId);
+    const now = await this.planNow(tx, jobId, planId);
     if (!now) return { ...empty, reason: 'plan_unavailable', plan_id: planId };
     return estimateStaleness(lines, { plan_id: planId, ...now });
   }
@@ -1235,7 +1261,7 @@ export class ProjectRecordService {
       const { row } = await this.project(tx, actor, id);
       const e = await loadEstimate(tx, row.id, version);
       if (!e) throw new ApiError('NOT_FOUND');
-      return this.stalenessOf(tx, await loadLines(tx, row.id, version));
+      return this.stalenessOf(tx, row.id, await loadLines(tx, row.id, version));
     });
   }
 
@@ -1264,7 +1290,7 @@ export class ProjectRecordService {
       if (!first || first.source?.kind !== 'plan')
         throw new ApiError('NOT_FOUND', { reason: 'no_plan_lines' });
       const planId = first.source.plan_id;
-      const now = await this.planNow(tx, planId);
+      const now = await this.planNow(tx, row.id, planId);
       if (!now) throw new ApiError('NOT_FOUND', { reason: 'plan_unavailable' });
       const byId = new Map<string, BoqLine>();
       for (const r of now.boq.rooms) for (const l of r.lines) byId.set(l.id, l);
@@ -1502,10 +1528,33 @@ export class ProjectRecordService {
     }
     // W3.07: a sent estimate filled from a plan that has changed since cannot be accepted.
     if (checkPlan) {
-      const st = await this.stalenessOf(tx, await loadLines(tx, row.id, version));
+      const st = await this.stalenessOf(tx, row.id, await loadLines(tx, row.id, version));
       if (st.stale) throw new ApiError('ESTIMATE_STALE', { reason: 'plan_changed' });
     }
     return { row, e };
+  }
+
+  /**
+   * A job started from a chat has no home project, so it never shows on the homeowner's project
+   * page. When they accept it, it joins the one home of theirs whose plan or board they shared in
+   * that chat (`project_job_home_candidates`, 0091: the rule the worker's backfill and the console
+   * use). None or several: it stays unlinked for staff to settle, never a guess.
+   */
+  private async linkSharedHome(tx: Tx, jobId: string, homeownerId: string): Promise<void> {
+    const [linked] = (await tx.execute(sql`
+      UPDATE projects p SET home_project_id = c.ids[1]
+        FROM (SELECT array_agg(home_project_id) AS ids
+                FROM project_job_home_candidates WHERE job_id = ${jobId}) c
+       WHERE p.id = ${jobId} AND p.home_project_id IS NULL AND cardinality(c.ids) = 1
+       RETURNING p.home_project_id`)) as unknown as { home_project_id: string }[];
+    if (!linked) return;
+    await this.audit.write(tx, {
+      actor: { actorType: 'user', actorId: homeownerId },
+      action: 'project.home_project_link',
+      entityType: 'project',
+      entityId: jobId,
+      after: { home_project_id: linked.home_project_id, linked_by: 'accept' },
+    });
   }
 
   async accept(
@@ -1529,6 +1578,7 @@ export class ProjectRecordService {
       await tx.execute(sql`
         UPDATE projects SET status = 'active', accepted_estimate_version = ${version}, accepted_at = now()
          WHERE id = ${row.id}`);
+      if (!change) await this.linkSharedHome(tx, row.id, me);
       await this.recordEstimate(tx, row, me, version, Number(e.total_paise), 'approved');
       // W4.04: the accepted version's milestones become the agreed timeline, in this transaction.
       await applyAcceptedMilestones(

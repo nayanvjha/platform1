@@ -105,13 +105,13 @@ const EXPECTED: Record<
     tone: 'warning',
   },
   limit_low: {
-    title: '2 left this month',
+    title: '2 left',
     body: 'Resets Sun 1 Nov 2026.',
     actions: [],
     tone: 'warning',
   },
   limit_reached: {
-    title: "You've used this month's Tatva AI designs",
+    title: "You've used your Tatva AI designs for now",
     body: 'You can make more after Sun 1 Nov 2026. You can still save ideas, build boards and message professionals.',
     actions: ['Browse ideas'],
     tone: 'neutral',

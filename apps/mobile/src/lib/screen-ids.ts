@@ -15,13 +15,18 @@ import { track } from './analytics';
  * Overlays without a route (A-07, A-08, A-22, H-33) are not screens here.
  */
 export const ROUTE_SCREENS: Readonly<Record<string, string | null>> = {
-  '(tabs)': 'H-30',
+  // SMC-16: the Discover view records H-30 itself, in its tab or inside Community.
+  '(tabs)': 'self',
+  '(tabs)/create': null,
+  '(tabs)/community': 'self',
+  '(tabs)/projects': 'self',
   '(tabs)/home': 'self',
   '(tabs)/canvas': 'self',
   '(tabs)/messages': 'M-01',
   '(tabs)/portfolio': 'P-13',
   '(tabs)/account': 'A-09',
   'account/blocked': 'A-09',
+  'account/accessibility': 'A-09',
   // EC-003 EC-X-05 Help: no analytics screen id yet (the ScreenId list is a contract).
   'account/help': null,
   'account/delete': 'A-20',
@@ -75,6 +80,7 @@ export const ROUTE_SCREENS: Readonly<Record<string, string | null>> = {
   'canvas/search': 'C-03',
   // G-17: a canvas document by id draws the same canvas screen as boards/[id]/canvas.
   'canvases/[id]': 'B-04',
+  canvases: 'B-04',
   // Design Studio Phase 1 (28-DESIGN-STUDIO doc 07).
   studio: 'ST-01',
   'studio/[id]': 'ST-02',
@@ -87,6 +93,7 @@ export const ROUTE_SCREENS: Readonly<Record<string, string | null>> = {
   // G-10: the project spine on the phone (HP-01 to HP-03).
   'home-projects': 'HP-01',
   'home-projects/[id]': 'HP-02',
+  'home-projects/item/[id]': null,
   library: 'HP-03',
   // TC3.3 (D-TC-46): ST-02 for a library design, on its own route.
   'studio/library/[id]': 'ST-02',
@@ -101,6 +108,8 @@ export const ROUTE_SCREENS: Readonly<Record<string, string | null>> = {
   'design/[id]/edit': 'DS-04',
   // TB-9 (D-TB-82): the design assistant, opened from the DS-04 chip "Talk it through".
   'design/[id]/assistant': 'DS-06',
+  // Room to real: "Visualise in Real Life" (the room in 3D and its Tatva AI visual ideas).
+  'design/[id]/real': 'DS-07',
   'design/shared/[token]': 'DS-05',
   'discover/results': 'H-31',
   'ideas/[id]': 'C-02',
@@ -108,6 +117,7 @@ export const ROUTE_SCREENS: Readonly<Record<string, string | null>> = {
   'messages/[id]': 'M-02',
   'messages/new/[slug]': 'M-03',
   // P2.5 shared project (086-087): no analytics screen id yet (the ScreenId list is a contract).
+  'messages/plan/[planId]': null,
   'messages/shared/[shareId]': null,
   'messages/on-hold': 'M-01',
   notifications: 'A-13',
@@ -116,6 +126,8 @@ export const ROUTE_SCREENS: Readonly<Record<string, string | null>> = {
   'onboarding/name': 'A-05',
   'onboarding/pro/area': 'P-03',
   'onboarding/pro/category': 'P-02',
+  // Sign-up additions (D-PM-06): no analytics screen id yet (the ScreenId list is a contract).
+  'onboarding/pro/extras': null,
   'onboarding/pro': 'P-01',
   'onboarding/pro/portfolio': 'P-05',
   'onboarding/pro/preview': 'P-07',
@@ -140,6 +152,7 @@ export const ROUTE_SCREENS: Readonly<Record<string, string | null>> = {
   // assigned yet (int-17); null until the analytics catalogue names them.
   plans: null,
   'plans/[id]': null,
+  'plans/new': null,
   'plans/visit/[visitId]': null,
   // Design parity P2.10 (106 to 111): site capture, behind the same switch as the site visit.
   'plans/capture/[planId]': null,

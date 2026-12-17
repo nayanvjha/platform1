@@ -1,10 +1,11 @@
 import { router } from 'expo-router';
-import type { ReactNode } from 'react';
+import { useContext, type ReactNode } from 'react';
 import { Pressable, StyleSheet } from 'react-native';
 import { useAuth } from '@/lib/auth';
 import { size } from '@/theme';
 import type { AppBarAction, AppBarProps } from './AppBar';
 import { Avatar } from './Display';
+import { RootBarContext } from './nav/RootBarContext';
 import { useBellAction } from './notifications/useBellAction';
 
 /**
@@ -16,7 +17,11 @@ import { useBellAction } from './notifications/useBellAction';
 export function useAccountAvatar(): ReactNode | undefined {
   const { state } = useAuth();
   if (state.kind !== 'signed_in' || state.me.active_role !== 'professional') return undefined;
-  const name = state.me.name?.trim() || 'Account';
+  return <AccountButton name={state.me.name?.trim() || 'Account'} />;
+}
+
+/** The 32 avatar that opens Account. SMC-16: with navigation V3 every signed-in role has it. */
+export function AccountButton({ name }: { name: string }) {
   return (
     <Pressable
       accessibilityRole="button"
@@ -51,7 +56,10 @@ export function useRootBar(): AppBarProps {
   const search = useSearchAction();
   const bell = useBellAction();
   const avatar = useAccountAvatar();
-  return { variant: 'root', actions: state.kind === 'signed_in' ? [search, bell] : [], avatar };
+  // SMC-16: with navigation V3 the bar already carries Search (and Messages) before the bell.
+  const v3 = useContext(RootBarContext) !== null;
+  const actions = state.kind !== 'signed_in' ? [] : v3 ? [bell] : [search, bell];
+  return { variant: 'root', actions, avatar };
 }
 
 const styles = StyleSheet.create({
