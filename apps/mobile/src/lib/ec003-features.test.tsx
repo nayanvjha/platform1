@@ -6,6 +6,7 @@ import { FeatureGate, NOT_AVAILABLE } from '@/components/NotAvailable';
 import { NOT_SET_UP, NotSetUp } from '@/components/NotSetUp';
 import { StartChooser } from '@/components/home/StartChooser';
 import { aiStateCopy, AI_STATE_NAMES, CONSENT } from '@/components/ai/copy';
+import { NetworkError } from '@/lib/api';
 import type * as ApiModule from '@/lib/api';
 import { featureOn, featureState, refreshFeatures, resetFeatures, type Features } from './features';
 import { startChoices } from './start-choices';
@@ -29,6 +30,15 @@ jest.mock('@/lib/api', () => {
     api: { request: (path: string, opts?: RequestOpts) => mockRequest(path, opts) },
   };
 });
+const mockKept: { features: unknown } = { features: null };
+jest.mock('@/lib/offline-cache', () => ({
+  ...jest.requireActual<object>('@/lib/offline-cache'),
+  readLaunch: () => Promise.resolve(mockKept.features),
+  writeLaunch: (_key: string, value: unknown) => {
+    mockKept.features = value;
+  },
+}));
+
 const mockPush = jest.fn<void, unknown[]>();
 const mockReplace = jest.fn<void, unknown[]>();
 jest.mock('expo-router', () => {
@@ -82,8 +92,14 @@ describe('start choices honour the flags (spec 3.1, 12.1)', () => {
   it('choices with no phone flow yet have no entry point (spec 7.7)', () => {
     const all = only(['plan_generation', 'catalogue', 'product_search', 'room_upload']);
     const ids = startChoices(all).map((c) => c.id);
-    expect(ids).not.toContain('plan');
     expect(ids).not.toContain('products');
+  });
+
+  it('"Plan a new house" needs the engine and the viewer its plan opens in', () => {
+    expect(startChoices(only(['plan_generation'])).map((c) => c.id)).not.toContain('plan');
+    expect(startChoices(only(['plan_generation', 'plan_app_viewer']))).toContainEqual(
+      expect.objectContaining({ id: 'plan', route: '/plans/new' }),
+    );
   });
 
   it('the chooser sheet lists the same choices and opens the picked one', async () => {
@@ -113,6 +129,23 @@ describe('GET /app/features is the one route', () => {
     expect(featureState(f, 'photo_analysis')).toBe('not_set_up');
     expect(featureOn(f, 'photo_analysis')).toBe(true);
     expect(featureState(f, 'catalogue')).toBe('off');
+  });
+
+  it('opened without a connection, uses the answer this phone kept; with none, nothing is on', async () => {
+    const offline = () => mockRequest.mockRejectedValueOnce(new NetworkError('r', false));
+    mockKept.features = null;
+    offline();
+    expect(featureOn(await refreshFeatures(), 'collections')).toBe(false);
+
+    mockRequest.mockResolvedValueOnce({ flags: { collections: on } });
+    await refreshFeatures();
+    resetFeatures();
+    offline();
+    expect(featureOn(await refreshFeatures(), 'collections')).toBe(true);
+
+    // Back online: the server's answer wins.
+    mockRequest.mockResolvedValueOnce({ flags: {} });
+    expect(featureOn(await refreshFeatures(), 'collections')).toBe(false);
   });
 });
 

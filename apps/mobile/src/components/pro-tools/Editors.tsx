@@ -12,7 +12,8 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Button } from '@/components/Button';
 import { Checkbox, Radio } from '@/components/Choice';
-import { FilterChip } from '@/components/Display';
+import { DateField } from '@/components/project-record/MilestoneParts';
+import { Select } from '@/components/Select';
 import { Text } from '@/components/Text';
 import { TextField } from '@/components/TextField';
 import { paiseFrom, qtyFrom, rupees } from '@/lib/pro-tools';
@@ -111,27 +112,24 @@ function LineEditor({
       <TextField
         testID={`line-desc-${index}`}
         label={QUOTE.lineName}
+        wraps
         value={line.description}
         onChangeText={(t: string) => onChange({ ...line, description: t })}
       />
-      <View style={styles.chips}>
-        {UNITS.map((u) => (
-          <FilterChip
-            key={u}
-            single
-            label={QUOTATION_UNIT_LABEL[u]}
-            selected={line.unit === u}
-            onPress={() => onChange({ ...line, unit: u })}
+      <View style={styles.row}>
+        <View style={styles.flex}>
+          <Select
+            label={QUOTE.unit}
+            value={line.unit}
+            options={UNITS.map((u) => ({ value: u, label: QUOTATION_UNIT_LABEL[u] }))}
+            onChange={(u) => onChange({ ...line, unit: u as QuotationUnit })}
           />
-        ))}
-      </View>
-      {line.to_be_confirmed ? null : (
-        <View style={styles.row}>
+        </View>
+        {line.to_be_confirmed ? null : (
           <View style={styles.flex}>
             <TextField
               testID={`line-qty-${index}`}
               label={QUOTE.qty}
-              placeholder={QUOTE.qty}
               keyboardType="decimal-pad"
               value={qty}
               onChangeText={(t: string) => {
@@ -140,28 +138,29 @@ function LineEditor({
               }}
             />
           </View>
-          <View style={styles.flex}>
-            <TextField
-              testID={`line-rate-${index}`}
-              label={QUOTE.rate}
-              placeholder="Rate"
-              keyboardType="decimal-pad"
-              value={rate}
-              onChangeText={(t: string) => {
-                setRate(t);
-                onChange({ ...line, rate_paise: t.trim() ? paiseFrom(t) : null });
-              }}
-            />
-          </View>
-        </View>
+        )}
+      </View>
+      {line.to_be_confirmed ? null : (
+        <TextField
+          testID={`line-rate-${index}`}
+          label={QUOTE.rate}
+          keyboardType="decimal-pad"
+          value={rate}
+          onChangeText={(t: string) => {
+            setRate(t);
+            onChange({ ...line, rate_paise: t.trim() ? paiseFrom(t) : null });
+          }}
+        />
       )}
-      <Text
-        variant="small"
-        tone={amount === null ? 'tertiary' : 'primary'}
-        testID={`line-amount-${index}`}
-      >
-        {`${QUOTE.amount}: ${amount === null ? QUOTE.amountEmpty : rupees(amount)}`}
-      </Text>
+      {line.to_be_confirmed ? null : (
+        <Text
+          variant="small"
+          tone={amount === null ? 'tertiary' : 'primary'}
+          testID={`line-amount-${index}`}
+        >
+          {`${QUOTE.amount}: ${amount === null ? QUOTE.amountEmpty : rupees(amount)}`}
+        </Text>
+      )}
       <Checkbox
         label={QUOTE.tbc}
         checked={line.to_be_confirmed}
@@ -195,7 +194,6 @@ export function QuotationEditor({
   const [gstRate, setGstRate] = useState(
     body.gst_rate_percent === null ? '' : String(body.gst_rate_percent),
   );
-  const [valid, setValid] = useState(body.valid_until ?? '');
   return (
     <View style={styles.stack}>
       <Text variant="caption" tone="tertiary">
@@ -304,18 +302,11 @@ export function QuotationEditor({
           onChangeText={(t: string) => onChange({ ...body, [k]: t })}
         />
       ))}
-      <TextField
+      <DateField
         testID="quote-valid-until"
         label={QUOTE.validUntil}
-        helper={QUOTE.validHint}
-        value={valid}
-        onChangeText={(t: string) => {
-          setValid(t);
-          onChange({
-            ...body,
-            valid_until: /^\d{4}-\d{2}-\d{2}$/.test(t.trim()) ? t.trim() : null,
-          });
-        }}
+        initial={body.valid_until}
+        onChange={(iso) => onChange({ ...body, valid_until: iso })}
       />
     </View>
   );
@@ -330,7 +321,6 @@ const styles = StyleSheet.create({
     borderBottomColor: color.borderSubtle,
   },
   row: { flexDirection: 'row', gap: space[8] },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space[4] },
   summary: { gap: space[8], paddingTop: space[16] },
   flex: { flex: 1 },
 });

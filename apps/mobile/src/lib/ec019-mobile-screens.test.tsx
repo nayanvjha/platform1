@@ -1,4 +1,4 @@
-import { act, fireEvent, screen } from '@testing-library/react-native';
+import { act, fireEvent, screen, within } from '@testing-library/react-native';
 import {
   SUPPLIER_ENQUIRY_CONSENT_VERSION,
   type AppFeatures,
@@ -190,7 +190,7 @@ beforeEach(() => {
 afterEach(() => {
   // Nothing the phone sent or showed carries a price (D-EC-0601).
   for (const [, opts] of mockRequest.mock.calls)
-    expect(JSON.stringify(opts?.body ?? {})).not.toMatch(/price|paise|₹/i);
+    expect(JSON.stringify(opts?.body ?? {})).not.toMatch(/price|paise|₹|\bRs\b/i);
 });
 
 describe('helpers', () => {
@@ -297,7 +297,7 @@ describe('EC-P-04 product page', () => {
     expect(screen.getByText(/TEST FIXTURE supplier sheet/)).toBeTruthy();
     expect(screen.getByTestId('rail-similar')).toBeTruthy();
     expect(screen.queryByTestId('rail-related')).toBeNull();
-    expect(screen.queryByText(/₹|add to cart|buy now/i)).toBeNull();
+    expect(screen.queryByText(/₹|\bRs\b|add to cart|buy now/i)).toBeNull();
   });
 
   it('a product that is no longer listed says so', async () => {
@@ -481,7 +481,7 @@ describe('EC-C-01 the plan estimate tab', () => {
     expect(screen.getByText('What it takes to build your home')).toBeTruthy();
     expect(screen.getByText('Rupee estimates arrive once rate data is approved')).toBeTruthy();
     expect(screen.getAllByText(/Rule-calculated quantity/).length).toBeGreaterThan(0);
-    expect(screen.queryByText(/₹/)).toBeNull();
+    expect(screen.queryByText(/₹|\bRs\b/)).toBeNull();
     expect(screen.queryByTestId('estimate-band')).toBeNull();
   });
 
@@ -621,19 +621,19 @@ describe('EC-J-06 a home project on the phone', () => {
     show(<HomeProjectScreen id={HP} name="TEST Home" />);
     await flush();
     expect(screen.getByText('What the plan delivers')).toBeTruthy();
-    expect(screen.getByText('Met: 3 bedrooms. The plan has 3 bedrooms.')).toBeTruthy();
-    expect(screen.getByText(/^Open: A sunny reading corner\./)).toBeTruthy();
-    await press(screen.getByRole('button', { name: 'It is in the plan' }));
+    expect(screen.getByLabelText('Met: 3 bedrooms. The plan has 3 bedrooms.')).toBeTruthy();
+    expect(screen.getByLabelText(/^Open: A sunny reading corner\./)).toBeTruthy();
+    await press(screen.getByRole('button', { name: 'This is done' }));
     const post = mockRequest.mock.calls.find(
       ([p, o]) => o?.method === 'POST' && p.endsWith('/requirements/confirmations'),
     );
     expect(post?.[1]?.body).toEqual({ key: 'wish:reading', version: 3 });
     await flush();
-    expect(screen.getByText(/^Met: A sunny reading corner\./)).toBeTruthy();
+    expect(screen.getByLabelText(/^Met: A sunny reading corner\./)).toBeTruthy();
     await press(screen.getByRole('button', { name: 'Take back' }));
     expect(mockRequest.mock.calls.some(([, o]) => o?.method === 'DELETE')).toBe(true);
     await flush();
-    expect(screen.getByText(/^Open: A sunny reading corner\./)).toBeTruthy();
+    expect(screen.getByLabelText(/^Open: A sunny reading corner\./)).toBeTruthy();
   });
 
   it('lists the people and lets the owner tick a step', async () => {
@@ -645,6 +645,7 @@ describe('EC-J-06 a home project on the phone', () => {
     show(<HomeProjectScreen id={HP} name="TEST Home" />);
     await flush();
     expect(screen.getByText('You. Owner')).toBeTruthy();
+    expect(screen.queryByTestId('project-view-only')).toBeNull();
     expect(screen.getByText('Number ending 4321. Can view. Invited, not joined yet')).toBeTruthy();
     await press(screen.getByRole('checkbox', { name: 'TEST Ask for quotes' }));
     const patch = mockRequest.mock.calls.find(([, o]) => o?.method === 'PATCH');
@@ -797,5 +798,24 @@ describe('EC-J-06 a home project on the phone', () => {
     const box = screen.getByRole('checkbox', { name: 'TEST Ask for quotes' });
     expect(box.props.accessibilityState).toMatchObject({ disabled: true });
     expect(screen.queryByTestId('step-add')).toBeNull();
+    // 014: a project shared to view says so first, and by whom.
+    expect(
+      within(screen.getByTestId('project-view-only')).getByText(/Shared by Priya/),
+    ).toBeTruthy();
+  });
+
+  it('an empty checklist never asks a person who cannot add a step to add one', async () => {
+    serve({
+      [`/home-projects/${HP}/people`]: () =>
+        Promise.resolve({
+          ...people,
+          people: people.people.map((p) => ({ ...p, is_me: p.role !== 'owner' })),
+        }),
+      [`/home-projects/${HP}/steps`]: () => Promise.resolve({ ...steps(false), items: [] }),
+    });
+    show(<HomeProjectScreen id={HP} />);
+    await flush();
+    expect(screen.queryByText(/Add the things to do/)).toBeNull();
+    expect(screen.getByText(/^No steps yet\. Only the project owner/)).toBeTruthy();
   });
 });

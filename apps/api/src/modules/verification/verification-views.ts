@@ -16,6 +16,7 @@ import { DB } from '../../infra/infra.module';
 import { SETTING } from '../settings/keys';
 import { SettingsService } from '../settings/settings.service';
 import { requirementsStandard, slotRequiredFor, type RequirementsStandard } from './requirements';
+import { proposedCategorySet } from './rereview';
 import { OPEN_CASE_STATUSES } from './state';
 import {
   checkedDocTypes,
@@ -96,7 +97,24 @@ export class VerificationViews {
       .select({ id: schema.professionalCategories.categoryId })
       .from(schema.professionalCategories)
       .where(eq(schema.professionalCategories.professionalId, pro.id));
-    const ids = [pro.primaryCategoryId, ...additional.map((a) => a.id)];
+    return this.registrationRows([pro.primaryCategoryId, ...additional.map((a) => a.id)], runner);
+  }
+
+  /**
+   * The trades staff decide on: those a re-review asks for, else the ones held. A verified
+   * professional who asks to become an architect holds no such trade yet, and must not get it
+   * without the register check.
+   */
+  async categoriesToDecide(c: CaseRow, pro: ProRow, runner: Runner = this.db.db) {
+    const asked = c.kind === 're_review' ? proposedCategorySet(c.proposedChanges) : null;
+    if (!asked) return this.heldCategories(pro, runner);
+    return this.registrationRows(
+      [asked.primary_category_id, ...asked.additional_category_ids],
+      runner,
+    );
+  }
+
+  private registrationRows(ids: string[], runner: Runner) {
     return runner
       .select({
         id: schema.categories.id,

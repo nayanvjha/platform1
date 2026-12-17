@@ -78,6 +78,8 @@ jest.mock('@/lib/auth', () => {
 });
 const mockCache = new Map<string, unknown>();
 jest.mock('@/lib/offline-cache', () => ({
+  readLaunch: () => Promise.resolve(null),
+  writeLaunch: () => undefined,
   readCache: (key: string) =>
     Promise.resolve(
       mockCache.has(key)
@@ -1781,6 +1783,18 @@ describe('RR-5: chat first on the phone', () => {
     expect(screen.queryByTestId('ws-chat-composer')).toBeNull();
   });
 
+  it('pressing Generate rests the sheet, so the picture being made is in view', async () => {
+    serve({ project: wsProject({ chat_state: 'on' }) });
+    await openProject();
+    const handle = () =>
+      (screen.getByTestId('ws-sheet-handle').props as { accessibilityValue: { text: string } })
+        .accessibilityValue.text;
+    await press(screen.getByTestId('ws-sheet-handle'));
+    expect(handle()).not.toBe('Settings, closed');
+    await press(screen.getByTestId('ws-generate'));
+    expect(handle()).toBe('Settings, closed');
+  });
+
   it('before any result the sheet opens on Settings (today)', async () => {
     serve({ project: wsProject({ chat_state: 'on' }) });
     await openProject();
@@ -1878,7 +1892,7 @@ describe('RR-6, RR-7, RR-8 on the project screen', () => {
     await openProject();
     await openMore();
     expect(screen.getByText('Budget (optional)')).toBeTruthy();
-    expect(screen.queryByText(/₹|rupee|lakh/i)).toBeNull();
+    expect(screen.queryByText(/₹|\bRs\b|rupee|lakh/i)).toBeNull();
     await press(screen.getByRole('radio', { name: 'Mid' }));
     expect(calls('PATCH', `/workspace/projects/${WS_PROJECT}/room-options`)[0]![1]!.body).toEqual({
       budget_band: 'mid',
@@ -2171,5 +2185,133 @@ describe('AHS-P08.5: the photo tools on the project screen', () => {
     // Continue from this opens "Change one part" on this idea's own version.
     await press(screen.getByTestId('ws-continue'));
     expect(screen.queryByTestId('ws-result-actions')).toBeNull();
+  });
+});
+
+describe('AHS-P06.6 guided photo designs on the phone', () => {
+  const flags = {
+    ai: 'on',
+    ai_workspace: 'on',
+    ai_redesign: 'on',
+    ahs_photo_tools: 'on',
+    redesign_variations: 'on',
+  } as const;
+  const gens = `POST /workspace/projects/${WS_PROJECT}/generations`;
+  const body = (n: number) =>
+    calls('POST', `/workspace/projects/${WS_PROJECT}/generations`)[n]![1]!.body as Record<
+      string,
+      unknown
+    >;
+
+  it('home offers the three starts only while the photo tools are on, and each opens its own start', async () => {
+    const none = { 'GET /workspace/projects': () => Promise.resolve({ items: [], next: null }) };
+    serve({}, none);
+    const off = show(<WorkspaceIndexRoute />);
+    await flush();
+    expect(screen.queryByTestId('ws-flow-entry')).toBeNull();
+    off.unmount();
+    resetFeatures();
+    serve({ flags }, none);
+    show(<WorkspaceIndexRoute />);
+    await flush();
+    expect(screen.getByText('Renew an old home')).toBeTruthy();
+    await press(screen.getByTestId('ws-flow-room_renovation'));
+    expect(mockPush).toHaveBeenCalledWith({
+      pathname: '/ai/workspace',
+      params: { new: '1', flow: 'room_renovation' },
+    });
+  });
+
+  it('a start saves its flow on the new design; a made-up flow is ignored', async () => {
+    mockSample.mockResolvedValue({ uri: 'file:///s.jpg', width: 10, height: 10 });
+    mockIntake.mockResolvedValue({
+      kind: 'checked',
+      fileId: wsId(3),
+      result: 'good',
+      room: { setId: wsId(2), lowResolution: false },
+    });
+    serve({ flags }, { 'POST /workspace/projects': () => Promise.resolve(wsProject()) });
+    mockParams = { new: '1', flow: 'exterior_redesign' };
+    const a = show(<WorkspaceIndexRoute />);
+    await flush();
+    expect(screen.getByText(/no people, vehicles or house numbers/)).toBeTruthy();
+    expect(screen.getByText('What is this building now?')).toBeTruthy();
+    expect(screen.queryByText(/this room/)).toBeNull();
+    expect(screen.getByText('This makes 3 pictures.')).toBeTruthy();
+    // The examples are rooms, so the outside of a house offers none.
+    expect(screen.queryByRole('button', { name: 'Bedroom wall' })).toBeNull();
+    a.unmount();
+    mockParams = { new: '1', flow: 'room_renovation' };
+    const b = show(<WorkspaceIndexRoute />);
+    await flush();
+    expect(screen.getAllByText('Renovate a room')).toHaveLength(1);
+    await press(screen.getByRole('button', { name: 'Bedroom wall' }));
+    await flush(20);
+    expect(calls('PATCH', `/workspace/projects/${WS_PROJECT}`)[0]![1]!.body).toEqual({
+      settings: { photo_flow: 'room_renovation' },
+    });
+    b.unmount();
+    mockParams = { new: '1', flow: 'anything' };
+    show(<WorkspaceIndexRoute />);
+    await flush();
+    expect(screen.queryByTestId('ws-flow-intro')).toBeNull();
+  });
+
+  it('two steps: Generate empties the room, Continue designs the picked picture, and the bar survives a restart', async () => {
+    const first = wsRun({
+      status: 'done',
+      stage: 'done',
+      concepts: [wsConcept(1, false, { version_id: wsId(81) })],
+    });
+    let project = wsProject({ settings: { photo_flow: 'room_renovation' } });
+    serve(
+      { flags, project: () => project },
+      {
+        [gens]: () => {
+          project = { ...project, runs: [first], versions: [wsVersion(1)] };
+          return Promise.resolve(first);
+        },
+      },
+    );
+    mockParams = { projectId: WS_PROJECT };
+    const opened = show(<WorkspaceProjectRoute />);
+    await flush();
+    expect(screen.getByText('This makes 6 pictures. 3 in each of 2 steps.')).toBeTruthy();
+    expect(screen.queryByTestId('ws-pass-bar')).toBeNull();
+    await press(screen.getByTestId('ws-generate'));
+    expect(body(0)).toMatchObject({ photo_pass: 'clear' });
+    opened.unmount();
+
+    await openProject();
+    await flush();
+    await press(screen.getByTestId('ws-pass-continue'));
+    expect(body(1)).toMatchObject({ base_version_id: wsId(81) });
+    expect(body(1)).not.toHaveProperty('photo_pass');
+  });
+
+  it('an old home designs in one step when the clean-up is turned off; Skip sends the room photo', async () => {
+    const first = wsRun({
+      status: 'done',
+      stage: 'done',
+      concepts: [wsConcept(1, false, { version_id: wsId(81) })],
+    });
+    let project = wsProject({ settings: { photo_flow: 'old_home_renewal' } });
+    serve({ flags, project: () => project }, { [gens]: () => Promise.resolve(first) });
+    mockParams = { projectId: WS_PROJECT };
+    const a = show(<WorkspaceProjectRoute />);
+    await flush();
+    await press(screen.getByRole('checkbox', { name: 'Clean up the room first' }));
+    expect(screen.getByText('This makes 3 pictures.')).toBeTruthy();
+    await press(screen.getByTestId('ws-generate'));
+    expect(body(0)).not.toHaveProperty('photo_pass');
+    a.unmount();
+
+    project = { ...project, runs: [first], versions: [wsVersion(1)] };
+    mockCache.set(`ws-first-pass:${WS_PROJECT}`, first.run_id);
+    await openProject();
+    await flush();
+    await press(screen.getByTestId('ws-pass-skip'));
+    expect(body(1)).not.toHaveProperty('photo_pass');
+    expect(body(1)).not.toHaveProperty('base_version_id');
   });
 });

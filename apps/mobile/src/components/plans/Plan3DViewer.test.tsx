@@ -44,6 +44,18 @@ jest.mock('@/lib/links', () => ({
   websiteUrl: (p: string) => `https://www.tatva.test${p}`,
 }));
 
+const mockMake = jest.fn<Promise<string | null>, unknown[]>();
+jest.mock('expo-router', () => ({ router: { push: jest.fn() } }));
+jest.mock('@/lib/plan-pictures', () => ({
+  planPicturesApi: { list: () => Promise.resolve({ current_version: 1, items: [] }) },
+  makePlanPicture: (...a: unknown[]) => mockMake(...a),
+}));
+jest.mock('@/components/ai-workspace/WorkspaceScreens', () => ({
+  useWorkspaceAi: () => ({ withConsent: (run: () => void) => run(), sheet: { visible: false } }),
+}));
+jest.mock('@/components/ai/AIConsentSheet', () => ({ AIConsentSheet: () => null }));
+jest.mock('@/components/ai/PrivateImage', () => ({ PrivateImage: () => null }));
+
 jest.mock('@/lib/analytics', () => ({ track: jest.fn(), useScreenView: () => undefined }));
 const tracked = () => (track as jest.Mock).mock.calls as [string, Record<string, unknown>][];
 
@@ -419,5 +431,65 @@ describe('Plan3DViewer primary and fallback (AHS-P08.2 step 3, D-AHS-16)', () =>
   it('offline counts as an offline fallback', () => {
     show(<Plan3DViewer detail={detail} levelId={level} stale />);
     expect(tracked()).toContainEqual(['plan_3d_fallback', { reason: 'offline' }]);
+  });
+});
+
+describe('"Picture from this view" on the phone (AHS-P07.1)', () => {
+  const view = {
+    v: 1,
+    type: 'picture',
+    jpeg_base64: 'AAAA',
+    fov_deg: 31.5,
+    camera: {
+      name: 'Picture',
+      level_id: level,
+      kind: 'orbit',
+      target: { x_mm: 0, y_mm: 0, z_mm: 0 },
+      yaw_deg: 10,
+      pitch_deg: 30,
+      distance_mm: 5_000,
+      eye: null,
+    },
+  };
+
+  it('is not there unless the screen offers it', () => {
+    show(<Plan3DViewer detail={detail} levelId={level} stale={false} />);
+    expect(screen.queryByTestId('plan-picture-take')).toBeNull();
+  });
+
+  it('waits for the 3D view, asks the page for it and sends on what the page hands over', async () => {
+    show(<Plan3DViewer detail={detail} levelId={level} stale={false} pictures />);
+    const button = () =>
+      screen.getByTestId('plan-picture-take').props as {
+        accessibilityState: { disabled?: boolean };
+      };
+    expect(button().accessibilityState.disabled).toBe(true);
+    page({ v: 1, type: 'listening' });
+    page({ v: 1, type: 'drawn', ms: 40 });
+    expect(button().accessibilityState.disabled).toBe(false);
+    fireEvent.press(screen.getByTestId('plan-picture-take'));
+    expect(posted().at(-1)?.type).toBe('picture');
+    mockMake.mockResolvedValueOnce('run-1');
+    page(view);
+    await act(async () => Promise.resolve());
+    expect(mockMake.mock.calls[0]!.slice(0, 3)).toEqual([
+      detail.id,
+      detail.current_version,
+      { jpeg_base64: 'AAAA', camera: view.camera, fov_deg: 31.5 },
+    ]);
+  });
+
+  it('says so when the page could not read its view, and sends nothing', async () => {
+    mockMake.mockClear();
+    show(<Plan3DViewer detail={detail} levelId={level} stale={false} pictures />);
+    page({ v: 1, type: 'listening' });
+    page({ v: 1, type: 'drawn', ms: 40 });
+    fireEvent.press(screen.getByTestId('plan-picture-take'));
+    page({ v: 1, type: 'picture_failed' });
+    await act(async () => Promise.resolve());
+    expect(screen.getByTestId('plan-picture-line').props.children).toBe(
+      'The 3D view could not be taken. Try again.',
+    );
+    expect(mockMake).not.toHaveBeenCalled();
   });
 });

@@ -313,7 +313,7 @@ describe('A-09 homeowner', () => {
         "Your mobile number is how you sign in, so it can't be changed in the app. Contact Tatva support from the number ending 42 and we'll move your account to the new one.",
       ),
     ).toBeTruthy();
-    expect(screen.getByText('Placeholder: support contact')).toBeTruthy();
+    expect(screen.getByText('Find help at tatvaenvironment.com/help')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Contact support' })).toBeTruthy();
   });
 });

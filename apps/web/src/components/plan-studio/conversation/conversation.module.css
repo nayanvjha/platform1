@@ -123,7 +123,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .sheet {
+  :global(:root:not([data-motion='full'])) .sheet {
     transition: none;
   }
 }

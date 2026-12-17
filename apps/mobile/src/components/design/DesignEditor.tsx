@@ -1,7 +1,7 @@
 import type { CeilingStyle, DesignProject, DesignProjectV2, DesignSceneV2 } from '@tatva/contracts';
 import {
   CommandError,
-  DEMO_LIBRARY,
+  pieceOnWall,
   redo,
   run,
   snapPosition,
@@ -16,7 +16,7 @@ import {
 } from '@tatva/design';
 import { router } from 'expo-router';
 import { useMemo, useRef, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { AccessibilityInfo, StyleSheet, View } from 'react-native';
 import { Button } from '@/components/Button';
 import { Divider, FilterChip, Tabs } from '@/components/Display';
 import { PushedScreen } from '@/components/PushedScreen';
@@ -30,9 +30,11 @@ import { useActiveRole } from '@/lib/auth';
 import { useFeatureSnapshot } from '@/lib/features';
 import { space } from '@/theme';
 import { DS, SERVICE_LABEL, saveErrorText } from './copy';
+import { AddPieceSheet } from './AddPieceSheet';
 import { Findings } from './Findings';
 import { BenchSizer } from './BenchSizer';
 import { ExportSheet } from './ExportSheet';
+import { freeSpot } from './free-spot';
 import { Inspector } from './Inspector';
 import { ApproximateBanner, ApproximateLabel } from './ApproximateBanner';
 import { IsoView } from './IsoView';
@@ -93,6 +95,7 @@ export function DesignEditor({
   const [turn, setTurn] = useState(0);
   const [saving, setSaving] = useState(false);
   const [exporting, setExporting] = useState(false);
+  const [adding, setAdding] = useState(false);
   const [message, setMessage] = useState<{
     tone: 'danger' | 'success' | 'warning';
     text: string;
@@ -184,7 +187,9 @@ export function DesignEditor({
       const saved = await designApi.save(project.id, base, scene);
       setBase(saved.version);
       setSavedScene(scene);
-      setMessage({ tone: 'success', text: DS.saved });
+      // The Save button itself turns to "Saved"; a banner on top of the plan would push it down.
+      setMessage(null);
+      AccessibilityInfo.announceForAccessibility(DS.saved);
       setAskReason(reasonsOn && saved.version >= 2 ? saved.version : null);
       onSaved(saved);
     } catch (e) {
@@ -198,21 +203,28 @@ export function DesignEditor({
     }
   };
 
-  // TB-7 (D-TB-52): a living room also offers the sofa, coffee table and TV unit.
-  const living = scene.room.room_type === 'living';
-  const addable = DEMO_LIBRARY.filter((i) =>
-    [
-      'bed',
-      'wardrobe',
-      'side_table',
-      'desk',
-      'chair',
-      'dresser',
-      'bench',
-      'rug',
-      ...(living ? ['sofa', 'coffee_table', 'tv_unit'] : []),
-    ].includes(i.category),
-  );
+  /** One tap from "Add a piece": it lands on a free spot, chosen, ready to drag. */
+  const addPiece = (catalogId: string) => {
+    const room = latest.current.present;
+    const object = pieceOnWall(room, catalogId);
+    const added = object
+      ? exec({ type: 'place', object })
+      : exec({ type: 'add_item', catalog_id: catalogId, ...freeSpot(room, catalogId) });
+    if (!added) return setAdding(false);
+    setMulti(false);
+    setPicks([]);
+    setSelected(latest.current.present.objects.at(-1)?.id ?? null);
+    setView('plan');
+    setAdding(false);
+  };
+
+  /** A copy lands on the free spot nearest its original, chosen, instead of on top of it. */
+  const inspect = (cmd: DesignCommand) => {
+    if (cmd.type !== 'duplicate') return void exec(cmd);
+    const original = latest.current.present.objects.find((o) => o.id === cmd.id);
+    const at = original && freeSpot(latest.current.present, original);
+    if (exec({ ...cmd, ...at })) setSelected(latest.current.present.objects.at(-1)?.id ?? null);
+  };
 
   return (
     <PushedScreen
@@ -238,7 +250,7 @@ export function DesignEditor({
             />
             <View style={styles.flex}>
               <Button
-                label={DS.save}
+                label={!dirty && base > project.version ? DS.saved : DS.save}
                 size="md"
                 loading={saving}
                 loadingLabel="Saving"
@@ -266,6 +278,12 @@ export function DesignEditor({
         dirty={dirty}
         onClose={() => setExporting(false)}
       />
+      <AddPieceSheet
+        room={scene.room.room_type}
+        visible={adding}
+        onAdd={addPiece}
+        onClose={() => setAdding(false)}
+      />
       <Tabs
         tabs={[
           { key: 'plan', label: DS.view2d },
@@ -277,6 +295,17 @@ export function DesignEditor({
       {view === 'plan' ? (
         <View style={styles.group}>
           <View style={styles.tools}>
+            {editable ? (
+              <Button
+                label={DS.addPiece}
+                icon="add"
+                variant="secondary"
+                size="sm"
+                fullWidth={false}
+                onPress={() => setAdding(true)}
+                testID="add-piece"
+              />
+            ) : null}
             <FilterChip label={DS.dimensions} selected={dims} onPress={() => setDims((d) => !d)} />
             {editable ? (
               <FilterChip label={DS.selectSeveral} selected={multi} onPress={toggleMulti} />
@@ -422,7 +451,7 @@ export function DesignEditor({
           />
         </View>
       ) : null}
-      {object && editable ? <Inspector object={object} onCommand={exec} /> : null}
+      {object && editable ? <Inspector object={object} onCommand={inspect} /> : null}
       {fixture && editable ? (
         <StructureInspector
           scene={scene}
@@ -521,21 +550,6 @@ export function DesignEditor({
               setSelected(id);
             }}
           />
-
-          <Divider />
-          <View style={styles.group}>
-            <Text variant="label">{DS.addPiece}</Text>
-            <View style={styles.chips}>
-              {addable.map((i) => (
-                <FilterChip
-                  key={i.id}
-                  label={i.label}
-                  selected={false}
-                  onPress={() => exec({ type: 'add_item', catalog_id: i.id })}
-                />
-              ))}
-            </View>
-          </View>
         </>
       ) : null}
     </PushedScreen>

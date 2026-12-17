@@ -617,8 +617,9 @@ export const ProjectIssue = z
     owner: ProjectSide.nullable(),
     raised_by: ProjectSide.nullable(),
     fixed_by: ProjectSide.nullable(),
-    due_date: isoDate,
-    /** Due before today in India and not accepted. */
+    /** Optional since R-05-snag (migration 0180): null when the raiser set no date. */
+    due_date: isoDate.nullable(),
+    /** Due before today in India and not accepted; always false with no due date. */
     overdue: z.boolean(),
     /** Whole days past the due date; 0 when not overdue. */
     days_overdue: z.number().int().min(0),
@@ -691,7 +692,8 @@ export const RaiseIssueBody = z
     detail: z.string().trim().max(ISSUE_DETAIL_MAX).optional(),
     severity: IssueSeverity,
     owner: ProjectSide,
-    due_date: isoDate,
+    /** Optional (R-05-snag): leave it out for a snag with no due date. */
+    due_date: isoDate.optional(),
     milestone_id: id.optional(),
     plan_id: id.optional(),
     plan_version: z.number().int().min(1).optional(),
@@ -723,7 +725,8 @@ export const PatchIssueBody = z
     detail: z.string().trim().max(ISSUE_DETAIL_MAX).optional(),
     severity: IssueSeverity.optional(),
     owner: ProjectSide.optional(),
-    due_date: isoDate.optional(),
+    /** A date sets or moves it; null clears it (R-05-snag); left out, it stays. */
+    due_date: isoDate.nullable().optional(),
   })
   .strict()
   .refine((b) => Object.keys(b).length > 0, { message: 'empty', path: [] });
@@ -1416,7 +1419,7 @@ export const Project = z
     title: z.string().max(PROJECT_TITLE_MAX),
     status: ProjectStatus,
     my_side: ProjectSide,
-    /** The business name snapshot taken at the first send; null before it (D-PR1-15). */
+    /** The business name: the live one, then the snapshot from the first send (D-PR1-15). */
     professional_name: z.string().max(PROJECT_NAME_MAX).nullable(),
     homeowner: z
       .object({ display_name: z.string().max(PROJECT_NAME_MAX), is_former_member: z.boolean() })
@@ -1739,7 +1742,7 @@ export const AdminProjectRecord = z
     homeowner: AdminProjectPerson,
     professional: AdminProjectPerson.extend({
       professional_id: id,
-      /** The business name snapshot taken at the first send; null before it (D-PR1-15). */
+      /** The business name: the live one, then the snapshot from the first send (D-PR1-15). */
       name_snapshot: z.string().max(PROJECT_NAME_MAX).nullable(),
     }).strict(),
     design: ProjectDesignLink.nullable(),
@@ -1827,6 +1830,24 @@ export const HomeProjectJob = z
     professional_name: z.string().max(PROJECT_NAME_MAX).nullable(),
     accepted_estimate_version: z.number().int().min(1).nullable(),
     updated_at: isoInstant,
+    /**
+     * 104 V1 (option 1): how many things wait on the viewer for this job, so the project hub can
+     * write a complete job header before the job read returns.
+     *
+     * It is viewer-specific, and this list is not homeowner-only: `professional` passes `view` in
+     * the project CAN table, as do `editor`, `commenter` and `viewer`. A member who is neither
+     * party to the job gets **null**, not 0, because stating that nothing waits on you is a claim,
+     * and the honest answer there is that there is no count to give. The server resolves the side
+     * per row from `projects.homeowner_user_id` and the professional's `user_id`.
+     *
+     * Optional as well as nullable, the same shape `Project.waiting_count` took, so a newer client
+     * still parses an older server's rows. That is **not** what protects an already-installed
+     * build: both clients parse this list with `.strict()`, and an installed build carries its own
+     * copy of this schema with no such key, so a row bearing it fails the whole read. The server
+     * therefore sends the key only to a client that named `waiting_count` in `x-tatva-job-fields`
+     * (`HEADER.jobFields`), which no build before this one sends.
+     */
+    waiting_count: z.number().int().min(0).nullable().optional(),
   })
   .strict();
 export type HomeProjectJob = z.infer<typeof HomeProjectJob>;

@@ -79,7 +79,8 @@ describe('ProfessionalCard (kit k-procard)', () => {
     expect(screen.getByText('8 years')).toBeTruthy();
     expect(screen.getByText('Usually replies in 3 hours')).toBeTruthy();
     expect(screen.queryByRole('button')).toBeNull();
-    for (const t of [/₹/, /rating/i, /featured/i, /\+91/]) expect(screen.queryByText(t)).toBeNull();
+    for (const t of [/₹|\bRs\b/, /rating/i, /featured/i, /\+91/])
+      expect(screen.queryByText(t)).toBeNull();
   });
 
   it('says one year in the singular', () => {

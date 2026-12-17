@@ -46,6 +46,10 @@ const days = (n: number) => `${n} ${n === 1 ? 'day' : 'days'}`;
 export const MILESTONE = {
   title: 'Milestones',
   detailTitle: 'Milestone',
+  needsTitle: 'A milestone to confirm',
+  needsBody: (first: string, title: string) =>
+    `${first} says "${title}" is done. Look at the photos, then confirm it or say what is missing.`,
+  needsAction: 'See the milestone',
   tab: 'Milestones',
   open: 'See the milestones',
   openSub: 'The stages you agreed, with dates and photos',
@@ -86,7 +90,7 @@ export const MILESTONE = {
   // PR-04a
   photosTitle: 'Photos',
   photoChecking: 'Photo being checked',
-  photoBy: (who: string) => `Added by ${who}`,
+  photoBy: (who: string) => `Added by ${who === 'You' ? 'you' : who}`,
   byYou: 'you',
   formerMember: 'a former member',
   noteTitle: 'Note',
@@ -161,7 +165,7 @@ export const MILESTONE = {
   remove: 'Remove milestone',
   save: 'Save milestone',
   fieldTitle: 'What is done at this stage',
-  fieldTitleHint: 'For example, kitchen cabinets installed',
+  fieldTitleHint: 'Kitchen cabinets installed',
   fieldTitleNeeded: 'Say what this stage is.',
   fieldDate: 'Planned date',
   fieldCondition: 'Agreed condition (optional)',

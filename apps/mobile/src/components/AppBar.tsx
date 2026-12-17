@@ -1,9 +1,11 @@
 import { router } from 'expo-router';
 import { BrandMark, type IconName } from '@tatva/icons/native';
-import type { ReactNode } from 'react';
+import { useContext, type ReactNode } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import { color, size, space } from '@/theme';
 import { IconButton } from './IconButton';
+import { RootBarContext } from './nav/RootBarContext';
+import { OfflineStripRoom } from './OfflineStripRoom';
 import { Text } from './Text';
 
 const WORDMARK_HEIGHT = space[16] + space[2];
@@ -61,6 +63,8 @@ export interface AppBarProps {
    * until the professional is verified (70.5, D-A1-08).
    */
   status?: ReactNode;
+  /** false inside a full-screen Modal, which the app's offline strip is not drawn over. */
+  strip?: boolean;
 }
 
 function goBack() {
@@ -82,11 +86,17 @@ export function AppBar({
   onClose = goBack,
   actions = [],
   action,
-  trailing,
+  trailing: ownTrailing,
   scrolled = false,
-  avatar,
+  avatar: ownAvatar,
   status,
+  strip = true,
 }: AppBarProps) {
+  // SMC-16: with navigation V3 the tabs layout adds the avatar, Search and Messages to every root bar.
+  const shell = useContext(RootBarContext);
+  const extras = variant === 'root' ? shell : null;
+  const avatar = ownAvatar ?? extras?.avatar;
+  const trailing = ownTrailing ?? extras?.trailing;
   const icons = actions.slice(0, 2);
   const mark = (
     <BrandMark
@@ -111,52 +121,55 @@ export function AppBar({
       <IconButton icon="back" label="Back" onPress={onBack} />
     ) : null;
   return (
-    <View style={[styles.bar, scrolled && styles.scrolled]}>
-      {leading}
-      <View style={[styles.title, !leading && styles.titleAlone]}>
-        {typeof title === 'string' ? (
-          <Text variant="title3" accessibilityRole="header" numberOfLines={2}>
-            {title}
-          </Text>
-        ) : (
-          title
-        )}
-      </View>
-      {trailing}
-      {action ? (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={action.label}
-          accessibilityState={{ disabled: !!action.disabled, busy: !!action.loading }}
-          disabled={action.disabled || action.loading}
-          onPress={action.onPress}
-          style={styles.textAction}
-        >
-          {action.loading ? (
-            <ActivityIndicator size="small" color={color.textLink} />
-          ) : (
-            <Text
-              variant="label"
-              style={{ color: action.disabled ? color.textDisabled : color.textLink }}
-            >
-              {action.label}
+    <>
+      <View style={[styles.bar, scrolled && styles.scrolled]}>
+        {leading}
+        <View style={[styles.title, !leading && styles.titleAlone]}>
+          {typeof title === 'string' ? (
+            <Text variant="title3" accessibilityRole="header" numberOfLines={2}>
+              {title}
             </Text>
+          ) : (
+            title
           )}
-        </Pressable>
-      ) : null}
-      {icons.map((a) => (
-        <IconButton
-          key={a.label}
-          icon={a.icon}
-          label={a.label}
-          onPress={a.onPress}
-          badge={a.badge}
-          badgeCap={a.badgeCap}
-          selected={a.selected}
-          disabled={a.disabled}
-        />
-      ))}
-    </View>
+        </View>
+        {trailing}
+        {action ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={action.label}
+            accessibilityState={{ disabled: !!action.disabled, busy: !!action.loading }}
+            disabled={action.disabled || action.loading}
+            onPress={action.onPress}
+            style={styles.textAction}
+          >
+            {action.loading ? (
+              <ActivityIndicator size="small" color={color.textLink} />
+            ) : (
+              <Text
+                variant="label"
+                style={{ color: action.disabled ? color.textDisabled : color.textLink }}
+              >
+                {action.label}
+              </Text>
+            )}
+          </Pressable>
+        ) : null}
+        {icons.map((a) => (
+          <IconButton
+            key={a.label}
+            icon={a.icon}
+            label={a.label}
+            onPress={a.onPress}
+            badge={a.badge}
+            badgeCap={a.badgeCap}
+            selected={a.selected}
+            disabled={a.disabled}
+          />
+        ))}
+      </View>
+      {strip ? <OfflineStripRoom /> : null}
+    </>
   );
 }
 

@@ -1,3 +1,4 @@
+import { fakeRoomChange, fakeRoomDirection, fakeRoomLook } from './fake-room';
 import { createHash } from 'node:crypto';
 import {
   AiProviderError,
@@ -511,6 +512,14 @@ function structured(req: StructuredRequest, started: number): StructuredResult {
     ? safeParse(req.user_text)
     : undefined) ??
     (req.capability === 'room_analysis' ? roomAnalysis(req) : undefined) ??
+    // Room to real: its own prompt rows of three capabilities.
+    (req.prompt_version === 'room.v1' && req.capability === 'design_spec'
+      ? fakeRoomDirection(req.user_text)
+      : undefined) ??
+    (req.prompt_version === 'room.v1' && req.capability === 'room_check'
+      ? fakeRoomLook(req.user_text)
+      : undefined) ??
+    (req.prompt_version === 'change.v1' ? fakeRoomChange(req.user_text) : undefined) ??
     (req.capability === 'reference_analysis' ? fakeReferenceAnalysis(req) : undefined) ??
     (req.capability === 'moodboard' ? moodboard(req) : undefined) ??
     (req.capability === 'design_assistant' ? fakeAssistantStep(req.user_text) : undefined) ??

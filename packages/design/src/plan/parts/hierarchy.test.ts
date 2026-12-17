@@ -233,8 +233,9 @@ describe('regenerate: stable ids and overrides', () => {
     };
     const parsed = PartSpec.parse(legacy);
     expect(parsed).toEqual(legacy);
-    // Pinned on origin/main 6f110e54, before `parent` existed (nl-trial step 2 params).
-    expect(await specHash(parsed)).toBe(
+    // Pinned on origin/main 6f110e54, before `parent` existed (nl-trial step 2 params), with the
+    // finish table of that day: a later table changes every hash on purpose.
+    expect(await specHash(parsed, { finish_table_version: 'code-finishes@1' })).toBe(
       '9c28497a096e1fdcbd09117660041662003ba2d079fcb0be9360c266ec772344',
     );
   });

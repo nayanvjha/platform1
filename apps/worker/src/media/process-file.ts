@@ -20,8 +20,10 @@ import {
   type EncodedDerivative,
 } from './derivatives';
 import { computeFeatures, type Features } from './features';
+import { canvasEditOn, saveFocus } from './focus';
 import { readMediaFeatures, readPhashThreshold } from './media-settings';
 import type { RightsFields, RightsSourceKind } from '@tatva/core';
+import { lockWaitingProfessional, settleWaitingImage } from '@tatva/db';
 import {
   holdCheck,
   libraryDuplicates,
@@ -31,7 +33,12 @@ import {
 } from '../content/fingerprint-hold';
 import { systemLibraryMove } from '../content/library-moves';
 import { ModerationSetting, type ImageModerator } from './moderation';
-import { lockProjectsOfFile, runPortfolioHook, type PortfolioHookOutcome } from './portfolio-hook';
+import {
+  lockProjectsOfFile,
+  runnerOf,
+  runPortfolioHook,
+  type PortfolioHookOutcome,
+} from './portfolio-hook';
 
 /** 07 §3.6.1 `files_size_ck`. */
 const MAX_BYTES = 15_728_640;
@@ -211,6 +218,7 @@ export async function processFile(deps: MediaDeps, fileId: string): Promise<Proc
   // (`media.features.enabled`). A failure here never fails the file: J-33 fills the gap later.
   const media = await readMediaFeatures(sql);
   const webp: Partial<Record<'w800' | 'w400', EncodedDerivative>> = {};
+  let small: Buffer | null = null;
   let features: Features | null = null;
   if (media.enabled) {
     try {
@@ -221,6 +229,7 @@ export async function processFile(deps: MediaDeps, fileId: string): Promise<Proc
         await storage.write(variants[name], webp[name]!.bytes, 'image/webp');
       }
       features = await computeFeatures({ display, w400: webp.w400.bytes });
+      small = webp.w400.bytes;
     } catch (err) {
       log.warn(
         { fileId: file.id, error: err instanceof Error ? err.name : 'unknown' },
@@ -280,6 +289,7 @@ export async function processFile(deps: MediaDeps, fileId: string): Promise<Proc
   let portfolio: PortfolioHookOutcome | undefined;
   await sql.begin(async (tx) => {
     if (file.purpose === 'portfolio') await lockProjectsOfFile(tx, file.id);
+    if (file.purpose === 'cover') await lockWaitingProfessional(runnerOf(tx), file.id);
     const updated = await tx`
       UPDATE files
       SET scan_status = 'clean',
@@ -302,8 +312,23 @@ export async function processFile(deps: MediaDeps, fileId: string): Promise<Proc
     if (row && file.purpose === 'portfolio') {
       portfolio = await runPortfolioHook(tx, file.id, row.moderation_status);
     }
+    // 0202: an automatic check that approves puts the picture in place; staff decide the rest.
+    if (row?.moderation_status === 'approved' && file.purpose === 'cover') {
+      await settleWaitingImage(runnerOf(tx), file.id, true);
+    }
   });
   if (features) await flagDuplicates(deps, file.id, features.phash);
+  // SMC-04: for a suggested crop on the canvas. Never holds up or fails the file.
+  if (small && (await canvasEditOn(sql))) {
+    try {
+      await saveFocus(sql, file.id, small);
+    } catch (err) {
+      log.warn(
+        { fileId: file.id, error: err instanceof Error ? err.name : 'unknown' },
+        'picture focus skipped',
+      );
+    }
+  }
   if (file.purpose === LIBRARY) {
     await libraryAfterProcess(
       deps,

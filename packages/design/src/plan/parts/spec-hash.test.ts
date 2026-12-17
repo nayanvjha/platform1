@@ -33,15 +33,15 @@ describe('specHash', () => {
     );
   });
   it('changes with the finish table version', async () => {
-    expect(await specHash(spec(), { finish_table_version: 'code-finishes@2' })).not.toBe(
+    expect(await specHash(spec(), { finish_table_version: 'code-finishes@9' })).not.toBe(
       await specHash(spec()),
     );
   });
   it('the finish table fingerprint is pinned to its version (bump both together)', () => {
-    expect(FINISH_TABLE_VERSION).toBe('code-finishes@1');
+    expect(FINISH_TABLE_VERSION).toBe('code-finishes@2');
     // A changed CODE_FINISHES list fails here: bump FINISH_TABLE_VERSION, then this pin.
     expect(createHash('sha256').update(finishTableFingerprint()).digest('hex')).toBe(
-      '6579efb34f2a09f6534daf46c92eb1f99a1069bc9d8b5bd420c7bd7e9de55175',
+      '34fde91177af62e65b6e5eb9dae817be383a3dc983760c9e04cdb01545a7f8bf',
     );
   });
 });

@@ -88,6 +88,7 @@ export const PROJECT_ROUTE_NEEDS: Record<
   'PATCH /home-projects/:id/assets/:assetId': 'edit',
   'DELETE /home-projects/:id/assets/:assetId': 'edit',
   'GET /home-projects/:id/assets/:assetId/image': 'view',
+  'GET /home-projects/:id/assets/:assetId/link': 'view',
   'POST /home-projects/:id/assets/:assetId/cover': 'edit',
   'GET /home-projects/:id/cover/image': 'view',
   'GET /home-projects/:id/members': 'view',

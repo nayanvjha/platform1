@@ -52,6 +52,11 @@ appId: in.tatva.app.development
       REF_NAME: 'Ravi Reference'
       REF_PHONE: '9811100002'
       REF_RELATION: 'Contractor on a kitchen in Sector 56'
+# The declaration above the button (D-PM-10; written, not run).
+- scrollUntilVisible:
+    element: 'The documents and details I am sending are true.*'
+    direction: DOWN
+- tapOn: 'The documents and details I am sending are true.*'
 - takeScreenshot: '2.8-p06-ready'
 - tapOn: 'Submit for review'
 

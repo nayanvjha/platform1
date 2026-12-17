@@ -61,7 +61,7 @@ describe('aiFailureLine (brief, moodboard, room reading and drafts request error
       'Tatva AI is paused for now. Your work is safe. Try again later.',
     );
     expect(aiFailureLine(err('AI_LIMIT_REACHED', 429))).toMatch(
-      /^You've used this month's Tatva AI designs\./,
+      /^You've used your Tatva AI designs for now\./,
     );
   });
 

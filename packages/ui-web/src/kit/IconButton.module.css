@@ -104,7 +104,10 @@
   white-space: nowrap;
 }
 @media (prefers-reduced-motion: reduce) {
-  .button:active:not([aria-disabled='true']) {
+  :global(:root:not([data-motion='full'])) .button:active:not([aria-disabled='true']) {
     transform: none;
   }
+}
+:global(:root[data-motion='reduce']) .button:active:not([aria-disabled='true']) {
+  transform: none;
 }

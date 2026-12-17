@@ -37,6 +37,11 @@
   stroke-width: var(--tv-border-width-hairline);
 }
 
+.name {
+  fill: var(--tv-text-primary);
+  text-anchor: middle;
+}
+
 .rug {
   fill: none;
   stroke: var(--tv-text-tertiary);

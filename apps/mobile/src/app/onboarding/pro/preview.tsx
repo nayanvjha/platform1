@@ -17,6 +17,8 @@ import { OrderingSheet } from '@/components/discovery/OrderingSheet';
 import { Row, Stack } from '@/components/Layout';
 import { Dialog, useToast } from '@/components/Overlays';
 import { PublicPortfolioCard } from '@/components/PortfolioCard';
+import { EXTRAS } from '@/components/pro/extras/copy';
+import { ExtrasSummary } from '@/components/pro/extras/ExtrasSummary';
 import { Bone, Bones, DashedBox, FinishList, LinkAction } from '@/components/pro/parts';
 import { ProScreen } from '@/components/pro/ProScreen';
 import { ProgressSteps } from '@/components/ProgressSteps';
@@ -31,11 +33,11 @@ import { formatDay } from '@/lib/dates';
 import { discoveryApi, lastOrderingText } from '@/lib/discovery';
 import { messageFor } from '@/lib/errors';
 import { siteUrl } from '@/lib/links';
+import { missingLabel, usePhotoChecks } from '@/lib/photo-checks';
 import { projectMeta } from '@/lib/portfolio';
 import { shortDate, shownCategories, useProfessionalRole } from '@/lib/pro-onboarding';
 import {
   cachedProfessional,
-  MISSING_LABEL,
   MISSING_LATER,
   MISSING_ORDER,
   useProfessional,
@@ -102,6 +104,7 @@ export default function PreviewStep() {
   const role = useProfessionalRole();
   const { setMe } = useAuth();
   const { pro: live, error, errorCode, reload, refresh, loading } = useProfessional();
+  const checks = usePhotoChecks();
   const { dash, refresh: refreshDash } = useVerificationDashboard();
   const [finishing, setFinishing] = useState(false);
   const copyLink = useCopyLink();
@@ -327,7 +330,7 @@ export default function PreviewStep() {
     ? MISSING_ORDER.filter((m) => pro.profile_missing_items.includes(m)).map((m) => {
         const href = route(m);
         return {
-          label: MISSING_LABEL[m],
+          label: missingLabel(m, checks),
           later: MISSING_LATER[m],
           onPress: href && !editOff ? () => router.push(href) : undefined,
         };
@@ -636,6 +639,18 @@ function Profile({
           </DashedBox>
         )}
         <View style={styles.gap} />
+        <Heading
+          title={EXTRAS.title}
+          what="logo, qualifications and prices"
+          editOff={editOff}
+          onEdit={go('/onboarding/pro/extras?from=preview')}
+        />
+        <ExtrasSummary
+          first={first}
+          editOff={editOff}
+          onAdd={go('/onboarding/pro/extras?from=preview')}
+        />
+        <View style={styles.gap} />
         <Text variant="caption" tone="tertiary">
           Tatva never shares phone numbers. Message {first} here to start.
         </Text>
@@ -669,7 +684,7 @@ function Heading({
 }) {
   return (
     <Row justify="space-between">
-      <Text variant="title3" accessibilityRole="header">
+      <Text variant="title3" accessibilityRole="header" style={styles.shrink}>
         {title}
       </Text>
       <LinkAction
@@ -701,6 +716,7 @@ function PreviewSkeleton() {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
+  shrink: { flexShrink: 1 },
   steps: { paddingHorizontal: size.gutter, paddingBottom: space[12] },
   pill: { paddingRight: space[12] },
   start: { alignSelf: 'flex-start' },

@@ -1481,7 +1481,8 @@ export function chatSuggestions(
 ): { kind: 'change' | 'warmer_light'; label?: string }[] {
   const labels: string[] = [];
   for (const f of reading?.furniture ?? []) {
-    const l = f.category.replace(/-/g, ' ');
+    // "l-shaped-sofa" reads "L shaped sofa".
+    const l = f.category.replace(/-/g, ' ').replace(/\b[lu](?= shaped)/g, (x) => x.toUpperCase());
     if (!labels.includes(l)) labels.push(l);
   }
   if (reading) labels.push('floor', 'walls');

@@ -47,7 +47,7 @@ export function DrawingsScreen({ planId }: { planId: string }) {
   const issues = useLoad(() => planDrawingsApi.list(planId), `drawings:${planId}`);
   const [pick, setPick] = useState<string | null>(null);
   const [issuing, setIssuing] = useState(false);
-  const [notice, setNotice] = useState<string | null>(null);
+  const [notice, setNotice] = useState<DrawingIssue | null>(null);
   const drawing = issues.data ? issuesDrawing(issues.data.items) : false;
   const reloadIssues = issues.reload;
   useEffect(() => {
@@ -84,6 +84,13 @@ export function DrawingsScreen({ planId }: { planId: string }) {
   const stale = issuesOutOfDate(list, current);
   const selected = list.find((i) => i.id === pick) ?? list[0] ?? null;
   const owner = plan.data.my_role === 'owner';
+  // The set just issued, as it stands now: the list is read again until it is drawn.
+  const issued = notice ? (list.find((i) => i.id === notice.id) ?? notice) : null;
+  const noticeLine = issued
+    ? (issued.render_status === 'ready' ? PLAN_EDIT.issuedReady : PLAN_EDIT.issuedLine)(
+        issued.revision,
+      )
+    : null;
 
   return (
     <PushedScreen title={PLAN_EDIT.drawingsTitle}>
@@ -113,14 +120,14 @@ export function DrawingsScreen({ planId }: { planId: string }) {
           testID="drawings-issue"
         />
       ) : null}
-      {notice ? (
+      {noticeLine ? (
         <Text
           variant="small"
           tone="secondary"
           accessibilityLiveRegion="polite"
           testID="drawings-notice"
         >
-          {notice}
+          {noticeLine}
         </Text>
       ) : null}
       {list.length === 0 ? (
@@ -156,7 +163,7 @@ export function DrawingsScreen({ planId }: { planId: string }) {
           onIssued={(made) => {
             setIssuing(false);
             setPick(made.id);
-            setNotice(PLAN_EDIT.issuedLine(made.revision));
+            setNotice(made);
             reloadIssues();
           }}
         />
@@ -247,7 +254,11 @@ function IssueDetails({
   const facts: [string, string][] = [
     [
       PLAN_EDIT.madeFrom,
-      PLAN_EDIT.madeFromLine(issue.version, formatDay(issue.created_at), issue.issued_by),
+      PLAN_EDIT.madeFromLine(
+        issue.version,
+        formatDay(issue.created_at),
+        issue.issued_by === 'You' ? 'you' : issue.issued_by,
+      ),
     ],
     [
       PLAN_EDIT.revisionLabel,
