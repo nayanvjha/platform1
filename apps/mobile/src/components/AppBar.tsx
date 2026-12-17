@@ -83,7 +83,8 @@ function goBack() {
  * AppBar (06 §12.3, kit 40.25): 64 high on the page ground, never dark, never a search field.
  * Root screens carry the wordmark and put their title in the page body; pushed screens carry back
  * and a title; modal tasks carry close and one text action. No edge at rest, a 1 pt edge after
- * scroll. The title clamps at two lines (A11Y-20).
+ * scroll. The title clamps at two lines (A11Y-20); so does the line under it, because it can end
+ * in what matters ("My home, version 14").
  */
 export function AppBar({
   variant = 'back',
@@ -144,7 +145,7 @@ export function AppBar({
                 <Text
                   variant="caption"
                   tone="secondary"
-                  numberOfLines={1}
+                  numberOfLines={2}
                   testID="app-bar-subtitle"
                 >
                   {subtitle}
