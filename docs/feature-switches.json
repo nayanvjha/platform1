@@ -893,6 +893,14 @@
       "own_switch": true,
       "staging": "on",
       "production": "off"
+    },
+    {
+      "id": "quotation_studio",
+      "title": "Quotation studio",
+      "area": "People and projects",
+      "own_switch": true,
+      "staging": "off",
+      "production": "off"
     }
   ]
 }

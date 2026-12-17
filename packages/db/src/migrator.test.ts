@@ -192,7 +192,9 @@ describe('migrations', () => {
       '0140',
       // Design parity P1.3 board item likes uses the next free number.
       '0141',
-      // Design parity P2.6 portfolio consents uses 0143 (0142 is reserved by the quotation studio, PR #151).
+      // DQ-2 quotation studio uses its reserved 0142; on staging and production it lands after later files.
+      '0142',
+      // Design parity P2.6 portfolio consents uses 0143.
       '0143',
       // Design parity P2.10 site capture uses the next free number.
       '0144',
@@ -364,7 +366,8 @@ describe('seeds', () => {
     // SMC-01 adds `features.smc_board_sections` and `features.smc_board_discovery` (seed 194).
     // SMC-29 adds `features.smc_accessibility_settings` (seed 195).
     // Room to real adds `features.room_visualise` (seed 210).
-    expect(settingsCount?.n).toBe(199);
+    // DQ-2 adds `features.quotation_studio` (seed 142).
+    expect(settingsCount?.n).toBe(200);
     expect(noticeCount?.n).toBe(3);
     const [categories] = await temp.sql<{ active: number; total: number }[]>`
       SELECT count(*) FILTER (WHERE status = 'active')::int AS active, count(*)::int AS total FROM categories`;
