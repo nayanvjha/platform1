@@ -245,21 +245,24 @@ export function PlanView2D({
     () => new Map(an.rooms.flatMap((g) => (g.polygon ? [[g.room.id, labelBox(g.polygon)]] : []))),
     [an],
   );
-  // The places in each room clear of its doors' swings and its drawn furniture, so a name does not
-  // run across a bed or a door.
+  // What a name must not run across: the room's doors as they swing, and its drawn furniture.
   const drawsFurniture = furniture !== undefined;
-  const clearBoxes = useMemo(() => {
-    const swings = an.openings.flatMap((o) => swingOf(o) ?? []);
-    const out = new Map<string, LabelBox[]>();
-    for (const g of an.rooms) {
-      if (!g.polygon) continue;
-      const own = drawsFurniture
-        ? piecesInRoom(plan, g.room.id).map((f) => furnitureFootprint(f))
-        : [];
-      const taken = [...own, ...swings.map((d) => d.sweep).filter((d) => meet(d, g.polygon!))];
-      if (taken.length) out.set(g.room.id, labelBoxes(g.polygon, taken));
-    }
-    return out;
+  const taken = useMemo(() => {
+    const sweeps = an.openings.flatMap((o) => {
+      const swing = swingOf(o);
+      return swing ? [swing.sweep] : [];
+    });
+    return new Map(
+      an.rooms.map((g): [string, (readonly Point[])[]] => [
+        g.room.id,
+        [
+          ...(drawsFurniture
+            ? piecesInRoom(plan, g.room.id).map((f) => furnitureFootprint(f))
+            : []),
+          ...sweeps.filter((d) => g.polygon && meet(d, g.polygon)),
+        ],
+      ]),
+    );
   }, [an, plan, drawsFurniture]);
   const height = box && width ? Math.min((width * box.h) / box.w, width * TALLEST) : space[80] * 3;
   const mmPerPx = box && width ? Math.max(box.w / width, box.h / height) : 1;
@@ -352,6 +355,35 @@ export function PlanView2D({
     }
     return out;
   }, [edit, selectedRoomId, an, k, view.s]);
+
+  // The open floor in each room. The round handles keep one size on screen, so they take more of the
+  // plan when it is small, and only the rooms they touch are worked out again as it is zoomed.
+  const openFloor = useMemo(
+    () =>
+      new Map(
+        an.rooms.flatMap((g) => {
+          const t = taken.get(g.room.id);
+          return g.polygon && t?.length ? [[g.room.id, labelBoxes(g.polygon, t)]] : [];
+        }),
+      ),
+    [an, taken],
+  );
+  const underHandles = useMemo(() => {
+    const half = size.target / 2 / (k * view.s);
+    const squares = handles.map(({ at }) =>
+      [-1, 1].flatMap((dx) =>
+        [-dx, dx].map((dy) => ({ x: at.x + dx * half, y: at.y + dy * half })),
+      ),
+    );
+    return new Map(
+      an.rooms.flatMap((g) => {
+        const own = squares.filter((q) => g.polygon && meet(q, g.polygon));
+        return g.polygon && own.length
+          ? [[g.room.id, labelBoxes(g.polygon, [...(taken.get(g.room.id) ?? []), ...own])]]
+          : [];
+      }),
+    );
+  }, [an, taken, handles, k, view.s]);
 
   /** The command a drag of `h` by screen points (dx, dy) would send, or null when it rounds to 0. */
   const dragCommand = (h: Handle, dxPt: number, dyPt: number): PlanCommand | null => {
@@ -545,13 +577,16 @@ export function PlanView2D({
                     const words = b && roomLabel(g.room.name, sizes, b.w, b.h, font);
                     return words ? { at: b, words } : null;
                   };
-                  // With no open floor for it, the name alone goes over what is there.
-                  const clear = clearBoxes.get(g.room.id);
+                  // With no open floor for it, the name alone goes over what is there, except under its
+                  // own handles: the editor names the chosen room below the drawing.
+                  const clear = underHandles.get(g.room.id) ?? openFloor.get(g.room.id);
                   const open = clear?.map((b) => fit(b, sizes));
                   const placed =
                     open?.find((o) => o?.words.size.length) ??
                     open?.find(Boolean) ??
-                    fit(boxes.get(g.room.id), clear ? [] : sizes);
+                    (handles.some((h) => h.kind === 'room' && h.roomId === g.room.id)
+                      ? null
+                      : fit(boxes.get(g.room.id), clear ? [] : sizes));
                   if (!placed) return null;
                   const { at, words } = placed;
                   const line = font * LINE_EM;

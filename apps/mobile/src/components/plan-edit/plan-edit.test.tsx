@@ -26,7 +26,7 @@ import {
 import type * as ReactModule from 'react';
 import * as Haptics from 'expo-haptics';
 import { Linking } from 'react-native';
-import { Polygon } from 'react-native-svg';
+import { Polygon, Text as SvgText } from 'react-native-svg';
 import { State } from 'react-native-gesture-handler';
 import { fireGestureHandler, getByGestureTestId } from 'react-native-gesture-handler/jest-utils';
 import { PlanEstimate } from '@/components/plans/PlanEstimate';
@@ -181,6 +181,35 @@ describe('066: edit the plan on the phone', () => {
   beforeEach(() => {
     mockCalls.length = 0;
     mockBack.mockReset();
+  });
+
+  it('064: the name of the chosen room is never under its drag handles', async () => {
+    serve();
+    await openEditor();
+    const name = () =>
+      screen
+        .UNSAFE_getAllByType(SvgText)
+        .map((t) => t.props as { x: number; y: number; fontSize: number; children: string })
+        .find((t) => t.children.startsWith('Living'));
+    expect(name()).toBeDefined();
+    // Small on screen the handles leave no floor: the card below names the room.
+    await press(screen.getByTestId(`plan-edit-pick-${LIVING}`));
+    expect(screen.getByTestId('plan-handle-room')).toBeTruthy();
+    expect(name()).toBeUndefined();
+    expect(screen.getByTestId('plan-edit-chosen')).toBeTruthy();
+    // Larger, the name has room beside them: the word and the middle handle do not meet.
+    fireEvent(screen.getByTestId('plan-2d'), 'layout', {
+      nativeEvent: { layout: { width: 900, height: 900, x: 0, y: 0 } },
+    });
+    const room = analysePlan(scene, level).rooms.find((r) => r.room.id === LIVING)!.polygon!;
+    const mid = (vs: number[]) => (Math.min(...vs) + Math.max(...vs)) / 2;
+    const word = name()!;
+    // The type is 13 points on screen, which gives the plan's size of a 44 point handle.
+    const half = (22 / 13) * word.fontSize;
+    const beside = Math.abs(word.x - mid(room.map((p) => p.x)));
+    const above = Math.abs(word.y - mid(room.map((p) => p.y)));
+    const wide = (word.children.length * word.fontSize * 0.45) / 2;
+    expect(beside > half + wide || above > half).toBe(true);
   });
 
   it('064: a room chosen by name is the same choice as a tap on the plan, with its size', async () => {
