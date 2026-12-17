@@ -2,6 +2,7 @@ import { act, fireEvent, screen } from '@testing-library/react-native';
 import type { BoardProductItem, CatalogueCard, CatalogueItemPage, Me } from '@tatva/contracts';
 import { router } from 'expo-router';
 import BoardQuotesRoute from '@/app/boards/[id]/quotes';
+import { flushEvents } from '@/lib/analytics';
 import type * as ApiModule from '@/lib/api';
 import { resetAppFlags } from '@/lib/boards';
 import { JOURNEY_PATHS } from '@/lib/journey-links';
@@ -408,7 +409,10 @@ describe('links', () => {
     await board();
     expect(screen.getByText(/You have no home project yet/)).toBeTruthy();
     expect(jest.mocked(router.setParams)).toHaveBeenCalledWith({ do: undefined });
-    expect(mockRequest.mock.calls.every(([, o]) => (o?.method ?? 'GET') === 'GET')).toBe(true);
+    // The app's own usage events leave on a timer, so on a slow machine they can leave here.
+    await act(() => flushEvents());
+    const writes = mockRequest.mock.calls.filter(([, o]) => (o?.method ?? 'GET') !== 'GET');
+    expect(writes.map(([path]) => path).filter((path) => path !== '/events')).toEqual([]);
   });
 
   it('?do=compare opens the comparison, or says what is missing', async () => {
