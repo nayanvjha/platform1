@@ -2,7 +2,7 @@ import type { ConversationSummary } from '@tatva/contracts';
 import { messagePreview } from '@tatva/core';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { waitingAge } from '@/lib/dates';
 import { color, size, space } from '@/theme';
 import { Button } from '../Button';
@@ -55,6 +55,8 @@ export function EnquiryBlock({
 }) {
   const [tab, setTab] = useState<EnquiryTab>('all');
   const shown = tabRows(rows, tab);
+  // At large text the title and its button, and a name and its status, no longer fit side by side.
+  const stacked = useWindowDimensions().fontScale > 1.2;
   const tabs: { key: EnquiryTab; label: string }[] = [
     { key: 'all', label: P10_ENQUIRIES.tabAll },
     { key: 'new', label: P10_ENQUIRIES.tabNew },
@@ -62,7 +64,7 @@ export function EnquiryBlock({
   ];
   return (
     <Card style={styles.block}>
-      <View style={styles.head}>
+      <View style={[styles.head, stacked && styles.headStacked]} testID="p10-enquiries-head">
         <View style={styles.titleLine}>
           <Text variant="title3" accessibilityRole="header">
             {P10_ENQUIRIES.title}
@@ -110,7 +112,7 @@ export function EnquiryBlock({
           shown.slice(0, P10_ENQUIRY_ROWS).map((c) => (
             <View key={c.id}>
               <Divider />
-              <EnquiryRow conversation={c} now={now} />
+              <EnquiryRow conversation={c} now={now} stacked={stacked} />
             </View>
           ))
         )}
@@ -131,7 +133,15 @@ export function EnquiryBlock({
 }
 
 /** One enquiry: name, "{trade}, {area}", the last line, then its status and how long it waits. */
-function EnquiryRow({ conversation: c, now }: { conversation: ConversationSummary; now: Date }) {
+function EnquiryRow({
+  conversation: c,
+  now,
+  stacked,
+}: {
+  conversation: ConversationSummary;
+  now: Date;
+  stacked: boolean;
+}) {
   const cp = c.counterpart;
   const name =
     cp.is_former_member || (cp.kind === 'homeowner' && !cp.name)
@@ -161,9 +171,9 @@ function EnquiryRow({ conversation: c, now }: { conversation: ConversationSummar
       accessibilityRole="button"
       accessibilityLabel={[name, context, pill, age].filter(Boolean).join(', ')}
       onPress={() => openConversation(c, 'P-10')}
-      style={({ pressed }) => [styles.row, pressed && styles.pressed]}
+      style={({ pressed }) => [styles.row, stacked && styles.rowStacked, pressed && styles.pressed]}
     >
-      <View style={styles.body}>
+      <View style={stacked ? styles.bodyStacked : styles.body}>
         <Text variant={c.unread_count > 0 ? 'label' : 'body'} numberOfLines={2}>
           {name}
         </Text>
@@ -178,7 +188,7 @@ function EnquiryRow({ conversation: c, now }: { conversation: ConversationSummar
           </Text>
         ) : null}
       </View>
-      <View style={styles.side}>
+      <View style={[styles.side, stacked && styles.sideStacked]}>
         <StatusPill
           label={pill}
           tone={isNew ? 'info' : 'warning'}
@@ -195,6 +205,7 @@ function EnquiryRow({ conversation: c, now }: { conversation: ConversationSummar
 const styles = StyleSheet.create({
   block: { gap: space[12], padding: space[16] },
   head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  headStacked: { flexDirection: 'column', alignItems: 'flex-start' },
   titleLine: { flexDirection: 'row', alignItems: 'baseline', gap: space[8], flexShrink: 1 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space[8] },
   rows: {
@@ -210,9 +221,12 @@ const styles = StyleSheet.create({
     minHeight: size.target + space[24],
     alignItems: 'flex-start',
   },
+  rowStacked: { flexDirection: 'column', alignItems: 'stretch' },
   pressed: { backgroundColor: color.bgSubtle },
   body: { flex: 1, gap: space[4] },
+  bodyStacked: { gap: space[4] },
   side: { alignItems: 'flex-end', gap: space[4] },
+  sideStacked: { alignItems: 'flex-start' },
   empty: { paddingVertical: space[12], paddingHorizontal: space[16] },
   tabular: { fontVariant: ['tabular-nums'] },
 });

@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import type { ConversationSummary, Me } from '@tatva/contracts';
 import type * as ReactModule from 'react';
-import { Text } from 'react-native';
+import { StyleSheet, Text, type ViewStyle } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import OnHoldInbox from '@/app/messages/on-hold';
 import MessagesTab from '@/app/(tabs)/messages';
@@ -26,6 +26,12 @@ jest.mock('@/lib/api', () => {
     api: { request: (path: string, opts?: RequestOpts) => mockRequest(path, opts) },
   };
 });
+
+let mockFontScale = 1;
+jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
+  __esModule: true,
+  default: () => ({ width: 360, height: 800, scale: 3, fontScale: mockFontScale }),
+}));
 
 const mockPush = jest.fn<void, unknown[]>();
 const mockNavigate = jest.fn<void, unknown[]>();
@@ -127,6 +133,7 @@ beforeEach(() => {
   mockNavigate.mockReset();
   mockBack.mockReset();
   mockParams = {};
+  mockFontScale = 1;
   mockAuth.state = { kind: 'signed_in', me: HOMEOWNER };
   resetInbox();
   onList = () => page([]);
@@ -492,6 +499,18 @@ describe('P-10 enquiries block (P9.13, design parity P2.11: 088, 089)', () => {
       pathname: '/messages',
       params: { filter: 'new' },
     });
+  });
+
+  it.each([
+    [1, 'row'],
+    [2, 'column'],
+  ])('at text size %s the title and each enquiry are laid out in a %s', (fontScale, direction) => {
+    mockFontScale = fontScale;
+    show(<EnquiryBlock rows={rows} more={false} offline={false} />);
+    const way = (node: { props: { style?: unknown } }) =>
+      StyleSheet.flatten(node.props.style as ViewStyle).flexDirection;
+    expect(way(screen.getByTestId('p10-enquiries-head'))).toBe(direction);
+    expect(way(screen.getByRole('button', { name: /^Ananya Rao/ }))).toBe(direction);
   });
 
   it('the tabs filter the same list: New and Waiting on you, each with its empty line', async () => {
