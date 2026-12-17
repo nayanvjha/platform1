@@ -1,7 +1,9 @@
 import { randomBytes } from 'node:crypto';
+import { drizzle } from 'drizzle-orm/postgres-js';
 import postgres from 'postgres';
 import { createDb, type DbHandle } from '../client';
 import { migrate, seed } from '../migrator';
+import * as schema from '../schema';
 
 /** Group roles the migrations create with `IF NOT EXISTS` (0001, 0013). */
 const GROUP_ROLES = ['tatva_app', 'tatva_admin', 'tatva_worker', 'tatva_ai'];
@@ -53,4 +55,23 @@ export async function createTempDatabase(
       await admin.end({ timeout: 5 });
     },
   };
+}
+
+/**
+ * A connection to a temporary database that has only the rights of one group role, as the deployed
+ * services do. The owner connection above may do everything, so a missing GRANT passes every test
+ * that uses it (0181, 0182 and 0203 were all found on a deployed environment). End it before `drop()`.
+ */
+export function connectAs(
+  url: string,
+  role: 'tatva_app' | 'tatva_admin' | 'tatva_worker' | 'tatva_ai',
+): postgres.Sql {
+  const sql = postgres(url, {
+    max: 4,
+    onnotice: () => undefined,
+    connection: { role, TimeZone: 'UTC' },
+  });
+  // `drizzle()` sets how this client reads and writes JSON and timestamps, as `createDb` does.
+  drizzle(sql, { schema });
+  return sql;
 }
