@@ -9,6 +9,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { BackHandler, ScrollView, StyleSheet, View } from 'react-native';
 import { api, ApiError, NetworkError } from '@/lib/api';
 import { featureOn, useFeatures } from '@/lib/features';
+import { shortDate } from '@/lib/sign-in-flow';
 import { size, space } from '@/theme';
 import { Button } from '../Button';
 import { Skeleton } from '../States';
@@ -127,7 +128,13 @@ export function Understood({
       </Text>
       <ChipRow
         chips={chips}
-        noteOf={(c) => (c.source === 'tatva_ai' ? C.fromTatvaAi : C.fromWords)}
+        noteOf={(c) =>
+          c.source === 'tatva_ai'
+            ? C.fromTatvaAi
+            : c.source === 'amount_band'
+              ? C.fromAmount
+              : C.fromWords
+        }
         onRemove={onRemove}
         onClearAll={onClear}
         disabled={disabled}
@@ -138,6 +145,13 @@ export function Understood({
             {C.nothing}
           </Text>
         ) : null}
+        {chips.map((c) =>
+          c.basis ? (
+            <Text key={c.slug} variant="small">
+              {C.amountBasis(c.basis.quotation_count, shortDate(c.basis.as_of))}
+            </Text>
+          ) : null,
+        )}
         {LEFT_OUT.map(([reason, title]) => {
           const words = result.not_understood.filter((n) => n.reason === reason);
           return words.length > 0 ? (

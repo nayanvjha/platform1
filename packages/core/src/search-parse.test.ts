@@ -5,6 +5,7 @@ import {
   allowedFilters,
   readSentence,
   takeAmounts,
+  withAmountBand,
   wordsOnly,
   type SentenceContext,
 } from './search-parse';
@@ -157,5 +158,54 @@ describe('acceptParse', () => {
     expect(Object.keys(a)).toEqual(['room', 'style', 'colour_family', 'material']);
     expect(a.material.map((c) => c.slug)).toEqual(['teak', 'teak-floor']);
     expect(a.room.length).toBeGreaterThan(5);
+  });
+});
+
+describe('withAmountBand', () => {
+  const published = {
+    computed_at: '2026-12-01T00:00:00.000Z',
+    bands: {
+      bedroom: {
+        comfort: {
+          min_paise: 20_000_000,
+          max_paise: 40_000_000,
+          quotation_count: 2,
+          source_ids: ['a', 'b'],
+        },
+      },
+    },
+  };
+  const said = (sentence: string, surface: SentenceContext['surface'] = 'ideas') =>
+    wordsOnly(readSentence(sentence, ctx({ surface })));
+
+  it('turns the one amount for the one room into a band, and says what it rests on', () => {
+    const out = withAmountBand(said('bedroom with teak under 3 lakh'), published);
+    expect(out.chips.at(-1)).toEqual({
+      kind: 'budget',
+      slug: 'comfort',
+      label: 'Comfort',
+      source: 'amount_band',
+      basis: { quotation_count: 2, as_of: '2026-12-01T00:00:00.000Z' },
+    });
+    expect(out.leftOut).toEqual([]);
+  });
+
+  it.each([
+    'bedroom under 9 lakh',
+    'bedroom 2 to 3 lakh',
+    'kitchen under 3 lakh',
+    'bedroom and kitchen under 3 lakh',
+    'teak under 3 lakh',
+    'bedroom 3 lakh or 30000',
+    'luxury bedroom under 3 lakh',
+  ])('leaves the amount out: %s', (sentence) => {
+    const read = said(sentence);
+    expect(read.leftOut.some((l) => l.reason === 'amount')).toBe(true);
+    expect(withAmountBand(read, published)).toBe(read);
+  });
+
+  it('does nothing while no bands are published', () => {
+    const read = said('bedroom under 3 lakh');
+    expect(withAmountBand(read, undefined)).toBe(read);
   });
 });

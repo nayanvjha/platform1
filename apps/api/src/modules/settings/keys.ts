@@ -86,6 +86,7 @@ import {
   RoomPhotoSetsSetting,
   SpatialWeightsSetting,
   SpatialCalibrationSetting,
+  SearchBudgetAmountBandsSetting,
   SearchBudgetWordsSetting,
 } from '@tatva/contracts';
 import { z } from 'zod';
@@ -436,6 +437,11 @@ export const SETTING = {
   },
   // SMC-10 (seed 223): search by sentence, and staff's words for each budget band.
   smcNlSearchFeatures: { key: 'features.smc_nl_search', schema: FeatureSwitchSetting },
+  /** SMC-10 (D-SMC-12): no row until the founder picks the windows; read with `getOptional`. */
+  searchBudgetAmountBands: {
+    key: 'search.budget_amount_bands',
+    schema: SearchBudgetAmountBandsSetting,
+  },
   searchBudgetWords: { key: 'search.budget_words', schema: SearchBudgetWordsSetting },
   // AHS-P02.4 (seed 119): geometry previews running at once across the workers.
   geometryEval: { key: 'geometry.eval', schema: GeometryEvalSetting },

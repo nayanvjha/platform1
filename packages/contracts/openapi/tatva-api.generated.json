@@ -21354,8 +21354,27 @@
                   "enum": [
                     "exact",
                     "synonym",
-                    "tatva_ai"
+                    "tatva_ai",
+                    "amount_band"
                   ]
+                },
+                "basis": {
+                  "type": "object",
+                  "properties": {
+                    "quotation_count": {
+                      "type": "integer",
+                      "exclusiveMinimum": 0
+                    },
+                    "as_of": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  },
+                  "required": [
+                    "quotation_count",
+                    "as_of"
+                  ],
+                  "additionalProperties": false
                 }
               },
               "required": [

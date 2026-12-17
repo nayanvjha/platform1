@@ -102,6 +102,56 @@ describe('POST /search/parse', () => {
     expect(await runs()).toHaveLength(0);
   });
 
+  it('turns an amount into a band only from the bands staff published', async () => {
+    const bands = 'search.budget_amount_bands';
+    const before = await read('calm bedroom under 3 lakh', member.token);
+    expect(before.not_understood).toEqual([{ text: '3 lakh', reason: 'amount' }]);
+    const quotes = [randomUUID(), randomUUID()];
+    await set(bands, {
+      computed_at: '2026-12-01T00:00:00.000Z',
+      source: 'project_estimates',
+      windows: {
+        essential: { from: 0, to: 25 },
+        comfort: { from: 25, to: 50 },
+        premium: { from: 50, to: 90 },
+        luxury: { from: 90, to: 100 },
+      },
+      min_sample: 2,
+      // Made-up figures, for this test only.
+      bands: {
+        bedroom: {
+          comfort: {
+            min_paise: 20_000_000,
+            max_paise: 40_000_000,
+            quotation_count: 2,
+            source_ids: quotes,
+          },
+        },
+      },
+    });
+    try {
+      // With Tatva AI's answer and without it: code maps the amount either way.
+      for (const token of [member.token, undefined]) {
+        const r = await read('calm bedroom under 3 lakh', token);
+        expect(r.chips.find((c) => c.kind === 'budget')).toEqual({
+          kind: 'budget',
+          slug: 'comfort',
+          label: 'Comfort',
+          source: 'amount_band',
+          basis: { quotation_count: 2, as_of: '2026-12-01T00:00:00.000Z' },
+        });
+        expect(r.not_understood.some((n) => n.reason === 'amount')).toBe(false);
+        expect(JSON.stringify(r)).not.toContain(quotes[0]);
+      }
+      // Studio has no budget filter.
+      const studio = await read('bedroom under 3 lakh', undefined, 'studio');
+      expect(studio.not_understood).toEqual([{ text: '3 lakh', reason: 'amount' }]);
+      expect(chips(studio)).toEqual(['room:bedroom:exact']);
+    } finally {
+      await h.db.sql`DELETE FROM settings WHERE key = ${bands}`;
+    }
+  });
+
   it('lets Tatva AI add a listed value and says where it came from', async () => {
     const r = await read('calm kitchen with zzyzx', member.token);
     expect(chips(r)).toEqual(['room:kitchen:exact', 'style:japandi:tatva_ai']);

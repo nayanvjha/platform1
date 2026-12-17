@@ -209,6 +209,23 @@ describe('Ideas search', () => {
     ]);
   });
 
+  it('a band from an amount says how many quotations it rests on', async () => {
+    const basis = { quotation_count: 12, as_of: '2026-12-01T00:00:00.000Z' };
+    parse = () =>
+      read([ROOM, { ...chip('budget', 'comfort', 'Comfort', 'amount_band'), basis }], {
+        mode: 'words_only',
+      });
+    await show(<SearchScreen />);
+    await say(FIELD, 'bedroom under 3 lakh');
+    expect(screen.getByLabelText('Budget, Comfort, remove').props.accessibilityHint).toBe(
+      C.fromAmount,
+    );
+    const line = 'From your amount, using 12 Tatva quotations as of Tue 1 Dec 2026';
+    expect(screen.getByText(line)).toBeTruthy();
+    await press('Budget, Comfort, remove');
+    expect(screen.queryByText(line)).toBeNull();
+  });
+
   it('a theme has no filter, so its name is the text', async () => {
     parse = () => read([ROOM, CALM]);
     await show(<SearchScreen />);

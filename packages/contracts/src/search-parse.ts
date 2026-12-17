@@ -1,5 +1,7 @@
 import { SearchText } from './discovery';
 import { Chip, IDEAS_PAGE, type IdeasSearchFilters } from './ideas';
+import { InspirationBudgetBand } from './inspiration';
+import { RoomType } from './portfolio';
 import type { ChipRef } from './studio';
 import { z } from './zod';
 
@@ -15,19 +17,31 @@ export type SearchParseSurface = z.infer<typeof SearchParseSurface>;
 export const SearchParseBody = z.object({ q: SearchText, surface: SearchParseSurface }).strict();
 export type SearchParseBody = z.infer<typeof SearchParseBody>;
 
-/** `Chip` plus a budget band and a city, and the source `tatva_ai`. `Chip` itself is unchanged. */
+/**
+ * `Chip` plus a budget band and a city, and two sources: `tatva_ai`, and `amount_band` for a band
+ * worked out from an amount, which always says what it rests on. `Chip` itself is unchanged.
+ */
 export const ParsedChip = z
   .object({
     kind: z.enum([...Chip.shape.kind.options, 'budget', 'city']),
     slug: Chip.shape.slug,
     label: Chip.shape.label,
-    source: z.enum(['exact', 'synonym', 'tatva_ai']),
+    source: z.enum(['exact', 'synonym', 'tatva_ai', 'amount_band']),
+    /** How many Tatva quotations the band rests on; which ones is for staff only. */
+    basis: z
+      .object({ quotation_count: z.number().int().positive(), as_of: z.iso.datetime() })
+      .strict()
+      .optional(),
   })
-  .strict();
+  .strict()
+  .refine((c) => (c.source === 'amount_band') === (c.basis !== undefined), {
+    message: 'basis goes with amount_band',
+    path: ['basis'],
+  });
 export type ParsedChip = z.infer<typeof ParsedChip>;
 
 /**
- * Why words were not used. `amount`: money is never turned into a band. `not_used_here`: the words
+ * Why words were not used. `amount`: money no published band covers. `not_used_here`: the words
  * name a filter this search does not have, or a second band or city.
  */
 export const NotUnderstoodReason = z.enum(['unknown', 'amount', 'not_used_here']);
@@ -81,6 +95,51 @@ export const SearchBudgetWordsSetting = z
   .object({ essential: words, comfort: words, premium: words, luxury: words })
   .strict();
 export type SearchBudgetWordsSetting = z.infer<typeof SearchBudgetWordsSetting>;
+
+const share = z
+  .object({ from: z.number().min(0).max(100), to: z.number().min(0).max(100) })
+  .strict();
+/** Percent of the sorted quotations each band covers, lowest band first and never overlapping. */
+export const SearchBudgetBandWindows = z
+  .object({ essential: share, comfort: share, premium: share, luxury: share })
+  .strict()
+  .refine(
+    (w) =>
+      InspirationBudgetBand.options
+        .flatMap((b) => [w[b].from, w[b].to])
+        .every((v, i, all) => i === 0 || v >= all[i - 1]!),
+    { message: 'bands go from low to high without overlapping' },
+  );
+export type SearchBudgetBandWindows = z.infer<typeof SearchBudgetBandWindows>;
+
+const BandRange = z
+  .object({
+    min_paise: z.number().int().nonnegative(),
+    max_paise: z.number().int().nonnegative(),
+    quotation_count: z.number().int().positive(),
+    source_ids: z.array(z.uuid()).min(1),
+  })
+  .strict()
+  .refine((r) => r.min_paise <= r.max_paise, { message: 'the lowest amount comes first' })
+  .refine((r) => new Set(r.source_ids).size === r.quotation_count, {
+    message: 'quotation_count is the number of quotations listed',
+  });
+
+/**
+ * `search.budget_amount_bands`: the ranges staff published from `computeBudgetBands`, with when,
+ * from what and how they were worked out. Absent until the founder has picked the windows.
+ */
+export const SearchBudgetAmountBandsSetting = z
+  .object({
+    computed_at: z.iso.datetime(),
+    /** Which quotations were read. */
+    source: z.enum(['project_estimates', 'quotation_studio']),
+    windows: SearchBudgetBandWindows,
+    min_sample: z.number().int().positive(),
+    bands: z.partialRecord(RoomType, z.partialRecord(InspirationBudgetBand, BandRange)),
+  })
+  .strict();
+export type SearchBudgetAmountBandsSetting = z.infer<typeof SearchBudgetAmountBandsSetting>;
 
 const of = (chips: readonly ParsedChip[], kind: ParsedChip['kind']) =>
   chips.filter((c) => c.kind === kind).map((c) => c.slug);

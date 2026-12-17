@@ -16,20 +16,26 @@ import {
   type ChipKind,
   type SearchChip,
 } from './ideas-search';
-
-export const BUDGET_BAND_SLUGS = ['essential', 'comfort', 'premium', 'luxury'] as const;
-export type BudgetBandSlug = (typeof BUDGET_BAND_SLUGS)[number];
+import {
+  amountInPaise,
+  bandForAmount,
+  BUDGET_BAND_SLUGS,
+  type BudgetBandSlug,
+  type RoomBudgetBands,
+} from './budget-bands';
 
 export interface SentenceChip {
   kind: ChipKind | 'budget' | 'city';
   slug: string;
   label: string;
-  source: 'exact' | 'synonym' | 'tatva_ai';
+  source: 'exact' | 'synonym' | 'tatva_ai' | 'amount_band';
+  /** For `amount_band`: how many quotations the band rests on, and when it was worked out. */
+  basis?: { quotation_count: number; as_of: string };
 }
 
 export interface LeftOut {
   text: string;
-  /** `unknown`: no such word. `amount`: money, never turned into a band. `not_used_here`: see `surface`. */
+  /** `unknown`: no such word. `amount`: money no published band covers. `not_used_here`: see `surface`. */
   reason: 'unknown' | 'amount' | 'not_used_here';
 }
 
@@ -253,4 +259,34 @@ export function acceptParse(
   const left =
     added > 0 && refused === 0 ? reading.unread.filter((w) => said.has(w)) : reading.unread;
   return { chips, leftOut: [...reading.leftOut, ...unknown(left)], added, refused };
+}
+
+/**
+ * An amount of money as a budget band, from the bands staff published (`search.budget_amount_bands`).
+ * Only when the sentence names one room and one amount and no band of its own: an amount for two
+ * rooms, or for a whole home, says nothing about either. Otherwise the amount stays left out.
+ */
+export function withAmountBand(
+  result: ParseResult,
+  published: { computed_at: string; bands: Partial<Record<string, RoomBudgetBands>> } | undefined,
+): ParseResult {
+  const rooms = result.chips.filter((c) => c.kind === 'room');
+  const amounts = result.leftOut.filter((l) => l.reason === 'amount');
+  const [room] = rooms;
+  const [amount] = amounts;
+  if (!published || !room || !amount || rooms.length > 1 || amounts.length > 1) return result;
+  if (result.chips.some((c) => c.kind === 'budget')) return result;
+  const paise = amountInPaise(amount.text);
+  const slug = paise === null ? null : bandForAmount(paise, room.slug, published.bands);
+  const range = slug ? published.bands[room.slug]?.[slug] : undefined;
+  if (!slug || !range) return result;
+  const basis = { quotation_count: range.quotation_count, as_of: published.computed_at };
+  return {
+    ...result,
+    chips: [
+      ...result.chips,
+      { kind: 'budget', slug, label: bandLabel(slug), source: 'amount_band', basis },
+    ],
+    leftOut: result.leftOut.filter((l) => l !== amount),
+  };
 }
