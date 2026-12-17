@@ -213,6 +213,8 @@ describe('migrations', () => {
       '0201',
       // A profile photo and logo that wait for staff to approve them.
       '0202',
+      // Rights the worker's jobs lacked (account deletion, timed collections, feed order).
+      '0203',
     ]);
     expect((await status(temp.sql)).every((m) => m.applied)).toBe(true);
   });
