@@ -3558,6 +3558,34 @@
                   "state",
                   "missing"
                 ]
+              },
+              "quotation_studio": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "on",
+                      "off",
+                      "not_set_up"
+                    ]
+                  },
+                  "missing": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "ai_key",
+                        "rate_source",
+                        "vastu_source"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "state",
+                  "missing"
+                ]
               }
             }
           }
@@ -3695,7 +3723,8 @@
                     "smc_nav_v3",
                     "smc_board_check",
                     "smc_accessibility_settings",
-                    "room_visualise"
+                    "room_visualise",
+                    "quotation_studio"
                   ]
                 },
                 "title": {
@@ -3835,6 +3864,7 @@
                     "smc_board_check",
                     "smc_accessibility_settings",
                     "room_visualise",
+                    "quotation_studio",
                     null
                   ]
                 },
@@ -3952,7 +3982,8 @@
                       "smc_nav_v3",
                       "smc_board_check",
                       "smc_accessibility_settings",
-                      "room_visualise"
+                      "room_visualise",
+                      "quotation_studio"
                     ]
                   }
                 },

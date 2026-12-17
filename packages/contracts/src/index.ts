@@ -70,6 +70,7 @@ export * from './assistant';
 export * from './community';
 export * from './library';
 export * from './project-record';
+export * from './quotation-engine';
 export * from './feature-flags';
 export * from './ecosystem-help';
 export * from './spatial-index';

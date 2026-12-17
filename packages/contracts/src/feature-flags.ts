@@ -190,6 +190,8 @@ export const FeatureFlagId = z.enum([
   // SMC-29: accessibility settings on web and phone (S-26); off everywhere (seed 195).
   'smc_accessibility_settings',
   'room_visualise',
+  // DQ-2: the professional quotation studio (rate library, priced lines, fees, share links).
+  'quotation_studio',
 ]);
 export type FeatureFlagId = z.infer<typeof FeatureFlagId>;
 
@@ -1473,6 +1475,18 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     uses: ['plan_render', 'design_spec', 'room_check', 'design_assistant'],
     testingDefault: false,
     note: 'Room to real: a Tatva AI visual idea made from the exact drawing of a room designed in Tatva (one plan_render run through J-30: code draws the stored room, Claude chooses finishes from closed lists, the image model makes the drawing look real, code and Claude check it against the room, one correction at most), and changes to the room in words. The room stays the source of sizes; a picture is never called exact. The drawing leaves India as the base image, so it stays a stored switch everywhere. Off: the three routes under /design/projects/{id} answer 404 and no control shows. Off everywhere (seed 210) until switched on in staging.',
+  },
+  // DQ-2 (Decorics parity run): the schema and pricing engine exist; routes and screens follow.
+  {
+    id: 'quotation_studio',
+    title: 'Quotation studio',
+    area: 'People and projects',
+    brief: false,
+    built: false,
+    backing: [feature('quotation_studio')],
+    requires: ['project_management'],
+    testingDefault: false,
+    note: 'DQ-1 and DQ-2: a professional quotation on the project estimate: own rate library (project type, room, item), area, unit and lump-sum lines, line and document discounts, per-line GST with CGST + SGST or IGST by place of supply, design-fee alternatives, percentage milestones, financial-year numbers, expiring share links (a link never accepts). Migration 0142 and the contracts quotation engine; routes and screens not built yet. Off everywhere (seed 142).',
   },
 ];
 

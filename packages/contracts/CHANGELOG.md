@@ -26,6 +26,14 @@ Records every contract change with date and reason (08 §1.18).
 
 - Additive, behind the new switch `room_visualise` (`features.room_visualise`, seed 210, stored off; `testingDefault: false`). New `room-visuals.ts`: `RoomVisualRequest`, `RoomVisualResult`, `RoomVisualList` and `RoomVisualItem` (a Tatva AI visual idea of a designed room, with its view, light, Claude's design choices and the checks of the picture against the room), `RoomChangeRequest` and `RoomChangeResult` (a change in the member's words). New routes `POST` and `GET /design/projects/{id}/visuals` and `POST /design/projects/{id}/visual-changes`. A picture is one `plan_render` run with `params.kind = 'room_visual'`; its `ai_run_outputs.checks` hold `RoomVisualOutputChecks`. No verdict ever says exact: `close`, `loose` or `not_checked`. `FeatureFlagId` gains one value. The design library gains 12 finishes (data, not a shape). OpenAPI regenerated. No migration.
 
+## Unreleased (13 December 2026, DQ-1, quotation pricing engine; version bump at merge)
+
+- Additive, pure functions and schemas only; no route, no database change, nothing on screen. New `quotation-engine.ts`: `PricingMethod` (`area`, `unit`, `lump_sum`), `Discount` (percent or fixed), `TaxTreatment` (`taxable`, `exempt`, `non_taxable`), `LineTax` (rate 0 to 40, two decimals, null until chosen; no default rate), `PricedLineInput`, `GstContext` (mode, supplier state, place of supply), `QuotationPricingInput`, `priceQuotation` (gross, line and document discounts spread in proportion, per-rate tax rows, CGST + SGST or IGST, exempt and non-taxable totals, optional rupee round-off, issues instead of guesses), `FeeBasis` and `priceFeeOption` (per sq ft, fixed, percentage), `MilestoneBasis` and `resolveMilestones` (percent or fixed; exact remainder to the last stage), `financialYear`, `quotationNumber`, `formatInr`, `amountInWords`, `GST_STATES`, `stateCodeFromGstin`. BigInt paise throughout; halves round away from zero as PostgreSQL does. Reuses `GstMode` from `pro-tools`.
+
+## Unreleased (13 December 2026, DQ-2, quotation studio flag; version bump at merge)
+
+- Additive. `FeatureFlagId` gains `quotation_studio` (backing `features.quotation_studio`, seed 142, off everywhere, `built: false`, requires `project_management`). Migration 0142 adds the tables and columns; no route yet.
+
 ## Unreleased (14 December 2026, AHS-P08.4, phone review of Tatva AI part proposals; version bump at merge)
 
 - Additive. New route `GET /plans/{id}/parts/proposals?status=pending` (`PartProposalsQuery`, `PendingPartProposalList`, `PendingPartProposal`): the caller's own Tatva AI part proposals on one plan that still wait for them (kind `proposal`, not accepted or turned down, not expired, made on the plan's current version; newest first, one per piece, at most 20). Read access for any reader of the plan; 404 while `features.part_model` is off, like the other part routes. It returns the proposal id, piece id, base version, the code-written summary and two times, never the spec; the proposal is read with `GET .../proposals/{pid}`. The phone's "Waiting for you" is built on it (P05.10 did not add one: its web "Waiting for you" lists plan checks). OpenAPI regenerated (one path, three schemas). No migration, no seed, no switch.
@@ -369,6 +377,7 @@ Records every contract change with date and reason (08 §1.18).
   `family` (`kitchen`, `wardrobe`), `shutter` (`hinged`, `sliding`), `height_mm`, `depth_mm`.
 - `cabinets.ts`: `CabinetsQuery.family`; `CabinetScheduleRow.inner` (optional); hardware items
   `sliding_track` and `hanging_rail`.
+
 ## Unreleased (3 December 2026, Scenario 2 W3.05, wall panel designer; version bump at merge)
 
 - Additive only. `plan.ts`: `PanelFamily`, `PlanPanelDesign`, optional `PlanScene.panel_designs`
@@ -376,6 +385,7 @@ Records every contract change with date and reason (08 §1.18).
 - `panels.ts`: `PanelPiece`, `PanelScheduleRow`, `PanelDesignView`, `PanelsView`, `PanelsQuery`,
   `SavePanels`. `BoqCategory` gains `panels`. Error `PANELS_INVALID`. Feature flag `plan_panels`.
 - Routes: `GET` and `PUT /plans/{id}/panels`, `GET /plans/{id}/panels/{panelId}/profile.dxf`.
+
 ## Unreleased (3 December 2026, Scenario 2 W3.06, plan-derived estimates; version bump at merge)
 
 - Additive only. `project-record.ts`: `LineSource` gains kind `plan` (plan_id, plan_version,
@@ -446,8 +456,6 @@ Records every contract change with date and reason (08 §1.18).
 - `PlanGlbQuery` (`version`, optional) for `GET /plans/{id}/exports/glb` (model/gltf-binary; 404 for
   a plan the caller cannot read, 413 when embedded models exceed the export budget).
 
-
-
 ## Unreleased (2 Dec 2026, prompt AI3-14; version bump at merge)
 
 - Studio layout. Additive only; no schema, route or payload changed.
@@ -455,6 +463,7 @@ Records every contract change with date and reason (08 §1.18).
   stores it off, no testingDefault like its neighbours). Flag owners with `features.`: 62 on this
   branch (63 once AI3-12's `dataset_signals` merges too).
 - OpenAPI: regenerated; only the flag id lists gain `studio_ux`.
+
 ## Unreleased (2 Dec 2026, prompt AI3-12; version bump at merge)
 
 - Dataset signals and the AI3 acceptance set. Additive only; no existing field changed or removed,
@@ -511,6 +520,7 @@ Records every contract change with date and reason (08 §1.18).
   `design_spec`; seed 107 stores it off).
 - OpenAPI: `GET /workspace/projects/{id}/validation` and `POST /workspace/projects/{id}/validate`;
   `POST /home-projects/{id}/approvals` documents 400 and 403.
+
 ## Unreleased (2 December 2026, Scenario 2 W2.07, ceiling plans; version bump at merge)
 
 - Additive only. `PlanCeilingFeature` (`id`, `kind` cove | drop, `offset_mm` 50 to 3,000,

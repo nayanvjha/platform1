@@ -41,6 +41,9 @@ const KEEP: Record<string, string> = {
   'project_estimates.decided_by_user_id':
     'history of what was agreed, kept with the record (D-PR1-14)',
   'project_events.actor_user_id': 'history of what was agreed, kept with the record (D-PR1-14)',
+  // DQ-2 (0142): append-only, ids and a date only; the same rule as `decided_by_user_id` above.
+  'project_estimate_fee_choices.by_user_id':
+    'history of what was agreed, kept with the record (D-PR1-14)',
   // BF-140 / DS-059 item 13: a version the person saved as an editor on someone else's plan is that
   // plan's history (append-only, RESTRICT); it carries no text of theirs and reads "Former member".
   'home_plan_versions.created_by':
@@ -679,6 +682,44 @@ async function seedEverything(): Promise<void> {
             VALUES ('execution', ${randomUUID()}, 1, 'execution', 'approved', ${erased}, 'professional',
                     'Asha Rao', 'draft-counsel-2026-11-16', ${'d'.repeat(64)})`;
 
+  // DQ-2 (0142): the person's quotation details and rate library as a professional, a share link they
+  // made on their own job, a link the other side made on a job where they are the homeowner, and the
+  // fee alternative they chose there.
+  await sql`INSERT INTO pro_quote_profiles (professional_id, business_name, address, phone, email)
+            VALUES (${myPro}, 'Asha Rao Works', '12 Lake Road', '+919800000031', 'asha@example.test')`;
+  await sql`INSERT INTO pro_quote_counters (professional_id, financial_year, last_seq)
+            VALUES (${myPro}, '2026-27', 4)`;
+  for (const pro of [myPro, otherPro]) {
+    const [type] = await sql<{ id: string }[]>`
+      INSERT INTO pro_rate_project_types (professional_id, name) VALUES (${pro}, 'Flat') RETURNING id`;
+    const [room] = await sql<{ id: string }[]>`
+      INSERT INTO pro_rate_rooms (professional_id, project_type_id, name)
+      VALUES (${pro}, ${type!.id}, 'Kitchen') RETURNING id`;
+    await sql`INSERT INTO pro_rate_items (professional_id, room_id, name, pricing_method, unit, rate_paise)
+              VALUES (${pro}, ${room!.id}, 'Base unit', 'unit', 'nos', 100000)`;
+  }
+  const [myJob] = await sql<{ id: string }[]>`
+    SELECT id FROM projects WHERE professional_id = ${myPro} ORDER BY created_at LIMIT 1`;
+  for (const [project, maker] of [
+    [myJob!.id, erased],
+    [hoProject!.id, ravi!.user_id],
+  ] as const) {
+    await sql`INSERT INTO project_estimates (project_id, version, change_reason, pricing_version)
+              VALUES (${project}, 9, 'Two fee options', 1)`;
+    const [option] = await sql<{ option_key: string }[]>`
+      INSERT INTO project_estimate_fee_options (project_id, version, seq, title, method, basis, tax,
+                                                fee_paise, total_paise)
+      VALUES (${project}, 9, 1, 'Fixed fee', 'fixed', '{"method":"fixed"}', '{}', 5000000, 5000000)
+      RETURNING option_key`;
+    await sql`UPDATE project_estimates SET status = 'sent', sent_at = now()
+               WHERE project_id = ${project} AND version = 9`;
+    const [share] = await sql<{ id: string }[]>`
+      INSERT INTO project_estimate_shares (project_id, version, token_hash, created_by_user_id, expires_at)
+      VALUES (${project}, 9, ${hex64()}, ${maker}, now() + interval '30 days') RETURNING id`;
+    await sql`INSERT INTO project_estimate_fee_choices (project_id, version, option_key, by_user_id, via_share_id, kind)
+              VALUES (${project}, 9, ${option!.option_key}, ${erased}, ${share!.id}, 'indicated')`;
+  }
+
   await sql`INSERT INTO data_requests (user_id, kind, status, requested_at, execute_after)
             VALUES (${erased}, 'deletion', 'pending', now() - interval '15 days', now() - interval '1 hour')`;
 }
@@ -735,6 +776,23 @@ describe('the deletion diff (D-TC-111)', () => {
         actions: ['given', 'withdrawn'],
       },
     ]);
+    // DQ-2 (0142): no quotation details, numbers or rates of theirs are left; the other
+    // professional's library is untouched; no link opens either job; what was chosen stays.
+    const [quoting] = await sql`
+      SELECT (SELECT count(*)::int FROM pro_quote_profiles) AS profiles,
+             (SELECT count(*)::int FROM pro_quote_counters) AS counters,
+             (SELECT count(*)::int FROM pro_rate_project_types) AS types,
+             (SELECT count(*)::int FROM pro_rate_items) AS items,
+             (SELECT count(*)::int FROM project_estimate_shares) AS shares,
+             (SELECT count(*)::int FROM project_estimate_fee_choices WHERE via_share_id IS NULL) AS choices`;
+    expect(quoting).toEqual({
+      profiles: 0,
+      counters: 0,
+      types: 1,
+      items: 1,
+      shares: 0,
+      choices: 2,
+    });
     const [u] = await sql`SELECT status, phone, name, email FROM users WHERE id = ${erased}`;
     expect(u).toEqual({ status: 'deleted', phone: null, name: null, email: null });
     // W4.05: no email row of the erased person is left to send (queued ones went with the notices).

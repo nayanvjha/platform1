@@ -40,6 +40,8 @@ export function runErrorText(code: string | null | undefined): string | null {
  */
 
 export const AI_TAG = 'Made with Tatva AI';
+/** The same inside a longer label, where the product's name keeps its capitals. */
+export const AI_TAG_INLINE = 'made with Tatva AI';
 /** 68.12: every generated image's accessible name begins with this. */
 export const AI_ALT_PREFIX = 'Made with Tatva AI.';
 export const aiAlt = (description: string) => `${AI_ALT_PREFIX} ${description}`.trim();

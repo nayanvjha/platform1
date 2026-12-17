@@ -425,7 +425,8 @@ describe('A-13 Notification centre', () => {
     });
     show(<NotificationsRoute />);
     await flush();
-    expect(screen.getByText(/^Row 0 /).props.numberOfLines).toBe(2);
+    // Four lines, so what happened is not cut off beside the time.
+    expect(screen.getByText(/^Row 0 /).props.numberOfLines).toBe(4);
   });
 });
 
