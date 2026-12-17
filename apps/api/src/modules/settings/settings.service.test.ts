@@ -1,7 +1,9 @@
 import type { DbHandle } from '@tatva/db';
 import { describe, expect, it } from 'vitest';
+import { z } from 'zod';
 import type { Env } from '../../config/env';
 import { AiGatewayService } from '../ai/gateway.service';
+import { SETTING } from './keys';
 import { SettingsService } from './settings.service';
 
 /** A settings table in memory: `sql` answers `SELECT value FROM settings WHERE key = $1`. */
@@ -111,4 +113,36 @@ describe('Tatva AI gateway set-up check (D-EC-02)', () => {
   });
 });
 
-const anySchema = { parse: (v: unknown) => v } as never;
+describe('a row a newer release wrote (staging, 17 Dec 2026)', () => {
+  const caps = {
+    room_analysis: false,
+    design_brief: false,
+    room_redesign: false,
+    moodboard: false,
+  };
+
+  it('is read without the names this server does not know, so a rollback keeps answering', async () => {
+    const s = service('production', {
+      'ai.capabilities': { ...caps, a_later_capability: true },
+      'features.flags': { overrides: { canvas_prefs: true, a_later_switch: true } },
+    });
+    const { aiCapabilities } = SETTING;
+    for (const read of [
+      await s.get(aiCapabilities.key, aiCapabilities.schema),
+      await s.getOptional(aiCapabilities.key, aiCapabilities.schema),
+    ]) {
+      expect(read).toMatchObject(caps);
+      expect(read).not.toHaveProperty('a_later_capability');
+    }
+    expect(await s.flagOverrides()).toEqual({ canvas_prefs: true });
+  });
+
+  it('is still refused when any other row holds an unknown key', async () => {
+    const row = { input_days: 30, unkept_output_days: 30, later: true };
+    const s = service('production', { [SETTING.aiRetention.key]: row });
+    const { aiRetention } = SETTING;
+    await expect(s.get(aiRetention.key, aiRetention.schema)).rejects.toThrow(/later/);
+  });
+});
+
+const anySchema = z.any() as never;

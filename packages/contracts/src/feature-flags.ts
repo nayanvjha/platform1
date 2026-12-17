@@ -1709,12 +1709,23 @@ export const FAKE_AI_ENVS: ReadonlySet<FlagEnv> = new Set(['local', 'test']);
 export const AppFeature = z.object({ state: FeatureState, missing: z.array(FeatureNeed) });
 export type AppFeature = z.infer<typeof AppFeature>;
 
+/** Leaves out each entry this build cannot read: an unknown switch, state or need. */
+const readableFlags = (flags: unknown): unknown =>
+  typeof flags === 'object' && flags !== null && !Array.isArray(flags)
+    ? Object.fromEntries(
+        Object.entries(flags).filter(
+          ([id, f]) => FeatureFlagId.safeParse(id).success && AppFeature.safeParse(f).success,
+        ),
+      )
+    : flags;
+
 /**
- * Not strict on purpose: a later build may add flags, and an installed build must keep parsing the
- * answer. A flag missing from the answer counts as off in the app.
+ * A later server may add flags, and an installed build must keep reading the answer: an entry this
+ * build does not know is left out, never a reason to refuse the list. A flag missing from the answer
+ * counts as off in the app. Builds before release B refuse instead; `open_flags` protects them.
  */
 export const AppFeatures = z.object({
-  flags: z.partialRecord(FeatureFlagId, AppFeature),
+  flags: z.preprocess(readableFlags, z.partialRecord(FeatureFlagId, AppFeature)),
 });
 export type AppFeatures = z.infer<typeof AppFeatures>;
 

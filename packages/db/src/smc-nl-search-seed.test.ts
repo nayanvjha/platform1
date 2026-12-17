@@ -18,11 +18,15 @@ describe('seed 223: search by sentence', () => {
     expect(seed).not.toMatch(/[–—]/);
   });
 
-  it('leaves Tatva AI off for it, on the fake adapter, with an inactive prompt', () => {
-    expect(seed).toContain(`'{"search_parse":false}'::jsonb || value`);
-    expect(seed).toMatch(
-      /"search_parse": \{"primary": "fake", "model_id": "fake-text-1", "region": "local"\}/,
-    );
+  it('adds no name to a setting the release before reads: it refuses a name it does not know', () => {
+    const sql = seed.replace(/^--.*$/gm, '');
+    expect(sql).not.toMatch(/'\{\s*"search_parse"/);
+    // limits.rate is open, so an older server ignores the new key there.
+    const merges = [...sql.matchAll(/'(\{[^']*\})'::jsonb \|\| value\s+WHERE key = '([a-z._]+)'/g)];
+    expect(merges.map((m) => m[2])).toEqual(['limits.rate']);
+  });
+
+  it('leaves Tatva AI off for it, with an inactive prompt', () => {
     expect(seed).toMatch(/'search_parse', 'p1', 'CTO'[\s\S]*, false\)/);
     expect(seed).not.toMatch(/anthropic|claude|gemini/i);
   });

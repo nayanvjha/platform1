@@ -22,7 +22,7 @@ import {
   AiEnvelopeSetting,
   AiIntakeSetting,
   AiKillSwitchSetting,
-  AiLimitsSetting,
+  AiLimitsInForce,
   AiPausedCapabilitiesSetting,
   AiProvidersSetting,
   AiRetentionSetting,
@@ -235,7 +235,7 @@ export const SETTING = {
   /** DS-063 drawing sheets switch, signed URL life and sweep age (seed 036, D-DS-253). */
   planSheets: { key: 'features.plan_sheets', schema: PlanSheetsSetting },
   aiRoutes: { key: 'ai.routes', schema: AiRoutesSetting },
-  aiLimits: { key: 'ai.limits', schema: AiLimitsSetting },
+  aiLimits: { key: 'ai.limits', schema: AiLimitsInForce },
   /**
    * Scenario 2 W2.02 (gate D-RW-01): member photos may go to a Tatva AI provider outside India only
    * when this is true. False (or missing) until the founder records D-RW-01; member pictures then go

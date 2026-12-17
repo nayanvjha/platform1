@@ -14,7 +14,7 @@ import {
   StudioPreferences,
   StudioSearchResult,
 } from '@tatva/contracts';
-import { AiLimitsSetting, AiCapability } from '@tatva/contracts';
+import { AiCapability, AiLimitsInForce } from '@tatva/contracts';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { AiContextService } from '../src/modules/ai/context.service';
@@ -673,11 +673,11 @@ describe('TC15.4 board text screening, the AI licence gate and AI limits (D-EV-0
     }
   });
 
-  it('has a limits row for every AI capability, so the quota check always runs', async () => {
+  it('has a limit for every AI capability, so the quota check always runs', async () => {
     const [row] = await h.db.sql<
       { value: unknown }[]
     >`SELECT value FROM settings WHERE key = 'ai.limits'`;
-    const limits = AiLimitsSetting.parse(row!.value);
+    const limits = AiLimitsInForce.parse(row!.value);
     expect(Object.keys(limits).sort()).toEqual([...AiCapability.options].sort());
     for (const v of Object.values(limits)) expect(v.count).toBeGreaterThan(0);
   });
