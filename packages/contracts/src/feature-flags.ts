@@ -182,6 +182,8 @@ export const FeatureFlagId = z.enum([
   'smc_search_suggest',
   // SMC-07 C: what a picture's own file says about AI.
   'smc_provenance_labels',
+  // SMC-10: search by sentence.
+  'smc_nl_search',
 ]);
 export type FeatureFlagId = z.infer<typeof FeatureFlagId>;
 
@@ -1396,6 +1398,18 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     requires: ['inspiration_feed'],
     testingDefault: false,
     note: 'SMC-07 (TATVA-DOCS/50): when a picture file says AI was used, its own page, the canvas and the staff image list say "Made with AI by another tool". The upload worker records what the file said whether this is on or off; nothing is checked or verified, and pictures uploaded before migration 0211 have no record. Off everywhere (seed 226). Production waits for counsel to agree the words (OD-15).',
+  },
+  // SMC-10.
+  {
+    id: 'smc_nl_search',
+    title: 'Search by sentence',
+    area: 'Ideas and boards',
+    brief: false,
+    built: true,
+    backing: [feature('smc_nl_search')],
+    requires: ['inspiration_feed'],
+    testingDefault: false,
+    note: 'SMC-10 (TATVA-DOCS/50): "Describe it" in Ideas and Studio search. POST /search/parse turns a sentence into filters the person can remove before anything is searched; it answers 404 while off, and POST /ideas/search refuses the budget, colour and material filters and a search without words. Works from the word lists alone. Tatva AI reads the words left over only for a signed-in member who agreed to Tatva AI, while ai.capabilities.search_parse is on (its own switch on the Tatva AI page, seed 223, off everywhere; needs D-EC-03). The sentence is never stored. An amount of money never becomes a budget band. Off everywhere (seed 223).',
   },
 ];
 

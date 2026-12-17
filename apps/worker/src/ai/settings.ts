@@ -99,6 +99,8 @@ export const DEFAULT_TIMEOUT_MS: Record<AiCapability, number> = {
   furniture_spec: 90_000,
   // AHS-P02.7: runs inline in the API; listed for the record only.
   part_model: 90_000,
+  // SMC-10: runs inline in the API; listed for the record only.
+  search_parse: 90_000,
 };
 
 /** One provider call never waits longer than this (prompt 09 section 7). */

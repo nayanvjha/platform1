@@ -2,6 +2,7 @@ import { FakeAdapter, OUTPUT_COPIES, OUTPUT_HOOKS } from '@tatva/ai';
 import {
   InterpretResult,
   PartModelStep,
+  SearchParseModelOutput,
   PlanBriefDraft,
   PlanEditStep,
   PlanExplanationOutput,
@@ -190,6 +191,7 @@ const OUTPUT = {
   plan_explain: PlanExplanationOutput,
   spatial_explain: SpatialExplanationOutput,
   part_model: PartModelStep,
+  search_parse: SearchParseModelOutput,
 } as const;
 
 const PLANTED = '[[fake:output]]';

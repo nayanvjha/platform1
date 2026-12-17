@@ -441,6 +441,7 @@ describe('openapi', () => {
       '/rooms/versions/{versionId}/send',
       '/rooms/versions/{versionId}/shares',
       '/rooms/versions/{versionId}/shares/{shareId}',
+      '/search/parse',
       '/seo/sitemap/{kind}',
       '/shared-boards/by-conversation/{conversationId}/{boardId}',
       '/shared-boards/by-conversation/{conversationId}/{boardId}/canvas',

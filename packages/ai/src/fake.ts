@@ -21,6 +21,7 @@ import {
 import { FAKE_ASSISTANT_DEFAULT, fakeAssistantStep } from './fake-assistant';
 import { fakeFurnitureSpec } from './fake-furniture';
 import { fakePartModelStep } from './fake-part';
+import { fakeSearchParse } from './fake-search';
 import {
   WORKSPACE_TURN_MEMBER_END,
   fakeProjectChatStep,
@@ -536,6 +537,8 @@ function structured(req: StructuredRequest, started: number): StructuredResult {
     (req.capability === 'furniture_spec' ? fakeFurnitureSpec(req.user_text) : undefined) ??
     // AHS-P02.7: one part proposal step, from the lines the API writes and the quoted message.
     (req.capability === 'part_model' ? fakePartModelStep(req.user_text) : undefined) ??
+    // SMC-10: filters for a search sentence, from a small fixed table.
+    (req.capability === 'search_parse' ? fakeSearchParse(req.user_text) : undefined) ??
     // Scenario 2 W2.02: the board brief (design_brief, prompt `board-1`), from the listed items.
     (req.capability === 'design_brief' && req.prompt_version === 'board-1'
       ? fakeBoardBrief(req.user_text)

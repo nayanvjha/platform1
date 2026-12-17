@@ -40,6 +40,8 @@ export const CAPABILITY_LABEL: Readonly<Record<AiCapability, string>> = {
   furniture_spec: 'Furniture spec',
   // AHS-P02.7: furniture part model proposals.
   part_model: 'Furniture parts',
+  // SMC-10: reading a search sentence.
+  search_parse: 'Search by sentence',
 };
 
 /** Run status pills: tone, icon and label, never colour alone. */

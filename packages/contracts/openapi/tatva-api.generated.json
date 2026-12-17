@@ -3418,6 +3418,34 @@
                   "state",
                   "missing"
                 ]
+              },
+              "smc_nl_search": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "on",
+                      "off",
+                      "not_set_up"
+                    ]
+                  },
+                  "missing": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "ai_key",
+                        "rate_source",
+                        "vastu_source"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "state",
+                  "missing"
+                ]
               }
             }
           }
@@ -3550,7 +3578,8 @@
                     "plan_site_visit",
                     "smc_design_layer",
                     "smc_search_suggest",
-                    "smc_provenance_labels"
+                    "smc_provenance_labels",
+                    "smc_nl_search"
                   ]
                 },
                 "title": {
@@ -3685,6 +3714,7 @@
                     "smc_design_layer",
                     "smc_search_suggest",
                     "smc_provenance_labels",
+                    "smc_nl_search",
                     null
                   ]
                 },
@@ -3797,7 +3827,8 @@
                       "plan_site_visit",
                       "smc_design_layer",
                       "smc_search_suggest",
-                      "smc_provenance_labels"
+                      "smc_provenance_labels",
+                      "smc_nl_search"
                     ]
                   }
                 },
@@ -10997,7 +11028,8 @@
                             "image_upscale",
                             "image_to_video",
                             "furniture_spec",
-                            "part_model"
+                            "part_model",
+                            "search_parse"
                           ]
                         },
                         "status": {
@@ -21286,6 +21318,109 @@
         ],
         "additionalProperties": false
       },
+      "SearchParseResult": {
+        "type": "object",
+        "properties": {
+          "chips": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "room",
+                    "style",
+                    "trade",
+                    "area",
+                    "material",
+                    "furniture",
+                    "lighting",
+                    "feature",
+                    "theme",
+                    "colour_family",
+                    "budget",
+                    "city"
+                  ]
+                },
+                "slug": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "source": {
+                  "type": "string",
+                  "enum": [
+                    "exact",
+                    "synonym",
+                    "tatva_ai"
+                  ]
+                }
+              },
+              "required": [
+                "kind",
+                "slug",
+                "label",
+                "source"
+              ],
+              "additionalProperties": false
+            },
+            "maxItems": 14
+          },
+          "not_understood": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "text": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100
+                },
+                "reason": {
+                  "type": "string",
+                  "enum": [
+                    "unknown",
+                    "amount",
+                    "not_used_here"
+                  ]
+                }
+              },
+              "required": [
+                "text",
+                "reason"
+              ],
+              "additionalProperties": false
+            },
+            "maxItems": 50
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "tatva_ai",
+              "words_only"
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "guest",
+              "ai_off",
+              "not_set_up",
+              "consent_required",
+              "limit_reached",
+              "model_failed"
+            ]
+          }
+        },
+        "required": [
+          "chips",
+          "not_understood",
+          "mode"
+        ],
+        "additionalProperties": false
+      },
       "RecentIdeas": {
         "type": "object",
         "properties": {
@@ -22472,7 +22607,8 @@
                   "image_upscale",
                   "image_to_video",
                   "furniture_spec",
-                  "part_model"
+                  "part_model",
+                  "search_parse"
                 ]
               },
               "status": {
@@ -22882,7 +23018,8 @@
                         "image_upscale",
                         "image_to_video",
                         "furniture_spec",
-                        "part_model"
+                        "part_model",
+                        "search_parse"
                       ]
                     },
                     "status": {
@@ -50612,7 +50749,8 @@
               "image_upscale",
               "image_to_video",
               "furniture_spec",
-              "part_model"
+              "part_model",
+              "search_parse"
             ]
           },
           "status": {
@@ -67198,7 +67336,8 @@
               "image_upscale",
               "image_to_video",
               "furniture_spec",
-              "part_model"
+              "part_model",
+              "search_parse"
             ]
           },
           "status": {
@@ -72294,7 +72433,8 @@
                       "image_upscale",
                       "image_to_video",
                       "furniture_spec",
-                      "part_model"
+                      "part_model",
+                      "search_parse"
                     ]
                   },
                   "status": {
@@ -94145,6 +94285,35 @@
                         "minLength": 1,
                         "maxLength": 100,
                         "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+                      },
+                      "budget": {
+                        "type": "string",
+                        "enum": [
+                          "essential",
+                          "comfort",
+                          "premium",
+                          "luxury"
+                        ]
+                      },
+                      "colour_family": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 100,
+                          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+                        },
+                        "maxItems": 3
+                      },
+                      "material": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 100,
+                          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+                        },
+                        "maxItems": 3
                       }
                     },
                     "additionalProperties": false
@@ -94160,9 +94329,6 @@
                     "maximum": 50
                   }
                 },
-                "required": [
-                  "q"
-                ],
                 "additionalProperties": false
               }
             }
@@ -94243,6 +94409,122 @@
           },
           "503": {
             "description": "SERVICE_UNAVAILABLE (statement timeout)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/search/parse": {
+      "post": {
+        "operationId": "parseSearch",
+        "summary": "SMC-10: one sentence into filters the person can remove; nothing is searched or stored",
+        "tags": [
+          "Ideas"
+        ],
+        "security": [
+          {},
+          {
+            "session": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "q": {
+                    "type": "string",
+                    "maxLength": 400
+                  },
+                  "surface": {
+                    "type": "string",
+                    "enum": [
+                      "ideas",
+                      "studio"
+                    ]
+                  }
+                },
+                "required": [
+                  "q",
+                  "surface"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The filters, what was not understood, and how it was read",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchParseResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED (text length, digits_not_allowed)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "features.smc_nl_search off, or the surface itself is off",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED (guest 60 per minute per IP, member 30)",
             "headers": {
               "X-Request-Id": {
                 "schema": {
