@@ -1,4 +1,4 @@
-import { ADMIN_SESSION_COOKIE, ErrorEnvelope } from '@tatva/contracts';
+import { ADMIN_SESSION_COOKIE, CLIENT_FEATURE, ErrorEnvelope, HEADER } from '@tatva/contracts';
 import { cookies } from 'next/headers';
 import type { ZodType } from 'zod';
 import { sessionEndFrom, type SessionEnd } from './admin-paths';
@@ -43,7 +43,8 @@ export async function publicGet<T>(path: string, schema: ZodType<T>): Promise<T 
   if (!base) return null;
   try {
     const res = await fetch(`${base}/api/v1${path}`, {
-      headers: { accept: 'application/json' },
+      // The console layout and review page read the feature list through here.
+      headers: { accept: 'application/json', [HEADER.clientFeatures]: CLIENT_FEATURE.openFlags },
       cache: 'no-store',
     });
     if (!res.ok) return null;

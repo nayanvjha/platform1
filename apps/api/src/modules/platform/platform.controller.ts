@@ -1,12 +1,14 @@
 import { Controller, Get, Header, HttpStatus, Inject, Res } from '@nestjs/common';
-import type {
-  AppFeatures,
-  AppFlags,
-  AppLimits,
-  AppStatus,
-  ServerVersion,
-  HealthLive,
-  HealthReady,
+import {
+  CLIENT_FEATURE,
+  HEADER,
+  type AppFeatures,
+  type AppFlags,
+  type AppLimits,
+  type AppStatus,
+  type ServerVersion,
+  type HealthLive,
+  type HealthReady,
 } from '@tatva/contracts';
 import { commitOf } from '@tatva/core';
 import type { DbHandle } from '@tatva/db';
@@ -14,6 +16,7 @@ import type { Response } from 'express';
 import type { Redis } from 'ioredis';
 import { MaintenanceExempt, Public } from '../../common/access/access.decorator';
 import { RateLimit, SkipRateLimit } from '../../common/rate-limit/rate-limit.decorator';
+import { clientHasFeature } from '../../common/request-context';
 import { ENV, type Env } from '../../config/env';
 import { DB, VALKEY } from '../../infra/infra.module';
 import { SETTING } from '../settings/keys';
@@ -136,13 +139,15 @@ export class PlatformController {
   /**
    * EC-003: every feature of the central registry, the one route new app builds read flags from.
    * `on`, `off` or `not_set_up` (on, but an AI key or a data source is missing, D-EC-02), plus what
-   * is missing. `/app/flags` stays for installed builds, which parse it strictly. Cacheable 30 s.
+   * is missing. `/app/flags` stays for installed builds, which parse it strictly. Cacheable 30 s, per
+   * what the caller can read (`open_flags`).
    */
   @Get('app/features')
   @Public()
   @Header('Cache-Control', 'public, max-age=30')
+  @Header('Vary', HEADER.clientFeatures)
   appFeatures(): Promise<AppFeatures> {
-    return this.features.forApp();
+    return this.features.forApp(clientHasFeature(CLIENT_FEATURE.openFlags));
   }
 
   /**

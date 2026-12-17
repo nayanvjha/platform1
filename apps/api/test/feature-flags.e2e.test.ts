@@ -5,9 +5,12 @@ import { INTAKE_FIXTURES } from '@tatva/ai';
 import {
   AdminFeatureStatus,
   AppFeatures,
+  CLIENT_FEATURE,
   ErrorEnvelope,
   FEATURE_FLAGS,
   FeatureFlagId,
+  FLAGS_OLD_BUILDS_READ,
+  HEADER,
 } from '@tatva/contracts';
 import request from 'supertest';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
@@ -31,8 +34,13 @@ const server = () => h.app.getHttpServer();
 const setting = (key: string, value: unknown) =>
   h.db.sql`UPDATE settings SET value = ${JSON.stringify(value)}::jsonb WHERE key = ${key}`;
 const overrides = (o: Record<string, boolean>) => setting('features.flags', { overrides: o });
-const features = async () =>
-  AppFeatures.parse((await request(server()).get('/api/v1/app/features').expect(200)).body).flags;
+/** As the phone and the website of this release ask: they can read names they do not know. */
+const readFeatureList = () =>
+  request(server())
+    .get('/api/v1/app/features')
+    .set(HEADER.clientFeatures, CLIENT_FEATURE.openFlags)
+    .expect(200);
+const features = async () => AppFeatures.parse((await readFeatureList()).body).flags;
 const code = (body: unknown) => ErrorEnvelope.parse(body).error.code;
 
 let restore: { key: string; value: unknown }[] = [];
@@ -62,7 +70,7 @@ afterAll(async () => {
 
 describe('GET /app/features (EC-003)', () => {
   it('answers every flag, all off from the seed in test except the sharing sub-switch', async () => {
-    const res = await request(server()).get('/api/v1/app/features').expect(200);
+    const res = await readFeatureList();
     expect(res.headers['cache-control']).toBe('public, max-age=30');
     const flags = AppFeatures.parse(res.body).flags;
     expect(Object.keys(flags).sort()).toEqual([...FeatureFlagId.options].sort());
@@ -71,6 +79,20 @@ describe('GET /app/features (EC-003)', () => {
         id: f.id,
         state: f.id === 'sharing' ? 'on' : 'off',
       });
+  });
+
+  it('names to an older build only what it reads, and a cache keeps the two answers apart', async () => {
+    const res = await request(server()).get('/api/v1/app/features').expect(200);
+    expect(Object.keys((res.body as AppFeatures).flags).sort()).toEqual(
+      [...FLAGS_OLD_BUILDS_READ].sort(),
+    );
+    expect(res.headers.vary).toContain(HEADER.clientFeatures);
+    // Release A's own words do not open the list: it sends other ones.
+    const a = await request(server())
+      .get('/api/v1/app/features')
+      .set(HEADER.clientFeatures, [CLIENT_FEATURE.snagNoDue, CLIENT_FEATURE.declaredAi].join(','))
+      .expect(200);
+    expect(a.body).toEqual(res.body);
   });
 
   it('follows the stored switch, then a features.flags override, and requires its parents', async () => {

@@ -1,9 +1,10 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import {
   FEATURE_FLAGS,
   FEATURE_FLAGS_KEY,
   FeatureFlagsSetting,
   flagBase,
+  readStoredSetting,
   type FeatureFlagDef,
   type FlagBacking,
 } from '@tatva/contracts';
@@ -43,6 +44,8 @@ const OWNERS: ReadonlyMap<string, { def: FeatureFlagDef; backing: FlagBacking }[
 @Injectable()
 export class SettingsService {
   private readonly cache = new Map<string, CacheEntry>();
+  private readonly unknownSeen = new Set<string>();
+  private readonly logger = new Logger(SettingsService.name);
 
   constructor(
     @Inject(DB) private readonly db: DbHandle,
@@ -52,7 +55,7 @@ export class SettingsService {
   async get<T>(key: string, schema: ZodType<T>): Promise<T> {
     const value = await this.raw(key);
     if (value === undefined) throw new Error(`settings key missing: ${key}`);
-    return schema.parse(await this.overlay(key, value));
+    return this.read(key, schema, await this.overlay(key, value));
   }
 
   /** A key that may be absent (MB-8: `ai.limits`, `ai.envelope_paise_month` while OD-08 is open). */
@@ -61,7 +64,7 @@ export class SettingsService {
       { value: unknown }[]
     >`SELECT value FROM settings WHERE key = ${key}`;
     if (rows.length === 0) return undefined;
-    return schema.parse(await this.overlay(key, rows[0]?.value));
+    return this.read(key, schema, await this.overlay(key, rows[0]?.value));
   }
 
   /**
@@ -84,7 +87,9 @@ export class SettingsService {
   /** `features.flags` overrides; a missing row (before seed 039) means none. */
   async flagOverrides(): Promise<FeatureFlagsSetting['overrides']> {
     const value = await this.raw(FEATURE_FLAGS_KEY);
-    return value === undefined ? {} : FeatureFlagsSetting.parse(value).overrides;
+    return value === undefined
+      ? {}
+      : this.read(FEATURE_FLAGS_KEY, FeatureFlagsSetting, value).overrides;
   }
 
   private async overlay(key: string, value: unknown): Promise<unknown> {
@@ -103,6 +108,16 @@ export class SettingsService {
       }).on;
     }
     return out;
+  }
+
+  /** A name this server does not know (a newer release wrote it) is left out, and logged once. */
+  private read<T>(key: string, schema: ZodType<T>, value: unknown): T {
+    return readStoredSetting(key, schema, value, (names) => {
+      const seen = `${key}:${names.join()}`;
+      if (this.unknownSeen.has(seen)) return;
+      this.unknownSeen.add(seen);
+      this.logger.warn(`setting ${key} names ${names.join(', ')}, unknown to this server`);
+    });
   }
 
   /** Drops cached values (used after a settings write in this process, and by tests). */

@@ -2,9 +2,11 @@ import {
   AiRun,
   AiStatus,
   AppFeatures,
+  CLIENT_FEATURE,
   ConsentResult,
   CreateFileResult,
   FileStatus,
+  HEADER,
   RoomPhotoCheck,
   RoomPhotoSet,
   RoomReadingFindings,
@@ -28,7 +30,13 @@ type Fetcher = typeof fetch;
 
 const key = () => ({ 'Idempotency-Key': crypto.randomUUID() });
 
-export const readFeatures = (f?: Fetcher) => memberFetch('/app/features', AppFeatures, {}, f);
+export const readFeatures = (f?: Fetcher) =>
+  memberFetch(
+    '/app/features',
+    AppFeatures,
+    { headers: { [HEADER.clientFeatures]: CLIENT_FEATURE.openFlags } },
+    f,
+  );
 export const readAiStatus = (f?: Fetcher) => memberFetch('/ai/status', AiStatus, {}, f);
 export const readStyles = (f?: Fetcher) => memberFetch('/taxonomy/styles', StyleList, {}, f);
 export const readRun = (id: string, f?: Fetcher) =>

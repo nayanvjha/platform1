@@ -44,6 +44,12 @@ export const CLIENT_FEATURE = {
   noticeProject: 'notice_project',
   /** SMC-07 C: detail reads may carry `declared_ai`. Older builds refuse keys they do not know. */
   declaredAi: 'declared_ai',
+  /**
+   * `GET /app/features` may name switches this build does not know. Builds before release B (17 Dec
+   * 2026) refuse the whole list for one unknown name, so without this word the server names only
+   * `FLAGS_OLD_BUILDS_READ`.
+   */
+  openFlags: 'open_flags',
 } as const;
 
 export const API_PREFIX = '/api/v1';

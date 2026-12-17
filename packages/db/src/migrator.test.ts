@@ -6,6 +6,8 @@ import { PgTable } from 'drizzle-orm/pg-core';
 import {
   AiCapabilitiesSetting,
   AiCapability,
+  AI_LIMITS_NOT_SEEDED,
+  AiLimitsInForce,
   AiLimitsSetting,
   CatalogueColour,
   CatalogueMaterial,
@@ -3919,14 +3921,19 @@ describe('0038 trust and organisation (TC-15, D-EV-01 to D-EV-04)', () => {
 });
 
 describe('seed 030 AI limits for every capability (TC-15, D-EV-07)', () => {
-  it('seeds a row for every capability, each a valid limit, keeping a stored value', async () => {
+  it('gives every capability a valid limit, stored or in code, keeping a stored value', async () => {
     const read = async () => {
       const [row] = await temp.sql<{ value: Record<string, unknown> }[]>`
         SELECT value FROM settings WHERE key = 'ai.limits'`;
       return row!.value;
     };
-    const limits = AiLimitsSetting.parse(await read());
+    const stored = await read();
+    const limits = AiLimitsInForce.parse(stored);
     expect(Object.keys(limits).sort()).toEqual([...AiCapability.options].sort());
+    // The ones whose limit is in code are exactly the ones no seed stores (seed 223).
+    expect(AiCapability.options.filter((c) => !(c in stored))).toEqual(
+      Object.keys(AI_LIMITS_NOT_SEEDED),
+    );
     expect(limits.room_redesign).toEqual({ count: 5, period_days: 7, warn_at: 4 });
     expect(limits.design_assistant).toEqual({ count: 60, period_days: 7, warn_at: 50 });
     await temp.sql`UPDATE settings SET value = value || '{"moodboard":{"count":3,"period_days":1,"warn_at":1}}'::jsonb
@@ -4056,6 +4063,38 @@ describe('DS-042 Studio AI capabilities (migration 0042, seed 034, D-DS-200 to D
     expect(p3!.active).toBe(false);
     expect(p3!.schema).toEqual(PART_MODEL_STEP_JSON_SCHEMA);
     expect(p3!.system).toBe(row!.system);
+  });
+
+  it('SMC-10 (seed 223): leaves search_parse out of the rows release A reads, and takes back only what it once wrote', async () => {
+    const keys = ['ai.capabilities', 'ai.limits', 'ai.routes'];
+    const stored = async () =>
+      (
+        await temp.sql<{ key: string; entry: unknown }[]>`
+          SELECT key, value->'search_parse' AS entry FROM settings WHERE key = ANY(${keys}) ORDER BY key`
+      ).map((r) => r.entry);
+    const put = async (on: boolean) => {
+      const limit = { count: 100, period_days: 7, warn_at: 80 };
+      const route = { primary: 'fake', model_id: 'fake-text-1', region: 'local' };
+      const entries = [on, limit, route];
+      for (const [i, key] of keys.entries())
+        await temp.sql`UPDATE settings
+            SET value = value || ${JSON.stringify({ search_parse: entries[i] })}::jsonb WHERE key = ${key}`;
+      return entries;
+    };
+    const seed223 = () =>
+      temp.sql.unsafe(
+        readFileSync(join(__dirname, '..', 'seeds', '223_smc_nl_search.sql'), 'utf8'),
+      );
+    expect(await stored()).toEqual([null, null, null]);
+    // Staging, 17 Dec 2026: the first version of the seed had written all three.
+    await put(false);
+    await seed223();
+    expect(await stored()).toEqual([null, null, null]);
+    // Switched on by staff: the seed runs at every deploy and must leave their choice alone.
+    const theirs = await put(true);
+    await seed223();
+    expect(await stored()).toEqual(theirs);
+    await temp.sql`UPDATE settings SET value = value - 'search_parse' WHERE key = ANY(${keys})`;
   });
 
   it('AI3-09 (0106, seed 106): furniture specs, the furniture_spec switch off and an inactive p1', async () => {

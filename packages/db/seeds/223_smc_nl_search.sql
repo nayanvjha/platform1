@@ -4,11 +4,12 @@
 -- * features.smc_nl_search: stored off. On only after the founder's walk (doc 21 R3).
 -- * search.budget_words: PROPOSED words for each band; staff edit them. An amount of money is never
 --   turned into a band, and no amounts are stored here (the founder sets those, D-SMC-12).
--- * ai.capabilities: search_parse false. Staff switch it on per environment (audited) once a real
---   route and key exist (D-EC-03). Until then only the word lists read a sentence.
--- * ai.limits: 100 sentences per member per 7 days, warn at 80 (an ESTIMATE, not a measured figure and
---   not a budget).
--- * ai.routes: the fake adapter, region local. The API refuses a route outside India before any call.
+-- * ai.capabilities, ai.limits, ai.routes: NOTHING is written for search_parse. The release before
+--   this one refuses a row holding a name it does not know, and these seeds run before the new server
+--   is up, so one new name there stops the running server (staging, 17 Dec 2026). Without an entry the
+--   switch is off, the route is not set up, and the limit is 100 sentences in 7 days
+--   (AI_LIMITS_NOT_SEEDED in the contracts). Staff add all three on the Tatva AI page (audited) once a
+--   real route and key exist (D-EC-03). The API refuses a route outside India before any call.
 -- * limits.rate: 30 sentences a minute for a member (an ESTIMATE). A guest uses the guest search limit.
 -- * One inactive p1 prompt row; its schema is z.toJSONSchema(SearchParseModelOutput) and a test keeps
 --   them equal. The sentence is data between <<< and >>>.
@@ -21,17 +22,18 @@ INSERT INTO settings (key, value, description) VALUES
    'SMC-10: words that mean a budget band in a search sentence (proposed; staff edit)')
 ON CONFLICT (key) DO NOTHING;
 
+-- The first version of this seed wrote these three entries (staging, 17 Dec 2026). Only what it wrote
+-- goes, and only while staff have not switched search_parse on.
 UPDATE settings
-   SET value = '{"search_parse":false}'::jsonb || value
- WHERE key = 'ai.capabilities';
-
-UPDATE settings
-   SET value = '{"search_parse": {"count": 100, "period_days": 7, "warn_at": 80}}'::jsonb || value
- WHERE key = 'ai.limits';
-
-UPDATE settings
-   SET value = '{"search_parse": {"primary": "fake", "model_id": "fake-text-1", "region": "local"}}'::jsonb || value
- WHERE key = 'ai.routes';
+   SET value = value - 'search_parse'
+ WHERE (key = 'ai.capabilities' AND value->'search_parse' = 'false')
+    OR (NOT EXISTS (SELECT 1 FROM settings c
+                     WHERE c.key = 'ai.capabilities' AND c.value->'search_parse' = 'true')
+        AND ((key = 'ai.limits'
+              AND value->'search_parse' = '{"count": 100, "period_days": 7, "warn_at": 80}')
+          OR (key = 'ai.routes'
+              AND value->'search_parse'
+                  = '{"primary": "fake", "model_id": "fake-text-1", "region": "local"}')));
 
 UPDATE settings
    SET value = '{"search_parse_member_per_min":30}'::jsonb || value
