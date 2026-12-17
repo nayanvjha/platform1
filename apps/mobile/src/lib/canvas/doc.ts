@@ -96,6 +96,24 @@ export function saveFailed(s: PhoneDoc): PhoneDoc {
     status: retries > RETRY_MS.length ? 'offline' : 'unsaved',
   };
 }
+/**
+ * The server will not bring this item back (an undo of a delete, after the picture's owner removed
+ * it). It leaves the page with every change to it, and the rest is saved as usual.
+ */
+export function dropRefused(s: PhoneDoc, id: string): PhoneDoc {
+  const keep = (ops: CanvasOp[]) =>
+    ops.filter((o) => (o.op === 'create' ? o.element.id : o.id) !== id);
+  const pending = [...keep(s.sending), ...keep(s.pending)];
+  return {
+    ...s,
+    scene: s.scene.has(id) ? scene.applyOps(s.scene, [{ op: 'delete', id }]) : s.scene,
+    pending,
+    sending: [],
+    retries: 0,
+    status: pending.length ? 'unsaved' : 'saved',
+  };
+}
+
 export const retryDelay = (s: PhoneDoc): number | null =>
   s.retries >= 1 && s.retries <= RETRY_MS.length ? RETRY_MS[s.retries - 1]! : null;
 export const conflicted = (s: PhoneDoc): PhoneDoc => ({

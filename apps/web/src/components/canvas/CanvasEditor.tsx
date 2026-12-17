@@ -63,6 +63,7 @@ import {
   beginSave,
   change,
   conflicted,
+  dropRefused,
   fromServer,
   importStep,
   keepMine,
@@ -71,6 +72,7 @@ import {
   redoStep,
   retryDelay,
   SAVE_DEBOUNCE_MS,
+  PICTURE_GONE,
   SAVE_WORDS,
   saveFailed,
   saved,
@@ -425,6 +427,11 @@ export function CanvasEditor({
             elements: never[];
           };
           return update((s) => conflicted(s, d));
+        }
+        const { element_id, reason } = r.details ?? {};
+        if (reason === 'picture_removed' && typeof element_id === 'string') {
+          setPasteNote(PICTURE_GONE);
+          return update((s) => dropRefused(s, element_id));
         }
         update(saveFailed);
       });

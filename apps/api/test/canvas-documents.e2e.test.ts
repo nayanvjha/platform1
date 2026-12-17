@@ -487,6 +487,35 @@ describe('undoing a delete', () => {
       { op: 'create', element: { ...plain, props: { file_id: await picture() } } },
     ]).expect(404);
   });
+
+  it('never brings back a picture its owner has removed since, even for its owner', async () => {
+    const id = await make();
+    const f = randomUUID();
+    await h.db.sql`
+      INSERT INTO files (id, owner_user_id, purpose, visibility, storage_key, mime, size_bytes, width, height, sha256,
+                         scan_status, moderation_status, exif_stripped, upload_completed_at)
+      VALUES (${f}, ${owner.userId}, 'canvas_asset', 'private', ${`files/${f}/x.jpg`}, 'image/jpeg', 10, 12, 9,
+              ${'d'.repeat(64)}, 'clean', 'pending', true, now())`;
+    const image = shape({ type: 'image', props: { file_id: f } });
+    await ops(id, 1, [{ op: 'create', element: image }]).expect(200);
+    await ops(id, 2, [{ op: 'delete', id: image.id }]).expect(200);
+    await h.db.sql`UPDATE files SET deleted_at = now() WHERE id = ${f}`;
+
+    const other = shape();
+    const refused = await ops(id, 3, [
+      { op: 'create', element: image },
+      { op: 'create', element: other },
+    ]).expect(404);
+    expect(ErrorEnvelope.parse(refused.body).error.details).toEqual({
+      element_id: image.id,
+      reason: 'picture_removed',
+    });
+    expect(await read(id)).toEqual([]);
+
+    const [file] = await h.db.sql<{ deleted_at: Date | null }[]>`
+      SELECT deleted_at FROM files WHERE id = ${f}`;
+    expect(file!.deleted_at).not.toBeNull();
+  });
 });
 
 describe('hidden layers', () => {

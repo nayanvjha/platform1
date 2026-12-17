@@ -525,8 +525,16 @@ export class CanvasDocumentsService {
       const fileId = typeof e.props.file_id === 'string' ? e.props.file_id : null;
       if (was) {
         this.checkLocks(e.props, was);
-        // The picture it already had comes back with it, whoever placed it.
+        // The picture it already had comes back with it, whoever placed it, unless its owner has
+        // removed it or their account since: an undo never brings an erased picture back.
         if (fileId && fileId !== was.file_id) await this.checkFile(tx, me, doc, fileId, trusted);
+        else if (fileId) {
+          const [kept] = (await tx.execute(
+            sql`SELECT 1 FROM files WHERE id = ${fileId} AND deleted_at IS NULL FOR SHARE`,
+          )) as unknown as unknown[];
+          if (!kept)
+            throw new ApiError('NOT_FOUND', { element_id: e.id, reason: 'picture_removed' });
+        }
         const [back] = (await tx.execute(sql`
           UPDATE canvas_elements
              SET deleted_at = NULL, parent_id = ${e.parent_id}, z = ${e.z}, x = ${e.x}, y = ${e.y}, w = ${e.w},
@@ -552,7 +560,7 @@ export class CanvasDocumentsService {
       return;
     }
     const row = byId.get(o.id);
-    if (!row || row.deleted_at) throw new ApiError('NOT_FOUND');
+    if (!row || row.deleted_at) throw new ApiError('NOT_FOUND', { element_id: o.id });
     if (o.op === 'delete') {
       const gone = (await tx.execute(sql`
         WITH RECURSIVE sub AS (
