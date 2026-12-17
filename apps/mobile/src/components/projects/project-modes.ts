@@ -16,7 +16,17 @@ import { localised } from '@/lib/i18n';
  * under `tab === 'iso'`), so Plan opens it.
  */
 export type ProjectModeKey =
-  'brief' | 'board' | 'plan' | 'rooms' | 'estimate' | 'files' | 'canvas' | 'execution' | 'brain';
+  | 'brief'
+  | 'board'
+  | 'plan'
+  | 'rooms'
+  | 'drawings'
+  | 'estimate'
+  | 'approvals'
+  | 'files'
+  | 'canvas'
+  | 'execution'
+  | 'brain';
 
 export type ModeTarget = { kind: 'inline' } | { kind: 'route'; href: string };
 
@@ -36,6 +46,8 @@ export interface ProjectModeContext {
   spine: boolean;
   /** `features.canvas_phone`: the free canvas (G-17) opens on this phone. */
   canvas?: boolean;
+  /** `features.phone_plan_edit`: a plan's drawing issues open on this phone (067). */
+  drawings?: boolean;
 }
 
 export interface ProjectMode {
@@ -73,6 +85,10 @@ const MODE_COPY_EN = {
   brainSub: 'What this project knows, and where each fact came from',
   rooms: 'Rooms',
   roomsSub: 'The rooms on the current plan',
+  drawings: 'Drawings',
+  drawingsSub: 'Sheets for the people building it',
+  approvals: 'Approvals',
+  approvalsSub: 'What waits for a yes, and what was decided',
 } as const;
 
 /** P3.1 (115): Hindi needs a native speaker's review before it is switched on (TODO(P3.1-hi-review)). */
@@ -100,6 +116,10 @@ export const MODE_COPY = localised({
     brainSub: 'यह प्रोजेक्ट क्या जानता है, और हर बात कहाँ से आई',
     rooms: 'कमरे',
     roomsSub: 'मौजूदा नक्शे के कमरे',
+    drawings: 'ड्रॉइंग',
+    drawingsSub: 'बनाने वालों के लिए शीट',
+    approvals: 'मंज़ूरियाँ',
+    approvalsSub: 'किसकी मंज़ूरी बाकी है और क्या तय हुआ',
   },
 });
 
@@ -181,6 +201,21 @@ export const PROJECT_MODES: readonly ProjectMode[] = [
     target: (c) => (c.planIds === null ? null : { kind: 'inline' }),
   },
   {
+    // 007 V4, 067: the one plan's drawing issues. With several plans the drawings are reached from
+    // the plan itself, so this never opens the wrong one.
+    key: 'drawings',
+    get label() {
+      return MODE_COPY.drawings;
+    },
+    icon: 'drawing-set',
+    placement: 'more',
+    sub: () => MODE_COPY.drawingsSub,
+    target: (c) =>
+      c.drawings && c.planIds?.length === 1
+        ? { kind: 'route', href: `/plans/drawings/${enc(c.planIds[0]!)}` }
+        : null,
+  },
+  {
     key: 'estimate',
     get label() {
       return MODE_COPY.labels.estimate;
@@ -192,6 +227,18 @@ export const PROJECT_MODES: readonly ProjectMode[] = [
       const j = primaryJob(c.jobs);
       return j ? { kind: 'route', href: `/record/${enc(j.id)}` } : null;
     },
+  },
+  {
+    // 007 V6: the approvals inbox. No count here: a job's `waiting_count` also holds fixed snags,
+    // which the inbox does not list, so the two numbers would disagree.
+    key: 'approvals',
+    get label() {
+      return MODE_COPY.approvals;
+    },
+    icon: 'check',
+    placement: 'more',
+    sub: () => MODE_COPY.approvalsSub,
+    target: (c) => (primaryJob(c.jobs) ? { kind: 'route', href: '/approvals' } : null),
   },
   {
     key: 'files',

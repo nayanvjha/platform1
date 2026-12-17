@@ -7,6 +7,11 @@ import { SettingsService } from '../settings/settings.service';
 
 /** How long one answer serves every phone that asks (part of the 5 second target). */
 export const REVISION_MEMO_MS = 500;
+/**
+ * After the database gave up on the read, how long everyone is told to wait. The refusal itself is
+ * held that long too: without it the next phone to ask would start the same slow read at once.
+ */
+export const REVISION_TIMEOUT_HOLD_S = 5;
 const QUERY_CANCELED = '57014';
 
 /**
@@ -41,8 +46,11 @@ export class DiscoveryRevisionService {
       () => {
         memo.until = Date.now() + REVISION_MEMO_MS;
       },
-      () => {
-        if (this.memo === memo) this.memo = null;
+      (err: unknown) => {
+        // A timeout is held for the time it asks for; any other failure is not kept.
+        if (err instanceof ApiError && err.code === 'SERVICE_UNAVAILABLE')
+          memo.until = Date.now() + REVISION_TIMEOUT_HOLD_S * 1000;
+        else if (this.memo === memo) this.memo = null;
       },
     );
     return value;
@@ -91,7 +99,13 @@ export class DiscoveryRevisionService {
       });
     } catch (err) {
       if ((err as { code?: string }).code === QUERY_CANCELED) {
-        throw new ApiError('SERVICE_UNAVAILABLE', {}, undefined, { 'Retry-After': '5' });
+        // In the details as well: the phone reads the wait from there (`live-marketplace.ts`).
+        throw new ApiError(
+          'SERVICE_UNAVAILABLE',
+          { retry_after_s: REVISION_TIMEOUT_HOLD_S },
+          undefined,
+          { 'Retry-After': String(REVISION_TIMEOUT_HOLD_S) },
+        );
       }
       throw err;
     }

@@ -48,6 +48,8 @@ export const PLAN_APP = {
   notLinked: "No room design yet. The plan's owner can start one.",
   checksEmpty: 'Nothing was checked: the plan has no walls or rooms yet.',
   checksNone: 'The checks flag nothing on this plan.',
+  version: (n: number) => `Plan version ${n}`,
+  editRoom: (room: string) => `Edit ${room}`,
   ask: 'Ask about this plan',
   askTitle: 'Ask about this plan',
   askLead: 'Ask what a room is, how big it is, why something is marked, or about Vastu.',

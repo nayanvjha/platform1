@@ -3,23 +3,21 @@ import type {
   MeHome,
   MeHomeContinueItem,
   MeHomeJob,
-  MeHomeProject,
   MeHomeSaved,
   MeHomeWaitingItem,
 } from '@tatva/contracts';
 import { Icon, type IconName } from '@tatva/icons/native';
 import { router, type Href } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { Fragment, useState, type ReactNode } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Button } from '@/components/Button';
 import { Divider } from '@/components/Display';
+import { ProjectThumb, useToken } from '@/components/projects/ProjectThumb';
 import { Text } from '@/components/Text';
-import { API_BASE_URL } from '@/lib/config';
 import { formatTime } from '@/lib/dates';
 import { localised } from '@/lib/i18n';
 import { activeWhen, editedAgo, lastLoaded, roleWord, shortDate } from '@/lib/me-home';
 import { inr } from '@/lib/project-record';
-import { sessionStore } from '@/lib/session/store';
 import { color, radius, size, space } from '@/theme';
 
 /**
@@ -57,13 +55,30 @@ export const HOME_BLOCKS_COPY = localised({
       date ? `Next: ${title}, ${date}` : `Next: ${title}`,
     nextAccept: (client: string | null) =>
       client ? `Next: Waiting for ${client} to accept` : 'Next: Waiting for the client to accept',
+    lastActivity: (date: string) => `Last activity ${date}`,
     clientUnknown: 'Client',
     savedUntitled: 'Saved item',
+    // What each "Waiting on you" row asks for.
+    reviewEstimate: 'Estimate to review',
+    reviewChange: 'Change to review',
+    sendEstimate: 'Estimate to send',
+    confirmMilestones: (n: number) =>
+      n > 1 ? `${n} milestones to confirm` : 'Milestone to confirm',
+    checkSnags: (n: number) => (n > 1 ? `${n} fixed snags to check` : 'Fixed snag to check'),
+    acceptHandover: 'Handover to accept',
+    invite: (who: string | null) =>
+      who ? `${who} invited you to a project` : 'You are invited to a project',
+    planReview: (who: string | null) =>
+      who ? `${who} asked you to review a plan` : 'A plan is waiting for your review',
+    siteVisit: (who: string | null) =>
+      who ? `${who} asked for a site visit` : 'A site visit is waiting for your answer',
+    planApproval: 'A plan is waiting for your approval',
   },
   hi: {
     continue: 'जारी रखें',
     projects: 'आपकी परियोजनाएँ',
-    waiting: 'आपका इंतज़ार है',
+    // 114 V7.
+    waiting: 'आपके लिए रुके काम',
     seeAll: 'सभी देखें',
     pictureNotLoaded: 'तस्वीर लोड नहीं हुई',
     waitingPill: (n: number) => `${n} इंतज़ार में`,
@@ -74,6 +89,30 @@ export const HOME_BLOCKS_COPY = localised({
     offlineTitle: 'आप ऑफ़लाइन हैं।',
     offlineBody: 'जो लोड हुआ था वही दिख रहा है। बदलाव के लिए कनेक्शन चाहिए।',
     lastUpdated: (time: string) => `${time} पर अपडेट हुआ`,
+    jobs: 'चल रहे काम',
+    saved: 'हाल में सहेजा गया',
+    jobStatus: { proposed: 'प्रस्तावित', active: 'चालू', handover: 'हैंडओवर' },
+    nextMilestone: (title: string, date: string | null) =>
+      date ? `आगे: ${title}, ${date}` : `आगे: ${title}`,
+    nextAccept: (client: string | null) =>
+      client ? `आगे: ${client} की मंज़ूरी का इंतज़ार` : 'आगे: ग्राहक की मंज़ूरी का इंतज़ार',
+    lastActivity: (date: string) => `पिछली गतिविधि ${date}`,
+    clientUnknown: 'ग्राहक',
+    savedUntitled: 'सहेजी गई चीज़',
+    reviewEstimate: 'देखने के लिए अनुमान',
+    reviewChange: 'देखने के लिए बदलाव',
+    sendEstimate: 'भेजने के लिए अनुमान',
+    confirmMilestones: (n: number) => (n > 1 ? `पुष्टि के लिए ${n} पड़ाव` : 'पुष्टि के लिए पड़ाव'),
+    checkSnags: (n: number) =>
+      n > 1 ? `जाँचने के लिए ${n} ठीक की गई कमियाँ` : 'जाँचने के लिए ठीक की गई कमी',
+    acceptHandover: 'स्वीकार करने के लिए हैंडओवर',
+    invite: (who: string | null) =>
+      who ? `${who} ने आपको एक परियोजना में बुलाया` : 'आपको एक परियोजना में बुलाया गया है',
+    planReview: (who: string | null) =>
+      who ? `${who} ने आपसे एक नक्शा देखने को कहा` : 'एक नक्शा आपके देखने के लिए रुका है',
+    siteVisit: (who: string | null) =>
+      who ? `${who} ने साइट पर आने को कहा` : 'साइट पर आने का अनुरोध आपके जवाब के लिए रुका है',
+    planApproval: 'एक नक्शा आपकी मंज़ूरी के लिए रुका है',
   },
 });
 
@@ -81,26 +120,26 @@ export function waitingTitle(w: MeHomeWaitingItem): string {
   const who = w.actor_first_name;
   switch (w.kind) {
     case 'review_estimate':
-      return 'Estimate to review';
+      return HOME_BLOCKS_COPY.reviewEstimate;
     case 'review_change':
-      return 'Change to review';
+      return HOME_BLOCKS_COPY.reviewChange;
     case 'send_estimate':
-      return 'Estimate to send';
+      return HOME_BLOCKS_COPY.sendEstimate;
     case 'confirm_milestones':
-      return w.count > 1 ? `${w.count} milestones to confirm` : 'Milestone to confirm';
+      return HOME_BLOCKS_COPY.confirmMilestones(w.count);
     case 'check_snags':
-      return w.count > 1 ? `${w.count} fixed snags to check` : 'Fixed snag to check';
+      return HOME_BLOCKS_COPY.checkSnags(w.count);
     case 'accept_handover':
-      return 'Handover to accept';
+      return HOME_BLOCKS_COPY.acceptHandover;
     case 'invite':
       // An invitation never names its project before it is accepted.
-      return who ? `${who} invited you to a project` : 'You are invited to a project';
+      return HOME_BLOCKS_COPY.invite(who);
     case 'plan_review':
-      return who ? `${who} asked you to review a plan` : 'A plan is waiting for your review';
+      return HOME_BLOCKS_COPY.planReview(who);
     case 'site_visit':
-      return who ? `${who} asked for a site visit` : 'A site visit is waiting for your answer';
+      return HOME_BLOCKS_COPY.siteVisit(who);
     case 'plan_approval':
-      return 'A plan is waiting for your approval';
+      return HOME_BLOCKS_COPY.planApproval;
   }
 }
 
@@ -195,22 +234,7 @@ const GLYPH: Record<MeHomeContinueItem['kind'], IconName> = {
   board: 'image',
 };
 
-function useToken(): string | null {
-  const [token, setToken] = useState<string | null>(null);
-  useEffect(() => {
-    let live = true;
-    void sessionStore
-      .get()
-      .then((t) => live && setToken(t))
-      .catch(() => undefined);
-    return () => {
-      live = false;
-    };
-  }, []);
-  return token;
-}
-
-function SectionHead({
+export function SectionHead({
   title,
   count,
   onSeeAll,
@@ -301,12 +325,13 @@ function ContinueCard({
 function JobRow({ job, offline }: { job: MeHomeJob; offline: boolean }) {
   const who = job.client_first_name ?? HOME_BLOCKS_COPY.clientUnknown;
   const status = HOME_BLOCKS_COPY.jobStatus[job.status];
-  const next = jobNext(job);
+  // 016 V5 the next step; 088 V8 the last activity, where there is no step to name.
+  const next = jobNext(job) ?? HOME_BLOCKS_COPY.lastActivity(shortDate(job.updated_at));
   return (
     <Pressable
       style={styles.row}
       accessibilityRole="button"
-      accessibilityLabel={[who, status, job.title, next].filter(Boolean).join(', ')}
+      accessibilityLabel={[who, status, job.title, next].join(', ')}
       onPress={() => router.push({ pathname: '/record/[id]', params: { id: job.id } })}
     >
       <View style={styles.flex}>
@@ -322,11 +347,9 @@ function JobRow({ job, offline }: { job: MeHomeJob; offline: boolean }) {
         <Text variant="caption" tone="secondary" numberOfLines={1}>
           {job.title}
         </Text>
-        {next ? (
-          <Text variant="caption" tone="secondary" numberOfLines={2}>
-            {next}
-          </Text>
-        ) : null}
+        <Text variant="caption" tone="secondary" numberOfLines={2}>
+          {next}
+        </Text>
       </View>
       {offline ? null : (
         <Icon name="chevron-right" size={size.iconSm} color={color.textSecondary} />
@@ -359,50 +382,28 @@ function SavedCard({ item }: { item: MeHomeSaved }) {
   );
 }
 
-function ProjectThumb({ project, token }: { project: MeHomeProject; token: string | null }) {
-  const [failed, setFailed] = useState(false);
-  return (
-    <View style={styles.thumb}>
-      {project.has_cover && token && !failed ? (
-        <Image
-          // A list, even of one: Android's Image sends the headers of a list only (RN 0.86).
-          source={[
-            {
-              uri: `${API_BASE_URL}/home-projects/${encodeURIComponent(project.id)}/cover/image?variant=thumb`,
-              headers: { Authorization: `Bearer ${token}` },
-            },
-          ]}
-          style={StyleSheet.absoluteFill}
-          resizeMode="cover"
-          accessibilityIgnoresInvertColors
-          onError={() => setFailed(true)}
-        />
-      ) : (
-        <Icon name="project" size={size.iconMd} color={color.textSecondary} />
-      )}
-    </View>
-  );
-}
-
 export function HomeBlocks({
   home,
   offline,
   loadedAt,
   stale = false,
+  afterJobs = null,
 }: {
   home: MeHome;
   offline: boolean;
   loadedAt: string | null;
   /** Online, but the last read failed: what shows is an older copy, so it says when it is from. */
   stale?: boolean;
+  /** 088: what belongs with the jobs, drawn in their place in the order (last, if it has none). */
+  afterJobs?: ReactNode;
 }) {
   const token = useToken();
   const professional = home.face === 'professional';
   const drawn = (id: HomeBlockId) => homeBlockDrawn(home, id, offline);
-  const blocks = home.order.map((id) => {
+  const block = (id: HomeBlockId) => {
     if (id === 'continue' && drawn(id) && home.continue.status === 'ok')
       return (
-        <View key={id} style={styles.section} testID="home-continue">
+        <View style={styles.section} testID="home-continue">
           <SectionHead title={HOME_BLOCKS_COPY.continue} chevron={false} />
           <ScrollView
             horizontal
@@ -425,7 +426,7 @@ export function HomeBlocks({
       );
     if (id === 'jobs' && drawn(id) && home.jobs.status === 'ok')
       return (
-        <View key={id} style={styles.section} testID="home-jobs">
+        <View style={styles.section} testID="home-jobs">
           <SectionHead
             title={HOME_BLOCKS_COPY.jobs}
             count={home.jobs.total}
@@ -444,7 +445,7 @@ export function HomeBlocks({
       );
     if (id === 'saved' && drawn(id) && home.saved.status === 'ok')
       return (
-        <View key={id} style={styles.section} testID="home-saved">
+        <View style={styles.section} testID="home-saved">
           <SectionHead
             title={HOME_BLOCKS_COPY.saved}
             chevron={!offline}
@@ -466,7 +467,7 @@ export function HomeBlocks({
       );
     if (id === 'projects' && drawn(id) && home.projects.status === 'ok')
       return (
-        <View key={id} style={styles.section} testID="home-projects-block">
+        <View style={styles.section} testID="home-projects-block">
           <SectionHead
             title={HOME_BLOCKS_COPY.projects}
             chevron={!offline}
@@ -490,7 +491,7 @@ export function HomeBlocks({
                       router.push({ pathname: '/home-projects/[id]', params: { id: p.id } })
                     }
                   >
-                    <ProjectThumb project={p} token={token} />
+                    <ProjectThumb id={p.id} hasCover={p.has_cover} token={token} />
                     <View style={styles.flex}>
                       <Text variant="body" numberOfLines={1}>
                         {p.name}
@@ -518,7 +519,7 @@ export function HomeBlocks({
       );
     if (id === 'waiting' && drawn(id) && home.waiting.status === 'ok')
       return (
-        <View key={id} style={styles.section} testID="home-waiting">
+        <View style={styles.section} testID="home-waiting">
           <SectionHead
             title={HOME_BLOCKS_COPY.waiting}
             count={home.waiting.total}
@@ -556,7 +557,7 @@ export function HomeBlocks({
         </View>
       );
     return null;
-  });
+  };
   return (
     <View testID="home-blocks">
       {stale && loadedAt ? (
@@ -564,7 +565,13 @@ export function HomeBlocks({
           {HOME_BLOCKS_COPY.lastUpdated(formatTime(loadedAt))}
         </Text>
       ) : null}
-      {blocks}
+      {home.order.map((id) => (
+        <Fragment key={id}>
+          {block(id)}
+          {id === 'jobs' ? afterJobs : null}
+        </Fragment>
+      ))}
+      {home.order.includes('jobs') ? null : afterJobs}
     </View>
   );
 }
@@ -591,15 +598,6 @@ const styles = StyleSheet.create({
     gap: space[12],
     minHeight: size.target,
     paddingVertical: space[12],
-  },
-  thumb: {
-    width: 48,
-    height: 48,
-    borderRadius: radius.tile,
-    backgroundColor: color.bgSunken,
-    overflow: 'hidden',
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   flex: { flex: 1, gap: space[2] },
   stale: { paddingTop: space[16] },

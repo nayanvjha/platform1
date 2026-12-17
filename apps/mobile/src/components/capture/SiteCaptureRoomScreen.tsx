@@ -240,10 +240,11 @@ export function SiteCaptureRoomScreen({ planId, roomId }: { planId: string; room
   };
 
   return (
-    <PushedScreen title={roomWord(room.name)}>
-      <Text variant="caption" tone="secondary" testID="capture-room-plan">
-        {room.plan_title}
-      </Text>
+    <PushedScreen
+      title={roomWord(room.name)}
+      subtitle={room.plan_title}
+      backLabel={CAPTURE.backToRooms}
+    >
       {anySlow ? (
         <View style={styles.slow} testID="capture-slow" accessibilityLiveRegion="polite">
           <Icon name="status-pending" size={size.iconMd} color={color.infoText} />
@@ -329,7 +330,7 @@ export function SiteCaptureRoomScreen({ planId, roomId }: { planId: string; room
               {writable ? (
                 <Pressable
                   accessibilityRole="button"
-                  accessibilityLabel={`${CAPTURE.add} ${KIND_LABEL[kind].toLowerCase()}`}
+                  accessibilityLabel={CAPTURE.addKind(KIND_LABEL[kind])}
                   onPress={() => setSheet(kind)}
                   disabled={offline}
                   hitSlop={space[8]}

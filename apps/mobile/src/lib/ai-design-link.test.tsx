@@ -81,11 +81,16 @@ describe('/ai/designs/{id}', () => {
     jest.useFakeTimers();
     try {
       mockRequest.mockImplementationOnce(() =>
-        Promise.resolve({ ...run('running'), progress: { stage: 'generating' } }),
+        Promise.resolve({
+          ...run('running'),
+          progress: { stage: 'generating' },
+          project_name: 'Patel flat',
+        }),
       );
       mockRequest.mockImplementation(() => Promise.resolve(run('done')));
       show();
       await flush();
+      expect(screen.getByText('For: Patel flat')).toBeTruthy(); // 047 V2
       expect(screen.getByText('Making it now')).toBeTruthy();
       expect(screen.getByLabelText('Reading the photo, Done')).toBeTruthy();
       expect(screen.getByLabelText('Making the redesign, Now')).toBeTruthy();

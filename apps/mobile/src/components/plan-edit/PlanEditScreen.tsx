@@ -77,7 +77,14 @@ type Notice = { tone: 'neutral' | 'danger'; text: string; lines?: string[] };
  * conflict (AHS-P08.3, D-AHS-18) fetches the newest version, redoes the logged steps on it through
  * `runDesign`, lists the ones the engine refused and waits for the person to Save again.
  */
-export function PlanEditScreen({ id }: { id: string }) {
+export function PlanEditScreen({
+  id,
+  room,
+}: {
+  id: string;
+  /** 009: opened from a room's sheet, so that room is picked already. */
+  room?: string;
+}) {
   const offline = useOffline();
   const plan = useLoad(() => plansApi.get(id), `plan-edit:${id}`);
   // A failed locks read stops the editor (with a retry): without the locks it could offer handles
@@ -333,6 +340,7 @@ export function PlanEditScreen({ id }: { id: string }) {
         </View>
       ) : null}
       <EditBody
+        startRoom={room}
         scene={history.present.plan}
         session={session}
         locks={locks.data}
@@ -366,6 +374,7 @@ export function PlanEditScreen({ id }: { id: string }) {
 }
 
 function EditBody({
+  startRoom,
   scene,
   session,
   locks,
@@ -374,6 +383,7 @@ function EditBody({
   onSession,
   onNotice,
 }: {
+  startRoom?: string;
   scene: PlanScene;
   session: EditSession;
   locks: readonly Lock[];
@@ -384,9 +394,11 @@ function EditBody({
 }) {
   const units = planUnits(scene);
   const levels = useMemo(() => [...scene.levels].sort((a, b) => a.order - b.order), [scene]);
-  const [levelPick, setLevelPick] = useState(levels[0]!.id);
+  // A room taken off the plan since the sheet was read picks nothing.
+  const [first] = useState(() => scene.rooms.find((r) => r.id === startRoom) ?? null);
+  const [levelPick, setLevelPick] = useState(first?.level_id ?? levels[0]!.id);
   const levelId = levels.some((l) => l.id === levelPick) ? levelPick : levels[0]!.id;
-  const [roomId, setRoomId] = useState<string | null>(null);
+  const [roomId, setRoomId] = useState<string | null>(first?.id ?? null);
   const [wallId, setWallId] = useState<string | null>(null);
   const [step, setStep] = useState(() => defaultStep(units));
   const [finishes, setFinishes] = useState(false);

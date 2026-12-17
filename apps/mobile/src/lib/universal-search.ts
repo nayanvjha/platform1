@@ -1,8 +1,28 @@
-import { BoardList, HomeProjectList } from '@tatva/contracts';
+import {
+  AI_PICTURE_LEVEL,
+  BoardList,
+  HomeProjectList,
+  OUTPUT_LEVEL_LABELS,
+  type ProjectAsset,
+} from '@tatva/contracts';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { PRODUCTS_APP } from '@/components/products/copy';
 import { api } from './api';
+import { imageUri } from './collections';
+import { isTodayIst } from './dates';
 import { discoveryApi, NO_FILTERS, problemOf, type Problem } from './discovery';
+import { featureOn, useFeatures, type Features } from './features';
 import { ideasApi, tileUri } from './ideas';
+import { shortDate } from './me-home';
+import { productsApi } from './products';
+import {
+  assetRoute,
+  KIND_ONE,
+  pictureOfAsset,
+  ROLE_LABEL,
+  spineApi,
+  spineOn,
+} from './project-spine';
 import { sessionRecents } from './session-recents';
 
 /**
@@ -14,8 +34,12 @@ import { sessionRecents } from './session-recents';
  * new index: `q` on the two list routes is a plain escaped `ILIKE` on a small per-owner table
  * (`apps/api/src/common/database/like.ts`), not a search engine.
  *
- * Each of the four groups is its own request with its own loading/ready/failed state, so one
- * group failing (an API error, a feature switched off, offline) never blanks the other three.
+ * Design 039 adds two groups behind their own switches: "In your projects" (the items in every
+ * project the member can view, `GET /me/library/search`) and "Products" (the catalogue's own
+ * browse). With the project spine on, "Your projects" also finds projects shared with the member.
+ *
+ * Each group is its own request with its own loading/ready/failed state, so one group failing (an
+ * API error, a feature switched off, offline) never blanks the others.
  */
 
 const enc = encodeURIComponent;
@@ -23,21 +47,32 @@ export const SEARCH_PER_GROUP = 8;
 export const SEARCH_DEBOUNCE_MS = 300; // matches the discovery live-count debounce (DISCOVERY-003)
 export const SEARCH_SCREEN = 'C-05';
 export const SEARCH_MIN_LENGTH = 2;
+/** The catalogue's own limit on a search; the box allows more. */
+const PRODUCT_QUERY_MAX = 80;
 
-export type SearchEntityKind = 'projects' | 'ideas' | 'people' | 'collections';
+/** Products are searchable when the catalogue and its search are both on (as on the website). */
+export const productsSearchable = (f: Features) =>
+  featureOn(f, 'catalogue') && featureOn(f, 'product_search');
+
+export type SearchEntityKind =
+  'projects' | 'items' | 'ideas' | 'collections' | 'people' | 'products';
 
 export const SEARCH_KINDS: readonly SearchEntityKind[] = [
   'projects',
+  'items',
   'ideas',
-  'people',
   'collections',
+  'people',
+  'products',
 ];
 
 export const SEARCH_SECTION_TITLE: Record<SearchEntityKind, string> = {
   projects: 'Your projects',
+  items: 'In your projects',
   ideas: 'Ideas',
-  people: 'Professionals',
   collections: 'Collections',
+  people: 'Professionals',
+  products: 'Products',
 };
 
 /** One tappable result, already shaped for navigation (expo-router accepts either form). */
@@ -48,6 +83,12 @@ export interface SearchHit {
   href: string | { pathname: string; params: Record<string, string> };
   /** The row's picture; null draws the group's icon (a person: their initials). */
   image: string | null;
+  /** A private picture, read through the project it belongs to. */
+  member?: { fileId: string; via: string };
+  /** 039 V4: the output level of a Tatva AI picture. */
+  level?: string;
+  /** A second, quieter line (a product's price line). */
+  note?: string;
   verified?: boolean;
   sample?: boolean;
 }
@@ -79,6 +120,72 @@ async function projectHits(q: string): Promise<SearchHit[]> {
     meta: p.plan_count === 1 ? '1 plan' : `${p.plan_count} plans`,
     href: `/home-projects/${p.id}`,
     image: null,
+  }));
+}
+
+/** "active today", else "active 14 Dec 2026". */
+const activeOn = (at: string) => (isTodayIst(at) ? 'active today' : `active ${shortDate(at)}`);
+
+/**
+ * 039 V3 with the project spine: the member's own projects and the ones shared with them, by name.
+ * An invitation not yet accepted is left out: its project's name is not theirs to see.
+ */
+async function sharedProjectHits(q: string): Promise<SearchHit[]> {
+  const needle = q.toLowerCase();
+  const res = await spineApi.projects();
+  return res.data
+    .filter((p) => p.invite_id === null && p.name.toLowerCase().includes(needle))
+    .slice(0, SEARCH_PER_GROUP)
+    .map((p) => ({
+      id: p.id,
+      title: p.name,
+      meta: [
+        ROLE_LABEL[p.role],
+        p.asset_count === 1 ? '1 item' : `${p.asset_count} items`,
+        activeOn(p.last_activity_at),
+      ].join(', '),
+      href: `/home-projects/${p.id}`,
+      image: null,
+    }));
+}
+
+/** 039 V4. Every row opens: an item with no page of its own opens the project it is in. */
+function itemHit(a: ProjectAsset, projectName: string): SearchHit {
+  const picture = pictureOfAsset(a);
+  const concept = a.made_with_ai && picture !== null;
+  return {
+    id: a.id,
+    title: a.title,
+    meta: `${concept ? 'Tatva AI concept' : KIND_ONE[a.kind]}, ${projectName}`,
+    href: assetRoute(a) ?? `/home-projects/${a.project_id}`,
+    image: picture === 'public' ? imageUri(a.file_id!) : null,
+    ...(picture === 'member'
+      ? {
+          member: {
+            fileId: a.file_id!,
+            via: `/home-projects/${a.project_id}/assets/${a.id}/link`,
+          },
+        }
+      : {}),
+    ...(concept ? { level: OUTPUT_LEVEL_LABELS[AI_PICTURE_LEVEL.output_level] } : {}),
+  };
+}
+
+async function itemHits(q: string): Promise<SearchHit[]> {
+  const res = await spineApi.searchLibrary(q, SEARCH_PER_GROUP);
+  return res.items.map((i) => itemHit(i.asset, i.project_name));
+}
+
+/** 039 V8. No price exists to show (D-EC-0601), so the row says so in the product pages' words. */
+async function productHits(q: string): Promise<SearchHit[]> {
+  const res = await productsApi.browse({ q: q.slice(0, PRODUCT_QUERY_MAX) });
+  return res.data.slice(0, SEARCH_PER_GROUP).map((p) => ({
+    id: p.id,
+    title: p.name,
+    meta: p.brand,
+    note: PRODUCTS_APP.price,
+    href: `/products/${p.id}`,
+    image: p.cover?.image.url ?? null,
   }));
 }
 
@@ -124,15 +231,22 @@ async function collectionHits(q: string): Promise<SearchHit[]> {
   }));
 }
 
-const FETCHERS: Record<SearchEntityKind, (q: string) => Promise<SearchHit[]>> = {
-  projects: projectHits,
+const FETCHERS: Record<SearchEntityKind, (q: string, spine: boolean) => Promise<SearchHit[]>> = {
+  projects: (q, spine) => (spine ? sharedProjectHits(q) : projectHits(q)),
+  items: itemHits,
+  products: productHits,
   ideas: ideaHits,
   people: peopleHits,
   collections: collectionHits,
 };
 
-/** One group's state, fetched and retried independently of the other three. */
-function useSearchSection(kind: SearchEntityKind, q: string, offline: boolean): SearchSection {
+/** One group's state, fetched and retried independently of the others. Off asks nothing. */
+function useSearchSection(
+  kind: SearchEntityKind,
+  q: string,
+  offline: boolean,
+  { on = true, spine = false }: { on?: boolean; spine?: boolean } = {},
+): SearchSection {
   const [attempt, setAttempt] = useState(0);
   const [state, setState] = useState<{
     token: string;
@@ -143,8 +257,8 @@ function useSearchSection(kind: SearchEntityKind, q: string, offline: boolean): 
   const seq = useRef(0);
 
   const text = q.trim();
-  const token = `${attempt}#${text}`;
-  const idle = text.length < SEARCH_MIN_LENGTH;
+  const token = `${attempt}#${spine}#${text}`;
+  const idle = !on || text.length < SEARCH_MIN_LENGTH;
 
   // Only the fetch lives in the effect; idle, offline and loading are read from the inputs below,
   // so no state is set synchronously during the effect.
@@ -152,7 +266,7 @@ function useSearchSection(kind: SearchEntityKind, q: string, offline: boolean): 
     if (idle || offline) return;
     const my = ++seq.current;
     const t = setTimeout(() => {
-      FETCHERS[kind](text)
+      FETCHERS[kind](text, spine)
         .then((hits) => {
           if (my !== seq.current) return;
           setState({ token, status: 'ready', problem: null, hits });
@@ -163,7 +277,7 @@ function useSearchSection(kind: SearchEntityKind, q: string, offline: boolean): 
         });
     }, SEARCH_DEBOUNCE_MS);
     return () => clearTimeout(t);
-  }, [kind, text, token, idle, offline]);
+  }, [kind, text, token, idle, offline, spine]);
 
   const view: Pick<typeof state, 'status' | 'problem' | 'hits'> = idle
     ? { status: 'idle', problem: null, hits: [] }
@@ -184,13 +298,25 @@ function useSearchSection(kind: SearchEntityKind, q: string, offline: boolean): 
   };
 }
 
-/** The four groups for one query, each independent (one offline/failed group never blocks the rest). */
+/** The groups for one query, in the design's order, without the ones whose switch is off. */
 export function useUniversalSearch(q: string, offline: boolean): SearchSection[] {
+  const features = useFeatures();
+  const spine = spineOn(features);
+  const shop = productsSearchable(features);
   // Hooks are called unconditionally, once per fixed kind, never inside a loop over a changing
-  // list, so this is as stable as four separate `useSearchSection` call sites.
-  const projects = useSearchSection('projects', q, offline);
+  // list, so this is as stable as six separate `useSearchSection` call sites.
+  const projects = useSearchSection('projects', q, offline, { spine });
+  const items = useSearchSection('items', q, offline, { on: spine });
   const ideas = useSearchSection('ideas', q, offline);
-  const people = useSearchSection('people', q, offline);
   const collections = useSearchSection('collections', q, offline);
-  return [projects, ideas, people, collections];
+  const people = useSearchSection('people', q, offline);
+  const products = useSearchSection('products', q, offline, { on: shop });
+  return [
+    projects,
+    ...(spine ? [items] : []),
+    ideas,
+    collections,
+    people,
+    ...(shop ? [products] : []),
+  ];
 }

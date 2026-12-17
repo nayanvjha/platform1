@@ -445,19 +445,27 @@ export function FilterChip({
   selected,
   onPress,
   single = false,
+  disabled = false,
   testID,
 }: {
   label: string;
   selected: boolean;
   onPress: () => void;
   single?: boolean;
+  /** The page says why (061: offline). */
+  disabled?: boolean;
   testID?: string;
 }) {
   return (
     <Pressable
       testID={testID}
       accessibilityRole={single ? 'radio' : 'button'}
-      accessibilityState={single ? { checked: selected } : { selected }}
+      accessibilityState={{
+        ...(single ? { checked: selected } : { selected }),
+        ...(disabled ? { disabled } : {}),
+      }}
+      // Only when it is: React Native widens the spoken state as soon as the prop is given.
+      {...(disabled ? { disabled } : {})}
       accessibilityLabel={label}
       onPress={onPress}
       style={({ pressed }) => [
@@ -466,7 +474,16 @@ export function FilterChip({
         pressed && !selected && styles.chipPressed,
       ]}
     >
-      <Text variant="label" style={{ color: selected ? color.selectedText : color.textSecondary }}>
+      <Text
+        variant="label"
+        style={{
+          color: disabled
+            ? color.textDisabled
+            : selected
+              ? color.selectedText
+              : color.textSecondary,
+        }}
+      >
         {label}
       </Text>
     </Pressable>
@@ -478,10 +495,16 @@ export function Tabs<T extends string>({
   tabs,
   value,
   onChange,
+  label,
+  testID,
 }: {
   tabs: { key: T; label: string }[];
   value: T;
   onChange: (key: T) => void;
+  /** What the tabs are of, for a screen reader, where a page has more than one row of them. */
+  label?: string;
+  /** The row's id; each tab's is this and its key. */
+  testID?: string;
 }) {
   // Tabs that do not fit scroll sideways, and the chosen one is brought into view.
   const row = useRef<ScrollView>(null);
@@ -496,6 +519,8 @@ export function Tabs<T extends string>({
       horizontal
       showsHorizontalScrollIndicator={false}
       accessibilityRole="tablist"
+      accessibilityLabel={label}
+      testID={testID}
       style={styles.tabsRow}
       contentContainerStyle={[styles.tabs, tabs.length > 4 && styles.tabsMany]}
     >
@@ -507,6 +532,7 @@ export function Tabs<T extends string>({
             accessibilityRole="tab"
             accessibilityState={{ selected: active }}
             onPress={() => onChange(t.key)}
+            testID={testID ? `${testID}-${t.key}` : undefined}
             onLayout={(e) => {
               at.current[t.key] = e.nativeEvent.layout.x;
             }}

@@ -1,4 +1,5 @@
-import { act, fireEvent, screen } from '@testing-library/react-native';
+import type * as ReactModule from 'react';
+import { act, fireEvent, screen, within } from '@testing-library/react-native';
 import {
   AUTO_STYLE_CARD,
   workspaceRoomTypeList,
@@ -13,10 +14,11 @@ import VersionsRoute from '@/app/ai/versions/[projectId]';
 import HistoryRoute from '@/app/ai/workspace/history/[projectId]';
 import WorkspaceIndexRoute from '@/app/ai/workspace/index';
 import WorkspaceProjectRoute from '@/app/ai/workspace/[projectId]';
-import { openHref } from '@/components/ai/AiHistory';
+import { openHref } from '@/components/ai/RunRow';
 import { AiHub } from '@/components/ai/AiHub';
 import { NOT_SET_UP } from '@/components/NotSetUp';
 import { RoomRedesign } from '@/components/ai/RoomRedesign';
+import { AI_REVIEW } from '@/components/ai/redesign-copy';
 import type * as ApiModule from '@/lib/api';
 import { ApiError, NetworkError } from '@/lib/api';
 import { resetFeatures } from '@/lib/features';
@@ -63,6 +65,10 @@ jest.mock('expo-router', () => ({
     canGoBack: () => true,
   },
   useLocalSearchParams: () => mockParams,
+  useFocusEffect: (cb: () => void) => {
+    const React = jest.requireActual<typeof ReactModule>('react');
+    React.useEffect(cb, [cb]);
+  },
 }));
 jest.mock('@/lib/session/store', () => ({ sessionStore: { get: () => Promise.resolve('token') } }));
 const mockAuth = {
@@ -2313,5 +2319,206 @@ describe('AHS-P06.6 guided photo designs on the phone', () => {
     await press(screen.getByTestId('ws-pass-skip'));
     expect(body(1)).not.toHaveProperty('photo_pass');
     expect(body(1)).not.toHaveProperty('base_version_id');
+  });
+});
+
+describe('050, 051: what a design changes, and one picture onto a board', () => {
+  const run = (over: Parameters<typeof wsConcept>[2] = {}, kept = false) =>
+    wsRun({
+      run_id: wsId(20),
+      status: 'done',
+      stage: 'done',
+      concept: 2,
+      of: 2,
+      concepts: [wsConcept(1, kept, over), wsConcept(2, kept, over)],
+    });
+  const report = (outputId: string, changes: string[]) => ({
+    output_id: outputId,
+    concept_label: null,
+    style_slug: null,
+    style_name: null,
+    preservation: null,
+    summary: 'A design for your room.',
+    palette: [],
+    materials: [],
+    lighting: { ambient: [], task: [], accent: [] },
+    kept: [],
+    changes: changes.map((text) => ({ text, status: 'proposed' })),
+    notes: [],
+  });
+  const REPORT = (n: number) =>
+    `GET /workspace/projects/${WS_PROJECT}/concepts/${wsId(40 + n)}/report`;
+  const board = (n: number, name: string) => ({
+    id: wsId(300 + n),
+    name,
+    room_type: null,
+    cover: null,
+    cover_kind: 'empty',
+    cover_swatches: [],
+    thumbs: [],
+    item_count: 0,
+    tag: null,
+    last_edited_at: '2026-12-01T00:00:00.000Z',
+  });
+  const boards = (...data: ReturnType<typeof board>[]) => ({
+    'GET /boards': () => Promise.resolve({ data, next_cursor: null }),
+  });
+  const SAVE = `POST /ai/runs/${wsId(20)}/save-to-board`;
+  const openSheet = async () => {
+    await openProject();
+    await press(screen.getByTestId('ws-more'));
+    await press(screen.getByTestId('ws-send-board'));
+    await flush();
+  };
+
+  it('lists what the shown concept changes, with which of how many, and follows the choice', async () => {
+    serve(
+      { project: wsProject({ runs: [run()] }) },
+      {
+        [REPORT(1)]: () =>
+          Promise.resolve(
+            report(wsId(41), ['Three seater in cane', 'B', 'C', 'D', 'E', 'Walls in warm lime']),
+          ),
+        [REPORT(2)]: () => Promise.resolve(report(wsId(42), ['Walnut panel behind the TV'])),
+      },
+    );
+    await openProject();
+    const block = within(screen.getByTestId('ws-changes'));
+    expect(block.getByText('What this design changes')).toBeTruthy();
+    expect(block.getByText('Concept 1 of 2')).toBeTruthy();
+    expect(block.getByText('Three seater in cane')).toBeTruthy();
+    expect(block.getAllByTestId('ws-change-line')).toHaveLength(5);
+    expect(
+      block.getByText('1 more in Design details. Tatva AI was asked for this. Check the picture.'),
+    ).toBeTruthy();
+    await press(screen.getByTestId(`ws-concept-${wsId(20)}-1`));
+    const next = within(screen.getByTestId('ws-changes'));
+    expect(next.getByText('Concept 2 of 2')).toBeTruthy();
+    expect(next.getByText('Walnut panel behind the TV')).toBeTruthy();
+    expect(next.queryByText('Three seater in cane')).toBeNull();
+    // Going back reads nothing again.
+    await press(screen.getByTestId(`ws-concept-${wsId(20)}-0`));
+    expect(screen.getByText('Three seater in cane')).toBeTruthy();
+    expect(
+      calls('GET', `/workspace/projects/${WS_PROJECT}/concepts/${wsId(41)}/report`),
+    ).toHaveLength(1);
+  });
+
+  it('a design with nothing listed, or that could not be read, shows no block', async () => {
+    serve(
+      { project: wsProject({ runs: [run()] }) },
+      { [REPORT(1)]: () => Promise.resolve(report(wsId(41), [])) },
+    );
+    await openProject();
+    expect(screen.queryByTestId('ws-changes')).toBeNull();
+    await press(screen.getByTestId(`ws-concept-${wsId(20)}-1`));
+    expect(screen.queryByTestId('ws-changes')).toBeNull();
+  });
+
+  it('saves the design, puts it on the chosen board, and offers to open it', async () => {
+    const order: string[] = [];
+    const over = boards(board(1, 'Our living room'), board(2, 'Guest room'));
+    serve(
+      { project: wsProject({ runs: [run()] }) },
+      {
+        ...over,
+        [SAVE]: () => {
+          order.push('board');
+          return Promise.resolve({ board_id: wsId(302), item_id: wsId(400) });
+        },
+        [`POST /workspace/projects/${WS_PROJECT}/versions/${wsId(41)}/keep`]: () => {
+          order.push('keep');
+          return Promise.resolve(wsProject({ runs: [run({}, true)] }));
+        },
+      },
+    );
+    await openSheet();
+    expect(screen.getByTestId('ws-board-keeps')).toBeTruthy();
+    expect(isDisabled(screen.getByTestId('ws-board-send'))).toBe(true);
+    await press(screen.getByRole('radio', { name: 'Guest room' }));
+    await press(screen.getByTestId('ws-board-send'));
+    expect(order).toEqual(['keep', 'board']);
+    expect(calls('POST', '/ai/runs/')[0]![1]!.body).toEqual({
+      output_id: wsId(41),
+      board_id: wsId(302),
+    });
+    expect(screen.queryByTestId('ws-board-sheet')).toBeNull();
+    expect(screen.getByText('Saved to Guest room.')).toBeTruthy();
+    await press(screen.getByText('See board'));
+    expect(mockPush).toHaveBeenCalledWith({
+      pathname: '/boards/[id]',
+      params: { id: wsId(302) },
+    });
+  });
+
+  it('with no boards yet the new one is already chosen; a saved design is not saved twice', async () => {
+    serve(
+      { project: wsProject({ runs: [run({}, true)] }) },
+      {
+        ...boards(),
+        [SAVE]: () => Promise.resolve({ board_id: wsId(303), item_id: wsId(400) }),
+      },
+    );
+    await openSheet();
+    expect(screen.queryByTestId('ws-board-keeps')).toBeNull();
+    await press(screen.getByTestId('ws-board-send'));
+    expect(calls('POST', '/ai/runs/')[0]![1]!.body).toEqual({
+      output_id: wsId(41),
+      new_board_name: 'My Tatva AI designs',
+    });
+    expect(calls('PATCH', '/ai/runs/')).toHaveLength(0);
+  });
+
+  it('already on that board says so; the board made earlier is not offered as new', async () => {
+    serve(
+      { project: wsProject({ runs: [run({}, true)] }) },
+      {
+        ...boards(board(1, 'My Tatva AI designs')),
+        [SAVE]: () => Promise.reject(new ApiError('BOARD_ITEM_EXISTS', 409, 'r')),
+      },
+    );
+    await openSheet();
+    expect(screen.queryByRole('radio', { name: /^New board/ })).toBeNull();
+    await press(screen.getByRole('radio', { name: 'My Tatva AI designs' }));
+    await press(screen.getByTestId('ws-board-send'));
+    expect(screen.getByText('This picture is already on My Tatva AI designs.')).toBeTruthy();
+    expect(screen.getByTestId('ws-board-sheet')).toBeTruthy();
+  });
+
+  it('a picture held since the screen was read says why it could not go', async () => {
+    serve(
+      { project: wsProject({ runs: [run({}, true)] }) },
+      {
+        ...boards(),
+        [SAVE]: () =>
+          Promise.reject(new ApiError('AI_OUTPUT_UNDER_REVIEW', 409, 'r', { state: 'held' })),
+      },
+    );
+    await openSheet();
+    await press(screen.getByTestId('ws-board-send'));
+    expect(screen.getByTestId('ws-board-problem').props.children).toBe(AI_REVIEW.held);
+  });
+
+  it('a picture still being checked cannot go on a board', async () => {
+    serve({ project: wsProject({ runs: [run({ review: 'checking' })] }) });
+    await openProject();
+    await press(screen.getByTestId('ws-more'));
+    expect(isDisabled(screen.getByTestId('ws-send-board'))).toBe(true);
+  });
+
+  it('boards that did not load can be asked for again', async () => {
+    let n = 0;
+    serve(
+      { project: wsProject({ runs: [run()] }) },
+      {
+        'GET /boards': () =>
+          (n += 1) === 1
+            ? Promise.reject(new Error('x'))
+            : Promise.resolve({ data: [board(1, 'Guest room')], next_cursor: null }),
+      },
+    );
+    await openSheet();
+    await press(screen.getByTestId('ws-board-retry'));
+    expect(screen.getByRole('radio', { name: 'Guest room' })).toBeTruthy();
   });
 });
