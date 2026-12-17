@@ -34,7 +34,14 @@ import { color, radius, size, space } from '@/theme';
 import { AIConsentSheet } from './AIConsentSheet';
 import { AiFeedbackPanel } from './AiFeedbackPanel';
 import { AITagCorner } from './AITag';
-import { AI_TAG, CAPABILITY_NAME, deleteTitle, FEEDBACK, HISTORY, type AiRole } from './copy';
+import {
+  AI_TAG_INLINE,
+  CAPABILITY_NAME,
+  deleteTitle,
+  FEEDBACK,
+  HISTORY,
+  type AiRole,
+} from './copy';
 import { openHref, RunRow, runPill, runPlace } from './RunRow';
 import { UsageMeter } from './UsageMeter';
 import { useAiConsent } from './useAiConsent';
@@ -106,9 +113,7 @@ function HistoryRow({
         style={styles.rowMain}
         accessible
         accessibilityRole={openHref(run) ? 'button' : undefined}
-        accessibilityLabel={[name.title, AI_TAG.toLowerCase(), runPlace(run), statusLine(run)].join(
-          ', ',
-        )}
+        accessibilityLabel={[name.title, AI_TAG_INLINE, runPlace(run), statusLine(run)].join(', ')}
         disabled={!openHref(run)}
         onPress={() => {
           const href = openHref(run);

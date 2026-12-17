@@ -207,13 +207,13 @@ describe('AI-10 My AI designs (prompt 68.1)', () => {
     const notKept = within(screen.getByTestId('ai-group-not-kept'));
     const kept = within(screen.getByTestId('ai-group-kept'));
     expect(
-      notKept.getByLabelText('Redesign, made with tatva ai, Tue 22 Sep 2026, Ready · Not kept yet'),
+      notKept.getByLabelText('Redesign, made with Tatva AI, Tue 22 Sep 2026, Ready · Not kept yet'),
     ).toBeTruthy();
     expect(
-      kept.getByLabelText('Design brief, made with tatva ai, Wed 23 Sep 2026, Ready · Kept'),
+      kept.getByLabelText('Design brief, made with Tatva AI, Wed 23 Sep 2026, Ready · Kept'),
     ).toBeTruthy();
     expect(
-      kept.getByLabelText('Redesign, made with tatva ai, Mon 21 Sep 2026, Ready · Kept'),
+      kept.getByLabelText('Redesign, made with Tatva AI, Mon 21 Sep 2026, Ready · Kept'),
     ).toBeTruthy();
     expect(screen.queryByTestId(`ai-run-${R4.id}`)).toBeNull();
     // 058: one that did not work has its own group, and opens what happened.
