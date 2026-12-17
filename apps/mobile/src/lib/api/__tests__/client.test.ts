@@ -43,11 +43,11 @@ describe('api client', () => {
     expect(headers['x-tatva-message-kinds']).toBe('brief,document,project_event,project_share');
     // TB-8 (D-TB-56): this build reads scene v2.
     expect(headers['x-tatva-scene-versions']).toBe('1,2');
-    // 104 V1 (option 1): this build reads `waiting_count` on a job row. Without this header the
+    // 104 V1 (option 1), 007: this build reads both fields on a job row. Without this header the
     // server leaves the key off, which is what keeps builds that predate it parsing the jobs list.
-    expect(headers['x-tatva-job-fields']).toBe('waiting_count');
+    expect(headers['x-tatva-job-fields']).toBe('waiting_count,agreed_total_paise');
     expect(headers['x-tatva-client-features']).toBe(
-      'snag_no_due,handover_waits,ai_run_project,notice_project,declared_ai,open_flags',
+      'snag_no_due,handover_waits,ai_run_project,notice_project,declared_ai,open_flags,job_photo,person_trade',
     );
   });
 

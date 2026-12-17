@@ -498,7 +498,9 @@ export class MeHomeService {
        LIMIT ${ME_HOME_LIMITS.jobs}`);
     const images = withPhoto
       ? await Promise.all(
-          rows.map((r) => (r.picture ? publicImage(this.storage, r.picture, 'thumb', '') : null)),
+          rows.map(async (r) =>
+            r.picture ? publicImage(this.storage, r.picture, 'thumb', '') : null,
+          ),
         )
       : [];
     return {
