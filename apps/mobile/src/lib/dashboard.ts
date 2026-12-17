@@ -2,11 +2,13 @@ import {
   VerificationReasonCode,
   type MissingItem,
   type ProfessionalDashboard,
+  type ProfessionalPhotoChecks,
   type ProfessionalSelf,
 } from '@tatva/contracts';
 import type { Href } from 'expo-router';
 import type { VerificationBannerInput } from '@/components/verification/VerificationBanner';
 import { formatDay } from './dates';
+import { missingLabel, projectPhotosWaiting } from './photo-checks';
 import { MISSING_LABEL, MISSING_ORDER, MISSING_ROUTE } from './professional';
 
 /**
@@ -141,6 +143,7 @@ export interface ChecklistRow {
 export function homeChecklist(
   missing: readonly string[],
   pro: Pick<ProfessionalSelf, 'cover_file_id'> | null | undefined,
+  checks: ProfessionalPhotoChecks | null = null,
 ): ChecklistRow[] {
   const items: HomeItem[] = MISSING_ORDER.filter(
     (m) => m !== 'primary_category' && missing.includes(m),
@@ -153,7 +156,12 @@ export function homeChecklist(
   }
   return items.map((key) => ({
     key,
-    label: HOME_LABEL[key] ?? MISSING_LABEL[key as MissingItem],
+    label:
+      key === 'cover' && checks?.profile_photo
+        ? 'Your profile photo is being checked'
+        : key === 'portfolio_images' && projectPhotosWaiting(checks)
+          ? missingLabel(key, checks)
+          : (HOME_LABEL[key] ?? MISSING_LABEL[key as MissingItem]),
     route: key === 'cover' ? PROFILE : (MISSING_ROUTE[key] ?? PROFILE),
   }));
 }

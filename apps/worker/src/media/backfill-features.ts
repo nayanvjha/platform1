@@ -3,6 +3,7 @@ import { keys, type Storage } from '@tatva/storage';
 import type { Logger } from 'pino';
 import type { Sql } from 'postgres';
 import sharp from 'sharp';
+import { readDigitalSourceType, sourceTypeXmp } from './provenance';
 import {
   DERIVATIVES,
   encodeDerivative,
@@ -103,8 +104,12 @@ async function fillOne(sql: Sql, storage: Storage, row: Row): Promise<void> {
     .removeAlpha()
     .raw()
     .toBuffer({ resolveWithObject: true });
-  const fromRaw = () =>
-    sharp(data, { raw: { width: info.width, height: info.height, channels: 3 } });
+  // The one AI statement J-12 may have kept in the stored original travels on (SMC-07).
+  const declared = sourceTypeXmp(readDigitalSourceType((await sharp(original).metadata()).xmp));
+  const fromRaw = () => {
+    const raw = sharp(data, { raw: { width: info.width, height: info.height, channels: 3 } });
+    return declared ? raw.withXmp(declared) : raw;
+  };
 
   const patch: schema.FileVariants = {};
   const meta: Record<string, { w: number; h: number; bytes: number }> = {};

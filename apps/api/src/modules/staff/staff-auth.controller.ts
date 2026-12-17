@@ -5,16 +5,16 @@ import {
   AdminEnrolStart,
   AdminLogin,
   AdminPasswordSet,
-  type AdminChallenge,
   type AdminEnrolment,
   type AdminMe,
+  type AdminPasswordResult,
 } from '@tatva/contracts';
 import type { Request, Response } from 'express';
 import { Access } from '../../common/access/access.decorator';
 import { CurrentStaff, type StaffActor } from '../../common/access/current-user.decorator';
 import { RateLimit } from '../../common/rate-limit/rate-limit.decorator';
 import { ZodPipe } from '../../common/validation/zod.pipe';
-import { StaffAuthService } from './staff-auth.service';
+import { type PasswordOutcome, StaffAuthService } from './staff-auth.service';
 
 const ALL_STAFF = ['ops', 'support', 'super_admin'] as const;
 const OPEN = { realm: 'admin', auth: 'none' } as const;
@@ -30,6 +30,14 @@ function setSessionCookie(res: Response, token: string, expiresAt: Date) {
   });
 }
 
+/** The code step, or (STAFF_TWO_STEP_OFF only) the session itself, as the code step would set it. */
+function passwordAnswer(res: Response, outcome: PasswordOutcome): AdminPasswordResult {
+  if ('challenge' in outcome) return outcome.challenge;
+  const { token, me } = outcome.session;
+  setSessionCookie(res, token, new Date(me.session_expires_at));
+  return { needs_2fa: false, me };
+}
+
 /** A4 Staff realm: sign-in, 2FA, enrolment, invite acceptance, sign-out (08 §4.2). */
 @Controller('admin')
 export class StaffAuthController {
@@ -39,11 +47,15 @@ export class StaffAuthController {
   @HttpCode(200)
   @Access(OPEN)
   @RateLimit({ id: 'L-27', limit: 20, windowS: 3600, key: 'ip' })
-  login(
+  async login(
     @Body(new ZodPipe(AdminLogin)) body: AdminLogin,
     @Req() req: Request,
-  ): Promise<AdminChallenge> {
-    return this.auth.login(body.email, body.password, req.ip, req.get('user-agent'));
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<AdminPasswordResult> {
+    return passwordAnswer(
+      res,
+      await this.auth.login(body.email, body.password, req.ip, req.get('user-agent')),
+    );
   }
 
   @Post('auth/2fa')
@@ -84,11 +96,15 @@ export class StaffAuthController {
   @HttpCode(200)
   @Access(OPEN)
   @RateLimit({ id: 'L-26', limit: 10, windowS: 3600, key: 'ip' })
-  setPassword(
+  async setPassword(
     @Body(new ZodPipe(AdminPasswordSet)) body: AdminPasswordSet,
     @Req() req: Request,
-  ): Promise<AdminChallenge> {
-    return this.auth.setPassword(body.token, body.password, req.ip, req.get('user-agent'));
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<AdminPasswordResult> {
+    return passwordAnswer(
+      res,
+      await this.auth.setPassword(body.token, body.password, req.ip, req.get('user-agent')),
+    );
   }
 
   @Post('auth/logout')

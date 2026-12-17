@@ -1,4 +1,6 @@
 import {
+  BoardCheckResult,
+  type BoardCheckBody,
   DesignRevisionView,
   Me,
   type RevisionReasonCode,
@@ -19,7 +21,9 @@ import {
   CanvasDocumentFull,
   CanvasDocumentList,
   CanvasExport,
+  CanvasFocus,
   CanvasImportList,
+  CanvasPasteResult,
   CanvasPeople,
   CanvasShareCreated,
   CanvasShareList,
@@ -33,12 +37,15 @@ import {
   PlanDetail,
   FileStatus,
   type CanvasImport,
+  type CanvasPasteBody,
   type CanvasExportCreate,
   type CanvasImportTab,
   type CanvasShareRole,
   type CanvasThreadCreate,
   type CanvasOp,
   type BoardBriefPatch,
+  CLIENT_FEATURE,
+  HEADER,
 } from '@tatva/contracts';
 import { sha256Hex } from '@/components/ai-helpers/ai-client';
 import { memberFetch } from '@/lib/member-api';
@@ -55,7 +62,9 @@ export const createDocument = (title: string, homeProjectId: string) =>
     headers: { 'Idempotency-Key': crypto.randomUUID() },
   });
 export const readDocument = (id: string) =>
-  memberFetch(`/canvas/documents/${enc(id)}`, CanvasDocumentFull);
+  memberFetch(`/canvas/documents/${enc(id)}`, CanvasDocumentFull, {
+    headers: { [HEADER.clientFeatures]: CLIENT_FEATURE.declaredAi },
+  });
 export const sendOps = (id: string, baseVersion: number, ops: CanvasOp[]) =>
   memberFetch(`/canvas/documents/${enc(id)}/ops`, CanvasOpResult, {
     method: 'POST',
@@ -69,6 +78,12 @@ export const importInto = (id: string, body: CanvasImport, key: string = crypto.
     headers: { 'idempotency-key': key },
   });
 
+/** SMC-04: items copied from another canvas; the server checks every picture again. */
+export const pasteInto = (id: string, body: CanvasPasteBody) =>
+  memberFetch(`/canvas/documents/${enc(id)}/paste`, CanvasPasteResult, { method: 'POST', body });
+/** SMC-04: the part of a picture worth keeping, for a suggested crop (null while not worked out). */
+export const pictureFocus = (id: string, fileId: string) =>
+  memberFetch(`/canvas/documents/${enc(id)}/files/${enc(fileId)}/focus`, CanvasFocus);
 /** SMC-02: the published templates; with a board, the ones closest to it first. */
 export const listTemplates = (boardId?: string) =>
   memberFetch(`/canvas/templates${boardId ? `?board_id=${enc(boardId)}` : ''}`, CanvasTemplateList);
@@ -209,6 +224,9 @@ export const interpretBoard = (id: string) =>
   });
 export const listBoardBriefs = (id: string) =>
   memberFetch(`/canvas/documents/${enc(id)}/briefs`, BoardBriefList);
+/** SMC-09: Check this board. Reads only; nothing on the canvas changes. */
+export const checkBoard = (id: string, body: BoardCheckBody = {}) =>
+  memberFetch(`/canvas/documents/${enc(id)}/check`, BoardCheckResult, { method: 'POST', body });
 export const patchBoardBrief = (id: string, runId: string, body: BoardBriefPatch) =>
   memberFetch(`/canvas/documents/${enc(id)}/brief/${enc(runId)}`, BoardBrief, {
     method: 'PATCH',

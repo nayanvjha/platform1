@@ -1,3 +1,4 @@
+import type * as ReactModule from 'react';
 import { fireEvent, screen, within } from '@testing-library/react-native';
 import type {
   CheckHandoverLineBody,
@@ -56,6 +57,8 @@ jest.mock('@/lib/api', () => {
   return { ...actual, api: { request: (path: string, opts?: Opts) => mockRequest(path, opts) } };
 });
 jest.mock('expo-router', () => ({
+  useFocusEffect: (cb: () => void | (() => void)) =>
+    jest.requireActual<typeof ReactModule>('react').useEffect(cb, [cb]),
   router: { push: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: () => true },
 }));
 const mockOffline = jest.fn(() => false);
@@ -250,7 +253,7 @@ describe('PR-06 handover, professional', () => {
     expect(within(second).getByText('Note: Handles changed to brass')).toBeTruthy();
     expect(screen.getByText('1 of 3 lines checked', { exact: false })).toBeTruthy();
     // No amount on the page.
-    expect(screen.queryByText(/₹/)).toBeNull();
+    expect(screen.queryByText(/₹|\bRs\b/)).toBeNull();
 
     fireEvent.press(screen.getByTestId(`handover-check-${L1}`));
     fireEvent.press(screen.getByTestId('check-save'));
@@ -420,9 +423,11 @@ describe('PR-06 handover pack', () => {
       lines: LINES,
       latest_export: projectExport({ status: 'rendering', stage: 'reading_record' }),
     });
-    exportReads = [projectExport({ status: 'ready', stage: 'ready', url: URL, page_count: 1 })];
+    // Still rendering until the panel has been seen: the 5 ms poll can beat the check on a slow runner.
+    exportReads = [projectExport({ status: 'rendering', stage: 'reading_record' })];
     await show();
     expect(screen.getByTestId('pack-preparing')).toBeTruthy();
+    exportReads = [projectExport({ status: 'ready', stage: 'ready', url: URL, page_count: 1 })];
     await wait(20);
     await flush();
     expect(screen.getByTestId('pack-ready')).toBeTruthy();

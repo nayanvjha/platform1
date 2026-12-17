@@ -2,6 +2,8 @@ import { Inject, Injectable } from '@nestjs/common';
 import {
   ProjectProvenance,
   type LibraryQuery,
+  type LibrarySearch,
+  type LibrarySearchQuery,
   type ProjectAsset,
   type ProjectAssetCreate,
   type ProjectAssetKind,
@@ -21,6 +23,7 @@ import { z } from 'zod';
 import { ServerEventsService } from '../../common/analytics/server-events.service';
 import type { UserActor } from '../../common/access/current-user.decorator';
 import { AuditService } from '../../common/audit/audit.service';
+import { escapeLike } from '../../common/database/like';
 import type { Tx } from '../../common/database/transaction';
 import { ApiError } from '../../common/errors/api-error';
 import { IdempotencyService } from '../../common/idempotency/idempotency.service';
@@ -102,13 +105,16 @@ interface Target {
  * it is still available (the row is there and, for licensed work, may be shown now). Joins only;
  * the caller adds the WHERE.
  */
+/** What an item is called: its own title, else the title of what it points at. */
+const TITLE = sql`coalesce(a.title, d.title, la.title, dp.title, p.title, b.name, cp.name, sdp.title)`;
+
 const SELECT_ASSETS = sql`
   SELECT a.id, a.project_id, a.kind, a.plan_version, a.source_kind, a.made_with_ai, a.provenance,
          a.created_at, u.name AS added_by_name,
          coalesce(a.file_id, a.studio_design_id, a.library_asset_id, a.redesign_version_id,
                   a.ai_run_output_id, a.plan_id, a.canvas_document_id, a.video_job_id, a.board_id,
                   a.catalogue_product_id, a.design_project_id) AS ref_id,
-         coalesce(a.title, d.title, la.title, dp.title, p.title, b.name, cp.name, sdp.title) AS title,
+         ${TITLE} AS title,
          CASE a.kind
            WHEN 'file' THEN a.file_id
            WHEN 'studio_design' THEN d.file_id
@@ -247,6 +253,27 @@ export class ProjectAssetsService {
       ? sql`a.project_id = ${project_id}`
       : sql`a.project_id IN (${viewableProjects(actor.userId)})`;
     return this.page(this.db, scope, rest, null);
+  }
+
+  /** `GET /me/library/search` (039): the same items as the library, by a piece of their title. */
+  async searchLibrary(actor: UserActor, q: LibrarySearchQuery): Promise<LibrarySearch> {
+    await this.assertOn();
+    const rows = (await this.db.execute(sql`
+      WITH hit AS (
+        ${SELECT_ASSETS}
+         WHERE a.deleted_at IS NULL AND a.project_id IN (${viewableProjects(actor.userId)})
+           AND ${TITLE} ILIKE ${`%${escapeLike(q.q)}%`})
+      SELECT hit.*, hp.name AS project_name, count(*) OVER ()::int AS total
+        FROM hit JOIN home_projects hp ON hp.id = hit.project_id
+       ORDER BY hit.created_at DESC, hit.id DESC
+       LIMIT ${q.limit ?? 8}`)) as unknown as (AssetRow & {
+      project_name: string;
+      total: number;
+    })[];
+    return {
+      items: rows.map((r) => ({ asset: this.toAsset(r), project_name: r.project_name })),
+      total: Number(rows[0]?.total ?? 0),
+    };
   }
 
   /** `GET /me/projects`: the member's own projects, the ones they are on, and open invitations. */
@@ -686,13 +713,39 @@ export class ProjectAssetsService {
     assetId: string,
     variant: ProjectImageQuery['variant'],
   ): Promise<string> {
+    return this.sign(actor.userId, await this.pictureOf(actor, projectId, assetId), variant);
+  }
+
+  /**
+   * The same picture for the phone, as data: the address on this API (`FilesService.readerLink`),
+   * because a redirect with a bearer header did not show on iOS (LIVE-03). Same checks, same 404.
+   */
+  async assetLink(
+    actor: UserActor,
+    projectId: string,
+    assetId: string,
+    variant: ProjectImageQuery['variant'],
+  ): Promise<{ url: string; path: string; expires_at: string }> {
+    const fileId = await this.pictureOf(actor, projectId, assetId);
+    // `readerLink` signs for five minutes; counted from before the call, so never too long.
+    const expires_at = new Date(Date.now() + 300_000).toISOString();
+    try {
+      return { ...(await this.files.readerLink(actor.userId, fileId, variant)), expires_at };
+    } catch (err) {
+      if (err instanceof ApiError) throw new ApiError('PROJECT_NOT_FOUND');
+      throw err;
+    }
+  }
+
+  /** The file behind a picture asset the caller may view, or PROJECT_NOT_FOUND. */
+  private async pictureOf(actor: UserActor, projectId: string, assetId: string): Promise<string> {
     await this.assertOn();
     await projectAccess(this.db, actor.userId, projectId, 'view');
     const [row] = (await this.db.execute(sql`
       ${SELECT_ASSETS} WHERE a.id = ${assetId} AND a.project_id = ${projectId} AND a.deleted_at IS NULL`)) as unknown as AssetRow[];
     if (!row || !row.available || !row.shown_file_id || !PRIVATE_PICTURE_KINDS.has(row.kind))
       throw new ApiError('PROJECT_NOT_FOUND');
-    return this.sign(actor.userId, row.shown_file_id, variant);
+    return row.shown_file_id;
   }
 
   /** The project's cover, read the same way: only while a live picture of the project shows it. */

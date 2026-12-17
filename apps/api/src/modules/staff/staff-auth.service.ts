@@ -21,11 +21,16 @@ const ISSUER = 'Tatva';
 
 type StaffRow = typeof schema.staff.$inferSelect;
 type Outcome<T> = { ok: true; value: T } | { ok: false; error: ApiError };
+/** What a correct password leads to: the code step, or a session (STAFF_TWO_STEP_OFF only). */
+export type PasswordOutcome =
+  { challenge: AdminChallenge } | { session: { token: string; me: AdminMe } };
 
 /**
  * Staff sign-in (08 §4.2): password (Argon2id) → challenge → TOTP, or enrolment for a new
  * authenticator. Failures are committed before the error is returned, so counters and locks
  * survive the failed request. Audit rows for these endpoints carry fixed reasons (08 §4.1.6).
+ * STAFF_TWO_STEP_OFF (never in production, D-PM-12) ends sign-in at the password for people who
+ * have no authenticator; nothing about them is marked as enrolled.
  */
 @Injectable()
 export class StaffAuthService {
@@ -34,7 +39,7 @@ export class StaffAuthService {
 
   constructor(
     @Inject(DB) private readonly db: DbHandle,
-    @Inject(ENV) env: Env,
+    @Inject(ENV) private readonly env: Env,
     private readonly sessions: StaffSessionService,
     private readonly audit: AuditService,
     private readonly events: ServerEventsService,
@@ -50,8 +55,8 @@ export class StaffAuthService {
     password: string,
     ip?: string,
     userAgent?: string,
-  ): Promise<AdminChallenge> {
-    const outcome = await this.db.db.transaction(async (tx): Promise<Outcome<AdminChallenge>> => {
+  ): Promise<PasswordOutcome> {
+    const outcome = await this.db.db.transaction(async (tx): Promise<Outcome<PasswordOutcome>> => {
       const [staff] = await tx
         .select()
         .from(schema.staff)
@@ -96,7 +101,7 @@ export class StaffAuthService {
         ip,
         userAgent,
       });
-      return { ok: true, value: this.challengeBody(challenge, staff) };
+      return { ok: true, value: await this.afterPassword(tx, challenge, staff, ip, userAgent) };
     });
     if (!outcome.ok) throw outcome.error;
     return outcome.value;
@@ -153,7 +158,7 @@ export class StaffAuthService {
     password: string,
     ip?: string,
     userAgent?: string,
-  ): Promise<AdminChallenge> {
+  ): Promise<PasswordOutcome> {
     return this.db.db.transaction(async (tx) => {
       const [staff] = await tx
         .select()
@@ -200,7 +205,7 @@ export class StaffAuthService {
       });
       await this.sessions.revokeAll(staff.id, tx);
       const challenge = await this.sessions.createChallenge(tx, staff.id, ip, userAgent);
-      return this.challengeBody(challenge, staff);
+      return this.afterPassword(tx, challenge, staff, ip, userAgent);
     });
   }
 
@@ -223,6 +228,46 @@ export class StaffAuthService {
         entityId: sessionId,
       });
     });
+  }
+
+  /**
+   * The password was right. Normally the code step comes next. With STAFF_TWO_STEP_OFF a person
+   * without an authenticator is signed in here; someone who has one is still asked for the code.
+   */
+  private async afterPassword(
+    tx: Tx,
+    challenge: { id: string; expiresAt: Date },
+    staff: StaffRow,
+    ip?: string,
+    userAgent?: string,
+  ): Promise<PasswordOutcome> {
+    if (!this.env.STAFF_TWO_STEP_OFF || staff.totpEnrolledAt !== null)
+      return { challenge: this.challengeBody(challenge, staff) };
+    await tx
+      .update(schema.staff)
+      .set({ lastLoginAt: sql`now()` })
+      .where(eq(schema.staff.id, staff.id));
+    const session = await this.sessions.complete(tx, challenge.id);
+    await this.audit.write(tx, {
+      actor: {
+        actorType: 'staff',
+        actorId: staff.id,
+        reason: 'second step skipped by STAFF_TWO_STEP_OFF',
+      },
+      action: 'staff.login_2fa_skipped',
+      entityType: 'staff',
+      entityId: staff.id,
+      after: { session_id: challenge.id, second_step: 'skipped' },
+      ip,
+      userAgent,
+    });
+    await this.events.write(tx, { staffId: staff.id }, 'admin_login', {
+      is_first_2fa_enrolment: false,
+    });
+    const idle = new Date(Math.min(Date.now() + STAFF_IDLE_MS, session.expiresAt.getTime()));
+    return {
+      session: { token: session.token, me: this.adminMe(staff, session.expiresAt, idle) },
+    };
   }
 
   private async completeWithCode(
@@ -291,6 +336,8 @@ export class StaffAuthService {
             ...(activate ? { status: 'active' as const } : {}),
           })
           .where(eq(schema.staff.id, staff.id));
+        // A session opened by the password alone (STAFF_TWO_STEP_OFF) must not outlive enrolment.
+        if (mode === 'enrol') await this.sessions.revokeAll(staff.id, tx, challenge.id);
         const session = await this.sessions.complete(tx, challenge.id);
         const reason = mode === 'enrol' ? '2fa enrolment' : 'sign-in';
         await this.audit.write(tx, {

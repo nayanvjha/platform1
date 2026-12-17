@@ -3,6 +3,7 @@ export * from './fake-assistant';
 export * from './fake-workspace';
 export * from './fake-plan';
 export * from './fake-part';
+export * from './fake-search';
 export * from './hooks';
 export * from './http';
 export * from './injection';

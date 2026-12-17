@@ -14,6 +14,7 @@ import { useAuth } from '@/lib/auth';
 import { boardsApi } from '@/lib/boards';
 import { useIsOffline } from '@/lib/connection';
 import { ideasApi } from '@/lib/ideas';
+import { workspaceApi } from '@/lib/workspace';
 import { space } from '@/theme';
 import { AIConsentSheet } from './AIConsentSheet';
 import { BRIEF, BRIEF_NEEDS, BRIEF_ROOMS, BRIEF_TIMES } from './brief-copy';
@@ -23,6 +24,11 @@ import { useAiConsent } from './useAiConsent';
 export interface BriefAnswers {
   room: RoomType | null;
   styleIds: string[];
+  /**
+   * Styles chosen by name from Tatva AI's own style list, for when the tagged list is empty: the
+   * server knows no id for them, so they go in the person's needs, in words.
+   */
+  styleWords?: string[];
   needs: string[];
   needOwn: string;
   keep: string[];
@@ -35,7 +41,8 @@ export interface BriefAnswers {
 
 /** The request body from the answers; empty lists read "Not stated" on the server side. */
 export function briefBody(a: BriefAnswers, analysisRunId?: string) {
-  const needs = [...a.needs, a.needOwn.trim()].filter(Boolean).join(', ');
+  const look = a.styleWords?.length ? `${a.styleWords.join(' and ')} style` : '';
+  const needs = [look, ...a.needs, a.needOwn.trim()].filter(Boolean).join(', ');
   const keep = a.keep.includes(BRIEF.nothing)
     ? ''
     : [...a.keep, a.keepOwn.trim()].filter(Boolean).join(', ');
@@ -79,6 +86,7 @@ export function BriefBuilder({
   const consent = useAiConsent({ status, role, onChanged: reload });
   const [step, setStep] = useState(room ? 2 : 1);
   const [styles, setStyles] = useState<Style[]>([]);
+  const [words, setWords] = useState<string[]>([]);
   const [boards, setBoards] = useState<BoardCard[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
@@ -107,7 +115,12 @@ export function BriefBuilder({
     let active = true;
     ideasApi
       .styles()
-      .then((s) => active && setStyles(s.data))
+      .then(async (s) => {
+        if (!active) return;
+        if (s.data.length) return setStyles(s.data);
+        const own = await workspaceApi.styles();
+        if (active && own.ok) setWords(own.data.items.map((x) => x.display_name));
+      })
       .catch(() => undefined);
     return () => {
       active = false;
@@ -181,10 +194,18 @@ export function BriefBuilder({
             onPress={() => setA({ ...a, styleIds: toggle(a.styleIds, s.id).slice(-2) })}
           />
         ))}
+        {words.map((w) => (
+          <FilterChip
+            key={w}
+            label={w}
+            selected={!!a.styleWords?.includes(w)}
+            onPress={() => setA({ ...a, styleWords: toggle(a.styleWords ?? [], w).slice(-2) })}
+          />
+        ))}
         <FilterChip
           label={BRIEF.notSure}
-          selected={a.styleIds.length === 0}
-          onPress={() => setA({ ...a, styleIds: [] })}
+          selected={a.styleIds.length === 0 && !a.styleWords?.length}
+          onPress={() => setA({ ...a, styleIds: [], styleWords: [] })}
         />
       </View>
     );
@@ -308,7 +329,10 @@ export function BriefBuilder({
   } else {
     title = BRIEF.review;
     const roomLabel = BRIEF_ROOMS.find((r) => r.value === a.room)?.label ?? 'Other';
-    const styleNames = styles.filter((s) => a.styleIds.includes(s.id)).map((s) => s.name);
+    const styleNames = [
+      ...styles.filter((s) => a.styleIds.includes(s.id)).map((s) => s.name),
+      ...(a.styleWords ?? []),
+    ];
     const rows: [string, string, number][] = [
       ['Room', roomLabel, 1],
       ['Style', styleNames.join(', ') || BRIEF.notSure, 2],

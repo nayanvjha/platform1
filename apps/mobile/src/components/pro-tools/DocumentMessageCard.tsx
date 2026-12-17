@@ -132,7 +132,8 @@ const styles = StyleSheet.create({
   mine: { alignSelf: 'flex-end' },
   pressed: { backgroundColor: color.bgSunken },
   head: { flexDirection: 'row', gap: space[8], alignItems: 'center' },
-  flex: { flex: 1 },
+  // Not `flex: 1`: its zero basis lets the tag below decide the card's width and cuts the title.
+  flex: { flexShrink: 1 },
   link: { color: color.textLink },
   sheet: { gap: space[16] },
 });

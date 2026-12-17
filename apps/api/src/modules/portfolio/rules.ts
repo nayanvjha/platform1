@@ -1,4 +1,5 @@
 import type {
+  AdminListingBlocker,
   CannotPublishReason,
   ImageStage,
   PortfolioStatus,
@@ -18,16 +19,33 @@ import { PORTFOLIO_LIMITS } from '@tatva/contracts';
 export interface OwnerFacts {
   userStatus: string;
   verificationStatus: string;
+  /** Staff took the listing out of the marketplace (`professionals.listing_hidden_at`, 0200). */
+  listingHidden: boolean;
   /** At least one held category (primary or additional) is active. */
   hasActiveCategory: boolean;
 }
 
+/**
+ * A reason as the server knows it. `listing_hidden` stays here and on the staff console: the
+ * phone reads `public_reason` with a closed list, so a new value would break installed apps.
+ */
+export type OwnerReason = PublicReason | 'listing_hidden';
+export type ProjectReason = ProjectPublicReason | 'listing_hidden';
+
+/** The reason a member's answer may carry: a hidden listing reads as not public, reason null. */
+export function wireReason<R extends string>(
+  reason: R | null,
+): Exclude<R, 'listing_hidden'> | null {
+  return reason === 'listing_hidden' ? null : (reason as Exclude<R, 'listing_hidden'> | null);
+}
+
 /** Why a professional is not public (PROFILE-015: unverified is never public), or null. */
-export function ownerPublicReason(o: OwnerFacts): PublicReason | null {
+export function ownerPublicReason(o: OwnerFacts): OwnerReason | null {
   if (o.userStatus === 'deletion_pending') return 'deletion_pending';
   if (o.userStatus === 'suspended') return 'account_suspended';
   if (o.verificationStatus === 'suspended') return 'verification_suspended';
   if (o.verificationStatus !== 'verified') return 'not_verified';
+  if (o.listingHidden) return 'listing_hidden';
   if (!o.hasActiveCategory) return 'no_active_category';
   return null;
 }
@@ -45,6 +63,31 @@ export interface ProfileFacts extends OwnerFacts {
  */
 export function professionalPublic(p: ProfileFacts): boolean {
   return p.deletedAt === null && p.userStatus === 'active' && ownerPublicReason(p) === null;
+}
+
+/**
+ * Every reason a professional is not in the marketplace, for the staff record; empty means live. It
+ * asks the same facts as `professionalPublic`, and the parity test holds the two together.
+ */
+export function listingBlockers(p: Omit<ProfileFacts, 'deletedAt'>): AdminListingBlocker[] {
+  const out: AdminListingBlocker[] = [];
+  if (p.userStatus === 'suspended') out.push('account_suspended');
+  else if (p.userStatus === 'deletion_pending') out.push('account_closing');
+  else if (p.userStatus !== 'active') out.push('account_not_active');
+  const standing: Record<string, AdminListingBlocker | null> = {
+    verified: null,
+    not_started: 'not_submitted',
+    pending: 'waiting_for_review',
+    needs_more: 'corrections_needed',
+    rejected: 'rejected',
+    suspended: 'verification_suspended',
+  };
+  const verification =
+    p.verificationStatus in standing ? standing[p.verificationStatus] : 'rejected';
+  if (verification) out.push(verification);
+  if (p.listingHidden) out.push('listing_hidden');
+  if (!p.hasActiveCategory) out.push('no_active_category');
+  return out;
 }
 
 /** The file columns the image rules read (`files`). */
@@ -150,8 +193,8 @@ export interface ProjectFacts {
  */
 export function projectPublicReason(
   project: ProjectFacts,
-  ownerReason: PublicReason | null,
-): ProjectPublicReason | null {
+  ownerReason: OwnerReason | null,
+): ProjectReason | null {
   if (project.moderationHiddenAt !== null) return 'removed_by_tatva';
   if (project.deletedAt !== null) return 'draft';
   if (project.status === 'held_for_review') return 'held_for_review';
@@ -161,7 +204,7 @@ export function projectPublicReason(
 }
 
 /** Published, not deleted, not removed by Tatva, owner public. Mirrors `projectPublicSql`. */
-export function projectPublic(project: ProjectFacts, ownerReason: PublicReason | null): boolean {
+export function projectPublic(project: ProjectFacts, ownerReason: OwnerReason | null): boolean {
   return projectPublicReason(project, ownerReason) === null;
 }
 
@@ -169,7 +212,7 @@ export function projectPublic(project: ProjectFacts, ownerReason: PublicReason |
 export function imagePublic(
   img: ImageFacts,
   project: ProjectFacts,
-  ownerReason: PublicReason | null,
+  ownerReason: OwnerReason | null,
 ): boolean {
   return imageReady(img) && projectPublic(project, ownerReason);
 }

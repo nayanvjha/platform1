@@ -4,7 +4,7 @@ import { BandLinks, IdeasGrid, ideasHref, WEB_IDEAS_COPY as C } from '@/componen
 import styles from '@/components/ideas/ideas.module.css';
 import { NotAvailable } from '@/components/states/NotAvailable';
 import { NOT_AVAILABLE_COPY } from '@/lib/web-features';
-import { bandsFrom, ideasOn, readFeed } from '@/lib/web-ideas';
+import { bandsFrom, ideasOn, readCities, readFeed } from '@/lib/web-ideas';
 
 /** Not indexed until the founder signs off production (spec EC-I-10). */
 export const metadata: Metadata = {
@@ -34,7 +34,8 @@ export default async function IdeasPage({
     );
   }
   const sp = await searchParams;
-  const bands = bandsFrom(sp);
+  const cities = await readCities();
+  const bands = bandsFrom(sp, cities);
   const cursor = typeof sp.cursor === 'string' ? sp.cursor : undefined;
   const res = await readFeed(bands, cursor);
   const filtered = Object.keys(bands).length > 0;
@@ -44,7 +45,7 @@ export default async function IdeasPage({
         <h1 className="t-display">{C.title}</h1>
         <p>{C.lede}</p>
       </header>
-      <BandLinks bands={bands} />
+      <BandLinks bands={bands} cities={cities} />
       {res.kind !== 'ok' ? (
         <p role="status">{C.failed}</p>
       ) : res.data.data.length === 0 ? (

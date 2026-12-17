@@ -14,8 +14,9 @@ export const NOTE_CLAMP_LINES = 6;
 /**
  * NoteCard (component 69.18, prompt 61 B-02): a short written note on a board, plain text on the
  * card ground with a hairline and tile radius. Read-only when it has no `onEdit` and `onRemove`
- * (B-06). A long note clamps to six lines with "More". Editing is inline with the label "Note";
- * the counter shows only when a `limit` is passed, because the limit is `{n}` in settings and
+ * (B-06). A long note clamps to six lines with "More"; a shorter one shows whole, whatever the
+ * tile width, because it has no "More" to open it. Editing is inline with the label "Note"; the
+ * counter shows only when a `limit` is passed, because the limit is `{n}` in settings and
  * never has a default here (OD-12). Notes belong to the board owner: no comments, no formatting.
  */
 export function NoteCard({
@@ -73,7 +74,7 @@ export function NoteCard({
     <View style={styles.card} accessible={false} testID="note-card">
       <Text
         variant="body"
-        numberOfLines={open ? undefined : NOTE_CLAMP_LINES}
+        numberOfLines={long && !open ? NOTE_CLAMP_LINES : undefined}
         accessibilityLabel={fmt.noteLabel(text)}
       >
         {text}

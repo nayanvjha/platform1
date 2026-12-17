@@ -68,7 +68,7 @@ test('import panel, product card, swatches, preset, Present', async ({ page }, i
   await expect(panel.getByRole('status')).toHaveText('Natural oak added.');
   await panel.getByRole('button', { name: /Teak dining table/ }).click();
   await expect(panel.getByRole('status')).toHaveText('Teak dining table added.');
-  await expect(panel).not.toContainText(/₹|price/i);
+  await expect(panel).not.toContainText(/₹|\bRs\b|price/i);
   await panel.getByRole('tab', { name: 'Boards' }).click();
   await panel.getByRole('button', { name: /Sage/ }).click();
   await expect(panel.getByRole('status')).toHaveText('Sage added.');

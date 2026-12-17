@@ -1,5 +1,6 @@
-import { fireEvent, screen } from '@testing-library/react-native';
+import { act, fireEvent, screen } from '@testing-library/react-native';
 import type {
+  ErrorCode,
   HomeProjectDetail,
   ProjectAsset,
   ProjectAssetList,
@@ -7,11 +8,13 @@ import type {
   SpineProject,
 } from '@tatva/contracts';
 import { router } from 'expo-router';
+import type * as ReactModule from 'react';
 import type * as ApiModule from '@/lib/api';
 import { ApiError } from '@/lib/api';
 import * as lib from '@/lib/project-spine';
 import { flush, wrap } from '../project-record/testing';
 import { Text } from '../Text';
+import { inviteError } from './InvitePerson';
 import { boardProjectRows, useBoardToProject } from './SaveToProject';
 import { SpineLibraryScreen, SpineProjectScreen, SpineProjectsScreen } from './SpineScreens';
 
@@ -22,9 +25,14 @@ jest.mock('@/lib/api', () => {
   const actual = jest.requireActual<typeof ApiModule>('@/lib/api');
   return { ...actual, api: { request: (path: string, opts?: Opts) => mockRequest(path, opts) } };
 });
+let mockRefocus: () => void = () => undefined;
 jest.mock('expo-router', () => ({
   router: { push: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: () => true },
-  useFocusEffect: (fn: () => void) => fn(),
+  // Runs when the screen is first focused; `mockRefocus` is coming back to it.
+  useFocusEffect: (fn: () => void) => {
+    mockRefocus = fn;
+    jest.requireActual<typeof ReactModule>('react').useEffect(fn, [fn]);
+  },
   useLocalSearchParams: () => ({}),
 }));
 /** HP-01 "New project": whether `features.plan_generation` reads on for the "+" (020). */
@@ -100,7 +108,7 @@ beforeEach(() => {
 });
 
 describe('helpers (same words as the web)', () => {
-  it('needs the spine switch; labels the source, Tatva AI and availability; opens only boards and plans', () => {
+  it('needs the spine switch; labels the source, Tatva AI and availability; opens boards, plans and pictures', () => {
     expect(lib.spineOn({ project_spine: { state: 'on', missing: [] } } as never)).toBe(true);
     expect(lib.spineOn({})).toBe(false);
     expect(lib.assetMeta(asset({ made_with_ai: true, credit: null }))).toBe(
@@ -112,7 +120,7 @@ describe('helpers (same words as the web)', () => {
     expect(lib.assetRoute(asset({ kind: 'board' }))).toBe(
       '/boards/00000000-0000-4000-8000-0000000000d1',
     );
-    expect(lib.assetRoute(asset())).toBeUndefined();
+    expect(lib.assetRoute(asset({ kind: 'video_job' }))).toBeUndefined();
     expect(lib.spineQuery({ kind: 'board', made_with_ai: true })).toBe(
       'kind=board&made_with_ai=true&limit=24',
     );
@@ -233,9 +241,68 @@ describe('HP-02 a project', () => {
     expect(screen.getByText('Ground floor')).toBeTruthy();
     expect(screen.getByText('All (2)')).toBeTruthy();
     expect(screen.getByText('Ravi')).toBeTruthy();
-    expect(screen.getByText('Can edit')).toBeTruthy();
+    // Ravi's role, and the same words as a choice in the owner's invite form.
+    expect(screen.getAllByText('Can edit')).toHaveLength(2);
     expect(screen.queryByText('Leave this project')).toBeNull();
     expect(screen.queryByText(/Open in Studio|Send to Canvas|Animate/)).toBeNull();
+  });
+
+  it('coming back to it reads the saved items again', async () => {
+    routes();
+    wrap(<SpineProjectScreen id={PID} />);
+    await flush();
+    routes({ assets: [] });
+    act(() => mockRefocus());
+    await flush();
+    expect(screen.queryByText('Sage L-shaped kitchen')).toBeNull();
+  });
+
+  it('the owner invites someone by number, and a member is never offered that', async () => {
+    routes();
+    const first = wrap(<SpineProjectScreen id={PID} />);
+    await flush();
+    fireEvent.changeText(screen.getByTestId('invite-phone'), '+91 98765 43210');
+    fireEvent.press(screen.getByText('Can comment'));
+    fireEvent.press(screen.getByText('Invite'));
+    await flush();
+    expect(mockRequest).toHaveBeenCalledWith(
+      `/home-projects/${PID}/members`,
+      expect.objectContaining({
+        method: 'POST',
+        body: { phone: '9876543210', role: 'commenter' },
+      }),
+    );
+    expect(screen.getByText(/^Invitation added\./)).toBeTruthy();
+    first.unmount();
+    routes({ projects: [project({ role: 'viewer' })] });
+    wrap(<SpineProjectScreen id={PID} />);
+    await flush();
+    expect(screen.queryByTestId('invite-person')).toBeNull();
+  });
+
+  it('the owner removes someone who has joined, after a confirmation', async () => {
+    routes();
+    wrap(<SpineProjectScreen id={PID} />);
+    await flush();
+    const path = `/home-projects/${PID}/members/00000000-0000-4000-8000-0000000000e1`;
+    const removed = () =>
+      mockRequest.mock.calls.filter(([p, o]) => p === path && o?.method === 'DELETE').length;
+    fireEvent.press(screen.getByRole('button', { name: 'Remove Ravi' }));
+    expect(removed()).toBe(0);
+    expect(screen.getByText('Remove Ravi from this project?')).toBeTruthy();
+    // The row's button and the dialog's share the word; the dialog's is drawn last.
+    fireEvent.press(screen.getAllByRole('button', { name: 'Remove' }).at(-1)!);
+    await flush();
+    expect(removed()).toBe(1);
+  });
+
+  it('a refused invitation says why, by the server code', () => {
+    const refused = (code: ErrorCode, status = 422) => inviteError(new ApiError(code, status, 'r'));
+    expect(refused('PLAN_INVITE_OWN_NUMBER')).toBe('That is your own number.');
+    expect(refused('PLAN_MEMBER_EXISTS', 409)).toMatch(/already on this project/);
+    expect(refused('MEMBER_LIMIT_REACHED')).toMatch(/as many people as it can hold/);
+    // Any other 422 is not "full".
+    expect(refused('VALIDATION_FAILED')).toMatch(/could not be added/);
   });
 
   it('a member can leave', async () => {

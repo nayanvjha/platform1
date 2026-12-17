@@ -311,10 +311,11 @@ function MilestoneRow({
         {act ? (
           <View style={styles.actionsBox}>
             <View style={styles.actions}>
-              <View style={styles.flex}>
+              <View style={styles.wider}>
                 <Button
                   label={JOB.raiseIssue}
                   variant="secondary"
+                  size="md"
                   disabled={offline}
                   onPress={() => open('issue')}
                   testID={`milestone-raise-${m.seq}`}
@@ -323,6 +324,7 @@ function MilestoneRow({
               <View style={styles.flex}>
                 <Button
                   label={JOB.confirm}
+                  size="md"
                   disabled={offline}
                   onPress={() => open('confirm')}
                   testID={`milestone-confirm-${m.seq}`}
@@ -409,6 +411,8 @@ const styles = StyleSheet.create({
   block: { marginTop: space[16] },
   gap8: { marginTop: space[8] },
   flex: { flex: 1, minWidth: 0 },
+  // The longer of the two labels stays on one line.
+  wider: { flex: 1.5 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space[8], marginTop: space[12] },
   timeline: { marginTop: space[20] },
   row: { flexDirection: 'row', gap: space[8] },

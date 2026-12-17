@@ -17,6 +17,7 @@ import {
   type RoomType,
 } from '@tatva/contracts';
 import { useFocusEffect } from 'expo-router';
+import { PROFILE } from '@/components/discovery/copy';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { z } from 'zod';
 import { api, ApiError, NetworkError } from './api';
@@ -264,7 +265,7 @@ export function projectMeta(
  * both apply, held first (D-P6-72). Null when neither.
  */
 export function projectExtra(
-  p: Pick<PortfolioProjectOwn, 'held_image_count' | 'checking_image_count'>,
+  p: Pick<PortfolioProjectOwn, 'held_image_count' | 'checking_image_count' | 'ai_edited'>,
 ): string | null {
   const parts: string[] = [];
   if (p.held_image_count > 0)
@@ -274,6 +275,8 @@ export function projectExtra(
         : `${p.held_image_count} photos held for review`,
     );
   if (p.checking_image_count > 0) parts.push(`${p.checking_image_count} being checked`);
+  // What homeowners read on the same project (D-P8-42), so the owner sees their own declaration.
+  if (p.ai_edited) parts.push(PROFILE.aiShort);
   return parts.length ? parts.join(' · ') : null;
 }
 

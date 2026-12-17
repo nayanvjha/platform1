@@ -4,6 +4,9 @@ import { StyleSheet } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { MINI_TARGET, miniBarAt, TOOL_TARGET } from './CanvasChrome';
 import { CanvasScreen } from './CanvasScreen';
+import { CANVAS_EDIT } from './canvas-edit-copy';
+import { CANVAS_WORDS } from './phone-boards-copy';
+import { POLISH_WORDS } from './phone-polish-copy';
 
 /** SMC-15 (S-10): the polished phone and tablet canvas, and the switch that holds it back. */
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -91,7 +94,6 @@ const open = async (elements: CanvasElement[], role = 'owner') => {
 const select = (name: string) => {
   fireEvent.press(screen.getByLabelText('Layers'));
   fireEvent.press(screen.getAllByText(name)[0]!);
-  fireEvent.press(screen.getAllByLabelText('Close').at(-1)!);
 };
 const labels = (testID: string) =>
   screen
@@ -118,19 +120,24 @@ describe('with the switch off', () => {
   it('the screen is as it was', async () => {
     mockOn = ['canvas_phone'];
     await open([]);
-    for (const l of ['Layers', 'Comments', 'Versions', 'Present', 'Select', 'Frame', 'Note'])
+    for (const l of ['Select', 'Frame', 'Text', 'Note', 'Photo'])
       expect(screen.getByLabelText(l)).toBeTruthy();
     expect(
-      screen.getByText('Nothing here yet. Choose Frame, Text or Note, then tap the canvas.'),
+      screen.getByText(
+        'Nothing here yet. Choose Note or Text below, then tap the canvas, or add a photo.',
+      ),
     ).toBeTruthy();
     for (const t of ['canvas-tools', 'canvas-first', 'canvas-mini', 'canvas-area'])
       expect(screen.queryByTestId(t)).toBeNull();
-    expect(screen.queryByLabelText('More options')).toBeNull();
+    fireEvent.press(screen.getByLabelText('More options'));
+    for (const t of ['Layers', 'Comments', 'Versions']) expect(screen.getByText(t)).toBeTruthy();
+    expect(screen.queryByText('Present')).toBeNull();
     screen.unmount();
     await open([el(11)]);
-    select('Shape');
-    expect(screen.getByLabelText('Selection')).toBeTruthy();
-    expect(screen.getByLabelText('Bring forward')).toBeTruthy();
+    fireEvent.press(screen.getByLabelText('More options'));
+    fireEvent.press(screen.getByText('Layers'));
+    fireEvent.press(screen.getAllByText('Shape')[0]!);
+    expect(screen.getByLabelText('Forward')).toBeTruthy();
     expect(screen.queryByTestId('canvas-mini')).toBeNull();
   });
 });
@@ -155,8 +162,9 @@ describe('with the switch on', () => {
     mockApi.ops.mockReturnValue(new Promise((r) => (answer = r)));
     await open([]);
     fireEvent.press(screen.getByLabelText('Add text'));
-    expect(screen.getByText('Saving soon')).toBeTruthy();
-    expect(await screen.findByText('Saving', undefined, { timeout: 4000 })).toBeTruthy();
+    expect(screen.getByText('Saving')).toBeTruthy();
+    await sent();
+    expect(screen.getByText('Saving')).toBeTruthy();
     await act(async () => {
       answer({ version: 5, merged: false, elements: [] });
       await Promise.resolve();
@@ -242,9 +250,9 @@ describe('with the switch on', () => {
     expect(MINI_TARGET).toBeGreaterThanOrEqual(48);
     fireEvent.press(screen.getAllByLabelText('More options').at(-1)!);
     expect(screen.getByText('More for this item')).toBeTruthy();
-    for (const t of ['Bring forward', 'Send backward', 'Lock or unlock', 'Move or resize'])
+    for (const t of ['Forward', 'Backward', 'Lock', 'Move or resize'])
       expect(screen.getByText(t)).toBeTruthy();
-    fireEvent.press(screen.getByText('Lock or unlock'));
+    fireEvent.press(screen.getByText('Lock'));
     expect(await sent()).toEqual([
       expect.objectContaining({ op: 'update', fields: { locked: true } }),
     ]);
@@ -259,7 +267,7 @@ describe('with the switch on', () => {
     expect(field.props.value).toBe('Hello');
     expect(field.props.maxLength).toBe(5000);
     fireEvent.changeText(field, 'Teak');
-    fireEvent.press(screen.getByLabelText('Done'));
+    fireEvent.press(screen.getAllByLabelText('Done').at(-1)!);
     expect(await sent()).toEqual([
       { op: 'update', id: id(11), fields: { props: { text: 'Teak', size: 'm', colour: 'ink' } } },
     ]);
@@ -292,7 +300,6 @@ describe('with the switch on', () => {
     });
     fireEvent.press(screen.getByLabelText('Layers'));
     fireEvent.press(screen.getAllByText('Shape')[0]!);
-    fireEvent.press(screen.getAllByLabelText('Close').at(-1)!);
     const top = () =>
       (
         StyleSheet.flatten(screen.getByTestId('canvas-mini').props.style as object) as {
@@ -311,6 +318,59 @@ describe('with the switch on', () => {
       left: number;
     };
     expect(at.left + 3 * MINI_TARGET).toBeLessThanOrEqual(160);
+  });
+
+  it('a viewer who picks an item gets no small toolbar', async () => {
+    await open([el(11)], 'viewer');
+    fireEvent.press(screen.getByLabelText('More options'));
+    fireEvent.press(screen.getByText('Layers'));
+    fireEvent.press(screen.getAllByText('Shape')[0]!);
+    expect(screen.queryByTestId('canvas-mini')).toBeNull();
+  });
+
+  it('More never lists again what already stands on the screen', async () => {
+    await open([el(11)]);
+    fireEvent.press(screen.getByLabelText('More options'));
+    expect(screen.getByText('Comments')).toBeTruthy();
+    // The one in the toolbar; the sheet adds none.
+    expect(screen.getAllByText('Layers')).toHaveLength(1);
+    screen.unmount();
+    mockWidth = 834;
+    await open([el(11)]);
+    fireEvent.press(screen.getByLabelText('More options'));
+    for (const t of ['Layers', 'Comments', 'Versions'])
+      expect(screen.getAllByText(t)).toHaveLength(1);
+  });
+
+  it('a locked item is not moved, and says so', async () => {
+    await open([el(11, { locked: true })]);
+    select('Shape · locked');
+    fireEvent.press(screen.getAllByLabelText('More options').at(-1)!);
+    expect(screen.getByText(POLISH_WORDS.lockedItem)).toBeTruthy();
+    fireEvent.press(screen.getByText('Move or resize'));
+    expect(screen.queryByLabelText('Move right')).toBeNull();
+  });
+
+  it('something copied can be pasted from the toolbar', async () => {
+    mockOn = [...ALL, 'smc_canvas_edit'];
+    await open([el(11)]);
+    expect(screen.queryByLabelText(CANVAS_EDIT.paste)).toBeNull();
+    select('Shape');
+    fireEvent.press(screen.getAllByLabelText('More options').at(-1)!);
+    fireEvent.press(screen.getByText(CANVAS_EDIT.copy));
+    fireEvent.press(screen.getByLabelText(CANVAS_EDIT.paste));
+    expect(await sent()).toEqual([expect.objectContaining({ op: 'create' })]);
+  });
+
+  it('"Plan this" is in More, for someone who may change the canvas', async () => {
+    mockOn = [...ALL, 'board_brief', 'plan_generation'];
+    await open([el(11)]);
+    fireEvent.press(screen.getByLabelText('More options'));
+    expect(screen.getByText(CANVAS_WORDS.planThis)).toBeTruthy();
+    screen.unmount();
+    await open([el(11)], 'viewer');
+    fireEvent.press(screen.getByLabelText('More options'));
+    expect(screen.queryByText(CANVAS_WORDS.planThis)).toBeNull();
   });
 
   it('a tablet has the tools down the left and the panels along the bottom', async () => {

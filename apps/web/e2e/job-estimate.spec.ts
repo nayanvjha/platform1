@@ -216,13 +216,13 @@ test('the homeowner reads the estimate by room with GST and terms, then accepts 
   await expect(est).toContainText('Reason from Ankit');
   await expect(est).toContainText('Moved the TV unit to the living room wall');
   const totals = page.getByTestId('totals');
-  await expect(totals).toContainText('Subtotal₹1,00,000');
-  await expect(totals).toContainText('GST at 18%, added by Ankit₹18,000');
-  await expect(totals).toContainText('Estimate total₹1,18,000');
+  await expect(totals).toContainText('SubtotalRs 1,00,000');
+  await expect(totals).toContainText('GST at 18%, added by AnkitRs 18,000');
+  await expect(totals).toContainText('Estimate totalRs 1,18,000');
   const terms = page.getByTestId('terms');
   await expect(terms).toContainText('Payment terms, written by Ankit Sharma Interiors');
   await expect(terms).toContainText('40% on signing');
-  await expect(est).toContainText('Carcass fixed, planned for 20 Dec 2026, ₹59,000');
+  await expect(est).toContainText('Carcass fixed, planned for 20 Dec 2026, Rs 59,000');
 
   // An earlier version opens read only, with what happened to it.
   const versions = page.getByRole('group', { name: 'Versions' });
@@ -230,7 +230,7 @@ test('the homeowner reads the estimate by room with GST and terms, then accepts 
   await expect(est).toHaveAttribute('data-version', '1');
   await expect(est).toContainText('You asked for changes');
   await expect(totals).toContainText('GSTNot added');
-  await expect(totals).toContainText('Estimate total₹54,000');
+  await expect(totals).toContainText('Estimate totalRs 54,000');
   await versions.getByRole('button', { name: 'Version 2, newest' }).click();
   await expect(est).toHaveAttribute('data-version', '2');
 
@@ -243,7 +243,7 @@ test('the homeowner reads the estimate by room with GST and terms, then accepts 
   ]);
   await expect(page.getByTestId('decision-estimate')).toHaveCount(0);
   await expect(est).toContainText('Version 2, accepted 1 Dec 2026');
-  await expect(totals).toContainText('Agreed amount₹1,18,000');
+  await expect(totals).toContainText('Agreed amountRs 1,18,000');
 });
 
 test('the homeowner declines the estimate on the web', async ({ page }, info) => {

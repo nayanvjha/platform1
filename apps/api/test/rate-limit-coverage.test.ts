@@ -33,6 +33,7 @@ const TRACK_C = [
   '/api/v1/me/interests',
   '/api/v1/me/canvas-preferences',
   '/api/v1/me/homeowner-profile',
+  '/api/v1/me/accessibility-preferences',
   '/api/v1/admin/studio',
   // ARD 03C: the AI Redesign workspace (L-40 reads, L-41 writes, per-IP public data reads).
   '/api/v1/workspace',
@@ -62,6 +63,8 @@ const ACCEPTED_DEFAULTS: Record<string, string> = {
     'the phone deletes its own finished PDF after sharing (D-A4-13); L-29 300 per minute per member',
   'PUT /api/v1/me/interests': 'a settings page saved by hand; L-29 300 per minute per member',
   'PUT /api/v1/me/canvas-preferences':
+    'a settings page saved by hand; L-29 300 per minute per member',
+  'PUT /api/v1/me/accessibility-preferences':
     'a settings page saved by hand; L-29 300 per minute per member',
   'PATCH /api/v1/me/homeowner-profile':
     'a profile page saved by hand; L-29 300 per minute per member',
@@ -249,6 +252,11 @@ describe('429 with Retry-After at the limit plus one, member buckets (D-TC-109)'
       'L-IDEAS-S',
       'ideas_search_member_per_min',
       (t) => kit.post('/api/v1/ideas/search', t).send({ q: 'teak' }),
+    ],
+    [
+      'L-SEARCH-P',
+      'search_parse_member_per_min',
+      (t) => kit.post('/api/v1/search/parse', t).send({ q: 'teak', surface: 'ideas' }),
     ],
     ['L-STUDIO', 'studio_member_per_min', (t) => kit.get('/api/v1/studio/feed', t)],
     ['L-STUDIO-D', 'studio_detail_per_min', (t) => kit.get(`/api/v1/studio/designs/${id}`, t)],

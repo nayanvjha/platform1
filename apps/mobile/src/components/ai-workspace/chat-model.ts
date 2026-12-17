@@ -219,6 +219,19 @@ export function retryWords(
   return null;
 }
 
+/**
+ * A change to one part that needs the part marked on the picture first: the reply is a question that
+ * says to draw over it. Returns the member's own words, so the marking tool opens with them written.
+ */
+export function wordsToMark(turns: readonly WorkspaceTurn[], turnId: string): string | null {
+  const at = turns.findIndex((x) => x.id === turnId);
+  const turn = turns[at];
+  if (turn?.role !== 'assistant' || turn.intent?.kind !== 'ask') return null;
+  if (!/draw over/i.test(turn.text)) return null;
+  const said = turns[at - 1];
+  return said?.role === 'member' ? said.text.trim() : '';
+}
+
 /** The ask options of a turn (buttons that send), or none. */
 export const askOptions = (turn: WorkspaceTurn): string[] =>
   turn.role === 'assistant' && turn.intent?.kind === 'ask' ? (turn.intent.options ?? []) : [];

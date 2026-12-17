@@ -101,6 +101,24 @@ export function saveFailed(s: DocState): DocState {
   };
 }
 
+/**
+ * The server will not bring this item back (an undo of a delete, after the picture's owner removed
+ * it). It leaves the page with every change to it, and the rest is saved as usual.
+ */
+export function dropRefused(s: DocState, id: string): DocState {
+  const keep = (ops: CanvasOp[]) =>
+    ops.filter((o) => (o.op === 'create' ? o.element.id : o.id) !== id);
+  const pending = [...keep(s.sending), ...keep(s.pending)];
+  return {
+    ...s,
+    scene: s.scene.has(id) ? scene.applyOps(s.scene, [{ op: 'delete', id }]) : s.scene,
+    pending,
+    sending: [],
+    retries: 0,
+    status: pending.length ? 'unsaved' : 'saved',
+  };
+}
+
 export const retryDelay = (s: DocState): number | null =>
   s.retries >= 1 && s.retries <= RETRY_MS.length ? RETRY_MS[s.retries - 1]! : null;
 
@@ -163,6 +181,10 @@ export function importStep(created: readonly CanvasElement[]): scene.HistoryStep
 
 /** W2.01 (AC-04): live mode says Saved only once the realtime server has acknowledged everything. */
 export const liveSaveWords = (unsynced: number): string => (unsynced > 0 ? 'Saving' : 'Saved live');
+
+/** An undo asked for a picture whose owner has removed it since. */
+export const PICTURE_GONE =
+  'That picture is no longer available. Its owner removed it, so it was not brought back.';
 
 /** The words for the save state (002 spec 7.4). */
 export const SAVE_WORDS: Record<DocState['status'], string> = {

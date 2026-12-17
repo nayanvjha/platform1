@@ -8,6 +8,7 @@ import type {
   StudioFindScope,
   StudioSuggestion,
 } from '@tatva/contracts';
+import { studioFindOf } from '@tatva/contracts';
 import { chipSet } from '@tatva/core';
 import { router } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -37,6 +38,7 @@ import { Banner, useOffline } from '../States';
 import { Text } from '../Text';
 import { STUDIO } from './copy';
 import { feedItem } from './DesignTile';
+import { Understood, useUnderstanding, type Understanding } from '../search/Understood';
 import { ChipRow } from './search/ChipRow';
 import { PersonRow } from './search/PersonRow';
 import { StudioFacetSheet, type FacetKind, type FacetPick } from './search/StudioFacetSheet';
@@ -126,6 +128,7 @@ export function StudioSearchScreen() {
   const [more, setMore] = useState<MasonryStatus>('end');
   const [typing, setTyping] = useState(false);
   const [suggest, setSuggest] = useState<SuggestState>({ kind: 'idle' });
+  const sentence = useUnderstanding('studio');
   const seq = useRef(0);
   const suggestSeq = useRef(0);
 
@@ -273,6 +276,7 @@ export function StudioSearchScreen() {
   /** Every search goes through here, from the first page. */
   const search = (want: Want) => {
     stopSuggesting();
+    sentence.clear();
     const text = usable(want.text);
     if (want.scope === 'people') {
       if (!text) {
@@ -304,10 +308,30 @@ export function StudioSearchScreen() {
     setTried(true);
     if (q.trim().length > 0 && refusal !== null) return;
     if (q.trim().length === 0 && chips.length === 0) return;
+    const text = usable(q);
+    // People search matches business names, so a sentence is read for designs only (SMC-10).
+    if (sentence.on && text && scope === 'designs' && !offline) {
+      stopSuggesting();
+      sentence.read(text, { plain: () => search(want()), failed: fail });
+      return;
+    }
     search(want());
   };
 
+  /** "Show results": the kept filters join the chips in use, and the sentence has done its work. */
+  const show = ({ text, chips: kept }: Understanding) => {
+    const { q: words = '' } = studioFindOf(kept, text);
+    let set = chips;
+    for (const c of kept)
+      if (c.kind !== 'budget' && c.kind !== 'city')
+        set = chipSet(set, { type: 'add', chip: asChip(c.kind, c.slug, c.label) });
+    setChips(set);
+    setQ(words);
+    search(want({ chips: set, text: words }));
+  };
+
   const onType = (v: string) => {
+    sentence.clear();
     setQ(v);
     setTried(false);
     const word = lastWord(v);
@@ -351,6 +375,7 @@ export function StudioSearchScreen() {
 
   const clear = () => {
     seq.current += 1;
+    sentence.clear();
     stopSuggesting();
     setQ('');
     setTried(false);
@@ -367,6 +392,7 @@ export function StudioSearchScreen() {
 
   /** "Clear all" empties the chip row; the words, if any, search on their own. */
   const clearAll = () => {
+    sentence.clear();
     setChips([]);
     if (usable(q)) {
       search(want({ chips: [] }));
@@ -583,7 +609,18 @@ export function StudioSearchScreen() {
   const showPopular = !offline && popular.length > 0 && chips.length === 0 && q.trim().length === 0;
 
   let body;
-  if (suggesting) {
+  if (sentence.reading || sentence.understanding) {
+    body = (
+      <Understood
+        understanding={sentence.understanding}
+        busy={phase === 'searching'}
+        disabled={offline}
+        onRemove={sentence.remove}
+        onClear={sentence.clear}
+        onShow={show}
+      />
+    );
+  } else if (suggesting) {
     body = (
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={s.suggest}>
         {/* The category chips stay in reach above the suggestions. */}
@@ -727,7 +764,7 @@ export function StudioSearchScreen() {
               placeholder={STUDIO.searchPlaceholder}
               autoFocus
               maxLength={100}
-              searching={phase === 'searching'}
+              searching={phase === 'searching' || sentence.reading}
               disabled={offline}
               disabledReason={offline ? STUDIO.searchOffline : undefined}
               caption={message}

@@ -1,10 +1,10 @@
 import type { SceneObject } from '@tatva/contracts';
 import {
   benchSpanFinding,
-  DEMO_LIBRARY,
   DEMO_MATERIALS,
   libraryItem,
   parseEdit,
+  swapsFor,
   type DesignCommand,
 } from '@tatva/design';
 import { useState } from 'react';
@@ -77,9 +77,7 @@ export function Inspector({
   const [more, setMore] = useState(false);
   const item = libraryItem(object.catalog_id);
   const locked = object.locked;
-  const swaps = DEMO_LIBRARY.filter(
-    (i) => i.category === object.category && i.id !== object.catalog_id,
-  );
+  const swaps = swapsFor(object);
   const finishes = DEMO_MATERIALS.filter((m) => (item?.material_ids ?? []).includes(m.id));
 
   const apply = () => {

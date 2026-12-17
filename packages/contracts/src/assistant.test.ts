@@ -6,6 +6,7 @@ import {
   AssistantLayoutsResult,
   AssistantSession,
   AssistantStep,
+  ASSISTANT_STEP_JSON_SCHEMA,
   AssistantToolCall,
   AssistantTurn,
   AssistantTurnRequest,
@@ -220,5 +221,14 @@ describe('TB-9 assistant contracts (D-TB-72 to D-TB-77)', () => {
     expect(AiCapabilitiesSetting.safeParse({ ...four, design_assistant: 'on' }).success).toBe(
       false,
     );
+  });
+});
+
+describe('the answer shape sent with every assistant call', () => {
+  it('names every field and the exact words it may use', () => {
+    const text = JSON.stringify(ASSISTANT_STEP_JSON_SCHEMA);
+    for (const word of ['reply', 'brief_patch', 'intent', 'start_over', 'room_use', 'living'])
+      expect(text).toContain(`"${word}"`);
+    expect(ASSISTANT_STEP_JSON_SCHEMA.required).toEqual(['reply', 'brief_patch', 'intent']);
   });
 });
