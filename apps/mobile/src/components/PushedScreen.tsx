@@ -19,7 +19,8 @@ import { AppBar, type AppBarAction } from './AppBar';
  * `appBar={false}` drops the bar for a view that replaces the stack (A-20 scheduled); `center`
  * centres the content vertically. `actions` passes trailing icon actions to the bar, for a screen
  * whose primary action lives in the header (020: "+" to start a new project). `banner` sits under
- * the bar and does not scroll (the screen's own offline line, 086).
+ * the bar and does not scroll (the screen's own offline line, 086). `sheet` takes the footer's
+ * place, edge to edge, for a sheet that stays on the page (008, `DetentSheet`).
  */
 export function PushedScreen({
   title,
@@ -29,6 +30,7 @@ export function PushedScreen({
   children,
   footer,
   footerEdge = false,
+  sheet,
   onBack,
   appBar = true,
   center = false,
@@ -42,6 +44,7 @@ export function PushedScreen({
   children: ReactNode;
   footer?: ReactNode;
   footerEdge?: boolean;
+  sheet?: ReactNode;
   onBack?: () => void;
   appBar?: boolean;
   center?: boolean;
@@ -94,11 +97,12 @@ export function PushedScreen({
             <SheetReveal.Provider value={reveal}>{children}</SheetReveal.Provider>
           </View>
         </ScrollView>
-        {footer ? (
-          <View style={[styles.footer, footerEdge && styles.footerEdge]}>
-            <View style={styles.footerColumn}>{footer}</View>
-          </View>
-        ) : null}
+        {sheet ??
+          (footer ? (
+            <View style={[styles.footer, footerEdge && styles.footerEdge]}>
+              <View style={styles.footerColumn}>{footer}</View>
+            </View>
+          ) : null)}
       </KeyboardAvoidingView>
     </SafeAreaView>
   );

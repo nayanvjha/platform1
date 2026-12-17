@@ -53,6 +53,8 @@ export function ProjectModeBar({
 
   const open = (r: ResolvedMode) => {
     if (r.target.kind === 'route') {
+      // 006: the bar is also on the plan itself; the page already open is not opened again.
+      if (active === r.mode.key) return;
       // 104 V1: the execution shortcut pushes straight into a job tab, skipping the job overview,
       // so without this the tab opens on a bare bar. Option 1 added the server's own waiting count
       // to the job summary, so the strip can now draw the badge on this route too. An older server

@@ -3,23 +3,21 @@ import type {
   MeHome,
   MeHomeContinueItem,
   MeHomeJob,
-  MeHomeProject,
   MeHomeSaved,
   MeHomeWaitingItem,
 } from '@tatva/contracts';
 import { Icon, type IconName } from '@tatva/icons/native';
 import { router, type Href } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { Fragment, useState, type ReactNode } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Button } from '@/components/Button';
 import { Divider } from '@/components/Display';
+import { ProjectThumb, useToken } from '@/components/projects/ProjectThumb';
 import { Text } from '@/components/Text';
-import { API_BASE_URL } from '@/lib/config';
 import { formatTime } from '@/lib/dates';
 import { localised } from '@/lib/i18n';
 import { activeWhen, editedAgo, lastLoaded, roleWord, shortDate } from '@/lib/me-home';
 import { inr } from '@/lib/project-record';
-import { sessionStore } from '@/lib/session/store';
 import { color, radius, size, space } from '@/theme';
 
 /**
@@ -57,6 +55,7 @@ export const HOME_BLOCKS_COPY = localised({
       date ? `Next: ${title}, ${date}` : `Next: ${title}`,
     nextAccept: (client: string | null) =>
       client ? `Next: Waiting for ${client} to accept` : 'Next: Waiting for the client to accept',
+    lastActivity: (date: string) => `Last activity ${date}`,
     clientUnknown: 'Client',
     savedUntitled: 'Saved item',
     // What each "Waiting on you" row asks for.
@@ -97,6 +96,7 @@ export const HOME_BLOCKS_COPY = localised({
       date ? `आगे: ${title}, ${date}` : `आगे: ${title}`,
     nextAccept: (client: string | null) =>
       client ? `आगे: ${client} की मंज़ूरी का इंतज़ार` : 'आगे: ग्राहक की मंज़ूरी का इंतज़ार',
+    lastActivity: (date: string) => `पिछली गतिविधि ${date}`,
     clientUnknown: 'ग्राहक',
     savedUntitled: 'सहेजी गई चीज़',
     reviewEstimate: 'देखने के लिए अनुमान',
@@ -234,22 +234,7 @@ const GLYPH: Record<MeHomeContinueItem['kind'], IconName> = {
   board: 'image',
 };
 
-function useToken(): string | null {
-  const [token, setToken] = useState<string | null>(null);
-  useEffect(() => {
-    let live = true;
-    void sessionStore
-      .get()
-      .then((t) => live && setToken(t))
-      .catch(() => undefined);
-    return () => {
-      live = false;
-    };
-  }, []);
-  return token;
-}
-
-function SectionHead({
+export function SectionHead({
   title,
   count,
   onSeeAll,
@@ -340,12 +325,13 @@ function ContinueCard({
 function JobRow({ job, offline }: { job: MeHomeJob; offline: boolean }) {
   const who = job.client_first_name ?? HOME_BLOCKS_COPY.clientUnknown;
   const status = HOME_BLOCKS_COPY.jobStatus[job.status];
-  const next = jobNext(job);
+  // 016 V5 the next step; 088 V8 the last activity, where there is no step to name.
+  const next = jobNext(job) ?? HOME_BLOCKS_COPY.lastActivity(shortDate(job.updated_at));
   return (
     <Pressable
       style={styles.row}
       accessibilityRole="button"
-      accessibilityLabel={[who, status, job.title, next].filter(Boolean).join(', ')}
+      accessibilityLabel={[who, status, job.title, next].join(', ')}
       onPress={() => router.push({ pathname: '/record/[id]', params: { id: job.id } })}
     >
       <View style={styles.flex}>
@@ -361,11 +347,9 @@ function JobRow({ job, offline }: { job: MeHomeJob; offline: boolean }) {
         <Text variant="caption" tone="secondary" numberOfLines={1}>
           {job.title}
         </Text>
-        {next ? (
-          <Text variant="caption" tone="secondary" numberOfLines={2}>
-            {next}
-          </Text>
-        ) : null}
+        <Text variant="caption" tone="secondary" numberOfLines={2}>
+          {next}
+        </Text>
       </View>
       {offline ? null : (
         <Icon name="chevron-right" size={size.iconSm} color={color.textSecondary} />
@@ -398,50 +382,28 @@ function SavedCard({ item }: { item: MeHomeSaved }) {
   );
 }
 
-function ProjectThumb({ project, token }: { project: MeHomeProject; token: string | null }) {
-  const [failed, setFailed] = useState(false);
-  return (
-    <View style={styles.thumb}>
-      {project.has_cover && token && !failed ? (
-        <Image
-          // A list, even of one: Android's Image sends the headers of a list only (RN 0.86).
-          source={[
-            {
-              uri: `${API_BASE_URL}/home-projects/${encodeURIComponent(project.id)}/cover/image?variant=thumb`,
-              headers: { Authorization: `Bearer ${token}` },
-            },
-          ]}
-          style={StyleSheet.absoluteFill}
-          resizeMode="cover"
-          accessibilityIgnoresInvertColors
-          onError={() => setFailed(true)}
-        />
-      ) : (
-        <Icon name="project" size={size.iconMd} color={color.textSecondary} />
-      )}
-    </View>
-  );
-}
-
 export function HomeBlocks({
   home,
   offline,
   loadedAt,
   stale = false,
+  afterJobs = null,
 }: {
   home: MeHome;
   offline: boolean;
   loadedAt: string | null;
   /** Online, but the last read failed: what shows is an older copy, so it says when it is from. */
   stale?: boolean;
+  /** 088: what belongs with the jobs, drawn in their place in the order (last, if it has none). */
+  afterJobs?: ReactNode;
 }) {
   const token = useToken();
   const professional = home.face === 'professional';
   const drawn = (id: HomeBlockId) => homeBlockDrawn(home, id, offline);
-  const blocks = home.order.map((id) => {
+  const block = (id: HomeBlockId) => {
     if (id === 'continue' && drawn(id) && home.continue.status === 'ok')
       return (
-        <View key={id} style={styles.section} testID="home-continue">
+        <View style={styles.section} testID="home-continue">
           <SectionHead title={HOME_BLOCKS_COPY.continue} chevron={false} />
           <ScrollView
             horizontal
@@ -464,7 +426,7 @@ export function HomeBlocks({
       );
     if (id === 'jobs' && drawn(id) && home.jobs.status === 'ok')
       return (
-        <View key={id} style={styles.section} testID="home-jobs">
+        <View style={styles.section} testID="home-jobs">
           <SectionHead
             title={HOME_BLOCKS_COPY.jobs}
             count={home.jobs.total}
@@ -483,7 +445,7 @@ export function HomeBlocks({
       );
     if (id === 'saved' && drawn(id) && home.saved.status === 'ok')
       return (
-        <View key={id} style={styles.section} testID="home-saved">
+        <View style={styles.section} testID="home-saved">
           <SectionHead
             title={HOME_BLOCKS_COPY.saved}
             chevron={!offline}
@@ -505,7 +467,7 @@ export function HomeBlocks({
       );
     if (id === 'projects' && drawn(id) && home.projects.status === 'ok')
       return (
-        <View key={id} style={styles.section} testID="home-projects-block">
+        <View style={styles.section} testID="home-projects-block">
           <SectionHead
             title={HOME_BLOCKS_COPY.projects}
             chevron={!offline}
@@ -529,7 +491,7 @@ export function HomeBlocks({
                       router.push({ pathname: '/home-projects/[id]', params: { id: p.id } })
                     }
                   >
-                    <ProjectThumb project={p} token={token} />
+                    <ProjectThumb id={p.id} hasCover={p.has_cover} token={token} />
                     <View style={styles.flex}>
                       <Text variant="body" numberOfLines={1}>
                         {p.name}
@@ -557,7 +519,7 @@ export function HomeBlocks({
       );
     if (id === 'waiting' && drawn(id) && home.waiting.status === 'ok')
       return (
-        <View key={id} style={styles.section} testID="home-waiting">
+        <View style={styles.section} testID="home-waiting">
           <SectionHead
             title={HOME_BLOCKS_COPY.waiting}
             count={home.waiting.total}
@@ -595,7 +557,7 @@ export function HomeBlocks({
         </View>
       );
     return null;
-  });
+  };
   return (
     <View testID="home-blocks">
       {stale && loadedAt ? (
@@ -603,7 +565,13 @@ export function HomeBlocks({
           {HOME_BLOCKS_COPY.lastUpdated(formatTime(loadedAt))}
         </Text>
       ) : null}
-      {blocks}
+      {home.order.map((id) => (
+        <Fragment key={id}>
+          {block(id)}
+          {id === 'jobs' ? afterJobs : null}
+        </Fragment>
+      ))}
+      {home.order.includes('jobs') ? null : afterJobs}
     </View>
   );
 }
@@ -630,15 +598,6 @@ const styles = StyleSheet.create({
     gap: space[12],
     minHeight: size.target,
     paddingVertical: space[12],
-  },
-  thumb: {
-    width: 48,
-    height: 48,
-    borderRadius: radius.tile,
-    backgroundColor: color.bgSunken,
-    overflow: 'hidden',
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   flex: { flex: 1, gap: space[2] },
   stale: { paddingTop: space[16] },

@@ -78,6 +78,7 @@ describe('one picture saved in a project (024)', () => {
     expect(pictureOfAsset(asset({ kind: 'library_asset' }))).toBe('public');
     expect(assetRoute(asset({ available: false }))).toBeUndefined();
     expect(assetRoute(asset({ kind: 'video_job' }))).toBeUndefined();
+    expect(assetRoute(asset({ kind: 'product', ref_id: ITEM }))).toBe(`/products/${ITEM}`);
   });
 
   it('shows what it is and who added it, and reads the picture through the project', async () => {

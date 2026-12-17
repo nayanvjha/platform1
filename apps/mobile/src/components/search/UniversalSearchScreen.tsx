@@ -10,7 +10,9 @@ import { SearchField } from '@/components/SearchField';
 import { Text } from '@/components/Text';
 import { recheckConnection } from '@/lib/connection';
 import { useScreenOffline } from '@/lib/screen-offline';
+import { useFeatures } from '@/lib/features';
 import {
+  productsSearchable,
   recentHits,
   SEARCH_MIN_LENGTH,
   useUniversalSearch,
@@ -22,24 +24,28 @@ import { color, radius, size, space } from '@/theme';
 import { SearchResultRow } from './SearchResultRow';
 
 /**
- * Universal search (design parity 038-040): one search box over Projects, Ideas, Professionals and
- * Collections (boards). Each group loads, empties and fails on its own, see
+ * Universal search (design parity 038-040): one search box over projects, the items in them, ideas,
+ * collections (boards), professionals and products. Each group loads, empties and fails on its own, see
  * `apps/mobile/src/lib/universal-search.ts` for the fan-out and why no new backend search
  * infrastructure was needed. Before a search it lists what was opened from here in this session.
  * Offline there are no groups at all, only the reason and "Try again"; the words typed stay, and
- * the search runs by itself once the phone is connected. Products are not searched here yet, so
- * the box does not say they are.
+ * the search runs by itself once the phone is connected. Project items and products each need
+ * their own switch; the box names products only when they are searched.
  */
 export const SEARCH_COPY = {
   label: 'Search Tatva',
   placeholder: 'Search projects, ideas, people, boards',
+  placeholderShop: 'Search projects, ideas, people, products',
   back: 'Back',
   tooShort: 'Type at least 2 characters.',
   offlineTitle: "You're offline.",
   offlineBody: 'Search needs a connection. Try again when connected.',
   retry: 'Try again',
   prompt: 'Search your projects, saved ideas, professionals and boards.',
+  promptShop: 'Search your projects, saved ideas, professionals, boards and products.',
   recent: 'Recent',
+  seeAll: 'See all',
+  seeAllItems: 'See all items in your projects',
   empty: (kind: SearchEntityKind) => `No ${SECTION_EMPTY_NOUN[kind]} matched your search.`,
   failedTitle: "That didn't load",
   failedOffline: 'You are offline. Reconnect to see this.',
@@ -48,6 +54,8 @@ export const SEARCH_COPY = {
 
 const SECTION_EMPTY_NOUN: Record<SearchEntityKind, string> = {
   projects: 'projects',
+  items: 'items in your projects',
+  products: 'products',
   ideas: 'ideas',
   people: 'professionals',
   collections: 'boards',
@@ -56,6 +64,8 @@ const SECTION_EMPTY_NOUN: Record<SearchEntityKind, string> = {
 /** In "Recent" the groups are mixed, so each line says what the row is (038). */
 const RECENT_LINE: Record<SearchEntityKind, (hit: RecentHit) => string | null> = {
   projects: () => 'Project',
+  items: (hit) => hit.meta,
+  products: (hit) => hit.meta,
   ideas: (hit) => hit.meta,
   people: (hit) => hit.meta,
   collections: () => 'Board',
@@ -70,9 +80,20 @@ function Section({ section }: { section: SearchSection }) {
   if (section.status === 'idle') return null;
   return (
     <View style={s.group} testID={`search-section-${section.kind}`}>
-      <Text variant="title3" accessibilityRole="header">
-        {section.title}
-      </Text>
+      <View style={s.groupHead}>
+        <Text variant="title3" accessibilityRole="header" style={s.field}>
+          {section.title}
+        </Text>
+        {section.kind === 'items' && section.hits.length > 0 ? (
+          <Button
+            label={SEARCH_COPY.seeAll}
+            accessibilityLabel={SEARCH_COPY.seeAllItems}
+            variant="tertiary"
+            fullWidth={false}
+            onPress={() => router.push('/library')}
+          />
+        ) : null}
+      </View>
       {section.status === 'loading' ? (
         <Skeleton preset="row" lines={2} />
       ) : section.status === 'failed' ? (
@@ -109,13 +130,13 @@ function Section({ section }: { section: SearchSection }) {
   );
 }
 
-function Recent() {
+function Recent({ shop }: { shop: boolean }) {
   const [items, setItems] = useState(recentHits.list());
   useEffect(() => recentHits.subscribe(setItems), []);
   if (items.length === 0)
     return (
       <Text variant="body" tone="secondary">
-        {SEARCH_COPY.prompt}
+        {shop ? SEARCH_COPY.promptShop : SEARCH_COPY.prompt}
       </Text>
     );
   return (
@@ -171,6 +192,7 @@ function Offline() {
 export function UniversalSearchScreen() {
   // This page says why itself (design 040), so the app's own strip stays off it.
   const offline = useScreenOffline();
+  const shop = productsSearchable(useFeatures());
   const [q, setQ] = useState('');
   const sections = useUniversalSearch(q, offline);
   const tooShort = q.trim().length > 0 && q.trim().length < SEARCH_MIN_LENGTH;
@@ -189,7 +211,7 @@ export function UniversalSearchScreen() {
             value={q}
             onChangeText={setQ}
             label={SEARCH_COPY.label}
-            placeholder={SEARCH_COPY.placeholder}
+            placeholder={shop ? SEARCH_COPY.placeholderShop : SEARCH_COPY.placeholder}
             autoFocus
             maxLength={100}
             disabled={offline}
@@ -203,7 +225,7 @@ export function UniversalSearchScreen() {
         ) : started ? (
           sections.map((section) => <Section key={section.kind} section={section} />)
         ) : (
-          <Recent />
+          <Recent shop={shop} />
         )}
       </ScrollView>
     </SafeAreaView>
@@ -228,6 +250,7 @@ const s = StyleSheet.create({
     gap: space[24],
   },
   group: { gap: space[8] },
+  groupHead: { flexDirection: 'row', alignItems: 'center', gap: space[8] },
   offline: { alignItems: 'center', gap: space[16], paddingTop: space[40] },
   offlineTile: {
     width: size.target,

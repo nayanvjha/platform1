@@ -126,6 +126,8 @@ export default function ResultsScreen() {
     setRan(true);
   };
   const currentText = () => (field.sendable ? normaliseSearchText(text) : null);
+  /** Typed and ready, but not what the list below shows (or nothing has run yet). */
+  const toRun = currentText() === submitted ? null : currentText();
   const submit = () => {
     if (!field.sendable || locked) return;
     run(filters, normaliseSearchText(text));
@@ -327,6 +329,9 @@ export default function ResultsScreen() {
             <Text variant="caption" tone="tertiary">
               {DISCOVER.lastUpdated(formatTime(r.loadedAt))}
             </Text>
+          ) : null}
+          {toRun !== null && !locked ? (
+            <Button label={RESULTS.searchFor(text.trim())} variant="secondary" onPress={submit} />
           ) : null}
           {body}
         </View>

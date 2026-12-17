@@ -12,6 +12,7 @@ import { MODE_COPY } from '@/components/projects/project-modes';
 import { START_COPY as PROJECT_START } from '@/components/projects/ProjectStart';
 import { TEAM_APP, briefSummary } from '@/components/plans/HomeProjectScreen';
 import { REQUIREMENTS_APP } from '@/components/plans/RequirementsList';
+import { BRIEF_TABS } from '@/components/projects/BriefTabs';
 import { BRIEF } from '@/lib/project-brief';
 import { CAPTURE, KIND_LABEL, METHOD_LABEL, STATE_CHIP } from '@/components/capture/capture-copy';
 import { requirementSentence, requirementStatusWord, roomWord } from '@/lib/requirement-words';
@@ -285,6 +286,11 @@ describe('the brief in Hindi (116)', () => {
         typeof briefSummary
       >[0]),
     ).toBe('विला · 3 शयनकक्ष · 2 बाथरूम · खुली रसोई');
+  });
+
+  it('names the five tabs as the design does', async () => {
+    await act(() => setLocaleOverride('hi'));
+    expect(Object.values(BRIEF_TABS.tabs)).toEqual(['माँगा गया', 'कमरे', 'बजट', 'फ़ैसले', 'बोर्ड']);
   });
 
   it('English is untouched', () => {

@@ -25,6 +25,7 @@ export const CLIENT_FEATURES = [
   CLIENT_FEATURE.snagNoDue,
   CLIENT_FEATURE.handoverWaits,
   CLIENT_FEATURE.aiRunProject,
+  CLIENT_FEATURE.noticeProject,
 ].join(',');
 
 /**

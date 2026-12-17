@@ -14,6 +14,8 @@ import {
 } from '@nestjs/common';
 import {
   LibraryQuery,
+  type LibrarySearch,
+  LibrarySearchQuery,
   ProjectAssetCreate,
   ProjectAssetListQuery,
   ProjectAssetPatch,
@@ -80,6 +82,16 @@ export class ProjectsController {
     @Query(new ZodPipe(LibraryQuery)) q: LibraryQuery,
   ): Promise<ProjectAssetList> {
     return this.assets.library(actor, q);
+  }
+
+  @Get('me/library/search')
+  @Access(MEMBER_READ)
+  @RateLimit(L_LIST)
+  searchLibrary(
+    @CurrentUser() actor: UserActor,
+    @Query(new ZodPipe(LibrarySearchQuery)) q: LibrarySearchQuery,
+  ): Promise<LibrarySearch> {
+    return this.assets.searchLibrary(actor, q);
   }
 
   @Get('home-projects/:id/assets')

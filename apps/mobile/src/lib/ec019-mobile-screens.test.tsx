@@ -644,9 +644,11 @@ describe('EC-J-06 a home project on the phone', () => {
     });
     show(<HomeProjectScreen id={HP} name="TEST Home" />);
     await flush();
-    expect(screen.getByText('You. Owner')).toBeTruthy();
+    expect(screen.getByLabelText(/^You\. Owner/)).toBeTruthy();
     expect(screen.queryByTestId('project-view-only')).toBeNull();
-    expect(screen.getByText('Number ending 4321. Can view. Invited, not joined yet')).toBeTruthy();
+    expect(
+      screen.getByLabelText(/^Number ending 4321\. Can view\. Invited, not joined yet/),
+    ).toBeTruthy();
     await press(screen.getByRole('checkbox', { name: 'TEST Ask for quotes' }));
     const patch = mockRequest.mock.calls.find(([, o]) => o?.method === 'PATCH');
     expect(patch?.[1]?.body).toEqual({ done: true });
@@ -718,7 +720,7 @@ describe('EC-J-06 a home project on the phone', () => {
     expect(
       screen.getByText('Sharma Interiors. In progress. Estimate version 2 accepted'),
     ).toBeTruthy();
-    expect(screen.getByText('You. Professional')).toBeTruthy();
+    expect(screen.getByLabelText(/^You\. Professional/)).toBeTruthy();
     expect(screen.getByTestId('step-add')).toBeTruthy();
     await press(screen.getByRole('checkbox', { name: 'TEST Ask for quotes' }));
     expect(mockRequest.mock.calls.some(([, o]) => o?.method === 'PATCH')).toBe(true);

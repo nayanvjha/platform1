@@ -93,6 +93,7 @@ export const ROUTE_SCREENS: Readonly<Record<string, string | null>> = {
   // G-10: the project spine on the phone (HP-01 to HP-03).
   'home-projects': 'HP-01',
   'home-projects/[id]': 'HP-02',
+  'home-projects/activity/[id]': null,
   'home-projects/item/[id]': null,
   library: 'HP-03',
   // TC3.3 (D-TC-46): ST-02 for a library design, on its own route.

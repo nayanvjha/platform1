@@ -24,12 +24,12 @@ import { Button } from '../Button';
 import { useSiteCaptureOn } from '../capture/SiteCaptureGate';
 import { FilterChip, ListRow } from '../Display';
 import { BottomSheet } from '../Overlays';
-import { RoomEstimate } from '../plans/PlanEstimate';
 import { Banner, Skeleton, useOffline } from '../States';
 import { Text } from '../Text';
 import { TextField } from '../TextField';
 import { PLAN_EDIT } from '../plan-edit/copy';
 import { NEW_PLAN } from '../plans/copy';
+import { RoomFacts } from './RoomFacts';
 import { ROOMS } from './rooms-copy';
 import { useLocale } from '@/lib/i18n';
 
@@ -563,20 +563,7 @@ function RoomSheet({
         <Text variant="small" tone="secondary">
           {ROOMS.sheetSub(projectName, plan.title, plan.current_version)}
         </Text>
-        <View>
-          <ListRow dense title={ROOMS.size} value={room.size ?? ROOMS.sizeUnknown} />
-          {room.area ? <ListRow dense title={ROOMS.area} value={room.area} /> : null}
-          {room.provenance ? (
-            <ListRow dense title={ROOMS.sizeFrom} value={room.provenance} />
-          ) : null}
-        </View>
-        <RoomEstimate
-          plan={plan.scene}
-          roomId={room.id}
-          title={ROOMS.items(room.name)}
-          empty={ROOMS.itemsNone}
-          unmeasured={ROOMS.unmeasured}
-        />
+        <RoomFacts plan={plan} room={room} />
       </View>
     </BottomSheet>
   );
