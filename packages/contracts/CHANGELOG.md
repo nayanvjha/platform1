@@ -6,6 +6,10 @@ Records every contract change with date and reason (08 §1.18).
 
 - Internal. `ROOM_VISUAL_MAX_PICTURES` and `ROOM_VISUAL_MAX_PAID_CALLS` in `room-visuals.ts`: the API holds the cost of every picture call one request can make. No request or answer changes.
 
+## Unreleased (17 December 2026, the shown state of a Tatva AI tool)
+
+- No shape change. `image_upscale` now names the capability it runs on, and a flag whose named capabilities are all switched off answers `not_set_up`, as the server already refused every run. Before, production showed it as `on`.
+
 ## Unreleased (16 December 2026, professional marketplace, TATVA-DOCS/51; version bump at merge)
 
 - Additive. New `admin-professionals.ts`: the staff register of professionals. Routes `GET /admin/professionals/summary`, `POST /admin/professionals/search`, `GET /admin/professionals/{id}`, `POST /admin/professionals/{id}/notes`, `/listing` and `/verification-status` (ops and super admin; rows 118 to 123 of the admin matrix). Revoking and reinstating verification were command line only (MVP-D-119); the commands stay and share the same code.
