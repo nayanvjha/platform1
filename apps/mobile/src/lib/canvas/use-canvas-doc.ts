@@ -7,6 +7,7 @@ import {
   beginSave,
   change,
   conflicted,
+  dropRefused,
   fromServer,
   keepMine,
   redo,
@@ -31,6 +32,8 @@ export function useCanvasDoc(id: string) {
   const [doc, setDoc] = useState<PhoneDoc | null>(null);
   const [meta, setMeta] = useState<CanvasDocument | null>(null);
   const [load, setLoad] = useState<LoadState>('loading');
+  /** An undo asked for a picture its owner has removed since; said until the next change. */
+  const [pictureGone, setPictureGone] = useState(false);
   const ref = useRef<PhoneDoc | null>(null);
   const update = useCallback((fn: (s: PhoneDoc) => PhoneDoc) => {
     if (!ref.current) return;
@@ -112,6 +115,11 @@ export function useCanvasDoc(id: string) {
           .then((r) => update((s) => saved(s, r.version)))
           .catch((e: unknown) => {
             if (e instanceof ApiError && e.status === 409) return update(conflicted);
+            const { element_id, reason } = e instanceof ApiError ? e.details : {};
+            if (reason === 'picture_removed' && typeof element_id === 'string') {
+              setPictureGone(true);
+              return update((s) => dropRefused(s, element_id));
+            }
             update(saveFailed);
           });
       },
@@ -120,7 +128,13 @@ export function useCanvasDoc(id: string) {
     return () => clearTimeout(t);
   }, [doc, id, update]);
 
-  const apply = useCallback((ops: scene.SceneOp[]) => update((s) => change(s, ops)), [update]);
+  const apply = useCallback(
+    (ops: scene.SceneOp[]) => {
+      setPictureGone(false);
+      update((s) => change(s, ops));
+    },
+    [update],
+  );
   const keepMineNow = useCallback(async () => {
     try {
       const r = await canvasDocsApi.read(id);
@@ -134,6 +148,7 @@ export function useCanvasDoc(id: string) {
     doc,
     meta,
     load,
+    pictureGone,
     reload,
     apply,
     undo: () => update(undo),
