@@ -189,3 +189,20 @@ describe('what the feature list names to a build that did not say open_flags', (
     expect((await s.forApp(true)).flags.ai?.missing).toEqual(missing);
   });
 });
+
+describe('rows a newer release wrote', () => {
+  const later = {
+    'ai.routes': { ...routes, a_later_capability: routes.room_segment },
+    'features.flags': { overrides: { canvas_prefs: true, a_later_switch: true } },
+  };
+
+  it('keep the feature list answering', async () => {
+    expect((await service({}, later).forApp(false)).flags).toHaveProperty('collections');
+  });
+
+  it('keep the staff page answering, with the overrides and routes it knows', async () => {
+    const page = await service({ GEMINI_API_KEY: 'k' }, later).forConsole();
+    expect(page.flags.find((f) => f.id === 'canvas_prefs')?.override).toBe(true);
+    expect(page.providers.find((p) => p.name === 'gemini')?.used_by).toContain('room_redesign');
+  });
+});
