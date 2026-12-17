@@ -37,6 +37,7 @@ const COPY_MORE = 'More options';
 export function IdeaTile({
   image,
   room,
+  title,
   professional,
   width,
   onPress,
@@ -52,6 +53,8 @@ export function IdeaTile({
   image: IdeaImage;
   /** "Bedroom": the room label. */
   room: string;
+  /** 032: the project's title, shown in the room's place and said before it. */
+  title?: string;
   /** The maker's short name, "Kavya R.". */
   professional: string;
   /** Tile width in points, from the grid. */
@@ -104,7 +107,7 @@ export function IdeaTile({
             ? name
             : name
               ? fmt.namedLabel(name, saved)
-              : fmt.ideaLabel(room, professional, saved)
+              : fmt.ideaLabel(title ? `${title}, ${room}` : room, professional, saved)
         }
         accessibilityHint={failed ? COPY['C01.imageFailed'] : undefined}
         onPress={failed ? retry : onPress}
@@ -146,8 +149,8 @@ export function IdeaTile({
           ) : null}
         </View>
         <View style={styles.caption}>
-          <Text variant="caption" numberOfLines={1}>
-            {room}
+          <Text variant="label" numberOfLines={2}>
+            {title ?? room}
           </Text>
           <Text variant="caption" tone="secondary" numberOfLines={1}>
             {professional}
