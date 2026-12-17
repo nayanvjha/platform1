@@ -66,6 +66,7 @@ import {
   appliedChips,
   feedQueryFor,
   filterCount,
+  hasText,
   ideasApi,
   ideasSearchSession,
   isFilterOnly,
@@ -125,7 +126,7 @@ export function summaryLine(
   applied: readonly AppliedChip[],
   count: number | null,
 ): string {
-  const text = !isFilterOnly(search);
+  const text = hasText(search);
   if (count === null || count === 0) {
     return text ? IDEAS.showingFor(search.q) : IDEAS.showingWith(applied.length);
   }
@@ -311,7 +312,7 @@ export function IdeasFeed({
       setStyleSlugs([]);
       const now = ideasSearchSession.get();
       if (now) {
-        ideasSearchSession.set(isFilterOnly(now) ? null : { ...now, filters: {}, labels: {} });
+        ideasSearchSession.set(hasText(now) ? { ...now, filters: {}, labels: {} } : null);
       }
     } finally {
       clearingInvalid.current = false;
@@ -577,7 +578,9 @@ export function IdeasFeed({
     restart();
     setRoom(null);
     setStyleSlugs([]);
-    if (textSearch) {
+    // SMC-10: the sheet knows no names for a colour or a material, so the search's own are kept.
+    labels = { ...search?.labels, ...labels };
+    if (textSearch && hasText(textSearch)) {
       // The understood chips come from the text alone, so they stay as they are.
       ideasSearchSession.set({ ...textSearch, filters, labels });
     } else if (filterCount(filters) > 0) {
@@ -594,7 +597,7 @@ export function IdeasFeed({
           value=""
           onChangeText={() => undefined}
           label={IDEAS.searchLabel}
-          placeholder={textSearch ? textSearch.q : IDEAS.searchPlaceholder}
+          placeholder={textSearch?.q || IDEAS.searchPlaceholder}
           disabled={off}
           disabledReason={off ? IDEAS.searchOfflineShort : undefined}
           onPressLink={() => router.push('/canvas/search')}
@@ -852,7 +855,7 @@ export function IdeasFeed({
         endRoom={room ? ROOM_LABEL[room] : undefined}
         browseLabel={room ? browseLabelFor(room) : undefined}
         filtered={filtered}
-        emptyQuery={textSearch?.q}
+        emptyQuery={textSearch?.q || undefined}
         errorState={
           rateLimited ? (
             <View style={styles_.state}>

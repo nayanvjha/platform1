@@ -1,0 +1,424 @@
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import type { ParsedChip, SearchParseResult } from '@tatva/contracts';
+import * as Haptics from 'expo-haptics';
+import type * as ReactModule from 'react';
+import { BackHandler } from 'react-native';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { IdeasFeed } from '@/components/ideas/IdeasFeed';
+import { SearchScreen } from '@/components/ideas/SearchScreen';
+import { ToastProvider } from '@/components/Overlays';
+import { StudioSearchScreen } from '@/components/studio/StudioSearchScreen';
+import type * as ApiModule from '@/lib/api';
+import { resetAppFlags } from '@/lib/boards';
+import { refreshFeatures, resetFeatures } from '@/lib/features';
+import {
+  appliedChips,
+  feedQueryFor,
+  filterCount,
+  ideasSearchSession,
+  recentSearches,
+  removeApplied,
+} from '@/lib/ideas';
+import { UNDERSTOOD as C } from './understood-copy';
+
+/** SMC-10 part C: a sentence is read into filters, and nothing is searched before "Show results". */
+
+type RequestOpts = { method?: string; body?: unknown };
+const mockRequest = jest.fn<Promise<unknown>, [string, RequestOpts?]>();
+jest.mock('@/lib/api', () => {
+  const actual = jest.requireActual<typeof ApiModule>('@/lib/api');
+  return {
+    ...actual,
+    api: { request: (path: string, opts?: RequestOpts) => mockRequest(path, opts) },
+  };
+});
+const mockBack = jest.fn<void, []>();
+jest.mock('expo-router', () => {
+  const { useEffect } = jest.requireActual<typeof ReactModule>('react');
+  return {
+    router: { push: jest.fn(), replace: jest.fn(), back: () => mockBack(), canGoBack: () => true },
+    useLocalSearchParams: () => ({}),
+    useFocusEffect: (cb: () => void | (() => void)) => useEffect(cb, [cb]),
+    useNavigation: () => ({ addListener: () => () => undefined, dispatch: jest.fn() }),
+  };
+});
+jest.mock('expo-file-system', () => ({
+  Paths: { cache: {} },
+  File: class {
+    exists = false;
+    create() {}
+    write() {}
+    text = () => Promise.resolve('');
+    delete() {}
+  },
+}));
+jest.mock('@/lib/auth', () => ({ useAuth: () => ({ state: { kind: 'signed_out' } }) }));
+
+const { ApiError, NetworkError } = jest.requireActual<typeof ApiModule>('@/lib/api');
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const netinfo = () => require('@react-native-community/netinfo') as { __emit: (s: object) => void };
+const connect = (on: boolean) =>
+  act(() => netinfo().__emit({ isConnected: on, isInternetReachable: on }));
+
+const SAID = 'japandi bedroom with teak under 3 lakh';
+const chip = (
+  kind: ParsedChip['kind'],
+  slug: string,
+  label: string,
+  source: ParsedChip['source'] = 'exact',
+): ParsedChip => ({ kind, slug, label, source });
+const ROOM = chip('room', 'bedroom', 'Bedroom');
+const STYLE = chip('style', 'japandi', 'Japandi', 'tatva_ai');
+const TEAK = chip('material', 'teak', 'Teak');
+const CALM = chip('theme', 'calm', 'Calm');
+const read = (chips: ParsedChip[], over: Partial<SearchParseResult> = {}): SearchParseResult => ({
+  chips,
+  not_understood: [],
+  mode: 'tatva_ai',
+  ...over,
+});
+
+let on: boolean;
+let parse: () => unknown;
+let routes: Record<string, () => unknown>;
+let backPress: Parameters<typeof BackHandler.addEventListener>[1][];
+beforeEach(() => {
+  on = true;
+  parse = () => read([ROOM, STYLE, TEAK]);
+  routes = {};
+  backPress = [];
+  mockBack.mockReset();
+  mockRequest.mockReset();
+  jest.mocked(Haptics.impactAsync).mockClear();
+  resetAppFlags();
+  resetFeatures();
+  ideasSearchSession.set(null);
+  recentSearches.clear();
+  jest.spyOn(BackHandler, 'addEventListener').mockImplementation((_event, handler) => {
+    backPress.push(handler);
+    return { remove: () => void (backPress = backPress.filter((h) => h !== handler)) };
+  });
+  mockRequest.mockImplementation((path, opts) => {
+    const key = `${opts?.method ?? 'GET'} ${path.split('?')[0]}`;
+    return new Promise((resolve) => {
+      if (path === '/app/features')
+        resolve({ flags: { smc_nl_search: { state: on ? 'on' : 'off', missing: [] } } });
+      else if (path === '/app/flags') resolve({ canvas: true, boards: false });
+      else if (path === '/studio/status') resolve({ enabled: true });
+      else if (key === 'POST /search/parse') resolve(parse());
+      else if (routes[key]) resolve(routes[key]());
+      else throw new ApiError('NOT_FOUND', 404, 'r');
+    });
+  });
+});
+afterEach(() => jest.restoreAllMocks());
+
+const flush = () =>
+  act(async () => {
+    for (let i = 0; i < 30; i += 1) await Promise.resolve();
+  });
+async function show(ui: ReactModule.ReactElement) {
+  await act(async () => void (await refreshFeatures()));
+  render(
+    <SafeAreaProvider
+      initialMetrics={{
+        frame: { x: 0, y: 0, width: 390, height: 844 },
+        insets: { top: 0, left: 0, right: 0, bottom: 0 },
+      }}
+    >
+      <ToastProvider>{ui}</ToastProvider>
+    </SafeAreaProvider>,
+  );
+  connect(true);
+  await flush();
+}
+const bodies = (path: string) =>
+  mockRequest.mock.calls.filter((c) => c[0] === path).map((c) => c[1]?.body);
+const say = async (label: string | RegExp, text: string) => {
+  fireEvent.changeText(screen.getByLabelText(label), text);
+  fireEvent(screen.getByLabelText(label), 'submitEditing');
+  await flush();
+};
+const press = async (label: string) => {
+  fireEvent.press(screen.getByLabelText(label));
+  await flush();
+};
+const results = (over: object = {}) => ({
+  data: [],
+  next_cursor: null,
+  meta: {
+    thin_supply: false,
+    styles_active: false,
+    interpreted: [],
+    residual: '',
+    result_count: 0,
+    truncated: false,
+    ...over,
+  },
+});
+
+describe('Ideas search', () => {
+  const FIELD = 'Search ideas';
+  beforeEach(() => {
+    routes['POST /ideas/search'] = () => results();
+  });
+
+  it('shows what was understood and searches nothing yet', async () => {
+    parse = () =>
+      read([ROOM, STYLE, TEAK], {
+        not_understood: [
+          { text: 'under 3 lakh', reason: 'amount' },
+          { text: 'zxq', reason: 'unknown' },
+          { text: 'grey walls', reason: 'not_used_here' },
+        ],
+      });
+    await show(<SearchScreen />);
+    await say(FIELD, SAID);
+    expect(bodies('/search/parse')).toEqual([{ q: SAID, surface: 'ideas' }]);
+    expect(bodies('/ideas/search')).toHaveLength(0);
+    expect(screen.getByText(C.title)).toBeTruthy();
+    expect(screen.getByLabelText('Style, Japandi, remove').props.accessibilityHint).toBe(
+      C.fromTatvaAi,
+    );
+    expect(screen.getByLabelText('Room, Bedroom, remove').props.accessibilityHint).toBe(
+      C.fromWords,
+    );
+    expect(screen.getByText(`${C.amount}: under 3 lakh`)).toBeTruthy();
+    expect(screen.getByText(`${C.unknown}: zxq`)).toBeTruthy();
+    expect(screen.getByText(`${C.notHere}: grey walls`)).toBeTruthy();
+    expect(screen.queryByText(C.simple)).toBeNull();
+    expect(mockBack).not.toHaveBeenCalled();
+  });
+
+  it('removing a filter searches nothing; Show results sends the filters kept, without the words', async () => {
+    await show(<SearchScreen />);
+    await say(FIELD, SAID);
+    await press('Style, Japandi, remove');
+    expect(Haptics.impactAsync).toHaveBeenCalledWith('light');
+    expect(screen.queryByLabelText('Style, Japandi, remove')).toBeNull();
+    expect(bodies('/ideas/search')).toHaveLength(0);
+    await press(C.show);
+    expect(bodies('/ideas/search')).toEqual([
+      { filters: { room: ['bedroom'], material: ['teak'] }, limit: 20 },
+    ]);
+    expect(mockBack).toHaveBeenCalledTimes(1);
+    expect(recentSearches.list()).toEqual([SAID]);
+    expect(appliedChips(ideasSearchSession.get()!).map((c) => c.label)).toEqual([
+      'Room: Bedroom',
+      'Material: Teak',
+    ]);
+  });
+
+  it('a theme has no filter, so its name is the text', async () => {
+    parse = () => read([ROOM, CALM]);
+    await show(<SearchScreen />);
+    await say(FIELD, 'calm bedroom');
+    await press(C.show);
+    expect(bodies('/ideas/search')).toEqual([
+      { q: 'Calm', filters: { room: ['bedroom'] }, limit: 20 },
+    ]);
+  });
+
+  it('filters the feed knows are read from the feed', async () => {
+    parse = () => read([ROOM, chip('budget', 'premium', 'Premium')]);
+    await show(<SearchScreen />);
+    await say(FIELD, 'premium bedroom');
+    await press(C.show);
+    expect(bodies('/ideas/search')).toHaveLength(0);
+    const kept = ideasSearchSession.get()!;
+    expect(kept.q).toBe('');
+    expect(feedQueryFor(kept.filters)).toMatchObject({ rooms: ['bedroom'], budget: 'premium' });
+    expect(recentSearches.list()).toEqual(['premium bedroom']);
+    expect(mockBack).toHaveBeenCalledTimes(1);
+  });
+
+  it('with every filter removed the sentence itself is searched', async () => {
+    parse = () => read([ROOM]);
+    await show(<SearchScreen />);
+    await say(FIELD, SAID);
+    await press('Room, Bedroom, remove');
+    expect(screen.getByText(C.nothing)).toBeTruthy();
+    await press(C.show);
+    expect(bodies('/ideas/search')).toEqual([{ q: SAID, filters: {}, limit: 20 }]);
+  });
+
+  it('says when Tatva AI did not read the words', async () => {
+    parse = () => read([ROOM], { mode: 'words_only', reason: 'consent_required' });
+    await show(<SearchScreen />);
+    await say(FIELD, SAID);
+    expect(screen.getByText(C.simple)).toBeTruthy();
+  });
+
+  it('Android back puts the filters away first; typing does too', async () => {
+    await show(<SearchScreen />);
+    await say(FIELD, SAID);
+    expect(backPress).toHaveLength(1);
+    act(() => void expect(backPress[0]!({} as never)).toBe(true));
+    expect(screen.queryByText(C.title)).toBeNull();
+    expect(backPress).toHaveLength(0);
+    expect(mockBack).not.toHaveBeenCalled();
+    await say(FIELD, SAID);
+    expect(screen.getByText(C.title)).toBeTruthy();
+    fireEvent.changeText(screen.getByLabelText(FIELD), 'oak');
+    expect(screen.queryByText(C.title)).toBeNull();
+  });
+
+  it('an answer that comes after the words changed is dropped', async () => {
+    let answer: (r: SearchParseResult) => void = () => undefined;
+    parse = () => new Promise<SearchParseResult>((r) => (answer = r));
+    await show(<SearchScreen />);
+    await say(FIELD, SAID);
+    expect(screen.getByTestId('understood-reading')).toBeTruthy();
+    fireEvent.changeText(screen.getByLabelText(FIELD), 'oak');
+    answer(read([ROOM]));
+    await flush();
+    expect(screen.queryByText(C.title)).toBeNull();
+  });
+
+  it('a recent search is read in the same way', async () => {
+    recentSearches.add('teak kitchen');
+    await show(<SearchScreen />);
+    await press('teak kitchen');
+    expect(bodies('/search/parse')).toEqual([{ q: 'teak kitchen', surface: 'ideas' }]);
+  });
+
+  it('a server that cannot read sentences means a plain word search', async () => {
+    parse = () => {
+      throw new ApiError('INTERNAL_ERROR', 500, 'r');
+    };
+    await show(<SearchScreen />);
+    await say(FIELD, SAID);
+    expect(bodies('/ideas/search')).toEqual([{ q: SAID, filters: {}, limit: 20 }]);
+  });
+
+  it('too many searches says so and searches nothing; no connection searches nothing', async () => {
+    parse = () => {
+      throw new ApiError('RATE_LIMITED', 429, 'r');
+    };
+    await show(<SearchScreen />);
+    await say(FIELD, SAID);
+    expect(
+      screen.getByText('Too many searches in a short time. Wait a minute and try again.'),
+    ).toBeTruthy();
+    parse = () => {
+      throw new NetworkError();
+    };
+    await say(FIELD, SAID);
+    expect(bodies('/ideas/search')).toHaveLength(0);
+  });
+
+  it('offline the filters stay and cannot be used', async () => {
+    await show(<SearchScreen />);
+    await say(FIELD, SAID);
+    connect(false);
+    await press(C.show);
+    expect(bodies('/ideas/search')).toHaveLength(0);
+    expect(screen.getByText(C.title)).toBeTruthy();
+  });
+
+  it('switched off, a submit searches at once', async () => {
+    on = false;
+    await show(<SearchScreen />);
+    await say(FIELD, SAID);
+    expect(bodies('/search/parse')).toHaveLength(0);
+    expect(bodies('/ideas/search')).toEqual([{ q: SAID, filters: {}, limit: 20 }]);
+  });
+});
+
+describe('the kept search on Ideas', () => {
+  const state = {
+    q: '',
+    filters: {
+      colour_family: ['beige'],
+      material: ['teak'],
+      budget: 'premium' as const,
+    },
+    chips: [],
+    residual: '',
+    labels: { 'colour_family:beige': 'Beige', 'material:teak': 'Teak' },
+  };
+
+  it('a colour or a material is asked with POST, and its chips are named', async () => {
+    routes['POST /ideas/search'] = () => results();
+    ideasSearchSession.set(state);
+    await show(<IdeasFeed />);
+    expect(bodies('/ideas/search')).toEqual([{ filters: state.filters, limit: 20 }]);
+    for (const l of ['Colour: Beige', 'Material: Teak', 'Budget: Premium'])
+      expect(screen.getByLabelText(`Remove ${l}`)).toBeTruthy();
+  });
+
+  it('each one counts and can be removed; the last one clears the search', () => {
+    expect(filterCount(state.filters)).toBe(3);
+    const one = removeApplied(state, 'filter:material:teak')!;
+    expect(one.filters.material).toEqual([]);
+    const two = removeApplied(one, 'filter:colour_family:beige')!;
+    expect(two.filters.colour_family).toEqual([]);
+    expect(two.filters.budget).toBe('premium');
+    expect(removeApplied(two, 'filter:budget:premium')).toBeNull();
+  });
+});
+
+describe('Studio search', () => {
+  const FIELD = /^Search/;
+  beforeEach(() => {
+    routes['POST /studio/find'] = () => ({ ...results({ related: [] }), scope: 'designs' });
+  });
+
+  it('shows the filters first, then searches with the ones kept', async () => {
+    await show(<StudioSearchScreen />);
+    await say(FIELD, SAID);
+    expect(bodies('/search/parse')).toEqual([{ q: SAID, surface: 'studio' }]);
+    expect(bodies('/studio/find')).toHaveLength(0);
+    await press('Style, Japandi, remove');
+    expect(bodies('/studio/find')).toHaveLength(0);
+    // The server names the filters it used; the screen shows those.
+    routes['POST /studio/find'] = () => ({
+      ...results({ related: [], interpreted: [ROOM, TEAK], result_count: 1 }),
+      scope: 'designs',
+    });
+    await press(C.show);
+    const [asked] = bodies('/studio/find') as { q?: string; chips: object[] }[];
+    expect(asked!.q).toBeUndefined();
+    expect(asked!.chips).toEqual([
+      { kind: 'room', slug: 'bedroom' },
+      { kind: 'material', slug: 'teak' },
+    ]);
+    expect(screen.queryByText(C.title)).toBeNull();
+    expect(screen.getByLabelText('Room, Bedroom, remove')).toBeTruthy();
+  });
+
+  it('with no filter left the sentence is searched as words', async () => {
+    parse = () => read([]);
+    await show(<StudioSearchScreen />);
+    await say(FIELD, SAID);
+    await press(C.show);
+    expect(bodies('/studio/find')).toMatchObject([{ q: SAID }]);
+  });
+
+  it('a failure to read searches the words; switched off it searches at once', async () => {
+    parse = () => {
+      throw new ApiError('INTERNAL_ERROR', 500, 'r');
+    };
+    await show(<StudioSearchScreen />);
+    await say(FIELD, SAID);
+    expect(bodies('/studio/find')).toMatchObject([{ q: SAID }]);
+    on = false;
+    screen.unmount();
+    mockRequest.mockClear();
+    await show(<StudioSearchScreen />);
+    await say(FIELD, SAID);
+    expect(bodies('/search/parse')).toHaveLength(0);
+    expect(bodies('/studio/find')).toHaveLength(1);
+  });
+
+  it('too many searches shows the wait message', async () => {
+    parse = () => {
+      throw new ApiError('RATE_LIMITED', 429, 'r');
+    };
+    await show(<StudioSearchScreen />);
+    await say(FIELD, SAID);
+    expect(bodies('/studio/find')).toHaveLength(0);
+    expect(screen.queryByText(C.title)).toBeNull();
+    expect(screen.getByText(/wait/i)).toBeTruthy();
+  });
+});

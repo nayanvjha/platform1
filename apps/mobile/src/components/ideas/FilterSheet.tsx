@@ -21,7 +21,7 @@ import { Banner } from '@/components/States';
 import { Text } from '@/components/Text';
 import { FilterChips } from '@/components/canvas/FilterChips';
 import { discoveryApi } from '@/lib/discovery';
-import { feedQueryFor, ideasApi } from '@/lib/ideas';
+import { feedQueryFor, ideasApi, needsPost } from '@/lib/ideas';
 import { color, size, space } from '@/theme';
 import { IDEAS } from './copy';
 
@@ -32,13 +32,13 @@ const DEBOUNCE_MS = 300;
 type Preview = { kind: 'counting' } | { kind: 'ready'; count: number | null } | { kind: 'error' };
 
 /**
- * The count for a set of filters. With text it is the search's own count (POST body only). With no
+ * The count for a set of filters. With text (or a filter only the search knows) it is the search's own count (POST body only). With no
  * text POST /ideas/search refuses (it needs 2 to 100 characters), so the feed answers instead:
  * one page of the largest size; with no next page that page's length is exact, otherwise the
  * button reads "Show ideas" (sheet frame "Count failed": without a number it still applies).
  */
 export function countIdeas(q: string, filters: IdeasSearchFilters): Promise<number | null> {
-  if (q.trim().length > 0) {
+  if (q.trim().length > 0 || needsPost(filters)) {
     return ideasApi
       .search(q, filters, null, 1)
       .then((r) => (r.meta.truncated ? null : r.meta.result_count));
