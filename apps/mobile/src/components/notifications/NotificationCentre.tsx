@@ -10,6 +10,7 @@ import {
   type NativeSyntheticEvent,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { OwnsOfflineNotice } from '@/lib/screen-offline';
 import { track } from '@/lib/analytics';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
@@ -271,6 +272,7 @@ export function NotificationCentre({ now }: { now?: Date } = {}) {
       {pushOff ? <PushOffBanner onTurnOn={() => offerPushPrompt('professional', 'a19')} /> : null}
       {offline && loadedAt ? (
         <View style={styles.offline}>
+          <OwnsOfflineNotice />
           <Text variant="label">{A13.offlineTitle}</Text>
           <Text variant="small" tone="secondary">
             {A13.offlineBody}

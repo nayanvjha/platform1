@@ -37,6 +37,7 @@ import {
   BOARD_LIST_CACHE,
 } from './boards';
 import { writeCache } from './offline-cache';
+import { appStripShows } from '@/lib/testing/app-strip';
 
 /**
  * A3 (Part 10) frame tests: one test per tatva-boards frame the 10.0 audit found open
@@ -804,6 +805,8 @@ describe('A3 B-03 Create or edit board (phase 10.2)', () => {
     fireEvent.changeText(screen.getByLabelText('Board name'), 'Dining room');
     expect(screen.getByLabelText('Create board')).toBeDisabled();
     expect(screen.getByLabelText('Board name').props.value).toBe('Dining room');
+    // Said once: the app's strip, which says something else, stays away.
+    expect(appStripShows()).toBe(false);
   });
 
   it('B-03 / Signed out, entries kept (T-G01)', async () => {
@@ -964,6 +967,8 @@ describe('A3 B-05 Share a board (phase 10.3)', () => {
     expect(screen.getByText('Sharing needs a connection.')).toBeTruthy();
     expect(screen.getAllByText("You're offline").length).toBeGreaterThanOrEqual(3);
     expect(screen.getByLabelText('Pro 1')).toBeDisabled();
+    // Said once: the app's strip, which says something else, stays away.
+    expect(appStripShows()).toBe(false);
   });
 
   it('B-05 / Sending', async () => {

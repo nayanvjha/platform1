@@ -7,6 +7,8 @@ import { Button } from '@/components/Button';
 import { Card } from '@/components/Display';
 import { Stack } from '@/components/Layout';
 import { Bone, Bones, FinishList } from '@/components/pro/parts';
+import { HOME_BLOCKS_COPY } from '@/components/home/HomeBlocks';
+import { OfflineLine } from '@/components/OfflineLine';
 import { Banner, ErrorState, useOffline } from '@/components/States';
 import { Text } from '@/components/Text';
 import { WeekCounts } from '@/components/verification/StatusParts';
@@ -300,7 +302,7 @@ export function ProfessionalHome() {
       <>
         {(offline || error) && at ? (
           <Text variant="caption" tone="tertiary">
-            Last updated {formatTime(new Date(at))}
+            {HOME_BLOCKS_COPY.lastUpdated(formatTime(new Date(at)))}
           </Text>
         ) : null}
         {sections.map((key) => {
@@ -348,6 +350,10 @@ export function ProfessionalHome() {
           ) : undefined
         }
       />
+      {/* 089: said here, as on the homeowner's Home, in place of the app's general strip. */}
+      {offline ? (
+        <OfflineLine title={HOME_BLOCKS_COPY.offlineTitle} message={HOME_BLOCKS_COPY.offlineBody} />
+      ) : null}
       <ScrollView
         contentContainerStyle={styles.scroll}
         refreshControl={

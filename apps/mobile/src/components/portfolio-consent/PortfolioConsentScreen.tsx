@@ -10,6 +10,7 @@ import { Dialog } from '@/components/Overlays';
 import { PushedScreen } from '@/components/PushedScreen';
 import { Banner, ErrorState, Skeleton } from '@/components/States';
 import { Text } from '@/components/Text';
+import { OwnsOfflineNotice } from '@/lib/screen-offline';
 import { ApiError, NetworkError } from '@/lib/api';
 import { useIsOffline } from '@/lib/connection';
 import { formatDay, formatTime } from '@/lib/dates';
@@ -158,6 +159,7 @@ export function PortfolioConsentScreen({ id }: { id: string }) {
       </Text>
       {stale ? (
         <View testID="consent-offline">
+          <OwnsOfflineNotice />
           <Banner
             tone="warning"
             icon="offline"

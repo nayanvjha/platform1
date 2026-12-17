@@ -17,6 +17,7 @@ import {
 } from '@/components/editor/fixtures';
 import { ToastProvider } from '@/components/Overlays';
 import type * as ApiModule from '@/lib/api';
+import { appStripShows } from '@/lib/testing/app-strip';
 
 /**
  * A4 phases 11.3 and 11.4: one test per in-scope B-04 frame of `phases/.a4-frame-audit.txt`,
@@ -45,6 +46,10 @@ jest.mock('expo-router', () => ({
     canGoBack: () => true,
   },
   useLocalSearchParams: () => ({}),
+  useFocusEffect: (cb: () => void | (() => void)) =>
+    jest
+      .requireActual<{ useEffect: (f: typeof cb, d: unknown[]) => void }>('react')
+      .useEffect(cb, [cb]),
 }));
 
 const mockFiles = new Map<string, string>();
@@ -848,6 +853,14 @@ describe('B-04 tray, saving and list view (A4 11.4)', () => {
     fireEvent.press(screen.getByText('Try now'));
     await flush();
     expect(puts().length).toBe(before + 1);
+  });
+
+  it('B-04 / Offline: only the editor says it, because its changes are kept', async () => {
+    await open();
+    goOffline();
+    expect(screen.getByText("You're offline.")).toBeTruthy();
+    // Said once: the app's strip, which says something else, stays away.
+    expect(appStripShows(goOffline)).toBe(false);
   });
 
   it('B-04 / Offline: editing continues, changes are kept on the phone and sync on reconnect', async () => {

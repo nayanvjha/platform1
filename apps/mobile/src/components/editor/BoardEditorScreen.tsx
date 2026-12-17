@@ -13,6 +13,7 @@ import * as Crypto from 'expo-crypto';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AccessibilityInfo, BackHandler, PixelRatio, StyleSheet, View } from 'react-native';
 import { color, space } from '@/theme';
+import { OwnsOfflineNotice } from '@/lib/screen-offline';
 import { boardsApi, forgetBoard } from '@/lib/boards';
 import { newPlacementId } from '@/lib/editor/reducer';
 import { useCanvasEditor } from '@/lib/editor/use-canvas-editor';
@@ -542,7 +543,13 @@ export function BoardEditorScreen({ boardId }: { boardId: string }) {
   if (offline && !readOnly)
     banners.push({
       key: 'offline',
-      node: <Banner tone="neutral" title={EDITOR.offlineTitle} message={EDITOR.offlineBody} />,
+      // The app's strip says changes are not saved; here they are, so only this one shows.
+      node: (
+        <>
+          <OwnsOfflineNotice />
+          <Banner tone="neutral" title={EDITOR.offlineTitle} message={EDITOR.offlineBody} />
+        </>
+      ),
     });
   if (e.failureBanner)
     banners.push({

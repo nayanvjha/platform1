@@ -17,6 +17,7 @@ import { CONSENT, ASK, PROVENANCE } from './copy';
 import { ProvenanceBadges } from './ProvenanceBadges';
 import { PortfolioConsentScreen } from './PortfolioConsentScreen';
 import { PortfolioRequestsScreen } from './PortfolioRequestsScreen';
+import { appStripShows } from '@/lib/testing/app-strip';
 
 /**
  * Design parity P2.6 (screens 092 and 093): portfolio consent. The screens call the real API
@@ -64,6 +65,10 @@ jest.mock('@/lib/api', () => {
 
 jest.mock('expo-router', () => ({
   router: { push: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: () => true },
+  useFocusEffect: (cb: () => void | (() => void)) =>
+    jest
+      .requireActual<{ useEffect: (f: typeof cb, d: unknown[]) => void }>('react')
+      .useEffect(cb, [cb]),
 }));
 
 const mockFiles = new Map<string, string>();
@@ -291,6 +296,8 @@ describe('093 Portfolio request (offline)', () => {
     act(() => emitConnection(false, false));
     await flush();
     expect(isDisabled(screen.getByTestId('consent-allow'))).toBe(true);
+    // Said once: the app's strip, which says something else, stays away.
+    expect(appStripShows()).toBe(false);
   });
 });
 

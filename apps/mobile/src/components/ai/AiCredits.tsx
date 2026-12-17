@@ -8,6 +8,7 @@ import { Divider, ListRow, StatusPill } from '@/components/Display';
 import { PushedScreen } from '@/components/PushedScreen';
 import { Banner, ErrorState, Skeleton } from '@/components/States';
 import { Text } from '@/components/Text';
+import { OwnsOfflineNotice } from '@/lib/screen-offline';
 import { useIsOffline } from '@/lib/connection';
 import { creditsApi, loadCredits, type CreditsLoad } from '@/lib/credits';
 import { formatDay, formatTime } from '@/lib/dates';
@@ -120,6 +121,7 @@ export function AiCredits() {
 
   return (
     <PushedScreen title={CREDITS.title}>
+      {offline && stale && readAt ? <OwnsOfflineNotice /> : null}
       {stale && readAt ? (
         <Banner
           tone="warning"
