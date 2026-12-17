@@ -257,6 +257,7 @@ export function sideOfCode(code: string | null, link: string | null): Side | nul
       'NTF-49',
       'NTF-50',
       'NTF-51',
+      'NTF-69',
     ].includes(code)
   )
     return 'professional';

@@ -6,12 +6,14 @@ import { FilterTabs } from '@/components/admin/FilterTabs';
 import { PageHeader } from '@/components/admin/PageHeader';
 import { DataTable, loadFailed } from '@/components/ui/DataTable';
 import { adminGet } from '@/lib/admin-api';
-import { hrefWith, pageOf, param, waitText } from '@/lib/admin-list';
+import { hrefWith, pageAt, PAGE_SIZE, param, waitText } from '@/lib/admin-list';
 import { requireStaff, signInAgain } from '@/lib/admin-session';
 import { imageColumns } from './columns';
 import { ReviewActions } from './ReviewActions';
 
 export const metadata: Metadata = { title: 'Image review' };
+
+const FILTERS = ['professionals', 'ai_designs', 'duplicates'] as const;
 
 /**
  * Image review (D-RW-04, not a designed screen): every profile and portfolio image waits here
@@ -27,12 +29,15 @@ export default async function ImageReviewPage({
 }) {
   const me = await requireStaff();
   const sp = await searchParams;
-  const duplicates = param(sp.filter) === 'duplicates';
-  const filter = duplicates ? 'duplicates' : undefined;
-  const res = await adminGet(hrefWith('/files/review', { filter }), AdminReviewList);
+  const filter = FILTERS.find((f) => f === param(sp.filter));
+  const duplicates = filter === 'duplicates';
+  const n = Math.max(1, Math.floor(Number(param(sp.page) ?? 1)) || 1);
+  // The server reads the queue in parts: every waiting image has a page here, however long it is.
+  const offset = (n - 1) * PAGE_SIZE || undefined;
+  const res = await adminGet(hrefWith('/files/review', { filter, offset }), AdminReviewList);
   if (!res.ok && res.status === 401) await signInAgain(res.ended ?? null);
   const canDecide = me.role === 'ops' || me.role === 'super_admin';
-  const page = res.ok ? pageOf(res.data.data, Number(param(sp.page) ?? 1)) : null;
+  const page = res.ok ? pageAt(res.data.data, n, res.data.total) : null;
   const total = res.ok ? res.data.total : 0;
   return (
     <>
@@ -47,6 +52,12 @@ export default async function ImageReviewPage({
         current={filter ?? 'all'}
         tabs={[
           { href: '/images', label: 'All', value: 'all' },
+          {
+            href: '/images?filter=professionals',
+            label: 'Professional photos',
+            value: 'professionals',
+          },
+          { href: '/images?filter=ai_designs', label: 'Tatva AI designs', value: 'ai_designs' },
           { href: '/images?filter=duplicates', label: 'Duplicates', value: 'duplicates' },
         ]}
       />

@@ -458,7 +458,15 @@ describe('P-07 profile preview', () => {
   it('verified, share sheet and clipboard both unavailable: the copy failed Toast', async () => {
     const share = jest.spyOn(Share, 'share').mockRejectedValue(new Error('no sheet'));
     mockSetString.mockRejectedValueOnce(new Error('denied'));
-    serve({ 'GET /professionals/me': ok(verifiedPro) });
+    serve({
+      'GET /professionals/me': ok(verifiedPro),
+      'GET /professionals/me/extras': ok({
+        logo: null,
+        qualifications: [],
+        rates: [],
+        rate_bases: [],
+      }),
+    });
     show(<PreviewStep />);
     await screen.findByText('This is your public profile');
     await act(async () => {
@@ -638,6 +646,67 @@ describe('P-07 profile preview', () => {
     show(<PreviewStep />);
     fireEvent.press(await screen.findByRole('button', { name: 'Open portfolio' }));
     expect(mockPush).toHaveBeenCalledWith('/portfolio');
+  });
+});
+
+describe('logo, qualifications and prices (D-PM-06)', () => {
+  const EXTRAS = {
+    logo: { file_id: id(5), url: 'https://img.example/logo.jpg' },
+    qualifications: [
+      {
+        id: id(6),
+        kind: 'degree',
+        title: 'B.Arch',
+        institution: null,
+        year: 2014,
+        checked: false,
+      },
+    ],
+    rates: [{ basis: 'per_visit', amount_min_paise: 250_000, amount_max_paise: null, note: null }],
+    rate_bases: ['per_visit'],
+  };
+  const NONE = { logo: null, qualifications: [], rates: [], rate_bases: [] };
+  const open = async (Screen: React.ComponentType, extras: () => Promise<unknown>) => {
+    serve({ 'GET /professionals/me': ok(PRO), 'GET /professionals/me/extras': extras });
+    const view = show(<Screen />);
+    await screen.findByText('Logo, qualifications and prices');
+    return view;
+  };
+
+  it('P-07 shows them as a homeowner reads them, with Edit', async () => {
+    await open(PreviewStep, ok(EXTRAS));
+    expect(await screen.findByText('B.Arch')).toBeTruthy();
+    expect(screen.getByText('Stated by Meera. Not checked by Tatva.')).toBeTruthy();
+    expect(screen.getByText('Rs 2,500 per visit')).toBeTruthy();
+    expect(screen.getByLabelText('Your logo')).toBeTruthy();
+    fireEvent.press(screen.getByRole('button', { name: 'Edit logo, qualifications and prices' }));
+    expect(mockPush).toHaveBeenCalledWith('/onboarding/pro/extras?from=preview');
+  });
+
+  it('P-07 with none: the dashed box and its one link; a failed read can be tried again', async () => {
+    const view = await open(PreviewStep, ok(NONE));
+    fireEvent.press(
+      await screen.findByRole('button', { name: 'Add your logo, qualifications and prices' }),
+    );
+    expect(mockPush).toHaveBeenCalledWith('/onboarding/pro/extras?from=preview');
+    view.unmount();
+    await open(PreviewStep, () => apiError('INTERNAL', 500));
+    expect(
+      await screen.findByText("We couldn't load your logo, qualifications and prices."),
+    ).toBeTruthy();
+    serve({ 'GET /professionals/me/extras': ok(EXTRAS) });
+    await press('Try again, logo, qualifications and prices');
+    expect(await screen.findByText('B.Arch')).toBeTruthy();
+  });
+
+  it('P-12 has a row that says what is there and opens the screen', async () => {
+    const view = await open(EditProfile, ok(EXTRAS));
+    expect(await screen.findByText('Logo, 1 qualification and 1 price')).toBeTruthy();
+    fireEvent.press(screen.getAllByRole('button', { name: 'Change' }).at(-1)!);
+    expect(mockPush).toHaveBeenCalledWith('/onboarding/pro/extras?from=edit');
+    view.unmount();
+    await open(EditProfile, ok(NONE));
+    expect(await screen.findByText('None added yet')).toBeTruthy();
   });
 });
 

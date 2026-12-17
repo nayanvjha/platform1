@@ -5,7 +5,7 @@ import { Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Button } from '@/components/Button';
 import { Text } from '@/components/Text';
 import { ideasApi } from '@/lib/ideas';
-import { color, radius, space } from '@/theme';
+import { color, radius, size, space } from '@/theme';
 
 /** EC-007 rail words. PROPOSED. */
 export const RAILS_COPY = {
@@ -134,9 +134,15 @@ const TILE = 120;
 const styles = StyleSheet.create({
   wrap: { gap: space[16] },
   rail: { gap: space[8] },
-  head: { flexDirection: 'row', alignItems: 'center', gap: space[8] },
+  head: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space[8],
+    paddingHorizontal: size.gutter,
+  },
   flex: { flex: 1 },
-  row: { gap: space[12] },
+  // Like the chip rows: the first tile lines up with the page, the rest run to the edge.
+  row: { gap: space[12], paddingHorizontal: size.gutter },
   tile: { width: TILE, gap: space[4] },
   image: {
     width: TILE,

@@ -247,7 +247,7 @@ describe('RR-7 Similar products', () => {
     expect(screen.getByText('TEST Cane bed')).toBeTruthy();
     expect(screen.getByText('by TEST Maker')).toBeTruthy();
     expect(screen.getByText('Same style, Same material')).toBeTruthy();
-    expect(screen.queryByText(/price|₹|buy|cart|this exact item/i)).toBeNull();
+    expect(screen.queryByText(/price|₹|\bRs\b|buy|cart|this exact item/i)).toBeNull();
     fireEvent.press(screen.getByTestId(`ws-details-similar-${CARD.id}`));
     expect(open).toHaveBeenCalledWith(CARD.id);
   });
@@ -294,7 +294,7 @@ describe('RR-7 Similar products', () => {
       .map(([, v]) => v);
     for (const w of words) {
       expect(w).not.toMatch(/—/);
-      expect(w).not.toMatch(/₹|rupee|price|buy|cart/i);
+      expect(w).not.toMatch(/₹|\bRs\b|rupee|price|buy|cart/i);
     }
     expect(t('ws.details.similar_hint')).toContain('does not show these exact items');
   });

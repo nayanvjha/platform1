@@ -44,7 +44,7 @@ export function resolveDefs(
       f.push(
         finding(
           'PS-03',
-          `${k} ${v}${d.unit === 'mm' ? ' mm' : ''} is outside ${d.min ?? 'any'} to ${d.max ?? 'any'}${d.unit === 'mm' ? ' mm' : ''}`,
+          `${k.replace(/_/g, ' ')} ${v}${d.unit === 'mm' ? ' mm' : ''} is outside ${d.min ?? 'any'} to ${d.max ?? 'any'}${d.unit === 'mm' ? ' mm' : ''}`,
         ),
       );
     values[k] = v;
@@ -60,7 +60,7 @@ export function resolveDefs(
       f.push(
         finding(
           'PS-12',
-          `${d.key} ${v} mm is outside the ${d.basis === 'S' ? 'sourced' : 'assumed'} range ${a.min ?? 'any'} to ${a.max ?? 'any'} mm (${a.rule}); a professional should review it`,
+          `${d.key.replace(/_/g, ' ')} ${v} mm is outside the ${d.basis === 'S' ? 'sourced' : 'assumed'} range ${a.min ?? 'any'} to ${a.max ?? 'any'} mm (${a.rule}); a professional should review it`,
           'warning',
         ),
       );

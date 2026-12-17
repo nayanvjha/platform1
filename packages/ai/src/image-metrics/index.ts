@@ -74,3 +74,4 @@ export function methodVersions(m: QualityMetrics): string[] {
 export function factFailures(m: QualityMetrics): FailureCode[] {
   return m.outside_mask && m.outside_mask.provider_changed_ratio > 0 ? ['mask_leak'] : [];
 }
+export * from './part-place';

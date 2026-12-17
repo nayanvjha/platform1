@@ -1,3 +1,5 @@
+'use client';
+
 import { Icon } from '@tatva/icons/web';
 import { useId, useState, type ReactNode } from 'react';
 import { Button } from '../ui/Button';

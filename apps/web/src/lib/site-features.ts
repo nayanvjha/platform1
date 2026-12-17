@@ -29,6 +29,11 @@ export interface SiteFeatures {
   canvas: boolean;
   /** G-10: the project spine (`project_spine`): project assets, people and the library. */
   projectSpine: boolean;
+  /**
+   * SMC-16: navigation V3 (`smc_nav_v3`, doc 19 section 3a). Present only while the flag is on, so
+   * with it off this object, and everything drawn from it, is exactly today's.
+   */
+  navV3?: true;
 }
 
 export const readAppFeatures = cache(async (): Promise<AppFeatures | null> => {
@@ -61,6 +66,7 @@ export function siteFeaturesFrom(
     canvas:
       (flags?.flags as Record<string, { state: string } | undefined> | undefined)?.canvas_web
         ?.state === 'on',
+    ...((flags?.flags.smc_nav_v3?.state ?? 'off') === 'on' ? { navV3: true as const } : {}),
   };
 }
 

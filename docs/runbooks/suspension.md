@@ -13,6 +13,12 @@ An upheld serious report, false verification documents, a compromised account, o
 3. Pick the reason code and write the reason (at least 10 characters). Confirm.
 4. What the system does: the person is signed out everywhere, their public profile and work are hidden, and they can no longer send messages or enquiries. Their existing conversations stay readable to the other side. On their next action the app shows the suspended screen with the way to contact support.
 
+## Suspending the account, the verification or the listing
+
+- **Account** (People): the person cannot use Tatva at all.
+- **Verification** (Professionals, **Suspend verification**): they can sign in and finish open conversations, but homeowners cannot find them. They are told why.
+- **Listing** (Professionals, **Hide listing**): verification stays, homeowners cannot find them, and they are not told automatically.
+
 ## Reinstating
 
 1. Appeals arrive through the support inbox. **The person who suspended must not decide the appeal**; another Ops or Super admin does.

@@ -3,12 +3,15 @@ import {
   CatalogueProductList,
   type PlanFurniture,
   type PlanScene,
+  type RoomType,
 } from '@tatva/contracts';
 import {
   catalogueEntries,
   catalogueItem,
   catalogueLabel,
+  furnishRoom,
   furnitureBadge,
+  genericFurnitureFor,
   GENERIC_FURNITURE,
   FURNITURE_RESIZE_MAX_MM,
   FURNITURE_RESIZE_MIN_MM,
@@ -24,6 +27,7 @@ import {
   type FurniturePlacement,
   type GenericFurnitureItem,
   type PlanCommand,
+  type SimpleUnits,
 } from '@tatva/design';
 import { api } from './api';
 
@@ -239,5 +243,55 @@ export function pieceDuplicateCommand(
     },
     room_id: room,
     id,
+  };
+}
+
+/** What can be added to a room: the pieces for its kind first, then every other; `query` narrows. */
+export function addablePieces(roomType: RoomType, query = ''): GenericFurnitureItem[] {
+  const { first, other } = genericFurnitureFor(roomType);
+  const q = query.trim().toLowerCase();
+  return [...first, ...other].filter((i) => !q || i.label.toLowerCase().includes(q));
+}
+
+/** A new piece at the first free spot the engine finds in the room, or its own words for why not. */
+export function addPieceCommand(
+  plan: PlanScene,
+  roomId: string,
+  item: GenericFurnitureItem,
+  id: string,
+): { ok: true; command: PlanCommand } | { ok: false; message: string } {
+  const at = placeFurniture(plan, item, roomId);
+  if (!at.ok) return { ok: false, message: at.message };
+  return {
+    ok: true,
+    command: {
+      type: 'add_furniture',
+      key: item.key,
+      room_id: roomId,
+      id,
+      at: { x_mm: at.x_mm, y_mm: at.y_mm, rotation_deg: at.rotation_deg },
+    },
+  };
+}
+
+/**
+ * "Furnish this room": the engine's basic set for the kind of room, each piece where it fits
+ * (`furnishRoom`, as on the web). `note` says in words what could not stand there, or why nothing
+ * was added.
+ */
+export function furnishCommands(
+  plan: PlanScene,
+  roomId: string,
+  units: SimpleUnits,
+): { commands: PlanCommand[]; placed: string[]; note: string | null } {
+  const res = furnishRoom(plan, roomId, 'standard', units);
+  return {
+    commands: res.commands,
+    placed: res.placed.map((p) => p.item.label),
+    note:
+      res.no_set ??
+      (res.unplaced.length
+        ? res.unplaced.map((u) => `${u.item.label}: ${u.reason}`).join(' ')
+        : null),
   };
 }

@@ -95,7 +95,7 @@ test.describe('AI controls (ARD 13)', () => {
       page.getByRole('table', { name: 'Failures by error code' }).getByText('PROVIDER_TIMEOUT'),
     ).toBeVisible();
     await expect(page.getByText(/accepted when it was kept/)).toBeVisible();
-    await expect(page.getByText('₹324.00 of ₹15000.00 this month')).toBeVisible();
+    await expect(page.getByText('Rs 324.00 of Rs 15000.00 this month')).toBeVisible();
   });
 
   test('support is refused the AI controls pages', async ({ page, context }) => {

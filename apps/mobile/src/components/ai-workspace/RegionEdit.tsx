@@ -62,8 +62,8 @@ export interface RegionEditPieces {
 }
 
 export interface RegionEditApi {
-  /** Open edit mode on a version (the selection starts empty unless it is the same version). */
-  start: (version: RedesignVersion) => void;
+  /** Open edit mode on a version (the selection starts empty unless it is the same version), with `words` written in. */
+  start: (version: RedesignVersion, words?: string) => void;
   pieces: (p: WorkspaceProject) => RegionEditPieces;
   /**
    * ARD 10: the area drawn in the mask editor and the version it was drawn on, or null when nothing
@@ -112,13 +112,14 @@ export function useRegionEdit({
   /** The nonce of a press whose answer was lost: a resend reuses it. */
   const nonce = useRef<string | null>(null);
 
-  const start = (v: RedesignVersion) => {
+  const start = (v: RedesignVersion, words?: string) => {
     if (base !== v.id) {
       history.clear();
       setInstruction('');
       setReferenceId(null);
       setTool('brush');
     }
+    if (words) setInstruction(words);
     nonce.current = null;
     setBase(v.id);
     setRefusal(null);
@@ -306,7 +307,7 @@ export function useRegionEdit({
             {editStageLine(active)}
           </WsText>
           <WsText variant="small" tone="secondary">
-            {t('ws.edit.rest_kept')}
+            {active.scope === 'whole' ? t('ws.edit.whole_scope') : t('ws.edit.rest_kept')}
           </WsText>
         </View>
       );

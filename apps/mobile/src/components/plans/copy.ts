@@ -13,6 +13,7 @@ export const PLAN_APP = {
   /** Followed by the web address when the app knows it (EXPO_PUBLIC_SITE_URL). */
   empty: 'Your home plans appear here. Make one on a laptop or tablet at',
   emptyNoSite: 'Your home plans appear here. Make one on a laptop or tablet.',
+  emptyCreate: 'Your home plans appear here once you make one.',
   loading: 'Opening your plan',
   listLoading: 'Loading your home plans',
   error: 'Your plan could not be opened. Try again.',
@@ -41,7 +42,10 @@ export const PLAN_APP = {
   roomOpen: 'Size not known yet: the room is not closed by walls',
   notKnown: 'Not known yet',
   openRoom: 'Open in room designer',
-  notLinked: 'Not linked to a room design yet. Link it from the plan on a laptop or tablet.',
+  designRoom: 'Design this room',
+  designingRoom: 'Opening the room designer',
+  designRoomFailed: 'This room could not be opened in the room designer. Try again.',
+  notLinked: "No room design yet. The plan's owner can start one.",
   checksEmpty: 'Nothing was checked: the plan has no walls or rooms yet.',
   checksNone: 'The checks flag nothing on this plan.',
   ask: 'Ask about this plan',
@@ -53,7 +57,8 @@ export const PLAN_APP = {
   you: 'You',
   tatva: 'Tatva',
   notUnderstood: 'I could not understand that. Try one of these:',
-  changeOnLaptop: 'Changes can be made on a laptop or tablet for now.',
+  changeOnLaptop:
+    'I can answer questions here, not change the plan. Its owner can change it with Edit plan.',
   whichRoom: 'More than one room fits. Name the room as the plan does, for example {example}.',
   noRoom: 'I could not find that room in this plan. Name a room from the plan.',
   level: 'Floor',
@@ -109,7 +114,111 @@ export const HONESTY_LABELS = Object.freeze({
   layout: "Made by Tatva's layout rules (not Tatva AI)",
 } as const);
 
+/** The plan assistant in "Ask about this plan", for an owner or editor. */
+export const PLAN_ASSIST = {
+  lead: 'Ask about a room, a check or Vastu, or ask Tatva AI for a change: "Make the kitchen 1 ft wider". You see it before anything is saved.',
+  reading: 'Tatva AI is reading your request',
+  make: 'Make this change',
+  making: 'Saving',
+  notNow: 'Not now',
+  undo: 'Undo this change',
+  made: (v: number) => `Done. Saved as version ${v}.`,
+  undone: (v: number) => `Taken back. Saved as version ${v}.`,
+  dropped: 'Left as it was.',
+  cannot: (why: string) => `That cannot be done. ${why}`,
+  offline: 'You are offline. Connect and ask again.',
+  failed: 'That could not be read just now. Try again.',
+  moved: 'The plan has changed since. Ask again.',
+  notSaved: 'The change could not be saved. Try again.',
+  consent: 'Turn on Tatva AI',
+  newChecks: (n: number) => (n === 1 ? 'Adds 1 check to look at:' : `Adds ${n} checks to look at:`),
+  clearedChecks: (n: number) => (n === 1 ? 'Clears 1 check.' : `Clears ${n} checks.`),
+} as const;
+
 export type PhoneHonestyLabel = (typeof HONESTY_LABELS)['ruleReader' | 'ruleTable'];
 
 export const fill = (s: string, vars: Record<string, string>): string =>
   s.replace(/\{(\w+)\}/g, (m, k: string) => vars[k] ?? m);
+
+/** "Plan a new house" on the phone (15 Dec 2026). The engine makes the layouts, so only the reading
+ * of the person's words is named as Tatva AI. */
+export const NEW_PLAN = {
+  entry: 'Plan a new house',
+  title: 'Plan a new house',
+  defaultName: 'My home',
+  wordsTitle: 'Describe the home you want',
+  wordsLede:
+    'Tatva AI reads your words and fills in the details. You check them before anything is made.',
+  wordsLabel: 'Your home, in your own words',
+  wordsExample:
+    'For example: a 30 by 50 ft plot facing east, three bedrooms, a closed kitchen, a pooja room and parking for one car.',
+  readWords: 'Continue',
+  reading: 'Reading your words',
+  readFailed: 'Your words could not be read. Try again, or fill in the details yourself.',
+  fillIn: 'Fill in the details myself',
+  detailsTitle: 'Check the details',
+  detailsLede: 'Only the plot size is needed. Everything else can stay as it is.',
+  readByTatvaAi: 'Filled in by Tatva AI from your words. Please check each one.',
+  readByRules:
+    'Filled in from your words by simple rules, without Tatva AI. Please check each one.',
+  name: 'Project name',
+  width: 'Plot width, ft',
+  depth: 'Plot depth, ft',
+  sideError: 'Enter 10 to 196',
+  home: 'Kind of home',
+  homes: {
+    independent_house: 'Independent house',
+    row_house: 'Row house',
+    villa: 'Villa',
+    apartment: 'Apartment',
+  },
+  facing: 'Which way the plot faces',
+  facings: { north: 'North', east: 'East', south: 'South', west: 'West' },
+  facingUnknown: 'Not sure',
+  floors: 'Floors',
+  floorWords: { 1: 'One floor', 2: 'Two floors, one home' },
+  bedrooms: 'Bedrooms',
+  bathrooms: 'Bathrooms',
+  cars: 'Car parking',
+  kitchen: 'Kitchen',
+  kitchens: { closed: 'Closed', open: 'Open' },
+  extras: 'Also include',
+  extraWords: {
+    pooja: 'Pooja room',
+    study: 'Study',
+    utility: 'Utility',
+    store: 'Store',
+    balcony: 'Balcony',
+    foyer: 'Foyer',
+  },
+  vastu: 'Follow Vastu',
+  vastuNeedsFacing: 'Choose which way the plot faces, so Vastu can be followed.',
+  make: 'Show layouts',
+  making: 'Making layouts',
+  makeFailed: 'The layouts could not be made. Try again.',
+  layoutsTitle: (n: number) =>
+    n === 1 ? 'One layout for your plot' : `${n} layouts for your plot`,
+  layoutsLede:
+    'These are early designs, not drawings to build from. You can change the one you pick.',
+  noneTitle: 'No layout fits yet',
+  noneBody: 'Try a larger plot or fewer rooms.',
+  change: 'Change the details',
+  use: 'Use this layout',
+  saving: 'Saving your home',
+  saveFailed: 'Your home could not be saved. Try again.',
+  limit: 'You have reached the number of plans you can keep. Delete one, then try again.',
+  toImprove: (text: string) => `To improve: ${text}`,
+  pictureOf: (title: string, floor: string) => `${title}, ${floor}`,
+} as const;
+
+/** The Spatial tab: the web panel's own words (`SpatialFindingsPanel`). */
+export const SPATIAL_APP = {
+  explain: 'Explain in plain words',
+  explainA11y: (statement: string) => `Explain in plain words: ${statement}`,
+  explaining: 'Explaining',
+  explainFailed: 'Could not explain this just now. The reason above still holds.',
+  byModel: "Worded by Tatva AI from Tatva's own explanation; the numbers are Tatva's.",
+  byTatva: "Tatva's own explanation.",
+  consent: 'Agree to Tatva AI help in your account to have this reworded.',
+  fixes: 'Easy fixes first. Use Edit plan to make a change; nothing changes on its own.',
+};

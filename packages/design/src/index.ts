@@ -39,6 +39,7 @@ export {
 } from './dxf/writer';
 export { furnitureBlocks, furnitureBlockName, type DxfFurnitureItem } from './dxf/furniture';
 export * from './export-gltf';
+export * from './render';
 export * from './export/xlsx';
 export * from './benchmark/index';
 export * from './plan';
@@ -62,3 +63,6 @@ export * from './engineering-checks';
 export * from './spatial-plan';
 export * from './modules';
 export * from './panels';
+// SMC-27: scorers of the Studio, moodboard and community metrics (test support).
+export * from './smc-bench';
+export * from './piece-label';

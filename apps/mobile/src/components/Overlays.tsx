@@ -12,8 +12,6 @@ import {
   AccessibilityInfo,
   Animated,
   KeyboardAvoidingView,
-  Modal,
-  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -21,12 +19,14 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { SheetReveal, type Revealed } from '@/lib/sheet-reveal';
 import { useReducedMotion } from '@/lib/use-reduced-motion';
 import { color, elevation, FONT, motion, radius, size, space } from '@/theme';
 import { Button } from './Button';
 import { IconButton } from './IconButton';
 import { Banner } from './States';
 import { Text } from './Text';
+import { TurnModal } from './TurnModal';
 
 /**
  * BottomSheet (06 §12.33): grab handle, title, close button (drag is never the only way out),
@@ -63,8 +63,23 @@ export function BottomSheet({
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const panel = tabletPanel && width >= size.tabletMin;
+  const toast = useToastOverSheet(visible);
+  const above = notice ?? toast;
+  const reduced = useReducedMotion();
+  const body = useRef<ScrollView>(null);
+  const inner = useRef<View>(null);
+  // A problem that appears below the fold is brought into view (see sheet-reveal).
+  const reveal = useCallback(
+    (node: Revealed) => {
+      if (!inner.current) return;
+      node.measureLayout(inner.current, (_x, y) =>
+        body.current?.scrollTo({ y: Math.max(0, y - space[16]), animated: !reduced }),
+      );
+    },
+    [reduced],
+  );
   return (
-    <Modal
+    <TurnModal
       visible={visible}
       transparent
       animationType="slide"
@@ -74,7 +89,8 @@ export function BottomSheet({
       {/* The sheet rides above the keyboard on iOS, so a field and its action stay visible
           (P-13 name sheet, found on the simulator in phase 1.8, D-P6-115). */}
       <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        // Android draws edge to edge, so the window no longer shrinks for the keyboard by itself.
+        behavior="padding"
         style={[styles.sheetHost, panel && styles.panelHost]}
       >
         <Pressable
@@ -92,9 +108,9 @@ export function BottomSheet({
           accessibilityViewIsModal
           accessibilityLabel={header ? title : undefined}
         >
-          {notice ? (
+          {above ? (
             <View style={styles.sheetNotice} pointerEvents="box-none">
-              {notice}
+              {above}
             </View>
           ) : null}
           {panel ? null : <View style={styles.grab} />}
@@ -106,13 +122,19 @@ export function BottomSheet({
               <IconButton icon="close" label="Close" onPress={onClose} disabled={!dismissible} />
             </View>
           )}
-          <ScrollView contentContainerStyle={styles.sheetBody} keyboardShouldPersistTaps="handled">
-            {children}
+          <ScrollView
+            ref={body}
+            contentContainerStyle={styles.sheetBody}
+            keyboardShouldPersistTaps="handled"
+          >
+            <View ref={inner} collapsable={false} style={styles.sheetGap}>
+              <SheetReveal.Provider value={reveal}>{children}</SheetReveal.Provider>
+            </View>
           </ScrollView>
           {footer ? <View style={styles.sheetFooter}>{footer}</View> : null}
         </View>
       </KeyboardAvoidingView>
-    </Modal>
+    </TurnModal>
   );
 }
 
@@ -180,7 +202,7 @@ export function Dialog({
     return () => clearTimeout(t);
   }, [visible, destructive]);
   return (
-    <Modal
+    <TurnModal
       visible={visible}
       transparent
       animationType="fade"
@@ -232,7 +254,7 @@ export function Dialog({
           </View>
         </View>
       </View>
-    </Modal>
+    </TurnModal>
   );
 }
 
@@ -259,9 +281,24 @@ const ToastContext = createContext<
   ((text: string, action?: ToastMessage['action'], durationMs?: number) => void) | null
 >(null);
 
+/** The toast on screen now, for an open sheet to draw: the native modal covers the toast's own host. */
+const ToastOverSheetContext = createContext<{
+  current: ReactNode;
+  /** Called by a sheet while it is open; the host draws nothing until every sheet has let go. */
+  hold: () => () => void;
+} | null>(null);
+
+function useToastOverSheet(visible: boolean): ReactNode {
+  const layer = useContext(ToastOverSheetContext);
+  const hold = layer?.hold;
+  useEffect(() => (visible && hold ? hold() : undefined), [visible, hold]);
+  return visible ? (layer?.current ?? null) : null;
+}
+
 /**
  * Toast (06 §12.34): one at a time, queued, 4 s, announced politely. Confirms what just happened;
- * never the only record of an outcome and never used for errors that need action.
+ * never the only record of an outcome and never used for errors that need action. While a sheet is
+ * open the sheet draws it, above itself, so it is never hidden behind one.
  */
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [queue, setQueue] = useState<ToastMessage[]>([]);
@@ -298,18 +335,15 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     return () => clearTimeout(t);
   }, [current, opacity]);
 
-  const value = useMemo(() => show, [show]);
-  return (
-    <ToastContext.Provider value={value}>
-      {children}
-      {current ? (
-        <Animated.View
-          pointerEvents="box-none"
-          style={[
-            styles.toastHost,
-            { bottom: insets.bottom + size.bottomNav + space[12], opacity },
-          ]}
-        >
+  const [sheets, setSheets] = useState(0);
+  const hold = useCallback(() => {
+    setSheets((n) => n + 1);
+    return () => setSheets((n) => n - 1);
+  }, []);
+  const surface = useMemo(
+    () =>
+      current ? (
+        <Animated.View style={[styles.toastFade, { opacity }]} pointerEvents="box-none">
           <View style={styles.toast} accessibilityRole="text" accessibilityLiveRegion="polite">
             <Text variant="small" tone="onInverse" style={styles.flex}>
               {current.text}
@@ -328,7 +362,23 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             ) : null}
           </View>
         </Animated.View>
-      ) : null}
+      ) : null,
+    [current, opacity],
+  );
+  const layer = useMemo(() => ({ current: surface, hold }), [surface, hold]);
+  return (
+    <ToastContext.Provider value={show}>
+      <ToastOverSheetContext.Provider value={layer}>
+        {children}
+        {surface && sheets === 0 ? (
+          <View
+            pointerEvents="box-none"
+            style={[styles.toastHost, { bottom: insets.bottom + size.bottomNav + space[12] }]}
+          >
+            {surface}
+          </View>
+        ) : null}
+      </ToastOverSheetContext.Provider>
     </ToastContext.Provider>
   );
 }
@@ -386,7 +436,8 @@ const styles = StyleSheet.create({
     paddingRight: space[8],
     paddingTop: space[8],
   },
-  sheetBody: { paddingHorizontal: space[20], paddingBottom: space[16], gap: space[12] },
+  sheetBody: { paddingHorizontal: space[20], paddingBottom: space[16] },
+  sheetGap: { gap: space[12] },
   sheetFooter: { paddingHorizontal: space[20], paddingTop: space[8], gap: space[8] },
   dialogHost: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: space[24] },
   dialogScrim: {
@@ -408,6 +459,7 @@ const styles = StyleSheet.create({
   },
   dialogActions: { gap: space[8], marginTop: space[8] },
   toastHost: { position: 'absolute', left: space[16], right: space[16], alignItems: 'center' },
+  toastFade: { width: '100%', alignItems: 'center' },
   toastAction: {
     minWidth: size.target,
     minHeight: size.target,

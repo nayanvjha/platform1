@@ -11,6 +11,30 @@ export const HEADER = {
   messageKinds: 'x-tatva-message-kinds',
   /** Comma list of design scene schema versions the app can draw beyond 1, e.g. `2` (TB-8, D-TB-56). */
   sceneVersions: 'x-tatva-scene-versions',
+  /**
+   * Comma list of extra fields on a job row the app can read, e.g. `waiting_count` (104 V1,
+   * option 1). Absent means none: an installed build parses a job row with `.strict()`, so a key
+   * it has never heard of fails the whole read.
+   */
+  jobFields: 'x-tatva-job-fields',
+  /**
+   * Comma list of response shapes this app build understands beyond the first release, e.g.
+   * `snag_no_due` (R-05-snag). Absent means none: the server answers in the older shape.
+   */
+  clientFeatures: 'x-tatva-client-features',
+  /** `1` when the app read again by itself, not because of the person: no search event is written. */
+  backgroundRead: 'x-tatva-background-read',
+} as const;
+
+/** Feature names a client may list in `x-tatva-client-features`. */
+export const CLIENT_FEATURE = {
+  /** R-05-snag: a snag's `due_date` may be null. Older builds parse it as a required date. */
+  snagNoDue: 'snag_no_due',
+  /**
+   * A handover ready to accept is listed on Home and in the approvals inbox. Older builds parse both
+   * lists with a closed set of kinds, so one unknown row would fail the whole read.
+   */
+  handoverWaits: 'handover_waits',
 } as const;
 
 export const API_PREFIX = '/api/v1';

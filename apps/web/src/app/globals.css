@@ -168,9 +168,11 @@ img {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
+  /* SMC-29: a member may ask for full motion on a device that reduces it. */
+  :root:not([data-motion='full']),
+  :root:not([data-motion='full']) *,
+  :root:not([data-motion='full']) *::before,
+  :root:not([data-motion='full']) *::after {
     transition-duration: 0.01ms !important;
     animation: none !important;
   }

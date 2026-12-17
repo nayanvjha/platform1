@@ -29,7 +29,6 @@
   "apps/mobile/src/lib/design-assistant.ts::bare-ai": 1,
   "apps/mobile/src/lib/photo-intake.ts::bare-ai": 3,
   "apps/mobile/src/lib/pro-tools.ts::bare-ai": 3,
-  "apps/mobile/src/lib/pro-tools.ts::rupee-figure": 1,
   "apps/mobile/src/lib/project-record.ts::rupee-figure": 3,
   "apps/mobile/src/lib/redesign.ts::bare-ai": 1,
   "apps/mobile/src/lib/rooms.ts::bare-ai": 6,
@@ -37,7 +36,6 @@
   "apps/mobile/src/lib/workspace-reading.ts::bare-ai": 2,
   "apps/web/src/app/console/(app)/ai/runs/page.tsx::bare-ai": 1,
   "apps/web/src/app/console/(app)/features/columns.tsx::bare-ai": 3,
-  "apps/web/src/app/console/(app)/studio/catalogue/products/[id]/page.tsx::rupee-figure": 1,
   "apps/web/src/app/console/(app)/studio/catalogue/sources/page.tsx::bare-ai": 1,
   "apps/web/src/app/console/(app)/studio/library/LibraryDialogs.tsx::bare-ai": 1,
   "apps/web/src/components/admin/collections/CollectionActions.tsx::bare-ai": 1,
@@ -74,12 +72,8 @@
   "apps/web/src/components/wall-studio/wall-model.ts::bare-ai": 2,
   "apps/web/src/content/site/ai.ts::bare-ai": 1,
   "apps/web/src/lib/ai-admin-model.ts::dash": 3,
-  "apps/web/src/lib/ai-admin-model.ts::rupee-figure": 1,
   "apps/web/src/lib/ai-model.ts::dash": 1,
-  "apps/web/src/lib/ai-model.ts::rupee-figure": 1,
   "apps/web/src/lib/catalogue-model.ts::bare-ai": 1,
   "apps/web/src/lib/library-model.ts::bare-ai": 2,
-  "apps/web/src/lib/plan-interpreter.ts::bare-ai": 1,
-  "apps/web/src/lib/project-record-admin.ts::rupee-figure": 1,
-  "apps/web/src/lib/rate-card-model.ts::rupee-figure": 1
+  "apps/web/src/lib/plan-interpreter.ts::bare-ai": 1
 }

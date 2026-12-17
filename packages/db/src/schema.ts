@@ -434,6 +434,20 @@ export const notificationPreferences = pgTable(
   (t) => [primaryKey({ columns: [t.userId, t.eventGroup, t.channel] })],
 );
 
+/** SMC-29 (0192): one row per account; no row means the device's own settings. */
+export const accessibilityPreferences = pgTable('accessibility_preferences', {
+  userId: uuid('user_id')
+    .primaryKey()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  textStep: smallint('text_step').notNull().default(0),
+  motion: text('motion').notNull().default('system'),
+  contrast: text('contrast').notNull().default('system'),
+  haptics: boolean('haptics').notNull().default(true),
+  autoplay: boolean('autoplay').notNull().default(false),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+  updatedAt: tstz('updated_at').notNull().defaultNow(),
+});
+
 export const localities = pgTable('localities', {
   id: uuid('id').primaryKey().defaultRandom(),
   citySlug: text('city_slug').notNull().default('gurugram'),
@@ -558,6 +572,14 @@ export const professionals = pgTable('professionals', {
   verificationSuspendedByStaffId: uuid('verification_suspended_by_staff_id').references(
     () => staff.id,
   ),
+  /** 0200: staff took the listing out of the marketplace; both set or both null. */
+  listingHiddenAt: tstz('listing_hidden_at'),
+  listingHiddenByStaffId: uuid('listing_hidden_by_staff_id').references(() => staff.id),
+  /** 0201: the business logo, a file of purpose `cover`; never the same file as the cover. */
+  logoFileId: uuid('logo_file_id'),
+  /** 0202: chosen, and waiting for staff to approve it; the approval moves it to its place. */
+  waitingCoverFileId: uuid('waiting_cover_file_id'),
+  waitingLogoFileId: uuid('waiting_logo_file_id'),
   firstReplyMedianS: integer('first_reply_median_s'),
   firstReplySampleSize: integer('first_reply_sample_size').notNull().default(0),
   /** 0021 (first-open, D-FO-01): a labelled staging sample, written only by `sample-content`. */
@@ -932,8 +954,80 @@ export const verificationCases = pgTable('verification_cases', {
   coaResult: coaCheckResult('coa_result'),
   coaCheckedOn: date('coa_checked_on', { mode: 'string' }),
   coaCheckedByStaffId: uuid('coa_checked_by_staff_id').references(() => staff.id),
+  /** 0200: when staff first opened this submission; cleared when corrections arrive. */
+  reviewStartedAt: tstz('review_started_at'),
   createdAt: tstz('created_at').notNull().defaultNow(),
   updatedAt: tstz('updated_at').notNull().defaultNow(),
+});
+
+/** 0200: internal staff notes on a professional. Never in a member's or public answer. */
+export const professionalNotes = pgTable('professional_notes', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  professionalId: uuid('professional_id')
+    .notNull()
+    .references(() => professionals.id, { onDelete: 'cascade' }),
+  staffId: uuid('staff_id')
+    .notNull()
+    .references(() => staff.id),
+  body: text('body').notNull(),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+});
+
+/** 0201: what the professional states about themself; a staff check is cleared by an edit. */
+export const professionalQualifications = pgTable('professional_qualifications', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  professionalId: uuid('professional_id')
+    .notNull()
+    .references(() => professionals.id, { onDelete: 'cascade' }),
+  kind: text('kind')
+    .$type<'degree' | 'diploma' | 'certificate' | 'licence' | 'training'>()
+    .notNull(),
+  title: text('title').notNull(),
+  institution: text('institution'),
+  year: smallint('year'),
+  sortOrder: smallint('sort_order').notNull().default(0),
+  checkedAt: tstz('checked_at'),
+  checkedByStaffId: uuid('checked_by_staff_id').references(() => staff.id),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+  updatedAt: tstz('updated_at').notNull().defaultNow(),
+});
+
+/** 0201: typical prices the professional typed about their own work, in paise. Replaced, not edited. */
+export const professionalRates = pgTable('professional_rates', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  professionalId: uuid('professional_id')
+    .notNull()
+    .references(() => professionals.id, { onDelete: 'cascade' }),
+  basis: text('basis')
+    .$type<
+      | 'design_fee_sqft'
+      | 'per_sqft'
+      | 'per_running_ft'
+      | 'per_room'
+      | 'per_piece'
+      | 'per_point'
+      | 'per_visit'
+      | 'per_hour'
+      | 'per_day'
+      | 'per_project'
+    >()
+    .notNull(),
+  amountMinPaise: bigint('amount_min_paise', { mode: 'number' }).notNull(),
+  amountMaxPaise: bigint('amount_max_paise', { mode: 'number' }),
+  note: text('note'),
+  sortOrder: smallint('sort_order').notNull().default(0),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+});
+
+/** 0201: the wording accepted with a submission. Written once, kept after erasure. */
+export const professionalDeclarations = pgTable('professional_declarations', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  professionalId: uuid('professional_id')
+    .notNull()
+    .references(() => professionals.id),
+  caseId: uuid('case_id').references(() => verificationCases.id, { onDelete: 'set null' }),
+  version: text('version').notNull(),
+  acceptedAt: tstz('accepted_at').notNull().defaultNow(),
 });
 
 export const verificationDocuments = pgTable('verification_documents', {
@@ -1214,6 +1308,15 @@ export const fileFeatures = pgTable('file_features', {
   taggerModel: text('tagger_model'),
   taggerPromptVersion: text('tagger_prompt_version'),
   taggedAt: tstz('tagged_at'),
+  /** 0190 (SMC-04): the part worth keeping, as shares of the picture; null: not worked out. */
+  focusBox: jsonb('focus_box').$type<{
+    x: number;
+    y: number;
+    w: number;
+    h: number;
+    method: string;
+    version: number;
+  }>(),
   computedAt: tstz('computed_at').notNull().defaultNow(),
   updatedAt: tstz('updated_at').notNull().defaultNow(),
 });
@@ -1344,6 +1447,19 @@ export const boards = pgTable('boards', {
 });
 
 /** One item on a board; the source is resolved on read (migration 0015, MB-3). */
+/** 0191 (SMC-01): the named sections of a board, in the owner's order. */
+export const boardSections = pgTable('board_sections', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  boardId: uuid('board_id')
+    .notNull()
+    .references(() => boards.id, { onDelete: 'cascade' }),
+  name: text('name').notNull(),
+  sortOrder: integer('sort_order').notNull().default(0),
+  roomType: roomType('room_type'),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+  updatedAt: tstz('updated_at').notNull().defaultNow(),
+});
+
 export const boardItems = pgTable('board_items', {
   id: uuid('id').primaryKey().defaultRandom(),
   boardId: uuid('board_id')
@@ -1373,6 +1489,8 @@ export const boardItems = pgTable('board_items', {
     .notNull()
     .default(sql`'{}'::text[]`),
   sortOrder: integer('sort_order').notNull().default(0),
+  /** 0191 (SMC-01): null is "Unsorted"; the key is the pair with `board_id`. */
+  sectionId: uuid('section_id'),
   addedByUserId: uuid('added_by_user_id')
     .notNull()
     .references(() => users.id),
@@ -1459,6 +1577,17 @@ export const M2_NOTIFICATION_TABLES = [
   'notification_preferences',
 ] as const;
 
+/** SMC-29 (0192): the member's accessibility choices. */
+export const ACCESSIBILITY_TABLES = ['accessibility_preferences'] as const;
+/** 0200: internal staff notes on a professional. */
+export const PROFESSIONAL_MANAGEMENT_TABLES = ['professional_notes'] as const;
+/** 0201: qualifications, typical prices and submission declarations. */
+export const PROFESSIONAL_EXTRAS_TABLES = [
+  'professional_qualifications',
+  'professional_rates',
+  'professional_declarations',
+] as const;
+
 /** Tables created by migration 0005 (batch M3, P4). */
 export const M3_TABLES = [
   'localities',
@@ -1506,7 +1635,12 @@ export const M10_VISUAL_FOUNDATION_TABLES = [
 ] as const;
 
 /** Tables created by migration 0015 (batch M10 boards, MB-3). */
-export const M10_BOARD_TABLES = ['boards', 'board_items', 'board_shares'] as const;
+export const M10_BOARD_TABLES = [
+  'boards',
+  'board_items',
+  'board_sections',
+  'board_shares',
+] as const;
 
 /** Tables created by migration 0017 (batch M10 ideas, MB-4). The `ideas` view is read with raw SQL. */
 export const M10_IDEAS_TABLES = ['styles', 'portfolio_project_styles'] as const;
@@ -1946,6 +2080,9 @@ export const ALL_TABLES = [
   ...M2_AUTH_TABLES,
   ...M2_DATA_REQUEST_TABLES,
   ...M2_NOTIFICATION_TABLES,
+  ...ACCESSIBILITY_TABLES,
+  ...PROFESSIONAL_MANAGEMENT_TABLES,
+  ...PROFESSIONAL_EXTRAS_TABLES,
   ...M3_TABLES,
   ...M4_TABLES,
   ...M4_PORTFOLIO_TABLES,
@@ -4969,7 +5106,7 @@ export const projectIssues = pgTable('project_issues', {
   raisedByUserId: uuid('raised_by_user_id')
     .notNull()
     .references(() => users.id, { onDelete: 'restrict' }),
-  dueDate: date('due_date', { mode: 'string' }).notNull(),
+  dueDate: date('due_date', { mode: 'string' }), // optional since 0180 (R-05-snag)
   status: text('status').notNull().default('open'),
   planId: uuid('plan_id'),
   planVersion: integer('plan_version'),

@@ -110,7 +110,7 @@ describe('QuotesReceived (EC-016)', () => {
       expect(v.textContent).toContain(QUOTES_COPY.heading);
       expect(v.textContent).toContain(QUOTES_COPY.apart);
       expect(v.querySelector('[role="status"]')!.textContent).toBe(words);
-      expect(v.textContent).not.toMatch(/₹/);
+      expect(v.textContent).not.toMatch(/₹|\bRs\b/);
     });
 
   it('error says so and offers to try again', () => {
@@ -129,7 +129,7 @@ describe('QuotesReceived (EC-016)', () => {
     // Linked at 20:00 UTC on 20 Nov is 21 Nov in India.
     expect(item.textContent).toContain('Linked 21 Nov 2026.');
     expect(item.querySelector('[data-testid="quote-total"]')!.textContent).toBe(
-      'Total as quoted: ₹1,000.',
+      'Total as quoted: Rs 1,000.',
     );
     expect(item.textContent).toContain('1 priced line, 1 without a price, 1 to be confirmed.');
     expect(item.textContent).toContain(QUOTES_COPY.made_with_ai);

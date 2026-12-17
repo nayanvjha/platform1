@@ -197,6 +197,52 @@ describe('J-25 board PDF (A4 11.5)', () => {
     expect(r.texts).toContain('[COUNSEL: PDF export footer and image rights line]');
   });
 
+  it('lists Sources by section only while the switch is on, by a stored value or an override (SMC-01)', async () => {
+    const boardId = await boardWithCanvas();
+    await temp.sql`
+      INSERT INTO board_sections (board_id, name, sort_order)
+      VALUES (${boardId}, 'Window wall', 1), (${boardId}, 'Colours', 0)`;
+    await temp.sql`
+      UPDATE board_items i SET section_id = s.id FROM board_sections s
+       WHERE s.board_id = i.board_id AND i.board_id = ${boardId}
+         AND ((i.kind = 'note' AND s.name = 'Window wall')
+           OR (i.kind = 'colour_swatch' AND s.name = 'Colours'))`;
+    const sources = async () => {
+      const [e] = await temp.sql<{ id: string }[]>`
+        INSERT INTO board_exports (board_id, requested_by_user_id, options)
+        VALUES (${boardId}, ${owner}, '{}') RETURNING id`;
+      let result: PdfResult | undefined;
+      const done = await runBoardExport(
+        { sql: temp.sql, storage, webOrigin: 'https://tatva.in', onRendered: (r) => (result = r) },
+        e!.id,
+      );
+      expect(done).toBe('ready');
+      const texts = result!.texts;
+      return texts.slice(texts.indexOf('Sources') + 1);
+    };
+    const set = (key: string, value: object) => temp.sql`
+      INSERT INTO settings (key, value) VALUES (${key}, ${JSON.stringify(value)}::jsonb)
+      ON CONFLICT (key) DO UPDATE SET value = excluded.value`;
+
+    await set('features.smc_board_sections', { enabled: false });
+    const before = await sources();
+    expect(before).not.toContain('Window wall');
+    expect(before).not.toContain('Unsorted');
+
+    await set('features.flags', { overrides: { smc_board_sections: true } });
+    const heads = (await sources()).filter((t) =>
+      ['Colours', 'Window wall', 'Unsorted'].includes(t),
+    );
+    expect(heads).toEqual(['Colours', 'Window wall', 'Unsorted']);
+
+    await set('features.flags', { overrides: { smc_board_sections: false } });
+    await set('features.smc_board_sections', { enabled: true });
+    expect(await sources()).toEqual(before);
+    await set('features.flags', { overrides: {} });
+    expect(await sources()).toContain('Window wall');
+    await set('features.smc_board_sections', { enabled: false });
+  });
+
   it('makes, stores and marks ready a two-page PDF with the Sources wording, then the sweep removes it', async () => {
     const boardId = await boardWithCanvas('landscape');
     const [e] = await temp.sql<{ id: string }[]>`
