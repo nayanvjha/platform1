@@ -33,10 +33,16 @@ const KEPT: readonly Kept[] = [
     unsent: (text) => (JSON.parse(text) as unknown[]).length,
   },
   {
-    // `messaging.ts`; `draft-` is the name builds before 17 December 2026 gave them.
-    starts: ['tatva-draft-', 'draft-'],
+    // `messaging.ts`.
+    starts: ['tatva-draft-'],
     kind: 'messages',
     unsent: (text) => (text.trim() ? 1 : 0),
+  },
+  {
+    // Drafts of builds before 17 December 2026, without an account: removed, never shown or counted.
+    starts: ['draft-'],
+    kind: 'messages',
+    unsent: () => 0,
   },
   {
     // `site-visit.ts`: cleared once the visit is sent.

@@ -127,19 +127,16 @@ export function enquiryProblem(err: unknown): EnquiryProblem {
 const draftFile = (key: string) =>
   new File(Paths.document, cacheFileName(`draft:${key}`).replace('discovery', 'draft'));
 
-/** The name until 17 December 2026, without the account. The first read moves it to the new one. */
+/** The name until 17 December 2026, without the account: whose words they are is not known. */
 const oldDraftFile = (key: string) =>
   new File(Paths.document, `draft-${key.replace(/[^a-z0-9-]/gi, '_').slice(0, 80)}.txt`);
 
 export const drafts = {
   async read(key: string): Promise<string | null> {
     try {
+      // Never shown, so one person's words cannot reach the next person on this phone.
       const old = oldDraftFile(key);
-      if (old.exists) {
-        const kept = await old.text();
-        old.delete();
-        if (!draftFile(key).exists) drafts.write(key, kept);
-      }
+      if (old.exists) old.delete();
       const file = draftFile(key);
       if (!file.exists) return null;
       const text = await file.text();
