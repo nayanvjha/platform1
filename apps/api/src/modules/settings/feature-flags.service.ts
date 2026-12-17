@@ -7,6 +7,9 @@ import {
   FEATURE_FLAGS_KEY,
   FLAG_BACKING_KEYS,
   FeatureFlagsSetting,
+  FLAGS_OLD_BUILDS_READ,
+  NEEDS_OLD_BUILDS_READ,
+  readStoredSetting,
   backingPath,
   flagDefault,
   resolveFeatureFlags,
@@ -105,7 +108,7 @@ export class FeatureFlagsService {
       this.settings.raw('ai.routes'),
       this.settings.raw('ai.providers'),
     ]);
-    const routes = AiRoutesSetting.parse(routesRaw ?? {});
+    const routes = readStoredSetting('ai.routes', AiRoutesSetting, routesRaw ?? {});
     const providers = AiProvidersSetting.parse(providersRaw ?? {});
     const here = new Set(aiAdapterNames(this.env.APP_ENV, this.env));
     return (cap) => {
@@ -189,12 +192,22 @@ export class FeatureFlagsService {
     if (!(await this.isOn(id))) throw error();
   }
 
-  /** `GET /app/features`: state and missing needs per flag; nothing staff-only. */
-  async forApp(): Promise<AppFeatures> {
+  /**
+   * `GET /app/features`: state and missing needs per flag; nothing staff-only. Unless the caller said
+   * it can read names it does not know (`openFlags`), only the names and needs builds before release
+   * B read: one more would make them refuse the whole list.
+   */
+  async forApp(openFlags: boolean): Promise<AppFeatures> {
     const all = await this.resolve();
     return {
       flags: Object.fromEntries(
-        FEATURE_FLAGS.map((f) => [f.id, { state: all[f.id].state, missing: all[f.id].missing }]),
+        FEATURE_FLAGS.filter((f) => openFlags || FLAGS_OLD_BUILDS_READ.has(f.id)).map((f) => [
+          f.id,
+          {
+            state: all[f.id].state,
+            missing: all[f.id].missing.filter((n) => openFlags || NEEDS_OLD_BUILDS_READ.has(n)),
+          },
+        ]),
       ),
     };
   }
@@ -209,7 +222,9 @@ export class FeatureFlagsService {
       this.settings.raw('ai.routes'),
       this.sources(),
     ]);
-    const overrides = overridesRaw ? FeatureFlagsSetting.parse(overridesRaw).overrides : {};
+    const overrides = overridesRaw
+      ? readStoredSetting(FEATURE_FLAGS_KEY, FeatureFlagsSetting, overridesRaw).overrides
+      : {};
     const flags = FEATURE_FLAGS.map((def) => ({
       id: def.id,
       title: def.title,
@@ -231,7 +246,7 @@ export class FeatureFlagsService {
     }));
     const runnableHere = new Set(aiAdapterNames(this.env.APP_ENV, this.env));
     const providers = AiProvidersSetting.parse(providersRaw ?? {});
-    const routes = AiRoutesSetting.parse(routesRaw ?? {});
+    const routes = readStoredSetting('ai.routes', AiRoutesSetting, routesRaw ?? {});
     const names = [
       ...new Set([...KEYED_PROVIDERS.map((p) => p.name), FAKE_ADAPTER, ...Object.keys(providers)]),
     ];

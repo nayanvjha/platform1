@@ -78,9 +78,8 @@ describe('SMC-07 C: what a picture file says about AI, on the website', () => {
     );
     await readIdea('x');
     await readDocument('x');
-    expect(sent.map((h) => h.get('x-tatva-client-features'))).toEqual([
-      'declared_ai',
-      'declared_ai',
-    ]);
+    expect(sent).toHaveLength(2);
+    for (const h of sent)
+      expect(h.get('x-tatva-client-features')?.split(',')).toContain('declared_ai');
   });
 });

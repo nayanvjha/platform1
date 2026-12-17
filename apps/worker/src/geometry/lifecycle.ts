@@ -4,10 +4,12 @@ import {
   AiTimeoutsSetting,
   DEFAULT_GEOM_EVAL_TIMEOUT_MS,
   GeometryExecutorEnabledSetting,
+  readStoredSetting,
   type GeometryErrorCode,
   type GeometryJobStatus,
 } from '@tatva/contracts';
 import type { Sql } from 'postgres';
+import type { ZodType } from 'zod';
 
 /**
  * AHS-P02.9: the `geometry_jobs` lifecycle (AHS research docs 26 section 4 and 27 section 5).
@@ -95,8 +97,8 @@ export async function readGeomControls(sql: Sql): Promise<GeomControls> {
   const raw = new Map(
     rows.map((r) => [r.key, typeof r.value === 'string' ? JSON.parse(r.value) : r.value]),
   );
-  const read = <T>(key: (typeof CONTROL_KEYS)[number], schema: { parse: (v: unknown) => T }) =>
-    raw.has(key) ? schema.parse(raw.get(key)) : undefined;
+  const read = <T>(key: (typeof CONTROL_KEYS)[number], schema: ZodType<T>) =>
+    raw.has(key) ? readStoredSetting(key, schema, raw.get(key)) : undefined;
   return {
     killed: read('ai.kill_switch', AiKillSwitchSetting) ?? false,
     paused: read('ai.paused_capabilities', AiPausedCapabilitiesSetting) ?? [],

@@ -75,6 +75,8 @@ export * from './library';
 export * from './project-record';
 export * from './quotation-engine';
 export * from './feature-flags';
+export * from './feature-flags-frozen';
+export * from './read-known';
 export * from './ecosystem-help';
 export * from './spatial-index';
 export * from './inspiration';

@@ -197,6 +197,15 @@ describe('POST /search/parse', () => {
     expect([r.mode, r.reason, r.chips.length]).toEqual(['words_only', 'limit_reached', 1]);
   });
 
+  it('keeps a weekly limit while ai.limits has no entry for it, as the seed leaves it', async () => {
+    await h.db.sql`UPDATE settings SET value = value - 'search_parse' WHERE key = 'ai.limits'`;
+    expect((await read('calm kitchen', member.token)).mode).toBe('tatva_ai');
+    const used = await h.db.sql`
+      UPDATE ai_usage SET count = 100 WHERE capability = 'search_parse' RETURNING user_id`;
+    expect(used).toHaveLength(1);
+    expect((await read('calm bedroom', member.token)).reason).toBe('limit_reached');
+  });
+
   it('keeps the sentence nowhere: not in the run, its answer, its hash or the logs (MVP-D-077)', async () => {
     const said = 'calm quokkaword kitchen';
     // pino writes its lines with `fs.write`, past `process.stdout.write`.
