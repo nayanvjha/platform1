@@ -1,0 +1,220 @@
+/* SMC-15 (S-09): the polished canvas chrome. Existing colours and corners only. */
+/* A panel that opens over the canvas starts under the top bar. */
+.body {
+  position: relative;
+}
+
+/* The save state stands beside the title, so the title keeps only the room it needs. */
+.editor header h1 {
+  flex: 0 1 auto;
+}
+
+.editor header [role='toolbar'] {
+  justify-content: flex-end;
+  margin-left: auto;
+}
+
+.rail {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: var(--tv-space-4);
+  width: calc(var(--tv-target-min) + var(--tv-space-32));
+  overflow-y: auto;
+  padding: var(--tv-space-4);
+  border-right: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
+}
+
+.rail > button {
+  display: inline-flex;
+  align-items: center;
+  color: var(--tv-text-primary);
+  flex: none;
+  flex-direction: column;
+  gap: var(--tv-space-2);
+  padding: var(--tv-space-4) 0;
+  font-size: var(--tv-type-caption-size);
+  line-height: 1.2;
+}
+
+.narrowOnly {
+  display: none;
+}
+
+.side {
+  display: flex;
+  flex-direction: column;
+  width: var(--tv-sheet-side-width);
+  min-height: 0;
+  border-left: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
+  background: var(--tv-bg-page);
+}
+
+.sideTabs {
+  display: flex;
+  align-items: center;
+  gap: var(--tv-space-8);
+  padding: 0 var(--tv-space-12);
+}
+
+.sideTabs > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+
+.sideClose {
+  display: none;
+  min-height: var(--tv-target-min);
+  border: 0;
+  background: transparent;
+  color: var(--tv-text-link);
+  font: inherit;
+  cursor: pointer;
+}
+
+.sideClose:focus-visible,
+.firstSteps button:focus-visible {
+  outline: var(--tv-border-width-focus) solid var(--tv-focus-ring);
+  outline-offset: var(--tv-border-focus-offset);
+}
+
+.sidePanel {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+/* The panels keep their own layout; the frame around them is this one. */
+.sidePanel > aside {
+  position: static;
+  display: block;
+  width: 100%;
+  overflow: visible;
+  border-left: 0;
+  box-shadow: none;
+}
+
+/* The tab already names Comments and Versions, and the tab row holds Close. */
+.sidePanel[data-tabbed] > aside > div:first-child:has(> h2) {
+  display: none;
+}
+
+/* Under its own tab the list needs no second heading until the item's fields stand above it. */
+.sidePanel[data-tabbed] > aside > h2:first-child {
+  display: none;
+}
+
+.sidePanel > aside button[role='tab'] {
+  border: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
+  font-family: inherit;
+}
+
+.sidePanel > aside button[role='tab']:not([aria-selected='true']) {
+  background: transparent;
+  color: var(--tv-text-primary);
+}
+
+.download {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+}
+
+.first {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  display: grid;
+  gap: var(--tv-space-12);
+  width: min(calc(100% - 2 * var(--tv-space-16)), var(--tv-dialog-max-width));
+  padding: var(--tv-space-24);
+  border: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
+  border-radius: var(--tv-radius-card);
+  background: var(--tv-surface-card);
+  text-align: center;
+  transform: translate(-50%, -50%);
+}
+
+.first h2,
+.first p {
+  margin: 0;
+}
+
+.first p {
+  color: var(--tv-text-secondary);
+}
+
+.firstSteps {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--tv-space-8);
+}
+
+.firstSteps button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--tv-space-8);
+  min-height: var(--tv-target-min);
+  padding: 0 var(--tv-space-16);
+  border: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
+  border-radius: var(--tv-radius-control);
+  background: var(--tv-surface-card);
+  color: var(--tv-text-primary);
+  font: inherit;
+  cursor: pointer;
+}
+
+.skeleton {
+  position: absolute;
+  inset: var(--tv-space-24);
+  max-width: var(--tv-dialog-max-width);
+  margin: 0 auto;
+}
+
+/* 1194 and narrower windows down to 1024 keep the panel; below that it opens over the canvas. */
+@media (max-width: 1023px) {
+  .narrowOnly {
+    display: inline-block;
+  }
+
+  /* Keyboard help needs a keyboard; the question mark key still opens it. */
+  .editor [data-testid='canvas-shortcuts'] {
+    display: none;
+  }
+
+  .side {
+    display: none;
+  }
+
+  /* One thing at a time: the first steps wait while a panel covers the canvas. */
+  .body:has(> .side[data-open]) .first {
+    display: none;
+  }
+
+  .side[data-open] {
+    position: absolute;
+    inset: 0 0 0 auto;
+    z-index: 3;
+    display: flex;
+    width: min(100%, var(--tv-sheet-side-width));
+    box-shadow: var(--tv-shadow-lift);
+  }
+
+  .sideClose {
+    display: block;
+  }
+}
+
+/* Below 768 the canvas is for looking and light edits: the way to the panels stays. */
+@media (max-width: 767px) {
+  .editor header [role='toolbar'] {
+    justify-content: flex-start;
+    margin-left: 0;
+  }
+
+  .editor header [role='toolbar'] .narrowOnly {
+    display: inline-block;
+  }
+}

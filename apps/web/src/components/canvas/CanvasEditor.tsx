@@ -5,6 +5,7 @@ import {
   ErrorEnvelope,
   OUTPUT_LEVEL_LABELS,
   type CanvasImport,
+  type CanvasImportTab,
   type CanvasOp,
   type CanvasTemplate,
   type CanvasThread,
@@ -14,7 +15,7 @@ import type { IconName } from '@tatva/icons';
 import type Konva from 'konva';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { webEvent } from '@/lib/web-events';
 import {
   canvasFileSrc,
@@ -27,6 +28,7 @@ import {
 } from './canvas-client';
 import { CommentsPanel, type Anchor } from './CommentsPanel';
 import { BoardBriefPanel, COPIED_WARNING, GENERATED_LABEL } from './BoardBriefPanel';
+import { CanvasSkeleton, FirstSteps, keyWords, SidePanel, type RightTab } from './CanvasPolish';
 import { ExportDialog } from './ExportDialog';
 import { ImportPanel, importFailureWords, type PlaceFailure } from './ImportPanel';
 import { avatarRow, STATUS_WORDS, useRealtimeCanvas } from './realtime';
@@ -80,6 +82,7 @@ import {
   type CanvasTool,
 } from './keyboard';
 import styles from './canvas.module.css';
+import polished from './polish.module.css';
 
 /**
  * G-13 (09_CANVAS sections 3 to 7): the Creative Canvas editor on the web. Konva draws the scene
@@ -152,7 +155,32 @@ const DEFAULT_SIZE: Record<string, [number, number]> = {
   line: [200, 0],
   arrow: [200, 0],
 };
+/** A new item of a tool: its place, its first size, on top of the rest. */
+const newItem = (tool: CanvasTool, at: { x: number; y: number }, sc: scene.Scene) => {
+  const [w, h] = DEFAULT_SIZE[tool] ?? [200, 140];
+  return {
+    id: crypto.randomUUID(),
+    parent_id: null,
+    z: (scene.childrenOf(sc, null).at(-1)?.z ?? 0) + 1,
+    x: at.x,
+    y: at.y,
+    w,
+    h,
+    rotation: 0,
+    locked: false,
+  };
+};
+const newText = (at: { x: number; y: number }, sc: scene.Scene) => ({
+  ...newItem('text', at, sc),
+  type: 'text' as const,
+  props: { text: 'Text', size: 'm', colour: 'ink' },
+});
 const isMac = () => typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
+
+/** The keyboard never changes while the page is open. */
+const noChange = () => () => undefined;
+/** SMC-15 (ref-3): the two ways to point stand in the top bar, beside undo and zoom. */
+const POINTERS = (t: { tool: CanvasTool }) => t.tool === 'select' || t.tool === 'hand';
 
 type Menu = { x: number; y: number; ids: string[] } | null;
 
@@ -173,6 +201,8 @@ export interface CanvasFeatures {
   revisionReasons?: boolean;
   /** SMC-02: templates, page sizes and fill from a board (`features.smc_templates`). */
   templates?: boolean;
+  /** SMC-15: the polished chrome (`features.smc_canvas_polish`). Off: the editor as it was. */
+  polish?: boolean;
 }
 
 export function CanvasEditor({
@@ -212,6 +242,12 @@ export function CanvasEditor({
   const [editing, setEditing] = useState<{ id: string; text: string } | null>(null);
   const [announce, setAnnounce] = useState('');
   const [adding, setAdding] = useState(false);
+  /** SMC-15: where the Add panel opens, and whether Layers is open on a narrow window. */
+  const [firstTab, setFirstTab] = useState<CanvasImportTab | undefined>();
+  const [layersOpen, setLayersOpen] = useState(false);
+  const stageBox = useRef<HTMLDivElement | null>(null);
+  const mac = useSyncExternalStore(noChange, isMac, () => false);
+  const polish = !!features.polish;
   /** G-15: the right-hand panel (Add, Comments, Versions) and the dialogs. */
   const [side, setSide] = useState<'comments' | 'versions' | 'brief' | 'templates' | null>(null);
   /** SMC-02: the history as the last fill left it; the panel's Undo is offered only while it is. */
@@ -1106,26 +1142,13 @@ export function CanvasEditor({
         setTool('select');
         return;
       }
-      const at = pointer();
-      const [w, h] = DEFAULT_SIZE[tool] ?? [200, 140];
-      const top = scene.childrenOf(docRef.current!.scene, null).at(-1)?.z ?? 0;
-      const newId = crypto.randomUUID();
-      const base = {
-        id: newId,
-        parent_id: null,
-        z: top + 1,
-        x: at.x,
-        y: at.y,
-        w,
-        h,
-        rotation: 0,
-        locked: false,
-      };
+      const base = newItem(tool, pointer(), docRef.current!.scene);
+      const { id: newId, w } = base;
       const element =
         tool === 'frame'
           ? { ...base, type: 'frame' as const, props: { name: 'Frame', clip: true, fill: 'white' } }
           : tool === 'text'
-            ? { ...base, type: 'text' as const, props: { text: 'Text', size: 'm', colour: 'ink' } }
+            ? { ...newText(base, docRef.current!.scene), id: newId }
             : tool === 'sticky'
               ? { ...base, type: 'sticky' as const, props: { text: '', colour: 'sand' } }
               : tool === 'line' || tool === 'arrow'
@@ -1573,232 +1596,486 @@ export function CanvasEditor({
       </div>
     );
 
+  const tip = (words: string) => (polish ? keyWords(words, mac) : words);
+  /** A hint the editor did not have before the polish. */
+  const newTip = (words: string) => (polish ? tip(words) : undefined);
+  /** Faces only of people who are here now: none without live editing, or while it is away. */
+  const others = polish && rt.status !== 'live' ? [] : rt.others;
+  const closeSide = () => {
+    setSide(null);
+    setAdding(false);
+    setLayersOpen(false);
+    if (polish) stageBox.current?.focus();
+  };
+  const openLayers = () => {
+    setSide(null);
+    setAdding(false);
+    setLayersOpen(true);
+  };
+  const closeDialog = () => {
+    setDialog(null);
+    if (polish) stageBox.current?.focus();
+  };
+  const sideOpen = layersOpen || adding || side !== null;
+  const rightTab: RightTab | null =
+    side === 'comments' && features.comments
+      ? 'comments'
+      : side === 'versions' && features.sharing
+        ? 'versions'
+        : (side === null && !adding) || !canEdit
+          ? 'layers'
+          : null;
+  const rightTabs: { key: RightTab; label: string }[] = [
+    { key: 'layers', label: 'Layers' },
+    ...(features.comments
+      ? [{ key: 'comments' as const, label: `Comments${unread ? ` (${unread} new)` : ''}` }]
+      : []),
+    ...(features.sharing ? [{ key: 'versions' as const, label: 'Versions' }] : []),
+  ];
+  const addFrom = (tab?: CanvasImportTab) => {
+    setSide(null);
+    setFirstTab(tab);
+    setAdding(true);
+  };
+  const addText = () => {
+    const sc = docRef.current?.scene;
+    if (!sc) return;
+    const element = newText(middle(), sc);
+    apply([{ op: 'create', element }]);
+    setSelected([element.id]);
+    setEditing({ id: element.id, text: element.props.text });
+  };
+  const empty =
+    !!doc && stageReady && canEdit && doc.scene.size === 0 && tool === 'select' && !editing;
+  const toolButtons = (wanted: (t: { tool: CanvasTool }) => boolean, named = false) =>
+    [...TOOLS, ...(canComment ? [COMMENT_TOOL] : [])]
+      .filter((t) => canEdit || t.tool === 'select' || t.tool === 'hand' || t.tool === 'comment')
+      .filter(wanted)
+      .map((t) => (
+        <button
+          key={t.tool}
+          type="button"
+          className={styles.toolButton}
+          aria-pressed={tool === t.tool}
+          title={`${t.label} (${t.key})`}
+          aria-label={`${t.label} (${t.key})`}
+          onClick={() => setTool(t.tool)}
+          data-tool={t.tool}
+        >
+          <Icon name={t.icon} size={20} />
+          {named ? <span aria-hidden="true">{t.label}</span> : null}
+        </button>
+      ));
+  const history = (
+    <>
+      <button
+        type="button"
+        className={styles.iconButton}
+        onClick={() => void run({ kind: 'undo' })}
+        disabled={!canEdit || !doc?.history.past.length}
+        title={tip('Undo (Mod+Z)')}
+        aria-label="Undo"
+      >
+        <Icon name="undo" size={16} />
+      </button>
+      <button
+        type="button"
+        className={styles.iconButton}
+        onClick={() => void run({ kind: 'redo' })}
+        disabled={!canEdit || !doc?.history.future.length}
+        title={tip('Redo (Mod+Shift+Z)')}
+        aria-label="Redo"
+      >
+        <Icon name="redo" size={16} />
+      </button>
+    </>
+  );
+  const zoomBar = (
+    <>
+      <button
+        type="button"
+        className={styles.iconButton}
+        onClick={() => zoomTo('out')}
+        title={newTip('Zoom out (Mod+minus)')}
+        aria-label="Zoom out"
+      >
+        <Icon name="zoom-out" size={16} />
+      </button>
+      <span className={styles.zoom} aria-live="polite">
+        {Math.round(zoom * 100)}%
+      </span>
+      <button
+        type="button"
+        className={styles.iconButton}
+        onClick={() => zoomTo('in')}
+        title={newTip('Zoom in (Mod+=)')}
+        aria-label="Zoom in"
+      >
+        <Icon name="zoom-in" size={16} />
+      </button>
+      <button
+        type="button"
+        className={styles.textButton}
+        onClick={() => zoomTo('fit')}
+        title={newTip('Show everything (Shift+1)')}
+      >
+        Fit
+      </button>
+    </>
+  );
+  const view = (
+    <>
+      <button
+        type="button"
+        className={styles.textButton}
+        aria-pressed={grid}
+        onClick={() => setGrid((g) => !g)}
+        title={tip("Show grid (Mod+')")}
+        data-testid="canvas-grid"
+      >
+        Grid
+      </button>
+      <button
+        type="button"
+        className={styles.textButton}
+        aria-pressed={snapOn}
+        onClick={() => setSnapOn((v) => !v)}
+        title={tip("Snap (Mod+Shift+')")}
+        data-testid="canvas-snap"
+      >
+        Snap
+      </button>
+      <button
+        type="button"
+        className={styles.textButton}
+        onClick={() => setSheet(true)}
+        title={newTip('Keyboard shortcuts (?)')}
+        data-testid="canvas-shortcuts"
+        aria-haspopup="dialog"
+      >
+        Shortcuts
+      </button>
+    </>
+  );
+  const addButtons = (
+    <>
+      {canEdit ? (
+        <button
+          type="button"
+          className={styles.textButton}
+          aria-pressed={adding}
+          onClick={() => {
+            setSide(null);
+            setFirstTab(undefined);
+            setAdding((a) => !a);
+          }}
+          data-testid="canvas-add"
+        >
+          {polish ? <Icon name="add" size={20} /> : null}
+          Add
+        </button>
+      ) : null}
+      {canEdit && features.templates ? (
+        <button
+          type="button"
+          className={styles.textButton}
+          aria-pressed={side === 'templates'}
+          onClick={() => {
+            setAdding(false);
+            setSide((v) => (v === 'templates' ? null : 'templates'));
+          }}
+          data-testid="canvas-templates"
+        >
+          {polish ? <Icon name="view-grid" size={20} /> : null}
+          Templates
+        </button>
+      ) : null}
+    </>
+  );
+  const presentButton = (
+    <>
+      {interior ? (
+        <button
+          type="button"
+          className={styles.textButton}
+          onClick={() => void run({ kind: 'present' })}
+          data-testid="canvas-present"
+        >
+          Present
+        </button>
+      ) : null}
+    </>
+  );
+  const commentsButton = (
+    <>
+      {features.comments ? (
+        <button
+          type="button"
+          className={styles.textButton}
+          aria-pressed={side === 'comments'}
+          onClick={() => setSide((v) => (v === 'comments' ? null : 'comments'))}
+          data-testid="canvas-comments"
+        >
+          Comments{unread ? ` (${unread} new)` : ''}
+        </button>
+      ) : null}
+    </>
+  );
+  const briefButton = (
+    <>
+      {features.boardBrief && meta?.project_id ? (
+        <button
+          type="button"
+          className={styles.textButton}
+          aria-pressed={side === 'brief'}
+          onClick={() => setSide((v) => (v === 'brief' ? null : 'brief'))}
+          data-testid="canvas-brief"
+        >
+          Board brief
+        </button>
+      ) : null}
+    </>
+  );
+  const versionsButton = (
+    <>
+      {features.sharing ? (
+        <button
+          type="button"
+          className={styles.textButton}
+          aria-pressed={side === 'versions'}
+          onClick={() => setSide((v) => (v === 'versions' ? null : 'versions'))}
+          data-testid="canvas-versions"
+        >
+          Versions
+        </button>
+      ) : null}
+    </>
+  );
+  const outButtons = (
+    <>
+      {features.export && canEdit ? (
+        <button
+          type="button"
+          className={styles.textButton}
+          aria-haspopup="dialog"
+          onClick={() => setDialog('export')}
+          data-testid="canvas-export"
+        >
+          Export
+        </button>
+      ) : null}
+      {features.sharing && meta?.role === 'owner' ? (
+        <button
+          type="button"
+          className={styles.textButton}
+          aria-haspopup="dialog"
+          onClick={() => setDialog('share')}
+          data-testid="canvas-share"
+        >
+          Share
+        </button>
+      ) : null}
+    </>
+  );
+  const liveChip = (
+    <>
+      {rt.status !== 'off' ? (
+        <span className={styles.presence} data-testid="canvas-live">
+          {avatarRow(others).shown.map((p) => (
+            <span
+              key={p.clientId}
+              className={styles.avatar}
+              data-colour={p.colour}
+              title={p.name}
+              aria-label={p.name}
+            >
+              {p.name.slice(0, 1).toUpperCase()}
+            </span>
+          ))}
+          {avatarRow(others).more ? (
+            <span className={styles.muted}>+{avatarRow(others).more}</span>
+          ) : null}
+          <span className={styles.liveChip} data-status={rt.status} role="status">
+            <Icon
+              name={rt.status === 'live' ? 'check' : rt.status === 'paused' ? 'pause' : 'refresh'}
+              size={16}
+            />{' '}
+            {STATUS_WORDS[rt.status]}
+            {rt.access === 'read' ? ' · view only' : ''}
+          </span>
+        </span>
+      ) : null}
+    </>
+  );
+  const saveState = (
+    <span className={styles.saveState} role="status">
+      {doc ? (live ? liveSaveWords(rt.unsynced) : SAVE_WORDS[doc.status]) : 'Loading'}
+    </span>
+  );
+  const panel =
+    side === 'comments' && features.comments ? (
+      <CommentsPanel
+        docId={id}
+        threads={threads}
+        canComment={canComment}
+        isOwner={meta?.role === 'owner'}
+        pending={pending}
+        focus={focusThread}
+        onChanged={() => {
+          setPending(null);
+          loadThreads();
+        }}
+        onClose={() => {
+          closeSide();
+          setPending(null);
+        }}
+      />
+    ) : side === 'versions' && features.sharing ? (
+      <VersionsPanel
+        docId={id}
+        canEdit={canEdit}
+        askReasons={!!features.revisionReasons}
+        onRestored={(r) => {
+          update(() => fromServer(r.version, r.elements));
+          setSelected([]);
+          loadThreads();
+          if (polish) stageBox.current?.focus();
+        }}
+        onClose={closeSide}
+      />
+    ) : side === 'brief' && features.boardBrief ? (
+      <BoardBriefPanel
+        docId={id}
+        canEdit={!!canEdit}
+        names={briefNames(doc?.scene)}
+        onHighlight={(ids) => setSelected(ids.filter((x) => doc?.scene.has(x)))}
+        onClose={closeSide}
+        roomImage={!!features.roomImage}
+        planThis={!!features.planThis}
+        place={place}
+        where={middle}
+      />
+    ) : side === 'templates' && features.templates && canEdit ? (
+      <TemplatesPanel
+        docId={id}
+        projectId={meta?.project_id ?? null}
+        places={!!doc && hasPlaces(doc.scene)}
+        saved={doc?.status === 'saved'}
+        live={rt.status !== 'off'}
+        onFilled={(r) => {
+          if (!r.result) return;
+          const got = r.result;
+          update((s) =>
+            filled(
+              s,
+              r.assignments.map((a) => a.slot_id),
+              got,
+            ),
+          );
+          setFilledAt(docRef.current?.history ?? null);
+          setSelected([]);
+          setAnnounce('Filled from your board');
+        }}
+        undoable={!!filledAt && doc?.history === filledAt}
+        onUndo={() => update(undoStep)}
+        use={newFromTemplate}
+        onClose={closeSide}
+      >
+        {selectedFrame ? (
+          <FramePageSize
+            key={selectedFrame.id}
+            frame={selectedFrame}
+            disabled={selectedFrame.locked}
+            onPick={(page) => apply(pageOps(selectedFrame, page))}
+          />
+        ) : null}
+      </TemplatesPanel>
+    ) : adding && canEdit ? (
+      <ImportPanel
+        docId={id}
+        interior={interior}
+        inProject={!!meta?.project_id}
+        where={middle}
+        place={place}
+        key={firstTab}
+        first={firstTab}
+        onClose={closeSide}
+      />
+    ) : (
+      <LayersPanel
+        sc={doc?.scene ?? new Map()}
+        selected={selected}
+        canEdit={!!canEdit}
+        onSelect={(x) => setSelected([x])}
+        onToggleHidden={onToggleHidden}
+        apply={apply}
+        pageSizes={!!features.templates}
+      />
+    );
+
   return (
-    <div className={styles.editor} data-presenting={present ? 'true' : undefined}>
+    <div
+      className={polish ? `${styles.editor} ${polished.editor}` : styles.editor}
+      data-presenting={present ? 'true' : undefined}
+    >
       <header className={styles.topBar}>
         <Link href="/canvas" className={styles.back}>
           <Icon name="chevron-left" size={16} /> All canvases
         </Link>
         <h1 className={styles.title}>{meta?.title ?? 'Canvas'}</h1>
+        {polish ? saveState : null}
         <div className={styles.topActions} role="toolbar" aria-label="Edit">
-          <button
-            type="button"
-            className={styles.iconButton}
-            onClick={() => void run({ kind: 'undo' })}
-            disabled={!canEdit || !doc?.history.past.length}
-            title="Undo (Mod+Z)"
-            aria-label="Undo"
-          >
-            <Icon name="undo" size={16} />
-          </button>
-          <button
-            type="button"
-            className={styles.iconButton}
-            onClick={() => void run({ kind: 'redo' })}
-            disabled={!canEdit || !doc?.history.future.length}
-            title="Redo (Mod+Shift+Z)"
-            aria-label="Redo"
-          >
-            <Icon name="redo" size={16} />
-          </button>
-          <button
-            type="button"
-            className={styles.iconButton}
-            onClick={() => zoomTo('out')}
-            aria-label="Zoom out"
-          >
-            <Icon name="zoom-out" size={16} />
-          </button>
-          <span className={styles.zoom} aria-live="polite">
-            {Math.round(zoom * 100)}%
-          </span>
-          <button
-            type="button"
-            className={styles.iconButton}
-            onClick={() => zoomTo('in')}
-            aria-label="Zoom in"
-          >
-            <Icon name="zoom-in" size={16} />
-          </button>
-          <button type="button" className={styles.textButton} onClick={() => zoomTo('fit')}>
-            Fit
-          </button>
-          <button
-            type="button"
-            className={styles.textButton}
-            aria-pressed={grid}
-            onClick={() => setGrid((g) => !g)}
-            title="Show grid (Mod+')"
-            data-testid="canvas-grid"
-          >
-            Grid
-          </button>
-          <button
-            type="button"
-            className={styles.textButton}
-            aria-pressed={snapOn}
-            onClick={() => setSnapOn((v) => !v)}
-            title="Snap (Mod+Shift+')"
-            data-testid="canvas-snap"
-          >
-            Snap
-          </button>
-          <button
-            type="button"
-            className={styles.textButton}
-            onClick={() => setSheet(true)}
-            aria-haspopup="dialog"
-          >
-            Shortcuts
-          </button>
-          {canEdit ? (
-            <button
-              type="button"
-              className={styles.textButton}
-              aria-pressed={adding}
-              onClick={() => {
-                setSide(null);
-                setAdding((a) => !a);
-              }}
-              data-testid="canvas-add"
-            >
-              Add
-            </button>
-          ) : null}
-          {canEdit && features.templates ? (
-            <button
-              type="button"
-              className={styles.textButton}
-              aria-pressed={side === 'templates'}
-              onClick={() => {
-                setAdding(false);
-                setSide((v) => (v === 'templates' ? null : 'templates'));
-              }}
-              data-testid="canvas-templates"
-            >
-              Templates
-            </button>
-          ) : null}
-          {interior ? (
-            <button
-              type="button"
-              className={styles.textButton}
-              onClick={() => void run({ kind: 'present' })}
-              data-testid="canvas-present"
-            >
-              Present
-            </button>
-          ) : null}
-          {features.comments ? (
-            <button
-              type="button"
-              className={styles.textButton}
-              aria-pressed={side === 'comments'}
-              onClick={() => setSide((v) => (v === 'comments' ? null : 'comments'))}
-              data-testid="canvas-comments"
-            >
-              Comments{unread ? ` (${unread} new)` : ''}
-            </button>
-          ) : null}
-          {features.boardBrief && meta?.project_id ? (
-            <button
-              type="button"
-              className={styles.textButton}
-              aria-pressed={side === 'brief'}
-              onClick={() => setSide((v) => (v === 'brief' ? null : 'brief'))}
-              data-testid="canvas-brief"
-            >
-              Board brief
-            </button>
-          ) : null}
-          {features.sharing ? (
-            <button
-              type="button"
-              className={styles.textButton}
-              aria-pressed={side === 'versions'}
-              onClick={() => setSide((v) => (v === 'versions' ? null : 'versions'))}
-              data-testid="canvas-versions"
-            >
-              Versions
-            </button>
-          ) : null}
-          {features.export && canEdit ? (
-            <button
-              type="button"
-              className={styles.textButton}
-              aria-haspopup="dialog"
-              onClick={() => setDialog('export')}
-              data-testid="canvas-export"
-            >
-              Export
-            </button>
-          ) : null}
-          {features.sharing && meta?.role === 'owner' ? (
-            <button
-              type="button"
-              className={styles.textButton}
-              aria-haspopup="dialog"
-              onClick={() => setDialog('share')}
-              data-testid="canvas-share"
-            >
-              Share
-            </button>
-          ) : null}
-          {rt.status !== 'off' ? (
-            <span className={styles.presence} data-testid="canvas-live">
-              {avatarRow(rt.others).shown.map((p) => (
-                <span
-                  key={p.clientId}
-                  className={styles.avatar}
-                  data-colour={p.colour}
-                  title={p.name}
-                  aria-label={p.name}
-                >
-                  {p.name.slice(0, 1).toUpperCase()}
-                </span>
-              ))}
-              {avatarRow(rt.others).more ? (
-                <span className={styles.muted}>+{avatarRow(rt.others).more}</span>
-              ) : null}
-              <span className={styles.liveChip} data-status={rt.status} role="status">
-                <Icon
-                  name={
-                    rt.status === 'live' ? 'check' : rt.status === 'paused' ? 'pause' : 'refresh'
-                  }
-                  size={16}
-                />{' '}
-                {STATUS_WORDS[rt.status]}
-                {rt.access === 'read' ? ' · view only' : ''}
-              </span>
-            </span>
-          ) : null}
-          <span className={styles.saveState} role="status">
-            {doc ? (live ? liveSaveWords(rt.unsynced) : SAVE_WORDS[doc.status]) : 'Loading'}
-          </span>
+          {polish ? (
+            <>
+              {history}
+              {toolButtons(POINTERS)}
+              {zoomBar}
+              {view}
+              <button
+                type="button"
+                className={`${styles.textButton} ${polished.narrowOnly}`}
+                aria-expanded={sideOpen}
+                onClick={() => (sideOpen ? closeSide() : openLayers())}
+                data-testid="canvas-panels"
+              >
+                {features.comments && unread ? `Layers and comments (${unread} new)` : 'Layers'}
+              </button>
+              {presentButton}
+              {briefButton}
+              {outButtons}
+              {liveChip}
+            </>
+          ) : (
+            <>
+              {history}
+              {zoomBar}
+              {view}
+              {addButtons}
+              {presentButton}
+              {commentsButton}
+              {briefButton}
+              {versionsButton}
+              {outButtons}
+              {liveChip}
+              {saveState}
+            </>
+          )}
         </div>
       </header>
-      <div className={styles.body}>
-        <nav className={styles.rail} aria-label="Tools">
-          {[...TOOLS, ...(canComment ? [COMMENT_TOOL] : [])]
-            .filter(
-              (t) => canEdit || t.tool === 'select' || t.tool === 'hand' || t.tool === 'comment',
-            )
-            .map((t) => (
-              <button
-                key={t.tool}
-                type="button"
-                className={styles.toolButton}
-                aria-pressed={tool === t.tool}
-                title={`${t.label} (${t.key})`}
-                aria-label={`${t.label} (${t.key})`}
-                onClick={() => setTool(t.tool)}
-                data-tool={t.tool}
-              >
-                <Icon name={t.icon} size={20} />
-              </button>
-            ))}
+      <div className={polish ? `${styles.body} ${polished.body}` : styles.body}>
+        <nav className={polish ? polished.rail : styles.rail} aria-label="Tools">
+          {polish ? (
+            <>
+              {addButtons}
+              {toolButtons((t) => !POINTERS(t) && t.tool !== 'comment', true)}
+              {toolButtons((t) => t.tool === 'comment', true)}
+            </>
+          ) : (
+            toolButtons(() => true)
+          )}
         </nav>
         <div
+          ref={stageBox}
           className={styles.stage}
           tabIndex={0}
           role="application"
@@ -1825,6 +2102,14 @@ export function CanvasEditor({
           data-ready={stageReady && doc ? 'true' : undefined}
         >
           <div ref={host} className={styles.konva} />
+          {polish && !doc ? <CanvasSkeleton /> : null}
+          {polish && empty ? (
+            <FirstSteps
+              onImport={() => addFrom()}
+              onText={addText}
+              onSwatch={interior ? () => addFrom('catalogue') : undefined}
+            />
+          ) : null}
           {editing ? (
             <textarea
               className={styles.textEdit}
@@ -1833,18 +2118,16 @@ export function CanvasEditor({
               value={editing.text}
               onChange={(e) => setEditing({ ...editing, text: e.target.value })}
               onBlur={() => {
-                apply([
-                  {
-                    op: 'update',
-                    id: editing.id,
-                    fields: {
-                      props: {
-                        ...docRef.current!.scene.get(editing.id)!.props,
-                        text: editing.text.slice(0, 2000),
-                      },
+                // It may have gone while its text was open (undone, or removed by someone else).
+                const el = docRef.current?.scene.get(editing.id);
+                if (el)
+                  apply([
+                    {
+                      op: 'update',
+                      id: el.id,
+                      fields: { props: { ...el.props, text: editing.text.slice(0, 2000) } },
                     },
-                  },
-                ]);
+                  ]);
                 setEditing(null);
               }}
             />
@@ -1891,101 +2174,22 @@ export function CanvasEditor({
             </div>
           ) : null}
         </div>
-        {side === 'comments' && features.comments ? (
-          <CommentsPanel
-            docId={id}
-            threads={threads}
-            canComment={canComment}
-            isOwner={meta?.role === 'owner'}
-            pending={pending}
-            focus={focusThread}
-            onChanged={() => {
-              setPending(null);
-              loadThreads();
+        {polish ? (
+          <SidePanel
+            tabs={rightTabs}
+            value={rightTab}
+            onChange={(t) => {
+              setAdding(false);
+              setSide(t === 'layers' ? null : t);
+              setLayersOpen(true);
             }}
-            onClose={() => {
-              setSide(null);
-              setPending(null);
-            }}
-          />
-        ) : side === 'versions' && features.sharing ? (
-          <VersionsPanel
-            docId={id}
-            canEdit={canEdit}
-            askReasons={!!features.revisionReasons}
-            onRestored={(r) => {
-              update(() => fromServer(r.version, r.elements));
-              setSelected([]);
-              loadThreads();
-            }}
-            onClose={() => setSide(null)}
-          />
-        ) : side === 'brief' && features.boardBrief ? (
-          <BoardBriefPanel
-            docId={id}
-            canEdit={!!canEdit}
-            names={briefNames(doc?.scene)}
-            onHighlight={(ids) => setSelected(ids.filter((x) => doc?.scene.has(x)))}
-            onClose={() => setSide(null)}
-            roomImage={!!features.roomImage}
-            planThis={!!features.planThis}
-            place={place}
-            where={middle}
-          />
-        ) : side === 'templates' && features.templates && canEdit ? (
-          <TemplatesPanel
-            docId={id}
-            projectId={meta?.project_id ?? null}
-            places={!!doc && hasPlaces(doc.scene)}
-            saved={doc?.status === 'saved'}
-            live={rt.status !== 'off'}
-            onFilled={(r) => {
-              if (!r.result) return;
-              const got = r.result;
-              update((s) =>
-                filled(
-                  s,
-                  r.assignments.map((a) => a.slot_id),
-                  got,
-                ),
-              );
-              setFilledAt(docRef.current?.history ?? null);
-              setSelected([]);
-              setAnnounce('Filled from your board');
-            }}
-            undoable={!!filledAt && doc?.history === filledAt}
-            onUndo={() => update(undoStep)}
-            use={newFromTemplate}
-            onClose={() => setSide(null)}
+            open={sideOpen}
+            onClose={closeSide}
           >
-            {selectedFrame ? (
-              <FramePageSize
-                key={selectedFrame.id}
-                frame={selectedFrame}
-                disabled={selectedFrame.locked}
-                onPick={(page) => apply(pageOps(selectedFrame, page))}
-              />
-            ) : null}
-          </TemplatesPanel>
-        ) : adding && canEdit ? (
-          <ImportPanel
-            docId={id}
-            interior={interior}
-            inProject={!!meta?.project_id}
-            where={middle}
-            place={place}
-            onClose={() => setAdding(false)}
-          />
+            {panel}
+          </SidePanel>
         ) : (
-          <LayersPanel
-            sc={doc?.scene ?? new Map()}
-            selected={selected}
-            canEdit={!!canEdit}
-            onSelect={(x) => setSelected([x])}
-            onToggleHidden={onToggleHidden}
-            apply={apply}
-            pageSizes={!!features.templates}
-          />
+          panel
         )}
       </div>
       <p className="visually-hidden" aria-live="polite">
@@ -2004,14 +2208,16 @@ export function CanvasEditor({
             }))}
           selection={selected.filter((x) => doc.scene.has(x))}
           inProject={!!meta?.project_id}
-          onClose={() => setDialog(null)}
+          polish={polish}
+          onClose={closeDialog}
         />
       ) : null}
       {dialog === 'share' ? (
         <ShareDialog
           docId={id}
           projectId={meta?.project_id ?? null}
-          onClose={() => setDialog(null)}
+          polish={polish}
+          onClose={closeDialog}
         />
       ) : null}
       {offer ? (
@@ -2115,7 +2321,7 @@ export function CanvasEditor({
               {SHORTCUT_ROWS.map((r) => (
                 <tr key={r.action}>
                   <td>{r.action}</td>
-                  <td>{r.keys.replaceAll('Mod', isMac() ? 'Cmd' : 'Ctrl')}</td>
+                  <td>{keyWords(r.keys, isMac())}</td>
                   <td>{r.other}</td>
                 </tr>
               ))}

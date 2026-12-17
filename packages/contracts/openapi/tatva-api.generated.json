@@ -3447,6 +3447,34 @@
                   "missing"
                 ]
               },
+              "smc_canvas_polish": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "on",
+                      "off",
+                      "not_set_up"
+                    ]
+                  },
+                  "missing": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "ai_key",
+                        "rate_source",
+                        "vastu_source"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "state",
+                  "missing"
+                ]
+              },
               "smc_design_layer": {
                 "type": "object",
                 "properties": {
@@ -3608,6 +3636,7 @@
                     "smc_board_discovery",
                     "smc_templates",
                     "smc_phone_boards",
+                    "smc_canvas_polish",
                     "smc_design_layer"
                   ]
                 },
@@ -3744,6 +3773,7 @@
                     "smc_board_discovery",
                     "smc_templates",
                     "smc_phone_boards",
+                    "smc_canvas_polish",
                     "smc_design_layer",
                     null
                   ]
@@ -3859,6 +3889,7 @@
                       "smc_board_discovery",
                       "smc_templates",
                       "smc_phone_boards",
+                      "smc_canvas_polish",
                       "smc_design_layer"
                     ]
                   }

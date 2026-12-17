@@ -126,6 +126,7 @@ export default defineConfig({
               env: {
                 ...(spine ? { STUB_SPINE: 'on' } : {}),
                 ...(canvas ? { STUB_CANVAS: 'on' } : {}),
+                ...(process.env.CANVAS_POLISH === 'on' ? { STUB_CANVAS_POLISH: 'on' } : {}),
               },
               url: 'http://127.0.0.1:4100/healthz',
               reuseExistingServer: false,

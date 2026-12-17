@@ -24,13 +24,20 @@ export const ROLE_WORDS: Record<CanvasShareRole, string> = {
   commenter: 'Can view and comment',
 };
 
+/** SMC-15 (D-G-06): a shared link never moves by itself, with live editing or without it. */
+export const SHARE_WORDS =
+  'People you invite can view or comment. Changes appear when they reopen the canvas.';
+
 export function ShareDialog({
   docId,
   projectId,
+  polish = false,
   onClose,
 }: {
   docId: string;
   projectId: string | null;
+  /** SMC-15: say when other people see a change. */
+  polish?: boolean;
   onClose: () => void;
 }) {
   const [links, setLinks] = useState<CanvasShare[] | null>(null);
@@ -72,6 +79,7 @@ export function ShareDialog({
           comment.
         </p>
       )}
+      {polish ? <p data-testid="share-words">{SHARE_WORDS}</p> : null}
       <fieldset className={styles.fields}>
         <legend>New link</legend>
         {(['viewer', 'commenter'] as const).map((r) => (
