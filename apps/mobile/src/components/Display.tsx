@@ -8,7 +8,6 @@ import {
   radius,
   size,
   space,
-  TAB_LABEL_MAX_SCALE,
   toneColor,
   typography,
   type Tone,
@@ -189,7 +188,10 @@ export function Badge({
   tone?: 'primary' | 'neutral';
   /** Above this the badge reads "{cap}+": 99 on rows, 9 on the tab bar (51.12). */
   cap?: number;
-  /** On an icon button: the number stops growing early, or at large text it hides the icon. */
+  /**
+   * On an icon button: the number keeps its size, or at large text it hides the icon. A limit on
+   * the growth is not enough: Android limits the digits and still grows the line around them.
+   */
   onIcon?: boolean;
 }) {
   if (count <= 0) return null;
@@ -202,7 +204,7 @@ export function Badge({
     >
       <Text
         variant="caption"
-        maxFontSizeMultiplier={onIcon ? TAB_LABEL_MAX_SCALE : undefined}
+        allowFontScaling={!onIcon}
         style={[styles.badgeText, { color: primary ? color.textOnAction : color.neutralText }]}
       >
         {count > cap ? `${cap}+` : String(count)}
