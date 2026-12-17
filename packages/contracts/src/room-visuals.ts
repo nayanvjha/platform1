@@ -21,6 +21,13 @@ export const ROOM_CHANGE_PROMPT_VERSION = 'change.v1';
 export const ROOM_VISUAL_SIZE = { width_px: 1536, height_px: 1024 } as const;
 /** Bumped when the drawing or the words change, so an old picture is not replayed as the same. */
 export const ROOM_VISUAL_ENGINE = 'room-visual@1';
+/** Pictures made for one request at most: the first and one correction. */
+export const ROOM_VISUAL_MAX_PICTURES = 2;
+/**
+ * Picture calls one request can be charged for at most: each picture may time out once and be asked
+ * for again, and the first call may still be charged. The API holds this much before the run starts.
+ */
+export const ROOM_VISUAL_MAX_PAID_CALLS = ROOM_VISUAL_MAX_PICTURES * 2;
 
 const hex64 = z.string().regex(/^[0-9a-f]{64}$/);
 const line = (max: number) => z.string().trim().min(1).max(max);

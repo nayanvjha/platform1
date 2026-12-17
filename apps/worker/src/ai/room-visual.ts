@@ -18,6 +18,7 @@ import {
   ROOM_LOOK_JSON_SCHEMA,
   ROOM_VISUAL_CHECK_PROMPT_VERSION,
   ROOM_VISUAL_KIND,
+  ROOM_VISUAL_MAX_PICTURES,
   ROOM_VISUAL_SIZE,
   RoomDirectionAnswer,
   RoomVisualLook,
@@ -56,6 +57,7 @@ import {
 } from '@tatva/design';
 import sharp from 'sharp';
 import { storeAiOutput } from '../media/ai-output';
+import { switchOn } from '../switch-on';
 import { rgbOf } from '../media/composite';
 import { fitImageRequest } from './fit-request';
 import { renderDelivered } from './plan-picture';
@@ -75,8 +77,6 @@ export function isRoomVisual(cap: AiCapability, params: Record<string, unknown>)
   return cap === 'plan_render' && params.kind === ROOM_VISUAL_KIND;
 }
 
-/** Pictures made for one request at most: the first and one correction. */
-export const ROOM_VISUAL_MAX_PICTURES = 2;
 /** No correction starts after this much of the run's time. */
 const CORRECTION_LATEST_MS = 170_000;
 const PLAN_SIZE = { width: 640, height: 960 };
@@ -412,7 +412,9 @@ export async function runRoomVisual(
       tokensOut: spent.tokensOut,
       cost: spent.cost,
     });
-  const cancelled = async () => {
+  /** The person cancelled, or staff switched room pictures off: nothing more is sent or paid for. */
+  const stopped = async () => {
+    if (!(await switchOn(sql, 'room_visualise'))) return true;
     const [c] = await sql<{ cancel_requested_at: unknown }[]>`
       SELECT cancel_requested_at FROM ai_runs WHERE id = ${runId}`;
     return Boolean(c?.cancel_requested_at);
@@ -425,6 +427,8 @@ export async function runRoomVisual(
   };
 
   try {
+    // The switch may have gone off while the run waited in the queue.
+    if (await stopped()) return await end({ status: 'cancelled', error_code: 'CANCELLED' });
     await stage('understanding');
     const parsed = RoomVisualSource.safeParse(ctx.params.source);
     const [row] = await sql<{ template: string }[]>`
@@ -516,7 +520,7 @@ export async function runRoomVisual(
     let best: { concept: ImageConcept; checks: RoomVisualChecks; model: string } | null = null;
     let correction = '';
     for (let i = 0; i < ROOM_VISUAL_MAX_PICTURES; i++) {
-      if (await cancelled()) {
+      if (await stopped()) {
         if (best) break;
         return await end({ status: 'cancelled', error_code: 'CANCELLED', imagesOut: pictures });
       }
