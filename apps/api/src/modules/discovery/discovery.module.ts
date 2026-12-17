@@ -7,16 +7,19 @@ import {
   PublicProjectsController,
 } from './public-reads.controller';
 import { PublicService } from './public.service';
+import { DiscoveryRevisionController } from './revision.controller';
+import { DiscoveryRevisionService } from './revision.service';
 
 /** P8 Discovery (08 §2.5): list and search (3.2); profile, project, home and public images (3.3). */
 @Module({
   controllers: [
     DiscoveryController,
+    DiscoveryRevisionController,
     PublicProjectsController,
     HomeController,
     PublicImagesController,
   ],
-  providers: [DiscoveryService, PublicService],
+  providers: [DiscoveryService, DiscoveryRevisionService, PublicService],
   exports: [DiscoveryService, PublicService],
 })
 export class DiscoveryModule {}

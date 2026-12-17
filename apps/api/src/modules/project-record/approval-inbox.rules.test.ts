@@ -38,6 +38,16 @@ describe('P2.17 approvals inbox rules', () => {
       expect(inboxListOf({ ...live, status }, 'homeowner')).toBeNull();
   });
 
+  it('a handover is taken only while the job is in handover', () => {
+    const asked = { ...live, kind: 'handover' as const, status: 'handover' as const };
+    expect(inboxListOf(asked, 'homeowner')).toBe('waiting');
+    expect(inboxListOf(asked, 'professional')).toBe('open');
+    expect(inboxListOf({ ...asked, blocked: true }, 'homeowner')).toBeNull();
+    expect(inboxListOf({ ...asked, left: true }, 'homeowner')).toBeNull();
+    for (const status of ['active', 'closed'] as const)
+      expect(inboxListOf({ ...asked, status }, 'homeowner')).toBeNull();
+  });
+
   it('orders newest first with a stable tie-break', () => {
     const a = item('2026-12-10T10:00:00.000Z', 'b');
     const b = item('2026-12-12T10:00:00.000Z', 'a');

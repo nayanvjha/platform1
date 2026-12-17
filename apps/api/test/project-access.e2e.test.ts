@@ -3,6 +3,7 @@ import {
   ErrorEnvelope,
   HomeProjectDetail,
   ProjectAsset,
+  LibrarySearch,
   ProjectAssetList,
   ProjectMember,
   ProjectMemberList,
@@ -143,7 +144,7 @@ describe('route table', () => {
       .routes()
       .filter(
         (r) =>
-          /^\/api\/v1\/home-projects\/:id\/(assets|members|cover|jobs|people|steps|approvals|brain)/.test(
+          /^\/api\/v1\/home-projects\/:id\/(assets|members|cover|jobs|people|steps|approvals|brain|activity)/.test(
             r.path,
           ) ||
           /^\/api\/v1\/me\/(project-invites|projects|library|approvals)/.test(r.path) ||
@@ -453,6 +454,28 @@ describe('save to project from collections, rights and the library', () => {
     );
     expect(strangers.data).toEqual([]);
     await as(stranger.token).get(`/me/library?project_id=${projectId}`).expect(404);
+
+    // 039: the same items by a piece of their title, with the project's name, for members only.
+    const search = async (who: typeof viewer, q: string) =>
+      LibrarySearch.parse(
+        (
+          await as(who.token)
+            .get(`/me/library/search?q=${encodeURIComponent(q)}`)
+            .expect(200)
+        ).body,
+      );
+    const found = await search(viewer, 'GROUND fl');
+    expect(found.items.map((i) => i.asset.id)).toEqual([planAsset.id]);
+    expect(found.total).toBe(1);
+    expect(found.items[0]!.project_name).toBe(
+      SpineProjectList.parse(
+        (await as(viewer.token).get('/me/projects').expect(200)).body,
+      ).data.find((p) => p.id === projectId)!.name,
+    );
+    expect(await search(stranger, 'GROUND fl')).toEqual({ items: [], total: 0 });
+    // A percent sign is a character, not "anything".
+    expect(await search(viewer, '%')).toEqual({ items: [], total: 0 });
+    await as(viewer.token).get('/me/library/search').expect(400);
     const projects = SpineProjectList.parse(
       (await as(owner.token).get('/me/projects').expect(200)).body,
     );

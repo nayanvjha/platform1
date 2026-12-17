@@ -1,4 +1,10 @@
-import type { AdminAiRunRow, AiCapability, AiRunStatus, ReportTarget } from '@tatva/contracts';
+import {
+  RUPEES_PREFIX,
+  type AdminAiRunRow,
+  type AiCapability,
+  type AiRunStatus,
+  type ReportTarget,
+} from '@tatva/contracts';
 import type { IconName } from '@tatva/icons/web';
 import type { Tone } from '@/components/ui/Status';
 
@@ -101,9 +107,9 @@ export function provenanceRows(p: ProvenanceSource): { label: string; value: str
   ];
 }
 
-/** Rupees from paise, two places ("₹1.20"). */
+/** Rupees from paise, two places ("Rs" and the figure, R-07-money). */
 export function costText(paise: number): string {
-  return `₹${(paise / 100).toFixed(2)}`;
+  return `${RUPEES_PREFIX}${(paise / 100).toFixed(2)}`;
 }
 
 /** "4.2 s" or "850 ms"; a run without a finish shows a dash. */

@@ -63,11 +63,17 @@ describe('BoardCard card variant', () => {
     expect(screen.queryByText('Private')).toBeNull();
   });
 
-  it('tags a Tatva AI moodboard "Made with Tatva AI" on the cover and as the tag', () => {
+  it('tags a Tatva AI moodboard "Made with Tatva AI" once, under the name', () => {
+    // The chip on the cover corner said it twice and was cut off at phone width.
     wrap(<BoardCard {...base} madeWithAi onPress={jest.fn()} />);
-    expect(screen.getAllByLabelText('Made with Tatva AI').length).toBeGreaterThanOrEqual(1);
-    // The Tag under the name and the AITag chip on the cover corner.
-    expect(screen.getAllByText('Made with Tatva AI')).toHaveLength(2);
+    expect(screen.getAllByText('Made with Tatva AI')).toHaveLength(1);
+  });
+
+  it('a board with no picture shows its own colours, at most four', () => {
+    const five = ['#c8c8b8', '#4e4d44', '#c4c4b8', '#948474', '#ffffff'];
+    wrap(<BoardCard {...base} swatches={five} onPress={jest.fn()} />);
+    expect(screen.getByTestId('board-colours').children).toHaveLength(4);
+    expect(screen.queryByTestId('board-typographic-cover')).toBeNull();
   });
 
   it('keeps the cover 4:5', () => {

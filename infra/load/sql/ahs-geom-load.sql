@@ -22,7 +22,8 @@ SELECT status,
  GROUP BY 1, 2
  ORDER BY 1, 2;
 
--- 2. Built rows in the window (a cache copy has no `cpu_ms`): queue wait (started_at - created_at),
+-- 2. Built rows in the window (a cache copy has no `wall_ms` and no `cpu_ms`; a `ts-box`
+--    build has a `wall_ms` but never a `cpu_ms`): queue wait (started_at - created_at),
 --    run time, CPU, memory and the whole request-to-done time, as p50, p95 and max. Nearest-rank
 --    percentiles (`percentile_disc`), the same rule as the harness.
 WITH w AS (
@@ -35,7 +36,7 @@ WITH w AS (
 SELECT executor_id,
        status,
        coalesce(error_code, '-')                                       AS error_code,
-       (cpu_ms IS NULL AND status = 'done')                            AS cache_copy,
+       (wall_ms IS NULL AND cpu_ms IS NULL AND status = 'done')        AS cache_copy,
        count(*)                                                        AS rows,
        round(percentile_disc(0.5)  WITHIN GROUP (ORDER BY queue_ms))   AS queue_p50_ms,
        round(percentile_disc(0.95) WITHIN GROUP (ORDER BY queue_ms))   AS queue_p95_ms,
@@ -59,7 +60,7 @@ SELECT id                                                              AS job_id
        status,
        error_code,
        executor_id,
-       (cpu_ms IS NULL AND status = 'done')                            AS cache_copy,
+       (wall_ms IS NULL AND cpu_ms IS NULL AND status = 'done')        AS cache_copy,
        round(extract(epoch FROM started_at - created_at) * 1000)       AS queue_ms,
        wall_ms,
        cpu_ms,

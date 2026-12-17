@@ -1,4 +1,4 @@
-import { act, fireEvent, screen } from '@testing-library/react-native';
+import { act, fireEvent, screen, within } from '@testing-library/react-native';
 import type { AppFeatures, FeatureFlagId, Me, PlanRoomLink } from '@tatva/contracts';
 import { CHECKS_SCREENING_LINE, gridPlan } from '@tatva/design';
 import { readFileSync } from 'node:fs';
@@ -36,6 +36,7 @@ jest.mock('@/lib/analytics', () => ({
   useScreenView: () => undefined,
 }));
 const mockPush = jest.fn<void, unknown[]>();
+const mockDismissTo = jest.fn<void, unknown[]>();
 const mockSegments = { current: ['plans'] as string[] };
 const mockRedirect = jest.fn<void, unknown[]>();
 jest.mock('expo-router', () => {
@@ -46,6 +47,7 @@ jest.mock('expo-router', () => {
       replace: jest.fn(),
       back: jest.fn(),
       canGoBack: () => true,
+      dismissTo: (...a: unknown[]) => mockDismissTo(...a),
     },
     Redirect: ({ href }: { href: string }) => {
       mockRedirect(href);
@@ -126,6 +128,7 @@ beforeEach(() => {
   mockRequest.mockReset();
   mockTrack.mockReset();
   mockPush.mockReset();
+  mockDismissTo.mockReset();
   mockRedirect.mockReset();
   resetFeatures();
   forgetPlans();
@@ -234,14 +237,132 @@ describe('the viewer (DS-041 items 5 to 13, BF-151 items 1 to 3, 10)', () => {
     });
   });
 
+  /** A room picked in Rooms, then the plan again: the same pick a tap on the drawing makes. */
+  const pickKitchen = () => {
+    fireEvent.press(screen.getByText('Rooms'));
+    fireEvent.press(screen.getByLabelText('Kitchen, 13 ft 1 in by 11 ft 10 in, north-west'));
+    // In a project the mode bar says Plan too; the tab strip comes first.
+    fireEvent.press(screen.getAllByText('Plan')[0]!);
+  };
+  const role = (my_role: 'owner' | 'viewer', project: string | null = null) => ({
+    ...detail,
+    my_role,
+    project_id: project,
+  });
+  const project = {
+    id: PROJECT_ID,
+    name: 'Gurugram house',
+    archived: false,
+    plan_count: 1,
+    updated_at: AT,
+    cover: null,
+    brief: null,
+    requirements: null,
+    design: null,
+    plans: [{ id: PLAN_ID }],
+  };
+
+  // 008, 009: the strip used to lead to Rooms, away from the plan. It is now the head of a sheet
+  // that opens over the plan, so the room's facts and the drawing are seen together.
+  it('a room tapped on the plan opens a sheet over it: name and size, then its facts', async () => {
+    viewer();
+    show(<PlanViewerScreen id={PLAN_ID} />);
+    await flush();
+    expect(screen.queryByTestId('picked-room')).toBeNull();
+    pickKitchen();
+    const row = screen.getByTestId('picked-room');
+    expect(within(row).getByText('Kitchen')).toBeTruthy();
+    expect(within(row).getByText('13 ft 1 in x 11 ft 10 in')).toBeTruthy();
+    expect(screen.queryByText('Floor area')).toBeNull();
+    fireEvent.press(row);
+    expect(screen.getByTestId('plan-2d')).toBeTruthy();
+    expect(screen.getByText('Floor area')).toBeTruthy();
+    expect(screen.getByText('Where the size came from')).toBeTruthy();
+    expect(screen.getByText('Items in the kitchen')).toBeTruthy();
+    fireEvent.press(within(screen.getByTestId('detent-sheet')).getByLabelText('Close'));
+    expect(screen.queryByTestId('detent-sheet')).toBeNull();
+  });
+
+  it('009: the sheet edits that room for an owner who may edit on the phone', async () => {
+    serve(
+      {
+        [`/plans/${PLAN_ID}`]: () => Promise.resolve(role('owner')),
+        [`/plans/${PLAN_ID}/room-links`]: () => Promise.resolve({ items: [] }),
+      },
+      ['plan_app_viewer', 'phone_plan_edit'],
+    );
+    show(<PlanViewerScreen id={PLAN_ID} />);
+    await flush();
+    pickKitchen();
+    fireEvent.press(screen.getByTestId('picked-room'));
+    fireEvent.press(screen.getByText('Edit Kitchen'));
+    expect(mockPush).toHaveBeenCalledWith(
+      `/plans/edit/${PLAN_ID}?room=${encodeURIComponent(detail.scene.rooms[0]!.id)}`,
+    );
+  });
+
+  it('009: someone who only looks gets the room design when there is one, never Edit', async () => {
+    viewer({ [`/plans/${PLAN_ID}`]: () => Promise.resolve(role('viewer')) });
+    show(<PlanViewerScreen id={PLAN_ID} />);
+    await flush();
+    pickKitchen();
+    fireEvent.press(screen.getByTestId('picked-room'));
+    expect(screen.queryByTestId('room-sheet-edit')).toBeNull();
+    fireEvent.press(screen.getByTestId('room-sheet-design'));
+    expect(mockPush).toHaveBeenCalledWith(`/design/${DESIGN}`);
+  });
+
+  it("006: a project's plan carries its name, version and modes, and goes back to open one", async () => {
+    viewer({
+      [`/plans/${PLAN_ID}`]: () => Promise.resolve(role('owner', PROJECT_ID)),
+      [`/home-projects/${PROJECT_ID}`]: () => Promise.resolve(project),
+    });
+    show(<PlanViewerScreen id={PLAN_ID} />);
+    await flush();
+    expect(screen.getByText('Gurugram house')).toBeTruthy();
+    expect(screen.getByTestId('plan-caption').props.children).toBe(
+      `Plan version ${detail.current_version}`,
+    );
+    expect(screen.getByTestId('mode-plan').props.accessibilityState).toEqual({ selected: true });
+    expect(screen.queryByTestId('mode-rooms')).toBeNull();
+    // This page is the plan: pressing Plan does not open it a second time.
+    fireEvent.press(screen.getByTestId('mode-plan'));
+    expect(mockPush).not.toHaveBeenCalled();
+    expect(mockDismissTo).not.toHaveBeenCalled();
+    fireEvent.press(screen.getByTestId('mode-brief'));
+    expect(mockDismissTo).toHaveBeenCalledWith({
+      pathname: '/plans/project/[id]',
+      params: { id: PROJECT_ID, mode: 'brief', at: expect.any(String) as string },
+    });
+    // 008: the sheet stands where the bar was, and gives it back when closed.
+    pickKitchen();
+    expect(screen.queryByTestId('mode-plan')).toBeNull();
+    fireEvent.press(screen.getByLabelText('Close'));
+    expect(screen.getByTestId('mode-plan')).toBeTruthy();
+  });
+
+  it('006: a plan shared without its project stands alone and says nothing about it', async () => {
+    viewer({
+      [`/plans/${PLAN_ID}`]: () => Promise.resolve(role('viewer', PROJECT_ID)),
+      [`/home-projects/${PROJECT_ID}`]: () =>
+        Promise.reject(new ApiError('NOT_FOUND', 404, 'not found')),
+    });
+    show(<PlanViewerScreen id={PLAN_ID} />);
+    await flush();
+    expect(screen.queryByTestId('mode-plan')).toBeNull();
+    expect(screen.getByTestId('plan-2d')).toBeTruthy();
+    expect(screen.getByTestId('ask-about-plan')).toBeTruthy();
+    expect(screen.queryByText(/could not/)).toBeNull();
+  });
+
   it('Rooms: names, sizes, provenance words, direction, and the room designer link', async () => {
     viewer();
     show(<PlanViewerScreen id={PLAN_ID} />);
     await flush();
     fireEvent.press(screen.getByText('Rooms'));
     expect(screen.getByLabelText('Kitchen, 13 ft 1 in by 11 ft 10 in, north-west')).toBeTruthy();
-    expect(screen.getByText('Kitchen, 13 ft 1 in x 11 ft 10 in, 146 sq ft')).toBeTruthy();
-    expect(screen.getAllByText(/^Tatva's guess, please check, /).length).toBe(4);
+    expect(screen.getByText('13 ft 1 in x 11 ft 10 in, 146 sq ft')).toBeTruthy();
+    expect(screen.getAllByText(/^Tatva's guess, please check\. /).length).toBe(4);
     fireEvent.press(screen.getByText(PLAN_APP.openRoom));
     expect(mockPush).toHaveBeenCalledWith(`/design/${DESIGN}`);
     // The three rooms with no link say why.

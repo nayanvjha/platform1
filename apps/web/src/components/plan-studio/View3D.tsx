@@ -37,6 +37,7 @@ import {
 } from '@tatva/design';
 import {
   applyPlanCommands,
+  isSelected,
   partPlanBoxes,
   roomAt,
   type PlanCommand,
@@ -66,7 +67,7 @@ import type { PlanMode } from './prefs';
 import styles from './studio.module.css';
 import { fromPlanCamera, toPlanCamera, View3DTools } from './3d/View3DTools';
 import { viewFov } from './picture/picture-capture';
-import { PictureFromView, type View3DPicture } from './picture/PictureFromView';
+import { PictureFromView, type View3DPicture, type ViewCapture } from './picture/PictureFromView';
 import { spread } from './touch';
 import { setWalkFloor, useWalkFloor, VIEW3D_COPY } from './View3DPresets';
 import { PieceGizmo } from './editor3d/gizmo';
@@ -152,6 +153,8 @@ export interface View3DExtras {
   onDeleteCamera?: (name: string) => void;
   /** AHS-P07.1: "Picture from this view" (only with `plan_picture_from_view` on and a saved plan). */
   picture?: View3DPicture | null;
+  /** The phone's 3D page: hands over how to take the view as it stands (null once it is gone). */
+  onCaptureReady?: (take: (() => ViewCapture | null) | null) => void;
 }
 const NO_EXTRAS: View3DExtras = { ceilings: false, cameras: false };
 
@@ -214,6 +217,11 @@ export interface View3DPick {
   boxSelect: boolean;
   /** The canvas's words for the selection ("Wardrobe selected, 1800 by 600 by 2100 millimetres"). */
   words: string | null;
+  /**
+   * The phone's viewer: a tap selects (the outline and the words), and the view keeps its own
+   * controls and piece list instead of the editor's column.
+   */
+  viewer?: boolean;
 }
 
 /** AHS-P05.3: a typed value in progress after G (move along one plan axis) or E (turn). */
@@ -317,6 +325,7 @@ export function View3D({
   onFail,
   loadingText = VIEW3D_COPY['view3d.loading'],
   onUseIso,
+  compact = false,
   onFirstFrame,
   onContextLost,
   extras = NO_EXTRAS,
@@ -354,6 +363,11 @@ export function View3D({
   loadingText?: string | null;
   /** EC-013 (D-EC-1304): "Use Isometric" when the first 3D frame was slow on this device. */
   onUseIso?: () => void;
+  /**
+   * A small screen that turns and zooms by touch: turn, zoom and light wait behind "View", so they
+   * do not cover the model. Reset stays out.
+   */
+  compact?: boolean;
   /** AHS-P08.2: the first frame of each build, with how long it took (ms); the phone viewer's timing. */
   onFirstFrame?: (ms: number) => void;
   /** AHS-P08.2 step 3: the WebGL context was lost (the phone viewer falls back to its drawn view). */
@@ -2175,9 +2189,12 @@ export function View3D({
       if (first) {
         first = false;
         setReady(true);
-        onFirstFrameRef.current?.(now - startedAt);
+        // Real clock, not the rAF timestamp: that is the frame's start time and can be earlier
+        // than `startedAt`, which gave a negative value the phone bridge rejects (AHS-P08.2).
+        const firstFrameMs = Math.max(0, performance.now() - startedAt);
+        onFirstFrameRef.current?.(firstFrameMs);
         // EC-013 (D-EC-1304): a slow first frame on this device offers the lighter view.
-        if (mode !== 'iso' && now - startedAt > SLOW_FIRST_FRAME_MS) setTooSlow(true);
+        if (mode !== 'iso' && firstFrameMs > SLOW_FIRST_FRAME_MS) setTooSlow(true);
       }
       raf = requestAnimationFrame(tick);
     };
@@ -2377,7 +2394,11 @@ export function View3D({
     setTyping(null);
     setEditSaid(null);
   }
-  const editorUi = !!pick;
+  const editorUi = !!pick && !pick.viewer;
+  // The viewer's label is the selection (with its size); elsewhere it is the piece pointed at.
+  const pieceLabel = pick?.viewer
+    ? (pick.words?.replace(/ selected(?=,|$)/, '') ?? null)
+    : hoverLabel;
   const selPiece = useMemo(() => {
     const items = pick?.selection.items ?? [];
     const it = items.length === 1 ? items[0]! : null;
@@ -2441,19 +2462,26 @@ export function View3D({
   );
   // AHS-P07.1: the view at the current camera, for a Tatva AI visual idea (the canvas keeps its
   // drawing buffer, so it can be read between frames).
+  const capture = (): ViewCapture | null => {
+    const c = ctrl.current?.snapshot();
+    const canvas = mount.current?.querySelector('canvas');
+    if (!c || !canvas) return null;
+    return {
+      canvas,
+      camera: toPlanCamera('Picture', shownLevel ?? null, c),
+      fov_deg: viewFov(c.kind),
+    };
+  };
+  const onCaptureReady = extras.onCaptureReady;
+  useEffect(() => {
+    if (!onCaptureReady) return;
+    onCaptureReady(capture);
+    return () => onCaptureReady(null);
+  });
   const picture = extras.picture ? (
     <PictureFromView
       picture={extras.picture}
-      capture={() => {
-        const c = ctrl.current?.snapshot();
-        const canvas = mount.current?.querySelector('canvas');
-        if (!c || !canvas) return null;
-        return {
-          canvas,
-          camera: toPlanCamera('Picture', shownLevel ?? null, c),
-          fov_deg: viewFov(c.kind),
-        };
-      }}
+      capture={capture}
       goTo={(c) => ctrl.current?.apply(fromPlanCamera(c), false)}
     />
   ) : null;
@@ -2745,9 +2773,9 @@ export function View3D({
             : null}
         </p>
       ) : null}
-      {hoverLabel && !editorUi ? (
+      {pieceLabel && !editorUi ? (
         <p className={styles.furn3dLabel} role="status" data-testid="furniture-3d-label">
-          {hoverLabel}
+          {pieceLabel}
         </p>
       ) : null}
       {/* AHS-P05.3: in the 3D editor the scene list (or "In this room") names the pieces. */}
@@ -2758,6 +2786,10 @@ export function View3D({
               <button
                 type="button"
                 className={styles.btn}
+                aria-pressed={
+                  pick ? isSelected(pick.selection, { kind: 'furniture', id: b.id }) : undefined
+                }
+                onClick={() => pick?.onSelect([{ kind: 'furniture', id: b.id }], false)}
                 onFocus={() => setHoverLabel(pieceWords(b))}
                 onBlur={() => setHoverLabel(null)}
                 onMouseEnter={() => setHoverLabel(pieceWords(b))}
@@ -2813,39 +2845,65 @@ export function View3D({
               {VIEW3D_COPY['view3d.no_walls']}
             </p>
           ) : null}
+          {/* Above the row that stays, so opening it never moves "View" or "Reset view". */}
+          {compact && !viewMenu ? null : (
+            <div className={styles.v3Group} role="group" aria-label={LIGHTING_COPY.group}>
+              {LIGHTING_PRESETS.map((p) => (
+                <button
+                  key={p.id}
+                  type="button"
+                  className={styles.btn}
+                  aria-pressed={lighting === p.id}
+                  onClick={() => setLighting(p.id)}
+                >
+                  {p.label}
+                </button>
+              ))}
+            </div>
+          )}
           <div
             className={styles.v3Group}
             role="group"
             aria-label={VIEW3D_COPY['view3d.controls_aria']}
           >
-            <button type="button" className={styles.btn} onClick={() => ctrl.current?.turn(1)}>
-              {VIEW3D_COPY['view3d.turn_left']}
-            </button>
-            <button type="button" className={styles.btn} onClick={() => ctrl.current?.turn(-1)}>
-              {VIEW3D_COPY['view3d.turn_right']}
-            </button>
-            <button type="button" className={styles.btn} onClick={() => ctrl.current?.zoom(0.8)}>
-              {VIEW3D_COPY['view3d.zoom_in']}
-            </button>
-            <button type="button" className={styles.btn} onClick={() => ctrl.current?.zoom(1.25)}>
-              {VIEW3D_COPY['view3d.zoom_out']}
-            </button>
+            {compact && !viewMenu ? null : (
+              <>
+                <button type="button" className={styles.btn} onClick={() => ctrl.current?.turn(1)}>
+                  {VIEW3D_COPY['view3d.turn_left']}
+                </button>
+                <button type="button" className={styles.btn} onClick={() => ctrl.current?.turn(-1)}>
+                  {VIEW3D_COPY['view3d.turn_right']}
+                </button>
+                <button
+                  type="button"
+                  className={styles.btn}
+                  onClick={() => ctrl.current?.zoom(0.8)}
+                >
+                  {VIEW3D_COPY['view3d.zoom_in']}
+                </button>
+                <button
+                  type="button"
+                  className={styles.btn}
+                  onClick={() => ctrl.current?.zoom(1.25)}
+                >
+                  {VIEW3D_COPY['view3d.zoom_out']}
+                </button>
+              </>
+            )}
+            {compact ? (
+              <button
+                type="button"
+                className={styles.btn}
+                aria-expanded={viewMenu}
+                onClick={() => setViewMenu((v) => !v)}
+              >
+                {EDIT3D_COPY.view}
+                <Icon name="chevron-down" px={16} />
+              </button>
+            ) : null}
             <button type="button" className={styles.btn} onClick={() => ctrl.current?.reset()}>
               {VIEW3D_COPY['view3d.reset']}
             </button>
-          </div>
-          <div className={styles.v3Group} role="group" aria-label={LIGHTING_COPY.group}>
-            {LIGHTING_PRESETS.map((p) => (
-              <button
-                key={p.id}
-                type="button"
-                className={styles.btn}
-                aria-pressed={lighting === p.id}
-                onClick={() => setLighting(p.id)}
-              >
-                {p.label}
-              </button>
-            ))}
           </div>
         </div>
       )}

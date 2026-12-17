@@ -244,7 +244,7 @@ describe('H-10 Home, door tiles (70.1)', () => {
     expect(
       screen.getByText('Find verified professionals and ideas for your home in Gurugram.'),
     ).toBeTruthy();
-    await press(/^Canvas\. Real rooms by verified professionals/, 'link');
+    await press(/^Ideas\. Real rooms by verified professionals/, 'link');
     expect(mockNavigate).toHaveBeenLastCalledWith('/canvas');
   });
 

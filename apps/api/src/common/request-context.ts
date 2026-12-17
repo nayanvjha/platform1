@@ -14,10 +14,18 @@ export interface RequestContext {
    */
   sceneVersions?: readonly number[];
   /**
-   * The newer response shapes this client understands (`x-tatva-client-features`). Absent means
-   * none: an installed build that predates a shape change still parses its answers.
+   * 104 V1 (option 1): the extra job-row fields this client can read (`x-tatva-job-fields`).
+   * Absent means none: an installed build parses a job row with `.strict()`, so sending it a key
+   * it does not know fails the whole read rather than being ignored.
+   */
+  jobFields?: readonly string[];
+  /**
+   * R-05-snag: the newer response shapes this client understands (`x-tatva-client-features`).
+   * Absent means none: an installed build that predates a shape change still parses its answers.
    */
   clientFeatures?: readonly string[];
+  /** The app read again by itself (`x-tatva-background-read`): nothing the person did. */
+  backgroundRead?: boolean;
 }
 
 const storage = new AsyncLocalStorage<RequestContext>();
@@ -35,9 +43,24 @@ export function clientDrawsKind(kind: string): boolean {
   return storage.getStore()?.messageKinds?.includes(kind) === true;
 }
 
+/** The job-row fields this request's client named, for tests and for `clientReadsJobField`. */
+export function currentJobFields(): readonly string[] | undefined {
+  return storage.getStore()?.jobFields;
+}
+
+/** True only when this request's client listed `field` in `x-tatva-job-fields` (104 V1). */
+export function clientReadsJobField(field: string): boolean {
+  return storage.getStore()?.jobFields?.includes(field) === true;
+}
+
 /** True only when this request's client listed 2 in `x-tatva-scene-versions` (D-TB-56). */
 export function clientAcceptsSceneV2(): boolean {
   return storage.getStore()?.sceneVersions?.includes(2) === true;
+}
+
+/** True when the app, not the person, asked: analytics must not count it. */
+export function isBackgroundRead(): boolean {
+  return storage.getStore()?.backgroundRead === true;
 }
 
 /** True only when this request's client listed `feature` in `x-tatva-client-features`. */

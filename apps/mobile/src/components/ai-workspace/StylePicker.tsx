@@ -135,30 +135,33 @@ export function StylePicker({
           label={autoLabel}
           onPress={() => onChange(null)}
         >
-          <WsText variant="label">{autoLabel}</WsText>
+          <WsText variant="label" tone={autoOn ? 'onInverse' : 'primary'}>
+            {autoLabel}
+          </WsText>
           {styleLoad.auto?.description ? (
-            <WsText variant="caption" tone="secondary" numberOfLines={4}>
+            <WsText variant="caption" tone={autoOn ? 'onInverse' : 'secondary'} numberOfLines={4}>
               {styleLoad.auto.description}
             </WsText>
           ) : null}
         </Card>
         {styleLoad.items.map((item) => {
           const words = materialWords(item);
+          const on = value === item.id;
           return (
             <Card
               key={item.id}
               testID={`ws-style-${item.slug}`}
-              on={value === item.id}
+              on={on}
               disabled={disabled}
               label={item.display_name}
               onPress={() => onChange(item.id)}
             >
               <Swatch colours={item.swatch} label={item.swatch_label} />
-              <WsText variant="label" numberOfLines={2}>
+              <WsText variant="label" tone={on ? 'onInverse' : 'primary'} numberOfLines={2}>
                 {item.display_name}
               </WsText>
               {words ? (
-                <WsText variant="caption" tone="secondary" numberOfLines={1}>
+                <WsText variant="caption" tone={on ? 'onInverse' : 'secondary'} numberOfLines={1}>
                   {words}
                 </WsText>
               ) : null}

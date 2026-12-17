@@ -12,6 +12,7 @@ import { useEffect, useSyncExternalStore } from 'react';
 import { AppState } from 'react-native';
 import { z } from 'zod';
 import { api } from './api';
+import { localised } from './i18n';
 
 /**
  * Notifications data (P11, 08 §2.14): the centre (A-13), preferences (A-19), devices and the
@@ -84,10 +85,15 @@ export function useBellBadge(): number {
   );
 }
 
+const BELL = localised({
+  en: { none: 'Notifications', unread: (n: string) => `Notifications, ${n} unread` },
+  hi: { none: 'सूचनाएँ', unread: (n: string) => `सूचनाएँ, ${n} नहीं पढ़ी` },
+});
+
 /** The bell's screen-reader name (A-09): "Notifications, {n} unread", capped like the badge. */
 export function bellLabel(count: number): string {
   const text = badgeText(count, 99);
-  return text ? `Notifications, ${text} unread` : 'Notifications';
+  return text ? BELL.unread(text) : BELL.none;
 }
 
 /** Reads the counts; a failure keeps the last one. Also called when a push arrives. */

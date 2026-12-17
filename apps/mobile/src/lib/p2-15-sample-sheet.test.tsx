@@ -283,7 +283,7 @@ describe('P2.15 "Ask for a sample" (screen 071)', () => {
       consent: true,
       consent_version: SUPPLIER_ENQUIRY_CONSENT_VERSION,
     });
-    expect(JSON.stringify(sent?.[1]?.body)).not.toMatch(/price|paise|₹/i);
+    expect(JSON.stringify(sent?.[1]?.body)).not.toMatch(/price|paise|₹|\bRs\b/i);
   });
 
   it('shows the message preview before sending, and with no tick no project is named', async () => {

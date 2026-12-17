@@ -138,6 +138,28 @@ export async function planAccess(
 }
 
 /**
+ * Whether the person may save to at least one live plan (its owner, or an editor through the plan or
+ * its project): the people whose site photos (screens 108 and 110) have a plan to join. Which plan
+ * a photo joins is still checked by `planAccess` when it is added.
+ */
+export async function writesAnyPlan(runner: Runner, userId: string): Promise<boolean> {
+  const [row] = (await runner.execute(sql`
+    SELECT EXISTS (SELECT 1 FROM home_plans p
+                    WHERE p.owner_user_id = ${userId} AND p.deleted_at IS NULL)
+        OR EXISTS (SELECT 1 FROM plan_members m
+                     JOIN home_plans p ON p.id = m.plan_id AND p.deleted_at IS NULL
+                    WHERE m.user_id = ${userId} AND m.status = 'active' AND m.role = 'editor')
+        OR EXISTS (SELECT 1 FROM project_members pm
+                     JOIN home_projects hp ON hp.id = pm.project_id AND hp.deleted_at IS NULL
+                     JOIN home_plans p ON p.project_id = hp.id AND p.deleted_at IS NULL
+                    WHERE pm.user_id = ${userId} AND pm.status = 'active'
+                      AND pm.role IN ('editor', 'professional')) AS ok`)) as unknown as {
+    ok: boolean;
+  }[];
+  return row?.ok === true;
+}
+
+/**
  * Every route of the plans controllers and the need it checks (DS-059 item 2). `none` routes read no
  * stored plan; `token` is the link holder's read (its own one-answer check in `PlanSharesService`);
  * `participant` is a conversation participant's read (DS-061, `PlanSendService`); `invitee` and

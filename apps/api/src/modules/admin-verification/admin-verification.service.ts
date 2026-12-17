@@ -50,10 +50,17 @@ type ReferenceItem = schema.VerificationReferenceItem;
 type ProRow = typeof schema.professionals.$inferSelect;
 
 const HOUR_MS = 3_600_000;
+const IST_OFFSET_MS = 330 * 60_000;
 const EVENT: Record<VerificationDecision['outcome'], CaseEvent> = {
   verified: 'decide_verified',
   needs_more: 'decide_needs_more',
   rejected: 'decide_rejected',
+};
+
+/** Staff's note to the professional, unless the reason line already is that note. */
+const refusalNote = (body: VerificationDecision, reasonText: string): string | null => {
+  const note = body.note?.trim();
+  return note && note !== reasonText ? note : null;
 };
 
 /**
@@ -79,15 +86,26 @@ export class AdminVerificationService {
   /** Route 7: the audit row with the access reason is written before any case data is read. */
   async open(staff: StaffActor, id: string, reason: string): Promise<AdminVerificationCase> {
     const c = await this.read.caseRow(id);
-    await this.db.db.transaction((tx) =>
-      this.audit.write(tx, {
+    await this.db.db.transaction(async (tx) => {
+      await this.audit.write(tx, {
         actor: { actorType: 'staff', actorId: staff.staffId, reason },
         action: 'verification.read_private',
         entityType: 'verification_case',
         entityId: c.id,
         after: { status: c.status, kind: c.kind },
-      }),
-    );
+      });
+      // The first look at a waiting case moves it from "Pending" to "Under review" (0200).
+      await tx
+        .update(schema.verificationCases)
+        .set({ reviewStartedAt: new Date() })
+        .where(
+          and(
+            eq(schema.verificationCases.id, c.id),
+            eq(schema.verificationCases.status, 'pending'),
+            isNull(schema.verificationCases.reviewStartedAt),
+          ),
+        );
+    });
     return this.read.case(c.id);
   }
 
@@ -269,14 +287,15 @@ export class AdminVerificationService {
     });
   }
 
-  /** Route 11: the COA register check for a case whose professional holds a COA category. */
+  /** Route 11: the COA register check for a case whose professional holds, or asks for, a COA category. */
   async recordCoa(
     staff: StaffActor,
     id: string,
     body: CoaCheck,
     reason: string,
   ): Promise<AdminVerificationCoa> {
-    const today = new Date().toISOString().slice(0, 10);
+    // Staff pick the day in India: the server's UTC day is still yesterday until 05:30 there.
+    const today = new Date(Date.now() + IST_OFFSET_MS).toISOString().slice(0, 10);
     if (body.checked_on > today) {
       throw new ApiError('VALIDATION_FAILED', {
         fields: [{ path: 'checked_on', rule: 'not_in_future' }],
@@ -285,8 +304,8 @@ export class AdminVerificationService {
     return this.db.db.transaction(async (tx) => {
       const c = await this.lockOpenCase(id, tx);
       const pro = await this.professional(c.professionalId, tx);
-      const held = await this.views.heldCategories(pro, tx);
-      if (!held.some((h) => h.requiresRegistration === 'coa')) {
+      const trades = await this.views.categoriesToDecide(c, pro, tx);
+      if (!trades.some((h) => h.requiresRegistration === 'coa')) {
         throw new ApiError('ACTION_NOT_APPLICABLE', { reason: 'no_coa_category' });
       }
       const [row] = await tx
@@ -349,8 +368,8 @@ export class AdminVerificationService {
 
       const docs = await this.views.documents(c!.id, tx);
       const files = await this.read.files(docs, tx);
-      const held = await this.views.heldCategories(pro, tx);
-      const coaRequired = held.some((h) => h.requiresRegistration === 'coa');
+      const trades = await this.views.categoriesToDecide(c!, pro, tx);
+      const coaRequired = trades.some((h) => h.requiresRegistration === 'coa');
       const rules = decisionBlockers(body.outcome, {
         kind: c!.kind,
         documents: docs.map((d) => ({ status: d.status, fileState: documentFileState(d, files) })),
@@ -389,7 +408,7 @@ export class AdminVerificationService {
       } else if (body.outcome === 'verified' && c!.proposedChanges) {
         await this.professionals.applyProposedChanges(tx, pro.id, c!.proposedChanges);
       }
-      if (body.outcome === 'verified' && c!.coaResult && c!.coaCheckedOn) {
+      if (body.outcome === 'verified' && c!.coaResult === 'match' && c!.coaCheckedOn) {
         await tx
           .update(schema.professionals)
           .set({
@@ -494,7 +513,8 @@ export class AdminVerificationService {
         : c.kind === 're_review'
           ? body.outcome === 'verified'
             ? ntf49ChangeApproved(field)
-            : ntf50ChangeNotApproved(field, reasonText)
+            : // No screen keeps a refused change, so staff's note to them travels with the notice.
+              { ...ntf50ChangeNotApproved(field, reasonText), body: refusalNote(body, reasonText) }
           : body.outcome === 'verified'
             ? ntf10Verified()
             : ntf12Rejected(reasonText);

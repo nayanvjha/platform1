@@ -114,7 +114,7 @@ describe('ARD 13 run detail', () => {
     expect(out).toContain('6.0 s');
     expect(out).toContain('pending');
     expect(out).toContain(id(31));
-    expect(out).toContain('₹3.50');
+    expect(out).toContain('Rs 3.50');
     // W0.05: the fallback model that answered.
     expect(out).toContain('Answered by fallback');
     expect(out).toContain('fake-fallback-1');
@@ -160,9 +160,9 @@ describe('ARD 13 metrics', () => {
       '9.1 s',
       'PROVIDER_TIMEOUT',
       '2026-11-24',
-      '₹2.50',
+      'Rs 2.50',
       'accepted when it was kept',
-      '₹324.00 of ₹15000.00 this month',
+      'Rs 324.00 of Rs 15000.00 this month',
     ])
       expect(out).toContain(s);
   });

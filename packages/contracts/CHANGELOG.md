@@ -9,6 +9,38 @@ Records every contract change with date and reason (08 §1.18).
 - `AiCapability` gains `search_parse` (migration 0212). It runs inline and is left out of `GET /ai/runs` and `GET /home/continue`, which installed apps read strictly. `AiCapabilitiesSetting` and `PlanAiInlineCapability` gain it too.
 - `FeatureFlagId` gains `smc_nl_search` ("requires" `inspiration_feed`; off everywhere, seed 223). New `SearchBudgetWordsSetting` (`search.budget_words`). Helpers `ideasSearchOf` and `studioFindOf` build the search each surface sends from the kept chips. OpenAPI regenerated.
 
+## Unreleased (17 December 2026, room to real, spend guard; version bump at merge)
+
+- Internal. `ROOM_VISUAL_MAX_PICTURES` and `ROOM_VISUAL_MAX_PAID_CALLS` in `room-visuals.ts`: the API holds the cost of every picture call one request can make. No request or answer changes.
+
+## Unreleased (17 December 2026, the shown state of a Tatva AI tool)
+
+- No shape change. `image_upscale` now names the capability it runs on, and a flag whose named capabilities are all switched off answers `not_set_up`, as the server already refused every run. Before, production showed it as `on`.
+
+## Unreleased (16 December 2026, professional marketplace, TATVA-DOCS/51; version bump at merge)
+
+- Additive. New `admin-professionals.ts`: the staff register of professionals. Routes `GET /admin/professionals/summary`, `POST /admin/professionals/search`, `GET /admin/professionals/{id}`, `POST /admin/professionals/{id}/notes`, `/listing` and `/verification-status` (ops and super admin; rows 118 to 123 of the admin matrix). Revoking and reinstating verification were command line only (MVP-D-119); the commands stay and share the same code.
+- Additive. New public `GET /discovery/revision` (`DiscoveryRevision`): an opaque value that changes when what the marketplace shows could have changed. Guests may read it; own per-address limit L-42.
+- Additive. Optional request header `x-tatva-background-read: 1` on the public discovery reads: a silent re-read writes no `search_performed` event. `GET /taxonomy/categories?listed=true` answers `Cache-Control: no-cache`.
+- Additive. New `professional-extras.ts`: logo, qualifications and typical prices. Owner: `GET /professionals/me/extras`, `PUT /professionals/me/logo`, `/qualifications`, `/rates`, each answering `ProfessionalExtrasSelf`. Public: `GET /professionals/{slug}/extras` (`ProfessionalExtras`), available exactly when the profile is. Staff: `POST /admin/professionals/{id}/qualifications/{qualificationId}/check` (ops and super admin; row 124), and `AdminProfessionalRecord` (new here, unreleased) gains `logo_file_id`, `qualifications`, `rates` and `declarations`. Prices are in paise.
+- Additive. `GET /professionals/me/photo-checks` and `PUT /professionals/me/photo-checks/{kind}` (`ProfessionalPhotoChecks`, `SetWaitingPhoto`, `WaitingPhotoKind`): the profile photo or logo that waits for its check and goes on the profile once approved, and how many project photos are ready or waiting. No existing answer changes.
+- Additive. `SubmitVerification` and `ResubmitVerification` take an optional `declaration: { version }`. Request only; no answer changes.
+- Console only. `POST /admin/auth/login` and `/admin/auth/password/set` answer `AdminPasswordResult`: `AdminChallenge` as before, or `AdminSignedIn` from a server running with `STAFF_TWO_STEP_OFF`, which production refuses (D-PM-12).
+- Console only. `GET /admin/files/review` takes `offset` and the filters `professionals` and `ai_designs`: before, only the oldest 100 waiting images could be read, so newer professional photos were out of staff's reach.
+- No existing answer gains a field or an enum value: installed apps parse strictly. A professional whose listing staff hid reads `public: false` with `public_reason: null` on their own profile and projects.
+
+## Unreleased (16 December 2026, room to real; version bump at merge)
+
+- Additive, behind the new switch `room_visualise` (`features.room_visualise`, seed 210, stored off; `testingDefault: false`). New `room-visuals.ts`: `RoomVisualRequest`, `RoomVisualResult`, `RoomVisualList` and `RoomVisualItem` (a Tatva AI visual idea of a designed room, with its view, light, Claude's design choices and the checks of the picture against the room), `RoomChangeRequest` and `RoomChangeResult` (a change in the member's words). New routes `POST` and `GET /design/projects/{id}/visuals` and `POST /design/projects/{id}/visual-changes`. A picture is one `plan_render` run with `params.kind = 'room_visual'`; its `ai_run_outputs.checks` hold `RoomVisualOutputChecks`. No verdict ever says exact: `close`, `loose` or `not_checked`. `FeatureFlagId` gains one value. The design library gains 12 finishes (data, not a shape). OpenAPI regenerated. No migration.
+
+## Unreleased (13 December 2026, DQ-1, quotation pricing engine; version bump at merge)
+
+- Additive, pure functions and schemas only; no route, no database change, nothing on screen. New `quotation-engine.ts`: `PricingMethod` (`area`, `unit`, `lump_sum`), `Discount` (percent or fixed), `TaxTreatment` (`taxable`, `exempt`, `non_taxable`), `LineTax` (rate 0 to 40, two decimals, null until chosen; no default rate), `PricedLineInput`, `GstContext` (mode, supplier state, place of supply), `QuotationPricingInput`, `priceQuotation` (gross, line and document discounts spread in proportion, per-rate tax rows, CGST + SGST or IGST, exempt and non-taxable totals, optional rupee round-off, issues instead of guesses), `FeeBasis` and `priceFeeOption` (per sq ft, fixed, percentage), `MilestoneBasis` and `resolveMilestones` (percent or fixed; exact remainder to the last stage), `financialYear`, `quotationNumber`, `formatInr`, `amountInWords`, `GST_STATES`, `stateCodeFromGstin`. BigInt paise throughout; halves round away from zero as PostgreSQL does. Reuses `GstMode` from `pro-tools`.
+
+## Unreleased (13 December 2026, DQ-2, quotation studio flag; version bump at merge)
+
+- Additive. `FeatureFlagId` gains `quotation_studio` (backing `features.quotation_studio`, seed 142, off everywhere, `built: false`, requires `project_management`). Migration 0142 adds the tables and columns; no route yet.
+
 ## Unreleased (14 December 2026, AHS-P08.4, phone review of Tatva AI part proposals; version bump at merge)
 
 - Additive. New route `GET /plans/{id}/parts/proposals?status=pending` (`PartProposalsQuery`, `PendingPartProposalList`, `PendingPartProposal`): the caller's own Tatva AI part proposals on one plan that still wait for them (kind `proposal`, not accepted or turned down, not expired, made on the plan's current version; newest first, one per piece, at most 20). Read access for any reader of the plan; 404 while `features.part_model` is off, like the other part routes. It returns the proposal id, piece id, base version, the code-written summary and two times, never the spec; the proposal is read with `GET .../proposals/{pid}`. The phone's "Waiting for you" is built on it (P05.10 did not add one: its web "Waiting for you" lists plan checks). OpenAPI regenerated (one path, three schemas). No migration, no seed, no switch.
@@ -352,6 +384,7 @@ Records every contract change with date and reason (08 §1.18).
   `family` (`kitchen`, `wardrobe`), `shutter` (`hinged`, `sliding`), `height_mm`, `depth_mm`.
 - `cabinets.ts`: `CabinetsQuery.family`; `CabinetScheduleRow.inner` (optional); hardware items
   `sliding_track` and `hanging_rail`.
+
 ## Unreleased (3 December 2026, Scenario 2 W3.05, wall panel designer; version bump at merge)
 
 - Additive only. `plan.ts`: `PanelFamily`, `PlanPanelDesign`, optional `PlanScene.panel_designs`
@@ -359,6 +392,7 @@ Records every contract change with date and reason (08 §1.18).
 - `panels.ts`: `PanelPiece`, `PanelScheduleRow`, `PanelDesignView`, `PanelsView`, `PanelsQuery`,
   `SavePanels`. `BoqCategory` gains `panels`. Error `PANELS_INVALID`. Feature flag `plan_panels`.
 - Routes: `GET` and `PUT /plans/{id}/panels`, `GET /plans/{id}/panels/{panelId}/profile.dxf`.
+
 ## Unreleased (3 December 2026, Scenario 2 W3.06, plan-derived estimates; version bump at merge)
 
 - Additive only. `project-record.ts`: `LineSource` gains kind `plan` (plan_id, plan_version,
@@ -429,8 +463,6 @@ Records every contract change with date and reason (08 §1.18).
 - `PlanGlbQuery` (`version`, optional) for `GET /plans/{id}/exports/glb` (model/gltf-binary; 404 for
   a plan the caller cannot read, 413 when embedded models exceed the export budget).
 
-
-
 ## Unreleased (2 Dec 2026, prompt AI3-14; version bump at merge)
 
 - Studio layout. Additive only; no schema, route or payload changed.
@@ -438,6 +470,7 @@ Records every contract change with date and reason (08 §1.18).
   stores it off, no testingDefault like its neighbours). Flag owners with `features.`: 62 on this
   branch (63 once AI3-12's `dataset_signals` merges too).
 - OpenAPI: regenerated; only the flag id lists gain `studio_ux`.
+
 ## Unreleased (2 Dec 2026, prompt AI3-12; version bump at merge)
 
 - Dataset signals and the AI3 acceptance set. Additive only; no existing field changed or removed,
@@ -494,6 +527,7 @@ Records every contract change with date and reason (08 §1.18).
   `design_spec`; seed 107 stores it off).
 - OpenAPI: `GET /workspace/projects/{id}/validation` and `POST /workspace/projects/{id}/validate`;
   `POST /home-projects/{id}/approvals` documents 400 and 403.
+
 ## Unreleased (2 December 2026, Scenario 2 W2.07, ceiling plans; version bump at merge)
 
 - Additive only. `PlanCeilingFeature` (`id`, `kind` cove | drop, `offset_mm` 50 to 3,000,

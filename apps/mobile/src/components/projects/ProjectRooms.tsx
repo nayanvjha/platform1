@@ -3,9 +3,11 @@ import { ROOM_LABEL } from '@tatva/core';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
+import { Icon } from '@tatva/icons/native';
 import { ApiError } from '@/lib/api';
 import { formatDay } from '@/lib/dates';
 import { useLoad } from '@/lib/design';
+import { useFeatures } from '@/lib/features';
 import { addRoomToScene, currentPlanId, planRoomsApi, planShareUrl } from '@/lib/plan-rooms';
 import { planUnits, roomRows, type RoomRow } from '@/lib/plan-view-model';
 import {
@@ -15,17 +17,19 @@ import {
   rememberPlan,
   usePhonePlanEdit,
 } from '@/lib/plans';
+import { planOnPhoneOn } from '@/lib/plan-create';
 import { shareLink } from '@/lib/share';
-import { color, space } from '@/theme';
+import { color, size, space } from '@/theme';
 import { Button } from '../Button';
 import { useSiteCaptureOn } from '../capture/SiteCaptureGate';
 import { FilterChip, ListRow } from '../Display';
 import { BottomSheet } from '../Overlays';
-import { RoomEstimate } from '../plans/PlanEstimate';
 import { Banner, Skeleton, useOffline } from '../States';
 import { Text } from '../Text';
 import { TextField } from '../TextField';
 import { PLAN_EDIT } from '../plan-edit/copy';
+import { NEW_PLAN } from '../plans/copy';
+import { RoomFacts } from './RoomFacts';
 import { ROOMS } from './rooms-copy';
 import { useLocale } from '@/lib/i18n';
 
@@ -50,6 +54,25 @@ function saveProblem(err: unknown): string {
   return ROOMS.failed;
 }
 
+/** "View only. Shared by Ananya" (014, 111): the same line on a shared project and on its rooms. */
+export function ViewOnlyStrip({
+  ownerName,
+  testID,
+}: {
+  ownerName?: string | null;
+  testID: string;
+}) {
+  return (
+    <View style={styles.viewOnly} testID={testID} accessible>
+      <Icon name="show" size={size.iconSm} color={color.textSecondary} />
+      <Text variant="body" style={styles.headingText}>
+        <Text variant="label">{ROOMS.viewOnly}</Text>{' '}
+        {ownerName ? ROOMS.sharedBy(ownerName) : ROOMS.sharedByOwner}
+      </Text>
+    </View>
+  );
+}
+
 /**
  * Design parity P2.9: the hub's Rooms view (004), with "Add a room" (005), a room's sheet with its
  * size and the lines counted for it (008 to 010), and the plan's view-only link and banner (014).
@@ -61,6 +84,7 @@ function saveProblem(err: unknown): string {
  * (`POST /plans/:id/shares`, owner only): plans are shared, not home projects (BF-140 / DS-059).
  */
 export function ProjectRooms({
+  projectId,
   projectName,
   plans,
   viewOnly,
@@ -68,6 +92,8 @@ export function ProjectRooms({
   plansFailed = false,
   onRetryPlans,
 }: {
+  /** Given to its owner only: a project with no plan then offers "Plan a new house" into it. */
+  projectId?: string;
   projectName: string;
   /** The project's plans (`GET /home-projects/:id`), null while they load. */
   plans: HomeProjectPlan[] | null;
@@ -81,6 +107,7 @@ export function ProjectRooms({
 }) {
   useLocale(); // P3.1: re-render on a language change (Hindi, screens 114 to 119)
   const offline = useOffline();
+  const canCreate = planOnPhoneOn(useFeatures()) && !!projectId && !viewOnly;
   // P2.10: site capture, behind `plan_site_visit` (off until counsel reads the wording).
   const captureOn = useSiteCaptureOn();
   const planId = plans ? currentPlanId(plans) : null;
@@ -127,14 +154,7 @@ export function ProjectRooms({
   const canShare = role === 'owner' && planShareUrl('x') !== null;
   const room = rows.find((r) => r.id === roomId) ?? null;
 
-  const banner = readOnly ? (
-    <View style={styles.viewOnly} testID="rooms-view-only" accessible>
-      <Text variant="body">
-        <Text variant="label">{ROOMS.viewOnly}</Text>{' '}
-        {ownerName ? ROOMS.sharedBy(ownerName) : ROOMS.sharedByOwner}
-      </Text>
-    </View>
-  ) : null;
+  const banner = readOnly ? <ViewOnlyStrip ownerName={ownerName} testID="rooms-view-only" /> : null;
 
   if (plans === null && plansFailed) {
     return (
@@ -165,12 +185,22 @@ export function ProjectRooms({
         <Text variant="body" tone="secondary" testID="rooms-no-plan">
           {ROOMS.noPlan}
         </Text>
-        <Button
-          label={ROOMS.openPlans}
-          variant="secondary"
-          fullWidth={false}
-          onPress={() => router.push('/plans')}
-        />
+        {canCreate && projectId ? (
+          <Button
+            label={NEW_PLAN.entry}
+            icon="add"
+            fullWidth={false}
+            onPress={() => router.push(`/plans/new?project=${enc(projectId)}`)}
+            testID="rooms-new-plan"
+          />
+        ) : (
+          <Button
+            label={ROOMS.openPlans}
+            variant="secondary"
+            fullWidth={false}
+            onPress={() => router.push('/plans')}
+          />
+        )}
       </View>
     );
   }
@@ -391,15 +421,18 @@ export function AddRoomSheet({
       dismissible={!busy}
       title={ROOMS.addTitle}
       footer={
-        <Button
-          label={ROOMS.save}
-          loading={busy}
-          loadingLabel={ROOMS.saving}
-          disabled={offline}
-          reason={offline ? ROOMS.offline : undefined}
-          onPress={() => void save()}
-          testID="add-room-save"
-        />
+        <View style={styles.sheetFooter}>
+          <Button
+            label={ROOMS.add}
+            loading={busy}
+            loadingLabel={ROOMS.saving}
+            disabled={offline}
+            reason={offline ? ROOMS.offline : undefined}
+            onPress={() => void save()}
+            testID="add-room-save"
+          />
+          <Button label={ROOMS.cancel} variant="tertiary" disabled={busy} onPress={onClose} />
+        </View>
       }
     >
       <View style={styles.form} testID="add-room-sheet">
@@ -530,20 +563,7 @@ function RoomSheet({
         <Text variant="small" tone="secondary">
           {ROOMS.sheetSub(projectName, plan.title, plan.current_version)}
         </Text>
-        <View>
-          <ListRow dense title={ROOMS.size} value={room.size ?? ROOMS.sizeUnknown} />
-          {room.area ? <ListRow dense title={ROOMS.area} value={room.area} /> : null}
-          {room.provenance ? (
-            <ListRow dense title={ROOMS.sizeFrom} value={room.provenance} />
-          ) : null}
-        </View>
-        <RoomEstimate
-          plan={plan.scene}
-          roomId={room.id}
-          title={ROOMS.items(room.name)}
-          empty={ROOMS.itemsNone}
-          unmeasured={ROOMS.unmeasured}
-        />
+        <RoomFacts plan={plan} room={room} />
       </View>
     </BottomSheet>
   );
@@ -644,10 +664,14 @@ function ShareSheet({ plan, onClose }: { plan: PlanDetail; onClose: () => void }
 
 const styles = StyleSheet.create({
   root: { gap: space[16] },
+  sheetFooter: { gap: space[8] },
   planActions: { flexDirection: 'row', flexWrap: 'wrap', gap: space[8] },
   heading: { flexDirection: 'row', alignItems: 'center', gap: space[8] },
   headingText: { flex: 1, gap: space[2] },
   viewOnly: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space[8],
     padding: space[12],
     backgroundColor: color.bgSubtle,
     borderBottomWidth: 1,

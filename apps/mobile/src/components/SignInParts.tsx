@@ -10,7 +10,7 @@ import {
   type TextStyle,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { color, FONT, radius, size, space, typography } from '@/theme';
+import { color, FONT, radius, size, space, typography, type TypeRole } from '@/theme';
 import { Banner } from './States';
 import { Text } from './Text';
 
@@ -36,13 +36,16 @@ export function TextLink({
   label,
   onPress,
   style,
+  variant,
 }: {
   label: string;
   onPress: () => void;
   style?: TextStyle;
+  /** The type role of the sentence the link sits in, when it is not body. */
+  variant?: TypeRole;
 }) {
   return (
-    <Text accessibilityRole="link" onPress={onPress} style={[styles.link, style]}>
+    <Text variant={variant} accessibilityRole="link" onPress={onPress} style={[styles.link, style]}>
       {label}
     </Text>
   );
@@ -126,6 +129,13 @@ export function RolePanel({
           onError={onImageError}
           style={StyleSheet.absoluteFill}
           testID="role-photo"
+        />
+      )}
+      {/* A title on two lines reaches above the copy's own fade, so the panel carries one too. */}
+      {imageFailed ? null : (
+        <View
+          pointerEvents="none"
+          style={[StyleSheet.absoluteFill, { experimental_backgroundImage: IMAGE_GRADIENT }]}
         />
       )}
       <View

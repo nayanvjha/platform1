@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
-import type { Me, Message } from '@tatva/contracts';
+import type { HomeRequirements, Me, Message } from '@tatva/contracts';
+import { applyRequirementPatch, emptyRequirements } from '@tatva/design';
 import type * as ReactModule from 'react';
 import type * as RN from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -181,6 +182,7 @@ const asset = (n: number, ref_id: string, title: string) => ({
   created_at: AT,
 });
 
+let projectNeeds: HomeRequirements | null = null;
 let projectBrief: unknown = BRIEF;
 let flags: Record<string, { state: string; missing: string[] }> = {};
 const on = { state: 'on', missing: [] };
@@ -223,7 +225,7 @@ function routes() {
         updated_at: AT,
         cover: null,
         brief: projectBrief,
-        requirements: null,
+        requirements: projectNeeds,
         design: null,
         plans: [
           {
@@ -302,6 +304,7 @@ const OPTIONS: ShareOptions = {
   projectId: PROJECT,
   projectName: 'Rao residence',
   brief: null,
+  needs: [],
   boards: [{ id: BOARD, title: 'Living room warm neutrals' }],
   plans: [{ id: PLAN, title: 'Ground floor', version: 7 }],
 };
@@ -309,8 +312,8 @@ const OPTIONS: ShareOptions = {
 describe('choice rules (lib)', () => {
   it('ticks what exists, never the missing brief, and sends only offered ids', () => {
     const c = defaultChoice(OPTIONS);
-    expect(c).toEqual({ brief: false, boardIds: [BOARD], planIds: [PLAN] });
-    const forged = { brief: true, boardIds: [BOARD, id(999)], planIds: [] };
+    expect(c).toEqual({ brief: false, needs: false, boardIds: [BOARD], planIds: [PLAN] });
+    const forged = { brief: true, needs: false, boardIds: [BOARD, id(999)], planIds: [] };
     expect(shareBody(OPTIONS, forged)).toEqual({
       project_id: PROJECT,
       brief: false,
@@ -384,6 +387,39 @@ describe('M-03 with project sharing (083 to 086)', () => {
       board_ids: [],
       plan_ids: [PLAN],
     });
+  });
+
+  it('needs the owner wrote go into the message, in view, and come out when unticked', async () => {
+    projectBrief = null;
+    projectNeeds = applyRequirementPatch(
+      emptyRequirements(),
+      {
+        bedrooms: 3,
+        extras: ['pooja'],
+        quotes: [
+          { field: 'bedrooms', quote: '3' },
+          { field: 'extras', quote: 'pooja room' },
+        ],
+      },
+      'answered',
+    ).requirements;
+    wrap(<NewEnquiryRoute />);
+    await act(async () => void (await refreshFeatures()));
+    await flush();
+    await act(async () => {
+      fireEvent.changeText(screen.getByLabelText(/^Your message/), MESSAGE);
+      await Promise.resolve();
+    });
+    await press(/Share a project, optional/);
+    await press('Rao residence, Sector 54');
+    expect(screen.queryByText('This project has no brief yet.')).toBeNull();
+    expect(screen.getByText('3 bedrooms; A pooja room')).toBeTruthy();
+    await press('Done');
+    const said = `${MESSAGE}\n\nWhat I need: 3 bedrooms; A pooja room.`;
+    expect(screen.getByLabelText(/^Your message/).props.value).toBe(said);
+    await press('Remove');
+    expect(screen.getByLabelText(/^Your message/).props.value).toBe(MESSAGE);
+    projectNeeds = null;
   });
 
   it('Remove takes the project off and the send carries no share', async () => {

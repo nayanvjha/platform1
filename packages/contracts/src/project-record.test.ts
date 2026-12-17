@@ -17,6 +17,7 @@ import {
   ProjectEventCardPayload,
   ProjectEventKind,
   projectEventFallbackText,
+  HomeProjectJob,
   NudgeProjectBody,
   PatchIssueBody,
   RaiseIssueBody,
@@ -610,5 +611,40 @@ describe('W4.03 controlled job closure', () => {
     };
     expect(ProjectClosure.safeParse(base).success).toBe(true);
     expect(ProjectClosure.safeParse({ ...base, extra: 1 }).success).toBe(false);
+  });
+});
+
+/**
+ * 104 V1 (option 1): the waiting count on a job row. Nullable for a member who is party to neither
+ * side, optional so a newer client still reads an older server's rows.
+ *
+ * `.optional()` is not what protects an installed build. That build has its own copy of this schema
+ * with no such key, and `.strict()` plus `apps/mobile/src/lib/api/client.ts:151` turn an unknown key
+ * into a failed read of the whole list. The server's `x-tatva-job-fields` opt-in is the protection.
+ */
+describe('HomeProjectJob.waiting_count (104 V1, option 1)', () => {
+  const row = {
+    id: '00000000-0000-4000-8000-000000000001',
+    title: 'Kitchen',
+    status: 'active',
+    professional_name: 'Meera Nair',
+    accepted_estimate_version: 1,
+    updated_at: '2026-12-14T05:00:00.000Z',
+  };
+
+  it('takes a count, a null, and no key at all', () => {
+    expect(HomeProjectJob.parse({ ...row, waiting_count: 3 }).waiting_count).toBe(3);
+    expect(HomeProjectJob.parse({ ...row, waiting_count: 0 }).waiting_count).toBe(0);
+    expect(HomeProjectJob.parse({ ...row, waiting_count: null }).waiting_count).toBeNull();
+    expect(HomeProjectJob.parse(row).waiting_count).toBeUndefined();
+  });
+
+  it('refuses a negative count and a non-integer one', () => {
+    expect(HomeProjectJob.safeParse({ ...row, waiting_count: -1 }).success).toBe(false);
+    expect(HomeProjectJob.safeParse({ ...row, waiting_count: 1.5 }).success).toBe(false);
+  });
+
+  it('is still strict about every other key, which is why the opt-in exists', () => {
+    expect(HomeProjectJob.safeParse({ ...row, waiting: 3 }).success).toBe(false);
   });
 });

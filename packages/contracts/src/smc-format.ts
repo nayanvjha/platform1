@@ -1,12 +1,20 @@
 import type { CataloguePriceType, VerifiedPrice } from './catalogue';
 
 /**
+ * The one way Tatva writes money (R-07-money, 15 Dec 2026): "Rs 12,40,000", as the founder's brief
+ * and the design references write it, never the rupee sign. A no-break space joins "Rs" to the
+ * figure so a line never ends on "Rs". Every money formatter, on the web and the phone, starts
+ * with this.
+ */
+export const RUPEES_PREFIX = 'Rs\u00a0';
+
+/**
  * SMC-17: words and numbers (shared by the web and phone layers) for the price and band chips. Amounts are formatted by code from
- * integer paise (never typed into copy), in the Indian digit grouping, with the rupee sign.
+ * integer paise (never typed into copy), in the Indian digit grouping, after `RUPEES_PREFIX`.
  */
 export function formatRupees(paise: number): string {
   const rupees = Math.round(paise / 100);
-  return `₹${rupees.toLocaleString('en-IN')}`;
+  return `${RUPEES_PREFIX}${rupees.toLocaleString('en-IN')}`;
 }
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -25,7 +33,7 @@ export const PRICE_TYPE_WORDS: Record<CataloguePriceType, string> = {
   retailer_advertised: 'retailer price',
 };
 
-/** "₹12,400 (MRP), Hometown Living, as of 13 Dec 2026" (SMC-08 copy). */
+/** "Rs 12,400 (MRP), Hometown Living, as of 13 Dec 2026" (SMC-08 copy). */
 export function verifiedPriceWords(p: VerifiedPrice): string {
   return `${formatRupees(p.amount_paise)} (${PRICE_TYPE_WORDS[p.price_type]}), ${p.source_label}, as of ${formatAsOf(p.as_of)}`;
 }
@@ -44,7 +52,7 @@ export type BudgetBandView =
   | { state: 'pending'; scope: 'room' | 'board' }
   | { state: 'hidden'; scope: 'room' | 'board'; reason: string };
 
-/** "Estimate ₹1,20,000 to ₹1,80,000, as of 13 Dec 2026": never a number without "Estimate". */
+/** "Estimate Rs 1,20,000 to Rs 1,80,000, as of 13 Dec 2026": never a number without "Estimate". */
 export function bandWords(b: Extract<BudgetBandView, { state: 'shown' }>): string {
   return `Estimate ${formatRupees(b.low_paise)} to ${formatRupees(b.high_paise)}, as of ${formatAsOf(b.as_of)}`;
 }

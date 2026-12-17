@@ -895,6 +895,12 @@ const same = (a: Value, b: Value) =>
 const valueText = (v: Value, unit: boolean) =>
   v === null ? 'none' : typeof v === 'number' ? (unit ? mmText(v) : groupDigitsIn(v)) : v;
 
+const said = (v: Value, unit: boolean) =>
+  // An opening's name already says what it is and on which wall.
+  typeof v === 'string'
+    ? (PLAIN[v] ?? v.replace(/^(?:door|window), \w+ wall at /, 'at '))
+    : valueText(v, unit);
+
 const WHERE: Record<RoomLinkDifference['changed_in'], string> = {
   plan: 'changed in the plan',
   room: 'changed in the room designer',
@@ -903,6 +909,20 @@ const WHERE: Record<RoomLinkDifference['changed_in'], string> = {
 
 const openingText = (o: PlanRoomLinkOpening | undefined): string | null =>
   o ? `${o.kind}, ${o.wall} wall at ${mmText(o.offset_mm)}, ${mmText(o.width_mm)} wide` : null;
+
+/** Stored words a person should not have to read ("l_shape"), in the sentence only. */
+const PLAIN: Record<string, string> = {
+  rectangle: 'a rectangle',
+  l_shape: 'an L shape',
+  two_notch: 'cut at two corners',
+};
+const ON_CUT_OUT = 'on the corner cut-out, which the room designer cannot show';
+const CORNER_WORDS: Record<RoomCorner, string> = {
+  nw: 'North-west',
+  ne: 'North-east',
+  se: 'South-east',
+  sw: 'South-west',
+};
 
 /**
  * Compares the stored base with the plan room projected again and with the room scene. Data only:
@@ -943,6 +963,8 @@ export function reconcilePlanRoom(input: {
     pv: Value,
     rv: Value,
     unit = true,
+    /** Said in place of `none` for the plan. */
+    noPlan = 'none',
   ) => {
     const inPlan = !same(bv, pv);
     const inRoom = !same(bv, rv);
@@ -956,7 +978,7 @@ export function reconcilePlanRoom(input: {
         : WHERE[changed_in];
     out.push({
       key,
-      label: `${name}: plan ${valueText(pv, unit)}, room ${valueText(rv, unit)} (${where})`,
+      label: `${name}: plan ${pv === null ? noPlan : said(pv, unit)}, room ${said(rv, unit)} (${where})`,
       base: bv,
       plan: pv,
       room: rv,
@@ -987,7 +1009,7 @@ export function reconcilePlanRoom(input: {
   for (const corner of CORNERS) {
     const [bn, pn, rn] = [b.notches.get(corner), p.notches.get(corner), r.notches.get(corner)];
     if (!bn && !pn && !rn) continue;
-    const label = `${corner.toUpperCase()} corner cut-out`;
+    const label = `${CORNER_WORDS[corner]} corner cut-out`;
     for (const dim of ['width', 'depth'] as const) {
       const k = `${dim}_mm` as const;
       compare(
@@ -1004,44 +1026,43 @@ export function reconcilePlanRoom(input: {
   const ids = [...new Set([...b.openings.keys(), ...p.openings.keys(), ...r.openings.keys()])];
   for (const id of ids.sort()) {
     const [bo, po, ro] = [b.openings.get(id), p.openings.get(id), r.openings.get(id)];
-    const kindName = (bo ?? po ?? ro)!.kind === 'door' ? 'Door' : 'Window';
+    const one = (bo ?? po ?? ro)!;
+    // Named by where it is: the id means nothing to a person.
+    const name = `${one.kind === 'door' ? 'Door' : 'Window'} on the ${one.wall} wall`;
+    // Still in the plan, but on a corner cut-out, where the room designer holds no openings.
+    const left = input.plan.openings.some((o) => o.id === id) ? ON_CUT_OUT : 'none';
     const key = `opening:${id}`;
     if (!bo) {
-      compare(key, `${kindName} ${id}`, 'opening_added', null, openingText(po), openingText(ro));
+      compare(key, name, 'opening_added', null, openingText(po), openingText(ro), true, left);
       continue;
     }
     if (!po || !ro) {
       compare(
         key,
-        `${kindName} ${id}`,
+        name,
         'opening_removed',
         openingText(bo),
         openingText(po),
         openingText(ro),
+        true,
+        left,
       );
       continue;
     }
-    compare(`${key}:wall`, `${kindName} ${id} wall`, 'opening_moved', bo.wall, po.wall, ro.wall);
+    compare(`${key}:wall`, `${name}, wall`, 'opening_moved', bo.wall, po.wall, ro.wall);
     compare(
       `${key}:offset`,
-      `${kindName} ${id} position`,
+      `${name}, position`,
       'opening_moved',
       bo.offset_mm,
       po.offset_mm,
       ro.offset_mm,
     );
-    compare(
-      `${key}:swing`,
-      `${kindName} ${id} swing`,
-      'opening_moved',
-      bo.swing,
-      po.swing,
-      ro.swing,
-    );
-    compare(`${key}:kind`, `${kindName} ${id} kind`, 'opening_resized', bo.kind, po.kind, ro.kind);
+    compare(`${key}:swing`, `${name}, swing`, 'opening_moved', bo.swing, po.swing, ro.swing);
+    compare(`${key}:kind`, `${name}, kind`, 'opening_resized', bo.kind, po.kind, ro.kind);
     compare(
       `${key}:width`,
-      `${kindName} ${id} width`,
+      `${name}, width`,
       'opening_resized',
       bo.width_mm,
       po.width_mm,
@@ -1049,20 +1070,13 @@ export function reconcilePlanRoom(input: {
     );
     compare(
       `${key}:height`,
-      `${kindName} ${id} height`,
+      `${name}, height`,
       'opening_resized',
       bo.height_mm,
       po.height_mm,
       ro.height_mm,
     );
-    compare(
-      `${key}:sill`,
-      `${kindName} ${id} sill`,
-      'opening_resized',
-      bo.sill_mm,
-      po.sill_mm,
-      ro.sill_mm,
-    );
+    compare(`${key}:sill`, `${name}, sill`, 'opening_resized', bo.sill_mm, po.sill_mm, ro.sill_mm);
   }
 
   // Measurement states, for lengths all three sides hold.

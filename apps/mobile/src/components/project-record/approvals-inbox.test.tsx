@@ -192,7 +192,7 @@ describe('P2.17 approvals inbox (screen 073)', () => {
     expect(screen.getAllByText('Waiting for you')).toHaveLength(3);
     expect(screen.getByText('Estimate for Kitchen and living room, version 3')).toBeTruthy();
     expect(screen.getByText('Meera Nair, sent 14 Dec')).toBeTruthy();
-    expect(screen.getByText('Estimate total ₹4,85,000')).toBeTruthy();
+    expect(screen.getByText('Estimate total Rs 4,85,000')).toBeTruthy();
     expect(screen.getByText('Carcass installed, Kitchen and living room')).toBeTruthy();
     expect(screen.getByText('Meera Nair asks you to confirm, 13 Dec')).toBeTruthy();
     // The homeowner has no open requests of their own: the section is not drawn.
@@ -208,6 +208,21 @@ describe('P2.17 approvals inbox (screen 073)', () => {
     expect(mockPush).toHaveBeenCalledWith(`/record/${JOB}/estimate/3`);
     fireEvent.press(screen.getByLabelText('Open: Carcass installed, Kitchen and living room'));
     expect(mockPush).toHaveBeenCalledWith(`/record/${JOB}/milestones/${MID}`);
+  });
+
+  it('a handover ready to accept is listed and opens the job handover', async () => {
+    const handover: ApprovalInboxItem = {
+      ...ESTIMATE,
+      kind: 'handover',
+      total_paise: null,
+      at: '2026-12-15T06:00:00.000Z',
+    };
+    inbox = { side: 'homeowner', waiting: [handover], open: [], history: [] };
+    await show();
+    expect(screen.getByText('Handover of Kitchen and living room')).toBeTruthy();
+    expect(screen.getByText('Meera Nair asks you to accept, 15 Dec')).toBeTruthy();
+    fireEvent.press(screen.getByLabelText('Review: Handover of Kitchen and living room'));
+    expect(mockPush).toHaveBeenCalledWith(`/record/${JOB}/handover`);
   });
 
   it('the history says who decided what and when; only a job row opens', async () => {

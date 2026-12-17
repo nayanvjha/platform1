@@ -11,6 +11,7 @@ import {
   type ReportAiOutput,
   type SaveAiOutputToBoard,
   type UpdateAiRunOutput,
+  CLIENT_FEATURE,
 } from '@tatva/contracts';
 import { type DbHandle } from '@tatva/db';
 import { AI_RETENTION_JOB, type AiRetentionData } from '@tatva/storage';
@@ -21,6 +22,7 @@ import { ApiError } from '../../common/errors/api-error';
 import { assertAiOutputReleasable } from './output-review';
 import { rememberWrongStyle } from '../workspace/preferences';
 import { decodeCursor, encodeCursor } from '../../common/pagination/cursor';
+import { clientHasFeature } from '../../common/request-context';
 import { ENV, type Env } from '../../config/env';
 import { AI_JOBS, DB } from '../../infra/infra.module';
 import { ReportsService } from '../safety/reports.service';
@@ -107,8 +109,33 @@ export class AiRunsService {
         FROM ai_run_outputs WHERE run_id = ANY (${pgArray(runIds)}::uuid[]) ORDER BY run_id, variant_index`;
   }
 
+  /**
+   * 047, 058: the home project each run was made for, by name. A run names its project itself, or
+   * through the room design its specification belongs to. A project the caller has left, or that was
+   * deleted, is not named. Null when the client cannot read the field (`ai_run_project`).
+   */
+  private async projectNames(
+    actor: UserActor,
+    runIds: string[],
+  ): Promise<ReadonlyMap<string, string> | null> {
+    if (!clientHasFeature(CLIENT_FEATURE.aiRunProject)) return null;
+    if (runIds.length === 0) return new Map();
+    const rows = await this.db.sql<{ run_id: string; name: string }[]>`
+      SELECT r.id AS run_id, h.name
+        FROM ai_runs r
+        LEFT JOIN workspace_specs s ON s.id = r.spec_id
+        LEFT JOIN design_projects d ON d.id = s.project_id AND d.deleted_at IS NULL
+        JOIN home_projects h ON h.id = COALESCE(r.project_id, d.home_project_id) AND h.deleted_at IS NULL
+       WHERE r.id = ANY (${pgArray(runIds)}::uuid[]) AND r.user_id = ${actor.userId}
+         AND (h.owner_user_id = ${actor.userId}
+              OR EXISTS (SELECT 1 FROM project_members m
+                          WHERE m.project_id = h.id AND m.user_id = ${actor.userId} AND m.status = 'active'))`;
+    return new Map(rows.map((r) => [r.run_id, r.name]));
+  }
+
   async get(actor: UserActor, id: string): Promise<AiRun> {
     const r = await this.own(actor, id);
+    const names = await this.projectNames(actor, [r.id]);
     const outs = await this.outputs([r.id]);
     const progress = r.progress as AiRun['progress'];
     return {
@@ -118,6 +145,7 @@ export class AiRunsService {
       created_at: iso(r.created_at),
       kept_count: outs.filter((o) => o.kept).length,
       cover_output_id: outs.find((o) => o.file_id)?.id ?? null,
+      ...(names ? { project_name: names.get(r.id) ?? null } : {}),
       progress: progress?.stage ? progress : { stage: 'queued' },
       output: r.output,
       outputs: outs.map(toOutput),
@@ -150,8 +178,13 @@ export class AiRunsService {
        ORDER BY r.created_at DESC, r.id DESC LIMIT ${limit + 1}`;
     const page = rows.slice(0, limit);
     const last = page[page.length - 1];
+    const names = await this.projectNames(
+      actor,
+      page.map((r) => r.id),
+    );
+    const data = await this.summaries(page);
     return {
-      data: await this.summaries(page),
+      data: names ? data.map((r) => ({ ...r, project_name: names.get(r.id) ?? null })) : data,
       next_cursor:
         rows.length > limit && last
           ? encodeCursor(this.cursorKey, { k: [iso(last.created_at)], id: last.id }, 'ai-runs')

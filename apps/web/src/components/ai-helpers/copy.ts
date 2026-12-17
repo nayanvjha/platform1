@@ -142,7 +142,7 @@ export function stateCopy(
       };
     case 'limit_reached':
       return {
-        title: "You've used this month's Tatva AI designs",
+        title: "You've used your Tatva AI designs for now",
         body: [
           vars.resetDate ? `You can make more after ${vars.resetDate}.` : null,
           'You can still save ideas, build boards and message professionals.',
@@ -231,8 +231,8 @@ export const CONSENT = {
 
 export const USAGE = {
   plenty: (n: number, reset: string | null) =>
-    `${n} Tatva AI designs left this month${reset ? ` · Resets ${reset}` : ''}`,
-  low: (n: number) => `${n} left this month`,
+    `${n} Tatva AI designs left${reset ? ` · Resets ${reset}` : ''}`,
+  low: (n: number) => `${n} left`,
   resets: (reset: string) => `Resets ${reset}.`,
 } as const;
 
@@ -528,7 +528,7 @@ export const MOODBOARD = {
 export const ERRORS = {
   NETWORK: 'You seem to be offline. Check your connection and try again.',
   RATE_LIMITED: 'That was a lot of requests in a short time. Wait a minute and try again.',
-  AI_LIMIT_REACHED: "You've used this month's Tatva AI designs.",
+  AI_LIMIT_REACHED: "You've used your Tatva AI designs for now.",
   AI_RUN_IN_PROGRESS:
     'Another Tatva AI design is still being made. Wait for it to finish, then try again.',
   AI_CONSENT_REQUIRED: 'Turn on Tatva AI processing first.',
