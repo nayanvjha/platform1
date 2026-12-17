@@ -17,6 +17,7 @@ import { Avatar, ListRow, STATUS, StatusPill, Tag } from '@/components/Display';
 import { EmptyState } from '@/components/EmptyState';
 import { BottomSheet, Dialog } from '@/components/Overlays';
 import { SupportContact } from '@/components/Placeholder';
+import { UnsavedOnPhone } from '@/components/UnsavedOnPhone';
 import { RoleSwitchSheet } from '@/components/RoleSwitchSheet';
 import { BLOCKED } from '@/components/safety/copy';
 import { Screen } from '@/components/Screen';
@@ -633,7 +634,9 @@ function AccountSettings({ me }: { me: Me }) {
         submitting={loggingOut}
         onConfirm={() => void logOut()}
         onCancel={() => setLogoutOpen(false)}
-      />
+      >
+        <UnsavedOnPhone />
+      </Dialog>
 
       <BottomSheet
         visible={everywhere}
@@ -660,6 +663,7 @@ function AccountSettings({ me }: { me: Me }) {
         <Text variant="body">
           You&apos;ll be signed out on this phone and anywhere else you&apos;re signed in.
         </Text>
+        <UnsavedOnPhone />
         {everywhereFailed ? (
           <Banner tone="danger" title="We couldn't sign you out everywhere. Try again." urgent />
         ) : null}

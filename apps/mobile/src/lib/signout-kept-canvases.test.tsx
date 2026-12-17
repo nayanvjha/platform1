@@ -5,6 +5,7 @@ import { Text } from 'react-native';
 import { baseMe } from '@/lib/testing/fixtures';
 import { AuthProvider, useAuth } from './auth';
 import { readKeptDoc, writeKeptDoc } from './canvas/store';
+import { countUnsavedCanvases } from './kept-canvases';
 import { writeKept } from './editor/canvas-store';
 import { setCacheScope } from './offline-cache';
 
@@ -128,6 +129,17 @@ describe('the phone copies of canvases and boards', () => {
       'document/draft-c1.txt',
     ]);
     expect(screen.getByText('signed_out')).toBeTruthy();
+  });
+
+  it('are counted before they go, when they hold changes Tatva has not received', async () => {
+    setCacheScope(baseMe.id);
+    expect(await countUnsavedCanvases()).toBe(0);
+    keep(); // a canvas that is saved, and a board that is not
+    mockFiles.set('document/tatva-canvas-broken.json', 'not json');
+    expect(await countUnsavedCanvases()).toBe(1);
+    const op = { op: 'delete' as const, id: '00000000-0000-4000-8000-000000000001' };
+    writeKeptDoc('d1', { version: 1, elements: [], pending: [op] });
+    expect(await countUnsavedCanvases()).toBe(2);
   });
 
   it('stay when the session only ran out, so unsaved work is there after signing in again', async () => {
