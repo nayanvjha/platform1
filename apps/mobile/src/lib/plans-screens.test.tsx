@@ -14,6 +14,7 @@ import { baseMe, emitConnection, show } from '@/lib/testing/fixtures';
 import { refreshFeatures, resetFeatures } from './features';
 import { AT, homeDetail, homePlan, PLAN_ID, PROJECT_ID } from './plan-test-fixtures';
 import { planUnits, roomRows } from './plan-view-model';
+import PlanViewerRoute from '@/app/plans/[id]';
 import { forgetPlans } from './plans';
 
 /**
@@ -39,6 +40,7 @@ const mockPush = jest.fn<void, unknown[]>();
 const mockDismissTo = jest.fn<void, unknown[]>();
 const mockSegments = { current: ['plans'] as string[] };
 const mockRedirect = jest.fn<void, unknown[]>();
+let mockParams: Record<string, string> = {};
 jest.mock('expo-router', () => {
   const React = jest.requireActual<typeof ReactModule>('react');
   return {
@@ -54,7 +56,7 @@ jest.mock('expo-router', () => {
       return null;
     },
     Stack: () => React.createElement('Text', null, 'plans-stack'),
-    useLocalSearchParams: () => ({}),
+    useLocalSearchParams: () => mockParams,
     useSegments: () => mockSegments.current,
     useFocusEffect: (cb: () => void | (() => void)) => React.useEffect(cb, [cb]),
   };
@@ -443,6 +445,31 @@ describe('the viewer (DS-041 items 5 to 13, BF-151 items 1 to 3, 10)', () => {
     expect(screen.getByTestId('estimate-by-material')).toBeTruthy();
     fireEvent.press(screen.getByRole('tab', { name: 'By room' }));
     expect(screen.getAllByText('Source: Plan version 3').length).toBeGreaterThan(0);
+  });
+
+  it('007: the route reads the link, and an unknown list or tab opens nothing strange', async () => {
+    const at = async (params: Record<string, string>) => {
+      viewer();
+      mockParams = { id: PLAN_ID, ...params };
+      const { unmount } = show(<PlanViewerRoute />);
+      await flush();
+      const seen = {
+        material: !!screen.queryByTestId('estimate-by-material'),
+        estimate: !!screen.queryByTestId('plan-estimate'),
+      };
+      unmount();
+      mockParams = {};
+      return seen;
+    };
+    expect(await at({ tab: 'estimate', by: 'material' })).toEqual({
+      material: true,
+      estimate: true,
+    });
+    expect(await at({ tab: 'estimate', by: 'nonsense' })).toEqual({
+      material: false,
+      estimate: true,
+    });
+    expect(await at({ tab: 'nonsense' })).toEqual({ material: false, estimate: false });
   });
 
   it('`?ask=1` opens the viewer with "Ask about this plan" open', async () => {
