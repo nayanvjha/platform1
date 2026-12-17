@@ -557,6 +557,21 @@ describe('H-31 results and filters', () => {
     expect(JSON.stringify(mockPush.mock.calls)).not.toContain('wardrobe');
   });
 
+  it('typed words can be searched with a button, so closing the keyboard is never a dead end', async () => {
+    show(<ResultsScreen />);
+    await flush();
+    type('w');
+    expect(screen.queryByRole('button', { name: /^Search for/ })).toBeNull();
+    type('Wardrobe ');
+    onList = () => list(1);
+    await press('Search for "Wardrobe"');
+    expect(listCalls()).toEqual([['/professionals/search', { q: 'wardrobe' }]]);
+    // The list now shows what was typed: the button goes until the words change.
+    expect(screen.queryByRole('button', { name: /^Search for/ })).toBeNull();
+    type('Wardrobes');
+    expect(screen.getByRole('button', { name: 'Search for "Wardrobes"' })).toBeTruthy();
+  });
+
   it('carries the trade and area from H-30 as chips', async () => {
     mockParams = { focus: '1', category: CARPENTER.id, locality: SECTOR56.id };
     show(<ResultsScreen />);

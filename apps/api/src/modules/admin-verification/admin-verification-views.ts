@@ -28,6 +28,7 @@ import {
 import { ApiError } from '../../common/errors/api-error';
 import { FIELD_CRYPTO, type FieldCrypto } from '../../common/field-crypto';
 import { DB } from '../../infra/infra.module';
+import { coaNumberWith } from '../verification/rereview';
 import type { FileState } from '../verification/rules';
 import type { CaseRow, DocumentRow, Runner } from '../verification/verification-reads';
 import { VerificationViews } from '../verification/verification-views';
@@ -49,6 +50,17 @@ const DECISION_KINDS: ReadonlySet<string> = new Set([
   'change_verified',
   'change_not_approved',
 ]);
+/** How each waiting change is named when a case carries several. */
+const CHANGE_LABEL: Record<string, string> = {
+  business_name: 'Business name',
+  gstin: 'GSTIN',
+  coa_registration_no: 'COA registration number',
+  primary_category: 'Categories',
+  coa_category: 'Categories',
+};
+/** The trades a re-review asks for, as `proposedCategorySet` reads them. */
+const askedTrades = sql`COALESCE(${schema.verificationCases.proposedChanges}->'primary_category'->'to',
+  ${schema.verificationCases.proposedChanges}->'coa_category'->'to')`;
 /** An ISO instant from SQL, so raw expressions read like the query builder's dates. */
 const iso = (expr: SQL) => sql<string | null>`to_char(${expr} AT TIME ZONE 'UTC',
   'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`;
@@ -117,7 +129,9 @@ export class AdminVerificationViews {
           WHERE cc.requires_registration = 'coa'
             AND (cc.id = ${pr.primaryCategoryId} OR cc.id IN (
               SELECT pc.category_id FROM professional_categories pc
-               WHERE pc.professional_id = ${pr.id})))`,
+               WHERE pc.professional_id = ${pr.id})
+              OR ${askedTrades}->>'primary_category_id' = cc.id::text
+              OR ${askedTrades}->'additional_category_ids' @> to_jsonb(cc.id::text)))`,
       })
       .from(vc)
       .innerJoin(pr, eq(pr.id, vc.professionalId))
@@ -280,7 +294,9 @@ export class AdminVerificationViews {
         ),
       );
     const decided = DECIDED.has(c.status) && c.decidedAt && c.decidedByStaffId;
-    const coaRequired = held.some((h) => h.requiresRegistration === 'coa');
+    const coaRequired = (await this.views.categoriesToDecide(c, pro, runner)).some(
+      (h) => h.requiresRegistration === 'coa',
+    );
     return {
       id: c.id,
       kind: c.kind,
@@ -309,7 +325,8 @@ export class AdminVerificationViews {
         localities,
         years_experience: pro.yearsExperience,
         gstin_last4: pro.gstin ? pro.gstin.slice(-4) : null,
-        coa_registration_no: pro.coaRegistrationNo,
+        // The number staff look up: the one waiting on this case, if it brings one.
+        coa_registration_no: coaNumberWith(c.proposedChanges, pro.coaRegistrationNo),
         portfolio_count: Number(portfolio?.n ?? 0),
         verification_status: pro.verificationStatus,
         deletion_requested_at: deletion?.at ? deletion.at.toISOString() : null,
@@ -451,27 +468,34 @@ export class AdminVerificationViews {
     runner: Runner,
   ): Promise<AdminVerificationCase['proposed_change']> {
     if (c.kind !== 're_review' || !c.proposedChanges) return null;
-    const [field, raw] = Object.entries(c.proposedChanges)[0] ?? [];
-    if (!field || !raw) return null;
-    const change = raw as { from: unknown; to: unknown };
-    if (field === 'primary_category' || field === 'coa_category') {
-      const label = async (v: unknown) => {
-        const set = v as { primary_category_id?: string; additional_category_ids?: string[] };
-        const ids = [set.primary_category_id, ...(set.additional_category_ids ?? [])].filter(
-          (x): x is string => typeof x === 'string',
-        );
-        if (ids.length === 0) return null;
-        const rows = await runner
-          .select({ id: schema.categories.id, name: schema.categories.name })
-          .from(schema.categories)
-          .where(inArray(schema.categories.id, ids));
-        const byId = new Map(rows.map((r) => [r.id, r.name]));
-        return ids.map((id) => byId.get(id) ?? id).join(', ');
-      };
-      return { field, from: await label(change.from), to: await label(change.to) };
+    const rows: { field: string; from: string | null; to: string | null }[] = [];
+    for (const [field, raw] of Object.entries(c.proposedChanges)) {
+      if (!raw) continue;
+      const change = raw as { from: unknown; to: unknown };
+      const trades = field === 'primary_category' || field === 'coa_category';
+      const show = (v: unknown) =>
+        trades ? this.tradeNames(v, runner) : Promise.resolve(typeof v === 'string' ? v : null);
+      rows.push({ field, from: await show(change.from), to: await show(change.to) });
     }
-    const text = (v: unknown) => (typeof v === 'string' ? v : null);
-    return { field, from: text(change.from), to: text(change.to) };
+    if (rows.length < 2) return rows[0] ?? null;
+    // Approving applies every waiting change, so staff read every one of them.
+    const all = (side: 'from' | 'to') =>
+      rows.map((r) => `${CHANGE_LABEL[r.field] ?? r.field}: ${r[side] ?? 'none'}`).join('; ');
+    return { field: 'profile_details', from: all('from'), to: all('to') };
+  }
+
+  private async tradeNames(v: unknown, runner: Runner): Promise<string | null> {
+    const set = v as { primary_category_id?: string; additional_category_ids?: string[] } | null;
+    const ids = [set?.primary_category_id, ...(set?.additional_category_ids ?? [])].filter(
+      (x): x is string => typeof x === 'string',
+    );
+    if (ids.length === 0) return null;
+    const rows = await runner
+      .select({ id: schema.categories.id, name: schema.categories.name })
+      .from(schema.categories)
+      .where(inArray(schema.categories.id, ids));
+    const byId = new Map(rows.map((r) => [r.id, r.name]));
+    return ids.map((id) => byId.get(id) ?? id).join(', ');
   }
 
   /**

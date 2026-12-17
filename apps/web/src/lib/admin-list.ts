@@ -48,6 +48,20 @@ export function pageOf<T>(rows: T[], n: number | undefined, size = PAGE_SIZE): P
   };
 }
 
+/** Page `n` when the server sent the rows from that page on, and the size of the whole list. */
+export function pageAt<T>(from: T[], n: number, total: number, size = PAGE_SIZE): Page<T> {
+  const start = (n - 1) * size;
+  const rows = from.slice(0, size);
+  return {
+    rows,
+    total,
+    range: rows.length === 0 ? null : `${start + 1} to ${start + rows.length} of ${total}`,
+    page: n,
+    hasPrev: n > 1,
+    hasNext: start + rows.length < total && rows.length > 0,
+  };
+}
+
 /** Case- and accent-insensitive "contains", for the toolbar search. */
 export function matches(haystack: (string | null | undefined)[], query: string | undefined) {
   if (!query) return true;
