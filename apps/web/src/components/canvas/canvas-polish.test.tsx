@@ -246,6 +246,24 @@ describe('with the switch on', () => {
     click(named(host, 'Undo'));
     act(() => (box as HTMLElement | null)?.blur());
   });
+  it('closing a text box whose item has gone does no harm', async () => {
+    const failed = vi.fn((e: ErrorEvent) => e.preventDefault());
+    window.addEventListener('error', failed);
+    await open(true);
+    click(named(byId('canvas-first')!, 'Add text'));
+    const box = host.querySelector('textarea')!;
+    expect(box).toBeTruthy();
+    // Undone while its words were open: the box outlives the item.
+    click(named(host, 'Undo'));
+    expect(host.querySelector('textarea')).toBe(box);
+    act(() => {
+      box.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+    });
+    window.removeEventListener('error', failed);
+    expect(failed).not.toHaveBeenCalled();
+    expect(host.querySelector('textarea')).toBeNull();
+  });
+
   it('a canvas with something on it, or one that may only be read, offers none', async () => {
     await open(true, [TEXT]);
     expect(byId('canvas-first')).toBeNull();
