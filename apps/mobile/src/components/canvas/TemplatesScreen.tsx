@@ -2,7 +2,7 @@ import type { CanvasTemplate, CanvasTemplateFull, DeclaredAi } from '@tatva/cont
 import { ROOM_LABEL, scene } from '@tatva/core';
 import * as Crypto from 'expo-crypto';
 import { router } from 'expo-router';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { canvasDocsApi } from '@/lib/canvas/api';
@@ -134,14 +134,21 @@ export function TemplatesScreen({ projectId }: { projectId: string | null }) {
   const [list, setList] = useState<CanvasTemplate[] | 'failed' | null>(null);
   const [f, setF] = useState<scene.TemplateFilter>(scene.NO_FILTER);
   const [open, setOpen] = useState<CanvasTemplate | null>(null);
-  const read = useCallback(
-    () =>
-      canvasDocsApi
-        .templates(board || undefined)
-        .then((r) => setList(r.data))
-        .catch(() => setList('failed')),
-    [board],
-  );
+  // The order for a board chosen before is neither shown while the new one is read, nor after it.
+  const [ordering, setOrdering] = useState(false);
+  const turn = useRef(0);
+  const read = useCallback(() => {
+    const mine = ++turn.current;
+    const show = (next: CanvasTemplate[] | 'failed') => {
+      if (mine !== turn.current) return;
+      setList(next);
+      setOrdering(false);
+    };
+    return canvasDocsApi.templates(board || undefined).then(
+      (r) => show(r.data),
+      () => show('failed'),
+    );
+  }, [board]);
   useEffect(() => {
     // read changes state only once the answer is back, never synchronously.
     void read();
@@ -149,7 +156,7 @@ export function TemplatesScreen({ projectId }: { projectId: string | null }) {
 
   const all = Array.isArray(list) ? list : [];
   const options = scene.filterOptions(all);
-  const shown = scene.filterTemplates(all, f);
+  const shown = ordering ? [] : scene.filterTemplates(all, f);
   const columns = win.width >= size.tabletMin ? 4 : 2;
   const width = Math.floor((win.width - space[16] * 2 - space[12] * (columns - 1)) / columns);
   const picker = (
@@ -220,12 +227,16 @@ export function TemplatesScreen({ projectId }: { projectId: string | null }) {
                   })),
                   (v) => setF({ ...f, category: v as scene.TemplateFilter['category'] }),
                 )}
-                {picker(w.closest, w.anyOrder, board, boards ?? [], (v) => setBoard(v ?? ANY))}
+                {picker(w.closest, w.anyOrder, board, boards ?? [], (v) => {
+                  if ((v ?? ANY) === board) return;
+                  setOrdering(true);
+                  setBoard(v ?? ANY);
+                })}
               </View>
             ) : null
           }
           ListEmptyComponent={
-            list === null ? (
+            list === null || ordering ? (
               <View style={styles.row}>
                 <Skeleton block={width} />
               </View>
