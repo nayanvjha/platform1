@@ -1,6 +1,7 @@
 import type {
   AdaptCandidate,
   AdaptCandidateV2,
+  AssistantBrief,
   BriefWeights,
   DesignDna,
   DesignScene,
@@ -40,6 +41,10 @@ import { clearDepth, doorSweep, validateScene, windowZone } from './validate';
 export const ADAPT_METHOD = 'rule_based_layout_v1' as const;
 const STEP = 50;
 const BEDROOMS: RoomType[] = ['bedroom', 'master_bedroom', 'kids_bedroom'];
+
+/** The rooms `adaptRoom` has layouts for; the others are measured and furnished by hand. */
+export const canLayOut = (room: DesignSceneAny['room']['room_type']): boolean =>
+  room === 'living' || BEDROOMS.includes(room);
 
 export interface Strategy {
   key: string;
@@ -178,6 +183,85 @@ function materialFor(item: LibraryItem, dna: DesignDna | null, tone: Strategy['t
         : 'No material known for the inspiration',
     } as ItemSignal,
   };
+}
+
+/** A library piece in a finish for the concept, or the member's own kept piece unchanged. */
+function buildPiece(
+  item: LibraryItem,
+  id: string,
+  dna: DesignDna | null,
+  tone: Strategy['tone'],
+  asked: Asked,
+  placed: readonly Placed[],
+) {
+  const own = ownPiece(asked, item.category);
+  if (own && !placed.some((p) => p.obj.id === own.id)) {
+    const signal: ItemSignal = { signal: 'material_match', score: 1, reason: 'Its own finish' };
+    return {
+      obj: { ...own, x_mm: 0, y_mm: 0, rotation_deg: 0 },
+      mat: { id: own.material_id, signal },
+    };
+  }
+  const mat = materialFor(item, dna, tone);
+  return { obj: { ...objectFromLibrary(item.id, id, 0, 0), material_id: mat.id }, mat };
+}
+
+/** A desk on a wall, nearest the window first, with 900 mm to pull out its chair; or null. */
+function placeDesk(
+  scene: DesignSceneAny,
+  placed: Placed[],
+  desk: SceneObject,
+  chair: SceneObject | null,
+  rules: RuleSet,
+): { desk: SceneObject; chair: SceneObject | null } | null {
+  const win = scene.room.openings.find((o) => o.kind === 'window');
+  const walls = win ? [win.wall, ...ALL_WALLS.filter((w) => w !== win.wall)] : ALL_WALLS;
+  const pose = placeOnWalls(scene, placed, desk, walls, rules, 'any');
+  if (!pose) return null;
+  const ctx = {
+    W: scene.room.width.value_mm,
+    D: scene.room.depth.value_mm,
+    blockers: placed,
+    solids: solidPolygons(scene),
+  };
+  if (clearDepth(ctx, pose, 'front', 900) < 900) return null;
+  const seat = chair
+    ? relativeTo(
+        pose,
+        chair,
+        0,
+        pose.depth_mm / 2 + chair.depth_mm / 2 - 100,
+        (pose.rotation_deg + 180) % 360,
+      )
+    : null;
+  return { desk: pose, chair: seat };
+}
+
+/** Kept pieces the strategy has no place for: where they stand, else on a wall, else not placed. */
+function placeRest(
+  scene: DesignSceneAny,
+  placed: Placed[],
+  asked: Asked,
+  rules: RuleSet,
+  add: (obj: SceneObject, catalogId: string, signals: ItemSignal[]) => void,
+  unplaced: string[],
+) {
+  for (const own of asked.kept) {
+    if (placed.some((p) => p.obj.id === own.id)) continue;
+    const pose = fits(scene, placed, own, own.height_mm > 1_000)
+      ? own
+      : placeOnWalls(scene, placed, own, ALL_WALLS, rules, 'any');
+    if (pose) {
+      add(pose, own.catalog_id, [
+        KEPT,
+        {
+          signal: 'geometric_fit',
+          score: 1,
+          reason: pose === own ? 'Stays where it is' : 'Fits along a wall',
+        },
+      ]);
+    } else if (!unplaced.includes(own.category)) unplaced.push(own.category);
+  }
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -321,13 +405,42 @@ export interface AdaptOptions {
   weights?: BriefWeights | null;
   /** People in the brief, for the seating part of the weighted score. */
   people?: number | null;
+  /**
+   * What the member asked for in the assistant brief. Pieces they keep are placed as they are (same
+   * size and finish, read from `scene.objects`), a wanted desk is tried in a living room, and a
+   * living room bench is added only when seats are wanted. Left out, the layouts are as before.
+   */
+  brief?: Pick<AssistantBrief, 'wants' | 'must_keep'> | null;
 }
 
+/** The brief as the layouts use it: the kept pieces themselves and the wants. */
+interface Asked {
+  kept: SceneObject[];
+  wants: AssistantBrief['wants'] | null;
+}
+
+const KEPT: ItemSignal = {
+  signal: 'room_suitability',
+  score: 1,
+  reason: 'You asked to keep it, in its own size and finish',
+};
+
+const ownPiece = (asked: Asked, category: LibraryItem['category']) =>
+  asked.kept.find((o) => o.category === category);
+
+/** The choices for one category: the member's own piece when it is kept, else the library. */
 function ranked(
   category: LibraryItem['category'],
   dna: DesignDna | null,
   library: readonly LibraryItem[],
+  asked: Asked,
 ) {
+  const own = ownPiece(asked, category);
+  if (own) {
+    const item =
+      library.find((i) => i.id === own.catalog_id) ?? library.find((i) => i.category === category);
+    if (item) return [{ item, style: KEPT }];
+  }
   return library
     .filter((i) => i.category === category)
     .map((item) => ({ item, style: styleSignal(item, dna) }))
@@ -369,21 +482,30 @@ function adaptAny(scene: DesignSceneAny, options: AdaptOptions): AnyCandidate[] 
   const dna = options.dna ?? null;
   const rules = options.rules!;
   const library = options.library ?? DEMO_LIBRARY;
-  if (scene.room.room_type === 'living') return adaptLiving(scene, dna, rules, library);
-  if (!BEDROOMS.includes(scene.room.room_type)) return [];
+  const asked: Asked = {
+    kept: (options.brief?.must_keep ?? []).flatMap((id) => {
+      const own = scene.objects.find((o) => o.id === id);
+      return own ? [own] : [];
+    }),
+    wants: options.brief?.wants ?? null,
+  };
+  if (!canLayOut(scene.room.room_type)) return [];
+  if (scene.room.room_type === 'living') return adaptLiving(scene, dna, rules, library, asked);
   const seen = new Set<string>();
   const out: AnyCandidate[] = [];
   // A master bedroom gets a double bed (room_suitability); a kids' bedroom tries single beds first.
-  const all = ranked('bed', dna, library);
+  const all = ranked('bed', dna, library, asked);
   const beds =
-    scene.room.room_type === 'master_bedroom'
-      ? all.filter((b) => b.item.width_mm >= 1_200)
-      : scene.room.room_type === 'kids_bedroom'
-        ? [
-            ...all.filter((b) => b.item.width_mm < 1_200),
-            ...all.filter((b) => b.item.width_mm >= 1_200),
-          ]
-        : all;
+    all.length === 1
+      ? all
+      : scene.room.room_type === 'master_bedroom'
+        ? all.filter((b) => b.item.width_mm >= 1_200)
+        : scene.room.room_type === 'kids_bedroom'
+          ? [
+              ...all.filter((b) => b.item.width_mm < 1_200),
+              ...all.filter((b) => b.item.width_mm >= 1_200),
+            ]
+          : all;
   for (const strategy of STRATEGIES) {
     // Search over the bed choice: each bed is laid out in full, and the layout with the fewest
     // errors, then missing essentials (bed, wardrobe), then warnings wins; ties keep the ranking
@@ -399,7 +521,7 @@ function adaptAny(scene: DesignSceneAny, options: AdaptOptions): AnyCandidate[] 
     };
     let candidate: AnyCandidate | null = null;
     for (let i = 0; i < beds.length; i++) {
-      const trial = runStrategy(scene, strategy, dna, rules, library, beds.slice(i));
+      const trial = runStrategy(scene, strategy, dna, rules, library, beds.slice(i), asked);
       if (!candidate || better(cost(trial), cost(candidate))) candidate = trial;
       if (cost(trial).every((n) => n === 0)) break;
     }
@@ -421,19 +543,19 @@ function runStrategy(
   rules: RuleSet,
   library: readonly LibraryItem[],
   bedChoices: ReturnType<typeof ranked>,
+  asked: Asked,
 ): AnyCandidate {
   const placed: Placed[] = [];
   const picks: AdaptCandidate['picks'] = [];
   const unplaced: string[] = [];
-  const add = (obj: SceneObject, item: LibraryItem, signals: ItemSignal[]) => {
+  const addById = (obj: SceneObject, catalogId: string, signals: ItemSignal[]) => {
     placed.push({ obj, poly: footprint(obj) });
-    picks.push({ object_id: obj.id, catalog_id: item.id, signals });
+    picks.push({ object_id: obj.id, catalog_id: catalogId, signals });
   };
-  const build = (item: LibraryItem, id: string) => {
-    const mat = materialFor(item, dna, strategy.tone);
-    const obj = { ...objectFromLibrary(item.id, id, 0, 0), material_id: mat.id };
-    return { obj, mat };
-  };
+  const add = (obj: SceneObject, item: LibraryItem, signals: ItemSignal[]) =>
+    addById(obj, item.id, signals);
+  const build = (item: LibraryItem, id: string) =>
+    buildPiece(item, id, dna, strategy.tone, asked, placed);
   const room: ItemSignal = { signal: 'room_suitability', score: 1, reason: 'Part of a bedroom' };
 
   // Bed: try styles best first, larger first, on the strategy's walls in order. The first pose
@@ -504,7 +626,7 @@ function runStrategy(
 
   // Wardrobe: hinged first; sliding when the hinged one cannot keep its front zone.
   let wardrobeDone = false;
-  for (const { item, style } of ranked('wardrobe', dna, library)) {
+  for (const { item, style } of ranked('wardrobe', dna, library, asked)) {
     const { obj, mat } = build(item, 'wardrobe-1');
     const pose = placeOnWalls(
       scene,
@@ -541,7 +663,7 @@ function runStrategy(
 
   // Side tables at the head, one per side for a double bed.
   if (bed) {
-    const choice = ranked('side_table', dna, library)[0];
+    const choice = ranked('side_table', dna, library, asked)[0];
     if (choice) {
       const sides = bed.width_mm >= 1_200 ? [-1, 1] : [1, -1];
       let n = 0;
@@ -569,47 +691,27 @@ function runStrategy(
   }
 
   // Desk and chair where they fit, nearest the window for daylight.
-  const deskChoice = ranked('desk', dna, library)[0];
+  const deskChoice = ranked('desk', dna, library, asked)[0];
   if (deskChoice) {
     const { obj, mat } = build(deskChoice.item, 'desk-1');
-    const win = scene.room.openings.find((o) => o.kind === 'window');
-    const walls = win ? [win.wall, ...ALL_WALLS.filter((w) => w !== win.wall)] : ALL_WALLS;
-    const desk = placeOnWalls(scene, placed, obj, walls, rules, 'any');
-    if (desk) {
-      const chairChoice = ranked('chair', dna, library)[0];
-      const chair = chairChoice ? build(chairChoice.item, 'chair-1') : null;
-      const chairPose = chair
-        ? relativeTo(
-            desk,
-            chair.obj,
-            0,
-            desk.depth_mm / 2 + chair.obj.depth_mm / 2 - 100,
-            (desk.rotation_deg + 180) % 360,
-          )
-        : null;
-      const ctx = {
-        W: scene.room.width.value_mm,
-        D: scene.room.depth.value_mm,
-        blockers: placed,
-        solids: solidPolygons(scene),
-      };
-      const room900 = clearDepth(ctx, desk, 'front', 900) >= 900;
-      if (room900) {
-        add(desk, deskChoice.item, [
-          deskChoice.style,
-          mat.signal,
-          { signal: 'geometric_fit', score: 1, reason: 'Fits with 900 mm to pull out a chair' },
-          { signal: 'room_suitability', score: 0.5, reason: 'Optional in a bedroom' },
+    const chairChoice = ranked('chair', dna, library, asked)[0];
+    const chair = chairChoice ? build(chairChoice.item, 'chair-1') : null;
+    const at = placeDesk(scene, placed, obj, chair?.obj ?? null, rules);
+    if (at) {
+      add(at.desk, deskChoice.item, [
+        deskChoice.style,
+        mat.signal,
+        { signal: 'geometric_fit', score: 1, reason: 'Fits with 900 mm to pull out a chair' },
+        { signal: 'room_suitability', score: 0.5, reason: 'Optional in a bedroom' },
+      ]);
+      if (chair && chairChoice && at.chair && fits(scene, placed, at.chair, false)) {
+        add(at.chair, chairChoice.item, [
+          chairChoice.style,
+          chair.mat.signal,
+          { signal: 'geometric_fit', score: 1, reason: 'Tucked at the desk' },
+          { signal: 'room_suitability', score: 0.5, reason: 'Goes with the desk' },
         ]);
-        if (chair && chairChoice && chairPose && fits(scene, placed, chairPose, false)) {
-          add(chairPose, chairChoice.item, [
-            chairChoice.style,
-            chair.mat.signal,
-            { signal: 'geometric_fit', score: 1, reason: 'Tucked at the desk' },
-            { signal: 'room_suitability', score: 0.5, reason: 'Goes with the desk' },
-          ]);
-        }
-      } else unplaced.push('desk');
+      }
     } else unplaced.push('desk');
   }
 
@@ -618,7 +720,7 @@ function runStrategy(
 
   // Rug under the lower two thirds of the bed.
   if (bed) {
-    const rug = ranked('rug', dna, library)[0];
+    const rug = ranked('rug', dna, library, asked)[0];
     if (rug) {
       const { obj, mat } = build(rug.item, 'rug-1');
       const pose = relativeTo(bed, obj, 0, bed.depth_mm / 2 - obj.depth_mm / 2 + 600);
@@ -632,6 +734,8 @@ function runStrategy(
       }
     }
   }
+
+  placeRest(scene, placed, asked, rules, addById, unplaced);
 
   const next: DesignSceneAny = {
     ...scene,
@@ -685,16 +789,34 @@ export const LIVING_STRATEGIES: LivingStrategy[] = [
   },
 ];
 
+/** What the layout does, naming only the pieces it has. */
+function livingIntent(
+  strategy: LivingStrategy,
+  desk: 'window' | 'wall' | null,
+  bench: boolean,
+): string {
+  const first = strategy.intent.split(/[,;]/)[0]!;
+  const parts = [
+    first,
+    ...(desk
+      ? [desk === 'window' ? 'the desk stands by the window' : 'a desk fits along a wall']
+      : []),
+    ...(bench ? ['a bench adds seats'] : []),
+  ];
+  return `${parts.join(', ')}.`;
+}
+
 function adaptLiving(
   scene: DesignSceneAny,
   dna: DesignDna | null,
   rules: RuleSet,
   library: readonly LibraryItem[],
+  asked: Asked,
 ): AnyCandidate[] {
   const out: AnyCandidate[] = [];
   const seen = new Set<string>();
   for (const strategy of LIVING_STRATEGIES) {
-    const c = runLiving(scene, strategy, dna, rules, library);
+    const c = runLiving(scene, strategy, dna, rules, library, asked);
     if (!c) continue;
     const key = c.scene.objects
       .map((o) => `${o.catalog_id}@${o.x_mm},${o.y_mm},${o.rotation_deg}`)
@@ -712,6 +834,7 @@ function runLiving(
   dna: DesignDna | null,
   rules: RuleSet,
   library: readonly LibraryItem[],
+  asked: Asked,
 ): AnyCandidate | null {
   const placed: Placed[] = [];
   const picks: AdaptCandidate['picks'] = [];
@@ -721,20 +844,19 @@ function runLiving(
     score: 1,
     reason: 'Part of a living room',
   };
-  const add = (obj: SceneObject, item: LibraryItem, signals: ItemSignal[]) => {
+  const addById = (obj: SceneObject, catalogId: string, signals: ItemSignal[]) => {
     placed.push({ obj, poly: footprint(obj) });
-    picks.push({ object_id: obj.id, catalog_id: item.id, signals });
+    picks.push({ object_id: obj.id, catalog_id: catalogId, signals });
   };
+  const add = (obj: SceneObject, item: LibraryItem, signals: ItemSignal[]) =>
+    addById(obj, item.id, signals);
   const tone = strategy.tone === 'as_inspired' ? 'as_inspired' : 'lighter';
-  const build = (item: LibraryItem, id: string) => {
-    const mat = materialFor(item, dna, tone);
-    return { obj: { ...objectFromLibrary(item.id, id, 0, 0), material_id: mat.id }, mat };
-  };
+  const build = (item: LibraryItem, id: string) => buildPiece(item, id, dna, tone, asked, placed);
 
   // Sofa: the first wall of the strategy where it fits, centred.
   let sofa: SceneObject | null = null;
   let sofaWall: WallSide | null = null;
-  for (const { item, style } of ranked('sofa', dna, library)) {
+  for (const { item, style } of ranked('sofa', dna, library, asked)) {
     const { obj, mat } = build(item, 'sofa-1');
     for (const wall of strategy.sofaWalls(scene)) {
       const pose = placeOnWalls(scene, placed, obj, [wall], rules, 'centre');
@@ -755,7 +877,7 @@ function runLiving(
 
   // Coffee table in front of the sofa at the preferred LIV-01 distance.
   const gap = rules.sofa_table_min.preferred_mm ?? rules.sofa_table_min.value_mm;
-  const table = ranked('coffee_table', dna, library)[0];
+  const table = ranked('coffee_table', dna, library, asked)[0];
   if (table) {
     const { obj, mat } = build(table.item, 'table-1');
     const pose = relativeTo(sofa, obj, 0, sofa.depth_mm / 2 + gap + obj.depth_mm / 2, 0);
@@ -770,7 +892,7 @@ function runLiving(
   }
 
   // TV unit on the wall facing the sofa, centred, where it fits.
-  const tv = ranked('tv_unit', dna, library)[0];
+  const tv = ranked('tv_unit', dna, library, asked)[0];
   if (tv) {
     const { obj, mat } = build(tv.item, 'tv-1');
     const pose = placeOnWalls(scene, placed, obj, [opposite[sofaWall]], rules, 'centre');
@@ -784,11 +906,45 @@ function runLiving(
     } else unplaced.push('tv_unit');
   }
 
-  // A bench from the bench engine on a side wall, when an option fits cleanly.
+  // A desk when the member asked for one, nearest the window for daylight.
+  const deskAsked = asked.wants?.desk || !!ownPiece(asked, 'desk');
+  let deskDone: 'window' | 'wall' | null = null;
+  if (deskAsked) {
+    const choice = ranked('desk', dna, library, asked)[0];
+    const chairChoice = ranked('chair', dna, library, asked)[0];
+    const desk = choice ? build(choice.item, 'desk-1') : null;
+    const chair = chairChoice ? build(chairChoice.item, 'chair-1') : null;
+    const at = desk ? placeDesk(scene, placed, desk.obj, chair?.obj ?? null, rules) : null;
+    if (choice && desk && at) {
+      add(at.desk, choice.item, [
+        choice.style,
+        desk.mat.signal,
+        { signal: 'geometric_fit', score: 1, reason: 'Fits with 900 mm to pull out a chair' },
+        { signal: 'room_suitability', score: 1, reason: 'You asked for a desk' },
+      ]);
+      deskDone = scene.room.openings.some(
+        (o) => o.kind === 'window' && ROT[o.wall] === at.desk.rotation_deg,
+      )
+        ? 'window'
+        : 'wall';
+      if (chair && chairChoice && at.chair && fits(scene, placed, at.chair, false)) {
+        add(at.chair, chairChoice.item, [
+          chairChoice.style,
+          chair.mat.signal,
+          { signal: 'geometric_fit', score: 1, reason: 'Tucked at the desk' },
+          { signal: 'room_suitability', score: 0.5, reason: 'Goes with the desk' },
+        ]);
+      }
+    } else unplaced.push('desk');
+  }
+
+  // A bench from the bench engine on a side wall, when an option fits cleanly. Once the member has
+  // said what stays or asked for a desk, only when seats are wanted too.
+  const benchAsked = !asked.wants || asked.wants.seating > 0 || (!asked.kept.length && !deskAsked);
   const sideWalls = ALL_WALLS.filter((w) => w !== sofaWall && w !== opposite[sofaWall]);
   const withPlaced: DesignSceneAny = { ...scene, objects: placed.map((p) => p.obj) };
   let benchDone = false;
-  for (const wall of sideWalls) {
+  for (const wall of benchAsked ? sideWalls : []) {
     const proposal = proposeBenchOptions(withPlaced, { wall, users: 2, rules });
     const best = proposal.options.find((o) => o.recommended && o.object);
     if (!best?.object) continue;
@@ -806,7 +962,8 @@ function runLiving(
     benchDone = true;
     break;
   }
-  if (!benchDone) unplaced.push('bench');
+  if (benchAsked && !benchDone) unplaced.push('bench');
+  placeRest(scene, placed, asked, rules, addById, unplaced);
 
   const next: DesignSceneAny = {
     ...scene,
@@ -820,7 +977,7 @@ function runLiving(
   return {
     strategy: strategy.key,
     title: strategy.title,
-    intent: strategy.intent,
+    intent: asked.wants ? livingIntent(strategy, deskDone, benchDone) : strategy.intent,
     scene: next,
     validation: validateScene(next, { rules }),
     picks,

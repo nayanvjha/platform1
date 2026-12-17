@@ -6,6 +6,7 @@ import { color, radius, size, space } from '@/theme';
 import { Button } from '../Button';
 import { Switch } from '../Choice';
 import { StatusPill, Tag } from '../Display';
+import { IconButton } from '../IconButton';
 import { BottomSheet, Dialog } from '../Overlays';
 import { Banner } from '../States';
 import { Text } from '../Text';
@@ -44,9 +45,12 @@ export function NotificationRow({
   onPress,
   dualRole = false,
   now = new Date(),
+  onMore,
 }: {
   notice: Notification;
   onPress: () => void;
+  /** 078: the row's own actions, a separate control beside it. */
+  onMore?: () => void;
   dualRole?: boolean;
   now?: Date;
 }) {
@@ -57,52 +61,120 @@ export function NotificationRow({
   const title = n.stale ? A13.staleTitle : n.title;
   const body = n.stale ? A13.staleRow : n.body;
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={A13.rowA11y(unread, title, body, time)}
-      onPress={onPress}
-      style={({ pressed }) => [styles.row, pressed && styles.pressed]}
-    >
-      <View style={[styles.icon, n.stale && styles.iconStale]}>
-        <Icon
-          name={icon}
-          size={size.iconMd}
-          color={n.stale ? color.textTertiary : color.textSecondary}
-        />
-      </View>
-      <View style={styles.texts}>
-        <View style={styles.titleLine}>
-          <Text
-            variant="body"
-            numberOfLines={2}
-            style={[styles.flex, unread ? styles.unreadTitle : undefined]}
-            tone={n.stale ? 'tertiary' : undefined}
-          >
-            {title}
-          </Text>
-          <Text variant="caption" tone="tertiary">
-            {time}
-          </Text>
-        </View>
-        {body ? (
-          <Text variant="small" tone="secondary" numberOfLines={2}>
-            {body}
-          </Text>
-        ) : null}
-        {side ? (
-          <View style={styles.tag}>
-            <Tag label={ROLE_PROMPT.tag(side)} />
+    <View style={styles.rowOuter}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={A13.rowA11y(unread, title, body, time)}
+        onPress={onPress}
+        style={({ pressed }) => [styles.row, styles.flex, pressed && styles.pressed]}
+      >
+        {unread ? (
+          <View style={styles.dot} accessibilityElementsHidden importantForAccessibility="no">
+            <Text style={styles.hidden}>{A13.unread}</Text>
           </View>
-        ) : null}
-      </View>
-      {unread ? (
-        <View style={styles.dot} accessibilityElementsHidden importantForAccessibility="no">
-          <Text style={styles.hidden}>{A13.unread}</Text>
+        ) : (
+          <View style={styles.dotSpace} />
+        )}
+        <View style={[styles.icon, n.stale && styles.iconStale]}>
+          <Icon
+            name={icon}
+            size={size.iconMd}
+            color={n.stale ? color.textTertiary : color.textSecondary}
+          />
         </View>
-      ) : (
-        <View style={styles.dotSpace} />
-      )}
-    </Pressable>
+        <View style={styles.texts}>
+          <View style={styles.titleLine}>
+            <Text
+              variant="body"
+              // Beside the time a name alone can fill two lines, and then what happened is lost.
+              numberOfLines={4}
+              style={[styles.flex, unread ? styles.unreadTitle : undefined]}
+              tone={n.stale ? 'tertiary' : undefined}
+            >
+              {title}
+            </Text>
+            <View style={styles.when}>
+              <Text variant="caption" tone="tertiary">
+                {time}
+              </Text>
+              {unread ? (
+                <View style={styles.newTag}>
+                  <Text variant="caption" style={styles.newText}>
+                    {A13.newTag}
+                  </Text>
+                </View>
+              ) : null}
+            </View>
+          </View>
+          {body ? (
+            <Text variant="small" tone="secondary" numberOfLines={2}>
+              {body}
+            </Text>
+          ) : null}
+          {side ? (
+            <View style={styles.tag}>
+              <Tag label={ROLE_PROMPT.tag(side)} />
+            </View>
+          ) : null}
+        </View>
+      </Pressable>
+      {onMore ? (
+        <IconButton icon="more" label={A13.more(title)} iconSize={size.iconMd} onPress={onMore} />
+      ) : null}
+    </View>
+  );
+}
+
+/**
+ * 078 I2: what one notice allows. "Mark as read" needs a connection; a stale notice has nothing to
+ * open. There is no dismiss: a notice is a record, and nothing keeps that it was put away.
+ */
+export function NoticeActions({
+  notice: n,
+  offline,
+  onClose,
+  onOpen,
+  onMarkRead,
+  onProject,
+  onSettings,
+}: {
+  notice: Notification | null;
+  offline: boolean;
+  onClose: () => void;
+  onOpen: () => void;
+  onMarkRead: () => void;
+  onProject: (id: string) => void;
+  onSettings: () => void;
+}) {
+  const project = n?.home_project;
+  return (
+    <BottomSheet
+      visible={n !== null}
+      onClose={onClose}
+      title={n ? (n.stale ? A13.staleTitle : n.title) : ''}
+    >
+      {n ? (
+        <View style={styles.actions}>
+          {n.stale ? null : <Button label={A13.open} variant="secondary" onPress={onOpen} />}
+          {n.read_at === null ? (
+            <Button
+              label={A13.markRead}
+              variant="secondary"
+              disabled={offline}
+              onPress={onMarkRead}
+            />
+          ) : null}
+          {project ? (
+            <Button
+              label={A13.goToProject(project.name)}
+              variant="secondary"
+              onPress={() => onProject(project.id)}
+            />
+          ) : null}
+          <Button label={A13.settings} variant="tertiary" onPress={onSettings} />
+        </View>
+      ) : null}
+    </BottomSheet>
   );
 }
 
@@ -364,14 +436,28 @@ export function PushOffBanner({ onTurnOn }: { onTurnOn: () => void }) {
 }
 
 const styles = StyleSheet.create({
+  rowOuter: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    backgroundColor: color.surfaceCard,
+  },
   row: {
     flexDirection: 'row',
     gap: space[12],
-    paddingHorizontal: size.gutter,
+    // The unread dot sits in the page gutter, so titles line up with and without it.
+    paddingLeft: space[8],
+    paddingRight: space[8],
     paddingVertical: space[12],
     minHeight: size.row,
-    backgroundColor: color.surfaceCard,
   },
+  when: { alignItems: 'flex-end', gap: space[4] },
+  newTag: {
+    backgroundColor: color.actionPrimary,
+    borderRadius: radius.ctl,
+    paddingHorizontal: space[8],
+    paddingVertical: space[2],
+  },
+  newText: { color: color.textOnAction },
   pressed: { backgroundColor: color.bgSubtle },
   icon: {
     width: space[40],

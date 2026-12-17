@@ -211,14 +211,14 @@ describe('M-01 homeowner', () => {
     expect(style.some((s) => s.backgroundColor !== undefined)).toBe(false);
   });
 
-  it('first run: "No messages yet" with Discover professionals', async () => {
+  it('first run: "No messages yet" with Find a professional', async () => {
     show();
     await flush();
     expect(screen.getByText('No messages yet')).toBeTruthy();
     expect(
       screen.getByText('Find a professional and message them from their profile.'),
     ).toBeTruthy();
-    await press('Discover professionals');
+    await press('Find a professional');
     expect(mockNavigate).toHaveBeenCalledWith('/');
   });
 
@@ -530,7 +530,7 @@ describe('P-10 enquiries block (P9.13, design parity P2.11: 088, 089)', () => {
       const words = screen.UNSAFE_root.findAll((x) => typeof x.props.children === 'string')
         .map((x) => x.props.children as string)
         .join(' ');
-      expect(words).not.toMatch(/\blead|score|₹|rupee/i);
+      expect(words).not.toMatch(/\blead|score|₹|\bRs\b|rupee/i);
     }
   });
 

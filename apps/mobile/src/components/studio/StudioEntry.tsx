@@ -28,7 +28,12 @@ export function StudioEntry({ screen = 'C-01' }: { screen?: 'C-01' | 'B-01' } = 
         track('studio_opened', { from: 'canvas' }, screen);
         router.push('/studio');
       }}
-      style={({ pressed }) => [styles.card, pressed && !reduce && styles.pressed]}
+      style={({ pressed }) => [
+        styles.card,
+        // The Ideas feed runs edge to edge; the boards pages already have the page's own margin.
+        screen === 'C-01' && styles.gutter,
+        pressed && !reduce && styles.pressed,
+      ]}
     >
       <View style={styles.texts}>
         <Text variant="eyebrow" style={styles.eyebrow}>
@@ -49,13 +54,13 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: space[12],
-    marginHorizontal: size.gutter,
     padding: space[16],
     borderRadius: radius.card,
     borderWidth: size.hairline,
     borderColor: color.borderSubtle,
     backgroundColor: color.surfaceCard,
   },
+  gutter: { marginHorizontal: size.gutter },
   pressed: { transform: [{ scale: 0.98 }], backgroundColor: color.bgSubtle },
   texts: { flex: 1, minWidth: 0, gap: space[4] },
   eyebrow: { color: color.actionPrimary },

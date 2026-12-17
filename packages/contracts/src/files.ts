@@ -230,11 +230,18 @@ export const AdminReviewList = z
   .strict();
 
 /**
- * `GET /admin/files/review?filter=duplicates` keeps only items with a duplicate hint (MB-6);
- * `declared_ai` only those whose file says AI was used (SMC-07 C, refused while off).
+ * `GET /admin/files/review`: `duplicates` keeps only items with a duplicate hint (MB-6);
+ * `professionals` is profile photos, logos and portfolio photos; `ai_designs` is Tatva AI design
+ * images; `declared_ai` only those whose file says AI was used (SMC-07 C, refused while off).
+ * `offset` reads past the first answer, so no waiting image is out of reach.
  */
 export const AdminReviewQuery = z
-  .object({ filter: z.enum(['all', 'duplicates', 'declared_ai']).default('all') })
+  .object({
+    filter: z
+      .enum(['all', 'professionals', 'ai_designs', 'duplicates', 'declared_ai'])
+      .default('all'),
+    offset: z.coerce.number().int().min(0).max(100_000).default(0),
+  })
   .strict();
 export type AdminReviewQuery = z.infer<typeof AdminReviewQuery>;
 export type AdminReviewList = z.infer<typeof AdminReviewList>;

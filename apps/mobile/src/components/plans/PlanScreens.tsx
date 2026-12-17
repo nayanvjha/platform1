@@ -1,9 +1,10 @@
 import type { PlanDetail, PlanRoomLink } from '@tatva/contracts';
 import { SAMPLE_COPY } from '@/lib/spec-samples';
-import { router } from 'expo-router';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Button } from '@/components/Button';
+import { DetentSheet, type Detent } from '@/components/DetentSheet';
 import { FilterChip, ListRow, Tabs } from '@/components/Display';
 import { PushedScreen } from '@/components/PushedScreen';
 import { Banner } from '@/components/States';
@@ -15,12 +16,24 @@ import { formatDay } from '@/lib/dates';
 import { useLoad } from '@/lib/design';
 import { websiteUrl } from '@/lib/links';
 import { groupPlans, planUnits, roomRows } from '@/lib/plan-view-model';
-import { PlanTooNewError, plansApi, rememberedPlan, rememberPlan } from '@/lib/plans';
+import {
+  PlanTooNewError,
+  plansApi,
+  rememberedPlan,
+  rememberPlan,
+  usePhonePlanEdit,
+} from '@/lib/plans';
+import { OwnsOfflineNotice } from '@/lib/screen-offline';
 import { space } from '@/theme';
 import { ConversationSheet } from './ConversationSheet';
 import { featureOn, featureState, useFeatures } from '@/lib/features';
+import { PLAN_EDIT } from '../plan-edit/copy';
 import { PLAN_REVIEW } from '../plan-review/copy';
-import { PLAN_APP, STEP_WORDS } from './copy';
+import { ProjectModeBar } from '../projects/ProjectModeBar';
+import { PROJECT_MODES, type ProjectModeKey } from '../projects/project-modes';
+import { RoomFacts } from '../projects/RoomFacts';
+import { planOnPhoneOn } from '@/lib/plan-create';
+import { NEW_PLAN, PLAN_APP, STEP_WORDS } from './copy';
 import { PlanChecks } from './PlanChecks';
 import { SpatialPanel } from './SpatialPanel';
 import { PlanEstimate } from './PlanEstimate';
@@ -28,6 +41,7 @@ import { PlanIso } from './PlanIso';
 import { Plan3DViewer } from './Plan3DViewer';
 import { PlanView2D } from './PlanView2D';
 import { RoomList } from './RoomList';
+import { usePlanProject } from './use-plan-project';
 
 /** The web address of the Plan Studio, from the app's own site setting; null when it is not set. */
 export const planStudioWebAddress = (): string | null => websiteUrl('/studio/plan');
@@ -40,11 +54,21 @@ export function PlanListScreen() {
   );
   const groups = useMemo(() => (data ? groupPlans(data[0].items, data[1].items) : []), [data]);
   const site = planStudioWebAddress();
+  const canCreate = planOnPhoneOn(useFeatures());
   return (
     <PushedScreen title={PLAN_APP.listTitle}>
-      <Text variant="eyebrow" tone="tertiary">
-        {PLAN_APP.viewOnly}
-      </Text>
+      {canCreate ? (
+        <Button
+          label={NEW_PLAN.entry}
+          icon="add"
+          onPress={() => router.push('/plans/new')}
+          testID="plans-new"
+        />
+      ) : (
+        <Text variant="eyebrow" tone="tertiary">
+          {PLAN_APP.viewOnly}
+        </Text>
+      )}
       {error ? (
         <View style={styles.block}>
           <Text variant="bodyLg">{PLAN_APP.listError}</Text>
@@ -58,7 +82,11 @@ export function PlanListScreen() {
       ) : null}
       {data && groups.length === 0 ? (
         <Text variant="bodyLg" tone="secondary" testID="plans-empty">
-          {site ? `${PLAN_APP.empty} ${site}` : PLAN_APP.emptyNoSite}
+          {canCreate
+            ? PLAN_APP.emptyCreate
+            : site
+              ? `${PLAN_APP.empty} ${site}`
+              : PLAN_APP.emptyNoSite}
         </Text>
       ) : null}
       {groups.map((g) => (
@@ -90,6 +118,12 @@ export function PlanListScreen() {
   );
 }
 
+/** The viewer draws the saved furniture; changing it is Edit plan's. */
+const SHOW_PIECES = { selectedId: null };
+
+/** The plan lists its own rooms in a tab, so the bar here does not say "Rooms" a second time. */
+const PLAN_PAGE_MODES = PROJECT_MODES.filter((m) => m.key !== 'rooms');
+
 type Tab = 'plan' | 'rooms' | 'iso' | 'checks' | 'estimate' | 'spatial';
 
 /** DS-041 items 5 to 13 and BF-151 section 7: the read-only viewer and the conversation sheet. */
@@ -103,7 +137,7 @@ export function PlanViewerScreen({
   from?: 'list' | 'link';
 }) {
   const offline = useIsOffline();
-  const { data, error, reload } = useLoad(() => plansApi.get(id), `plan:${id}`);
+  const { data, error, reload, setData } = useLoad(() => plansApi.get(id), `plan:${id}`);
   const links = useLoad<PlanRoomLink[]>(
     () =>
       plansApi.roomLinks(id).then(
@@ -112,9 +146,21 @@ export function PlanViewerScreen({
       ),
     `links:${id}`,
   );
+  const reloadLinks = links.reload;
   useEffect(() => {
     if (data) rememberPlan(data);
   }, [data]);
+  // Back from the editor or a room design: read both again, so what was made there is shown.
+  const focused = useRef(false);
+  useFocusEffect(
+    useCallback(() => {
+      if (focused.current) {
+        reload();
+        reloadLinks();
+      }
+      focused.current = true;
+    }, [reload, reloadLinks]),
+  );
   // Offline (or the request could not reach the server): the last plan opened this session.
   const unreachable = offline || error instanceof NetworkError;
   const cached = data ?? (error && unreachable ? rememberedPlan(id) : null);
@@ -150,7 +196,14 @@ export function PlanViewerScreen({
     );
   }
   return (
-    <PlanViewer detail={cached} links={links.data ?? []} stale={!data} ask={ask} from={from} />
+    <PlanViewer
+      detail={cached}
+      links={links.data ?? []}
+      stale={!data}
+      ask={ask}
+      from={from}
+      onSaved={setData}
+    />
   );
 }
 
@@ -160,12 +213,14 @@ function PlanViewer({
   stale,
   ask,
   from,
+  onSaved,
 }: {
   detail: PlanDetail;
   links: readonly PlanRoomLink[];
   stale: boolean;
   ask: boolean;
   from: 'list' | 'link';
+  onSaved: (next: PlanDetail) => void;
 }) {
   const plan = detail.scene;
   const units = planUnits(plan);
@@ -178,6 +233,17 @@ function PlanViewer({
   const [tab, setTab] = useState<Tab>('plan');
   const [sheet, setSheet] = useState(ask);
   const [selected, setSelected] = useState<string | null>(null);
+  const [detent, setDetent] = useState<Detent>('peek');
+  // Kept offline the plan is the last one opened, and its project may have moved on: it stands alone.
+  const project = usePlanProject(stale ? null : (detail.project_id ?? null));
+  // The Brief and the Project Brain live on the project's own page: back to it, opened there.
+  const openOnHub = (mode: ProjectModeKey | null) => {
+    if (!project || !mode) return;
+    router.dismissTo({
+      pathname: '/plans/project/[id]',
+      params: { id: project.modes.projectId, mode, at: String(Date.now()) },
+    });
+  };
   const levels = useMemo(() => [...plan.levels].sort((a, b) => a.order - b.order), [plan]);
   const [levelId, setLevelId] = useState(levels[0]!.id);
   const rows = useMemo(() => roomRows(plan, units, links), [plan, units, links]);
@@ -188,11 +254,65 @@ function PlanViewer({
     track('plan_app_viewer_opened', { plan_id: detail.id, from, ask });
   }, [detail.id, from, ask]);
   const levelRows = rows.filter((r) => r.level_id === levelId);
+  const picked = levelRows.find((r) => r.id === selected);
+  // The editor opens from the plan itself too, not only from a project's Rooms (P4.1, AHS-P08.2).
+  const canEdit =
+    usePhonePlanEdit() && !stale && (detail.my_role === 'owner' || detail.my_role === 'editor');
   return (
     <PushedScreen
       title={detail.title}
+      subtitle={project && project.name !== detail.title ? project.name : undefined}
+      // 006: the project's modes, when this plan is in a project this person can open.
       footer={
-        <Button label={PLAN_APP.ask} onPress={() => setSheet(true)} testID="ask-about-plan" />
+        project ? (
+          <ProjectModeBar
+            ctx={project.modes}
+            active="plan"
+            onInline={openOnHub}
+            modes={PLAN_PAGE_MODES}
+          />
+        ) : undefined
+      }
+      footerEdge
+      // 008, 009: the room tapped on the plan, over it and not instead of it.
+      sheet={
+        tab === 'plan' && picked ? (
+          <DetentSheet
+            title={picked.name}
+            aside={picked.size ?? PLAN_APP.notKnown}
+            label={picked.a11y}
+            detent={detent}
+            onDetent={setDetent}
+            onClose={() => {
+              setSelected(null);
+              setDetent('peek');
+            }}
+            headTestID="picked-room"
+            footer={
+              canEdit ? (
+                <Button
+                  label={PLAN_APP.editRoom(picked.name)}
+                  icon="edit"
+                  variant="secondary"
+                  onPress={() =>
+                    router.push(`/plans/edit/${detail.id}?room=${encodeURIComponent(picked.id)}`)
+                  }
+                  testID="room-sheet-edit"
+                />
+              ) : picked.design_project_id ? (
+                <Button
+                  label={PLAN_APP.openRoom}
+                  icon="edit"
+                  variant="secondary"
+                  onPress={() => router.push(`/design/${picked.design_project_id!}`)}
+                  testID="room-sheet-design"
+                />
+              ) : undefined
+            }
+          >
+            <RoomFacts plan={detail} room={picked} />
+          </DetentSheet>
+        ) : undefined
       }
     >
       <Text
@@ -200,30 +320,32 @@ function PlanViewer({
         tone="secondary"
         accessibilityLabel={`${detail.title}. ${STEP_WORDS[detail.status]}`}
       >
-        {STEP_WORDS[detail.status]}. {PLAN_APP.viewOnly}.
+        {STEP_WORDS[detail.status]}.{canEdit ? '' : ` ${PLAN_APP.viewOnly}.`}
       </Text>
-      {stale ? <Banner tone="warning" title={PLAN_APP.offline} /> : null}
-      {/* W3.02: the specification lines and their physical samples (hidden screen answers 404). */}
-      <Button
-        label={SAMPLE_COPY.open}
-        variant="secondary"
-        onPress={() => router.push(`/plans/samples/${detail.id}`)}
-        testID="open-samples"
-      />
-      {/* Design parity P2.18 (076): review the current version, with pin comments. Only for the
-          people on the plan who may comment (owner, editor, commenter); a viewer has neither.
-          Shown only while `plan_app_review` is on (seed 146, off). */}
-      {featureState(features, 'plan_app_review') === 'on' &&
-      detail.my_role &&
-      detail.my_role !== 'viewer' ? (
-        <Button
-          label={PLAN_REVIEW.open}
-          variant="secondary"
-          icon="comment"
-          onPress={() => router.push(`/plans/review/${detail.id}`)}
-          testID="open-review"
-        />
+      {stale ? (
+        <>
+          <OwnsOfflineNotice />
+          <Banner tone="warning" icon="offline" title={PLAN_APP.offline} />
+        </>
       ) : null}
+      <View style={styles.actions}>
+        {canEdit ? (
+          <Button
+            label={PLAN_EDIT.editPlan}
+            icon="edit"
+            variant="secondary"
+            fullWidth={false}
+            onPress={() => router.push(`/plans/edit/${detail.id}`)}
+            testID="viewer-edit-plan"
+          />
+        ) : null}
+        <Button
+          label={PLAN_APP.ask}
+          fullWidth={false}
+          onPress={() => setSheet(true)}
+          testID="ask-about-plan"
+        />
+      </View>
       <Tabs
         tabs={[
           { key: 'plan', label: PLAN_APP.tabs.plan },
@@ -257,14 +379,33 @@ function PlanViewer({
           rows={levelRows}
           selectedRoomId={selected}
           onSelectRoom={setSelected}
+          caption={PLAN_APP.version(detail.current_version)}
+          furniture={featureOn(features, 'plan_app_furniture') ? SHOW_PIECES : undefined}
         />
       ) : null}
       {tab === 'rooms' ? (
-        <RoomList rows={levelRows} selectedRoomId={selected} onSelectRoom={setSelected} />
+        <RoomList
+          rows={levelRows}
+          selectedRoomId={selected}
+          onSelectRoom={setSelected}
+          planId={
+            !stale && detail.my_role === 'owner' && featureState(features, 'design_canvas') === 'on'
+              ? detail.id
+              : undefined
+          }
+        />
       ) : null}
       {tab === 'iso' ? (
         phone3dOn ? (
-          <Plan3DViewer detail={detail} levelId={levelId} stale={stale} />
+          <Plan3DViewer
+            detail={detail}
+            levelId={levelId}
+            stale={stale}
+            pictures={
+              featureState(features, 'plan_picture_from_view') === 'on' &&
+              (detail.my_role === 'owner' || detail.my_role === 'editor')
+            }
+          />
         ) : (
           <PlanIso plan={plan} levelId={levelId} />
         )
@@ -272,6 +413,27 @@ function PlanViewer({
       {tab === 'checks' ? <PlanChecks plan={plan} findings={detail.findings} /> : null}
       {tab === 'estimate' ? <PlanEstimate plan={plan} /> : null}
       {tab === 'spatial' ? <SpatialPanel planId={detail.id} /> : null}
+      {/* W3.02: the specification lines and their physical samples (hidden screen answers 404). */}
+      <Button
+        label={SAMPLE_COPY.open}
+        variant="secondary"
+        onPress={() => router.push(`/plans/samples/${detail.id}`)}
+        testID="open-samples"
+      />
+      {/* Design parity P2.18 (076): review the current version, with pin comments. Only for the
+          people on the plan who may comment (owner, editor, commenter); a viewer has neither.
+          Shown only while `plan_app_review` is on (seed 146, off). */}
+      {featureState(features, 'plan_app_review') === 'on' &&
+      detail.my_role &&
+      detail.my_role !== 'viewer' ? (
+        <Button
+          label={PLAN_REVIEW.open}
+          variant="secondary"
+          icon="comment"
+          onPress={() => router.push(`/plans/review/${detail.id}`)}
+          testID="open-review"
+        />
+      ) : null}
       <ConversationSheet
         visible={sheet}
         onClose={() => setSheet(false)}
@@ -279,6 +441,7 @@ function PlanViewer({
         plan={plan}
         findings={detail.findings}
         selectedRoomId={selected}
+        editable={canEdit ? { detail, onSaved } : undefined}
       />
     </PushedScreen>
   );
@@ -286,5 +449,6 @@ function PlanViewer({
 
 const styles = StyleSheet.create({
   block: { gap: space[8] },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: space[8] },
   levels: { flexDirection: 'row', flexWrap: 'wrap', gap: space[8] },
 });

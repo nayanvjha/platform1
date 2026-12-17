@@ -10,9 +10,10 @@ import { startChoices, type StartChoice } from '@/lib/start-choices';
 export const START_COPY = localised({
   en: {
     title: 'What would you like to design today?',
-    button: 'Start designing',
+    // Design parity 015 V3 and 016 V2: "Start".
+    button: 'Start',
   } as const,
-  hi: { title: 'आज आप क्या डिज़ाइन करना चाहेंगे?', button: 'डिज़ाइन शुरू करें' },
+  hi: { title: 'आज आप क्या डिज़ाइन करना चाहेंगे?', button: 'शुरू करें' },
 });
 
 /**

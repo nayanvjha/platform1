@@ -33,6 +33,8 @@ const base = (id: string) => `/projects/${enc(id)}/milestones`;
 export const milestoneApi = {
   list: (id: string) =>
     api.request(base(id), { schema: MilestoneList, screenId: MILESTONE_SCREEN }),
+  /** The same list for the job page's "Needs you" item; it is not a visit to the timeline. */
+  peek: (id: string) => api.request(base(id), { schema: MilestoneList }),
   get: (id: string, mid: string) =>
     api.request(`${base(id)}/${enc(mid)}`, { schema: MilestoneDetail }),
   start: (id: string, mid: string) =>

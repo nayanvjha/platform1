@@ -94,6 +94,9 @@ for (const key of [
   'features.project_spine',
   'features.canvas_web',
   'features.canvas_sharing',
+  // SMC-29: the settings page lives in the member shell.
+  'features.web_member_shell',
+  'features.smc_accessibility_settings',
 ]) {
   await db.sql`INSERT INTO settings (key, value, description)
                VALUES (${key}, '{"enabled":true}'::jsonb, 'W0.07 real-api run')

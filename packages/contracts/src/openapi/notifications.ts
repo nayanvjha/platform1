@@ -1,4 +1,5 @@
 import type { OpenAPIRegistry, ResponseConfig } from '@asteasolutions/zod-to-openapi';
+import { AccessibilityPrefs } from '../accessibility';
 import {
   Badges,
   Device,
@@ -139,6 +140,36 @@ export function registerNotifications(
       401: error('Signed out'),
       403: error('ACCOUNT_SUSPENDED or DELETION_PENDING'),
       422: error('LOCKED_PREFERENCE'),
+    },
+  });
+  registry.registerPath({
+    method: 'get',
+    path: '/me/accessibility-preferences',
+    operationId: 'getAccessibilityPreferences',
+    summary:
+      "The member's own accessibility choices (S-26, SMC-29); an account that never saved any gets the values that follow the device",
+    tags,
+    security: session,
+    responses: {
+      200: ok('The preferences', AccessibilityPrefs),
+      401: error('Signed out'),
+      404: error('The feature is switched off'),
+    },
+  });
+  registry.registerPath({
+    method: 'put',
+    path: '/me/accessibility-preferences',
+    operationId: 'updateAccessibilityPreferences',
+    summary: "Replace the member's own accessibility choices",
+    tags,
+    security: session,
+    request: { body: json(AccessibilityPrefs) },
+    responses: {
+      200: ok('Saved', AccessibilityPrefs),
+      400: error('VALIDATION_FAILED'),
+      401: error('Signed out'),
+      403: error('ACCOUNT_SUSPENDED or DELETION_PENDING'),
+      404: error('The feature is switched off'),
     },
   });
   registry.registerPath({

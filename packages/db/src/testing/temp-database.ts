@@ -1,7 +1,9 @@
 import { randomBytes } from 'node:crypto';
+import { drizzle } from 'drizzle-orm/postgres-js';
 import postgres from 'postgres';
 import { createDb, type DbHandle } from '../client';
 import { migrate, seed } from '../migrator';
+import * as schema from '../schema';
 
 /** Group roles the migrations create with `IF NOT EXISTS` (0001, 0013). */
 const GROUP_ROLES = ['tatva_app', 'tatva_admin', 'tatva_worker', 'tatva_ai'];
@@ -28,10 +30,11 @@ async function ensureGroupRoles(admin: postgres.Sql): Promise<void> {
 
 /**
  * Creates a throwaway database on the local or CI PostgreSQL 16 server, migrates and seeds it.
+ * `migrationsDir` migrates from another folder (a test of files that land out of order).
  * TEST_DATABASE_ADMIN_URL points at a database the test user can CREATE DATABASE from.
  */
 export async function createTempDatabase(
-  options: { seed?: boolean } = {},
+  options: { seed?: boolean; migrationsDir?: string } = {},
 ): Promise<DbHandle & { url: string; drop(): Promise<void> }> {
   const adminUrl =
     process.env.TEST_DATABASE_ADMIN_URL ?? 'postgres://postgres@127.0.0.1:5433/postgres';
@@ -42,7 +45,7 @@ export async function createTempDatabase(
   const url = new URL(adminUrl);
   url.pathname = `/${name}`;
   const handle = createDb({ url: url.toString(), max: 4, applicationName: 'tatva-test' });
-  await migrate(handle.sql);
+  await migrate(handle.sql, options.migrationsDir);
   if (options.seed !== false) await seed(handle.sql);
   return {
     ...handle,
@@ -53,4 +56,23 @@ export async function createTempDatabase(
       await admin.end({ timeout: 5 });
     },
   };
+}
+
+/**
+ * A connection to a temporary database that has only the rights of one group role, as the deployed
+ * services do. The owner connection above may do everything, so a missing GRANT passes every test
+ * that uses it (0181, 0182 and 0203 were all found on a deployed environment). End it before `drop()`.
+ */
+export function connectAs(
+  url: string,
+  role: 'tatva_app' | 'tatva_admin' | 'tatva_worker' | 'tatva_ai',
+): postgres.Sql {
+  const sql = postgres(url, {
+    max: 4,
+    onnotice: () => undefined,
+    connection: { role, TimeZone: 'UTC' },
+  });
+  // `drizzle()` sets how this client reads and writes JSON and timestamps, as `createDb` does.
+  drizzle(sql, { schema });
+  return sql;
 }

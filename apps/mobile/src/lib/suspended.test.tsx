@@ -71,7 +71,7 @@ describe('A-17 suspended account', () => {
     expect(screen.getByText('What you can still do')).toBeTruthy();
     expect(screen.getByText('Think this is a mistake?')).toBeTruthy();
     expect(screen.getByText('Contact Tatva support and mention the date above.')).toBeTruthy();
-    expect(screen.getByText(/Placeholder: support contact/)).toBeTruthy();
+    expect(screen.getByText('Find help at tatvaenvironment.com/help')).toBeTruthy();
     fireEvent.press(screen.getByRole('button', { name: 'Delete my account' }));
     expect(mockPush).toHaveBeenCalledWith('/account/delete');
     // Messages stay readable (MVP-D-080): the read-only M-01.

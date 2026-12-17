@@ -187,7 +187,7 @@ describe('saved SQL a00 to a08 (13 §4)', () => {
       'a05-verification-ops.sql': 1,
       'a06-moderation.sql': 1,
       'a07-weekly-active.sql': weeks.n,
-      'a08-supply-density.sql': 15,
+      'a08-supply-density.sql': 16,
     });
   });
 

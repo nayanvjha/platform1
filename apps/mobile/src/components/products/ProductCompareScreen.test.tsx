@@ -178,7 +178,8 @@ beforeEach(() => {
 });
 
 /** Nothing on screen claims a price or stock the record does not hold (D-EC-0601). */
-const noFalseClaims = () => expect(screen.queryByText(/₹|in stock|price on request/i)).toBeNull();
+const noFalseClaims = () =>
+  expect(screen.queryByText(/₹|\bRs\b|in stock|price on request/i)).toBeNull();
 
 describe('helpers', () => {
   it('reads well-formed, distinct ids, at most three', () => {

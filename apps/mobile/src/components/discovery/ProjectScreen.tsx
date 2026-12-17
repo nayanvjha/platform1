@@ -18,6 +18,7 @@ import { useAuth } from '@/lib/auth';
 import { useAppFlags } from '@/lib/boards';
 import { formatDay, formatTime } from '@/lib/dates';
 import { discoveryApi, usePublicRead } from '@/lib/discovery';
+import { discoverHref } from '@/lib/nav-v3';
 import { onSafetyChange } from '@/lib/safety';
 import { signInFlow } from '@/lib/sign-in-flow';
 import { publicUrl, shareLink } from '@/lib/share';
@@ -280,7 +281,10 @@ export function ProjectScreen({
                   }
                 />
               ) : (
-                <Button label={PROFILE.backToDiscover} onPress={() => router.replace('/')} />
+                <Button
+                  label={PROFILE.backToDiscover}
+                  onPress={() => router.replace(discoverHref())}
+                />
               )
             }
           />

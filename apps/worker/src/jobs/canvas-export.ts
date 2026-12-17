@@ -1,4 +1,5 @@
 import type { CanvasElement } from '@tatva/contracts';
+import { scene } from '@tatva/core';
 import type { Storage } from '@tatva/storage';
 import fontkit from '@pdf-lib/fontkit';
 import { PDFDocument, rgb } from 'pdf-lib';
@@ -22,6 +23,7 @@ export interface CanvasExportDeps {
   log?: { warn: (o: object, m: string) => void };
 }
 type Outcome = 'ready' | 'failed' | 'skipped';
+type Crop = ReturnType<typeof scene.cropOf>;
 
 const MAX_IMAGE_BYTES = 25 * 1024 * 1024;
 const GAP = 24;
@@ -66,16 +68,25 @@ async function stage(sql: Sql, id: string, s: string, progress: number): Promise
   return !!r;
 }
 
-/** Pictures as data URIs at the size they are drawn (display copy; AI pictures keep their mark). */
+/**
+ * Pictures as data URIs at the size they are drawn (display copy; AI pictures keep their mark).
+ * SMC-04: a cropped picture is cut first, so only the window's pixels are scaled, drawn and kept;
+ * the same file with two crops is two pictures.
+ */
 async function loadImages(
   deps: CanvasExportDeps,
   els: readonly CanvasElement[],
   scale: number,
 ): Promise<Map<string, string | null>> {
-  const want = new Map<string, number>();
+  const want = new Map<string, Map<string, { crop: Crop; long: number }>>();
   for (const e of els) {
     const fid = typeof e.props.file_id === 'string' ? e.props.file_id : null;
-    if (fid) want.set(fid, Math.max(want.get(fid) ?? 0, Math.max(e.w, e.h) * scale));
+    if (!fid) continue;
+    const crop = scene.cropOf(e.props);
+    const key = scene.pictureKey(fid, crop);
+    const cuts = want.get(fid) ?? new Map<string, { crop: Crop; long: number }>();
+    const long = Math.max(cuts.get(key)?.long ?? 0, Math.max(e.w, e.h) * scale);
+    want.set(fid, cuts.set(key, { crop, long }));
   }
   const out = new Map<string, string | null>();
   if (!want.size) return out;
@@ -91,26 +102,31 @@ async function loadImages(
     SELECT id, variants, storage_key, purpose::text AS purpose, deleted_at IS NOT NULL AS deleted FROM files
      WHERE id IN ${deps.sql([...want.keys()])}`;
   for (const f of rows) {
+    const cuts = want.get(f.id)!;
     // The display rung of an AI picture is the tagged copy (J-30); an untagged master is never read.
     const key = f.variants?.display ?? (f.purpose === 'ai_master' ? null : f.storage_key);
-    if (f.deleted || !key || f.purpose === 'ai_master') {
-      out.set(f.id, null);
-      continue;
-    }
-    try {
-      const bytes = await deps.storage.read(key, MAX_IMAGE_BYTES);
-      const long = Math.max(16, Math.min(4000, Math.round(want.get(f.id)!)));
-      const jpg = await sharp(bytes, { failOn: 'none' })
-        .rotate()
-        .resize({ width: long, height: long, fit: 'inside', withoutEnlargement: true })
-        .jpeg({ quality: 82 })
-        .toBuffer();
-      out.set(f.id, `data:image/jpeg;base64,${jpg.toString('base64')}`);
-    } catch {
-      out.set(f.id, null);
+    if (f.deleted || !key || f.purpose === 'ai_master') continue;
+    const bytes = await deps.storage.read(key, MAX_IMAGE_BYTES).catch(() => null);
+    if (!bytes) continue;
+    for (const [name, { crop, long: wide }] of cuts) {
+      try {
+        const long = Math.max(16, Math.min(4000, Math.round(wide)));
+        let pic = sharp(bytes, { failOn: 'none' }).rotate();
+        if (crop) {
+          const { data, info } = await pic.toBuffer({ resolveWithObject: true });
+          pic = sharp(data).extract(scene.cropPixels({ w: info.width, h: info.height }, crop));
+        }
+        const jpg = await pic
+          .resize({ width: long, height: long, fit: 'inside', withoutEnlargement: true })
+          .jpeg({ quality: 82 })
+          .toBuffer();
+        out.set(name, `data:image/jpeg;base64,${jpg.toString('base64')}`);
+      } catch {
+        out.set(name, null);
+      }
     }
   }
-  for (const k of want.keys()) if (!out.has(k)) out.set(k, null);
+  for (const cuts of want.values()) for (const k of cuts.keys()) if (!out.has(k)) out.set(k, null);
   return out;
 }
 
@@ -209,7 +225,14 @@ export async function runCanvasExport(
               (t.x - rect.x) * k -
               (t.align === 'end' ? width : t.align === 'middle' ? width / 2 : 0);
             const y = ph - (oy + (t.y - rect.y) * k);
-            page.drawText(t.text, { x, y, size, font, color: rgb(0.13, 0.12, 0.1) });
+            page.drawText(t.text, {
+              x,
+              y,
+              size,
+              font,
+              color: rgb(0.13, 0.12, 0.1),
+              ...(t.opacity === undefined ? {} : { opacity: t.opacity }),
+            });
           }
       }
       bytes = Buffer.from(await pdf.save());

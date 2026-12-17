@@ -28,6 +28,7 @@ import {
 } from '@tatva/contracts';
 import { IdempotencyKeys } from '@tatva/core';
 import { upgradeScene } from '@tatva/design';
+import { useIsOffline } from './connection';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { z } from 'zod';
 import { api } from './api';
@@ -221,6 +222,13 @@ export function useLoad<T>(load: () => Promise<T>, key: string) {
     };
   }, [key, attempt]);
   const reload = useCallback(() => setAttempt((a) => a + 1), []);
+  // Opened without a connection: read again once it is back, whatever the page could show till then.
+  const offline = useIsOffline();
+  const wasOffline = useRef(offline);
+  useEffect(() => {
+    if (wasOffline.current && !offline) reload();
+    wasOffline.current = offline;
+  }, [offline, reload]);
   return { data, error, reload, setData };
 }
 

@@ -578,8 +578,9 @@ function ExportSheet({
 
   return (
     <>
+      {/* The sheet steps aside for its question: iOS does not show one beside an open sheet. */}
       <BottomSheet
-        visible={visible}
+        visible={visible && !stopAsk}
         onClose={() => (state.kind === 'preparing' ? onStopAsk(true) : onClose())}
         title={PRESENT.exportPdf}
       >

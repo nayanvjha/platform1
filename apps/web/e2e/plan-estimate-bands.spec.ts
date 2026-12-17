@@ -22,7 +22,7 @@ const SHOTS =
 const UNDER =
   'These ranges come from a public works rate list, not from sellers. Ask for quotations before you decide.';
 const BAND =
-  /^Indicative estimate: ₹[\d,]+ to ₹[\d,]+\. Source: TEST FIXTURE, not a rate, Gurugram, 1 Apr 2026\.$/;
+  /^Indicative estimate: Rs\s[\d,]+ to Rs\s[\d,]+\. Source: TEST FIXTURE, not a rate, Gurugram, 1 Apr 2026\.$/;
 
 /** TEST FIXTURE, not a rate: made-up figures for two trades, from no source. */
 const CARD = {
@@ -234,6 +234,6 @@ test.describe('Rupee bands on the estimate view (BF-131)', () => {
     );
     await expect(view.getByTestId('estimate-rupee-line')).toBeVisible();
     await expect(view.getByTestId('estimate-band')).toHaveCount(0);
-    expect(await view.innerText()).not.toMatch(/₹/);
+    expect(await view.innerText()).not.toMatch(/₹|\bRs\b/);
   });
 });

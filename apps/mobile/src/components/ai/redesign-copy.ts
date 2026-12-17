@@ -4,6 +4,10 @@ import type { RedesignArea, RedesignBudget, RedesignKeep } from '@tatva/contract
 export const REDESIGN = {
   appBar: 'Redesign',
   setupTitle: 'Redesign this room',
+  // 053: the choices stay on the screen, only making needs a connection.
+  offlineTitle: "You're offline.",
+  offlineBody: 'Your choices stay here. Making designs needs a connection.',
+  offlineReason: "You're offline. Try again when connected.",
   setupLede: 'Everything has a default. Change what you like, then make the designs.',
   entry: 'Redesign this room',
   entrySub: 'Up to 4 Tatva AI designs from your photos',

@@ -4,6 +4,7 @@ import { IdeasModule } from '../ideas/ideas.module';
 import { DesignOrchestratorService } from './design-orchestrator.service';
 import { DesignController } from './design.controller';
 import { DesignService } from './design.service';
+import { RoomVisualService } from './room-visual.service';
 
 /**
  * AI design slice (26-AI-DESIGN-PLATFORM): room projects, versioned scene graphs, deterministic
@@ -13,7 +14,7 @@ import { DesignService } from './design.service';
 @Module({
   imports: [IdeasModule, AiModule],
   controllers: [DesignController],
-  providers: [DesignService, DesignOrchestratorService],
+  providers: [DesignService, DesignOrchestratorService, RoomVisualService],
   // ARD 11: the workspace scene route creates its room designer project through DesignService.
   exports: [DesignService],
 })

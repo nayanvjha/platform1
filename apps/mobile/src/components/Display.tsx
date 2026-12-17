@@ -1,6 +1,6 @@
 import { Icon, type IconName } from '@tatva/icons/native';
-import { useState, type ReactNode } from 'react';
-import { Image, Pressable, StyleSheet, View, type ViewProps } from 'react-native';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Image, Pressable, ScrollView, StyleSheet, View, type ViewProps } from 'react-native';
 import {
   color,
   elevation,
@@ -445,19 +445,27 @@ export function FilterChip({
   selected,
   onPress,
   single = false,
+  disabled = false,
   testID,
 }: {
   label: string;
   selected: boolean;
   onPress: () => void;
   single?: boolean;
+  /** The page says why (061: offline). */
+  disabled?: boolean;
   testID?: string;
 }) {
   return (
     <Pressable
       testID={testID}
       accessibilityRole={single ? 'radio' : 'button'}
-      accessibilityState={single ? { checked: selected } : { selected }}
+      accessibilityState={{
+        ...(single ? { checked: selected } : { selected }),
+        ...(disabled ? { disabled } : {}),
+      }}
+      // Only when it is: React Native widens the spoken state as soon as the prop is given.
+      {...(disabled ? { disabled } : {})}
       accessibilityLabel={label}
       onPress={onPress}
       style={({ pressed }) => [
@@ -466,7 +474,16 @@ export function FilterChip({
         pressed && !selected && styles.chipPressed,
       ]}
     >
-      <Text variant="label" style={{ color: selected ? color.selectedText : color.textSecondary }}>
+      <Text
+        variant="label"
+        style={{
+          color: disabled
+            ? color.textDisabled
+            : selected
+              ? color.selectedText
+              : color.textSecondary,
+        }}
+      >
         {label}
       </Text>
     </Pressable>
@@ -478,13 +495,35 @@ export function Tabs<T extends string>({
   tabs,
   value,
   onChange,
+  label,
+  testID,
 }: {
   tabs: { key: T; label: string }[];
   value: T;
   onChange: (key: T) => void;
+  /** What the tabs are of, for a screen reader, where a page has more than one row of them. */
+  label?: string;
+  /** The row's id; each tab's is this and its key. */
+  testID?: string;
 }) {
+  // Tabs that do not fit scroll sideways, and the chosen one is brought into view.
+  const row = useRef<ScrollView>(null);
+  const at = useRef<Partial<Record<T, number>>>({});
+  useEffect(() => {
+    const x = at.current[value];
+    if (x !== undefined) row.current?.scrollTo({ x: Math.max(0, x - space[48]), animated: true });
+  }, [value]);
   return (
-    <View accessibilityRole="tablist" style={styles.tabs}>
+    <ScrollView
+      ref={row}
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      accessibilityRole="tablist"
+      accessibilityLabel={label}
+      testID={testID}
+      style={styles.tabsRow}
+      contentContainerStyle={[styles.tabs, tabs.length > 4 && styles.tabsMany]}
+    >
       {tabs.map((t) => {
         const active = t.key === value;
         return (
@@ -493,6 +532,10 @@ export function Tabs<T extends string>({
             accessibilityRole="tab"
             accessibilityState={{ selected: active }}
             onPress={() => onChange(t.key)}
+            testID={testID ? `${testID}-${t.key}` : undefined}
+            onLayout={(e) => {
+              at.current[t.key] = e.nativeEvent.layout.x;
+            }}
             style={styles.tab}
           >
             <Text variant="label" tone={active ? 'primary' : 'secondary'}>
@@ -502,7 +545,7 @@ export function Tabs<T extends string>({
           </Pressable>
         );
       })}
-    </View>
+    </ScrollView>
   );
 }
 
@@ -598,12 +641,14 @@ const styles = StyleSheet.create({
   },
   chipOn: { backgroundColor: color.selectedBg, borderColor: color.selectedBg },
   chipPressed: { borderColor: color.borderStrong },
-  tabs: {
-    flexDirection: 'row',
-    gap: space[24],
+  tabsRow: {
+    flexGrow: 0,
     borderBottomWidth: size.hairline,
     borderBottomColor: color.borderSubtle,
   },
+  tabs: { flexDirection: 'row', gap: space[24] },
+  // Five or six tabs sit closer, so they fit a phone before they have to scroll.
+  tabsMany: { gap: space[16] },
   tab: { minHeight: size.target, justifyContent: 'center', gap: space[8] },
   tabLine: { height: size.indicator, backgroundColor: 'transparent' },
   tabLineOn: { backgroundColor: color.actionPrimary },
