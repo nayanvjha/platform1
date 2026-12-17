@@ -68,9 +68,17 @@ function toPermission(p: Notifications.NotificationPermissionsStatus): OsPermiss
   return 'undetermined';
 }
 
+/**
+ * Android 13 and later answer `denied` for a phone that was never asked, and `undetermined` never
+ * (expo-notifications, NotificationPermissionsModule). While the system would still show its
+ * question, the person has not settled it, so it reads as never asked here. Once they have refused
+ * for good, or on an older Android, `canAskAgain` is false and it stays `denied`.
+ */
 export async function permission(): Promise<{ status: OsPermission; canAskAgain: boolean }> {
   const p = await Notifications.getPermissionsAsync();
-  return { status: toPermission(p), canAskAgain: p.canAskAgain };
+  const status = toPermission(p);
+  const unsettled = Platform.OS === 'android' && status === 'denied' && p.canAskAgain;
+  return { status: unsettled ? 'undetermined' : status, canAskAgain: p.canAskAgain };
 }
 
 async function pushToken(status: OsPermission): Promise<string | null> {
