@@ -1,0 +1,82 @@
+import type { Locale } from '@tatva/core';
+import { useState } from 'react';
+import { View } from 'react-native';
+import { RowGroup } from '@/components/AccountParts';
+import { Radio } from '@/components/Choice';
+import { ListRow } from '@/components/Display';
+import { BottomSheet } from '@/components/Overlays';
+import { hindiPreview, localeOverride, localised, setLocaleOverride, useLocale } from '@/lib/i18n';
+
+/**
+ * P3.1 (design parity 114 to 119): the Language row on Account. The choice is kept on this phone
+ * only (`setLocaleOverride`); `PATCH /me` accepts `locale: 'en-IN'` alone until SC-32 is settled,
+ * so nothing is sent to the server. Hindi covers six screens (Home, the project hub's modes, Rooms
+ * and Project Brain, Messages, a professional's profile); every other screen stays English.
+ *
+ * The Hindi words await a native speaker's review, so the row shows only in preview builds
+ * (`hindiPreview()`: development, or EXPO_PUBLIC_HINDI_PREVIEW=1). TODO(P3.1-hi-review).
+ */
+export const LANGUAGE_COPY = localised({
+  en: {
+    group: 'Language',
+    title: 'Language',
+    phone: 'Same as this phone',
+    english: 'English',
+    hindi: 'हिन्दी (Hindi)',
+    hindiNote: 'Preview. Some screens stay in English.',
+    sheetTitle: 'Choose a language',
+    kept: 'Kept on this phone only.',
+  } as const,
+  hi: {
+    group: 'भाषा',
+    title: 'भाषा',
+    phone: 'फ़ोन जैसी',
+    hindiNote: 'झलक। कुछ स्क्रीन अंग्रेज़ी में ही रहेंगी।',
+    sheetTitle: 'भाषा चुनें',
+    kept: 'सिर्फ़ इसी फ़ोन पर रखा जाता है।',
+  },
+});
+
+type Choice = Locale | 'phone';
+
+function labelOf(choice: Choice): string {
+  if (choice === 'phone') return LANGUAGE_COPY.phone;
+  return choice === 'hi' ? LANGUAGE_COPY.hindi : LANGUAGE_COPY.english;
+}
+
+export function LanguageRow({ dense }: { dense?: boolean }) {
+  // Subscribing re-renders this row (and the Account screen around it) when the choice changes.
+  useLocale();
+  const [open, setOpen] = useState(false);
+  if (!hindiPreview()) return null;
+  const current: Choice = localeOverride() ?? 'phone';
+  const choose = (next: Choice) => {
+    setOpen(false);
+    void setLocaleOverride(next === 'phone' ? null : next);
+  };
+  return (
+    <RowGroup title={LANGUAGE_COPY.group}>
+      <ListRow
+        title={LANGUAGE_COPY.title}
+        value={labelOf(current)}
+        supporting={LANGUAGE_COPY.kept}
+        dense={dense}
+        onPress={() => setOpen(true)}
+        testID="language-row"
+      />
+      <BottomSheet visible={open} onClose={() => setOpen(false)} title={LANGUAGE_COPY.sheetTitle}>
+        <View accessibilityRole="radiogroup">
+          {(['phone', 'en', 'hi'] as const).map((c) => (
+            <Radio
+              key={c}
+              label={labelOf(c)}
+              description={c === 'hi' ? LANGUAGE_COPY.hindiNote : undefined}
+              selected={current === c}
+              onSelect={() => choose(c)}
+            />
+          ))}
+        </View>
+      </BottomSheet>
+    </RowGroup>
+  );
+}

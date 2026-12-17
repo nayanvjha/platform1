@@ -25,9 +25,13 @@ import {
 import { Icon } from '@tatva/icons/web';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { PreferencesSection, VastuSection } from './FineTuneMemory';
+import { BuildingStatePicker, FlowIntro, type FlowControl } from './PhotoFlows';
+import { PHOTO_FLOWS_COPY } from './photo-flows-copy';
 import { RadioGroup, type Choice } from './RadioGroup';
+import { BaseKindPicker, RedesignToolPicker, redesignToolHelp } from './RedesignToolPicker';
+import { REDESIGN_TOOLS_COPY } from './reference-tools-copy';
 import { ReferenceSlots, type ReferenceControl } from './ReferenceSlots';
-import { RoomTypePicker } from './RoomTypePicker';
+import { RoomStatePicker, RoomTypePicker } from './RoomTypePicker';
 import { StylePicker, type StyleLoad } from './StylePicker';
 import { t, type WsKey } from './workspace-copy';
 import {
@@ -166,6 +170,9 @@ export function SettingsPanel({
   memory = null,
   vastu,
   references = null,
+  roomState = false,
+  roleChips = false,
+  photoFlow = null,
 }: {
   draft: WorkspaceSettings;
   onChange: (next: WorkspaceSettings) => void;
@@ -194,6 +201,12 @@ export function SettingsPanel({
   vastu?: WorkspaceVastu | null;
   /** ARD 08: the Inspiration section, or null when `references_state` is `off` (not rendered). */
   references?: ReferenceControl | null;
+  /** AHS-P06.1: show "What is this room now?" (only while `ahs_photo_tools` is on). */
+  roomState?: boolean;
+  /** AHS-P06.5: role chips on each reference picture (only while `ahs_photo_tools` is on). */
+  roleChips?: boolean;
+  /** AHS-P06.6: the guided photo flow of this design (only while `ahs_photo_tools` is on). */
+  photoFlow?: FlowControl | null;
 }) {
   const ids = useId();
   const [improving, setImproving] = useState(false);
@@ -256,6 +269,8 @@ export function SettingsPanel({
     setImproveSaid(null);
   };
 
+  // AHS-P06.6: the front of a house asks "What is this building now?" and no room type or tool.
+  const exterior = photoFlow?.flow === 'exterior_redesign';
   const empty = prompt.trim().length === 0;
   const improveOff = empty || improving || disabled;
 
@@ -263,22 +278,60 @@ export function SettingsPanel({
     <div>
       <Section title={t('ws.photo.title')} id={`${ids}-photo`}>
         {photo}
+        {photoFlow ? <FlowIntro control={photoFlow} disabled={disabled} /> : null}
       </Section>
 
-      <Section title={t('ws.room.title')} id={`${ids}-room`}>
-        <RoomTypePicker
-          items={roomTypes}
-          value={draft.room_type ?? 'auto'}
-          onChange={(v) => set({ room_type: v })}
-          disabled={disabled}
-          describedBy={`${ids}-room-help`}
-        />
-        {(draft.room_type ?? 'auto') === 'auto' ? (
-          <p id={`${ids}-room-help`} className={styles.help}>
-            {t('ws.room.auto_help')}
+      {/* AHS-P06.6: the front of a house has no room type. */}
+      {exterior ? null : (
+        <Section title={t('ws.room.title')} id={`${ids}-room`}>
+          <RoomTypePicker
+            items={roomTypes}
+            value={draft.room_type ?? 'auto'}
+            onChange={(v) => set({ room_type: v })}
+            disabled={disabled}
+            describedBy={`${ids}-room-help`}
+          />
+          {(draft.room_type ?? 'auto') === 'auto' ? (
+            <p id={`${ids}-room-help`} className={styles.help}>
+              {t('ws.room.auto_help')}
+            </p>
+          ) : null}
+        </Section>
+      )}
+
+      {roomState && exterior ? (
+        <Section title={PHOTO_FLOWS_COPY.building_state_title} id={`${ids}-building-state`}>
+          <BuildingStatePicker
+            value={draft.room_state ?? null}
+            onChange={(v) => {
+              const { room_state: _was, ...rest } = draft;
+              onChange(v ? { ...rest, room_state: v } : rest);
+            }}
+            disabled={disabled}
+            describedBy={`${ids}-building-state-help`}
+          />
+          <p id={`${ids}-building-state-help`} className={styles.help}>
+            {PHOTO_FLOWS_COPY.building_state_help}
           </p>
-        ) : null}
-      </Section>
+        </Section>
+      ) : null}
+
+      {roomState && !exterior ? (
+        <Section title={t('ws.room_state.title')} id={`${ids}-room-state`}>
+          <RoomStatePicker
+            value={draft.room_state ?? null}
+            onChange={(v) => {
+              const { room_state: _was, ...rest } = draft;
+              onChange(v ? { ...rest, room_state: v } : rest);
+            }}
+            disabled={disabled}
+            describedBy={`${ids}-room-state-help`}
+          />
+          <p id={`${ids}-room-state-help`} className={styles.help}>
+            {t('ws.room_state.help')}
+          </p>
+        </Section>
+      ) : null}
 
       <Section title={t('ws.style.title')} id={`${ids}-style`}>
         <StylePicker
@@ -291,12 +344,48 @@ export function SettingsPanel({
         />
       </Section>
 
+      {/* AHS-P06.5 part 2: the base picture and the redesign tool, after the style (the fixed
+          order keeps photo, room type, room state, style first), behind the same switch. */}
+      {roomState && !exterior ? (
+        <>
+          <Section title={REDESIGN_TOOLS_COPY.base_title} id={`${ids}-base-kind`}>
+            <BaseKindPicker
+              value={draft.base_kind ?? null}
+              onChange={(v) => {
+                const { base_kind: _was, ...rest } = draft;
+                onChange(v ? { ...rest, base_kind: v } : rest);
+              }}
+              disabled={disabled}
+              describedBy={`${ids}-base-kind-help`}
+            />
+            <p id={`${ids}-base-kind-help`} className={styles.help}>
+              {REDESIGN_TOOLS_COPY.base_help}
+            </p>
+          </Section>
+          <Section title={REDESIGN_TOOLS_COPY.tool_title} id={`${ids}-photo-tool`}>
+            <RedesignToolPicker
+              value={draft.photo_tool ?? null}
+              onChange={(v) => {
+                const { photo_tool: _was, ...rest } = draft;
+                onChange(v ? { ...rest, photo_tool: v } : rest);
+              }}
+              disabled={disabled}
+              describedBy={`${ids}-photo-tool-help`}
+            />
+            <p id={`${ids}-photo-tool-help`} className={styles.help}>
+              {redesignToolHelp(draft.photo_tool ?? null)}
+            </p>
+          </Section>
+        </>
+      ) : null}
+
       <Section title={t('ws.describe.title')} id={`${ids}-describe`}>
         <label htmlFor={`${ids}-prompt`} className="visually-hidden">
           {t('ws.describe.title')}
         </label>
         <textarea
           id={`${ids}-prompt`}
+          data-ws-prompt=""
           className={styles.textarea}
           value={prompt}
           maxLength={promptMax}
@@ -595,7 +684,12 @@ export function SettingsPanel({
 
       {references ? (
         <Section title={t('ws.refs.title')} id={`${ids}-refs`}>
-          <ReferenceSlots control={references} disabled={disabled} online={!disabled} />
+          <ReferenceSlots
+            control={references}
+            disabled={disabled}
+            online={!disabled}
+            roleChips={roleChips}
+          />
         </Section>
       ) : null}
     </div>

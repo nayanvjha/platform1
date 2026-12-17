@@ -5,6 +5,7 @@ import {
   type ProDocument,
   type ProTool,
   type ProToolsStatus,
+  type ProToolsUnavailable,
   type QuotationBody,
   type UpdateTone,
 } from '@tatva/contracts';
@@ -20,6 +21,7 @@ import { useAiConsent } from '@/components/ai/useAiConsent';
 import { Button } from '@/components/Button';
 import { Checkbox, Radio } from '@/components/Choice';
 import { FilterChip, ListRow } from '@/components/Display';
+import { EmptyState } from '@/components/EmptyState';
 import { Dialog, useToast } from '@/components/Overlays';
 import { PushedScreen } from '@/components/PushedScreen';
 import { Banner, ErrorState, Skeleton } from '@/components/States';
@@ -30,7 +32,7 @@ import { ApiError } from '@/lib/api';
 import { useIsOffline } from '@/lib/connection';
 import { proToolsApi } from '@/lib/pro-tools';
 import { space } from '@/theme';
-import { PRO, REVIEW, TOOL_TITLE, QUOTE } from './copy';
+import { PRO, REVIEW, TOOL_TITLE, QUOTE, UNAVAILABLE } from './copy';
 import { DocumentView } from './DocumentView';
 import { BriefEditor, QuotationEditor, UpdateEditor } from './Editors';
 
@@ -196,8 +198,8 @@ export function ProToolScreen({ conversationId, tool }: { conversationId: string
   }
   if (!tools.available) {
     return (
-      <PushedScreen title={TOOL_TITLE[tool]} onBack={back}>
-        <Banner tone="neutral" title={PRO.unavailable[tools.reason ?? 'conversation_closed']} />
+      <PushedScreen title={TOOL_TITLE[tool]} onBack={back} center>
+        <GateState reason={tools.reason ?? 'conversation_closed'} />
       </PushedScreen>
     );
   }
@@ -541,6 +543,33 @@ function InputStage(props: {
         variant="tertiary"
         disabled={props.busy}
         onPress={props.onWriteMyself}
+      />
+    </View>
+  );
+}
+
+/**
+ * P2.12 (screen 091): who may draft stays D-TB-99 (the server answers `available: false` with a
+ * reason; the composer hides the rows, so this shows only on a stale link). The gate reads as an
+ * empty state with the next step; only "not verified" has one, the real verification screen.
+ */
+function GateState({ reason }: { reason: ProToolsUnavailable }) {
+  return (
+    <View testID={`pro-unavailable-${reason}`}>
+      <EmptyState
+        icon={reason === 'not_verified' ? 'verified' : 'locked'}
+        title={UNAVAILABLE.title[reason]}
+        body={PRO.unavailable[reason]}
+        action={
+          reason === 'not_verified' ? (
+            <Button
+              testID="pro-verify"
+              label={UNAVAILABLE.verify}
+              variant="secondary"
+              onPress={() => router.push('/pro/verification')}
+            />
+          ) : undefined
+        }
       />
     </View>
   );

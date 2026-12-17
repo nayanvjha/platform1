@@ -35,6 +35,12 @@ import {
   type LoadedProject,
   type ProRow,
 } from './portfolio-views';
+import {
+  consentContentSha256,
+  consentPublishBlock,
+  contentFactsOf,
+  refuseDriftFromAgreement,
+} from './consent-rules';
 import { evaluatePublish, imageReady } from './rules';
 import { refreshSearchText } from './search-text';
 
@@ -257,6 +263,14 @@ export class PortfolioService {
         const after: LoadedProject = { project: { ...p, ...set }, images: lp.images };
         const reasons = evaluatePublish(publishFacts(after));
         if (reasons.length > 0) throw cannotPublish(reasons);
+        // P2.6: a project with a portfolio consent request publishes only while the homeowner's
+        // agreement stands and the project still shows what they agreed to. No request: as before.
+        const consent = await consentPublishBlock(
+          tx,
+          p.id,
+          consentContentSha256(contentFactsOf(after)),
+        );
+        if (consent) throw new ApiError('INVALID_STATE', { rule: consent });
         set.status = 'published';
         if (firstPublication) set.publishedAt = new Date();
         if (owner.reason === null) {
@@ -298,6 +312,8 @@ export class PortfolioService {
       if (statusChange) {
         await this.statusEffects(tx, caller, pro, lp, target, firstPublication);
       }
+      // 9b. P2.6: a published project keeps showing what its homeowner agreed to.
+      await refuseDriftFromAgreement(tx, await this.views.load(pro, p.id, tx));
       // 10. Completeness, then the fresh view.
       await this.professionals.refreshMissing(pro.id, tx);
       return this.views.detail(pro, p.id, tx);

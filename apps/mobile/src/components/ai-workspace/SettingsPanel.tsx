@@ -46,7 +46,8 @@ import { radius, size, space, typography } from '@/theme';
 import { workspaceAccent, workspaceColor as c } from '@/theme/workspace';
 import { PreferencesSection, VastuSection, type VastuFacingControl } from './DesignMemory';
 import { NeedsToKnow } from './NeedsToKnow';
-import { RoomTypePicker, roomChoices } from './RoomTypePicker';
+import { RedesignToolSections } from './RedesignToolPicker';
+import { RoomStatePicker, RoomTypePicker, roomChoices } from './RoomTypePicker';
 import { StylePicker } from './StylePicker';
 import { t, type WsKey } from './workspace-copy';
 import {
@@ -211,7 +212,10 @@ export function SettingsPanel({
   startOpen = false,
   budget,
   vastuFacing,
+  roomState = false,
 }: {
+  /** AHS-P08.5: show "What is this room now?" (only while `ahs_photo_tools` is on). */
+  roomState?: boolean;
   /**
    * RR-8: the optional budget band in More options (words only, no amounts), saved through the
    * room options route; omitted before the project exists (hidden).
@@ -478,6 +482,25 @@ export function SettingsPanel({
           </View>
         ) : null}
       </View>
+
+      {roomState ? (
+        // AHS-P08.5: "What is this room now?" in the open after the room and style line.
+        <WsSection title={t('ws.room_state.title')}>
+          <RoomStatePicker
+            value={draft.room_state}
+            onChange={(v) => {
+              const { room_state: _was, ...rest } = draft;
+              onChange(v ? { ...rest, room_state: v } : rest);
+            }}
+            disabled={disabled}
+          />
+        </WsSection>
+      ) : null}
+
+      {roomState && draft.photo_flow !== 'exterior_redesign' ? (
+        // AHS-P08.5b: "What is the picture?" and "What should Tatva AI do?" (the web's order).
+        <RedesignToolSections draft={draft} onChange={onChange} disabled={disabled} />
+      ) : null}
 
       <WsSection title={t('ws.photo.title')}>{photo}</WsSection>
 

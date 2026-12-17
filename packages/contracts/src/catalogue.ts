@@ -202,6 +202,26 @@ export const CataloguePrice = z
   .strict();
 export type CataloguePrice = z.infer<typeof CataloguePrice>;
 
+/**
+ * SMC-17 / SMC-08 (doc 22, D-SMC-05 and D-SMC-17 RECORDED): a price that may reach a member. The
+ * server builds it only when the supplier allows price display, the source is named, the date is
+ * known and it is inside the supplier's freshness window (SMC-08 owns that rule and may extend
+ * this shape). Screens render this object, never a raw amount; the copy is formatted by code from
+ * `amount_paise`: "Rs {amount} ({price type}), {source}, as of {date}".
+ */
+export const VerifiedPrice = z
+  .object({
+    amount_paise: z.number().int().min(1).max(10_000_000_000),
+    currency: z.literal('INR'),
+    price_type: CataloguePriceType,
+    city: slug,
+    city_name: z.string().min(1).max(80),
+    source_label: z.string().min(1).max(120),
+    as_of: isoDate,
+  })
+  .strict();
+export type VerifiedPrice = z.infer<typeof VerifiedPrice>;
+
 export const AdminCatalogueVariant = z
   .object({
     ...CatalogueVariant.shape,

@@ -1158,3 +1158,239 @@ test.describe('3D editor modelling operations (AHS-P05.6)', () => {
     expect(crashes).toEqual([]);
   });
 });
+
+// AHS-P05.8: the dock's History and Validation tabs. Two edits in the inspector show in History,
+// newest first; "Undo back to here" on the newest takes it back; Validation lists a finding, and
+// a row selects what it names and brings it into view in 3D. At 768 the tabs sit in the sheet.
+const SHOTS_P058 =
+  process.env.PLAN_3D_EDITOR_OUT_P058 ??
+  '../../../TATVA-AI-HOUSES-SCULTA-RESEARCH/BENCHMARK-OUTPUTS/AHS-P05.8';
+
+test.describe('3D editor dock: history and validation (AHS-P05.8)', () => {
+  test('two edits show in History, undo from the list, and Validation shows a finding', async ({
+    page,
+  }) => {
+    test.setTimeout(120_000);
+    mkdirSync(SHOTS_P058, { recursive: true });
+    const w = page.viewportSize()?.width ?? 0;
+    const errors: string[] = [];
+    page.on('console', (m) => {
+      if (m.type() === 'error') errors.push(m.text());
+    });
+    const crashes: string[] = [];
+    page.on('pageerror', (e) => crashes.push(e.message));
+    const missing: string[] = [];
+    page.on('response', (r) => {
+      if (r.status() >= 400) missing.push(`${r.status()} ${new URL(r.url()).pathname}`);
+    });
+    const shot = (name: string) => page.screenshot({ path: `${SHOTS_P058}/${w}-${name}.png` });
+    await page.goto(`${BASE}/studio/plan?fixture=furnished`, { waitUntil: 'load' });
+    await expect(page.locator('svg[role="application"]')).toBeVisible();
+    await page
+      .getByRole('group', { name: 'View' })
+      .getByRole('button', { name: '3D', exact: true })
+      .click();
+    const shell = page.getByTestId('editor3d-shell');
+    await expect(shell).toBeVisible();
+    await page.waitForFunction(
+      () => !!(window as unknown as { __plan3d?: Hook }).__plan3d?.screenPointOfObject,
+    );
+    await expect(page.locator('[data-testid="view3d"] canvas')).toBeVisible();
+
+    // 1. Two edits: the sofa's width, twice.
+    const sofa = await pointOf(page, 'sofa_1');
+    expect(sofa).not.toBeNull();
+    await page.mouse.click(sofa!.x, sofa!.y);
+    const line = shell.getByTestId('editor3d-selection').first();
+    await expect(line).toHaveText('Sofa selected, 1800 by 800 by 750 millimetres');
+    const width = shell.getByTestId('inspector-width');
+    await width.fill('2000');
+    await width.press('Enter');
+    await expect(line).toHaveText('Sofa selected, 2000 by 800 by 750 millimetres');
+    await width.fill('2200');
+    await width.press('Enter');
+    await expect(line).toHaveText('Sofa selected, 2200 by 800 by 750 millimetres');
+
+    // 2. History lists both, newest first.
+    await shell.getByRole('tab', { name: 'History' }).click();
+    const rows = shell.getByTestId('editor3d-history-rows').locator('li');
+    await expect(rows).toHaveCount(2);
+    await expect(rows.nth(0)).toContainText('Sofa resized to 2200 by 800 by 750 mm');
+    await expect(rows.nth(1)).toContainText('Sofa resized to 2000 by 800 by 750 mm');
+    await rows.nth(0).scrollIntoViewIfNeeded();
+    await shot('1-history');
+
+    // 3. Undo from the list: the newest change is taken back, and stays listed as undone.
+    await shell
+      .getByRole('button', { name: 'Undo back to here: Sofa resized to 2200 by 800 by 750 mm' })
+      .click();
+    await expect(line).toHaveText('Sofa selected, 2000 by 800 by 750 millimetres');
+    await expect(rows.nth(0)).toContainText('Undone');
+    await expect(
+      shell.getByRole('button', { name: 'Redo up to here: Sofa resized to 2200 by 800 by 750 mm' }),
+    ).toBeVisible();
+    await shot('2-undone-from-history');
+
+    // 4. Validation: a finding, and a row selects what it names.
+    await shell.getByRole('tab', { name: 'Validation' }).click();
+    const panel = shell.getByTestId('editor3d-validation');
+    await expect(panel).toContainText(/\d+ checks? needs? a look/);
+    const finding = panel.getByTestId('editor3d-finding').and(page.locator(':enabled')).first();
+    await expect(finding).toBeVisible();
+    await finding.click();
+    await expect(line).not.toHaveText(/^Sofa selected/);
+    await finding.scrollIntoViewIfNeeded();
+    await shot('3-validation');
+    await serious(page, '[data-testid="editor3d-validation"]');
+
+    writeFileSync(
+      `${SHOTS_P058}/${w}-record.json`,
+      JSON.stringify({ width: w, console_errors: errors, failed_requests: missing }, null, 2),
+    );
+    expect(crashes).toEqual([]);
+  });
+});
+
+// AHS-P07.1: "Picture from this view" in a real browser, same server and widths, on an account
+// plan whose API the spec answers in the browser. The press takes the 3D canvas, uploads it as a
+// private file (the stub's storage POST), posts the picture request once with an Idempotency-Key and the
+// saved version, the camera and the field of view, polls the run and shows the result labelled
+// "Tatva AI visual idea". No model is called: the run is a stub. Screenshots go to AHS-P07.1.
+const SHOTS_P071 =
+  process.env.PLAN_3D_EDITOR_OUT ??
+  '../../../TATVA-AI-HOUSES-SCULTA-RESEARCH/BENCHMARK-OUTPUTS/AHS-P07.1';
+const PIC_FILE = '77777777-7777-4777-8777-777777777777';
+const PIC_RUN = '66666666-6666-4666-8666-666666666666';
+const PIC_OUT = '88888888-8888-4888-8888-888888888888';
+const PIC_OUT_FILE = '99999999-9999-4999-8999-999999999999';
+
+test.describe('3D view picture (AHS-P07.1)', () => {
+  test('take a picture from this view and see the labelled Tatva AI visual idea', async ({
+    page,
+  }) => {
+    test.setTimeout(120_000);
+    mkdirSync(SHOTS_P071, { recursive: true });
+    const w = page.viewportSize()?.width ?? 0;
+    const crashes: string[] = [];
+    page.on('pageerror', (e) => crashes.push(e.message));
+    const shot = (name: string) => page.screenshot({ path: `${SHOTS_P071}/${w}-${name}.png` });
+    await stubAccount(page);
+    const posts: { body: Record<string, unknown>; key: string | null }[] = [];
+    let uploads = 0;
+    let reads = 0;
+    const json = (route: Route, status: number, body: unknown) =>
+      route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
+    // A 1 by 1 PNG for the result picture.
+    const png = Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8/5+hHgAHggJ/PchI7wAAAABJRU5ErkJggg==',
+      'base64',
+    );
+    await page.route('**/api/v1/**', async (route) => {
+      const req = route.request();
+      const path = new URL(req.url()).pathname.replace('/api/v1', '');
+      const method = req.method();
+      if (path === '/files' && method === 'POST') {
+        uploads += 1;
+        return json(route, 201, {
+          file_id: PIC_FILE,
+          upload: {
+            url: 'http://127.0.0.1:4100/upload',
+            fields: { key: 'x' },
+            expires_at: AI_NOW,
+          },
+        });
+      }
+      if (path === `/files/${PIC_FILE}/complete` && method === 'POST')
+        return json(route, 200, {
+          file_id: PIC_FILE,
+          purpose: 'ai_input',
+          scan_status: 'clean',
+          moderation_status: 'not_applicable',
+          exif_stripped: true,
+          ready: true,
+          width: 1536,
+          height: 1024,
+        });
+      if (path === `/plans/${AI_PLAN}/pictures` && method === 'POST') {
+        posts.push({
+          body: req.postDataJSON() as Record<string, unknown>,
+          key: req.headers()['idempotency-key'] ?? null,
+        });
+        return json(route, 201, { run_id: PIC_RUN, status: 'queued', replayed: false });
+      }
+      if (path === `/ai/runs/${PIC_RUN}`) {
+        reads += 1;
+        const done = reads > 1;
+        return json(route, 200, {
+          id: PIC_RUN,
+          capability: 'plan_render',
+          status: done ? 'done' : 'running',
+          created_at: AI_NOW,
+          kept_count: 0,
+          cover_output_id: null,
+          progress: { stage: 'generating' },
+          output: null,
+          outputs: done
+            ? [
+                {
+                  id: PIC_OUT,
+                  variant_index: 0,
+                  file_id: PIC_OUT_FILE,
+                  kept: false,
+                  feedback: null,
+                  feedback_text: null,
+                },
+              ]
+            : [],
+          provenance: {
+            provider: 'fake',
+            model_id: 'fake-image-1',
+            region: 'local',
+            prompt_version: 'picture.p1',
+            data_left_india: false,
+          },
+          error_code: null,
+          finished_at: done ? AI_NOW : null,
+        });
+      }
+      if (path === `/files/${PIC_OUT_FILE}`)
+        return route.fulfill({ status: 200, contentType: 'image/png', body: png });
+      return route.fallback();
+    });
+    await page.goto(`${BASE}/studio/plan?plan=${AI_PLAN}`, { waitUntil: 'load' });
+    await expect(page.locator('svg[role="application"]')).toBeVisible();
+    await page
+      .getByRole('group', { name: 'View' })
+      .getByRole('button', { name: '3D', exact: true })
+      .click();
+    const shell = page.getByTestId('editor3d-shell');
+    await expect(shell).toBeVisible({ timeout: 30_000 });
+    await page.waitForFunction(
+      () => !!(window as unknown as { __plan3d?: Hook }).__plan3d?.screenPointOfObject,
+    );
+    const box = page.getByTestId('picture-from-view');
+    const button = box.getByRole('button', { name: 'Picture from this view' });
+    await expect(button).toBeVisible();
+    // The button sits in the controls column; no viewport control overlaps another.
+    expect(await overlaps(page)).toEqual([]);
+    await shot('1-button');
+    await button.click();
+    const result = box.getByTestId('picture-result');
+    await expect(result).toBeVisible({ timeout: 30_000 });
+    await expect(result).toContainText('Tatva AI visual idea');
+    await expect(result.getByRole('img', { name: /Tatva AI visual idea/ })).toBeVisible();
+    expect(uploads).toBe(1);
+    expect(posts).toHaveLength(1);
+    expect(posts[0]!.key).toMatch(/^[0-9a-f-]{36}$/);
+    expect(posts[0]!.body).toMatchObject({ version: 1, render_file_id: PIC_FILE });
+    const camera = posts[0]!.body.camera as { kind: string };
+    expect(['orbit', 'walk']).toContain(camera.kind);
+    expect(typeof posts[0]!.body.fov_deg).toBe('number');
+    await shot('2-result');
+    writeFileSync(
+      `${SHOTS_P071}/${w}-record.json`,
+      JSON.stringify({ width: w, uploads, posts, run_reads: reads }, null, 2),
+    );
+    expect(crashes).toEqual([]);
+  });
+});

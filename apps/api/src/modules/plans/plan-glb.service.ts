@@ -1,11 +1,15 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { DbHandle } from '@tatva/db';
-import type { PlanScene } from '@tatva/contracts';
+import type { PlanGlbProfile, PlanScene } from '@tatva/contracts';
 import {
   ASSEMBLY_REASON,
   COMPILER_VERSION,
   MANIFOLD_EXECUTOR_VERSION,
   MAX_GLB_BYTES,
+  PHONE_GLB_BUDGET,
+  phoneGlbRoomPieces,
+  phoneGlbScene,
+  phoneGlbVariantIds,
   planToGlb,
   planVariantIds,
   specHash,
@@ -52,6 +56,32 @@ export function assemblyState(
   return { reason: ASSEMBLY_REASON.updating };
 }
 
+/** AHS-P08.2: which GLB to build. `phone`: one floor, real models only for one room. */
+export interface PlanGlbView {
+  profile: PlanGlbProfile;
+  level_id?: string;
+  room_id?: string;
+}
+
+/**
+ * AHS-P08.2: the phone profile (doc 24 section 4.6). One floor as true-size boxes; real models and
+ * part assemblies only for the pieces of a single-room view (models at most three), all under the
+ * phone budget. The rights checks are the full export's own. An unknown floor or room is a 400.
+ */
+export function phoneView(scene: PlanScene, view: PlanGlbView) {
+  try {
+    const floor = phoneGlbScene(scene, { levelId: view.level_id });
+    return {
+      scene: floor,
+      variants: phoneGlbVariantIds(floor, view.room_id),
+      pieces: view.room_id ? phoneGlbRoomPieces(floor, view.room_id) : [],
+      budget: PHONE_GLB_BUDGET.bytes,
+    };
+  } catch {
+    throw new ApiError('VALIDATION_FAILED', { field: view.room_id ? 'room_id' : 'level_id' });
+  }
+}
+
 /**
  * Scenario 2 W2.09: the plan as a GLB, built on request from a stored version and streamed (not
  * stored). Read access is the version read's own (a stranger gets 404, never a hint the plan
@@ -80,23 +110,30 @@ export class PlanGlbService {
     actor: UserActor,
     planId: string,
     version?: number,
+    view: PlanGlbView = { profile: 'full' },
   ): Promise<{ glb: Uint8Array; embedded: PlanGlbEmbedded[]; version: number }> {
     const v =
       version ??
       (await planAccess(this.handle.db, actor.userId, planId, 'read')).plan.current_version;
     const detail = await this.versions.get(actor, planId, v);
-    const models = await this.assets.exportVariantModels(
-      planVariantIds(detail.scene),
-      PLAN_GLB_MODEL_BUDGET_BYTES,
-    );
+    const { scene, variants, pieces, budget } =
+      view.profile === 'phone'
+        ? phoneView(detail.scene, view)
+        : {
+            scene: detail.scene,
+            variants: planVariantIds(detail.scene),
+            pieces: detail.scene.furniture,
+            budget: PLAN_GLB_MODEL_BUDGET_BYTES,
+          };
+    const models = await this.assets.exportVariantModels(variants, budget);
     let used = 0;
     for (const m of models.values()) used += m.bytes?.byteLength ?? 0;
     const assemblies = await this.assemblies(
       planId,
-      detail.scene,
-      PLAN_GLB_MODEL_BUDGET_BYTES - used,
+      { ...scene, furniture: pieces },
+      budget - used,
     );
-    return { ...planToGlb(detail.scene, models, assemblies), version: v };
+    return { ...planToGlb(scene, models, assemblies), version: v };
   }
 
   /** The part assemblies of a plan version's pieces, keyed by furniture id (empty when off). */

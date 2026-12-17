@@ -55,6 +55,12 @@ const KEEP: Record<string, string> = {
   'project_issues.fixed_by_user_id': 'snag kept for the other side, shown as Former member (W4.01)',
   'project_issues.accepted_by_user_id':
     'snag kept for the other side, shown as Former member (W4.01)',
+  // P2.6 design parity (0143): portfolio consent proof, as `consents`; the agreement is withdrawn
+  // (account_closed) and the project hidden first. The rows hold ids, dates and a hash only.
+  'portfolio_consents.homeowner_user_id':
+    'proof of a portfolio permission, withdrawn as account_closed and the project hidden (P2.6, 07 section 9.1 KEEP)',
+  'portfolio_consent_events.actor_user_id':
+    'append-only proof of a portfolio permission act (P2.6, 07 section 9.1 KEEP)',
 };
 
 async function userColumns(): Promise<string[]> {
@@ -220,6 +226,22 @@ async function seedEverything(): Promise<void> {
             VALUES (${hoProject!.id}, 1, 'accepted', now(), now(), ${erased})`;
   await sql`INSERT INTO project_events (project_id, kind, actor_user_id)
             VALUES (${hoProject!.id}, 'estimate_accepted', ${erased})`;
+  // P2.6 design parity (0143): Ravi asked to show this job in his portfolio and the person agreed;
+  // the project is published. J-10 withdraws the agreement (account_closed) and hides the project;
+  // the request and its proof stay (KEEP).
+  const [raviPortfolio] = await sql<{ id: string }[]>`
+    INSERT INTO portfolio_projects (professional_id, title, category_id, status, rights_confirmed_at, published_at)
+    SELECT ${otherPro}, 'Kitchen for a client', primary_category_id, 'published', now(), now()
+      FROM professionals WHERE id = ${otherPro}
+    RETURNING id`;
+  const [portfolioConsent] = await sql<{ id: string }[]>`
+    INSERT INTO portfolio_consents (portfolio_project_id, project_id, professional_id, homeowner_user_id, status,
+                                    wording_version, image_ids, content_sha256, granted_at)
+    VALUES (${raviPortfolio!.id}, ${hoProject!.id}, ${otherPro}, ${erased}, 'granted', 'draft-counsel-2026-12-13',
+            ARRAY[${randomUUID()}]::uuid[], ${'e'.repeat(64)}, now())
+    RETURNING id`;
+  await sql`INSERT INTO portfolio_consent_events (consent_id, action, actor_user_id, wording_version, content_sha256)
+            VALUES (${portfolioConsent!.id}, 'given', ${erased}, 'draft-counsel-2026-12-13', ${'e'.repeat(64)})`;
   // Scenario 2 W4.04 (0116): a milestone on that job with the person's photo and a date move by them.
   const [hoMilestone] = await sql<{ id: string }[]>`
     INSERT INTO project_milestones (project_id, milestone_key, seq, title, planned_date, due_date,
@@ -518,6 +540,20 @@ async function seedEverything(): Promise<void> {
   await sql`INSERT INTO execution_approvals (plan_id, version, owner_user_id, owner_name_snapshot, reviewer_user_id,
                                              reviewer_review_id, reviewer_name_snapshot, wording_version)
             VALUES (${plan!.id}, 1, ${erased}, 'Asha Rao', ${otherProUser}, ${onMine}, 'Meera Rao', 'draft')`;
+  // Design parity P2.10 (0144): site capture by the person on someone else's plan (a reading, a
+  // photo and the room note) and on their own plan (which cascades with it).
+  for (const p of [otherPlan!.id, plan!.id]) {
+    await sql`INSERT INTO site_capture_measurements (plan_id, room_id, kind, value_mm, source, on_site_confirmed,
+                                                     state, measured_by_user_id)
+              VALUES (${p}, 'r1', 'length', 4200, 'tape', true, 'site_verified', ${erased})`;
+    const [capPhoto] = await sql<{ id: string }[]>`
+      INSERT INTO files (owner_user_id, purpose, storage_key, mime, size_bytes)
+      VALUES (${erased}, 'site_photo', ${`incoming/${randomUUID()}`}, 'image/jpeg', 10) RETURNING id`;
+    await sql`INSERT INTO site_capture_photos (plan_id, room_id, file_id, added_by_user_id)
+              VALUES (${p}, 'r1', ${capPhoto!.id}, ${erased})`;
+    await sql`INSERT INTO site_capture_notes (plan_id, room_id, note, updated_by_user_id)
+              VALUES (${p}, 'r1', 'Skirting is loose', ${erased})`;
+  }
   const [aiRun] = await sql<{ id: string }[]>`
     INSERT INTO ai_runs (user_id, capability, prompt_version, input_hash, consent_version, data_left_india)
     VALUES (${erased}, 'design_brief', 'v1', ${hex64()}, 'v1', false) RETURNING id`;
@@ -679,6 +715,21 @@ describe('the deletion diff (D-TC-111)', () => {
 
   it('keeps the kept rows free of what the person wrote or who they are', async () => {
     const sql = temp.sql;
+    // P2.6: the person's portfolio agreement ended with the account and the project is hidden.
+    const consentsLeft = await sql`
+      SELECT c.status, c.revoke_reason, pp.status::text AS project_status,
+             (SELECT array_agg(e.action ORDER BY e.created_at) FROM portfolio_consent_events e
+               WHERE e.consent_id = c.id) AS actions
+        FROM portfolio_consents c JOIN portfolio_projects pp ON pp.id = c.portfolio_project_id
+       WHERE c.homeowner_user_id = ${erased}`;
+    expect(consentsLeft).toEqual([
+      {
+        status: 'revoked',
+        revoke_reason: 'account_closed',
+        project_status: 'hidden',
+        actions: ['given', 'withdrawn'],
+      },
+    ]);
     const [u] = await sql`SELECT status, phone, name, email FROM users WHERE id = ${erased}`;
     expect(u).toEqual({ status: 'deleted', phone: null, name: null, email: null });
     // W4.05: no email row of the erased person is left to send (queued ones went with the notices).
@@ -713,6 +764,10 @@ describe('the deletion diff (D-TC-111)', () => {
       { purpose: 'redesign_export', deleted: true },
       // BF-141: a wall photo the person took on another member's site visit goes with their files;
       // the measured length stays in that owner's record.
+      { purpose: 'site_photo', deleted: true },
+      // Design parity P2.10 (0144): their site capture photo on another member's plan and on their own
+      // plan go with their files; the capture rows on the other plan stay, unnamed.
+      { purpose: 'site_photo', deleted: true },
       { purpose: 'site_photo', deleted: true },
       // W3.02: a sample photo goes with their files; the sample stays on the owner's plan, unnamed.
       { purpose: 'spec_sample', deleted: true },
@@ -775,6 +830,20 @@ describe('the deletion diff (D-TC-111)', () => {
     expect(
       await sql`SELECT visitor_user_id, visitor_name_snapshot FROM site_visits WHERE owner_user_id = ${other}`,
     ).toEqual([{ visitor_user_id: null, visitor_name_snapshot: 'Former Tatva professional' }]);
+    // P2.10: their capture on the other owner's plan stays with no person named; their own plan's
+    // capture went with the plan.
+    expect(
+      await sql`SELECT m.measured_by_user_id, n.updated_by_user_id, n.note
+                  FROM site_capture_measurements m
+                  JOIN home_plans p ON p.id = m.plan_id
+                  JOIN site_capture_notes n ON n.plan_id = m.plan_id AND n.room_id = m.room_id
+                 WHERE p.owner_user_id = ${other}`,
+    ).toEqual([{ measured_by_user_id: null, updated_by_user_id: null, note: 'Skirting is loose' }]);
+    expect(
+      await sql`SELECT ph.added_by_user_id, (f.deleted_at IS NOT NULL) AS file_deleted
+                  FROM site_capture_photos ph JOIN files f ON f.id = ph.file_id
+                  JOIN home_plans p ON p.id = ph.plan_id WHERE p.owner_user_id = ${other}`,
+    ).toEqual([{ added_by_user_id: null, file_deleted: true }]);
     // W0.04: their approvals row stays with the former-member name (AC-10).
     expect(
       await sql`SELECT approver_name_snapshot AS name FROM approvals WHERE approver_user_id = ${erased}`,

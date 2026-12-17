@@ -1,8 +1,10 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
+import * as Sentry from '@sentry/node';
 import {
   PartProposalResult,
   UUID_PATTERN,
   type PartProposalRequest,
+  type PendingPartProposalList,
   type PartSpecProposal,
 } from '@tatva/contracts';
 import type { DbHandle } from '@tatva/db';
@@ -32,6 +34,7 @@ import {
   type RepairStop,
 } from './plan-part-ai';
 import { storedPartProposal } from './plan-part-proposal-store';
+import { partModelSignal, type PartModelSignalInput } from './part-model-signal';
 import { readStoredPlan } from './plan-store';
 import { PlansService } from './plans.service';
 
@@ -130,12 +133,19 @@ export class PlanPartAiService {
     };
     // A refused or failed run does not record the key, so a retry with the same key runs again
     // (a failed run is never replayed by dedupe either); its run still answers the question on read.
-    if (!res.ok)
-      return {
-        status: 201,
-        body: await partProposalResult({ ...ctx, runId: res.run_id, step: null }),
-        replayed: false,
-      };
+    if (!res.ok) {
+      const body = await partProposalResult({ ...ctx, runId: res.run_id, step: null });
+      await this.signal(res.run_id, {
+        result: body,
+        firstCallFailed: true,
+        refusal: res.refusal,
+        errorCode: res.error_code,
+        repairs: 0,
+        stop: null,
+        geometryFindings: 0,
+      });
+      return { status: 201, body, replayed: false };
+    }
 
     // AHS-P02.8: the part checks and at most two automatic repairs (doc 20 section 7). The answer
     // is stored on the last run that was checked; each attempt is an event on the first run.
@@ -152,6 +162,13 @@ export class PlanPartAiService {
       );
     const result = repaired.result;
     const finalRun = repaired.runId;
+    await this.signal(finalRun, {
+      result,
+      firstCallFailed: false,
+      repairs: repaired.repairs,
+      stop: repaired.stop,
+      geometryFindings: repaired.geometry.length,
+    });
 
     const out = await this.db.transaction((tx) =>
       this.idempotency.run(
@@ -174,6 +191,28 @@ export class PlanPartAiService {
     );
     if (!out.replayed && out.body.kind === 'proposal') await this.preview(actor, out.body.proposal);
     return out;
+  }
+
+  /**
+   * AHS-P11.3: one Sentry event for a turn that failed (`part-model-signal.ts`): capability,
+   * repair count, failure class and model id as tags, nothing the person wrote. The model id is
+   * read only on this path. Never throws: a reporting fault never changes the answer.
+   */
+  private async signal(runId: string, input: Omit<PartModelSignalInput, 'modelId'>): Promise<void> {
+    try {
+      if (!partModelSignal({ ...input, modelId: null })) return;
+      const rows = (await this.db.execute(
+        sql`SELECT model_id FROM ai_runs WHERE id = ${runId}`,
+      )) as unknown as { model_id: string | null }[];
+      const s = partModelSignal({ ...input, modelId: rows[0]?.model_id ?? null });
+      if (!s) return;
+      Sentry.withScope((scope) => {
+        scope.setTags({ ...s.tags, ai_run_id: runId });
+        Sentry.captureMessage(s.message, 'warning');
+      });
+    } catch {
+      this.log.warn(`part_model signal not sent (run ${runId})`);
+    }
   }
 
   /**
@@ -275,6 +314,53 @@ export class PlanPartAiService {
     await this.on();
     await planAccess(this.db, actor.userId, planId, 'read');
     return this.stored(actor.userId, planId, proposalId);
+  }
+
+  /**
+   * AHS-P08.4 `GET /plans/{id}/parts/proposals?status=pending`: what waits for the caller on this
+   * plan. Only the caller's own `part_model` runs, not deleted, not yet accepted or turned down
+   * (`reviewed_at` unset), of kind `proposal`, not expired, made on the plan's current version
+   * (an older one could only answer a conflict), newest first, one per piece. Read only.
+   */
+  async pending(
+    actor: UserActor,
+    planId: string,
+    now = new Date(),
+  ): Promise<PendingPartProposalList> {
+    await this.on();
+    const { plan } = await planAccess(this.db, actor.userId, planId, 'read');
+    const rows = (await this.db.execute(sql`
+      SELECT id, created_at, output->'part_proposal' AS answer FROM ai_runs
+       WHERE user_id = ${actor.userId} AND capability = 'part_model'
+         AND params->>'plan_id' = ${planId} AND deleted_at IS NULL AND reviewed_at IS NULL
+         AND output->'part_proposal'->>'kind' = 'proposal'
+       ORDER BY created_at DESC LIMIT 50`)) as unknown as {
+      id: string;
+      created_at: Date | string;
+      answer: unknown;
+    }[];
+    const seen = new Set<string>();
+    const items: PendingPartProposalList['items'] = [];
+    for (const r of rows) {
+      const parsed = PartProposalResult.safeParse(r.answer);
+      if (!parsed.success || parsed.data.kind !== 'proposal') continue;
+      const p = parsed.data.proposal;
+      if (p.proposal_id !== r.id || p.plan_id !== planId) continue;
+      if (p.base_version !== plan.current_version || Date.parse(p.expires_at) <= now.getTime())
+        continue;
+      if (seen.has(p.object_id)) continue;
+      seen.add(p.object_id);
+      items.push({
+        proposal_id: p.proposal_id,
+        object_id: p.object_id,
+        base_version: p.base_version,
+        summary: parsed.data.summary,
+        created_at: new Date(r.created_at).toISOString(),
+        expires_at: p.expires_at,
+      });
+      if (items.length >= 20) break;
+    }
+    return { items };
   }
 
   /** The stored answer of one `part_model` run (`storedPartProposal`): the caller's own, this plan. */

@@ -21,7 +21,8 @@ import {
   summaryOf,
   V1_LINES,
 } from './fixtures';
-import { flush, wait, wrap } from './testing';
+import { forgetJobHeaders, rememberPartialJobHeader } from './job-header-cache';
+import { flush, isDisabled, wait, wrap } from './testing';
 
 /**
  * W4.04 PR-04 Milestones, PR-02 milestones under the payment terms and the PR-11 milestones section.
@@ -34,6 +35,11 @@ jest.mock('@/lib/api', () => {
   const actual = jest.requireActual<typeof ApiModule>('@/lib/api');
   return { ...actual, api: { request: (path: string, opts?: Opts) => mockRequest(path, opts) } };
 });
+const mockOffline = jest.fn(() => false);
+jest.mock('@/lib/connection', () => ({
+  ...jest.requireActual<object>('@/lib/connection'),
+  useIsOffline: () => mockOffline(),
+}));
 jest.mock('expo-router', () => ({
   router: { push: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: () => true },
 }));
@@ -54,6 +60,7 @@ let listError: Error | null;
 
 beforeEach(() => {
   jest.clearAllMocks();
+  mockOffline.mockReturnValue(false);
   p = active();
   listError = null;
   list = [
@@ -85,28 +92,93 @@ const show = async (width = 390) => {
 };
 
 describe('PR-04 milestones timeline', () => {
-  it('draws each stage with dates in words, the slip, the status as text and the photo count', async () => {
+  it('draws each stage as a card with the agreed amount, the moved line and the state pill (095)', async () => {
+    list[1] = {
+      ...list[1]!,
+      submitted_at: '2026-12-14T05:00:00Z',
+      last_move_reason: 'material delayed by supplier',
+    };
     await show(360);
+    expect(screen.getByTestId('milestones-total')).toHaveTextContent(/^Agreed total₹/);
+    expect(screen.getByTestId('milestones-counts')).toHaveTextContent(/^1 waiting for you/);
+    expect(screen.getByTestId('job-tabs')).toBeTruthy();
     const one = screen.getByTestId('milestone-row-1');
     expect(within(one).getByText('Kitchen cabinets installed')).toBeTruthy();
-    expect(within(one).getByText('Planned 12 December 2026')).toBeTruthy();
+    expect(within(one).getByText('Planned 12 Dec 2026')).toBeTruthy();
     expect(within(one).getByText('Confirmed')).toBeTruthy();
-    expect(within(one).getByText('3 photos')).toBeTruthy();
     expect(within(one).getByText('Agreed amount ₹40,000')).toBeTruthy();
-    expect(within(one).queryByText(/^Moved/)).toBeNull();
+    expect(within(one).queryByTestId('milestone-moved-1')).toBeNull();
+    expect(within(one).queryByTestId('milestone-confirm-1')).toBeNull();
 
     const two = screen.getByTestId('milestone-row-2');
-    expect(within(two).getByText('Planned 12 December 2026')).toBeTruthy();
-    expect(within(two).getByText('Now 3 January 2027')).toBeTruthy();
-    expect(within(two).getByText('Moved 2 times, 22 days later in all')).toBeTruthy();
-    expect(within(two).getByText('Waiting for you to confirm')).toBeTruthy();
-    expect(within(two).getByText('1 photo')).toBeTruthy();
+    expect(within(two).getByText('Waiting for you')).toBeTruthy();
+    // 095 V7: the reference spells this out in full, "Submitted for confirmation on 14 Dec 2026".
+    // A loose prefix match let the year go missing once already.
+    expect(within(two).getByText('Submitted for confirmation on 14 Dec 2026')).toBeTruthy();
+    expect(within(two).getByTestId('milestone-moved-2')).toHaveTextContent(
+      /Moved from 12 Dec to 3 Jan: material delayed by supplier\. Moved 2 times, 22 days in all\./,
+    );
+    expect(screen.getByTestId('milestones-foot')).toHaveTextContent(
+      /Tatva does not collect, hold or release money\.$/,
+    );
   });
 
-  it('opens a milestone from its row', async () => {
+  it('opens a milestone from its card, and Confirm or Raise an issue opens it with the action', async () => {
     await show();
-    fireEvent.press(screen.getByTestId('milestone-row-2'));
+    fireEvent.press(screen.getByTestId('milestone-open-2'));
     expect(router.push).toHaveBeenCalledWith(`/record/${PID}/milestones/${M2}`);
+    fireEvent.press(screen.getByTestId('milestone-confirm-2'));
+    expect(router.push).toHaveBeenCalledWith(`/record/${PID}/milestones/${M2}?act=confirm`);
+    fireEvent.press(screen.getByTestId('milestone-raise-2'));
+    expect(router.push).toHaveBeenCalledWith(`/record/${PID}/milestones/${M2}?act=issue`);
+  });
+
+  it('104 V1: a partial header draws the strip with no badge, then the read supplies it', async () => {
+    // The project hub's execution shortcut writes title and counterpart but holds no waiting
+    // count. The strip must be usable at once without claiming a number it does not have.
+    forgetJobHeaders();
+    rememberPartialJobHeader(PID, 'Kitchen and living room', 'Meera Nair');
+    p = active({ waiting_count: 1 });
+    wrap(<MilestonesScreen id={PID} />, 390);
+
+    expect(screen.getByTestId('job-tabs')).toBeTruthy();
+    expect(screen.getByText('Kitchen and living room')).toBeTruthy();
+    // No badge: "not known" must not be drawn as "nothing waits on you".
+    expect(screen.queryByTestId('job-needs-count')).toBeNull();
+
+    await flush();
+    expect(screen.getByTestId('job-needs-count')).toHaveTextContent('1');
+  });
+
+  it('switches job tabs in place and counts what waits on the viewer', async () => {
+    p = active({ waiting_count: 1 });
+    await show();
+    expect(screen.getByTestId('job-needs-count')).toHaveTextContent('1');
+    fireEvent.press(screen.getByTestId('job-tab-issues'));
+    expect(router.replace).toHaveBeenCalledWith(`/record/${PID}/issues`);
+    fireEvent.press(screen.getByTestId('job-tab-files'));
+    expect(router.replace).toHaveBeenCalledWith(`/record/${PID}?tab=files`);
+  });
+
+  it('offline: says so on the screen, keeps the cards and turns the card actions off (105)', async () => {
+    mockOffline.mockReturnValue(true);
+    await show();
+    expect(screen.getByTestId('job-offline')).toHaveTextContent(/You're offline\./);
+    expect(screen.getByTestId('milestone-row-2')).toBeTruthy();
+    expect(isDisabled(screen.getByTestId('milestone-confirm-2'))).toBe(true);
+    expect(screen.getByTestId('milestone-offline-2')).toHaveTextContent('Needs a connection.');
+  });
+
+  it('loads with blocks shaped like the screen (104)', () => {
+    mockRequest.mockImplementation(() => new Promise(() => undefined));
+    wrap(<MilestonesScreen id={PID} />, 390);
+    expect(screen.getByTestId('milestones-loading')).toBeTruthy();
+  });
+
+  it('names the home project in the header for the homeowner', async () => {
+    p = active({ home_project_name: 'Rao residence' });
+    await show();
+    expect(screen.getByTestId('job-subtitle')).toHaveTextContent(/, Rao residence$/);
   });
 
   it('writes the professional side of a submitted milestone', async () => {
@@ -137,7 +209,27 @@ describe('PR-04 milestones timeline', () => {
   it('reads slips in words, singular and earlier', () => {
     expect(MILESTONE.slip(1, 1)).toBe('Moved 1 time, 1 day later in all');
     expect(MILESTONE.slip(3, -4)).toBe('Moved 3 times, 4 days earlier in all');
-    expect(dateInWords('2026-12-03')).toBe('3 December 2026');
+    expect(dateInWords('2026-12-03')).toBe('3 Dec 2026');
+    // Every month, because a length test once left June and July written out in full while the
+    // rest abbreviated, and a two-month test did not show it.
+    expect(
+      ['01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11', '12'].map((mm) =>
+        dateInWords(`2027-${mm}-05`),
+      ),
+    ).toEqual([
+      '5 Jan 2027',
+      '5 Feb 2027',
+      '5 Mar 2027',
+      '5 Apr 2027',
+      '5 May 2027',
+      '5 Jun 2027',
+      '5 Jul 2027',
+      '5 Aug 2027',
+      '5 Sep 2027',
+      '5 Oct 2027',
+      '5 Nov 2027',
+      '5 Dec 2027',
+    ]);
     expect(isoFromParts('31', '2', '2027')).toBeNull();
     expect(isoFromParts('29', '2', '2028')).toBe('2028-02-29');
   });
@@ -185,7 +277,7 @@ describe('PR-02 milestones under the payment terms', () => {
     const terms = screen.getByTestId('milestone-terms');
     expect(within(terms).getByText('Milestones')).toBeTruthy();
     expect(within(terms).getByText('Stage 1')).toBeTruthy();
-    expect(within(terms).getByText('Planned 12 December 2026')).toBeTruthy();
+    expect(within(terms).getByText('Planned 12 Dec 2026')).toBeTruthy();
     expect(within(terms).getByText('All shutters aligned')).toBeTruthy();
     expect(within(terms).getByText('Agreed amount')).toBeTruthy();
     expect(within(terms).getByText('₹40,000')).toBeTruthy();
@@ -255,7 +347,7 @@ describe('PR-11 milestones section', () => {
     fireEvent.press(within(sheet).getByRole('button', { name: /^Month:/ }));
     fireEvent.press(screen.getByRole('radio', { name: 'January' }));
     fireEvent.changeText(screen.getByTestId('milestone-date-year'), '2030');
-    expect(screen.getByText('Reads as 5 January 2030')).toBeTruthy();
+    expect(screen.getByText('Reads as 5 Jan 2030')).toBeTruthy();
     fireEvent.changeText(screen.getByTestId('milestone-amount'), '25,000');
     fireEvent.press(screen.getByTestId('milestone-save'));
     await wait(900);

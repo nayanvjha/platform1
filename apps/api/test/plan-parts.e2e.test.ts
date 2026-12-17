@@ -349,7 +349,7 @@ describe('plan parts (AHS-P02.5 part B)', () => {
     expect(after.scene.furniture[0]!.part_spec?.family).toBe('table');
   });
 
-  it('404 on both routes while the switch is off', async () => {
+  it('404 on the read, apply and checks routes while the switch is off', async () => {
     const id = await plan();
     await setSwitch('features.part_model', { enabled: false });
     try {
@@ -360,6 +360,12 @@ describe('plan parts (AHS-P02.5 part B)', () => {
         commands: [SET],
       });
       expect(res.status).toBe(404);
+      // AHS-P11.1: the part checks route answers 404 too.
+      await request(server())
+        .post(`/api/v1/plans/${id}/parts/checks`)
+        .set(bearer(owner.token))
+        .send({ version: 1, object_ids: ['table_1'] })
+        .expect(404);
     } finally {
       await setSwitch('features.part_model', { enabled: true });
     }

@@ -214,9 +214,45 @@ export async function keepProjects(
   }
 }
 
+/**
+ * P2.6 design parity (0143): portfolio consents. As a homeowner, the person's agreements end with the
+ * account: an agreed request becomes withdrawn (`account_closed`) and its portfolio project is hidden
+ * if published; an unanswered one is cancelled. As a professional, their unanswered requests are
+ * cancelled (their portfolio projects are deleted below; the request rows lose that link). Every row
+ * stays as proof (07 §9.1 KEEP, as `consents`) with an appended system event; none holds anything the
+ * person wrote, only ids, dates, a wording version and a content hash.
+ */
+export async function closePortfolioConsents(tx: TransactionSql, userId: string): Promise<void> {
+  const revoked = await tx<{ id: string; portfolio_project_id: string | null }[]>`
+    UPDATE portfolio_consents SET status = 'revoked', revoked_at = now(), revoke_reason = 'account_closed'
+     WHERE homeowner_user_id = ${userId} AND status = 'granted'
+     RETURNING id, portfolio_project_id`;
+  const hide = revoked.map((r) => r.portfolio_project_id).filter((id): id is string => id !== null);
+  if (hide.length > 0) {
+    await tx`UPDATE portfolio_projects SET status = 'hidden' WHERE id IN ${tx(hide)} AND status = 'published'`;
+  }
+  const cancelled = await tx<{ id: string }[]>`
+    UPDATE portfolio_consents SET status = 'cancelled', cancelled_at = now(), cancel_reason = 'account_closed'
+     WHERE status = 'pending'
+       AND (homeowner_user_id = ${userId}
+            OR professional_id IN (SELECT id FROM professionals WHERE user_id = ${userId}))
+     RETURNING id`;
+  const events = [
+    ...revoked.map((r) => ({ id: r.id, action: 'withdrawn' })),
+    ...cancelled.map((r) => ({ id: r.id, action: 'cancelled' })),
+  ];
+  for (const e of events) {
+    await tx`
+      INSERT INTO portfolio_consent_events (consent_id, action, actor_user_id, wording_version, content_sha256, channel)
+      SELECT id, ${e.action}, NULL, wording_version, content_sha256, 'system'
+        FROM portfolio_consents WHERE id = ${e.id}`;
+  }
+}
+
 /** 07 §9.2 steps 2 to 7 and 9 for the tables built so far; consents stay as proof (07 §9.1 KEEP). */
 async function eraseUser(tx: TransactionSql, userId: string): Promise<void> {
   await closeConversations(tx, userId);
+  await closePortfolioConsents(tx, userId);
   // Step 3 (P4 part): the professional row becomes a tombstone (07 §3.5.2: id, user, primary
   // category and verification state kept; display name literally "Former member"); the slug was
   // built from the person's name, so it is replaced. Links to categories, services and localities
@@ -395,6 +431,22 @@ async function eraseUser(tx: TransactionSql, userId: string): Promise<void> {
                     JOIN site_visits v ON v.id = m.visit_id
                     JOIN home_plans p ON p.id = v.plan_id
                    WHERE p.owner_user_id = ${userId})`;
+  // Design parity P2.10 (0144): site capture. As the owner, a plan's captured readings, photo links
+  // and notes cascade with the plan below, and the room photos on it are marked deleted for J-15
+  // first. As an editor on someone else's plan, the readings and notes stay in that owner's record
+  // with no person named ("a former member"); the photos they took are their own files and are
+  // marked deleted with their other files below.
+  await tx`
+    UPDATE files SET deleted_at = coalesce(deleted_at, now())
+     WHERE id IN (SELECT ph.file_id FROM site_capture_photos ph
+                    JOIN home_plans p ON p.id = ph.plan_id
+                   WHERE p.owner_user_id = ${userId})`;
+  await tx`
+    UPDATE site_capture_measurements SET measured_by_user_id = NULL
+     WHERE measured_by_user_id = ${userId}`;
+  await tx`UPDATE site_capture_photos SET added_by_user_id = NULL WHERE added_by_user_id = ${userId}`;
+  await tx`
+    UPDATE site_capture_notes SET updated_by_user_id = NULL WHERE updated_by_user_id = ${userId}`;
   await tx`
     UPDATE plan_reviews SET reviewer_user_id = NULL, reviewer_name_snapshot = 'Former Tatva professional',
                             registration_body = NULL, registration_no_snapshot = NULL,

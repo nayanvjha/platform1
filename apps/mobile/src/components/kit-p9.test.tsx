@@ -189,6 +189,8 @@ describe('the renderer registry (P9.10-5)', () => {
       'brief',
       'call_link',
       'document',
+      // 079 V5: a plan sent into the thread draws its own card.
+      'plan',
       'project_event',
       'project_share',
       'system',
@@ -289,14 +291,12 @@ describe('Composer (51.5)', () => {
         onChange={jest.fn()}
         onSend={jest.fn()}
         placeholderName="Ananya"
-        notice="You're offline. Your message will stay here until you're back online."
+        notice="You're offline. Try again when connected."
         sendDisabled
       />,
     );
     expect(screen.getByDisplayValue('Saturday morning works for us.')).toBeTruthy();
-    expect(
-      screen.getByText("You're offline. Your message will stay here until you're back online."),
-    ).toBeTruthy();
+    expect(screen.getByText("You're offline. Try again when connected.")).toBeTruthy();
   });
 });
 

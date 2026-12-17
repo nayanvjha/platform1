@@ -111,8 +111,8 @@ describe('PR-04a milestone (homeowner)', () => {
     await show();
     expect(screen.getByText('Kitchen cabinets installed')).toBeTruthy();
     expect(screen.getByText('Waiting for you to confirm')).toBeTruthy();
-    expect(screen.getByText('Planned 12 December 2026')).toBeTruthy();
-    expect(screen.getByText('Now 3 January 2027')).toBeTruthy();
+    expect(screen.getByText('Planned 12 Dec 2026')).toBeTruthy();
+    expect(screen.getByText('Now 3 Jan 2027')).toBeTruthy();
     expect(screen.getByText('Moved 1 time, 22 days later in all')).toBeTruthy();
     expect(screen.getByText('All shutters aligned and handles fitted')).toBeTruthy();
     expect(screen.getByText('Agreed amount')).toBeTruthy();
@@ -125,12 +125,18 @@ describe('PR-04a milestone (homeowner)', () => {
     expect(screen.getByText('Cabinets fixed and shutters aligned.')).toBeTruthy();
     expect(
       screen.getByText(
-        'Moved from 12 December 2026 to 3 January 2027: Laminate delivery late by three weeks',
+        'Moved from 12 Dec 2026 to 3 Jan 2027: Laminate delivery late by three weeks',
       ),
     ).toBeTruthy();
     // W4.01: the homeowner may now raise an issue on a submitted milestone.
     expect(screen.getByTestId('milestone-raise-issue')).toBeTruthy();
     expect(screen.queryByTestId('milestone-update')).toBeNull();
+  });
+
+  it('opens the confirm sheet at once when the Milestones card asked for it (095)', async () => {
+    wrap(<MilestoneDetailScreen id={PID} mid={M1} act="confirm" />, 360);
+    await flush();
+    expect(screen.getByTestId('confirm-sheet')).toBeTruthy();
   });
 
   it('confirms in one sheet with the wording verbatim and its version', async () => {

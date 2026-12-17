@@ -1,6 +1,8 @@
+import type { HomeProjectJob } from '@tatva/contracts';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
+import { rememberPartialJobHeader } from '@/components/project-record/job-header-cache';
 import { color, size, space } from '@/theme';
 import { ListRow } from '../Display';
 import { BottomSheet } from '../Overlays';
@@ -14,6 +16,7 @@ import {
   type ProjectModeKey,
   type ResolvedMode,
 } from './project-modes';
+import { useLocale } from '@/lib/i18n';
 
 /**
  * P0.3 (design parity 006, 007): the project hub's mode bar. The modes come from `PROJECT_MODES`;
@@ -21,6 +24,17 @@ import {
  * modes placed in "more" sit in a More sheet (007). Pressing the selected inline mode again goes
  * back to the hub's overview. Nothing is drawn when the project has no mode to open.
  */
+/** The More sheet's slide-out time (React Native Modal `slide`), plus a margin. */
+export const SHEET_CLOSE_MS = 350;
+
+/** The job a `/record/<id>/<tab>` route points at, when the hub already holds it. */
+function jobOfHref(href: string, jobs: HomeProjectJob[] | null): HomeProjectJob | null {
+  const id = /^\/record\/([^/]+)\//.exec(href)?.[1];
+  if (!id) return null;
+  const want = decodeURIComponent(id);
+  return (jobs ?? []).find((j) => j.id === want) ?? null;
+}
+
 export function ProjectModeBar({
   ctx,
   active,
@@ -32,12 +46,18 @@ export function ProjectModeBar({
   onInline: (key: ProjectModeKey | null) => void;
   modes?: readonly ProjectMode[];
 }) {
+  useLocale(); // P3.1: re-render on a language change (Hindi, screens 114 to 119)
   const [moreOpen, setMoreOpen] = useState(false);
   const { bar, more } = resolveModes(ctx, modes);
   if (bar.length === 0 && more.length === 0) return null;
 
   const open = (r: ResolvedMode) => {
     if (r.target.kind === 'route') {
+      // 104 V1: the execution shortcut pushes straight into a job tab, skipping the job overview,
+      // so without this the tab opens on a bare bar. The hub holds a job summary with no waiting
+      // count, so the header is partial and the strip draws no badge until the read lands.
+      const job = jobOfHref(r.target.href, ctx.jobs);
+      if (job) rememberPartialJobHeader(job.id, job.title, job.professional_name ?? '');
       router.push(r.target.href);
       return;
     }
@@ -77,7 +97,10 @@ export function ProjectModeBar({
                 supporting={r.mode.sub(ctx)}
                 onPress={() => {
                   setMoreOpen(false);
-                  open(r);
+                  // iOS will not present a second Modal while this one is still sliding away, so
+                  // an inline sheet (Project Brain) waits for the close animation; routes go now.
+                  if (r.target.kind === 'route') open(r);
+                  else setTimeout(() => open(r), SHEET_CLOSE_MS);
                 }}
                 testID={`mode-more-${r.mode.key}`}
               />

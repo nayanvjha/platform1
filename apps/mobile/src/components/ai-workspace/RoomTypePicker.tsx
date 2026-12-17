@@ -5,6 +5,7 @@
  */
 
 import {
+  WorkspaceRoomState,
   WorkspaceRoomType,
   type WorkspaceRoomTypeItem,
   type WorkspaceSettings,
@@ -59,6 +60,47 @@ export function RoomTypePicker({
           {t('ws.room.auto_help')}
         </WsText>
       ) : null}
+    </>
+  );
+}
+
+const UNSET = 'unset';
+
+/** AHS-P06.1 on the phone: "Not sure" first, then the four states in the contracts order. */
+export function roomStateChoices(): ChipOption<string>[] {
+  return [
+    { value: UNSET, label: t('ws.room_state.unset') },
+    ...WorkspaceRoomState.options.map((v) => ({ value: v, label: t(`ws.room_state.${v}`) })),
+  ];
+}
+
+/**
+ * AHS-P08.5 (AHS-P06.1 on the phone): "What is this room now?" after the room type. Rendered only
+ * while `ahs_photo_tools` is on (the API drops the value while it is off). "Not sure" removes the
+ * key, as on the web.
+ */
+export function RoomStatePicker({
+  value,
+  onChange,
+  disabled,
+}: {
+  value: WorkspaceSettings['room_state'];
+  onChange: (v: WorkspaceSettings['room_state']) => void;
+  disabled: boolean;
+}) {
+  return (
+    <>
+      <WsChips
+        testID="ws-room-state"
+        label={t('ws.room_state.title')}
+        options={roomStateChoices()}
+        value={value ?? UNSET}
+        onChange={(v) => onChange(v === UNSET ? undefined : WorkspaceRoomState.parse(v))}
+        disabled={disabled}
+      />
+      <WsText variant="small" tone="secondary">
+        {t('ws.room_state.help')}
+      </WsText>
     </>
   );
 }

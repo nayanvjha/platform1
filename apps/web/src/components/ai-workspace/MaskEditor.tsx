@@ -13,16 +13,24 @@
  * size, undo and redo (50 steps), clear, soft edge, and "Select whole picture" (Lighting). Mouse,
  * pen and touch through pointer events; a stroke's points are batched per animation frame.
  * Escape cancels the stroke being drawn. Shortcuts B, E, X (box), L, Ctrl or Cmd Z and Shift Ctrl
- * or Cmd Z; every one is also a labelled button.
+ * or Cmd Z; every one is also a labelled button. The box key is X here and M in `mask-tool.ts`
+ * (conflict C9, a founder open point): neither changes until it is recorded.
+ *
+ * AHS-P06.3 (only while `ahs_photo_tools` is on, `photoTools`; off renders exactly as before): the
+ * toolbar sits above the picture (48 px, wrapping to two rows on a narrow screen), every tool has a
+ * tooltip with its key, `[` and `]` change the brush size, the painted region also gets a dashed
+ * outline (not colour alone), a line says how much of the picture the mask covers, "Keep
+ * unchanged" boxes (walls, ceiling, floor) go with the edit, and the soft edge is sent with it.
  */
 
-import type { WorkspaceSegments } from '@tatva/contracts';
+import type { EditKeepSurface, WorkspaceSegments } from '@tatva/contracts';
 import { Icon } from '@tatva/icons/web';
 import {
   useCallback,
   useEffect,
   useLayoutEffect,
   useId,
+  useMemo,
   useRef,
   useState,
   type Dispatch,
@@ -31,14 +39,19 @@ import {
 } from 'react';
 import {
   DEFAULT_WIDTH,
+  KEEP_SURFACES,
   MAX_WIDTH,
   MIN_WIDTH,
   boxFrom,
   canAdd,
   clampWidth,
+  coverageLine,
   finishLasso,
   finishStroke,
   hitRects,
+  opsCoverage,
+  opsPaint,
+  outsideMarkLine,
   segmentAt,
   selectedLabels,
   sizeWord,
@@ -48,6 +61,7 @@ import {
   type MaskHistory,
   type MaskOp,
   type MaskTool,
+  type OutsideVerdict,
   type Pt,
 } from './mask-model';
 import { SegmentChips } from './SegmentChips';
@@ -56,6 +70,8 @@ import styles from './workspace.module.css';
 
 /** Points closer than this (normalised) to the last one are not kept. */
 const MIN_STEP = 0.002;
+/** AHS-P06.3: one `[` or `]` press changes the brush width by this share of the short edge. */
+const SIZE_KEY_STEP = 0.01;
 
 const useIsoLayout = typeof window === 'undefined' ? useEffect : useLayoutEffect;
 
@@ -103,6 +119,14 @@ export interface MaskEditorProps {
   disabled?: boolean;
   /** The edit bar's note under the picture (scope and selection lines). */
   note?: ReactNode;
+  /** AHS-P06.3: `ahs_photo_tools` is on (off: the editor renders exactly as before). */
+  photoTools?: boolean;
+  /** AHS-P06.3: the soft edge sent with the edit (photo tools only; otherwise a preview). */
+  softEdge?: boolean;
+  onSoftEdge?: (on: boolean) => void;
+  /** AHS-P06.3: "Keep unchanged" surfaces sent with the edit (photo tools only). */
+  keep?: readonly EditKeepSurface[];
+  onKeep?: (next: EditKeepSurface[]) => void;
 }
 
 /** Objects for this version only: a found set for another version reads as "none yet". */
@@ -134,10 +158,18 @@ export function MaskEditor({
   aiChip = null,
   disabled = false,
   note,
+  photoTools = false,
+  softEdge,
+  onSoftEdge,
+  keep = [],
+  onKeep,
 }: MaskEditorProps) {
   const ids = useId().replace(/[^a-zA-Z0-9_-]/g, '');
   const maskId = `ws-mask-${ids}`;
   const blurId = `ws-feather-${ids}`;
+  const ringId = `ws-ring-${ids}`;
+  const edgeId = `ws-edge-${ids}`;
+  const dashId = `ws-dash-${ids}`;
   const helpId = `ws-mask-help-${ids}`;
   const segments = segmentsFor(allSegments, baseVersionId);
   const ready = segments?.state === 'ready' && segments.items.length > 0;
@@ -145,7 +177,11 @@ export function MaskEditor({
 
   const [tool, setToolState] = useState<MaskTool>('brush');
   const [width, setWidth] = useState(DEFAULT_WIDTH);
-  const [feather, setFeather] = useState(false);
+  const [previewFeather, setFeather] = useState(false);
+  // With the photo tools the soft edge is the parent's (it is sent); otherwise it is a preview only.
+  const controlled = photoTools && softEdge !== undefined && onSoftEdge !== undefined;
+  const feather = controlled ? softEdge : previewFeather;
+  const toggleFeather = () => (controlled ? onSoftEdge(!softEdge) : setFeather((f) => !f));
   const [loaded, setLoaded] = useState<{ w: number; h: number } | null>(null);
   const [draft, setDraft] = useState<Draft>(null);
   const natural = givenNatural ?? loaded;
@@ -293,6 +329,11 @@ export function MaskEditor({
         return;
       }
       if (mod || e.altKey) return;
+      if (photoTools && (e.key === '[' || e.key === ']')) {
+        e.preventDefault();
+        setWidth((w) => clampWidth(w + (e.key === ']' ? SIZE_KEY_STEP : -SIZE_KEY_STEP)));
+        return;
+      }
       const to: MaskTool | null =
         k === 'b' ? 'brush' : k === 'e' ? 'eraser' : k === 'x' ? 'box' : k === 'l' ? 'lasso' : null;
       if (to) {
@@ -302,7 +343,7 @@ export function MaskEditor({
     };
     window.addEventListener('keydown', onKey, true);
     return () => window.removeEventListener('keydown', onKey, true);
-  }, [dispatch, disabled, cancelStroke, setTool]);
+  }, [dispatch, disabled, cancelStroke, setTool, photoTools]);
 
   const ops = history.present;
   const labels = selectedLabels(ops);
@@ -379,12 +420,32 @@ export function MaskEditor({
       />
     ) : null;
 
+  // AHS-P06.3: the share of the picture the marks cover (the API's own estimate), photo tools only.
+  const aspect = natural ? natural.w / natural.h : null;
+  const coverage = useMemo(
+    () =>
+      photoTools && aspect && opsPaint(ops)
+        ? opsCoverage(ops, runId, ready ? segments.items : [], aspect)
+        : null,
+    [photoTools, aspect, ops, runId, ready, segments],
+  );
+  // The dashed outline's ring and dash, in the picture's own pixels.
+  const ringR = Math.max(1, Math.round(short * 0.003));
+  const dash = Math.max(4, Math.round(short * 0.012));
+
   const toolButton = (value: MaskTool, label: string, icon: ReactNode, keys: string | null) => (
     <button
       type="button"
       className={styles.maskTool}
       aria-pressed={activeTool === value}
       aria-keyshortcuts={keys ?? undefined}
+      title={
+        photoTools
+          ? keys
+            ? t('ws.edit.tool_tip', { name: label, key: keys })
+            : t('ws.edit.tap_help')
+          : undefined
+      }
       data-tool={value}
       disabled={disabled}
       onClick={() => setTool(value)}
@@ -396,179 +457,299 @@ export function MaskEditor({
   // Off the size scale (18 px), kept from before G-02; the Icon hides itself from assistive tech.
   const icon = { px: 18 } as const;
   const brushy = activeTool === 'brush' || activeTool === 'eraser';
+  const tip = (name: string, key: string) =>
+    photoTools ? t('ws.edit.tool_tip', { name, key }) : undefined;
 
-  return (
-    <>
-      <div ref={stage} className={`${styles.stage} ${styles.editStage}`} data-edit-stage="">
-        <div className={styles.maskStage}>
-          {/* A private image through the API (cookie, then a signed redirect); never next/image. */}
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            className={styles.canvasImage}
-            src={src}
-            alt={alt}
-            draggable={false}
-            onLoad={(e) => {
-              const img = e.currentTarget;
-              if (img.naturalWidth > 0 && img.naturalHeight > 0)
-                setLoaded({ w: img.naturalWidth, h: img.naturalHeight });
-            }}
-          />
-          {natural ? (
-            <svg
-              ref={layer}
-              className={styles.maskLayer}
-              viewBox={`0 0 ${W} ${H}`}
-              preserveAspectRatio="xMidYMid meet"
-              role="img"
-              aria-label={t('ws.edit.title')}
-              aria-describedby={helpId}
-              data-tool={activeTool}
-              data-parts={ops.length}
-              onPointerDown={onDown}
-              onPointerMove={onMove}
-              onPointerUp={onUp}
-              onPointerCancel={cancelStroke}
-            >
-              <defs>
-                <filter id={blurId} x="-10%" y="-10%" width="120%" height="120%">
-                  <feGaussianBlur stdDeviation={Math.max(0.5, featherPx / 2)} />
-                </filter>
-                <mask id={maskId} maskUnits="userSpaceOnUse" x="0" y="0" width={W} height={H}>
-                  <g filter={feather ? `url(#${blurId})` : undefined}>
-                    <rect x="0" y="0" width={W} height={H} fill="black" />
-                    {shapes}
-                  </g>
-                </mask>
-              </defs>
+  const stageNode = (
+    <div ref={stage} className={`${styles.stage} ${styles.editStage}`} data-edit-stage="">
+      <div className={styles.maskStage}>
+        {/* A private image through the API (cookie, then a signed redirect); never next/image. */}
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          className={styles.canvasImage}
+          src={src}
+          alt={alt}
+          draggable={false}
+          onLoad={(e) => {
+            const img = e.currentTarget;
+            if (img.naturalWidth > 0 && img.naturalHeight > 0)
+              setLoaded({ w: img.naturalWidth, h: img.naturalHeight });
+          }}
+        />
+        {natural ? (
+          <svg
+            ref={layer}
+            className={styles.maskLayer}
+            viewBox={`0 0 ${W} ${H}`}
+            preserveAspectRatio="xMidYMid meet"
+            role="img"
+            aria-label={t('ws.edit.title')}
+            aria-describedby={helpId}
+            data-tool={activeTool}
+            data-parts={ops.length}
+            onPointerDown={onDown}
+            onPointerMove={onMove}
+            onPointerUp={onUp}
+            onPointerCancel={cancelStroke}
+          >
+            <defs>
+              <filter id={blurId} x="-10%" y="-10%" width="120%" height="120%">
+                <feGaussianBlur stdDeviation={Math.max(0.5, featherPx / 2)} />
+              </filter>
+              <mask id={maskId} maskUnits="userSpaceOnUse" x="0" y="0" width={W} height={H}>
+                <g filter={feather ? `url(#${blurId})` : undefined}>
+                  <rect x="0" y="0" width={W} height={H} fill="black" />
+                  {shapes}
+                </g>
+              </mask>
+              {photoTools ? (
+                <>
+                  {/* The ring just outside the painted region: grow it, take the region away. */}
+                  <filter
+                    id={ringId}
+                    x="-5%"
+                    y="-5%"
+                    width="110%"
+                    height="110%"
+                    colorInterpolationFilters="sRGB"
+                  >
+                    <feColorMatrix type="luminanceToAlpha" result="painted" />
+                    <feMorphology in="painted" operator="dilate" radius={ringR} result="grown" />
+                    <feComposite in="grown" in2="painted" operator="out" result="ring" />
+                    <feFlood floodColor="white" result="white" />
+                    <feComposite in="white" in2="ring" operator="in" />
+                  </filter>
+                  <mask id={edgeId} maskUnits="userSpaceOnUse" x="0" y="0" width={W} height={H}>
+                    <g filter={`url(#${ringId})`}>{shapes}</g>
+                  </mask>
+                  <pattern
+                    id={dashId}
+                    patternUnits="userSpaceOnUse"
+                    width={dash * 2}
+                    height={dash * 2}
+                    patternTransform="rotate(45)"
+                  >
+                    <rect className={styles.maskDash} x="0" y="0" width={dash} height={dash * 2} />
+                  </pattern>
+                </>
+              ) : null}
+            </defs>
+            <rect
+              className={styles.maskTint}
+              data-feather={feather ? '' : undefined}
+              x="0"
+              y="0"
+              width={W}
+              height={H}
+              mask={`url(#${maskId})`}
+            />
+            {photoTools ? (
               <rect
-                className={styles.maskTint}
-                data-feather={feather ? '' : undefined}
+                data-mask-outline=""
                 x="0"
                 y="0"
                 width={W}
                 height={H}
-                mask={`url(#${maskId})`}
+                fill={`url(#${dashId})`}
+                mask={`url(#${edgeId})`}
+                pointerEvents="none"
               />
-              {draftOutline}
-            </svg>
-          ) : null}
-        </div>
-        {aiChip ? (
-          <span className={styles.aiChip}>
-            {aiChip === 'ai_edit' ? t('ws.canvas.ai_edit_chip') : t('ws.canvas.ai_chip')}
-          </span>
+            ) : null}
+            {draftOutline}
+          </svg>
         ) : null}
       </div>
+      {aiChip ? (
+        <span className={styles.aiChip}>
+          {aiChip === 'ai_edit' ? t('ws.canvas.ai_edit_chip') : t('ws.canvas.ai_chip')}
+        </span>
+      ) : null}
+    </div>
+  );
 
-      <div className={styles.editTools}>
-        <p id={helpId} className={styles.help}>
-          {t('ws.edit.help')}
-        </p>
-        <div role="toolbar" aria-label={t('ws.edit.title')} className={styles.maskToolbar}>
-          {toolButton('brush', t('ws.edit.brush'), <Icon name="edit" {...icon} />, 'B')}
-          {toolButton('eraser', t('ws.edit.eraser'), <Icon name="eraser" {...icon} />, 'E')}
-          {toolButton('box', t('ws.edit.box'), <Icon name="shape-square" {...icon} />, 'X')}
-          {toolButton('lasso', t('ws.edit.lasso'), <Icon name="crop" {...icon} />, 'L')}
-          {ready
-            ? toolButton('tap', t('ws.edit.tap'), <Icon name="select" {...icon} />, null)
-            : null}
-          <button
-            type="button"
-            className={styles.maskTool}
-            aria-keyshortcuts="Control+Z Meta+Z"
-            data-edit-action="undo"
-            disabled={disabled || history.past.length === 0}
-            onClick={() => dispatch({ type: 'undo' })}
-          >
-            <Icon name="undo" {...icon} />
-            <span>{t('ws.edit.undo')}</span>
-          </button>
-          <button
-            type="button"
-            className={styles.maskTool}
-            aria-keyshortcuts="Shift+Control+Z Shift+Meta+Z"
-            data-edit-action="redo"
-            disabled={disabled || history.future.length === 0}
-            onClick={() => dispatch({ type: 'redo' })}
-          >
-            <Icon name="redo" {...icon} />
-            <span>{t('ws.edit.redo')}</span>
-          </button>
-          <button
-            type="button"
-            className={styles.maskTool}
-            data-edit-action="clear"
-            disabled={disabled || ops.length === 0}
-            onClick={() => dispatch({ type: 'clear' })}
-          >
-            <Icon name="delete" {...icon} />
-            <span>{t('ws.edit.clear')}</span>
-          </button>
-          <button
-            type="button"
-            className={styles.maskTool}
-            data-edit-action="whole"
+  const toolbar = (
+    <div
+      role="toolbar"
+      aria-label={t('ws.edit.title')}
+      className={photoTools ? `${styles.maskToolbar} ${styles.maskToolbarTop}` : styles.maskToolbar}
+    >
+      {toolButton('brush', t('ws.edit.brush'), <Icon name="edit" {...icon} />, 'B')}
+      {toolButton('eraser', t('ws.edit.eraser'), <Icon name="eraser" {...icon} />, 'E')}
+      {toolButton('box', t('ws.edit.box'), <Icon name="shape-square" {...icon} />, 'X')}
+      {toolButton('lasso', t('ws.edit.lasso'), <Icon name="crop" {...icon} />, 'L')}
+      {ready ? toolButton('tap', t('ws.edit.tap'), <Icon name="select" {...icon} />, null) : null}
+      <button
+        type="button"
+        className={styles.maskTool}
+        aria-keyshortcuts="Control+Z Meta+Z"
+        title={tip(t('ws.edit.undo'), 'Ctrl or Cmd Z')}
+        data-edit-action="undo"
+        disabled={disabled || history.past.length === 0}
+        onClick={() => dispatch({ type: 'undo' })}
+      >
+        <Icon name="undo" {...icon} />
+        <span>{t('ws.edit.undo')}</span>
+      </button>
+      <button
+        type="button"
+        className={styles.maskTool}
+        aria-keyshortcuts="Shift+Control+Z Shift+Meta+Z"
+        title={tip(t('ws.edit.redo'), 'Shift Ctrl or Cmd Z')}
+        data-edit-action="redo"
+        disabled={disabled || history.future.length === 0}
+        onClick={() => dispatch({ type: 'redo' })}
+      >
+        <Icon name="redo" {...icon} />
+        <span>{t('ws.edit.redo')}</span>
+      </button>
+      <button
+        type="button"
+        className={styles.maskTool}
+        data-edit-action="clear"
+        disabled={disabled || ops.length === 0}
+        onClick={() => dispatch({ type: 'clear' })}
+      >
+        <Icon name="delete" {...icon} />
+        <span>{t('ws.edit.clear')}</span>
+      </button>
+      <button
+        type="button"
+        className={styles.maskTool}
+        data-edit-action="whole"
+        disabled={disabled}
+        onClick={onWhole}
+      >
+        <Icon name="scan" {...icon} />
+        <span>{t('ws.edit.select_whole')}</span>
+      </button>
+    </div>
+  );
+
+  const options = (
+    <div className={styles.maskOptions}>
+      {brushy ? (
+        <label className={styles.maskSize} title={photoTools ? t('ws.edit.size_tip') : undefined}>
+          <span>{t('ws.edit.size')}</span>
+          <input
+            type="range"
+            min={Math.round(MIN_WIDTH * 1000)}
+            max={Math.round(MAX_WIDTH * 1000)}
+            step={2}
+            value={Math.round(width * 1000)}
+            aria-valuetext={sizeWord(width)}
+            aria-keyshortcuts={photoTools ? '[ ]' : undefined}
             disabled={disabled}
-            onClick={onWhole}
-          >
-            <Icon name="scan" {...icon} />
-            <span>{t('ws.edit.select_whole')}</span>
-          </button>
-        </div>
-        <div className={styles.maskOptions}>
-          {brushy ? (
-            <label className={styles.maskSize}>
-              <span>{t('ws.edit.size')}</span>
-              <input
-                type="range"
-                min={Math.round(MIN_WIDTH * 1000)}
-                max={Math.round(MAX_WIDTH * 1000)}
-                step={2}
-                value={Math.round(width * 1000)}
-                aria-valuetext={sizeWord(width)}
-                disabled={disabled}
-                onChange={(e) => setWidth(clampWidth(Number(e.target.value) / 1000))}
-              />
-              <span className={styles.meta}>{sizeWord(width)}</span>
-            </label>
-          ) : null}
-          <button
-            type="button"
-            className={styles.iconButton}
-            aria-pressed={feather}
-            data-edit-action="feather"
-            aria-describedby={feather ? `${helpId}-feather` : undefined}
-            onClick={() => setFeather((f) => !f)}
-          >
-            {t('ws.edit.feather')}
-          </button>
-          {feather ? (
-            <p id={`${helpId}-feather`} className={styles.help}>
-              {t('ws.edit.feather_help')}
-            </p>
-          ) : null}
-        </div>
-        {note}
-        {segments ? (
-          <SegmentChips
-            segments={segments}
-            selected={labels}
-            disabled={disabled}
-            onFind={onFindObjects}
-            onToggle={(label) => {
-              const next = toggleSegment(opsRef.current, label);
-              if (
-                next.length > opsRef.current.length &&
-                !canAdd(opsRef.current, next.at(-1)!, runId)
-              )
-                return;
-              opsRef.current = next;
-              dispatch({ type: 'set', ops: next });
-            }}
+            onChange={(e) => setWidth(clampWidth(Number(e.target.value) / 1000))}
           />
+          <span className={styles.meta}>{sizeWord(width)}</span>
+        </label>
+      ) : null}
+      <button
+        type="button"
+        className={styles.iconButton}
+        aria-pressed={feather}
+        data-edit-action="feather"
+        aria-describedby={feather ? `${helpId}-feather` : undefined}
+        onClick={toggleFeather}
+      >
+        {controlled ? t('ws.edit.soft_edge') : t('ws.edit.feather')}
+      </button>
+      {feather ? (
+        <p id={`${helpId}-feather`} className={styles.help}>
+          {controlled ? t('ws.edit.soft_edge_on_help') : t('ws.edit.feather_help')}
+        </p>
+      ) : null}
+    </div>
+  );
+
+  const chips = segments ? (
+    <SegmentChips
+      segments={segments}
+      selected={labels}
+      disabled={disabled}
+      onFind={onFindObjects}
+      onToggle={(label) => {
+        const next = toggleSegment(opsRef.current, label);
+        if (next.length > opsRef.current.length && !canAdd(opsRef.current, next.at(-1)!, runId))
+          return;
+        opsRef.current = next;
+        dispatch({ type: 'set', ops: next });
+      }}
+    />
+  ) : null;
+
+  const help = (
+    <p id={helpId} className={styles.help}>
+      {t('ws.edit.help')}
+    </p>
+  );
+
+  if (!photoTools)
+    return (
+      <>
+        {stageNode}
+        <div className={styles.editTools}>
+          {help}
+          {toolbar}
+          {options}
+          {note}
+          {chips}
+        </div>
+      </>
+    );
+
+  return (
+    <>
+      <div className={styles.editTools} data-mask-top="">
+        {toolbar}
+        {options}
+      </div>
+      {stageNode}
+      <div className={styles.editTools}>
+        {help}
+        <p className={styles.meta} aria-live="polite" data-mask-coverage="">
+          {coverage !== null ? coverageLine(coverage) : null}
+        </p>
+        {onKeep ? (
+          <fieldset className={styles.maskKeep} disabled={disabled} data-mask-keep="">
+            <legend className={styles.label}>{t('ws.edit.keep_title')}</legend>
+            {KEEP_SURFACES.map((s) => (
+              <label key={s} className={styles.maskKeepItem}>
+                <input
+                  type="checkbox"
+                  checked={keep.includes(s)}
+                  data-keep={s}
+                  onChange={(e) =>
+                    onKeep(
+                      e.target.checked
+                        ? KEEP_SURFACES.filter((k) => k === s || keep.includes(k))
+                        : keep.filter((k) => k !== s),
+                    )
+                  }
+                />
+                <span>{t(`ws.edit.keep.${s}`)}</span>
+              </label>
+            ))}
+          </fieldset>
         ) : null}
+        {note}
+        {chips}
       </div>
     </>
+  );
+}
+
+/**
+ * AHS-P06.3: the line after an edit's result, from the preservation checks (AHS-P06.7) when they
+ * reach the screen: an icon plus words, never colour alone. Nothing while there is no verdict.
+ */
+export function OutsideMarkLine({ verdict }: { verdict: OutsideVerdict }) {
+  const line = outsideMarkLine(verdict);
+  if (!line) return null;
+  return (
+    <p className={styles.meta} role="status" data-outside-mark={verdict ?? undefined}>
+      <Icon name={verdict === 'unchanged' ? 'check' : 'status-warning'} size={16} />
+      <span>{line}</span>
+    </p>
   );
 }

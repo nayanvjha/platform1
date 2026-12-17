@@ -52,4 +52,23 @@ describe('feature switch matrix (MVP-T43)', () => {
       }
     });
   }
+
+  it('AHS-P11.1: every AHS switch is in the matrix and intended off in production', () => {
+    const ahs = FEATURE_FLAGS.filter((d) => /AHS-P\d/.test(d.note));
+    expect(ahs.map((d) => d.id)).toEqual(
+      expect.arrayContaining([
+        'editor_3d',
+        'part_model',
+        'part_model_ai',
+        'ahs_photo_tools',
+        'phone_plan_edit',
+      ]),
+    );
+    for (const d of ahs) {
+      expect({ id: d.id, production: byId.get(d.id)?.production }).toEqual({
+        id: d.id,
+        production: 'off',
+      });
+    }
+  });
 });

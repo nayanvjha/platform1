@@ -4,6 +4,7 @@ import { router } from 'expo-router';
 import type * as ApiModule from '@/lib/api';
 import { ApiError } from '@/lib/api';
 import { DESIGN, BOARD, LATER, NINTH, PID, estimate, project, summaryOf } from './fixtures';
+import { forgetJobHeaders, jobHeader } from './job-header-cache';
 import { ProjectHomeScreen } from './ProjectHomeScreen';
 import { flush, wrap } from './testing';
 
@@ -52,6 +53,18 @@ const show = async () => {
 };
 
 describe('PR-01 project home (homeowner)', () => {
+  it('P2.17: the Approvals row opens the approvals inbox', async () => {
+    await show();
+    fireEvent.press(screen.getByTestId('approvals-row'));
+    expect(router.push).toHaveBeenCalledWith('/approvals');
+  });
+
+  it('P2.4: the Activity row opens the job activity feed', async () => {
+    await show();
+    fireEvent.press(screen.getByTestId('activity-row'));
+    expect(router.push).toHaveBeenCalledWith(`/record/${PID}/activity`);
+  });
+
   it('Proposed: pill, the Needs you strip opening the estimate, tabs Estimate and Files only', async () => {
     await show();
     expect(screen.getByText('Kitchen and living room')).toBeTruthy();
@@ -238,5 +251,50 @@ describe('PR-01 project home (professional)', () => {
     fireEvent.press(screen.getByRole('button', { name: 'Remind Priya' }));
     await flush();
     expect(mockRequest).toHaveBeenCalledWith(`/projects/${PID}/nudge`, expect.anything());
+  });
+
+  it('104 V1: fills the job header, so a tab opened from here is not bare', async () => {
+    // The overview is the usual way into a job's tabs. Before this, only the tabs themselves wrote
+    // the header, so arriving from the overview drew the plain tab word with no strip. DEV-10
+    // described that wrongly twice because nothing tested it.
+    forgetJobHeaders();
+    expect(jobHeader(PID)).toBeNull();
+    serve(project({ my_side: 'homeowner' }));
+    await show();
+    expect(jobHeader(PID)).toMatchObject({ title: 'Kitchen and living room' });
+    expect(jobHeader(PID)?.counterpart.length).toBeGreaterThan(0);
+  });
+
+  it('104 D1: a sheet that returns a changed job refreshes the cached header', async () => {
+    // adopt() in ProjectHomeScreen. Without it the cache keeps the job as it was before the sheet,
+    // so the next tab opened draws a stale title and a stale waiting badge. The design sheet is
+    // the case that isolates it: unlike cancel, it does not reload afterwards, so only adopt can
+    // put the new project in the cache.
+    forgetJobHeaders();
+    const before = project({ my_side: 'homeowner', needs_me: ['review_estimate'] });
+    const after: Project = {
+      ...before,
+      title: 'Kitchen only',
+      needs_me: [],
+      design: { design_project_id: DESIGN, version: 3 },
+    };
+    serve(before);
+    mockRequest.mockImplementation((path, opts) => {
+      if (path === `/projects/${PID}` && !opts?.method) return Promise.resolve(current);
+      if (path === `/projects/${PID}/estimates`) return Promise.resolve({ data: versions });
+      if (path === '/design/projects')
+        return Promise.resolve({ items: [{ id: DESIGN, title: 'Living room', version: 3 }] });
+      if (path.startsWith('/shared-boards/')) return Promise.resolve({ name: 'Warm wood kitchen' });
+      if (path === `/projects/${PID}/design`) return Promise.resolve(after);
+      return Promise.reject(new Error(`unexpected ${path}`));
+    });
+    await show();
+    expect(jobHeader(PID)).toMatchObject({ title: 'Kitchen and living room', waiting: 1 });
+
+    fireEvent.press(screen.getByTestId('design-row'));
+    fireEvent.press(within(screen.getByTestId('design-sheet')).getByText('Living room'));
+    await flush();
+
+    expect(jobHeader(PID)).toMatchObject({ title: 'Kitchen only', waiting: 0 });
   });
 });

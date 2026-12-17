@@ -30,9 +30,12 @@ import {
   type RecordProblem,
 } from '@/lib/project-record';
 import { color, size, space } from '@/theme';
+import { ACTIVITY } from './activity-copy';
+import { APPROVALS } from './approvals-copy';
 import { EDITOR, HEAD, HOME_SCREEN, START } from './copy';
 import { HANDOVER } from './handover-copy';
 import { issueApi } from './issue-api';
+import { rememberJobHeader } from './job-header-cache';
 import { ISSUE } from './issue-copy';
 import { MILESTONE } from './milestone-copy';
 import { dayOf, LinesCard, ProjectHead, projectPill, VersionRow } from './parts';
@@ -72,12 +75,19 @@ export function headMeta(p: Project): string | null {
  * "A snag to check" when the other side marked one fixed), and the overflow with Cancel project. Strangers and
  * a switched-off feature both see "This project is not available" (D-PR-17). Offline, what is loaded stays readable.
  */
-export function ProjectHomeScreen({ id }: { id: string }) {
+export function ProjectHomeScreen({
+  id,
+  initialTab = 'estimate',
+}: {
+  id: string;
+  /** The job tab strip's Files tab opens the overview on Files (R-01). */
+  initialTab?: 'estimate' | 'files';
+}) {
   const offline = useIsOffline();
   const toast = useToast();
   const [load, setLoad] = useState<Load>({ kind: 'loading' });
   const [attempt, setAttempt] = useState(0);
-  const [tab, setTab] = useState<'estimate' | 'files'>('estimate');
+  const [tab, setTab] = useState<'estimate' | 'files'>(initialTab);
   const [menu, setMenu] = useState(false);
   const [sheet, setSheet] = useState<null | 'cancel' | 'design'>(null);
   const [designs, setDesigns] = useState<DesignProjectSummary[] | null>(null);
@@ -88,7 +98,12 @@ export function ProjectHomeScreen({ id }: { id: string }) {
     let live = true;
     Promise.all([projectRecordApi.get(id), projectRecordApi.estimates(id)]).then(
       ([project, list]) => {
-        if (live) setLoad({ kind: 'ready', project, estimates: list.data });
+        if (!live) return;
+        // 104 V1: the overview is the usual way into a job's tabs, and it already holds the title,
+        // the counterpart and the waiting count. Writing them here means a tab opened from the
+        // overview draws its real bar and strip at once instead of the plain tab word.
+        rememberJobHeader(project, counterpartOf(project));
+        setLoad({ kind: 'ready', project, estimates: list.data });
       },
       (err: unknown) => {
         if (!live) return;
@@ -207,6 +222,15 @@ export function ProjectHomeScreen({ id }: { id: string }) {
   const open = p.status === 'proposed' || p.status === 'active';
   const writable = open && !p.frozen;
   const pro = p.my_side === 'professional';
+  /**
+   * Adopt a project a sheet just changed. The header goes with it: these sites used to replace the
+   * project without refreshing the cache, so a tab opened afterwards could show a waiting count
+   * from before the change.
+   */
+  const adopt = (next: Project) => {
+    rememberJobHeader(next, counterpartOf(next));
+    setLoad({ kind: 'ready', project: next, estimates: load.estimates });
+  };
   const ests = [...load.estimates].sort((a, b) => b.version - a.version);
   const current = ests.find((e) => e.status !== 'draft') ?? null;
   const draft = ests.find((e) => e.status === 'draft') ?? null;
@@ -333,6 +357,21 @@ export function ProjectHomeScreen({ id }: { id: string }) {
             testID="handover-row"
           />
         ) : null}
+        <ListRow
+          icon="history"
+          title={ACTIVITY.open}
+          supporting={ACTIVITY.openSub}
+          onPress={() => go(`/record/${p.id}/activity`)}
+          testID="activity-row"
+        />
+        {/* Design parity P2.17 (073): what waits for a decision across every project. */}
+        <ListRow
+          icon="checklist"
+          title={APPROVALS.entry}
+          supporting={APPROVALS.entrySub}
+          onPress={() => go('/approvals')}
+          testID="approvals-row"
+        />
         {!pro && (p.design || (writable && designs && designs.length > 0)) ? (
           p.design ? (
             <ListRow
@@ -539,7 +578,7 @@ export function ProjectHomeScreen({ id }: { id: string }) {
         onClose={() => setSheet(null)}
         onDone={(next) => {
           setSheet(null);
-          setLoad({ kind: 'ready', project: next, estimates: load.estimates });
+          adopt(next);
           reload();
         }}
       />
@@ -552,7 +591,7 @@ export function ProjectHomeScreen({ id }: { id: string }) {
           onClose={() => setSheet(null)}
           onDone={(next) => {
             setSheet(null);
-            setLoad({ kind: 'ready', project: next, estimates: load.estimates });
+            adopt(next);
           }}
         />
       ) : null}

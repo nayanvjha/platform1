@@ -13,6 +13,7 @@ import { WeekCounts } from '@/components/verification/StatusParts';
 import { VerificationBanner } from '@/components/verification/VerificationBanner';
 import { VerificationChip } from '@/components/verification/VerificationChip';
 import { EnquiryBlock } from '@/components/messaging/EnquiryBlock';
+import { P10_ENQUIRIES } from '@/components/messaging/copy';
 import { useAuth } from '@/lib/auth';
 import { useInbox } from '@/lib/inbox';
 import {
@@ -60,8 +61,9 @@ export function ProfessionalHome() {
   const { dash, at, error, refresh, reload } = useVerificationDashboard();
   const [draft, setDraft] = useState<{ owner: string; fresh: boolean } | null>(null);
   const [refreshing, setRefreshing] = useState(false);
-  // P-10 New enquiries (P9.13): the inbox's New filter, oldest first.
-  const enquiries = useInbox(me ? `${me.id}|professional` : null, 'new');
+  // P-10 enquiries (P9.13, design parity P2.11): everything waiting on the professional, oldest
+  // wait first, one read for the All, New and Waiting on you tabs.
+  const enquiries = useInbox(me ? `${me.id}|professional` : null, 'needs_reply');
 
   // The "Finish later" draft lives on this phone only; there is no draft state on the server.
   const owner = me?.id ?? null;
@@ -211,11 +213,16 @@ export function ProfessionalHome() {
             items={rows.map((r) => ({ label: r.label, onPress: () => go(r.route) }))}
           />
         ) : null,
-      // New enquiries with Reply (P9.13); with none, verified shows the calm empty block.
+      // Enquiries with tabs and Reply (P9.13, P2.11); with none, verified shows the calm empty
+      // block. A first read that failed says so instead of claiming there are none.
       enquiries: () =>
         enquiries.rows.length > 0 ? (
-          <EnquiryBlock rows={enquiries.rows} total={enquiries.newTotal} offline={offline} />
-        ) : verified ? (
+          <EnquiryBlock rows={enquiries.rows} more={enquiries.hasMore} offline={offline} />
+        ) : enquiries.status === 'failed' ? (
+          <Text variant="small" tone="secondary">
+            {offline || enquiries.offline ? P10_ENQUIRIES.offlineNone : P10_ENQUIRIES.loadFailed}
+          </Text>
+        ) : verified && enquiries.status === 'ready' ? (
           <Card style={styles.block}>
             <Text variant="title3" accessibilityRole="header">
               {P10_COPY.noEnquiriesTitle}

@@ -13,9 +13,12 @@ import {
   type AiCapabilityStatus,
   type AppFeatures,
   type EditKind,
+  type EditKeepSurface,
   type EditRegionRequest,
   type RedesignVersion,
+  type ReferencePlacement,
   type SpineProject,
+  type WorkspacePhotoFlow,
   type WorkspaceProject,
   type WorkspaceSettings,
   type WorkspaceUses,
@@ -35,6 +38,7 @@ import { featureState, needsConsent } from '@/components/ai-helpers/ai-model';
 import { signInHref } from '@/components/sharing/return-path';
 import { Button } from '@/components/ui/Button';
 import { Banner } from '@/components/ui/Status';
+import { OutsideMarkNote } from './OutsideMarkNote';
 import { toastAfterNavigation, useToast } from '@/components/ui/Toast';
 import { useOnline } from '@/components/ui/useOnline';
 import { Skeleton } from '@/components/ui/Skeleton';
@@ -86,6 +90,15 @@ import { useCreditLine } from '../credits/credits-client';
 import { GenerateBar } from './GenerateBar';
 import { IntakeStatus, PhotoInput, PhotoIntake, SampleRooms, useIntake } from './PhotoIntake';
 import { ReadingPanel } from './ReadingPanel';
+import { ResultActions } from './ResultActions';
+import {
+  PassBar,
+  flowFromParam,
+  flowRequest,
+  generateStep,
+  isTwoPass,
+  type FlowStep,
+} from './PhotoFlows';
 import { SettingsPanel, type ImproveControl } from './SettingsPanel';
 import { ShareDialog } from './ShareDialog';
 import { StageIndicator } from './StageIndicator';
@@ -111,6 +124,8 @@ import {
   readDesignStatus,
   updateProject,
 } from './workspace-client';
+import { CollagePlacer } from './CollagePlacer';
+import { defaultPlacement } from './collage-model';
 import { t } from './workspace-copy';
 import {
   activeRunOf,
@@ -180,9 +195,12 @@ export function WorkspaceHomePage({
   fresh,
   plan = false,
   editor3d = false,
+  flow = null,
 }: {
   sample: string | null;
   fresh: boolean;
+  /** AHS-P06.6: the guided photo flow a Start link named (`?flow=`), used only with the switch on. */
+  flow?: string | null;
   /** AI3-14: Plan Studio's server switch, for the "From a floor plan" start. */
   plan?: boolean;
   /** AHS-P05.10: `editor_3d` as the page resolved it on the server (the dashboard rows). */
@@ -194,6 +212,7 @@ export function WorkspaceHomePage({
     : fresh
       ? `${WORKSPACE_PATH}?new=1`
       : WORKSPACE_PATH;
+  const photoFlow = flowFromParam(flow);
   return (
     <WorkspaceFrame title={t('ws.home.title')} here={here} allowGuest>
       {(ctx) => {
@@ -203,13 +222,27 @@ export function WorkspaceHomePage({
           ) : (
             <GuestHome />
           );
-        if (valid || fresh) return <StartWorkspace ctx={ctx} sample={valid} />;
+        if (valid || fresh)
+          return (
+            <StartWorkspace
+              ctx={ctx}
+              sample={valid}
+              flow={featureState(ctx.features, 'ahs_photo_tools') === 'on' ? photoFlow : null}
+            />
+          );
         // AI3-07: "Start from an idea" sits above the member's designs while its flag is not off.
         // AI3-14: with the Studio layout, "Start a design" lists the starts that exist.
         return (
           <WorkspaceHome
             idea={<IdeaEntry features={ctx.features} />}
-            start={studioUxOn(ctx.features) ? <StudioStart plan={plan} /> : null}
+            start={
+              studioUxOn(ctx.features) ? (
+                <StudioStart
+                  plan={plan}
+                  photoFlows={featureState(ctx.features, 'ahs_photo_tools') === 'on'}
+                />
+              ) : null
+            }
             dashboard={editor3d}
           />
         );
@@ -322,16 +355,23 @@ export function GuestWorkspace({
 export function StartWorkspace({
   ctx,
   sample,
+  flow = null,
 }: {
   ctx: Extract<WorkspaceCtx, { guest: false }>;
   sample: string | null;
+  /** AHS-P06.6: a guided photo flow chosen on Start (only passed while the switch is on). */
+  flow?: WorkspacePhotoFlow | null;
 }) {
   const { ai, features } = ctx;
   const router = useRouter();
   const online = useOnline();
   const { roomTypes, styleLoad, retryStyles } = useWorkspaceData();
   const stored = useMemo(() => readStoredDraft(), []);
-  const [draft, setDraft] = useState<WorkspaceSettings>(stored?.settings ?? {});
+  const [draft, setDraft] = useState<WorkspaceSettings>(() => ({
+    ...(stored?.settings ?? {}),
+    // AHS-P06.6: the flow the Start link named; saved with the first settings of the new design.
+    ...(flow ? { photo_flow: flow } : {}),
+  }));
   const [chosen, setChosen] = useState<string | null>(sample ?? stored?.sample ?? null);
   const [error, setError] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -421,6 +461,19 @@ export function StartWorkspace({
         <SettingsPanel
           draft={draft}
           onChange={setDraft}
+          // AHS-P06.6: the flow a Start link chose (only passed while the switch is on).
+          roomState={flow !== null}
+          photoFlow={
+            flow
+              ? {
+                  flow,
+                  concepts: generateRequest(draft, { cap, seedSupported: false, regenerate: false })
+                    .concepts,
+                  firstPass: true,
+                  onFirstPass: null,
+                }
+              : null
+          }
           roomTypes={roomTypes}
           styleLoad={styleLoad}
           onRetryStyles={retryStyles}
@@ -552,6 +605,10 @@ export function ProjectWorkspace({
   const [refusal, setRefusal] = useState<Refusal | null>(null);
   const [sending, setSending] = useState(false);
   const [compare, setCompare] = useState(false);
+  // AHS-P06.6: an old home's clean-up pass (on unless turned off), and whether the last press was a
+  // first pass (its pictures then offer "Continue from this" or "Skip"; nothing starts by itself).
+  const [firstPass, setFirstPass] = useState(true);
+  const [passStage, setPassStage] = useState<'none' | 'first'>('none');
   const [picked, setPicked] = useState<string[]>([]);
   const [compareTwo, setCompareTwo] = useState(false);
   const [versionBusy, setVersionBusy] = useState(false);
@@ -574,7 +631,12 @@ export function ProjectWorkspace({
   const [mask, maskDispatch] = useReducer(historyReducer, undefined, emptyHistory);
   const [editKind, setEditKind] = useState<EditKind>('material');
   const [editWords, setEditWords] = useState('');
+  // AHS-P06.3: the soft edge (on: the server's feather, as before) and "Keep unchanged".
+  const [editSoftEdge, setEditSoftEdge] = useState(true);
+  const [editKeep, setEditKeep] = useState<EditKeepSurface[]>([]);
   const [editRef, setEditRef] = useState<string | null>(null);
+  // AHS-P06.5: the collage box (null: not placing); acts only while the photo tools switch is on.
+  const [collage, setCollage] = useState<ReferencePlacement | null>(null);
   const [editSending, setEditSending] = useState(false);
   const [editRefusal, setEditRefusal] = useState<EditRefusal | null>(null);
   const [segmentsFailed, setSegmentsFailed] = useState(false);
@@ -655,18 +717,33 @@ export function ProjectWorkspace({
     uses: p.uses,
   });
 
-  async function doGenerate(regenerate: boolean) {
+  // AHS-P06.6: the guided flow of this design, only while the photo tools switch is on.
+  const photoFlow: WorkspacePhotoFlow | null =
+    featureState(features, 'ahs_photo_tools') === 'on' ? (ws.draft.photo_flow ?? null) : null;
+
+  async function doGenerate(regenerate: boolean, step?: FlowStep) {
     if (!p || sending) return;
     setSending(true);
     setRefusal(null);
     // One key per press, held until the answer; the button stays busy until then.
     const key = newKey();
-    const body = generateRequest(ws.draft, { cap, seedSupported: p.seed_supported, regenerate });
+    // AHS-P06.6: Generate in a two-pass flow is the first pass; Continue and Skip are the design pass.
+    const flowStep =
+      step ??
+      (passStage === 'first' && regenerate
+        ? { kind: 'first' as const }
+        : generateStep(photoFlow, firstPass));
+    const body = flowRequest(
+      generateRequest(ws.draft, { cap, seedSupported: p.seed_supported, regenerate }),
+      photoFlow,
+      flowStep,
+    );
     const r = await ws.generate(body, key);
     setSending(false);
     if (r.ok) {
       setCompare(false);
       setCompareTwo(false);
+      if (isTwoPass(photoFlow)) setPassStage(flowStep.kind === 'first' ? 'first' : 'none');
       return;
     }
     const why = refusalOf(r);
@@ -690,6 +767,7 @@ export function ProjectWorkspace({
     .filter((v): v is RedesignVersion => !!v);
   const before = p.source_file_id ? fileSrc(p.source_file_id) : null;
   const sharingOn = featureState(features, 'sharing') === 'on';
+  const photoTools = featureState(features, 'ahs_photo_tools') === 'on';
   const exportsOn = featureState(features, 'design_exports') === 'on';
   // AI3-14: the Studio layout and the tabs and actions it may show (each behind its own switch).
   const studioUx = studioUxOn(features);
@@ -782,6 +860,11 @@ export function ProjectWorkspace({
       : null;
   const editSelection = opsToSelection(mask.present, segRunId);
   const hasSelection = editSelection !== null && opsPaint(mask.present);
+  const collageRef = photoTools
+    ? (p.references.find((r) => r.id === editRef && r.status === 'ready') ?? null)
+    : null;
+  const canPlace = collageRef !== null && (editKind === 'add' || editKind === 'replace');
+  const collageOn = canPlace && collage !== null;
   const editLimitAt = editRefusal?.kind === 'limit' ? editRefusal.resetAt : undefined;
   const editState = editBarState({
     editsState: p.edits_state === 'not_set_up' ? 'not_set_up' : 'on',
@@ -789,7 +872,7 @@ export function ProjectWorkspace({
     submitting: editSending,
     busy: activeEdit !== null,
     kind: editKind,
-    hasSelection,
+    hasSelection: hasSelection || collageOn,
     instruction: editWords,
     uses: p.edit_uses ?? null,
     ...(editLimitAt !== undefined ? { limitAt: editLimitAt } : {}),
@@ -826,8 +909,12 @@ export function ProjectWorkspace({
       base_version_id: editing.baseId,
       kind: editKind,
       instruction: editWords.trim(),
-      ...(selection && hasSelection ? { selection } : {}),
+      ...(selection && hasSelection && !collageOn ? { selection } : {}),
       ...(editRef && readyRefs.some((r) => r.id === editRef) ? { reference_ids: [editRef] } : {}),
+      ...(collageOn && collage ? { placement: collage } : {}),
+      ...(photoTools
+        ? { soft_edge: editSoftEdge, ...(editKeep.length ? { keep: editKeep } : {}) }
+        : {}),
     };
     // One nonce per press; the same nonce again only when this same edit is resent after a
     // network error (the server then answers with the edit it already started).
@@ -879,6 +966,11 @@ export function ProjectWorkspace({
         setEditing(null);
         setEditRefusal(null);
       }}
+      placeItem={
+        canPlace
+          ? { on: collage !== null, onChange: (on) => setCollage(on ? defaultPlacement() : null) }
+          : null
+      }
     />
   ) : null;
 
@@ -934,6 +1026,7 @@ export function ProjectWorkspace({
           key="edit-done"
           tone="neutral"
           title={t('ws.edit.done')}
+          message={e.outside_mark ? <OutsideMarkNote mark={e.outside_mark} /> : undefined}
           action={
             base ? (
               <div>
@@ -994,11 +1087,73 @@ export function ProjectWorkspace({
       </button>
     ) : null;
 
-  async function keep() {
-    if (!conceptSelected) return;
-    const r = await ws.keep(conceptSelected.outputId);
+  async function keep(outputId = conceptSelected?.outputId) {
+    if (!outputId) return;
+    const r = await ws.keep(outputId);
     setNote(r.ok ? null : refusalOf(r).text);
   }
+
+  // AHS-P06.4: Save, Continue from this, Redo with changes under a Tatva AI picture (photo tools
+  // switch). They call the existing Keep, "Change one part" and the description; nothing new.
+  const saveOutput = conceptSelected
+    ? conceptSelected.outputId
+    : shownVersion
+      ? (conceptOfVersion(p, shownVersion)?.output_id ?? null)
+      : null;
+  const madeByEdit =
+    shownVersion?.kind === 'ai_edit'
+      ? ((p.edits ?? []).find((e) => e.result_version_id === shownVersion.id) ?? null)
+      : null;
+  const redoBase = madeByEdit?.base_version_id ?? shownVersion?.source_version_id ?? null;
+  const redo =
+    shownVersion?.kind === 'ai_edit'
+      ? editsOn && redoBase && p.versions.some((v) => v.id === redoBase)
+        ? () => {
+            openEdit(redoBase);
+            if (madeByEdit) {
+              setEditKind(madeByEdit.kind);
+              setEditWords(madeByEdit.instruction);
+            }
+          }
+        : null
+      : () => {
+          // A design keeps the settings it was made with: change them and press Generate.
+          const field = document.querySelector<HTMLTextAreaElement>('[data-ws-prompt]');
+          field?.scrollIntoView?.({ block: 'center' });
+          field?.focus();
+        };
+  const resultActions =
+    photoTools && sel.image?.ai ? (
+      <ResultActions
+        saved={
+          conceptSelected
+            ? conceptSelected.kept
+            : shownVersion
+              ? (versionKept(p, shownVersion) ?? true)
+              : false
+        }
+        disabled={!online}
+        onSave={saveOutput ? () => void keep(saveOutput) : null}
+        onContinue={editsOn && baseVersion ? () => openEdit(baseVersion.id) : null}
+        onRedo={redo}
+      />
+    ) : null;
+
+  // AHS-P06.6: under the first pass's pictures, "Continue from this" (the picked picture's version)
+  // or "Skip" (the room photo). Shown only after a first-pass press in this two-pass flow.
+  const passBar =
+    photoFlow && isTwoPass(photoFlow) && passStage === 'first' ? (
+      <PassBar
+        flow={photoFlow}
+        running={active !== null || sending}
+        versionId={conceptSelected?.versionId ?? null}
+        disabled={!online || sending}
+        onContinue={(versionId) =>
+          ai.withConsent(() => void doGenerate(false, { kind: 'continue', versionId }))
+        }
+        onSkip={() => ai.withConsent(() => void doGenerate(false, { kind: 'skip' }))}
+      />
+    ) : null;
 
   // ARD 13 (D-ARD-20): an image still being checked can be seen but not shared or downloaded.
   const review = reviewOf(p, {
@@ -1012,7 +1167,9 @@ export function ProjectWorkspace({
           {t('ws.review.checking')}
         </p>
       ) : null}
-      {conceptSelected ? (
+      {passBar}
+      {resultActions}
+      {conceptSelected && !resultActions ? (
         conceptSelected.kept ? (
           <span className={styles.badge}>{t('ws.canvas.kept')}</span>
         ) : (
@@ -1117,6 +1274,25 @@ export function ProjectWorkspace({
 
   const settingsPanel = (
     <SettingsPanel
+      // AHS-P06.6: the guided photo flow, same switch.
+      photoFlow={
+        photoFlow
+          ? {
+              flow: photoFlow,
+              concepts: generateRequest(ws.draft, {
+                cap,
+                seedSupported: p.seed_supported,
+                regenerate: false,
+              }).concepts,
+              firstPass,
+              onFirstPass: setFirstPass,
+            }
+          : null
+      }
+      // AHS-P06.1: the room state step, only while the photo tools switch is on.
+      roomState={featureState(features, 'ahs_photo_tools') === 'on'}
+      // AHS-P06.5: role chips on each reference picture, same switch.
+      roleChips={featureState(features, 'ahs_photo_tools') === 'on'}
       draft={ws.draft}
       onChange={(next) => {
         setTitleSaved(false);
@@ -1351,9 +1527,21 @@ export function ProjectWorkspace({
         image={sel.image}
         before={before}
         compare={compare}
+        beforeAfter={photoTools}
         overlay={editStagePanel ?? overlay}
         editor={
-          editing && editBase ? (
+          editing && editBase && collageOn && collage && collageRef ? (
+            <CollagePlacer
+              src={fileSrc(editBase.file_id)}
+              alt={versionName(editBase)}
+              itemSrc={fileSrc(collageRef.file_id)}
+              itemAlt={t('ws.refs.alt', { n: readyRefs.indexOf(collageRef) + 1 })}
+              value={collage}
+              onChange={setCollage}
+              disabled={editSending}
+              note={narrowScreen ? editBar : null}
+            />
+          ) : editing && editBase ? (
             <MaskEditor
               key={editBase.id}
               src={fileSrc(editBase.file_id)}
@@ -1372,6 +1560,11 @@ export function ProjectWorkspace({
                 maskDispatch({ type: 'clear' });
               }}
               featherPx={p.limits.edit_feather_px}
+              photoTools={photoTools}
+              softEdge={editSoftEdge}
+              onSoftEdge={setEditSoftEdge}
+              keep={editKeep}
+              onKeep={setEditKeep}
               aiChip={
                 editBase.kind === 'ai_edit' ? 'ai_edit' : editBase.made_with_ai ? 'ai_image' : null
               }

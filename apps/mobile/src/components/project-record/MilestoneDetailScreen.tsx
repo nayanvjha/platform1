@@ -1,7 +1,7 @@
 import type { IssueRoom, MilestoneDetail, MilestoneEvidence, Project } from '@tatva/contracts';
 import { milestoneConfirmWording } from '@tatva/core';
 import { router, type Href } from 'expo-router';
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Image, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppBar } from '@/components/AppBar';
@@ -45,7 +45,16 @@ type Load =
  * milestone (the Add snag sheet with this milestone's id); while one is open the page says so and
  * Confirm is not offered.
  */
-export function MilestoneDetailScreen({ id, mid }: { id: string; mid: string }) {
+export function MilestoneDetailScreen({
+  id,
+  mid,
+  act,
+}: {
+  id: string;
+  mid: string;
+  /** From the Milestones card (095): open the confirm sheet or the raise-an-issue sheet once loaded. */
+  act?: 'confirm' | 'issue';
+}) {
   const offline = useIsOffline();
   const toast = useToast();
   const [load, setLoad] = useState<Load>({ kind: 'loading' });
@@ -56,12 +65,37 @@ export function MilestoneDetailScreen({ id, mid }: { id: string; mid: string }) 
   const [confirmError, setConfirmError] = useState<string | null>(null);
   const [raising, setRaising] = useState(0);
   const [rooms, setRooms] = useState<IssueRoom[]>([]);
+  // The card's action (095) runs once, on the first load. The sheet's own controls stay disabled
+  // offline, so no offline guard is needed here.
+  const acted = useRef(false);
 
   useEffect(() => {
     let live = true;
     Promise.all([projectRecordApi.get(id), milestoneApi.get(id, mid)]).then(
       ([project, milestone]) => {
-        if (live) setLoad({ kind: 'ready', project, milestone });
+        if (!live) return;
+        setLoad({ kind: 'ready', project, milestone });
+        // 095: the Milestones card asked for Confirm or Raise an issue. Once, on the first load,
+        // and only while the homeowner may still act on this milestone.
+        if (!acted.current && act) {
+          acted.current = true;
+          if (
+            project.my_side === 'homeowner' &&
+            !readOnlyOf(project) &&
+            milestone.status === 'submitted'
+          ) {
+            if (act === 'confirm') {
+              setConfirmError(null);
+              setConfirming(true);
+            } else {
+              setRaising((n) => n + 1);
+              issueApi.peek(id).then(
+                (l) => setRooms(l.rooms),
+                () => setRooms([]),
+              );
+            }
+          }
+        }
       },
       (err: unknown) => {
         if (!live) return;
@@ -73,7 +107,7 @@ export function MilestoneDetailScreen({ id, mid }: { id: string; mid: string }) 
     return () => {
       live = false;
     };
-  }, [id, mid, attempt]);
+  }, [id, mid, attempt, act]);
   const reload = useCallback(() => setAttempt((a) => a + 1), []);
 
   const back = () =>

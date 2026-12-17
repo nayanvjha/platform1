@@ -15,6 +15,8 @@ import { homeFor, useSignInFlow } from '@/lib/sign-in-flow';
  * avatar (D-70-2, D-A1-08: `useAccountAvatar`).
  * Canvas shows only while `features.canvas` or `features.boards` is on (MB-3, D-A1-16), so with
  * every switch off the bars are the core MVP's.
+ * Portfolio stays professional only: a homeowner has no portfolio, and design-parity screen 125
+ * shows the professional bar, not a universal tab (P1.8, pinned in `lib/tab-bar-roles.test.tsx`).
  * Hidden tabs keep their routes for deep links. The bar is the floating pill (D-TB-01).
  */
 export default function TabsLayout() {

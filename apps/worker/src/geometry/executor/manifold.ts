@@ -53,14 +53,24 @@ export function manifoldDir(): string {
   return realpathSync(dirname(createRequire(__filename).resolve('manifold-3d/manifold.js')));
 }
 
-let wasmOk: Promise<boolean> | undefined;
+let wasmSha: Promise<string | null> | undefined;
+/**
+ * AHS-P11.3: the SHA-256 of the installed `manifold.wasm`, or null when it cannot be read (read
+ * once per process). The worker reports it at start-up (`observe.ts`).
+ */
+export function manifoldWasmSha256(): Promise<string | null> {
+  wasmSha ??= Promise.resolve()
+    .then(() => readFile(join(manifoldDir(), 'manifold.wasm')))
+    .then(
+      (b) => createHash('sha256').update(b).digest('hex'),
+      () => null,
+    );
+  return wasmSha;
+}
+
 /** Whether the installed `manifold.wasm` is the pinned build (checked once per process). */
 export function manifoldWasmVerified(): Promise<boolean> {
-  wasmOk ??= readFile(join(manifoldDir(), 'manifold.wasm')).then(
-    (b) => createHash('sha256').update(b).digest('hex') === MANIFOLD_WASM_SHA256,
-    () => false,
-  );
-  return wasmOk;
+  return manifoldWasmSha256().then((h) => h === MANIFOLD_WASM_SHA256);
 }
 
 /** The child's argv: fixed by this code; the only number in it comes from the validated limits. */

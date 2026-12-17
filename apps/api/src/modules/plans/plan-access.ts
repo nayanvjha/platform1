@@ -208,6 +208,13 @@ export const PLAN_ROUTE_NEEDS: Record<
   'POST /plans/:id/reviews/:reviewId/withdraw': 'owner',
   'POST /plans/:id/reviews/:reviewId/remove': 'owner',
   // BF-141 / DS-055: site visits and the owner's half of execution approval.
+  // Design parity P2.10 (106 to 111): site capture over the plan's own rooms; members read, owners
+  // and editors write.
+  'GET /plans/:id/site-capture': 'read',
+  'GET /plans/:id/site-capture/rooms/:roomId': 'read',
+  'POST /plans/:id/site-capture/rooms/:roomId/measurements': 'write',
+  'POST /plans/:id/site-capture/rooms/:roomId/photos': 'write',
+  'PUT /plans/:id/site-capture/rooms/:roomId/note': 'write',
   'POST /plans/:id/site-visits': 'owner',
   'GET /plans/:id/site-visits': 'owner',
   'POST /plans/:id/site-visits/:visitId/withdraw': 'owner',
@@ -281,7 +288,12 @@ export const PLAN_ROUTE_NEEDS: Record<
   // AHS-P02.7: Tatva AI part proposals (load with read, refuse a viewer with 403; the read is
   // the caller's own run only).
   'POST /plans/:id/parts/proposals': 'write',
+  'GET /plans/:id/parts/proposals': 'read',
   'GET /plans/:id/parts/proposals/:pid': 'read',
+  // AHS-P07.1: a Tatva AI visual idea from a 3D view (loads with read, refuses a viewer with 403).
+  'POST /plans/:id/pictures': 'write',
+  // AHS-P07.3: the caller's own pictures of the plan, with drift and staleness computed on read.
+  'GET /plans/:id/pictures': 'read',
   'GET /plans/:id/exports/glb': 'read',
   // W2.10: per kind. Sheets and snapshot rows stay owner only (404 to anyone else); an a3_set is
   // read by any reader of the plan and removed by a writer.

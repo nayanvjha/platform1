@@ -59,3 +59,14 @@ export const PlacementFlag = createContext<PlacementConfig>(PLACEMENT_OFF);
 export function useFurniturePlacement(): PlacementConfig {
   return useContext(PlacementFlag);
 }
+
+/**
+ * AHS-P07.1 (`features.plan_picture_from_view`, web `PLAN_PICTURE_FROM_VIEW`): "Picture from this
+ * view" in the 3D view. Read on the server by the page (off everywhere unless switched on) and
+ * provided here; off, the button is never drawn.
+ */
+export const PictureFromViewFlag = createContext(false);
+
+export function usePictureFromViewOn(): boolean {
+  return useContext(PictureFromViewFlag);
+}

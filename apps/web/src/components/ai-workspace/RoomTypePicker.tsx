@@ -7,6 +7,7 @@
  */
 
 import {
+  WorkspaceRoomState,
   workspaceRoomTypeList,
   type WorkspaceRoomType,
   type WorkspaceRoomTypeItem,
@@ -48,6 +49,42 @@ export function RoomTypePicker({
       label={t('ws.room.title')}
       kind="compact"
       choices={roomChoices(items)}
+      value={value}
+      onChange={onChange}
+      disabled={disabled}
+      describedBy={describedBy}
+    />
+  );
+}
+
+/** AHS-P06.1: "What is this room now?", Not sure first (absent: the instruction is unchanged). */
+export function roomStateChoices(): Choice<WorkspaceRoomState | null>[] {
+  return [
+    { value: null, label: t('ws.room_state.unset') },
+    ...WorkspaceRoomState.options.map((v) => ({ value: v, label: t(`ws.room_state.${v}`) })),
+  ];
+}
+
+/**
+ * AHS-P06.1 (doc 02 section 14, step 3 of the fixed order): the room state step under the room
+ * type. Rendered only while `ahs_photo_tools` is on; the API drops the value while it is off.
+ */
+export function RoomStatePicker({
+  value,
+  onChange,
+  disabled,
+  describedBy,
+}: {
+  value: WorkspaceRoomState | null;
+  onChange: (v: WorkspaceRoomState | null) => void;
+  disabled: boolean;
+  describedBy?: string;
+}) {
+  return (
+    <RadioGroup
+      label={t('ws.room_state.title')}
+      kind="compact"
+      choices={roomStateChoices()}
       value={value}
       onChange={onChange}
       disabled={disabled}

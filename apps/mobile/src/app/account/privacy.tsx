@@ -8,6 +8,7 @@ import { AiProcessingReview } from '@/components/ai/AiProcessingReview';
 import { ACCOUNT_ROWS } from '@/components/ai/copy';
 import { Button } from '@/components/Button';
 import { ListRow } from '@/components/Display';
+import { REQUESTS } from '@/components/portfolio-consent/copy';
 import { Dialog, useToast } from '@/components/Overlays';
 import { Bone, Bones } from '@/components/pro/parts';
 import { PushedScreen } from '@/components/PushedScreen';
@@ -17,8 +18,10 @@ import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { useAppFlags } from '@/lib/boards';
 import { formatDay } from '@/lib/dates';
+import { useFeatures } from '@/lib/features';
 import { messageFor } from '@/lib/errors';
 import { openNotice, websiteUrl } from '@/lib/links';
+import { portfolioConsentOn } from '@/lib/portfolio-consent';
 import { space } from '@/theme';
 
 const keys = new IdempotencyKeys();
@@ -76,6 +79,8 @@ export default function PrivacyScreen() {
   const toast = useToast();
   const offline = useOffline();
   const flags = useAppFlags();
+  // P2.6: portfolio requests, behind `portfolio_consent` (a legal gate, off everywhere).
+  const portfolioRequests = portfolioConsentOn(useFeatures());
   const [history, setHistory] = useState<{ held: HeldConsent[]; events: Consent[] } | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [viewing, setViewing] = useState<HeldConsent | null>(null);
@@ -273,6 +278,15 @@ export default function PrivacyScreen() {
               </RowGroup>
             ) : null}
           </>
+        ) : null}
+        {portfolioRequests ? (
+          <RowGroup title={REQUESTS.privacyGroup} note={REQUESTS.privacyNote}>
+            <ListRow
+              title={REQUESTS.privacyRow}
+              onPress={() => router.push('/account/portfolio-requests')}
+              testID="privacy-portfolio-requests"
+            />
+          </RowGroup>
         ) : null}
         <RowGroup title={PRIVACY.questions}>
           <ListRow

@@ -308,6 +308,8 @@ const REFUSALS = { person: 1, document: 1, not_a_room: 1, wrong_file: 1, too_lar
 
 /** `ai.intake` (seed 014): 12,582,912 bytes; the browser can send these types. */
 export const AI_INTAKE_MAX_BYTES = 12_582_912;
+/** AHS-P06.6: `ai.intake` (seed 014) also asks for a short side of at least 640 pixels. */
+export const AI_INTAKE_MIN_EDGE = 640;
 export const AI_INTAKE_MIME = ['image/jpeg', 'image/png', 'image/webp'] as const;
 
 /** Wrong file and too large are refused in the browser before anything is sent. */

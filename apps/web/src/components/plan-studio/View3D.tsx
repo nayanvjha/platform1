@@ -65,6 +65,8 @@ import { installPlan3dHook, usePlan3dTestHook } from './plan3d-test-hook';
 import type { PlanMode } from './prefs';
 import styles from './studio.module.css';
 import { fromPlanCamera, toPlanCamera, View3DTools } from './3d/View3DTools';
+import { viewFov } from './picture/picture-capture';
+import { PictureFromView, type View3DPicture } from './picture/PictureFromView';
 import { spread } from './touch';
 import { setWalkFloor, useWalkFloor, VIEW3D_COPY } from './View3DPresets';
 import { PieceGizmo } from './editor3d/gizmo';
@@ -148,6 +150,8 @@ export interface View3DExtras {
   saved?: readonly PlanCamera[];
   onSaveCamera?: (c: PlanCamera) => void;
   onDeleteCamera?: (name: string) => void;
+  /** AHS-P07.1: "Picture from this view" (only with `plan_picture_from_view` on and a saved plan). */
+  picture?: View3DPicture | null;
 }
 const NO_EXTRAS: View3DExtras = { ceilings: false, cameras: false };
 
@@ -313,6 +317,8 @@ export function View3D({
   onFail,
   loadingText = VIEW3D_COPY['view3d.loading'],
   onUseIso,
+  onFirstFrame,
+  onContextLost,
   extras = NO_EXTRAS,
   edit = null,
   pick = null,
@@ -348,6 +354,10 @@ export function View3D({
   loadingText?: string | null;
   /** EC-013 (D-EC-1304): "Use Isometric" when the first 3D frame was slow on this device. */
   onUseIso?: () => void;
+  /** AHS-P08.2: the first frame of each build, with how long it took (ms); the phone viewer's timing. */
+  onFirstFrame?: (ms: number) => void;
+  /** AHS-P08.2 step 3: the WebGL context was lost (the phone viewer falls back to its drawn view). */
+  onContextLost?: () => void;
   /** G-22: ceilings, door leaves, the sun by time of day and saved views (each behind its flag). */
   extras?: View3DExtras;
   /** AHS-P05.1: the 3D editor's edit channel (absent or null: today's view, nothing editable). */
@@ -476,6 +486,8 @@ export function View3D({
   const cameraRef = useRef(camera);
   const onCameraRef = useRef(onCameraChange);
   const onFailRef = useRef(onFail);
+  const onFirstFrameRef = useRef(onFirstFrame);
+  const onContextLostRef = useRef(onContextLost);
   // The latest props for the scene's handlers, kept without rebuilding the scene.
   useLayoutEffect(() => {
     presetRef.current = preset;
@@ -510,6 +522,8 @@ export function View3D({
     cameraRef.current = camera;
     onCameraRef.current = onCameraChange;
     onFailRef.current = onFail;
+    onFirstFrameRef.current = onFirstFrame;
+    onContextLostRef.current = onContextLost;
   });
   const ctrl = useRef<{
     apply: (c: PresetCamera, animate: boolean) => void;
@@ -1995,6 +2009,7 @@ export function View3D({
     const lostCtx = (e: Event) => {
       e.preventDefault();
       setLost(true);
+      onContextLostRef.current?.();
     };
     canvas.addEventListener('pointerdown', down);
     canvas.addEventListener('pointermove', move);
@@ -2160,6 +2175,7 @@ export function View3D({
       if (first) {
         first = false;
         setReady(true);
+        onFirstFrameRef.current?.(now - startedAt);
         // EC-013 (D-EC-1304): a slow first frame on this device offers the lighter view.
         if (mode !== 'iso' && now - startedAt > SLOW_FIRST_FRAME_MS) setTooSlow(true);
       }
@@ -2423,6 +2439,24 @@ export function View3D({
       onDelete={(n) => extras.onDeleteCamera?.(n)}
     />
   );
+  // AHS-P07.1: the view at the current camera, for a Tatva AI visual idea (the canvas keeps its
+  // drawing buffer, so it can be read between frames).
+  const picture = extras.picture ? (
+    <PictureFromView
+      picture={extras.picture}
+      capture={() => {
+        const c = ctrl.current?.snapshot();
+        const canvas = mount.current?.querySelector('canvas');
+        if (!c || !canvas) return null;
+        return {
+          canvas,
+          camera: toPlanCamera('Picture', shownLevel ?? null, c),
+          fov_deg: viewFov(c.kind),
+        };
+      }}
+      goTo={(c) => ctrl.current?.apply(fromPlanCamera(c), false)}
+    />
+  ) : null;
   /**
    * AHS-P05.3 (closes the P05.2 overlap): in the 3D editor every viewport control sits in one
    * column at the top left, in the page's flow, so nothing overlaps at any width. One row holds the
@@ -2589,6 +2623,9 @@ export function View3D({
           {tools3d}
         </div>
       ) : null}
+      {/* AHS-P07.1: in the column's flow (never inside the View menu, which closes), so a picture
+          being made keeps its progress and nothing overlaps. */}
+      {picture}
       {editStatus ? (
         <p className={vp.status} role="status" data-testid="view3d-edit-status">
           {selPiece?.locked && edit ? (
@@ -2733,6 +2770,7 @@ export function View3D({
         </ul>
       ) : null}
       {error || editorUi ? null : tools3d}
+      {error || editorUi ? null : picture}
       {/* AHS-P05.5: the clearance tags (icon and words; a press selects the piece and shows its
           finding) and the measured length, placed over the view after each camera move. */}
       {overlay && !error && mode !== 'walk' ? (

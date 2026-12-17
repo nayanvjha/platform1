@@ -13,9 +13,8 @@ import {
 import { Icon } from '@tatva/icons/native';
 import { router, type Href } from 'expo-router';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { AppBar } from '@/components/AppBar';
 import { Button } from '@/components/Button';
 import { BottomSheet, useToast } from '@/components/Overlays';
 import { Banner, ErrorState, Skeleton } from '@/components/States';
@@ -47,8 +46,12 @@ import { issueApi } from './issue-api';
 import { ISSUE } from './issue-copy';
 import { IssueStatusPill } from './IssueParts';
 import { MILESTONE } from './milestone-copy';
-import { counterpartOf, headMeta } from './ProjectHomeScreen';
-import { AcceptSheet, ProjectHead, projectPill } from './parts';
+import { JobAppBar, JobOfflineBanner, JobTabs, jobSubtitle } from './JobFrame';
+import { JOB } from './job-copy';
+import { milestoneApi, photoSource } from './milestone-api';
+import { jobHeader, rememberJobHeader } from './job-header-cache';
+import { counterpartOf } from './ProjectHomeScreen';
+import { AcceptScreen } from './AcceptScreen';
 
 type Load =
   | { kind: 'loading' }
@@ -91,6 +94,7 @@ export function HandoverScreen({ id, pollMs = PACK_POLL_MS }: { id: string; poll
   const [blocking, setBlocking] = useState<HandoverBlockingItem[] | null>(null);
   const [closeBlocked, setCloseBlocked] = useState<CloseBlockedItem[] | null>(null);
   const [note, setNote] = useState('');
+  const [pair, setPair] = useState<string[]>([]);
 
   useEffect(() => {
     let live = true;
@@ -99,8 +103,12 @@ export function HandoverScreen({ id, pollMs = PACK_POLL_MS }: { id: string; poll
       handoverApi.get(id),
       handoverApi.closure(id).catch(() => null),
     ]).then(
-      ([project, summary, closure]) =>
-        live && setLoad({ kind: 'ready', project, summary, closure }),
+      ([project, summary, closure]) => {
+        if (!live) return;
+        // 104 D1: warm the shared job header, so moving between the tabs keeps the real bar.
+        rememberJobHeader(project, counterpartOf(project));
+        setLoad({ kind: 'ready', project, summary, closure });
+      },
       (err: unknown) => live && setLoad({ kind: 'problem', problem: recordProblemOf(err) }),
     );
     return () => {
@@ -108,6 +116,9 @@ export function HandoverScreen({ id, pollMs = PACK_POLL_MS }: { id: string; poll
     };
   }, [id, attempt]);
   const reload = useCallback(() => setAttempt((a) => a + 1), []);
+  // 104 D1: the header this session already saw, read before the early returns so the hook order
+  // never changes.
+  const cachedHeader = jobHeader(id);
 
   const back = () => (router.canGoBack() ? router.back() : router.replace(`/record/${id}` as Href));
   const go = (href: string) => router.push(href);
@@ -116,32 +127,54 @@ export function HandoverScreen({ id, pollMs = PACK_POLL_MS }: { id: string; poll
     const notYet = load.kind === 'problem' && load.problem.kind === 'state';
     return (
       <SafeAreaView style={styles.safe}>
-        <AppBar variant="back" title={HANDOVER.title} onBack={back} />
-        <View style={load.kind === 'loading' ? styles.pad : styles.center}>
-          {load.kind === 'loading' ? (
-            <View accessibilityLabel={HANDOVER.loading}>
-              <Skeleton preset="lines" lines={6} />
+        <JobAppBar
+          title={cachedHeader?.title ?? HANDOVER.title}
+          subtitle={
+            cachedHeader ? jobSubtitle(cachedHeader.counterpart, cachedHeader.homeProject) : null
+          }
+          projectId={cachedHeader ? id : null}
+          onBack={back}
+        />
+        {load.kind === 'loading' ? (
+          <>
+            {/* 104 V1: the strip stays live while the body loads, so a tab tap is never lost. It
+                sits outside the labelled loading view, as on the milestones tab, so a screen
+                reader announces the tabs as tabs and not as part of "Loading".
+                095: and outside the padded body, so it spans the full width under the app bar
+                exactly as the milestones reference draws it. Inside the padding it was inset by
+                one gutter and did not line up with the loaded screen's own strip. */}
+            {cachedHeader ? (
+              <JobTabs value="handover" id={id} waiting={cachedHeader.waiting} />
+            ) : null}
+            <View style={styles.pad} testID="handover-loading-body">
+              <View accessibilityLabel={HANDOVER.loading}>
+                <Skeleton preset="lines" lines={6} />
+              </View>
             </View>
-          ) : load.problem.kind === 'not_found' ? (
-            <ErrorState
-              variant="not-available"
-              title={HANDOVER.notFoundTitle}
-              message={HANDOVER.notFoundBody}
-            />
-          ) : notYet ? (
-            <ErrorState
-              variant="not-available"
-              title={HANDOVER.notYetTitle}
-              message={HANDOVER.notYetBody}
-            />
-          ) : (
-            <ErrorState
-              title={HANDOVER.failedTitle}
-              message={HANDOVER.failedBody}
-              onRetry={reload}
-            />
-          )}
-        </View>
+          </>
+        ) : (
+          <View style={styles.center}>
+            {load.problem.kind === 'not_found' ? (
+              <ErrorState
+                variant="not-available"
+                title={HANDOVER.notFoundTitle}
+                message={HANDOVER.notFoundBody}
+              />
+            ) : notYet ? (
+              <ErrorState
+                variant="not-available"
+                title={HANDOVER.notYetTitle}
+                message={HANDOVER.notYetBody}
+              />
+            ) : (
+              <ErrorState
+                title={HANDOVER.failedTitle}
+                message={HANDOVER.failedBody}
+                onRetry={reload}
+              />
+            )}
+          </View>
+        )}
       </SafeAreaView>
     );
   }
@@ -290,16 +323,15 @@ export function HandoverScreen({ id, pollMs = PACK_POLL_MS }: { id: string; poll
 
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'bottom', 'left', 'right']}>
-      <AppBar variant="back" title={HANDOVER.title} onBack={back} />
+      <JobAppBar
+        title={p.title}
+        subtitle={jobSubtitle(name, p.home_project_name)}
+        projectId={p.id}
+        onBack={back}
+      />
+      {offline ? <JobOfflineBanner message={JOB.offlineHandover} /> : null}
+      <JobTabs project={p} value="handover" />
       <ScrollView contentContainerStyle={styles.scroll} testID="handover-scroll">
-        <ProjectHead
-          title={p.title}
-          seat={p.my_side}
-          name={name}
-          first={first}
-          pill={projectPill(p)}
-          meta={headMeta(p)}
-        />
         {p.frozen ? (
           <View style={styles.block}>
             <Banner tone="neutral" title={HANDOVER.frozen} message={HANDOVER.frozenBody} />
@@ -446,6 +478,21 @@ export function HandoverScreen({ id, pollMs = PACK_POLL_MS }: { id: string; poll
                 onPress={() => {
                   setSheetError(null);
                   setSheet({ kind: 'accept' });
+                  // 102: the newest work photos, from the latest milestone that has any.
+                  const last = [...s.milestones]
+                    .reverse()
+                    .find((m) => m.status === 'confirmed' || m.status === 'submitted');
+                  if (last)
+                    milestoneApi.get(p.id, last.id).then(
+                      (d) =>
+                        setPair(
+                          d.evidence
+                            .map((e) => photoSource(e.display_path ?? e.thumb_path))
+                            .filter((u): u is string => !!u)
+                            .slice(-2),
+                        ),
+                      () => setPair([]),
+                    );
                 }}
                 testID="handover-accept-open"
               />
@@ -652,12 +699,29 @@ export function HandoverScreen({ id, pollMs = PACK_POLL_MS }: { id: string; poll
       </ScrollView>
 
       {c && c.accepted_estimate_version !== null ? (
-        <AcceptSheet
+        <AcceptScreen
           visible={sheet?.kind === 'accept'}
-          title={HANDOVER.acceptSheetTitle}
+          barTitle={HANDOVER.acceptTitle}
+          barSubtitle={`${p.title}, ${name}`}
+          heading={HANDOVER.acceptA11y}
+          cancel={JOB.cancel}
+          media={
+            pair.length > 0 ? (
+              <View style={styles.pair} testID="accept-photos">
+                {pair.map((uri, n) => (
+                  <Image
+                    key={`${uri}:${n}`}
+                    source={{ uri }}
+                    style={styles.pairPhoto}
+                    accessibilityLabel={JOB.workPhoto(n + 1, pair.length)}
+                  />
+                ))}
+              </View>
+            ) : null
+          }
           body={HANDOVER.acceptSheetBody(first)}
           professional={name}
-          confirm={HANDOVER.accept}
+          confirm={HANDOVER.acceptA11y}
           confirmA11y={HANDOVER.acceptA11y}
           busyLabel={HANDOVER.accepting}
           busy={busy}
@@ -682,7 +746,7 @@ export function HandoverScreen({ id, pollMs = PACK_POLL_MS }: { id: string; poll
                 {l.label}
               </Text>
             ))}
-        </AcceptSheet>
+        </AcceptScreen>
       ) : null}
 
       <BottomSheet
@@ -855,6 +919,8 @@ function SheetError({ text }: { text: string | null }) {
 }
 
 const styles = StyleSheet.create({
+  pair: { flexDirection: 'row', gap: space[8] },
+  pairPhoto: { flex: 1, aspectRatio: 1, borderRadius: radius.xs, backgroundColor: color.bgSunken },
   safe: { flex: 1, backgroundColor: color.bgPage },
   pad: { padding: size.gutter },
   center: { flex: 1, justifyContent: 'center', padding: size.gutter },

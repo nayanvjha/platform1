@@ -1,4 +1,5 @@
 import { Link } from 'expo-router';
+import { StyleSheet } from 'react-native';
 import { EmptyState } from '@/components/EmptyState';
 import { Screen } from '@/components/Screen';
 import { Text } from '@/components/Text';
@@ -13,7 +14,9 @@ export default function NotFound() {
         title="This page is not available"
         body="The link may be old, or the page may no longer be public."
         action={
-          <Link href="/">
+          // The empty state centres its text, and this action is a plain link rather than a
+          // full-width button, so it has to centre itself.
+          <Link href="/" style={styles.link}>
             <Text variant="label" tone="link">
               Back to Discover
             </Text>
@@ -23,3 +26,5 @@ export default function NotFound() {
     </Screen>
   );
 }
+
+const styles = StyleSheet.create({ link: { alignSelf: 'center' } });

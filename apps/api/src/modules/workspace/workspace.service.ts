@@ -76,6 +76,12 @@ import type { TransactionSql } from 'postgres';
 import type { ZodType } from 'zod';
 import type { UserActor } from '../../common/access/current-user.decorator';
 import { ApiError } from '../../common/errors/api-error';
+import {
+  checkPhotoFlow,
+  checkRedesignTools,
+  flowBaseOf,
+  withoutPhotoTools,
+} from './redesign-tools';
 import { IdempotencyService } from '../../common/idempotency/idempotency.service';
 import { ZodPipe } from '../../common/validation/zod.pipe';
 import { DB } from '../../infra/infra.module';
@@ -86,7 +92,7 @@ import { RoomRedesignService } from '../ai/redesign.service';
 import { AI_REGISTRY } from '../ai/registry.token';
 import { RoomPhotosService } from '../ai/rooms.service';
 import { projectAccess } from '../projects/project-access';
-import { versionMeta, withMeta } from './version-meta';
+import { versionMeta, versionSources, withMeta, withSource } from './version-meta';
 import { iso, isoOrNull, pgArray } from '../ai/sql-values';
 import { FeatureFlagsService } from '../settings/feature-flags.service';
 import { WorkspaceSceneService } from './workspace-scene.service';
@@ -168,12 +174,50 @@ export const WORKSPACE_COMPILER_VERSION_V11 = 11;
 /** T2 lock elements: c11 plus the locks block (with no locks it sends exactly what c11 sends). */
 export const WORKSPACE_PROMPT_VERSION_V12 = 'c12';
 export const WORKSPACE_COMPILER_VERSION_V12 = 12;
+/**
+ * AHS-P06.1: compiler 13 (c12 plus the "What is this room now?" sentence), used only while
+ * `room_redesign c13` is the active prompt row (seed 156 leaves it inactive; switching c12 back on
+ * is the undo). With no room state it sends exactly what c12 sends.
+ */
+export const WORKSPACE_PROMPT_VERSION_V13 = 'c13';
+export const WORKSPACE_COMPILER_VERSION_V13 = 13;
+/**
+ * AHS-P06.5 part 2: compiler 14 (c13 plus the redesign-side reference tools: a sketch or white
+ * model base, style from a picture, furnish with my items and soft furnishings only), used only
+ * while `room_redesign c14` is the active prompt row (seed 164 leaves it inactive; switching c13
+ * back on is the undo). With no tool and no base kind it sends exactly what c13 sends.
+ */
+export const WORKSPACE_PROMPT_VERSION_V14 = 'c14';
+export const WORKSPACE_COMPILER_VERSION_V14 = 14;
+/**
+ * AHS-P06.6: compiler 15 (c14 plus the guided photo flows: room renovation and old home renewal in
+ * two passes, and the front of a house), used only while `room_redesign c15` is the active prompt
+ * row (seed 167 leaves it inactive; switching c14 back on is the undo). With no flow it sends
+ * exactly what c14 sends.
+ */
+export const WORKSPACE_PROMPT_VERSION_V15 = 'c15';
+export const WORKSPACE_COMPILER_VERSION_V15 = 15;
 
 /** The prompt and compiler a new workspace generation records, from the active prompt row. */
 export function workspaceCompiler(activePrompt: string | null): {
   promptVersion: string;
-  compilerVersion: 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12;
+  compilerVersion: 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15;
 } {
+  if (activePrompt === WORKSPACE_PROMPT_VERSION_V15)
+    return {
+      promptVersion: WORKSPACE_PROMPT_VERSION_V15,
+      compilerVersion: WORKSPACE_COMPILER_VERSION_V15,
+    };
+  if (activePrompt === WORKSPACE_PROMPT_VERSION_V14)
+    return {
+      promptVersion: WORKSPACE_PROMPT_VERSION_V14,
+      compilerVersion: WORKSPACE_COMPILER_VERSION_V14,
+    };
+  if (activePrompt === WORKSPACE_PROMPT_VERSION_V13)
+    return {
+      promptVersion: WORKSPACE_PROMPT_VERSION_V13,
+      compilerVersion: WORKSPACE_COMPILER_VERSION_V13,
+    };
   if (activePrompt === WORKSPACE_PROMPT_VERSION_V12)
     return {
       promptVersion: WORKSPACE_PROMPT_VERSION_V12,
@@ -530,6 +574,8 @@ export class WorkspaceService {
     await this.assertWorkspaceOn();
     await this.own(actor, projectId);
     const body = parseBody(UpdateWorkspaceSettings, rawBody);
+    // AHS-P06.1: the room state is not stored while `ahs_photo_tools` is off.
+    if (body.settings) body.settings = await this.photoToolSettings(body.settings);
     if (body.settings) await this.checkDraft(body.settings, body.settings.concepts);
     await this.db.sql.begin(async (tx) => {
       if (body.title !== undefined) {
@@ -581,6 +627,29 @@ export class WorkspaceService {
     // the gateway, so no use is spent on a lock list that cannot run).
     const lockBase = opts.locked ? await this.lockBase(project) : null;
     await this.gateway.preflight(actor, 'room_redesign');
+    // AHS-P06.1: the room state is neither stored nor sent while `ahs_photo_tools` is off.
+    body.settings = await this.photoToolSettings(body.settings);
+    // AHS-P06.6: the pass and the chosen first-pass picture ride only with the switch on (the flow
+    // itself went with the settings above). Checked before anything is written or spent.
+    const photoFlowsOn =
+      body.photo_pass !== undefined || body.base_version_id !== undefined
+        ? await this.features.isOn('ahs_photo_tools')
+        : false;
+    const photoPass = photoFlowsOn ? body.photo_pass : undefined;
+    const continueFrom = photoFlowsOn ? body.base_version_id : undefined;
+    checkPhotoFlow({
+      flow: body.settings.photo_flow,
+      pass: photoPass,
+      baseVersionId: continueFrom,
+      locked: lockBase !== null,
+    });
+    const flowBase = continueFrom
+      ? flowBaseOf(
+          await this.generatedVersion(projectId, continueFrom).catch(() => null),
+          await this.passOfVersion(projectId, continueFrom),
+          body.settings.photo_flow,
+        )
+      : null;
     await this.checkDraft(body.settings, body.concepts);
     if (!project.source_photo_set_id) {
       throw new ApiError('VALIDATION_FAILED', {
@@ -623,7 +692,11 @@ export class WorkspaceService {
       styleName = style.name;
       styleSlug = style.slug;
     }
-    const refs = await this.references.forGeneration(projectId, resolved.preservation);
+    // AHS-P06.6: the first pass empties or cleans up the room and sends no extra picture.
+    const refs =
+      photoPass === 'clear'
+        ? { references: [], images: [], asWords: 0 }
+        : await this.references.forGeneration(projectId, resolved.preservation);
     // ARD 07: the stored preferences are frozen into the spec (the draft never carries them in).
     const content = {
       ...resolved,
@@ -633,15 +706,28 @@ export class WorkspaceService {
       references: refs.references,
       style_slug: styleSlug,
       preferences: storedPreferences(json(project.workspace_settings)),
+      // AHS-P06.1: only when the member said it (and the switch is on); absent keeps the spec,
+      // the nonce and the instruction exactly as before.
+      ...(body.settings.room_state ? { room_state: body.settings.room_state } : {}),
+      // AHS-P06.5 part 2: the same rule for the redesign tool and the base kind.
+      ...(body.settings.photo_tool ? { photo_tool: body.settings.photo_tool } : {}),
+      ...(body.settings.base_kind ? { base_kind: body.settings.base_kind } : {}),
+      // AHS-P06.6: the guided flow and its first pass, by the same rule.
+      ...(body.settings.photo_flow ? { photo_flow: body.settings.photo_flow } : {}),
+      ...(photoPass ? { photo_pass: photoPass } : {}),
     };
     // RR-5: the chat keep list rides in the run params (not the spec); an empty list changes nothing.
     const keepList = cleanKeepList(opts.keepList);
     // A double press with the same settings dedupes; Try again (`regenerate`) is always new. A
     // different keep list is a different request.
     // T2: a locked regenerate is a different request from a plain one (locks and base version).
+    // AHS-P06.6: a design pass from a chosen first-pass picture is a different request from one
+    // from the room photo ("Skip").
     const lockKey = lockBase
       ? { locks: lockBase.elements, base_version_id: lockBase.versionId }
-      : {};
+      : flowBase
+        ? { base_version_id: flowBase.versionId }
+        : {};
     const nonce = body.regenerate
       ? randomUUID()
       : createHash('sha256')
@@ -675,10 +761,15 @@ export class WorkspaceService {
     // T2: only compiler 12 states the locks; with c11 or older active the run would ignore them.
     if (lockBase && compiler.compilerVersion < WORKSPACE_COMPILER_VERSION_V12)
       throw new ApiError('AI_DISABLED', { reason: 'not_set_up' });
+    // AHS-P06.5 part 2: only compiler 14 states the tool and the base kind (the switch is on here,
+    // or `photoToolSettings` dropped both).
+    checkRedesignTools(content, compiler.compilerVersion);
     const started = await this.redesigns.startForWorkspace(actor, {
       projectId,
       setId: project.source_photo_set_id,
       ...(lockBase ? { inputFileIds: [lockBase.fileId] } : {}),
+      // AHS-P06.6: "Continue from this": the chosen first-pass picture is this run's first picture.
+      ...(flowBase ? { inputFileIds: [flowBase.fileId] } : {}),
       workspaceParams: {
         compiler_version: compiler.compilerVersion,
         workspace: true,
@@ -689,6 +780,8 @@ export class WorkspaceService {
         references_as_words: refs.asWords,
         ...(keepList.length ? { keep_list: keepList } : {}),
         ...(lockBase ? { locks: lockBase.elements, base_version_id: lockBase.versionId } : {}),
+        // AHS-P06.6: recorded for the history; the worker's locked-run check needs locks too.
+        ...(flowBase ? { base_version_id: flowBase.versionId } : {}),
         // AIA-3 (compiler 7 and later): "More like this" asks the worker for a look not shown before.
         ...(compiler.compilerVersion >= WORKSPACE_COMPILER_VERSION_V7 && body.regenerate
           ? { regenerate: true }
@@ -1008,6 +1101,24 @@ export class WorkspaceService {
     if (issues.length > 0) throw new ApiError('VALIDATION_FAILED', { issues });
   }
 
+  /**
+   * AHS-P06.1: the draft without `room_state` while `features.ahs_photo_tools` is off, so a client
+   * that sends it early changes nothing (turning the switch off is a clean rollback, and installed
+   * phones that parse the project strictly never see the field while it is off).
+   */
+  private async photoToolSettings(settings: WorkspaceSettings): Promise<WorkspaceSettings> {
+    // AHS-P06.5 part 2: the redesign tool and the base kind follow the same rule.
+    if (
+      settings.room_state === undefined &&
+      settings.photo_tool === undefined &&
+      settings.base_kind === undefined &&
+      settings.photo_flow === undefined
+    )
+      return settings;
+    if (await this.features.isOn('ahs_photo_tools')) return settings;
+    return withoutPhotoTools(settings);
+  }
+
   /** Replaces the draft whole; the project's room type follows the draft's (nearest stored value). */
   private async saveDraft(
     tx: TransactionSql,
@@ -1177,6 +1288,7 @@ export class WorkspaceService {
     const [
       timeline,
       meta,
+      sources,
       runs,
       references,
       turns,
@@ -1199,6 +1311,11 @@ export class WorkspaceService {
       this.features
         .isOn('studio_workspace_v2')
         .then((on) => (on ? versionMeta(this.db.sql, row.id) : null)),
+      // AHS-P06.4: where each picture came from and whether it is out of date, only with the photo
+      // tools switch (installed phone apps read the project strictly).
+      this.features
+        .isOn('ahs_photo_tools')
+        .then((on) => (on ? versionSources(this.db.sql, row.id, actor.userId) : null)),
       this.runs(row.id),
       this.references.list(row.id),
       this.turns.list(row.id),
@@ -1220,12 +1337,13 @@ export class WorkspaceService {
       this.scenes.state(),
     ]);
     const sceneProjects = sceneState === 'on' ? await this.scenes.list(actor.userId, row.id) : [];
+    const versions = meta ? withMeta(timeline.items, meta) : timeline.items;
     return {
       ...this.summary(row),
       settings: this.draft(row),
       source_photo_set_id: row.source_photo_set_id,
       source_file_id: row.source_file_id,
-      versions: meta ? withMeta(timeline.items, meta) : timeline.items,
+      versions: sources ? withSource(versions, sources) : versions,
       runs,
       references: referencesState === 'off' ? [] : references.map(toWorkspaceReference),
       turns: chatState === 'off' ? [] : turns,
@@ -1424,6 +1542,23 @@ export class WorkspaceService {
         issues: [{ path: '$.locks', rule: 'not_generated' }],
       });
     return { id: v.id, file_id: v.file_id };
+  }
+
+  /**
+   * AHS-P06.6: the flow and pass of the generation that made a version of this project (from its
+   * stored spec), or null when the version has no spec (an upload, an edit, an older run).
+   */
+  private async passOfVersion(
+    projectId: string,
+    versionId: string,
+  ): Promise<{ flow: string | null; pass: string | null } | null> {
+    const [row] = await this.db.sql<{ flow: string | null; pass: string | null }[]>`
+      SELECT s.spec ->> 'photo_flow' AS flow, s.spec ->> 'photo_pass' AS pass
+        FROM redesign_versions v
+        LEFT JOIN ai_runs r ON r.id = v.run_id
+        JOIN workspace_specs s ON s.id = coalesce(v.spec_id, r.spec_id)
+       WHERE v.id = ${versionId} AND v.project_id = ${projectId}`;
+    return row ?? null;
   }
 
   /** The stored locks with their version's picture, for a locked regenerate (400 `no_locks`). */

@@ -324,6 +324,26 @@ export const CLIENT_EVENT_PROPS = {
   plan_app_viewer_opened: z
     .object({ plan_id: id, from: z.enum(['list', 'link']), ask: z.boolean() })
     .strict(),
+  /**
+   * AHS-P08.2 step 3 (D-AHS-16): the phone plan viewer's 3D tab showed the drawn orbit instead of
+   * the web 3D view, and why. The reason only: no plan id, plan content or scene data.
+   */
+  plan_3d_fallback: z
+    .object({
+      reason: z.enum([
+        'device_class',
+        'webgl',
+        'context_lost',
+        'process_gone',
+        'memory_warning',
+        'timeout',
+        'slow_choice',
+        'offline',
+      ]),
+    })
+    .strict(),
+  /** AHS-P08.2 step 3: the web 3D view's first frame on the phone, with the page's own time (ms). */
+  plan_3d_drawn: z.object({ ms: z.number().int().min(0).max(600_000) }).strict(),
   /** One question in "Ask about this plan": what kind of answer it got, never the words. */
   plan_app_question_asked: z
     .object({

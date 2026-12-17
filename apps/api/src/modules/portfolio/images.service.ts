@@ -21,6 +21,7 @@ import { NotificationService } from '../notifications/notification.service';
 import { ProfessionalsService } from '../professionals/professionals.service';
 import { SETTING } from '../settings/keys';
 import { SettingsService } from '../settings/settings.service';
+import { refuseDriftFromAgreement } from './consent-rules';
 import { refreshSearchText } from './search-text';
 import {
   PortfolioService,
@@ -143,6 +144,8 @@ export class ImagesService {
           );
           await this.professionals.refreshMissing(pro.id, tx);
           const fresh = await this.views.load(pro, projectId, tx);
+          // P2.6: a published project keeps showing what its homeowner agreed to.
+          await refuseDriftFromAgreement(tx, fresh);
           return {
             status: 201,
             resourceType: 'portfolio_image',
@@ -228,6 +231,7 @@ export class ImagesService {
       if (statusChange) {
         await this.portfolio.statusEffects(tx, caller, pro, lp, then, p.publishedAt === null);
       }
+      await refuseDriftFromAgreement(tx, await this.views.load(pro, projectId, tx));
       await this.professionals.refreshMissing(pro.id, tx);
     });
   }
@@ -283,6 +287,7 @@ export class ImagesService {
         await refreshSearchText(tx, lp.project.id);
       }
       const fresh = await this.views.load(pro, projectId, tx);
+      await refuseDriftFromAgreement(tx, fresh);
       return { images: [await this.views.imageView(fresh, imageId)] };
     });
     if (cropChanged) await this.portfolio.enqueueCropRender(imageId, body.crop ?? null);

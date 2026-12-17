@@ -17,6 +17,11 @@ jest.mock('@/lib/api', () => {
   const actual = jest.requireActual<typeof ApiModule>('@/lib/api');
   return { ...actual, api: { request: (path: string, opts?: Opts) => mockRequest(path, opts) } };
 });
+// 075 D2: the stamp names the homeowner who approved, so the viewer's own name is needed.
+jest.mock('@/lib/auth', () => ({
+  ...jest.requireActual<object>('@/lib/auth'),
+  useSignedInName: () => 'Priya Sharma',
+}));
 jest.mock('expo-router', () => ({
   router: { push: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: () => true },
 }));
@@ -172,8 +177,51 @@ describe('PR-02 estimate', () => {
     await show();
     const stamp = screen.getByTestId('estimate-stamp');
     expect(within(stamp).getByText('Approved')).toBeTruthy();
-    expect(within(stamp).getByText('Approved by you')).toBeTruthy();
-    expect(within(stamp).getByText('7 Nov')).toBeTruthy();
+    // 075 V3: the stamp names who approved and keeps the year, because it is read as a record
+    // long after the day it was made, by either side.
+    expect(within(stamp).getByText('Priya Sharma, homeowner')).toBeTruthy();
+    expect(within(stamp).getByText('7 Nov 2026')).toBeTruthy();
+    expect(stamp).toHaveAccessibleName(
+      'Approved by Priya Sharma, homeowner, on 7 Nov 2026, Commercial',
+    );
+    // 075: the stamp says the scope, and the Record section repeats it as the register holds it.
+    expect(within(stamp).getByTestId('estimate-stamp-scope')).toHaveTextContent('Commercial');
+    const record = screen.getByTestId('approval-record');
+    expect(within(record).getByText('Estimate version 1, Commercial')).toBeTruthy();
+    expect(
+      within(record).getByText('Accepted by Priya Sharma, homeowner, 7 Nov 2026'),
+    ).toBeTruthy();
+    expect(within(record).getByText('Accepted')).toBeTruthy();
+  });
+
+  it('075 D2: the stamp follows the approvals record, not who is reading', async () => {
+    // The record is the authority. If it names someone other than either current display name, the
+    // screen must still show the recorded approver: this is a register, not a guess.
+    e = estimate({
+      status: 'accepted',
+      decided_at: LATER,
+      approval: {
+        approver_name: 'Rohit Nair',
+        approver_role: 'homeowner',
+        scope: 'commercial',
+        decided_at: LATER,
+      },
+    });
+    p = project({
+      status: 'active',
+      needs_me: [],
+      accepted_estimate_version: 1,
+      accepted_at: LATER,
+    });
+    await show();
+    const stamp = screen.getByTestId('estimate-stamp');
+    expect(within(stamp).getByText('Rohit Nair, homeowner')).toBeTruthy();
+    expect(within(stamp).queryByText('Priya Sharma, homeowner')).toBeNull();
+    expect(
+      within(screen.getByTestId('approval-record')).getByText(
+        'Accepted by Rohit Nair, homeowner, 7 Nov 2026',
+      ),
+    ).toBeTruthy();
   });
 
   it('Accepted, the professional reads it: the stamp names the homeowner who approved', async () => {
@@ -187,7 +235,7 @@ describe('PR-02 estimate', () => {
     });
     await show();
     const stamp = screen.getByTestId('estimate-stamp');
-    expect(within(stamp).getByText('Approved by Priya Sharma, homeowner')).toBeTruthy();
+    expect(within(stamp).getByText('Priya Sharma, homeowner')).toBeTruthy();
   });
 
   it('Sent, not yet accepted: no certificate stamp', async () => {
