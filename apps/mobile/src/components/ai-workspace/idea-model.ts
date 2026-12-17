@@ -26,7 +26,7 @@ export const IDEA_COPY = {
   notes: 'Anything else (optional)',
   count: 'How many pictures',
   start: 'Make pictures',
-  offline: 'You are offline. Connect to start.',
+  offline: "You're offline. Connect to start.",
   working: 'Tatva AI is making your pictures. This screen checks every few seconds.',
   stalled: 'This is taking longer than usual. You can leave and come back.',
   done: 'Your pictures are ready.',

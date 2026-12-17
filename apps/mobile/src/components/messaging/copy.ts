@@ -412,7 +412,7 @@ export const P10_ENQUIRIES = localised({
     emptyNew: 'No new enquiries right now.',
     emptyWaiting: 'Nothing is waiting on your reply.',
     loadFailed: 'Enquiries could not load. Pull down to try again.',
-    offlineNone: 'You are offline. Your enquiries show once you connect.',
+    offlineNone: "You're offline. Your enquiries show once you connect.",
     reply: 'Reply',
     offline: 'Connect to the internet to continue.',
   } as const,

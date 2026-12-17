@@ -17,8 +17,8 @@ export const ROOMS = localised({
     noRooms: 'This plan has no rooms yet.',
     sizeUnknown: 'Size not known yet',
     loadFailed: 'The rooms could not be loaded. Try again.',
-    offlineNoCache: 'You are offline. Connect to see the rooms.',
-    offlineRemembered: 'You are offline. Showing the rooms of the last plan you opened.',
+    offlineNoCache: "You're offline. Connect to see the rooms.",
+    offlineRemembered: "You're offline. Showing the rooms of the last plan you opened.",
     notAvailable: 'This plan is not shared with you, so its rooms are not shown.',
     tooNew: 'This plan was made with a newer version of Tatva. Update the app to see its rooms.',
     tryAgain: 'Try again',
@@ -52,7 +52,7 @@ export const ROOMS = localised({
     limit: 'This plan has the most versions it can keep.',
     archived: 'This project is archived. Restore it to change the plan.',
     failed: 'The room could not be saved. Try again.',
-    offline: 'You are offline. Connect to add a room.',
+    offline: "You're offline. Connect to add a room.",
     // Room sheet (008 to 010)
     sheetSub: (project: string, plan: string, version: number) =>
       `${project}. ${plan}, version ${version}`,

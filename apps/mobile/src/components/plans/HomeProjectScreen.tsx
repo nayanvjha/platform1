@@ -177,7 +177,7 @@ export const TEAM_APP = localised({
     limit: 'This checklist has the most steps it can have.',
     failed: 'Something went wrong. Try again.',
     loadFailed: 'People and checklist could not be loaded. Try again.',
-    offline: 'You are offline. Connect to change the checklist.',
+    offline: "You're offline. Connect to change the checklist.",
     // 025 V2, 031 V2.
     offlineTitle: "You're offline.",
     offlineBody: 'Showing what was loaded. Try again when connected.',

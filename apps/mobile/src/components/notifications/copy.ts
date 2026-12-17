@@ -62,7 +62,7 @@ export const A13 = localised({
     errorBody: 'Check your connection and try again.',
     retry: 'Try again',
     markFailed: "Couldn't update. Try again.",
-    offlineTitle: 'You are offline',
+    offlineTitle: "You're offline",
     offlineBody: 'You can read what is already loaded. Connect to make changes.',
     lastUpdated: (time: string) => `Last updated ${time}`,
     staleTitle: 'This item is no longer available',

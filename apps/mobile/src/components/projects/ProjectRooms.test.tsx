@@ -237,7 +237,7 @@ describe('Rooms in the project hub (P2.9)', () => {
       });
       await flush();
       expect(
-        screen.getByText('You are offline. Showing the rooms of the last plan you opened.'),
+        screen.getByText("You're offline. Showing the rooms of the last plan you opened."),
       ).toBeTruthy();
       expect(screen.getByTestId('rooms-title').props.children).toBe('Rooms 4');
       expect(screen.getByTestId('rooms-add').props.accessibilityState).toMatchObject({

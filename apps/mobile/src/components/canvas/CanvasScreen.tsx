@@ -802,7 +802,7 @@ export function CanvasScreen({
         {polish && wide && edit ? <ToolBar rail tools={insert} /> : null}
         <View style={styles.fill}>
           <EditorTopBar
-            name={c.meta?.title ?? 'Canvas'}
+            name={c.title ?? 'Canvas'}
             status={STATUS[c.doc.status]}
             readOnly={!c.canEdit}
             canUndo={edit && c.doc.history.past.length > 0}
@@ -817,7 +817,7 @@ export function CanvasScreen({
               <OwnsOfflineNotice />
               <Banner
                 tone="warning"
-                title="You are offline"
+                title="You're offline"
                 message={
                   c.doc.pending.length || c.doc.sending.length
                     ? 'Your last change is kept on this phone and is sent when you are back. You can look until then.'
@@ -1128,6 +1128,7 @@ export function CanvasScreen({
             places={scene.hasPlaces(sc)}
             saved={c.doc.status === 'saved'}
             onFilled={c.filled}
+            undoable={c.fillUndoable}
             onUndo={c.undo}
             onClose={() => setSheet(null)}
           />

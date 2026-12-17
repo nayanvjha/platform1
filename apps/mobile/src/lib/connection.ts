@@ -66,7 +66,7 @@ export function useIsOffline(): boolean {
 }
 
 /** The reason under a write control that is off because the device is offline (A-15). */
-export const OFFLINE_REASON = 'You are offline';
+export const OFFLINE_REASON = "You're offline";
 
 /**
  * The A-15 write-blocking pattern for any screen: pass `disabled` and `reason` to the primary

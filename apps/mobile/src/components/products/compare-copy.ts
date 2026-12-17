@@ -12,7 +12,7 @@ export const COMPARE = localised({
     count: (n: number) => (n === 1 ? '1 product' : `${n} products`),
     loading: 'Loading the products to compare',
     failed: 'We couldn’t load these products. Try again in a moment.',
-    offline: 'You are offline. Connect to compare products.',
+    offline: "You're offline. Connect to compare products.",
     tryAgain: 'Try again',
     empty: 'Nothing to compare yet.',
     emptyBody: 'Open a product and tap “Compare”, then add one or two more.',

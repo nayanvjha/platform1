@@ -122,7 +122,7 @@ describe('A-15 offline strip', () => {
       wrap();
       expect(screen.queryByTestId('offline-strip')).toBeNull();
       act(() => emitConnection(false, false));
-      expect(screen.getByText('You are offline')).toBeTruthy();
+      expect(screen.getByText("You're offline")).toBeTruthy();
       expect(
         screen.getByText(
           'You can read what is already loaded. Changes are not saved until you reconnect.',
@@ -148,7 +148,7 @@ describe('A-15 offline strip', () => {
     expect(result.current).toEqual({ disabled: false, reason: undefined });
     act(() => emitConnection(false, false));
     expect(result.current).toEqual({ disabled: true, reason: OFFLINE_REASON });
-    expect(OFFLINE_REASON).toBe('You are offline');
+    expect(OFFLINE_REASON).toBe("You're offline");
   });
 });
 

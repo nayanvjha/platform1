@@ -277,7 +277,7 @@ function useOfflineBannerClaimed(): boolean {
 /**
  * A-15 offline strip (global-states, prompt 54.1): under the app bar on the neutral ground with the
  * lift shadow. The app bar leaves room for it (`offline-strip`), so it pushes the page down instead
- * of covering its first lines, as the offline screens are drawn (011 to 105). "You are offline" while
+ * of covering its first lines, as the offline screens are drawn (011 to 105). "You're offline" while
  * there is no connection, "Reconnecting" while a returning connection is checked, then "Back
  * online" once for the toast duration before it leaves. Writes are off and nothing is queued
  * (MVP-D-053); `useOfflineGate` gives screens the reason line.
@@ -316,7 +316,7 @@ export function OfflineBanner() {
           global
           tone="neutral"
           icon="offline"
-          title="You are offline"
+          title="You're offline"
           message="You can read what is already loaded. Changes are not saved until you reconnect."
         />
       ) : connection === 'reconnecting' ? (

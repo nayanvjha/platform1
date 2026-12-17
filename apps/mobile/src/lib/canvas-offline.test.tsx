@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react-nativ
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { CanvasScreen } from '@/components/canvas/CanvasScreen';
 import { OfflineBanner } from '@/components/States';
+import { ApiError, NetworkError } from './api';
 
 /**
  * A canvas is for looking at while offline (MVP-D-053). Only a change already made is kept and sent
@@ -14,10 +15,19 @@ jest.mock('@/lib/connection', () => ({
   useConnection: () => mockState,
   useIsOffline: () => mockState !== 'online',
 }));
+let mockKept: unknown = null;
 jest.mock('./canvas/store', () => ({
-  readKeptDoc: () => Promise.resolve(null),
+  readKeptDoc: () => Promise.resolve(mockKept),
   writeKeptDoc: jest.fn(),
   dropKeptDoc: jest.fn(),
+}));
+const mockCopies = new Map<string, unknown>();
+jest.mock('./offline-cache', () => ({
+  ...jest.requireActual<object>('./offline-cache'),
+  readCache: (key: string) =>
+    Promise.resolve(mockCopies.has(key) ? { value: mockCopies.get(key), savedAt: '' } : null),
+  writeCache: (key: string, value: unknown) => mockCopies.set(key, value),
+  dropCache: (key: string) => mockCopies.delete(key),
 }));
 const mockOps = jest.fn<Promise<unknown>, unknown[]>();
 const mockRead = jest.fn<Promise<unknown>, []>();
@@ -64,6 +74,8 @@ const KEPT = /Your last change is kept on this phone and is sent when you are ba
 
 beforeEach(() => {
   mockState = 'online';
+  mockKept = null;
+  mockCopies.clear();
   mockOps.mockReset();
   mockRead.mockResolvedValue({
     document: { id: 'd', title: 'Our home', version: 1, role: 'owner', project_id: null },
@@ -77,7 +89,7 @@ it('says once that the canvas can only be looked at, and gives the app strip bac
   mockState = 'offline';
   view.rerender(<Page />);
   expect(screen.getByText(LOOK)).toBeTruthy();
-  expect(screen.getAllByText('You are offline')).toHaveLength(1);
+  expect(screen.getAllByText("You're offline")).toHaveLength(1);
   expect(screen.queryByText(/Changes are not saved/)).toBeNull();
   mockState = 'online';
   view.rerender(<Page />);
@@ -96,4 +108,26 @@ it('a change made just before the connection went is said to be kept', async () 
   view.rerender(<Page />);
   await waitFor(() => expect(screen.getByText(KEPT)).toBeTruthy());
   expect(screen.queryByText(LOOK)).toBeNull();
+});
+
+it('opened without a connection, it still carries its own name', async () => {
+  const first = render(<Page />);
+  await screen.findByText('Our home');
+  first.unmount();
+  mockState = 'offline';
+  mockKept = { version: 1, elements: [SHAPE], pending: [] };
+  mockRead.mockRejectedValue(new NetworkError());
+  render(<Page />);
+  expect(await screen.findByText('Our home')).toBeTruthy();
+  expect(screen.queryByText('Canvas')).toBeNull();
+});
+
+it('forgets the name of a canvas that is gone', async () => {
+  const first = render(<Page />);
+  await screen.findByText('Our home');
+  first.unmount();
+  mockRead.mockRejectedValue(new ApiError('NOT_FOUND', 404, 'r'));
+  render(<Page />);
+  await screen.findByText('This canvas is not available');
+  expect([...mockCopies.keys()]).toEqual([]);
 });

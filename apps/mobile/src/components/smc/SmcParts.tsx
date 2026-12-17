@@ -260,7 +260,7 @@ const STATE_ICON: Record<StateKind, IconName> = {
 };
 const STATE_TITLE: Record<StateKind, string> = {
   empty: 'Nothing here yet',
-  offline: 'You are offline',
+  offline: "You're offline",
   error: 'This part did not load',
   not_set_up: 'Not set up yet',
   not_available: 'Not available',

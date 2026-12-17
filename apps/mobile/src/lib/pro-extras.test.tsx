@@ -4,6 +4,7 @@ import { Image } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import ExtrasStep from '@/app/onboarding/pro/extras';
 import { ToastProvider } from '@/components/Overlays';
+import { flushEvents } from '@/lib/analytics';
 import type * as ApiModule from '@/lib/api';
 
 /** The logo, qualifications and prices screen (TATVA-DOCS/51 spec 08, part 7), as its owner uses it. */
@@ -277,7 +278,10 @@ describe('in sign-up', () => {
     await press('Skip for now');
     expect(mockPush).toHaveBeenCalledWith('/onboarding/pro/portfolio');
     // The saved step is already P-05; this screen never writes one.
-    expect(mockRequest.mock.calls.every(([, o]) => !o?.method)).toBe(true);
+    // The app's own usage events leave on a timer, so on a slow machine they can leave here.
+    await act(() => flushEvents());
+    const writes = mockRequest.mock.calls.filter(([, o]) => o?.method);
+    expect(writes.map(([path]) => path).filter((path) => path !== '/events')).toEqual([]);
   });
 
   it('adds a qualification and a price, sends whole paise, and continues', async () => {

@@ -49,7 +49,7 @@ export const APPROVALS = localised({
     offBody: 'This part of Tatva is not switched on for your account yet.',
     failedTitle: 'Approvals could not load',
     failedBody: 'Check your connection and try again.',
-    offlineTitle: 'You are offline',
+    offlineTitle: "You're offline",
     cachedTitle: 'Showing your last saved copy',
     lastUpdated: (time: string) => `Last updated ${time}`,
     tryAgain: 'Try again',

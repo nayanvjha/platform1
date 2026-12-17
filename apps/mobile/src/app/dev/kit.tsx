@@ -468,7 +468,7 @@ export default function Kit() {
           label="Search professionals"
           placeholder="Search by name, category or service"
           disabled
-          disabledReason="You are offline. Connect to search."
+          disabledReason="You're offline. Connect to search."
           onFilters={() => undefined}
         />
         <Select label="Locality" value={locality} onChange={setLocality} options={LOCALITIES} />
@@ -585,7 +585,7 @@ export default function Kit() {
           value={false}
           onChange={() => undefined}
           disabled
-          disabledReason="You are offline. Connect to change this."
+          disabledReason="You're offline. Connect to change this."
         />
         <Switch
           label="Verification updates"
@@ -670,7 +670,7 @@ export default function Kit() {
             title="Switch to professional"
             icon="sign-out"
             disabled
-            disabledReason="You are offline. Connect to switch."
+            disabledReason="You're offline. Connect to switch."
             onPress={() => undefined}
           />
           <Divider inset />

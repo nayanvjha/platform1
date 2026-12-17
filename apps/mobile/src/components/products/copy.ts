@@ -32,7 +32,7 @@ export const PRODUCTS_APP = {
   tryAgain: 'Try again',
   loading: 'Loading products',
   loadingMore: 'Loading more products',
-  offline: 'You are offline. Connect to see products.',
+  offline: "You're offline. Connect to see products.",
   sortLabel: 'Sort',
   sort: { relevance: 'Best match', name: 'Name', newest: 'Newest', width: 'Narrowest first' },
   verifiedOnly: 'Verified only',
@@ -142,7 +142,7 @@ export const SAMPLE_APP = localised({
     sizeLine: (label: string, dims: string) => `Size: ${label} (${dims}).`,
     finishLine: (label: string) => `Finish: ${label}.`,
     projectLine: (name: string) => `It is for my project: ${name}.`,
-    // 072: the product page while the phone is offline (the app-wide strip says "You are offline").
+    // 072: the product page while the phone is offline (the app-wide strip says "You're offline").
     pageOffline: 'Saving needs a connection. You can still read this page and write a request.',
   },
 });

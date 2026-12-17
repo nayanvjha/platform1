@@ -190,7 +190,7 @@ export const PLAN_EDIT = localised({
     issueFailed: 'The drawings could not be issued. Try again.',
     issueConstruction: 'Drawings are issued for construction only after a professional review.',
     issueArchived: 'This project is archived. Restore it to issue drawings.',
-    offlineTryAgain: 'You are offline. Connect and try again.',
+    offlineTryAgain: "You're offline. Connect and try again.",
     drawAgain: 'Draw again',
     drawAgainFailed: 'It could not be drawn again. Try again.',
     drawingsFailed: 'The drawings could not be loaded. Try again.',

@@ -477,7 +477,7 @@ describe('the viewer (DS-041 items 5 to 13, BF-151 items 1 to 3, 10)', () => {
     serve({ [`/plans/${PLAN_ID}`]: () => Promise.reject(new NetworkError('req-1', false)) });
     const second = show(<PlanViewerScreen id={PLAN_ID} />);
     await flush();
-    expect(screen.getByText('You are offline')).toBeTruthy();
+    expect(screen.getByText("You're offline")).toBeTruthy();
     expect(
       screen.getByText('Actions are paused until you are back. You can still look at this plan.'),
     ).toBeTruthy();
