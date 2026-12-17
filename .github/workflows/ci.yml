@@ -14,10 +14,14 @@ concurrency:
 permissions:
   contents: read
 
+# Every job runs on the runner label in the repository variable CI_RUNNER, or on GitHub's own
+# ubuntu-latest when it is unset. Delete the variable to go back; no commit is needed. The label
+# must name Linux x64 machines with Docker, and jobs must not share a network (services publish
+# fixed ports such as 5432).
 jobs:
   secrets:
     name: secret scan
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -30,7 +34,7 @@ jobs:
 
   infra:
     name: infrastructure (workflows)
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     steps:
       - uses: actions/checkout@v4
       - name: actionlint
@@ -44,7 +48,7 @@ jobs:
   # commands run, split across runners, and the API suite is sharded across six runners.
   static:
     name: format, build, lint, typecheck
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -73,7 +77,7 @@ jobs:
 
   packages-test:
     name: tests (every package except the API)
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     services:
       postgres:
         image: mirror.gcr.io/library/postgres:16
@@ -138,7 +142,7 @@ jobs:
 
   api-test:
     name: API tests (shard ${{ matrix.shard }} of 6)
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     strategy:
       fail-fast: false
       matrix:
@@ -184,7 +188,7 @@ jobs:
   # The single required result: green only when every check job above is green.
   check:
     name: lint, typecheck, test, build
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     needs: [static, packages-test, api-test]
     if: always()
     steps:
@@ -196,7 +200,7 @@ jobs:
 
   ai-eval:
     name: AI evaluation (fake adapter)
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -216,7 +220,7 @@ jobs:
 
   web-e2e:
     name: web smoke (Playwright)
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -255,7 +259,7 @@ jobs:
   # 14 Dec 2026): the same tests, in two runners, so the slowest job is roughly halved.
   web-e2e-plan:
     name: web Plan Studio (Playwright)
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -306,7 +310,7 @@ jobs:
   # The 3D editor suite (about 8 min) runs in its own runner too (dev speed policy, 14 Dec 2026).
   web-e2e-3d:
     name: web 3D editor (Playwright)
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -349,7 +353,7 @@ jobs:
   # from memory and starts the realtime service (apps/realtime) on 4101, so that is built too.
   canvas-e2e:
     name: canvas UI (Playwright)
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -409,7 +413,7 @@ jobs:
   # the test sign-in code, the fake Tatva AI adapter and test-only S3 identities.
   real-api-e2e:
     name: real API flows (Playwright)
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     services:
       postgres:
         image: mirror.gcr.io/library/postgres:16
