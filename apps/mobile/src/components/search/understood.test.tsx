@@ -308,11 +308,13 @@ describe('Ideas search', () => {
   });
 
   it('offline the filters stay and cannot be used', async () => {
+    // Filters the feed knows need no request, so only the button itself can hold them back.
+    parse = () => read([ROOM]);
     await show(<SearchScreen />);
     await say(FIELD, SAID);
     connect(false);
     await press(C.show);
-    expect(bodies('/ideas/search')).toHaveLength(0);
+    expect(mockBack).not.toHaveBeenCalled();
     expect(screen.getByText(C.title)).toBeTruthy();
   });
 
@@ -345,6 +347,20 @@ describe('the kept search on Ideas', () => {
     expect(bodies('/ideas/search')).toEqual([{ filters: state.filters, limit: 20 }]);
     for (const l of ['Colour: Beige', 'Material: Teak', 'Budget: Premium'])
       expect(screen.getByLabelText(`Remove ${l}`)).toBeTruthy();
+  });
+
+  it('the filter sheet counts them with POST and keeps their names', async () => {
+    routes['POST /ideas/search'] = () => results({ result_count: 4 });
+    routes['GET /taxonomy/styles'] = () => ({ data: [] });
+    ideasSearchSession.set(state);
+    await show(<IdeasFeed />);
+    await press('Filters, 3 selected');
+    await act(() => new Promise((r) => setTimeout(r, 400)));
+    await flush();
+    expect(bodies('/ideas/search').at(-1)).toEqual({ filters: state.filters, limit: 1 });
+    fireEvent.press(screen.getByText('Show 4 ideas'));
+    await flush();
+    expect(screen.getByLabelText('Remove Colour: Beige')).toBeTruthy();
   });
 
   it('each one counts and can be removed; the last one clears the search', () => {
