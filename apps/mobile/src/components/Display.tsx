@@ -8,6 +8,7 @@ import {
   radius,
   size,
   space,
+  TAB_LABEL_MAX_SCALE,
   toneColor,
   typography,
   type Tone,
@@ -182,11 +183,14 @@ export function Badge({
   count,
   tone = 'primary',
   cap = 99,
+  onIcon = false,
 }: {
   count: number;
   tone?: 'primary' | 'neutral';
   /** Above this the badge reads "{cap}+": 99 on rows, 9 on the tab bar (51.12). */
   cap?: number;
+  /** On an icon button: the number stops growing early, or at large text it hides the icon. */
+  onIcon?: boolean;
 }) {
   if (count <= 0) return null;
   const primary = tone === 'primary';
@@ -198,6 +202,7 @@ export function Badge({
     >
       <Text
         variant="caption"
+        maxFontSizeMultiplier={onIcon ? TAB_LABEL_MAX_SCALE : undefined}
         style={[styles.badgeText, { color: primary ? color.textOnAction : color.neutralText }]}
       >
         {count > cap ? `${cap}+` : String(count)}

@@ -53,6 +53,23 @@ describe('AppBar', () => {
     expect(screen.queryByRole('button', { name: 'Back' })).toBeNull();
   });
 
+  it('at the largest text the line under the title keeps its end, and the bell keeps its icon', () => {
+    render(
+      <AppBar
+        title="Edit plan"
+        subtitle="My home, version 14"
+        onBack={jest.fn()}
+        actions={[
+          { icon: 'notifications', label: 'Notifications, 13', onPress: jest.fn(), badge: 13 },
+        ]}
+      />,
+    );
+    // Seen on a phone at 200 percent: "My home, version.." and a 1 above a 3 over the bell.
+    expect(screen.getByTestId('app-bar-subtitle').props.numberOfLines).toBe(2);
+    const count = screen.getByText('13', { includeHiddenElements: true });
+    expect(count.props.maxFontSizeMultiplier).toBe(TAB_LABEL_MAX_SCALE);
+  });
+
   it('back: Back calls onBack; the title is a header clamped at two lines', () => {
     const onBack = jest.fn();
     render(<AppBar variant="back" title="Edit profile" onBack={onBack} />);
