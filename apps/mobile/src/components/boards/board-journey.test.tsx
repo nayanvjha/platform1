@@ -117,7 +117,7 @@ const saved = (n: number, listed = true): BoardProductItem => ({
     placeholder_hash: null,
     w: null,
     h: null,
-  } as BoardProductItem['snapshot'],
+  },
   created_at: T,
 });
 const page = (n: number, takes = true) =>

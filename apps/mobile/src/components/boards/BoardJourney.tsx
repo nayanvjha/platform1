@@ -33,7 +33,7 @@ export function useBoardCompare(products: readonly LiveProduct[]): {
 } {
   const [visible, setVisible] = useState(false);
   const [picked, setPicked] = useState<string[]>([]);
-  const go = (ids: readonly string[]) => router.push(comparePath(ids) as never);
+  const go = (ids: readonly string[]) => router.push(comparePath(ids));
   const open = () => {
     if (products.length < 2) return;
     if (products.length <= COMPARE_MAX) return go(products.map((p) => p.id));
@@ -110,7 +110,7 @@ export function BoardJourneyRows({
       <ListRow
         icon="comment"
         title={JOURNEY_BOARD.quotes}
-        onPress={() => router.push(JOURNEY_PATHS.boardQuotes(boardId) as never)}
+        onPress={() => router.push(JOURNEY_PATHS.boardQuotes(boardId))}
         testID="board-quotes"
       />
     </>

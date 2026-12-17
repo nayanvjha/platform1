@@ -95,6 +95,11 @@ export function useBoardToProject(boardId: string, canStart = false) {
   const [note, setNote] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const failed = 'That did not work. Try again.';
+  const load = () =>
+    boardProjectRows(boardId).then(setRows, () => {
+      setRows([]);
+      setNote(failed);
+    });
   // SMC-26: with no project to choose, start one and put this board in it. If the board could not
   // be added, the new project is in the list to tap, so it is never made a second time.
   const start = useNewProject(
@@ -113,11 +118,6 @@ export function useBoardToProject(boardId: string, canStart = false) {
     { title: JOURNEY_BOARD.startProject },
   );
 
-  const load = () =>
-    boardProjectRows(boardId).then(setRows, () => {
-      setRows([]);
-      setNote(failed);
-    });
   const open = () => {
     setVisible(true);
     setRows(null);

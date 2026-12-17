@@ -72,7 +72,7 @@ function AssetRows({
               variant="tertiary"
               size="md"
               fullWidth={false}
-              onPress={() => router.push(JOURNEY_PATHS.canvasToPlan(canvas) as never)}
+              onPress={() => router.push(JOURNEY_PATHS.canvasToPlan(canvas))}
               testID={`to-plan-${a.id}`}
             />
           </View>
