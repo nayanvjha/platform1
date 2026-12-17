@@ -476,6 +476,15 @@ export const SETTING = {
   },
   // SMC-10 (seed 223): search by sentence, and staff's words for each budget band.
   smcNlSearchFeatures: { key: 'features.smc_nl_search', schema: FeatureSwitchSetting },
+  // HZ-01 (seed 227): professional registration v2 steps, and the web registration route.
+  mvxProRegistrationV2Features: {
+    key: 'features.mvx_pro_registration_v2',
+    schema: FeatureSwitchSetting,
+  },
+  mvxProRegistrationWebFeatures: {
+    key: 'features.mvx_pro_registration_web',
+    schema: FeatureSwitchSetting,
+  },
   /** SMC-10 (D-SMC-12): no row until the founder picks the windows; read with `getOptional`. */
   searchBudgetAmountBands: {
     key: 'search.budget_amount_bands',

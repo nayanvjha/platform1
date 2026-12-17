@@ -566,6 +566,19 @@ export const professionals = pgTable('professionals', {
     .default(sql`'{}'`),
   lastPortfolioPublishedAt: tstz('last_portfolio_published_at'),
   publishingSuspendedAt: tstz('publishing_suspended_at'),
+  /** 0213 (HZ-01): self-declared; 5, 10, 25 or 50 km, or none. */
+  travelLimitKm: smallint('travel_limit_km'),
+  remoteOk: boolean('remote_ok').notNull().default(false),
+  /** 0213: `under_5l`, `5_to_15l`, `15_to_40l`, `40l_plus`. */
+  budgetBands: text('budget_bands')
+    .array()
+    .notNull()
+    .default(sql`'{}'`),
+  /** 0213: ISO 639-1 codes from the registration list. */
+  languages: text('languages')
+    .array()
+    .notNull()
+    .default(sql`'{}'`),
   /** Revocation by CLI (D-P7-13): set together, only while `verification_status = 'suspended'`. */
   verificationSuspendedAt: tstz('verification_suspended_at'),
   verificationSuspensionReasonCode: moderationReasonCode('verification_suspension_reason_code'),
@@ -632,6 +645,34 @@ export const professionalLocalities = pgTable(
     createdAt: tstz('created_at').notNull().defaultNow(),
   },
   (t) => [primaryKey({ columns: [t.professionalId, t.localityId] })],
+);
+
+/** 0213 (HZ-01): up to five styles a professional works in (limit enforced in the service). */
+export const professionalStyles = pgTable(
+  'professional_styles',
+  {
+    professionalId: uuid('professional_id')
+      .notNull()
+      .references(() => professionals.id, { onDelete: 'cascade' }),
+    styleId: uuid('style_id')
+      .notNull()
+      .references((): AnyPgColumn => styles.id),
+    createdAt: tstz('created_at').notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.professionalId, t.styleId] })],
+);
+
+/** 0213 (HZ-01): service coverage by six-digit pincode (`char(6)` in the database). */
+export const professionalPincodes = pgTable(
+  'professional_pincodes',
+  {
+    professionalId: uuid('professional_id')
+      .notNull()
+      .references(() => professionals.id, { onDelete: 'cascade' }),
+    pincode: text('pincode').notNull(),
+    createdAt: tstz('created_at').notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.professionalId, t.pincode] })],
 );
 
 export const filePurpose = pgEnum('file_purpose', [
@@ -2081,6 +2122,9 @@ export const P2_10_SITE_CAPTURE_TABLES = [
 /** SMC-07 part C (0211): what an uploaded picture's file said about how it was made. */
 export const SMC_07_PROVENANCE_TABLES = ['file_provenance'] as const;
 
+/** Tables created by migration 0213 (HZ-01, registration v2). */
+export const HZ_01_REGISTRATION_TABLES = ['professional_styles', 'professional_pincodes'] as const;
+
 /** DQ-2 quotation studio (0142): business details, numbering, rate library, fee options, shares. */
 export const DQ_QUOTATION_STUDIO_TABLES = [
   'pro_quote_profiles',
@@ -2177,6 +2221,7 @@ export const ALL_TABLES = [
   ...P2_6_PORTFOLIO_CONSENT_TABLES,
   ...P2_10_SITE_CAPTURE_TABLES,
   ...SMC_07_PROVENANCE_TABLES,
+  ...HZ_01_REGISTRATION_TABLES,
 ] as const;
 
 // ---------------------------------------------------------------------------------------------

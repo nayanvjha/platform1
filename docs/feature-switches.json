@@ -957,6 +957,22 @@
       "own_switch": true,
       "staging": "off",
       "production": "off"
+    },
+    {
+      "id": "mvx_pro_registration_v2",
+      "title": "Professional registration v2",
+      "area": "People and projects",
+      "own_switch": true,
+      "staging": "off",
+      "production": "off"
+    },
+    {
+      "id": "mvx_pro_registration_web",
+      "title": "Professional registration on the web",
+      "area": "Web",
+      "own_switch": true,
+      "staging": "off",
+      "production": "off"
     }
   ]
 }

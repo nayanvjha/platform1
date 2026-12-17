@@ -206,6 +206,9 @@ export const FeatureFlagId = z.enum([
   'smc_provenance_labels',
   // SMC-10: search by sentence.
   'smc_nl_search',
+  // HZ-01 (TATVA-MVP-EXPERIENCE).
+  'mvx_pro_registration_v2',
+  'mvx_pro_registration_web',
 ]);
 export type FeatureFlagId = z.infer<typeof FeatureFlagId>;
 
@@ -1581,6 +1584,28 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     requires: ['inspiration_feed'],
     testingDefault: false,
     note: 'SMC-10 (TATVA-DOCS/50): "Describe it" in Ideas and Studio search. POST /search/parse turns a sentence into filters the person can remove before anything is searched; it answers 404 while off, and POST /ideas/search refuses the budget, colour and material filters and a search without words. Works from the word lists alone. Tatva AI reads the words left over only for a signed-in member who agreed to Tatva AI, while ai.capabilities.search_parse is on (its own switch on the Tatva AI page, seed 223, off everywhere; needs D-EC-03). The sentence is never stored. An amount of money never becomes a budget band. Off everywhere (seed 223).',
+  },
+  // HZ-01 (TATVA-MVP-EXPERIENCE).
+  {
+    id: 'mvx_pro_registration_v2',
+    title: 'Professional registration v2',
+    area: 'People and projects',
+    brief: false,
+    built: true,
+    backing: [feature('mvx_pro_registration_v2')],
+    testingDefault: false,
+    note: 'HZ-01: registration steps for service areas by locality or pincode with a travel limit and remote consultation, budget bands, working languages and up to five styles (GET /professionals/me/registration, PUT /professionals/me/areas, PUT /professionals/me/preferences; 404 while off). Everything is self-declared and owner-only. GET /professionals/me and profile_missing_items are unchanged, so installed apps read the same answers. Off everywhere (seed 227) until the phone walk passes.',
+  },
+  {
+    id: 'mvx_pro_registration_web',
+    title: 'Professional registration on the web',
+    area: 'Web',
+    brief: false,
+    built: false,
+    backing: [feature('mvx_pro_registration_web')],
+    requires: ['mvx_pro_registration_v2'],
+    testingDefault: false,
+    note: 'HZ-01: the web registration route. Not built yet (the web route follows in a later HZ-01 PR); off everywhere (seed 227).',
   },
 ];
 
