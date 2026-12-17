@@ -45,6 +45,7 @@ const samples: PushInput[] = [
     'NTF-51',
     'NTF-54',
     'NTF-55',
+    'NTF-69',
     'NTF-70',
     'NTF-71',
     'NTF-72',
@@ -78,7 +79,7 @@ describe('push catalogue (P11)', () => {
     );
     expect(pushCopy(samples[6]!)).toEqual({
       title: 'Sethi Design Studio cannot take this on',
-      body: 'Reason: Fully booked right now. Find other professionals in Discover.',
+      body: 'Reason: Fully booked right now. Find other professionals on Tatva.',
     });
     expect(pushCopy(samples[8]!)?.body).toBe(
       '"Builder floor renovation, Sushant Lok" is not public right now. See why.',
@@ -174,6 +175,9 @@ describe('push deep links (D-P11-14)', () => {
       ['NTF-49', m.ntf49ChangeApproved('bio').deepLink],
       ['NTF-50', m.ntf50ChangeNotApproved('bio', 'x').deepLink],
       ['NTF-51', m.ntf51Reinstated().deepLink],
+      ['NTF-69', m.ntf69PictureApproved('logo').deepLink],
+      ['NTF-69', m.ntf69PictureRefused('profile_photo', false).deepLink],
+      ['NTF-69', m.ntf69ProjectPhotosApproved('Kitchen', id, false).deepLink],
       ['NTF-70', '/app/update'],
       ['NTF-71', `/record/${id}`],
     ];

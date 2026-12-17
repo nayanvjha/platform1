@@ -8,6 +8,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { runDeletion } from '../src/jobs/deletion';
 import { loadWorkerEnv } from '../src/env';
 import { renderCrop } from '../src/media/crop-render';
+import { readDigitalSourceType, sourceTypeXmp } from '../src/media/provenance';
 import {
   DevMarkerModerator,
   StaffReviewModerator,
@@ -294,6 +295,29 @@ describe('J-12 portfolio hook (PORTFOLIO-013)', () => {
   });
 });
 
+describe('a profile photo that waits for its check (0202)', () => {
+  async function waiting(moderator: ImageModerator) {
+    const pro = await professional();
+    const file = await incomingFile(pro, await plain());
+    await temp.sql`UPDATE files SET purpose = 'cover' WHERE id = ${file}`;
+    await temp.sql`UPDATE professionals SET waiting_cover_file_id = ${file} WHERE id = ${pro.proId}`;
+    await processFile(deps(moderator), file);
+    const [row] = await temp.sql`SELECT cover_file_id, waiting_cover_file_id FROM professionals
+      WHERE id = ${pro.proId}`;
+    return { file, row };
+  }
+
+  it('is put in place when the automatic check approves it', async () => {
+    const { file, row } = await waiting(marker);
+    expect(row).toEqual({ cover_file_id: file, waiting_cover_file_id: null });
+  });
+
+  it('goes on waiting when a person has to look at it', async () => {
+    const { file, row } = await waiting(new StaffReviewModerator());
+    expect(row).toEqual({ cover_file_id: null, waiting_cover_file_id: file });
+  });
+});
+
 describe('crop render (D-P6-20)', () => {
   const crop: CropRect = { x: 0.25, y: 0, w: 0.5, h: 0.75, aspect: '1:1' };
 
@@ -317,6 +341,25 @@ describe('crop render (D-P6-20)', () => {
       string,
       string
     >;
+
+  it('SMC-07: a crop keeps the one statement that AI was used, and no other metadata', async () => {
+    const { file, image } = await photoWithCrop(crop);
+    const before = await variantsOf(file);
+    const says = sourceTypeXmp('trained_algorithmic')!;
+    const original = await storage.read(before.original!, 20_000_000);
+    await storage.write(
+      before.original!,
+      await sharp(original).jpeg().withXmp(says).toBuffer(),
+      'image/jpeg',
+    );
+    await renderCrop({ sql: temp.sql, storage, log }, image, cropVersion(crop));
+    const after = await variantsOf(file);
+    for (const key of [after.crop_display!, after.crop_thumb!]) {
+      const meta = await sharp(await storage.read(key, 20_000_000)).metadata();
+      expect(readDigitalSourceType(meta.xmp)).toBe('trained_algorithmic');
+      expect(meta.exif).toBeUndefined();
+    }
+  });
 
   it('a 1:1 crop gives a square derivative without metadata; the original is untouched', async () => {
     const { file, image, bytes } = await photoWithCrop(crop);

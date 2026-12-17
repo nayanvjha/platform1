@@ -5,7 +5,7 @@ import type { ReactElement } from 'react';
 import { Image, useWindowDimensions } from 'react-native';
 import { State } from 'react-native-gesture-handler';
 import { fireGestureHandler, getByGestureTestId } from 'react-native-gesture-handler/jest-utils';
-import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { fitRect } from '@/lib/canvas/viewport';
 import type { KeptDoc } from '@/lib/canvas/store';
 import { CanvasScreen } from './CanvasScreen';
@@ -112,7 +112,7 @@ const open = async (elements: CanvasElement[], role = 'owner') => {
     elements,
   });
   render(<CanvasScreen id={DOC} />);
-  await screen.findByLabelText('Layers');
+  await screen.findByText('Our home');
 };
 const pick = (field: RegExp, option: string) => {
   fireEvent.press(screen.getByLabelText(field));
@@ -156,9 +156,18 @@ describe('what the phone canvas offers', () => {
     const items = [el(11, { x: 0, y: 0 }), el(12, { x: 40, y: 200 }), el(13, { x: 90, y: 400 })];
     await open(items);
     let win = { width: 0, height: 0 };
-    const Size = () => ((win = useWindowDimensions()), null);
+    let edge = { top: 0, bottom: 0 };
+    const Size = () => {
+      win = useWindowDimensions();
+      edge = useSafeAreaInsets();
+      return null;
+    };
     render(<Size />);
-    const v = fitRect({ x: 0, y: 0, w: 190, h: 500 }, win.width, win.height - 160);
+    const v = fitRect(
+      { x: 0, y: 0, w: 190, h: 500 },
+      win.width,
+      win.height - 180 - edge.top - edge.bottom,
+    );
     screen.unmount();
     await open(items);
     for (const e of items)
@@ -383,7 +392,10 @@ describe('the template gallery', () => {
     await screen.findByText('Places for 1 picture');
     // A template's pictures come through the template's own route: small on a card, large here.
     const uris = () =>
-      screen.UNSAFE_getAllByType(Image).map((n) => (n.props.source as { uri?: string })?.uri ?? '');
+      screen
+        .UNSAFE_getAllByType(Image)
+        .flatMap((n) => n.props.source as { uri?: string } | { uri?: string }[])
+        .map((s) => s?.uri ?? '');
     const picture = `/canvas/templates/${living.id}/files/${id(83)}?variant=`;
     await waitFor(() => expect(uris().some((u) => u.endsWith(`${picture}thumb`))).toBe(true));
     expect(uris().some((u) => u.endsWith(`${picture}display`))).toBe(true);

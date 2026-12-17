@@ -35,7 +35,7 @@ describe('CollectionCard (07 section 5)', () => {
       'href="/designs/00000000-0000-4000-8000-0000000000a1/sage-l-shaped-kitchen-with-a-quartz-counter"',
     );
     expect(html).toContain('Save Sage L-shaped kitchen');
-    expect(html).not.toMatch(/₹|price|rating|stars/i);
+    expect(html).not.toMatch(/₹|\bRs\b|price|rating|stars/i);
   });
 
   it('marks a Tatva AI original "Made with Tatva AI" (chip and alt text) with no credit and no save button', () => {

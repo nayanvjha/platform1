@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import {
   AdminOverdueIssueList,
+  CLIENT_FEATURE,
   AdminProjectRecord,
   Estimate,
   HEADER,
@@ -11,10 +12,12 @@ import {
   PlanDetail,
   Project,
   type ProjectEventCardPayload,
+  ProjectIssue,
 } from '@tatva/contracts';
 import { applyPlanCommands, createBlankPlan } from '@tatva/design';
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { z } from 'zod';
 import { CONV, conversationKit, errorOf } from './conversations';
 import { createHarness, type Harness } from './harness';
 import { bearer } from './member';
@@ -39,7 +42,16 @@ let supportCookie: string;
 
 const server = () => h.app.getHttpServer();
 const err = (res: { body: unknown }) => errorOf(res.body);
-const DRAWS = { [HEADER.messageKinds]: 'brief,document,project_event' };
+const DRAWS = {
+  [HEADER.messageKinds]: 'brief,document,project_event',
+  [HEADER.clientFeatures]: CLIENT_FEATURE.snagNoDue,
+};
+/** What an app build from before R-05-snag sends: no `x-tatva-client-features`. */
+const LEGACY_DRAWS = { [HEADER.messageKinds]: 'brief,document,project_event' };
+/** The snag shapes as those builds parse them: `due_date` a required date (frozen pre-R-05-snag). */
+const LegacyIssue = ProjectIssue.extend({ due_date: z.iso.date() });
+const LegacyIssueList = IssueList.extend({ data: z.array(LegacyIssue).max(100) });
+const LegacyIssueDetail = IssueDetail.extend({ due_date: z.iso.date() });
 const API = '/api/v1';
 
 const setting = (key: string, value: unknown) =>
@@ -359,6 +371,104 @@ describe('the state machine', () => {
       (await call('patch', `/projects/${project.id}/issues/${s.id}`, ho.token, { title: 'Other' }))
         .status,
     ).toBe(409);
+  });
+
+  it('R-05-snag: a snag may have no due date; it is never overdue, and the raiser can set or clear one', async () => {
+    const { project } = await active();
+    // JSON drops undefined, so the body has no due_date at all.
+    const s = IssueDetail.parse((await snag(project.id, { due_date: undefined })).body);
+    expect(s).toMatchObject({ due_date: null, overdue: false, days_overdue: 0 });
+    const open = IssueList.parse(
+      (await call('get', `/projects/${project.id}/issues?filter=open`, pro.token).expect(200)).body,
+    );
+    expect(open.data.find((i) => i.id === s.id)).toMatchObject({ due_date: null, overdue: false });
+    const overdue = IssueList.parse(
+      (await call('get', `/projects/${project.id}/issues?filter=overdue`, pro.token).expect(200))
+        .body,
+    );
+    expect(overdue.data.map((i) => i.id)).not.toContain(s.id);
+    const due = await day(5);
+    const dated = IssueDetail.parse(
+      (
+        await call('patch', `/projects/${project.id}/issues/${s.id}`, ho.token, {
+          due_date: due,
+        }).expect(200)
+      ).body,
+    );
+    expect(dated.due_date).toBe(due);
+    // Left out keeps the date.
+    const kept = IssueDetail.parse(
+      (
+        await call('patch', `/projects/${project.id}/issues/${s.id}`, ho.token, {
+          severity: 'minor',
+        }).expect(200)
+      ).body,
+    );
+    expect(kept.due_date).toBe(due);
+    const cleared = IssueDetail.parse(
+      (
+        await call('patch', `/projects/${project.id}/issues/${s.id}`, ho.token, {
+          due_date: null,
+        }).expect(200)
+      ).body,
+    );
+    expect(cleared).toMatchObject({ due_date: null, overdue: false });
+  });
+
+  it('R-05-snag: a build without snag_no_due still reads a snag with no due date, and cannot set one by echo', async () => {
+    const { project } = await active();
+    const s = IssueDetail.parse((await snag(project.id, { due_date: undefined })).body);
+    expect(s.due_date).toBeNull();
+    const legacy = (method: 'get' | 'patch', path: string, token: string, body?: object) => {
+      const r = request(server())[method](`${API}${path}`).set(bearer(token)).set(LEGACY_DRAWS);
+      return body === undefined ? r : r.send(body);
+    };
+    const stored = async () =>
+      (
+        await h.db.sql<{ d: string | null }[]>`
+        SELECT to_char(due_date, 'YYYY-MM-DD') AS d FROM project_issues WHERE id = ${s.id}`
+      )[0]!.d;
+
+    // The whole list and the detail parse with the old strict shape; the stand-in is never overdue.
+    const list = LegacyIssueList.parse(
+      (await legacy('get', `/projects/${project.id}/issues`, ho.token).expect(200)).body,
+    );
+    expect(list.data.find((i) => i.id === s.id)).toMatchObject({
+      due_date: '2099-12-31',
+      overdue: false,
+      days_overdue: 0,
+    });
+    LegacyIssueDetail.parse(
+      (await legacy('get', `/projects/${project.id}/issues/${s.id}`, ho.token).expect(200)).body,
+    );
+
+    // An old edit that leaves the date alone, or echoes the stand-in back, keeps no due date.
+    const kept = LegacyIssueDetail.parse(
+      (
+        await legacy('patch', `/projects/${project.id}/issues/${s.id}`, ho.token, {
+          severity: 'minor',
+        }).expect(200)
+      ).body,
+    );
+    expect(kept.due_date).toBe('2099-12-31');
+    expect(await stored()).toBeNull();
+    await legacy('patch', `/projects/${project.id}/issues/${s.id}`, ho.token, {
+      due_date: '2099-12-31',
+    }).expect(200);
+    expect(await stored()).toBeNull();
+
+    // A newer build still sees no date.
+    const fresh = IssueDetail.parse(
+      (await call('get', `/projects/${project.id}/issues/${s.id}`, ho.token).expect(200)).body,
+    );
+    expect(fresh.due_date).toBeNull();
+
+    // A real date chosen on an old build is set as usual.
+    const due = await day(4);
+    await legacy('patch', `/projects/${project.id}/issues/${s.id}`, ho.token, {
+      due_date: due,
+    }).expect(200);
+    expect(await stored()).toBe(due);
   });
 
   it('an issue on a submitted milestone holds it back until the issue is accepted', async () => {

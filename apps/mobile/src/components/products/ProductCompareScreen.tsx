@@ -361,11 +361,14 @@ const styles = StyleSheet.create({
   noPhoto: { alignItems: 'center', justifyContent: 'center' },
   field: {
     gap: space[8],
+    marginHorizontal: -space[20],
+    paddingHorizontal: space[20],
     paddingVertical: space[12],
     borderTopWidth: size.hairline,
     borderColor: color.borderSubtle,
   },
-  fieldDiffers: { backgroundColor: color.selectedBg },
+  // The soft selected ground: the solid one is for a chip whose text turns ivory.
+  fieldDiffers: { backgroundColor: color.surfaceSelected },
   fieldHead: { flexDirection: 'row', alignItems: 'center', gap: space[8] },
   chip: {
     borderWidth: size.hairline,
@@ -374,5 +377,5 @@ const styles = StyleSheet.create({
     paddingHorizontal: space[8],
     paddingVertical: space[2],
   },
-  chipText: { color: color.selectedText },
+  chipText: { color: color.textLink },
 });

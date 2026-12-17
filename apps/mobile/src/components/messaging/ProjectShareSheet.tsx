@@ -169,19 +169,32 @@ export function ProjectShareSheet({
       setChoice((c) => (c ? { ...c, ...next(c) } : c));
     const toggle = (ids: string[], id: string, on: boolean) =>
       on ? [...ids.filter((x) => x !== id), id] : ids.filter((x) => x !== id);
-    const nothing = !ready.brief && ready.boards.length === 0 && ready.plans.length === 0;
+    const nothing =
+      !ready.brief &&
+      ready.needs.length === 0 &&
+      ready.boards.length === 0 &&
+      ready.plans.length === 0;
     body = (
       <View style={styles.list}>
         <Text variant="small" tone="secondary">
           {ready.projectName}
         </Text>
-        <Checkbox
-          label={PROJECT_SHARE.brief}
-          checked={choice.brief}
-          disabled={!ready.brief}
-          reason={PROJECT_SHARE.noBrief}
-          onChange={(on) => set(() => ({ brief: on }))}
-        />
+        {ready.needs.length > 0 ? (
+          <Checkbox
+            label={PROJECT_SHARE.needs}
+            description={ready.needs.join('; ')}
+            checked={choice.needs}
+            onChange={(on) => set(() => ({ needs: on }))}
+          />
+        ) : (
+          <Checkbox
+            label={PROJECT_SHARE.brief}
+            checked={choice.brief}
+            disabled={!ready.brief}
+            reason={PROJECT_SHARE.noBrief}
+            onChange={(on) => set(() => ({ brief: on }))}
+          />
+        )}
         {ready.boards.map((b) => (
           <Checkbox
             key={b.id}

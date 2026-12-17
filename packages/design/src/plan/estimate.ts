@@ -1,4 +1,5 @@
 import {
+  RUPEES_PREFIX,
   type BoqLine,
   type PlanBoq,
   PLAN_ESTIMATE_DISCLAIMER,
@@ -80,16 +81,16 @@ export function shortDate(iso: string): string {
 }
 
 /**
- * Whole rupees with Indian digit grouping: 12345678 paise reads "₹1,23,457". Rounded half up to
+ * Whole rupees with Indian digit grouping: 12345678 paise reads "Rs 1,23,457". Rounded half up to
  * the rupee (a band is indicative; paise would read as false precision).
  */
 export function rupees(paise: number): string {
   const r = Math.floor((Math.max(0, paise) + 50) / 100);
   const s = String(r);
-  if (s.length <= 3) return `₹${s}`;
+  if (s.length <= 3) return `${RUPEES_PREFIX}${s}`;
   const last3 = s.slice(-3);
   const rest = s.slice(0, -3).replace(/\B(?=(\d{2})+(?!\d))/g, ',');
-  return `₹${rest},${last3}`;
+  return `${RUPEES_PREFIX}${rest},${last3}`;
 }
 
 /** "Indicative estimate: {low} to {high}. Source: {card title}, {city}, {date}." */
@@ -101,7 +102,7 @@ export function bandLine(
   return `${BAND_COPY.label}: ${rupees(low)} to ${rupees(high)}. ${rateSourceLine(card)}`;
 }
 
-/** What a screen reader reads for the range: "from ₹a to ₹b". */
+/** What a screen reader reads for the range: "from Rs a to Rs b". */
 export function rangeForReaders(low: number, high: number): string {
   return `from ${rupees(low)} to ${rupees(high)}`;
 }
@@ -275,13 +276,13 @@ export type RatesInput =
 export interface LineBand {
   low_paise: number;
   high_paise: number;
-  /** "Indicative estimate: ₹a to ₹b. Source: {title}, {city}, {date}." */
+  /** "Indicative estimate: Rs a to Rs b. Source: {title}, {city}, {date}." */
   text: string;
-  /** "₹a to ₹b": kept on one line on screen. */
+  /** "Rs a to Rs b": kept on one line on screen. */
   range: string;
   /** "Source: {title}, {city}, {date}." */
   source: string;
-  /** "from ₹a to ₹b", for screen readers. */
+  /** "from Rs a to Rs b", for screen readers. */
   spoken: string;
   /** The budget note under the band, or null when the choice applied. */
   budget_line: string | null;

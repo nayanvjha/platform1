@@ -1,4 +1,5 @@
 import * as Sentry from '@sentry/node';
+import { releaseName } from '@tatva/core';
 import { scrubSentryEvent } from './common/logging/sentry-scrub';
 
 /**
@@ -10,7 +11,7 @@ if (dsn) {
   Sentry.init({
     dsn,
     environment: process.env.APP_ENV,
-    release: process.env.RELEASE,
+    release: releaseName(process.env),
     sendDefaultPii: false,
     tracesSampleRate: 0,
     beforeSend: scrubSentryEvent,

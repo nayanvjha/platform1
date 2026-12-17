@@ -1,4 +1,9 @@
-import { PLAN_PICTURE_LABEL, PLAN_PICTURE_SIZE, type AiRunStatus } from '@tatva/contracts';
+import {
+  PLAN_PICTURE_LABEL,
+  PLAN_PICTURE_SIZE,
+  type AiRunStatus,
+  type PlanCamera,
+} from '@tatva/contracts';
 
 /**
  * AHS-P07.1: the pure parts of "Picture from this view". The 3D view's canvas is cut to the one
@@ -31,6 +36,32 @@ export function cropFrame(srcW: number, srcH: number, fovDeg: number): CropFrame
 
 /** The viewer's own vertical field of view (View3D: 70 walking, 45 otherwise). */
 export const viewFov = (kind: 'walk' | 'orbit'): number => (kind === 'walk' ? 70 : 45);
+
+/** What the 3D view hands over at the moment of the press. */
+export interface ViewCapture {
+  canvas: HTMLCanvasElement;
+  camera: PlanCamera;
+  fov_deg: number;
+}
+
+/** The 3D view's canvas cut and scaled to the one picture size. */
+export function cutView(c: ViewCapture): { canvas: HTMLCanvasElement; fov_deg: number } | null {
+  const f = cropFrame(c.canvas.width, c.canvas.height, c.fov_deg);
+  const canvas = document.createElement('canvas');
+  canvas.width = PLAN_PICTURE_SIZE.width_px;
+  canvas.height = PLAN_PICTURE_SIZE.height_px;
+  const g = canvas.getContext('2d');
+  if (!g) return null;
+  g.drawImage(c.canvas, f.sx, f.sy, f.sw, f.sh, 0, 0, canvas.width, canvas.height);
+  return { canvas, fov_deg: f.fov_deg };
+}
+
+/** The view as base64 JPEG bytes, for the phone app's bridge; null when it cannot be read. */
+export function viewJpeg(c: ViewCapture): { jpeg_base64: string; fov_deg: number } | null {
+  const cut = cutView(c);
+  const bytes = cut?.canvas.toDataURL('image/jpeg', 0.92).split(',')[1];
+  return cut && bytes ? { jpeg_base64: bytes, fov_deg: cut.fov_deg } : null;
+}
 
 export type PictureState =
   | { kind: 'idle' }

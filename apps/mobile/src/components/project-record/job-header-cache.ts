@@ -43,15 +43,35 @@ export function rememberJobHeader(project: Project, counterpart: string): void {
 
 /**
  * 104 V1: what a screen holding only a job summary can offer, such as the project hub's execution
- * shortcut, which pushes straight into a tab. Title and counterpart only, no count.
+ * shortcut, which pushes straight into a tab.
+ *
+ * `waiting` is the server's own `HomeProjectJob.waiting_count` (option 1) when it sent one, which
+ * is what lets the hub route draw the badge the reference shows. The server omits it, or sends
+ * null, for a member who is party to neither side of the job, and null must stay "not known",
+ * never 0: a badge reading "0" states as fact that nothing waits on you.
+ *
+ * `homeProject` stays null here on purpose. The hub knows its own name, so passing it down looks
+ * free, but `toProject` withholds the home project name from the professional side (the DEV-04
+ * gate), and a professional can be standing on that hub. Carrying it through on the client would
+ * route round a server-side privacy gate from the screen above it, which is what FC-17 refused.
  *
  * It never replaces a header that already carries a count, so arriving from the hub after a real
  * read does not throw away the better header and lose the badge.
  */
-export function rememberPartialJobHeader(id: string, title: string, counterpart: string): void {
+export function rememberPartialJobHeader(
+  id: string,
+  title: string,
+  counterpart: string,
+  waiting?: number | null,
+): void {
   const held = headers.get(id);
   if (held && held.waiting !== undefined) return;
-  headers.set(id, { title, counterpart, homeProject: null, waiting: undefined });
+  headers.set(id, {
+    title,
+    counterpart,
+    homeProject: null,
+    waiting: waiting ?? undefined,
+  });
 }
 
 export function jobHeader(id: string): JobHeader | null {

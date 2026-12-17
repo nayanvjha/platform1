@@ -192,7 +192,7 @@ function openSupport() {
 export function VerificationStatusScreen() {
   const offline = useOffline();
   const role = useProfessionalRole();
-  const status = useVerificationStatus();
+  const status = useVerificationStatus({ live: true });
   const requirements = useVerificationRequirements();
   const { pro } = useProfessional();
   const refreshStatus = status.refresh;

@@ -169,6 +169,13 @@ function userContent(req: StructuredRequest): Block[] {
   return [...images, { type: 'text', text: req.user_text.length > 0 ? req.user_text : '-' }];
 }
 
+/** What a number of tokens costs in paise at the listed price: for a call that was made, its real use. */
+export function anthropicPaise(modelId: string, tokensIn: number, tokensOut: number): number {
+  const price = PRICES[modelId] ?? PRICES[ANTHROPIC_PRICE_FALLBACK_MODEL]!;
+  const usd = (tokensIn * price.input + tokensOut * price.output) / 1_000_000;
+  return Math.ceil(usd * inrPerUsd() * 100);
+}
+
 export class AnthropicAdapter implements AiProvider {
   readonly name = ANTHROPIC_ADAPTER;
   readonly safety = ANTHROPIC_SAFETY;
@@ -288,9 +295,8 @@ export class AnthropicAdapter implements AiProvider {
     );
     const tokensIn = Math.ceil((r.system.length + r.user_text.length) / 4) + imageTokens;
     const tokensOut = r.max_output_tokens + THINKING_HEADROOM;
-    const usd = (tokensIn * price.input + tokensOut * price.output) / 1_000_000;
     return {
-      paise: Math.ceil(usd * inrPerUsd() * 100),
+      paise: anthropicPaise(r.model_id, tokensIn, tokensOut),
       basis: `anthropic ${r.model_id}: USD ${price.input}/${price.output} per M tokens in/out (pricing page, read 20 Nov 2026) at ${fxBasis()}; upper estimate`,
     };
   }

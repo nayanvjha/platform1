@@ -19,7 +19,8 @@ function alias(name: string): string {
 
 /**
  * The owner is publicly visible (PROFILE-015): account neither suspended nor pending deletion,
- * verified, and holding at least one active category (primary or additional). Two EXISTS rather
+ * verified, not taken out of the marketplace by staff (`listing_hidden_at`, 0200), and holding at
+ * least one active category (primary or additional). Two EXISTS rather
  * than one with an OR inside, so each is an index lookup (P8.5-02: 68 ms to 13 ms at 10,000).
  * `pro` aliases `professionals`, `usr` aliases `users`.
  */
@@ -28,6 +29,7 @@ export function ownerPublicSql(pro = 'pr', usr = 'u'): string {
   const u = alias(usr);
   return `(${u}.status NOT IN ('suspended', 'deletion_pending')
     AND ${p}.verification_status = 'verified'
+    AND ${p}.listing_hidden_at IS NULL
     AND (EXISTS (SELECT 1 FROM categories vis_c
                  WHERE vis_c.status = 'active' AND vis_c.id = ${p}.primary_category_id)
       OR EXISTS (SELECT 1 FROM professional_categories vis_pc

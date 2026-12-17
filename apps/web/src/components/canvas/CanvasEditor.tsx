@@ -2,12 +2,18 @@
 
 import { scene } from '@tatva/core';
 import {
+  BOARD_CHECK_WORDS,
+  CANVAS_EDIT_WORDS,
   ErrorEnvelope,
   OUTPUT_LEVEL_LABELS,
+  pasteName,
+  pasteRefusedLine,
+  type CanvasElement,
   type CanvasImport,
   type CanvasOp,
   type CanvasTemplate,
   type CanvasThread,
+  type DeclaredAi,
 } from '@tatva/contracts';
 import { Icon } from '@tatva/icons/web';
 import type { IconName } from '@tatva/icons';
@@ -21,12 +27,16 @@ import {
   applyTemplate,
   importInto,
   listThreads,
+  pasteInto,
+  pictureFocus,
   readDocument,
   sendOps,
   uploadCanvasAsset,
 } from './canvas-client';
 import { CommentsPanel, type Anchor } from './CommentsPanel';
+import { BoardCheckPanel } from './BoardCheckPanel';
 import { BoardBriefPanel, COPIED_WARNING, GENERATED_LABEL } from './BoardBriefPanel';
+import { CropOverlay, type CropPlace } from './CropOverlay';
 import { ExportDialog } from './ExportDialog';
 import { ImportPanel, importFailureWords, type PlaceFailure } from './ImportPanel';
 import { avatarRow, STATUS_WORDS, useRealtimeCanvas } from './realtime';
@@ -40,7 +50,7 @@ import {
   titleBlockOps,
   snapTargets,
 } from './geometry';
-import { hiddenClosure, toggleHiddenOps, withoutHidden } from './layers';
+import { hiddenClosure, toggleHiddenOps, withoutHidden, declaredLabel } from './layers';
 import { LayersPanel } from './LayersPanel';
 import { TemplatesPanel } from './templates/TemplatesPanel';
 import { FramePageSize } from './templates/PageSizeTiles';
@@ -52,12 +62,14 @@ import {
   shouldOffer,
   type PendingRecord,
 } from './pending-store';
+import { SelectionBar } from './SelectionBar';
 import { ShareDialog } from './ShareDialog';
 import { VersionsPanel } from './VersionsPanel';
 import {
   beginSave,
   change,
   conflicted,
+  dropRefused,
   fromServer,
   importStep,
   keepMine,
@@ -66,6 +78,7 @@ import {
   redoStep,
   retryDelay,
   SAVE_DEBOUNCE_MS,
+  PICTURE_GONE,
   SAVE_WORDS,
   saveFailed,
   saved,
@@ -79,6 +92,7 @@ import {
   type CanvasCommand,
   type CanvasTool,
 } from './keyboard';
+import editStyles from './canvas-edit.module.css';
 import styles from './canvas.module.css';
 
 /**
@@ -152,6 +166,8 @@ const DEFAULT_SIZE: Record<string, [number, number]> = {
   line: [200, 0],
   arrow: [200, 0],
 };
+/** Konva nodes whose opacity is the item's own; marks and credits are never among them. */
+const FADES = 'fades';
 const isMac = () => typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
 
 type Menu = { x: number; y: number; ids: string[] } | null;
@@ -171,6 +187,10 @@ export interface CanvasFeatures {
   planThis?: boolean;
   /** AI3-12: ask a professional why after a saved version (`features.dataset_signals`). */
   revisionReasons?: boolean;
+  /** SMC-09: Check this board (`features.smc_board_check`). */
+  boardCheck?: boolean;
+  /** SMC-04: crop, flip, opacity and paste between canvases (`features.smc_canvas_edit`). */
+  edit?: boolean;
   /** SMC-02: templates, page sizes and fill from a board (`features.smc_templates`). */
   templates?: boolean;
 }
@@ -187,6 +207,7 @@ export function CanvasEditor({
   const router = useRouter();
   const host = useRef<HTMLDivElement | null>(null);
   const stageRef = useRef<Konva.Stage | null>(null);
+  const stageBox = useRef<HTMLDivElement | null>(null);
   const layerRef = useRef<Konva.Layer | null>(null);
   const trRef = useRef<Konva.Transformer | null>(null);
   const guidesRef = useRef<Konva.Layer | null>(null);
@@ -194,6 +215,9 @@ export function CanvasEditor({
   const images = useRef(new Map<string, HTMLImageElement>());
   // G-14 gap: product cards whose product left the catalogue or whose picture was withdrawn.
   const notices = useRef(new Map<string, 'product_retired' | 'picture_withdrawn'>());
+  /** SMC-07 C: what each picture's own file said about AI, by file, as of the last read. */
+  const declared = useRef<ReadonlyMap<string, DeclaredAi>>(new Map());
+  const [declaredByFile, setDeclaredByFile] = useState<ReadonlyMap<string, DeclaredAi>>(new Map());
   const [doc, setDoc] = useState<DocState | null>(null);
   const docRef = useRef<DocState | null>(null);
   const [meta, setMeta] = useState<{
@@ -211,9 +235,12 @@ export function CanvasEditor({
   const [menu, setMenu] = useState<Menu>(null);
   const [editing, setEditing] = useState<{ id: string; text: string } | null>(null);
   const [announce, setAnnounce] = useState('');
-  const [adding, setAdding] = useState(false);
+  /** Open, or open at one tab (SMC-09: a product to replace opens the catalogue). */
+  const [adding, setAdding] = useState<boolean | 'catalogue'>(false);
   /** G-15: the right-hand panel (Add, Comments, Versions) and the dialogs. */
-  const [side, setSide] = useState<'comments' | 'versions' | 'brief' | 'templates' | null>(null);
+  const [side, setSide] = useState<
+    'comments' | 'versions' | 'brief' | 'check' | 'templates' | null
+  >(null);
   /** SMC-02: the history as the last fill left it; the panel's Undo is offered only while it is. */
   const [filledAt, setFilledAt] = useState<scene.History | null>(null);
   const [dialog, setDialog] = useState<'export' | 'share' | null>(null);
@@ -239,6 +266,18 @@ export function CanvasEditor({
     lead: null,
     at: new Map(),
   });
+  /** SMC-04: the picture being cropped, where it is on the page, and the note after a paste. */
+  const [cropping, setCropping] = useState<{
+    id: string;
+    src: string;
+    start: scene.CropStart;
+    place: CropPlace;
+    focus: scene.FocusBox | null;
+  } | null>(null);
+  const [pasteNote, setPasteNote] = useState<string | null>(null);
+  /** Opens crop mode from the drawing and the menu, which are set up before it is defined. */
+  const openCrop = useRef<(elementId: string) => Promise<void>>(() => Promise.resolve());
+
   /** Unsaved changes found on this device at load, waiting for Restore or Discard. */
   const [offer, setOffer] = useState<PendingRecord | null>(null);
   /** Writes to the device begin once the load has decided about kept changes. */
@@ -266,6 +305,8 @@ export function CanvasEditor({
       if (!r.ok) return setFailed(true);
       const s = fromServer(r.data.document.version, r.data.elements);
       notices.current = new Map((r.data.notices ?? []).map((n) => [n.element_id, n.reason]));
+      declared.current = new Map((r.data.declared_ai ?? []).map((d) => [d.file_id, d.value]));
+      setDeclaredByFile(declared.current);
       docRef.current = s;
       setDoc(s);
       setMeta({
@@ -403,6 +444,11 @@ export function CanvasEditor({
             elements: never[];
           };
           return update((s) => conflicted(s, d));
+        }
+        const { element_id, reason } = r.details ?? {};
+        if (reason === 'picture_removed' && typeof element_id === 'string') {
+          setPasteNote(PICTURE_GONE);
+          return update((s) => dropRefused(s, element_id));
         }
         update(saveFailed);
       });
@@ -557,6 +603,8 @@ export function CanvasEditor({
         );
       } else if (e.type === 'shape') {
         const common = {
+          name: FADES,
+          opacity: scene.opacityOf(p),
           fill: colour(p.fill, 'sage'),
           stroke: colour(p.stroke, 'ink'),
           strokeWidth: Number(p.stroke_width ?? 1),
@@ -604,6 +652,8 @@ export function CanvasEditor({
       } else if (e.type === 'text') {
         g.add(
           new K.Text({
+            name: FADES,
+            opacity: scene.opacityOf(p),
             text: typeof p.text === 'string' ? p.text : '',
             width: e.w,
             fontSize:
@@ -637,7 +687,15 @@ export function CanvasEditor({
             strokeWidth: 0.5,
           }),
         );
-        g.add(new K.Rect({ width: e.w, height: e.h - labelH, fill: hex }));
+        g.add(
+          new K.Rect({
+            name: FADES,
+            opacity: scene.opacityOf(p),
+            width: e.w,
+            height: e.h - labelH,
+            fill: hex,
+          }),
+        );
         g.add(
           new K.Text({
             text: typeof p.name === 'string' ? p.name : '',
@@ -663,9 +721,12 @@ export function CanvasEditor({
         const fid = typeof p.file_id === 'string' ? p.file_id : null;
         // A product card keeps its lower third for the words: name, match label, size. Never a price.
         const card = e.type === 'product';
-        const picH = card ? e.h * 0.66 : e.h;
+        const picH = scene.pictureArea(e).h;
+        const opacity = scene.opacityOf(p);
         g.add(
           new K.Rect({
+            // A faded picture shows the canvas through it, not its own ground.
+            visible: card || !fid || opacity === 1,
             width: e.w,
             height: e.h,
             fill: colour(card ? 'white' : 'sand', 'sand'),
@@ -708,7 +769,40 @@ export function CanvasEditor({
             img.src = canvasFileSrc(id, fid, variant);
             images.current.set(key, img);
           }
-          g.add(new K.Image({ image: img, width: e.w, height: picH }));
+          const flip = scene.flipOf(p);
+          const node = new K.Image({
+            name: FADES,
+            image: img,
+            width: e.w,
+            height: picH,
+            opacity,
+            x: flip.x ? e.w : 0,
+            y: flip.y ? picH : 0,
+            scaleX: flip.x ? -1 : 1,
+            scaleY: flip.y ? -1 : 1,
+          });
+          g.add(node);
+          const crop = scene.cropOf(p);
+          const pic = img;
+          // A picture that could not be read cannot be drawn: drawing it would stop the whole layer.
+          // A crop is in the file's own pixels, so it is known once the file is here.
+          const settle = () => {
+            node.visible(pic.naturalWidth > 0);
+            if (!crop || !pic.naturalWidth) return;
+            const px = scene.cropPixels({ w: pic.naturalWidth, h: pic.naturalHeight }, crop);
+            node.crop({ x: px.left, y: px.top, width: px.width, height: px.height });
+          };
+          settle();
+          if (!pic.complete)
+            for (const ev of ['load', 'error'])
+              pic.addEventListener(
+                ev,
+                () => {
+                  settle();
+                  layer.batchDraw();
+                },
+                { once: true },
+              );
         }
         if (typeof p.credit === 'string' && p.credit) {
           g.add(
@@ -741,6 +835,20 @@ export function CanvasEditor({
               // W1.01: the level words with the mark, as in the exports and share pages; W2.03: a room
               // picture from the board brief says Tatva AI concept.
               text: `${p.generated ? GENERATED_LABEL : 'Made with Tatva AI'}\n${OUTPUT_LEVEL_LABELS[1]}`,
+              fontSize: typePx(TYPE.caption, TYPE.body),
+              padding: parseFloat(tok('--tv-space-4')) || 0,
+              fill: colour('onInverse', 'onInverse'),
+            }),
+          );
+          g.add(tag);
+        }
+        const said = declaredLabel(e, declared.current);
+        if (said) {
+          const tag = new K.Label({ x: 8, y: 8 });
+          tag.add(new K.Tag({ fill: colour('inverse', 'inverse'), cornerRadius: 4 }));
+          tag.add(
+            new K.Text({
+              text: said,
               fontSize: typePx(TYPE.caption, TYPE.body),
               padding: parseFloat(tok('--tv-space-4')) || 0,
               fill: colour('onInverse', 'onInverse'),
@@ -848,6 +956,7 @@ export function CanvasEditor({
       g.on('dblclick dbltap', () => {
         if (canEdit && (e.type === 'text' || e.type === 'sticky'))
           setEditing({ id: e.id, text: typeof p.text === 'string' ? p.text : '' });
+        else if (scene.hasPicture(e)) void openCrop.current(e.id);
       });
     }
     const chosen = selected.map((s) => nodes.get(s)).filter((n): n is Konva.Group => !!n);
@@ -1082,8 +1191,9 @@ export function CanvasEditor({
         );
         if (hit) {
           const el = docRef.current!.scene.get(hit)!;
+          const said = declaredLabel(el, declared.current);
           setAnnounce(
-            `${el.type}${el.props.generated ? `, ${GENERATED_LABEL}, ${OUTPUT_LEVEL_LABELS[1]}` : el.props.made_with_ai ? `, made with Tatva AI, ${OUTPUT_LEVEL_LABELS[1]}` : ''}, at ${Math.round(el.x)}, ${Math.round(el.y)}`,
+            `${el.type}${el.props.generated ? `, ${GENERATED_LABEL}, ${OUTPUT_LEVEL_LABELS[1]}` : el.props.made_with_ai ? `, made with Tatva AI, ${OUTPUT_LEVEL_LABELS[1]}` : ''}${said ? `, ${said}` : ''}, at ${Math.round(el.x)}, ${Math.round(el.y)}`,
           );
         }
         return;
@@ -1214,12 +1324,9 @@ export function CanvasEditor({
     [selected],
   );
 
-  /** The server places an import; its rows join the scene (the server already holds them). */
-  const place = useCallback(
-    async (body: CanvasImport): Promise<PlaceFailure> => {
-      const r = await importInto(id, body);
-      if (!r.ok) return { code: r.code, details: r.details };
-      const created = r.data.elements;
+  /** Rows the server has already stored (an import, a paste) join the scene as one undo step. */
+  const join = useCallback(
+    (created: CanvasElement[], version: number) => {
       update((s) => {
         const next = new Map(s.scene);
         for (const e of created) {
@@ -1230,7 +1337,7 @@ export function CanvasEditor({
         const merged = {
           ...s,
           scene: next,
-          version: Math.max(s.version, r.data.version),
+          version: Math.max(s.version, version),
           history: scene.record(s.history, importStep(created)),
         };
         // The server stacked the import over what it had saved; a local change not saved yet can sit at
@@ -1246,9 +1353,18 @@ export function CanvasEditor({
           .filter((e) => !e.parent_id || !created.some((o) => o.id === e.parent_id))
           .map((e) => e.id),
       );
+    },
+    [update],
+  );
+  /** The server places an import; its rows join the scene (the server already holds them). */
+  const place = useCallback(
+    async (body: CanvasImport): Promise<PlaceFailure> => {
+      const r = await importInto(id, body);
+      if (!r.ok) return { code: r.code, details: r.details };
+      join(r.data.elements, r.data.version);
       return null;
     },
-    [id, update],
+    [id, join],
   );
 
   const only = selected.length === 1 ? doc?.scene.get(selected[0]!) : undefined;
@@ -1284,6 +1400,83 @@ export function CanvasEditor({
     setZoom(next);
     st.batchDraw();
   }, []);
+
+  /** SMC-04: one item's top left corner on the page, its turn and the zoom, as Konva draws it. */
+  const placeOf = useCallback((elementId: string): CropPlace | null => {
+    const node = layerRef.current?.findOne(`#${elementId}`);
+    if (!node) return null;
+    const m = node.getAbsoluteTransform().decompose();
+    return { x: m.x, y: m.y, rotation: m.rotation, scale: stageRef.current?.scaleX() ?? 1 };
+  }, []);
+
+  /** Crop mode: the whole picture has to be in reach, so the view moves to it when it is not. */
+  const beginCrop = useCallback(
+    async (elementId: string) => {
+      const e = docRef.current?.scene.get(elementId);
+      const st = stageRef.current;
+      if (!features.edit || !canEdit || !st || !scene.hasPicture(e) || e.locked) return;
+      const fileId = e.props.file_id as string;
+      const src = canvasFileSrc(id, fileId);
+      const img = new window.Image();
+      img.src = src;
+      const [loaded, focus] = await Promise.all([
+        img.decode().then(
+          () => true,
+          () => false,
+        ),
+        pictureFocus(id, fileId),
+      ]);
+      const now = docRef.current?.scene.get(elementId);
+      if (!loaded || !scene.hasPicture(now)) return setPasteNote(CANVAS_EDIT_WORDS.pictureFailed);
+      const start = scene.startCrop(now, { w: img.naturalWidth, h: img.naturalHeight });
+      const at = scene.absoluteRect(docRef.current!.scene, elementId)!;
+      const full = { ...start.full, x: at.x + start.full.x, y: at.y + start.full.y };
+      const v = viewport();
+      const inReach =
+        full.x >= v.x &&
+        full.y >= v.y &&
+        full.x + full.w <= v.x + v.w &&
+        full.y + full.h <= v.y + v.h;
+      if (!inReach || now.rotation) fitRect(full, 96);
+      const where = placeOf(elementId);
+      if (!where) return;
+      setSelected([elementId]);
+      setCropping({
+        id: elementId,
+        src,
+        start,
+        place: where,
+        focus: focus.ok ? focus.data.focus_box : null,
+      });
+    },
+    [id, features.edit, canEdit, viewport, fitRect, placeOf],
+  );
+  useEffect(() => {
+    openCrop.current = beginCrop;
+  }, [beginCrop]);
+  const endCrop = useCallback(() => {
+    setCropping(null);
+    stageBox.current?.focus();
+  }, []);
+  // While cropping, the zoom buttons stay in reach: the overlay follows the stage.
+  const croppingId = cropping?.id ?? null;
+  useEffect(() => {
+    const st = stageRef.current;
+    if (!st || !croppingId) return;
+    const follow = () =>
+      setCropping((c) => {
+        const where = c ? placeOf(c.id) : null;
+        return c && where ? { ...c, place: where } : c;
+      });
+    const on = 'xChange.crop yChange.crop scaleXChange.crop scaleYChange.crop';
+    st.on(on, follow);
+    // The resize handles would show through under the crop's own.
+    trRef.current?.visible(false);
+    return () => {
+      st.off(on);
+      trRef.current?.visible(true);
+    };
+  }, [croppingId, placeOf]);
 
   // Present: each frame fills the screen in turn; the editor's tools hide.
   useEffect(() => {
@@ -1326,7 +1519,7 @@ export function CanvasEditor({
         case 'copy':
         case 'cut': {
           if (!sel.length) return;
-          const data = scene.copyToClipboard(d.scene, sel);
+          const data = scene.copyToClipboard(d.scene, sel, features.edit ? id : undefined);
           await navigator.clipboard?.writeText(JSON.stringify(data)).catch(() => undefined);
           if (c.kind === 'cut' && write) apply(sel.map((s) => ({ op: 'delete', id: s })));
           return;
@@ -1343,6 +1536,19 @@ export function CanvasEditor({
           if (!scene.isClipboardData(data)) return;
           const top = scene.childrenOf(d.scene, null).at(-1)?.z ?? 0;
           const ops = scene.pasteOps(data, () => crypto.randomUUID(), 16, top);
+          if (features.edit && data.from_document_id && data.from_document_id !== id) {
+            // SMC-04: from another canvas, so the server checks every picture again, and the items
+            // land in view instead of where they were over there.
+            const v = viewport();
+            const elements = scene.pasteAt(ops, { x: v.x + v.w / 2, y: v.y + v.h / 2 });
+            setPasteNote(null);
+            const r = await pasteInto(id, { from_document_id: data.from_document_id, elements });
+            if (!r.ok) return setPasteNote(CANVAS_EDIT_WORDS.pasteFailed);
+            if (r.data.elements.length) join(r.data.elements, r.data.version);
+            return setPasteNote(
+              pasteRefusedLine(r.data.refused, (x) => pasteName(elements.find((e) => e.id === x))),
+            );
+          }
           apply(ops);
           return setSelected(
             ops
@@ -1475,6 +1681,15 @@ export function CanvasEditor({
             router.push(`/studio/ai/workspace/${encodeURIComponent(src.project_id)}`);
           return;
         }
+        case 'crop':
+          return sel.length === 1 ? void openCrop.current(sel[0]!) : undefined;
+        case 'flip': {
+          const el = sel.length === 1 ? d.scene.get(sel[0]!) : undefined;
+          if (!write || !features.edit || !scene.hasPicture(el) || el.locked) return;
+          return apply([
+            { op: 'update', id: el.id, fields: { props: scene.flipProps(el, c.axis) } },
+          ]);
+        }
         case 'palette': {
           // G-14: 3 to 7 named colours from the picture, placed to its right.
           const el = sel.length === 1 ? d.scene.get(sel[0]!) : undefined;
@@ -1556,12 +1771,40 @@ export function CanvasEditor({
     }
   };
 
+  // SMC-09: a finding selects its items and brings them into view. Nothing on the canvas moves.
+  const selectFound = (ids: string[]) => {
+    const sc = docRef.current?.scene;
+    const here = ids.filter((x) => sc?.has(x));
+    if (!sc || !here.length) return setAnnounce(BOARD_CHECK_WORDS.gone);
+    setSelected(here);
+    const rects = here.flatMap((x) => scene.absoluteRect(sc, x) ?? []);
+    const v = viewport();
+    const inView = rects.every(
+      (r) => r.x >= v.x && r.y >= v.y && r.x + r.w <= v.x + v.w && r.y + r.h <= v.y + v.h,
+    );
+    const all = scene.unionRect(rects);
+    if (!inView && all) fitRect(all, 80);
+    stageBox.current?.focus();
+    setAnnounce(BOARD_CHECK_WORDS.selected(here.length));
+  };
+
   // Each import lands a step down and to the right of the last, so items do not pile up.
   const middle = () => {
     const v = viewport();
     const step = ((docRef.current?.scene.size ?? 0) % 8) * 40;
     return { x: Math.round(v.x + v.w / 2 - 240 + step), y: Math.round(v.y + v.h / 2 - 200 + step) };
   };
+
+  // SMC-04: the bar is for one unlocked item whose look it can change.
+  const single =
+    features.edit &&
+    canEdit &&
+    only &&
+    !only.locked &&
+    (scene.hasPicture(only) || scene.canFade(only))
+      ? only
+      : null;
+  const cropEl = cropping ? doc?.scene.get(cropping.id) : undefined;
 
   if (failed)
     return (
@@ -1655,7 +1898,7 @@ export function CanvasEditor({
             <button
               type="button"
               className={styles.textButton}
-              aria-pressed={adding}
+              aria-pressed={!!adding}
               onClick={() => {
                 setSide(null);
                 setAdding((a) => !a);
@@ -1698,6 +1941,17 @@ export function CanvasEditor({
               data-testid="canvas-comments"
             >
               Comments{unread ? ` (${unread} new)` : ''}
+            </button>
+          ) : null}
+          {features.boardCheck ? (
+            <button
+              type="button"
+              className={styles.textButton}
+              aria-pressed={side === 'check'}
+              onClick={() => setSide((v) => (v === 'check' ? null : 'check'))}
+              data-testid="canvas-check"
+            >
+              {BOARD_CHECK_WORDS.title}
             </button>
           ) : null}
           {features.boardBrief && meta?.project_id ? (
@@ -1799,6 +2053,7 @@ export function CanvasEditor({
             ))}
         </nav>
         <div
+          ref={stageBox}
           className={styles.stage}
           tabIndex={0}
           role="application"
@@ -1854,12 +2109,53 @@ export function CanvasEditor({
               menu={menu}
               canEdit={!!canEdit}
               interior={interior}
+              edit={!!features.edit}
               target={menu.ids.length === 1 ? doc?.scene.get(menu.ids[0]!) : undefined}
               onPick={(c) => {
                 setMenu(null);
                 void run(c);
               }}
             />
+          ) : null}
+          {single && !cropping && !present && !editing ? (
+            <SelectionBar
+              key={single.id}
+              el={single}
+              onCrop={() => void beginCrop(single.id)}
+              onProps={(props) => apply([{ op: 'update', id: single.id, fields: { props } }])}
+              onFade={(o) => {
+                const node = layerRef.current?.findOne<Konva.Group>(`#${single.id}`);
+                for (const n of node?.find(`.${FADES}`) ?? []) n.opacity(o);
+                layerRef.current?.batchDraw();
+              }}
+            />
+          ) : null}
+          {cropping && cropEl ? (
+            <CropOverlay
+              key={cropping.id}
+              src={cropping.src}
+              start={cropping.start}
+              place={cropping.place}
+              focus={cropping.focus}
+              flip={scene.flipOf(cropEl.props)}
+              onCancel={endCrop}
+              onApply={(shown) => {
+                apply([{ op: 'update', id: cropEl.id, fields: scene.cropFields(cropEl, shown) }]);
+                endCrop();
+              }}
+            />
+          ) : null}
+          {pasteNote ? (
+            <div className={editStyles.note} role="status" data-testid="canvas-note">
+              <span>{pasteNote}</span>
+              <button
+                type="button"
+                className={editStyles.button}
+                onClick={() => setPasteNote(null)}
+              >
+                Close
+              </button>
+            </div>
           ) : null}
           {present ? (
             <div className={styles.presentBar} role="status" data-testid="present-bar">
@@ -1920,6 +2216,20 @@ export function CanvasEditor({
             }}
             onClose={() => setSide(null)}
           />
+        ) : side === 'check' && features.boardCheck ? (
+          <BoardCheckPanel
+            docId={id}
+            onSelect={selectFound}
+            onClose={() => setSide(null)}
+            onReplace={
+              interior && canEdit
+                ? () => {
+                    setSide(null);
+                    setAdding('catalogue');
+                  }
+                : undefined
+            }
+          />
         ) : side === 'brief' && features.boardBrief ? (
           <BoardBriefPanel
             docId={id}
@@ -1974,6 +2284,7 @@ export function CanvasEditor({
             inProject={!!meta?.project_id}
             where={middle}
             place={place}
+            first={adding === 'catalogue' ? adding : undefined}
             onClose={() => setAdding(false)}
           />
         ) : (
@@ -1985,6 +2296,7 @@ export function CanvasEditor({
             onToggleHidden={onToggleHidden}
             apply={apply}
             pageSizes={!!features.templates}
+            declared={declaredByFile}
           />
         )}
       </div>
@@ -2147,7 +2459,7 @@ export function presentFrames(sc: Map<string, scene.SceneElement>): string[] {
 export function menuItems(
   ids: string[],
   canEdit: boolean,
-  ctx: { interior?: boolean; target?: scene.SceneElement } = {},
+  ctx: { interior?: boolean; edit?: boolean; target?: scene.SceneElement } = {},
 ): { label: string; command: CanvasCommand }[] {
   const t = ctx.interior ? ctx.target : undefined;
   const src = t?.props.source as { kind?: string; project_id?: string } | undefined;
@@ -2176,6 +2488,19 @@ export function menuItems(
       : []),
     ...(t?.type === 'image' && typeof t.props.file_id === 'string' && canEdit
       ? [{ label: 'Make a palette', command: { kind: 'palette' } as CanvasCommand }]
+      : []),
+    ...(ctx.edit && canEdit && scene.hasPicture(ctx.target) && !ctx.target.locked
+      ? [
+          { label: CANVAS_EDIT_WORDS.crop, command: { kind: 'crop' } as CanvasCommand },
+          {
+            label: CANVAS_EDIT_WORDS.flipX,
+            command: { kind: 'flip', axis: 'x' } as CanvasCommand,
+          },
+          {
+            label: CANVAS_EDIT_WORDS.flipY,
+            command: { kind: 'flip', axis: 'y' } as CanvasCommand,
+          },
+        ]
       : []),
   ];
   if (!canEdit)
@@ -2212,12 +2537,14 @@ function ContextMenu({
   menu,
   canEdit,
   interior,
+  edit,
   target,
   onPick,
 }: {
   menu: NonNullable<Menu>;
   canEdit: boolean;
   interior: boolean;
+  edit: boolean;
   target?: scene.SceneElement;
   onPick: (c: CanvasCommand) => void;
 }) {
@@ -2228,7 +2555,7 @@ function ContextMenu({
       style={{ left: menu.x, top: menu.y }}
       aria-label="Canvas menu"
     >
-      {menuItems(menu.ids, canEdit, { interior, target }).map((m) => (
+      {menuItems(menu.ids, canEdit, { interior, edit, target }).map((m) => (
         <li key={m.label} role="none">
           <button
             type="button"

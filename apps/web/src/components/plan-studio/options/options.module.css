@@ -364,7 +364,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .track {
+  :global(:root:not([data-motion='full'])) .track {
     scroll-behavior: auto;
   }
 }

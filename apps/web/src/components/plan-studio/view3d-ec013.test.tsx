@@ -174,3 +174,26 @@ describe('EC-013 a slow first frame', () => {
     expect(host.querySelector('[data-testid="view3d-slow"]')).toBeNull();
   });
 });
+
+describe('AHS-P08.2 the first frame time is never negative', () => {
+  it('reports ms >= 0 when the frame timestamp is earlier than the effect start', () => {
+    // A rAF timestamp is the frame's start time, so it can be earlier than the moment the
+    // effect ran. The phone page posts this as bridge `drawn {ms}`, which rejects negatives.
+    const queued: FrameRequestCallback[] = [];
+    window.requestAnimationFrame = (cb) => {
+      queued.push(cb);
+      return queued.length;
+    };
+    vi.spyOn(performance, 'now').mockReturnValue(5_000);
+    const onFirstFrame = vi.fn();
+    const onUseIso = vi.fn();
+    mount(furnished(), 'orbit', { onFirstFrame, onUseIso });
+    act(() => {
+      for (const cb of queued.splice(0)) cb(1_000);
+    });
+    expect(onFirstFrame).toHaveBeenCalledTimes(1);
+    const ms = onFirstFrame.mock.calls[0]![0] as number;
+    expect(ms).toBeGreaterThanOrEqual(0);
+    expect(host.querySelector('[data-testid="view3d-slow"]')).toBeNull();
+  });
+});

@@ -434,6 +434,20 @@ export const notificationPreferences = pgTable(
   (t) => [primaryKey({ columns: [t.userId, t.eventGroup, t.channel] })],
 );
 
+/** SMC-29 (0192): one row per account; no row means the device's own settings. */
+export const accessibilityPreferences = pgTable('accessibility_preferences', {
+  userId: uuid('user_id')
+    .primaryKey()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  textStep: smallint('text_step').notNull().default(0),
+  motion: text('motion').notNull().default('system'),
+  contrast: text('contrast').notNull().default('system'),
+  haptics: boolean('haptics').notNull().default(true),
+  autoplay: boolean('autoplay').notNull().default(false),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+  updatedAt: tstz('updated_at').notNull().defaultNow(),
+});
+
 export const localities = pgTable('localities', {
   id: uuid('id').primaryKey().defaultRandom(),
   citySlug: text('city_slug').notNull().default('gurugram'),
@@ -558,6 +572,14 @@ export const professionals = pgTable('professionals', {
   verificationSuspendedByStaffId: uuid('verification_suspended_by_staff_id').references(
     () => staff.id,
   ),
+  /** 0200: staff took the listing out of the marketplace; both set or both null. */
+  listingHiddenAt: tstz('listing_hidden_at'),
+  listingHiddenByStaffId: uuid('listing_hidden_by_staff_id').references(() => staff.id),
+  /** 0201: the business logo, a file of purpose `cover`; never the same file as the cover. */
+  logoFileId: uuid('logo_file_id'),
+  /** 0202: chosen, and waiting for staff to approve it; the approval moves it to its place. */
+  waitingCoverFileId: uuid('waiting_cover_file_id'),
+  waitingLogoFileId: uuid('waiting_logo_file_id'),
   firstReplyMedianS: integer('first_reply_median_s'),
   firstReplySampleSize: integer('first_reply_sample_size').notNull().default(0),
   /** 0021 (first-open, D-FO-01): a labelled staging sample, written only by `sample-content`. */
@@ -932,8 +954,80 @@ export const verificationCases = pgTable('verification_cases', {
   coaResult: coaCheckResult('coa_result'),
   coaCheckedOn: date('coa_checked_on', { mode: 'string' }),
   coaCheckedByStaffId: uuid('coa_checked_by_staff_id').references(() => staff.id),
+  /** 0200: when staff first opened this submission; cleared when corrections arrive. */
+  reviewStartedAt: tstz('review_started_at'),
   createdAt: tstz('created_at').notNull().defaultNow(),
   updatedAt: tstz('updated_at').notNull().defaultNow(),
+});
+
+/** 0200: internal staff notes on a professional. Never in a member's or public answer. */
+export const professionalNotes = pgTable('professional_notes', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  professionalId: uuid('professional_id')
+    .notNull()
+    .references(() => professionals.id, { onDelete: 'cascade' }),
+  staffId: uuid('staff_id')
+    .notNull()
+    .references(() => staff.id),
+  body: text('body').notNull(),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+});
+
+/** 0201: what the professional states about themself; a staff check is cleared by an edit. */
+export const professionalQualifications = pgTable('professional_qualifications', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  professionalId: uuid('professional_id')
+    .notNull()
+    .references(() => professionals.id, { onDelete: 'cascade' }),
+  kind: text('kind')
+    .$type<'degree' | 'diploma' | 'certificate' | 'licence' | 'training'>()
+    .notNull(),
+  title: text('title').notNull(),
+  institution: text('institution'),
+  year: smallint('year'),
+  sortOrder: smallint('sort_order').notNull().default(0),
+  checkedAt: tstz('checked_at'),
+  checkedByStaffId: uuid('checked_by_staff_id').references(() => staff.id),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+  updatedAt: tstz('updated_at').notNull().defaultNow(),
+});
+
+/** 0201: typical prices the professional typed about their own work, in paise. Replaced, not edited. */
+export const professionalRates = pgTable('professional_rates', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  professionalId: uuid('professional_id')
+    .notNull()
+    .references(() => professionals.id, { onDelete: 'cascade' }),
+  basis: text('basis')
+    .$type<
+      | 'design_fee_sqft'
+      | 'per_sqft'
+      | 'per_running_ft'
+      | 'per_room'
+      | 'per_piece'
+      | 'per_point'
+      | 'per_visit'
+      | 'per_hour'
+      | 'per_day'
+      | 'per_project'
+    >()
+    .notNull(),
+  amountMinPaise: bigint('amount_min_paise', { mode: 'number' }).notNull(),
+  amountMaxPaise: bigint('amount_max_paise', { mode: 'number' }),
+  note: text('note'),
+  sortOrder: smallint('sort_order').notNull().default(0),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+});
+
+/** 0201: the wording accepted with a submission. Written once, kept after erasure. */
+export const professionalDeclarations = pgTable('professional_declarations', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  professionalId: uuid('professional_id')
+    .notNull()
+    .references(() => professionals.id),
+  caseId: uuid('case_id').references(() => verificationCases.id, { onDelete: 'set null' }),
+  version: text('version').notNull(),
+  acceptedAt: tstz('accepted_at').notNull().defaultNow(),
 });
 
 export const verificationDocuments = pgTable('verification_documents', {
@@ -1214,6 +1308,15 @@ export const fileFeatures = pgTable('file_features', {
   taggerModel: text('tagger_model'),
   taggerPromptVersion: text('tagger_prompt_version'),
   taggedAt: tstz('tagged_at'),
+  /** 0190 (SMC-04): the part worth keeping, as shares of the picture; null: not worked out. */
+  focusBox: jsonb('focus_box').$type<{
+    x: number;
+    y: number;
+    w: number;
+    h: number;
+    method: string;
+    version: number;
+  }>(),
   computedAt: tstz('computed_at').notNull().defaultNow(),
   updatedAt: tstz('updated_at').notNull().defaultNow(),
 });
@@ -1472,6 +1575,17 @@ export const M2_NOTIFICATION_TABLES = [
   'notifications',
   'notification_deliveries',
   'notification_preferences',
+] as const;
+
+/** SMC-29 (0192): the member's accessibility choices. */
+export const ACCESSIBILITY_TABLES = ['accessibility_preferences'] as const;
+/** 0200: internal staff notes on a professional. */
+export const PROFESSIONAL_MANAGEMENT_TABLES = ['professional_notes'] as const;
+/** 0201: qualifications, typical prices and submission declarations. */
+export const PROFESSIONAL_EXTRAS_TABLES = [
+  'professional_qualifications',
+  'professional_rates',
+  'professional_declarations',
 ] as const;
 
 /** Tables created by migration 0005 (batch M3, P4). */
@@ -1964,12 +2078,29 @@ export const P2_10_SITE_CAPTURE_TABLES = [
   'site_capture_photos',
   'site_capture_notes',
 ] as const;
+/** SMC-07 part C (0211): what an uploaded picture's file said about how it was made. */
+export const SMC_07_PROVENANCE_TABLES = ['file_provenance'] as const;
+
+/** DQ-2 quotation studio (0142): business details, numbering, rate library, fee options, shares. */
+export const DQ_QUOTATION_STUDIO_TABLES = [
+  'pro_quote_profiles',
+  'pro_quote_counters',
+  'pro_rate_project_types',
+  'pro_rate_rooms',
+  'pro_rate_items',
+  'project_estimate_fee_options',
+  'project_estimate_shares',
+  'project_estimate_fee_choices',
+] as const;
 
 export const ALL_TABLES = [
   ...M1_TABLES,
   ...M2_AUTH_TABLES,
   ...M2_DATA_REQUEST_TABLES,
   ...M2_NOTIFICATION_TABLES,
+  ...ACCESSIBILITY_TABLES,
+  ...PROFESSIONAL_MANAGEMENT_TABLES,
+  ...PROFESSIONAL_EXTRAS_TABLES,
   ...M3_TABLES,
   ...M4_TABLES,
   ...M4_PORTFOLIO_TABLES,
@@ -2042,8 +2173,10 @@ export const ALL_TABLES = [
   ...W4_02_HANDOVER_TABLES,
   ...AHS_GEOMETRY_TABLES,
   ...P2_5_ENQUIRY_SHARE_TABLES,
+  ...DQ_QUOTATION_STUDIO_TABLES,
   ...P2_6_PORTFOLIO_CONSENT_TABLES,
   ...P2_10_SITE_CAPTURE_TABLES,
+  ...SMC_07_PROVENANCE_TABLES,
 ] as const;
 
 // ---------------------------------------------------------------------------------------------
@@ -2078,6 +2211,8 @@ export const aiCapability = pgEnum('ai_capability', [
   'furniture_spec',
   // 0130 (AHS-P02.7): furniture part model proposals.
   'part_model',
+  // SMC-10 (0212): reading a search sentence.
+  'search_parse',
 ]);
 export const aiRunStatus = pgEnum('ai_run_status', [
   'queued',
@@ -2836,6 +2971,20 @@ export const projectEstimates = pgTable(
     decidedByUserId: uuid('decided_by_user_id').references(() => users.id),
     createdAt: tstz('created_at').notNull().defaultNow(),
     updatedAt: tstz('updated_at').notNull().defaultNow(),
+    /** 0142 (DQ-2): quotation studio pricing; null on legacy single-rate estimates. */
+    pricingVersion: smallint('pricing_version'),
+    supplierStateCode: text('supplier_state_code'),
+    placeOfSupplyStateCode: text('place_of_supply_state_code'),
+    documentDiscount: jsonb('document_discount'),
+    discountPaise: bigint('discount_paise', { mode: 'number' }).notNull().default(0),
+    roundToRupee: boolean('round_to_rupee').notNull().default(false),
+    roundOffPaise: bigint('round_off_paise', { mode: 'number' }).notNull().default(0),
+    cgstPaise: bigint('cgst_paise', { mode: 'number' }),
+    sgstPaise: bigint('sgst_paise', { mode: 'number' }),
+    igstPaise: bigint('igst_paise', { mode: 'number' }),
+    quoteNumber: text('quote_number'),
+    validUntil: date('valid_until', { mode: 'string' }),
+    businessSnapshot: jsonb('business_snapshot'),
   },
   (t) => [primaryKey({ columns: [t.projectId, t.version] })],
 );
@@ -2864,6 +3013,16 @@ export const projectEstimateLines = pgTable(
     sourcePlanVersion: integer('source_plan_version').generatedAlwaysAs(
       sql`CASE WHEN source->>'kind' = 'plan' THEN (source->>'plan_version')::integer END`,
     ),
+    /** 0142 (DQ-2): pricing method, area dimensions, discount and per-line tax. */
+    pricingMethod: text('pricing_method'),
+    length: numeric('length', { precision: 12, scale: 2 }),
+    width: numeric('width', { precision: 12, scale: 2 }),
+    discount: jsonb('discount'),
+    discountPaise: bigint('discount_paise', { mode: 'number' }).notNull().default(0),
+    taxTreatment: text('tax_treatment'),
+    taxRatePercent: numeric('tax_rate_percent', { precision: 4, scale: 2 }),
+    description: text('description'),
+    rateItemId: uuid('rate_item_id'),
   },
   (t) => [primaryKey({ columns: [t.projectId, t.version, t.lineNo] })],
 );
@@ -4949,6 +5108,9 @@ export const projectEstimateMilestones = pgTable(
     plannedDate: date('planned_date', { mode: 'string' }).notNull(),
     agreedCondition: text('agreed_condition').notNull().default(''),
     agreedAmountPaise: bigint('agreed_amount_paise', { mode: 'number' }),
+    /** 0142 (DQ-2): 'fixed' or 'percent' (of the payable amount); null on older rows. */
+    basis: text('basis'),
+    percent: numeric('percent', { precision: 5, scale: 2 }),
   },
   (t) => [primaryKey({ columns: [t.projectId, t.version, t.seq] })],
 );
@@ -5009,7 +5171,7 @@ export const projectIssues = pgTable('project_issues', {
   raisedByUserId: uuid('raised_by_user_id')
     .notNull()
     .references(() => users.id, { onDelete: 'restrict' }),
-  dueDate: date('due_date', { mode: 'string' }).notNull(),
+  dueDate: date('due_date', { mode: 'string' }), // optional since 0180 (R-05-snag)
   status: text('status').notNull().default('open'),
   planId: uuid('plan_id'),
   planVersion: integer('plan_version'),
@@ -5163,6 +5325,139 @@ export const enquiryProjectShareItems = pgTable('enquiry_project_share_items', {
   position: integer('position').notNull(),
 });
 
+// ---------------------------------------------------------------------------------------------
+// 0142 quotation studio (DQ-2)
+// ---------------------------------------------------------------------------------------------
+
+/** A professional's business details printed on a quotation. */
+export const proQuoteProfiles = pgTable('pro_quote_profiles', {
+  professionalId: uuid('professional_id')
+    .primaryKey()
+    .references(() => professionals.id, { onDelete: 'cascade' }),
+  businessName: text('business_name').notNull(),
+  address: text('address').notNull().default(''),
+  stateCode: text('state_code'),
+  phone: text('phone'),
+  email: text('email'),
+  logoFileId: uuid('logo_file_id').references(() => files.id, { onDelete: 'set null' }),
+  numberPrefix: text('number_prefix').notNull().default('QT'),
+  defaultTerms: text('default_terms').notNull().default(''),
+  paymentInstructions: text('payment_instructions').notNull().default(''),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+  updatedAt: tstz('updated_at').notNull().defaultNow(),
+});
+
+/** The last quotation number per professional per Indian financial year. */
+export const proQuoteCounters = pgTable(
+  'pro_quote_counters',
+  {
+    professionalId: uuid('professional_id')
+      .notNull()
+      .references(() => professionals.id, { onDelete: 'cascade' }),
+    financialYear: text('financial_year').notNull(),
+    lastSeq: integer('last_seq').notNull().default(0),
+  },
+  (t) => [primaryKey({ columns: [t.professionalId, t.financialYear] })],
+);
+
+export const proRateProjectTypes = pgTable('pro_rate_project_types', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  professionalId: uuid('professional_id')
+    .notNull()
+    .references(() => professionals.id, { onDelete: 'cascade' }),
+  name: text('name').notNull(),
+  sortOrder: integer('sort_order').notNull().default(0),
+  archivedAt: tstz('archived_at'),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+  updatedAt: tstz('updated_at').notNull().defaultNow(),
+});
+
+export const proRateRooms = pgTable('pro_rate_rooms', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  professionalId: uuid('professional_id').notNull(),
+  projectTypeId: uuid('project_type_id').notNull(),
+  name: text('name').notNull(),
+  sortOrder: integer('sort_order').notNull().default(0),
+  archivedAt: tstz('archived_at'),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+  updatedAt: tstz('updated_at').notNull().defaultNow(),
+});
+
+export const proRateItems = pgTable('pro_rate_items', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  professionalId: uuid('professional_id').notNull(),
+  roomId: uuid('room_id').notNull(),
+  category: text('category').notNull().default(''),
+  name: text('name').notNull(),
+  description: text('description').notNull().default(''),
+  pricingMethod: text('pricing_method').notNull(),
+  unit: text('unit').notNull(),
+  ratePaise: bigint('rate_paise', { mode: 'number' }).notNull(),
+  taxTreatment: text('tax_treatment').notNull().default('taxable'),
+  taxRatePercent: numeric('tax_rate_percent', { precision: 4, scale: 2 }),
+  materialSpec: text('material_spec').notNull().default(''),
+  labourSpec: text('labour_spec').notNull().default(''),
+  catalogueRef: text('catalogue_ref'),
+  supplierRef: text('supplier_ref'),
+  rateSource: text('rate_source').notNull().default('own'),
+  sortOrder: integer('sort_order').notNull().default(0),
+  archivedAt: tstz('archived_at'),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+  updatedAt: tstz('updated_at').notNull().defaultNow(),
+});
+
+/** Design-fee alternatives of one estimate version; frozen with it. */
+export const projectEstimateFeeOptions = pgTable(
+  'project_estimate_fee_options',
+  {
+    projectId: uuid('project_id').notNull(),
+    version: integer('version').notNull(),
+    seq: integer('seq').notNull(),
+    optionKey: uuid('option_key').notNull().defaultRandom(),
+    title: text('title').notNull(),
+    method: text('method').notNull(),
+    basis: jsonb('basis').notNull(),
+    tax: jsonb('tax').notNull(),
+    scope: text('scope').notNull().default(''),
+    deliverables: text('deliverables').notNull().default(''),
+    exclusions: text('exclusions').notNull().default(''),
+    feePaise: bigint('fee_paise', { mode: 'number' }).notNull(),
+    taxPaise: bigint('tax_paise', { mode: 'number' }).notNull().default(0),
+    totalPaise: bigint('total_paise', { mode: 'number' }).notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.projectId, t.version, t.seq] })],
+);
+
+/** A share link to a sent estimate version; only the token's SHA-256 is stored. */
+export const projectEstimateShares = pgTable('project_estimate_shares', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  projectId: uuid('project_id').notNull(),
+  version: integer('version').notNull(),
+  tokenHash: text('token_hash').notNull(),
+  createdByUserId: uuid('created_by_user_id')
+    .notNull()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+  expiresAt: tstz('expires_at').notNull(),
+  revokedAt: tstz('revoked_at'),
+  viewCount: integer('view_count').notNull().default(0),
+  lastViewedAt: tstz('last_viewed_at'),
+});
+
+/** Append-only: which fee alternative a client indicated (link) or accepted (signed in). */
+export const projectEstimateFeeChoices = pgTable('project_estimate_fee_choices', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  projectId: uuid('project_id').notNull(),
+  version: integer('version').notNull(),
+  optionKey: uuid('option_key').notNull(),
+  byUserId: uuid('by_user_id').references(() => users.id, { onDelete: 'set null' }),
+  viaShareId: uuid('via_share_id').references(() => projectEstimateShares.id, {
+    onDelete: 'set null',
+  }),
+  kind: text('kind').notNull(),
+  at: tstz('at').notNull().defaultNow(),
+});
+
 /**
  * P2.6 design parity (0143): one request by a professional to show a portfolio project made from a
  * job, and its state. `image_ids` and `content_sha256` freeze what was asked.
@@ -5260,3 +5555,21 @@ export const siteCaptureNotes = pgTable(
   },
   (t) => [primaryKey({ columns: [t.planId, t.roomId] })],
 );
+
+/**
+ * SMC-07 (0211): what an uploaded picture's own file said about how it was made, read once by J-12.
+ * No row means never read; it never means "not made with AI".
+ */
+export const fileProvenance = pgTable('file_provenance', {
+  fileId: uuid('file_id')
+    .primaryKey()
+    .references(() => files.id, { onDelete: 'cascade' }),
+  digitalSourceType: text('digital_source_type').$type<
+    'trained_algorithmic' | 'composite_trained_algorithmic' | 'other'
+  >(),
+  c2paManifestPresent: boolean('c2pa_manifest_present'),
+  tatvaRunId: uuid('tatva_run_id'),
+  tatvaRunMatched: boolean('tatva_run_matched').notNull().default(false),
+  readError: boolean('read_error').notNull().default(false),
+  readAt: tstz('read_at').notNull().defaultNow(),
+});

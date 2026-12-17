@@ -129,6 +129,7 @@ function Row({ item }: { item: Item }) {
             roomLabel={b.room_type ? ROOM_LABEL[b.room_type] : null}
             cover={coverOf(b)}
             thumbs={b.thumbs.map((t) => t.url)}
+            swatches={b.cover_swatches.map((c) => c.hex)}
             shared={b.tag === 'shared'}
             madeWithAi={b.tag === 'made_with_ai'}
             opens

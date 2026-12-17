@@ -491,6 +491,19 @@ describe('duplicate detection (D-P7-12, VERIFY-007)', () => {
 });
 
 describe('GET /professionals/me/verification (route 4, P-11)', () => {
+  it('a sent profile counts as finished on /me, even when Done was never pressed', async () => {
+    const pro = await kit.professional('Closed The App');
+    await h.db.sql`UPDATE professionals SET onboarding_completed_at = NULL WHERE id = ${pro.proId}`;
+    const done = async () => {
+      const res = await request(server()).get('/api/v1/me').set(bearer(pro.token)).expect(200);
+      return (res.body as { onboarding: { professional_done: boolean } }).onboarding
+        .professional_done;
+    };
+    expect(await done()).toBe(false);
+    await kit.submit(pro.token, await kit.body(pro.token)).expect(201);
+    expect(await done()).toBe(true);
+  });
+
   it('shows not started, then per-item results only after the decision (D-P7-37)', async () => {
     const pro = await kit.professional('Status Pro');
     const fresh = await kit.status(pro.token);

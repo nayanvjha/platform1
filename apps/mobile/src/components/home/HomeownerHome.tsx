@@ -5,7 +5,7 @@ import {
   type ProfessionalCard as Card,
 } from '@tatva/contracts';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Linking, ScrollView, StyleSheet, View } from 'react-native';
 import { Button } from '@/components/Button';
 import { H11 } from '@/components/messaging/copy';
@@ -21,8 +21,10 @@ import { Card as Panel, Divider, ListRow } from '@/components/Display';
 import { Dialog } from '@/components/Overlays';
 import { Bones } from '@/components/pro/parts';
 import { useBellAction } from '@/components/notifications/useBellAction';
+import { RootBarContext } from '@/components/nav/RootBarContext';
 import { Screen } from '@/components/Screen';
-import { ErrorState, useOffline } from '@/components/States';
+import { Banner, claimOfflineBanner, ErrorState, useOffline } from '@/components/States';
+import { HomeBlocks, HOME_BLOCKS_COPY, homeBlockDrawn } from '@/components/home/HomeBlocks';
 import { Text } from '@/components/Text';
 import { aiApi } from '@/lib/ai';
 import { useScreenViewed } from '@/lib/analytics';
@@ -33,8 +35,10 @@ import { startChoices } from '@/lib/start-choices';
 import { SPINE_COPY, spineOn } from '@/lib/project-spine';
 import { P10_COPY } from '@/lib/dashboard';
 import { formatDay, formatTime } from '@/lib/dates';
+import { useMeHome, waitingLine } from '@/lib/me-home';
 import { discoveryApi, usePublicRead } from '@/lib/discovery';
 import { siteUrl } from '@/lib/links';
+import { discoverTarget } from '@/lib/nav-v3';
 import { useProfessionalRole } from '@/lib/pro-onboarding';
 import { useSignInFlow } from '@/lib/sign-in-flow';
 import { color, radius, size, space } from '@/theme';
@@ -56,7 +60,7 @@ const H11_ROWS = 2;
 
 /** One block of Home. A1 (hub redesign) replaces or adds slots without rewriting the screen. */
 export interface HomeSlot {
-  key: 'projects' | 'conversations' | 'area' | 'tiles' | 'near_you' | 'how_it_works';
+  key: 'blocks' | 'projects' | 'conversations' | 'area' | 'tiles' | 'near_you' | 'how_it_works';
   node: ReactNode;
 }
 
@@ -95,7 +99,7 @@ function useAiBandStatus(on: boolean, attempt: number): AiStatus | null {
 }
 
 function openDiscover(params: { category?: string; area?: 'all' } = {}) {
-  router.navigate({ pathname: '/', params });
+  router.navigate(discoverTarget(params));
 }
 
 /**
@@ -129,14 +133,22 @@ export function HomeownerHome() {
   const [chooser, setChooser] = useState(false);
   const choices = startChoices(features);
   const bell = useBellAction();
+  const navV3 = useContext(RootBarContext) !== null;
   const [focusCount, setFocusCount] = useState(0);
   const aiStatus = useAiBandStatus(aiDoor && !aiNotSetUp, focusCount);
+  // R-05-home (015, 017): the signed-in Home's own blocks, one read with an offline copy.
+  // Refreshed by `retry` (pull to refresh, and coming back to Home).
+  const home = useMeHome(state.kind === 'signed_in');
+  // 017 V2: Home says what offline means here, in place of the shell's general strip.
+  useFocusEffect(useCallback(() => claimOfflineBanner(), []));
   const retryHome = read.retry;
   const retryContinue = cont.retry;
+  const retryBlocks = home.retry;
   const retry = useCallback(() => {
     retryHome();
     retryContinue();
-  }, [retryHome, retryContinue]);
+    retryBlocks();
+  }, [retryHome, retryContinue, retryBlocks]);
   // Back on Home (after H-04 saved an area): read again; the cards on screen stay meanwhile.
   const focused = useRef(false);
   useFocusEffect(
@@ -171,6 +183,23 @@ export function HomeownerHome() {
   const askSwitch = params.as === 'professional' && me.roles.includes('professional') && !stayed;
 
   const feed = read.data;
+  // The face follows the active role, and the offline copy is per account: after a switch from
+  // professional, a saved professional copy must not draw here (it carries Jobs in progress).
+  const blocks = home.data?.face === 'homeowner' ? home.data : null;
+  // Each older section gives way only when the block that replaces it has something to show, so a
+  // failed, switched-off or empty source never leaves Home without a way to projects or messages.
+  const projectsDrawn = !!blocks && homeBlockDrawn(blocks, 'projects', offline);
+  const continueDrawn = !!blocks && homeBlockDrawn(blocks, 'continue', offline);
+  // 015 V2: the waiting count spelled out; offline (017 V3) the count is dropped, never guessed.
+  const waitingTotal =
+    blocks && !offline && blocks.waiting.status === 'ok' ? blocks.waiting.total : 0;
+  const heroLine = welcome
+    ? HOME.welcomeLine
+    : blocks
+      ? waitingLine(waitingTotal)
+      : flags.canvas || flags.boards
+        ? HOME.lineIdeas
+        : HOME.line;
   const locality = feed?.near_you.locality ?? null;
   const cards = feed?.near_you.professionals ?? [];
   const heading = locality ? HOME.near(locality.name) : HOME.inGurugram;
@@ -240,8 +269,23 @@ export function HomeownerHome() {
   const staleContinue = !!cont.data && !!cont.problem && cont.problem.kind !== 'offline';
   const slots: HomeSlot[] = [];
   // PR-14 (PR1.3, D-PR1-16): "Your projects" above Continue, from its own GET /projects; it hides itself.
-  slots.push({ key: 'projects', node: <HomeProjectsSection refreshKey={focusCount} /> });
-  if (active && cont.data)
+  if (blocks)
+    slots.push({
+      key: 'blocks',
+      node: (
+        <HomeBlocks
+          home={blocks}
+          offline={offline}
+          loadedAt={home.loadedAt}
+          stale={!offline && (home.fromCache || home.failed)}
+        />
+      ),
+    });
+  if (!projectsDrawn)
+    slots.push({ key: 'projects', node: <HomeProjectsSection refreshKey={focusCount} /> });
+  if (continueDrawn) {
+    // The Continue and Waiting blocks above stand in for H-11 (R-05-home).
+  } else if (active && cont.data)
     // H-11 "Pick up where you left off" (70.2, A1): conversations, boards and AI designs from
     // GET /home/continue, ordered needs-you first (D-A1-03), each source failing on its own line.
     slots.push({
@@ -409,29 +453,54 @@ export function HomeownerHome() {
     <Screen
       title={welcome ? HOME.welcome(first) : HOME.hello(first)}
       titleVariant={active ? 'title1' : 'display'}
-      appBar={{ variant: 'root', actions: [bell] }}
+      appBar={{
+        variant: 'root',
+        // SMC-16: with navigation V3 the bar already carries Search before the bell.
+        actions: navV3
+          ? [bell]
+          : [
+              {
+                icon: 'search',
+                label: HOME_BLOCKS_COPY.search,
+                onPress: () => router.push('/search'),
+              },
+              bell,
+            ],
+      }}
+      banner={
+        offline ? (
+          <Banner
+            global
+            tone="neutral"
+            icon="offline"
+            title={HOME_BLOCKS_COPY.offlineTitle}
+            message={HOME_BLOCKS_COPY.offlineBody}
+          />
+        ) : undefined
+      }
       refreshing={read.status === 'loading' && !!feed}
       onRefresh={offline ? undefined : retry}
     >
-      <Text variant="bodyLg" tone="secondary" style={styles.line}>
-        {welcome ? HOME.welcomeLine : flags.canvas || flags.boards ? HOME.lineIdeas : HOME.line}
-      </Text>
-      {/* EC-S-06: the start choices as a sheet, offered once there is more than one to pick. */}
-      {choices.length > 1 ? (
-        <View style={styles.start}>
+      {heroLine ? (
+        <Text variant="bodyLg" tone="secondary" style={styles.line}>
+          {heroLine}
+        </Text>
+      ) : null}
+      {/* 015 V3: "Start" at full width; EC-S-06's sheet holds the choices. */}
+      {choices.length > 0 ? (
+        <View style={styles.startFull}>
           <Button
             label={START_COPY.button}
-            variant="secondary"
-            size="sm"
-            fullWidth={false}
+            variant="primary"
+            icon="add"
             onPress={() => setChooser(true)}
           />
         </View>
       ) : null}
       <StartChooser visible={chooser} onClose={() => setChooser(false)} />
       {/* G-10: Projects and Library rows, behind `features.project_spine`. */}
-      {spineOn(features) ? (
-        <View style={styles.start} testID="home-spine-rows">
+      {spineOn(features) && !projectsDrawn ? (
+        <View testID="home-spine-rows">
           <ListRow
             icon="project"
             title={SPINE_COPY.projects}
@@ -539,6 +608,7 @@ const styles = StyleSheet.create({
   line: { marginTop: -space[16] },
   areaCard: { gap: space[8], backgroundColor: color.surfaceSelected, borderWidth: 0 },
   start: { alignSelf: 'flex-start', marginTop: space[4] },
+  startFull: { marginTop: space[8] },
   section: { gap: space[16], paddingTop: space[16] },
   conversations: {
     marginHorizontal: -size.gutter,

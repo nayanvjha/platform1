@@ -8,7 +8,8 @@ import { isOpen, type ProjectRow } from './project-record.views';
  * An estimate waits on the homeowner and a submitted milestone waits on the homeowner's confirm;
  * for the professional both are open requests. A job takes no decision when the accept or confirm
  * route would refuse it (`assertWritable`): frozen by a block between the pair, not open (the rule of
- * `needsOf`, so the inbox and `GET /projects` agree), or a member gone.
+ * `needsOf`, so the inbox and `GET /projects` agree), or a member gone. A handover is the one decision
+ * taken while the job is in handover.
  */
 export type InboxList = 'waiting' | 'open';
 
@@ -20,8 +21,11 @@ export interface InboxCandidate {
   left: boolean;
 }
 
+const takesDecision = (c: InboxCandidate) =>
+  c.kind === 'handover' ? c.status === 'handover' : isOpen(c.status);
+
 export function inboxListOf(c: InboxCandidate, side: ProjectSide): InboxList | null {
-  if (c.blocked || c.left || !isOpen(c.status)) return null;
+  if (c.blocked || c.left || !takesDecision(c)) return null;
   return side === 'homeowner' ? 'waiting' : 'open';
 }
 

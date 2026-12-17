@@ -59,6 +59,9 @@ jest.mock('expo-application', () => ({
   nativeBuildVersion: '6',
 }));
 
+// The marketplace's live check runs only in a test that asks for it (`live-marketplace.test.tsx`).
+jest.mock('./src/lib/screen-focus', () => ({ useScreenInFront: jest.fn(() => false) }));
+
 // A4 (D-A4-07): the gesture handler's own jest setup, and the board editor's haptics and sharing.
 require('react-native-gesture-handler/jestSetup');
 jest.mock('expo-haptics', () => ({
@@ -94,4 +97,15 @@ jest.mock('@/lib/private-link-fetch', () => ({
 jest.mock('@/lib/private-image-report', () => ({
   reportImageFailure: jest.fn(),
   reportImageDrawn: jest.fn(),
+}));
+
+// The test stand-in for `Modal` never says it has finished closing, so in suites a modal closes at
+// once. `TurnModal.test.tsx` checks the real order.
+jest.mock('@/lib/modal-turn', () => ({
+  modalClosing: (_modal: object, done: () => void) => done(),
+  modalClosed: jest.fn(),
+  whenModalsClosed: (show: () => void) => {
+    show();
+    return () => undefined;
+  },
 }));

@@ -15,6 +15,7 @@ import {
 import { color, radius, size, space } from '@/theme';
 import { Button } from '../Button';
 import { BOARDS } from '../boards/copy';
+import { BoardColours } from '../canvas/BoardCard';
 import { fmt } from '../canvas/copy';
 import { BottomSheet, useToast } from '../Overlays';
 import { Banner, ErrorState, Skeleton } from '../States';
@@ -224,6 +225,8 @@ function BoardRow({
       <View style={styles.thumb}>
         {cover ? (
           <Image source={{ uri: cover }} style={styles.fill} accessibilityIgnoresInvertColors />
+        ) : b.cover_swatches.length > 0 ? (
+          <BoardColours hexes={b.cover_swatches.map((c) => c.hex)} />
         ) : (
           <Icon name="dashboard" size={size.iconMd} color={color.textTertiary} />
         )}

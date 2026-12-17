@@ -29,6 +29,7 @@ jest.mock('expo-router', () => {
       return null;
     },
     router: { push: jest.fn() },
+    usePathname: () => '/home',
   };
 });
 

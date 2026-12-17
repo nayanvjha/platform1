@@ -14,7 +14,7 @@ import {
   type RateCardRowError,
   type RateCardRowErrorCode,
 } from '@tatva/contracts';
-import { CsvError, isFormulaCell, parseCsv } from '@tatva/core';
+import { cityName, CsvError, isFormulaCell, parseCsv } from '@tatva/core';
 import type { DbHandle } from '@tatva/db';
 import { sql } from 'drizzle-orm';
 import type { StaffActor } from '../../common/access/current-user.decorator';
@@ -74,16 +74,8 @@ export function todayIndia(now = new Date()): string {
   return new Date(now.getTime() + 330 * 60_000).toISOString().slice(0, 10);
 }
 
-/**
- * A city's display name from its slug (D-DS-330): "gurugram" reads "Gurugram". No cities table
- * exists (`localities` holds Gurugram only); the slug list staff may use is the catalogue's.
- */
-export function cityName(slug: string): string {
-  return slug
-    .split('-')
-    .map((w) => (w ? w[0]!.toUpperCase() + w.slice(1) : w))
-    .join(' ');
-}
+/** One definition, in @tatva/core; kept here for the plan estimate files that import it. */
+export { cityName };
 
 /** Rupees with up to two decimals ("1234.5") as whole paise, by string arithmetic. */
 export function rupeesToPaise(text: string): number {

@@ -2,7 +2,13 @@ import { Icon } from '@tatva/icons/web';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import type { SiteFeatures } from '@/lib/site-features';
-import { MEMBER_ITEMS, memberModules, START_DESIGNING } from '@/lib/site-nav';
+import {
+  MEMBER_ITEMS,
+  memberBarV3,
+  memberModules,
+  memberRailV3,
+  START_DESIGNING,
+} from '@/lib/site-nav';
 import { Wordmark } from '../Wordmark';
 import { MemberBar, MemberRail } from './MemberNav';
 import styles from './member-shell.module.css';
@@ -17,13 +23,18 @@ export function MemberShell({
   features: SiteFeatures;
   children: ReactNode;
 }) {
-  const bar = [
-    byKey('home'),
-    byKey('projects'),
-    { ...START_DESIGNING, label: 'Start', icon: 'add' as const },
-    byKey('library'),
-    byKey('account'),
-  ];
+  // SMC-16 (doc 19 section 3a.8): with navigation V3 on, the rail is regrouped (Notifications and
+  // Account stay in the header) and the compact bar mirrors the phone. Off: exactly today's.
+  const v3 = features.navV3 === true;
+  const bar = v3
+    ? memberBarV3(features)
+    : [
+        byKey('home'),
+        byKey('projects'),
+        { ...START_DESIGNING, label: 'Start', icon: 'add' as const },
+        byKey('library'),
+        byKey('account'),
+      ];
   return (
     <div className={styles.shell} data-testid="member-shell">
       <a className="skip-link" href="#content">
@@ -43,7 +54,10 @@ export function MemberShell({
         </div>
       </header>
       <div className={styles.body}>
-        <MemberRail places={[...MEMBER_ITEMS]} modules={memberModules(features)} />
+        <MemberRail
+          places={v3 ? memberRailV3(features) : [...MEMBER_ITEMS]}
+          modules={v3 ? [] : memberModules(features)}
+        />
         <main id="content" className={styles.main} tabIndex={-1}>
           {children}
         </main>

@@ -22,6 +22,7 @@ import {
   mergeLibraryItems,
 } from '@/lib/boards';
 import { formatDay, formatTime } from '@/lib/dates';
+import { discoverHref } from '@/lib/nav-v3';
 import { dropCache, readCache, writeCache } from '@/lib/offline-cache';
 import { color, radius, size, space } from '@/theme';
 import { AppBar } from '../AppBar';
@@ -191,7 +192,7 @@ export function SharedBoardScreen({
         body={BOARDS.noLongerBody}
         action={
           <View style={styles.actions}>
-            <Button label={BOARDS.discoverPros} onPress={() => router.replace('/')} />
+            <Button label={BOARDS.discoverPros} onPress={() => router.replace(discoverHref())} />
             <Button
               label={BOARDS.goHome}
               variant="tertiary"
@@ -277,7 +278,11 @@ export function SharedBoardScreen({
         </Text>
       ) : null}
       {/* TB-6 (D-TB-41): the person it was shared with sees that the AI made it. */}
-      {board.tag === 'made_with_ai' ? <AITag /> : null}
+      {board.tag === 'made_with_ai' ? (
+        <View style={styles.start}>
+          <AITag />
+        </View>
+      ) : null}
       {board.tag === 'made_with_ai' ? (
         // W1.01: a board with a Tatva AI picture is a visual idea, level 1.
         <OutputLevelBadge level={1} reason={AI_PICTURE_LEVEL.output_level_reason} />
@@ -449,6 +454,7 @@ export function SharedBoardScreen({
 }
 
 const styles = StyleSheet.create({
+  start: { alignItems: 'flex-start' },
   safe: { flex: 1, backgroundColor: color.bgPage },
   pad: { paddingHorizontal: size.gutter, gap: space[16], paddingBottom: space[16] },
   scroll: { paddingBottom: space[32] },

@@ -14,7 +14,7 @@ const STEPS: { id: StepId; label: string }[] = [
 ];
 
 /** Which named step a server stage belongs to (`AiStage`, prompt 68.5 stages). */
-function stepIndex(stage: AiProgress['stage']): number {
+export function stepIndex(stage: AiProgress['stage']): number {
   switch (stage) {
     case 'queued':
       return -1;

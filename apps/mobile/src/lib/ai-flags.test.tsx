@@ -46,6 +46,7 @@ jest.mock('expo-router', () => {
     },
   );
   return {
+    usePathname: () => '/',
     router: {
       push: (...a: unknown[]) => mockPush(...a),
       replace: (...a: unknown[]) => mockReplace(...a),

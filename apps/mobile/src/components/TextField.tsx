@@ -1,7 +1,17 @@
 import { Icon, type IconName } from '@tatva/icons/native';
-import { forwardRef, useId, useState, type ReactNode } from 'react';
+import {
+  forwardRef,
+  useEffect,
+  useId,
+  useImperativeHandle,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import {
   ActivityIndicator,
+  Keyboard,
+  Platform,
   Pressable,
   StyleSheet,
   TextInput,
@@ -37,6 +47,11 @@ export interface TextFieldProps extends Omit<TextInputProps, 'style' | 'multilin
   counterStyle?: 'slash' | 'of' | 'spaced';
   /** TextArea variant: at least 140 high, as the kit draws it. */
   multiline?: boolean;
+  /**
+   * One line of text that may be long (a line item, a title): it wraps and the field grows, so all
+   * of it can be read. Android shows only the end of a long single-line value. Return still submits.
+   */
+  wraps?: boolean;
   /** Read-only: subtle fill, primary text (a value that is set elsewhere). */
   readOnly?: boolean;
   /** Disabled: subtle fill and disabled text; put the reason in `helper`. */
@@ -45,6 +60,8 @@ export interface TextFieldProps extends Omit<TextInputProps, 'style' | 'multilin
   status?: 'validating' | 'success';
   action?: FieldAction;
 }
+
+const SHEET_OPEN_MS = 350;
 
 /**
  * TextField and TextArea (06 §12.9, §12.12, kit 40.3 and 40.4): label above in every state,
@@ -64,17 +81,38 @@ export const TextField = forwardRef<TextInput, TextFieldProps>(function TextFiel
     showCounter,
     counterStyle = 'slash',
     multiline,
+    wraps,
     readOnly,
     disabled,
     status,
     action,
     value,
+    autoFocus,
     ...input
   },
   ref,
 ) {
   const [focused, setFocused] = useState(false);
   const id = useId();
+  const field = useRef<TextInput>(null);
+  useImperativeHandle(ref, () => field.current as TextInput, []);
+  // In a sheet Android focuses the field before the sheet's window can take a keyboard, so the
+  // field looked ready and nothing opened. Focus follows once the window is up.
+  const later = !!autoFocus && Platform.OS === 'android';
+  useEffect(() => {
+    if (!later) return;
+    const t = setTimeout(() => field.current?.focus(), SHEET_OPEN_MS);
+    return () => clearTimeout(t);
+  }, [later]);
+  // Android's back gesture closes the keyboard and leaves the field focused, so what was typed was
+  // never taken (a size, a name) and Save stayed off. Closing the keyboard now leaves the field.
+  useEffect(() => {
+    if (!focused || Platform.OS !== 'android') return;
+    const sub = Keyboard.addListener('keyboardDidHide', () =>
+      TextInput.State.currentlyFocusedInput()?.blur(),
+    );
+    return () => sub.remove();
+  }, [focused]);
   const length = typeof value === 'string' ? value.length : 0;
   const off = disabled || input.editable === false;
   const over = !!maxLength && length > maxLength;
@@ -94,6 +132,8 @@ export const TextField = forwardRef<TextInput, TextFieldProps>(function TextFiel
         {optional ? ' (optional)' : ''}
       </Text>
       <View
+        // See PhoneField: without this, Android closes the keyboard as it opens.
+        collapsable={false}
         style={[
           styles.field,
           multiline && styles.multiline,
@@ -103,18 +143,26 @@ export const TextField = forwardRef<TextInput, TextFieldProps>(function TextFiel
           off && styles.disabled,
         ]}
       >
-        {prefix}
+        {affix(prefix)}
         <TextInput
-          ref={ref}
+          ref={field}
+          autoFocus={autoFocus && !later}
           value={value}
           maxLength={maxLength}
-          multiline={multiline}
+          multiline={multiline || wraps}
+          submitBehavior={wraps ? 'blurAndSubmit' : undefined}
           editable={!readOnly && !off}
           accessibilityLabel={label}
           accessibilityLabelledBy={`${id}-label`}
           accessibilityHint={error ?? helper}
           accessibilityState={{ disabled: off, busy: status === 'validating' }}
           placeholderTextColor={off ? color.textDisabled : color.textTertiary}
+          style={[
+            styles.input,
+            multiline && styles.inputMultiline,
+            off && { color: color.textDisabled },
+          ]}
+          {...input}
           onFocus={(e) => {
             setFocused(true);
             input.onFocus?.(e);
@@ -123,12 +171,6 @@ export const TextField = forwardRef<TextInput, TextFieldProps>(function TextFiel
             setFocused(false);
             input.onBlur?.(e);
           }}
-          style={[
-            styles.input,
-            multiline && styles.inputMultiline,
-            off && { color: color.textDisabled },
-          ]}
-          {...input}
         />
         {status === 'validating' ? (
           <ActivityIndicator size="small" color={color.textTertiary} />
@@ -137,7 +179,7 @@ export const TextField = forwardRef<TextInput, TextFieldProps>(function TextFiel
             <Icon name="status-success" size={size.iconMd} color={color.successText} />
           </View>
         ) : null}
-        {suffix}
+        {affix(suffix)}
         {action ? (
           <Pressable
             accessibilityRole="button"
@@ -184,6 +226,16 @@ export const TextField = forwardRef<TextInput, TextFieldProps>(function TextFiel
     </View>
   );
 });
+
+/** A unit given as a word ("ft") is drawn as text: React Native has no bare strings in a view. */
+const affix = (node: ReactNode) =>
+  typeof node === 'string' ? (
+    <Text variant="body" tone="secondary">
+      {node}
+    </Text>
+  ) : (
+    node
+  );
 
 const styles = StyleSheet.create({
   wrap: { gap: space[8] },

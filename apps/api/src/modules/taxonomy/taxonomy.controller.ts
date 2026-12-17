@@ -3,6 +3,7 @@ import {
   CategoriesQuery,
   LocationsQuery,
   type CategoryList,
+  type CityList,
   type LocalityList,
   type ServiceList,
   type StyleList,
@@ -38,6 +39,8 @@ export class TaxonomyController {
     };
     const etag = `"${createHash('sha256').update(JSON.stringify(body)).digest('base64url').slice(0, 27)}"`;
     res.setHeader('ETag', etag);
+    // Listed trades change with each approval or suspension: a phone asks every time.
+    if (query.listed === 'true') res.setHeader('Cache-Control', 'no-cache');
     if (req.get('if-none-match') === etag) {
       res.status(304);
       return undefined;
@@ -81,12 +84,20 @@ export class TaxonomyController {
     return this.taxonomy.activeStyles();
   }
 
+  /** SMC-07: the cities with Ideas on show; empty while the city filter is switched off. */
+  @Get('taxonomy/cities')
+  @Public()
+  @Header('Cache-Control', 'public, max-age=60')
+  cities(): Promise<CityList> {
+    return this.taxonomy.ideaCities();
+  }
+
   @Get('locations')
   @Public()
   @Header('Cache-Control', 'public, max-age=60')
   async locations(
-    @Query(new ZodPipe(LocationsQuery)) _query: LocationsQuery,
+    @Query(new ZodPipe(LocationsQuery)) query: LocationsQuery,
   ): Promise<LocalityList> {
-    return { data: await this.taxonomy.activeLocalities() };
+    return { data: await this.taxonomy.activeLocalities(query.city) };
   }
 }

@@ -1,4 +1,6 @@
 import { Module } from '@nestjs/common';
+import { AccessibilityController } from './accessibility.controller';
+import { AccessibilityService } from './accessibility.service';
 import { DevicesService } from './devices.service';
 import { MeNotificationsController } from './me-notifications.controller';
 import { NoticeEmailService } from './notice-email.service';
@@ -9,11 +11,17 @@ import { PreferencesService } from './preferences.service';
 import { SmsStatusWebhookController } from './sms-status-webhook.controller';
 
 @Module({
-  controllers: [NotificationsController, MeNotificationsController, SmsStatusWebhookController],
+  controllers: [
+    NotificationsController,
+    MeNotificationsController,
+    AccessibilityController,
+    SmsStatusWebhookController,
+  ],
   providers: [
     NotificationService,
     DevicesService,
     PreferencesService,
+    AccessibilityService,
     NoticeEmailService,
     NoticeSmsService,
   ],

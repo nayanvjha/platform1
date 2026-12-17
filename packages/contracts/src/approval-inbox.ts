@@ -19,18 +19,19 @@ export const APPROVAL_INBOX_NAME_MAX = 200;
 /**
  * Design parity P2.17 (screen 073): one decision still open on a job the viewer holds a seat on.
  * `estimate`: the newest sent version, not yet answered (`change` when the job already has an
- * accepted version). `milestone`: a milestone the professional submitted, not yet confirmed. The
- * decision itself is made on the job's own screen (accept needs the version and total the homeowner
+ * accepted version). `milestone`: a milestone the professional submitted, not yet confirmed.
+ * `handover`: the professional asked for handover and checked every line; sent only to a client that
+ * lists `handover_waits` in `x-tatva-client-features`. The decision itself is made on the job's own screen (accept needs the version and total the homeowner
  * saw, D-PR1-12), so a row only says what waits and where to open it.
  */
 export const ApprovalInboxItem = z
   .object({
-    kind: z.enum(['estimate', 'milestone']),
+    kind: z.enum(['estimate', 'milestone', 'handover']),
     job_id: id,
     job_title: z.string().max(PROJECT_TITLE_MAX),
     /** The other side's name as the viewer sees it. */
     counterpart_name: z.string().max(PROJECT_NAME_MAX),
-    /** The estimate version (for a milestone, the estimate version it was agreed in). */
+    /** The estimate version (for a milestone, the one it was agreed in; for a handover, the agreed one). */
     version: z.number().int().min(1),
     /** An estimate that changes an already accepted one. */
     change: z.boolean(),
@@ -38,7 +39,7 @@ export const ApprovalInboxItem = z
     total_paise: z.number().int().min(0).nullable(),
     milestone_id: id.nullable(),
     milestone_title: z.string().max(MILESTONE_TITLE_MAX).nullable(),
-    /** When it was sent (estimate) or submitted (milestone). */
+    /** When it was sent (estimate), submitted (milestone) or asked for (handover). */
     at: isoInstant,
   })
   .strict();

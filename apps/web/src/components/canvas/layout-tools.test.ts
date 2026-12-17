@@ -11,7 +11,14 @@ import {
   normRect,
 } from './geometry';
 import { change, fromServer } from './doc-state';
-import { hiddenClosure, layerRows, moveLayer, toggleHiddenOps, withoutHidden } from './layers';
+import {
+  declaredLabel,
+  hiddenClosure,
+  layerRows,
+  moveLayer,
+  toggleHiddenOps,
+  withoutHidden,
+} from './layers';
 
 /** G-13 gap close: the Layers panel model, the inspector's fields and the editor's geometry. */
 const el = (id: string, o: Partial<scene.SceneElement> = {}): scene.SceneElement => ({
@@ -238,5 +245,22 @@ describe('titleBlockOps (G-14 gap)', () => {
       expect(o.element.x + o.element.w).toBeLessThanOrEqual(1600);
       expect(o.element.y + o.element.h).toBeLessThanOrEqual(1000);
     }
+  });
+});
+
+describe('SMC-07: what a picture file says about AI', () => {
+  const said = new Map([
+    ['f1', 'other_tool'],
+    ['f2', 'other_tool_edited'],
+    ['f3', 'tatva_ai'],
+  ] as const);
+  const picture = (props: Record<string, unknown>) => el('p', { type: 'image', props });
+  it('labels a picture by its file, and leaves a Tatva AI picture its own mark', () => {
+    expect(declaredLabel(picture({ file_id: 'f1' }), said)).toBe('Made with AI by another tool');
+    expect(declaredLabel(picture({ file_id: 'f2' }), said)).toBe('Edited with AI by another tool');
+    expect(declaredLabel(picture({ file_id: 'f3' }), said)).toBe('Made with Tatva AI');
+    expect(declaredLabel(picture({ file_id: 'f1', made_with_ai: true }), said)).toBeNull();
+    expect(declaredLabel(picture({ file_id: 'f9' }), said)).toBeNull();
+    expect(declaredLabel(el('s'), said)).toBeNull();
   });
 });
