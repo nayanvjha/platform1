@@ -301,7 +301,7 @@ describe('Ideas search', () => {
       screen.getByText('Too many searches in a short time. Wait a minute and try again.'),
     ).toBeTruthy();
     parse = () => {
-      throw new NetworkError();
+      throw new NetworkError('r', false);
     };
     await say(FIELD, SAID);
     expect(bodies('/ideas/search')).toHaveLength(0);
@@ -409,6 +409,17 @@ describe('Studio search', () => {
     await say(FIELD, SAID);
     expect(bodies('/search/parse')).toHaveLength(0);
     expect(bodies('/studio/find')).toHaveLength(1);
+  });
+
+  it('people are found by name, so their search reads no sentence', async () => {
+    await show(<StudioSearchScreen />);
+    await say(FIELD, SAID);
+    await press(C.show);
+    fireEvent.press(screen.getByText('People'));
+    await flush();
+    await say(FIELD, 'kavya rao');
+    expect(bodies('/search/parse')).toHaveLength(1);
+    expect(bodies('/studio/find').at(-1)).toMatchObject({ q: 'kavya rao', scope: 'people' });
   });
 
   it('too many searches shows the wait message', async () => {
