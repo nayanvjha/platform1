@@ -41,6 +41,7 @@ const F: SiteFeatures = {
   canvas: false,
   projectSpine: false,
   searchSuggest: false,
+  describeSearch: false,
   collections: false,
 };
 

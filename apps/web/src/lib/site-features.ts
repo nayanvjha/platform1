@@ -31,6 +31,8 @@ export interface SiteFeatures {
   projectSpine: boolean;
   /** SMC-07: suggestions under the search box (`smc_search_suggest`). */
   searchSuggest: boolean;
+  /** SMC-10: "Describe it" on the search page (`smc_nl_search`). */
+  describeSearch: boolean;
 }
 
 export const readAppFeatures = cache(async (): Promise<AppFeatures | null> => {
@@ -62,6 +64,7 @@ export function siteFeaturesFrom(
     projectSpine: (flags?.flags.project_spine?.state ?? 'off') === 'on',
     searchSuggest:
       on('inspiration_feed') && (flags?.flags.smc_search_suggest?.state ?? 'off') === 'on',
+    describeSearch: on('inspiration_feed') && (flags?.flags.smc_nl_search?.state ?? 'off') === 'on',
     canvas:
       (flags?.flags as Record<string, { state: string } | undefined> | undefined)?.canvas_web
         ?.state === 'on',

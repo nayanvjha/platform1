@@ -1228,6 +1228,8 @@ export const EC_FEATURES = {
     photo_analysis: { state: 'not_set_up', missing: ['ai_key'] },
     // SMC-07: suggestions in the search box and the city filter.
     smc_search_suggest: { state: 'on', missing: [] },
+    // SMC-10: "Describe it" on the search page.
+    smc_nl_search: { state: 'on', missing: [] },
   },
 };
 
