@@ -516,7 +516,9 @@ describe('C-02 navigation, text size and menu (T-D08 to T-D10)', () => {
     mockParams = { id: D.id, depth: '2' };
     const first = await show(<IdeaRoute />);
     expect(screen.queryByLabelText('Canvas')).toBeNull();
-    fireEvent.press(screen.getByLabelText('Kitchen, by Kavya R., not saved'));
+    fireEvent.press(
+      screen.getByLabelText('Warm kitchen, Sector 56, Kitchen, by Kavya R., not saved'),
+    );
     expect(mockPush).toHaveBeenCalledWith(`/ideas/${idea(3).id}?depth=3`);
     first.unmount();
 
