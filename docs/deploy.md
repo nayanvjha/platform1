@@ -67,7 +67,7 @@ Set in Railway (sealed for secrets). Use variable references for anything Railwa
 ## First deploy of an environment
 
 1. Create the services and the bucket, set the variables, deploy. The first `api` deploy runs migrations `0001` to `0006` and the seeds.
-2. The least-privilege login roles are created by the same pre-deploy step (`cli.js roles`, D-RW-05): `tatva_api` and `tatva_worker_svc`, with the passwords in the `api` variables `TATVA_API_DB_PASSWORD` and `TATVA_WORKER_DB_PASSWORD`. Changing a password variable rotates the role on the next deploy. The `api` and `worker` `DATABASE_URL`s reference the same variables, so no manual database step is needed.
+2. The least-privilege login roles are created by the same pre-deploy step (`cli.js roles`, D-RW-05): `tatva_api` and `tatva_worker_svc`, with the passwords in the `api` variables `TATVA_API_DB_PASSWORD` and `TATVA_WORKER_DB_PASSWORD`. Changing a password variable rotates the role on the next deploy; an unchanged password is left alone, because setting it again makes a new stored secret that a connection pooler has not seen, and the first login after the release is refused. The `api` and `worker` `DATABASE_URL`s reference the same variables, so no manual database step is needed.
 3. Bootstrap the founder's staff account and deliver the one-time link privately:
 
    ```bash
