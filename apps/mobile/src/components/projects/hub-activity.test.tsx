@@ -7,6 +7,7 @@ import { ApiError } from '@/lib/api';
 import type * as ApiModule from '@/lib/api';
 import { resetLocale, setLocaleOverride } from '@/lib/i18n';
 import { show } from '@/lib/testing/fixtures';
+import { size } from '@/theme';
 import { HomeActivityScreen } from './HomeActivityScreen';
 import { activityLine } from './home-activity-copy';
 
@@ -375,6 +376,8 @@ describe('activity page (026)', () => {
     expect(screen.getByText('TODAY')).toBeTruthy();
     expect(screen.getByText('MON 14 DEC 2026')).toBeTruthy();
     expect(screen.queryByTestId('activity-more')).toBeNull();
+    // The tabs start at the page margin, not at the edge of the screen.
+    expect(screen.getByTestId('activity-tabs')).toHaveStyle({ paddingHorizontal: size.gutter });
 
     let release = () => {};
     const held = mockRoutes[`/home-projects/${HP}/activity`]!;

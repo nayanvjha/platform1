@@ -77,15 +77,17 @@ export function HomeActivityScreen({ id, name }: { id: string; name?: string }) 
       subtitle={name}
       banner={
         gone ? undefined : (
-          <Tabs
-            tabs={TABS.map((key) => ({ key, label: C.tabs[key] }))}
-            value={tab}
-            onChange={(next) => {
-              setTab(next);
-              setMore('idle');
-            }}
-            testID="activity-tab"
-          />
+          <View style={styles.strip} testID="activity-tabs">
+            <Tabs
+              tabs={TABS.map((key) => ({ key, label: C.tabs[key] }))}
+              value={tab}
+              onChange={(next) => {
+                setTab(next);
+                setMore('idle');
+              }}
+              testID="activity-tab"
+            />
+          </View>
         )
       }
     >
@@ -174,6 +176,7 @@ export function ActivityRow({
 }
 
 const styles = StyleSheet.create({
+  strip: { paddingHorizontal: size.gutter },
   day: { paddingTop: space[8], paddingBottom: space[4] },
   row: {
     flexDirection: 'row',
