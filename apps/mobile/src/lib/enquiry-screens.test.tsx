@@ -190,7 +190,7 @@ describe('M-03 default (ENQUIRY-002)', () => {
   it('shows the professional, the optional fields prefilled with the trade, and the privacy line', async () => {
     show();
     await flush();
-    expect(screen.getByText('Message Kavya')).toBeTruthy();
+    expect(screen.getByText('Send an enquiry')).toBeTruthy();
     expect(screen.getByText('Rao Design Studio')).toBeTruthy();
     expect(screen.getByText('What is it about? (optional)')).toBeTruthy();
     expect(

@@ -663,7 +663,7 @@ describe('the connection changes while the plan is on screen (063)', () => {
     fireEvent.press(screen.getByTestId('viewer-edit-plan'));
     expect(mockPush).not.toHaveBeenCalled();
     // The plan's own words, and not the app's strip as well.
-    expect(screen.getAllByText('You are offline')).toHaveLength(1);
+    expect(screen.getAllByText("You're offline")).toHaveLength(1);
     expect(screen.getByText(PLAN_APP.offlineBody)).toBeTruthy();
     expect(screen.queryByTestId('offline-strip')).toBeNull();
     expect(screen.getByTestId('plan-2d')).toBeTruthy();
