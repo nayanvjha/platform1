@@ -7,7 +7,7 @@
 /** IBM Plex Sans averages about 0.55 em a letter; the margin keeps words clear of wall thickness. */
 const LETTER_EM = 0.55;
 /** A size is mostly figures, spaces and "ft": 0.39 to 0.41 em a letter as the phone draws it. */
-const SIZE_LETTER_EM = 0.42;
+export const SIZE_LETTER_EM = 0.42;
 const MARGIN_EM = 0.8;
 export const LINE_EM = 1.25;
 /** The size lines are set a little smaller than the name. */
@@ -153,4 +153,24 @@ export function labelBoxes(
       }
     }
   return found.length ? found.sort((a, b) => b.w * b.h - a.w * a.h) : [outer];
+}
+
+/**
+ * Where a figure `length` long goes along its line: the place nearest `middle` that no mark covers,
+ * inside `from` to `to`. `marks` are the covered stretches. The middle when no place is clear.
+ */
+export function clearMiddle(
+  middle: number,
+  length: number,
+  [from, to]: readonly [number, number],
+  marks: readonly (readonly [number, number])[],
+): number {
+  const half = length / 2;
+  const free = (at: number) => marks.every(([a, b]) => at + half <= a || at - half >= b);
+  if (free(middle)) return middle;
+  const beside = marks
+    .flatMap(([a, b]) => [a - half, b + half])
+    .filter((at) => at - half >= from && at + half <= to && free(at))
+    .sort((a, b) => Math.abs(a - middle) - Math.abs(b - middle));
+  return beside[0] ?? middle;
 }

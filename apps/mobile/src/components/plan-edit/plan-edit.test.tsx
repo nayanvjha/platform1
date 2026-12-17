@@ -20,6 +20,7 @@ import {
   PLAN_ORBIT_DEFAULT,
   planOrbitFit,
   planOrbitModel,
+  outerExtentsOf,
   roomSides,
   setRoomFinishCommands,
   type PlanCommand,
@@ -320,6 +321,33 @@ describe('066: edit the plan on the phone', () => {
     const above = Math.abs(word.y - mid(room.map((p) => p.y)));
     const wide = (word.children.length * word.fontSize * 0.45) / 2;
     expect(beside > half + wide || above > half).toBe(true);
+  });
+
+  it('062, 064: an outside size moves along its line, out from under a drag handle', async () => {
+    serve({ detail: homeDetail(solo) });
+    await openEditor();
+    const an = analysePlan(solo, solo.levels[0]!.id);
+    const room = an.rooms[0]!.room.id;
+    const outer = outerExtentsOf(an, solo)!;
+    const middle = { x: (outer.minX + outer.maxX) / 2, y: (outer.minY + outer.maxY) / 2 };
+    const figures = () => {
+      const all = screen
+        .UNSAFE_getAllByType(SvgText)
+        .map((t) => t.props as { x: number; y: number; fontSize: number; children: string });
+      return {
+        width: all.find((t) => t.y < outer.minY)!,
+        depth: all.find((t) => t.x < outer.minX)!,
+      };
+    };
+    expect([figures().width.x, figures().depth.y]).toEqual([middle.x, middle.y]);
+    // The only room reaches every outside wall, so its handles sit in the middle of both lines.
+    await press(screen.getByTestId(`plan-edit-pick-${room}`));
+    for (const s of roomSides(an, room)) screen.getByTestId(`plan-handle-side-${s.index}`);
+    const { width, depth } = figures();
+    const clear = (t: typeof width) =>
+      (22 / 13) * t.fontSize + (t.children.length * t.fontSize * 0.42) / 2;
+    expect(Math.abs(width.x - middle.x)).toBeGreaterThanOrEqual(clear(width));
+    expect(Math.abs(depth.y - middle.y)).toBeGreaterThanOrEqual(clear(depth));
   });
 
   it('064: a room chosen by name is the same choice as a tap on the plan, with its size', async () => {

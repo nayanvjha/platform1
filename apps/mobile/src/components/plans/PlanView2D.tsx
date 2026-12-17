@@ -32,6 +32,7 @@ import {
 } from '@/lib/plan-edit';
 import { piecesInRoom, piecesOnLevel } from '@/lib/plan-furniture';
 import {
+  clearMiddle,
   labelExtent,
   labelBox,
   type LabelBox,
@@ -39,6 +40,7 @@ import {
   LINE_EM,
   roomLabel,
   SIZE_EM,
+  SIZE_LETTER_EM,
   sizeLines,
 } from '@/lib/plan-label';
 import { planUnits, type RoomRow } from '@/lib/plan-view-model';
@@ -653,7 +655,15 @@ export function PlanView2D({
                   );
                 })}
                 {outer && overall ? (
-                  <Overall outer={outer} text={overall} mm={mmPerPx} font={font} />
+                  <Overall
+                    outer={outer}
+                    box={box}
+                    text={overall}
+                    mm={mmPerPx}
+                    font={font}
+                    marks={[...handles, ...(pinList ?? [])].map((m) => m.at)}
+                    half={size.target / 2 / (k * view.s)}
+                  />
                 ) : null}
               </Svg>
             </View>
@@ -765,15 +775,25 @@ export function PlanView2D({
   );
 }
 
-/** The overall width along the top and depth along the left, over the outer faces of the walls. */
+/**
+ * The overall width along the top and depth along the left, over the outer faces of the walls. Each
+ * figure sits in the middle of its line, or beside a drag handle or comment pin that would cover it.
+ */
 function Overall({
   outer,
+  box,
   text,
   mm,
   font,
+  marks,
+  half,
 }: {
   outer: { minX: number; minY: number; maxX: number; maxY: number };
+  box: { minX: number; minY: number; w: number; h: number };
   text: readonly string[];
+  /** Centres of the round marks drawn over the plan, and half their size, in plan millimetres. */
+  marks: readonly Point[];
+  half: number;
   /** Plan millimetres in one screen point. */
   mm: number;
   font: number;
@@ -788,7 +808,27 @@ function Overall({
     fill: color.textPrimary,
     textAnchor: 'middle',
   } as const;
-  const at = { x: (outer.minX + outer.maxX) / 2, y: (outer.minY + outer.maxY) / 2 };
+  const room = font / 4;
+  // A mark covers a figure only when it reaches out past the dimension line, to where the words are.
+  const along = (
+    a: 'x' | 'y',
+    across: 'x' | 'y',
+    line: number,
+    words: string,
+    ends: [number, number],
+  ) =>
+    clearMiddle(
+      (outer[a === 'x' ? 'minX' : 'minY'] + outer[a === 'x' ? 'maxX' : 'maxY']) / 2,
+      words.length * SIZE_LETTER_EM * font,
+      ends,
+      marks
+        .filter((m) => m[across] - half < line && m[across] + half > line - font)
+        .map((m) => [m[a] - half - room, m[a] + half + room]),
+    );
+  const at = {
+    x: along('x', 'y', y - 6 * mm, text[0]!, [box.minX, box.minX + box.w]),
+    y: along('y', 'x', x - 6 * mm, text[1]!, [box.minY, box.minY + box.h]),
+  };
   return (
     <G pointerEvents="none">
       <Path
