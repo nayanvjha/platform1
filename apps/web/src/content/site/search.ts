@@ -24,7 +24,8 @@ export const SEARCH_COPY = {
     submit: 'See filters',
     reading: 'Reading your words',
     understood: 'What we understood',
-    nothing: 'No filters found in your words.',
+    /** With no filter, found or left, "Show results" sends the sentence itself. */
+    nothing: 'No filters. Show results searches your words as you typed them.',
     remove: (label: string) => `Remove ${label}`,
     fromTatvaAi: 'From Tatva AI',
     fromWords: 'From your words',

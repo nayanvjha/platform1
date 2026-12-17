@@ -167,6 +167,10 @@ describe('SMC-10 "Describe it" on the website', () => {
     expect(host.querySelectorAll('img')).toHaveLength(0);
     await press('Remove Kitchen');
     expect(document.activeElement).toBe(named(C.show));
+    expect(host.textContent).toContain(C.nothing);
+    answer(found([idea(3)]));
+    await press(C.show);
+    expect(sent(3)).toEqual({ q: SAID });
   });
 
   it('says a simple search was used when Tatva AI did not read the words', async () => {
