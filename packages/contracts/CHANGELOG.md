@@ -15,6 +15,7 @@ Records every contract change with date and reason (08 §1.18).
 - Additive. `GET /professionals/me/photo-checks` and `PUT /professionals/me/photo-checks/{kind}` (`ProfessionalPhotoChecks`, `SetWaitingPhoto`, `WaitingPhotoKind`): the profile photo or logo that waits for its check and goes on the profile once approved, and how many project photos are ready or waiting. No existing answer changes.
 - Additive. `SubmitVerification` and `ResubmitVerification` take an optional `declaration: { version }`. Request only; no answer changes.
 - Console only. `POST /admin/auth/login` and `/admin/auth/password/set` answer `AdminPasswordResult`: `AdminChallenge` as before, or `AdminSignedIn` from a server running with `STAFF_TWO_STEP_OFF`, which production refuses (D-PM-12).
+- Console only. `GET /admin/files/review` takes `offset` and the filters `professionals` and `ai_designs`: before, only the oldest 100 waiting images could be read, so newer professional photos were out of staff's reach.
 - No existing answer gains a field or an enum value: installed apps parse strictly. A professional whose listing staff hid reads `public: false` with `public_reason: null` on their own profile and projects.
 
 ## Unreleased (16 December 2026, room to real; version bump at merge)
