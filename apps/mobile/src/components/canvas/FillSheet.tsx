@@ -1,7 +1,7 @@
 import type { CanvasSlotFillResult } from '@tatva/contracts';
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { canvasDocsApi } from '@/lib/canvas/api';
 import { space } from '@/theme';
@@ -40,10 +40,16 @@ export function FillSheet({
   const [board, setBoard] = useState<string | null>(null);
   const [plan, setPlan] = useState<CanvasSlotFillResult | null>(null);
   const [state, setState] = useState<'idle' | 'busy' | 'done' | 'failed'>('idle');
+  // The board a person chose last is the one whose plan shows, whichever answer comes last.
+  const turn = useRef(0);
+  const [filling, setFilling] = useState(false);
   const ask = async (id: string, apply: boolean) => {
+    const mine = ++turn.current;
     setState('busy');
+    setFilling(apply);
     try {
       const r = await canvasDocsApi.fillFromBoard(docId, id, apply);
+      if (mine !== turn.current) return;
       setPlan(r);
       if (apply && r.result) {
         onFilled(
@@ -54,7 +60,9 @@ export function FillSheet({
       }
       setState(apply && r.result ? 'done' : 'idle');
     } catch {
-      setState('failed');
+      if (mine === turn.current) setState('failed');
+    } finally {
+      if (mine === turn.current) setFilling(false);
     }
   };
   const n = plan?.assignments.length ?? 0;
@@ -99,6 +107,8 @@ export function FillSheet({
               value={board}
               options={boards ?? []}
               loading={boards === null}
+              // The server is writing: its answer has to reach the canvas, so no other choice now.
+              disabled={filling}
               onChange={(id) => {
                 setBoard(id);
                 setPlan(null);

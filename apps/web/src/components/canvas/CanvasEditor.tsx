@@ -2239,6 +2239,7 @@ export function CanvasEditor({
         onFilled={(r) => {
           if (!r.result) return;
           const got = r.result;
+          const was = docRef.current?.history;
           update((s) =>
             filled(
               s,
@@ -2246,7 +2247,9 @@ export function CanvasEditor({
               got,
             ),
           );
-          setFilledAt(docRef.current?.history ?? null);
+          // A fill that changed nothing here has no step of its own: Undo would take back an older one.
+          const now = docRef.current?.history ?? null;
+          setFilledAt(now === was ? null : now);
           setSelected([]);
           setAnnounce('Filled from your board');
         }}
