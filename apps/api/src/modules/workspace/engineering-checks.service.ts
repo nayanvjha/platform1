@@ -12,6 +12,7 @@ import {
   type FurnitureSpecCategory,
   type ValidateProjectRequest,
 } from '@tatva/contracts';
+import { releaseName } from '@tatva/core';
 import type { DbHandle } from '@tatva/db';
 import {
   ENGINEERING_CHECKS_CODE,
@@ -103,7 +104,9 @@ export class EngineeringChecksService {
   }
 
   private codeVersion(): string {
-    const release = (process.env.RELEASE ?? 'local').replace(/[^\w.-]/g, '').slice(0, 8);
+    const release = releaseName(process.env, 'local')
+      .replace(/[^\w.-]/g, '')
+      .slice(0, 8);
     return `${ENGINEERING_CHECKS_CODE}@${release || 'local'}`.slice(0, 60);
   }
 
