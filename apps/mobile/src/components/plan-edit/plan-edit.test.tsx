@@ -347,6 +347,12 @@ describe('066: edit the plan on the phone', () => {
     expect(card.props.accessibilityLabel).toMatch(/, this size is an estimate$/);
     // The line above the buttons says the same size, so it says the same about it.
     expect(within(screen.getByTestId('plan-edit-status')).getByText(/est\.$/)).toBeTruthy();
+    // After a side is moved by hand the two still agree.
+    const side = roomSides(analysePlan(guessed, level), LIVING)[0]!;
+    await press(screen.getByTestId(`plan-edit-grow-${side.index}`));
+    expect(screen.getByTestId('plan-edit-unsaved')).toBeTruthy();
+    const marked = (id: string) => within(screen.getByTestId(id)).queryByText(/est\.$/) !== null;
+    expect(marked('plan-edit-status')).toBe(marked('plan-edit-chosen'));
   });
 
   it('select first, then handles; a step button and Save send the web command once', async () => {
