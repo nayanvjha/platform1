@@ -14,6 +14,8 @@ interface Kept {
   kind: keyof UnsentWork;
   /** How many things in the file have still to be sent. */
   unsent: (text: string) => number;
+  /** Other files on the phone that the file names, which go with it. */
+  names?: (text: string) => string[];
 }
 
 const KEPT: readonly Kept[] = [
@@ -31,6 +33,8 @@ const KEPT: readonly Kept[] = [
     starts: ['tatva-canvasupload-'],
     kind: 'photos',
     unsent: (text) => (JSON.parse(text) as unknown[]).length,
+    // The prepared copy of each, never the photo it came from.
+    names: (text) => (JSON.parse(text) as { uri: string }[]).map((u) => u.uri),
   },
   {
     // `messaging.ts`.
@@ -85,7 +89,14 @@ export async function countUnsentWork(): Promise<UnsentWork> {
 export function dropKeptWork(): void {
   try {
     for (const entry of new Directory(Paths.document).list()) {
-      if (!(entry instanceof File) || !keptAs(entry.name)) continue;
+      const kept = entry instanceof File ? keptAs(entry.name) : undefined;
+      if (!kept || !(entry instanceof File)) continue;
+      if (kept.names)
+        try {
+          for (const path of kept.names(entry.textSync())) new File(path).delete();
+        } catch {
+          // Already gone, or not a file this version can read.
+        }
       try {
         entry.delete();
       } catch {

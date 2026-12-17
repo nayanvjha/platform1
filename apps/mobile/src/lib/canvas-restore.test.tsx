@@ -107,6 +107,43 @@ describe('unsaved changes from an earlier visit', () => {
     expect(x(h)).toBe(50);
   });
 
+  it('a reload while the question is open (a photo arrived) answers nothing by itself', async () => {
+    const h = await open(true);
+    await act(async () => h.result.current.reload());
+    expect(h.result.current.held).toBe(1);
+    expect(x(h)).toBe(0);
+    expect(mockKept!.pending).toEqual([move]);
+    act(() => h.result.current.discard());
+    expect(x(h)).toBe(0);
+    await waitFor(() => expect(mockKept!.pending).toEqual([]));
+  });
+
+  it('an answer given while the canvas is being read again is kept, once', async () => {
+    const h = await open(true);
+    let answer: (v: unknown) => void = () => undefined;
+    mockRead.mockImplementationOnce(() => new Promise((r) => (answer = r)));
+    act(() => void h.result.current.reload());
+    await waitFor(() => expect(mockRead).toHaveBeenCalledTimes(2));
+    act(() => h.result.current.restore());
+    await act(() => {
+      answer(server);
+      return Promise.resolve();
+    });
+    expect(x(h)).toBe(50);
+    expect(h.result.current.held).toBe(0);
+    expect(h.result.current.doc!.pending).toEqual([move]);
+  });
+
+  it('a reload that cannot reach the server leaves the page and the question alone', async () => {
+    const h = await open(true);
+    mockRead.mockRejectedValue(new NetworkError('r1', false));
+    await act(async () => h.result.current.reload());
+    expect(h.result.current.load).toBe('ready');
+    expect(h.result.current.held).toBe(1);
+    expect(x(h)).toBe(0);
+    expect(mockKept!.pending).toEqual([move]);
+  });
+
   it('without the switch they go straight back, as before', async () => {
     const h = await open(false);
     expect(h.result.current.held).toBe(0);

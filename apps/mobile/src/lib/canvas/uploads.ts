@@ -70,6 +70,16 @@ const onPhone = (u: KeptUpload) => {
   }
 };
 
+/** The phone's own prepared copy; the picture the person chose is never touched. */
+const letGo = (u: KeptUpload) => {
+  try {
+    const copy = new File(u.uri);
+    if (copy.exists) copy.delete();
+  } catch {
+    // Already gone.
+  }
+};
+
 const place = (docId: string, u: KeptUpload) =>
   api.request(`/canvas/documents/${encodeURIComponent(docId)}/import`, {
     method: 'POST',
@@ -133,6 +143,7 @@ export function useCanvasUploads(docId: string, on: boolean, placed: () => void)
           }
           await place(docId, u);
           save(kept.current.filter((k) => k.id !== u.id));
+          letGo(u);
           done.current();
           break;
         } catch {
@@ -194,6 +205,9 @@ export function useCanvasUploads(docId: string, on: boolean, placed: () => void)
       await send(u);
     },
     retry: resume,
-    remove: () => save([]),
+    remove: () => {
+      kept.current.forEach(letGo);
+      save([]);
+    },
   };
 }

@@ -451,4 +451,31 @@ describe('the export dialog', () => {
     expect(client.startExport).toHaveBeenCalledTimes(2);
     expect(byId('export-dialog')).not.toBeNull();
   });
+  it('stops asking when the progress cannot be read, says so, and asks again on a press', async () => {
+    await open(false, [TEXT]);
+    click(byId('canvas-export')!);
+    const dialog = byId('export-dialog')!;
+    vi.useFakeTimers();
+    client.startExport.mockReturnValue(ok(JOB));
+    client.readExport.mockReset().mockResolvedValue({ ok: false, code: 'UNKNOWN', details: {} });
+    await act(() => {
+      named(dialog, 'Export').click();
+      return Promise.resolve();
+    });
+    for (let i = 0; i < 40; i += 1) await act(() => vi.advanceTimersByTimeAsync(1500));
+    expect(client.readExport).toHaveBeenCalledTimes(20);
+    expect(dialog.textContent).toContain(
+      'We cannot see how this export is doing. It may still finish.',
+    );
+    client.readExport.mockReturnValue(
+      ok({ ...JOB, status: 'failed', progress: 60, error_code: null }),
+    );
+    await act(() => {
+      named(dialog, 'Check again').click();
+      return Promise.resolve();
+    });
+    await act(() => vi.advanceTimersByTimeAsync(1500));
+    vi.useRealTimers();
+    expect(dialog.textContent).toContain('The export failed. Try again.');
+  });
 });

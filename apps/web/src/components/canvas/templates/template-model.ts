@@ -23,10 +23,13 @@ export type TemplateFilter = scene.TemplateFilter;
 export function filled(s: DocState, places: readonly string[], result: CanvasOpResult): DocState {
   const redo = scene.filledOps(s.scene, places, result.elements.map(toScene));
   if (!redo.length) return s;
+  const unsent = s.pending.length > 0 || s.sending.length > 0;
   return {
     ...s,
     scene: scene.applyOps(s.scene, redo),
-    version: Math.max(s.version, result.version),
+    // A change made here meanwhile was made before the fill: its version stays, so the server still
+    // sees a clash on the same item instead of letting it write over the fill.
+    version: unsent ? s.version : Math.max(s.version, result.version),
     history: scene.record(s.history, { undo: scene.inverseOps(s.scene, redo), redo }),
   };
 }

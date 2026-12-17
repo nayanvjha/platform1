@@ -133,6 +133,9 @@ describe('filling the places', () => {
     const after = filled(s, ['p1'], result);
     expect(after.scene.get('mine')!.x).toBe(9);
     expect(after.pending).toHaveLength(1);
+    // Sent on the version it was made on, so a clash with the fill is seen by the server.
+    expect(after.version).toBe(4);
+    expect(filled({ ...s, pending: [], sending: s.pending }, ['p1'], result).version).toBe(4);
   });
 });
 

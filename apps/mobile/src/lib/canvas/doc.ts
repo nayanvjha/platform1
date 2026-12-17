@@ -69,11 +69,14 @@ export function serverFilled(
 ): PhoneDoc {
   const redo = scene.filledOps(s.scene, places, result.elements.map(strip));
   if (!redo.length) return s;
+  const unsent = s.pending.length > 0 || s.sending.length > 0;
   return {
     ...s,
     scene: scene.applyOps(s.scene, redo),
     files: new Map([...s.files, ...result.elements.map((e) => [e.id, e.file_id] as const)]),
-    version: Math.max(s.version, result.version),
+    // A change made here meanwhile was made before the fill: its version stays, so the server still
+    // sees a clash on the same item instead of letting it write over the fill.
+    version: unsent ? s.version : Math.max(s.version, result.version),
     history: scene.record(s.history, { undo: scene.inverseOps(s.scene, redo), redo }),
   };
 }

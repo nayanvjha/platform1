@@ -56,8 +56,10 @@ export function useCanvasDoc(id: string, askToRestore = false) {
     const kept = await readKeptDoc(id);
     try {
       const r = await canvasDocsApi.read(id);
-      // Unsaved changes on the phone go back on top of the server copy.
-      const pending = kept?.pending ?? [];
+      // Unsaved changes on the phone go back on top of the server copy. Once open with the question,
+      // only what is on the page now: the phone's copy also holds what still waits for an answer.
+      const now = askToRestore && opened.current ? ref.current : null;
+      const pending = now ? [...now.sending, ...now.pending] : (kept?.pending ?? []);
       // Only on opening: a reload in the same visit (after a photo, say) is not "from earlier".
       const ask = askToRestore && !opened.current && pending.length > 0;
       opened.current = true;
@@ -70,6 +72,8 @@ export function useCanvasDoc(id: string, askToRestore = false) {
       setLoad('ready');
     } catch (e) {
       if (e instanceof ApiError && e.status === 404) return setLoad('missing');
+      // The page stays as it is, with the question if it is still open.
+      if (askToRestore && opened.current && ref.current) return setLoad('ready');
       if (kept) {
         // Shown on top while offline, so they are no longer a question when the server answers.
         opened.current = true;

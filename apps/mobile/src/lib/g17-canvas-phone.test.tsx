@@ -13,6 +13,7 @@ import {
   retryDelay,
   saved,
   saveFailed,
+  serverFilled,
   undo,
 } from './canvas/doc';
 import {
@@ -74,6 +75,19 @@ describe('save machine and history', () => {
     const s = fromServer(5, [el('a')], [{ op: 'update', id: 'a', fields: { y: 9 } }]);
     expect(s.scene.get('a')!.y).toBe(9);
     expect(s.status).toBe('unsaved');
+  });
+
+  it('a change made while the server fills a template keeps its version, so a clash is seen', () => {
+    const place = (kind: 'empty' | 'full') =>
+      el('p1', { type: 'frame', props: kind === 'empty' ? { placeholder: 'image' } : {} });
+    const result = { version: 5, elements: [{ ...place('full'), version: 5 }] };
+    const open = fromServer(4, [place('empty'), el('mine')]);
+    expect(serverFilled(open, ['p1'], result).version).toBe(5);
+    const edited = change(open, [{ op: 'update', id: 'mine', fields: { x: 9 } }]);
+    const after = serverFilled(edited, ['p1'], result);
+    expect(after.version).toBe(4);
+    expect(after.scene.get('mine')!.x).toBe(9);
+    expect(serverFilled(beginSave(edited).state, ['p1'], result).version).toBe(4);
   });
 
   it('aligns left and top, centres, and spreads three or more evenly; locked items stay', () => {

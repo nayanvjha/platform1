@@ -20,9 +20,9 @@ jest.mock('expo-file-system', () => {
   class File {
     path: string;
     name: string;
-    constructor(dir: string, name: string) {
+    constructor(dir: string, name = '') {
       this.name = name;
-      this.path = `${dir}/${name}`;
+      this.path = name ? `${dir}/${name}` : dir;
     }
     get exists() {
       return mockFiles.has(this.path);
@@ -34,7 +34,10 @@ jest.mock('expo-file-system', () => {
       mockFiles.set(this.path, s);
     }
     text() {
-      return Promise.resolve(mockFiles.get(this.path) ?? '');
+      return Promise.resolve(this.textSync());
+    }
+    textSync() {
+      return mockFiles.get(this.path) ?? '';
     }
     delete() {
       if (this.name.includes('stubborn')) throw new Error('locked');
@@ -156,6 +159,25 @@ describe('the phone copies of canvases and boards', () => {
     expect(await drafts.read('enquiry-kavya')).toBeNull();
     setCacheScope(baseMe.id);
     expect(await drafts.read('enquiry-kavya')).toBe('Hello Kavya');
+  });
+
+  it('a photo not uploaded goes with its prepared copy, and the photo it came from stays', () => {
+    const note = {
+      id: 'k',
+      purpose: 'canvas_asset',
+      uri: 'cache/prepared.jpg',
+      size: 9,
+      sha256: 'ab',
+      mime: 'image/jpeg',
+      x: 1,
+      y: 2,
+      file_id: null,
+    };
+    mockFiles.set('document/tatva-canvasupload-d.json', JSON.stringify([note]));
+    mockFiles.set('cache/prepared.jpg', 'bytes');
+    mockFiles.set('cache/chosen.jpg', 'bytes');
+    dropKeptWork();
+    expect([...mockFiles.keys()]).toEqual(['cache/chosen.jpg']);
   });
 
   it('a message kept by an earlier build, without an account, is never shown and is removed', async () => {

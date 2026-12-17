@@ -56,6 +56,9 @@ export function exportBody(o: {
   return scope ? { format: o.format, scope, scale: o.scale, save_to_project: o.save } : null;
 }
 
+/** Reads of the progress that may fail one after the other: about half a minute. */
+const MAX_MISSES = 20;
+
 export function ExportDialog({
   docId,
   frames,
@@ -83,15 +86,21 @@ export function ExportDialog({
   const [note, setNote] = useState('');
 
   const busy = !!job && ['queued', 'preparing', 'rendering'].includes(job.status);
-  // A read that fails asks again: the export is still being made on the server.
+  // A read that fails asks again: the export is still being made on the server. Not for ever: a
+  // signed-out page or a server that is down would otherwise be asked without end.
   const [misses, setMisses] = useState(0);
+  const lost = busy && misses >= MAX_MISSES;
   useEffect(() => {
-    if (!job || !busy) return;
+    if (!job || !busy || lost) return;
     const t = setTimeout(() => {
-      void readExport(job.id).then((r) => (r.ok ? setJob(r.data) : setMisses((n) => n + 1)));
+      void readExport(job.id).then((r) => {
+        if (!r.ok) return setMisses((n) => n + 1);
+        setMisses(0);
+        setJob(r.data);
+      });
     }, 1500);
     return () => clearTimeout(t);
-  }, [job, busy, misses]);
+  }, [job, busy, lost, misses]);
 
   const go = async () => {
     const body = exportBody({ scope, selection, frames: chosen, format, scale, save });
@@ -105,6 +114,7 @@ export function ExportDialog({
       );
     webEvent('canvas_exported', { format, scope: body.scope.kind });
     setNote('');
+    setMisses(0);
     setJob(r.data);
   };
 
@@ -204,7 +214,9 @@ export function ExportDialog({
       </p>
       {job ? (
         <div role="status" className={styles.exportState}>
-          {busy ? (
+          {lost ? (
+            <>We cannot see how this export is doing. It may still finish.</>
+          ) : busy ? (
             <>
               <progress max={100} value={job.progress} aria-label="Export progress" />{' '}
               {STAGE_WORDS[job.stage ?? job.status] ?? 'Working'}
@@ -229,6 +241,11 @@ export function ExportDialog({
         {note}
       </p>
       <div className={styles.dialogActions}>
+        {lost ? (
+          <button type="button" className={styles.textButton} onClick={() => setMisses(0)}>
+            Check again
+          </button>
+        ) : null}
         {busy ? (
           <button
             type="button"

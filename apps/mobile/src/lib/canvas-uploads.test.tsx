@@ -75,6 +75,8 @@ describe('a photo on its way to a canvas', () => {
     ]);
     expect(placed).toHaveBeenCalledTimes(1);
     expect(notes()).toEqual([]);
+    // Nor the prepared picture itself.
+    expect(mockFiles.size).toBe(0);
     expect(h.result.current).toMatchObject({ stuck: 0, sending: false });
   });
 
@@ -119,9 +121,10 @@ describe('a photo on its way to a canvas', () => {
     act(() => h.result.current.retry());
     await waitFor(() => expect(mockUpload).toHaveBeenCalledTimes(2));
     await waitFor(() => expect(h.result.current.stuck).toBe(1));
+    expect(mockFiles.has('cache/photo.jpg')).toBe(true);
     act(() => h.result.current.remove());
     expect(h.result.current.stuck).toBe(0);
-    expect(notes()).toEqual([]);
+    expect(mockFiles.size).toBe(0);
   });
 
   it('the phone no longer has is said to be gone, and is not sent', async () => {
