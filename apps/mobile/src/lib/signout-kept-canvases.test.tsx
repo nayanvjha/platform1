@@ -5,7 +5,7 @@ import { Text } from 'react-native';
 import { baseMe } from '@/lib/testing/fixtures';
 import { AuthProvider, useAuth } from './auth';
 import { readKeptDoc, writeKeptDoc } from './canvas/store';
-import { countUnsentWork } from './kept-work';
+import { countUnsentWork, dropKeptWork } from './kept-work';
 import { drafts } from './messaging';
 import { visitDrafts } from './site-visit';
 import { writeKept } from './editor/canvas-store';
@@ -157,13 +157,15 @@ describe('the phone copies of canvases and boards', () => {
     expect(await drafts.read('enquiry-kavya')).toBe('Hello Kavya');
   });
 
-  it('a message kept by an earlier build is still there, once, for whoever is signed in', async () => {
+  it('a message kept by an earlier build, without an account, is never shown and is removed', async () => {
     mockFiles.set('document/draft-enquiry-kavya.txt', 'From before');
+    expect(await countUnsentWork()).toEqual({ canvases: 0, messages: 0, visits: 0 });
     setCacheScope(baseMe.id);
-    expect(await drafts.read('enquiry-kavya')).toBe('From before');
-    expect(mockFiles.has('document/draft-enquiry-kavya.txt')).toBe(false);
-    setCacheScope('someone-else');
     expect(await drafts.read('enquiry-kavya')).toBeNull();
+    expect(mockFiles.has('document/draft-enquiry-kavya.txt')).toBe(false);
+    mockFiles.set('document/draft-enquiry-kavya.txt', 'From before');
+    dropKeptWork();
+    expect(mockFiles.has('document/draft-enquiry-kavya.txt')).toBe(false);
   });
 
   it('stay when the session only ran out, so unsaved work is there after signing in again', async () => {
