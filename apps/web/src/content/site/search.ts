@@ -29,6 +29,10 @@ export const SEARCH_COPY = {
     remove: (label: string) => `Remove ${label}`,
     fromTatvaAi: 'From Tatva AI',
     fromWords: 'From your words',
+    fromAmount: 'From your amount',
+    /** A band always says what it rests on (D-SMC-12). */
+    amountBasis: (n: number, date: string) =>
+      `From your amount, using ${n} Tatva ${n === 1 ? 'quotation' : 'quotations'} as of ${date}`,
     unknown: 'Not understood',
     amount: 'Budget is chosen by band, not by amount',
     notHere: 'Not used here',

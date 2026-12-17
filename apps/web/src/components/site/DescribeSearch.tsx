@@ -15,11 +15,18 @@ import { Icon } from '@tatva/icons/web';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { SEARCH_COPY } from '@/content/site/search';
 import { memberFetch, type MemberResult } from '@/lib/member-api';
+import { dayMonthYear } from '@/lib/site-showcase';
 import styles from './describe.module.css';
 import site from './site.module.css';
 
 const C = SEARCH_COPY.describe;
 
+const FROM: Record<ParsedChip['source'], string> = {
+  exact: C.fromWords,
+  synonym: C.fromWords,
+  tatva_ai: C.fromTatvaAi,
+  amount_band: C.fromAmount,
+};
 const LEFT_OUT: readonly (readonly [NotUnderstoodReason, string])[] = [
   ['unknown', C.unknown],
   ['amount', C.amount],
@@ -179,7 +186,7 @@ export function DescribeSearch({ products }: { products: boolean }) {
                       >
                         <span>{c.label}</span>
                         <span id={`from-${chipId(c)}`} className={styles.from}>
-                          {c.source === 'tatva_ai' ? C.fromTatvaAi : C.fromWords}
+                          {FROM[c.source]}
                         </span>
                         <Icon name="close" size={16} />
                       </button>
@@ -205,6 +212,13 @@ export function DescribeSearch({ products }: { products: boolean }) {
                   ) : null;
                 })
               : null}
+            {reading?.chips.map((c) =>
+              c.basis ? (
+                <p key={chipId(c)}>
+                  {C.amountBasis(c.basis.quotation_count, dayMonthYear(c.basis.as_of))}
+                </p>
+              ) : null,
+            )}
             {reading?.result.reason ? <p>{C.simple}</p> : null}
           </div>
           {reading ? (

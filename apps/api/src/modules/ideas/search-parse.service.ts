@@ -11,6 +11,7 @@ import {
   allowedFilters,
   PROPOSABLE_KINDS,
   readSentence,
+  withAmountBand,
   wordsOnly,
   type ParseResult,
   type SentenceReading,
@@ -45,9 +46,13 @@ export class SearchParseService {
 
   async parse(actor: Actor | undefined, body: SearchParseBody): Promise<SearchParseResult> {
     await this.assertOn(body.surface);
-    const [dictionary, budgetWords, cities] = await Promise.all([
+    const [dictionary, budgetWords, amountBands, cities] = await Promise.all([
       this.search.loadDictionary(),
       this.settings.getOptional(SETTING.searchBudgetWords.key, SETTING.searchBudgetWords.schema),
+      this.settings.getOptional(
+        SETTING.searchBudgetAmountBands.key,
+        SETTING.searchBudgetAmountBands.schema,
+      ),
       this.taxonomy.ideaCities(),
     ]);
     const reading = readSentence(body.q, {
@@ -57,6 +62,16 @@ export class SearchParseService {
       // Empty while the city filter is off, so no chip is offered that the search would refuse.
       cities: cities.data,
     });
+    // Studio has no budget filter. Code turns an amount into a band, after Tatva AI has answered.
+    const bands = body.surface === 'ideas' ? amountBands : undefined;
+    const answer = (
+      read: ParseResult,
+      mode: SearchParseResult['mode'],
+      reason?: SearchParseFallback,
+    ): SearchParseResult => {
+      const { chips, leftOut } = withAmountBand(read, bands);
+      return { chips, not_understood: leftOut, mode, ...(reason ? { reason } : {}) };
+    };
     if (reading.unread.length === 0) return answer(wordsOnly(reading), 'words_only');
     const read = await this.ask(actor, body.q, reading, dictionary);
     return typeof read === 'string'
@@ -125,12 +140,4 @@ export class SearchParseService {
     });
     return res.ok ? acceptParse(reading, res.output, dictionary) : 'model_failed';
   }
-}
-
-function answer(
-  r: ParseResult,
-  mode: SearchParseResult['mode'],
-  reason?: SearchParseFallback,
-): SearchParseResult {
-  return { chips: r.chips, not_understood: r.leftOut, mode, ...(reason ? { reason } : {}) };
 }

@@ -124,6 +124,21 @@ describe('SMC-10 "Describe it" on the website', () => {
     expect(read({ smc_nl_search: on })).toBe(false);
   });
 
+  it('a band from an amount says how many quotations it rests on', async () => {
+    const basis = { quotation_count: 1, as_of: '2026-12-01T00:00:00.000Z' };
+    answer({
+      chips: [{ kind: 'budget', slug: 'comfort', label: 'Comfort', source: 'amount_band', basis }],
+      not_understood: [],
+      mode: 'words_only',
+    });
+    await describeIt();
+    const [band] = host.querySelectorAll('[data-chip]');
+    expect(document.getElementById(band!.getAttribute('aria-describedby')!)!.textContent).toBe(
+      C.fromAmount,
+    );
+    expect(status()).toContain('From your amount, using 1 Tatva quotation as of 1 December 2026');
+  });
+
   it('shows the filters and what was left out, and searches nothing yet', async () => {
     answer(PARSED);
     await describeIt();

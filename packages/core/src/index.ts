@@ -18,6 +18,7 @@ export * from './push';
 export * from './notification-channels';
 export * from './boards';
 export * from './ideas-search';
+export * from './budget-bands';
 export * from './search-parse';
 export * from './content';
 export * from './admin-ops';

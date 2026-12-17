@@ -2,11 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { IdeasSearchBody } from './ideas';
 import {
   ideasSearchOf,
+  ParsedChip,
+  SearchBudgetAmountBandsSetting,
   SearchParseBody,
   SearchParseModelOutput,
   SearchParseResult,
   studioFindOf,
-  type ParsedChip,
 } from './search-parse';
 
 /** SMC-10: what the "Show results" button sends, and what Tatva AI is allowed to answer. */
@@ -85,5 +86,54 @@ describe('the shapes', () => {
     const answer = { chips: [], not_understood: [], mode: 'words_only', reason: 'guest' };
     expect(SearchParseResult.safeParse(answer).success).toBe(true);
     expect(SearchParseResult.safeParse({ ...answer, q: 'teak' }).success).toBe(false);
+  });
+});
+
+describe('a band from an amount', () => {
+  const band = { kind: 'budget', slug: 'comfort', label: 'Comfort', source: 'amount_band' };
+  const basis = { quotation_count: 2, as_of: '2026-12-01T00:00:00.000Z' };
+  it('always says what it rests on, and never which quotations', () => {
+    expect(ParsedChip.safeParse({ ...band, basis }).success).toBe(true);
+    expect(ParsedChip.safeParse(band).success).toBe(false);
+    expect(ParsedChip.safeParse({ ...band, source: 'exact', basis }).success).toBe(false);
+    expect(ParsedChip.safeParse({ ...band, basis: { ...basis, source_ids: [] } }).success).toBe(
+      false,
+    );
+  });
+
+  it('is published only with its date, its windows and its quotations', () => {
+    const id = (n: number) => `00000000-0000-4000-8000-00000000000${n}`;
+    const comfort = {
+      min_paise: 1,
+      max_paise: 2,
+      quotation_count: 2,
+      source_ids: [id(1), id(2)],
+    };
+    const ok = {
+      computed_at: basis.as_of,
+      source: 'project_estimates',
+      windows: {
+        essential: { from: 0, to: 25 },
+        comfort: { from: 25, to: 50 },
+        premium: { from: 50, to: 90 },
+        luxury: { from: 90, to: 100 },
+      },
+      min_sample: 2,
+      bands: { bedroom: { comfort } },
+    };
+    const allows = (v: object) => SearchBudgetAmountBandsSetting.safeParse(v).success;
+    expect(allows(ok)).toBe(true);
+    for (const key of Object.keys(ok)) expect(allows({ ...ok, [key]: undefined })).toBe(false);
+    const wrong = (over: object) => ({
+      ...ok,
+      bands: { bedroom: { comfort: { ...comfort, ...over } } },
+    });
+    expect(allows(wrong({ quotation_count: 3 }))).toBe(false);
+    expect(allows(wrong({ source_ids: [id(1), id(1)] }))).toBe(false);
+    expect(allows(wrong({ min_paise: 3 }))).toBe(false);
+    expect(allows({ ...ok, bands: { garage_roof: { comfort } } })).toBe(false);
+    expect(allows({ ...ok, windows: { ...ok.windows, comfort: { from: 20, to: 50 } } })).toBe(
+      false,
+    );
   });
 });
