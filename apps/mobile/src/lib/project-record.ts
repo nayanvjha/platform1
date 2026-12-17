@@ -1,4 +1,5 @@
 import {
+  RUPEES_PREFIX,
   Estimate,
   EstimateDiff,
   EstimateList,
@@ -15,6 +16,7 @@ import {
   EstimateStaleness,
   FillFromPlanResult,
   ProjectActivityPage,
+  FORMER_PROFESSIONAL_NAME,
 } from '@tatva/contracts';
 import { useEffect, useState } from 'react';
 import { z } from 'zod';
@@ -223,17 +225,17 @@ export function recordProblemOf(err: unknown): RecordProblem {
 // ---------------------------------------------------------------------------------------------
 // Formatting (sheet "Money" and "Copy" spec notes)
 
-/** "₹1,26,378": whole rupees in the Indian grouping, paise only when not zero. */
+/** "Rs 1,26,378": whole rupees in the Indian grouping, paise only when not zero (R-07-money). */
 export function inr(paise: number): string {
   const r = paise / 100;
   const whole = Number.isInteger(r);
-  return `₹${r.toLocaleString('en-IN', {
+  return `${RUPEES_PREFIX}${r.toLocaleString('en-IN', {
     minimumFractionDigits: whole ? 0 : 2,
     maximumFractionDigits: 2,
   })}`;
 }
 
-/** "+₹3,446" or "−₹1,200": a computed difference, never typed. */
+/** "+Rs 3,446" or "-Rs 1,200": a computed difference, never typed. */
 export function signedInr(paise: number): string {
   if (paise === 0) return inr(0);
   return `${paise > 0 ? '+' : '-'}${inr(Math.abs(paise))}`;
@@ -308,6 +310,7 @@ export function asLineInput(line: EstimateLine | EstimateLineInput): EstimateLin
 
 /** The first name of a person or business name ("Ankit" from "Ankit Mehra"). */
 export function firstOf(name: string): string {
+  if (name === FORMER_PROFESSIONAL_NAME) return name;
   return name.trim().split(/\s+/)[0] ?? name;
 }
 
@@ -320,14 +323,22 @@ export type ProjectsLoad =
   | { kind: 'failed'; offline: boolean }
   | { kind: 'ready'; data: ProjectSummary[]; more: boolean };
 
+const listOf = (list: ProjectList): ProjectsLoad => ({
+  kind: 'ready',
+  data: list.data,
+  more: list.next_cursor !== null,
+});
+
 /**
  * GET /projects for the Home sections and the list pages. A 404 means the switch is off, so the
- * section hides (D-PR1-16). `refreshKey` reads again (focus, pull to refresh).
+ * section hides (D-PR1-16). `refreshKey` reads again (focus, pull to refresh). With no connection
+ * the list already on the page stays, else the last copy on this phone, so it does not vanish.
  */
 export function useProjects(limit: number, screenId: string, refreshKey = 0): ProjectsLoad {
   const [load, setLoad] = useState<ProjectsLoad>({ kind: 'loading' });
   useEffect(() => {
     let live = true;
+    const copy = `projects-${screenId}-${limit}`;
     Promise.resolve()
       .then(() => projectRecordApi.list({ limit }, screenId))
       .then(
@@ -336,20 +347,25 @@ export function useProjects(limit: number, screenId: string, refreshKey = 0): Pr
           // A reply that is not a list (a test double, a proxy page) counts as a failure.
           const parsed = ProjectList.safeParse(res);
           if (!parsed.success) setLoad({ kind: 'failed', offline: false });
-          else
-            setLoad({
-              kind: 'ready',
-              data: parsed.data.data,
-              more: parsed.data.next_cursor !== null,
-            });
+          else {
+            writeCache(copy, parsed.data);
+            setLoad(listOf(parsed.data));
+          }
         },
-        (err: unknown) => {
-          if (!live) return;
+        async (err: unknown) => {
           const p = recordProblemOf(err);
-          setLoad(
-            p.kind === 'not_found'
-              ? { kind: 'off' }
-              : { kind: 'failed', offline: p.kind === 'offline' },
+          if (p.kind === 'not_found') dropCache(copy);
+          const saved = p.kind === 'offline' ? await readCache(copy, ProjectList) : null;
+          if (!live) return;
+          if (p.kind === 'not_found') return setLoad({ kind: 'off' });
+          setLoad((was) =>
+            p.kind !== 'offline'
+              ? { kind: 'failed', offline: false }
+              : was.kind === 'ready'
+                ? was
+                : saved
+                  ? listOf(saved.value)
+                  : { kind: 'failed', offline: true },
           );
         },
       );

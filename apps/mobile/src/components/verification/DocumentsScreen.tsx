@@ -7,7 +7,7 @@ import {
   type VerificationDocType,
   type VerificationRequirementsDetail,
 } from '@tatva/contracts';
-import { uuidV4 } from '@tatva/core';
+import { PROFESSIONAL_DECLARATION, uuidV4 } from '@tatva/core';
 import { router, useFocusEffect, useLocalSearchParams, useNavigation } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AppState, Keyboard, StyleSheet, View, type ScrollView } from 'react-native';
@@ -38,6 +38,7 @@ import {
 } from '@/lib/verification-uploads';
 import { size, space } from '@/theme';
 import { Button } from '../Button';
+import { Checkbox } from '../Choice';
 import { FieldMessage } from '../FieldMessage';
 import { Row } from '../Layout';
 import { Dialog, useToast } from '../Overlays';
@@ -130,6 +131,7 @@ function fieldMessages(err: unknown): {
 
 type Problem =
   | { kind: 'failed' }
+  | { kind: 'outdated' }
   | { kind: 'rate'; minutes: number }
   | { kind: 'checking' }
   | { kind: 'accepted' }
@@ -218,6 +220,8 @@ export function DocumentsScreen({ onboarding }: { onboarding: boolean }) {
   const [serverRefs, setServerRefs] = useState<Record<number, string>>({});
   const [problem, setProblem] = useState<Problem | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  /** D-PM-10: ticked for each sending; never kept with the 24 hour draft. */
+  const [declared, setDeclared] = useState(false);
   const [refused, setRefused] = useState<Record<string, boolean>>({});
   const [expired, setExpired] = useState<Set<string>>(new Set());
   const [cameraDenied, setCameraDenied] = useState<Record<string, boolean>>({});
@@ -439,7 +443,7 @@ export function DocumentsScreen({ onboarding }: { onboarding: boolean }) {
   }
   const incompleteRefs = refs.filter((r) => !referenceComplete(r)).length;
 
-  const reason: string | null = offline
+  const gaps: string | null = offline
     ? P.offline
     : rate.limited && rate.minutes
       ? P.rateReason(rate.minutes)
@@ -460,6 +464,8 @@ export function DocumentsScreen({ onboarding }: { onboarding: boolean }) {
                     references: incompleteRefs,
                     referencesRequired: refCount,
                   });
+  // Last, so what is missing is named first.
+  const reason = gaps ?? (declared ? null : P.declarationReason);
   const blocked = !!reason || uploads.busy || submitting;
 
   // ---- Submit --------------------------------------------------------------------------------
@@ -471,6 +477,7 @@ export function DocumentsScreen({ onboarding }: { onboarding: boolean }) {
     return rule && v ? { id_number: v } : {};
   };
   const phone = (r: ReferenceDraft) => `+91${r.phone}`;
+  const declaration = { version: PROFESSIONAL_DECLARATION.version };
 
   function buildBody(): { path: string; body: unknown } {
     if (mode === 'resubmit') {
@@ -490,6 +497,7 @@ export function DocumentsScreen({ onboarding }: { onboarding: boolean }) {
           phone: phone(refs[i]!),
           relation: refs[i]!.relation.trim(),
         })),
+        declaration,
       });
       return { path: '/professionals/me/verification/documents', body };
     }
@@ -509,6 +517,7 @@ export function DocumentsScreen({ onboarding }: { onboarding: boolean }) {
         phone: phone(r),
         relation: r.relation.trim(),
       })),
+      declaration,
     });
     return { path: '/professionals/me/verification', body };
   }
@@ -561,6 +570,7 @@ export function DocumentsScreen({ onboarding }: { onboarding: boolean }) {
         screenId: 'P-06',
       });
       await verificationDraft.clear();
+      setDeclared(false);
       if (mode === 'resubmit') {
         toast(P.sentToast);
         router.replace('/pro/verification');
@@ -614,6 +624,11 @@ export function DocumentsScreen({ onboarding }: { onboarding: boolean }) {
         return;
       }
       if (err.code === 'VALIDATION_FAILED') {
+        const fields = (err.details.fields ?? []) as { rule?: string }[];
+        if (fields.some((f) => f.rule === 'unknown_version')) {
+          setProblem({ kind: 'outdated' });
+          return;
+        }
         const msgs = fieldMessages(err);
         const slots = mode === 'resubmit' ? flaggedDocs.map(slotKey) : formSlots.map((s) => s.slot);
         const byNumber: Record<string, string> = {};
@@ -697,6 +712,8 @@ export function DocumentsScreen({ onboarding }: { onboarding: boolean }) {
     switch (problem.kind) {
       case 'failed':
         return <Banner tone="danger" urgent title={P.submitFailed} />;
+      case 'outdated':
+        return <Banner tone="danger" urgent title={P.updateApp} />;
       case 'rate':
         return <Banner tone="warning" urgent title={P.rateLimited(problem.minutes)} />;
       case 'checking':
@@ -723,6 +740,17 @@ export function DocumentsScreen({ onboarding }: { onboarding: boolean }) {
         );
     }
   })();
+
+  const declarationPart = (
+    <Section title={P.declaration}>
+      <Checkbox
+        label={PROFESSIONAL_DECLARATION.text}
+        checked={declared}
+        disabled={submitting}
+        onChange={setDeclared}
+      />
+    </Section>
+  );
 
   const footer = keyboard ? undefined : loading || loadError || roleMismatch ? (
     mode === 'read_only' || mode === 'nothing' ? undefined : (
@@ -1066,7 +1094,8 @@ export function DocumentsScreen({ onboarding }: { onboarding: boolean }) {
               <DocumentSlot
                 key={r.index}
                 name={`Reference ${r.index + 1}`}
-                pill={slotPill('accepted')}
+                // Kept is not accepted: one staff have not called yet is still to check (D-P7-129).
+                pill={slotPill(r.status === 'confirmed' ? 'accepted' : 'in_review')}
                 locked
               />
             ))}
@@ -1076,6 +1105,7 @@ export function DocumentsScreen({ onboarding }: { onboarding: boolean }) {
             )}
           </Section>
         ) : null}
+        {declarationPart}
       </>
     );
   } else {
@@ -1123,6 +1153,7 @@ export function DocumentsScreen({ onboarding }: { onboarding: boolean }) {
             </View>
           )
         ) : null}
+        {declarationPart}
       </>
     );
   }

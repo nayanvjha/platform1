@@ -1,4 +1,5 @@
 import {
+  RUPEES_PREFIX,
   computeTotals,
   QUOTATION_UNIT_LABEL,
   type AdminProjectEvent,
@@ -80,11 +81,11 @@ const CANCEL_LABEL: Readonly<Record<ProjectCancelCode, string>> = {
 export const cancelLabel = (code: ProjectCancelCode | null) =>
   code ? CANCEL_LABEL[code] : 'Cancelled';
 
-/** "₹1,26,378": whole rupees in the Indian grouping, paise only when not zero (as the app). */
+/** "Rs" and whole rupees in the Indian grouping, paise only when not zero (as the app, R-07-money). */
 export function inr(paise: number): string {
   const r = paise / 100;
   const whole = Number.isInteger(r);
-  return `₹${r.toLocaleString('en-IN', {
+  return `${RUPEES_PREFIX}${r.toLocaleString('en-IN', {
     minimumFractionDigits: whole ? 0 : 2,
     maximumFractionDigits: 2,
   })}`;

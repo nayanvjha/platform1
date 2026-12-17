@@ -1,3 +1,4 @@
+import type * as ReactModule from 'react';
 import { act, fireEvent, screen } from '@testing-library/react-native';
 import type { AiRun, AiStatus, BriefCardPayload, Me, Message } from '@tatva/contracts';
 import * as RN from 'react-native';
@@ -34,6 +35,10 @@ jest.mock('expo-router', () => ({
     replace: (...a: unknown[]) => mockReplace(...a),
     back: jest.fn(),
     canGoBack: () => true,
+  },
+  useFocusEffect: (cb: () => void) => {
+    const React = jest.requireActual<typeof ReactModule>('react');
+    React.useEffect(cb, [cb]);
   },
 }));
 
@@ -243,6 +248,36 @@ describe('AI-05 the questions (D-TB-24)', () => {
     expect(mockReplace).toHaveBeenCalledWith(`/ai/brief/${RUN}`);
   });
 
+  it('offers the styles Tatva AI knows when the tagged list is empty, and says the choice in words', async () => {
+    serve({
+      'GET /workspace/styles': () =>
+        Promise.resolve({
+          items: [{ display_name: 'Modern Indian' }, { display_name: 'Japandi' }],
+        }),
+      'POST /ai/briefs': () => Promise.resolve(run()),
+    });
+    show(<BriefBuilder room="living" />);
+    await flush();
+    fireEvent.press(screen.getByText('Japandi'));
+    fireEvent.press(screen.getByText('Continue'));
+    fireEvent.press(screen.getByText('More storage'));
+    fireEvent.press(screen.getByText('Continue'));
+    for (const label of [
+      'Nothing, start fresh',
+      'Continue',
+      'In 1 to 3 months',
+      'Continue',
+      'Skip',
+    ])
+      fireEvent.press(screen.getByText(label));
+    fireEvent.press(screen.getByText('Write my brief'));
+    await flush();
+    expect(calls('POST', '/ai/briefs')[0]![1]?.body).toMatchObject({
+      style_ids: [],
+      needs: 'Japandi style, More storage',
+    });
+  });
+
   it('starts at step 2 from a room reading, with its furniture offered as things to keep', async () => {
     serve();
     show(<BriefBuilder room="living" analysisRunId={RUN} keep={['Sofa', 'Tv unit']} />);
@@ -435,8 +470,46 @@ describe('AI-06 the moodboard (D-TB-26 to D-TB-28)', () => {
     ).toBeTruthy();
   });
 
+  it('a swap that did not work goes back to the moodboard and says so', async () => {
+    const child = run(
+      { id: '00000000-0000-4000-8000-0000000000b2', capability: 'moodboard', status: 'failed' },
+      null,
+    );
+    serve({
+      [`GET /ai/runs/${RUN}`]: () => Promise.resolve(moodRun),
+      [`GET /ai/runs/${child.id}`]: () => Promise.resolve(child),
+      'POST /ai/moodboards/': () => Promise.resolve(child),
+    });
+    show(<MoodboardScreen id={RUN} />);
+    await flush();
+    fireEvent.press(screen.getAllByLabelText('Swap Oak')[0]!);
+    await flush();
+    await flush();
+    expect(
+      screen.getByText("We couldn't find alternatives just now. Your item is unchanged."),
+    ).toBeTruthy();
+    expect(screen.getAllByLabelText('Swap Oak')[0]).toBeTruthy();
+    expect(screen.queryByText('This did not work')).toBeNull();
+  });
+
+  it('one that did not work says so; Try again leads back to where it was started', async () => {
+    serve({
+      'GET /ai/runs/': () =>
+        Promise.resolve(
+          run({ capability: 'moodboard', status: 'failed', error_code: 'INTERNAL' }, null),
+        ),
+    });
+    show(<MoodboardScreen id={RUN} />);
+    await flush();
+    expect(screen.getByText('This did not work')).toBeTruthy();
+    expect(screen.getByText('Nothing was used up.')).toBeTruthy();
+    expect(screen.getByTestId('run-try-again')).toBeTruthy();
+  });
+
   it('swaps one item through a child run, removes one with undo, and saves as a board', async () => {
     serve({
+      'GET /ai/runs/00000000-0000-4000-8000-0000000000b2': () =>
+        Promise.resolve({ ...moodRun, id: '00000000-0000-4000-8000-0000000000b2' }),
       'GET /ai/runs/': () => Promise.resolve(moodRun),
       'POST /ai/moodboards/': (o) =>
         Promise.resolve(

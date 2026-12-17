@@ -880,10 +880,14 @@ export function assumptionLine(
     room: (value: string) => string | null;
     style: (id: string) => string | null;
     reading: WorkspaceReading | null | undefined;
+    /** AHS-P06.6: a photo of the front of a house, which has no room type. */
+    exterior?: boolean;
   },
 ): string {
   const chosenRoom = s.room_type && s.room_type !== 'auto' ? names.room(s.room_type) : null;
-  const room = chosenRoom ?? readingRoomWords(names.reading) ?? t('ws.assume.room_auto');
+  const room = names.exterior
+    ? t('ws.assume.exterior')
+    : (chosenRoom ?? readingRoomWords(names.reading) ?? t('ws.assume.room_auto'));
   const styleName = s.style_id ? names.style(s.style_id) : null;
   const style = styleName
     ? t('ws.assume.style_set', { style: styleName })

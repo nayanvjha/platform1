@@ -151,7 +151,8 @@ const PILL = {
   room_no_size: { tone: 'warning', icon: 'status-warning' },
 } as const;
 
-function Fact({
+/** One fact in words, with the lines that say where it came from. */
+export function Fact({
   text,
   lines,
   testID,
@@ -175,6 +176,37 @@ function Fact({
         </Text>
       ))}
     </View>
+  );
+}
+
+/** What a person settled, with who and when. */
+export function DecisionFact({ decision: d }: { decision: ProjectBrain['decisions'][number] }) {
+  return (
+    <Fact
+      text={d.label}
+      lines={[
+        d.source === 'confirmation' && d.by_name && d.version
+          ? BRAIN_COPY.confirmed(d.by_name, d.version, formatDay(d.at))
+          : BRAIN_COPY.remembered(formatDay(d.at)),
+        BRAIN_COPY.evidence[d.evidence],
+      ]}
+    />
+  );
+}
+
+/** A room on the plan, its area, and how sure its size is. */
+export function RoomFact({ room: r }: { room: ProjectBrain['rooms'][number] }) {
+  return (
+    <Fact
+      text={r.text}
+      lines={[
+        r.detail,
+        [BRAIN_COPY.evidence[r.evidence], r.size ? BRAIN_COPY.size[r.size] : null]
+          .filter(Boolean)
+          .join(BRAIN_COPY.sep),
+      ]}
+      testID={`brain-room-${r.key}`}
+    />
   );
 }
 
@@ -355,16 +387,7 @@ export function ProjectBrainSheet({
               onToggle={() => toggle('decisions')}
             >
               {b.decisions.map((d) => (
-                <Fact
-                  key={d.key}
-                  text={d.label}
-                  lines={[
-                    d.source === 'confirmation' && d.by_name && d.version
-                      ? C.confirmed(d.by_name, d.version, formatDay(d.at))
-                      : C.remembered(formatDay(d.at)),
-                    C.evidence[d.evidence],
-                  ]}
-                />
+                <DecisionFact key={d.key} decision={d} />
               ))}
             </Section>
             <Section
@@ -411,17 +434,7 @@ export function ProjectBrainSheet({
               onToggle={() => toggle('rooms')}
             >
               {b.rooms.map((r) => (
-                <Fact
-                  key={r.key}
-                  text={r.text}
-                  lines={[
-                    r.detail,
-                    [C.evidence[r.evidence], r.size ? C.size[r.size] : null]
-                      .filter(Boolean)
-                      .join(C.sep),
-                  ]}
-                  testID={`brain-room-${r.key}`}
-                />
+                <RoomFact key={r.key} room={r} />
               ))}
             </Section>
           </>

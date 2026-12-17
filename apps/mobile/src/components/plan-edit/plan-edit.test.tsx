@@ -42,7 +42,7 @@ import { AT, homeDetail, homePlan, PLAN_ID } from '@/lib/plan-test-fixtures';
 import { planUnits } from '@/lib/plan-view-model';
 import { show } from '@/lib/testing/fixtures';
 import { PLAN_EDIT } from './copy';
-import { DrawingsScreen } from './DrawingsScreen';
+import { DRAWING_POLL_MS, DrawingsScreen } from './DrawingsScreen';
 import { PlanEditScreen } from './PlanEditScreen';
 
 /**
@@ -320,6 +320,18 @@ describe('066: edit the plan on the phone', () => {
     await press(screen.getByTestId(`plan-edit-select-wall-${side.index}`));
     expect(screen.getByTestId('plan-edit-wall')).toBeTruthy();
     expect(screen.getByTestId('plan-handle-wall')).toBeTruthy();
+  });
+
+  it('009: opened from a room, that room is picked; one no longer on the plan picks nothing', async () => {
+    serve();
+    const { unmount } = show(<PlanEditScreen id={PLAN_ID} room={LIVING} />);
+    await flush();
+    expect(screen.getByTestId('plan-edit-room')).toBeTruthy();
+    unmount();
+    show(<PlanEditScreen id={PLAN_ID} room="gone" />);
+    await flush();
+    expect(screen.getByTestId('plan-2d')).toBeTruthy();
+    expect(screen.queryByTestId('plan-edit-room')).toBeNull();
   });
 
   it('a failed locks read shows a retry, never handles on a kept room', async () => {
@@ -903,6 +915,7 @@ describe('067: issuing drawings from the phone (P2.13)', () => {
     expect(mockCalls.some((c) => c.method === 'POST')).toBe(false);
     await press(screen.getByRole('radio', { name: 'A4' }));
     fireEvent.changeText(screen.getByTestId('issue-note'), '  For the site meeting ');
+    const timers = jest.spyOn(global, 'setTimeout');
     await press(screen.getByTestId('issue-send'));
     await flush();
     const posts = mockCalls.filter((c) => c.method === 'POST');
@@ -922,6 +935,13 @@ describe('067: issuing drawings from the phone (P2.13)', () => {
     expect(screen.getByTestId('drawings-notice')).toHaveTextContent(PLAN_EDIT.issuedLine('B'));
     expect(screen.getByText('Revision B')).toBeTruthy();
     expect(screen.getByTestId('drawing-not-ready')).toBeTruthy();
+    // Drawn: the line above the list says so too, not only the details.
+    listed = [issue(ISSUE_A, 'A', current), { ...made, render_status: 'ready' }];
+    const again = timers.mock.calls.filter(([, ms]) => ms === DRAWING_POLL_MS).at(-1)![0];
+    timers.mockRestore();
+    act(() => again());
+    await flush();
+    expect(screen.getByTestId('drawings-notice')).toHaveTextContent(PLAN_EDIT.issuedReady('B'));
   });
 
   it('"For construction" before a professional review is refused in words', async () => {
@@ -1195,8 +1215,11 @@ describe('AHS-P08.3: the piece sheet (select, nudge, turn, size, duplicate, dele
     expect(screen.getByTestId('piece-sheet-size')).toBeTruthy();
     expect(screen.getByTestId('piece-nudge-up')).toBeTruthy();
     expect(screen.getByTestId('piece-turn')).toBeTruthy();
-    expect(screen.getByTestId('piece-on-web')).toBeTruthy();
-    expect(screen.getByText(PLAN_EDIT.onTheWeb)).toBeTruthy();
+    expect(screen.getByTestId('piece-lock')).toBeTruthy();
+    // A chosen piece has the plan to itself: no room handle sits on top of it.
+    expect(screen.queryByTestId('plan-handle-room')).toBeNull();
+    // Nothing sends the person to a laptop or a web address.
+    expect(screen.queryByText(/laptop|https?:/)).toBeNull();
     expect(mockCalls.some((c) => c.method !== 'GET')).toBe(false);
   });
 
@@ -1303,6 +1326,14 @@ describe('AHS-P08.3: the piece sheet (select, nudge, turn, size, duplicate, dele
     expect(screen.queryByTestId('piece-size-width')).toBeNull();
   });
 
+  it("Replace is on the piece's own card and opens the sheet", async () => {
+    await open();
+    await press(screen.getByTestId('piece-replace'));
+    expect(
+      screen.getByText(PLAN_EDIT.replaceTitle(withSofa.furniture[0]!.item.label)),
+    ).toBeTruthy();
+  });
+
   it('Duplicate adds a copy with a new id; Delete removes the piece and closes the sheet', async () => {
     await open();
     await press(screen.getByTestId('piece-duplicate'));
@@ -1323,7 +1354,7 @@ describe('AHS-P08.3: the piece sheet (select, nudge, turn, size, duplicate, dele
     expect(screen.queryByTestId('plan-edit-unsaved')).toBeNull();
   });
 
-  it('a locked piece says Locked and shows no action; the web words stay', async () => {
+  it('a locked piece says Locked and shows only Unlock, which brings the actions back', async () => {
     const locked = applyPlanCommands(withSofa, [
       { type: 'set_furniture_lock', id: SOFA, locked: true },
     ]);
@@ -1334,7 +1365,17 @@ describe('AHS-P08.3: the piece sheet (select, nudge, turn, size, duplicate, dele
     expect(screen.queryByTestId('piece-nudge-up')).toBeNull();
     expect(screen.queryByTestId('piece-turn')).toBeNull();
     expect(screen.queryByTestId('piece-delete')).toBeNull();
-    expect(screen.getByText(PLAN_EDIT.onTheWeb)).toBeTruthy();
+    await press(screen.getByTestId('piece-lock'));
+    expect(screen.queryByTestId('piece-sheet-locked')).toBeNull();
+    expect(screen.getByTestId('piece-turn')).toBeTruthy();
+    expect((await saveNow()).furniture[0]!.locked).toBe(false);
+  });
+
+  it('Lock is one saved step', async () => {
+    await open();
+    await press(screen.getByTestId('piece-lock'));
+    expect(screen.getByTestId('piece-sheet-locked')).toBeTruthy();
+    expect((await saveNow()).furniture[0]!.locked).toBe(true);
   });
 
   it('a refused edit says why in words and buzzes once; the words come first', async () => {
@@ -1346,5 +1387,64 @@ describe('AHS-P08.3: the piece sheet (select, nudge, turn, size, duplicate, dele
     await typeSize(d, '6000');
     expect(Haptics.notificationAsync).toHaveBeenCalledWith('warning');
     expect(screen.queryByTestId('plan-edit-unsaved')).toBeNull();
+  });
+});
+
+describe('furnish a room and add a piece on the phone', () => {
+  jest.setTimeout(240_000);
+  const BED = roomId(scene, 'Bedroom 1');
+  const openRoom = async (canFurnish = true) => {
+    serve({
+      extra: {
+        [`GET /app/features`]: ok({
+          flags: { plan_app_furniture: { state: canFurnish ? 'on' : 'off', missing: [] } },
+        }),
+        [`PUT /plans/${PLAN_ID}`]: (b) => ok(nextDetail((b as SavePlan).scene as PlanScene))(),
+      },
+    });
+    await openEditor();
+    await flush();
+    await press(screen.getByTestId(`plan-room-${BED}`));
+  };
+  beforeEach(() => {
+    mockCalls.length = 0;
+    mockUrls.length = 0;
+    resetFeatures();
+  });
+  afterEach(() => resetFeatures());
+
+  it('Furnish this room adds the set in one undo step, says what it added, and Save keeps it', async () => {
+    await openRoom();
+    await press(screen.getByTestId('plan-edit-furnish'));
+    expect(screen.getByText(/^Added .*bed.* Save to keep it\.$/i)).toBeTruthy();
+    expect(mockCalls.some((c) => c.method !== 'GET')).toBe(false);
+    await press(screen.getByTestId('plan-edit-undo'));
+    expect(screen.queryByTestId('plan-edit-unsaved')).toBeNull();
+    await press(screen.getByTestId('plan-edit-redo'));
+    await press(screen.getByTestId('plan-edit-save'));
+    await flush();
+    const after = saved().scene as PlanScene;
+    expect(after.furniture.length).toBeGreaterThan(1);
+  });
+
+  it('Add a piece: search, one tap, and the new piece is chosen', async () => {
+    await openRoom();
+    await press(screen.getByTestId('plan-edit-add-piece'));
+    await act(async () => {
+      fireEvent.changeText(screen.getByLabelText(PLAN_EDIT.searchLibrary), 'study');
+      await Promise.resolve();
+    });
+    expect(screen.queryByTestId('add-piece-bed_king')).toBeNull();
+    await press(screen.getByTestId('add-piece-study_table'));
+    expect(screen.getByTestId('piece-sheet-name')).toHaveTextContent('Study table');
+    await press(screen.getByTestId('plan-edit-save'));
+    await flush();
+    expect((saved().scene as PlanScene).furniture.map((f) => f.item.ref)).toEqual(['study_table']);
+  });
+
+  it('offers neither while furniture on the phone is off', async () => {
+    await openRoom(false);
+    expect(screen.queryByTestId('plan-edit-furnish')).toBeNull();
+    expect(screen.queryByTestId('plan-edit-add-piece')).toBeNull();
   });
 });

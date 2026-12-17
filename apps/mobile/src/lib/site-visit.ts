@@ -90,6 +90,7 @@ const DraftSchema = z.record(
   }),
 );
 
+// Removed on sign-out (`dropKeptWork`). The server refuses a visit to anyone but its professional.
 const draftFile = (visitId: string) =>
   new File(Paths.document, `site-visit-${visitId.replace(/[^a-z0-9-]/gi, '_').slice(0, 60)}.json`);
 

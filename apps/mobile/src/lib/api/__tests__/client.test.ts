@@ -1,5 +1,7 @@
 import { AppStatus } from '@tatva/contracts';
+import { z } from 'zod';
 import { ApiError, NetworkError, createApiClient } from '../client';
+import type { KeptReads } from '../kept-reads';
 
 const status = {
   maintenance: { enabled: false, message_key: null, starts_at: null, ends_at: null },
@@ -41,8 +43,12 @@ describe('api client', () => {
     expect(headers['x-tatva-message-kinds']).toBe('brief,document,project_event,project_share');
     // TB-8 (D-TB-56): this build reads scene v2.
     expect(headers['x-tatva-scene-versions']).toBe('1,2');
-    // SMC-07 C: this build reads what a picture's own file says about AI.
-    expect(headers['x-tatva-client-features']).toBe('declared_ai');
+    // 104 V1 (option 1): this build reads `waiting_count` on a job row. Without this header the
+    // server leaves the key off, which is what keeps builds that predate it parsing the jobs list.
+    expect(headers['x-tatva-job-fields']).toBe('waiting_count');
+    expect(headers['x-tatva-client-features']).toBe(
+      'snag_no_due,handover_waits,ai_run_project,notice_project,declared_ai',
+    );
   });
 
   it('sends the idempotency key and the screen id only when given', async () => {
@@ -183,5 +189,56 @@ describe('api client', () => {
       .request('/x', { method: 'POST', body: {}, schema: AppStatus })
       .catch((e: unknown) => e);
     expect((err as NetworkError).aborted).toBe(false);
+  });
+
+  describe('pages that stay readable without a connection', () => {
+    const HOME = '/home-projects/00000000-0000-4000-8000-000000003001';
+    const schema = z.object({ name: z.string() });
+    const set = (offline: boolean) => {
+      const store = new Map<string, unknown>();
+      const kept = {
+        write: jest.fn((at: string, payload: unknown) => void store.set(at, payload)),
+        drop: jest.fn((at: string) => void store.delete(at)),
+        read: jest.fn((at: string) => Promise.resolve(store.get(at) ?? null)),
+      };
+      const fetchImpl = jest.fn().mockResolvedValueOnce(json({ name: 'Rao residence' }));
+      const c = createApiClient({
+        baseUrl: 'https://api.tatva.test/api/v1',
+        getToken: () => Promise.resolve('tok'),
+        appVersion: '0.1.0',
+        platform: 'android',
+        fetchImpl,
+        kept: kept as unknown as KeptReads,
+        isOffline: () => Promise.resolve(offline),
+      });
+      return { c, fetchImpl, kept };
+    };
+
+    it('hands back what was last loaded while the phone is offline', async () => {
+      const { c, fetchImpl } = set(true);
+      await c.request(HOME, { schema });
+      fetchImpl.mockRejectedValue(new TypeError('Network request failed'));
+      await expect(c.request(HOME, { schema })).resolves.toEqual({ name: 'Rao residence' });
+    });
+
+    it('says so when the server cannot be reached but the phone is online', async () => {
+      const { c, fetchImpl } = set(false);
+      await c.request(HOME, { schema });
+      fetchImpl.mockRejectedValue(new TypeError('Network request failed'));
+      await expect(c.request(HOME, { schema })).rejects.toBeInstanceOf(NetworkError);
+    });
+
+    it('never answers a write from a kept copy, and forgets what is no longer theirs', async () => {
+      const { c, fetchImpl, kept } = set(true);
+      await c.request(HOME, { schema });
+      fetchImpl.mockResolvedValueOnce(json({}, { status: 404 }));
+      await expect(c.request(HOME, { schema })).rejects.toBeInstanceOf(ApiError);
+      expect(kept.drop).toHaveBeenCalledWith(HOME);
+      fetchImpl.mockRejectedValue(new TypeError('Network request failed'));
+      await expect(c.request(HOME, { method: 'PATCH', body: {}, schema })).rejects.toBeInstanceOf(
+        NetworkError,
+      );
+      expect(kept.read).not.toHaveBeenCalled();
+    });
   });
 });

@@ -1,10 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type {
-  PortfolioImage,
-  PortfolioProjectDetail,
-  PortfolioProjectOwn,
-  PublicReason,
-} from '@tatva/contracts';
+import type { PortfolioImage, PortfolioProjectDetail, PortfolioProjectOwn } from '@tatva/contracts';
 import { type DbHandle, schema } from '@tatva/db';
 import type { Storage } from '@tatva/storage';
 import { and, asc, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
@@ -19,6 +14,8 @@ import {
   projectPublicReason,
   STAGES_WITH_OWNER_LINKS,
   type ImageFacts,
+  type OwnerReason,
+  wireReason,
 } from './rules';
 
 export type Runner = DbHandle['db'] | Tx;
@@ -41,7 +38,7 @@ export interface LoadedProject {
 
 /** The owner facts every view needs once per request. */
 export interface OwnerContext {
-  reason: PublicReason | null;
+  reason: OwnerReason | null;
   /** Primary and additional category ids the professional holds now. */
   heldCategoryIds: ReadonlySet<string>;
 }
@@ -125,6 +122,7 @@ export class PortfolioViews {
       reason: ownerPublicReason({
         userStatus: user?.status ?? 'active',
         verificationStatus: pro.verificationStatus,
+        listingHidden: pro.listingHiddenAt !== null,
         hasActiveCategory: active.length > 0,
       }),
       heldCategoryIds: new Set(heldIds),
@@ -241,7 +239,7 @@ export class PortfolioViews {
       status: p.status,
       moderation_hidden: p.moderationHiddenAt !== null,
       public: reason === null,
-      public_reason: reason,
+      public_reason: wireReason(reason),
       cover_image_url: cover ? await this.sign(cover.file.variants.thumb) : null,
       room_type: p.roomType,
       locality,
@@ -297,7 +295,7 @@ export class PortfolioViews {
       status: p.status,
       moderation_hidden: p.moderationHiddenAt !== null,
       public: reason === null,
-      public_reason: reason,
+      public_reason: wireReason(reason),
       cover_image_id: coverId,
       images: await Promise.all(lp.images.map((li) => this.toImage(li, lp, coverId))),
       publishable: unmet.length === 0,

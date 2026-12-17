@@ -223,7 +223,7 @@ describe('PR-11 estimate editor', () => {
     await show();
     expect(screen.getByText('Kitchen')).toBeTruthy();
     expect(screen.getByText('Living room')).toBeTruthy();
-    expect(within(screen.getByTestId('totals')).getByText('₹1,26,378')).toBeTruthy();
+    expect(within(screen.getByTestId('totals')).getByText('Rs 1,26,378')).toBeTruthy();
     fireEvent.changeText(screen.getByTestId('terms-field'), '50% at start, 50% at handover.');
     await wait(900);
     await flush();
@@ -246,12 +246,12 @@ describe('PR-11 estimate editor', () => {
     fireEvent.changeText(within(sheet).getByTestId('line-label'), 'Tall unit with pull-out larder');
     fireEvent.changeText(within(sheet).getByTestId('line-qty'), '1.5');
     fireEvent.changeText(within(sheet).getByTestId('line-rate'), '22,000');
-    expect(within(sheet).getByText('Amount ₹33,000')).toBeTruthy();
+    expect(within(sheet).getByText('Amount Rs 33,000')).toBeTruthy();
     fireEvent.changeText(within(sheet).getByTestId('line-size'), '600 x 560 x 2100');
     fireEvent.press(screen.getByTestId('line-save'));
     await flush();
     expect(screen.getByText('Tall unit with pull-out larder')).toBeTruthy();
-    expect(screen.getByText('1.5 nos at ₹22,000')).toBeTruthy();
+    expect(screen.getByText('1.5 nos at Rs 22,000')).toBeTruthy();
     await wait(900);
     const call = mockRequest.mock.calls.find((c) => c[0] === `/projects/${PID}/estimates/draft`);
     expect((call![1]!.body as EstimateDraftBody).lines[0]).toMatchObject({
@@ -335,6 +335,36 @@ describe('PR-11 estimate editor', () => {
     expect(screen.queryByTestId('send-sheet')).toBeNull();
   });
 
+  it('Remove lines with no rate: asks once, then only the priced lines are saved', async () => {
+    draft = estimate({
+      status: 'draft',
+      sent_at: null,
+      lines: numbered([
+        { ...V1_LINES[3]!, label: 'Walls', rate_paise: 0 },
+        { ...V1_LINES[3]!, label: 'Floor', rate_paise: 0 },
+        V1_LINES[4]!,
+      ]),
+    });
+    p = { ...p, current_estimate: summaryOf(draft) };
+    await show();
+    fireEvent.press(screen.getByTestId('remove-unpriced'));
+    expect(screen.getByText('Remove 2 lines?')).toBeTruthy();
+    fireEvent.press(screen.getByTestId('remove-unpriced-go'));
+    expect(screen.queryByText('Walls')).toBeNull();
+    expect(screen.queryByTestId('remove-unpriced')).toBeNull();
+    await wait(900);
+    await flush();
+    expect(mockRequest).toHaveBeenCalledWith(
+      `/projects/${PID}/estimates/draft`,
+      expect.objectContaining({
+        method: 'PUT',
+        body: expect.objectContaining({
+          lines: [expect.objectContaining({ label: V1_LINES[4]!.label })],
+        }) as unknown,
+      }),
+    );
+  });
+
   it('Send, version 1: one confirm, then the estimate is sent and the project opens', async () => {
     withLines();
     await show();
@@ -342,7 +372,7 @@ describe('PR-11 estimate editor', () => {
     expect(screen.getByText('Send estimate to Priya?')).toBeTruthy();
     expect(
       screen.getByText(
-        'Priya will see version 1 with a total of ₹1,26,378. Once sent, this version cannot be edited. Changes later make version 2.',
+        'Priya will see version 1 with a total of Rs 1,26,378. Once sent, this version cannot be edited. Changes later make version 2.',
       ),
     ).toBeTruthy();
     fireEvent.press(screen.getByTestId('send-confirm'));

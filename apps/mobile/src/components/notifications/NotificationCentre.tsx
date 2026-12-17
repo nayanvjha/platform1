@@ -24,7 +24,7 @@ import { useToast } from '../Overlays';
 import { ErrorState, Skeleton, useOffline } from '../States';
 import { Text } from '../Text';
 import { A13, ROLE_PROMPT } from './copy';
-import { NotificationRow, PushOffBanner, RolePromptDialog } from './NotificationKit';
+import { NoticeActions, NotificationRow, PushOffBanner, RolePromptDialog } from './NotificationKit';
 
 /**
  * The last loaded page per member, in memory only (D-P11-44): the offline face shows it with
@@ -35,23 +35,43 @@ const snapshots = new Map<
   { rows: Notification[]; cursor: string | null; loadedAt: string }
 >();
 
-type Item = { kind: 'heading'; label: string } | { kind: 'row'; notice: Notification };
+type Item =
+  | { kind: 'heading'; label: string }
+  /** 078: the project the rows below are about; "Other" for the rest. */
+  | { kind: 'project'; key: string; label: string }
+  | { kind: 'row'; notice: Notification };
 
-/** "Today" and "Earlier" in IST (A-13). */
+/**
+ * One day's rows under their project, the project with the newest notice first and "Other" last.
+ * With no project on any row (an older server, or an account with no project) there are no labels.
+ */
+function byProject(day: string, rows: Notification[]): Item[] {
+  const groups = new Map<string, { label: string; rows: Notification[] }>();
+  const other: Notification[] = [];
+  for (const n of rows) {
+    const p = n.home_project;
+    if (!p) other.push(n);
+    else if (groups.has(p.id)) groups.get(p.id)!.rows.push(n);
+    else groups.set(p.id, { label: p.name, rows: [n] });
+  }
+  const asRow = (notice: Notification): Item => ({ kind: 'row', notice });
+  if (groups.size === 0) return other.map(asRow);
+  const out: Item[] = [];
+  for (const [id, g] of groups)
+    out.push({ kind: 'project', key: `${day}:${id}`, label: g.label }, ...g.rows.map(asRow));
+  if (other.length)
+    out.push({ kind: 'project', key: `${day}:other`, label: A13.other }, ...other.map(asRow));
+  return out;
+}
+
+/** "Today" and "Earlier" in IST (A-13), each by project (078 V2, V6). */
 export function groupNotices(rows: Notification[], now: Date = new Date()): Item[] {
   const today = rows.filter((r) => isTodayIst(r.created_at, now));
   const earlier = rows.filter((r) => !isTodayIst(r.created_at, now));
   const out: Item[] = [];
-  if (today.length)
-    out.push(
-      { kind: 'heading', label: A13.today },
-      ...today.map((n) => ({ kind: 'row' as const, notice: n })),
-    );
+  if (today.length) out.push({ kind: 'heading', label: A13.today }, ...byProject('today', today));
   if (earlier.length)
-    out.push(
-      { kind: 'heading', label: A13.earlier },
-      ...earlier.map((n) => ({ kind: 'row' as const, notice: n })),
-    );
+    out.push({ kind: 'heading', label: A13.earlier }, ...byProject('earlier', earlier));
   return out;
 }
 
@@ -77,6 +97,7 @@ export function NotificationCentre({ now }: { now?: Date } = {}) {
   const [marking, setMarking] = useState(false);
   const [newPill, setNewPill] = useState(false);
   const [staleOpen, setStaleOpen] = useState(false);
+  const [actions, setActions] = useState<Notification | null>(null);
   const [rolePrompt, setRolePrompt] = useState<Extract<TapPlan, { kind: 'switch_role' }> | null>(
     null,
   );
@@ -145,11 +166,25 @@ export function NotificationCentre({ now }: { now?: Date } = {}) {
     else if (plan.kind === 'update') router.push('/app/update');
   };
 
+  const setRead = (id: string, read_at: string | null) =>
+    setRows((prev) => prev.map((r) => (r.id === id ? { ...r, read_at } : r)));
+
+  /** The row's own "Mark as read": said here, so a failure puts the dot back and says so. */
+  const markOne = (n: Notification) => {
+    setActions(null);
+    setRead(n.id, new Date().toISOString());
+    void notificationsApi.markRead([n.id]).then(
+      () => bellRead(1),
+      () => {
+        setRead(n.id, null);
+        toast(A13.markFailed);
+      },
+    );
+  };
+
   const tap = (n: Notification) => {
     if (n.read_at === null) {
-      setRows((prev) =>
-        prev.map((r) => (r.id === n.id ? { ...r, read_at: new Date().toISOString() } : r)),
-      );
+      setRead(n.id, new Date().toISOString());
       void notificationsApi.markRead([n.id]).then(
         () => bellRead(1),
         () => undefined,
@@ -273,16 +308,23 @@ export function NotificationCentre({ now }: { now?: Date } = {}) {
       <FlatList
         ref={list}
         data={groupNotices(rows, now)}
-        keyExtractor={(i) => (i.kind === 'heading' ? `h-${i.label}` : i.notice.id)}
+        keyExtractor={(i) =>
+          i.kind === 'heading' ? `h-${i.label}` : i.kind === 'project' ? `p-${i.key}` : i.notice.id
+        }
         ListHeaderComponent={header}
         onScroll={onScroll}
         scrollEventThrottle={100}
         renderItem={({ item }) =>
           item.kind === 'heading' ? (
+            <Text variant="title2" style={styles.heading} accessibilityRole="header">
+              {item.label}
+            </Text>
+          ) : item.kind === 'project' ? (
             <Text
               variant="eyebrow"
               tone="tertiary"
-              style={styles.heading}
+              numberOfLines={1}
+              style={styles.project}
               accessibilityRole="header"
             >
               {item.label}
@@ -293,6 +335,7 @@ export function NotificationCentre({ now }: { now?: Date } = {}) {
               dualRole={dual}
               now={now}
               onPress={() => tap(item.notice)}
+              onMore={() => setActions(item.notice)}
             />
           )
         }
@@ -344,6 +387,27 @@ export function NotificationCentre({ now }: { now?: Date } = {}) {
           />
         </View>
       ) : null}
+      <NoticeActions
+        notice={actions}
+        offline={offline}
+        onClose={() => setActions(null)}
+        onOpen={() => {
+          const n = actions;
+          setActions(null);
+          if (n) tap(n);
+        }}
+        onMarkRead={() => {
+          if (actions) markOne(actions);
+        }}
+        onProject={(id) => {
+          setActions(null);
+          router.push({ pathname: '/home-projects/[id]', params: { id } });
+        }}
+        onSettings={() => {
+          setActions(null);
+          router.push('/account/notifications');
+        }}
+      />
       <RolePromptDialog
         visible={rolePrompt !== null}
         to={rolePrompt?.to ?? 'professional'}
@@ -366,6 +430,7 @@ const styles = StyleSheet.create({
   header: { gap: space[12], paddingHorizontal: size.gutter, paddingTop: space[8] },
   offline: { gap: space[4], paddingVertical: space[8] },
   heading: { paddingHorizontal: size.gutter, paddingTop: space[16], paddingBottom: space[8] },
+  project: { paddingHorizontal: size.gutter, paddingTop: space[12], paddingBottom: space[4] },
   pill: {
     position: 'absolute',
     top: size.appBar + space[56],

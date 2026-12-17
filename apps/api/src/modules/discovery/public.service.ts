@@ -7,6 +7,7 @@ import {
   type HomeFeed,
   type LocalityRef,
   type PortfolioProjectPublic,
+  type ProfessionalExtras,
   type ProfessionalProfile,
   type ProfileViewer,
   type PublicCheck,
@@ -56,6 +57,12 @@ const notFound = () => new ApiError('NOT_FOUND');
 const PUBLIC_IMAGE_MAX_BYTES = 8_000_000;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+/** A trade the profile shows (`c`, `pr`): active, and a registered one only once it was checked. */
+const SHOWN_CATEGORY = `(c.status = 'active'
+  AND (c.requires_registration IS NULL OR pr.coa_checked_at IS NOT NULL)
+  AND (c.id = pr.primary_category_id
+    OR c.id IN (SELECT category_id FROM professional_categories WHERE professional_id = pr.id)))`;
 
 /** A previous slug: the API answers 301 to the current one (SEO-001, D-P8-18). */
 export interface Moved {
@@ -124,11 +131,7 @@ export class PublicService {
              (SELECT json_agg(json_build_object('id', c.id, 'slug', c.slug, 'name', c.name)
                               ORDER BY (c.id = pr.primary_category_id) DESC, c.sort_order, c.name)
                 FROM categories c
-               WHERE c.status = 'active'
-                 AND (c.requires_registration IS NULL OR pr.coa_checked_at IS NOT NULL)
-                 AND (c.id = pr.primary_category_id
-                   OR c.id IN (SELECT category_id FROM professional_categories
-                               WHERE professional_id = pr.id))) AS categories,
+               WHERE ${sql.unsafe(SHOWN_CATEGORY)}) AS categories,
              (SELECT json_agg(json_build_object('id', sv.id, 'slug', sv.slug, 'name', sv.name)
                               ORDER BY c.sort_order, sv.sort_order, sv.name)
                 FROM professional_services ps
@@ -146,13 +149,7 @@ export class PublicService {
         FROM professionals pr
         JOIN users u ON u.id = pr.user_id
        WHERE pr.slug = ${slug} AND ${sql.unsafe(professionalPublicSql('pr', 'u'))}`;
-    if (!row) {
-      const [moved] = await sql<{ slug: string }[]>`
-        SELECT pr.slug FROM professionals pr JOIN users u ON u.id = pr.user_id
-         WHERE ${slug} = ANY(pr.previous_slugs) AND ${sql.unsafe(professionalPublicSql('pr', 'u'))}`;
-      if (moved) return { canonicalSlug: moved.slug };
-      throw notFound();
-    }
+    if (!row) return this.moved(slug);
     const categories = row.categories ?? [];
     const primary = categories[0];
     if (!primary) throw notFound();
@@ -193,6 +190,59 @@ export class PublicService {
         },
       ),
       is_sample: row.is_sample,
+    };
+  }
+
+  /** The current slug behind a previous one, else the 404 every unavailable cause answers. */
+  private async moved(slug: string): Promise<Moved> {
+    const sql = this.db.sql;
+    const [row] = await sql<{ slug: string }[]>`
+      SELECT pr.slug FROM professionals pr JOIN users u ON u.id = pr.user_id
+       WHERE ${slug} = ANY(pr.previous_slugs) AND ${sql.unsafe(professionalPublicSql('pr', 'u'))}`;
+    if (!row) throw notFound();
+    return { canonicalSlug: row.slug };
+  }
+
+  /**
+   * `GET /professionals/{slug}/extras` (D-PM-06): available exactly when `profile` is, with the same
+   * 404 and the same move from a previous slug. A logo shows only while it is clean and approved, as
+   * the cover. A qualification says whether Tatva checked it, never who or when.
+   */
+  async extras(slug: string): Promise<ProfessionalExtras | Moved> {
+    if (!PublicSlug.safeParse(slug).success || isReservedSlug(slug)) throw notFound();
+    const sql = this.db.sql;
+    const [row] = await sql<
+      (Omit<ProfessionalExtras, 'logo'> & {
+        display_name: string;
+        logo: PublicFile | null;
+        shown: boolean;
+      })[]
+    >`
+      SELECT pr.display_name,
+             EXISTS (SELECT 1 FROM categories c WHERE ${sql.unsafe(SHOWN_CATEGORY)}) AS shown,
+             (SELECT json_build_object('id', lf.id, 'variants', lf.variants, 'variants_meta', lf.variants_meta)
+                FROM files lf
+               WHERE lf.id = pr.logo_file_id AND lf.scan_status = 'clean' AND lf.exif_stripped
+                 AND lf.moderation_status = 'approved' AND lf.deleted_at IS NULL) AS logo,
+             (SELECT coalesce(json_agg(json_build_object('kind', q.kind, 'title', q.title,
+                       'institution', q.institution, 'year', q.year, 'checked', q.checked_at IS NOT NULL)
+                       ORDER BY q.sort_order, q.created_at, q.id), '[]'::json)
+                FROM professional_qualifications q WHERE q.professional_id = pr.id) AS qualifications,
+             (SELECT coalesce(json_agg(json_build_object('basis', r.basis,
+                       'amount_min_paise', r.amount_min_paise, 'amount_max_paise', r.amount_max_paise,
+                       'note', r.note) ORDER BY r.sort_order, r.id), '[]'::json)
+                FROM professional_rates r WHERE r.professional_id = pr.id) AS rates
+        FROM professionals pr
+        JOIN users u ON u.id = pr.user_id
+       WHERE pr.slug = ${slug} AND ${sql.unsafe(professionalPublicSql('pr', 'u'))}`;
+    if (!row) return this.moved(slug);
+    if (!row.shown) throw notFound();
+    return {
+      logo: row.logo
+        ? await publicImage(this.storage, row.logo, 'display', `Logo of ${row.display_name}`)
+        : null,
+      qualifications: row.qualifications,
+      rates: row.rates,
     };
   }
 
@@ -337,6 +387,7 @@ export class PublicService {
        WHERE c.professional_id = ${professionalId} AND c.status = 'verified' AND d.status = 'accepted'
        GROUP BY d.doc_type
        ORDER BY d.doc_type`;
+    // An approved change (a re-review) carries no references: the application's own ones still stand.
     const [refs] = await sql<{ confirmed: number; checked_at: string | null }[]>`
       SELECT count(*) FILTER (WHERE r.item->>'outcome' = 'confirmed')::int AS confirmed,
              ${sql.unsafe(
@@ -344,7 +395,7 @@ export class PublicService {
                          FILTER (WHERE r.item->>'outcome' = 'confirmed')`),
              )} AS checked_at
         FROM (SELECT references_data FROM verification_cases
-               WHERE professional_id = ${professionalId} AND status = 'verified'
+               WHERE professional_id = ${professionalId} AND status = 'verified' AND kind = 'initial'
                ORDER BY decided_at DESC NULLS LAST LIMIT 1) latest,
              jsonb_array_elements(latest.references_data) AS r(item)`;
     const checks: PublicCheck[] = docs.map((d) => ({
@@ -555,7 +606,7 @@ export class PublicService {
 
   /**
    * A 5-minute signed link for a public image, checked now: a ready photo of a public project,
-   * or the approved cover of a public professional. Anything else is 404.
+   * or the approved cover or logo of a public professional. Anything else is 404.
    */
   async imageLink(fileId: string, size: 'display' | 'thumb'): Promise<string> {
     const row = await this.publicFile(fileId);
@@ -566,7 +617,7 @@ export class PublicService {
 
   /**
    * The public file behind an image address, or 404: a photo of a published project of a public
-   * verified professional (`imagePublicSql`), an approved cover of a public professional, or (TC3.3,
+   * verified professional (`imagePublicSql`), an approved cover or logo of a public professional, or (TC3.3,
    * D-TC-47) the file of a library design members may see (`library_designs_eligible`, while
    * `features.studio` is on; `original` is never a public variant). The
    * check runs on every request, cached at the edge or not (MB-2 security rule). `files.visibility`
@@ -591,7 +642,7 @@ export class PublicService {
            OR (f.scan_status = 'clean' AND f.exif_stripped AND f.moderation_status = 'approved'
                AND f.deleted_at IS NULL
                AND EXISTS (SELECT 1 FROM professionals pr JOIN users u ON u.id = pr.user_id
-                            WHERE pr.cover_file_id = f.id
+                            WHERE (pr.cover_file_id = f.id OR pr.logo_file_id = f.id)
                               AND ${sql.unsafe(professionalPublicSql('pr', 'u'))}))
            OR (EXISTS (SELECT 1 FROM library_designs_eligible le WHERE le.file_id = f.id)
                AND coalesce((SELECT (s.value ->> 'enabled')::boolean FROM settings s

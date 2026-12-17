@@ -8,6 +8,7 @@
 
 import type { WorkspaceRun } from '@tatva/contracts';
 import { Icon } from '@tatva/icons/native';
+import { useEffect, useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { radius, size, space } from '@/theme';
 import { workspaceColor as c } from '@/theme/workspace';
@@ -27,6 +28,19 @@ function stepIndex(run: WorkspaceRun): number {
   if (v === 'preparing_brief' || v === 'generating' || v === 'partial') return 1;
   if (v === 'checking' || v === 'saving') return 2;
   return 3;
+}
+
+/** How long good news stays over the picture. */
+export const PASSING_MS = 6000;
+
+/** Shows its children for a few seconds, then nothing. A new `key` starts it again. */
+export function Passing({ children }: { children: ReactNode }) {
+  const [shown, setShown] = useState(true);
+  useEffect(() => {
+    const timer = setTimeout(() => setShown(false), PASSING_MS);
+    return () => clearTimeout(timer);
+  }, []);
+  return shown ? <>{children}</> : null;
 }
 
 export function StageIndicator({ run, note }: { run: WorkspaceRun; note?: string | null }) {

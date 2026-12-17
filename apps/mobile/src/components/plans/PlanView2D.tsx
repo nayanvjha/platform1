@@ -14,7 +14,7 @@ import { Gesture, GestureDetector, type PanGesture } from 'react-native-gesture-
 import Svg, { G, Line, Path, Polygon, Text as SvgText } from 'react-native-svg';
 import { Button } from '@/components/Button';
 import { Text } from '@/components/Text';
-import { color, radius, size, space } from '@/theme';
+import { color, FONT, radius, size, space } from '@/theme';
 import {
   alongWallNormal,
   moveRoomCommand,
@@ -23,7 +23,8 @@ import {
   snapToStep,
   stepText,
 } from '@/lib/plan-edit';
-import { piecesOnLevel } from '@/lib/plan-furniture';
+import { piecesInRoom, piecesOnLevel } from '@/lib/plan-furniture';
+import { AREA_EM, labelBox, type LabelBox, LINE_EM, roomLabel } from '@/lib/plan-label';
 import type { RoomRow } from '@/lib/plan-view-model';
 import { PLAN_EDIT } from '../plan-edit/copy';
 import { PLAN_APP } from './copy';
@@ -68,7 +69,8 @@ export interface PlanEditing {
  */
 export interface PlanFurnitureView {
   selectedId: string | null;
-  onSelect: (id: string | null) => void;
+  /** Left out where pieces are only shown: a tap then reaches the room under them. */
+  onSelect?: (id: string | null) => void;
 }
 
 /** Design parity P2.18 (076): one comment pin, at a point of the plan in millimetres. */
@@ -147,6 +149,13 @@ const MAX_SCALE = 6;
 type View2 = { s: number; tx: number; ty: number };
 const FIT: View2 = { s: 1, tx: 0, ty: 0 };
 
+/** Never further than the plan's own edge, so it cannot be dragged or zoomed out of sight. */
+export function keepInView(v: View2, width: number, height: number): View2 {
+  const x = (width * (v.s - 1)) / 2;
+  const y = (height * (v.s - 1)) / 2;
+  return { s: v.s, tx: Math.min(x, Math.max(-x, v.tx)), ty: Math.min(y, Math.max(-y, v.ty)) };
+}
+
 export function PlanView2D({
   plan,
   levelId,
@@ -156,6 +165,7 @@ export function PlanView2D({
   edit,
   furniture,
   pins,
+  caption,
 }: {
   plan: PlanScene;
   levelId: string;
@@ -165,6 +175,8 @@ export function PlanView2D({
   edit?: PlanEditing;
   furniture?: PlanFurnitureView;
   pins?: PlanPinsView;
+  /** One quiet line under the drawing: which version it is (006). */
+  caption?: string;
 }) {
   const [width, setWidth] = useState(0);
   const [view, setView] = useState<View2>(FIT);
@@ -183,22 +195,52 @@ export function PlanView2D({
     const minY = Math.min(...ys) - PAD_MM;
     return { minX, minY, w: Math.max(...xs) + PAD_MM - minX, h: Math.max(...ys) + PAD_MM - minY };
   }, [an]);
+  const boxes = useMemo(
+    () => new Map(an.rooms.flatMap((g) => (g.polygon ? [[g.room.id, labelBox(g.polygon)]] : []))),
+    [an],
+  );
+  // The same room with its drawn furniture kept clear, so a name does not run across a bed.
+  const drawsFurniture = furniture !== undefined;
+  const clearBoxes = useMemo(() => {
+    const out = new Map<string, LabelBox>();
+    if (!drawsFurniture) return out;
+    for (const g of an.rooms) {
+      const own = piecesInRoom(plan, g.room.id).map((f) => furnitureFootprint(f));
+      if (g.polygon && own.length) out.set(g.room.id, labelBox(g.polygon, own));
+    }
+    return out;
+  }, [an, plan, drawsFurniture]);
   const height = box && width ? Math.min((width * box.h) / box.w, width * 1.4) : space[80] * 3;
   const mmPerPx = box && width ? Math.max(box.w / width, box.h / height) : 1;
-  const font = 13 * mmPerPx;
+  // Labels keep one size on screen, so zooming in makes room for more of them.
+  const font = (13 * mmPerPx) / view.s;
 
   const pinch = Gesture.Pinch()
     .runOnJS(true)
     .onStart(() => setStart(view))
     .onUpdate((e) =>
-      setView({ ...start, s: Math.min(MAX_SCALE, Math.max(MIN_SCALE, start.s * e.scale)) }),
+      setView(
+        keepInView(
+          { ...start, s: Math.min(MAX_SCALE, Math.max(MIN_SCALE, start.s * e.scale)) },
+          width,
+          height,
+        ),
+      ),
     );
+  // Whole plan on screen: there is nowhere to pan to, so one finger scrolls the page past it.
   const pan = Gesture.Pan()
     .runOnJS(true)
+    .enabled(view.s > 1)
     .minDistance(8)
     .onStart(() => setStart(view))
     .onUpdate((e) =>
-      setView((v) => ({ ...v, tx: start.tx + e.translationX, ty: start.ty + e.translationY })),
+      setView((v) =>
+        keepInView(
+          { ...v, tx: start.tx + e.translationX, ty: start.ty + e.translationY },
+          width,
+          height,
+        ),
+      ),
     );
   // Plan millimetres to screen points: the SVG's "meet" fit, then the zoom and pan transform
   // (React Native scales about the view's centre).
@@ -338,22 +380,6 @@ export function PlanView2D({
                     />
                   ) : null,
                 )}
-                {furniture
-                  ? piecesOnLevel(plan, levelId).map((f) => {
-                      const on = f.id === furniture.selectedId;
-                      return (
-                        <Polygon
-                          key={`piece-${f.id}`}
-                          points={pts(furnitureFootprint(f))}
-                          fill={on ? ROOM_FILL_SELECTED : PIECE_FILL}
-                          stroke={on ? SELECTED : PIECE_LINE}
-                          strokeWidth={mmPerPx * (on ? 3 : 1.5)}
-                          onPress={() => furniture.onSelect(on ? null : f.id)}
-                          testID={`plan-piece-${f.id}`}
-                        />
-                      );
-                    })
-                  : null}
                 {[...an.walls.values()].map((g) => (
                   <Line
                     key={g.wall.id}
@@ -384,6 +410,25 @@ export function PlanView2D({
                         testID={`plan-wall-${g.wall.id}`}
                       />
                     ))
+                  : null}
+                {/* After the walls: a tap on a piece is the piece, even inside a wall's wide touch line. */}
+                {furniture
+                  ? piecesOnLevel(plan, levelId).map((f) => {
+                      const on = f.id === furniture.selectedId;
+                      return (
+                        <Polygon
+                          key={`piece-${f.id}`}
+                          points={pts(furnitureFootprint(f))}
+                          fill={on ? ROOM_FILL_SELECTED : PIECE_FILL}
+                          stroke={on ? SELECTED : PIECE_LINE}
+                          strokeWidth={mmPerPx * (on ? 3 : 1.5)}
+                          {...(furniture.onSelect
+                            ? { onPress: () => furniture.onSelect?.(on ? null : f.id) }
+                            : { pointerEvents: 'none' as const })}
+                          testID={`plan-piece-${f.id}`}
+                        />
+                      );
+                    })
                   : null}
                 {an.openings.map((o) => {
                   const w = o.wall;
@@ -439,33 +484,47 @@ export function PlanView2D({
                 {an.rooms.map((g) => {
                   if (!g.polygon) return null;
                   const row = rows.find((r) => r.id === g.room.id);
-                  const xs = g.polygon.map((p) => p.x);
-                  const ys = g.polygon.map((p) => p.y);
-                  const rw = Math.max(...xs) - Math.min(...xs);
-                  const cx = (Math.max(...xs) + Math.min(...xs)) / 2;
-                  const cy = (Math.max(...ys) + Math.min(...ys)) / 2;
+                  const area = row?.area ? (row.estimated ? `${row.area} est.` : row.area) : null;
                   // A label is drawn only where it fits; the room list always has it.
-                  if (rw < font * 6) return null;
+                  const fit = (b: LabelBox | undefined) => {
+                    const words = b && roomLabel(g.room.name, area, b.w, b.h, font);
+                    return words ? { at: b, words } : null;
+                  };
+                  const placed = fit(clearBoxes.get(g.room.id)) ?? fit(boxes.get(g.room.id));
+                  if (!placed) return null;
+                  const { at, words } = placed;
+                  const line = font * LINE_EM;
+                  // The first baseline, so the whole label sits in the middle of the room.
+                  const top =
+                    at.cy -
+                    ((words.name.length + (words.area ? 1 : 0) - 1) * line) / 2 +
+                    font * 0.35;
                   return (
-                    <G key={`${g.room.id}-label`}>
-                      <SvgText
-                        x={cx}
-                        y={cy}
-                        fontSize={font}
-                        fill={color.textPrimary}
-                        textAnchor="middle"
-                      >
-                        {g.room.name}
-                      </SvgText>
-                      {row?.area ? (
+                    // A tap on the name is a tap on the room.
+                    <G key={`${g.room.id}-label`} pointerEvents="none">
+                      {words.name.map((text, i) => (
                         <SvgText
-                          x={cx}
-                          y={cy + font * 1.3}
-                          fontSize={font * 0.85}
+                          key={text}
+                          x={at.cx}
+                          y={top + i * line}
+                          fontFamily={FONT.text}
+                          fontSize={font}
+                          fill={color.textPrimary}
+                          textAnchor="middle"
+                        >
+                          {text}
+                        </SvgText>
+                      ))}
+                      {words.area ? (
+                        <SvgText
+                          x={at.cx}
+                          y={top + words.name.length * line}
+                          fontFamily={FONT.text}
+                          fontSize={font * AREA_EM}
                           fill={color.textSecondary}
                           textAnchor="middle"
                         >
-                          {row.estimated ? `${row.area} est.` : row.area}
+                          {words.area}
                         </SvgText>
                       ) : null}
                     </G>
@@ -542,20 +601,28 @@ export function PlanView2D({
           ) : null}
         </View>
       </GestureDetector>
-      <Button
-        label={PLAN_APP.fit}
-        variant="secondary"
-        size="md"
-        fullWidth={false}
-        onPress={() => setView(FIT)}
-        accessibilityLabel="Fit the whole plan on screen"
-      />
+      <View style={styles.under}>
+        <Button
+          label={PLAN_APP.fit}
+          variant="secondary"
+          size="md"
+          fullWidth={false}
+          onPress={() => setView(FIT)}
+          accessibilityLabel="Fit the whole plan on screen"
+        />
+        {caption ? (
+          <Text variant="caption" tone="tertiary" testID="plan-caption">
+            {caption}
+          </Text>
+        ) : null}
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   frame: { gap: space[8], alignItems: 'flex-start' },
+  under: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space[12] },
   box: {
     width: '100%',
     overflow: 'hidden',

@@ -37,6 +37,7 @@ import { HANDOVER } from './handover-copy';
 import { issueApi } from './issue-api';
 import { rememberJobHeader } from './job-header-cache';
 import { ISSUE } from './issue-copy';
+import { milestoneApi } from './milestone-api';
 import { MILESTONE } from './milestone-copy';
 import { dayOf, LinesCard, ProjectHead, projectPill, VersionRow } from './parts';
 
@@ -93,6 +94,7 @@ export function ProjectHomeScreen({
   const [designs, setDesigns] = useState<DesignProjectSummary[] | null>(null);
   const [boardName, setBoardName] = useState<string | null>(null);
   const [snagToCheck, setSnagToCheck] = useState(false);
+  const [toConfirm, setToConfirm] = useState<{ id: string; title: string } | null>(null);
 
   useEffect(() => {
     let live = true;
@@ -171,6 +173,23 @@ export function ProjectHomeScreen({
       live = false;
     };
   }, [id, active, seat, attempt]);
+
+  // A submitted milestone waits for the homeowner, as Home says. A failed read only hides the item.
+  const confirms = active && seat === 'homeowner';
+  useEffect(() => {
+    if (!confirms) return;
+    let live = true;
+    milestoneApi.peek(id).then(
+      (l) => {
+        const m = l.data.find((x) => x.status === 'submitted');
+        if (live) setToConfirm(m ? { id: m.id, title: m.title } : null);
+      },
+      () => live && setToConfirm(null),
+    );
+    return () => {
+      live = false;
+    };
+  }, [id, confirms, attempt]);
 
   const back = () => (router.canGoBack() ? router.back() : router.replace('/messages'));
 
@@ -476,6 +495,25 @@ export function ProjectHomeScreen({
         {needs ? (
           <View style={styles.block} testID="needs-you">
             {needs}
+          </View>
+        ) : null}
+        {toConfirm && confirms ? (
+          <View style={styles.block} testID="needs-milestone">
+            <Banner
+              tone="info"
+              icon="checklist"
+              title={MILESTONE.needsTitle}
+              message={MILESTONE.needsBody(first, toConfirm.title)}
+              action={
+                <Button
+                  label={MILESTONE.needsAction}
+                  variant="secondary"
+                  size="sm"
+                  fullWidth={false}
+                  onPress={() => go(`/record/${p.id}/milestones/${toConfirm.id}`)}
+                />
+              }
+            />
           </View>
         ) : null}
         {snagToCheck && p.status === 'active' ? (

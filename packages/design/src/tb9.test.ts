@@ -542,6 +542,89 @@ describe('tools facade (D-TB-72) and AC-05', () => {
     },
   );
 
+  describe('living room layouts follow the brief', { timeout: 120_000 }, () => {
+    const opening = (
+      id: string,
+      wall: Opening['wall'],
+      offset_mm: number,
+      width: number,
+      swing: Opening['swing'],
+    ): Opening => ({ ...door, id, wall, offset_mm, width: tape(width), swing });
+    // A real staging room: 3,131 by 5,128 mm with three doors and no window.
+    const scene = room(
+      3_131,
+      5_128,
+      [
+        opening('door1', 'north', 1_218, 1_000, 'in_left'),
+        opening('door6', 'south', 493, 900, 'out'),
+        opening('door13', 'west', 2_085, 900, 'out'),
+      ],
+      'living',
+    );
+    const before = adaptRoom(scene)[0]!;
+    const first = before.scene.objects;
+    const sofa: SceneObject = {
+      ...first.find((o) => o.category === 'sofa')!,
+      id: 'my-sofa',
+      width_mm: 1_829,
+    };
+    const tv = first.find((o) => o.category === 'tv_unit')!;
+    const cats = (c: { scene: DesignSceneAny }) => c.scene.objects.map((o) => o.category);
+    const layouts = (
+      b: Partial<AssistantBrief>,
+      s: DesignSceneAny = withObjects(scene, sofa, tv),
+    ) => adaptRoom(s, { brief: brief(b) });
+
+    it('a wanted desk is placed, or the layout says it did not fit', () => {
+      const out = layouts({
+        wants: wants({ desk: true, tv: true }),
+        must_keep: ['my-sofa', tv.id],
+      });
+      expect(out.length).toBeGreaterThan(0);
+      for (const c of out)
+        expect(cats(c).includes('desk') || c.unplaced.includes('desk')).toBe(true);
+      expect(out.some((c) => cats(c).includes('desk'))).toBe(true);
+    });
+
+    it('no bench unless seats are wanted, and the words name only what is there', () => {
+      const without = layouts({ wants: wants({ desk: true }), must_keep: ['my-sofa'] });
+      for (const c of without) {
+        expect(cats(c)).not.toContain('bench');
+        expect(c.unplaced).not.toContain('bench');
+        expect(c.intent).not.toContain('bench');
+      }
+      const seats = layouts({ wants: wants({ seating: 2 }), must_keep: ['my-sofa'] });
+      expect(seats.every((c) => cats(c).includes('bench') || c.unplaced.includes('bench'))).toBe(
+        true,
+      );
+    });
+
+    it("a kept sofa is the member's own: same id, size and finish", () => {
+      for (const c of layouts({ must_keep: ['my-sofa'] })) {
+        const kept = c.scene.objects.filter((o) => o.category === 'sofa');
+        expect(kept).toHaveLength(1);
+        expect(kept[0]).toMatchObject({
+          id: 'my-sofa',
+          width_mm: 1_829,
+          material_id: sofa.material_id,
+        });
+      }
+    });
+
+    it('a kept piece the layout has no place for stays, or is named as not fitting', () => {
+      const lamp: SceneObject = { ...tv, id: 'my-cabinet', category: 'dresser', width_mm: 600 };
+      for (const c of layouts({ must_keep: ['my-cabinet'] }, withObjects(scene, lamp)))
+        expect(
+          c.scene.objects.some((o) => o.id === 'my-cabinet') || c.unplaced.includes('dresser'),
+        ).toBe(true);
+    });
+
+    it('without a brief the layouts are as before', () => {
+      expect(cats(before)).toContain('bench');
+      expect(before.intent).toContain('a bench adds seats where it fits');
+    });
+  });
+
   it('asks for a room when the project has none', () => {
     const empty: ToolContext = { scene: null, brief: brief(), memberText: '' };
     for (const tool of [

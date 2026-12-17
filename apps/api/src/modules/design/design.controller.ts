@@ -19,6 +19,8 @@ import {
   BenchRequest,
   CreateDesignProject,
   DesignExportQuery,
+  RoomChangeRequest,
+  RoomVisualRequest,
   SaveDesignSceneAny,
   ShareDesignRequest,
   ShareTokenParam,
@@ -35,6 +37,9 @@ import {
   type DesignProjectV2,
   type DesignStatus,
   type DesignVersionList,
+  type RoomChangeResult,
+  type RoomVisualList,
+  type RoomVisualResult,
   type ShareDesignResult,
   type SharedDesign,
   type SharedDesignV2,
@@ -48,6 +53,7 @@ import { ZodPipe } from '../../common/validation/zod.pipe';
 import { DesignOrchestratorService } from './design-orchestrator.service';
 import { FeatureFlagsService } from '../settings/feature-flags.service';
 import { DesignService } from './design.service';
+import { RoomVisualService } from './room-visual.service';
 
 const uuid = new ParseUUIDPipe({ exceptionFactory: () => new ApiError('NOT_FOUND') });
 
@@ -79,6 +85,7 @@ export class DesignController {
     private readonly design: DesignService,
     private readonly assistant: DesignOrchestratorService,
     private readonly features: FeatureFlagsService,
+    private readonly visuals: RoomVisualService,
   ) {}
 
   @Get('status')
@@ -191,6 +198,41 @@ export class DesignController {
     @Query(new ZodPipe(DesignExportQuery)) query: DesignExportQuery,
   ): Promise<DesignExport> {
     return this.design.exportScene(actor, id, query.format);
+  }
+
+  // Room to real: owner only; 404 while `room_visualise` is off.
+
+  @Get('projects/:id/visuals')
+  @Access(READ)
+  roomVisuals(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+  ): Promise<RoomVisualList> {
+    return this.visuals.list(actor, id);
+  }
+
+  @Post('projects/:id/visuals')
+  @HttpCode(200)
+  @Access(WRITE)
+  @RateLimit(L_DESIGN)
+  createRoomVisual(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+    @Body(new ZodPipe(RoomVisualRequest)) body: RoomVisualRequest,
+  ): Promise<RoomVisualResult> {
+    return this.visuals.create(actor, id, body);
+  }
+
+  @Post('projects/:id/visual-changes')
+  @HttpCode(200)
+  @Access(WRITE)
+  @RateLimit(L_DESIGN)
+  changeRoom(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+    @Body(new ZodPipe(RoomChangeRequest)) body: RoomChangeRequest,
+  ): Promise<RoomChangeResult> {
+    return this.visuals.change(actor, id, body);
   }
 
   // Design assistant (TB-9, D-TB-79): owner only; 404 while features.design_studio or

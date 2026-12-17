@@ -6,6 +6,7 @@ import {
   type Rect,
   type SceneElement,
 } from './index';
+import { cropOf, flipOf, opacityOf, pictureArea, pictureBox, pictureKey } from './crop';
 
 type CanvasElement = SceneElement & { file_id?: string | null };
 
@@ -99,6 +100,37 @@ const badge = (x: number, y: number) =>
   `<text x="${x + 8 + CAPTION * 0.6}" y="${y + 8 + CAPTION * 1.35}" font-family="${FONT}" font-size="${CAPTION}" fill="${P.badgeFg}">Made with Tatva AI</text>` +
   `<text x="${x + 8 + CAPTION * 0.6}" y="${y + 8 + CAPTION * 2.65}" font-family="${FONT}" font-size="${CAPTION}" fill="${P.badgeFg}">${AI_PICTURE_LEVEL_LABEL}</text></g>`;
 
+/** SMC-04: what may fade (a picture, a shape, words), wrapped; marks and credits are drawn outside. */
+const faded = (p: Record<string, unknown>, svg: string): string => {
+  const o = opacityOf(p);
+  return o < 1 ? `<g opacity="${o}">${svg}</g>` : svg;
+};
+
+/**
+ * One picture in its area, cut and mirrored. The export passes the crop window's own pixels under
+ * `pictureKey`, so a whole picture never reaches the file; the shared viewer has only the whole one.
+ */
+function pictureSvg(
+  p: Record<string, unknown>,
+  fid: string,
+  r: Rect,
+  images: ReadonlyMap<string, string | null>,
+): string | null {
+  const crop = cropOf(p);
+  const cut = crop ? images.get(pictureKey(fid, crop)) : undefined;
+  const uri = cut === undefined ? images.get(fid) : cut;
+  if (!uri) return null;
+  const img = (b: Rect) =>
+    `<image x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" preserveAspectRatio="xMidYMid slice" href="${uri}"/>`;
+  const body =
+    crop && cut === undefined
+      ? `<svg x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" viewBox="0 0 ${r.w} ${r.h}" preserveAspectRatio="none">${img(pictureBox(r, crop))}</svg>`
+      : img(r);
+  const f = flipOf(p);
+  if (!f.x && !f.y) return body;
+  return `<g transform="translate(${f.x ? 2 * r.x + r.w : 0} ${f.y ? 2 * r.y + r.h : 0}) scale(${f.x ? -1 : 1} ${f.y ? -1 : 1})">${body}</g>`;
+}
+
 /** One element at absolute position (`a`), as SVG. */
 function elementSvg(
   e: CanvasElement,
@@ -118,9 +150,12 @@ function elementSvg(
       break;
     case 'shape':
       parts.push(
-        p.shape === 'ellipse'
-          ? `<ellipse cx="${x + w / 2}" cy="${y + h / 2}" rx="${w / 2}" ry="${h / 2}" fill="${colour(p.fill, 'sage')}" stroke="${colour(p.stroke, 'ink')}" stroke-width="${Number(p.stroke_width ?? 1)}"/>`
-          : `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${colour(p.fill, 'sage')}" stroke="${colour(p.stroke, 'ink')}" stroke-width="${Number(p.stroke_width ?? 1)}"/>`,
+        faded(
+          p,
+          p.shape === 'ellipse'
+            ? `<ellipse cx="${x + w / 2}" cy="${y + h / 2}" rx="${w / 2}" ry="${h / 2}" fill="${colour(p.fill, 'sage')}" stroke="${colour(p.stroke, 'ink')}" stroke-width="${Number(p.stroke_width ?? 1)}"/>`
+            : `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${colour(p.fill, 'sage')}" stroke="${colour(p.stroke, 'ink')}" stroke-width="${Number(p.stroke_width ?? 1)}"/>`,
+        ),
       );
       break;
     case 'line': {
@@ -172,13 +207,16 @@ function elementSvg(
             : 'start';
       const ax = anchor === 'end' ? x + w : anchor === 'middle' ? x + w / 2 : x;
       parts.push(
-        textBlock(
-          wrap(typeof p.text === 'string' ? p.text : '', w, size),
-          ax,
-          y - size * 0.25,
-          size,
-          colour(p.colour, 'ink'),
-          anchor,
+        faded(
+          p,
+          textBlock(
+            wrap(typeof p.text === 'string' ? p.text : '', w, size),
+            ax,
+            y - size * 0.25,
+            size,
+            colour(p.colour, 'ink'),
+            anchor,
+          ),
         ),
       );
       break;
@@ -189,7 +227,9 @@ function elementSvg(
       parts.push(
         `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${P.white}" stroke="${P.muted}" stroke-width="0.5"/>`,
       );
-      parts.push(`<rect x="${x}" y="${y}" width="${w}" height="${h - labelH}" fill="${hex}"/>`);
+      parts.push(
+        faded(p, `<rect x="${x}" y="${y}" width="${w}" height="${h - labelH}" fill="${hex}"/>`),
+      );
       parts.push(
         textBlock(
           [typeof p.name === 'string' ? p.name : hex],
@@ -215,17 +255,12 @@ function elementSvg(
     case 'product':
     case 'plan_snapshot': {
       const card = e.type === 'product';
-      const picH = card ? h * 0.66 : h;
+      const picH = pictureArea({ type: e.type, w, h }).h;
       const fid = typeof p.file_id === 'string' ? p.file_id : null;
-      parts.push(
-        `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${card ? P.white : P.sand}"${card ? ` stroke="${P.muted}" stroke-width="0.5"` : ''}/>`,
-      );
-      const uri = fid ? images.get(fid) : undefined;
-      if (uri)
-        parts.push(
-          `<image x="${x}" y="${y}" width="${w}" height="${picH}" preserveAspectRatio="xMidYMid slice" href="${uri}"/>`,
-        );
-      else if (fid)
+      const ground = `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${card ? P.white : P.sand}"${card ? ` stroke="${P.muted}" stroke-width="0.5"` : ''}/>`;
+      const pic = fid ? pictureSvg(p, fid, { x, y, w, h: picH }, images) : null;
+      parts.push(card ? `${ground}${faded(p, pic ?? '')}` : faded(p, `${ground}${pic ?? ''}`));
+      if (fid && !pic)
         parts.push(
           textBlock(
             ['Image no longer available'],
@@ -384,6 +419,8 @@ export interface TextRun {
   align: 'start' | 'middle' | 'end';
   /** A canvas colour name (the PDF writer maps it). */
   colour: string;
+  /** SMC-04: below 1 when the words are faded. */
+  opacity?: number;
 }
 
 /**
@@ -444,6 +481,7 @@ export function textRuns(
         size,
         align,
         colour: typeof p.colour === 'string' ? p.colour : 'ink',
+        ...(opacityOf(p) < 1 ? { opacity: opacityOf(p) } : {}),
       }),
     );
   }

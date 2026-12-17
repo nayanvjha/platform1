@@ -285,6 +285,14 @@ describe('POST /professionals/search (DISCOVERY-002)', () => {
       .expect(200);
   });
 
+  it('writes no search event when the app reads again by itself', async () => {
+    await h.db.sql`DELETE FROM analytics_events`;
+    const quiet = { 'x-tatva-background-read': '1' };
+    await request(server()).post(SEARCH).set(quiet).send({ q: 'zebra stripes' }).expect(200);
+    await request(server()).get(LIST).set(quiet).expect(200);
+    expect(await h.db.sql`SELECT 1 FROM analytics_events`).toHaveLength(0);
+  });
+
   it('writes search events with the text length only (13 §1.3)', async () => {
     await h.db.sql`DELETE FROM analytics_events`;
     await request(server()).post(SEARCH).send({ q: 'zebra stripes' }).expect(200);

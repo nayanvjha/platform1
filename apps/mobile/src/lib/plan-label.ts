@@ -1,0 +1,134 @@
+/**
+ * What a room can say on a drawn plan without touching its walls. All sizes are in the drawing's own
+ * unit (plan millimetres), with the type already converted to it, so one rule serves the viewer at
+ * any zoom and the small pictures.
+ */
+
+/** IBM Plex Sans averages about 0.55 em a letter; the margin keeps words clear of wall thickness. */
+const LETTER_EM = 0.55;
+const MARGIN_EM = 1.2;
+export const LINE_EM = 1.25;
+/** The size line is set a little smaller than the name. */
+export const AREA_EM = 0.85;
+
+export interface RoomLabel {
+  /** The name on one line, or two when only that fits. */
+  name: string[];
+  area: string | null;
+}
+
+/** The name in two lines, broken where the longer line is shortest, or null for a single word. */
+function inTwo(name: string): string[] | null {
+  const words = name.split(' ');
+  let best: string[] | null = null;
+  for (let i = 1; i < words.length; i++) {
+    const pair = [words.slice(0, i).join(' '), words.slice(i).join(' ')];
+    const longest = (p: string[]) => Math.max(...p.map((l) => l.length));
+    if (!best || longest(pair) < longest(best)) best = pair;
+  }
+  return best;
+}
+
+/**
+ * The fullest label that fits a room of `w` by `h`: name and size, then the name alone, each on one
+ * line or two. Null when even the name does not fit; the Rooms list always has every room.
+ */
+export function roomLabel(
+  name: string,
+  area: string | null,
+  w: number,
+  h: number,
+  font: number,
+): RoomLabel | null {
+  const two = inTwo(name);
+  const names = two ? [[name], two] : [[name]];
+  const fits = (lines: string[], size: string | null) => {
+    const wide = Math.max(
+      ...lines.map((l) => l.length * LETTER_EM),
+      size ? size.length * LETTER_EM * AREA_EM : 0,
+    );
+    const tall = (lines.length + (size ? 1 : 0)) * LINE_EM;
+    return (wide + MARGIN_EM) * font <= w && (tall + MARGIN_EM / 2) * font <= h;
+  };
+  for (const size of area ? [area, null] : [null])
+    for (const lines of names) if (fits(lines, size)) return { name: lines, area: size };
+  return null;
+}
+
+type Pt = { x: number; y: number };
+export interface LabelBox {
+  cx: number;
+  cy: number;
+  w: number;
+  h: number;
+}
+
+function inside(p: Pt, poly: readonly Pt[]): boolean {
+  let odd = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const a = poly[i]!;
+    const b = poly[j]!;
+    if (a.y > p.y !== b.y > p.y && p.x < ((b.x - a.x) * (p.y - a.y)) / (b.y - a.y) + a.x)
+      odd = !odd;
+  }
+  return odd;
+}
+
+/**
+ * Where a room's label goes: the largest rectangle inside it, so an L-shaped room is named in its
+ * main part and not across the wall of the room in its corner. A room with a slanting wall, or with
+ * very many corners, uses its outer box. `keepClear` holds the outlines of the room's furniture: the
+ * label then goes on open floor. The caller falls back to the plain box when nothing fits there.
+ */
+export function labelBox(
+  polygon: readonly Pt[],
+  keepClear: readonly (readonly Pt[])[] = [],
+): LabelBox {
+  const sorted = (vs: number[]) => [...new Set(vs)].sort((a, b) => a - b);
+  const rx = polygon.map((p) => p.x);
+  const ry = polygon.map((p) => p.y);
+  const within = (v: number, vs: number[]) =>
+    Math.min(Math.max(v, Math.min(...vs)), Math.max(...vs));
+  // Each piece by its outer box, cut to the room.
+  const taken = keepClear.map((o) => ({
+    x0: within(Math.min(...o.map((p) => p.x)), rx),
+    x1: within(Math.max(...o.map((p) => p.x)), rx),
+    y0: within(Math.min(...o.map((p) => p.y)), ry),
+    y1: within(Math.max(...o.map((p) => p.y)), ry),
+  }));
+  const xs = sorted([...rx, ...taken.flatMap((t) => [t.x0, t.x1])]);
+  const ys = sorted([...ry, ...taken.flatMap((t) => [t.y0, t.y1])]);
+  const box = (x0: number, x1: number, y0: number, y1: number): LabelBox => ({
+    cx: (x0 + x1) / 2,
+    cy: (y0 + y1) / 2,
+    w: x1 - x0,
+    h: y1 - y0,
+  });
+  const outer = box(xs[0]!, xs[xs.length - 1]!, ys[0]!, ys[ys.length - 1]!);
+  const square = polygon.every((p, i) => {
+    const q = polygon[(i + 1) % polygon.length]!;
+    return p.x === q.x || p.y === q.y;
+  });
+  if (!square || xs.length * ys.length > 400) return outer;
+  const open = (i: number, j: number) => {
+    const p = { x: (xs[i]! + xs[i + 1]!) / 2, y: (ys[j]! + ys[j + 1]!) / 2 };
+    return (
+      inside(p, polygon) && !taken.some((t) => p.x > t.x0 && p.x < t.x1 && p.y > t.y0 && p.y < t.y1)
+    );
+  };
+  let best: LabelBox | null = null;
+  for (let i = 0; i < xs.length - 1; i++)
+    for (let j = 0; j < ys.length - 1; j++) {
+      // Grow right from each corner; each step may only be as deep as the shallowest column so far.
+      let deep = ys.length - 1;
+      for (let r = i; r < xs.length - 1; r++) {
+        let d = j;
+        while (d < deep && open(r, d)) d++;
+        deep = d;
+        if (deep === j) break;
+        const b = box(xs[i]!, xs[r + 1]!, ys[j]!, ys[deep]!);
+        if (!best || b.w * b.h > best.w * best.h) best = b;
+      }
+    }
+  return best ?? outer;
+}

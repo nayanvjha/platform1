@@ -123,6 +123,18 @@ jobs:
           name: geometry-bench-report
           path: ${{ runner.temp }}/geometry-v1.*
           if-no-files-found: ignore
+      # SMC-27: the export suite of the benchmark harness (time reported, size is a hard rule).
+      - name: SMC benchmark, export
+        env:
+          SMC_BENCH_OUT: ${{ runner.temp }}/smc-bench
+        run: pnpm --filter @tatva/worker exec vitest run test/smc-bench-export.test.ts
+      - name: Upload the SMC export benchmark
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: smc-bench-export
+          path: ${{ runner.temp }}/smc-bench
+          if-no-files-found: ignore
 
   api-test:
     name: API tests (shard ${{ matrix.shard }} of 6)
@@ -333,7 +345,7 @@ jobs:
             apps/web/playwright-report
           if-no-files-found: ignore
 
-  # W0.07: the four canvas UI specs, which skip unless CANVAS_E2E=on. The stub serves the canvas
+  # W0.07: the canvas UI specs (SMC-09 adds the board check), which skip unless CANVAS_E2E=on. The stub serves the canvas
   # from memory and starts the realtime service (apps/realtime) on 4101, so that is built too.
   canvas-e2e:
     name: canvas UI (Playwright)
@@ -350,16 +362,46 @@ jobs:
       - name: Install Chromium for Playwright, retried because apt mirrors fail now and then
         run: for i in 1 2 3; do pnpm --filter @tatva/web exec playwright install --with-deps chromium && exit 0; sleep $((i * 15)); done; exit 1
       - name: Canvas specs (CANVAS_E2E=on)
-        run: pnpm --filter @tatva/web exec playwright test e2e/canvas.spec.ts e2e/canvas-collab.spec.ts e2e/canvas-interior.spec.ts e2e/canvas-realtime.spec.ts --project=desktop
+        # The realtime spec stops the one live service every canvas spec shares, so it runs on its own,
+        # last: beside canvas.spec.ts it decided by timing whether that spec saw "Saved live".
+        run: |
+          pnpm --filter @tatva/web exec playwright test e2e/canvas.spec.ts e2e/canvas-collab.spec.ts e2e/canvas-interior.spec.ts e2e/canvas-board-check.spec.ts e2e/canvas-edit.spec.ts --project=desktop
+          pnpm --filter @tatva/web exec playwright test e2e/canvas-realtime.spec.ts --project=desktop
         env:
           CI: 'true'
           CANVAS_E2E: 'on'
+      # SMC-16: navigation V3 (`smc_nav_v3` on in the stub): header, Create, /community, axe at
+      # 1440, 834 and 390. Rides this job because it already builds the web.
+      - name: Navigation V3 specs (NAV_V3_E2E=on)
+        run: pnpm --filter @tatva/web exec playwright test e2e/nav-v3.spec.ts --project=desktop
+        env:
+          CI: 'true'
+          NAV_V3_E2E: 'on'
       - name: Upload the canvas report
         if: failure()
         uses: actions/upload-artifact@v4
         with:
           name: canvas-e2e-report
           path: apps/web/test-results
+          if-no-files-found: ignore
+      # SMC-27: the editor and screen suites of the benchmark harness. Timings are reported only; a
+      # broken hard rule (an edit lost on reload, a serious axe violation) fails the job.
+      - name: SMC benchmark, editor and screens
+        run: pnpm --filter @tatva/web exec playwright test e2e/smc-bench.spec.ts --project=desktop --workers=1
+        env:
+          CI: 'true'
+          CANVAS_E2E: 'on'
+          SMC_BENCH: 'on'
+          SMC_BENCH_OUT: ${{ runner.temp }}/smc-bench
+      - name: SMC benchmark report
+        if: ${{ !cancelled() }}
+        run: node scripts/smc-bench-report.mjs "$RUNNER_TEMP/smc-bench" "GitHub Actions ubuntu-latest, stub API, headless Chromium"
+      - name: Upload the SMC benchmark
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: smc-bench
+          path: ${{ runner.temp }}/smc-bench
           if-no-files-found: ignore
 
   # W0.07: five flows (sign in, plan save and restore, estimate accept, share link, export) against

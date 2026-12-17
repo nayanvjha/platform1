@@ -30,7 +30,7 @@ export const SHEET = {
   blockLines: (first: string) => [
     "You won't be able to message each other.",
     'Your conversation stays readable but closed.',
-    "You won't see each other in Discover.",
+    "You won't see each other in search or Community.",
     `${first} won't be told.`,
   ],
   block: 'Block',

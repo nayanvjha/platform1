@@ -140,3 +140,62 @@ export function ntf40HandoverPackReady(projectTitle: string, projectId: string):
 }
 
 export const ntf40DedupeKey = (exportId: string) => `ntf40:${exportId}`;
+
+/**
+ * NTF-69 (PROPOSED, 11 has no row for it): staff looked at pictures the professional sent. One code
+ * for both results, so its push can stay one true sentence. Group verification, priority high. A
+ * project photo that was refused keeps its NTF-33. Never the staff reason (D-P6-25).
+ */
+const pictureChecked = (title: string, body: string, deepLink: string): SharedInAppCopy => ({
+  code: 'NTF-69',
+  group: 'verification',
+  priority: 'high',
+  title,
+  body,
+  deepLink,
+});
+
+/** The page that holds the profile photo and the way to the logo. */
+export const PROFILE_PICTURES_LINK = '/pro/profile';
+
+export function ntf69PictureApproved(kind: 'profile_photo' | 'logo'): SharedInAppCopy {
+  return kind === 'logo'
+    ? pictureChecked('Your logo is approved', 'It is on your profile now.', PROFILE_PICTURES_LINK)
+    : pictureChecked(
+        'Your profile photo is approved',
+        'It is on your profile now.',
+        PROFILE_PICTURES_LINK,
+      );
+}
+
+export function ntf69PictureRefused(
+  kind: 'profile_photo' | 'logo',
+  hasEarlier: boolean,
+): SharedInAppCopy {
+  const what = kind === 'logo' ? 'logo' : 'profile photo';
+  return pictureChecked(
+    `We could not approve your ${what}`,
+    hasEarlier
+      ? 'Your earlier one stays on your profile. Choose another picture to replace it.'
+      : 'Choose another picture.',
+    PROFILE_PICTURES_LINK,
+  );
+}
+
+/** Every photo of a project is decided and at least one was approved. Approval publishes nothing (D-P6-24). */
+export function ntf69ProjectPhotosApproved(
+  projectTitle: string,
+  projectId: string,
+  published: boolean,
+): SharedInAppCopy {
+  return pictureChecked(
+    `Your photos in "${projectTitle}" are approved`,
+    published
+      ? 'They are part of your project now.'
+      : 'Publish the project to show it on your profile.',
+    portfolioProjectLink(projectId),
+  );
+}
+
+/** One notice per decided file: the last decision of a project speaks for all its photos. */
+export const ntf69DedupeKey = (fileId: string) => `ntf69:file:${fileId}`;

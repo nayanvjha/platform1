@@ -29,12 +29,13 @@ import {
   type WorkspaceReading,
 } from '@tatva/contracts';
 import { useState } from 'react';
-import { Modal, Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { radius, size, space } from '@/theme';
 import { workspaceColor as c } from '@/theme/workspace';
 import { understandingGroups, type UnderstandItem } from './understanding-model';
 import { t, type WsKey } from './workspace-copy';
 import { WsButton, WsChips, WsSection, WsText, type ChipOption } from './ws-kit';
+import { TurnModal } from '@/components/TurnModal';
 
 const capital = (s: string) => (s ? s[0]!.toUpperCase() + s.slice(1) : s);
 const NOT_SURE = '_';
@@ -155,7 +156,7 @@ function EditSheet({
     if (ok) onClose();
   };
   return (
-    <Modal transparent animationType="slide" visible onRequestClose={onClose}>
+    <TurnModal transparent animationType="slide" visible onRequestClose={onClose}>
       <Pressable
         style={st.scrim}
         accessibilityRole="button"
@@ -191,7 +192,7 @@ function EditSheet({
         ) : null}
         <WsButton label={t('ws.reading.cancel_edit')} variant="tertiary" small onPress={onClose} />
       </View>
-    </Modal>
+    </TurnModal>
   );
 }
 
@@ -211,7 +212,7 @@ function AddFurnitureSheet({
     label: capital(readingWord(f)),
   }));
   return (
-    <Modal transparent animationType="slide" visible onRequestClose={onClose}>
+    <TurnModal transparent animationType="slide" visible onRequestClose={onClose}>
       <Pressable
         style={st.scrim}
         accessibilityRole="button"
@@ -233,7 +234,7 @@ function AddFurnitureSheet({
         />
         <WsButton label={t('ws.reading.cancel_edit')} variant="tertiary" small onPress={onClose} />
       </View>
-    </Modal>
+    </TurnModal>
   );
 }
 

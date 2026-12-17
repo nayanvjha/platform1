@@ -2,7 +2,6 @@ import { BrandMark } from '@tatva/icons/native';
 import type { ReactNode, Ref } from 'react';
 import {
   KeyboardAvoidingView,
-  Platform,
   ScrollView,
   StyleSheet,
   View,
@@ -84,7 +83,8 @@ export function ProScreen({
     <SafeAreaView style={styles.safe} edges={['top', 'bottom', 'left', 'right']}>
       <KeyboardAvoidingView
         style={styles.flex}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        // Android draws edge to edge, so the window no longer shrinks for the keyboard by itself.
+        behavior="padding"
       >
         <AppBar
           variant="back"

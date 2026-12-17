@@ -84,5 +84,7 @@ describe('BoardMessageCard', () => {
     expect(screen.UNSAFE_getAllByType(Image)).toHaveLength(1);
     rerender(<BoardMessageCard {...base} cover={[]} state="sent" />);
     expect(screen.UNSAFE_queryAllByType(Image)).toHaveLength(0);
+    // No picture: no empty block where one would be.
+    expect(screen.queryByTestId('card-cover')).toBeNull();
   });
 });

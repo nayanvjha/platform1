@@ -1,6 +1,6 @@
 'use client';
 
-import type { MemberSession } from '@tatva/contracts';
+import { ACCESSIBILITY_COPY, type MemberSession } from '@tatva/contracts';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
 import styles from '../studio.module.css';
@@ -74,7 +74,12 @@ export function SignInPage({
 }
 
 /** DS-008 task 14: masked phone, sessions with "This browser" marked, and sign-out. */
-export function AccountPage() {
+export function AccountPage({
+  accessibility = false,
+}: {
+  /** SMC-29: the Accessibility row, while `smc_accessibility_settings` is on. */
+  accessibility?: boolean;
+} = {}) {
   const router = useRouter();
   const [member, setMember] = useState<MemberState>({ kind: 'loading' });
   const [sessions, setSessions] = useState<MemberSession[] | null>(null);
@@ -124,7 +129,13 @@ export function AccountPage() {
       <p>{ACCOUNT_COPY.phone(member.me.phone_last2)}</p>
       <p>
         <a href="/studio/plan/projects">{ACCOUNT_COPY.projects}</a> ·{' '}
-        <a href="/account/credits">Credits</a> · <a href="/studio/plan">{ACCOUNT_COPY.studio}</a>
+        <a href="/account/credits">Credits</a> ·{' '}
+        {accessibility ? (
+          <>
+            <a href="/account/accessibility">{ACCESSIBILITY_COPY.title}</a> ·{' '}
+          </>
+        ) : null}
+        <a href="/studio/plan">{ACCOUNT_COPY.studio}</a>
       </p>
       {unsent ? <p className={styles.notice}>{ACCOUNT_COPY.unsent}</p> : null}
       {error ? (
