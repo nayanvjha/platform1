@@ -9,6 +9,7 @@ import {
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { conversationKit, errorOf } from './conversations';
+import { READS_LABEL, saidByFile, setLabels } from './declared-ai-kit';
 import { createHarness, type Harness } from './harness';
 import { bearer } from './member';
 
@@ -278,6 +279,24 @@ describe('Design Studio Phase 1 (28-DESIGN-STUDIO)', () => {
     } finally {
       await h.db.sql`UPDATE studio_designs SET status = 'published' WHERE id = ${ids.kitchen!}`;
       await h.db.sql`UPDATE studio_categories SET status = 'active' WHERE slug = 'balconies'`;
+    }
+  });
+
+  it("7b. SMC-07: a design says what its photo's file declared about AI", async () => {
+    const read = async (headers: Record<string, string>) =>
+      StudioDesignDetail.parse(
+        (await guest(`${DESIGNS}/${ids.living}`).set(headers).expect(200)).body,
+      );
+    const file = (await read({})).idea.image.file_id;
+    await saidByFile(h, file, 'trained_algorithmic');
+    try {
+      expect(await read(READS_LABEL)).not.toHaveProperty('declared_ai');
+      await setLabels(h, true);
+      expect(await read({})).not.toHaveProperty('declared_ai');
+      expect((await read(READS_LABEL)).declared_ai).toBe('other_tool');
+    } finally {
+      await setLabels(h, false);
+      await h.db.sql`DELETE FROM file_provenance WHERE file_id = ${file}`;
     }
   });
 

@@ -832,6 +832,13 @@
       "production": "off"
     },
     {
+      "id": "smc_canvas_edit",
+      "title": "Crop, flip and paste on the canvas",
+      "own_switch": true,
+      "staging": "off",
+      "production": "off"
+    },
+    {
       "id": "smc_board_sections",
       "title": "Sections in a board",
       "area": "Ideas and boards",
@@ -858,6 +865,70 @@
     {
       "id": "smc_design_layer",
       "title": "Studio and community design layer",
+      "area": "Ideas and boards",
+      "own_switch": true,
+      "staging": "off",
+      "production": "off"
+    },
+    {
+      "id": "smc_nav_v3",
+      "title": "Navigation with Community and Create",
+      "area": "Web",
+      "own_switch": true,
+      "staging": "off",
+      "production": "off"
+    },
+    {
+      "id": "smc_board_check",
+      "title": "Check this board",
+      "area": "Ideas and boards",
+      "own_switch": true,
+      "staging": "off",
+      "production": "off"
+    },
+    {
+      "id": "smc_accessibility_settings",
+      "title": "Accessibility settings",
+      "area": "People and projects",
+      "own_switch": true,
+      "staging": "off",
+      "production": "off"
+    },
+    {
+      "id": "room_visualise",
+      "title": "See the room for real",
+      "area": "Tatva AI helpers",
+      "own_switch": true,
+      "staging": "on",
+      "production": "off"
+    },
+    {
+      "id": "quotation_studio",
+      "title": "Quotation studio",
+      "area": "People and projects",
+      "own_switch": true,
+      "staging": "off",
+      "production": "off"
+    },
+    {
+      "id": "smc_search_suggest",
+      "title": "Search suggestions and the city filter",
+      "area": "Ideas and boards",
+      "own_switch": true,
+      "staging": "off",
+      "production": "off"
+    },
+    {
+      "id": "smc_provenance_labels",
+      "title": "Labels on pictures made with other tools",
+      "area": "Ideas and boards",
+      "own_switch": true,
+      "staging": "off",
+      "production": "off"
+    },
+    {
+      "id": "smc_nl_search",
+      "title": "Search by sentence",
       "area": "Ideas and boards",
       "own_switch": true,
       "staging": "off",

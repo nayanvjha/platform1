@@ -1227,7 +1227,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .genButton {
+  :global(:root:not([data-motion='full'])) .genButton {
     transition: none;
   }
 }

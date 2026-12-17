@@ -1,7 +1,16 @@
-import { IdeaDetail, IdeaList, IdeasSearchResult, RelatedIdeas, StyleList } from '@tatva/contracts';
+import {
+  CityList,
+  IdeaDetail,
+  IdeaList,
+  IdeasSearchResult,
+  LocalityList,
+  RelatedIdeas,
+  StyleList,
+} from '@tatva/contracts';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { conversationKit, errorOf } from './conversations';
+import { READS_LABEL, saidByFile, setLabels } from './declared-ai-kit';
 import { createHarness, type Harness } from './harness';
 import { bearer } from './member';
 
@@ -305,6 +314,81 @@ describe('ideas (MB-4)', () => {
     await h.db.sql`UPDATE styles SET status = 'draft' WHERE slug = 'japandi'`;
   });
 
+  it('16b. SMC-07: the city filter lists only that city, and its switch decides', async () => {
+    const cityFlag = (enabled: boolean) =>
+      h.db.sql`UPDATE settings SET value = ${JSON.stringify({ enabled })}::jsonb
+                WHERE key = 'features.smc_search_suggest'`;
+    const far = await work('Delhi Pro', 2, 'Delhi kitchen');
+    const near = await work('Gurugram Pro', 1, 'Gurugram kitchen');
+    const [there] = await h.db.sql<{ id: string }[]>`
+      INSERT INTO localities (city_slug, slug, name) VALUES ('new-delhi', 'hauz-khas', 'Hauz Khas') RETURNING id`;
+    const [here] = await h.db.sql<{ id: string; slug: string }[]>`
+      SELECT id, slug FROM localities WHERE city_slug = 'gurugram' AND active LIMIT 1`;
+    const place = (project: string, locality: string) =>
+      h.db.sql`UPDATE portfolio_projects SET locality_id = ${locality} WHERE id = ${project}`;
+    await place(far.project.id, there!.id);
+    await place(near.project.id, here!.id);
+    await h.db.sql`UPDATE portfolio_images SET room_type = 'kitchen'
+                    WHERE project_id IN (${far.project.id}, ${near.project.id})`;
+    const ids = (l: IdeaList['data']) => l.map((i) => i.id).sort();
+    const cities = async () =>
+      CityList.parse((await guest('/api/v1/taxonomy/cities').expect(200)).body).data;
+    const areas = async (q = '') =>
+      LocalityList.parse((await guest(`/api/v1/locations${q}`).expect(200)).body).data.map(
+        (l) => l.slug,
+      );
+    const search = (filters: object) =>
+      request(server()).post(`${IDEAS}/search`).send({ q: 'kitchen', filters });
+    try {
+      // Off: no list, the filter is refused on both reads, and only Gurugram's areas answer.
+      expect(await cities()).toEqual([]);
+      expect(errorOf((await guest(`${IDEAS}?city=new-delhi`).expect(400)).body).code).toBe(
+        'VALIDATION_FAILED',
+      );
+      expect(errorOf((await search({ city: 'new-delhi' }).expect(400)).body).code).toBe(
+        'VALIDATION_FAILED',
+      );
+      expect(errorOf((await guest('/api/v1/locations?city=new-delhi').expect(400)).body).code).toBe(
+        'VALIDATION_FAILED',
+      );
+      const gurugram = await areas();
+      expect(gurugram).toContain(here!.slug);
+
+      await cityFlag(true);
+      expect(ids(await feedAll(`${IDEAS}?city=new-delhi`))).toEqual([...far.images].sort());
+      expect(ids(await feedAll(`${IDEAS}?city=new-delhi&limit=1`))).toEqual([...far.images].sort());
+      const inGurugram = ids(await feedAll(`${IDEAS}?city=gurugram`));
+      expect(inGurugram).toEqual(expect.arrayContaining(near.images));
+      expect(inGurugram).not.toEqual(expect.arrayContaining(far.images));
+      expect(await feedAll(`${IDEAS}?city=nowhere`)).toEqual([]);
+      const found = IdeasSearchResult.parse((await search({ city: 'new-delhi' }).expect(200)).body);
+      expect(ids(found.data)).toEqual([...far.images].sort());
+
+      const listed = await cities();
+      expect(listed.map((c) => [c.slug, c.name])).toEqual(
+        expect.arrayContaining([
+          ['new-delhi', 'New Delhi'],
+          ['gurugram', 'Gurugram'],
+        ]),
+      );
+      expect(listed.find((c) => c.slug === 'new-delhi')!.idea_count).toBe(2);
+      expect(listed.map((c) => c.idea_count)).toEqual(
+        [...listed.map((c) => c.idea_count)].sort((a, b) => b - a),
+      );
+      expect(await areas('?city=new-delhi')).toEqual(['hauz-khas']);
+      expect(await areas()).toEqual(gurugram);
+
+      // Ideas switched off: no cities either.
+      await flag(false);
+      expect(await cities()).toEqual([]);
+    } finally {
+      await flag(true);
+      await cityFlag(false);
+      await h.db.sql`UPDATE portfolio_projects SET status = 'draft'
+                      WHERE id IN (${far.project.id}, ${near.project.id})`;
+    }
+  });
+
   it('17. limits guests per IP', async () => {
     await h.valkey.flushdb();
     await h.db
@@ -412,6 +496,49 @@ describe('ideas (MB-4)', () => {
     });
     // No phone, email or price ever travels (PROFILE-017).
     expect(JSON.stringify(res.body)).not.toMatch(/\+91|@|price/i);
+  });
+
+  it('20b. SMC-07: says what the file declared, only while on and only to a client that reads it', async () => {
+    const [f] = await h.db.sql<{ file_id: string }[]>`
+      SELECT file_id FROM portfolio_images WHERE id = ${eligible.images[0]!}`;
+    const file = f!.file_id;
+    const run = '5f1b8c2e-3a4d-4e5f-8a6b-7c8d9e0f1a2b';
+    const read = async (headers: Record<string, string> = READS_LABEL) =>
+      IdeaDetail.parse(
+        (await guest(`${IDEAS}/${eligible.images[0]}`).set(headers).expect(200)).body,
+      );
+    try {
+      await saidByFile(h, file, 'trained_algorithmic');
+      expect(await read()).not.toHaveProperty('declared_ai'); // off
+      await setLabels(h, true);
+      // An installed app that never names it gets today's answer, key and all.
+      expect(await read({})).not.toHaveProperty('declared_ai');
+      expect(await read({ 'x-tatva-client-features': 'something_else' })).not.toHaveProperty(
+        'declared_ai',
+      );
+      expect((await read()).declared_ai).toBe('other_tool');
+      await saidByFile(h, file, 'composite_trained_algorithmic');
+      expect((await read()).declared_ai).toBe('other_tool_edited');
+      // A run of ours is Tatva AI; a run id nobody can match is only a claim.
+      await saidByFile(h, file, 'trained_algorithmic', { id: run, matched: true });
+      const ours = await read();
+      expect(ours.declared_ai).toBe('tatva_ai');
+      expect(JSON.stringify(ours)).not.toContain(run);
+      await saidByFile(h, file, 'trained_algorithmic', { id: run, matched: false });
+      expect((await read()).declared_ai).toBe('other_tool');
+      // A camera's own statement, a silent file and a file never read all carry no label.
+      await saidByFile(h, file, 'other');
+      expect((await read()).declared_ai).toBeNull();
+      await saidByFile(h, file, null);
+      expect((await read()).declared_ai).toBeNull();
+      await h.db.sql`DELETE FROM file_provenance WHERE file_id = ${file}`;
+      expect((await read()).declared_ai).toBeNull();
+      // The feed keeps its shape.
+      expect((await guest(IDEAS).set(READS_LABEL).expect(200)).text).not.toContain('declared_ai');
+    } finally {
+      await setLabels(h, false);
+      await h.db.sql`DELETE FROM file_provenance WHERE file_id = ${file}`;
+    }
   });
 
   it('21. hides the work of a blocked member, both ways', async () => {

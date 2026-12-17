@@ -150,6 +150,8 @@ export const DISCOVER = {
   search: 'Search professionals',
   /** H-30: the 44 filter IconButton beside the search field (discover sheet). */
   filters: 'Filters',
+  tradesGroup: 'Trades',
+  allTrades: 'All trades',
   heading: (area: string | null) => `Verified professionals in ${area ?? 'Gurugram'}`,
   loading: 'Loading professionals',
   loadMore: 'Load more',
@@ -184,6 +186,8 @@ export const RESULTS = {
   label: 'Search professionals',
   placeholder: 'Search by name, business, trade or service',
   byTrade: 'Search by trade', // PROPOSED
+  /** The search typed but not run yet: the keyboard's Search key is not the only way to run it. */
+  searchFor: (text: string) => `Search for "${text}"`, // PROPOSED
   short: 'Type at least 2 characters.', // PROPOSED
   tooLong: 'Searches can be up to 80 characters.', // PROPOSED
   digits: 'Search by name, trade or service',
@@ -223,8 +227,8 @@ const PROFILE_EN = {
   failed: "We couldn't load this profile",
   failedBody: 'Check your connection and try again.',
   goneTitle: 'This professional is no longer available',
-  goneBody: 'You can find other verified professionals in Discover.', // PROPOSED
-  backToDiscover: 'Back to Discover',
+  goneBody: 'You can find other verified professionals on Tatva.', // PROPOSED
+  backToDiscover: 'Back to professionals',
   ownTitle: 'This is how homeowners see your profile', // PROPOSED
   editProfile: 'Edit profile',
   messagingSoon: 'Messaging opens in the next update.', // PROPOSED (D-P8-34)
@@ -314,7 +318,7 @@ const HOME_EN = {
       body: 'Architects, designers and trades, checked by our team before they appear.',
     },
     canvas: {
-      title: 'Canvas',
+      title: 'Ideas',
       body: 'Real rooms by verified professionals. Save what you love to a board.',
     },
     ai: {
@@ -327,7 +331,7 @@ const HOME_EN = {
   /** EC-003 (spec 7.5): AI is on for testing but no real provider is set up yet. */
   aiNotSetUp: 'Not set up yet in this test version.',
   /** Only with a real `remaining` 0 and `reset_at` from GET /ai/status (OD-08: never invented). */
-  aiLimit: (date: string) => `You've used this month's designs. They renew on ${date}.`,
+  aiLimit: (date: string) => `You've used your Tatva AI designs for now. They renew on ${date}.`,
   aiOffline: 'Needs a connection.',
   welcomeLine: 'Here are verified professionals who work in Gurugram.', // PROPOSED
   search: 'Search by name, trade or service',
@@ -370,7 +374,7 @@ export const HOME = localised({
         body: 'आर्किटेक्ट, डिज़ाइनर और कारीगर, जिन्हें दिखने से पहले हमारी टीम जाँचती है।',
       },
       canvas: {
-        title: 'Canvas',
+        title: 'आइडिया',
         body: 'सत्यापित प्रोफ़ेशनल के बनाए असली कमरे। जो पसंद आए उसे बोर्ड में सहेजें।',
       },
       ai: {

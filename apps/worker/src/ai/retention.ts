@@ -98,6 +98,13 @@ export async function runAiRetention(
        AND f.created_at < now() - make_interval(days => ${retention.input_days})
        AND NOT EXISTS (SELECT 1 FROM ai_runs r
                         WHERE f.id = ANY (r.input_file_ids) AND r.status IN ('queued', 'running', 'partial'))
+       -- Room to real: the exact drawing Tatva made (no photo of anyone's home) stays as long as the
+       -- picture made from it, so layout and picture can still be compared.
+       AND NOT EXISTS (SELECT 1 FROM ai_runs r
+                         JOIN ai_run_outputs o ON o.run_id = r.id
+                         JOIN files d ON d.id = o.file_id AND d.deleted_at IS NULL
+                        WHERE f.id = ANY (r.input_file_ids) AND r.deleted_at IS NULL
+                          AND r.params->>'kind' = 'room_visual')
        AND NOT ai_file_is_owned_by_project(f.id)`;
   // Unkept outputs: the display file and its master go together. An output a version uses, or a
   // redesign started from, is kept (both are also covered by the reference predicate).

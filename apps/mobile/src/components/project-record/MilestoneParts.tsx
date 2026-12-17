@@ -50,19 +50,22 @@ function partsOf(iso: string | null): { day: string; month: string; year: string
 
 /**
  * A date as day, month and year (no native picker in the kit). Reports the date as `YYYY-MM-DD`, or
- * null while it is not a real calendar date, and reads a valid one back in words.
+ * null while it is not a real calendar date, and reads a valid one back in words. `onBlank` says
+ * whether all three parts are empty, so an optional date can tell "none" from "half typed".
  */
 export function DateField({
   label,
   initial,
   onChange,
   error,
+  onBlank,
   testID = 'date',
 }: {
   label: string;
   initial: string | null;
   onChange: (iso: string | null) => void;
   error?: string | null;
+  onBlank?: (blank: boolean) => void;
   testID?: string;
 }) {
   const [parts, setParts] = useState(() => partsOf(initial));
@@ -71,6 +74,7 @@ export function DateField({
     const p = { ...parts, ...next };
     setParts(p);
     onChange(isoFromParts(p.day, p.month, p.year));
+    onBlank?.(!p.day && !p.month && !p.year);
   };
   return (
     <View style={styles.date} testID={testID}>
@@ -290,9 +294,9 @@ const styles = StyleSheet.create({
   tabular: { fontVariant: ['tabular-nums', 'lining-nums'], flexShrink: 0 },
   date: { gap: space[8] },
   dateRow: { flexDirection: 'row', flexWrap: 'wrap', gap: space[8] },
-  dateDay: { flexGrow: 1, flexBasis: space[64], minWidth: space[64] },
+  dateDay: { flexGrow: 0, flexBasis: space[64], minWidth: space[64] },
   dateMonth: { flexGrow: 2, flexBasis: space[80] + space[48], minWidth: space[80] + space[48] },
-  dateYear: { flexGrow: 1, flexBasis: space[80], minWidth: space[80] },
+  dateYear: { flexGrow: 0, flexBasis: space[80] + space[8], minWidth: space[80] + space[8] },
   section: { gap: space[8], marginTop: space[16] },
   card: {
     backgroundColor: color.surfaceCard,

@@ -1,3 +1,4 @@
+import type * as ReactModule from 'react';
 import { fireEvent, screen, within } from '@testing-library/react-native';
 import type { Project, ProjectIssue, RaiseIssueBody } from '@tatva/contracts';
 import { router } from 'expo-router';
@@ -37,6 +38,8 @@ jest.mock('@/lib/api', () => {
   return { ...actual, api: { request: (path: string, opts?: Opts) => mockRequest(path, opts) } };
 });
 jest.mock('expo-router', () => ({
+  useFocusEffect: (cb: () => void | (() => void)) =>
+    jest.requireActual<typeof ReactModule>('react').useEffect(cb, [cb]),
   router: { push: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: () => true },
 }));
 const mockOffline = jest.fn(() => false);
@@ -145,6 +148,15 @@ describe('PR-05 snags and issues', () => {
       `${list}?filter=open`,
       expect.objectContaining({ screenId: 'PR-05' }),
     );
+  });
+
+  it('draws no due line for a snag with no due date (097 V6, R-05-snag)', async () => {
+    byFilter.open = [issue({ due_date: null, overdue: false, days_overdue: 0 })];
+    await show();
+    const row = screen.getByTestId(`issue-row-${I1}`);
+    expect(within(row).queryByText(/^Due /)).toBeNull();
+    expect(within(row).queryByTestId('issue-overdue')).toBeNull();
+    expect(row.props.accessibilityLabel).not.toContain('Due');
   });
 
   it('writes an overdue row in words and draws it with the danger token', async () => {
@@ -260,7 +272,7 @@ describe('Add snag sheet', () => {
     expect(raised).toHaveLength(0);
   });
 
-  it('adds a snag with two photos, a room, severity, the other person as owner and the default date', async () => {
+  it('adds a snag with two photos, a room, severity, the other person as owner and no due date (R-05-snag)', async () => {
     mockUpload.mockResolvedValueOnce({ fileId: F1 }).mockResolvedValueOnce({ fileId: F2 });
     await show();
     fireEvent.press(screen.getByTestId('issue-add'));
@@ -279,7 +291,6 @@ describe('Add snag sheet', () => {
         title: 'Shutter hinge loose',
         severity: 'major',
         owner: 'professional',
-        due_date: defaultDue(),
         plan_id: KITCHEN.plan_id,
         plan_version: KITCHEN.plan_version,
         plan_room_id: KITCHEN.plan_room_id,
@@ -287,6 +298,29 @@ describe('Add snag sheet', () => {
       },
     ]);
     expect(defaultDue()).toBe(addDays(todayIst(), 3));
+  });
+
+  it('refuses a half-typed due date and sends a whole one (R-05-snag)', async () => {
+    mockUpload.mockResolvedValueOnce({ fileId: F1 });
+    await show();
+    fireEvent.press(screen.getByTestId('issue-add'));
+    const sheet = screen.getByTestId('snag-sheet');
+    fireEvent.changeText(within(sheet).getByTestId('snag-title'), 'Shutter hinge loose');
+    fireEvent.changeText(within(sheet).getByTestId('snag-due-day'), '16');
+    mockPick.mockResolvedValueOnce({ uri: 'file:///a.jpg', width: 10, height: 10 });
+    fireEvent.press(screen.getByTestId('snag-photos-camera'));
+    await flush();
+    fireEvent.press(screen.getByTestId('snag-send'));
+    await flush();
+    expect(screen.getByText(ISSUE.dateIncomplete)).toBeTruthy();
+    expect(raised).toHaveLength(0);
+    fireEvent.press(within(sheet).getByRole('button', { name: /^Month/ }));
+    fireEvent.press(screen.getByRole('radio', { name: 'December' }));
+    fireEvent.changeText(within(sheet).getByTestId('snag-due-year'), '2030');
+    fireEvent.press(screen.getByTestId('snag-send'));
+    await flush();
+    expect(raised).toHaveLength(1);
+    expect(raised[0]!.due_date).toBe('2030-12-16');
   });
 
   it('shows a server rule in plain words and keeps uploaded photos for the retry', async () => {

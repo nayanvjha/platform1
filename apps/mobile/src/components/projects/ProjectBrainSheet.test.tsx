@@ -1,4 +1,4 @@
-import { act, fireEvent, screen } from '@testing-library/react-native';
+import { act, fireEvent, screen, within } from '@testing-library/react-native';
 import type { Me, ProjectBrain } from '@tatva/contracts';
 import type * as ReactModule from 'react';
 import type * as Zod from 'zod';
@@ -246,7 +246,12 @@ describe('Project Brain sheet (027)', () => {
     expect(screen.getByText('Calculated. Estimated size')).toBeTruthy();
     // Decisions: who confirmed, on which plan version.
     await press(screen.getByTestId('brain-toggle-decisions'));
-    expect(screen.getByText(/Confirmed by Priya on plan version 6/)).toBeTruthy();
+    // In the sheet: the page behind it shows the latest decisions too (023).
+    expect(
+      within(screen.getByTestId('brain-section-decisions')).getByText(
+        /Confirmed by Priya on plan version 6/,
+      ),
+    ).toBeTruthy();
     // Approvals use the hub's own words.
     await press(screen.getByTestId('brain-toggle-approvals'));
     expect(screen.getByText('Plan, version 6. Approved')).toBeTruthy();
@@ -323,7 +328,12 @@ describe('Hindi (P3.1, screen 115): Project Brain', () => {
     await press(screen.getByTestId('brain-toggle-rooms'));
     expect(screen.getByText('गणना से। अनुमानित नाप')).toBeTruthy();
     await press(screen.getByTestId('brain-toggle-decisions'));
-    expect(screen.getByText(/Priya ने नक्शे के संस्करण 6 पर पुष्टि की/)).toBeTruthy();
+    // In the sheet: the page behind it shows the latest decisions too (023).
+    expect(
+      within(screen.getByTestId('brain-section-decisions')).getByText(
+        /Priya ने नक्शे के संस्करण 6 पर पुष्टि की/,
+      ),
+    ).toBeTruthy();
     expect(screen.getByTestId('brain-read-from').props.children).toBe(
       'इनसे पढ़ा गया: ज़रूरतें, माँगें, फ़ैसले, मंज़ूरियाँ, नक्शे का संस्करण 7, कमरे, फ़िनिश। 2:05 pm को अपडेट हुआ।',
     );

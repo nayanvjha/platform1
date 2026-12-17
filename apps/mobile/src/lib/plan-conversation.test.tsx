@@ -13,12 +13,13 @@ import { planUnits } from './plan-view-model';
 /**
  * BF-151 section 15: the phone's "Ask about this plan" reader and sheet. The four question kinds
  * get answers with the exact honesty labels; a sentence the reader cannot read gets the fixed line
- * and up to three examples; every change request gets the laptop-or-tablet line and no request of
+ * and up to three examples; every change request gets the "cannot change it here" line and no request of
  * any kind reaches the API; the word "AI" appears only inside the approved labels.
  */
 
 type Opts = { method?: string; body?: unknown };
 const mockRequest = jest.fn<Promise<unknown>, [string, Opts?]>();
+jest.mock('expo-router', () => ({ router: { push: jest.fn() } }));
 jest.mock('@/lib/api', () => {
   const actual = jest.requireActual<typeof ApiModule>('@/lib/api');
   return { ...actual, api: { request: (path: string, opts?: Opts) => mockRequest(path, opts) } };
@@ -114,7 +115,7 @@ describe('answerPlanQuestion (BF-151 items 5 to 7)', () => {
     );
   });
 
-  it('gives the laptop-or-tablet line to every change request (D-BF-1511)', () => {
+  it('gives the "cannot change it here" line to every change request (D-BF-1511)', () => {
     for (const q of [
       'make the kitchen bigger',
       'Make the kitchen 2 ft bigger',
@@ -128,7 +129,7 @@ describe('answerPlanQuestion (BF-151 items 5 to 7)', () => {
       expect({ q, kind: a.kind, text: a.text }).toEqual({
         q,
         kind: 'change_on_laptop',
-        text: 'Changes can be made on a laptop or tablet for now.',
+        text: PLAN_APP.changeOnLaptop,
       });
     }
   });

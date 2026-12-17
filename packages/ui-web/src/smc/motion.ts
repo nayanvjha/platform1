@@ -4,13 +4,17 @@
  * (`apps/web/src/components/plan-studio/a11y/motion.ts`) re-exports from here.
  *
  * Under reduced motion every named motion collapses to zero duration and no transform, so callers
- * never branch on the setting themselves. When SMC-29's preference store lands, `reduced` is fed
- * from it; until then it follows the operating system.
+ * never branch on the setting themselves. It follows the operating system, unless a member chose
+ * otherwise in their accessibility settings (SMC-29: `data-motion` on <html>).
  */
 export const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)';
 
 /** True when the person asked for reduced motion. If the setting cannot be read: false. */
 export function prefersReducedMotion(): boolean {
+  const chosen =
+    typeof document === 'undefined' ? undefined : document.documentElement.dataset.motion;
+  if (chosen === 'reduce') return true;
+  if (chosen === 'full') return false;
   try {
     return typeof window !== 'undefined' && window.matchMedia(REDUCED_MOTION_QUERY).matches;
   } catch {

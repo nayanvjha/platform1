@@ -79,6 +79,12 @@ export const AiCapability = z.enum([
    * every seed (seed 120, the fake adapter route). Inline only; never in `AiCapabilityLive`.
    */
   'part_model',
+  /**
+   * SMC-10 (0212): reading a search sentence. Tatva AI proposes rooms, styles, colours and materials
+   * from lists the server sends; code keeps or refuses each. The sentence is never stored. Off in
+   * every seed (seed 223). Inline only, never listed to the member, never in `AiCapabilityLive`.
+   */
+  'search_parse',
 ]);
 export type AiCapability = z.infer<typeof AiCapability>;
 
@@ -258,6 +264,11 @@ export const AiRunSummary = z
     created_at: isoInstant,
     kept_count: z.number().int().min(0),
     cover_output_id: id.nullable(),
+    /**
+     * The home project the run was made for, by name; null when it was made for none. Sent only to a
+     * client that lists `ai_run_project` in `x-tatva-client-features`.
+     */
+    project_name: z.string().max(80).nullable().optional(),
   })
   .strict();
 export type AiRunSummary = z.infer<typeof AiRunSummary>;
@@ -270,6 +281,8 @@ export const AiRun = z
     created_at: isoInstant,
     kept_count: z.number().int().min(0),
     cover_output_id: id.nullable(),
+    /** As on `AiRunSummary`. */
+    project_name: z.string().max(80).nullable().optional(),
     progress: AiProgress,
     output: z.record(z.string(), z.unknown()).nullable(),
     outputs: z.array(AiRunOutput),
@@ -1249,6 +1262,8 @@ export const AiCapabilitiesSetting = z
     furniture_spec: z.boolean().optional(),
     /** AHS-P02.7 (seed 120): the furniture part model, optional as above; missing reads as off. */
     part_model: z.boolean().optional(),
+    /** SMC-10 (seed 223): reading a search sentence, optional as above; missing reads as off. */
+    search_parse: z.boolean().optional(),
   })
   .strict();
 export type AiCapabilitiesSetting = z.infer<typeof AiCapabilitiesSetting>;

@@ -47,10 +47,11 @@ export function partAssistError(status: number, code: string): PartAssistError {
 /**
  * A question is written by code on the server, and a Tatva AI question has its measurements
  * stripped there. The client checks again: a question with any digit in it is not shown; the
- * client's fixed question is, so no number from Tatva AI ever reaches the screen uncited.
+ * client's fixed question is, so no number from Tatva AI ever reaches the screen uncited. A param
+ * the engine named by its key reads as words ("overall_depth" is "overall depth").
  */
 export const safePartQuestion = (text: string, fallback: string): string =>
-  /\d/.test(text) ? fallback : text;
+  /\d/.test(text) ? fallback : text.replace(/(?<=[a-z])_(?=[a-z])/g, ' ');
 
 /** A proposal ready to show: its command, the plan with it applied, and the change in words. */
 export interface ShownPartProposal {

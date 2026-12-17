@@ -210,7 +210,7 @@ export function LineSheet({
           value={rate}
           onChangeText={setRate}
           keyboardType="decimal-pad"
-          prefix={<Text variant="bodyLg">₹</Text>}
+          prefix={<Text variant="bodyLg">Rs</Text>}
           helper={amount !== null ? EDITOR.lineRateHelp(inr(amount)) : undefined}
           error={tried && !rateOk ? EDITOR.lineRateError : null}
           testID="line-rate"

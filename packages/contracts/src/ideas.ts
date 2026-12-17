@@ -1,5 +1,6 @@
 import { SearchText } from './discovery';
 import { ImagePair, RoomType } from './portfolio';
+import { DeclaredAi } from './provenance';
 import { z } from './zod';
 
 /**
@@ -83,6 +84,11 @@ export const IdeasQuery = z
       .optional(),
     budget: z.enum(['essential', 'comfort', 'premium', 'luxury']).optional(),
     room_size: z.enum(['compact', 'medium', 'spacious']).optional(),
+    /**
+     * SMC-07: only Ideas whose area is in this city (`localities.city_slug`). Refused while
+     * `features.smc_search_suggest` is off; installed builds never send it.
+     */
+    city: slug.optional(),
   })
   .strict();
 export type IdeasQuery = z.infer<typeof IdeasQuery>;
@@ -187,6 +193,8 @@ export const IdeaDetail = Idea.extend({
   position: z.object({ index: z.number().int().min(1), count: z.number().int().min(1) }).strict(),
   category: z.object({ id, slug: z.string(), name: z.string() }).strict(),
   locality: z.object({ id, slug: z.string(), name: z.string() }).strict().nullable(),
+  /** SMC-07 C: what the picture's own file says about AI. */
+  declared_ai: DeclaredAi.nullable().optional(),
 }).strict();
 export type IdeaDetail = z.infer<typeof IdeaDetail>;
 
@@ -211,6 +219,15 @@ export const IdeasSearchFilters = z
     category: slug.optional(),
     locality: z.array(slug).max(IDEAS_PAGE.max_localities).optional(),
     pairs_only: z.boolean().optional(),
+    /** SMC-07: one city, as on `GET /ideas`. */
+    city: slug.optional(),
+    /**
+     * SMC-10, refused while `features.smc_nl_search` is off: the project's own budget band, and tags
+     * a person confirmed on the photo (never a model's guess).
+     */
+    budget: z.enum(['essential', 'comfort', 'premium', 'luxury']).optional(),
+    colour_family: z.array(slug).max(3).optional(),
+    material: z.array(slug).max(3).optional(),
   })
   .strict();
 export type IdeasSearchFilters = z.infer<typeof IdeasSearchFilters>;
@@ -222,12 +239,16 @@ export type IdeasSearchFilters = z.infer<typeof IdeasSearchFilters>;
  */
 export const IdeasSearchBody = z
   .object({
-    q: SearchText,
+    /** Required, except that while SMC-10 is on a search may send filters alone. */
+    q: SearchText.optional(),
     filters: IdeasSearchFilters.optional(),
     cursor: z.string().min(1).max(2048).optional(),
     limit: z.number().int().min(1).max(IDEAS_PAGE.max).optional(),
   })
-  .strict();
+  .strict()
+  .refine((b) => b.q !== undefined || Object.keys(b.filters ?? {}).length > 0, {
+    message: 'empty',
+  });
 export type IdeasSearchBody = z.infer<typeof IdeasSearchBody>;
 
 /** A word or phrase the search recognised and used as a filter or a better text term. */

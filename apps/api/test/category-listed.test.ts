@@ -66,6 +66,7 @@ beforeAll(async () => {
       facts: {
         userStatus,
         verificationStatus,
+        listingHidden: false,
         hasActiveCategory: holds.some((h) => categories[h]!.status === 'active'),
         deletedAt: null,
       },

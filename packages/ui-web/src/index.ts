@@ -4,6 +4,7 @@
 export * from './types';
 export { ActionToast, ACTION_TOAST_MS } from './kit/ActionToast';
 export { OutputLevelBadge } from './kit/OutputLevelBadge';
+export { Combobox, type ComboboxOption } from './kit/Combobox';
 export { DialogFrame } from './kit/DialogFrame';
 export { IconButton } from './kit/IconButton';
 export { focalPosition, ImageFrame } from './kit/ImageFrame';

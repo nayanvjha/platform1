@@ -10,7 +10,7 @@ import {
   wsTurn,
   wsVersion,
 } from '@/lib/testing/workspace-fixtures';
-import { ChatPanel, type ChatPanelProps } from './ChatPanel';
+import { ChatComposer, ChatPanel, useChat, type ChatPanelProps } from './ChatPanel';
 import { chatAction, chatFirst, hasResult, retryWords, workingTurnId } from './chat-model';
 import { WS, t } from './workspace-copy';
 import { stageLine } from './workspace-model';
@@ -182,6 +182,26 @@ describe('the thread (ChatPanel)', () => {
     expect(onSelect).toHaveBeenCalledWith({ kind: 'version', versionId: V2.id });
     // "See version 2" stays for anyone who prefers the words.
     expect(screen.getByTestId('ws-chat-see-version')).toBeTruthy();
+  });
+
+  it('says Tatva AI is paused under the box before anything is typed', () => {
+    const send = jest.fn();
+    const Paused = () => {
+      const chat = useChat({
+        project: wsProject({ chat_state: 'on' }),
+        offline: false,
+        paused: true,
+        send,
+        loadEarlier: jest.fn(),
+        askConsent: jest.fn(),
+      });
+      return <ChatComposer chat={chat} target={{ versionId: null, selection: null }} />;
+    };
+    render(<Paused />);
+    expect(screen.getByTestId('ws-chat-paused-now').props.children).toContain('paused for now');
+    expect(screen.getByTestId('ws-chat-input').props.editable).toBe(false);
+    fireEvent.press(screen.getByTestId('ws-chat-send'));
+    expect(send).not.toHaveBeenCalled();
   });
 
   it('one progress bubble follows the real run stage (no timer)', () => {

@@ -113,10 +113,10 @@ describe('ARD 10 turn contracts', () => {
   it('chat suggestions come from the reading', () => {
     expect(chatSuggestions(null)).toEqual([{ kind: 'warmer_light' }]);
     const chips = chatSuggestions({
-      furniture: [{ category: 'sofa' }, { category: 'coffee-table' }],
+      furniture: [{ category: 'l-shaped-sofa' }, { category: 'coffee-table' }],
     } as never);
     expect(chips.map((c) => c.label ?? c.kind)).toEqual([
-      'sofa',
+      'L shaped sofa',
       'coffee table',
       'floor',
       'warmer_light',

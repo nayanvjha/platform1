@@ -96,16 +96,16 @@ describe('PR-02 estimate', () => {
     expect(screen.getByText('Living room')).toBeTruthy();
     expect(screen.getByText('Whole job')).toBeTruthy();
     expect(screen.getByText('Base cabinet, BWP ply with laminate')).toBeTruthy();
-    expect(screen.getByText('12 running ft at ₹2,400')).toBeTruthy();
-    expect(screen.getByText('₹28,800')).toBeTruthy();
+    expect(screen.getByText('12 running ft at Rs 2,400')).toBeTruthy();
+    expect(screen.getByText('Rs 28,800')).toBeTruthy();
     expect(screen.getByText('600 x 560 x 850 mm. Laminate, matte walnut')).toBeTruthy();
     const totals = screen.getByTestId('totals');
     expect(within(totals).getByText('Subtotal')).toBeTruthy();
-    expect(within(totals).getByText('₹1,07,100')).toBeTruthy();
+    expect(within(totals).getByText('Rs 1,07,100')).toBeTruthy();
     expect(within(totals).getByText('GST at 18%, added by Ankit')).toBeTruthy();
-    expect(within(totals).getByText('₹19,278')).toBeTruthy();
+    expect(within(totals).getByText('Rs 19,278')).toBeTruthy();
     expect(within(totals).getByText('Estimate total')).toBeTruthy();
-    expect(within(totals).getByText('₹1,26,378')).toBeTruthy();
+    expect(within(totals).getByText('Rs 1,26,378')).toBeTruthy();
     expect(screen.getByText('Payment terms, written by Ankit Mehra')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Accept estimate' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Ask for changes' })).toBeTruthy();
@@ -241,6 +241,22 @@ describe('PR-02 estimate', () => {
   it('Sent, not yet accepted: no certificate stamp', async () => {
     await show();
     expect(screen.queryByTestId('estimate-stamp')).toBeNull();
+  });
+
+  it('An old version opened once a later one is agreed says it was replaced', async () => {
+    e = estimate({ status: 'withdrawn' });
+    p = project({
+      status: 'closed',
+      needs_me: [],
+      accepted_estimate_version: 2,
+      accepted_at: LATER,
+      current_estimate: summaryOf(estimate({ version: 2, status: 'accepted' })),
+    });
+    await show();
+    expect(screen.getByText('Version 2 replaced this one')).toBeTruthy();
+    expect(screen.queryByText('A newer estimate arrived')).toBeNull();
+    fireEvent.press(screen.getByRole('button', { name: 'See version 2' }));
+    expect(router.replace).toHaveBeenCalledWith(`/record/${PID}/estimate/2`);
   });
 
   it('Stale: ESTIMATE_STALE shows "A newer estimate arrived", nothing accepted, the bar disabled', async () => {

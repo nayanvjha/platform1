@@ -18,7 +18,7 @@ export default function NotFound() {
           // full-width button, so it has to centre itself.
           <Link href="/" style={styles.link}>
             <Text variant="label" tone="link">
-              Back to Discover
+              Go to Home
             </Text>
           </Link>
         }

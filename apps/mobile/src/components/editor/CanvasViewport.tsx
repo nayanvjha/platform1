@@ -10,10 +10,10 @@ import {
   type Guide,
   type Placement,
 } from '@tatva/core';
-import * as Haptics from 'expo-haptics';
 import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
+import { tapHaptic } from '@/lib/haptics';
 import { canvasColor, color, radius, size, space } from '@/theme';
 import {
   cropFromSide,
@@ -276,7 +276,7 @@ export function CanvasViewport(props: ViewportProps) {
         drag?.kind === 'move' &&
         newGuides(drag.guides, next.guides).length > 0
       ) {
-        void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+        tapHaptic();
       }
       setDrag(next);
     })

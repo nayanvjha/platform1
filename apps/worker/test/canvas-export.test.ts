@@ -320,3 +320,80 @@ describe('vector PDF on paper (W2.01, AC-09)', () => {
     expect(Math.abs(px.height - (200 / 25.4) * 72 * 2)).toBeLessThanOrEqual(1);
   });
 });
+
+describe('crop, flip and opacity (SMC-04)', () => {
+  it('a cropped picture exports only its window, flipped and faded, in every format', async () => {
+    // Left half red, right half blue. The window keeps the right half.
+    const red = { r: 200, g: 20, b: 20 };
+    const blue = { r: 20, g: 20, b: 200 };
+    const half = (background: typeof red) =>
+      sharp({ create: { width: 200, height: 300, channels: 3, background } })
+        .png()
+        .toBuffer();
+    objects.set(
+      'files/two/display.jpg',
+      await sharp({ create: { width: 400, height: 300, channels: 3, background: red } })
+        .composite([{ input: await half(blue), left: 200, top: 0 }])
+        .jpeg({ quality: 95 })
+        .toBuffer(),
+    );
+    const [f] = await temp.sql<{ id: string }[]>`
+      INSERT INTO files (owner_user_id, purpose, visibility, storage_key, mime, size_bytes, width, height, sha256, scan_status, moderation_status, exif_stripped, upload_completed_at, variants)
+      VALUES (${owner}, 'canvas_asset', 'private', 'files/two/o.jpg', 'image/jpeg', 10, 400, 300, ${'c'.repeat(64)}, 'clean', 'approved', true, now(),
+              ${JSON.stringify({ display: 'files/two/display.jpg' })}::jsonb) RETURNING id`;
+    const place = (x: number, props: object) =>
+      insert(
+        el({
+          type: 'image',
+          x,
+          y: 5000,
+          w: 200,
+          h: 300,
+          file_id: f!.id,
+          props: { file_id: f!.id, ...props },
+        }),
+      );
+    const crop = { t: 0, r: 0, b: 0, l: 0.5 };
+    const cut = await place(0, { crop });
+    const across = { t: 0, r: 0.25, b: 0, l: 0.25 };
+    const turned = await place(400, { crop: across, flip_x: true });
+    const faint = await place(800, { crop, opacity: 0.25 });
+    const pixels = async (ids: string[]) => {
+      const id = await exportRow('png', { kind: 'selection', ids });
+      expect(await runCanvasExport({ sql: temp.sql, storage }, id)).toBe('ready');
+      return sharp(objects.get(`exports/canvas/${id}.png`))
+        .removeAlpha()
+        .raw()
+        .toBuffer({ resolveWithObject: true });
+    };
+    const at = (p: Awaited<ReturnType<typeof pixels>>, x: number, y: number) => {
+      const i = (y * p.info.width + x) * 3;
+      return { r: p.data[i]!, g: p.data[i + 1]!, b: p.data[i + 2]! };
+    };
+    // The page has a margin of 24; no red is left anywhere in the cut picture.
+    const one = await pixels([cut]);
+    for (let x = 30; x < 220; x += 10) {
+      const c = at(one, x, 150);
+      expect(c.b).toBeGreaterThan(150);
+      expect(c.r).toBeLessThan(80);
+    }
+    // Red then blue in the file; blue then red once turned over.
+    const two = await pixels([turned]);
+    expect(at(two, 50, 150).b).toBeGreaterThan(150);
+    expect(at(two, 200, 150).r).toBeGreaterThan(150);
+    const three = at(await pixels([faint]), 120, 150);
+    expect(three.r).toBeGreaterThan(150);
+    expect(three.b).toBeGreaterThan(three.r);
+    // The PDF holds one picture, the page itself: the uncut file is never inside it.
+    const pdfId = await exportRow('pdf', { kind: 'selection', ids: [cut] });
+    expect(await runCanvasExport({ sql: temp.sql, storage }, pdfId)).toBe('ready');
+    const pdf = await PDFDocument.load(objects.get(`exports/canvas/${pdfId}.pdf`)!);
+    const sizes = pdf.context
+      .enumerateIndirectObjects()
+      .flatMap(([, o]) => ('dict' in o ? [(o as { dict: PDFDict }).dict] : []))
+      .filter((d) => d.get(PDFName.of('Subtype')) === PDFName.of('Image'))
+      .map((d) => [String(d.get(PDFName.of('Width'))), String(d.get(PDFName.of('Height')))]);
+    expect(new Set(sizes.map((x) => x.join('x')))).toEqual(new Set(['248x348']));
+    await temp.sql`DELETE FROM canvas_elements WHERE id IN ${temp.sql([cut, turned, faint])}`;
+  });
+});

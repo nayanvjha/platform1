@@ -444,15 +444,22 @@ export function redo(h: History): { history: History; ops: SceneOp[] } | null {
 export interface ClipboardData {
   kind: 'tatva-canvas';
   version: 1;
+  /** SMC-04: the canvas it was copied from, so a paste into another one can be checked. */
+  from_document_id?: string;
   elements: Omit<SceneElement, 'version'>[];
 }
 
-export function copyToClipboard(scene: Scene, ids: readonly string[]): ClipboardData {
+export function copyToClipboard(
+  scene: Scene,
+  ids: readonly string[],
+  fromDocumentId?: string,
+): ClipboardData {
   const all = new Set<string>();
   for (const id of ids) for (const x of [id, ...descendantsOf(scene, id)]) all.add(x);
   return {
     kind: 'tatva-canvas',
     version: 1,
+    ...(fromDocumentId ? { from_document_id: fromDocumentId } : {}),
     elements: [...all].map((id) => strip(scene.get(id)!)),
   };
 }
@@ -484,6 +491,21 @@ export function pasteOps(
       },
     };
   });
+}
+
+/** What a paste creates, with its outermost items centred on `at` and their layout kept. */
+export function pasteAt(
+  ops: readonly SceneOp[],
+  at: { x: number; y: number },
+): Extract<SceneOp, { op: 'create' }>['element'][] {
+  const all = ops.flatMap((o) => (o.op === 'create' ? [o.element] : []));
+  const box = unionRect(
+    all.filter((e) => !e.parent_id).map((e) => ({ x: e.x, y: e.y, w: e.w, h: e.h })),
+  );
+  if (!box) return all;
+  const dx = Math.round(at.x - box.x - box.w / 2);
+  const dy = Math.round(at.y - box.y - box.h / 2);
+  return all.map((e) => (e.parent_id ? e : { ...e, x: e.x + dx, y: e.y + dy }));
 }
 
 export function isClipboardData(v: unknown): v is ClipboardData {
@@ -617,7 +639,10 @@ export function boardToElements(
 }
 
 export * from './artboard';
+export * from './crop';
+export * from './crop-edit';
 export * from './interior';
 export * from './svg';
 export * from './templates';
 export * from './ydoc';
+export * from './board-check';

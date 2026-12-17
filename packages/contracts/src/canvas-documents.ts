@@ -1,3 +1,5 @@
+import { CropInsets } from './canvas';
+import { DeclaredAi } from './provenance';
 import { z } from './zod';
 
 const isoInstant = z.iso.datetime({ offset: false });
@@ -122,13 +124,21 @@ export const CanvasSlot = z
   .strict();
 export type CanvasSlot = z.infer<typeof CanvasSlot>;
 
+/** SMC-04: the picture turned over (its words, marks and credit are not). */
+const mirrored = { flip_x: z.boolean().optional(), flip_y: z.boolean().optional() };
+/** SMC-04: 0 to 1. The "Made with Tatva AI" mark and the credit always stay solid. */
+const fading = { opacity: z.number().min(0).max(1).optional() };
+
 /** Props per element type (validated by the API; stored as `props` jsonb, 16 KB at most). */
 export const CANVAS_PROPS = {
   image: z
     .object({
       file_id: id.nullable().optional(),
       alt: text(300).optional(),
-      crop: z.unknown().optional(),
+      /** SMC-04: shares of the picture cut from each side; the file is never changed. */
+      crop: CropInsets.nullable().optional(),
+      ...mirrored,
+      ...fading,
       made_with_ai: z.boolean().optional(),
       board_item_id: id.optional(),
       caption: z.boolean().optional(),
@@ -147,6 +157,7 @@ export const CANVAS_PROPS = {
       size: z.string().max(8).optional(),
       colour: z.string().max(16).optional(),
       align: z.enum(['left', 'centre', 'center', 'right']).optional(),
+      ...fading,
     })
     .strict(),
   shape: z
@@ -155,6 +166,7 @@ export const CANVAS_PROPS = {
       fill: CanvasColour.optional(),
       stroke: CanvasColour.optional(),
       stroke_width: z.number().min(0).max(32).optional(),
+      ...fading,
     })
     .strict(),
   line: z
@@ -183,6 +195,7 @@ export const CANVAS_PROPS = {
       hex: z.string().regex(/^#[0-9a-f]{6}$/i),
       family: text(60).optional(),
       finish_id: id.optional(),
+      ...fading,
     })
     .strict(),
   product: z
@@ -190,7 +203,10 @@ export const CANVAS_PROPS = {
       product_id: id.optional(),
       file_id: id.nullable().optional(),
       board_item_id: id.optional(),
-      crop: z.unknown().optional(),
+      /** SMC-04: shares of the picture cut from each side; the file is never changed. */
+      crop: CropInsets.nullable().optional(),
+      ...mirrored,
+      ...fading,
       caption: z.boolean().optional(),
       name: text(120).optional(),
       /** G-14 gap: the maker's name, shown under the product name. */
@@ -266,6 +282,8 @@ export const CanvasDocumentFull = z
     document: CanvasDocument,
     elements: z.array(CanvasElement),
     notices: z.array(CanvasElementNotice).optional(),
+    /** SMC-07 C: the pictures on this canvas whose own file says AI was used. */
+    declared_ai: z.array(z.object({ file_id: id, value: DeclaredAi }).strict()).optional(),
   })
   .strict();
 export type CanvasDocumentFull = z.infer<typeof CanvasDocumentFull>;
@@ -294,7 +312,7 @@ export const CanvasDocumentPatch = z
   });
 export type CanvasDocumentPatch = z.infer<typeof CanvasDocumentPatch>;
 
-const elementCreate = z
+export const CanvasElementCreate = z
   .object({
     id,
     type: CanvasElementType,
@@ -306,9 +324,10 @@ const elementCreate = z
     hidden: z.boolean().optional(),
   })
   .strict();
+export type CanvasElementCreate = z.infer<typeof CanvasElementCreate>;
 
 export const CanvasOp = z.discriminatedUnion('op', [
-  z.object({ op: z.literal('create'), element: elementCreate }).strict(),
+  z.object({ op: z.literal('create'), element: CanvasElementCreate }).strict(),
   z
     .object({
       op: z.literal('update'),

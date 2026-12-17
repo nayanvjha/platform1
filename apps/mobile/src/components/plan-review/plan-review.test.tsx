@@ -10,7 +10,12 @@ import { designApprovalWording } from '@tatva/core';
 import { simpleUnits } from '@tatva/design';
 import { State } from 'react-native-gesture-handler';
 import { fireGestureHandler, getByGestureTestId } from 'react-native-gesture-handler/jest-utils';
-import { planToScreen, screenToPlan, type PlanViewGeometry } from '@/components/plans/PlanView2D';
+import {
+  keepInView,
+  planToScreen,
+  screenToPlan,
+  type PlanViewGeometry,
+} from '@/components/plans/PlanView2D';
 import { resetFeatures } from '@/lib/features';
 import {
   changeLines,
@@ -246,6 +251,11 @@ const calls = (method: string, path: string) =>
   mockCalls.filter((c) => c.method === method && c.path === path);
 
 describe('P2.18 helpers', () => {
+  it('the whole plan cannot be dragged away, and a zoomed plan stops at its edge', () => {
+    expect(keepInView({ s: 1, tx: 80, ty: -300 }, 300, 400)).toEqual({ s: 1, tx: 0, ty: -0 });
+    expect(keepInView({ s: 2, tx: 900, ty: -50 }, 300, 400)).toEqual({ s: 2, tx: 150, ty: -50 });
+  });
+
   it('screen and plan points round-trip at any zoom and pan', () => {
     const g: PlanViewGeometry = {
       box: { minX: -600, minY: -600, w: 8_800, h: 7_800 },

@@ -93,6 +93,7 @@ export const BRIEF = {
   sending: 'Sending',
   sendTo: 'Send to',
   noConversations: 'Start a conversation with a professional first. Your brief stays here.',
+  findProfessional: 'Find a professional',
   confirmTitle: (name: string) => `Send this brief to ${name}?`,
   confirmBody: (first: string) =>
     `${first} will see the brief as you've written it, marked Made with Tatva AI, edited by you. Your phone number isn't shared.`,
@@ -129,7 +130,8 @@ export const BRIEF_SECTIONS = [
 export const BRIEF_CARD = {
   title: 'Design brief',
   open: 'Open brief',
-  tag: 'Made with Tatva AI, edited by the homeowner',
+  /** The card cannot tell whether the words were edited, so it claims only who sent it. */
+  tag: 'Sent by the homeowner',
   deleted: 'You deleted this brief. The professional still has the copy you sent.',
   hidden: 'This brief is hidden while it is reviewed.',
   report: 'Report this brief',
@@ -141,12 +143,6 @@ export const MOODBOARD = {
   colour: 'COLOUR',
   materials: 'MATERIALS',
   furniture: 'FURNITURE DIRECTION',
-  generating: [
-    'Reading your brief',
-    'Choosing colours',
-    'Choosing materials',
-    'Choosing furniture direction',
-  ],
   swap: 'Swap',
   swapTitle: (name: string) => `Swap ${name}`,
   keep: (name: string) => `Keep ${name}`,
@@ -159,8 +155,7 @@ export const MOODBOARD = {
   saving: 'Saving',
   saveNote: 'Saved as a private board. Only you can see it until you share it.',
   saveFailed: "The board wasn't saved. Your moodboard is still here. Try again.",
-  failed: "The moodboard didn't finish. Your brief is saved. Try again.",
-  blocked: "We couldn't make a moodboard from this brief. Edit the brief and try again.",
+  loadFailed: "We couldn't open this moodboard. Check your connection and try again.",
   tryAgain: 'Try again',
   noImages: 'Colours and words only. No pictures are made for this moodboard.',
 };

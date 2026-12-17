@@ -9,6 +9,7 @@ import {
 import { LIBRARY_HOLDER_USER_ID } from '@tatva/db';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { READS_LABEL, saidByFile, setLabels } from './declared-ai-kit';
 import { createHarness, type Harness } from './harness';
 import { bearer, memberFactory } from './member';
 
@@ -308,6 +309,24 @@ describe('items: filters, sorts, cursor', () => {
 });
 
 describe('item detail', () => {
+  it('SMC-07: says what the picture file declared, only while on and to a client that reads it', async () => {
+    const read = async (headers: Record<string, string>) =>
+      CollectionItemDetail.parse(
+        (await get(`/collections/items/${specItem}`).set(headers).expect(200)).body,
+      );
+    const file = (await read({})).item.file_id;
+    await saidByFile(h, file, 'composite_trained_algorithmic');
+    try {
+      expect(await read(READS_LABEL)).not.toHaveProperty('declared_ai');
+      await setLabels(h, true);
+      expect(await read({})).not.toHaveProperty('declared_ai');
+      expect((await read(READS_LABEL)).declared_ai).toBe('other_tool_edited');
+    } finally {
+      await setLabels(h, false);
+      await h.db.sql`DELETE FROM file_provenance WHERE file_id = ${file}`;
+    }
+  });
+
   it('shows stated and staff spec values with labels, hides AI-read values, and lists similar items', async () => {
     const d = CollectionItemDetail.parse(
       (await get(`/collections/items/${specItem}`).expect(200)).body,

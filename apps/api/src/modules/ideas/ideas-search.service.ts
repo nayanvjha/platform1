@@ -3,6 +3,7 @@ import type {
   Idea,
   IdeaList,
   IdeasSearchBody,
+  IdeasSearchFilters,
   IdeasSearchResult,
   RelatedIdeas,
 } from '@tatva/contracts';
@@ -98,8 +99,9 @@ export class IdeasSearchService {
   async search(actor: Actor | undefined, body: IdeasSearchBody): Promise<IdeasSearchResult> {
     await this.ideas.assertOn();
     const key = this.key();
-    const extraction = extractChips(body.q, await this.loadDictionary());
     const f = body.filters ?? {};
+    const tagFilters = await this.sentenceFilters(body.q, f);
+    const extraction = extractChips(body.q ?? '', await this.loadDictionary());
     const filters: IdeaFilters = {
       rooms: uniqueSorted([...(f.room ?? []), ...extraction.rooms]).slice(0, SEARCH_CAPS.rooms),
       styles: uniqueSorted([...(f.style ?? []), ...extraction.styles]).slice(0, SEARCH_CAPS.styles),
@@ -109,6 +111,8 @@ export class IdeasSearchService {
         SEARCH_CAPS.areas,
       ),
       pairsOnly: f.pairs_only ?? false,
+      ...(f.city ? { city: await this.ideas.cityFilter(f.city) } : {}),
+      ...tagFilters,
     };
     const state: SearchState = { f: filters, t: extraction.text };
     let after: SearchPosition | null = null;
@@ -136,6 +140,31 @@ export class IdeasSearchService {
         truncated: false,
       },
     };
+  }
+
+  /**
+   * SMC-10: the budget, colour and material filters, and a search without words. Refused while
+   * `features.smc_nl_search` is off; nothing is added unless asked, so older cursors keep their hash.
+   */
+  private async sentenceFilters(
+    q: string | undefined,
+    f: IdeasSearchFilters,
+  ): Promise<Partial<IdeaFilters>> {
+    if (q !== undefined && !f.budget && !f.colour_family?.length && !f.material?.length) return {};
+    const s = SETTING.smcNlSearchFeatures;
+    if (!(await this.settings.get(s.key, s.schema)).enabled)
+      throw new ApiError('VALIDATION_FAILED');
+    const out: Partial<IdeaFilters> = {};
+    if (f.budget) out.budget = f.budget;
+    if (f.material?.length) out.materials = uniqueSorted(f.material);
+    if (f.colour_family?.length) {
+      const cfg = await this.settings.get(SETTING.studioFacets.key, SETTING.studioFacets.schema);
+      out.colours = {
+        slugs: uniqueSorted(f.colour_family),
+        minShare: cfg.colour_derived ? cfg.colour_min_share : null,
+      };
+    }
+    return out;
   }
 
   /** `GET /ideas?cursor=` with a search cursor: continue that search (prompt 06 section 8.4). */

@@ -19,6 +19,7 @@ import {
   type CanvasOpBatch,
   type CanvasOpResult,
   type ProjectRole,
+  CLIENT_FEATURE,
 } from '@tatva/contracts';
 import type { DbHandle } from '@tatva/db';
 import { sql, type SQL } from 'drizzle-orm';
@@ -26,6 +27,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import type { UserActor } from '../../common/access/current-user.decorator';
 import { AuditService } from '../../common/audit/audit.service';
 import type { Tx } from '../../common/database/transaction';
+import { clientHasFeature } from '../../common/request-context';
 import { ApiError } from '../../common/errors/api-error';
 import { IdempotencyService } from '../../common/idempotency/idempotency.service';
 import { DB, STORAGE } from '../../infra/infra.module';
@@ -38,6 +40,7 @@ import {
   type ProjectNeed,
 } from '../projects/project-access';
 import { planReachable } from '../plans/plan-access';
+import { declaredAiOf, declaredAiOn } from '../files/declared-ai';
 import { SETTING } from '../settings/keys';
 import { SettingsService } from '../settings/settings.service';
 import { FeatureFlagsService } from '../settings/feature-flags.service';
@@ -320,11 +323,26 @@ export class CanvasDocumentsService {
                        AND sp.allow_display AND sp.revoked_at IS NULL
                        AND (sp.expires_on IS NULL OR sp.expires_on >= current_date))))
        ORDER BY e.id`)) as unknown as CanvasElementNotice[];
+    const elements = rows.map((r) => this.element(r));
     return {
       document: this.view(doc, role),
-      elements: rows.map((r) => this.element(r)),
+      elements,
       ...(notices.length ? { notices } : {}),
+      ...(await this.declared(elements)),
     };
+  }
+
+  /** SMC-07 C: which of this canvas's pictures say in their own file that AI was used. */
+  private async declared(
+    elements: readonly CanvasElement[],
+  ): Promise<Pick<CanvasDocumentFull, 'declared_ai'>> {
+    if (!clientHasFeature(CLIENT_FEATURE.declaredAi) || !(await declaredAiOn(this.settings)))
+      return {};
+    const found = await declaredAiOf(
+      this.handle,
+      elements.flatMap((e) => (e.file_id ? [e.file_id] : [])),
+    );
+    return { declared_ai: [...found].map(([file_id, value]) => ({ file_id, value })) };
   }
 
   /**
@@ -415,7 +433,7 @@ export class CanvasDocumentsService {
   }
 
   /** A picture an element may show: the caller's own clean file, or a file of an asset in the document's project. */
-  private async checkFile(
+  async checkFile(
     tx: Tx,
     me: string,
     doc: DocRow,
@@ -594,8 +612,16 @@ export class CanvasDocumentsService {
       const fileId = typeof e.props.file_id === 'string' ? e.props.file_id : null;
       if (was) {
         this.checkLocks(e.props, was);
-        // The picture it already had comes back with it, whoever placed it.
+        // The picture it already had comes back with it, whoever placed it, unless its owner has
+        // removed it or their account since: an undo never brings an erased picture back.
         if (fileId && fileId !== was.file_id) await this.checkFile(tx, me, doc, fileId, trusted);
+        else if (fileId) {
+          const [kept] = (await tx.execute(
+            sql`SELECT 1 FROM files WHERE id = ${fileId} AND deleted_at IS NULL FOR SHARE`,
+          )) as unknown as unknown[];
+          if (!kept)
+            throw new ApiError('NOT_FOUND', { element_id: e.id, reason: 'picture_removed' });
+        }
         const [back] = (await tx.execute(sql`
           UPDATE canvas_elements
              SET deleted_at = NULL, parent_id = ${e.parent_id}, z = ${e.z}, x = ${e.x}, y = ${e.y}, w = ${e.w},
@@ -621,7 +647,7 @@ export class CanvasDocumentsService {
       return;
     }
     const row = byId.get(o.id);
-    if (!row || row.deleted_at) throw new ApiError('NOT_FOUND');
+    if (!row || row.deleted_at) throw new ApiError('NOT_FOUND', { element_id: o.id });
     if (o.op === 'delete') {
       const gone = (await tx.execute(sql`
         WITH RECURSIVE sub AS (
@@ -690,7 +716,7 @@ export class CanvasDocumentsService {
    * Scenario 2 W2.03: the generated marker of a room picture output, from the run's own facts: the
    * output belongs to a `board_room_image` run for this document and has a file. Null otherwise.
    */
-  private async generatedMarker(
+  async generatedMarker(
     exec: Pick<Tx, 'execute'>,
     documentId: string,
     outputId: string,
@@ -744,7 +770,7 @@ export class CanvasDocumentsService {
    * shows only pictures under a live display permission and never a price; plans need their owner or an
    * active member; project assets come through the document's project; boards need their owner.
    */
-  private async resolveImport(
+  async resolveImport(
     actor: UserActor,
     doc: DocRow,
     body: CanvasImport,
@@ -1200,7 +1226,7 @@ export class CanvasDocumentsService {
    * from. Only for a member who may edit the project; a canvas editor who is not one places the item
    * on the canvas only. A second import of the same item adds nothing (the assets' unique indexes).
    */
-  private async recordProvenance(
+  async recordProvenance(
     me: string,
     projectId: string,
     canvasId: string,

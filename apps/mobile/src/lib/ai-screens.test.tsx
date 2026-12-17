@@ -1,3 +1,4 @@
+import type * as ReactModule from 'react';
 import { act, fireEvent, screen, within } from '@testing-library/react-native';
 import type { AiRunSummary, AiStatus, Me } from '@tatva/contracts';
 import type * as Zod from 'zod';
@@ -7,6 +8,7 @@ import type * as ApiModule from '@/lib/api';
 import { NetworkError } from '@/lib/api';
 import { baseMe, emitConnection, proMe, show } from '@/lib/testing/fixtures';
 import { AI_UNDO_MS, aiApi, markAiRunReported, resetAiReported, setAiConsent } from './ai';
+import type { RunState } from './ai';
 
 // AI-10 history and the AI-01 shell (MB-8 T17), plus the A24 client paths. Tests live outside
 // src/app so expo-router never treats them as routes.
@@ -29,6 +31,10 @@ jest.mock('expo-router', () => ({
     replace: jest.fn(),
     back: () => mockBack(),
     canGoBack: () => true,
+  },
+  useFocusEffect: (cb: () => void) => {
+    const React = jest.requireActual<typeof ReactModule>('react');
+    React.useEffect(cb, [cb]);
   },
 }));
 
@@ -97,7 +103,7 @@ const run = (n: number, over: Partial<AiRunSummary> = {}): AiRunSummary => ({
 const R1 = run(1, { kept_count: 1 }); // kept redesign, Mon 21 Sep
 const R2 = run(2); // not kept redesign, Tue 22 Sep
 const R3 = run(3, { capability: 'design_brief', kept_count: 1 }); // kept brief, Wed 23 Sep
-const R4 = run(4, { status: 'failed' }); // never listed
+const R4 = run(4, { status: 'failed' }); // under "Still going or did not work"
 const OUT = '00000000-0000-4000-8000-0000000002aa';
 
 type Routes = Record<string, (opts?: RequestOpts) => Promise<unknown>>;
@@ -175,32 +181,50 @@ afterEach(() => {
 });
 
 describe('historyGroups', () => {
-  it('"Not kept yet" and "Kept", newest first, finished runs only, per filter', () => {
+  it('"Not kept yet" and "Kept", newest first, finished runs only, per state', () => {
     const g = historyGroups([R1, R2, R3, R4]);
     expect(g.notKept.map((r) => r.id)).toEqual([R2.id]);
     expect(g.kept.map((r) => r.id)).toEqual([R3.id, R1.id]);
-    expect(historyGroups([R1, R2, R3], 'design_brief').kept.map((r) => r.id)).toEqual([R3.id]);
+    const going = run(5, { status: 'running' });
+    const partly = run(6, { status: 'partial' });
+    const ids = (state: RunState) => {
+      const s = historyGroups([R1, R4, going, partly], state);
+      return [...s.open, ...s.notKept, ...s.kept].map((r) => r.id);
+    };
+    expect(ids('going')).toEqual([going.id]);
+    expect(ids('ready')).toEqual([partly.id, R1.id]);
+    expect(ids('failed')).toEqual([R4.id]);
+    expect(ids('any')).toHaveLength(4);
   });
 });
 
 describe('AI-10 My AI designs (prompt 68.1)', () => {
-  it('groups in order with their eyebrows, rows named in full, filters per role', async () => {
+  it('groups in order with their eyebrows, rows named in full, one filter by state', async () => {
     serve([R1, R2, R3, R4]);
     show(<AiHistory />);
-    expect(await screen.findByRole('header', { name: 'Not kept yet' })).toBeTruthy();
+    expect(await screen.findByRole('header', { name: /^Not kept yet/ })).toBeTruthy();
     expect(screen.getByText('My Tatva AI designs')).toBeTruthy();
     const notKept = within(screen.getByTestId('ai-group-not-kept'));
     const kept = within(screen.getByTestId('ai-group-kept'));
     expect(
-      notKept.getByLabelText('Redesign, made with tatva ai, Tue 22 Sep 2026, Not kept yet'),
+      notKept.getByLabelText('Redesign, made with Tatva AI, Tue 22 Sep 2026, Ready · Not kept yet'),
     ).toBeTruthy();
     expect(
-      kept.getByLabelText('Design brief, made with tatva ai, Wed 23 Sep 2026, Kept'),
+      kept.getByLabelText('Design brief, made with Tatva AI, Wed 23 Sep 2026, Ready · Kept'),
     ).toBeTruthy();
-    expect(kept.getByLabelText('Redesign, made with tatva ai, Mon 21 Sep 2026, Kept')).toBeTruthy();
+    expect(
+      kept.getByLabelText('Redesign, made with Tatva AI, Mon 21 Sep 2026, Ready · Kept'),
+    ).toBeTruthy();
     expect(screen.queryByTestId(`ai-run-${R4.id}`)).toBeNull();
-    for (const f of ['All', 'Redesigns', 'Room readings', 'Briefs', 'Moodboards'])
+    // 058: one that did not work has its own group, and opens what happened.
+    const open = within(screen.getByTestId('ai-group-open'));
+    expect(open.getByText('Did not work')).toBeTruthy();
+    fireEvent.press(open.getByTestId(`ai-line-${R4.id}`));
+    expect(mockPush).toHaveBeenLastCalledWith(`/ai/designs/${R4.id}`);
+    for (const f of ['Any state', 'Still going', 'Ready', 'Did not work'])
       expect(screen.getByRole('radio', { name: f })).toBeTruthy();
+    // 058 V3, V5: the whole list is here, so each group says how many it holds.
+    expect(screen.getByRole('header', { name: 'Kept (2)' })).toBeTruthy();
     // Image items keep the AITag on their placeholder.
     expect(screen.getAllByLabelText('Made with Tatva AI').length).toBe(2);
     expect(screen.getByText('Tatva AI processing and your data')).toBeTruthy();
@@ -227,14 +251,15 @@ describe('AI-10 My AI designs (prompt 68.1)', () => {
       await screen.findByText('Drafts you make from your conversations appear here.'),
     ).toBeTruthy();
     expect(screen.getByText('My Tatva AI designs and drafts')).toBeTruthy();
-    for (const f of ['All', 'Client briefs', 'Quotations', 'Updates'])
+    for (const f of ['Any state', 'Still going', 'Ready', 'Did not work'])
       expect(screen.getByRole('radio', { name: f })).toBeTruthy();
     fireEvent.press(screen.getByRole('button', { name: 'Open messages' }));
     expect(mockPush).toHaveBeenCalledWith('/messages');
   });
 
   it('empty: the homeowner copy and "Design with Tatva AI"', async () => {
-    serve([R4]);
+    // A step inside a redesign is not something the person asked for by name.
+    serve([run(6, { capability: 'room_segment', status: 'failed' })]);
     show(<AiHistory />);
     expect(await screen.findByText('Nothing made with Tatva AI yet')).toBeTruthy();
     expect(screen.getByText('Redesigns, briefs and moodboards you make appear here.')).toBeTruthy();
@@ -242,20 +267,98 @@ describe('AI-10 My AI designs (prompt 68.1)', () => {
     expect(mockPush).toHaveBeenCalledWith('/ai');
   });
 
-  it('filter empty: "No moodboards yet." with "Show all"', async () => {
+  it('058: a state with nothing in it says so, with "Show all"', async () => {
     serve([R1, R2]);
     show(<AiHistory />);
-    await screen.findByRole('header', { name: 'Not kept yet' });
-    fireEvent.press(screen.getByRole('radio', { name: 'Moodboards' }));
-    expect(screen.getByText('No moodboards yet.')).toBeTruthy();
+    await screen.findByRole('header', { name: /^Not kept yet/ });
+    fireEvent.press(screen.getByRole('radio', { name: 'Did not work' }));
+    expect(screen.getByText('Nothing here did not work.')).toBeTruthy();
     fireEvent.press(screen.getByRole('button', { name: 'Show all' }));
-    expect(screen.getByRole('header', { name: 'Not kept yet' })).toBeTruthy();
+    expect(screen.getByRole('header', { name: /^Not kept yet/ })).toBeTruthy();
+  });
+
+  it('058: "Load more" adds the older runs once each, and goes when there are no more', async () => {
+    const page = (data: AiRunSummary[], next: string | null) =>
+      Promise.resolve({ data, next_cursor: next });
+    const pages: Promise<unknown>[] = [page([R2], 'c1'), page([R2, R1], null)];
+    serve([], { 'GET /ai/runs?': () => pages.shift() as Promise<unknown> });
+    show(<AiHistory />);
+    // Not the whole list yet: no count is claimed, and an empty state says where the rest is.
+    expect(await screen.findByRole('header', { name: 'Not kept yet' })).toBeTruthy();
+    fireEvent.press(screen.getByRole('radio', { name: 'Did not work' }));
+    expect(
+      screen.getByText('Nothing here did not work. Older work may have some. Load more to look.'),
+    ).toBeTruthy();
+    fireEvent.press(screen.getByRole('radio', { name: 'Any state' }));
+    await act(async () => {
+      fireEvent.press(screen.getByRole('button', { name: 'Load more' }));
+      await Promise.resolve();
+    });
+    await flush();
+    expect(calls('GET', '/ai/runs?')[1]?.[0]).toContain('cursor=c1');
+    expect(screen.getAllByTestId(/^ai-run-/)).toHaveLength(2);
+    expect(screen.getByRole('header', { name: 'Not kept yet (1)' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Load more' })).toBeNull();
+  });
+
+  it('058: older runs that did not load say so, and what is there stays', async () => {
+    let first = true;
+    serve([], {
+      'GET /ai/runs?': () => {
+        if (!first) return Promise.reject(new NetworkError('r', false));
+        first = false;
+        return Promise.resolve({ data: [R2], next_cursor: 'c1' });
+      },
+    });
+    show(<AiHistory />);
+    await screen.findByRole('header', { name: 'Not kept yet' });
+    await act(async () => {
+      fireEvent.press(screen.getByRole('button', { name: 'Load more' }));
+      await Promise.resolve();
+    });
+    await flush();
+    expect(screen.getByText("Couldn't load more. Try again.")).toBeTruthy();
+    expect(screen.getByTestId(`ai-run-${R2.id}`)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Load more' })).toBeEnabled();
+  });
+
+  it('058: a first page with nothing to show still offers the older work', async () => {
+    serve([], {
+      'GET /ai/runs?': () => Promise.resolve({ data: [], next_cursor: 'c1' }),
+    });
+    show(<AiHistory />);
+    expect(await screen.findByRole('button', { name: 'Load more' })).toBeTruthy();
+    expect(screen.queryByText('Redesigns, briefs and moodboards you make appear here.')).toBeNull();
+  });
+
+  it('058: partly ready is not called ready, and a project is named when there is one', async () => {
+    serve([
+      run(6, { status: 'partial', project_name: 'Patel flat' }),
+      run(7, { status: 'failed', project_name: 'Rao house' }),
+      R2,
+    ]);
+    show(<AiHistory />);
+    expect(await screen.findByText('Partly ready')).toBeTruthy();
+    expect(screen.getByText('For: Patel flat, Sat 26 Sep 2026')).toBeTruthy();
+    expect(screen.getByText('For: Rao house, Sun 27 Sep 2026')).toBeTruthy();
+    expect(screen.getByText('Tue 22 Sep 2026')).toBeTruthy();
+  });
+
+  it('061: offline the state chips are off and a state picked earlier hides nothing', async () => {
+    serve([R1, R2]);
+    show(<AiHistory />);
+    await screen.findByRole('header', { name: /^Not kept yet/ });
+    fireEvent.press(screen.getByRole('radio', { name: 'Did not work' }));
+    expect(screen.queryByTestId(`ai-run-${R2.id}`)).toBeNull();
+    act(() => emitConnection(false, false));
+    expect(screen.getByTestId(`ai-run-${R2.id}`)).toBeTruthy();
+    expect(screen.getByRole('radio', { name: 'Did not work' })).toBeDisabled();
   });
 
   it('Keep keeps every output and moves the item to "Kept"', async () => {
     serve([R2]);
     show(<AiHistory />);
-    await screen.findByRole('header', { name: 'Not kept yet' });
+    await screen.findByRole('header', { name: /^Not kept yet/ });
     await act(async () => {
       fireEvent.press(screen.getByRole('button', { name: 'Keep Redesign, Tue 22 Sep 2026' }));
       await Promise.resolve();
@@ -300,7 +403,7 @@ describe('AI-10 My AI designs (prompt 68.1)', () => {
   it('Delete asks in a Dialog that says what is removed and what stays', async () => {
     serve([R1]);
     show(<AiHistory />);
-    await screen.findByRole('header', { name: 'Kept' });
+    await screen.findByRole('header', { name: /^Kept/ });
     fireEvent.press(screen.getByRole('button', { name: 'Delete Redesign, Mon 21 Sep 2026' }));
     expect(screen.getByText('Delete this redesign?')).toBeTruthy();
     expect(
@@ -322,7 +425,7 @@ describe('AI-10 My AI designs (prompt 68.1)', () => {
   it('a failed delete keeps the item and says nothing was removed', async () => {
     serve([R1], { 'DELETE /ai/runs/': () => Promise.reject(new Error('x')) });
     show(<AiHistory />);
-    await screen.findByRole('header', { name: 'Kept' });
+    await screen.findByRole('header', { name: /^Kept/ });
     fireEvent.press(screen.getByRole('button', { name: 'Delete Redesign, Mon 21 Sep 2026' }));
     await act(async () => {
       fireEvent.press(screen.getByRole('button', { name: 'Delete' }));
@@ -342,7 +445,7 @@ describe('AI-10 My AI designs (prompt 68.1)', () => {
   it('offline reads the cached list, with changes off and the reason shown', async () => {
     serve([R1, R2]);
     const first = show(<AiHistory />);
-    await screen.findByRole('header', { name: 'Not kept yet' });
+    await screen.findByRole('header', { name: /^Not kept yet/ });
     first.unmount();
     serve([], { 'GET /ai/runs?': () => Promise.reject(new NetworkError('r', false)) });
     show(<AiHistory />);
@@ -380,7 +483,7 @@ describe('AI-10 My AI designs (prompt 68.1)', () => {
   it('the foot link opens the consent sheet in review mode', async () => {
     serve([R1]);
     show(<AiHistory />);
-    await screen.findByRole('header', { name: 'Kept' });
+    await screen.findByRole('header', { name: /^Kept/ });
     await flush();
     fireEvent.press(screen.getByText('Tatva AI processing and your data'));
     expect(screen.getByText('Tatva AI processing is on since Tue 29 Sep 2026')).toBeTruthy();
@@ -452,6 +555,45 @@ describe('AI-01 shell (prompt 66.1)', () => {
     expect(mockPush).toHaveBeenCalledWith('/suspended');
   });
 
+  it('044: the last three runs show on the page with their state, and each opens where it is', async () => {
+    const R5 = run(5, { status: 'running' });
+    serve([R5, R4, R3, R2]);
+    show(<AiHub />);
+    await flush();
+    const block = within(screen.getByTestId('ai-recent-runs'));
+    expect(block.getByRole('header', { name: 'Your recent runs' })).toBeTruthy();
+    expect(block.getByText('Making it now')).toBeTruthy();
+    expect(block.getByText('Did not work')).toBeTruthy();
+    expect(block.getByText('Ready')).toBeTruthy();
+    expect(screen.queryByTestId(`ai-line-${R2.id}`)).toBeNull();
+    fireEvent.press(screen.getByTestId(`ai-line-${R5.id}`));
+    expect(mockPush).toHaveBeenLastCalledWith(`/ai/designs/${R5.id}`);
+    fireEvent.press(screen.getByTestId(`ai-line-${R3.id}`));
+    expect(mockPush).toHaveBeenLastCalledWith(`/ai/brief/${R3.id}`);
+  });
+
+  it('045: nothing made yet says where to start, only while there is something to start', async () => {
+    serve([]);
+    const view = show(<AiHub />);
+    await flush();
+    expect(screen.queryByText('Nothing made yet. Pick a job above.')).toBeNull();
+    view.unmount();
+    serve([], {}, status({ capabilities: { design_brief: { enabled: true } } }));
+    show(<AiHub />);
+    await flush();
+    expect(screen.getByText('Start from a brief')).toBeTruthy();
+    expect(screen.getByText('Nothing made yet. Pick a job above.')).toBeTruthy();
+  });
+
+  it('046: offline, the recent runs stay and still open', async () => {
+    serve([R3]);
+    show(<AiHub />);
+    await flush();
+    act(() => emitConnection(false, false));
+    fireEvent.press(screen.getByTestId(`ai-line-${R3.id}`));
+    expect(mockPush).toHaveBeenLastCalledWith(`/ai/brief/${R3.id}`);
+  });
+
   it('offline: the offline state', async () => {
     serve([]);
     show(<AiHub />);
@@ -477,9 +619,7 @@ describe('AI-01 shell (prompt 66.1)', () => {
     );
     show(<AiHub />);
     await flush();
-    expect(
-      screen.getByText('7 Tatva AI designs left this month · Resets Sun 1 Nov 2026'),
-    ).toBeTruthy();
+    expect(screen.getByText('7 Tatva AI designs left · Resets Sun 1 Nov 2026')).toBeTruthy();
   });
 });
 

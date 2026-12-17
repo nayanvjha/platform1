@@ -331,7 +331,7 @@ export function ProposalReviewScreen({
       </View>
 
       <Text variant="caption" tone="tertiary">
-        {`${T.previewOnWeb} ${T.expiresAt(whenText(p.expires_at))}`}
+        {T.expiresAt(whenText(p.expires_at))}
       </Text>
 
       {load.viewOnly ? <Banner tone="neutral" title={T.viewOnly} /> : null}

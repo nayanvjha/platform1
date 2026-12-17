@@ -33,13 +33,16 @@ export const APPROVALS = localised({
       mine ? `Sent to ${name} ${day}` : `${name}, sent ${day}`,
     milestoneSub: (name: string, day: string, mine: boolean) =>
       mine ? `Submitted to ${name} ${day}` : `${name} asks you to confirm, ${day}`,
+    handoverTitle: (job: string) => `Handover of ${job}`,
+    handoverSub: (name: string, day: string, mine: boolean) =>
+      mine ? `Asked ${name} to accept ${day}` : `${name} asks you to accept, ${day}`,
     total: (amount: string) => `Estimate total ${amount}`,
     decided: (word: string, name: string, role: string, day: string) =>
       `${word} by ${name}, ${role}, ${day}`,
     role: { homeowner: 'homeowner', professional: 'professional' },
     emptyTitle: 'Nothing to approve',
     emptyBody:
-      'When a professional sends you an estimate or asks you to confirm a milestone, it shows here.',
+      'When a professional sends you an estimate or asks you to confirm a milestone or accept a handover, it shows here.',
     emptyBodyPro:
       'Estimates you send and milestones you submit show here until your client answers.',
     offTitle: 'Approvals are not available yet',
@@ -122,6 +125,7 @@ export function decisionWord(r: ApprovalInboxHistoryItem): string {
 }
 
 export function itemTitle(i: ApprovalInboxItem): string {
+  if (i.kind === 'handover') return APPROVALS.handoverTitle(i.job_title);
   return i.kind === 'estimate'
     ? APPROVALS.estimateTitle(i.job_title, i.version, i.change)
     : APPROVALS.milestoneTitle(i.milestone_title ?? '', i.job_title);

@@ -27,7 +27,7 @@ import { roomProvenance } from './plan-view-model';
  * synchronous: it runs Tatva's rule-based readers from `@tatva/design` on the plan in memory, in
  * the app, with no network call and no model. It answers four kinds of question (explain a room,
  * how big a room is, why something is marked, Vastu from the rule table) and never changes the
- * plan: a change request gets the laptop-or-tablet line and nothing else (section 7 item 7). The
+ * plan: a change request gets the "cannot change it here" line and nothing else (section 7 item 7). The
  * proposal pipeline is never called here.
  *
  * It never guesses: a room it cannot find, or more than one room that fits, is said plainly; a
@@ -259,7 +259,7 @@ function read(text: string, ctx: PhoneQuestionContext): PhoneAnswer {
   }
 
   // The engine's own edit reader, as the web runs it, for anything else. Its change results are
-  // never applied here: they get the laptop-or-tablet line.
+  // never applied here: they get the "cannot change it here" line.
   const reading = readEdit(text, {
     plan: ctx.plan,
     findings: ctx.findings,
