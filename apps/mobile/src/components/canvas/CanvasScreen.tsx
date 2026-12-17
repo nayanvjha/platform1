@@ -29,6 +29,7 @@ import {
 import { useIsOffline } from '@/lib/connection';
 import { useCanvasUploads } from '@/lib/canvas/uploads';
 import { featureOn, useFeatures } from '@/lib/features';
+import { OwnsOfflineNotice } from '@/lib/screen-offline';
 import { SIDE_PANE, useTwoPane } from '@/lib/use-two-pane';
 import { EDGE_GUARD, HANDLE_TARGET, TAP_SLOP } from '@/lib/editor/gestures';
 import { pickImage, uploadFile } from '@/lib/upload';
@@ -812,11 +813,18 @@ export function CanvasScreen({
             onMore={() => setSheet('more')}
           />
           {offline ? (
-            <Banner
-              tone="warning"
-              title="You are offline"
-              message="Your changes save on this phone and sync when you are back. Comments and photos wait."
-            />
+            <>
+              <OwnsOfflineNotice />
+              <Banner
+                tone="warning"
+                title="You are offline"
+                message={
+                  c.doc.pending.length || c.doc.sending.length
+                    ? 'Your last change is kept on this phone and is sent when you are back. You can look until then.'
+                    : 'You can look at this canvas. To change it, reconnect.'
+                }
+              />
+            </>
           ) : null}
           {c.pictureGone ? (
             <Banner

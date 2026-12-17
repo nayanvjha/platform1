@@ -54,6 +54,10 @@ jest.mock('@/lib/connection', () => ({
 jest.mock('expo-router', () => ({
   router: { push: jest.fn(), replace: jest.fn(), back: jest.fn() },
   useLocalSearchParams: () => ({}),
+  useFocusEffect: (run: () => void | (() => void)) =>
+    jest
+      .requireActual<{ useEffect: (f: typeof run, d: unknown[]) => void }>('react')
+      .useEffect(run, [run]),
 }));
 
 const el = (n: number, o: Partial<CanvasElement> = {}): CanvasElement => ({
