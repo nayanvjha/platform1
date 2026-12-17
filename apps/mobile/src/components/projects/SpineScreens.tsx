@@ -9,7 +9,8 @@ import { router, useFocusEffect } from 'expo-router';
 import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { ApiError } from '@/lib/api';
-import { useFeatureSnapshot } from '@/lib/features';
+import { featureOn, useFeatureSnapshot } from '@/lib/features';
+import { JOURNEY_PATHS } from '@/lib/journey-links';
 import {
   assetMeta,
   assetRoute,
@@ -32,6 +33,7 @@ import { ErrorState, Skeleton } from '../States';
 import { Text } from '../Text';
 import { Dialog } from '../Overlays';
 import { InvitePerson } from './InvitePerson';
+import { JOURNEY_APP, JourneyCard } from './JourneyCard';
 import { useNewProject } from './NewProjectSheet';
 import { ProjectMenuButton, useProjectActions } from './ProjectActions';
 
@@ -39,12 +41,20 @@ type Load<T> =
   { kind: 'loading' } | { kind: 'ready'; data: T } | { kind: 'gone' } | { kind: 'failed' };
 
 /** Asset rows: the kind's icon, the title, and where it came from or "Made with Tatva AI". No placeholder action. */
-function AssetRows({ assets }: { assets: ProjectAsset[] }) {
+function AssetRows({
+  assets,
+  toPlan = false,
+}: {
+  assets: ProjectAsset[];
+  /** SMC-26: a canvas row also offers "Convert to plan" (the canvas's own "Plan this" panel). */
+  toPlan?: boolean;
+}) {
   return (
     <View testID="asset-rows">
       {assets.map((a) => {
         const to = assetRoute(a);
-        return (
+        const canvas = toPlan && a.kind === 'canvas_document' && a.available ? a.ref_id : null;
+        const row = (
           <ListRow
             key={a.id}
             icon={KIND_ICON[a.kind]}
@@ -53,6 +63,21 @@ function AssetRows({ assets }: { assets: ProjectAsset[] }) {
             onPress={to ? () => router.push(to) : undefined}
             testID={`asset-${a.id}`}
           />
+        );
+        if (!canvas) return row;
+        return (
+          <View key={a.id}>
+            {row}
+            <Button
+              label={JOURNEY_APP.toPlan}
+              accessibilityLabel={`${JOURNEY_APP.toPlan}: ${a.title}`}
+              variant="tertiary"
+              size="md"
+              fullWidth={false}
+              onPress={() => router.push(JOURNEY_PATHS.canvasToPlan(canvas))}
+              testID={`to-plan-${a.id}`}
+            />
+          </View>
         );
       })}
     </View>
@@ -291,6 +316,7 @@ export function SpineProjectsScreen({
 
 /** HP-02: one project, its assets by kind, and the People section (replacing the older people view). */
 export function SpineProjectScreen({ id }: { id: string }) {
+  const features = useFeatureSnapshot();
   const [head, setHead] = useState<Load<SpineProject>>({ kind: 'loading' });
   const [assets, setAssets] = useState<ProjectAsset[]>([]);
   const [counts, setCounts] = useState<Partial<Record<ProjectAssetKind, number>>>({});
@@ -395,8 +421,24 @@ export function SpineProjectScreen({ id }: { id: string }) {
       </PushedScreen>
     );
   const p = head.data;
+  const canEdit = p.role === 'owner' || p.role === 'editor' || p.role === 'professional';
+  // The same switches the canvas itself asks for before it offers "Plan this".
+  const toPlan =
+    canEdit &&
+    (
+      ['smc_journey', 'canvas_phone', 'smc_phone_boards', 'board_brief', 'plan_generation'] as const
+    ).every((k) => featureOn(features, k));
   return (
     <PushedScreen title={p.name}>
+      {featureOn(features, 'smc_journey') ? (
+        <JourneyCard
+          id={id}
+          owner={p.role === 'owner'}
+          canEdit={canEdit}
+          features={features}
+          onShow={setKind}
+        />
+      ) : null}
       <KindChips counts={counts} current={kind} onPick={setKind} />
       {assets.length === 0 ? (
         <EmptyState
@@ -405,7 +447,7 @@ export function SpineProjectScreen({ id }: { id: string }) {
           body={SPINE_COPY.emptyProjectBody}
         />
       ) : (
-        <AssetRows assets={assets} />
+        <AssetRows assets={assets} toPlan={toPlan} />
       )}
       <View style={styles.section} testID="people">
         <Text variant="title3" accessibilityRole="header">

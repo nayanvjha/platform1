@@ -292,6 +292,15 @@ export const ADMIN_NAV: AdminNavGroup[] = [
         phase: 'DS-058',
         roles: ['ops', 'support'],
       },
+      {
+        // SMC-02: board templates (copy from the author account, describe, publish, take down).
+        href: '/studio/templates',
+        label: 'Board templates',
+        icon: 'layers',
+        screen: 'ADM-35',
+        phase: 'SMC-02',
+        roles: ['ops', 'support'],
+      },
     ],
   },
   {

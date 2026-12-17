@@ -2,6 +2,14 @@
 
 Records every contract change with date and reason (08 §1.18).
 
+## Unreleased (17 December 2026, SMC-10 part A, search by sentence; version bump at merge)
+
+- Additive. New route `POST /search/parse` (`SearchParseBody` `{q, surface}`, `SearchParseResult` `{chips, not_understood, mode, reason?}`): one sentence into filters the person can remove. The word lists read it first; Tatva AI is asked only about the words left over, for a signed-in member who agreed to Tatva AI, and may answer only values from the lists sent (`SearchParseModelOutput`, which has no place for a budget, a price or a city). `reason` (`SearchParseFallback`) says why it was not asked. Optional session; 404 while `features.smc_nl_search` is off; 429 at 30 a minute for a member and the guest search limit for a guest. The sentence is in the request body only and is never stored or logged (MVP-D-077).
+- `IdeasSearchFilters` gains `budget`, `colour_family` and `material`, and `IdeasSearchBody.q` becomes optional when at least one filter is sent. The API refuses all three filters, and a search without `q`, with 400 `VALIDATION_FAILED` while the switch is off.
+- `AiCapability` gains `search_parse` (migration 0212). It runs inline and is left out of `GET /ai/runs` and `GET /home/continue`, which installed apps read strictly. `AiCapabilitiesSetting` and `PlanAiInlineCapability` gain it too.
+- `ParsedChip` gains the source `amount_band`, always with `basis` (`quotation_count`, `as_of`), and only on a budget band. New `SearchBudgetAmountBandsSetting` (`search.budget_amount_bands`, no row until staff publish one) and `SearchBudgetBandWindows`.
+- `FeatureFlagId` gains `smc_nl_search` ("requires" `inspiration_feed`; off everywhere, seed 223). New `SearchBudgetWordsSetting` (`search.budget_words`). Helpers `ideasSearchOf` and `studioFindOf` build the search each surface sends from the kept chips. OpenAPI regenerated.
+
 ## Unreleased (17 December 2026, room to real, spend guard; version bump at merge)
 
 - Internal. `ROOM_VISUAL_MAX_PICTURES` and `ROOM_VISUAL_MAX_PAID_CALLS` in `room-visuals.ts`: the API holds the cost of every picture call one request can make. No request or answer changes.

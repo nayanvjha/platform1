@@ -1,4 +1,4 @@
-import type { AdminReviewItem, PortfolioStatus } from '@tatva/contracts';
+import { DECLARED_AI_COPY, type AdminReviewItem, type PortfolioStatus } from '@tatva/contracts';
 import type { IconName } from '@tatva/icons/web';
 import type { ReactNode } from 'react';
 import taxonomy from '@/components/admin/taxonomy.module.css';
@@ -82,11 +82,14 @@ export function imageColumns(
       label: 'Status',
       render: (i) => {
         const late = past24h(i.created_at, now);
-        if (!late && i.duplicate_of.length === 0) return null;
+        if (!late && i.duplicate_of.length === 0 && !i.declared_ai) return null;
         return (
           <span className={taxonomy.reviewProject}>
             {late ? <StatusPill tone="warning" icon="status-pending" label="Past 24 h" /> : null}
             <DuplicateBadge item={i} />
+            {i.declared_ai ? (
+              <StatusPill tone="info" icon="ai" label={DECLARED_AI_COPY[i.declared_ai].label} />
+            ) : null}
           </span>
         );
       },

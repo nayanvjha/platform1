@@ -3,11 +3,14 @@ import { CanvasScreen } from '@/components/canvas/CanvasScreen';
 import { PushedScreen } from '@/components/PushedScreen';
 import { ErrorState } from '@/components/States';
 import { featureOn, useFeatures } from '@/lib/features';
+import { useJourneyLink } from '@/lib/journey-links';
 
 /** G-17: a canvas by id (from a project or a link), only while `features.canvas_phone` is on. */
 export default function CanvasRoute() {
   const { id = '' } = useLocalSearchParams<{ id: string }>();
   const features = useFeatures();
+  // SMC-26: `tatva://canvases/{id}?do=plan` opens "Plan this" on the canvas.
+  const link = useJourneyLink(`/canvases/${id}`, ['plan']);
   if (!featureOn(features, 'canvas_phone'))
     return (
       <PushedScreen title="Canvas">
@@ -17,5 +20,5 @@ export default function CanvasRoute() {
         />
       </PushedScreen>
     );
-  return <CanvasScreen id={id} />;
+  return <CanvasScreen id={id} openPlan={link.action === 'plan'} />;
 }

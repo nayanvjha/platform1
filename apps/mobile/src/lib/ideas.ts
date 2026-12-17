@@ -1,4 +1,5 @@
 import {
+  INSPIRATION_LABEL,
   hasDigitRun,
   IdeaDetail,
   IdeaList,
@@ -17,7 +18,7 @@ import {
   type IdeasSearchFilters,
   type RoomType,
 } from '@tatva/contracts';
-import { ROOM_LABEL } from '@tatva/core';
+import { cityName, ROOM_LABEL } from '@tatva/core';
 import { PixelRatio } from 'react-native';
 import { z } from 'zod';
 import { api, NetworkError } from './api';
@@ -51,6 +52,8 @@ export interface IdeaQuery {
   homeType?: InspirationHomeType;
   budget?: InspirationBudgetBand;
   roomSize?: InspirationRoomSize;
+  /** SMC-07: one city slug from `GET /taxonomy/cities`. */
+  city?: string;
 }
 
 export const IDEAS_FIRST_PAGE_CACHE = 'ideas:first';
@@ -66,6 +69,7 @@ export function ideasPath(query: IdeaQuery = {}, cursor?: string | null, limit =
   if (query.homeType) parts.push(`home_type=${enc(query.homeType)}`);
   if (query.budget) parts.push(`budget=${enc(query.budget)}`);
   if (query.roomSize) parts.push(`room_size=${enc(query.roomSize)}`);
+  if (query.city) parts.push(`city=${enc(query.city)}`);
   if (query.interests) parts.push('prefs=2');
   else if (query.prefs) parts.push('prefs=1');
   if (cursor) parts.push(`cursor=${enc(cursor)}`);
@@ -79,10 +83,11 @@ export const ideasApi = {
     api.request(`/ideas/${enc(id)}`, { schema: IdeaDetail, screenId: 'C-02' }),
   styles: () => api.request('/taxonomy/styles', { schema: StyleList }),
   /** C-03: the text travels only in the POST body (MVP-D-077); later pages send the cursor back. */
+  /** SMC-10: `q` is left out when it is empty; only filters read from a sentence are sent so. */
   search: (q: string, filters: IdeasSearchFilters = {}, cursor?: string | null, limit = 20) =>
     api.request('/ideas/search', {
       method: 'POST',
-      body: { q, filters, limit, ...(cursor ? { cursor } : {}) },
+      body: { ...(q ? { q } : {}), filters, limit, ...(cursor ? { cursor } : {}) },
       schema: IdeasSearchResult,
       screenId: 'C-03',
     }),
@@ -214,9 +219,18 @@ export const ideasSearchSession = {
   },
 };
 
+export function hasText(state: IdeasSearchState): boolean {
+  return normaliseSearchText(state.q).length > 0;
+}
+
+/** SMC-10: colour and material, which the feed does not know; only POST /ideas/search does. */
+export function needsPost(filters: IdeasSearchFilters): boolean {
+  return (filters.colour_family?.length ?? 0) + (filters.material?.length ?? 0) > 0;
+}
+
 /** True when the search carries no text and is read from the feed (GET /ideas), not POST. */
 export function isFilterOnly(state: IdeasSearchState): boolean {
-  return normaliseSearchText(state.q).length === 0;
+  return !hasText(state) && !needsPost(state.filters);
 }
 
 /** The feed query for a set of sheet filters (enums and slugs only, as `ideasPath` sends them). */
@@ -227,6 +241,8 @@ export function feedQueryFor(filters: IdeasSearchFilters): IdeaQuery {
     category: filters.category,
     localities: filters.locality ?? [],
     pairsOnly: filters.pairs_only ?? false,
+    ...(filters.city ? { city: filters.city } : {}),
+    ...(filters.budget ? { budget: filters.budget } : {}),
   };
 }
 
@@ -237,7 +253,11 @@ export function filterCount(filters: IdeasSearchFilters): number {
     (filters.style?.length ?? 0) +
     (filters.category ? 1 : 0) +
     (filters.locality?.length ?? 0) +
-    (filters.pairs_only ? 1 : 0)
+    (filters.pairs_only ? 1 : 0) +
+    (filters.city ? 1 : 0) +
+    (filters.budget ? 1 : 0) +
+    (filters.colour_family?.length ?? 0) +
+    (filters.material?.length ?? 0)
   );
 }
 
@@ -254,6 +274,8 @@ const KIND_LABEL: Record<Chip['kind'], string> = {
   colour_family: 'Colour',
 };
 const PAIRS_LABEL = 'Before and after';
+const CITY_LABEL = 'City';
+const BUDGET_LABEL = 'Budget';
 
 /** One removable chip under "Showing ideas ...": "Room: Kitchen", "Area: Sector 56". */
 export interface AppliedChip {
@@ -273,7 +295,7 @@ export function appliedChips(state: IdeasSearchState): AppliedChip[] {
   }));
   const named = new Set(state.chips.map((c) => `${c.kind}:${c.slug}`));
   const name = (key: string, slug: string) => state.labels?.[key] ?? slug;
-  const add = (kind: 'room' | 'style' | 'trade' | 'area', slug: string, label: string) => {
+  const add = (kind: Chip['kind'], slug: string, label: string) => {
     if (!named.has(`${kind}:${slug}`))
       out.push({ id: `filter:${kind}:${slug}`, label: `${KIND_LABEL[kind]}: ${label}` });
   };
@@ -281,7 +303,19 @@ export function appliedChips(state: IdeasSearchState): AppliedChip[] {
   for (const r of f.room ?? []) add('room', r, ROOM_LABEL[r]);
   for (const st of f.style ?? []) add('style', st, name(`style:${st}`, st));
   if (f.category) add('trade', f.category, name(`trade:${f.category}`, f.category));
+  if (f.city)
+    out.push({
+      id: `filter:city:${f.city}`,
+      label: `${CITY_LABEL}: ${name(`city:${f.city}`, cityName(f.city))}`,
+    });
   for (const l of f.locality ?? []) add('area', l, name(`area:${l}`, l));
+  for (const c of f.colour_family ?? []) add('colour_family', c, name(`colour_family:${c}`, c));
+  for (const m of f.material ?? []) add('material', m, name(`material:${m}`, m));
+  if (f.budget)
+    out.push({
+      id: `filter:budget:${f.budget}`,
+      label: `${BUDGET_LABEL}: ${INSPIRATION_LABEL.budget[f.budget]}`,
+    });
   if (f.pairs_only) out.push({ id: 'filter:pairs:true', label: PAIRS_LABEL });
   return out;
 }
@@ -298,7 +332,11 @@ function withoutFilter(
   if (kind === 'trade') delete f.category;
   if (kind === 'area') f.locality = (f.locality ?? []).filter((l) => l !== slug);
   if (kind === 'pairs') delete f.pairs_only;
-  if (isFilterOnly(state) && filterCount(f) === 0) return null;
+  if (kind === 'city') delete f.city;
+  if (kind === 'budget') delete f.budget;
+  if (kind === 'colour_family') f.colour_family = (f.colour_family ?? []).filter((c) => c !== slug);
+  if (kind === 'material') f.material = (f.material ?? []).filter((m) => m !== slug);
+  if (!hasText(state) && filterCount(f) === 0) return null;
   return { ...state, filters: f };
 }
 

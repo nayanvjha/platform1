@@ -4,6 +4,7 @@ import { router } from 'expo-router';
 import { Icon } from '@tatva/icons/native';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
+import { OwnsOfflineNotice } from '@/lib/screen-offline';
 import { useAuth } from '@/lib/auth';
 import {
   boardProblemOf,
@@ -311,7 +312,10 @@ export function ShareBoardScreen({ id }: { id: string }) {
           {status}
         </Text>
         {offline ? (
-          <Banner tone="warning" title={BOARDS.offlineTitle} message={BOARDS.shareOfflineBody} />
+          <>
+            <OwnsOfflineNotice />
+            <Banner tone="warning" title={BOARDS.offlineTitle} message={BOARDS.shareOfflineBody} />
+          </>
         ) : null}
         {problemLine ? (
           <Banner

@@ -5,6 +5,7 @@ import { Icon } from '@tatva/icons/native';
 import { useEffect, useRef, useState } from 'react';
 import type { TextInput } from 'react-native';
 import { StyleSheet, View } from 'react-native';
+import { OwnsOfflineNotice } from '@/lib/screen-offline';
 import {
   boardProblemOf,
   boardsApi,
@@ -260,7 +261,10 @@ export function BoardEditor({
     >
       <View style={styles.body}>
         {offline ? (
-          <Banner tone="warning" title={BOARDS.offlineTitle} message={BOARDS.typingKept} />
+          <>
+            <OwnsOfflineNotice />
+            <Banner tone="warning" title={BOARDS.offlineTitle} message={BOARDS.typingKept} />
+          </>
         ) : null}
         {error ? <Banner tone="danger" title={error} /> : null}
         {limit !== null ? (

@@ -3,6 +3,7 @@ import { Directory, File, Paths } from 'expo-file-system';
 /** Work on this phone that Tatva has not received. */
 export interface UnsentWork {
   canvases: number;
+  photos: number;
   messages: number;
   visits: number;
 }
@@ -13,6 +14,8 @@ interface Kept {
   kind: keyof UnsentWork;
   /** How many things in the file have still to be sent. */
   unsent: (text: string) => number;
+  /** Other files on the phone that the file names, which go with it. */
+  names?: (text: string) => string[];
 }
 
 const KEPT: readonly Kept[] = [
@@ -24,6 +27,14 @@ const KEPT: readonly Kept[] = [
       const kept = JSON.parse(text) as { pending?: unknown[]; dirty?: boolean };
       return kept.pending?.length || kept.dirty ? 1 : 0;
     },
+  },
+  {
+    // `canvas/uploads.ts`: the photos that have not finished.
+    starts: ['tatva-canvasupload-'],
+    kind: 'photos',
+    unsent: (text) => (JSON.parse(text) as unknown[]).length,
+    // The prepared copy of each, never the photo it came from.
+    names: (text) => (JSON.parse(text) as { uri: string }[]).map((u) => u.uri),
   },
   {
     // `messaging.ts`.
@@ -48,12 +59,12 @@ const KEPT: readonly Kept[] = [
 const keptAs = (name: string) => KEPT.find((k) => k.starts.some((s) => name.startsWith(s)));
 
 /**
- * What a sign-out would lose: canvases and boards with unsaved changes, messages written but not
+ * What a sign-out would lose: canvases and boards with unsaved changes, photos not uploaded, messages written but not
  * sent, and site visits not sent. A file that cannot be read is not counted: it cannot be opened
  * either.
  */
 export async function countUnsentWork(): Promise<UnsentWork> {
-  const n: UnsentWork = { canvases: 0, messages: 0, visits: 0 };
+  const n: UnsentWork = { canvases: 0, photos: 0, messages: 0, visits: 0 };
   try {
     for (const entry of new Directory(Paths.document).list()) {
       const kept = entry instanceof File ? keptAs(entry.name) : undefined;
@@ -71,14 +82,21 @@ export async function countUnsentWork(): Promise<UnsentWork> {
 }
 
 /**
- * Deletes every canvas, board, unsent message and site visit kept on this phone, for every account.
+ * Deletes every canvas, board, unfinished photo upload, unsent message and site visit kept on this phone, for every account.
  * Called when the person signs out. Not called when a session only runs out: those files may hold
  * unsaved work, and nobody else who signs in on this phone can open them.
  */
 export function dropKeptWork(): void {
   try {
     for (const entry of new Directory(Paths.document).list()) {
-      if (!(entry instanceof File) || !keptAs(entry.name)) continue;
+      const kept = entry instanceof File ? keptAs(entry.name) : undefined;
+      if (!kept || !(entry instanceof File)) continue;
+      if (kept.names)
+        try {
+          for (const path of kept.names(entry.textSync())) new File(path).delete();
+        } catch {
+          // Already gone, or not a file this version can read.
+        }
       try {
         entry.delete();
       } catch {

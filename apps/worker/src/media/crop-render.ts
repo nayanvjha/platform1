@@ -2,6 +2,7 @@ import { cropVersion, keys, type CropRect, type Storage } from '@tatva/storage';
 import type { Logger } from 'pino';
 import type { Sql } from 'postgres';
 import sharp from 'sharp';
+import { readDigitalSourceType, sourceTypeXmp } from './provenance';
 import {
   cropToPixels,
   DERIVATIVES,
@@ -74,8 +75,13 @@ export async function renderCrop(
   const decode = () => sharp(original, { limitInputPixels: MAX_INPUT_PIXELS });
   const meta = await decode().metadata();
   const rect = cropToPixels(row.crop, meta.width ?? 0, meta.height ?? 0);
-  // sharp writes no metadata unless asked (withMetadata); the source has none anyway (D-P5-03).
-  const cut = () => decode().extract(rect);
+  // sharp writes no metadata unless asked. The stored original has none (D-P5-03) but the one AI
+  // statement J-12 may have kept (SMC-07), which the cut keeps too.
+  const declared = sourceTypeXmp(readDigitalSourceType(meta.xmp));
+  const cut = () => {
+    const out = decode().extract(rect);
+    return declared ? out.withXmp(declared) : out;
+  };
   const encoded = {
     crop_display: await encodeDerivative(cut, DERIVATIVES.display),
     crop_thumb: await encodeDerivative(cut, DERIVATIVES.thumb),

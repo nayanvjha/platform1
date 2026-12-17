@@ -1,4 +1,5 @@
 import { CropInsets } from './canvas';
+import { DeclaredAi } from './provenance';
 import { z } from './zod';
 
 const isoInstant = z.iso.datetime({ offset: false });
@@ -81,6 +82,48 @@ export const CanvasGenerated = z
   .strict();
 export type CanvasGenerated = z.infer<typeof CanvasGenerated>;
 
+/** SMC-02: named page sizes for a frame (`ARTBOARD_PRESETS` in `@tatva/core` holds the sizes). */
+export const CANVAS_ARTBOARD_PRESETS = [
+  'r16x9',
+  'a4',
+  'a3',
+  'square',
+  'r4x5',
+  'r2x3',
+  'r9x16',
+  'cm_25x20',
+  'custom',
+] as const;
+/** SMC-02: a frame that is a page. Kept only while `smc_templates` is on. */
+export const CanvasArtboard = z
+  .object({
+    preset: z.enum(CANVAS_ARTBOARD_PRESETS),
+    width_mm: z.number().min(50).max(2000),
+    height_mm: z.number().min(50).max(2000),
+  })
+  .strict();
+export type CanvasArtboard = z.infer<typeof CanvasArtboard>;
+
+/** SMC-02: what a place in a template waits for. */
+export const CANVAS_SLOT_HINTS = [
+  'image',
+  'product',
+  'colour_swatch',
+  'material_swatch',
+  'text',
+  'plan_snapshot',
+] as const;
+export const CanvasSlot = z
+  .object({
+    kind_hint: z.enum(CANVAS_SLOT_HINTS),
+    text_role: z.enum(['heading', 'body', 'caption']).optional(),
+    order: z.number().int().min(0).max(500),
+    /** True while what is in the slot only stands in for the member's own. */
+    placeholder: z.boolean().optional(),
+  })
+  .strict();
+export type CanvasSlot = z.infer<typeof CanvasSlot>;
+
 /** SMC-04: the picture turned over (its words, marks and credit are not). */
 const mirrored = { flip_x: z.boolean().optional(), flip_y: z.boolean().optional() };
 /** SMC-04: 0 to 1. The "Made with Tatva AI" mark and the credit always stay solid. */
@@ -140,6 +183,8 @@ export const CANVAS_PROPS = {
       clip: z.boolean().optional(),
       fill: CanvasColour.optional(),
       generated: CanvasGenerated.optional(),
+      artboard: CanvasArtboard.optional(),
+      slot: CanvasSlot.optional(),
     })
     .strict(),
   group: z.object({ name: text(120).optional() }).strict(),
@@ -237,6 +282,8 @@ export const CanvasDocumentFull = z
     document: CanvasDocument,
     elements: z.array(CanvasElement),
     notices: z.array(CanvasElementNotice).optional(),
+    /** SMC-07 C: the pictures on this canvas whose own file says AI was used. */
+    declared_ai: z.array(z.object({ file_id: id, value: DeclaredAi }).strict()).optional(),
   })
   .strict();
 export type CanvasDocumentFull = z.infer<typeof CanvasDocumentFull>;

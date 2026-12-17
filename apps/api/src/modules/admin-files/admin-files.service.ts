@@ -31,8 +31,10 @@ import { AuditService } from '../../common/audit/audit.service';
 import { runnerOf, type Tx } from '../../common/database/transaction';
 import { ApiError } from '../../common/errors/api-error';
 import { DB, STORAGE } from '../../infra/infra.module';
+import { declaredAiOf, declaredAiOn } from '../files/declared-ai';
 import { NotificationService } from '../notifications/notification.service';
 import { ProfessionalsService } from '../professionals/professionals.service';
+import { SettingsService } from '../settings/settings.service';
 
 type FileRow = typeof schema.files.$inferSelect;
 
@@ -51,11 +53,16 @@ type FileRow = typeof schema.files.$inferSelect;
 const REVIEWED = ['cover', 'portfolio', 'ai_output'] as const;
 const WAITING = ['pending', 'flagged'] as const;
 const REVIEW_PAGE = 100;
-/** The duplicates filter needs the hints of the waiting images themselves: the oldest this many. */
-const DUPLICATES_SCAN = 1000;
+/**
+ * Two filters are decided after the read (a duplicate hint, what the file says about AI), so they
+ * look through the oldest this many waiting images and page what they find.
+ */
+const SCAN = 1000;
+const SCANNED: readonly AdminReviewQuery['filter'][] = ['duplicates', 'declared_ai'];
 const REVIEW_PURPOSES = {
   all: REVIEWED,
   duplicates: REVIEWED,
+  declared_ai: REVIEWED,
   professionals: ['cover', 'portfolio'],
   ai_designs: ['ai_output'],
 } as const;
@@ -80,6 +87,7 @@ export class AdminFilesService {
     private readonly audit: AuditService,
     private readonly professionals: ProfessionalsService,
     private readonly notifications: NotificationService,
+    private readonly settings: SettingsService,
   ) {}
 
   async link(staff: StaffActor, id: string, reason: string): Promise<AdminFileLink> {
@@ -155,6 +163,7 @@ export class AdminFilesService {
       isNull(schema.files.deletedAt),
       or(inArray(schema.files.purpose, ['cover', 'ai_output']), attached),
     );
+    const scanned = SCANNED.includes(query.filter);
     const rows = await this.db.db
       .select({
         id: schema.files.id,
@@ -176,9 +185,17 @@ export class AdminFilesService {
       .leftJoin(pp, and(eq(pp.id, pi.projectId), isNull(pp.deletedAt)))
       .where(waiting)
       .orderBy(asc(schema.files.createdAt), asc(schema.files.id))
-      .limit(query.filter === 'duplicates' ? DUPLICATES_SCAN : REVIEW_PAGE)
-      .offset(query.filter === 'duplicates' ? 0 : query.offset);
+      .limit(scanned ? SCAN : REVIEW_PAGE)
+      .offset(scanned ? 0 : query.offset);
     const total = await this.db.db.$count(schema.files, waiting);
+    const declared = (await declaredAiOn(this.settings))
+      ? await declaredAiOf(
+          this.db,
+          rows.map((r) => r.id),
+        )
+      : null;
+    // SMC-07 C: never answer an unfiltered list to someone who asked for the declared pictures.
+    if (query.filter === 'declared_ai' && !declared) throw new ApiError('VALIDATION_FAILED');
     const hints = await this.duplicateHints(rows.map((r) => r.id));
     const items = rows.map((r) => ({
       file_id: r.id,
@@ -194,6 +211,7 @@ export class AdminFilesService {
           ? { id: r.projectId, title: r.projectTitle, status: r.projectStatus }
           : null,
       duplicate_of: hints.get(r.id) ?? [],
+      ...(declared ? { declared_ai: declared.get(r.id) ?? null } : {}),
     }));
     // W1.03: the age of the queue, from the oldest waiting image, whatever part of it is read.
     const [oldest] = await this.db.db
@@ -207,6 +225,14 @@ export class AdminFilesService {
         data: dupes.slice(query.offset, query.offset + REVIEW_PAGE),
         total: dupes.length,
         oldest_waiting_at: dupes[0]?.created_at ?? null,
+      };
+    }
+    if (query.filter === 'declared_ai') {
+      const said = items.filter((i) => i.declared_ai);
+      return {
+        data: said.slice(query.offset, query.offset + REVIEW_PAGE),
+        total: said.length,
+        oldest_waiting_at: said[0]?.created_at ?? null,
       };
     }
     return { data: items, total, oldest_waiting_at };

@@ -45,12 +45,15 @@ export function CanvasImage({
   fileId,
   onScreen,
   label,
+  from = 'documents',
   look,
 }: {
   docId: string;
   fileId: string;
   onScreen: boolean;
   label: string;
+  /** SMC-06: a template's pictures come through its own route, with its own licence check. */
+  from?: 'documents' | 'templates';
   /** SMC-04: the element's props, for its crop, flip and opacity. */
   look?: Record<string, unknown>;
 }) {
@@ -99,7 +102,7 @@ export function CanvasImage({
           ? // A list, even of one: Android's Image sends the headers of a list only (RN 0.86).
             [
               {
-                uri: `${API_BASE_URL}/canvas/documents/${encodeURIComponent(docId)}/files/${encodeURIComponent(fileId)}?variant=${onScreen ? 'display' : 'thumb'}`,
+                uri: `${API_BASE_URL}/canvas/${from}/${encodeURIComponent(docId)}/files/${encodeURIComponent(fileId)}?variant=${onScreen ? 'display' : 'thumb'}`,
                 headers: { Authorization: `Bearer ${token}` },
               },
             ]

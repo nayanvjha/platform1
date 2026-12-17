@@ -169,6 +169,8 @@ export class AiRunsService {
        WHERE r.user_id = ${actor.userId} AND r.deleted_at IS NULL
          AND NOT (r.params @> '{"stage":"intake"}'::jsonb)
          AND NOT (r.params @> '{"kind":"board_brief"}'::jsonb)
+         -- SMC-10: a search is not a design, and an installed app refuses a list naming it.
+         AND r.capability <> 'search_parse'
          ${q.capability ? this.db.sql`AND r.capability = ${q.capability}::ai_capability` : this.db.sql``}
          ${q.kept === '1' ? this.db.sql`AND EXISTS (SELECT 1 FROM ai_run_outputs o WHERE o.run_id = r.id AND o.kept)` : this.db.sql``}
          ${q.kept === '0' ? this.db.sql`AND NOT EXISTS (SELECT 1 FROM ai_run_outputs o WHERE o.run_id = r.id AND o.kept)` : this.db.sql``}
@@ -199,6 +201,7 @@ export class AiRunsService {
     const rows = await this.db.sql<SummaryRow[]>`
       SELECT r.id, r.capability, r.status, r.created_at FROM ai_runs r
        WHERE r.user_id = ${userId} AND r.deleted_at IS NULL
+         AND r.capability <> 'search_parse'
          AND (r.status IN ('queued', 'running', 'partial', 'failed')
               OR (r.status = 'done'
                   AND EXISTS (SELECT 1 FROM ai_run_outputs o WHERE o.run_id = r.id AND o.kept)))

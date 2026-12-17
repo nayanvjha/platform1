@@ -181,6 +181,14 @@ export const FeatureFlagId = z.enum([
   // SMC-01: board sections and discovery from a board; off everywhere (seed 194).
   'smc_board_sections',
   'smc_board_discovery',
+  // SMC-02: board templates and page sizes; off everywhere (seed 220).
+  'smc_templates',
+  // SMC-06: boards and canvases on the phone and tablet; off everywhere (seed 221).
+  'smc_phone_boards',
+  // SMC-15: the Creative Canvas polish on web and phone; off everywhere (seed 224).
+  'smc_canvas_polish',
+  // SMC-26: the home journey card and the links between tools; off everywhere (seed 225).
+  'smc_journey',
   // SMC-17: the shared Studio, moodboard and community design layer; off everywhere (seed 168).
   'smc_design_layer',
   // SMC-16 (Revision V4): navigation V3 shell (doc 19 section 3a); off everywhere (seed 190).
@@ -192,6 +200,12 @@ export const FeatureFlagId = z.enum([
   'room_visualise',
   // DQ-2: the professional quotation studio (rate library, priced lines, fees, share links).
   'quotation_studio',
+  // SMC-07 A and B: suggestions in the web search box and the city filter for Ideas.
+  'smc_search_suggest',
+  // SMC-07 C: what a picture's own file says about AI.
+  'smc_provenance_labels',
+  // SMC-10: search by sentence.
+  'smc_nl_search',
 ]);
 export type FeatureFlagId = z.infer<typeof FeatureFlagId>;
 
@@ -1404,7 +1418,7 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     backing: [feature('smc_board_sections')],
     requires: ['collections'],
     testingDefault: false,
-    note: 'SMC-01 (TATVA-DOCS/50): named sections, one per room on a tap, search inside one board, the collage and board PDF sources grouped by section. Off: the section, move, search and facet routes answer 404 and the PDF is as before; sections already made are kept. The server part only; no screen shows it yet. Off everywhere (seed 194) until the founder walk.',
+    note: 'SMC-01 (TATVA-DOCS/50): named sections, one per room on a tap, search inside one board, the collage and board PDF sources grouped by section. Off: the section, move, search and facet routes answer 404 and the PDF is as before; sections already made are kept. Off everywhere (seed 194) until the founder walk.',
   },
   {
     id: 'smc_board_discovery',
@@ -1415,7 +1429,51 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     backing: [feature('smc_board_discovery')],
     requires: ['smc_board_sections'],
     testingDefault: false,
-    note: "SMC-01 (TATVA-DOCS/50): ideas, Studio designs and verified professionals that share the board's styles or rooms, worked out by code from the board's own items and never from what a person saved or viewed (OD-07). Off: both routes answer 404. The server part only; no screen shows it yet. Off everywhere (seed 194) until the founder walk.",
+    note: "SMC-01 (TATVA-DOCS/50): ideas, Studio designs and verified professionals that share the board's styles or rooms, worked out by code from the board's own items and never from what a person saved or viewed (OD-07). Off: both routes answer 404. Off everywhere (seed 194) until the founder walk.",
+  },
+  {
+    id: 'smc_templates',
+    title: 'Board templates and page sizes',
+    area: 'Ideas and boards',
+    brief: false,
+    built: true,
+    backing: [feature('smc_templates')],
+    requires: ['canvas_web'],
+    testingDefault: false,
+    note: 'SMC-02 (TATVA-DOCS/50): published templates by category, style and room or closest to a board, an independent copy of one in a home project, named page sizes for a frame, and a board poured into the empty places, all by code. Off: every template and fill route answers 404 and a canvas keeps no page size or slot. The staff routes stay open so a first set can be prepared. Off everywhere (seed 220) until the founder walk.',
+  },
+  {
+    id: 'smc_phone_boards',
+    title: 'Boards and canvases on the phone',
+    area: 'Ideas and boards',
+    brief: false,
+    built: true,
+    backing: [feature('smc_phone_boards')],
+    requires: ['canvas_phone'],
+    testingDefault: false,
+    note: 'SMC-06 (TATVA-DOCS/50): on the phone canvas, "Plan this" from an approved brief, the template gallery with "Fill from board" (that part also needs smc_templates), and a question before unsaved changes from earlier go back. Phone only; the server routes are the web\'s own. Off: the phone canvas is as it was. Off everywhere (seed 221) until the founder walk.',
+  },
+  {
+    id: 'smc_canvas_polish',
+    title: 'Creative Canvas polish',
+    area: 'Ideas and boards',
+    brief: false,
+    built: true,
+    backing: [feature('smc_canvas_polish')],
+    requires: ['canvas_web'],
+    testingDefault: false,
+    note: 'SMC-15 (TATVA-DOCS/50): chrome only, no new tool. Web: named tools, the save state beside the title, Layers, Comments and Versions as one panel that also opens on a narrow window, a first step on an empty canvas, a skeleton while it loads, and the share dialog says when other people see a change. Phone (also needs canvas_phone): named tools, larger targets and the save state under the title. Off: both editors are as they were. Off everywhere (seed 224) until the founder walk.',
+  },
+  {
+    id: 'smc_journey',
+    title: 'Home journey',
+    area: 'People and projects',
+    brief: false,
+    built: true,
+    backing: [feature('smc_journey')],
+    requires: ['project_spine'],
+    testingDefault: false,
+    note: 'SMC-26 (TATVA-DOCS/50): five steps (Discover, Create, Design, Specify and estimate, Execute) on a home project, each with how many records it holds and a link to them, counted by the server. No percentage, no stage and no price. Off: the progress route answers 404 and the project pages are as they were. Off everywhere (seed 225) until the founder walk.',
   },
   // SMC-17: the shared design layer (labels, price and band chips, suggestion card, state blocks,
   // skeletons, motion). Inert until a screen uses it; a screen uses it when its own flag is on AND
@@ -1487,6 +1545,42 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     requires: ['project_management'],
     testingDefault: false,
     note: 'DQ-1 and DQ-2: a professional quotation on the project estimate: own rate library (project type, room, item), area, unit and lump-sum lines, line and document discounts, per-line GST with CGST + SGST or IGST by place of supply, design-fee alternatives, percentage milestones, financial-year numbers, expiring share links (a link never accepts). Migration 0142 and the contracts quotation engine; routes and screens not built yet. Off everywhere (seed 142).',
+  },
+  // SMC-07 A and B.
+  {
+    id: 'smc_search_suggest',
+    title: 'Search suggestions and the city filter',
+    area: 'Ideas and boards',
+    brief: false,
+    built: true,
+    backing: [feature('smc_search_suggest')],
+    requires: ['inspiration_feed'],
+    testingDefault: false,
+    note: 'SMC-07 (TATVA-DOCS/50): suggestions under the search box on the website (the existing word-list route, nothing typed is stored) and a city filter for Ideas on the website and the phone. While off, GET /taxonomy/cities answers an empty list, a city filter is refused and GET /locations refuses any city but Gurugram. The city group hides itself below two cities with Ideas. The letters being typed travel in the address of /studio/search/suggest: our own log leaves them out, and before this is switched on someone must check that the log of the service in front of it does too. Off everywhere (seed 222) until the founder walk.',
+  },
+  // SMC-07 C.
+  {
+    id: 'smc_provenance_labels',
+    title: 'Labels on pictures made with other tools',
+    area: 'Ideas and boards',
+    brief: false,
+    built: true,
+    backing: [feature('smc_provenance_labels')],
+    requires: ['inspiration_feed'],
+    testingDefault: false,
+    note: 'SMC-07 (TATVA-DOCS/50): when a picture file says AI was used, its own page, the canvas and the staff image list say "Made with AI by another tool". The upload worker records what the file said whether this is on or off; nothing is checked or verified, and pictures uploaded before migration 0211 have no record. Off everywhere (seed 226). Production waits for counsel to agree the words (OD-15).',
+  },
+  // SMC-10.
+  {
+    id: 'smc_nl_search',
+    title: 'Search by sentence',
+    area: 'Ideas and boards',
+    brief: false,
+    built: true,
+    backing: [feature('smc_nl_search')],
+    requires: ['inspiration_feed'],
+    testingDefault: false,
+    note: 'SMC-10 (TATVA-DOCS/50): "Describe it" in Ideas and Studio search. POST /search/parse turns a sentence into filters the person can remove before anything is searched; it answers 404 while off, and POST /ideas/search refuses the budget, colour and material filters and a search without words. Works from the word lists alone. Tatva AI reads the words left over only for a signed-in member who agreed to Tatva AI, while ai.capabilities.search_parse is on (its own switch on the Tatva AI page, seed 223, off everywhere; needs D-EC-03). The sentence is never stored. An amount of money never becomes a budget band. Off everywhere (seed 223).',
   },
 ];
 
@@ -1615,12 +1709,23 @@ export const FAKE_AI_ENVS: ReadonlySet<FlagEnv> = new Set(['local', 'test']);
 export const AppFeature = z.object({ state: FeatureState, missing: z.array(FeatureNeed) });
 export type AppFeature = z.infer<typeof AppFeature>;
 
+/** Leaves out each entry this build cannot read: an unknown switch, state or need. */
+const readableFlags = (flags: unknown): unknown =>
+  typeof flags === 'object' && flags !== null && !Array.isArray(flags)
+    ? Object.fromEntries(
+        Object.entries(flags).filter(
+          ([id, f]) => FeatureFlagId.safeParse(id).success && AppFeature.safeParse(f).success,
+        ),
+      )
+    : flags;
+
 /**
- * Not strict on purpose: a later build may add flags, and an installed build must keep parsing the
- * answer. A flag missing from the answer counts as off in the app.
+ * A later server may add flags, and an installed build must keep reading the answer: an entry this
+ * build does not know is left out, never a reason to refuse the list. A flag missing from the answer
+ * counts as off in the app. Builds before release B refuse instead; `open_flags` protects them.
  */
 export const AppFeatures = z.object({
-  flags: z.partialRecord(FeatureFlagId, AppFeature),
+  flags: z.preprocess(readableFlags, z.partialRecord(FeatureFlagId, AppFeature)),
 });
 export type AppFeatures = z.infer<typeof AppFeatures>;
 

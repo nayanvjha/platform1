@@ -79,6 +79,12 @@ export const AiCapability = z.enum([
    * every seed (seed 120, the fake adapter route). Inline only; never in `AiCapabilityLive`.
    */
   'part_model',
+  /**
+   * SMC-10 (0212): reading a search sentence. Tatva AI proposes rooms, styles, colours and materials
+   * from lists the server sends; code keeps or refuses each. The sentence is never stored. Off in
+   * every seed (seed 223). Inline only, never listed to the member, never in `AiCapabilityLive`.
+   */
+  'search_parse',
 ]);
 export type AiCapability = z.infer<typeof AiCapability>;
 
@@ -1090,6 +1096,20 @@ export const AiLimitsSetting = z.partialRecord(
 );
 export type AiLimitsSetting = z.infer<typeof AiLimitsSetting>;
 
+/**
+ * The limits every server reads: the stored row over the limit of each capability no seed may add to
+ * it. Release A refuses the whole row for a name it does not know (seed 223), and a capability
+ * without an entry has no limit, so a new one has its limit here until staff store another.
+ * `search_parse` (SMC-10): 100 sentences in 7 days, an ESTIMATE and not a budget.
+ */
+export const AI_LIMITS_NOT_SEEDED: AiLimitsSetting = {
+  search_parse: { count: 100, period_days: 7, warn_at: 80 },
+};
+export const AiLimitsInForce = AiLimitsSetting.transform((stored) => ({
+  ...AI_LIMITS_NOT_SEEDED,
+  ...stored,
+}));
+
 export const AiEnvelopeSetting = z.number().int().min(0);
 export const AiKillSwitchSetting = z.boolean();
 export const AiPausedCapabilitiesSetting = z.array(AiPauseTarget);
@@ -1256,6 +1276,8 @@ export const AiCapabilitiesSetting = z
     furniture_spec: z.boolean().optional(),
     /** AHS-P02.7 (seed 120): the furniture part model, optional as above; missing reads as off. */
     part_model: z.boolean().optional(),
+    /** SMC-10 (seed 223): reading a search sentence, optional as above; missing reads as off. */
+    search_parse: z.boolean().optional(),
   })
   .strict();
 export type AiCapabilitiesSetting = z.infer<typeof AiCapabilitiesSetting>;

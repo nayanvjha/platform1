@@ -9,11 +9,18 @@ import { STUDIO } from './copy';
  * One Studio design as a masonry item (the ST-01 tile, D-TC-09): the photo with the design title
  * as its caption, the maker's short name, the "Sample" tag for seed designs, and the spoken name
  * "{title}, by {maker}" with ", sample" for a seed design. Used by ST-01, ST-02 related, the one
- * Canvas feed and ST-03, so a design looks and reads the same everywhere.
+ * Canvas feed and ST-03, so a design reads the same everywhere. In the one feed (`inFeed`) its
+ * caption matches the ideas beside it: the title on up to two lines (032).
  */
 export function designItem(
   d: StudioDesign,
-  opts: { onPress: () => void; onSave?: () => void; saved: boolean; onMore?: () => void },
+  opts: {
+    onPress: () => void;
+    onSave?: () => void;
+    saved: boolean;
+    onMore?: () => void;
+    inFeed?: boolean;
+  },
 ): MasonryItem {
   const img = d.idea.image;
   const maker = shortName(d.idea.professional.display_name);
@@ -30,6 +37,7 @@ export function designItem(
           placeholderHash: img.placeholder_hash,
         }}
         room={d.title}
+        title={opts.inFeed ? d.title : undefined}
         professional={maker}
         sample={seed}
         name={STUDIO.tileLabel(d.title, maker, seed)}

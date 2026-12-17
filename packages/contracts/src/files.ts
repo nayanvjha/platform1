@@ -1,4 +1,5 @@
 import { PortfolioStatus } from './portfolio';
+import { DeclaredAi } from './provenance';
 import { z } from './zod';
 
 const isoInstant = z.iso.datetime({ offset: false });
@@ -213,6 +214,8 @@ export const AdminReviewItem = z
           .strict(),
       )
       .default([]),
+    /** SMC-07 C: what the file says about AI; present only while the labels are switched on. */
+    declared_ai: DeclaredAi.nullable().optional(),
   })
   .strict();
 export type AdminReviewItem = z.infer<typeof AdminReviewItem>;
@@ -229,11 +232,14 @@ export const AdminReviewList = z
 /**
  * `GET /admin/files/review`: `duplicates` keeps only items with a duplicate hint (MB-6);
  * `professionals` is profile photos, logos and portfolio photos; `ai_designs` is Tatva AI design
- * images. `offset` reads past the first answer, so no waiting image is out of reach.
+ * images; `declared_ai` only those whose file says AI was used (SMC-07 C, refused while off).
+ * `offset` reads past the first answer, so no waiting image is out of reach.
  */
 export const AdminReviewQuery = z
   .object({
-    filter: z.enum(['all', 'professionals', 'ai_designs', 'duplicates']).default('all'),
+    filter: z
+      .enum(['all', 'professionals', 'ai_designs', 'duplicates', 'declared_ai'])
+      .default('all'),
     offset: z.coerce.number().int().min(0).max(100_000).default(0),
   })
   .strict();

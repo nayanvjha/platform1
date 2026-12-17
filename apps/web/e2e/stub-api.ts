@@ -8,6 +8,7 @@ import { scene } from '@tatva/core';
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
+import type * as StubTemplates from './stub-templates';
 
 export const STUB_PORT = 4100;
 export const E2E_SESSION = 'e2e-staff-session';
@@ -1308,6 +1309,10 @@ export const EC_FEATURES = {
     // G-07: the public collections pages.
     design_collections: { state: 'on', missing: [] },
     photo_analysis: { state: 'not_set_up', missing: ['ai_key'] },
+    // SMC-07: suggestions in the search box and the city filter.
+    smc_search_suggest: { state: 'on', missing: [] },
+    // SMC-10: "Describe it" on the search page.
+    smc_nl_search: { state: 'on', missing: [] },
   },
 };
 
@@ -1468,6 +1473,8 @@ function collectionsStub(url: URL): { status: number; body: unknown } | null {
             ]
           : [],
         label: x.made_with_ai ? 'Made with AI' : (x.credit ?? ''),
+        // SMC-07 C: one design whose own picture file says AI was used.
+        declared_ai: x.id.endsWith('c7102') ? 'other_tool' : null,
         similar: C_ITEMS.filter((i) => i.id !== x.id)
           .slice(0, 4)
           .map(card),
@@ -1510,6 +1517,46 @@ function collectionsStub(url: URL): { status: number; body: unknown } | null {
   return null;
 }
 
+const SAID_IDEA = '00000000-0000-4000-8000-0000000d0701';
+const saidIdea = () => ({
+  id: SAID_IDEA,
+  project_id: '00000000-0000-4000-8000-0000000d0702',
+  project_title: 'Courtyard kitchen',
+  professional: {
+    id: '00000000-0000-4000-8000-0000000d0703',
+    slug: 'stub-studio',
+    display_name: 'Stub Studio',
+    verified: true,
+  },
+  image: {
+    file_id: '00000000-0000-4000-8000-0000000d0704',
+    display: '/said-photo.jpg',
+    thumb: null,
+    w400: null,
+    w800: null,
+    width: 1200,
+    height: 800,
+    placeholder_hash: null,
+    alt: 'Courtyard kitchen, photo 1',
+  },
+  room_type: 'kitchen',
+  styles: [],
+  caption: 'Morning light on the counter.',
+  is_main: true,
+  pair: null,
+  published_at: '2026-12-01T00:00:00.000Z',
+  is_sample: false,
+  colours: [],
+  position: { index: 1, count: 1 },
+  category: {
+    id: '00000000-0000-4000-8000-0000000d0705',
+    slug: 'interior-design',
+    name: 'Interior design',
+  },
+  locality: null,
+  declared_ai: 'other_tool',
+});
+
 /** Answers the EC guest reads; false when the path is not one of them. */
 export function ecPublicRoute(path: string, res: ServerResponse): boolean {
   const url = new URL(path, 'http://stub');
@@ -1528,6 +1575,10 @@ export function ecPublicRoute(path: string, res: ServerResponse): boolean {
     if (process.env.STUB_NAV_V3 === 'on') return (ecSend(res, 200, NAV_V3_PROS), true);
     return (ecSend(res, 200, { data: [], next_cursor: null, meta: null }), true);
   }
+  // SMC-07 C: one idea whose own picture file says AI was used.
+  if (url.pathname === `/api/v1/ideas/${SAID_IDEA}/related`)
+    return (ecSend(res, 200, { data: [], next_cursor: null }), true);
+  if (url.pathname === `/api/v1/ideas/${SAID_IDEA}`) return (ecSend(res, 200, saidIdea()), true);
   const share = SHARE_READ.exec(url.pathname);
   if (share) {
     const known = SHARES.get(url.pathname);
@@ -1560,6 +1611,12 @@ export function ecPublicRoute(path: string, res: ServerResponse): boolean {
             canvas_realtime: { state: 'on', missing: [] },
             smc_board_check: { state: 'on', missing: [] },
             smc_canvas_edit: { state: 'on', missing: [] },
+            smc_templates: { state: 'on', missing: [] },
+            // SMC-15: CANVAS_POLISH=on (canvas-polish.spec.ts only).
+            smc_canvas_polish: {
+              state: process.env.STUB_CANVAS_POLISH === 'on' ? 'on' : 'off',
+              missing: [],
+            },
           },
         }),
         true
@@ -1575,6 +1632,15 @@ export function ecPublicRoute(path: string, res: ServerResponse): boolean {
             ...EC_FEATURES.flags,
             web_member_shell: { state: 'on', missing: [] },
             project_spine: { state: 'on', missing: [] },
+            // SMC-26: STUB_JOURNEY=on (project-journey.spec.ts only).
+            ...(process.env.STUB_JOURNEY === 'on'
+              ? Object.fromEntries(
+                  ['smc_journey', 'canvas_web', 'board_brief', 'plan_generation'].map((k) => [
+                    k,
+                    { state: 'on', missing: [] },
+                  ]),
+                )
+              : {}),
           },
         }),
         true
@@ -1611,6 +1677,28 @@ export function ecPublicRoute(path: string, res: ServerResponse): boolean {
         data: [
           { kind: 'room', slug: 'pooja-room', label: 'Pooja room', source: 'exact' },
           { kind: 'style', slug: 'minimal', label: 'Minimal', source: 'exact' },
+        ],
+      }),
+      true
+    );
+  if (url.pathname === '/api/v1/studio/search/suggest') {
+    const q = (url.searchParams.get('q') ?? '').toLowerCase();
+    const words = [
+      { kind: 'room', slug: 'living', label: 'Living room' },
+      { kind: 'style', slug: 'living-coral', label: 'Living coral' },
+      { kind: 'feature', slug: 'living-wall', label: 'Living wall' },
+    ];
+    return (
+      ecSend(res, 200, { data: words.filter((w) => w.label.toLowerCase().startsWith(q)) }),
+      true
+    );
+  }
+  if (url.pathname === '/api/v1/taxonomy/cities')
+    return (
+      ecSend(res, 200, {
+        data: [
+          { slug: 'gurugram', name: 'Gurugram', idea_count: 9 },
+          { slug: 'new-delhi', name: 'New Delhi', idea_count: 2 },
         ],
       }),
       true
@@ -3406,7 +3494,7 @@ createServer((req, res) => {
   }
   if (
     process.env.STUB_CANVAS === 'on' &&
-    /^\/api\/v1\/(canvas\/(documents|threads|comments|exports|shares)|shared\/canvas)/.test(
+    /^\/api\/v1\/(canvas\/(documents|threads|comments|exports|shares|templates)|boards|shared\/canvas)/.test(
       req.url ?? '',
     )
   ) {
@@ -3685,6 +3773,22 @@ function spineStub(url: URL): { status: number; body: unknown } | null {
       },
     };
   }
+  if (p === `/home-projects/${SPINE_PID}/progress`)
+    return {
+      status: 200,
+      body: {
+        project_id: SPINE_PID,
+        designs: 2,
+        boards: 1,
+        canvases: 1,
+        plans: 1,
+        estimates: 0,
+        quotations: null,
+        approvals: 0,
+        plan_id: '00000000-0000-4000-8000-00000000a0b1',
+        job_id: null,
+      },
+    };
   if (p === `/home-projects/${SPINE_PID}/members`)
     return {
       status: 200,
@@ -3805,9 +3909,13 @@ const CANVAS_T = '2026-11-25T06:00:00.000Z';
 export const CANVAS_PERF_ID = '00000000-0000-4000-8000-00000000c0de';
 type StubEl = Record<string, unknown> & { id: string };
 const canvasDocs = new Map<string, { title: string; version: number; els: Map<string, StubEl> }>();
-function perfDoc() {
+// SMC-02: Node needs the file's ending here and TypeScript does not allow it, so it is loaded by name.
+const TEMPLATES_FILE = './stub-templates.ts';
+const { templateStub, adminTemplates } = (await import(TEMPLATES_FILE)) as typeof StubTemplates;
+Object.assign(READS, adminTemplates());
+function perfDoc(size = 2000) {
   const els = new Map<string, StubEl>();
-  for (let i = 0; i < 2000; i++) {
+  for (let i = 0; i < size; i++) {
     const id = `00000000-0000-4000-8000-${String(i).padStart(12, '0')}`;
     const kind = i % 4;
     els.set(id, {
@@ -4149,10 +4257,17 @@ function canvasStub(
   body: unknown,
 ): { status: number; body: unknown } | null {
   const p = url.pathname.replace('/api/v1', '');
+  const template = templateStub(canvasDocs, url, method, body);
+  if (template) return template;
   const collab = canvasCollabStub(p, method, body);
   if (collab) return collab;
   if (!p.startsWith('/canvas/documents')) return null;
   if (!canvasDocs.has(CANVAS_PERF_ID)) canvasDocs.set(CANVAS_PERF_ID, perfDoc());
+  // SMC-15: the sizes of its performance pass, ...c020, ...c100 and ...c300.
+  for (const n of [20, 100, 300]) {
+    const key = `00000000-0000-4000-8000-00000000c${String(n).padStart(3, '0')}`;
+    if (!canvasDocs.has(key)) canvasDocs.set(key, perfDoc(n));
+  }
   if (p === '/canvas/documents' && method === 'GET')
     return { status: 200, body: { data: [...canvasDocs].map(([id, d]) => canvasDocView(id, d)) } };
   if (p === '/canvas/documents' && method === 'POST') {

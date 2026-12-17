@@ -103,6 +103,8 @@ export const PROJECT_ROUTE_NEEDS: Record<
   'GET /home-projects/:id/brain': 'view',
   // 026: what happened on the project, for every member.
   'GET /home-projects/:id/activity': 'view',
+  // SMC-26: the counts behind the journey card, for every member.
+  'GET /home-projects/:id/progress': 'view',
   'GET /home-projects/:id/people': 'view',
   'GET /home-projects/:id/steps': 'view',
   'POST /home-projects/:id/steps': 'job',

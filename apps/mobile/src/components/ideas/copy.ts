@@ -69,6 +69,7 @@ export const IDEAS = {
   rooms: 'Room',
   stylesGroup: 'Style',
   trades: 'Trade',
+  city: 'City',
   areas: 'Area',
   pairsGroup: 'Before and after',
   pairsOnly: 'Only show before and after',

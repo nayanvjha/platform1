@@ -12,6 +12,7 @@ import { AiCredits } from '@/components/ai/AiCredits';
 import { AiHub } from '@/components/ai/AiHub';
 import type * as ApiModule from '@/lib/api';
 import { NetworkError } from '@/lib/api';
+import { appStripShows } from '@/lib/testing/app-strip';
 import { baseMe, emitConnection, show } from '@/lib/testing/fixtures';
 import { resetFeatures } from './features';
 
@@ -218,6 +219,8 @@ describe('AiCredits offline (043)', () => {
     expect(within(screen.getByTestId('credits-summary')).getByText('10')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Refresh' })).toBeDisabled();
     expect(screen.getByText("You're offline. Try again when connected")).toBeTruthy();
+    // Said once: the app's strip, which says something else, stays away.
+    expect(appStripShows()).toBe(false);
   });
 
   it('no copy and no answer: the error with Try again', async () => {

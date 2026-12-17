@@ -115,7 +115,7 @@ export function ImportPanel({
   inProject: boolean;
   where: () => { x: number; y: number };
   place: (body: CanvasImport) => Promise<PlaceFailure>;
-  /** The tab to open at, when it is offered. */
+  /** The list to open on, when it is one of this canvas's (SMC-15: "Add swatch"). */
   first?: CanvasImportTab;
   onClose: () => void;
 }) {

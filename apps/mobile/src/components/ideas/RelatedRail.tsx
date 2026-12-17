@@ -74,6 +74,7 @@ export function RelatedRail({ id, depth = 1 }: { id: string; depth?: number }) {
           height: idea.image.height ?? 3,
           placeholderHash: idea.image.placeholder_hash,
         }}
+        title={idea.project_title}
         room={idea.room_type ? ROOM_LABEL[idea.room_type] : IDEAS.room}
         professional={shortName(idea.professional.display_name)}
         sample={idea.is_sample}

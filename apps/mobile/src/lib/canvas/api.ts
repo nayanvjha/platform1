@@ -1,16 +1,22 @@
 import {
+  BoardBriefList,
+  BoardPlanStartResult,
   BoardCheckResult,
   CanvasDocument,
   CanvasDocumentFull,
   CanvasDocumentList,
   CanvasFocus,
   CanvasOpResult,
+  CanvasSlotFillResult,
+  CanvasTemplateFull,
+  CanvasTemplateList,
   CanvasPasteResult,
   CanvasThread,
   CanvasThreadList,
   CanvasVersion,
   CanvasVersionList,
   CanvasVersionRestored,
+  type BoardPlanStartBody,
   type BoardCheckBody,
   type CanvasOp,
   type CanvasPasteBody,
@@ -126,6 +132,38 @@ export const canvasDocsApi = {
       method: 'POST',
       body: {},
       schema: CanvasVersionRestored,
+      screenId: S,
+    }),
+  // SMC-06: the web's own routes (T-12), nothing phone-only.
+  briefs: (id: string) =>
+    api.request(`/canvas/documents/${enc(id)}/briefs`, { schema: BoardBriefList, screenId: S }),
+  toPlan: (id: string, body: BoardPlanStartBody) =>
+    api.request(`/canvas/documents/${enc(id)}/to-plan`, {
+      method: 'POST',
+      body,
+      schema: BoardPlanStartResult,
+      screenId: S,
+    }),
+  fillFromBoard: (id: string, boardId: string, apply: boolean) =>
+    api.request(`/canvas/documents/${enc(id)}/fill-from-board`, {
+      method: 'POST',
+      body: { board_id: boardId, apply },
+      schema: CanvasSlotFillResult,
+      screenId: S,
+    }),
+  templates: (boardId?: string) =>
+    api.request(`/canvas/templates${boardId ? `?board_id=${enc(boardId)}` : ''}`, {
+      schema: CanvasTemplateList,
+      screenId: S,
+    }),
+  template: (id: string) =>
+    api.request(`/canvas/templates/${enc(id)}`, { schema: CanvasTemplateFull, screenId: S }),
+  applyTemplate: (id: string, projectId: string, idempotencyKey: string) =>
+    api.request(`/canvas/templates/${enc(id)}/apply`, {
+      method: 'POST',
+      body: { home_project_id: projectId },
+      schema: CanvasDocument,
+      idempotencyKey,
       screenId: S,
     }),
 };

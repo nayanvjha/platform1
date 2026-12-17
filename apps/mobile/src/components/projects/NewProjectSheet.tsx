@@ -21,7 +21,10 @@ import { TextField } from '../TextField';
  * the new project's hub. `onCreated` runs just before the navigation, so a caller still mounted
  * when the member comes back (the Projects list) can refetch instead of showing a stale list.
  */
-export function useNewProject(onCreated?: () => void) {
+export function useNewProject(
+  onCreated?: (project: { id: string; name: string }) => void | Promise<boolean>,
+  opts: { title?: string } = {},
+) {
   const [visible, setVisible] = useState(false);
   const [name, setName] = useState('');
   const [touched, setTouched] = useState(false);
@@ -54,7 +57,9 @@ export function useNewProject(onCreated?: () => void) {
       const project = await spineApi.create(trimmed);
       setCreating(false);
       setVisible(false);
-      onCreated?.();
+      // SMC-26: a caller with more to say about the new project keeps the member where they are.
+      const next = onCreated?.(project);
+      if (next && !(await next)) return;
       router.push(`/home-projects/${project.id}` as never);
     } catch (e) {
       setCreating(false);
@@ -72,7 +77,7 @@ export function useNewProject(onCreated?: () => void) {
     <BottomSheet
       visible={visible}
       onClose={close}
-      title={SPINE_COPY.newProject}
+      title={opts.title ?? SPINE_COPY.newProject}
       dismissible={!creating}
     >
       <View style={styles.body}>

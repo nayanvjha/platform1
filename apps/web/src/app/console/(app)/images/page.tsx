@@ -1,11 +1,11 @@
-import { AdminReviewList } from '@tatva/contracts';
+import { AdminReviewList, AppFeatures } from '@tatva/contracts';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { AI_POLICY_HREF, AI_POLICY_LINK, queueAgeText } from '@/content/console/ai-policy';
 import { FilterTabs } from '@/components/admin/FilterTabs';
 import { PageHeader } from '@/components/admin/PageHeader';
 import { DataTable, loadFailed } from '@/components/ui/DataTable';
-import { adminGet } from '@/lib/admin-api';
+import { adminGet, publicGet } from '@/lib/admin-api';
 import { hrefWith, pageAt, PAGE_SIZE, param, waitText } from '@/lib/admin-list';
 import { requireStaff, signInAgain } from '@/lib/admin-session';
 import { imageColumns } from './columns';
@@ -13,7 +13,7 @@ import { ReviewActions } from './ReviewActions';
 
 export const metadata: Metadata = { title: 'Image review' };
 
-const FILTERS = ['professionals', 'ai_designs', 'duplicates'] as const;
+const FILTERS = ['professionals', 'ai_designs', 'duplicates', 'declared_ai'] as const;
 
 /**
  * Image review (D-RW-04, not a designed screen): every profile and portfolio image waits here
@@ -29,8 +29,12 @@ export default async function ImageReviewPage({
 }) {
   const me = await requireStaff();
   const sp = await searchParams;
-  const filter = FILTERS.find((f) => f === param(sp.filter));
+  // SMC-07 C: the tab exists only while the labels are switched on; off, the address lists everything.
+  const features = await publicGet('/app/features', AppFeatures);
+  const labels = features?.flags.smc_provenance_labels?.state === 'on';
+  const filter = FILTERS.find((f) => f === param(sp.filter) && (f !== 'declared_ai' || labels));
   const duplicates = filter === 'duplicates';
+  const declared = filter === 'declared_ai';
   const n = Math.max(1, Math.floor(Number(param(sp.page) ?? 1)) || 1);
   // The server reads the queue in parts: every waiting image has a page here, however long it is.
   const offset = (n - 1) * PAGE_SIZE || undefined;
@@ -59,6 +63,15 @@ export default async function ImageReviewPage({
           },
           { href: '/images?filter=ai_designs', label: 'Tatva AI designs', value: 'ai_designs' },
           { href: '/images?filter=duplicates', label: 'Duplicates', value: 'duplicates' },
+          ...(labels
+            ? [
+                {
+                  href: '/images?filter=declared_ai',
+                  label: 'Declared by the file',
+                  value: 'declared_ai',
+                },
+              ]
+            : []),
         ]}
       />
       <DataTable
@@ -77,11 +90,17 @@ export default async function ImageReviewPage({
                 title: 'No possible duplicates waiting.',
                 line: 'Images that match another account\u2019s image appear here.',
               }
-            : {
-                kind: 'cleared',
-                title: 'No images waiting.',
-                line: 'New profile and portfolio images appear here until someone approves them.',
-              }
+            : declared
+              ? {
+                  kind: 'cleared',
+                  title: 'No waiting image declares how it was made.',
+                  line: 'Images whose own file names a generating tool appear here. Most files say nothing.',
+                }
+              : {
+                  kind: 'cleared',
+                  title: 'No images waiting.',
+                  line: 'New profile and portfolio images appear here until someone approves them.',
+                }
         }
         error={loadFailed("We couldn't load images.", hrefWith('/images', { filter }))}
         pager={

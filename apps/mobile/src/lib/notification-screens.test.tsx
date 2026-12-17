@@ -13,6 +13,7 @@ import NotificationPreferencesRoute from '@/app/account/notifications';
 import type * as ApiModule from '@/lib/api';
 import { resetLocale, setLocaleOverride } from '@/lib/i18n';
 import { baseMe, emitConnection, proMe, show } from '@/lib/testing/fixtures';
+import { appStripShows } from '@/lib/testing/app-strip';
 
 /**
  * A-13 Notification centre and A-19 Notification preferences (P11 phase 6.7), every drawn state,
@@ -389,6 +390,8 @@ describe('A-13 Notification centre', () => {
     expect(screen.getByText(A13.offlineTitle)).toBeTruthy();
     expect(screen.getByText(/^Last updated /)).toBeTruthy();
     expect(screen.getByText('Notice 1')).toBeTruthy();
+    // Said once: the app's strip, which says something else, stays away.
+    expect(appStripShows()).toBe(false);
   });
 
   it('dual role: a professional notice asks to switch first', async () => {

@@ -19,7 +19,7 @@ jest.mock('@/lib/api', () => {
   };
 });
 
-let mockUnsaved = { canvases: 0, messages: 0, visits: 0 };
+let mockUnsaved = { canvases: 0, photos: 0, messages: 0, visits: 0 };
 jest.mock('@/lib/kept-work', () => ({
   countUnsentWork: () => Promise.resolve(mockUnsaved),
 }));
@@ -271,22 +271,22 @@ describe('A-09 homeowner', () => {
 
   it('both ways out say what work on this phone Tatva has not received', async () => {
     serve(baseMe);
-    mockUnsaved = { canvases: 1, messages: 0, visits: 0 };
+    mockUnsaved = { canvases: 1, photos: 0, messages: 0, visits: 0 };
     show(<AccountScreen />);
     const one = /^1 canvas or board with unsaved changes\. Logging out removes it/;
     fireEvent.press(await screen.findByRole('button', { name: 'Log out' }));
     expect(await screen.findByText(one)).toBeTruthy();
     fireEvent.press(screen.getByRole('button', { name: 'Cancel' }));
     expect(screen.queryByText(one)).toBeNull();
-    mockUnsaved = { canvases: 2, messages: 1, visits: 1 };
+    mockUnsaved = { canvases: 2, photos: 1, messages: 1, visits: 1 };
     fireEvent.press(screen.getByRole('button', { name: 'Sign out of all devices' }));
     expect(
       await screen.findByText(
-        /^2 canvases or boards with unsaved changes, 1 message not sent and 1 site visit not sent\./,
+        /^2 canvases or boards with unsaved changes, 1 photo not uploaded, 1 message not sent and 1 site visit not sent\./,
       ),
     ).toBeTruthy();
     fireEvent.press(screen.getByRole('button', { name: 'Cancel' }));
-    mockUnsaved = { canvases: 0, messages: 0, visits: 0 };
+    mockUnsaved = { canvases: 0, photos: 0, messages: 0, visits: 0 };
     fireEvent.press(screen.getByRole('button', { name: 'Log out' }));
     await act(() => Promise.resolve());
     expect(screen.queryByText(/has not received/)).toBeNull();

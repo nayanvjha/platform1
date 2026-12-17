@@ -127,8 +127,10 @@ export default defineConfig({
               command: 'node --no-warnings e2e/stub-api.ts',
               env: {
                 ...(spine ? { STUB_SPINE: 'on' } : {}),
+                ...(process.env.JOURNEY_E2E === 'on' ? { STUB_JOURNEY: 'on' } : {}),
                 ...(canvas ? { STUB_CANVAS: 'on' } : {}),
                 ...(navV3 ? { STUB_NAV_V3: 'on' } : {}),
+                ...(process.env.CANVAS_POLISH === 'on' ? { STUB_CANVAS_POLISH: 'on' } : {}),
               },
               url: 'http://127.0.0.1:4100/healthz',
               reuseExistingServer: false,
@@ -147,7 +149,7 @@ export default defineConfig({
                 IMAGE_ORIGINS: 'http://127.0.0.1:4100',
                 // G-16: the realtime service the canvas run starts inside the stub.
                 REALTIME_ORIGIN: 'ws://127.0.0.1:4101',
-                ...(planStudio ? { PLAN_STUDIO: 'on' } : {}),
+                ...(planStudio || process.env.JOURNEY_E2E === 'on' ? { PLAN_STUDIO: 'on' } : {}),
                 ...(planSimple ? { PLAN_STUDIO_SIMPLE: 'on' } : {}),
                 ...(planV2 ? { PLAN_GENERATOR_V2: 'on' } : {}),
                 ...(planFurniture ? { PLAN_STUDIO_FURNITURE: 'on' } : {}),

@@ -4,7 +4,9 @@ import type { CanvasExport, CanvasExportCreate, CanvasExportFormat } from '@tatv
 import { useEffect, useState } from 'react';
 import { webEvent } from '@/lib/web-events';
 import { cancelExport, readExport, startExport } from './canvas-client';
+import { useFocusOnOpen } from './CanvasPolish';
 import styles from './canvas.module.css';
+import polished from './polish.module.css';
 
 /** Runs an async handler from a JSX event attribute without returning its promise. */
 const fire =
@@ -54,17 +56,25 @@ export function exportBody(o: {
   return scope ? { format: o.format, scope, scale: o.scale, save_to_project: o.save } : null;
 }
 
+/** Reads of the progress that may fail one after the other: about half a minute. */
+const MAX_MISSES = 20;
+/** Asking again cannot help: signed out, not allowed, or gone. */
+const NO_USE = [401, 403, 404];
+
 export function ExportDialog({
   docId,
   frames,
   selection,
   inProject,
+  polish = false,
   onClose,
 }: {
   docId: string;
   frames: { id: string; name: string }[];
   selection: string[];
   inProject: boolean;
+  /** SMC-15: the progress in figures beside the bar, and the focus on opening. */
+  polish?: boolean;
   onClose: () => void;
 }) {
   const [scope, setScope] = useState<'selection' | 'frames' | 'board'>(
@@ -78,13 +88,21 @@ export function ExportDialog({
   const [note, setNote] = useState('');
 
   const busy = !!job && ['queued', 'preparing', 'rendering'].includes(job.status);
+  // A read that fails asks again: the export is still being made on the server. Not for ever: a
+  // signed-out page or a server that is down would otherwise be asked without end.
+  const [misses, setMisses] = useState(0);
+  const lost = busy && misses >= MAX_MISSES;
   useEffect(() => {
-    if (!job || !busy) return;
+    if (!job || !busy || lost) return;
     const t = setTimeout(() => {
-      void readExport(job.id).then((r) => r.ok && setJob(r.data));
+      void readExport(job.id).then((r) => {
+        if (!r.ok) return setMisses((n) => (NO_USE.includes(r.status) ? MAX_MISSES : n + 1));
+        setMisses(0);
+        setJob(r.data);
+      });
     }, 1500);
     return () => clearTimeout(t);
-  }, [job, busy]);
+  }, [job, busy, lost, misses]);
 
   const go = async () => {
     const body = exportBody({ scope, selection, frames: chosen, format, scale, save });
@@ -98,11 +116,15 @@ export function ExportDialog({
       );
     webEvent('canvas_exported', { format, scope: body.scope.kind });
     setNote('');
+    setMisses(0);
     setJob(r.data);
   };
 
+  const box = useFocusOnOpen(polish);
   return (
     <div
+      ref={box}
+      tabIndex={polish ? -1 : undefined}
       role="dialog"
       aria-modal="true"
       aria-labelledby="export-title"
@@ -194,13 +216,20 @@ export function ExportDialog({
       </p>
       {job ? (
         <div role="status" className={styles.exportState}>
-          {busy ? (
+          {lost ? (
+            <>We cannot see how this export is doing. It may still finish.</>
+          ) : busy ? (
             <>
               <progress max={100} value={job.progress} aria-label="Export progress" />{' '}
               {STAGE_WORDS[job.stage ?? job.status] ?? 'Working'}
+              {polish ? `, ${Math.round(job.progress)}%` : null}
             </>
           ) : job.status === 'ready' && job.download_url ? (
-            <a className={styles.primary} href={job.download_url} download>
+            <a
+              className={polish ? `${styles.primary} ${polished.download}` : styles.primary}
+              href={job.download_url}
+              download
+            >
               Download {job.format.toUpperCase()}
             </a>
           ) : job.status === 'failed' ? (
@@ -214,6 +243,11 @@ export function ExportDialog({
         {note}
       </p>
       <div className={styles.dialogActions}>
+        {lost ? (
+          <button type="button" className={styles.textButton} onClick={() => setMisses(0)}>
+            Check again
+          </button>
+        ) : null}
         {busy ? (
           <button
             type="button"

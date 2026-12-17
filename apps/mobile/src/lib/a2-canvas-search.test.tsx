@@ -9,7 +9,13 @@ import { ToastProvider } from '@/components/Overlays';
 import type * as ApiModule from '@/lib/api';
 import { size } from '@/theme';
 import { resetAppFlags } from './boards';
-import { ideasSearchSession, recentSearches } from './ideas';
+import {
+  appliedChips,
+  filterCount,
+  ideasSearchSession,
+  recentSearches,
+  removeApplied,
+} from './ideas';
 import type * as SignInFlowModule from './sign-in-flow';
 import { isReturnPath } from './sign-in-flow';
 
@@ -321,6 +327,7 @@ const taxonomy = () => {
   routes['GET /taxonomy/styles'] = () => ({ data: STYLES });
   routes['GET /taxonomy/categories'] = () => ({ data: TRADES });
   routes['GET /locations'] = () => ({ data: AREAS });
+  routes['GET /taxonomy/cities'] = () => ({ data: [] });
 };
 const advance = async (ms: number) => {
   act(() => {
@@ -363,11 +370,15 @@ describe('C-01 Canvas home (A2 9.2)', () => {
       await advance(600);
       expect(screen.getByText('Loading more ideas')).toBeTruthy();
       // The tiles already shown stay while it loads.
-      expect(screen.getAllByLabelText('Kitchen, by Kavya R., not saved')).toHaveLength(2);
+      expect(
+        screen.getAllByLabelText('Warm kitchen, Sector 56, Kitchen, by Kavya R., not saved'),
+      ).toHaveLength(2);
       act(() => resolve(page([idea(2)])));
       await flush();
       expect(screen.queryByText('Loading more ideas')).toBeNull();
-      expect(screen.getAllByLabelText('Kitchen, by Kavya R., not saved')).toHaveLength(3);
+      expect(
+        screen.getAllByLabelText('Warm kitchen, Sector 56, Kitchen, by Kavya R., not saved'),
+      ).toHaveLength(3);
     } finally {
       jest.useRealTimers();
     }
@@ -383,7 +394,9 @@ describe('C-01 Canvas home (A2 9.2)', () => {
     fireEvent(screen.getByLabelText('Ideas'), 'endReached');
     await flush();
     expect(screen.getByText("Couldn't load more ideas.")).toBeTruthy();
-    expect(screen.getAllByLabelText('Kitchen, by Kavya R., not saved')).toHaveLength(2);
+    expect(
+      screen.getAllByLabelText('Warm kitchen, Sector 56, Kitchen, by Kavya R., not saved'),
+    ).toHaveLength(2);
     const firstPages = ideasCalls().filter((p) => p === '/ideas?limit=20').length;
     fails = false;
     fireEvent.press(screen.getByLabelText('Try again'));
@@ -392,7 +405,9 @@ describe('C-01 Canvas home (A2 9.2)', () => {
     expect(ideasCalls().filter((p) => p === '/ideas?limit=20')).toHaveLength(firstPages);
     expect(ideasCalls().filter((p) => p.includes('cursor=c1'))).toHaveLength(2);
     expect(screen.queryByText("Couldn't load more ideas.")).toBeNull();
-    expect(screen.getAllByLabelText('Kitchen, by Kavya R., not saved')).toHaveLength(3);
+    expect(
+      screen.getAllByLabelText('Warm kitchen, Sector 56, Kitchen, by Kavya R., not saved'),
+    ).toHaveLength(3);
   });
 
   it('C-01 / Next page failed / 390: offline keeps its own row', async () => {
@@ -530,7 +545,9 @@ describe('C-03 focus page (A2 9.2)', () => {
     expect(mockBack).toHaveBeenCalled();
     await show(<IdeasFeed />);
     expect(screen.getByText('Showing 2 ideas for oak')).toBeTruthy();
-    expect(screen.getAllByLabelText('Kitchen, by Kavya R., not saved')).toHaveLength(2);
+    expect(
+      screen.getAllByLabelText('Warm kitchen, Sector 56, Kitchen, by Kavya R., not saved'),
+    ).toHaveLength(2);
     expect(postCalls()).toHaveLength(1);
     await show(<IdeasFeed />);
     expect(postCalls()).toHaveLength(2);
@@ -690,7 +707,9 @@ describe('C-03 results (A2 9.2)', () => {
     fireEvent.press(screen.getByLabelText('Try again'));
     await flush();
     expect(postCalls()).toHaveLength(2);
-    expect(screen.getByLabelText('Kitchen, by Kavya R., not saved')).toBeTruthy();
+    expect(
+      screen.getByLabelText('Warm kitchen, Sector 56, Kitchen, by Kavya R., not saved'),
+    ).toBeTruthy();
   });
 
   it('C-03 / Rate limited / 390: the warning banner in place of the results', async () => {
@@ -721,7 +740,9 @@ describe('C-03 results (A2 9.2)', () => {
     expect(screen.getByText("Some filters weren't valid and were cleared.")).toBeTruthy();
     expect(ideasSearchSession.get()).toBeNull();
     expect(ideasCalls().at(-1)).toBe('/ideas?limit=20');
-    expect(screen.getAllByLabelText('Kitchen, by Kavya R., not saved')).toHaveLength(2);
+    expect(
+      screen.getAllByLabelText('Warm kitchen, Sector 56, Kitchen, by Kavya R., not saved'),
+    ).toHaveLength(2);
   });
 
   it('C-03 / Offline, cached results / 390: the last results stay; search and filters are disabled', async () => {
@@ -731,7 +752,9 @@ describe('C-03 results (A2 9.2)', () => {
     await show(<IdeasFeed />);
     goOffline();
     await flush();
-    expect(screen.getAllByLabelText('Kitchen, by Kavya R., not saved')).toHaveLength(4);
+    expect(
+      screen.getAllByLabelText('Warm kitchen, Sector 56, Kitchen, by Kavya R., not saved'),
+    ).toHaveLength(4);
     expect(screen.getByText('Showing 4 ideas for oak')).toBeTruthy();
     expect(screen.getByLabelText('Search ideas')).toBeDisabled();
     expect(screen.getByLabelText('Filters')).toBeDisabled();
@@ -771,14 +794,20 @@ describe('C-03 filter sheet (A2 9.2)', () => {
     expect(screen.getByLabelText('Show 24 ideas')).not.toBeDisabled();
   });
 
-  it('033 parity / 390: one group per filter the search contract applies; no Colour or City group', async () => {
+  it('033 parity / 390: one group per filter the search contract applies; no Colour, and no City below two', async () => {
     // Screen 033 draws Style, Room, Colour and City. The sheet carries every filter
-    // `IdeasSearchFilters` accepts and nothing it cannot apply (P1.5): Colour has no contract
-    // field (colour families apply only through saved preferences, `prefs=2`), and City has none
-    // either (Area is the nearest). If the contract gains a field, this fails so the chip is added.
+    // `IdeasSearchFilters` accepts and nothing it cannot apply (P1.5). Three fields are set only by
+    // a sentence read into filters (SMC-10: budget, colour_family, material), so the sheet does not
+    // draw them. City (SMC-07) shows only when two or more cities have Ideas; here the list is
+    // empty, as while it is off.
+    // If the contract gains a field, this fails so the chip is added.
     expect(Object.keys(IdeasSearchFilters.shape).sort()).toEqual([
+      'budget',
       'category',
+      'city',
+      'colour_family',
       'locality',
+      'material',
       'pairs_only',
       'room',
       'style',
@@ -793,6 +822,112 @@ describe('C-03 filter sheet (A2 9.2)', () => {
     for (const absent of ['Colour', 'Color', 'City']) {
       expect(screen.queryByText(absent)).toBeNull();
     }
+  });
+
+  describe('SMC-07 City', () => {
+    const GGN = { slug: 'gurugram', name: 'Gurugram', idea_count: 9 };
+    const DEL = { slug: 'new-delhi', name: 'New Delhi', idea_count: 2 };
+    const HAUZ = {
+      id: uuid(0x990),
+      slug: 'hauz-khas',
+      name: 'Hauz Khas',
+      zone: null,
+      sort_order: 0,
+    };
+    const applied = jest.fn();
+    const open = async (cities: object[], initial: IdeasSearchFilters = {}) => {
+      applied.mockReset();
+      taxonomy();
+      routes['GET /taxonomy/cities'] = () => ({ data: cities });
+      delete routes['GET /locations'];
+      routes['GET /locations?city=new-delhi'] = () => ({ data: [HAUZ] });
+      routes['GET /locations'] = () => ({ data: AREAS });
+      routes['GET /ideas'] = () => page(many(2));
+      await show(
+        <FilterSheet
+          q=""
+          initial={initial}
+          offline={false}
+          onClose={() => undefined}
+          onApply={applied}
+        />,
+      );
+      await advance(300);
+    };
+
+    it('hides with one city and shows with two', async () => {
+      await open([GGN]);
+      expect(screen.queryByText('City')).toBeNull();
+      expect(screen.queryByLabelText('Gurugram')).toBeNull();
+      screen.unmount();
+      await open([GGN, DEL]);
+      expect(screen.getByText('City')).toBeTruthy();
+      notSelected(screen.getByLabelText('New Delhi'));
+    });
+
+    it('stays hidden when the list cannot be read (an older server)', async () => {
+      taxonomy();
+      routes['GET /taxonomy/cities'] = fail(new ApiError('NOT_FOUND', 404, 'r'));
+      routes['GET /ideas'] = () => page(many(2));
+      await show(<IdeasFeed />);
+      fireEvent.press(screen.getByLabelText('Filters'));
+      await advance(300);
+      expect(screen.queryByText('City')).toBeNull();
+      expect(screen.getByLabelText('Sector 56')).toBeTruthy();
+    });
+
+    it('a city brings its own areas, drops the areas of the last one, and counts', async () => {
+      await open([GGN, DEL], { locality: ['sector-56'] });
+      fireEvent.press(screen.getByLabelText('New Delhi'));
+      await advance(300);
+      selected(screen.getByLabelText('New Delhi'));
+      expect(screen.queryByLabelText('Sector 56')).toBeNull();
+      fireEvent.press(screen.getByLabelText('Hauz Khas'));
+      await advance(300);
+      expect(mockRequest.mock.calls.at(-1)![0]).toBe(
+        '/ideas?limit=50&locality=hauz-khas&city=new-delhi',
+      );
+      fireEvent.press(screen.getByLabelText('Show 2 ideas'));
+      expect(applied).toHaveBeenCalledWith(
+        { city: 'new-delhi', locality: ['hauz-khas'] },
+        { 'city:new-delhi': 'New Delhi', 'area:hauz-khas': 'Hauz Khas' },
+      );
+      // Pressed again, the city goes and so does its area.
+      fireEvent.press(screen.getByLabelText('New Delhi'));
+      await advance(300);
+      notSelected(screen.getByLabelText('New Delhi'));
+      expect(screen.getByLabelText('Sector 56')).toBeTruthy();
+      expect(mockRequest.mock.calls.at(-1)![0]).toBe('/ideas?limit=50');
+    });
+
+    it("a late answer for the city before never replaces the chosen city's areas", async () => {
+      await open([GGN, DEL], {});
+      let late!: (v: object) => void;
+      routes['GET /locations?city=new-delhi'] = () => new Promise((r) => (late = r));
+      fireEvent.press(screen.getByLabelText('New Delhi'));
+      await flush();
+      fireEvent.press(screen.getByLabelText('New Delhi'));
+      await flush();
+      await act(async () => {
+        late({ data: [HAUZ] });
+        await Promise.resolve();
+      });
+      expect(screen.queryByLabelText('Hauz Khas')).toBeNull();
+      expect(screen.getByLabelText('Sector 56')).toBeTruthy();
+    });
+
+    it('is one removable chip and one counted filter on the results', () => {
+      const st = {
+        q: '',
+        filters: { city: 'new-delhi' },
+        chips: [],
+        residual: '',
+      };
+      expect(filterCount(st.filters)).toBe(1);
+      expect(appliedChips(st)).toEqual([{ id: 'filter:city:new-delhi', label: 'City: New Delhi' }]);
+      expect(removeApplied(st, 'filter:city:new-delhi')).toBeNull();
+      expect(removeApplied({ ...st, q: 'teak' }, 'filter:city:new-delhi')?.filters).toEqual({});
+    });
   });
 
   it('C-03 / Sheet, style limit / 390: a third style does not select and the helper warns', async () => {

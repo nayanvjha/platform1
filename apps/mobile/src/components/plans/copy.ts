@@ -9,6 +9,8 @@ export const PLAN_APP = {
   accountRow: 'Home plans (preview)',
   listTitle: 'Your home plans',
   viewOnly: 'View only on the phone',
+  /** 065: on the 3D tab, for someone who may edit: where sizes are changed. */
+  viewOnly3d: '3D is view only. To change sizes, use Edit plan.',
   otherPlans: 'Plans not in a project',
   /** Followed by the web address when the app knows it (EXPO_PUBLIC_SITE_URL). */
   empty: 'Your home plans appear here. Make one on a laptop or tablet at',
@@ -19,7 +21,9 @@ export const PLAN_APP = {
   error: 'Your plan could not be opened. Try again.',
   listError: 'Your home plans could not be loaded. Try again.',
   tryAgain: 'Try again',
-  offline: 'You are offline. Showing the last plan you opened.',
+  offline: 'You are offline',
+  /** 063: said with the version and its time under the drawing. */
+  offlineBody: 'Actions are paused until you are back. You can still look at this plan.',
   offlineNoCache: 'You are offline. Connect to open this plan.',
   notAvailable: 'This plan is not available',
   notAvailableBody: 'It may have been deleted, or it is not shared with you.',

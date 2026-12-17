@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { FEATURE_FLAGS, FLAGS_OLD_BUILDS_READ, type FeatureNeed } from '@tatva/contracts';
+import { describe, expect, it, vi } from 'vitest';
 import type { Env } from '../../config/env';
 import { FeatureFlagsService, KEYED_PROVIDERS } from './feature-flags.service';
 
@@ -135,7 +136,7 @@ describe('the image tools are set up by the capability they run on', () => {
     },
   };
   const state = async (keys: Partial<Env>, id: string) =>
-    (await service(keys, more).forApp()).flags[id as 'ai']?.state;
+    (await service(keys, more).forApp(true)).flags[id as 'ai']?.state;
 
   it('a picture from words is on with a key its route can use, and says not set up without', async () => {
     expect(await state({ GEMINI_API_KEY: 'k' }, 'image_generate')).toBe('on');
@@ -160,11 +161,48 @@ describe('the image tools are set up by the capability they run on', () => {
               region: 'global',
             },
           },
-        }).forApp()
+        }).forApp(true)
       ).flags.image_upscale?.state;
     expect(await upscale({ GEMINI_API_KEY: 'k' }, true)).toBe('on');
     // The server refuses these two, so the app must not show the tool as on.
     expect(await upscale({ GEMINI_API_KEY: 'k' }, false)).toBe('not_set_up');
     expect(await upscale({}, true)).toBe('not_set_up');
+  });
+});
+
+describe('what the feature list names to a build that did not say open_flags', () => {
+  it('names only the switches builds before release B read, so one added later is left out', async () => {
+    const s = service({});
+    const old = Object.keys((await s.forApp(false)).flags);
+    expect(new Set(old)).toEqual(new Set(FLAGS_OLD_BUILDS_READ));
+    const all = Object.keys((await s.forApp(true)).flags);
+    expect(all).toHaveLength(FEATURE_FLAGS.length);
+    expect(all.filter((id) => !old.includes(id))).toContain('smc_journey');
+  });
+
+  it('leaves out a need those builds do not know', async () => {
+    const s = service({});
+    const resolved = await s.resolve();
+    const missing: FeatureNeed[] = ['ai_key', 'a_later_need' as FeatureNeed];
+    vi.spyOn(s, 'resolve').mockResolvedValue({ ...resolved, ai: { ...resolved.ai, missing } });
+    expect((await s.forApp(false)).flags.ai?.missing).toEqual(['ai_key']);
+    expect((await s.forApp(true)).flags.ai?.missing).toEqual(missing);
+  });
+});
+
+describe('rows a newer release wrote', () => {
+  const later = {
+    'ai.routes': { ...routes, a_later_capability: routes.room_segment },
+    'features.flags': { overrides: { canvas_prefs: true, a_later_switch: true } },
+  };
+
+  it('keep the feature list answering', async () => {
+    expect((await service({}, later).forApp(false)).flags).toHaveProperty('collections');
+  });
+
+  it('keep the staff page answering, with the overrides and routes it knows', async () => {
+    const page = await service({ GEMINI_API_KEY: 'k' }, later).forConsole();
+    expect(page.flags.find((f) => f.id === 'canvas_prefs')?.override).toBe(true);
+    expect(page.providers.find((p) => p.name === 'gemini')?.used_by).toContain('room_redesign');
   });
 });

@@ -217,6 +217,7 @@ export function PushManager() {
       <A08Sheet
         visible={a08 !== null}
         side={a08?.side ?? 'homeowner'}
+        checking={a08?.trigger === 'verification_submitted'}
         denied={a08?.denied ?? false}
         allowing={allowing}
         onAllow={() => void allow()}

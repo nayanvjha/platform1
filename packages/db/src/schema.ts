@@ -1993,7 +1993,11 @@ export const M39_DESIGN_VIEW_TABLES = ['design_views'] as const;
 /** G-10 (0073): the project spine, members and the shared asset library. */
 export const M40_PROJECT_SPINE_TABLES = ['project_members', 'project_assets'] as const;
 /** G-13 (0077): Creative Canvas documents and elements. */
-export const M41_CANVAS_TABLES = ['canvas_documents', 'canvas_elements'] as const;
+export const M41_CANVAS_TABLES = [
+  'canvas_documents',
+  'canvas_elements',
+  'canvas_templates',
+] as const;
 /** G-15 (0080): canvas versions, comments, read markers, exports and share links. */
 /** AI3-03 (0088): the Tatva AI rulebook and its stored test cases. */
 export const M43_AI_RULEBOOK_TABLES = ['ai_rules', 'ai_rule_tests'] as const;
@@ -2074,6 +2078,8 @@ export const P2_10_SITE_CAPTURE_TABLES = [
   'site_capture_photos',
   'site_capture_notes',
 ] as const;
+/** SMC-07 part C (0211): what an uploaded picture's file said about how it was made. */
+export const SMC_07_PROVENANCE_TABLES = ['file_provenance'] as const;
 
 /** DQ-2 quotation studio (0142): business details, numbering, rate library, fee options, shares. */
 export const DQ_QUOTATION_STUDIO_TABLES = [
@@ -2170,6 +2176,7 @@ export const ALL_TABLES = [
   ...DQ_QUOTATION_STUDIO_TABLES,
   ...P2_6_PORTFOLIO_CONSENT_TABLES,
   ...P2_10_SITE_CAPTURE_TABLES,
+  ...SMC_07_PROVENANCE_TABLES,
 ] as const;
 
 // ---------------------------------------------------------------------------------------------
@@ -2204,6 +2211,8 @@ export const aiCapability = pgEnum('ai_capability', [
   'furniture_spec',
   // 0130 (AHS-P02.7): furniture part model proposals.
   'part_model',
+  // SMC-10 (0212): reading a search sentence.
+  'search_parse',
 ]);
 export const aiRunStatus = pgEnum('ai_run_status', [
   'queued',
@@ -4375,6 +4384,22 @@ export const canvasElements = pgTable('canvas_elements', {
   deletedAt: tstz('deleted_at'),
 });
 
+/** SMC-02 (0210): what staff say about a template document, and whether members may see it. */
+export const canvasTemplates = pgTable('canvas_templates', {
+  documentId: uuid('document_id')
+    .primaryKey()
+    .references(() => canvasDocuments.id, { onDelete: 'cascade' }),
+  status: text('status').notNull().default('draft'),
+  category: text('category').notNull(),
+  styleSlugs: text('style_slugs').array().notNull().default([]),
+  roomTypes: roomType('room_types').array().notNull().default([]),
+  createdByStaff: uuid('created_by_staff').references(() => staff.id, { onDelete: 'set null' }),
+  publishedByStaff: uuid('published_by_staff').references(() => staff.id, { onDelete: 'set null' }),
+  publishedAt: tstz('published_at'),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+  updatedAt: tstz('updated_at').notNull().defaultNow(),
+});
+
 /** G-15 (0080): a named snapshot of a canvas; restore writes a new version. */
 export const canvasVersions = pgTable('canvas_versions', {
   id: uuid('id').primaryKey().defaultRandom(),
@@ -5530,3 +5555,21 @@ export const siteCaptureNotes = pgTable(
   },
   (t) => [primaryKey({ columns: [t.planId, t.roomId] })],
 );
+
+/**
+ * SMC-07 (0211): what an uploaded picture's own file said about how it was made, read once by J-12.
+ * No row means never read; it never means "not made with AI".
+ */
+export const fileProvenance = pgTable('file_provenance', {
+  fileId: uuid('file_id')
+    .primaryKey()
+    .references(() => files.id, { onDelete: 'cascade' }),
+  digitalSourceType: text('digital_source_type').$type<
+    'trained_algorithmic' | 'composite_trained_algorithmic' | 'other'
+  >(),
+  c2paManifestPresent: boolean('c2pa_manifest_present'),
+  tatvaRunId: uuid('tatva_run_id'),
+  tatvaRunMatched: boolean('tatva_run_matched').notNull().default(false),
+  readError: boolean('read_error').notNull().default(false),
+  readAt: tstz('read_at').notNull().defaultNow(),
+});

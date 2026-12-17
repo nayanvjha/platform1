@@ -19,6 +19,7 @@ import {
   type CanvasOpBatch,
   type CanvasOpResult,
   type ProjectRole,
+  CLIENT_FEATURE,
 } from '@tatva/contracts';
 import type { DbHandle } from '@tatva/db';
 import { sql, type SQL } from 'drizzle-orm';
@@ -26,6 +27,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import type { UserActor } from '../../common/access/current-user.decorator';
 import { AuditService } from '../../common/audit/audit.service';
 import type { Tx } from '../../common/database/transaction';
+import { clientHasFeature } from '../../common/request-context';
 import { ApiError } from '../../common/errors/api-error';
 import { IdempotencyService } from '../../common/idempotency/idempotency.service';
 import { DB, STORAGE } from '../../infra/infra.module';
@@ -38,9 +40,11 @@ import {
   type ProjectNeed,
 } from '../projects/project-access';
 import { planReachable } from '../plans/plan-access';
+import { declaredAiOf, declaredAiOn } from '../files/declared-ai';
 import { SETTING } from '../settings/keys';
 import { SettingsService } from '../settings/settings.service';
 import { FeatureFlagsService } from '../settings/feature-flags.service';
+import { MEMBER_DOCUMENT } from './canvas-template-sql';
 
 const iso = (v: string | Date) => new Date(v).toISOString().replace(/\.\d{3}Z$/, '.000Z');
 /** W2.03: the parent of an imported picture is the frame imported with it (the first element). */
@@ -122,7 +126,7 @@ export class CanvasDocumentsService {
     const [doc] = (await runner.execute(sql`
       SELECT d.id, d.project_id, d.owner_user_id, d.title, d.kind, d.source_board_id, d.version, d.updated_at,
              (SELECT count(*)::int FROM canvas_elements e WHERE e.document_id = d.id AND e.deleted_at IS NULL) AS element_count
-        FROM canvas_documents d WHERE d.id = ${id} AND d.deleted_at IS NULL
+        FROM canvas_documents d WHERE d.id = ${id} AND d.deleted_at IS NULL AND ${MEMBER_DOCUMENT}
         ${lock ? sql`FOR UPDATE OF d` : sql``}`)) as unknown as DocRow[];
     if (!doc) throw new ApiError('NOT_FOUND');
     if (doc.project_id) {
@@ -184,14 +188,23 @@ export class CanvasDocumentsService {
         FROM canvas_documents d
         LEFT JOIN home_projects hp ON hp.id = d.project_id
         LEFT JOIN project_members m ON m.project_id = d.project_id AND m.user_id = ${me} AND m.status = 'active'
-       WHERE d.deleted_at IS NULL
+       WHERE d.deleted_at IS NULL AND ${MEMBER_DOCUMENT}
          AND ((d.project_id IS NULL AND d.owner_user_id = ${me}) OR d.project_id IN (${viewableProjects(me)}))
        ORDER BY d.updated_at DESC, d.id DESC
        LIMIT 200`)) as unknown as (DocRow & { role: ProjectRole })[];
     return { data: rows.map((r) => this.view(r, r.role)) };
   }
 
-  async create(actor: UserActor, body: CanvasDocumentCreate, key: string | undefined) {
+  /**
+   * A new canvas in a home project. `start` (SMC-02) puts elements in it in the same transaction, for a
+   * request whose idempotency `scope` and `body` are its own.
+   */
+  async create(
+    actor: UserActor,
+    body: CanvasDocumentCreate,
+    key: string | undefined,
+    start?: { scope: string; body: unknown; fill: (tx: Tx, documentId: string) => Promise<void> },
+  ) {
     await this.assertOn();
     return this.db.transaction(async (tx) => {
       if (body.home_project_id) {
@@ -202,7 +215,12 @@ export class CanvasDocumentsService {
       }
       return this.idempotency.run(
         tx,
-        { userId: actor.userId, scope: 'POST /canvas/documents', key, body },
+        {
+          userId: actor.userId,
+          scope: start?.scope ?? 'POST /canvas/documents',
+          key,
+          body: start?.body ?? body,
+        },
         async () => {
           const [d] = (await tx.execute(sql`
             INSERT INTO canvas_documents (project_id, owner_user_id, title)
@@ -216,6 +234,7 @@ export class CanvasDocumentsService {
                       '{"origin":"canvas","linked_by":"member"}'::jsonb, ${actor.userId})
               ON CONFLICT DO NOTHING`);
           }
+          await start?.fill(tx, d!.id);
           const { doc, role } = await this.access(tx, actor.userId, d!.id, 'view');
           return {
             status: 201,
@@ -229,6 +248,58 @@ export class CanvasDocumentsService {
           return this.view(doc, role);
         },
       );
+    });
+  }
+
+  /** The live elements of a document, bottom first. The caller has checked who may read it. */
+  async elementsOf(runner: Runner, id: string): Promise<CanvasElement[]> {
+    const rows = (await runner.execute(sql`
+      SELECT ${ELEMENT_COLUMNS} FROM canvas_elements
+       WHERE document_id = ${id} AND deleted_at IS NULL ORDER BY z, id`)) as unknown as ElRow[];
+    return rows.map((r) => this.element(r));
+  }
+
+  /**
+   * SMC-02: an independent copy of one document's elements in another, empty one. Every element gets
+   * a new id and nothing points back; credits and marks are copied as they are. The elements were
+   * checked when they were first written, and the caller has checked the rights to copy them.
+   */
+  async copyElements(tx: Tx, from: string, to: string, createdBy: string): Promise<void> {
+    const sc = scene.sceneFrom(
+      (await this.elementsOf(tx, from)).map(({ file_id: _file, ...e }) => e),
+    );
+    const top = scene.childrenOf(sc, null).map((e) => e.id);
+    const ops = scene.pasteOps(scene.copyToClipboard(sc, top), randomUUID, 0, 0);
+    const made = ops.flatMap((o) =>
+      o.op === 'create'
+        ? [
+            {
+              ...o.element,
+              hidden: o.element.hidden ?? false,
+              file_id: typeof o.element.props.file_id === 'string' ? o.element.props.file_id : null,
+            },
+          ]
+        : [],
+    );
+    if (!made.length) return;
+    await tx.execute(sql`
+      INSERT INTO canvas_elements (id, document_id, parent_id, type, z, x, y, w, h, rotation, props, file_id, locked,
+                                   hidden, created_by)
+      SELECT x.id, ${to}, x.parent_id, x.type, x.z, x.x, x.y, x.w, x.h, x.rotation, x.props, x.file_id, x.locked,
+             x.hidden, ${createdBy}
+        FROM jsonb_to_recordset(${JSON.stringify(made)}::jsonb) AS x(
+             id uuid, parent_id uuid, type text, z numeric, x float8, y float8, w float8, h float8, rotation real,
+             props jsonb, file_id uuid, locked boolean, hidden boolean)`);
+  }
+
+  /** SMC-02: a board item as the one element it becomes on this canvas, under the import rights table. */
+  boardItemElement(actor: UserActor, doc: DocRow, itemId: string, parentId: string) {
+    return this.resolveImport(actor, doc, {
+      source: 'board_item',
+      item_id: itemId,
+      x: 0,
+      y: 0,
+      parent_id: parentId,
     });
   }
 
@@ -252,11 +323,26 @@ export class CanvasDocumentsService {
                        AND sp.allow_display AND sp.revoked_at IS NULL
                        AND (sp.expires_on IS NULL OR sp.expires_on >= current_date))))
        ORDER BY e.id`)) as unknown as CanvasElementNotice[];
+    const elements = rows.map((r) => this.element(r));
     return {
       document: this.view(doc, role),
-      elements: rows.map((r) => this.element(r)),
+      elements,
       ...(notices.length ? { notices } : {}),
+      ...(await this.declared(elements)),
     };
+  }
+
+  /** SMC-07 C: which of this canvas's pictures say in their own file that AI was used. */
+  private async declared(
+    elements: readonly CanvasElement[],
+  ): Promise<Pick<CanvasDocumentFull, 'declared_ai'>> {
+    if (!clientHasFeature(CLIENT_FEATURE.declaredAi) || !(await declaredAiOn(this.settings)))
+      return {};
+    const found = await declaredAiOf(
+      this.handle,
+      elements.flatMap((e) => (e.file_id ? [e.file_id] : [])),
+    );
+    return { declared_ai: [...found].map(([file_id, value]) => ({ file_id, value })) };
   }
 
   /**
@@ -380,6 +466,7 @@ export class CanvasDocumentsService {
         limit: limits.ops_per_batch,
         what: 'ops_per_batch',
       });
+    const pages = await this.features.isOn('smc_templates');
     return this.db.transaction(async (tx) => {
       const { doc, role } = await this.access(tx, actor.userId, id, 'edit', true);
       if (batch.base_version > doc.version)
@@ -426,7 +513,7 @@ export class CanvasDocumentsService {
           tx,
           actor.userId,
           doc,
-          o,
+          pages ? o : withoutPages(o, byId),
           next,
           limits.props_bytes,
           byId,
@@ -1367,6 +1454,35 @@ export class CanvasDocumentsService {
     if (!key) throw new ApiError('NOT_FOUND');
     return (await this.storage.signedRead(key, 'image/jpeg')).url;
   }
+}
+
+/**
+ * SMC-02: while `smc_templates` is off a write cannot give a frame a page size or a slot. One the
+ * frame already has is kept, so turning the switch off loses nothing.
+ */
+function withoutPages(o: CanvasOp, byId: ReadonlyMap<string, ElRow>): CanvasOp {
+  const strip = (props: Record<string, unknown>, stored: Record<string, unknown>) => {
+    const { artboard: _page, slot: _slot, ...rest } = props;
+    return {
+      ...rest,
+      ...(stored.artboard ? { artboard: stored.artboard } : {}),
+      ...(stored.slot ? { slot: stored.slot } : {}),
+    };
+  };
+  if (o.op === 'create' && o.element.type === 'frame')
+    return { ...o, element: { ...o.element, props: strip(o.element.props, {}) } };
+  if (o.op === 'update' && o.fields.props && byId.get(o.id)?.type === 'frame')
+    return {
+      ...o,
+      fields: {
+        ...o.fields,
+        props: strip(
+          o.fields.props,
+          json<Record<string, unknown> | null>(byId.get(o.id)!.props) ?? {},
+        ),
+      },
+    };
+  return o;
 }
 
 /** A stable uuid (version 4 layout) from a string: the same import key always gives the same ids. */

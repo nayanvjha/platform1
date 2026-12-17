@@ -25,13 +25,12 @@ import type { ActorRequest } from '../../common/access/access.guard';
 import { Access } from '../../common/access/access.decorator';
 import { CurrentUser, type UserActor } from '../../common/access/current-user.decorator';
 import { ApiError } from '../../common/errors/api-error';
-import { clientIp } from '../../common/http/client-ip';
 import { RateLimit } from '../../common/rate-limit/rate-limit.decorator';
 import { RateLimitService } from '../../common/rate-limit/rate-limit.service';
 import { ZodPipe } from '../../common/validation/zod.pipe';
 import { ENV, type Env } from '../../config/env';
-import { SETTING } from '../settings/keys';
 import { SettingsService } from '../settings/settings.service';
+import { guestBucket } from './guest-bucket';
 import { IdeasSearchService } from './ideas-search.service';
 import { IdeasService } from './ideas.service';
 
@@ -182,20 +181,11 @@ export class IdeasController {
     id = 'L-IDEAS-G',
     setting = 'ideas_guest_per_ip_min',
   ): Promise<void> {
-    const limits = (await this.settings.get(
-      SETTING.rateLimits.key,
-      SETTING.rateLimits.schema,
-    )) as Record<string, unknown>;
-    const value = limits[setting];
-    const limit = typeof value === 'number' && Number.isInteger(value) && value > 0 ? value : 60;
-    const result = await this.limiter.consume(
-      { id, limit, windowS: 60 },
-      `ip:${clientIp(req, this.forwardSecret)}`,
+    await guestBucket(
+      { settings: this.settings, limiter: this.limiter, forwardSecret: this.forwardSecret },
+      req,
+      id,
+      setting,
     );
-    if (!result.allowed) {
-      throw new ApiError('RATE_LIMITED', { retry_after_s: result.retryAfterS }, undefined, {
-        'Retry-After': String(result.retryAfterS),
-      });
-    }
   }
 }

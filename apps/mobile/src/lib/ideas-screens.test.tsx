@@ -316,8 +316,16 @@ describe('C-01 Ideas feed (MB-4)', () => {
   it('shows the photos in the order the server sends; a tap opens C-02', async () => {
     routes['GET /ideas'] = () => page([idea(0), idea(1)]);
     await show(<IdeasFeed />);
-    expect(screen.getAllByLabelText('Kitchen, by Kavya R., not saved')).toHaveLength(2);
-    fireEvent.press(screen.getAllByLabelText('Kitchen, by Kavya R., not saved')[0]!);
+    expect(
+      screen.getAllByLabelText('Warm kitchen, Sector 56, Kitchen, by Kavya R., not saved'),
+    ).toHaveLength(2);
+    // 032: the tile is titled with its project, on up to two lines.
+    const titles = screen.getAllByText('Warm kitchen, Sector 56');
+    expect(titles).toHaveLength(2);
+    expect(titles[0]!.props.numberOfLines).toBe(2);
+    fireEvent.press(
+      screen.getAllByLabelText('Warm kitchen, Sector 56, Kitchen, by Kavya R., not saved')[0]!,
+    );
     expect(mockPush).toHaveBeenCalledWith(`/ideas/${idea(0).id}`);
   });
 
@@ -331,7 +339,9 @@ describe('C-01 Ideas feed (MB-4)', () => {
     flags = { canvas: true, boards: false };
     routes['GET /ideas'] = () => page([idea(0)]);
     await show(<IdeasFeed />);
-    expect(screen.getByLabelText('Kitchen, by Kavya R., not saved')).toBeTruthy();
+    expect(
+      screen.getByLabelText('Warm kitchen, Sector 56, Kitchen, by Kavya R., not saved'),
+    ).toBeTruthy();
     expect(screen.queryByLabelText('Save Kitchen to a board')).toBeNull();
   });
 
@@ -381,7 +391,9 @@ describe('C-01 Ideas feed (MB-4)', () => {
     fireEvent.press(screen.getByLabelText('Try again'));
     await flush();
     expect(ideasCalls().length).toBe(before + 1);
-    expect(screen.getByLabelText('Kitchen, by Kavya R., not saved')).toBeTruthy();
+    expect(
+      screen.getByLabelText('Warm kitchen, Sector 56, Kitchen, by Kavya R., not saved'),
+    ).toBeTruthy();
   });
 
   it('offline: the cached first page is shown and no next page is asked for', async () => {
@@ -391,7 +403,9 @@ describe('C-01 Ideas feed (MB-4)', () => {
     await show(<IdeasFeed />);
     goOffline();
     await flush();
-    expect(screen.getByLabelText('Kitchen, by Kavya R., not saved')).toBeTruthy();
+    expect(
+      screen.getByLabelText('Warm kitchen, Sector 56, Kitchen, by Kavya R., not saved'),
+    ).toBeTruthy();
     expect(ideasCalls().filter((p) => p.includes('cursor='))).toHaveLength(0);
   });
 });
@@ -505,7 +519,9 @@ describe('flag rules (MB-4)', () => {
     routes['GET /ideas'] = () => page([idea(0)]);
     await show(<CanvasTab />);
     expect(screen.queryByRole('tablist')).toBeNull();
-    expect(screen.getByLabelText('Kitchen, by Kavya R., not saved')).toBeTruthy();
+    expect(
+      screen.getByLabelText('Warm kitchen, Sector 56, Kitchen, by Kavya R., not saved'),
+    ).toBeTruthy();
     expect(screen.queryByLabelText('Save Kitchen to a board')).toBeNull();
   });
 
@@ -982,12 +998,16 @@ describe('C-01 hero, chips and search (canvas polish)', () => {
     routes['GET /ideas'] = () => page([idea(2)]);
     await show(<IdeasFeed />);
     expect(screen.getByText('Showing 2 Kitchen ideas')).toBeTruthy();
-    expect(screen.getAllByLabelText('Kitchen, by Kavya R., not saved')).toHaveLength(2);
+    expect(
+      screen.getAllByLabelText('Warm kitchen, Sector 56, Kitchen, by Kavya R., not saved'),
+    ).toHaveLength(2);
     expect(screen.getByLabelText('Filters, 1 selected')).toBeTruthy();
     fireEvent.press(screen.getByLabelText('Remove Room: Kitchen'));
     await flush();
     expect(ideasSearchSession.get()).toBeNull();
-    expect(screen.getAllByLabelText('Kitchen, by Kavya R., not saved')).toHaveLength(1);
+    expect(
+      screen.getAllByLabelText('Warm kitchen, Sector 56, Kitchen, by Kavya R., not saved'),
+    ).toHaveLength(1);
   });
 
   it('Clear search restores the plain feed', async () => {
@@ -1001,7 +1021,9 @@ describe('C-01 hero, chips and search (canvas polish)', () => {
     act(() => ideasSearchSession.set(null));
     await flush();
     expect(screen.queryByText('Showing 1 idea for warm')).toBeNull();
-    expect(screen.getAllByLabelText('Kitchen, by Kavya R., not saved')).toHaveLength(2);
+    expect(
+      screen.getAllByLabelText('Warm kitchen, Sector 56, Kitchen, by Kavya R., not saved'),
+    ).toHaveLength(2);
   });
 
   it('offline: hero actions, search, filters and chips are disabled, each with its reason', async () => {
@@ -1037,14 +1059,18 @@ describe('C-01 hero, chips and search (canvas polish)', () => {
       fireEvent.press(screen.getByText('Show 1 idea'));
       await flush();
       expect(ideasCalls().filter((p) => p === '/ideas?limit=20').length).toBe(before + 1);
-      expect(screen.getByLabelText('Kitchen, by Kavya R., not saved')).toBeTruthy();
+      expect(
+        screen.getByLabelText('Warm kitchen, Sector 56, Kitchen, by Kavya R., not saved'),
+      ).toBeTruthy();
       // A chip removal that matches nothing hands back the same search: it reloads too.
       const st = { q: '', filters: { pairs_only: true }, chips: [], residual: '' };
       act(() => ideasSearchSession.set(st));
       await flush();
       act(() => ideasSearchSession.set(removeApplied(st, 'chip:room:nowhere')));
       await flush();
-      expect(screen.getByLabelText('Kitchen, by Kavya R., not saved')).toBeTruthy();
+      expect(
+        screen.getByLabelText('Warm kitchen, Sector 56, Kitchen, by Kavya R., not saved'),
+      ).toBeTruthy();
     } finally {
       jest.useRealTimers();
     }
@@ -1054,7 +1080,9 @@ describe('C-01 hero, chips and search (canvas polish)', () => {
     await show(<IdeasFeed />);
     fireEvent.press(screen.getByLabelText('Browse professionals'));
     expect(mockPush).toHaveBeenCalledWith('/discover/results');
-    expect(screen.getByLabelText('Kitchen, by Kavya R., not saved')).toBeTruthy();
+    expect(
+      screen.getByLabelText('Warm kitchen, Sector 56, Kitchen, by Kavya R., not saved'),
+    ).toBeTruthy();
     fireEvent.press(screen.getByLabelText('Kitchen'));
     await flush();
     fireEvent.press(screen.getByLabelText('Clear filters'));
@@ -1085,7 +1113,9 @@ describe('C-01 hero, chips and search (canvas polish)', () => {
     await flush();
     act(() => pending[0]!(page([idea(0), idea(2), idea(3)])));
     await flush();
-    expect(screen.getAllByLabelText('Kitchen, by Kavya R., not saved')).toHaveLength(1);
+    expect(
+      screen.getAllByLabelText('Warm kitchen, Sector 56, Kitchen, by Kavya R., not saved'),
+    ).toHaveLength(1);
     // The header lives in the list in every state: the hero was never remounted.
     expect(screen.getByTestId('canvas-hero')).toBe(hero);
   });
@@ -1137,7 +1167,9 @@ describe('C-02 related rail (MB-5)', () => {
     await show(<RelatedRail id={SEED} />);
     expect(screen.getByText('Related ideas')).toBeTruthy();
     expect(screen.getByText('Same room first, then the same style, trade and area.')).toBeTruthy();
-    fireEvent.press(screen.getAllByLabelText('Kitchen, by Kavya R., not saved')[1]!);
+    fireEvent.press(
+      screen.getAllByLabelText('Warm kitchen, Sector 56, Kitchen, by Kavya R., not saved')[1]!,
+    );
     expect(mockPush).toHaveBeenCalledWith(`/ideas/${idea(4).id}?depth=2`);
   });
 
@@ -1164,7 +1196,9 @@ describe('C-02 related rail (MB-5)', () => {
     expect(screen.getByText("Couldn't load related ideas.")).toBeTruthy();
     fireEvent.press(screen.getByText('Try again'));
     await flush();
-    expect(screen.getAllByLabelText('Kitchen, by Kavya R., not saved')).toHaveLength(1);
+    expect(
+      screen.getAllByLabelText('Warm kitchen, Sector 56, Kitchen, by Kavya R., not saved'),
+    ).toHaveLength(1);
     routes[`GET /ideas/${uuid(0x778)}/related`] = fail(new NetworkError('r', false));
     await show(<RelatedRail id={uuid(0x778)} />);
     expect(screen.getByText('Connect to see related ideas.')).toBeTruthy();

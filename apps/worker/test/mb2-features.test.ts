@@ -6,6 +6,7 @@ import * as featuresModule from '../src/media/features';
 import { runDeletion } from '../src/jobs/deletion';
 import { runFeaturesBackfill } from '../src/media/backfill-features';
 import { runFocusBackfill } from '../src/media/focus';
+import { readDigitalSourceType, sourceTypeXmp } from '../src/media/provenance';
 import type { ImageModerator } from '../src/media/moderation';
 import { processFile } from '../src/media/process-file';
 import { runFilePurge } from '../src/media/purge-files';
@@ -248,6 +249,21 @@ describe('J-33 features backfill', () => {
          AND NOT EXISTS (SELECT 1 FROM file_features ff WHERE ff.file_id = f.id)`;
     expect(uncovered[0]!.n).toBe(1); // the unreadable one
     await temp.sql`UPDATE files SET deleted_at = now() WHERE id = ${gone}`;
+  });
+
+  it('SMC-07: a rung filled in later keeps the one statement that AI was used', async () => {
+    const id = await legacyFile();
+    const jpeg = await scene('kitchen', 1200, 900);
+    await storage.write(
+      keys.variant(id, 'original'),
+      await sharp(jpeg).jpeg().withXmp(sourceTypeXmp('composite_trained_algorithmic')!).toBuffer(),
+      'image/jpeg',
+    );
+    await runFeaturesBackfill({ sql: temp.sql, storage, log, sleep: () => Promise.resolve() });
+    for (const name of ['w800', 'w400'] as const) {
+      const meta = await sharp(await storage.read(keys.variant(id, name), 20_000_000)).metadata();
+      expect(readDigitalSourceType(meta.xmp)).toBe('composite_trained_algorithmic');
+    }
   });
 
   it('stops at the batch size and resumes on the next run; does nothing while switched off', async () => {

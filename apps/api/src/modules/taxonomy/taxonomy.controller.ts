@@ -3,6 +3,7 @@ import {
   CategoriesQuery,
   LocationsQuery,
   type CategoryList,
+  type CityList,
   type LocalityList,
   type ServiceList,
   type StyleList,
@@ -83,12 +84,20 @@ export class TaxonomyController {
     return this.taxonomy.activeStyles();
   }
 
+  /** SMC-07: the cities with Ideas on show; empty while the city filter is switched off. */
+  @Get('taxonomy/cities')
+  @Public()
+  @Header('Cache-Control', 'public, max-age=60')
+  cities(): Promise<CityList> {
+    return this.taxonomy.ideaCities();
+  }
+
   @Get('locations')
   @Public()
   @Header('Cache-Control', 'public, max-age=60')
   async locations(
-    @Query(new ZodPipe(LocationsQuery)) _query: LocationsQuery,
+    @Query(new ZodPipe(LocationsQuery)) query: LocationsQuery,
   ): Promise<LocalityList> {
-    return { data: await this.taxonomy.activeLocalities() };
+    return { data: await this.taxonomy.activeLocalities(query.city) };
   }
 }

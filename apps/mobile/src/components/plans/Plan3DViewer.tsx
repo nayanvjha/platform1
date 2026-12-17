@@ -59,6 +59,8 @@ export const PLAN_3D_COPY = {
   iso: 'Isometric',
   show3d: 'Show in 3D',
   reset: 'Reset view',
+  /** 065: how to move it, in sight and not only spoken. */
+  hint: 'Drag to turn the view. Pinch to zoom.',
   fullScreen: 'Full screen',
   close: 'Close',
   savedViews: 'Saved views',
@@ -360,6 +362,9 @@ function Viewer3DBody({
           </View>
         ) : null}
       </View>
+      <Text variant="small" tone="secondary">
+        {PLAN_3D_COPY.hint}
+      </Text>
       {stage === 'slow' ? (
         <Banner
           tone="info"

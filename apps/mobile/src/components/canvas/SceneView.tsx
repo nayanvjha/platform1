@@ -1,6 +1,8 @@
 import { scene } from '@tatva/core';
 import {
   COPIED_REFERENCE_WARNING as COPIED_WARNING,
+  DECLARED_AI_COPY,
+  type DeclaredAi,
   GENERATED_PICTURE_LABEL as GENERATED_LABEL,
   OUTPUT_LEVEL_LABELS,
 } from '@tatva/contracts';
@@ -26,9 +28,23 @@ export interface SceneViewProps {
   visible: ReadonlySet<string>;
   /** The zoom, so the line around a chosen item stays as thick on screen however far out. */
   scale?: number;
+  /** SMC-07 C: what each picture's own file said about AI, by file. */
+  declared: ReadonlyMap<string, DeclaredAi>;
+  /** Where `docId` lives: a canvas (the default) or a template. */
+  from?: 'documents' | 'templates';
 }
 
-export function describe(e: scene.SceneElement, parentName?: string): string {
+/** The label for a picture whose own file says AI was used; a Tatva AI picture keeps its own mark. */
+function declaredLabel(
+  e: scene.SceneElement,
+  fileId: string | null | undefined,
+  declared: ReadonlyMap<string, DeclaredAi>,
+): string {
+  const said = e.props.made_with_ai || !fileId ? undefined : declared.get(fileId);
+  return said ? DECLARED_AI_COPY[said].label : '';
+}
+
+export function describe(e: scene.SceneElement, parentName?: string, said = ''): string {
   const p = e.props;
   const kind =
     e.type === 'plan_snapshot'
@@ -47,7 +63,7 @@ export function describe(e: scene.SceneElement, parentName?: string): string {
       ? `${GENERATED_LABEL}, ${OUTPUT_LEVEL_LABELS[1]}`
       : p.made_with_ai
         ? `Made with Tatva AI, ${OUTPUT_LEVEL_LABELS[1]}`
-        : '',
+        : said,
     typeof p.match === 'string' && p.from === 'design' ? (MATCH_WORDS[p.match] ?? '') : '',
     parentName ? `in frame ${parentName}` : '',
   ];
@@ -70,7 +86,12 @@ function Node({ e, ...props }: SceneViewProps & { e: scene.SceneElement }) {
   const p = e.props;
   const children = scene.childrenOf(props.sc, e.id);
   const parent = e.parent_id ? props.sc.get(e.parent_id) : undefined;
-  const label = describe(e, typeof parent?.props.name === 'string' ? parent.props.name : undefined);
+  const said = declaredLabel(e, props.files.get(e.id), props.declared);
+  const label = describe(
+    e,
+    typeof parent?.props.name === 'string' ? parent.props.name : undefined,
+    said,
+  );
   const box = {
     position: 'absolute' as const,
     left: e.x,
@@ -240,6 +261,7 @@ function Node({ e, ...props }: SceneViewProps & { e: scene.SceneElement }) {
             {fileId ? (
               <CanvasImage
                 docId={props.docId}
+                from={props.from}
                 fileId={fileId}
                 onScreen={props.visible.has(e.id)}
                 label={label}
@@ -260,6 +282,13 @@ function Node({ e, ...props }: SceneViewProps & { e: scene.SceneElement }) {
                   {p.size_line}
                 </Text>
               ) : null}
+            </View>
+          ) : null}
+          {said ? (
+            <View style={styles.badge}>
+              <Text variant="caption" style={{ color: BADGE_FG }}>
+                {said}
+              </Text>
             </View>
           ) : null}
           {p.made_with_ai === true ? (

@@ -13,17 +13,21 @@ import type {
 import type * as ReactModule from 'react';
 import { useWindowDimensions } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import BoardRoute from '@/app/boards/[id]';
+import BoardsRoute from '@/app/boards';
 import { BoardDetailScreen } from '@/components/boards/BoardDetailScreen';
 import { BoardEditor } from '@/components/boards/BoardEditor';
 import { takeCanvasSegment } from '@/components/boards/CanvasSegments';
 import { MyBoards } from '@/components/boards/MyBoards';
 import { ShareBoardScreen } from '@/components/boards/ShareBoardScreen';
 import { SharedBoardScreen } from '@/components/boards/SharedBoardScreen';
+import { MasonryGrid } from '@/components/canvas/MasonryGrid';
 import { takeComposerFocus } from '@/components/messaging/Composer';
 import { KIT_MESSAGES } from '@/components/messaging/MessagingKit';
 import { renderMessage, type RenderContext } from '@/components/messaging/MessageRenderer';
 import { ToastProvider } from '@/components/Overlays';
 import type * as ApiModule from '@/lib/api';
+import type * as FeaturesModule from '@/lib/features';
 import { signInFlow } from '@/lib/sign-in-flow';
 import {
   boardCacheKey,
@@ -33,6 +37,7 @@ import {
   BOARD_LIST_CACHE,
 } from './boards';
 import { writeCache } from './offline-cache';
+import { appStripShows } from '@/lib/testing/app-strip';
 
 /**
  * A3 (Part 10) frame tests: one test per tatva-boards frame the 10.0 audit found open
@@ -57,6 +62,7 @@ const mockReplace = jest.fn<void, unknown[]>();
 const mockBack = jest.fn<void, []>();
 const mockTabScreens: { name: string; options: Record<string, unknown> }[] = [];
 let mockBeforeRemove: ((e: unknown) => void) | null = null;
+let mockParams: { id?: string } = {};
 jest.mock('expo-router', () => {
   const { useEffect } = jest.requireActual<typeof ReactModule>('react');
   return {
@@ -70,7 +76,7 @@ jest.mock('expo-router', () => {
       mockReplace(href);
       return null;
     },
-    useLocalSearchParams: () => ({}),
+    useLocalSearchParams: () => mockParams,
     useFocusEffect: (cb: () => void | (() => void)) => useEffect(cb, [cb]),
     useNavigation: () => ({
       addListener: (_n: string, cb: (e: unknown) => void) => {
@@ -120,6 +126,16 @@ jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
   __esModule: true,
   default: jest.fn(() => ({ width: 390, height: 844, scale: 3, fontScale: 1 })),
 }));
+
+let mockBeside = false;
+jest.mock('@/lib/features', () => {
+  const actual = jest.requireActual<typeof FeaturesModule>('@/lib/features');
+  return {
+    ...actual,
+    featureOn: (...[f, id]: Parameters<typeof actual.featureOn>) =>
+      id === 'smc_phone_boards' ? mockBeside : actual.featureOn(f, id),
+  };
+});
 
 const uuid = (n: number) => `00000000-0000-4000-8000-${n.toString(16).padStart(12, '0')}`;
 const ME: Me = {
@@ -256,6 +272,7 @@ beforeEach(() => {
   resetAppFlags();
   flags = { canvas: false, boards: true };
   mockAuth.state = { kind: 'signed_in', me: ME };
+  mockParams = {};
   routes = {};
   mockRequest.mockImplementation((path, opts) => {
     const key = `${opts?.method ?? 'GET'} ${path}`;
@@ -788,6 +805,8 @@ describe('A3 B-03 Create or edit board (phase 10.2)', () => {
     fireEvent.changeText(screen.getByLabelText('Board name'), 'Dining room');
     expect(screen.getByLabelText('Create board')).toBeDisabled();
     expect(screen.getByLabelText('Board name').props.value).toBe('Dining room');
+    // Said once: the app's strip, which says something else, stays away.
+    expect(appStripShows()).toBe(false);
   });
 
   it('B-03 / Signed out, entries kept (T-G01)', async () => {
@@ -948,6 +967,8 @@ describe('A3 B-05 Share a board (phase 10.3)', () => {
     expect(screen.getByText('Sharing needs a connection.')).toBeTruthy();
     expect(screen.getAllByText("You're offline").length).toBeGreaterThanOrEqual(3);
     expect(screen.getByLabelText('Pro 1')).toBeDisabled();
+    // Said once: the app's strip, which says something else, stays away.
+    expect(appStripShows()).toBe(false);
   });
 
   it('B-05 / Sending', async () => {
@@ -1367,5 +1388,94 @@ describe('A4 entry points (phase 11.4)', () => {
     routes[SHARED_PATH] = () => shared();
     await show(<SharedBoardScreen boardId={B1} conversationId={CONV} />);
     expect(screen.queryByText('View arrangement')).toBeNull();
+  });
+});
+
+// ---------------------------------------------------------------------------------------------
+// SMC-06 (F-72): the list beside the board on a tablet
+
+describe('SMC-06 boards beside their detail', () => {
+  const at = (width: number) =>
+    dims.mockReturnValue({ width, height: 1024, scale: 2, fontScale: 1 });
+  const serveBoth = () => {
+    routes['GET /boards'] = twoBoards;
+    routes['GET /boards/limits'] = () => LIMITS();
+    routes[`GET /boards/${B1}`] = () => detail();
+    routes[`GET /boards/${B2}`] = () => detail({ id: B2, name: 'Kitchen', items: [] });
+  };
+  beforeEach(() => {
+    mockBeside = true;
+  });
+  afterEach(() => {
+    mockBeside = false;
+  });
+
+  it('two panes at 768 and 1024, one at 767 or with the switch off', async () => {
+    serveBoth();
+    for (const [width, on, two] of [
+      [1024, true, true],
+      [768, true, true],
+      [767, true, false],
+      [1024, false, false],
+    ] as const) {
+      at(width);
+      mockBeside = on;
+      const r = await show(<BoardsRoute />);
+      expect(screen.queryAllByTestId('boards-two-pane')).toHaveLength(two ? 1 : 0);
+      r.unmount();
+    }
+  });
+
+  it('choosing a board opens it beside the list, fitted to its side, without leaving', async () => {
+    serveBoth();
+    at(1024);
+    await show(<BoardsRoute />);
+    expect(screen.getByText('Choose a board')).toBeTruthy();
+    fireEvent.press(screen.getByLabelText(/^Living room, Sector 56/));
+    await flush();
+    expect(mockPush).not.toHaveBeenCalled();
+    expect(screen.queryByText('Choose a board')).toBeNull();
+    // The open board is marked in the list, and only that one.
+    const marked = () =>
+      screen
+        .getAllByLabelText(/^(Living room|Kitchen), /)
+        .filter((n) => (n.props.accessibilityState as { selected?: boolean })?.selected).length;
+    expect(marked()).toBe(1);
+    expect(screen.getAllByTestId('board-cell')).toHaveLength(2);
+    expect(screen.getByText('Keep the window seat')).toBeTruthy();
+    expect((screen.UNSAFE_getByType(MasonryGrid).props as { width?: number }).width).toBe(664);
+    // One way back for the pair, in the list's bar.
+    expect(screen.getAllByLabelText('Back')).toHaveLength(1);
+    fireEvent.press(screen.getByLabelText(/^Kitchen/));
+    await flush();
+    expect(screen.queryByText('Keep the window seat')).toBeNull();
+  });
+
+  it('a link to a board opens it beside the list', async () => {
+    serveBoth();
+    at(1024);
+    mockParams = { id: B1 };
+    await show(<BoardRoute />);
+    expect(screen.getAllByTestId('board-cell')).toHaveLength(2);
+    expect(screen.getByText('Keep the window seat')).toBeTruthy();
+  });
+
+  it('deleting the open board empties its side and reads the list again', async () => {
+    serveBoth();
+    routes[`DELETE /boards/${B1}`] = () => undefined;
+    at(1024);
+    mockParams = { id: B1 };
+    await show(<BoardRoute />);
+    routes['GET /boards'] = () => ({
+      data: [card({ id: B2, name: 'Kitchen' })],
+      next_cursor: null,
+    });
+    fireEvent.press(screen.getByLabelText('More actions'));
+    fireEvent.press(screen.getByText('Delete board'));
+    fireEvent.press(screen.getByLabelText('Delete board'));
+    await flush();
+    expect(screen.getByText('Choose a board')).toBeTruthy();
+    expect(screen.getAllByTestId('board-cell')).toHaveLength(1);
+    expect(mockReplace).not.toHaveBeenCalled();
   });
 });

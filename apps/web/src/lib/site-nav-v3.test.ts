@@ -31,6 +31,10 @@ const BASE: SiteFeatures = {
   canvas: false,
   projectSpine: false,
   collections: true,
+  searchSuggest: false,
+  describeSearch: false,
+  journey: false,
+  canvasToPlan: false,
 };
 const V3: SiteFeatures = { ...BASE, navV3: true };
 

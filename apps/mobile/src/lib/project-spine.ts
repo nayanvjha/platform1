@@ -7,6 +7,7 @@ import {
   ProjectMember,
   type ProjectMemberInvite,
   ProjectMemberList,
+  ProjectProgress,
   SaveToProjectResult,
   SpineProjectList,
   type ProjectAssetCreate,
@@ -100,6 +101,12 @@ export const spineApi = {
   assets: (id: string, q: string) =>
     api.request(`/home-projects/${enc(id)}/assets?${q}`, {
       schema: ProjectAssetList,
+      screenId: 'HP-02',
+    }),
+  /** SMC-26: the counts behind the journey card, in one read. */
+  progress: (id: string) =>
+    api.request(`/home-projects/${enc(id)}/progress`, {
+      schema: ProjectProgress,
       screenId: 'HP-02',
     }),
   members: (id: string) =>

@@ -20,9 +20,9 @@ jest.mock('expo-file-system', () => {
   class File {
     path: string;
     name: string;
-    constructor(dir: string, name: string) {
+    constructor(dir: string, name = '') {
       this.name = name;
-      this.path = `${dir}/${name}`;
+      this.path = name ? `${dir}/${name}` : dir;
     }
     get exists() {
       return mockFiles.has(this.path);
@@ -34,7 +34,10 @@ jest.mock('expo-file-system', () => {
       mockFiles.set(this.path, s);
     }
     text() {
-      return Promise.resolve(mockFiles.get(this.path) ?? '');
+      return Promise.resolve(this.textSync());
+    }
+    textSync() {
+      return mockFiles.get(this.path) ?? '';
     }
     delete() {
       if (this.name.includes('stubborn')) throw new Error('locked');
@@ -139,13 +142,14 @@ describe('the phone copies of canvases and boards', () => {
 
   it('are counted before they go, when they hold changes Tatva has not received', async () => {
     setCacheScope(baseMe.id);
-    expect(await countUnsentWork()).toEqual({ canvases: 0, messages: 0, visits: 0 });
+    expect(await countUnsentWork()).toEqual({ canvases: 0, photos: 0, messages: 0, visits: 0 });
     keep(); // a canvas that is saved, and a board that is not
     mockFiles.set('document/tatva-canvas-broken.json', 'not json');
-    expect(await countUnsentWork()).toEqual({ canvases: 1, messages: 1, visits: 1 });
+    mockFiles.set('document/tatva-canvasupload-1.json', '[{},{}]');
+    expect(await countUnsentWork()).toEqual({ canvases: 1, photos: 2, messages: 1, visits: 1 });
     const op = { op: 'delete' as const, id: '00000000-0000-4000-8000-000000000001' };
     writeKeptDoc('d1', { version: 1, elements: [], pending: [op] });
-    expect(await countUnsentWork()).toEqual({ canvases: 2, messages: 1, visits: 1 });
+    expect(await countUnsentWork()).toEqual({ canvases: 2, photos: 2, messages: 1, visits: 1 });
   });
 
   it('an unsent message is never shown to another account on the same phone', async () => {
@@ -157,9 +161,28 @@ describe('the phone copies of canvases and boards', () => {
     expect(await drafts.read('enquiry-kavya')).toBe('Hello Kavya');
   });
 
+  it('a photo not uploaded goes with its prepared copy, and the photo it came from stays', () => {
+    const note = {
+      id: 'k',
+      purpose: 'canvas_asset',
+      uri: 'cache/prepared.jpg',
+      size: 9,
+      sha256: 'ab',
+      mime: 'image/jpeg',
+      x: 1,
+      y: 2,
+      file_id: null,
+    };
+    mockFiles.set('document/tatva-canvasupload-d.json', JSON.stringify([note]));
+    mockFiles.set('cache/prepared.jpg', 'bytes');
+    mockFiles.set('cache/chosen.jpg', 'bytes');
+    dropKeptWork();
+    expect([...mockFiles.keys()]).toEqual(['cache/chosen.jpg']);
+  });
+
   it('a message kept by an earlier build, without an account, is never shown and is removed', async () => {
     mockFiles.set('document/draft-enquiry-kavya.txt', 'From before');
-    expect(await countUnsentWork()).toEqual({ canvases: 0, messages: 0, visits: 0 });
+    expect(await countUnsentWork()).toEqual({ canvases: 0, photos: 0, messages: 0, visits: 0 });
     setCacheScope(baseMe.id);
     expect(await drafts.read('enquiry-kavya')).toBeNull();
     expect(mockFiles.has('document/draft-enquiry-kavya.txt')).toBe(false);

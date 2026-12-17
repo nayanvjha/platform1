@@ -27,7 +27,10 @@ import {
   type View as Vp,
 } from '@/lib/canvas/viewport';
 import { useIsOffline } from '@/lib/connection';
+import { useCanvasUploads } from '@/lib/canvas/uploads';
 import { featureOn, useFeatures } from '@/lib/features';
+import { OwnsOfflineNotice } from '@/lib/screen-offline';
+import { SIDE_PANE, useTwoPane } from '@/lib/use-two-pane';
 import { EDGE_GUARD, HANDLE_TARGET, TAP_SLOP } from '@/lib/editor/gestures';
 import { pickImage, uploadFile } from '@/lib/upload';
 import { color, radius, space } from '@/theme';
@@ -37,15 +40,38 @@ import { CanvasToolbar, type Tool as BarTool } from '../editor/CanvasToolbar';
 import { EditorTopBar, type TopStatus } from '../editor/EditorTopBar';
 import { BottomSheet, Dialog } from '../Overlays';
 import { PushedScreen } from '../PushedScreen';
+import { OverflowMenu } from '../safety/OverflowMenu';
 import { Banner, ErrorState, Skeleton } from '../States';
 import { Text } from '../Text';
 import { TextField } from '../TextField';
 import { BoardCheckSheet } from './BoardCheckSheet';
 import { CANVAS_EDIT } from './canvas-edit-copy';
+import {
+  FirstSteps,
+  MiniBar,
+  miniBarAt,
+  MoveSheet,
+  ToolBar,
+  WordsSheet as KeptWordsSheet,
+} from './CanvasChrome';
+import { DockedSheets } from './CanvasSheet';
 import { CommentsSheet, LayersSheet, VersionsSheet } from './CanvasSheets';
 import { CropMode } from './CropMode';
 import { OpacitySheet } from './OpacitySheet';
+import { FillSheet } from './FillSheet';
+import { CANVAS_WORDS } from './phone-boards-copy';
+import { POLISH_WORDS } from './phone-polish-copy';
+import { PlanThisSheet } from './PlanThisSheet';
 import { SceneView } from './SceneView';
+
+/** The sheets drawn with `CanvasSheet`: on a tablet they stand beside the canvas. */
+const BESIDE: ReadonlySet<string> = new Set([
+  'layers',
+  'comments',
+  'versions',
+  'templates',
+  'plan',
+]);
 
 /** The turn handle sits this far above the item; both handles are drawn this big. */
 const ROTATE_GAP = 32;
@@ -80,10 +106,31 @@ const SIZE: Record<Exclude<Tool, 'select'>, [number, number]> = {
   note: [200, 200],
 };
 
-export function CanvasScreen({ id }: { id: string }) {
-  const c = useCanvasDoc(id);
-  const offline = useIsOffline();
+export function CanvasScreen({
+  id,
+  openPlan = false,
+}: {
+  id: string;
+  /** SMC-26: a link asked for "Plan this"; opened once, for someone who may edit. */
+  openPlan?: boolean;
+}) {
   const features = useFeatures();
+  const phoneBoards = featureOn(features, 'smc_phone_boards');
+  const templates = phoneBoards && featureOn(features, 'smc_templates');
+  const planThis =
+    phoneBoards && featureOn(features, 'board_brief') && featureOn(features, 'plan_generation');
+  // SMC-15: large tools, a small toolbar by the selection and the tablet layout. Off: none of it.
+  const polish = featureOn(features, 'smc_canvas_polish');
+  const c = useCanvasDoc(id, phoneBoards);
+  const offline = useIsOffline();
+  /** SMC-26: the link's "Plan this" has been answered. */
+  const [planOpened, setPlanOpened] = useState(false);
+  const [notice, setNotice] = useState('');
+  // SMC-06 (F-73): a photo that did not finish is sent again when the canvas opens or comes back.
+  const uploads = useCanvasUploads(id, phoneBoards && c.canEdit && !offline, () => {
+    setNotice(CANVAS_WORDS.upload.placed);
+    void c.reload();
+  });
   const canCheck = featureOn(features, 'smc_board_check');
   // SMC-04: crop, flip, opacity, copy and paste, behind their own switch.
   const canStyle = featureOn(features, 'smc_canvas_edit');
@@ -95,13 +142,25 @@ export function CanvasScreen({ id }: { id: string }) {
   const [chosen, setSelected] = useState<string[]>([]);
   const [tool, setTool] = useState<Tool>('select');
   const [sheet, setSheet] = useState<
-    'layers' | 'comments' | 'versions' | 'check' | 'opacity' | 'more' | 'words' | 'rename' | null
+    | 'layers'
+    | 'comments'
+    | 'versions'
+    | 'check'
+    | 'opacity'
+    | 'more'
+    | 'words'
+    | 'rename'
+    | 'templates'
+    | 'plan'
+    | 'elements'
+    | 'item'
+    | 'move'
+    | null
   >(null);
   const [deleting, setDeleting] = useState<'ask' | 'busy' | 'failed' | null>(null);
   /** What a finger is doing right now: the items follow it, and are saved once on release. */
   const [live, setLive] = useState<scene.SceneElement[]>([]);
   const [present, setPresent] = useState<number | null>(null);
-  const [notice, setNotice] = useState('');
   const drag = useRef<{
     kind: 'pan' | 'move' | 'resize' | 'rotate';
     v: Vp;
@@ -110,7 +169,20 @@ export function CanvasScreen({ id }: { id: string }) {
   } | null>(null);
   const pinch = useRef<{ v: Vp; start: Map<string, scene.SceneElement> } | null>(null);
   const insets = useSafeAreaInsets();
-  const area = { w: win.width, h: Math.max(1, win.height - 180 - insets.top - insets.bottom) };
+  // SMC-06 (F-72): on a tablet a sheet stands beside the canvas, which takes the room that is left.
+  // "More options" and the small sheets it opens still cover the canvas, so they take no room.
+  const wide = useTwoPane();
+  const docked = wide && (phoneBoards || polish);
+  const beside = docked && sheet !== null && BESIDE.has(sheet);
+  /** SMC-15: the room the canvas really has, once it is on screen. */
+  const [room, setRoom] = useState<{ w: number; h: number } | null>(null);
+  const area =
+    polish && room
+      ? room
+      : {
+          w: win.width - (beside ? SIDE_PANE : 0),
+          h: Math.max(1, win.height - 180 - insets.top - insets.bottom),
+        };
 
   const sc = c.doc?.scene;
   // An undo, a restore or somebody else can take a chosen item away.
@@ -162,11 +234,22 @@ export function CanvasScreen({ id }: { id: string }) {
       </PushedScreen>
     ) : (
       <View style={[styles.fill, { paddingTop: insets.top }]}>
-        <Skeleton block={area.h} />
+        {polish ? (
+          <View accessible accessibilityLabel={POLISH_WORDS.loading} testID="canvas-skeleton">
+            <Skeleton block={area.h} />
+          </View>
+        ) : (
+          <Skeleton block={area.h} />
+        )}
       </View>
     );
 
   const edit = c.canEdit && !offline;
+  // SMC-26: opening the panel only reads the briefs; a plan starts when the member says so.
+  if (openPlan && !planOpened && c.meta) {
+    setPlanOpened(true);
+    if (planThis && edit) setSheet('plan');
+  }
   const one = selected.length === 1 ? sc.get(selected[0]!) : undefined;
   const top = () => scene.childrenOf(sc, null).at(-1)?.z ?? 0;
 
@@ -211,7 +294,7 @@ export function CanvasScreen({ id }: { id: string }) {
     }
   };
 
-  const create = (at: { x: number; y: number }) => {
+  const create = (at: { x: number; y: number }, tool: Tool) => {
     if (tool === 'select') return;
     const [w, h] = SIZE[tool];
     const id2 = Crypto.randomUUID();
@@ -256,13 +339,14 @@ export function CanvasScreen({ id }: { id: string }) {
     .onEnd((e) => {
       if (present !== null) return;
       const p = toCanvas(v, e.x, e.y);
-      if (tool !== 'select' && edit) return create(p);
+      if (tool !== 'select' && edit) return create(p, tool);
       if (handleUnder(e.x, e.y)) return;
       const hit = hitTest(sc, p);
       setSelected(hit ? [hit] : []);
     });
   const long = Gesture.LongPress()
     .runOnJS(true)
+    .withTestId('canvas-long')
     .onStart((e) => {
       const hit = hitTest(sc, toCanvas(v, e.x, e.y));
       if (hit) setSelected((s) => (s.includes(hit) ? s.filter((x) => x !== hit) : [...s, hit]));
@@ -383,6 +467,10 @@ export function CanvasScreen({ id }: { id: string }) {
   const addPhoto = async () => {
     const picked = await pickImage('library');
     if (!picked || picked === 'denied') return;
+    if (phoneBoards)
+      return void uploads
+        .add(picked, toCanvas(v, area.w / 2, area.h / 2))
+        .catch(() => setNotice(CANVAS_WORDS.upload.failed));
     setNotice('Adding the photo');
     try {
       const up = await uploadFile(picked, 'canvas_asset');
@@ -493,6 +581,12 @@ export function CanvasScreen({ id }: { id: string }) {
       onPress: () => setTool(t.tool),
     })),
     item('Photo', 'image-add', () => void addPhoto(), offline),
+    ...(templates
+      ? [item(CANVAS_WORDS.templates, 'view-grid', () => setSheet('templates'), offline)]
+      : []),
+    ...(planThis
+      ? [item(CANVAS_WORDS.planThis, 'plan-view', () => setSheet('plan'), offline)]
+      : []),
     ...(canStyle && held
       ? [
           item(
@@ -534,7 +628,14 @@ export function CanvasScreen({ id }: { id: string }) {
               transformOrigin: 'top left',
             }}
           >
-            <SceneView docId={id} sc={sc} files={c.doc.files} selected={[]} visible={visible} />
+            <SceneView
+              docId={id}
+              sc={sc}
+              files={c.doc.files}
+              selected={[]}
+              visible={visible}
+              declared={c.declared}
+            />
           </View>
           <View style={styles.presentBar}>
             <Text variant="body">
@@ -559,233 +660,507 @@ export function CanvasScreen({ id }: { id: string }) {
     );
   }
 
+  const up = CANVAS_WORDS.upload;
+
+  // SMC-15 from here: where the selection is, and the tools drawn round it.
+  const onCanvas = scene.unionRect(
+    selected.flatMap((s) => scene.absoluteRect(shown ?? sc, s) ?? []),
+  );
+  const free = selected.filter((s) => !sc.get(s)!.locked);
+  const openSheet = (next: NonNullable<typeof sheet>) => {
+    // On a phone the sheet covers the lower half, so the selection moves into the upper half first.
+    if (polish && !docked && onCanvas)
+      setView({
+        ...v,
+        x: area.w / 2 - (onCanvas.x + onCanvas.w / 2) * v.scale,
+        y: area.h / 4 - (onCanvas.y + onCanvas.h / 2) * v.scale,
+      });
+    setSheet(next);
+  };
+  const moveBy = (dx: number, dy: number) =>
+    c.apply(
+      free.map((s) => ({
+        op: 'update',
+        id: s,
+        fields: { x: sc.get(s)!.x + dx, y: sc.get(s)!.y + dy },
+      })),
+    );
+  const scaleBy = (by: number) =>
+    c.apply(
+      free.map((s) => ({
+        op: 'update',
+        id: s,
+        fields: {
+          w: Math.max(8, Math.round(sc.get(s)!.w * by)),
+          h: Math.max(8, Math.round(sc.get(s)!.h * by)),
+        },
+      })),
+    );
+  const alsoBeside = (t: BarTool) => t.key === 'duplicate' || t.key === 'delete';
+  const mini = [
+    ...selectionTools.filter(alsoBeside),
+    item(POLISH_WORDS.more, 'more', () => openSheet('item')),
+  ];
+  const selRect = onCanvas
+    ? {
+        x: v.x + onCanvas.x * v.scale,
+        y: v.y + onCanvas.y * v.scale,
+        w: onCanvas.w * v.scale,
+        h: onCanvas.h * v.scale,
+      }
+    : null;
+  const pageTool = (key: string) => pageTools.filter((t) => t.key === key);
+  const shaping = tool === 'frame' || tool === 'note';
+  // ref-3 order. A tool whose own switch is off is not there.
+  const insert = [
+    ...(templates ? pageTools.filter((t) => t.label === CANVAS_WORDS.templates) : []),
+    {
+      label: POLISH_WORDS.elements,
+      icon: 'shape' as const,
+      onPress: () => (shaping ? setTool('select') : setSheet('elements')),
+      on: shaping,
+    },
+    ...pageTool('photo').map((t) => ({ ...t, label: POLISH_WORDS.upload })),
+    {
+      label: 'Text',
+      icon: 'text' as const,
+      onPress: () => setTool((was) => (was === 'text' ? 'select' : 'text')),
+      on: tool === 'text',
+    },
+    ...pageTools.filter((t) => t.label === CANVAS_EDIT.paste),
+  ];
+  const layersTool = {
+    label: POLISH_WORDS.layers,
+    icon: 'layers' as const,
+    onPress: () => openSheet('layers'),
+    on: sheet === 'layers',
+  };
+  const panels = [
+    {
+      label: POLISH_WORDS.edit,
+      icon: 'select' as const,
+      onPress: () => setSheet(null),
+      on: !sheet,
+    },
+    layersTool,
+    {
+      label: 'Comments',
+      icon: 'comment' as const,
+      onPress: () => setSheet('comments'),
+      on: sheet === 'comments',
+    },
+    {
+      label: 'Versions',
+      icon: 'history' as const,
+      onPress: () => setSheet('versions'),
+      on: sheet === 'versions',
+    },
+  ];
+  const empty = edit && tool === 'select' && scene.childrenOf(sc, null).length === 0;
+  const canvas = (
+    <GestureDetector gesture={gestures}>
+      <View style={[styles.canvas, { backgroundColor: PAPER }]} collapsable={false}>
+        <View
+          style={{
+            transform: [{ translateX: v.x }, { translateY: v.y }, { scale: clampZoom(v.scale) }],
+            transformOrigin: 'top left',
+          }}
+        >
+          <SceneView
+            docId={id}
+            sc={shown}
+            files={c.doc.files}
+            selected={selected}
+            scale={v.scale}
+            visible={visible}
+            declared={c.declared}
+          />
+        </View>
+        {spots
+          ? (['resize', 'rotate'] as const).map((k) => (
+              <View
+                key={k}
+                pointerEvents="none"
+                testID={`canvas-handle-${k}`}
+                style={[styles.handle, { left: spots[k].x - KNOB / 2, top: spots[k].y - KNOB / 2 }]}
+              />
+            ))
+          : null}
+        {scene.childrenOf(sc, null).length === 0 && !(polish && edit) ? (
+          <Text variant="body" tone="secondary" style={styles.empty}>
+            {edit
+              ? 'Nothing here yet. Choose Note or Text below, then tap the canvas, or add a photo.'
+              : 'Nothing here yet.'}
+          </Text>
+        ) : null}
+      </View>
+    </GestureDetector>
+  );
   return (
-    <View style={styles.fill} testID="canvas-screen">
-      <EditorTopBar
-        name={c.meta?.title ?? 'Canvas'}
-        status={STATUS[c.doc.status]}
-        readOnly={!c.canEdit}
-        canUndo={edit && c.doc.history.past.length > 0}
-        canRedo={edit && c.doc.history.future.length > 0}
-        onDone={() => router.back()}
-        onUndo={c.undo}
-        onRedo={c.redo}
-        onMore={() => setSheet('more')}
-      />
-      {offline ? (
-        <Banner
-          tone="warning"
-          title="You are offline"
-          message="Your changes save on this phone and sync when you are back. Comments and photos wait."
-        />
-      ) : null}
-      {c.pictureGone ? (
-        <Banner
-          tone="warning"
-          title="That picture is no longer available"
-          message="Its owner removed it, so it was not brought back. Nothing else changed."
-        />
-      ) : null}
-      <GestureDetector gesture={gestures}>
-        <View style={[styles.canvas, { backgroundColor: PAPER }]} collapsable={false}>
-          <View
-            style={{
-              transform: [{ translateX: v.x }, { translateY: v.y }, { scale: clampZoom(v.scale) }],
-              transformOrigin: 'top left',
-            }}
-          >
-            <SceneView
-              docId={id}
-              sc={shown}
-              files={c.doc.files}
-              selected={selected}
-              scale={v.scale}
-              visible={visible}
+    <DockedSheets.Provider value={docked}>
+      <View style={[styles.fill, styles.row]} testID="canvas-screen">
+        {polish && wide && edit ? <ToolBar rail tools={insert} /> : null}
+        <View style={styles.fill}>
+          <EditorTopBar
+            name={c.meta?.title ?? 'Canvas'}
+            status={STATUS[c.doc.status]}
+            readOnly={!c.canEdit}
+            canUndo={edit && c.doc.history.past.length > 0}
+            canRedo={edit && c.doc.history.future.length > 0}
+            onDone={() => router.back()}
+            onUndo={c.undo}
+            onRedo={c.redo}
+            onMore={() => setSheet('more')}
+          />
+          {offline ? (
+            <>
+              <OwnsOfflineNotice />
+              <Banner
+                tone="warning"
+                title="You are offline"
+                message={
+                  c.doc.pending.length || c.doc.sending.length
+                    ? 'Your last change is kept on this phone and is sent when you are back. You can look until then.'
+                    : 'You can look at this canvas. To change it, reconnect.'
+                }
+              />
+            </>
+          ) : null}
+          {c.pictureGone ? (
+            <Banner
+              tone="warning"
+              title="That picture is no longer available"
+              message="Its owner removed it, so it was not brought back. Nothing else changed."
             />
-          </View>
-          {spots
-            ? (['resize', 'rotate'] as const).map((k) => (
-                <View
-                  key={k}
-                  pointerEvents="none"
-                  testID={`canvas-handle-${k}`}
-                  style={[
-                    styles.handle,
-                    { left: spots[k].x - KNOB / 2, top: spots[k].y - KNOB / 2 },
-                  ]}
+          ) : null}
+          {edit && uploads.stuck ? (
+            <Banner
+              tone="warning"
+              title={up.stuck(uploads.stuck)}
+              message={uploads.gone ? up.gone : undefined}
+              action={
+                <View style={styles.row}>
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    fullWidth={false}
+                    label={uploads.gone ? up.again : up.retry}
+                    onPress={() => {
+                      if (!uploads.gone) return uploads.retry();
+                      uploads.remove();
+                      void addPhoto();
+                    }}
+                  />
+                  <Button
+                    size="sm"
+                    variant="tertiary"
+                    fullWidth={false}
+                    label={up.remove}
+                    onPress={uploads.remove}
+                  />
+                </View>
+              }
+            />
+          ) : null}
+          {polish ? (
+            <View
+              style={styles.canvas}
+              testID="canvas-area"
+              onLayout={(e) => {
+                const { width, height } = e.nativeEvent.layout;
+                if (width && height) setRoom({ w: width, h: height });
+              }}
+            >
+              {canvas}
+              {empty ? (
+                <FirstSteps
+                  onPhoto={offline ? undefined : () => void addPhoto()}
+                  onText={() => create(toCanvas(v, area.w / 2, area.h / 2), 'text')}
                 />
-              ))
-            : null}
-          {scene.childrenOf(sc, null).length === 0 ? (
-            <Text variant="body" tone="secondary" style={styles.empty}>
-              {edit
-                ? 'Nothing here yet. Choose Note or Text below, then tap the canvas, or add a photo.'
-                : 'Nothing here yet.'}
+              ) : null}
+              {selRect && edit ? (
+                <MiniBar at={miniBarAt(selRect, area, mini.length)} tools={mini} />
+              ) : null}
+            </View>
+          ) : (
+            canvas
+          )}
+          {notice || uploads.sending ? (
+            <Text variant="caption" style={styles.status} accessibilityLiveRegion="polite">
+              {uploads.sending ? up.sending : notice}
             </Text>
           ) : null}
+          {polish && edit && tool !== 'select' ? (
+            <Text variant="caption" style={styles.status} accessibilityLiveRegion="polite">
+              {POLISH_WORDS.place}
+            </Text>
+          ) : null}
+          {polish ? (
+            wide ? (
+              <ToolBar tools={panels} />
+            ) : edit ? (
+              <ToolBar tools={[...insert, layersTool]} />
+            ) : null
+          ) : edit ? (
+            <CanvasToolbar tools={selected.length ? selectionTools : pageTools} />
+          ) : null}
+          {c.doc.status === 'offline' && !offline ? (
+            <Banner
+              tone="info"
+              title="Saved on this phone"
+              message="We could not reach Tatva."
+              action={
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  fullWidth={false}
+                  label="Retry"
+                  onPress={c.retry}
+                />
+              }
+            />
+          ) : null}
         </View>
-      </GestureDetector>
-      {notice ? (
-        <Text variant="caption" style={styles.status} accessibilityLiveRegion="polite">
-          {notice}
-        </Text>
-      ) : null}
-      {edit ? <CanvasToolbar tools={selected.length ? selectionTools : pageTools} /> : null}
-      <BottomSheet visible={sheet === 'more'} onClose={() => setSheet(null)} title="More options">
-        {canCheck ? (
-          <ListRow
-            title={BOARD_CHECK_WORDS.title}
-            onPress={() => setSheet('check')}
-            testID="canvas-check"
-          />
-        ) : null}
-        <ListRow title="Layers" onPress={() => setSheet('layers')} />
-        <ListRow title="Comments" onPress={() => setSheet('comments')} />
-        <ListRow title="Versions" onPress={() => setSheet('versions')} />
-        {frames.length ? (
-          <ListRow
-            title="Present"
-            onPress={() => {
-              setSheet(null);
-              setPresent(0);
-            }}
-          />
-        ) : null}
-        {c.canEdit && !offline ? (
-          <ListRow title="Rename" onPress={() => setSheet('rename')} testID="canvas-rename" />
-        ) : null}
-        {c.meta?.role === 'owner' && !offline ? (
-          <ListRow
-            title="Delete canvas"
-            onPress={() => {
-              setSheet(null);
-              setDeleting('ask');
-            }}
-            testID="canvas-delete"
-          />
-        ) : null}
-      </BottomSheet>
-      <WordsSheet
-        key={`title-${c.meta?.title ?? ''}`}
-        visible={sheet === 'rename'}
-        title="Rename"
-        label="Name"
-        max={120}
-        initial={c.meta?.title ?? ''}
-        onClose={() => setSheet(null)}
-        onSave={(title) => {
-          setSheet(null);
-          canvasDocsApi
-            .rename(id, title)
-            .then(c.renamed)
-            .catch(() => setNotice('The name was not saved. Try again.'));
-        }}
-      />
-      <Dialog
-        visible={deleting !== null}
-        title="Delete this canvas?"
-        body="It goes away for everyone in the project, with everything on it."
-        confirmLabel="Delete"
-        submittingLabel="Deleting"
-        destructive
-        submitting={deleting === 'busy'}
-        error={deleting === 'failed' ? 'It was not deleted. Try again.' : undefined}
-        onConfirm={() => {
-          setDeleting('busy');
-          canvasDocsApi
-            .remove(id)
-            .then(() => router.back())
-            .catch(() => setDeleting('failed'));
-        }}
-        onCancel={() => setDeleting(null)}
-      />
-      {one && words !== null ? (
+        <BottomSheet visible={sheet === 'more'} onClose={() => setSheet(null)} title="More options">
+          {canCheck ? (
+            <ListRow
+              title={BOARD_CHECK_WORDS.title}
+              onPress={() => setSheet('check')}
+              testID="canvas-check"
+            />
+          ) : null}
+          {/* SMC-15: what already stands on the screen as a tool is not listed here again. */}
+          {polish && (edit || wide) ? null : (
+            <ListRow title="Layers" onPress={() => setSheet('layers')} />
+          )}
+          {polish && wide ? null : (
+            <>
+              <ListRow title="Comments" onPress={() => setSheet('comments')} />
+              <ListRow title="Versions" onPress={() => setSheet('versions')} />
+            </>
+          )}
+          {polish && planThis && edit ? (
+            <ListRow title={CANVAS_WORDS.planThis} onPress={() => setSheet('plan')} />
+          ) : null}
+          {polish && !frames.length ? (
+            <ListRow title="Present" disabled disabledReason={POLISH_WORDS.noFrames} />
+          ) : null}
+          {frames.length ? (
+            <ListRow
+              title="Present"
+              onPress={() => {
+                setSheet(null);
+                setPresent(0);
+              }}
+            />
+          ) : null}
+          {c.canEdit && !offline ? (
+            <ListRow title="Rename" onPress={() => setSheet('rename')} testID="canvas-rename" />
+          ) : null}
+          {c.meta?.role === 'owner' && !offline ? (
+            <ListRow
+              title="Delete canvas"
+              onPress={() => {
+                setSheet(null);
+                setDeleting('ask');
+              }}
+              testID="canvas-delete"
+            />
+          ) : null}
+        </BottomSheet>
         <WordsSheet
-          key={one.id}
-          visible={sheet === 'words'}
-          title="Your words"
-          label="Words"
-          max={2000}
-          multiline
-          initial={words === 'Note' || words === 'Text' ? '' : words}
+          key={`title-${c.meta?.title ?? ''}`}
+          visible={sheet === 'rename'}
+          title="Rename"
+          label="Name"
+          max={120}
+          initial={c.meta?.title ?? ''}
           onClose={() => setSheet(null)}
-          onSave={(text) => {
+          onSave={(title) => {
             setSheet(null);
-            if (text !== words)
-              c.apply([{ op: 'update', id: one.id, fields: { props: { ...one.props, text } } }]);
+            canvasDocsApi
+              .rename(id, title)
+              .then(c.renamed)
+              .catch(() => setNotice('The name was not saved. Try again.'));
           }}
         />
-      ) : null}
-      <LayersSheet
-        visible={sheet === 'layers'}
-        onClose={() => setSheet(null)}
-        sc={sc}
-        canEdit={edit}
-        selected={selected}
-        onSelect={(i) => {
-          setSelected([i]);
-          setSheet(null);
-        }}
-        apply={c.apply}
-      />
-      {canCheck ? (
-        <BoardCheckSheet
-          visible={sheet === 'check'}
+        <Dialog
+          visible={deleting !== null}
+          title="Delete this canvas?"
+          body="It goes away for everyone in the project, with everything on it."
+          confirmLabel="Delete"
+          submittingLabel="Deleting"
+          destructive
+          submitting={deleting === 'busy'}
+          error={deleting === 'failed' ? 'It was not deleted. Try again.' : undefined}
+          onConfirm={() => {
+            setDeleting('busy');
+            canvasDocsApi
+              .remove(id)
+              .then(() => router.back())
+              .catch(() => setDeleting('failed'));
+          }}
+          onCancel={() => setDeleting(null)}
+        />
+        {polish && sheet === 'words' && one && words !== null ? (
+          // SMC-15: typed words are kept however the sheet closes.
+          <KeptWordsSheet
+            key={one.id}
+            text={words}
+            max={one.type === 'text' ? 5000 : 2000}
+            onClose={(text) => {
+              setSheet(null);
+              if (text !== words)
+                c.apply([{ op: 'update', id: one.id, fields: { props: { ...one.props, text } } }]);
+            }}
+          />
+        ) : null}
+        {!polish && one && words !== null ? (
+          <WordsSheet
+            key={one.id}
+            visible={sheet === 'words'}
+            title="Your words"
+            label="Words"
+            max={2000}
+            multiline
+            initial={words === 'Note' || words === 'Text' ? '' : words}
+            onClose={() => setSheet(null)}
+            onSave={(text) => {
+              setSheet(null);
+              if (text !== words)
+                c.apply([{ op: 'update', id: one.id, fields: { props: { ...one.props, text } } }]);
+            }}
+          />
+        ) : null}
+        <LayersSheet
+          visible={sheet === 'layers'}
+          onClose={() => setSheet(null)}
+          sc={sc}
+          canEdit={edit}
+          selected={selected}
+          onSelect={(i) => {
+            setSelected([i]);
+            setSheet(null);
+          }}
+          apply={c.apply}
+        />
+        {canCheck ? (
+          <BoardCheckSheet
+            visible={sheet === 'check'}
+            onClose={() => setSheet(null)}
+            docId={id}
+            offline={offline}
+            onSelect={selectFound}
+          />
+        ) : null}
+        {canStyle && edit && one && scene.canFade(one) ? (
+          <OpacitySheet
+            visible={sheet === 'opacity'}
+            onClose={() => setSheet(null)}
+            el={one}
+            onProps={(props) => c.apply([{ op: 'update', id: one.id, fields: { props } }])}
+          />
+        ) : null}
+        <CommentsSheet
+          visible={sheet === 'comments'}
           onClose={() => setSheet(null)}
           docId={id}
-          offline={offline}
-          onSelect={selectFound}
+          canComment={c.canComment && !offline}
+          at={toCanvas(v, area.w / 2, area.h / 2)}
         />
-      ) : null}
-      {canStyle && edit && one && scene.canFade(one) ? (
-        <OpacitySheet
-          visible={sheet === 'opacity'}
+        <VersionsSheet
+          visible={sheet === 'versions'}
           onClose={() => setSheet(null)}
-          el={one}
-          onProps={(props) => c.apply([{ op: 'update', id: one.id, fields: { props } }])}
+          docId={id}
+          settled={c.doc.status === 'saved'}
+          canEdit={edit}
+          onRestored={() => void c.reload()}
         />
-      ) : null}
-      <CommentsSheet
-        visible={sheet === 'comments'}
-        onClose={() => setSheet(null)}
-        docId={id}
-        canComment={c.canComment && !offline}
-        at={toCanvas(v, area.w / 2, area.h / 2)}
-      />
-      <VersionsSheet
-        visible={sheet === 'versions'}
-        onClose={() => setSheet(null)}
-        docId={id}
-        settled={c.doc.status === 'saved'}
-        canEdit={edit}
-        onRestored={() => void c.reload()}
-      />
-      <Dialog
-        visible={c.doc.status === 'conflict'}
-        title="This design changed on another device"
-        body="Keep your changes, or use the version saved elsewhere."
-        confirmLabel="Keep mine"
-        cancelLabel="Use theirs"
-        onConfirm={() => void c.keepMine()}
-        onCancel={() => void c.useTheirs()}
-      />
-      {c.doc.status === 'offline' && !offline ? (
-        <Banner
-          tone="info"
-          title="Saved on this phone"
-          message="We could not reach Tatva."
-          action={
-            <Button
-              size="sm"
-              variant="secondary"
-              fullWidth={false}
-              label="Retry"
-              onPress={c.retry}
+        {polish ? (
+          <>
+            <OverflowMenu
+              visible={sheet === 'elements'}
+              title={POLISH_WORDS.elements}
+              items={[
+                { label: 'Frame', icon: 'frame', onPress: () => setTool('frame') },
+                { label: 'Note', icon: 'sticky', onPress: () => setTool('note') },
+              ]}
+              onClose={() => setSheet(null)}
             />
-          }
+            <OverflowMenu
+              visible={sheet === 'item' && selected.length > 0}
+              title={
+                selected.length > 1
+                  ? POLISH_WORDS.moreItems(selected.length)
+                  : POLISH_WORDS.moreItem
+              }
+              items={[
+                ...selectionTools
+                  .filter((t) => !alsoBeside(t))
+                  .map(({ label, icon, onPress, disabled }) => ({
+                    label,
+                    icon,
+                    onPress,
+                    disabled,
+                  })),
+                {
+                  label: POLISH_WORDS.moveResize,
+                  icon: 'hand' as const,
+                  disabled: !free.length,
+                  disabledReason: POLISH_WORDS.lockedItem,
+                  onPress: () => setSheet('move'),
+                },
+              ]}
+              onClose={() => setSheet(null)}
+            />
+            <MoveSheet
+              visible={sheet === 'move' && selected.length > 0}
+              onClose={() => setSheet(null)}
+              onMove={moveBy}
+              onScale={scaleBy}
+            />
+          </>
+        ) : null}
+        {sheet === 'templates' ? (
+          <FillSheet
+            docId={id}
+            projectId={c.meta?.project_id ?? null}
+            places={scene.hasPlaces(sc)}
+            saved={c.doc.status === 'saved'}
+            onFilled={c.filled}
+            onUndo={c.undo}
+            onClose={() => setSheet(null)}
+          />
+        ) : null}
+        {sheet === 'plan' ? (
+          <PlanThisSheet
+            docId={id}
+            projectId={c.meta?.project_id ?? null}
+            onClose={() => setSheet(null)}
+          />
+        ) : null}
+        <Dialog
+          visible={edit && c.held > 0}
+          title={CANVAS_WORDS.restore.title}
+          body={CANVAS_WORDS.restore.body}
+          confirmLabel={CANVAS_WORDS.restore.yes}
+          cancelLabel={CANVAS_WORDS.restore.no}
+          onConfirm={c.restore}
+          onCancel={c.discard}
+          // Android back leaves the question, and the changes, for next time.
+          onRequestClose={() => router.back()}
         />
-      ) : null}
-    </View>
+        <Dialog
+          visible={c.doc.status === 'conflict'}
+          title="This design changed on another device"
+          body="Keep your changes, or use the version saved elsewhere."
+          confirmLabel="Keep mine"
+          cancelLabel="Use theirs"
+          onConfirm={() => void c.keepMine()}
+          onCancel={() => void c.useTheirs()}
+        />
+      </View>
+    </DockedSheets.Provider>
   );
 }
 
@@ -854,6 +1229,7 @@ async function importPhoto(
 
 const styles = StyleSheet.create({
   fill: { flex: 1, backgroundColor: color.bgPage },
+  row: { flexDirection: 'row' },
   words: { gap: space[16] },
   status: { paddingHorizontal: space[16], paddingVertical: space[4] },
   canvas: { flex: 1, overflow: 'hidden' },

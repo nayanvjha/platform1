@@ -32,11 +32,13 @@ import { dropCache, readCache, writeCache } from '@/lib/offline-cache';
 import { onSafetyChange } from '@/lib/safety';
 import { signInFlow } from '@/lib/sign-in-flow';
 import { color, radius, size, space } from '@/theme';
+import { DeclaredAiChip } from '../ai/DeclaredAiChip';
 import { AppBar } from '../AppBar';
 import { Button } from '../Button';
 import { COPY } from '../canvas/copy';
 import { clampAspect } from '../canvas/masonry-layout';
 import { decodeThumbhashToDataUri } from '../canvas/placeholder';
+import { JOURNEY_BOARD } from '../boards/journey-copy';
 import { useSaveToBoard } from '../canvas/SaveToBoard';
 import { CONTACT } from '../discovery/copy';
 import { FactsSheet } from '../discovery/FactsSheet';
@@ -59,6 +61,7 @@ import { IdeaActionBar } from './IdeaActionBar';
 import { IdeaStrip, type StripItem } from './IdeaStrips';
 import { MakerCard } from './MakerCard';
 import { RelatedRail } from './RelatedRail';
+import { useIdeaToProject } from './useIdeaToProject';
 import { AdaptToRoom } from '@/components/design/AdaptToRoom';
 import { track } from '@/lib/analytics';
 import { publicUrl, shareLink } from '@/lib/share';
@@ -138,6 +141,16 @@ export function IdeaScreen({ id, depth = 1 }: { id: string; depth?: number }) {
   // idea. Once the sheet has been opened the saver knows (it reads saved-in itself), so it wins.
   const [seeded, setSeeded] = useState(false);
   const [saveOpened, setSaveOpened] = useState(false);
+  const saveIdea = (forProject?: { id: string | null }) => {
+    if (!idea) return;
+    setSaveOpened(true);
+    saver.open(
+      { portfolioImageId: idea.id, roomType: idea.room_type, imageUrl: tileUri(idea.image) },
+      forProject,
+    );
+  };
+  // SMC-26: the same sheet, for a home project.
+  const toProject = useIdeaToProject(`/ideas/${id}`, saveIdea);
   const signedIn = !!me;
   useEffect(() => {
     if (!flags.boards || !signedIn) return;
@@ -457,6 +470,8 @@ export function IdeaScreen({ id, depth = 1 }: { id: string; depth?: number }) {
               <StatusPill tone="info" icon="status-info" label={DETAIL.aiDeclared} />
             </View>
           ) : null}
+          {/* About this idea's own photo, so not while the other side of a pair is shown. */}
+          {other ? null : <DeclaredAiChip value={idea.declared_ai} />}
           {caption ? (
             <Text variant="small" tone="tertiary">
               {caption}
@@ -563,18 +578,7 @@ export function IdeaScreen({ id, depth = 1 }: { id: string; depth?: number }) {
 
       <IdeaActionBar
         first={first}
-        onSave={
-          flags.boards
-            ? () => {
-                setSaveOpened(true);
-                saver.open({
-                  portfolioImageId: idea.id,
-                  roomType: idea.room_type,
-                  imageUrl: tileUri(idea.image),
-                });
-              }
-            : undefined
-        }
+        onSave={flags.boards ? () => saveIdea() : undefined}
         saved={saver.saved.has(idea.id) || (!saveOpened && seeded)}
         onShare={
           shareUrl
@@ -628,6 +632,17 @@ export function IdeaScreen({ id, depth = 1 }: { id: string; depth?: number }) {
         }
       >
         <View>
+          {flags.boards && toProject.can ? (
+            <ListRow
+              title={JOURNEY_BOARD.useInProject}
+              icon="project"
+              onPress={() => {
+                setMenu(false);
+                toProject.open();
+              }}
+              testID="idea-to-project"
+            />
+          ) : null}
           <ListRow
             title={MENU.reportPhoto}
             icon="report"
@@ -646,6 +661,7 @@ export function IdeaScreen({ id, depth = 1 }: { id: string; depth?: number }) {
           />
         </View>
       </BottomSheet>
+      {toProject.sheet}
       {prof ? (
         <>
           <FactsSheet

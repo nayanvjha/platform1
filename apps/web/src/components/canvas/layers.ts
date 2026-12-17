@@ -1,3 +1,4 @@
+import { DECLARED_AI_COPY, type DeclaredAi } from '@tatva/contracts';
 import { scene } from '@tatva/core';
 
 /**
@@ -100,4 +101,18 @@ export function moveLayer(sc: scene.Scene, id: string, dir: 'up' | 'down'): scen
     return z2 === null ? renum : [...renum, { op: 'reorder', id, z: z2 }];
   }
   return [{ op: 'reorder', id, z }];
+}
+
+/**
+ * SMC-07 C: the label for a picture whose own file says AI was used. A picture already marked "Made
+ * with Tatva AI" keeps that one mark.
+ */
+export function declaredLabel(
+  e: scene.SceneElement,
+  declared: ReadonlyMap<string, DeclaredAi>,
+): string | null {
+  const file = e.props.file_id;
+  if (e.props.made_with_ai || typeof file !== 'string') return null;
+  const said = declared.get(file);
+  return said ? DECLARED_AI_COPY[said].label : null;
 }

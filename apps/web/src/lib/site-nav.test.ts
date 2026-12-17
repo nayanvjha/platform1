@@ -22,6 +22,10 @@ const ALL_ON: SiteFeatures = {
   flagsRead: true,
   canvas: false,
   projectSpine: false,
+  searchSuggest: false,
+  describeSearch: false,
+  journey: false,
+  canvasToPlan: false,
   collections: false,
 };
 const ALL_OFF: SiteFeatures = {
@@ -36,6 +40,10 @@ const ALL_OFF: SiteFeatures = {
   flagsRead: false,
   canvas: false,
   projectSpine: false,
+  searchSuggest: false,
+  describeSearch: false,
+  journey: false,
+  canvasToPlan: false,
   collections: false,
 };
 

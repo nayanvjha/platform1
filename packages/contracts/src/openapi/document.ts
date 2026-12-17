@@ -47,6 +47,7 @@ import { registerProjects } from './projects';
 import { registerImageEngine } from './image-engine';
 import { registerCanvasCollab } from './canvas-collab';
 import { registerCanvasDocuments } from './canvas-documents';
+import { registerCanvasTemplates } from './canvas-templates';
 
 /**
  * The OpenAPI 3.1 document is generated from the same zod schemas the API validates with
@@ -239,6 +240,7 @@ export function buildOpenApiDocument(version = '0.1.0') {
   registerProjects(registry, { error, requestIdHeader });
   registerImageEngine(registry, { error, requestIdHeader });
   registerCanvasDocuments(registry, { error, requestIdHeader });
+  registerCanvasTemplates(registry, { error, requestIdHeader });
   registerCanvasCollab(registry, { error, requestIdHeader });
   registerWorkspaceSpatial(registry, { error, requestIdHeader });
   registerDesignAssets(registry, { error, requestIdHeader });

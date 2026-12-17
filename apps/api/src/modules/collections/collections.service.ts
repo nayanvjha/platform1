@@ -25,6 +25,7 @@ import { decodeCursor, encodeCursor, inputHash } from '../../common/pagination/c
 import { ApiError } from '../../common/errors/api-error';
 import { ENV, type Env } from '../../config/env';
 import { DB, VALKEY } from '../../infra/infra.module';
+import { declaredAiField } from '../files/declared-ai';
 import { FeatureFlagsService } from '../settings/feature-flags.service';
 import { SETTING } from '../settings/keys';
 import { SettingsService } from '../settings/settings.service';
@@ -422,6 +423,7 @@ export class CollectionsService {
       spec,
       label: card.made_with_ai ? 'Made with Tatva AI' : (card.credit ?? ''),
       similar: similar.map((r) => CollectionsService.card(r)),
+      ...(await declaredAiField(this.db, this.settings, row.file_id)),
     };
   }
 

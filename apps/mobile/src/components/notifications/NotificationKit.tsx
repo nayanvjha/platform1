@@ -187,6 +187,7 @@ export function NoticeActions({
 export function A08Sheet({
   visible,
   side,
+  checking = false,
   denied = false,
   offline = false,
   allowing = false,
@@ -196,6 +197,8 @@ export function A08Sheet({
 }: {
   visible: boolean;
   side: Side;
+  /** Just sent documents to be checked: the sheet speaks of those first. */
+  checking?: boolean;
   denied?: boolean;
   offline?: boolean;
   allowing?: boolean;
@@ -226,7 +229,7 @@ export function A08Sheet({
     <BottomSheet
       visible={visible}
       onClose={onNotNow}
-      title={A08.title[side]}
+      title={checking ? A08.checkingTitle : A08.title[side]}
       dismissible={!allowing}
       footer={
         <View style={styles.actions}>
@@ -243,11 +246,13 @@ export function A08Sheet({
       }
     >
       <View style={styles.reasons}>
-        {A08.reasons[side].map((r, i) => {
+        {(checking ? [A08.checkingReason, ...A08.reasons[side]] : A08.reasons[side]).map((r, i) => {
           const glyph: IconName =
-            side === 'professional'
-              ? (['verified', 'messages', 'messages'] as const)[i]!
-              : (['messages', 'account', 'status-scan-blocked'] as const)[i]!;
+            r === A08.checkingReason
+              ? 'verified'
+              : side === 'professional'
+                ? 'messages'
+                : (['messages', 'account', 'status-scan-blocked'] as const)[i]!;
           return (
             <View key={r} style={styles.reason}>
               <Icon name={glyph} size={size.iconMd} color={color.actionPrimary} />

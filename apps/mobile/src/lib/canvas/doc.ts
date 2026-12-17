@@ -58,6 +58,29 @@ export function change(s: PhoneDoc, ops: scene.SceneOp[], record = true): PhoneD
   };
 }
 
+/**
+ * SMC-06: the server filled places from a board and answered what it wrote. The same scene here, one
+ * undo step, nothing to send (it is already saved).
+ */
+export function serverFilled(
+  s: PhoneDoc,
+  places: readonly string[],
+  result: { version: number; elements: readonly CanvasElement[] },
+): PhoneDoc {
+  const redo = scene.filledOps(s.scene, places, result.elements.map(strip));
+  if (!redo.length) return s;
+  const unsent = s.pending.length > 0 || s.sending.length > 0;
+  return {
+    ...s,
+    scene: scene.applyOps(s.scene, redo),
+    files: new Map([...s.files, ...result.elements.map((e) => [e.id, e.file_id] as const)]),
+    // A change made here meanwhile was made before the fill: its version stays, so the server still
+    // sees a clash on the same item instead of letting it write over the fill.
+    version: unsent ? s.version : Math.max(s.version, result.version),
+    history: scene.record(s.history, { undo: scene.inverseOps(s.scene, redo), redo }),
+  };
+}
+
 /** W2.01: a step whose targets are gone applies what still can and never throws (AC-02). */
 export function undo(s: PhoneDoc): PhoneDoc {
   const u = scene.undo(s.history);

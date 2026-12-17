@@ -638,9 +638,12 @@ export function boardToElements(
   return { elements, skipped };
 }
 
+export * from './artboard';
 export * from './crop';
 export * from './crop-edit';
 export * from './interior';
 export * from './svg';
+export * from './template-words';
+export * from './templates';
 export * from './ydoc';
 export * from './board-check';

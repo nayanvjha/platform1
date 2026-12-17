@@ -1,6 +1,6 @@
 import {
   AiConcurrencySetting,
-  AiLimitsSetting,
+  AiLimitsInForce,
   AiProvidersSetting,
   AiReaperSetting,
   AiRetentionSetting,
@@ -8,6 +8,7 @@ import {
   AiRunHistorySetting,
   AiTaggingSetting,
   AiTimeoutsSetting,
+  readStoredSetting,
   type AiCapability,
 } from '@tatva/contracts';
 import type { Sql } from 'postgres';
@@ -22,7 +23,7 @@ export async function readSetting<T>(
   const rows = await sql<{ value: unknown }[]>`SELECT value FROM settings WHERE key = ${key}`;
   if (rows.length === 0) return undefined;
   const raw = rows[0]!.value;
-  return schema.parse(typeof raw === 'string' ? JSON.parse(raw) : raw);
+  return readStoredSetting(key, schema, typeof raw === 'string' ? JSON.parse(raw) : raw);
 }
 
 export const aiSettings = {
@@ -31,7 +32,7 @@ export const aiSettings = {
     readSetting(sql, 'ai.providers', AiProvidersSetting).then((v) => v ?? {}),
   timeouts: (sql: Sql) =>
     readSetting(sql, 'ai.timeouts_ms', AiTimeoutsSetting).then((v) => v ?? {}),
-  limits: (sql: Sql) => readSetting(sql, 'ai.limits', AiLimitsSetting),
+  limits: (sql: Sql) => readSetting(sql, 'ai.limits', AiLimitsInForce),
   retention: (sql: Sql) =>
     readSetting(sql, 'ai.retention_days', AiRetentionSetting).then(
       (v) => v ?? { input_days: 7, unkept_output_days: 30 },
@@ -99,6 +100,8 @@ export const DEFAULT_TIMEOUT_MS: Record<AiCapability, number> = {
   furniture_spec: 90_000,
   // AHS-P02.7: runs inline in the API; listed for the record only.
   part_model: 90_000,
+  // SMC-10: runs inline in the API; listed for the record only.
+  search_parse: 90_000,
 };
 
 /** One provider call never waits longer than this (prompt 09 section 7). */

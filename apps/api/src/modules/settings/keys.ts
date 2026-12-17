@@ -22,7 +22,7 @@ import {
   AiEnvelopeSetting,
   AiIntakeSetting,
   AiKillSwitchSetting,
-  AiLimitsSetting,
+  AiLimitsInForce,
   AiPausedCapabilitiesSetting,
   AiProvidersSetting,
   AiRetentionSetting,
@@ -55,6 +55,7 @@ import {
   AiEditSetting,
   CanvasLimitsSetting,
   BoardCheckEssentialsSetting,
+  CanvasTemplateAuthorSetting,
   CanvasCollabSetting,
   RealtimeSetting,
   CanvasExportFeatureSetting,
@@ -88,6 +89,8 @@ import {
   RoomPhotoSetsSetting,
   SpatialWeightsSetting,
   SpatialCalibrationSetting,
+  SearchBudgetAmountBandsSetting,
+  SearchBudgetWordsSetting,
 } from '@tatva/contracts';
 import { z } from 'zod';
 
@@ -232,7 +235,7 @@ export const SETTING = {
   /** DS-063 drawing sheets switch, signed URL life and sweep age (seed 036, D-DS-253). */
   planSheets: { key: 'features.plan_sheets', schema: PlanSheetsSetting },
   aiRoutes: { key: 'ai.routes', schema: AiRoutesSetting },
-  aiLimits: { key: 'ai.limits', schema: AiLimitsSetting },
+  aiLimits: { key: 'ai.limits', schema: AiLimitsInForce },
   /**
    * Scenario 2 W2.02 (gate D-RW-01): member photos may go to a Tatva AI provider outside India only
    * when this is true. False (or missing) until the founder records D-RW-01; member pictures then go
@@ -433,6 +436,14 @@ export const SETTING = {
   smcCanvasEditFeatures: { key: 'features.smc_canvas_edit', schema: FeatureSwitchSetting },
   // SMC-01 (seed 194): board sections, and ideas and professionals for a board.
   smcBoardSectionsFeatures: { key: 'features.smc_board_sections', schema: FeatureSwitchSetting },
+  // SMC-02 (seed 220): board templates and page sizes.
+  canvasTemplateAuthor: { key: 'canvas.template_author', schema: CanvasTemplateAuthorSetting },
+  smcTemplatesFeatures: { key: 'features.smc_templates', schema: FeatureSwitchSetting },
+  /** SMC-15 (seed 224): the polished canvas chrome on web and phone. */
+  smcCanvasPolishFeatures: { key: 'features.smc_canvas_polish', schema: FeatureSwitchSetting },
+  /** SMC-26 (seed 225): the home journey card and the links between tools. */
+  smcJourneyFeatures: { key: 'features.smc_journey', schema: FeatureSwitchSetting },
+  smcPhoneBoardsFeatures: { key: 'features.smc_phone_boards', schema: FeatureSwitchSetting },
   smcBoardDiscoveryFeatures: { key: 'features.smc_board_discovery', schema: FeatureSwitchSetting },
   // SMC-17 (seed 168): the shared Studio and community design layer; read by screens, no route.
   smcDesignLayerFeatures: { key: 'features.smc_design_layer', schema: FeatureSwitchSetting },
@@ -454,6 +465,23 @@ export const SETTING = {
   roomVisualiseFeatures: { key: 'features.room_visualise', schema: FeatureSwitchSetting },
   // DQ-2 (seed 142): the professional quotation studio; off until the founder switches it on.
   quotationStudioFeatures: { key: 'features.quotation_studio', schema: FeatureSwitchSetting },
+  smcSearchSuggestFeatures: {
+    key: 'features.smc_search_suggest',
+    schema: FeatureSwitchSetting,
+  },
+  // SMC-07 C (seed 226): what a picture's own file says about AI.
+  smcProvenanceLabelsFeatures: {
+    key: 'features.smc_provenance_labels',
+    schema: FeatureSwitchSetting,
+  },
+  // SMC-10 (seed 223): search by sentence, and staff's words for each budget band.
+  smcNlSearchFeatures: { key: 'features.smc_nl_search', schema: FeatureSwitchSetting },
+  /** SMC-10 (D-SMC-12): no row until the founder picks the windows; read with `getOptional`. */
+  searchBudgetAmountBands: {
+    key: 'search.budget_amount_bands',
+    schema: SearchBudgetAmountBandsSetting,
+  },
+  searchBudgetWords: { key: 'search.budget_words', schema: SearchBudgetWordsSetting },
   // AHS-P02.4 (seed 119): geometry previews running at once across the workers.
   geometryEval: { key: 'geometry.eval', schema: GeometryEvalSetting },
   // AHS-P02.9 (seed 129): Manifold builds previews only while true; off builds them with ts-box.

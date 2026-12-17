@@ -52,10 +52,13 @@ import { Text } from '../Text';
 import { TextField } from '../TextField';
 import { aspectOf, BoardItemTile } from './BoardItemTile';
 import { SuspendedBoardsNotice, useSignedOutReturn } from './BoardNotices';
+import { BoardJourneyRows, liveProducts, useBoardCompare } from './BoardJourney';
 import { BoardProductsSection, useBoardProducts } from './BoardProductsSection';
+import { JOURNEY_BOARD } from './journey-copy';
 import { BOARDS } from './copy';
 import { useBoardToProject } from '../projects/SaveToProject';
-import { useFeatures } from '@/lib/features';
+import { featureOn, useFeatures } from '@/lib/features';
+import { useJourneyLink } from '@/lib/journey-links';
 import { SPINE_COPY, spineOn } from '@/lib/project-spine';
 import { DeleteBoardDialog } from './DeleteBoardDialog';
 import { useReadOnlyBoards } from './MyBoards';
@@ -109,7 +112,17 @@ type Load =
  * expired session mid-task returns here after sign-in (T-G01). "Add colour" stays in the menu
  * although the frame leaves it out: it is the only way to add a swatch (D-A3-22).
  */
-export function BoardDetailScreen({ id }: { id: string }) {
+export function BoardDetailScreen({
+  id,
+  paneWidth,
+  onGone = () => router.replace('/boards'),
+}: {
+  id: string;
+  /** SMC-06: beside the list on a tablet, this wide; the list's bar has the way back. */
+  paneWidth?: number;
+  /** Leaves a board that no longer exists. */
+  onGone?: () => void;
+}) {
   const opened = useRef(false);
   const { state } = useAuth();
   const professional = state.kind === 'signed_in' && state.me.active_role === 'professional';
@@ -129,8 +142,12 @@ export function BoardDetailScreen({ id }: { id: string }) {
   const [itemNoteError, setItemNoteError] = useState<string | null>(null);
   const [barMenu, setBarMenu] = useState(false);
   // MVP-T15: the board in a home project (behind the project spine).
-  const spine = spineOn(useFeatures());
-  const toProject = useBoardToProject(id);
+  const features = useFeatures();
+  const spine = spineOn(features);
+  // SMC-26: the links from this board to a project, a comparison and its suppliers.
+  const journey = featureOn(features, 'smc_journey');
+  const catalogue = featureOn(features, 'catalogue');
+  const toProject = useBoardToProject(id, journey && featureOn(features, 'plan_generation'));
   const [itemMenu, setItemMenu] = useState<{ title: string; items: MenuItem[] } | null>(null);
   const [moving, setMoving] = useState<BoardItem | null>(null);
   const [others, setOthers] = useState<BoardCardData[]>([]);
@@ -169,6 +186,11 @@ export function BoardDetailScreen({ id }: { id: string }) {
   // EC-019 (D-EC-1902): products saved to the board, read beside it.
   const boardProducts = useBoardProducts(id, true);
   const refreshProducts = boardProducts.refresh;
+  const listed = useMemo(
+    () => (journey && catalogue ? liveProducts(boardProducts.items) : []),
+    [journey, catalogue, boardProducts.items],
+  );
+  const compare = useBoardCompare(listed);
 
   // Loading draws the header from the B-01 copy at once (tatva-boards "B-02 / Loading").
   useEffect(() => {
@@ -217,6 +239,20 @@ export function BoardDetailScreen({ id }: { id: string }) {
   useFocusEffect(reload);
 
   const board = load.kind === 'ready' ? load.board.value : null;
+  // SMC-26: what a link asked this board to open, once the board (and its products) are here.
+  const link = useJourneyLink(`/boards/${id}`, ['project', 'compare']);
+  const asked = useRef<string | null>(null);
+  useEffect(() => {
+    if (!link.action) asked.current = null;
+    if (!link.action || !board || asked.current === link.action) return;
+    if (link.action === 'compare' && !boardProducts.read) return;
+    asked.current = link.action;
+    link.done();
+    if (link.action === 'compare') {
+      if (compare.can) compare.open();
+      else toast(JOURNEY_BOARD.compareNeedsTwo);
+    } else if (spine) toProject.open();
+  });
   const items = useMemo(() => mergeLibraryItems(board?.items ?? [], extras), [board, extras]);
   const notes = useMemo(
     () => new Map((extras?.notes ?? []).map((n) => [n.item_id, n.note])),
@@ -507,13 +543,7 @@ export function BoardDetailScreen({ id }: { id: string }) {
       <StatusScreen
         title={BOARDS.deletedTitle}
         body={BOARDS.deletedBody}
-        action={
-          <Button
-            label={BOARDS.backToBoards}
-            variant="secondary"
-            onPress={() => router.replace('/boards')}
-          />
-        }
+        action={<Button label={BOARDS.backToBoards} variant="secondary" onPress={onGone} />}
       />
     );
   }
@@ -660,7 +690,12 @@ export function BoardDetailScreen({ id }: { id: string }) {
 
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'bottom', 'left', 'right']}>
-      <AppBar variant="back" title={board?.name} actions={barActions} />
+      <AppBar
+        variant="back"
+        back={paneWidth === undefined}
+        title={board?.name}
+        actions={barActions}
+      />
       {load.kind === 'loading' ? (
         <ScrollView contentContainerStyle={styles.scroll} testID="board-loading">
           <View style={[styles.pad, styles.header]}>
@@ -707,6 +742,7 @@ export function BoardDetailScreen({ id }: { id: string }) {
             </View>
           </View>
           <MasonryGrid
+            width={paneWidth}
             items={[]}
             status="loading"
             placeholderCount={6}
@@ -746,6 +782,7 @@ export function BoardDetailScreen({ id }: { id: string }) {
           <View style={styles.pad}>{header}</View>
           {masonry.length > 0 ? (
             <MasonryGrid
+              width={paneWidth}
               items={masonry}
               status="loaded"
               listLabel={board?.name ?? ''}
@@ -805,6 +842,7 @@ export function BoardDetailScreen({ id }: { id: string }) {
                   title={hasCanvas ? BOARDS.openCanvas : BOARDS.arrangeOnCanvas}
                   onPress={openCanvas}
                 />
+                <BoardJourneyRows boardId={id} products={listed} onCompare={compare.open} />
               </View>
             </View>
           ) : null}
@@ -820,6 +858,7 @@ export function BoardDetailScreen({ id }: { id: string }) {
       ) : null}
 
       {toProject.sheet}
+      {compare.sheet}
       <OverflowMenu
         visible={barMenu}
         title={board?.name ?? ''}
@@ -836,7 +875,7 @@ export function BoardDetailScreen({ id }: { id: string }) {
           ...(spine
             ? [
                 {
-                  label: SPINE_COPY.boardToProject,
+                  label: journey ? JOURNEY_BOARD.useInProject : SPINE_COPY.boardToProject,
                   icon: 'project' as const,
                   onPress: () => {
                     setBarMenu(false);
@@ -1059,9 +1098,12 @@ export function BoardDetailScreen({ id }: { id: string }) {
       </BottomSheet>
       <DeleteBoardDialog
         board={deleting && board ? { ...board, shared, canvas: hasCanvas } : null}
-        goToList
+        goToList={paneWidth === undefined}
         onCancel={() => setDeleting(false)}
-        onDeleted={() => setDeleting(false)}
+        onDeleted={() => {
+          setDeleting(false);
+          if (paneWidth !== undefined) onGone();
+        }}
       />
     </SafeAreaView>
   );

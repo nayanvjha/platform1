@@ -31,6 +31,11 @@ export interface IdeaFilters {
   homeType?: string | null;
   budget?: string | null;
   roomSize?: string | null;
+  /** SMC-07: one `localities.city_slug`. Unset unless asked, so cursors keep their hash. */
+  city?: string | null;
+  /** SMC-10: tag slugs, confirmed on the photo. Unset unless asked, as `city`. */
+  materials?: readonly string[];
+  colours?: { slugs: readonly string[]; minShare: number | null };
 }
 
 export interface FeedPosition {
@@ -96,6 +101,14 @@ function confirmedPhotoTag(tagIds: readonly string[]): SQL {
   return sql`EXISTS (SELECT 1 FROM file_tags ft
                       WHERE ft.file_id = i.file_id AND ft.tag_id IN (${uuids(tagIds)})
                         AND ft.source <> 'model_suggested')`;
+}
+
+/** SMC-10: a tag of this kind, by slug, that a person confirmed on the photo. */
+function confirmedTagSlug(kind: 'material' | 'colour_family', slugs: readonly string[]): SQL {
+  return sql`EXISTS (SELECT 1 FROM file_tags ft
+                       JOIN tags t ON t.id = ft.tag_id AND t.status = 'active'
+                      WHERE ft.file_id = i.file_id AND ft.source <> 'model_suggested'
+                        AND t.kind::text = ${kind} AND t.slug::text IN (${list(slugs)}))`;
 }
 
 /**
@@ -175,6 +188,25 @@ export function ideaConditions(
   if (filters.localities.length > 0) {
     parts.push(
       sql`i.locality_id IN (SELECT l.id FROM localities l WHERE l.slug IN (${list(filters.localities)}))`,
+    );
+  }
+  if (filters.city) {
+    parts.push(
+      sql`i.locality_id IN (SELECT l.id FROM localities l WHERE l.city_slug = ${filters.city})`,
+    );
+  }
+  if (filters.materials?.length) parts.push(confirmedTagSlug('material', filters.materials));
+  if (filters.colours?.slugs.length) {
+    const { slugs, minShare } = filters.colours;
+    const tagged = confirmedTagSlug('colour_family', slugs);
+    // A measured colour counts too, at the same share as the colour facets, while those measure.
+    parts.push(
+      minShare === null
+        ? tagged
+        : sql`(${tagged} OR EXISTS (SELECT 1 FROM file_colour_families fc
+                                      JOIN tags ct ON ct.id = fc.tag_id AND ct.status = 'active'
+                                     WHERE fc.file_id = i.file_id AND fc.share >= ${minShare}
+                                       AND ct.slug::text IN (${list(slugs)})))`,
     );
   }
   if (filters.pairsOnly) parts.push(sql`i.pair_role = 'after'`);

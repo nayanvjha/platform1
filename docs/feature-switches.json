@@ -855,6 +855,38 @@
       "production": "off"
     },
     {
+      "id": "smc_templates",
+      "title": "Board templates and page sizes",
+      "area": "Ideas and boards",
+      "own_switch": true,
+      "staging": "off",
+      "production": "off"
+    },
+    {
+      "id": "smc_phone_boards",
+      "title": "Boards and canvases on the phone",
+      "area": "Ideas and boards",
+      "own_switch": true,
+      "staging": "off",
+      "production": "off"
+    },
+    {
+      "id": "smc_canvas_polish",
+      "title": "Creative Canvas polish",
+      "area": "Ideas and boards",
+      "own_switch": true,
+      "staging": "off",
+      "production": "off"
+    },
+    {
+      "id": "smc_journey",
+      "title": "Home journey",
+      "area": "People and projects",
+      "own_switch": true,
+      "staging": "off",
+      "production": "off"
+    },
+    {
       "id": "smc_design_layer",
       "title": "Studio and community design layer",
       "area": "Ideas and boards",
@@ -898,6 +930,30 @@
       "id": "quotation_studio",
       "title": "Quotation studio",
       "area": "People and projects",
+      "own_switch": true,
+      "staging": "off",
+      "production": "off"
+    },
+    {
+      "id": "smc_search_suggest",
+      "title": "Search suggestions and the city filter",
+      "area": "Ideas and boards",
+      "own_switch": true,
+      "staging": "off",
+      "production": "off"
+    },
+    {
+      "id": "smc_provenance_labels",
+      "title": "Labels on pictures made with other tools",
+      "area": "Ideas and boards",
+      "own_switch": true,
+      "staging": "off",
+      "production": "off"
+    },
+    {
+      "id": "smc_nl_search",
+      "title": "Search by sentence",
+      "area": "Ideas and boards",
       "own_switch": true,
       "staging": "off",
       "production": "off"

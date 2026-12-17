@@ -1,3 +1,4 @@
+import { scene } from '@tatva/core';
 import { createTempDatabase } from '@tatva/db/testing';
 import type { Storage } from '@tatva/storage';
 import { PDFDict, PDFDocument, PDFName } from 'pdf-lib';
@@ -291,6 +292,32 @@ describe('vector PDF on paper (W2.01, AC-09)', () => {
     // A font resource on the page: the words are text a reader can select, not pixels.
     const fonts = pdf.getPage(0).node.Resources()?.lookup(PDFName.of('Font'), PDFDict);
     expect(fonts?.keys().length).toBeGreaterThan(0);
+  });
+
+  it('a 25 x 20 cm page comes out as a 25 x 20 cm page, and as that many pixels (SMC-02)', async () => {
+    const page = scene.artboard('cm_25x20');
+    const frame = await insert(
+      el({
+        type: 'frame',
+        x: 5000,
+        y: 0,
+        ...scene.artboardBox(page),
+        props: { name: 'Page', fill: 'white', artboard: page },
+      }),
+    );
+    const made = async (format: string, scale: number) => {
+      const id = await exportRow(format, { kind: 'frames', ids: [frame] }, scale);
+      expect(await runCanvasExport({ sql: temp.sql, storage }, id)).toBe('ready');
+      const [r] = await temp.sql<{ key: string }[]>`
+        SELECT f.storage_key AS key FROM canvas_exports e JOIN files f ON f.id = e.file_id WHERE e.id = ${id}`;
+      return objects.get(r!.key)!;
+    };
+    const { width, height } = (await PDFDocument.load(await made('pdf', 1))).getPage(0).getSize();
+    expect((width / 72) * 25.4).toBeCloseTo(250, 3);
+    expect((height / 72) * 25.4).toBeCloseTo(200, 3);
+    const px = await sharp(await made('png', 2)).metadata();
+    expect(Math.abs(px.width - (250 / 25.4) * 72 * 2)).toBeLessThanOrEqual(1);
+    expect(Math.abs(px.height - (200 / 25.4) * 72 * 2)).toBeLessThanOrEqual(1);
   });
 });
 

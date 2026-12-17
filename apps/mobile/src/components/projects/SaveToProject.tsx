@@ -2,9 +2,12 @@ import type { ProjectAssetCreate, SpineProject } from '@tatva/contracts';
 import { uuidV4 } from '@tatva/core';
 import { useRef, useState } from 'react';
 import { SPINE_COPY, spineApi } from '@/lib/project-spine';
+import { JOURNEY_BOARD } from '../boards/journey-copy';
+import { Button } from '../Button';
 import { ListRow } from '../Display';
 import { BottomSheet } from '../Overlays';
 import { Text } from '../Text';
+import { useNewProject } from './NewProjectSheet';
 
 /**
  * G-10 task 10 on the phone: save a design into a project the member can edit (owner or editor).
@@ -111,18 +114,35 @@ export async function boardProjectRows(
  * a retry never adds twice) or takes it out (the board itself is kept). The project pages on the
  * phone and the web, and the library, read the same project asset rows.
  */
-export function useBoardToProject(boardId: string) {
+export function useBoardToProject(boardId: string, canStart = false) {
   const [visible, setVisible] = useState(false);
   const [rows, setRows] = useState<BoardProjectRow[] | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const failed = 'That did not work. Try again.';
-
   const load = () =>
     boardProjectRows(boardId).then(setRows, () => {
       setRows([]);
       setNote(failed);
     });
+  // SMC-26: with no project to choose, start one and put this board in it. If the board could not
+  // be added, the new project is in the list to tap, so it is never made a second time.
+  const start = useNewProject(
+    async (project) => {
+      try {
+        await spineApi.attachBoard(project.id, boardId, uuidV4());
+        return true;
+      } catch {
+        setVisible(true);
+        setRows(null);
+        setNote(JOURNEY_BOARD.boardNotAdded(project.name));
+        await load();
+        return false;
+      }
+    },
+    { title: JOURNEY_BOARD.startProject },
+  );
+
   const open = () => {
     setVisible(true);
     setRows(null);
@@ -152,7 +172,21 @@ export function useBoardToProject(boardId: string) {
     <BottomSheet visible={visible} onClose={() => setVisible(false)} title={SPINE_COPY.boardPick}>
       {rows === null ? <Text tone="secondary">Loading your projects</Text> : null}
       {rows?.length === 0 && !note ? (
-        <Text tone="secondary">{SPINE_COPY.boardNoProject}</Text>
+        canStart ? (
+          <>
+            <Text tone="secondary">{JOURNEY_BOARD.startProjectLine}</Text>
+            <Button
+              label={JOURNEY_BOARD.startProject}
+              onPress={() => {
+                setVisible(false);
+                start.open();
+              }}
+              testID="board-start-project"
+            />
+          </>
+        ) : (
+          <Text tone="secondary">{SPINE_COPY.boardNoProject}</Text>
+        )
       ) : null}
       {note ? (
         <Text tone="secondary" accessibilityLiveRegion="polite">
@@ -171,5 +205,14 @@ export function useBoardToProject(boardId: string) {
       ))}
     </BottomSheet>
   );
-  return { open, sheet, note };
+  return {
+    open,
+    sheet: (
+      <>
+        {sheet}
+        {start.sheet}
+      </>
+    ),
+    note,
+  };
 }

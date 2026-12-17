@@ -3419,6 +3419,118 @@
                   "missing"
                 ]
               },
+              "smc_templates": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "on",
+                      "off",
+                      "not_set_up"
+                    ]
+                  },
+                  "missing": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "ai_key",
+                        "rate_source",
+                        "vastu_source"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "state",
+                  "missing"
+                ]
+              },
+              "smc_phone_boards": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "on",
+                      "off",
+                      "not_set_up"
+                    ]
+                  },
+                  "missing": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "ai_key",
+                        "rate_source",
+                        "vastu_source"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "state",
+                  "missing"
+                ]
+              },
+              "smc_canvas_polish": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "on",
+                      "off",
+                      "not_set_up"
+                    ]
+                  },
+                  "missing": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "ai_key",
+                        "rate_source",
+                        "vastu_source"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "state",
+                  "missing"
+                ]
+              },
+              "smc_journey": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "on",
+                      "off",
+                      "not_set_up"
+                    ]
+                  },
+                  "missing": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "ai_key",
+                        "rate_source",
+                        "vastu_source"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "state",
+                  "missing"
+                ]
+              },
               "smc_design_layer": {
                 "type": "object",
                 "properties": {
@@ -3586,6 +3698,90 @@
                   "state",
                   "missing"
                 ]
+              },
+              "smc_search_suggest": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "on",
+                      "off",
+                      "not_set_up"
+                    ]
+                  },
+                  "missing": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "ai_key",
+                        "rate_source",
+                        "vastu_source"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "state",
+                  "missing"
+                ]
+              },
+              "smc_provenance_labels": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "on",
+                      "off",
+                      "not_set_up"
+                    ]
+                  },
+                  "missing": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "ai_key",
+                        "rate_source",
+                        "vastu_source"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "state",
+                  "missing"
+                ]
+              },
+              "smc_nl_search": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "on",
+                      "off",
+                      "not_set_up"
+                    ]
+                  },
+                  "missing": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "ai_key",
+                        "rate_source",
+                        "vastu_source"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "state",
+                  "missing"
+                ]
               }
             }
           }
@@ -3719,12 +3915,19 @@
                     "smc_canvas_edit",
                     "smc_board_sections",
                     "smc_board_discovery",
+                    "smc_templates",
+                    "smc_phone_boards",
+                    "smc_canvas_polish",
+                    "smc_journey",
                     "smc_design_layer",
                     "smc_nav_v3",
                     "smc_board_check",
                     "smc_accessibility_settings",
                     "room_visualise",
-                    "quotation_studio"
+                    "quotation_studio",
+                    "smc_search_suggest",
+                    "smc_provenance_labels",
+                    "smc_nl_search"
                   ]
                 },
                 "title": {
@@ -3859,12 +4062,19 @@
                     "smc_canvas_edit",
                     "smc_board_sections",
                     "smc_board_discovery",
+                    "smc_templates",
+                    "smc_phone_boards",
+                    "smc_canvas_polish",
+                    "smc_journey",
                     "smc_design_layer",
                     "smc_nav_v3",
                     "smc_board_check",
                     "smc_accessibility_settings",
                     "room_visualise",
                     "quotation_studio",
+                    "smc_search_suggest",
+                    "smc_provenance_labels",
+                    "smc_nl_search",
                     null
                   ]
                 },
@@ -3978,12 +4188,19 @@
                       "smc_canvas_edit",
                       "smc_board_sections",
                       "smc_board_discovery",
+                      "smc_templates",
+                      "smc_phone_boards",
+                      "smc_canvas_polish",
+                      "smc_journey",
                       "smc_design_layer",
                       "smc_nav_v3",
                       "smc_board_check",
                       "smc_accessibility_settings",
                       "room_visualise",
-                      "quotation_studio"
+                      "quotation_studio",
+                      "smc_search_suggest",
+                      "smc_provenance_labels",
+                      "smc_nl_search"
                     ]
                   }
                 },
@@ -11183,7 +11400,8 @@
                             "image_upscale",
                             "image_to_video",
                             "furniture_spec",
-                            "part_model"
+                            "part_model",
+                            "search_parse"
                           ]
                         },
                         "status": {
@@ -21822,6 +22040,18 @@
               "name"
             ],
             "additionalProperties": false
+          },
+          "declared_ai": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "tatva_ai",
+              "other_tool",
+              "other_tool_edited",
+              null
+            ]
           }
         },
         "required": [
@@ -21874,6 +22104,39 @@
                 "slug",
                 "name",
                 "descriptor"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "additionalProperties": false
+      },
+      "CityList": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "slug": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "idea_count": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              },
+              "required": [
+                "slug",
+                "name",
+                "idea_count"
               ],
               "additionalProperties": false
             }
@@ -22490,6 +22753,128 @@
           "data",
           "seed_id",
           "tiers_used"
+        ],
+        "additionalProperties": false
+      },
+      "SearchParseResult": {
+        "type": "object",
+        "properties": {
+          "chips": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "room",
+                    "style",
+                    "trade",
+                    "area",
+                    "material",
+                    "furniture",
+                    "lighting",
+                    "feature",
+                    "theme",
+                    "colour_family",
+                    "budget",
+                    "city"
+                  ]
+                },
+                "slug": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "source": {
+                  "type": "string",
+                  "enum": [
+                    "exact",
+                    "synonym",
+                    "tatva_ai",
+                    "amount_band"
+                  ]
+                },
+                "basis": {
+                  "type": "object",
+                  "properties": {
+                    "quotation_count": {
+                      "type": "integer",
+                      "exclusiveMinimum": 0
+                    },
+                    "as_of": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  },
+                  "required": [
+                    "quotation_count",
+                    "as_of"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "kind",
+                "slug",
+                "label",
+                "source"
+              ],
+              "additionalProperties": false
+            },
+            "maxItems": 14
+          },
+          "not_understood": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "text": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100
+                },
+                "reason": {
+                  "type": "string",
+                  "enum": [
+                    "unknown",
+                    "amount",
+                    "not_used_here"
+                  ]
+                }
+              },
+              "required": [
+                "text",
+                "reason"
+              ],
+              "additionalProperties": false
+            },
+            "maxItems": 50
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "tatva_ai",
+              "words_only"
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "guest",
+              "ai_off",
+              "not_set_up",
+              "consent_required",
+              "limit_reached",
+              "model_failed"
+            ]
+          }
+        },
+        "required": [
+          "chips",
+          "not_understood",
+          "mode"
         ],
         "additionalProperties": false
       },
@@ -23679,7 +24064,8 @@
                   "image_upscale",
                   "image_to_video",
                   "furniture_spec",
-                  "part_model"
+                  "part_model",
+                  "search_parse"
                 ]
               },
               "status": {
@@ -24096,7 +24482,8 @@
                         "image_upscale",
                         "image_to_video",
                         "furniture_spec",
-                        "part_model"
+                        "part_model",
+                        "search_parse"
                       ]
                     },
                     "status": {
@@ -30955,6 +31342,18 @@
               "additionalProperties": false
             },
             "maxItems": 12
+          },
+          "declared_ai": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "tatva_ai",
+              "other_tool",
+              "other_tool_edited",
+              null
+            ]
           }
         },
         "required": [
@@ -53200,7 +53599,8 @@
               "image_upscale",
               "image_to_video",
               "furniture_spec",
-              "part_model"
+              "part_model",
+              "search_parse"
             ]
           },
           "status": {
@@ -67716,6 +68116,18 @@
               "additionalProperties": false
             },
             "maxItems": 12
+          },
+          "declared_ai": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "tatva_ai",
+              "other_tool",
+              "other_tool_edited",
+              null
+            ]
           }
         },
         "required": [
@@ -69641,6 +70053,79 @@
         ],
         "additionalProperties": false
       },
+      "ProjectProgress": {
+        "type": "object",
+        "properties": {
+          "project_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "designs": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "boards": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "canvases": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "plans": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "estimates": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "quotations": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "approvals": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "plan_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "job_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "project_id",
+          "designs",
+          "boards",
+          "canvases",
+          "plans",
+          "estimates",
+          "quotations",
+          "approvals",
+          "plan_id",
+          "job_id"
+        ],
+        "additionalProperties": false
+      },
       "ProjectBrain": {
         "type": "object",
         "properties": {
@@ -70652,7 +71137,8 @@
               "image_upscale",
               "image_to_video",
               "furniture_spec",
-              "part_model"
+              "part_model",
+              "search_parse"
             ]
           },
           "status": {
@@ -71317,6 +71803,31 @@
               "required": [
                 "element_id",
                 "reason"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "declared_ai": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "file_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "value": {
+                  "type": "string",
+                  "enum": [
+                    "tatva_ai",
+                    "other_tool",
+                    "other_tool_edited"
+                  ]
+                }
+              },
+              "required": [
+                "file_id",
+                "value"
               ],
               "additionalProperties": false
             }
@@ -75872,7 +76383,8 @@
                       "image_upscale",
                       "image_to_video",
                       "furniture_spec",
-                      "part_model"
+                      "part_model",
+                      "search_parse"
                     ]
                   },
                   "status": {
@@ -101536,6 +102048,17 @@
             "required": false,
             "name": "room_size",
             "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+            },
+            "required": false,
+            "name": "city",
+            "in": "query"
           }
         ],
         "responses": {
@@ -101772,6 +102295,41 @@
                       },
                       "pairs_only": {
                         "type": "boolean"
+                      },
+                      "city": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 100,
+                        "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+                      },
+                      "budget": {
+                        "type": "string",
+                        "enum": [
+                          "essential",
+                          "comfort",
+                          "premium",
+                          "luxury"
+                        ]
+                      },
+                      "colour_family": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 100,
+                          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+                        },
+                        "maxItems": 3
+                      },
+                      "material": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 100,
+                          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+                        },
+                        "maxItems": 3
                       }
                     },
                     "additionalProperties": false
@@ -101787,9 +102345,6 @@
                     "maximum": 50
                   }
                 },
-                "required": [
-                  "q"
-                ],
                 "additionalProperties": false
               }
             }
@@ -101870,6 +102425,122 @@
           },
           "503": {
             "description": "SERVICE_UNAVAILABLE (statement timeout)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/search/parse": {
+      "post": {
+        "operationId": "parseSearch",
+        "summary": "SMC-10: one sentence into filters the person can remove; nothing is searched or stored",
+        "tags": [
+          "Ideas"
+        ],
+        "security": [
+          {},
+          {
+            "session": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "q": {
+                    "type": "string",
+                    "maxLength": 400
+                  },
+                  "surface": {
+                    "type": "string",
+                    "enum": [
+                      "ideas",
+                      "studio"
+                    ]
+                  }
+                },
+                "required": [
+                  "q",
+                  "surface"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The filters, what was not understood, and how it was read",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchParseResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED (text length, digits_not_allowed)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "features.smc_nl_search off, or the surface itself is off",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED (guest 60 per minute per IP, member 30)",
             "headers": {
               "X-Request-Id": {
                 "schema": {
@@ -102271,6 +102942,54 @@
           },
           "404": {
             "description": "NOT_FOUND",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/taxonomy/cities": {
+      "get": {
+        "operationId": "getTaxonomyCities",
+        "summary": "Cities with Ideas on show, most first (empty while the city filter is off)",
+        "tags": [
+          "Taxonomy"
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CityList"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited (L-30)",
             "headers": {
               "X-Request-Id": {
                 "schema": {
@@ -114241,6 +114960,17 @@
             },
             "required": false,
             "name": "room_size",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+            },
+            "required": false,
+            "name": "city",
             "in": "query"
           },
           {
@@ -155783,6 +156513,87 @@
         }
       }
     },
+    "/home-projects/{id}/progress": {
+      "get": {
+        "operationId": "readProjectProgress",
+        "summary": "SMC-26: how many designs, boards, canvases, plans, sent estimates and recorded decisions a home project holds, for the five-step journey card, each following the switch and access rule of the list it links to (null: not available to the caller). Counts and two ids only, no price. Any member (view); a stranger gets 404 PROJECT_NOT_FOUND; 404 FEATURE_OFF while features.smc_journey or features.project_spine is off",
+        "tags": [
+          "Projects"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Project progress",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectProgress"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "FEATURE_OFF, PROJECT_NOT_FOUND",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/home-projects/{id}/brain": {
       "get": {
         "operationId": "readProjectBrain",
@@ -160914,6 +161725,3054 @@
           },
           "409": {
             "description": "BRIEF_APPROVED, INVALID_STATE (stale version or not approved)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/canvas/templates": {
+      "get": {
+        "operationId": "listCanvasTemplates",
+        "summary": "Published board templates; with board_id, the closest to that board first (SMC-02)",
+        "tags": [
+          "Canvas"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "living",
+                "bedroom",
+                "kitchen",
+                "bathroom",
+                "dining",
+                "home_office",
+                "commercial",
+                "furniture",
+                "lighting",
+                "material_palette",
+                "architecture",
+                "client_presentation",
+                "full_home"
+              ]
+            },
+            "required": false,
+            "name": "category",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 60
+            },
+            "required": false,
+            "name": "style",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "living",
+                "bedroom",
+                "master_bedroom",
+                "kids_bedroom",
+                "kitchen",
+                "dining",
+                "bathroom",
+                "balcony",
+                "study",
+                "pooja",
+                "foyer",
+                "utility",
+                "other"
+              ]
+            },
+            "required": false,
+            "name": "room",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": false,
+            "name": "board_id",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Templates",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "category": {
+                            "type": "string",
+                            "enum": [
+                              "living",
+                              "bedroom",
+                              "kitchen",
+                              "bathroom",
+                              "dining",
+                              "home_office",
+                              "commercial",
+                              "furniture",
+                              "lighting",
+                              "material_palette",
+                              "architecture",
+                              "client_presentation",
+                              "full_home"
+                            ]
+                          },
+                          "styles": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "slug": {
+                                  "type": "string"
+                                },
+                                "name": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "slug",
+                                "name"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "room_types": {
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "enum": [
+                                "living",
+                                "bedroom",
+                                "master_bedroom",
+                                "kids_bedroom",
+                                "kitchen",
+                                "dining",
+                                "bathroom",
+                                "balcony",
+                                "study",
+                                "pooja",
+                                "foyer",
+                                "utility",
+                                "other"
+                              ]
+                            }
+                          },
+                          "page": {
+                            "type": [
+                              "object",
+                              "null"
+                            ],
+                            "properties": {
+                              "preset": {
+                                "type": "string",
+                                "enum": [
+                                  "r16x9",
+                                  "a4",
+                                  "a3",
+                                  "square",
+                                  "r4x5",
+                                  "r2x3",
+                                  "r9x16",
+                                  "cm_25x20",
+                                  "custom"
+                                ]
+                              },
+                              "width_mm": {
+                                "type": "number",
+                                "minimum": 50,
+                                "maximum": 2000
+                              },
+                              "height_mm": {
+                                "type": "number",
+                                "minimum": 50,
+                                "maximum": 2000
+                              }
+                            },
+                            "required": [
+                              "preset",
+                              "width_mm",
+                              "height_mm"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "slot_count": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "matches": {
+                            "type": "object",
+                            "properties": {
+                              "styles": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                }
+                              },
+                              "rooms": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string",
+                                  "enum": [
+                                    "living",
+                                    "bedroom",
+                                    "master_bedroom",
+                                    "kids_bedroom",
+                                    "kitchen",
+                                    "dining",
+                                    "bathroom",
+                                    "balcony",
+                                    "study",
+                                    "pooja",
+                                    "foyer",
+                                    "utility",
+                                    "other"
+                                  ]
+                                }
+                              }
+                            },
+                            "required": [
+                              "styles",
+                              "rooms"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "title",
+                          "category",
+                          "styles",
+                          "room_types",
+                          "page",
+                          "slot_count"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "FEATURE_OFF, NOT_FOUND",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/canvas/templates/{id}": {
+      "get": {
+        "operationId": "getCanvasTemplate",
+        "summary": "One published template and what it is made of",
+        "tags": [
+          "Canvas"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The template",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "template": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "title": {
+                          "type": "string"
+                        },
+                        "category": {
+                          "type": "string",
+                          "enum": [
+                            "living",
+                            "bedroom",
+                            "kitchen",
+                            "bathroom",
+                            "dining",
+                            "home_office",
+                            "commercial",
+                            "furniture",
+                            "lighting",
+                            "material_palette",
+                            "architecture",
+                            "client_presentation",
+                            "full_home"
+                          ]
+                        },
+                        "styles": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "slug": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "slug",
+                              "name"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "room_types": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "enum": [
+                              "living",
+                              "bedroom",
+                              "master_bedroom",
+                              "kids_bedroom",
+                              "kitchen",
+                              "dining",
+                              "bathroom",
+                              "balcony",
+                              "study",
+                              "pooja",
+                              "foyer",
+                              "utility",
+                              "other"
+                            ]
+                          }
+                        },
+                        "page": {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "properties": {
+                            "preset": {
+                              "type": "string",
+                              "enum": [
+                                "r16x9",
+                                "a4",
+                                "a3",
+                                "square",
+                                "r4x5",
+                                "r2x3",
+                                "r9x16",
+                                "cm_25x20",
+                                "custom"
+                              ]
+                            },
+                            "width_mm": {
+                              "type": "number",
+                              "minimum": 50,
+                              "maximum": 2000
+                            },
+                            "height_mm": {
+                              "type": "number",
+                              "minimum": 50,
+                              "maximum": 2000
+                            }
+                          },
+                          "required": [
+                            "preset",
+                            "width_mm",
+                            "height_mm"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "slot_count": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "matches": {
+                          "type": "object",
+                          "properties": {
+                            "styles": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              }
+                            },
+                            "rooms": {
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "enum": [
+                                  "living",
+                                  "bedroom",
+                                  "master_bedroom",
+                                  "kids_bedroom",
+                                  "kitchen",
+                                  "dining",
+                                  "bathroom",
+                                  "balcony",
+                                  "study",
+                                  "pooja",
+                                  "foyer",
+                                  "utility",
+                                  "other"
+                                ]
+                              }
+                            }
+                          },
+                          "required": [
+                            "styles",
+                            "rooms"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "title",
+                        "category",
+                        "styles",
+                        "room_types",
+                        "page",
+                        "slot_count"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "elements": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "type": {
+                            "type": "string",
+                            "enum": [
+                              "image",
+                              "text",
+                              "shape",
+                              "line",
+                              "frame",
+                              "group",
+                              "sticky",
+                              "swatch",
+                              "product",
+                              "plan_snapshot",
+                              "video"
+                            ]
+                          },
+                          "parent_id": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "format": "uuid"
+                          },
+                          "z": {
+                            "type": "number"
+                          },
+                          "x": {
+                            "type": "number"
+                          },
+                          "y": {
+                            "type": "number"
+                          },
+                          "w": {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 1000000
+                          },
+                          "h": {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 1000000
+                          },
+                          "rotation": {
+                            "type": "number",
+                            "minimum": -360,
+                            "maximum": 360
+                          },
+                          "props": {
+                            "type": "object",
+                            "additionalProperties": {}
+                          },
+                          "locked": {
+                            "type": "boolean"
+                          },
+                          "hidden": {
+                            "type": "boolean"
+                          },
+                          "version": {
+                            "type": "integer",
+                            "minimum": 1
+                          },
+                          "file_id": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "format": "uuid"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "type",
+                          "parent_id",
+                          "z",
+                          "x",
+                          "y",
+                          "w",
+                          "h",
+                          "rotation",
+                          "props",
+                          "locked",
+                          "version",
+                          "file_id"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "template",
+                    "elements"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "FEATURE_OFF, NOT_FOUND",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/canvas/templates/{id}/files/{fileId}": {
+      "get": {
+        "operationId": "getCanvasTemplateFile",
+        "summary": "A picture in a published template, its licence checked on every read",
+        "tags": [
+          "Canvas"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "fileId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "display",
+                "thumb"
+              ],
+              "default": "display"
+            },
+            "required": false,
+            "name": "variant",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "302": {
+            "description": "A short-lived link"
+          },
+          "404": {
+            "description": "FEATURE_OFF, NOT_FOUND",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/canvas/templates/{id}/apply": {
+      "post": {
+        "operationId": "applyCanvasTemplate",
+        "summary": "An independent copy of a template as a new canvas in a home project",
+        "tags": [
+          "Canvas"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "title": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120
+                  },
+                  "home_project_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                },
+                "required": [
+                  "home_project_id"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The new canvas",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "project_id": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "uuid"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "infinite",
+                        "board_a4"
+                      ]
+                    },
+                    "source_board_id": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "uuid"
+                    },
+                    "version": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "role": {
+                      "type": "string",
+                      "enum": [
+                        "owner",
+                        "editor",
+                        "commenter",
+                        "viewer"
+                      ]
+                    },
+                    "element_count": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "updated_at": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "project_id",
+                    "title",
+                    "kind",
+                    "source_board_id",
+                    "version",
+                    "role",
+                    "element_count",
+                    "updated_at"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "FEATURE_OFF, NOT_FOUND",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "PROJECT_ARCHIVED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/canvas/documents/{id}/fill-from-board": {
+      "post": {
+        "operationId": "fillCanvasFromBoard",
+        "summary": "A board put into the empty places of a canvas by code; nothing is written without apply",
+        "tags": [
+          "Canvas"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "board_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "apply": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "board_id",
+                  "apply"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "What goes where",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "assignments": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "slot_id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "item_id": {
+                            "type": "string",
+                            "format": "uuid"
+                          }
+                        },
+                        "required": [
+                          "slot_id",
+                          "item_id"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "slots_left": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "result": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "version": {
+                          "type": "integer",
+                          "minimum": 1
+                        },
+                        "merged": {
+                          "type": "boolean"
+                        },
+                        "elements": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "format": "uuid"
+                              },
+                              "type": {
+                                "type": "string",
+                                "enum": [
+                                  "image",
+                                  "text",
+                                  "shape",
+                                  "line",
+                                  "frame",
+                                  "group",
+                                  "sticky",
+                                  "swatch",
+                                  "product",
+                                  "plan_snapshot",
+                                  "video"
+                                ]
+                              },
+                              "parent_id": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "format": "uuid"
+                              },
+                              "z": {
+                                "type": "number"
+                              },
+                              "x": {
+                                "type": "number"
+                              },
+                              "y": {
+                                "type": "number"
+                              },
+                              "w": {
+                                "type": "number",
+                                "minimum": 0,
+                                "maximum": 1000000
+                              },
+                              "h": {
+                                "type": "number",
+                                "minimum": 0,
+                                "maximum": 1000000
+                              },
+                              "rotation": {
+                                "type": "number",
+                                "minimum": -360,
+                                "maximum": 360
+                              },
+                              "props": {
+                                "type": "object",
+                                "additionalProperties": {}
+                              },
+                              "locked": {
+                                "type": "boolean"
+                              },
+                              "hidden": {
+                                "type": "boolean"
+                              },
+                              "version": {
+                                "type": "integer",
+                                "minimum": 1
+                              },
+                              "file_id": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "format": "uuid"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "type",
+                              "parent_id",
+                              "z",
+                              "x",
+                              "y",
+                              "w",
+                              "h",
+                              "rotation",
+                              "props",
+                              "locked",
+                              "version",
+                              "file_id"
+                            ],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": [
+                        "version",
+                        "merged",
+                        "elements"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "assignments",
+                    "slots_left",
+                    "result"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "FEATURE_OFF, NOT_FOUND",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "CANVAS_VERSION_CONFLICT",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/canvas/templates": {
+      "get": {
+        "operationId": "adminListCanvasTemplates",
+        "summary": "Every template with what stops it being published (staff)",
+        "tags": [
+          "Admin Studio"
+        ],
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Templates",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "category": {
+                            "type": "string",
+                            "enum": [
+                              "living",
+                              "bedroom",
+                              "kitchen",
+                              "bathroom",
+                              "dining",
+                              "home_office",
+                              "commercial",
+                              "furniture",
+                              "lighting",
+                              "material_palette",
+                              "architecture",
+                              "client_presentation",
+                              "full_home"
+                            ]
+                          },
+                          "styles": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "slug": {
+                                  "type": "string"
+                                },
+                                "name": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "slug",
+                                "name"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "room_types": {
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "enum": [
+                                "living",
+                                "bedroom",
+                                "master_bedroom",
+                                "kids_bedroom",
+                                "kitchen",
+                                "dining",
+                                "bathroom",
+                                "balcony",
+                                "study",
+                                "pooja",
+                                "foyer",
+                                "utility",
+                                "other"
+                              ]
+                            }
+                          },
+                          "page": {
+                            "type": [
+                              "object",
+                              "null"
+                            ],
+                            "properties": {
+                              "preset": {
+                                "type": "string",
+                                "enum": [
+                                  "r16x9",
+                                  "a4",
+                                  "a3",
+                                  "square",
+                                  "r4x5",
+                                  "r2x3",
+                                  "r9x16",
+                                  "cm_25x20",
+                                  "custom"
+                                ]
+                              },
+                              "width_mm": {
+                                "type": "number",
+                                "minimum": 50,
+                                "maximum": 2000
+                              },
+                              "height_mm": {
+                                "type": "number",
+                                "minimum": 50,
+                                "maximum": 2000
+                              }
+                            },
+                            "required": [
+                              "preset",
+                              "width_mm",
+                              "height_mm"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "slot_count": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "draft",
+                              "published"
+                            ]
+                          },
+                          "problems": {
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "enum": [
+                                "no_page",
+                                "no_slot",
+                                "element_not_allowed",
+                                "picture_without_licence"
+                              ]
+                            }
+                          },
+                          "published_at": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "format": "date-time"
+                          },
+                          "updated_at": {
+                            "type": "string",
+                            "format": "date-time"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "title",
+                          "category",
+                          "styles",
+                          "room_types",
+                          "page",
+                          "slot_count",
+                          "status",
+                          "problems",
+                          "published_at",
+                          "updated_at"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No staff session, or it ended",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "STAFF_ROLE_REQUIRED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/canvas/templates/import": {
+      "post": {
+        "operationId": "adminImportCanvasTemplate",
+        "summary": "A draft template copied from a canvas of the named author account",
+        "tags": [
+          "Admin Studio"
+        ],
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "x-action-reason",
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "document_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "title": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120
+                  },
+                  "category": {
+                    "type": "string",
+                    "enum": [
+                      "living",
+                      "bedroom",
+                      "kitchen",
+                      "bathroom",
+                      "dining",
+                      "home_office",
+                      "commercial",
+                      "furniture",
+                      "lighting",
+                      "material_palette",
+                      "architecture",
+                      "client_presentation",
+                      "full_home"
+                    ]
+                  },
+                  "style_slugs": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "maxLength": 60
+                    },
+                    "maxItems": 9
+                  },
+                  "room_types": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "living",
+                        "bedroom",
+                        "master_bedroom",
+                        "kids_bedroom",
+                        "kitchen",
+                        "dining",
+                        "bathroom",
+                        "balcony",
+                        "study",
+                        "pooja",
+                        "foyer",
+                        "utility",
+                        "other"
+                      ]
+                    },
+                    "maxItems": 13
+                  }
+                },
+                "required": [
+                  "document_id",
+                  "title",
+                  "category",
+                  "style_slugs",
+                  "room_types"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The draft",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "category": {
+                      "type": "string",
+                      "enum": [
+                        "living",
+                        "bedroom",
+                        "kitchen",
+                        "bathroom",
+                        "dining",
+                        "home_office",
+                        "commercial",
+                        "furniture",
+                        "lighting",
+                        "material_palette",
+                        "architecture",
+                        "client_presentation",
+                        "full_home"
+                      ]
+                    },
+                    "styles": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "slug": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "slug",
+                          "name"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "room_types": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "living",
+                          "bedroom",
+                          "master_bedroom",
+                          "kids_bedroom",
+                          "kitchen",
+                          "dining",
+                          "bathroom",
+                          "balcony",
+                          "study",
+                          "pooja",
+                          "foyer",
+                          "utility",
+                          "other"
+                        ]
+                      }
+                    },
+                    "page": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "preset": {
+                          "type": "string",
+                          "enum": [
+                            "r16x9",
+                            "a4",
+                            "a3",
+                            "square",
+                            "r4x5",
+                            "r2x3",
+                            "r9x16",
+                            "cm_25x20",
+                            "custom"
+                          ]
+                        },
+                        "width_mm": {
+                          "type": "number",
+                          "minimum": 50,
+                          "maximum": 2000
+                        },
+                        "height_mm": {
+                          "type": "number",
+                          "minimum": 50,
+                          "maximum": 2000
+                        }
+                      },
+                      "required": [
+                        "preset",
+                        "width_mm",
+                        "height_mm"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "slot_count": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "draft",
+                        "published"
+                      ]
+                    },
+                    "problems": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "no_page",
+                          "no_slot",
+                          "element_not_allowed",
+                          "picture_without_licence"
+                        ]
+                      }
+                    },
+                    "published_at": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "date-time"
+                    },
+                    "updated_at": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "title",
+                    "category",
+                    "styles",
+                    "room_types",
+                    "page",
+                    "slot_count",
+                    "status",
+                    "problems",
+                    "published_at",
+                    "updated_at"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED (also a missing X-Action-Reason)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No staff session, or it ended",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "STAFF_ROLE_REQUIRED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/canvas/templates/{id}": {
+      "get": {
+        "operationId": "adminGetCanvasTemplate",
+        "summary": "One template and what it is made of (staff)",
+        "tags": [
+          "Admin Studio"
+        ],
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The template",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "template": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "title": {
+                          "type": "string"
+                        },
+                        "category": {
+                          "type": "string",
+                          "enum": [
+                            "living",
+                            "bedroom",
+                            "kitchen",
+                            "bathroom",
+                            "dining",
+                            "home_office",
+                            "commercial",
+                            "furniture",
+                            "lighting",
+                            "material_palette",
+                            "architecture",
+                            "client_presentation",
+                            "full_home"
+                          ]
+                        },
+                        "styles": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "slug": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "slug",
+                              "name"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "room_types": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "enum": [
+                              "living",
+                              "bedroom",
+                              "master_bedroom",
+                              "kids_bedroom",
+                              "kitchen",
+                              "dining",
+                              "bathroom",
+                              "balcony",
+                              "study",
+                              "pooja",
+                              "foyer",
+                              "utility",
+                              "other"
+                            ]
+                          }
+                        },
+                        "page": {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "properties": {
+                            "preset": {
+                              "type": "string",
+                              "enum": [
+                                "r16x9",
+                                "a4",
+                                "a3",
+                                "square",
+                                "r4x5",
+                                "r2x3",
+                                "r9x16",
+                                "cm_25x20",
+                                "custom"
+                              ]
+                            },
+                            "width_mm": {
+                              "type": "number",
+                              "minimum": 50,
+                              "maximum": 2000
+                            },
+                            "height_mm": {
+                              "type": "number",
+                              "minimum": 50,
+                              "maximum": 2000
+                            }
+                          },
+                          "required": [
+                            "preset",
+                            "width_mm",
+                            "height_mm"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "slot_count": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "draft",
+                            "published"
+                          ]
+                        },
+                        "problems": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "enum": [
+                              "no_page",
+                              "no_slot",
+                              "element_not_allowed",
+                              "picture_without_licence"
+                            ]
+                          }
+                        },
+                        "published_at": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "date-time"
+                        },
+                        "updated_at": {
+                          "type": "string",
+                          "format": "date-time"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "title",
+                        "category",
+                        "styles",
+                        "room_types",
+                        "page",
+                        "slot_count",
+                        "status",
+                        "problems",
+                        "published_at",
+                        "updated_at"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "elements": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "type": {
+                            "type": "string",
+                            "enum": [
+                              "image",
+                              "text",
+                              "shape",
+                              "line",
+                              "frame",
+                              "group",
+                              "sticky",
+                              "swatch",
+                              "product",
+                              "plan_snapshot",
+                              "video"
+                            ]
+                          },
+                          "parent_id": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "format": "uuid"
+                          },
+                          "z": {
+                            "type": "number"
+                          },
+                          "x": {
+                            "type": "number"
+                          },
+                          "y": {
+                            "type": "number"
+                          },
+                          "w": {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 1000000
+                          },
+                          "h": {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 1000000
+                          },
+                          "rotation": {
+                            "type": "number",
+                            "minimum": -360,
+                            "maximum": 360
+                          },
+                          "props": {
+                            "type": "object",
+                            "additionalProperties": {}
+                          },
+                          "locked": {
+                            "type": "boolean"
+                          },
+                          "hidden": {
+                            "type": "boolean"
+                          },
+                          "version": {
+                            "type": "integer",
+                            "minimum": 1
+                          },
+                          "file_id": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "format": "uuid"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "type",
+                          "parent_id",
+                          "z",
+                          "x",
+                          "y",
+                          "w",
+                          "h",
+                          "rotation",
+                          "props",
+                          "locked",
+                          "version",
+                          "file_id"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "template",
+                    "elements"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No staff session, or it ended",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "STAFF_ROLE_REQUIRED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "operationId": "adminUpdateCanvasTemplate",
+        "summary": "Changes the name, category, styles or rooms of a template",
+        "tags": [
+          "Admin Studio"
+        ],
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "x-action-reason",
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "title": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120
+                  },
+                  "category": {
+                    "type": "string",
+                    "enum": [
+                      "living",
+                      "bedroom",
+                      "kitchen",
+                      "bathroom",
+                      "dining",
+                      "home_office",
+                      "commercial",
+                      "furniture",
+                      "lighting",
+                      "material_palette",
+                      "architecture",
+                      "client_presentation",
+                      "full_home"
+                    ]
+                  },
+                  "style_slugs": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "maxLength": 60
+                    },
+                    "maxItems": 9
+                  },
+                  "room_types": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "living",
+                        "bedroom",
+                        "master_bedroom",
+                        "kids_bedroom",
+                        "kitchen",
+                        "dining",
+                        "bathroom",
+                        "balcony",
+                        "study",
+                        "pooja",
+                        "foyer",
+                        "utility",
+                        "other"
+                      ]
+                    },
+                    "maxItems": 13
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The template",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "category": {
+                      "type": "string",
+                      "enum": [
+                        "living",
+                        "bedroom",
+                        "kitchen",
+                        "bathroom",
+                        "dining",
+                        "home_office",
+                        "commercial",
+                        "furniture",
+                        "lighting",
+                        "material_palette",
+                        "architecture",
+                        "client_presentation",
+                        "full_home"
+                      ]
+                    },
+                    "styles": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "slug": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "slug",
+                          "name"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "room_types": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "living",
+                          "bedroom",
+                          "master_bedroom",
+                          "kids_bedroom",
+                          "kitchen",
+                          "dining",
+                          "bathroom",
+                          "balcony",
+                          "study",
+                          "pooja",
+                          "foyer",
+                          "utility",
+                          "other"
+                        ]
+                      }
+                    },
+                    "page": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "preset": {
+                          "type": "string",
+                          "enum": [
+                            "r16x9",
+                            "a4",
+                            "a3",
+                            "square",
+                            "r4x5",
+                            "r2x3",
+                            "r9x16",
+                            "cm_25x20",
+                            "custom"
+                          ]
+                        },
+                        "width_mm": {
+                          "type": "number",
+                          "minimum": 50,
+                          "maximum": 2000
+                        },
+                        "height_mm": {
+                          "type": "number",
+                          "minimum": 50,
+                          "maximum": 2000
+                        }
+                      },
+                      "required": [
+                        "preset",
+                        "width_mm",
+                        "height_mm"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "slot_count": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "draft",
+                        "published"
+                      ]
+                    },
+                    "problems": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "no_page",
+                          "no_slot",
+                          "element_not_allowed",
+                          "picture_without_licence"
+                        ]
+                      }
+                    },
+                    "published_at": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "date-time"
+                    },
+                    "updated_at": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "title",
+                    "category",
+                    "styles",
+                    "room_types",
+                    "page",
+                    "slot_count",
+                    "status",
+                    "problems",
+                    "published_at",
+                    "updated_at"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED (also a missing X-Action-Reason)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No staff session, or it ended",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "STAFF_ROLE_REQUIRED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/canvas/templates/{id}/files/{fileId}": {
+      "get": {
+        "operationId": "adminGetCanvasTemplateFile",
+        "summary": "A picture in a template (staff)",
+        "tags": [
+          "Admin Studio"
+        ],
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "fileId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "display",
+                "thumb"
+              ],
+              "default": "display"
+            },
+            "required": false,
+            "name": "variant",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "302": {
+            "description": "A short-lived link"
+          },
+          "401": {
+            "description": "No staff session, or it ended",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "STAFF_ROLE_REQUIRED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/canvas/templates/{id}/publish": {
+      "post": {
+        "operationId": "adminPublishCanvasTemplate",
+        "summary": "Publishes a template; refused while anything in it is missing or unlicensed",
+        "tags": [
+          "Admin Studio"
+        ],
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "x-action-reason",
+            "in": "header"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The template",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "category": {
+                      "type": "string",
+                      "enum": [
+                        "living",
+                        "bedroom",
+                        "kitchen",
+                        "bathroom",
+                        "dining",
+                        "home_office",
+                        "commercial",
+                        "furniture",
+                        "lighting",
+                        "material_palette",
+                        "architecture",
+                        "client_presentation",
+                        "full_home"
+                      ]
+                    },
+                    "styles": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "slug": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "slug",
+                          "name"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "room_types": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "living",
+                          "bedroom",
+                          "master_bedroom",
+                          "kids_bedroom",
+                          "kitchen",
+                          "dining",
+                          "bathroom",
+                          "balcony",
+                          "study",
+                          "pooja",
+                          "foyer",
+                          "utility",
+                          "other"
+                        ]
+                      }
+                    },
+                    "page": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "preset": {
+                          "type": "string",
+                          "enum": [
+                            "r16x9",
+                            "a4",
+                            "a3",
+                            "square",
+                            "r4x5",
+                            "r2x3",
+                            "r9x16",
+                            "cm_25x20",
+                            "custom"
+                          ]
+                        },
+                        "width_mm": {
+                          "type": "number",
+                          "minimum": 50,
+                          "maximum": 2000
+                        },
+                        "height_mm": {
+                          "type": "number",
+                          "minimum": 50,
+                          "maximum": 2000
+                        }
+                      },
+                      "required": [
+                        "preset",
+                        "width_mm",
+                        "height_mm"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "slot_count": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "draft",
+                        "published"
+                      ]
+                    },
+                    "problems": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "no_page",
+                          "no_slot",
+                          "element_not_allowed",
+                          "picture_without_licence"
+                        ]
+                      }
+                    },
+                    "published_at": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "date-time"
+                    },
+                    "updated_at": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "title",
+                    "category",
+                    "styles",
+                    "room_types",
+                    "page",
+                    "slot_count",
+                    "status",
+                    "problems",
+                    "published_at",
+                    "updated_at"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED (also a missing X-Action-Reason)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No staff session, or it ended",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "STAFF_ROLE_REQUIRED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/canvas/templates/{id}/unpublish": {
+      "post": {
+        "operationId": "adminUnpublishCanvasTemplate",
+        "summary": "Takes a template away from members; copies already made stay",
+        "tags": [
+          "Admin Studio"
+        ],
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "x-action-reason",
+            "in": "header"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The template",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "category": {
+                      "type": "string",
+                      "enum": [
+                        "living",
+                        "bedroom",
+                        "kitchen",
+                        "bathroom",
+                        "dining",
+                        "home_office",
+                        "commercial",
+                        "furniture",
+                        "lighting",
+                        "material_palette",
+                        "architecture",
+                        "client_presentation",
+                        "full_home"
+                      ]
+                    },
+                    "styles": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "slug": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "slug",
+                          "name"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "room_types": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "living",
+                          "bedroom",
+                          "master_bedroom",
+                          "kids_bedroom",
+                          "kitchen",
+                          "dining",
+                          "bathroom",
+                          "balcony",
+                          "study",
+                          "pooja",
+                          "foyer",
+                          "utility",
+                          "other"
+                        ]
+                      }
+                    },
+                    "page": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "preset": {
+                          "type": "string",
+                          "enum": [
+                            "r16x9",
+                            "a4",
+                            "a3",
+                            "square",
+                            "r4x5",
+                            "r2x3",
+                            "r9x16",
+                            "cm_25x20",
+                            "custom"
+                          ]
+                        },
+                        "width_mm": {
+                          "type": "number",
+                          "minimum": 50,
+                          "maximum": 2000
+                        },
+                        "height_mm": {
+                          "type": "number",
+                          "minimum": 50,
+                          "maximum": 2000
+                        }
+                      },
+                      "required": [
+                        "preset",
+                        "width_mm",
+                        "height_mm"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "slot_count": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "draft",
+                        "published"
+                      ]
+                    },
+                    "problems": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "no_page",
+                          "no_slot",
+                          "element_not_allowed",
+                          "picture_without_licence"
+                        ]
+                      }
+                    },
+                    "published_at": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "date-time"
+                    },
+                    "updated_at": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "title",
+                    "category",
+                    "styles",
+                    "room_types",
+                    "page",
+                    "slot_count",
+                    "status",
+                    "problems",
+                    "published_at",
+                    "updated_at"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED (also a missing X-Action-Reason)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No staff session, or it ended",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "STAFF_ROLE_REQUIRED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND",
             "headers": {
               "X-Request-Id": {
                 "schema": {

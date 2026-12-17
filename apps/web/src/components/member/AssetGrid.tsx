@@ -31,11 +31,14 @@ export function AssetCard({
   onRemove,
   onMakeCover,
   isCover = false,
+  toPlan = false,
 }: {
   asset: ProjectAsset;
   onRemove?: (a: ProjectAsset) => void;
   onMakeCover?: (a: ProjectAsset) => void;
   isCover?: boolean;
+  /** SMC-26: a canvas also opens on its brief, where a plan is started. */
+  toPlan?: boolean;
 }) {
   const href = assetHref(asset);
   const alt = asset.made_with_ai ? `Made with Tatva AI. ${asset.title}` : asset.title;
@@ -83,6 +86,15 @@ export function AssetCard({
           </li>
         ))}
       </ul>
+      {toPlan && asset.kind === 'canvas_document' && asset.available && asset.ref_id ? (
+        <a
+          className={styles.chip}
+          href={`/canvas/${encodeURIComponent(asset.ref_id)}?do=plan`}
+          aria-label={`Convert to plan: ${asset.title}`}
+        >
+          Convert to plan
+        </a>
+      ) : null}
       {isCover ? <span className={styles.muted}>Project cover</span> : null}
       {onMakeCover && !isCover && canBeCover(asset) ? (
         <button type="button" className={styles.chip} onClick={() => onMakeCover(asset)}>
@@ -104,12 +116,14 @@ export function AssetGrid({
   onRemove,
   onMakeCover,
   coverFileId = null,
+  toPlan = false,
 }: {
   assets: ProjectAsset[];
   label: string;
   onRemove?: (a: ProjectAsset) => void;
   onMakeCover?: (a: ProjectAsset) => void;
   coverFileId?: string | null;
+  toPlan?: boolean;
 }) {
   return (
     <ul className={styles.grid} aria-label={label} data-testid="asset-grid">
@@ -120,6 +134,7 @@ export function AssetGrid({
             onRemove={onRemove}
             onMakeCover={onMakeCover}
             isCover={coverFileId !== null && a.file_id === coverFileId}
+            toPlan={toPlan}
           />
         </li>
       ))}

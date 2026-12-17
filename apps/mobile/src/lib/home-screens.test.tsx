@@ -12,6 +12,7 @@ import { bannerInput, bannerRoute, greeting, homeChecklist, P10_SLOTS } from '@/
 import { resetInbox } from '@/lib/inbox';
 import { dropCache } from '@/lib/offline-cache';
 import { resetVerificationCache, verificationDraft } from '@/lib/verification';
+import { appStripShows } from '@/lib/testing/app-strip';
 
 // Tests live outside src/app so expo-router never treats them as routes.
 type RequestOpts = { method?: string; body?: unknown };
@@ -630,6 +631,11 @@ describe('P-10 professional home', () => {
     expect(screen.getByText('Connect to the internet to continue.')).toBeTruthy();
     expect(screen.getByText(/^Last updated/)).toBeTruthy();
     expect(screen.queryByText("We couldn't refresh your home. Try again.")).toBeNull();
+    // 089: what offline means here, in the same words as the homeowner's Home.
+    expect(screen.getByText("You're offline.")).toBeTruthy();
+    expect(screen.getByText('Showing what was loaded. Changes need a connection.')).toBeTruthy();
+    // Said once: the app's strip, which says something else, stays away.
+    expect(appStripShows()).toBe(false);
   });
 
   it('loading: the header and greeting at once, the page busy', async () => {

@@ -751,6 +751,8 @@ export const CAPABILITY_NAME: Record<AiCapability, { title: string; noun: string
   furniture_spec: { title: 'Furniture spec', noun: 'spec' },
   // AHS-P02.7: furniture part model proposals.
   part_model: { title: 'Furniture parts', noun: 'proposal' },
+  // SMC-10: never listed in history (the API leaves it out); the record needs every capability.
+  search_parse: { title: 'Search by sentence', noun: 'search' },
 };
 
 /**

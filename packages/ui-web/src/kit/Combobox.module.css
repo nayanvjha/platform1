@@ -1,0 +1,66 @@
+/* Combobox (SMC-07): the list sits under its input. On a phone width it is in the page's flow, so it
+   can never cover a button that wrapped under the box; from 768 it floats like a Menu. */
+.field {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 var(--tv-space-160);
+  min-width: 0;
+}
+/* The input's own page class sizes it along a row; here it stands in a column. */
+.field > input {
+  flex: none;
+  width: 100%;
+}
+.panel {
+  margin-top: var(--tv-space-4);
+  padding: var(--tv-space-4);
+  border: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
+  border-radius: var(--tv-radius-float);
+  background: var(--tv-surface-raised);
+}
+@media (min-width: 768px) {
+  .panel {
+    position: absolute;
+    z-index: var(--tv-z-overlay);
+    top: 100%;
+    inset-inline: 0;
+    box-shadow: var(--tv-shadow-lift);
+  }
+}
+.heading {
+  margin: 0;
+  padding: var(--tv-space-8);
+  color: var(--tv-text-tertiary);
+  font-size: var(--tv-type-small-size);
+  line-height: var(--tv-type-small-line);
+}
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.option {
+  display: flex;
+  align-items: center;
+  min-height: var(--tv-target-min);
+  padding: 0 var(--tv-space-8);
+  border-radius: var(--tv-radius-control);
+  color: var(--tv-text-primary);
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.option:hover {
+  background: var(--tv-bg-sunken);
+}
+.option[aria-selected='true'] {
+  background: var(--tv-surface-selected);
+  outline: var(--tv-border-width-hairline) solid var(--tv-border-control);
+}
+.bone {
+  display: block;
+  height: var(--tv-space-16);
+  margin: var(--tv-space-12) var(--tv-space-8);
+  border-radius: var(--tv-radius-control);
+  background: var(--tv-bg-sunken);
+}

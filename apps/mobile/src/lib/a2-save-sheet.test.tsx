@@ -703,3 +703,115 @@ describe('C-04 project scope and likes (P1.3)', () => {
     expect(screen.getByDisplayValue('Teak, not oak')).toBeTruthy();
   });
 });
+
+// SMC-26: "Use in project" on an idea opens the same sheet for a project and saves nothing by itself.
+describe('C-02 Use in project (SMC-26)', () => {
+  const P1 = uuid(0x501);
+  const P2 = uuid(0x502);
+  const row26 = (id: string, name: string, role = 'owner') => ({
+    id,
+    name,
+    role,
+    invite_id: null,
+    cover_file_id: null,
+    asset_count: 0,
+    last_activity_at: T0,
+    owner_first_name: 'Priya',
+  });
+  const ALL = ['project_spine', 'smc_journey', 'plan_generation', 'boards', 'collections'];
+  const go = async (projects: unknown[], on = ALL) => {
+    ideaRoutes();
+    saveRoutes([card()]);
+    routes['GET /app/features'] = () => ({
+      flags: Object.fromEntries(on.map((k) => [k, { state: 'on', missing: [] }])),
+    });
+    routes['GET /me/projects'] = () => ({ data: projects });
+    for (const p of [P1, P2])
+      routes[`GET /home-projects/${p}/assets`] = () => ({
+        data: [],
+        next_cursor: null,
+        counts: {},
+        viewer_role: 'owner',
+      });
+    await refreshFeatures();
+    await show(<IdeaScreen id={IDEA.id} />);
+    fireEvent.press(screen.getByLabelText('More options'));
+    await flush();
+  };
+  const press = async () => {
+    fireEvent.press(screen.getByTestId('idea-to-project'));
+    await flush();
+  };
+  const writes = () => mockRequest.mock.calls.filter((c) => c[1]?.method);
+  afterEach(() => {
+    resetFeatures();
+  });
+
+  it('with one project it is already chosen, and nothing is saved until a board is tapped', async () => {
+    await go([row26(P1, 'Rao residence'), row26(P2, 'A friend’s home', 'viewer')]);
+    await press();
+    expect(screen.getByText('Rao residence')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'New board in Rao residence' })).toBeTruthy();
+    expect(writes()).toEqual([]);
+  });
+
+  it('with several projects the member chooses', async () => {
+    await go([row26(P1, 'Rao residence'), row26(P2, 'Parents home', 'editor')]);
+    await press();
+    expect(screen.getByText('No project')).toBeTruthy();
+    expect(writes()).toEqual([]);
+  });
+
+  it('with none, starts one and comes back to the sheet with it chosen', async () => {
+    const projects: unknown[] = [];
+    await go(projects);
+    routes['POST /home-projects'] = () => {
+      projects.push(row26(P1, 'Our flat'));
+      return { id: P1, name: 'Our flat' };
+    };
+    await press();
+    fireEvent.changeText(screen.getByTestId('new-project-name'), 'Our flat');
+    fireEvent.press(screen.getByTestId('new-project-create'));
+    await flush();
+    expect(screen.getByRole('button', { name: 'New board in Our flat' })).toBeTruthy();
+    // Still on the idea: the new project's own page is not opened over it.
+    expect(mockPush).not.toHaveBeenCalled();
+  });
+
+  it('where projects cannot be made, or the read fails, it says so and opens nothing', async () => {
+    await go(
+      [],
+      ALL.filter((k) => k !== 'plan_generation'),
+    );
+    await press();
+    expect(screen.getByText('You have no project to save into yet.')).toBeTruthy();
+    expect(screen.queryByTestId('new-project-name')).toBeNull();
+    screen.unmount();
+    await go([]);
+    routes['GET /me/projects'] = fail(new ApiError('UNEXPECTED_RESPONSE', 500, 'r'));
+    await press();
+    expect(screen.getByText('That didn’t open. Try again.')).toBeTruthy();
+  });
+
+  it('a guest signs in and comes back to the idea', async () => {
+    mockAuth.state = { kind: 'signed_out' };
+    await go([]);
+    await press();
+    expect(mockStartGated).toHaveBeenCalledWith(
+      'Sign in to carry on with your project.',
+      `/ideas/${IDEA.id}`,
+    );
+    expect(mockPush).toHaveBeenLastCalledWith('/sign-in');
+  });
+
+  it.each(['smc_journey', 'project_spine', 'boards'])('is not shown while %s is off', async (k) => {
+    // "boards" reads on from either of its two switches.
+    const off = k === 'boards' ? ['boards', 'collections'] : [k];
+    await go(
+      [],
+      ALL.filter((x) => !off.includes(x)),
+    );
+    expect(screen.queryByTestId('idea-to-project')).toBeNull();
+    expect(screen.getByText('Report this photo')).toBeTruthy();
+  });
+});
