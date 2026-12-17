@@ -420,6 +420,26 @@ export const P10_ENQUIRIES = localised({
     reply: 'Reply',
     offline: 'Connect to the internet to continue.',
   } as const,
+  // The age inside `age` follows the language, so the card has to as well: "Waiting 35 घंटे" otherwise.
+  hi: {
+    title: 'पूछताछ',
+    waiting: (n: number) => `${n} को आपके जवाब का इंतज़ार`,
+    all: 'सभी पूछताछ',
+    tabAll: 'सभी',
+    tabNew: 'नई',
+    tabWaiting: 'जवाब बाकी',
+    pillNew: 'नई',
+    pillWaiting: 'जवाब बाकी',
+    age: (age: string) => `इंतज़ार: ${age}`,
+    sharedProject: 'एक परियोजना साझा की',
+    order: 'जो पूछताछ सबसे ज़्यादा समय से रुकी है, वह सबसे ऊपर है।',
+    emptyNew: 'अभी कोई नई पूछताछ नहीं है।',
+    emptyWaiting: 'अभी किसी को आपके जवाब का इंतज़ार नहीं है।',
+    loadFailed: 'पूछताछ नहीं खुल सकी। फिर कोशिश करने के लिए नीचे खींचें।',
+    offlineNone: 'आप ऑफ़लाइन हैं। इंटरनेट से जुड़ते ही आपकी पूछताछ यहाँ दिखेगी।',
+    reply: 'जवाब दें',
+    offline: 'आगे बढ़ने के लिए इंटरनेट से जुड़ें।',
+  },
 });
 
 /** H-11 conversations slot (tatva-home-navigation; heading PROPOSED in the sheet). */

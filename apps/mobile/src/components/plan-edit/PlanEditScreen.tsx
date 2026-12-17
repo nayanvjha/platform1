@@ -302,7 +302,11 @@ export function PlanEditScreen({
               <Text variant="caption" tone="secondary" style={styles.statusHint}>
                 {chosen.hint}
               </Text>
-              {chosen.size ? <Text variant="label">{chosen.size}</Text> : null}
+              {chosen.size ? (
+                <Text variant="label" style={styles.statusSize}>
+                  {chosen.size}
+                </Text>
+              ) : null}
               {/* Discard sits with the line it undoes: beside Undo and Redo it took a row of its own. */}
               <View style={styles.statusSaved}>
                 {changes > 0 ? (
@@ -1061,6 +1065,9 @@ const styles = StyleSheet.create({
   // Wraps at large text rather than squeezing three parts into one line.
   status: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space[8] },
   statusHint: { flexGrow: 1, flexShrink: 1 },
+  // Without this the row never wraps: the layout engine (Yoga) starts a row's only grow-and-shrink
+  // child at width 0, so at 200 percent text "Kitchen selected" broke over seven lines beside the size.
+  statusSize: { flexShrink: 1 },
   statusSaved: { width: '100%', flexDirection: 'row', alignItems: 'center', gap: space[8] },
   piece: {
     flexDirection: 'row',
