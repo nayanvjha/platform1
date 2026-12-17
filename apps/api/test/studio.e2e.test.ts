@@ -9,6 +9,7 @@ import {
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { conversationKit, errorOf } from './conversations';
+import { forgeCursor } from './cursors';
 import { READS_LABEL, saidByFile, setLabels } from './declared-ai-kit';
 import { createHarness, type Harness } from './harness';
 import { bearer } from './member';
@@ -225,7 +226,7 @@ describe('Design Studio Phase 1 (28-DESIGN-STUDIO)', () => {
     );
     expect(other.status).toBe(400);
     expect(errorOf(other.body).code).toBe('INVALID_CURSOR');
-    const forged = `${first.next_cursor!.slice(0, -2)}xx`;
+    const forged = forgeCursor(first.next_cursor!);
     const bad = await guest(`${DESIGNS}?limit=1&cursor=${encodeURIComponent(forged)}`);
     expect(errorOf(bad.body).code).toBe('INVALID_CURSOR');
   });
