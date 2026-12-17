@@ -780,14 +780,18 @@ describe('C-03 filter sheet (A2 9.2)', () => {
 
   it('033 parity / 390: one group per filter the search contract applies; no Colour, and no City below two', async () => {
     // Screen 033 draws Style, Room, Colour and City. The sheet carries every filter
-    // `IdeasSearchFilters` accepts and nothing it cannot apply (P1.5): Colour has no contract
-    // field (colour families apply only through saved preferences, `prefs=2`). City (SMC-07) shows
-    // only when two or more cities have Ideas; here the list is empty, as while it is off.
+    // `IdeasSearchFilters` accepts and nothing it cannot apply (P1.5). Three fields are set only by
+    // a sentence read into filters (SMC-10: budget, colour_family, material), so the sheet does not
+    // draw them. City (SMC-07) shows only when two or more cities have Ideas; here the list is
+    // empty, as while it is off.
     // If the contract gains a field, this fails so the chip is added.
     expect(Object.keys(IdeasSearchFilters.shape).sort()).toEqual([
+      'budget',
       'category',
       'city',
+      'colour_family',
       'locality',
+      'material',
       'pairs_only',
       'room',
       'style',
