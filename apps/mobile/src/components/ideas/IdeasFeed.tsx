@@ -501,6 +501,7 @@ export function IdeasFeed({
         const d = designs.get(idea.id);
         if (d) {
           return designItem(d, {
+            inFeed: true,
             onMore: canHide
               ? () => setMenuFor({ kind: 'design', id: d.id, photoId: idea.id })
               : undefined,

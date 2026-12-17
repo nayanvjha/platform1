@@ -312,6 +312,9 @@ describe('C-01 one feed (TC2.5, D-TC-09)', () => {
       'Sample pooja niche, by Kavya R., sample, not saved',
     ]);
     expect(screen.getByLabelText('Ideas')).toBeTruthy();
+    // 032: ideas, designs and samples share one caption, the title on up to two lines.
+    for (const title of ['Courtyard home', 'Olive modular kitchen', 'Sample pooja niche'])
+      expect(screen.getByText(title).props.numberOfLines).toBe(2);
   });
 
   it('a design tile opens ST-02 and an idea tile opens C-02', async () => {
@@ -404,6 +407,8 @@ describe('ST-01 additions (TC2.5, D-TC-17, D-TC-18)', () => {
       list([design(2, { is_seed: true, title: 'Balcony' })]);
     await show(<StudioFeed />);
     expect(screen.getByLabelText('Balcony, by Kavya R., sample, not saved')).toBeTruthy();
+    // The Studio's own pages keep their caption.
+    expect(screen.getByText('Balcony').props.numberOfLines).toBe(1);
   });
 
   it('the search row opens ST-03 without any text in the route', async () => {
