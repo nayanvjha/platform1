@@ -300,6 +300,23 @@ async function eraseUser(tx: TransactionSql, userId: string): Promise<void> {
   await tx`
     DELETE FROM professional_localities WHERE professional_id IN
       (SELECT id FROM professionals WHERE user_id = ${userId})`;
+  // DQ-2 (0142): the professional's quotation details (name, address, phone, email, payment words),
+  // number counters and rate library. Rooms and items go with their project types (cascade).
+  await tx`
+    DELETE FROM pro_quote_profiles WHERE professional_id IN
+      (SELECT id FROM professionals WHERE user_id = ${userId})`;
+  await tx`
+    DELETE FROM pro_quote_counters WHERE professional_id IN
+      (SELECT id FROM professionals WHERE user_id = ${userId})`;
+  await tx`
+    DELETE FROM pro_rate_project_types WHERE professional_id IN
+      (SELECT id FROM professionals WHERE user_id = ${userId})`;
+  // DQ-2: a share link opens a quotation to anyone holding it, so every link to a job ends when
+  // either side's account is erased. The fee choice made through it stays, without the link.
+  await tx`
+    DELETE FROM project_estimate_shares
+     WHERE created_by_user_id = ${userId}
+        OR project_id IN (SELECT id FROM projects WHERE homeowner_user_id = ${userId})`;
 
   // Step 4: homeowner data.
   await tx`DELETE FROM homeowner_profiles WHERE user_id = ${userId}`;
