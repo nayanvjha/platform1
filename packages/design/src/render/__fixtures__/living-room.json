@@ -1,0 +1,175 @@
+{
+  "room": {
+    "id": "living",
+    "name": "Living room",
+    "depth": {
+      "note": null,
+      "state": "estimated",
+      "source": "typed_by_user",
+      "value_mm": 5128,
+      "uncertainty_mm": 620
+    },
+    "shape": "rectangle",
+    "width": {
+      "note": "Estimated by the plan generator",
+      "state": "estimated",
+      "source": "assumed",
+      "value_mm": 3131,
+      "uncertainty_mm": 560
+    },
+    "notches": [],
+    "openings": [
+      {
+        "id": "door1",
+        "kind": "door",
+        "wall": "north",
+        "swing": "in_left",
+        "width": {
+          "note": "Estimated by the plan generator",
+          "state": "estimated",
+          "source": "assumed",
+          "value_mm": 1000,
+          "uncertainty_mm": 100
+        },
+        "sill_mm": 0,
+        "height_mm": 2100,
+        "offset_mm": 1218
+      },
+      {
+        "id": "door6",
+        "kind": "door",
+        "wall": "south",
+        "swing": "out",
+        "width": {
+          "note": "Estimated by the plan generator",
+          "state": "estimated",
+          "source": "assumed",
+          "value_mm": 900,
+          "uncertainty_mm": 90
+        },
+        "sill_mm": 0,
+        "height_mm": 2100,
+        "offset_mm": 493
+      },
+      {
+        "id": "door13",
+        "kind": "door",
+        "wall": "west",
+        "swing": "out",
+        "width": {
+          "note": "Estimated by the plan generator",
+          "state": "estimated",
+          "source": "assumed",
+          "value_mm": 900,
+          "uncertainty_mm": 90
+        },
+        "sill_mm": 0,
+        "height_mm": 2100,
+        "offset_mm": 2085
+      }
+    ],
+    "room_type": "living",
+    "ceiling_height": {
+      "note": null,
+      "state": "estimated",
+      "source": "typed_by_user",
+      "value_mm": 3000,
+      "uncertainty_mm": 300
+    },
+    "air_conditioned": false,
+    "wall_material_id": "paint-ivory",
+    "floor_material_id": null,
+    "wall_thickness_mm": 115
+  },
+  "units": "mm",
+  "origin": {
+    "kind": "blank",
+    "idea_id": null,
+    "strategy": "sofa_long_wall"
+  },
+  "ceiling": {
+    "style": "none",
+    "band_mm": 0,
+    "drop_mm": 0,
+    "material_id": null,
+    "corner_radius_mm": 0
+  },
+  "objects": [
+    {
+      "id": "sofa-1",
+      "x_mm": 2681,
+      "y_mm": 2550,
+      "label": "Three-seat sofa",
+      "locked": false,
+      "category": "sofa",
+      "depth_mm": 900,
+      "group_id": null,
+      "width_mm": 2100,
+      "height_mm": 800,
+      "catalog_id": "sofa-3-seat",
+      "floor_layer": false,
+      "material_id": "linen-oat",
+      "elevation_mm": 0,
+      "front_access": "seat",
+      "rotation_deg": 90
+    },
+    {
+      "id": "table-1",
+      "x_mm": 1331,
+      "y_mm": 2550,
+      "label": "Round coffee table",
+      "locked": false,
+      "category": "coffee_table",
+      "depth_mm": 900,
+      "group_id": null,
+      "width_mm": 900,
+      "height_mm": 400,
+      "catalog_id": "coffee-table-round",
+      "floor_layer": false,
+      "material_id": "oak-natural",
+      "elevation_mm": 0,
+      "front_access": "none",
+      "rotation_deg": 0
+    },
+    {
+      "id": "tv-1",
+      "x_mm": 200,
+      "y_mm": 3900,
+      "label": "Low TV unit, 1.8 m",
+      "locked": false,
+      "category": "tv_unit",
+      "depth_mm": 400,
+      "group_id": null,
+      "width_mm": 1800,
+      "height_mm": 500,
+      "catalog_id": "tv-unit-1800",
+      "floor_layer": false,
+      "material_id": "oak-natural",
+      "elevation_mm": 0,
+      "front_access": "drawers",
+      "rotation_deg": 270
+    },
+    {
+      "id": "desk-1",
+      "x_mm": 550,
+      "y_mm": 275,
+      "label": "Slim writing desk",
+      "locked": false,
+      "category": "desk",
+      "depth_mm": 550,
+      "group_id": null,
+      "width_mm": 1100,
+      "height_mm": 750,
+      "catalog_id": "desk-slim",
+      "floor_layer": false,
+      "material_id": "ash-veneer",
+      "elevation_mm": 0,
+      "front_access": "none",
+      "rotation_deg": 0
+    }
+  ],
+  "services": [],
+  "structure": [],
+  "rule_overrides": [],
+  "schema_version": 2
+}

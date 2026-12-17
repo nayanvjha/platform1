@@ -1,16 +1,28 @@
 'use client';
 
 import { PHONE_3D_BRIDGE_VERSION } from '@tatva/contracts';
-import { focusLevel } from '@tatva/design';
+import {
+  EMPTY_SELECTION,
+  focusLevel,
+  pruneSelection,
+  selectOne,
+  type SelectionSet,
+} from '@tatva/design';
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { fromPlanCamera } from '../3d/View3DTools';
+import { selectionWords } from '../editor3d/scene-tree';
 import { FurnitureFlag } from '../furniture-flag';
 import { Plan3dTestHook } from '../plan3d-test-hook';
+import { viewJpeg, type ViewCapture } from '../picture/picture-capture';
+import type { View3DExtras, View3DPick } from '../View3D';
 import { View3D } from '../View3DLazy';
 import { EMPTY_PAGE, nativeBridge, onAppMessage, toApp, type NativeBridge } from './bridge';
 import styles from './phone3d.module.css';
 
 const noChange = () => () => undefined;
+const NONE_HIDDEN: ReadonlySet<string> = new Set();
+/** Long enough for the view to draw itself once without the selection's outline. */
+const CLEAR_MS = 80;
 
 export const PHONE3D_PAGE_COPY = {
   waiting: 'Getting the model',
@@ -35,6 +47,45 @@ export function Phone3DPage({ testHook }: { testHook: boolean }) {
   );
   const native = useRef<NativeBridge | null>(null);
   const reported = useRef(false);
+  // 065: a tap on a piece or a room, or on a piece's name, marks it and says its size.
+  const [picked, setPicked] = useState<SelectionSet>(EMPTY_SELECTION);
+  const marked = useRef(false);
+  // "Picture from this view": the 3D view hands over how to take itself as it stands.
+  const take = useRef<(() => ViewCapture | null) | null>(null);
+  const extras = useMemo<View3DExtras>(
+    () => ({
+      ceilings: false,
+      cameras: false,
+      onCaptureReady: (t) => {
+        take.current = t;
+      },
+    }),
+    [],
+  );
+  useEffect(() => {
+    if (page.picture === 0) return;
+    const hand = () => {
+      let made: ReturnType<typeof viewJpeg> = null;
+      const view = take.current?.() ?? null;
+      try {
+        made = view ? viewJpeg(view) : null;
+      } catch {
+        made = null;
+      }
+      native.current?.postMessage(
+        toApp(
+          view && made
+            ? { v: PHONE_3D_BRIDGE_VERSION, type: 'picture', camera: view.camera, ...made }
+            : { v: PHONE_3D_BRIDGE_VERSION, type: 'picture_failed' },
+        ),
+      );
+    };
+    // The outline is ours, not part of the room: it never goes into the picture.
+    if (!marked.current) return hand();
+    setPicked(EMPTY_SELECTION);
+    const t = setTimeout(hand, CLEAR_MS);
+    return () => clearTimeout(t);
+  }, [page.picture]);
 
   useEffect(() => {
     const rn = nativeBridge(window);
@@ -66,6 +117,21 @@ export function Phone3DPage({ testHook }: { testHook: boolean }) {
     () => (page.view ? { camera: fromPlanCamera(page.view.camera), key: page.view.key } : null),
     [page.view],
   );
+  const pick = useMemo<View3DPick | null>(() => {
+    if (!floor) return null;
+    const selection = pruneSelection(floor, picked);
+    return {
+      selection,
+      onSelect: (items) => setPicked(selectOne(items[0] ?? null)),
+      hidden: NONE_HIDDEN,
+      boxSelect: false,
+      words: selectionWords(floor, selection),
+      viewer: true,
+    };
+  }, [floor, picked]);
+  useEffect(() => {
+    marked.current = (pick?.selection.items.length ?? 0) > 0;
+  }, [pick]);
   const post = (m: Parameters<typeof toApp>[0]) => native.current?.postMessage(toApp(m));
 
   if (outside)
@@ -96,6 +162,9 @@ export function Phone3DPage({ testHook }: { testHook: boolean }) {
             preset={preset}
             ariaLabel={PHONE3D_PAGE_COPY.aria(levelName)}
             testName="phone"
+            compact
+            pick={pick}
+            extras={extras}
             loadingText={PHONE3D_PAGE_COPY.drawing}
             onFail={() => post({ v: PHONE_3D_BRIDGE_VERSION, type: 'failed', reason: 'webgl' })}
             onUseIso={() => post({ v: PHONE_3D_BRIDGE_VERSION, type: 'use_iso' })}

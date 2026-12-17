@@ -1,4 +1,4 @@
-import { act, fireEvent, screen } from '@testing-library/react-native';
+import { act, fireEvent, screen, within } from '@testing-library/react-native';
 import type { AiRunSummary, Me } from '@tatva/contracts';
 import type * as Zod from 'zod';
 import { AiFeedbackSheet } from '@/components/ai/AiFeedbackSheet';
@@ -172,15 +172,22 @@ describe('AiHistory feedback entry (059)', () => {
     });
   }
 
-  it('a finished result with an output opens the sheet and sends to that output', async () => {
+  it('a finished result asks under its own row and saves on that output', async () => {
     serve([run({})]);
     show(<AiHistory />);
     const open = await screen.findByRole('button', {
       name: 'Was this useful? Design brief, Sat 12 Dec 2026',
     });
     await press(open);
-    await press(screen.getByRole('radio', { name: 'Not the style I asked for' }));
-    await press(screen.getByRole('button', { name: 'Send' }));
+    const panel = within(
+      within(screen.getByTestId(`ai-run-${RUN}`)).getByTestId(`ai-feedback-${RUN}`),
+    );
+    expect(panel.getByRole('button', { name: 'Save' })).toBeDisabled();
+    expect(panel.getByText('This does not change your other work.')).toBeTruthy();
+    await press(panel.getByRole('radio', { name: 'Not the style I asked for' }));
+    // Only a redesign remembers a style, so a brief makes no such promise.
+    expect(panel.queryByText(/followed a named style/)).toBeNull();
+    await press(panel.getByRole('button', { name: 'Save' }));
     expect(mockRequest).toHaveBeenCalledWith(
       PATH,
       expect.objectContaining({
@@ -189,6 +196,22 @@ describe('AiHistory feedback entry (059)', () => {
       }),
     );
     expect(await screen.findByText('Thanks. Your note was sent.')).toBeTruthy();
+    expect(screen.queryByTestId(`ai-feedback-${RUN}`)).toBeNull();
+  });
+
+  it('the wrong style on a redesign says what saving it does', async () => {
+    serve([run({ capability: 'room_redesign' })]);
+    show(<AiHistory />);
+    await press(await screen.findByRole('button', { name: /^Was this useful\?/ }));
+    expect(screen.queryByText(/followed a named style/)).toBeNull();
+    await press(screen.getByRole('radio', { name: 'Not the style I asked for' }));
+    expect(
+      screen.getByText(
+        'If this design followed a named style, Tatva AI will show less of it in this room.',
+      ),
+    ).toBeTruthy();
+    await press(screen.getByRole('button', { name: 'Close' }));
+    expect(screen.queryByTestId(`ai-feedback-${RUN}`)).toBeNull();
   });
 
   it('no output to note it on: no feedback button', async () => {

@@ -4,7 +4,7 @@ import { RoomRedesign } from '@/components/ai/RoomRedesign';
 import type * as ApiModule from '@/lib/api';
 import { ApiError } from '@/lib/api';
 import { resetFeatures } from '@/lib/features';
-import { show } from '@/lib/testing/fixtures';
+import { emitConnection, show } from '@/lib/testing/fixtures';
 
 // EC-009 AI room redesign (spec EC-R-05 setup, EC-R-06 generating, EC-R-07 results).
 // Tests live outside src/app so expo-router never treats them as routes.
@@ -20,6 +20,7 @@ jest.mock('@/lib/api', () => {
 });
 jest.mock('expo-router', () => ({
   router: { push: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: () => true },
+  useFocusEffect: () => undefined,
 }));
 jest.mock('@/lib/session/store', () => ({
   sessionStore: { get: () => Promise.resolve('token') },
@@ -164,6 +165,32 @@ describe('EC-R-05 redesign setup (EC-009)', () => {
       keep: [],
       variations: 3,
     });
+  });
+
+  it('053 offline: the choices stay, making waits with its reason, and nothing is sent', async () => {
+    serve('on', {
+      'GET /ai/status': () =>
+        Promise.resolve({
+          capabilities: {
+            room_redesign: { enabled: true, remaining: 4, reset_at: '2027-01-01T06:00:00.000Z' },
+          },
+        }),
+    });
+    show(<RoomRedesign setId={SET} />);
+    await flush();
+    expect(screen.queryByText("You're offline.")).toBeNull();
+    fireEvent.press(screen.getByText('Warm modern'));
+    act(() => emitConnection(false, false));
+    expect(screen.getByText("You're offline.")).toBeTruthy();
+    expect(
+      screen.getByText('Your choices stay here. Making designs needs a connection.'),
+    ).toBeTruthy();
+    expect(screen.getByText("You're offline. Try again when connected.")).toBeTruthy();
+    expect(screen.getByText(/^4 .*1 Jan 2027/)).toBeTruthy();
+    expect(screen.getByRole('radio', { name: 'Warm modern', checked: true })).toBeTruthy();
+    await press('Make 3 designs');
+    expect(calls('POST', '/rooms/redesigns')).toHaveLength(0);
+    act(() => emitConnection(true, true));
   });
 
   it('a start that answers not_set_up shows the panel, never a made-up design', async () => {

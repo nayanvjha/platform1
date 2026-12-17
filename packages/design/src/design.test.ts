@@ -6,6 +6,7 @@ import {
   applyCommand,
   buildDesignDna,
   createBlankScene,
+  drawnOutline,
   footprint,
   isometricFaces,
   measurement,
@@ -362,6 +363,19 @@ describe('quantities and 3D view', () => {
     const faces = isometricFaces(scene);
     expect(faces.filter((f) => f.object_id === 'bed-1')).toHaveLength(5);
     expect(isometricFaces(scene, 1).filter((f) => f.object_id === null)).toHaveLength(3);
+  });
+
+  it('draws a round piece round, inside the box the checks use', () => {
+    const scene = bedroom();
+    const table = objectFromLibrary('coffee-table-round', 'p1', 2_000, 2_000);
+    scene.objects.push(table);
+    const outline = drawnOutline(table);
+    expect(outline).toHaveLength(24);
+    for (const p of outline) expect(Math.hypot(p.x - 2_000, p.y - 2_000)).toBeCloseTo(450, 6);
+    expect(footprint(table)).toHaveLength(4);
+    const mine = isometricFaces(scene).filter((f) => f.object_id === 'p1');
+    expect(mine.filter((f) => f.curved)).toHaveLength(24);
+    expect(mine.at(-1)!.curved).toBeUndefined();
   });
 });
 

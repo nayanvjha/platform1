@@ -217,6 +217,7 @@ const PROJECT = {
 
 let onProfile: (slug: string) => unknown;
 let onProject: () => unknown;
+let onExtras: () => unknown;
 const notFound = () => Promise.reject(new ApiError('NOT_FOUND', 404, 'r'));
 
 beforeEach(() => {
@@ -231,10 +232,15 @@ beforeEach(() => {
   signInFlow.reset();
   onProfile = () => ({ ...PROFILE, viewer: VIEWER });
   onProject = () => PROJECT;
+  onExtras = notFound;
   mockRequest.mockImplementation((path) => {
     if (path === '/events') return Promise.resolve({ results: [] });
     if (path.startsWith('/portfolio-projects/')) {
       const v = onProject();
+      return v instanceof Promise ? v : Promise.resolve(v);
+    }
+    if (/^\/professionals\/[^/]+\/extras$/.test(path)) {
+      const v = onExtras();
       return v instanceof Promise ? v : Promise.resolve(v);
     }
     if (path.startsWith('/professionals/')) {
@@ -291,6 +297,101 @@ const asPro = (roles: Me['roles']) =>
     kind: 'signed_in',
     me: { ...ME, active_role: 'professional', roles, professional: { id: id(99) } } as Me,
   });
+
+describe('H-32 logo, qualifications and prices (D-PM-06 to D-PM-09)', () => {
+  afterEach(() => act(() => resetLocale()));
+
+  const EXTRAS = {
+    logo: {
+      file_id: id(800),
+      url: 'https://img.example/logo.jpg',
+      width: 400,
+      height: 400,
+      alt: 'Logo of Kavya Rao',
+    },
+    qualifications: [
+      {
+        kind: 'degree',
+        title: 'B.Arch',
+        institution: 'CEPT University',
+        year: 2014,
+        checked: true,
+      },
+      {
+        kind: 'training',
+        title: 'Modular kitchens',
+        institution: null,
+        year: null,
+        checked: false,
+      },
+    ],
+    rates: [
+      {
+        basis: 'design_fee_sqft',
+        amount_min_paise: 9_000,
+        amount_max_paise: 15_000,
+        note: 'Drawings and two site visits',
+      },
+      { basis: 'per_visit', amount_min_paise: 250_000, amount_max_paise: null, note: null },
+    ],
+  };
+
+  it('shows them after Services, with who vouches for each and whose prices they are', async () => {
+    onExtras = () => EXTRAS;
+    show(<ProfileScreen />);
+    await flush();
+    expect(screen.getByRole('header', { name: 'More about Kavya' })).toBeTruthy();
+    expect(screen.getByRole('image', { name: 'Logo of Kavya Rao' })).toBeTruthy();
+    expect(screen.getByText('Degree · CEPT University · 2014')).toBeTruthy();
+    expect(screen.getAllByText('Checked by Tatva')).toHaveLength(1);
+    expect(screen.getAllByText('Stated by Kavya. Not checked by Tatva.')).toHaveLength(1);
+    expect(
+      screen.getByText('Typical prices, set by Kavya. Ask for a quotation for your home.'),
+    ).toBeTruthy();
+    expect(screen.getByText('Rs 90 to Rs 150 per sq ft, design fee')).toBeTruthy();
+    expect(screen.getByText('Drawings and two site visits')).toBeTruthy();
+    expect(screen.getByText('Rs 2,500 per visit')).toBeTruthy();
+    const order = screen
+      .getAllByRole('header')
+      .map((h) => (h.props as { children: unknown }).children);
+    expect(order.indexOf('More about Kavya')).toBe(order.indexOf('Services') + 1);
+  });
+
+  it('a logo alone stands beside the business name', async () => {
+    onExtras = () => ({ ...EXTRAS, qualifications: [], rates: [] });
+    show(<ProfileScreen />);
+    await flush();
+    expect(screen.getByRole('header', { name: 'Rao Design Studio' })).toBeTruthy();
+    expect(screen.queryByText('Qualifications')).toBeNull();
+    expect(screen.queryByText('Typical prices')).toBeNull();
+  });
+
+  it.each([
+    ['nothing added', () => ({ logo: null, qualifications: [], rates: [] })],
+    ['not available (404)', () => notFound()],
+    ['a failed read', () => Promise.reject(new ApiError('INTERNAL_ERROR', 500, 'r'))],
+    ['no connection', () => Promise.reject(new NetworkError('r', false))],
+  ])('%s: the profile shows nothing in their place', async (_, answer) => {
+    onExtras = answer;
+    show(<ProfileScreen />);
+    await flush();
+    expect(screen.getByText('Wardrobes')).toBeTruthy();
+    expect(mockRequest.mock.calls.some(([p]) => p.endsWith('/extras'))).toBe(true);
+    expect(screen.queryByText(/^More about/)).toBeNull();
+    expect(screen.queryByRole('header', { name: 'Rao Design Studio' })).toBeNull();
+    expect(screen.queryByText("We couldn't load this profile")).toBeNull();
+  });
+
+  it('in Hindi the words change and the trust lines wait for counsel', async () => {
+    await setLocaleOverride('hi');
+    onExtras = () => EXTRAS;
+    show(<ProfileScreen />);
+    await flush();
+    expect(screen.getByText('योग्यताएँ')).toBeTruthy();
+    expect(screen.getByText('Rs 2,500 प्रति विज़िट')).toBeTruthy();
+    expect(screen.getByText('Stated by Kavya. Not checked by Tatva.')).toBeTruthy();
+  });
+});
 
 describe('H-32 profile', () => {
   it('homeowner: work, identity and trust in order, and one Message action', async () => {
@@ -440,9 +541,9 @@ describe('H-32 profile', () => {
     show(<ProfileScreen />);
     await flush();
     expect(screen.getByText('This professional is no longer available')).toBeTruthy();
-    expect(screen.getByText('You can find other verified professionals in Discover.')).toBeTruthy();
+    expect(screen.getByText('You can find other verified professionals on Tatva.')).toBeTruthy();
     expect(screen.queryByText('Kavya Rao')).toBeNull();
-    await press('Back to Discover');
+    await press('Back to professionals');
     expect(mockReplace).toHaveBeenCalledWith('/');
   });
 
@@ -688,7 +789,7 @@ describe('H-34 project', () => {
     onProfile = notFound;
     show(<ProjectAtWebPathRoute />);
     await flush();
-    expect(screen.getByRole('button', { name: 'Back to Discover' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Back to professionals' })).toBeTruthy();
   });
 
   it('load failure offers Try again', async () => {

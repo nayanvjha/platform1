@@ -41,6 +41,7 @@ export const DETAIL = {
   /** At 360 a long first name drops to "Message" only, never shorter (C-02 Narrow). */
   messageShort: 'Message',
   offlineNote: 'Connect to save or message.', // PROPOSED
+  share: 'Share this project',
   // States (C-02 Not available, Load failed): the reason an idea went is never shown.
   unavailableTitle: 'This idea is no longer available on Tatva.', // PROPOSED
   backToCanvas: 'Back to Canvas',

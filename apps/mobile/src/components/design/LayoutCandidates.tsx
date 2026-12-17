@@ -6,6 +6,17 @@ import { Text } from '@/components/Text';
 import { space } from '@/theme';
 import { DS } from './copy';
 import { PlanView } from './PlanView';
+import { REAL } from './real-copy';
+
+/**
+ * The reasons a piece was picked. "No style known for the inspiration" and "No material known ..."
+ * say only that no picture was given to compare with, so they are left out.
+ */
+export const reasonsOf = (signals: readonly { reason: string }[]): string =>
+  signals
+    .map((s) => s.reason)
+    .filter((r) => !/^No (style|material) known/.test(r))
+    .join('; ');
 
 /**
  * The adapt candidates view (DS-03 "Adapt to my room"), shared with the TB-9 assistant: one card
@@ -18,12 +29,15 @@ export function LayoutCandidates({
   saving,
   onUse,
   why,
+  onReal,
 }: {
   candidates: readonly AdaptCandidateV2[];
   lead: string;
   saving: boolean;
   onUse: (scene: DesignSceneV2) => void;
   why?: (c: AdaptCandidateV2) => string | null;
+  /** Opens the layout in 3D, or as a picture ("Visualise in Real Life"); left out while off. */
+  onReal?: (c: AdaptCandidateV2, what: 'picture' | '3d') => void;
 }) {
   return (
     <View style={styles.group} testID="candidates">
@@ -56,13 +70,30 @@ export function LayoutCandidates({
             <Disclosure title={DS.whyPieces}>
               {c.picks.map((p) => (
                 <Text key={p.object_id} variant="caption" tone="secondary">
-                  {c.scene.objects.find((o) => o.id === p.object_id)?.label}:{' '}
-                  {p.signals.map((s) => s.reason).join('; ')}
+                  {c.scene.objects.find((o) => o.id === p.object_id)?.label}: {reasonsOf(p.signals)}
                 </Text>
               ))}
             </Disclosure>
+            {onReal ? (
+              <>
+                <Button
+                  label={REAL.visualise}
+                  size="md"
+                  onPress={() => onReal(c, 'picture')}
+                  testID={`real-${c.strategy}`}
+                />
+                <Button
+                  label={REAL.view3d}
+                  size="md"
+                  variant="secondary"
+                  onPress={() => onReal(c, '3d')}
+                  testID={`view3d-${c.strategy}`}
+                />
+              </>
+            ) : null}
             <Button
               label={DS.useLayout}
+              variant={onReal ? 'tertiary' : 'primary'}
               size="md"
               loading={saving}
               onPress={() => onUse(c.scene)}

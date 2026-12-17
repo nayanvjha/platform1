@@ -61,7 +61,7 @@ The launch measures in 13 §4 come from `analytics_events` and the product table
 - **Guest linking (T15).** `POST /auth/otp/verify` takes an optional `anonymous_id`; the sign-in transaction links that device's `held` guest rows from the last 30 days to the member, `pending` or `never` by consent. An id that already has another member's rows is ignored (D-P15-13). The app sends it from `verify.tsx`.
 - **Retention (T16).** `apps/worker/src/jobs/analytics-retention.ts`, daily: batched deletes of rows older than `analytics.retention.months` (13), then clearing the anonymous id of unlinked guest rows older than `guest_days` (30). Seed `016_p15_settings.sql`; `keys.ts` entry (D-P15-03).
 - **Deletion (T17).** J-10 step 7 now also turns any prop or `entity_id` naming the erased person or their professional record into "deleted" in everyone's rows (ANL §7.2).
-- **Saved SQL (T18).** `docs/sql/a01` to `a08` for 13 §4.1, 4.2 (two), 4.3, 4.5, 4.6, 4.7 and 4.8, each from a00's CTEs; README updated. Row counts on the test seed: a00 4, a01 7 (one per step), a02 1, a03 1, a04 1, a05 1, a06 1, a07 1, a08 15 (one per active category).
+- **Saved SQL (T18).** `docs/sql/a01` to `a08` for 13 §4.1, 4.2 (two), 4.3, 4.5, 4.6, 4.7 and 4.8, each from a00's CTEs; README updated. Row counts on the test seed: a00 4, a01 7 (one per step), a02 1, a03 1, a04 1, a05 1, a06 1, a07 1, a08 16 (one per active category, furniture included since seed 200).
 - **QA (T19).** `docs/analytics-qa-checklist.md` maps each of 13 §6.2's twelve checks to the test that covers it; template 04 section 9 now tells every phase to list its events and register them.
 
 ### Tests added

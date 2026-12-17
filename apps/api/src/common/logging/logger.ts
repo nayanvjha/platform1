@@ -1,4 +1,5 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import { releaseName } from '@tatva/core';
 import type { Params } from 'nestjs-pino';
 import type { Env } from '../../config/env';
 
@@ -10,6 +11,7 @@ type RoutedRequest = IncomingMessage & { id?: string; routeTemplate?: string; me
  * Serializers are allow-lists, so a new header or field cannot leak by default.
  */
 export function loggerParams(env: Env): Params {
+  const release = releaseName(env);
   return {
     pinoHttp: {
       level: env.LOG_LEVEL,
@@ -18,7 +20,7 @@ export function loggerParams(env: Env): Params {
       // when the request starts, before the route is known.
       customProps: (req) => ({
         service: 'tatva-api',
-        release: env.RELEASE,
+        release,
         route: (req as RoutedRequest).routeTemplate ?? '<unmatched>',
       }),
       serializers: {

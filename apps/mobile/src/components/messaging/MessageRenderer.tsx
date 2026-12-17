@@ -38,7 +38,7 @@ export interface RenderContext {
   /** P2.5: a shared-project card opens the Shared project screen (087). */
   onOpenProjectShare?: (shareId: string) => void;
   /** 079 I2: the plan card opens the version that was sent, not the newest one. */
-  onOpenPlan?: (planId: string, version: number) => void;
+  onOpenPlan?: (planId: string, version: number, mine: boolean) => void;
 }
 
 type Renderer = (message: Message, ctx: RenderContext) => ReactNode;
@@ -221,7 +221,11 @@ const plan: Renderer = (m, ctx) => {
   return (
     <PlanMessageCard
       card={card}
-      onOpen={ctx.onOpenPlan ? () => ctx.onOpenPlan!(card.plan_id, card.version) : undefined}
+      onOpen={
+        ctx.onOpenPlan
+          ? () => ctx.onOpenPlan!(card.plan_id, card.version, m.sender === 'me')
+          : undefined
+      }
     />
   );
 };

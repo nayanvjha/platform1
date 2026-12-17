@@ -457,6 +457,8 @@ test.describe('ADM-26 Report case', () => {
     await routeCase(page, () => messageCase());
     await page.setViewportSize({ width: 900, height: 900 });
     await open(page, MESSAGE_REPORT, true);
+    // `boundingBox` does not wait: on a slow machine the case was not drawn yet and it gave null.
+    await expect(page.getByRole('region', { name: 'Decision' })).toBeVisible();
     const item = await page.getByRole('region', { name: 'Reported item' }).boundingBox();
     const decision = await page.getByRole('region', { name: 'Decision' }).boundingBox();
     expect(decision!.y).toBeGreaterThan(item!.y);

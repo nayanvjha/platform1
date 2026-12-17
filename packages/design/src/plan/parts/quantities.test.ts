@@ -224,7 +224,7 @@ describe('AHS-P09.2 quantity lines (doc 22 section 3)', () => {
       if (l.status === 'to_be_sourced') expect(l.basis).toMatch(/^To be sourced/);
       else expect(l.basis).toMatch(/^Estimate/);
       // No price, no brand-like claim, no supplier count in a line.
-      expect(JSON.stringify(l)).not.toMatch(/₹|Rs\.? ?\d|price|rate card|supplier count/i);
+      expect(JSON.stringify(l)).not.toMatch(/₹|Rs\.?\s?\d|price|rate card|supplier count/i);
       seen.add(l.formula_id);
     }
     expect(PART_QUANTITY_LABEL).toBe("Estimate from the design, not a supplier's count");

@@ -31,9 +31,17 @@ export interface PageState {
   frame: number;
   /** The saved view asked for, with a counter so asking again moves back to it. */
   view: { camera: PlanCamera; key: number } | null;
+  /** Bumped by `picture`: the view as it stands is taken and sent back. */
+  picture: number;
 }
 
-export const EMPTY_PAGE: PageState = { scene: null, levelId: null, frame: 0, view: null };
+export const EMPTY_PAGE: PageState = {
+  scene: null,
+  levelId: null,
+  frame: 0,
+  view: null,
+  picture: 0,
+};
 
 /**
  * One raw message from the app. Returns the next state and, when the message was meant for this
@@ -49,12 +57,16 @@ export function onAppMessage(
   if (msg.type === 'show') {
     if (!msg.scene.levels.some((l) => l.id === msg.level_id)) return { state, reply: failed };
     return {
-      state: { scene: msg.scene, levelId: msg.level_id, frame: state.frame, view: null },
+      state: { ...state, scene: msg.scene, levelId: msg.level_id, view: null },
       reply: null,
     };
   }
   if (msg.type === 'frame')
     return { state: { ...state, frame: state.frame + 1, view: null }, reply: null };
+  if (msg.type === 'picture')
+    return state.scene
+      ? { state: { ...state, picture: state.picture + 1 }, reply: null }
+      : { state, reply: { v: PHONE_3D_BRIDGE_VERSION, type: 'picture_failed' } };
   const camera = state.scene?.cameras?.find((c) => c.name === msg.name);
   if (!camera) return { state, reply: null };
   return { state: { ...state, view: { camera, key: (state.view?.key ?? 0) + 1 } }, reply: null };

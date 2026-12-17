@@ -3,11 +3,12 @@ import { notFound, permanentRedirect } from 'next/navigation';
 import { preload } from 'react-dom';
 import { firstName, monogram } from '@/components/public/copy';
 import { ActionBar, ActionCard } from '@/components/public/OpenInApp';
+import { ProfessionalExtras } from '@/components/public/ProfessionalExtras';
 import { ProfileHeader } from '@/components/public/ProfileHeader';
 import { VerificationSection } from '@/components/public/VerificationSection';
 import { WorkGrid } from '@/components/public/WorkGrid';
 import { publicOrigin, storeLinks } from '@/lib/public-api';
-import { cspNonce, isDesktop, loadProfile } from '@/lib/public-pages';
+import { cspNonce, isDesktop, loadExtras, loadProfile } from '@/lib/public-pages';
 import {
   NOT_AVAILABLE_TITLE,
   profileDescription,
@@ -72,6 +73,7 @@ export default async function ProfilePage({ params }: Params) {
   if (read.kind === 'gone') notFound();
   if (read.kind === 'failed') throw new Error('profile_unavailable');
   const p = read.data;
+  const extras = await loadExtras(p.slug);
   const origin = publicOrigin();
   const nonce = await cspNonce();
   const desktop = await isDesktop();
@@ -140,6 +142,7 @@ export default async function ProfilePage({ params }: Params) {
               </ul>
             </section>
           ) : null}
+          <ProfessionalExtras extras={extras} profile={p} />
           <WorkGrid projects={p.projects} hrefFor={(id) => projectPath(p.slug, id)} />
           <VerificationSection verification={p.verification} />
           <ActionCard

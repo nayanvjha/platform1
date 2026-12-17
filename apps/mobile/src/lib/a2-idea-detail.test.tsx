@@ -30,6 +30,11 @@ const mockReplace = jest.fn<void, unknown[]>();
 const mockBack = jest.fn<void, []>();
 const mockNavigate = jest.fn<void, unknown[]>();
 let mockParams: Record<string, string> = {};
+const mockShare = jest.fn<Promise<boolean>, [string, string]>(() => Promise.resolve(true));
+jest.mock('@/lib/share', () => ({
+  publicUrl: (p: string) => `https://tatva.test${p}`,
+  shareLink: (title: string, url: string) => mockShare(title, url),
+}));
 jest.mock('expo-router', () => {
   const { useEffect } = jest.requireActual<typeof ReactModule>('react');
   return {
@@ -120,7 +125,7 @@ jest.mock('@/lib/inbox', () => {
   return { ...actual, useBadgeRefresh: () => undefined, useUnreadBadge: () => 0 };
 });
 
-const { ApiError } = jest.requireActual<typeof ApiModule>('@/lib/api');
+const { ApiError, NetworkError } = jest.requireActual<typeof ApiModule>('@/lib/api');
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const netinfo = () => require('@react-native-community/netinfo') as { __emit: (s: object) => void };
 const goOnline = () =>
@@ -329,6 +334,38 @@ describe('C-02 states (T-D01 to T-D03)', () => {
     fireEvent.press(screen.getByLabelText('Try again'));
     await flush();
     expect(screen.getByText('Warm kitchen, Sector 56')).toBeTruthy();
+  });
+
+  it('035: an idea opened before is still there with no connection', async () => {
+    routes[`GET /ideas/${D.id}`] = () => D;
+    await show(<IdeaScreen id={D.id} />);
+    await flush();
+    screen.unmount();
+    routes[`GET /ideas/${D.id}`] = () => {
+      throw new NetworkError('req', false);
+    };
+    await show(<IdeaScreen id={D.id} />);
+    await flush();
+    expect(screen.getByText('Warm kitchen, Sector 56')).toBeTruthy();
+    expect(screen.queryByText("We couldn't load this idea.")).toBeNull();
+  });
+
+  it('035: an idea that has gone loses its copy, so it cannot come back offline', async () => {
+    routes[`GET /ideas/${D.id}`] = () => D;
+    await show(<IdeaScreen id={D.id} />);
+    await flush();
+    screen.unmount();
+    routes[`GET /ideas/${D.id}`] = fail(new ApiError('IDEA_NOT_FOUND', 404, 'req'));
+    await show(<IdeaScreen id={D.id} />);
+    await flush();
+    screen.unmount();
+    routes[`GET /ideas/${D.id}`] = () => {
+      throw new NetworkError('req', false);
+    };
+    await show(<IdeaScreen id={D.id} />);
+    await flush();
+    expect(screen.queryByText('Warm kitchen, Sector 56')).toBeNull();
+    expect(screen.getByText("We couldn't load this idea.")).toBeTruthy();
   });
 
   it('C-02 / Loading / 390: the action bar is there at once; Message waits for the maker', async () => {
@@ -575,6 +612,14 @@ describe('C-02 proof frames (T-D11)', () => {
     expect(screen.getByTestId('idea-hero')).toBeTruthy();
     const bar = screen.getByTestId('idea-action-bar');
     expect(within(bar).getByText('Connect to save or message.')).toBeTruthy();
+    // 035 V3: sharing needs no connection.
+    fireEvent.press(
+      within(bar).getByRole('button', { name: 'Share this project', disabled: false }),
+    );
+    expect(mockShare).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.stringMatching(/^https:\/\/tatva\.test\/professionals\/[^/]+\/work\/[0-9a-f-]{36}$/),
+    );
     expect(within(bar).getByLabelText('Save')).toBeDisabled();
     expect(within(bar).getByLabelText('Message Kavya')).toBeDisabled();
     // Back online, both are usable again without a reload.

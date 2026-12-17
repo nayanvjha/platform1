@@ -8,12 +8,14 @@ import {
 import { useEffect, useSyncExternalStore } from 'react';
 import { AppState } from 'react-native';
 import { api, NetworkError } from './api';
+import { readLaunch, writeLaunch } from './offline-cache';
 
 /**
  * EC-003: the one route the app reads every feature switch from, `GET /app/features` (the central
  * registry). Each feature is `on`, `off` or `not_set_up` (on, but an AI key or a data source is
- * missing, D-EC-02). Any failure keeps the last answer, and before the first answer everything is
- * off: a switch that cannot be read never turns a surface on.
+ * missing, D-EC-02). Any failure keeps the last answer. Before the first answer everything is off,
+ * except that a launch without a connection uses the answer this phone kept (24 hours): a switch
+ * that was never read never turns a surface on.
  *
  * An API that predates the route is read through the four `GET /app/flags` switches instead, so an
  * app update that reaches a phone before the server keeps today's areas.
@@ -22,6 +24,8 @@ export type Features = AppFeatures['flags'];
 
 let features: Features = {};
 let loaded = false;
+/** The switches came from this phone's copy, not from the server: ask again at the next chance. */
+let kept = false;
 let inflight: Promise<Features> | null = null;
 const listeners = new Set<() => void>();
 
@@ -60,10 +64,25 @@ export function refreshFeatures(): Promise<Features> {
       (next) => {
         features = next;
         loaded = true;
+        kept = false;
+        writeLaunch('features', { flags: next });
         for (const l of listeners) l();
         return next;
       },
-      () => features,
+      async (e) => {
+        // Opened without a connection: the switches this phone last read, so kept pages open
+        // instead of saying they are not available.
+        if (!loaded && e instanceof NetworkError) {
+          const last = await readLaunch('features', AppFeatures);
+          if (last && !loaded) {
+            features = last.flags;
+            loaded = true;
+            kept = true;
+            for (const l of listeners) l();
+          }
+        }
+        return features;
+      },
     )
     .finally(() => {
       inflight = null;
@@ -100,7 +119,7 @@ const subscribe = (l: () => void) => {
 export function useFeatures(): Features {
   const value = useSyncExternalStore(subscribe, currentFeatures, currentFeatures);
   useEffect(() => {
-    if (!loaded) void refreshFeatures();
+    if (!loaded || kept) void refreshFeatures();
     const sub = AppState.addEventListener('change', (s) => {
       if (s === 'active') void refreshFeatures();
     });
@@ -127,6 +146,7 @@ export function useFeaturesLoaded(): boolean {
 export function resetFeatures(): void {
   features = {};
   loaded = false;
+  kept = false;
   inflight = null;
   listeners.clear();
 }

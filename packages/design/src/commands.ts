@@ -35,7 +35,7 @@ export type DesignCommand =
   /** TB-7 (D-TB-47): place a fully specified object, e.g. a bench option the engine proposed. */
   | { type: 'place'; object: SceneObject }
   | { type: 'remove'; id: string }
-  | { type: 'duplicate'; id: string; new_id?: string }
+  | { type: 'duplicate'; id: string; new_id?: string; x_mm?: number; y_mm?: number }
   | { type: 'set_locked'; id: string; locked: boolean }
   | {
       type: 'set_room_dimension';
@@ -441,8 +441,8 @@ export function applyCommand<S extends DesignSceneAny>(scene: S, cmd: DesignComm
       const copy = {
         ...o,
         id,
-        x_mm: o.x_mm + SNAP_GRID_MM * 4,
-        y_mm: o.y_mm + SNAP_GRID_MM * 4,
+        x_mm: cmd.x_mm ?? o.x_mm + SNAP_GRID_MM * 4,
+        y_mm: cmd.y_mm ?? o.y_mm + SNAP_GRID_MM * 4,
         locked: false,
       };
       return { ...scene, objects: [...scene.objects, copy] };

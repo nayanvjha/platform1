@@ -463,15 +463,49 @@ export function circulation(
   const cols = Math.max(1, Math.floor(ctx.W / step));
   const rows = Math.max(1, Math.floor(ctx.D / step));
   const centre = (c: number, rr: number): Point => ({ x: (c + 0.5) * step, y: (rr + 0.5) * step });
+  const cell = (mm: number, count: number) =>
+    Math.max(0, Math.min(count - 1, Math.floor(mm / step)));
+  /** The marked cell nearest `p` within `reachMm`, in row order on a tie; -1 when there is none. */
+  const nearest = (marked: Uint8Array, p: Point, reachMm: number): number => {
+    let best = -1;
+    let bestD = reachMm;
+    const c1 = cell(p.x + reachMm, cols);
+    const r1 = cell(p.y + reachMm, rows);
+    for (let rr = cell(p.y - reachMm, rows); rr <= r1; rr++) {
+      for (let c = cell(p.x - reachMm, cols); c <= c1; c++) {
+        if (!marked[rr * cols + c]) continue;
+        const dx = (c + 0.5) * step - p.x;
+        const dy = (rr + 0.5) * step - p.y;
+        const d = Math.sqrt(dx * dx + dy * dy);
+        if (best < 0 ? d <= bestD : d < bestD) {
+          bestD = d;
+          best = rr * cols + c;
+        }
+      }
+    }
+    return best;
+  };
   const free = new Uint8Array(cols * rows);
   for (let rr = 0; rr < rows; rr++) {
     for (let c = 0; c < cols; c++) {
       const p = centre(c, rr);
       if (p.x < r || p.y < r || ctx.W - p.x < r || ctx.D - p.y < r) continue;
-      if (ctx.blockers.some((b) => distanceToPolygon(p, b.poly) < r)) continue;
-      // Notches and columns (TB-8) are walls too.
-      if (ctx.solids?.some((s) => distanceToPolygon(p, s) < r)) continue;
       free[rr * cols + c] = 1;
+    }
+  }
+  // A piece can only close cells within half a path width of its box, so only those are measured:
+  // the layout search runs this check hundreds of times, and it holds the server while it runs.
+  // Notches and columns (TB-8) are walls too.
+  for (const poly of [...ctx.blockers.map((b) => b.poly), ...(ctx.solids ?? [])]) {
+    const xs = poly.map((q) => q.x);
+    const ys = poly.map((q) => q.y);
+    const c1 = cell(Math.max(...xs) + r, cols);
+    const r1 = cell(Math.max(...ys) + r, rows);
+    for (let rr = cell(Math.min(...ys) - r, rows); rr <= r1; rr++) {
+      for (let c = cell(Math.min(...xs) - r, cols); c <= c1; c++) {
+        const at = rr * cols + c;
+        if (free[at] && distanceToPolygon(centre(c, rr), poly) < r) free[at] = 0;
+      }
     }
   }
   const reach = new Uint8Array(cols * rows);
@@ -481,18 +515,8 @@ export function circulation(
     if (op.kind !== 'door') continue;
     const f = wallFrame(op.wall, ctx.W, ctx.D);
     const entry = along(f, op.offset_mm + op.width.value_mm / 2, r + step / 2);
-    let best = -1;
-    let bestD = Infinity;
-    for (let i = 0; i < free.length; i++) {
-      if (!free[i]) continue;
-      const p = centre(i % cols, Math.floor(i / cols));
-      const d = Math.hypot(p.x - entry.x, p.y - entry.y);
-      if (d < bestD) {
-        bestD = d;
-        best = i;
-      }
-    }
-    if (best < 0 || bestD > step * 2) {
+    const best = nearest(free, entry, step * 2);
+    if (best < 0) {
       blockedDoors.push(op.id);
       continue;
     }
@@ -501,31 +525,21 @@ export function circulation(
       queue.push(best);
     }
   }
+  const visit = (n: number) => {
+    if (!free[n] || reach[n]) return;
+    reach[n] = 1;
+    queue.push(n);
+  };
   while (queue.length) {
     const i = queue.pop()!;
     const c = i % cols;
     const rr = Math.floor(i / cols);
-    const next = [
-      c > 0 ? i - 1 : -1,
-      c < cols - 1 ? i + 1 : -1,
-      rr > 0 ? i - cols : -1,
-      rr < rows - 1 ? i + cols : -1,
-    ];
-    for (const n of next) {
-      if (n >= 0 && free[n] && !reach[n]) {
-        reach[n] = 1;
-        queue.push(n);
-      }
-    }
+    if (c > 0) visit(i - 1);
+    if (c < cols - 1) visit(i + 1);
+    if (rr > 0) visit(i - cols);
+    if (rr < rows - 1) visit(i + cols);
   }
-  const reachable = (p: Point) => {
-    for (let i = 0; i < reach.length; i++) {
-      if (!reach[i]) continue;
-      const q = centre(i % cols, Math.floor(i / cols));
-      if (Math.hypot(q.x - p.x, q.y - p.y) <= r * 2) return true;
-    }
-    return false;
-  };
+  const reachable = (p: Point) => nearest(reach, p, r * 2) >= 0;
   const unreachable: SceneObject[] = [];
   for (const o of ctx.scene.objects) {
     if (!blocksFloor(o)) continue;

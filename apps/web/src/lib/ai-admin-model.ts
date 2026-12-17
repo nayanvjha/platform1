@@ -83,7 +83,7 @@ export function paiseText(paise: number | null): string {
   return paise === null ? '–' : costText(Math.round(paise));
 }
 
-/** The envelope line: "₹3.24 of ₹15,000.00 this month" or "No monthly cap set". */
+/** The envelope line: "{used} of {cap} this month" or "No monthly cap set". */
 export function envelopeText(m: AdminAiMetrics['envelope']): string {
   const used = costText(m.month_spend_paise);
   if (m.envelope_paise_month === null) return `${used} this month (no monthly cap set)`;

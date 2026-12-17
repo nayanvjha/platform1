@@ -352,8 +352,8 @@ function describeRegion(mask: RawMask): string {
 export async function runProviderImage(ctx: ProviderContext) {
   const written: string[] = [];
   let used: AiProvider = ctx.route.primary;
-  // AI3-07: text to image adds each call's estimate in paise (the adapter's price lines); the other
-  // provider capabilities here still record 0 and rely on the gateway's reservation.
+  // Every provider call that answered adds its estimate in paise (the adapter's price lines), so an
+  // edit, a wider frame or an enhancement counts towards the month's envelope like a new picture.
   let cost = 0;
   let tokensIn = 0;
   let stored = 0;
@@ -583,6 +583,7 @@ export async function runProviderImage(ctx: ProviderContext) {
         };
         const fitted = fitImageRequest(raw, p.features);
         const out: ImageResult = await p.editImage(fitted.req);
+        cost += Math.max(0, p.estimate('editImage', fitted.req).paise);
         callNotes = [...notes, ...fitted.notes, ...out.notes];
         return out;
       },

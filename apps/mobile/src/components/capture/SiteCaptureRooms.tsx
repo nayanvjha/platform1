@@ -7,6 +7,7 @@ import { ApiError } from '@/lib/api';
 import { useLoad } from '@/lib/design';
 import { planUnits, roomRows } from '@/lib/plan-view-model';
 import { plansApi } from '@/lib/plans';
+import { useReloadOnReturn } from '@/lib/reload-on-return';
 import { photoUri, siteCaptureApi, sizeWords } from '@/lib/site-capture';
 import { color, radius, size, space } from '@/theme';
 import { Button } from '../Button';
@@ -14,6 +15,7 @@ import { AddRoomSheet } from '../projects/ProjectRooms';
 import { PushedScreen } from '../PushedScreen';
 import { Banner, Skeleton, useOffline } from '../States';
 import { Text } from '../Text';
+import { roomWord } from '@/lib/requirement-words';
 import { CAPTURE } from './capture-copy';
 import { NoSizeChip, StateChip } from './StateChip';
 
@@ -31,6 +33,8 @@ const enc = encodeURIComponent;
 export function SiteCaptureRooms({ planId }: { planId: string }) {
   const offline = useOffline();
   const list = useLoad(() => siteCaptureApi.list(planId), `site-capture:${planId}`);
+  // Back from a room: its photos and sizes may have changed.
+  useReloadOnReturn(list.reload);
   const data = list.data;
   const writable = data ? data.my_role === 'owner' || data.my_role === 'editor' : false;
   // The plan itself, only for "Add a room" (owners and editors).
@@ -171,7 +175,7 @@ function RoomRow({
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={[room.name, sized ?? CAPTURE.noSize, photos].join(', ')}
+      accessibilityLabel={[roomWord(room.name), sized ?? CAPTURE.noSize, photos].join(', ')}
       onPress={onPress}
       style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
       testID={`capture-room-${room.room_id}`}
@@ -185,7 +189,7 @@ function RoomRow({
       )}
       <View style={styles.flex}>
         <Text variant="bodyLg" style={styles.name}>
-          {room.name}
+          {roomWord(room.name)}
         </Text>
         {sized ? (
           <Text variant="body" tone="secondary">

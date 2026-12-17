@@ -1,3 +1,4 @@
+import type * as ReactModule from 'react';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import type { ProjectActivityItem } from '@tatva/contracts';
 import type * as ApiModule from '@/lib/api';
@@ -48,6 +49,8 @@ jest.mock('@/lib/api', () => {
 });
 
 jest.mock('expo-router', () => ({
+  useFocusEffect: (cb: () => void | (() => void)) =>
+    jest.requireActual<typeof ReactModule>('react').useEffect(cb, [cb]),
   router: { push: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: () => true },
 }));
 

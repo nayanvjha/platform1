@@ -1,4 +1,4 @@
-import type { PartSpec } from '@tatva/contracts';
+import type { PartFamily, PartSpec, PartSpecParams, PlanFurniture } from '@tatva/contracts';
 import { PART_FAMILIES } from './commands';
 import { isPartOpKey } from './part-ops';
 import { FREE_CABINET_RANGES } from './families/free-cabinet';
@@ -33,6 +33,22 @@ const SIDE_KEYS: Readonly<Record<EnvelopeSide, readonly string[]>> = {
   depth: ['overall_depth'],
   height: ['overall_height', 'table_height'],
 };
+
+/**
+ * The piece's own width, depth and height as the family's params, so a piece keeps its size when
+ * it gets its parts and the person names only what should change. Sizes are the plan's, never a
+ * model's.
+ */
+export function sizeParamsOf(family: PartFamily, size: PlanFurniture['size']): PartSpecParams {
+  const keys = PART_FAMILIES.get(family)?.keys ?? [];
+  const mm = { width: size.width_mm, depth: size.depth_mm, height: size.height_mm };
+  const out: PartSpecParams = {};
+  for (const side of ['width', 'depth', 'height'] as const) {
+    const key = SIDE_KEYS[side].find((k) => keys.includes(k));
+    if (key) out[key] = Math.round(mm[side]);
+  }
+  return out;
+}
 
 /** The range tables the families without `ParamDef`s refuse with (read, not copied). */
 function rangeOf(gen: FamilyGenerator, key: string): { min: number | null; max: number | null } {

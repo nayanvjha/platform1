@@ -137,3 +137,51 @@ describe('the hub shortcut into a job tab (104 V1)', () => {
     expect(jobHeader(JOB)).toBeNull();
   });
 });
+
+/**
+ * 104 V1 (option 1): the server now sends the viewer's own waiting count on each job summary, so
+ * the hub route can draw the badge the reference shows instead of an unbadged strip.
+ */
+describe('the waiting count the hub carries into the header (option 1)', () => {
+  const pressWith = (over: Partial<HomeProjectJob>) => {
+    wrap(
+      <ProjectModeBar
+        ctx={ctx({ jobs: [job(over)] })}
+        active={null}
+        onInline={jest.fn()}
+        modes={toJobTab(`/record/${JOB}/milestones`)}
+      />,
+    );
+    press();
+  };
+
+  it('writes the count the server sent, so the strip draws the badge on this route', () => {
+    pressWith({ waiting_count: 3 });
+
+    expect(jobHeader(JOB)?.waiting).toBe(3);
+  });
+
+  it('writes a real zero as zero, which is a count and not an absence', () => {
+    pressWith({ waiting_count: 0 });
+
+    expect(jobHeader(JOB)?.waiting).toBe(0);
+  });
+
+  it('leaves the count unknown when the viewer is party to neither side (null)', () => {
+    pressWith({ waiting_count: null });
+
+    // Null is the server saying it has no count for this viewer. Writing 0 here would tell a
+    // member who is party to neither side that nothing waits on them, which is a claim, not a fact.
+    expect(jobHeader(JOB)?.waiting).toBeUndefined();
+    expect(jobHeader(JOB)?.title).toBe('Kitchen and living room');
+  });
+
+  it('never carries the home project name down from the hub, even with a count (FC-17)', () => {
+    // The hub knows its own name, but `toProject` withholds it from the professional side (DEV-04),
+    // and a professional can be standing on that hub. Carrying it here would route round a
+    // server-side privacy gate from the screen above it.
+    pressWith({ waiting_count: 3 });
+
+    expect(jobHeader(JOB)?.homeProject).toBeNull();
+  });
+});

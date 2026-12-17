@@ -58,13 +58,16 @@ export const partProposalsApi = {
       idempotencyKey: proposeKeys.keyFor(`${planId}:${body.object_id}:${body.message}`),
       screenId: SCREEN,
     }),
-  /** Accept: one key per proposal, so a retry after a lost answer replays and never applies twice. */
+  /**
+   * Accept: one key per proposal, so a retry after a lost answer replays and never applies twice.
+   * The key is the proposal's own id: the server takes only a UUID, and refuses anything else.
+   */
   approve: (planId: string, proposalId: string, baseVersion: number) =>
     api.request(`/plans/${enc(planId)}/parts/proposals/${enc(proposalId)}/approve`, {
       method: 'POST',
       body: { base_version: baseVersion },
       schema: Accepted,
-      idempotencyKey: `accept-${proposalId}`,
+      idempotencyKey: proposalId,
       screenId: SCREEN,
     }),
   reject: (planId: string, proposalId: string) =>

@@ -9,6 +9,7 @@ import type {
   WorkspaceTurnList,
 } from '@tatva/contracts';
 import { useState } from 'react';
+import { StyleSheet } from 'react-native';
 import type * as ApiModule from '@/lib/api';
 import {
   WS_PROJECT,
@@ -19,10 +20,11 @@ import {
   wsTurn,
   wsVersion,
 } from '@/lib/testing/workspace-fixtures';
+import { workspaceColor } from '@/theme/workspace';
 import { useWorkspaceProject, withTurns, type WsResult } from '@/lib/workspace';
 import { ChatPanel, type ChatPanelProps } from './ChatPanel';
 import { chatDiff, workingOnLine } from './chat-diff';
-import { chatAction, chatChips, chatRefusalOf } from './chat-model';
+import { chatAction, chatChips, chatRefusalOf, wordsToMark } from './chat-model';
 import { t } from './workspace-copy';
 
 // ARD 10 (prompt 10 I.6, G): the phone Chat tab. Every id, reply, planned change and option below
@@ -38,6 +40,8 @@ jest.mock('@/lib/api', () => {
   };
 });
 jest.mock('@/lib/offline-cache', () => ({
+  readLaunch: () => Promise.resolve(null),
+  writeLaunch: () => undefined,
   readCache: () => Promise.resolve(null),
   writeCache: () => undefined,
   dropCache: () => undefined,
@@ -299,6 +303,14 @@ describe('ChatPanel', () => {
     expect(onSeeVersion).toHaveBeenCalledWith(v3.id);
   });
 
+  it("the member's own words are light on the dark bubble", () => {
+    render(<Harness start={project({ turns: [member(1, 'Warmer light')] })} send={jest.fn()} />);
+    const colour = (
+      StyleSheet.flatten(screen.getByText('Warmer light').props.style) as { color: string }
+    ).color;
+    expect(colour).toBe(workspaceColor.textOnInverse);
+  });
+
   it('ask options are buttons that send the option as the next message', async () => {
     const ask = reply(2, {
       status: 'done',
@@ -311,6 +323,20 @@ describe('ChatPanel', () => {
     fireEvent.press(screen.getByRole('button', { name: 'The walls' }));
     await flush();
     expect((send.mock.calls[0] as unknown as [CreateTurnRequest])[0].text).toBe('The walls');
+  });
+
+  it('a change that needs its part marked gives the words to open the marking tool with', () => {
+    const ask = reply(2, {
+      status: 'done',
+      text: 'I can do that. Draw over the part on the picture first, so nothing else changes.',
+      intent: { kind: 'ask', question: 'Draw over the part on the picture first.' },
+    });
+    const turns = [member(1, 'Make the sofa beige'), ask];
+    expect(wordsToMark(turns, ask.id)).toBe('Make the sofa beige');
+    expect(wordsToMark(turns, turns[0]!.id)).toBeNull();
+    const other = { ...ask, text: 'Which room is this?' };
+    expect(wordsToMark([turns[0]!, other], other.id)).toBeNull();
+    expect(wordsToMark([turns[0]!, { ...ask, intent: null }], ask.id)).toBeNull();
   });
 
   it('"Use my selection" shows only with a drawn selection and sends it when ticked', async () => {

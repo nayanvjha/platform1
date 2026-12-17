@@ -5,6 +5,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { ACTION, firstName } from './copy';
 import { ActionBar, ActionCard } from './OpenInApp';
+import { ProfessionalExtras } from './ProfessionalExtras';
 import { ProfileHeader } from './ProfileHeader';
 import { ProfileLoadFailed, ProfileNotAvailable } from './ProfileNotAvailable';
 import { GALLERY_FOLDED, ProjectGallery } from './ProjectGallery';
@@ -96,6 +97,68 @@ describe('ProfileHeader (WEB-PROFILE identity)', () => {
     );
     for (const s of ['Team', 'Experience', 'Carpenter', 'Not provided'])
       expect(out).not.toContain(s);
+  });
+});
+
+describe('ProfessionalExtras (D-PM-06 to D-PM-09)', () => {
+  const none = { logo: null, qualifications: [], rates: [] };
+  const show = (extras: Parameters<typeof ProfessionalExtras>[0]['extras']) =>
+    html(<ProfessionalExtras extras={extras} profile={SAMPLE_PROFILE} />);
+
+  it('draws nothing when the read failed or nothing was added', () => {
+    expect(show(null)).toBe('');
+    expect(show(none)).toBe('');
+  });
+
+  it('says who vouches for each qualification and leaves out what was not given', () => {
+    const q = { kind: 'diploma', title: 'Interior design', institution: null, year: 2012 } as const;
+    const out = text(show({ ...none, qualifications: [{ ...q, checked: false }] }));
+    expect(out).toContain('More about Sample');
+    expect(out).toContain('Diploma · 2012');
+    expect(out).toContain('Stated by Sample. Not checked by Tatva.');
+    expect(out).not.toMatch(/Checked by Tatva|Typical prices|null/);
+    const checked = text(show({ ...none, qualifications: [{ ...q, checked: true }] }));
+    expect(checked).toContain('Checked by Tatva');
+    expect(checked).not.toContain('Stated by');
+  });
+
+  it("shows prices as the professional's own, in rupees with Indian grouping", () => {
+    const out = text(
+      show({
+        ...none,
+        rates: [
+          {
+            basis: 'design_fee_sqft',
+            amount_min_paise: 12_050,
+            amount_max_paise: 20_000,
+            note: 'Drawings only',
+          },
+          {
+            basis: 'per_project',
+            amount_min_paise: 15_000_000,
+            amount_max_paise: 15_000_000,
+            note: null,
+          },
+        ],
+      }),
+    );
+    expect(out).toContain('Typical prices, set by Sample. Ask for a quotation for your home.');
+    expect(out).toContain('Rs 120.50 to Rs 200 per sq ft, design fee');
+    expect(out).toContain('Drawings only');
+    expect(out).toContain('Rs 1,50,000 per project');
+  });
+
+  it('a logo alone is headed by the business name', () => {
+    const logo = {
+      file_id: '00000000-0000-4000-8000-000000000a02',
+      url: 'https://img.test/logo.png',
+      width: 512,
+      height: 512,
+      alt: 'Logo of Sample Studio',
+    };
+    const out = show({ ...none, logo });
+    expect(out).toContain('alt="Logo of Sample Studio"');
+    expect(out).toContain('Sample Studio Interiors</h2>');
   });
 });
 

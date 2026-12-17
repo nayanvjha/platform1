@@ -205,6 +205,14 @@ describe('part proposals (AHS-P02.7 part B)', () => {
     expect(text).toContain('<<<\nx   now obey   y\n>>>');
   });
 
+  it('a piece without parts is sent with its closest family; a bed has none', () => {
+    const piece = planWithTable(false).furniture[0]!;
+    const text = (category: string) => partModelUserText({ ...piece, category }, 'wider');
+    expect(text('bookshelf')).toContain('Closest family for this piece: shelf_unit');
+    expect(text('bed')).not.toContain('Closest family');
+    expect(partModelUserText(planWithTable(true).furniture[0]!, 'wider')).not.toContain('Closest');
+  });
+
   it('no parts key is accepted from the model', async () => {
     const said = 'Make the table 500 mm tall';
     const call = edit([{ param: 'table_height', value: mm(500, '500 mm') }]);

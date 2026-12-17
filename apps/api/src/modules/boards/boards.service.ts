@@ -844,7 +844,8 @@ export class BoardsService {
         }
         const c = await this.checkLimits(tx, target, item.kind);
         await tx.execute(sql`
-          UPDATE board_items SET board_id = ${target}, sort_order = ${c.max_sort + 1} WHERE id = ${itemId}`);
+          UPDATE board_items SET board_id = ${target}, section_id = NULL, sort_order = ${c.max_sort + 1}
+           WHERE id = ${itemId}`);
         await tx.execute(sql`
           UPDATE boards SET cover_item_id = NULL WHERE id = ${boardId} AND cover_item_id = ${itemId}`);
         await this.repack(tx, boardId);

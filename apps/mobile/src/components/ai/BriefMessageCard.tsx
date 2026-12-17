@@ -53,7 +53,9 @@ export function BriefMessageCard({
             {brief.title}
           </Text>
         </View>
-        <AITag />
+        <View style={styles.tag}>
+          <AITag />
+        </View>
         <Text variant="small" tone="secondary">
           {mine && brief.run_deleted ? BRIEF_CARD.deleted : BRIEF_CARD.tag}
         </Text>
@@ -67,7 +69,9 @@ export function BriefMessageCard({
       <BottomSheet visible={open} onClose={() => setOpen(false)} title={brief.title}>
         <ScrollView>
           <View style={styles.sheet} testID="brief-card-sections">
-            <AITag />
+            <View style={styles.tag}>
+              <AITag />
+            </View>
             {BRIEF_SECTIONS.map(({ key, title }) => {
               const value = brief.sections[key];
               return (
@@ -106,6 +110,7 @@ const styles = StyleSheet.create({
     alignSelf: 'flex-start',
   },
   mine: { alignSelf: 'flex-end' },
+  tag: { alignItems: 'flex-start' },
   pressed: { backgroundColor: color.bgSunken },
   head: { flexDirection: 'row', gap: space[8], alignItems: 'center' },
   flex: { flex: 1 },

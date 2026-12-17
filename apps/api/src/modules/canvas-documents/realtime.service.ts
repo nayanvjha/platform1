@@ -115,21 +115,30 @@ export class RealtimeService {
     let version: number;
     let merged = false;
     if (body.ops.length) {
+      const apply = async (base_version: number) => {
+        let ops = body.ops as unknown as CanvasOp[];
+        for (;;)
+          try {
+            return await this.docs.applyBatch(actor, id, { base_version, ops });
+          } catch (e) {
+            // An undo asked for a picture its owner has removed, or an edit for an item that is
+            // gone: it stays deleted, and the rest of the live session is saved. Each pass drops
+            // one item, so this ends.
+            const gone = e instanceof ApiError && e.code === 'NOT_FOUND' && e.details.element_id;
+            const rest = ops.filter((o) => (o.op === 'create' ? o.element.id : o.id) !== gone);
+            if (!gone || !rest.length || rest.length === ops.length) throw e;
+            ops = rest;
+          }
+      };
       try {
-        const r = await this.docs.applyBatch(actor, id, {
-          base_version: body.base_version,
-          ops: body.ops as unknown as CanvasOp[],
-        });
+        const r = await apply(body.base_version);
         version = r.version;
         merged = r.merged;
       } catch (e) {
         // A clash with a save made outside the live session: the live document wins (keep mine).
         if (e instanceof ApiError && e.code === 'CANVAS_VERSION_CONFLICT') {
           const now = (e.details as { version: number }).version;
-          const r = await this.docs.applyBatch(actor, id, {
-            base_version: now,
-            ops: (body.ops as unknown as CanvasOp[]).map((o) => o),
-          });
+          const r = await apply(now);
           version = r.version;
           merged = true;
         } else throw e;

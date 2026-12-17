@@ -1,6 +1,6 @@
 import { Inject, Injectable, Optional } from '@nestjs/common';
 import type { Notification, NotificationList, NotificationsQuery } from '@tatva/contracts';
-import { UUID_PATTERN } from '@tatva/contracts';
+import { CLIENT_FEATURE, UUID_PATTERN } from '@tatva/contracts';
 import {
   isPushCode,
   parseSmsTemplates,
@@ -19,6 +19,7 @@ import {
 } from '@tatva/db';
 import { and, count, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { ApiError } from '../../common/errors/api-error';
+import { clientHasFeature } from '../../common/request-context';
 import { runnerOf, type Tx } from '../../common/database/transaction';
 import { ENV, type Env } from '../../config/env';
 import { DB } from '../../infra/infra.module';
@@ -232,7 +233,10 @@ export class NotificationService {
       .select({ n: count() })
       .from(schema.notifications)
       .where(and(eq(schema.notifications.userId, userId), isNull(schema.notifications.readAt)));
-    const stale = await this.staleIds(userId, page);
+    const [stale, projects] = await Promise.all([
+      this.staleIds(userId, page),
+      clientHasFeature(CLIENT_FEATURE.noticeProject) ? this.projectsOf(userId, page) : null,
+    ]);
     return {
       data: page.map((r): Notification => ({
         id: r.id,
@@ -246,6 +250,7 @@ export class NotificationService {
         read_at: r.readAt?.toISOString() ?? null,
         created_at: r.createdAt.toISOString(),
         stale: stale.has(r.id),
+        ...(projects ? { home_project: projects.get(r.entityId ?? '') ?? null } : {}),
       })),
       next_cursor:
         rows.length > limit && page.length > 0
@@ -253,6 +258,73 @@ export class NotificationService {
           : null,
       unread_count: Number(unread?.n ?? 0),
     };
+  }
+
+  /**
+   * 078: the home project each row is about, keyed by the row's entity. A plan's own project for the
+   * plan kinds, the linked project for a job, and the open job's project for a conversation. Only
+   * a project the reader owns or is an active member of: the professional on a job may not be told
+   * its home project's name (DEV-04), so that row has none.
+   */
+  private async projectsOf(
+    userId: string,
+    rows: (typeof schema.notifications.$inferSelect)[],
+  ): Promise<Map<string, { id: string; name: string }>> {
+    const ids = (type: string) => [
+      ...new Set(rows.filter((r) => r.entityType === type && r.entityId).map((r) => r.entityId!)),
+    ];
+    const onPlan =
+      (table: 'plan_reviews' | 'site_visits' | 'plan_quotes' | 'execution_approvals') =>
+      (list: string[]) => sql`
+        SELECT x.id AS entity_id, p.project_id FROM ${sql.raw(table)} x
+          JOIN home_plans p ON p.id = x.plan_id WHERE x.id IN ${list}`;
+    const sources: [string, (list: string[]) => ReturnType<typeof sql>][] = [
+      [
+        'home_project',
+        (list) =>
+          sql`SELECT id AS entity_id, id AS project_id FROM home_projects WHERE id IN ${list}`,
+      ],
+      [
+        'home_plan',
+        (list) => sql`SELECT id AS entity_id, project_id FROM home_plans WHERE id IN ${list}`,
+      ],
+      ['plan_review', onPlan('plan_reviews')],
+      ['site_visit', onPlan('site_visits')],
+      ['plan_quote', onPlan('plan_quotes')],
+      ['execution_approval', onPlan('execution_approvals')],
+      [
+        'project',
+        (list) => sql`
+          SELECT id AS entity_id, home_project_id AS project_id FROM projects WHERE id IN ${list}`,
+      ],
+      [
+        'conversation',
+        (list) => sql`
+          SELECT DISTINCT ON (j.conversation_id) j.conversation_id AS entity_id,
+                 j.home_project_id AS project_id
+            FROM projects j
+           WHERE j.conversation_id IN ${list} AND j.status IN ('proposed', 'active', 'handover')
+           ORDER BY j.conversation_id, j.created_at DESC`,
+      ],
+    ];
+    const parts = sources.flatMap(([type, query]) => {
+      const list = ids(type);
+      return list.length > 0 ? [sql`(${query(list)})`] : [];
+    });
+    if (parts.length === 0) return new Map();
+    const found = (await this.db.db.execute(sql`
+      SELECT e.entity_id, hp.id, hp.name
+        FROM (${sql.join(parts, sql` UNION ALL `)}) e
+        JOIN home_projects hp ON hp.id = e.project_id AND hp.deleted_at IS NULL
+       WHERE hp.owner_user_id = ${userId}
+          OR EXISTS (SELECT 1 FROM project_members m
+                      WHERE m.project_id = hp.id AND m.user_id = ${userId}
+                        AND m.status = 'active')`)) as unknown as {
+      entity_id: string;
+      id: string;
+      name: string;
+    }[];
+    return new Map(found.map((r) => [r.entity_id, { id: r.id, name: r.name }]));
   }
 
   /** Marks the caller's rows read; ids that are not the caller's are ignored (no existence leak). */

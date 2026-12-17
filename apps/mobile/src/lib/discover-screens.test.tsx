@@ -35,6 +35,7 @@ jest.mock('expo-router', () => {
     },
     Redirect: () => null,
     useLocalSearchParams: () => mockParams,
+    usePathname: () => '/home',
     useFocusEffect: (cb: () => void | (() => void)) => useEffect(cb, [cb]),
     Tabs: Object.assign(({ children }: { children: React.ReactNode }) => children, {
       Screen: (p: { name: string; options: Record<string, unknown> }) => {
@@ -308,7 +309,9 @@ describe('H-30 Discover', () => {
       screen.getByRole('button', { name: 'Carpenter' }).props.accessibilityState,
     ).toMatchObject({ selected: true });
     const events = await eventsSent();
+    // SMC-16: the view records its own visit, once (its route is 'self' in screen-ids).
     expect(events).toEqual([
+      expect.objectContaining({ name: 'screen_viewed', screen_id: 'H-30' }),
       expect.objectContaining({
         name: 'category_opened',
         props: { category_id: CARPENTER.id, source_screen_id: 'H-30', result_count: 2 },
@@ -552,6 +555,21 @@ describe('H-31 results and filters', () => {
     expect(screen.getByText('1 verified professional')).toBeTruthy();
     expect(screen.getByText("You've seen the 1 verified professional.")).toBeTruthy();
     expect(JSON.stringify(mockPush.mock.calls)).not.toContain('wardrobe');
+  });
+
+  it('typed words can be searched with a button, so closing the keyboard is never a dead end', async () => {
+    show(<ResultsScreen />);
+    await flush();
+    type('w');
+    expect(screen.queryByRole('button', { name: /^Search for/ })).toBeNull();
+    type('Wardrobe ');
+    onList = () => list(1);
+    await press('Search for "Wardrobe"');
+    expect(listCalls()).toEqual([['/professionals/search', { q: 'wardrobe' }]]);
+    // The list now shows what was typed: the button goes until the words change.
+    expect(screen.queryByRole('button', { name: /^Search for/ })).toBeNull();
+    type('Wardrobes');
+    expect(screen.getByRole('button', { name: 'Search for "Wardrobes"' })).toBeTruthy();
   });
 
   it('carries the trade and area from H-30 as chips', async () => {

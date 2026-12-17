@@ -13,7 +13,8 @@
     "./css": "./css/tatva-tokens.css",
     "./css/workspace": "./css/tatva-workspace.css",
     "./tatva-tokens.json": "./src/tatva-tokens.json",
-    "./css/dark": "./css/tatva-dark.css"
+    "./css/dark": "./css/tatva-dark.css",
+    "./css/accessibility": "./css/tatva-accessibility.css"
   },
   "files": [
     "dist",

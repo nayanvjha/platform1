@@ -9,6 +9,7 @@
  */
 
 import NetInfo from '@react-native-community/netinfo';
+import type { WorkspacePhotoFlow } from '@tatva/contracts';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { PHOTO, type PhotoResult } from '@/components/ai/room-copy';
@@ -19,6 +20,7 @@ import { pickRoomPhoto } from '@/lib/room-photo';
 import type { PickedImage } from '@/lib/upload';
 import { radius, size, space } from '@/theme';
 import { workspaceColor as c } from '@/theme/workspace';
+import { FLOW_COPY, FLOW_WORDS } from './PhotoFlows';
 import { PHOTO_TOOLS_MAX_EDGE } from './photo-tools';
 import { WORKSPACE_SAMPLES, sampleFallbackUrl, sampleLabel, type WorkspaceSample } from './samples';
 import { t, type WsKey } from './workspace-copy';
@@ -269,7 +271,10 @@ export function PhotoIntake({
   disabled,
   withConsent,
   page = false,
+  flow = null,
 }: {
+  /** AHS-P06.6: the guided photo design being started: its name and what to photograph. */
+  flow?: WorkspacePhotoFlow | null;
   intake: Intake;
   disabled: boolean;
   withConsent: (run: () => void) => void;
@@ -282,16 +287,21 @@ export function PhotoIntake({
   return (
     <View style={s.empty} testID="ws-intake">
       <WsText variant={page ? 'display' : 'title2'} header>
-        {t('ws.start.title')}
+        {flow ? FLOW_WORDS[flow].name : t('ws.start.title')}
       </WsText>
       <WsText variant="body" tone="secondary">
-        {t('ws.start.body')}
+        {flow ? FLOW_WORDS[flow].body : t('ws.start.body')}
       </WsText>
+      {flow === 'exterior_redesign' ? (
+        <WsText variant="body" tone="secondary">
+          {FLOW_COPY.exteriorPrivacy}
+        </WsText>
+      ) : null}
       <IntakeStatus intake={intake} />
       <View style={s.stack}>
         <WsButton
           testID="ws-upload"
-          label={t('ws.start.upload')}
+          label={flow === 'exterior_redesign' ? FLOW_COPY.uploadHouse : t('ws.start.upload')}
           icon="gallery"
           disabled={disabled}
           onPress={() => withConsent(() => void intake.pick('library'))}
@@ -308,14 +318,17 @@ export function PhotoIntake({
       {intake.photoTools ? (
         // AHS-P08.5: what the upload takes, before anything is chosen.
         <WsText variant="small" tone="secondary" testID="ws-intake-types">
-          {`${t('ws.photo.hint')} ${t('ws.photo.types')}`}
+          {`${flow === 'exterior_redesign' ? FLOW_COPY.housePhotoTip : t('ws.photo.hint')} ${t('ws.photo.types')}`}
         </WsText>
       ) : null}
-      <SampleRooms
-        title={t('ws.start.examples')}
-        disabled={disabled}
-        onPick={(sm) => withConsent(() => void intake.sample(sm))}
-      />
+      {/* The examples are rooms, so none fits the outside of a house. */}
+      {flow === 'exterior_redesign' ? null : (
+        <SampleRooms
+          title={t('ws.start.examples')}
+          disabled={disabled}
+          onPick={(sm) => withConsent(() => void intake.sample(sm))}
+        />
+      )}
     </View>
   );
 }

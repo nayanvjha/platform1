@@ -88,6 +88,7 @@ export const PROJECT_ROUTE_NEEDS: Record<
   'PATCH /home-projects/:id/assets/:assetId': 'edit',
   'DELETE /home-projects/:id/assets/:assetId': 'edit',
   'GET /home-projects/:id/assets/:assetId/image': 'view',
+  'GET /home-projects/:id/assets/:assetId/link': 'view',
   'POST /home-projects/:id/assets/:assetId/cover': 'edit',
   'GET /home-projects/:id/cover/image': 'view',
   'GET /home-projects/:id/members': 'view',
@@ -100,6 +101,8 @@ export const PROJECT_ROUTE_NEEDS: Record<
   'POST /home-projects/:id/approvals': 'view',
   // P2.3: the Project Brain, a read-only synthesis for every member (the brief's need).
   'GET /home-projects/:id/brain': 'view',
+  // 026: what happened on the project, for every member.
+  'GET /home-projects/:id/activity': 'view',
   'GET /home-projects/:id/people': 'view',
   'GET /home-projects/:id/steps': 'view',
   'POST /home-projects/:id/steps': 'job',
@@ -114,5 +117,6 @@ export const PROJECT_ROUTE_NEEDS: Record<
   // Design parity P2.17: the approvals inbox reads only what the caller can view or holds a seat on.
   'GET /me/approvals': 'member',
   'GET /me/library': 'member',
+  'GET /me/library/search': 'member',
   'POST /collections/items/:id/save-to-project': 'edit',
 };

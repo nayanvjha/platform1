@@ -1,6 +1,6 @@
 'use client';
 
-import { AdminChallenge } from '@tatva/contracts';
+import { AdminPasswordResult } from '@tatva/contracts';
 import { useRouter } from 'next/navigation';
 import { useRef, useState, type FormEvent, type ReactNode, type Ref } from 'react';
 import { Button } from '@/components/ui/Button';
@@ -8,7 +8,7 @@ import { Field } from '@/components/ui/Field';
 import { PasswordField } from '@/components/ui/PasswordField';
 import { useOnline } from '@/components/ui/useOnline';
 import { adminPost, challengeStore, signInProblem, type SignInProblem } from '@/lib/admin-client';
-import type { SessionEnd } from '@/lib/admin-paths';
+import { safeNext, type SessionEnd } from '@/lib/admin-paths';
 import styles from '../auth.module.css';
 import {
   EndedNotice,
@@ -186,7 +186,18 @@ export function SignInForm({
     setBusy(true);
     setProblem(null);
     try {
-      const ch = await adminPost('/auth/login', { email: email.trim(), password }, AdminChallenge);
+      const ch = await adminPost(
+        '/auth/login',
+        { email: email.trim(), password },
+        AdminPasswordResult,
+      );
+      if (!ch.needs_2fa) {
+        // The server runs without the second step (testing only): already signed in.
+        challengeStore.clear();
+        router.replace(safeNext(next) ?? '/');
+        router.refresh();
+        return;
+      }
       challengeStore.set(ch.challenge_id, next);
       router.push(ch.enrolment_required ? '/setup-2fa' : '/login/2fa');
     } catch (err) {

@@ -475,7 +475,7 @@ describe('design page', () => {
     act(() => root.render(<WallDesign ctx={ctxOf()} setId={SET_ID} />));
     click(byText(DESIGN.make));
     await flush();
-    expect(host.textContent).toContain("You've used this month's Tatva AI designs");
+    expect(host.textContent).toContain("You've used your Tatva AI designs for now");
   });
 
   it('consent needed: the consent step shows first', () => {

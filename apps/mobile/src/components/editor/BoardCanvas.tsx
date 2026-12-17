@@ -38,8 +38,8 @@ import { handlesFor, type Handle } from '@/lib/editor/gestures';
 
 /** Under this many points wide the AI tag collapses to the wand mark (prompt 62.1 edge cases). */
 const AI_TAG_FULL_MIN = 96;
-/** Swatch caption height in page units, drawn under the square. */
-const SWATCH_CAPTION = 30;
+/** Swatch caption in page units, as the PDF export draws it: 9 pt lines 11 apart, under the square. */
+const SWATCH_CAPTION = { type: 9, line: 11, width: 88, above: 2 };
 
 export type CanvasMode = 'edit' | 'present' | 'thumb';
 
@@ -430,6 +430,11 @@ function SwatchFace({
   scale: number;
   dark: boolean;
 }) {
+  // The caption belongs to the page, so it scales with it. At a fixed size, neighbours overprint.
+  const captionType = {
+    fontSize: SWATCH_CAPTION.type * scale,
+    lineHeight: SWATCH_CAPTION.line * scale,
+  };
   return (
     <View testID="face-swatch" style={{ width: w, height: h }}>
       <View
@@ -438,15 +443,23 @@ function SwatchFace({
       />
       {caption ? (
         <View
-          style={[styles.swatchCaption, { top: h, width: Math.max(w, SWATCH_CAPTION * 4 * scale) }]}
+          testID="swatch-caption"
+          style={[
+            styles.swatchCaption,
+            {
+              top: h,
+              paddingTop: SWATCH_CAPTION.above * scale,
+              width: Math.max(w, SWATCH_CAPTION.width * scale),
+            },
+          ]}
         >
-          <Text variant="caption" numberOfLines={1} style={dark ? styles.onDark : undefined}>
+          <Text variant="caption" numberOfLines={1} style={[captionType, dark && styles.onDark]}>
             {name}
           </Text>
           <Text
             variant="caption"
             numberOfLines={1}
-            style={[styles.tabular, dark ? styles.onDarkSecondary : styles.secondary]}
+            style={[captionType, styles.tabular, dark ? styles.onDarkSecondary : styles.secondary]}
           >
             {hex.toUpperCase()}
           </Text>
@@ -653,7 +666,7 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   swatch: { borderRadius: radius.xs },
-  swatchCaption: { position: 'absolute', left: 0, paddingTop: space[4] },
+  swatchCaption: { position: 'absolute', left: 0 },
   secondary: { color: color.textSecondary },
   onDark: { color: canvasColor.onDark },
   onDarkSecondary: { color: canvasColor.onDarkSecondary },
