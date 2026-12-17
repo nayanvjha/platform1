@@ -6,7 +6,9 @@
 
 /** IBM Plex Sans averages about 0.55 em a letter; the margin keeps words clear of wall thickness. */
 const LETTER_EM = 0.55;
-const MARGIN_EM = 1.2;
+/** A size is mostly figures, spaces and "ft": 0.39 to 0.41 em a letter as the phone draws it. */
+const SIZE_LETTER_EM = 0.42;
+const MARGIN_EM = 0.8;
 export const LINE_EM = 1.25;
 /** The size lines are set a little smaller than the name. */
 export const SIZE_EM = 0.85;
@@ -47,7 +49,7 @@ export function roomLabel(
   const fits = (lines: string[], size: readonly string[]) => {
     const wide = Math.max(
       ...lines.map((l) => l.length * LETTER_EM),
-      ...size.map((l) => l.length * LETTER_EM * SIZE_EM),
+      ...size.map((l) => l.length * SIZE_LETTER_EM * SIZE_EM),
     );
     const tall = (lines.length + size.length) * LINE_EM;
     return (wide + MARGIN_EM) * font <= w && (tall + MARGIN_EM / 2) * font <= h;
@@ -87,13 +89,19 @@ function inside(p: Pt, poly: readonly Pt[]): boolean {
 /**
  * Where a room's label goes: the largest rectangle inside it, so an L-shaped room is named in its
  * main part and not across the wall of the room in its corner. A room with a slanting wall, or with
- * very many corners, uses its outer box. `keepClear` holds the outlines of the room's furniture: the
- * label then goes on open floor. The caller falls back to the plain box when nothing fits there.
+ * very many corners, uses its outer box.
  */
-export function labelBox(
+export const labelBox = (polygon: readonly Pt[]): LabelBox => labelBoxes(polygon)[0]!;
+
+/**
+ * Every place for a label, the largest first. `keepClear` holds the outlines of the room's furniture:
+ * the places are then open floor, and a smaller one beside the bed may hold a name the largest does
+ * not. The caller falls back to the plain box when nothing fits.
+ */
+export function labelBoxes(
   polygon: readonly Pt[],
   keepClear: readonly (readonly Pt[])[] = [],
-): LabelBox {
+): LabelBox[] {
   const sorted = (vs: number[]) => [...new Set(vs)].sort((a, b) => a - b);
   const rx = polygon.map((p) => p.x);
   const ry = polygon.map((p) => p.y);
@@ -119,14 +127,14 @@ export function labelBox(
     const q = polygon[(i + 1) % polygon.length]!;
     return p.x === q.x || p.y === q.y;
   });
-  if (!square || xs.length * ys.length > 400) return outer;
+  if (!square || xs.length * ys.length > 400) return [outer];
   const open = (i: number, j: number) => {
     const p = { x: (xs[i]! + xs[i + 1]!) / 2, y: (ys[j]! + ys[j + 1]!) / 2 };
     return (
       inside(p, polygon) && !taken.some((t) => p.x > t.x0 && p.x < t.x1 && p.y > t.y0 && p.y < t.y1)
     );
   };
-  let best: LabelBox | null = null;
+  const found: LabelBox[] = [];
   for (let i = 0; i < xs.length - 1; i++)
     for (let j = 0; j < ys.length - 1; j++) {
       // Grow right from each corner; each step may only be as deep as the shallowest column so far.
@@ -136,9 +144,8 @@ export function labelBox(
         while (d < deep && open(r, d)) d++;
         deep = d;
         if (deep === j) break;
-        const b = box(xs[i]!, xs[r + 1]!, ys[j]!, ys[deep]!);
-        if (!best || b.w * b.h > best.w * best.h) best = b;
+        found.push(box(xs[i]!, xs[r + 1]!, ys[j]!, ys[deep]!));
       }
     }
-  return best ?? outer;
+  return found.length ? found.sort((a, b) => b.w * b.h - a.w * a.h) : [outer];
 }

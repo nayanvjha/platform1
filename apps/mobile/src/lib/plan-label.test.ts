@@ -1,4 +1,4 @@
-import { labelBox, roomLabel, sizeLines } from './plan-label';
+import { labelBox, labelBoxes, roomLabel, sizeLines } from './plan-label';
 
 describe('roomLabel', () => {
   it('gives the name and size to a room that holds them', () => {
@@ -31,8 +31,8 @@ describe('roomLabel', () => {
     const sizes = sizeLines('13 ft x 11 ft', false);
     expect(sizes).toEqual([['13 ft by 11 ft'], ['13 ft by', '11 ft']]);
     expect(roomLabel('Kitchen', sizes, 100, 100, 10)!.size).toEqual(['13 ft by 11 ft']);
-    expect(roomLabel('Kitchen', sizes, 60, 100, 10)!.size).toEqual(['13 ft by', '11 ft']);
-    expect(roomLabel('Kitchen', sizes, 60, 40, 10)!.size).toEqual([]);
+    expect(roomLabel('Kitchen', sizes, 50, 100, 10)!.size).toEqual(['13 ft by', '11 ft']);
+    expect(roomLabel('Kitchen', sizes, 50, 40, 10)!.size).toEqual([]);
   });
 
   it('says when a size is a guess, and nothing for a room that is not closed', () => {
@@ -86,8 +86,29 @@ describe('labelBox', () => {
       { x: 1900, y: 2000 },
       { x: -50, y: 2000 },
     ];
-    expect(labelBox(room, [bed])).toEqual({ cx: 2950, cy: 1500, w: 2100, h: 3000 });
-    expect(labelBox(room, [])).toEqual({ cx: 2000, cy: 1500, w: 4000, h: 3000 });
+    expect(labelBoxes(room, [bed])[0]).toEqual({ cx: 2950, cy: 1500, w: 2100, h: 3000 });
+    expect(labelBoxes(room)[0]).toEqual({ cx: 2000, cy: 1500, w: 4000, h: 3000 });
+  });
+
+  it('offers the smaller open floor too, which may hold a wide name the largest does not', () => {
+    const room = [
+      { x: 0, y: 0 },
+      { x: 100, y: 0 },
+      { x: 100, y: 100 },
+      { x: 0, y: 100 },
+    ];
+    // Furniture down both sides leaves a tall middle; above the right piece there is a wide strip.
+    const piece = (x0: number, y0: number, x1: number, y1: number) => [
+      { x: x0, y: y0 },
+      { x: x1, y: y0 },
+      { x: x1, y: y1 },
+      { x: x0, y: y1 },
+    ];
+    const places = labelBoxes(room, [piece(0, 0, 40, 100), piece(80, 30, 100, 100)]);
+    expect(places[0]).toEqual({ cx: 60, cy: 50, w: 40, h: 100 });
+    expect(places).toContainEqual({ cx: 70, cy: 15, w: 60, h: 30 });
+    const fit = places.find((p) => roomLabel('Study', [], p.w, p.h, 12));
+    expect(fit).toMatchObject({ w: 60, h: 30 });
   });
 
   it('uses the outer box when a wall slants', () => {

@@ -1,6 +1,7 @@
 import { act, fireEvent, screen, within } from '@testing-library/react-native';
 import type { AppFeatures, FeatureFlagId, Me, PlanDetail, PlanRoomLink } from '@tatva/contracts';
 import {
+  analysePlan,
   CHECKS_SCREENING_LINE,
   feetInches,
   gridPlan,
@@ -11,10 +12,12 @@ import {
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type * as ReactModule from 'react';
+import { Text as SvgText } from 'react-native-svg';
 import type * as Zod from 'zod';
 import AccountScreen from '@/app/(tabs)/account';
 import PlansLayout from '@/app/plans/_layout';
 import { PLAN_APP } from '@/components/plans/copy';
+import { swingOf } from '@/components/plans/PlanView2D';
 import { PlanListScreen, PlanViewerScreen } from '@/components/plans/PlanScreens';
 import type * as ApiModule from '@/lib/api';
 import { baseMe, emitConnection, show } from '@/lib/testing/fixtures';
@@ -299,6 +302,37 @@ describe('the viewer (DS-041 items 5 to 13, BF-151 items 1 to 3, 10)', () => {
     expect(screen.getByTestId('plan-north').props.accessibilityLabel).toBe(
       northBearingWords(planNorth(detail.scene)!.bearing_deg),
     );
+  });
+
+  it('062: no name or size is written across a door, even one that reaches the middle', async () => {
+    const scene = {
+      ...detail.scene,
+      openings: detail.scene.openings.map((o) =>
+        o.kind === 'door' ? { ...o, width_mm: 2000 } : o,
+      ),
+    };
+    await drawn(scene);
+    const swings = analysePlan(scene, scene.levels[0]!.id).openings.flatMap(
+      (o) => swingOf(o) ?? [],
+    );
+    expect(swings.length).toBeGreaterThan(0);
+    const words = screen
+      .UNSAFE_getAllByType(SvgText)
+      .map((t) => t.props as { x: number; y: number; fontSize: number; children: string });
+    expect(words.length).toBeGreaterThan(4);
+    const across = words.filter((w) => {
+      const half = (w.children.length * w.fontSize * 0.4) / 2;
+      return swings.some(({ sweep }) => {
+        const [xs, ys] = [sweep.map((p) => p.x), sweep.map((p) => p.y)];
+        return (
+          w.x + half > Math.min(...xs) &&
+          w.x - half < Math.max(...xs) &&
+          w.y > Math.min(...ys) &&
+          w.y < Math.max(...ys)
+        );
+      });
+    });
+    expect(across).toEqual([]);
   });
 
   it('062: sizes that rest on a guess say so, and no north is drawn when none is known', async () => {

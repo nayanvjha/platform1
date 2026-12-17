@@ -27,7 +27,7 @@ export const PLAN_EDIT = localised({
     stepChoice: (text: string) => `Step ${text}`,
     chooseRoom: 'Choose a room',
     selectedRoom: 'Selected room',
-    nothingSelected: 'Nothing selected. Tap a room or a wall on the plan.',
+    nothingSelected: 'Nothing selected. Choose a room above, or tap a room or a wall on the plan.',
     roomSelected: (name: string) => `${name} selected`,
     wallSelected: (length: string) => `Wall selected, ${length} long`,
     roomLocked: 'This room is kept as it is (locked), so it shows no handles.',

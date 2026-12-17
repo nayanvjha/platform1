@@ -10,6 +10,7 @@ import {
   pointAt,
   roomSides,
   stateOfSource,
+  type PlanAnalysis,
   type PlanCommand,
   type Point,
   type SimpleUnits,
@@ -30,7 +31,15 @@ import {
   stepText,
 } from '@/lib/plan-edit';
 import { piecesInRoom, piecesOnLevel } from '@/lib/plan-furniture';
-import { labelBox, type LabelBox, LINE_EM, roomLabel, SIZE_EM, sizeLines } from '@/lib/plan-label';
+import {
+  labelBox,
+  type LabelBox,
+  labelBoxes,
+  LINE_EM,
+  roomLabel,
+  SIZE_EM,
+  sizeLines,
+} from '@/lib/plan-label';
 import { planUnits, type RoomRow } from '@/lib/plan-view-model';
 import { PLAN_EDIT } from '../plan-edit/copy';
 import { PLAN_APP } from './copy';
@@ -135,6 +144,28 @@ export function screenToPlan(p: Point, g: PlanViewGeometry): Point {
   return { x: g.box.minX + (sx - ox) / g.k, y: g.box.minY + (sy - oy) / g.k };
 }
 
+/** A hinged door's leaf, open: it hinges at one jamb and swings into the side the plan names. */
+export function swingOf(o: PlanAnalysis['openings'][number]) {
+  const { wall: w, opening: d } = o;
+  if (!w || !o.fits || d.kind !== 'door' || d.swing === 'none' || d.swing === 'sliding')
+    return null;
+  const a = pointAt(w, d.offset_mm - d.width_mm / 2);
+  const b = pointAt(w, d.offset_mm + d.width_mm / 2);
+  const [hinge, free] = d.swing === 'left' ? [a, b] : [b, a];
+  const n = { x: -w.dir.y * d.side * d.width_mm, y: w.dir.x * d.side * d.width_mm };
+  const leaf = { x: hinge.x + n.x, y: hinge.y + n.y };
+  return { hinge, free, leaf, sweep: [hinge, free, { x: free.x + n.x, y: free.y + n.y }, leaf] };
+}
+
+/** Whether the outer boxes of two outlines overlap. */
+function meet(p: readonly Point[], q: readonly Point[]): boolean {
+  const over = (k: 'x' | 'y') => {
+    const [a, b] = [p.map((v) => v[k]), q.map((v) => v[k])];
+    return Math.min(...a) < Math.max(...b) && Math.min(...b) < Math.max(...a);
+  };
+  return over('x') && over('y');
+}
+
 type HandleKind =
   | { kind: 'room'; roomId: string; name: string }
   | { kind: 'side'; roomId: string; wallId: string; index: number; normal: Point }
@@ -154,7 +185,7 @@ const PAD_MM = 600;
 const MEASURE_PT = 32;
 const LABEL_PT = 13;
 /** The drawing is never taller than this many times its width. */
-const TALLEST = 1.4;
+const TALLEST = 1.6;
 const MIN_SCALE = 1;
 const MAX_SCALE = 6;
 
@@ -214,14 +245,19 @@ export function PlanView2D({
     () => new Map(an.rooms.flatMap((g) => (g.polygon ? [[g.room.id, labelBox(g.polygon)]] : []))),
     [an],
   );
-  // The same room with its drawn furniture kept clear, so a name does not run across a bed.
+  // The places in each room clear of its doors' swings and its drawn furniture, so a name does not
+  // run across a bed or a door.
   const drawsFurniture = furniture !== undefined;
   const clearBoxes = useMemo(() => {
-    const out = new Map<string, LabelBox>();
-    if (!drawsFurniture) return out;
+    const swings = an.openings.flatMap((o) => swingOf(o) ?? []);
+    const out = new Map<string, LabelBox[]>();
     for (const g of an.rooms) {
-      const own = piecesInRoom(plan, g.room.id).map((f) => furnitureFootprint(f));
-      if (g.polygon && own.length) out.set(g.room.id, labelBox(g.polygon, own));
+      if (!g.polygon) continue;
+      const own = drawsFurniture
+        ? piecesInRoom(plan, g.room.id).map((f) => furnitureFootprint(f))
+        : [];
+      const taken = [...own, ...swings.map((d) => d.sweep).filter((d) => meet(d, g.polygon!))];
+      if (taken.length) out.set(g.room.id, labelBoxes(g.polygon, taken));
     }
     return out;
   }, [an, plan, drawsFurniture]);
@@ -477,20 +513,9 @@ export function PlanView2D({
                       strokeWidth={w.wall.thickness_mm + 2}
                     />
                   );
-                  if (
-                    o.opening.kind !== 'door' ||
-                    o.opening.swing === 'none' ||
-                    o.opening.swing === 'sliding'
-                  )
-                    return <G key={o.opening.id}>{gap}</G>;
-                  // The leaf hinges at one jamb and swings into the side the plan names.
-                  const hinge = o.opening.swing === 'left' ? a : b;
-                  const free = o.opening.swing === 'left' ? b : a;
-                  const n = { x: -w.dir.y * o.opening.side, y: w.dir.x * o.opening.side };
-                  const leaf = {
-                    x: hinge.x + n.x * o.opening.width_mm,
-                    y: hinge.y + n.y * o.opening.width_mm,
-                  };
+                  const swing = swingOf(o);
+                  if (!swing) return <G key={o.opening.id}>{gap}</G>;
+                  const { hinge, free, leaf } = swing;
                   return (
                     <G key={o.opening.id}>
                       {gap}
@@ -516,11 +541,17 @@ export function PlanView2D({
                   const row = rows.find((r) => r.id === g.room.id);
                   const sizes = sizeLines(row?.size ?? null, row?.estimated ?? false);
                   // A label is drawn only where it fits; the room list always has it.
-                  const fit = (b: LabelBox | undefined) => {
+                  const fit = (b: LabelBox | undefined, sizes: readonly (readonly string[])[]) => {
                     const words = b && roomLabel(g.room.name, sizes, b.w, b.h, font);
                     return words ? { at: b, words } : null;
                   };
-                  const placed = fit(clearBoxes.get(g.room.id)) ?? fit(boxes.get(g.room.id));
+                  // With no open floor for it, the name alone goes over what is there.
+                  const clear = clearBoxes.get(g.room.id);
+                  const open = clear?.map((b) => fit(b, sizes));
+                  const placed =
+                    open?.find((o) => o?.words.size.length) ??
+                    open?.find(Boolean) ??
+                    fit(boxes.get(g.room.id), clear ? [] : sizes);
                   if (!placed) return null;
                   const { at, words } = placed;
                   const line = font * LINE_EM;

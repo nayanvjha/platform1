@@ -604,6 +604,8 @@ function EditBody({
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
+            // To the edge of the screen, so a cut room says there are more.
+            style={styles.bleed}
             contentContainerStyle={styles.rooms}
             accessibilityRole="radiogroup"
             accessibilityLabel={PLAN_EDIT.chooseRoom}
@@ -619,6 +621,34 @@ function EditBody({
               />
             ))}
           </ScrollView>
+          {room ? (
+            <View
+              style={styles.chosen}
+              accessible
+              accessibilityRole="header"
+              accessibilityLabel={[
+                PLAN_EDIT.roomSelected(room.name),
+                chosen?.size?.replace(' x ', ' by '),
+              ]
+                .filter(Boolean)
+                .join(', ')}
+              testID="plan-edit-chosen"
+            >
+              <View style={styles.pieceText}>
+                <Text variant="caption" tone="secondary">
+                  {PLAN_EDIT.selectedRoom}
+                </Text>
+                <Text variant="title3">{room.name}</Text>
+              </View>
+              <View style={styles.chosenSize}>
+                {sizeLines(chosen?.size ?? null, chosen?.estimated ?? false)[1]?.map((l) => (
+                  <Text key={l} variant="body" tone="secondary">
+                    {l}
+                  </Text>
+                ))}
+              </View>
+            </View>
+          ) : null}
         </View>
       ) : null}
       {furnitureOn && piece ? (
@@ -659,32 +689,6 @@ function EditBody({
 
       {room ? (
         <View style={styles.group} testID="plan-edit-room">
-          <View
-            style={styles.chosen}
-            accessible
-            accessibilityRole="header"
-            accessibilityLabel={[
-              PLAN_EDIT.roomSelected(room.name),
-              chosen?.size?.replace(' x ', ' by '),
-            ]
-              .filter(Boolean)
-              .join(', ')}
-            testID="plan-edit-chosen"
-          >
-            <View style={styles.pieceText}>
-              <Text variant="caption" tone="secondary">
-                {PLAN_EDIT.selectedRoom}
-              </Text>
-              <Text variant="title3">{room.name}</Text>
-            </View>
-            <View style={styles.chosenSize}>
-              {sizeLines(chosen?.size ?? null, chosen?.estimated ?? false)[1]?.map((l) => (
-                <Text key={l} variant="body" tone="secondary">
-                  {l}
-                </Text>
-              ))}
-            </View>
-          </View>
           {furnitureOn ? (
             <View style={styles.group} testID="plan-edit-furniture">
               <Text variant="label" accessibilityRole="header">
@@ -969,7 +973,8 @@ const styles = StyleSheet.create({
   block: { gap: space[16] },
   group: { gap: space[8] },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space[8] },
-  rooms: { flexDirection: 'row', gap: space[8] },
+  bleed: { marginHorizontal: -size.gutter },
+  rooms: { flexDirection: 'row', gap: space[8], paddingHorizontal: size.gutter },
   chosen: {
     flexDirection: 'row',
     alignItems: 'center',
