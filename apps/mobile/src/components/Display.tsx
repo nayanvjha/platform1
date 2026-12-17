@@ -44,6 +44,7 @@ export function ListRow({
   title,
   supporting,
   icon,
+  leading,
   onPress,
   trailing,
   value,
@@ -59,6 +60,8 @@ export function ListRow({
   title: string;
   supporting?: string;
   icon?: IconName;
+  /** A small picture in the icon's place. Decoration: the row's name says what it is. */
+  leading?: ReactNode;
   onPress?: () => void;
   trailing?: ReactNode;
   value?: string;
@@ -83,6 +86,7 @@ export function ListRow({
   const Chevron = disclosure ? (expanded ? 'chevron-up' : 'chevron-down') : 'chevron-right';
   const body = (
     <>
+      {leading}
       {icon ? (
         <View style={styles.rowIcon}>
           <Icon

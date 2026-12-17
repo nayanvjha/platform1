@@ -2,7 +2,7 @@ import type { HomeProjectPlan, PlanDetail, RoomType } from '@tatva/contracts';
 import { ROOM_LABEL } from '@tatva/core';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useMemo, useRef, useState } from 'react';
-import { KeyboardAvoidingView, ScrollView, StyleSheet, View } from 'react-native';
+import { Image, KeyboardAvoidingView, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Icon } from '@tatva/icons/native';
 import { ApiError } from '@/lib/api';
@@ -20,7 +20,8 @@ import {
 } from '@/lib/plans';
 import { planOnPhoneOn } from '@/lib/plan-create';
 import { shareLink } from '@/lib/share';
-import { color, size, space } from '@/theme';
+import { photoUri, siteCaptureApi } from '@/lib/site-capture';
+import { color, radius, size, space } from '@/theme';
 import { AppBar } from '../AppBar';
 import { Button } from '../Button';
 import { useSiteCaptureOn } from '../capture/SiteCaptureGate';
@@ -128,15 +129,34 @@ export function ProjectRooms({
     () => (planId ? plansApi.roomLinks(planId).catch(() => null) : Promise.resolve(null)),
     `rooms-links:${planId ?? 'none'}`,
   );
+  // 004, 014: the only photos that belong to a room are the ones taken on site, so a room shows its
+  // newest one while site capture is on. Without any, the rows stay plain.
+  const photos = useLoad(
+    () =>
+      planId && captureOn ? siteCaptureApi.list(planId).catch(() => null) : Promise.resolve(null),
+    `rooms-photos:${captureOn ? (planId ?? 'none') : 'off'}`,
+  );
+  const covers = useMemo(() => {
+    const found = new Map<string, string>();
+    for (const r of photos.data?.rooms ?? []) {
+      const uri = photoUri(r.cover);
+      if (uri) found.set(r.room_id, uri);
+    }
+    return found.size ? found : null;
+  }, [photos.data]);
   // P4.1: back from the plan editor (or anywhere), read the plan again, so a version saved there
   // is the one "Add room" builds on (never a stale `base_version`). The first focus is the load.
   const focused = useRef(false);
   const reloadPlan = plan.reload;
+  const reloadPhotos = photos.reload;
   useFocusEffect(
     useCallback(() => {
-      if (focused.current) reloadPlan();
+      if (focused.current) {
+        reloadPlan();
+        reloadPhotos();
+      }
       focused.current = true;
-    }, [reloadPlan]),
+    }, [reloadPlan, reloadPhotos]),
   );
   const [adding, setAdding] = useState(false);
   const [sharing, setSharing] = useState(false);
@@ -261,6 +281,7 @@ export function ProjectRooms({
           {rows.map((r) => (
             <ListRow
               key={r.id}
+              leading={covers ? <RoomThumb uri={covers.get(r.id) ?? null} /> : undefined}
               title={r.name}
               supporting={[r.size ?? ROOMS.sizeUnknown, r.kind].join(', ')}
               accessibilityLabel={r.a11y}
@@ -343,6 +364,26 @@ export function ProjectRooms({
         />
       ) : null}
       {sharing ? <ShareSheet plan={shown} onClose={() => setSharing(false)} /> : null}
+    </View>
+  );
+}
+
+/** 004, 014: a room's newest site photo, or the room icon where it has none or it does not load. */
+function RoomThumb({ uri }: { uri: string | null }) {
+  const [failed, setFailed] = useState<string | null>(null);
+  return (
+    <View style={styles.thumb}>
+      {uri && failed !== uri ? (
+        <Image
+          source={{ uri }}
+          style={StyleSheet.absoluteFill}
+          accessibilityIgnoresInvertColors
+          onError={() => setFailed(uri)}
+          testID="room-thumb"
+        />
+      ) : (
+        <Icon name="room-boundary" size={size.iconMd} color={color.textSecondary} />
+      )}
     </View>
   );
 }
@@ -697,5 +738,14 @@ const styles = StyleSheet.create({
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space[8] },
   sizes: { flexDirection: 'row', gap: space[12] },
   size: { flex: 1 },
+  thumb: {
+    width: 48,
+    height: 48,
+    borderRadius: radius.tile,
+    backgroundColor: color.bgSunken,
+    overflow: 'hidden',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   linkRow: { flexDirection: 'row', alignItems: 'center', gap: space[8] },
 });

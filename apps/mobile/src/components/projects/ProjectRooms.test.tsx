@@ -53,11 +53,15 @@ jest.mock('expo-router', () => {
 });
 // AHS-P08.2 (D-AHS-17): the edit and drawings entries need `phone_plan_edit` on.
 let mockPhoneEdit = true;
+let mockCapture = false;
 jest.mock('@/lib/features', () => {
   const actual = jest.requireActual<Record<string, unknown>>('@/lib/features');
   return {
     ...actual,
-    useFeatures: () => (mockPhoneEdit ? { phone_plan_edit: { state: 'on' } } : {}),
+    useFeatures: () => ({
+      ...(mockPhoneEdit ? { phone_plan_edit: { state: 'on' } } : {}),
+      ...(mockCapture ? { plan_site_visit: { state: 'on' } } : {}),
+    }),
     useFeaturesLoaded: () => true,
   };
 });
@@ -310,6 +314,59 @@ describe('Rooms in the project hub (P2.9)', () => {
       ),
     ).toBeTruthy();
     expect(reads()).toBe(first + 1);
+  });
+
+  describe('004, 014: room photos', () => {
+    const [first] = homePlan('user').rooms;
+    const capture = (cover: boolean) => ({
+      plan_id: PLAN_ID,
+      plan_title: 'Our home',
+      my_role: 'owner',
+      owner_first_name: 'Ananya',
+      rooms: homePlan('user').rooms.map((r) => ({
+        room_id: r.id,
+        name: r.name,
+        room_type: r.type,
+        photo_count: cover && r.id === first!.id ? 1 : 0,
+        cover:
+          cover && r.id === first!.id
+            ? { file_id: SHARE, url: null, path: '/files/x/content?s=1', added_at: AT }
+            : null,
+        length_mm: null,
+        width_mm: null,
+        size_state: null,
+      })),
+    });
+    afterEach(() => {
+      mockCapture = false;
+    });
+
+    it('a room with a site photo shows it; one that does not load goes back to the icon', async () => {
+      mockCapture = true;
+      serve({ extra: { [`GET /plans/${PLAN_ID}/site-capture`]: ok(capture(true)) } });
+      await openRooms();
+      await flush();
+      const thumb = within(screen.getByTestId(`rooms-row-${first!.id}`)).getByTestId('room-thumb');
+      expect((thumb.props.source as { uri: string }).uri).toContain('/files/x/content?s=1');
+      expect(screen.getAllByTestId('room-thumb')).toHaveLength(1);
+      fireEvent(thumb, 'error');
+      expect(screen.queryByTestId('room-thumb')).toBeNull();
+    });
+
+    it('no photo yet, or site capture off: plain rows, and off asks the server nothing', async () => {
+      mockCapture = true;
+      serve({ extra: { [`GET /plans/${PLAN_ID}/site-capture`]: ok(capture(false)) } });
+      await openRooms();
+      await flush();
+      expect(screen.queryByTestId('room-thumb')).toBeNull();
+      screen.unmount();
+      mockCapture = false;
+      mockCalls.length = 0;
+      serve();
+      await openRooms();
+      await flush();
+      expect(mockCalls.some((c) => c.path.endsWith('/site-capture'))).toBe(false);
+    });
   });
 
   it('005: closing says it does not save, and nothing is sent', async () => {
