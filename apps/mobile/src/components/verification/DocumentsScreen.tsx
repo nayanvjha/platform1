@@ -1094,7 +1094,8 @@ export function DocumentsScreen({ onboarding }: { onboarding: boolean }) {
               <DocumentSlot
                 key={r.index}
                 name={`Reference ${r.index + 1}`}
-                pill={slotPill('accepted')}
+                // Kept is not accepted: one staff have not called yet is still to check (D-P7-129).
+                pill={slotPill(r.status === 'confirmed' ? 'accepted' : 'in_review')}
                 locked
               />
             ))}

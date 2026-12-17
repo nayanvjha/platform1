@@ -186,6 +186,8 @@ export const RESULTS = {
   label: 'Search professionals',
   placeholder: 'Search by name, business, trade or service',
   byTrade: 'Search by trade', // PROPOSED
+  /** The search typed but not run yet: the keyboard's Search key is not the only way to run it. */
+  searchFor: (text: string) => `Search for "${text}"`, // PROPOSED
   short: 'Type at least 2 characters.', // PROPOSED
   tooLong: 'Searches can be up to 80 characters.', // PROPOSED
   digits: 'Search by name, trade or service',

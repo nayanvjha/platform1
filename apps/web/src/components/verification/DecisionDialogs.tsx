@@ -151,6 +151,7 @@ export function VerifyDialog({
 export function RequestMoreDialog({
   open,
   name,
+  change = false,
   items,
   submitting,
   failure,
@@ -161,6 +162,8 @@ export function RequestMoreDialog({
 }: {
   open: boolean;
   name: string;
+  /** The case is a change to an approved profile, which stays public either way. */
+  change?: boolean;
   items: { label: string; sentence: string }[];
   submitting: boolean;
   failure: DialogFailure;
@@ -185,7 +188,11 @@ export function RequestMoreDialog({
     <Dialog
       open={open}
       title={`Ask ${name} for more?`}
-      body="They will be asked to replace only these items. Everything already accepted stays accepted."
+      body={
+        change
+          ? 'They will be asked to change it and send it again. Their profile stays public as it is.'
+          : 'They will be asked to replace only these items. Everything already accepted stays accepted.'
+      }
       notice={failureBanner(failure)}
       confirmLabel="Send request"
       confirmLoadingLabel="Sending request"
@@ -230,6 +237,7 @@ export function RequestMoreDialog({
 export function RejectDialog({
   open,
   name,
+  change = false,
   submitting,
   failure,
   draft,
@@ -239,6 +247,8 @@ export function RejectDialog({
 }: {
   open: boolean;
   name: string;
+  /** The case is a change to an approved profile, which stays public either way. */
+  change?: boolean;
   submitting: boolean;
   failure: DialogFailure;
   draft?: DialogText | null;
@@ -268,10 +278,14 @@ export function RejectDialog({
     <Dialog
       open={open}
       destructive
-      title="Reject this application?"
-      body={`${name} will not be public. They can submit again. They will be notified with the reason below.`}
+      title={change ? 'Refuse this change?' : 'Reject this application?'}
+      body={
+        change
+          ? `${name} stays verified and public with the current details. They will be notified with the reason below.`
+          : `${name} will not be public. They can submit again. They will be notified with the reason below.`
+      }
       notice={failureBanner(failure)}
-      confirmLabel="Reject application"
+      confirmLabel={change ? 'Refuse change' : 'Reject application'}
       confirmLoadingLabel="Rejecting"
       submitting={submitting}
       confirmDisabled={missing}

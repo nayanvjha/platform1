@@ -990,6 +990,27 @@ describe('P-06 verification documents', () => {
     expect(screen.getByText('Sent for review')).toBeTruthy();
   });
 
+  it('resubmit mode never calls a reference accepted before staff have called it', async () => {
+    serve(
+      standard({
+        ...BASE_STATUS,
+        verification_status: 'needs_more',
+        current_case: caseOf({
+          status: 'needs_more',
+          decided_at: FRI,
+          documents: [
+            doc(1, { status: 'needs_more', reason_code: 'document_unreadable', decided_at: FRI }),
+          ],
+          references: [ref(0, { status: 'confirmed' }), ref(1, { status: 'pending' })],
+        }),
+      }),
+    );
+    show(<VerificationDocuments />);
+    expect(await screen.findByText('We need a bit more')).toBeTruthy();
+    expect(slot('Reference 1').getByText('Accepted')).toBeTruthy();
+    expect(slot('Reference 2').getByText('In review')).toBeTruthy();
+  });
+
   it('submit again after Not approved: empty slots and the last reason', async () => {
     serve(
       standard({

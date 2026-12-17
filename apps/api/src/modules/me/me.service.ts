@@ -115,8 +115,12 @@ export class MeService {
         professional_step: roleList.includes('professional')
           ? (professional?.onboardingStep ?? 'P-01')
           : null,
+        // A profile sent for checking is finished too: the person may close the app on P-09 before
+        // Done, and Home must not ask for a profile that staff already have, or have approved.
         professional_done: roleList.includes('professional')
-          ? professional?.onboardingCompletedAt != null
+          ? professional != null &&
+            (professional.onboardingCompletedAt !== null ||
+              professional.verificationStatus !== 'not_started')
           : null,
       },
       // A suspended member who asked for deletion keeps the hold on record (restore returns them
