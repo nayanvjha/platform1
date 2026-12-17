@@ -200,6 +200,8 @@ describe('Plan3DViewer (AHS-P08.2)', () => {
       }),
     ).toBe(false);
     expect(screen.getByText(PLAN_3D_COPY.getting)).toBeTruthy();
+    // 065: how to move it is in sight.
+    expect(screen.getByText('Drag to turn the view. Pinch to zoom.')).toBeTruthy();
     expect(mockPosted).toEqual([]);
     page({ v: 1, type: 'listening' });
     expect(posted()).toHaveLength(1);

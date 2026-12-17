@@ -401,6 +401,11 @@ function PlanViewer({
           }
         />
       ) : null}
+      {tab === 'iso' && canEdit ? (
+        <Text variant="small" tone="secondary">
+          {PLAN_APP.viewOnly3d}
+        </Text>
+      ) : null}
       {tab === 'iso' ? (
         phone3dOn ? (
           <Plan3DViewer

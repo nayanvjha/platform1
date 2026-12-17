@@ -385,6 +385,28 @@ describe('the viewer (DS-041 items 5 to 13, BF-151 items 1 to 3, 10)', () => {
     expect(screen.queryByTestId('plan-3d-webview')).toBeNull();
   });
 
+  it('065: the 3D tab says where sizes are changed, to someone who may change them', async () => {
+    for (const [my_role, flags] of [
+      ['owner', ['plan_app_viewer', 'phone_plan_edit']],
+      ['viewer', ['plan_app_viewer', 'phone_plan_edit']],
+      ['owner', ['plan_app_viewer']],
+    ] as const) {
+      serve({ [`/plans/${PLAN_ID}`]: () => Promise.resolve({ ...detail, my_role }) }, [...flags]);
+      await act(async () => {
+        await refreshFeatures();
+      });
+      const { unmount } = show(<PlanViewerScreen id={PLAN_ID} />);
+      await flush();
+      const may = my_role === 'owner' && flags.length === 2;
+      // "Edit plan" is there to press whenever the line names it, and only then.
+      expect(screen.queryAllByTestId('viewer-edit-plan')).toHaveLength(may ? 1 : 0);
+      expect(screen.queryByText(PLAN_APP.viewOnly3d)).toBeNull();
+      fireEvent.press(screen.getByText('3D'));
+      expect(screen.queryAllByText(PLAN_APP.viewOnly3d)).toHaveLength(may ? 1 : 0);
+      unmount();
+    }
+  });
+
   it('3D draws the massing view, and refuses a plan over the face cap with the message', async () => {
     viewer();
     const { unmount } = show(<PlanViewerScreen id={PLAN_ID} />);

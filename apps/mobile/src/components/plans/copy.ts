@@ -9,6 +9,8 @@ export const PLAN_APP = {
   accountRow: 'Home plans (preview)',
   listTitle: 'Your home plans',
   viewOnly: 'View only on the phone',
+  /** 065: on the 3D tab, for someone who may edit: where sizes are changed. */
+  viewOnly3d: '3D is view only. To change sizes, use Edit plan.',
   otherPlans: 'Plans not in a project',
   /** Followed by the web address when the app knows it (EXPO_PUBLIC_SITE_URL). */
   empty: 'Your home plans appear here. Make one on a laptop or tablet at',
