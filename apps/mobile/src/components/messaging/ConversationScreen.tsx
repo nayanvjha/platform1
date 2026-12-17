@@ -12,7 +12,6 @@ import { offerPushPrompt, setOpenThread } from '@/lib/push';
 import {
   KeyboardAvoidingView,
   Linking,
-  Platform,
   ScrollView,
   StyleSheet,
   View,
@@ -26,6 +25,7 @@ import { useAppFlags } from '@/lib/boards';
 import { formatDay, formatTime, threadDayLabel } from '@/lib/dates';
 import { drafts, phoneNotice } from '@/lib/messaging';
 import { proToolsApi } from '@/lib/pro-tools';
+import { discoverHref } from '@/lib/nav-v3';
 import { projectRecordApi } from '@/lib/project-record';
 import { onSafetyChange } from '@/lib/safety';
 import { useThread, type Pending, type Thread } from '@/lib/thread';
@@ -263,6 +263,17 @@ function Loaded({
   const first = firstName(cp.kind === 'professional' ? cp.display_name : (cp.name ?? ''));
   const scroll = useRef<ScrollView>(null);
   const [atBottom, setAtBottom] = useState(true);
+  /**
+   * Opened, or just sent: stay at the end while cards and pictures lay out, until the reader drags
+   * the thread. A scroll event in the middle of that layout would otherwise say "not at the end".
+   */
+  const stick = useRef(true);
+  const keepEnd = () => {
+    if (!atBottom && !stick.current) return;
+    scroll.current?.scrollToEnd({ animated: false });
+    // Android reports the new height before it has laid it out, so the first call stops short.
+    requestAnimationFrame(() => scroll.current?.scrollToEnd({ animated: false }));
+  };
   const [unseen, setUnseen] = useState(0);
   const [text, setText] = useState('');
   const [sheet, setSheet] = useState<
@@ -392,6 +403,7 @@ function Loaded({
     if (bottom) setUnseen(0);
   };
   const toEnd = () => {
+    stick.current = true;
     scroll.current?.scrollToEnd({ animated: false });
     setUnseen(0);
     setAtBottom(true);
@@ -439,7 +451,13 @@ function Loaded({
     onOpenProject: (href) => router.push(href),
     // 079 I2: the plan card opens the plan. The share read carries the current shared version only
     // (no history), so the card names the version that was sent and says when it has moved on.
-    onOpenPlan: (planId) => router.push(`/plans/${encodeURIComponent(planId)}`),
+    onOpenPlan: (planId, _version, mine) =>
+      mine
+        ? router.push(`/plans/${encodeURIComponent(planId)}`)
+        : router.push({
+            pathname: '/messages/plan/[planId]',
+            params: { planId, conversationId: d.id },
+          }),
     onOpenProjectShare: (shareId) =>
       router.push({
         pathname: '/messages/shared/[shareId]',
@@ -484,7 +502,8 @@ function Loaded({
     <SafeAreaView style={styles.safe} edges={['top', 'bottom', 'left', 'right']}>
       <KeyboardAvoidingView
         style={styles.flex}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        // Android draws edge to edge, so the window no longer shrinks for the keyboard by itself.
+        behavior="padding"
       >
         <ConversationHeader
           counterpart={cp}
@@ -521,11 +540,13 @@ function Loaded({
           style={styles.flex}
           contentContainerStyle={styles.list}
           onScroll={onScroll}
+          onScrollBeginDrag={() => {
+            stick.current = false;
+          }}
           scrollEventThrottle={64}
           maintainVisibleContentPosition={{ minIndexForVisible: 0 }}
-          onContentSizeChange={() => {
-            if (atBottom) scroll.current?.scrollToEnd({ animated: false });
-          }}
+          onContentSizeChange={keepEnd}
+          onLayout={keepEnd}
           accessibilityRole="list"
           accessibilityLiveRegion="polite"
         >
@@ -538,7 +559,11 @@ function Loaded({
                 fullWidth={false}
                 loading={thread.loadingEarlier}
                 disabled={offline}
-                onPress={thread.loadEarlier}
+                onPress={() => {
+                  stick.current = false;
+                  setAtBottom(false);
+                  thread.loadEarlier();
+                }}
               />
             </View>
           ) : null}
@@ -583,7 +608,7 @@ function Loaded({
             offline={offline}
             onAction={
               footer.kind === 'declined'
-                ? () => router.navigate('/')
+                ? () => router.navigate(discoverHref())
                 : footer.kind === 'reenquiry' && cp.kind === 'professional'
                   ? () => router.push(`/messages/new/${encodeURIComponent(cp.slug)}`)
                   : undefined

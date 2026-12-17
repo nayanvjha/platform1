@@ -17,13 +17,14 @@ import { Button } from '@/components/Button';
 import { ChoiceCard } from '@/components/Choice';
 import { FilterChip, Tag } from '@/components/Display';
 import { NotSetUp } from '@/components/NotSetUp';
+import { OfflineLine } from '@/components/OfflineLine';
 import { BottomSheet } from '@/components/Overlays';
-import { Banner, ErrorState, Skeleton } from '@/components/States';
+import { Banner, ErrorState, Skeleton, useOffline } from '@/components/States';
 import { Stepper } from '@/components/Stepper';
 import { TaskScreen } from '@/components/TaskScreen';
 import { Text } from '@/components/Text';
 import { TextField } from '@/components/TextField';
-import { RUN_POLL_MS } from '@/lib/ai';
+import { RUN_POLL_MS, useAiStatus } from '@/lib/ai';
 import { ApiError } from '@/lib/api';
 import { featureState, useFeatures } from '@/lib/features';
 import { ideasApi } from '@/lib/ideas';
@@ -34,6 +35,7 @@ import { BeforeAfter } from './BeforeAfter';
 import { FEEDBACK } from './copy';
 import { PrivateImage } from './PrivateImage';
 import { ProductShortlist } from './RedesignProducts';
+import { UsageMeter } from './UsageMeter';
 import {
   AREA_LABEL,
   BUDGET_LABEL,
@@ -93,6 +95,8 @@ function RedesignSetup({
   onNotSetUp: () => void;
   onStarted: (runId: string) => void;
 }) {
+  const offline = useOffline();
+  const { status: ai } = useAiStatus();
   const [styles_, setStyles] = useState<Style[] | null>(null);
   const [styleId, setStyleId] = useState<string | null>(null);
   const [budget, setBudget] = useState<RedesignBudget>('refresh');
@@ -121,7 +125,7 @@ function RedesignSetup({
     count !== null && count >= 1 && count <= REDESIGN_VARIATIONS_MAX ? count : null;
 
   async function start() {
-    if (!setId || variations === null) return;
+    if (!setId || variations === null || offline) return;
     setBusy(true);
     setError(null);
     try {
@@ -156,18 +160,27 @@ function RedesignSetup({
     <TaskScreen
       title={REDESIGN.setupTitle}
       lede={REDESIGN.setupLede}
+      banner={
+        offline ? (
+          <OfflineLine title={REDESIGN.offlineTitle} message={REDESIGN.offlineBody} />
+        ) : undefined
+      }
       footer={
         notSetUp ? (
           <Button label={REDESIGN.cancel} variant="secondary" onPress={() => router.back()} />
         ) : (
-          <Button
-            label={
-              busy ? REDESIGN.starting : REDESIGN.make(variations ?? REDESIGN_VARIATIONS_DEFAULT)
-            }
-            loading={busy}
-            disabled={!setId || variations === null}
-            onPress={() => void start()}
-          />
+          <>
+            <Button
+              label={
+                busy ? REDESIGN.starting : REDESIGN.make(variations ?? REDESIGN_VARIATIONS_DEFAULT)
+              }
+              loading={busy}
+              disabled={offline || !setId || variations === null}
+              reason={offline ? REDESIGN.offlineReason : undefined}
+              onPress={() => void start()}
+            />
+            <UsageMeter status={ai?.capabilities?.room_redesign} />
+          </>
         )
       }
     >

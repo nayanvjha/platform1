@@ -15,6 +15,7 @@ import {
   PlanBriefDraft,
   PlanEditStep,
   PartModelStep,
+  SearchParseModelOutput,
   PlanExplanationOutput,
   SpatialExplanationOutput,
   type AiRunErrorCode,
@@ -27,6 +28,7 @@ import type { DbHandle } from '@tatva/db';
 import type { UserActor } from '../../common/access/current-user.decorator';
 import { ApiError } from '../../common/errors/api-error';
 import { DB } from '../../infra/infra.module';
+import { randomUUID } from 'node:crypto';
 import type { Sql } from 'postgres';
 import { CapabilityRun, estimateCall } from '../ai/call-capability';
 import { AiGatewayService } from '../ai/gateway.service';
@@ -46,6 +48,8 @@ export const PLAN_AI_MAX_OUTPUT_TOKENS: Record<PlanAiInlineCapability, number> =
   spatial_explain: 600,
   // AHS-P02.7 (ESTIMATE): one short reply, a question and at most one part tool call.
   part_model: 500,
+  // SMC-10 (ESTIMATE): a few slugs and words.
+  search_parse: 300,
 };
 /** One model call never waits longer than this (ESTIMATE, the room assistant's 20 s). */
 export const PLAN_AI_CALL_TIMEOUT_MS = 20_000;
@@ -56,6 +60,7 @@ const OUTPUT = {
   plan_explain: PlanExplanationOutput,
   spatial_explain: SpatialExplanationOutput,
   part_model: PartModelStep,
+  search_parse: SearchParseModelOutput,
 } as const;
 
 type OutputOf<C extends PlanAiInlineCapability> = C extends 'plan_brief'
@@ -66,7 +71,9 @@ type OutputOf<C extends PlanAiInlineCapability> = C extends 'plan_brief'
       ? PlanExplanationOutput
       : C extends 'spatial_explain'
         ? SpatialExplanationOutput
-        : PartModelStep;
+        : C extends 'search_parse'
+          ? SearchParseModelOutput
+          : PartModelStep;
 
 export interface PlanAiCallInput {
   /** What the person typed. PII is stripped before storage and before the model call. */
@@ -91,6 +98,12 @@ export interface PlanAiCallInput {
    * catalogue entries it was given). Passed to the hook only; never stored.
    */
   inputsText?: string;
+  /**
+   * SMC-10 (MVP-D-077): the person's words must not be stored. The run then keeps no text, no hash
+   * made from it (a short text can be found again by guessing) and, in place of the answer, only the
+   * numbers this function returns. Each call is a new run: there is nothing to match a repeat with.
+   */
+  countsOnly?: (output: OutputOf<PlanAiInlineCapability>) => Record<string, number>;
 }
 
 /**
@@ -106,6 +119,8 @@ export const PLAN_AI_DRAFT_PROMPT: Record<PlanAiInlineCapability, string> = {
   spatial_explain: 'p1',
   // AHS-P04.1: seed 132's inactive p3 row (p1 and p2 lack the desk and chair length params).
   part_model: 'p3',
+  // SMC-10: seed 223's inactive p1 row.
+  search_parse: 'p1',
 };
 
 /** The fake adapter's planted-output marker (test harness only); never part of the person's words. */
@@ -208,7 +223,10 @@ export class PlanAiService {
     const params = stripPiiDeep(input.params ?? {});
     const userText = stripPii(input.userText).text;
     const injection = INJECTION_RE.test(userText);
-    const hash = AiGatewayService.inputHash([], params, userText);
+    const textFree = input.countsOnly !== undefined;
+    const hash = textFree
+      ? AiGatewayService.inputHash([], { ...params, nonce: randomUUID() }, '')
+      : AiGatewayService.inputHash([], params, userText);
 
     // Dedupe: the same words and context within the window answer the stored output again. Only a
     // finished run replays, so a person can retry after a refusal or a provider failure.
@@ -345,7 +363,7 @@ export class PlanAiService {
       const stored = {
         ...params,
         injection_suspected: injection,
-        ...(userText ? { user_text: userText } : {}),
+        ...(userText && !textFree ? { user_text: userText } : {}),
       };
 
       const runId = await this.handle.sql.begin(async (tx) => {
@@ -356,7 +374,10 @@ export class PlanAiService {
           region,
           answered_model: answeredModel,
           params: stored,
-          output,
+          output:
+            input.countsOnly && output !== null
+              ? input.countsOnly(output as OutputOf<PlanAiInlineCapability>)
+              : output,
           tokens_in: usage.tokens_in,
           tokens_out: usage.tokens_out,
           cost_paise: status === 'failed' ? 0 : cost,

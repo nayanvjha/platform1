@@ -116,7 +116,7 @@ describe('PR-04a milestone (homeowner)', () => {
     expect(screen.getByText('Moved 1 time, 22 days later in all')).toBeTruthy();
     expect(screen.getByText('All shutters aligned and handles fitted')).toBeTruthy();
     expect(screen.getByText('Agreed amount')).toBeTruthy();
-    expect(screen.getByText('₹40,000')).toBeTruthy();
+    expect(screen.getByText('Rs 40,000')).toBeTruthy();
     const photos = screen.getByTestId('milestone-photos');
     expect(within(photos).getByText('Wall cabinets fixed')).toBeTruthy();
     expect(within(photos).getByText('Added by Ankit')).toBeTruthy();

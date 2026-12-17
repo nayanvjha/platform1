@@ -47,6 +47,15 @@ export const ADMIN_NAV: AdminNavGroup[] = [
         roles: ['ops'],
       },
       {
+        // TATVA-DOCS/51: the register of professionals; Ops and Super admin only, as the API.
+        href: '/professionals',
+        label: 'Professionals',
+        icon: 'people',
+        screen: 'ADM-03',
+        phase: 'PM-1',
+        roles: ['ops'],
+      },
+      {
         // Held images (MVP-D-064) as their own queue while every upload waits for staff (D-RW-04).
         href: '/images',
         label: 'Image review',

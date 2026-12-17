@@ -267,6 +267,27 @@
   .outline {
     display: none;
   }
+
+  /* SMC-09: the board check stays reachable on a tablet, over the canvas's right edge. */
+  /* The add panel it opens is for wider screens only. */
+  .checkReplace {
+    display: none;
+  }
+
+  .body:has(.checkPanel) {
+    position: relative;
+  }
+
+  .outline.checkPanel {
+    display: block;
+    position: absolute;
+    z-index: 2;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    background: var(--tv-bg-page);
+    box-shadow: var(--tv-shadow-lift);
+  }
 }
 
 @media (max-width: 767px) {
@@ -575,4 +596,54 @@
 .restoreActions {
   display: flex;
   gap: var(--tv-space-8);
+}
+
+/* SMC-09: Check this board. */
+.checkForm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--tv-space-8);
+  margin: var(--tv-space-12) 0;
+}
+
+.checkRoom {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--tv-space-4);
+  color: var(--tv-text-secondary);
+  font-size: var(--tv-type-caption-size);
+}
+
+.checkRoom select {
+  min-height: var(--tv-target-min);
+  padding: 0 var(--tv-space-8);
+  border: var(--tv-border-width-hairline) solid var(--tv-border-control);
+  border-radius: var(--tv-radius-control);
+  background: var(--tv-surface-card);
+  color: var(--tv-text-primary);
+  font: inherit;
+}
+
+.checkGroup {
+  margin-top: var(--tv-space-16);
+}
+
+.checkGroup h3 {
+  margin: 0 0 var(--tv-space-4);
+  font-size: var(--tv-type-body-size);
+}
+
+.checkPlain {
+  margin: 0;
+  padding: var(--tv-space-8) 0;
+}
+
+/* Findings share the headings' left edge. */
+.checkGroup button {
+  padding-right: 0;
+  padding-left: 0;
+  border-right-width: 0;
+  border-left-width: 0;
 }

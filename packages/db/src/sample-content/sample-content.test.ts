@@ -321,6 +321,8 @@ describe('STAGING_FEATURES (D-FO-05)', () => {
         furniture_spec: false,
         // AHS-P02.7 (seed 120): furniture part model proposals, off.
         part_model: false,
+        // SMC-10 (seed 223): reading a search sentence, off.
+        search_parse: false,
       },
     });
 
@@ -360,6 +362,8 @@ describe('STAGING_FEATURES (D-FO-05)', () => {
         furniture_spec: false,
         // AHS-P02.7 (seed 120): furniture part model proposals, off (the route is the fake adapter).
         part_model: false,
+        // SMC-10 (seed 223): reading a search sentence, off.
+        search_parse: false,
       },
     });
     const audits = await temp.sql<{ key: string }[]>`

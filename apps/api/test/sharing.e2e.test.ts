@@ -16,6 +16,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { conversationKit } from './conversations';
 import { createHarness, type Harness } from './harness';
 import { bearer } from './member';
+import { phonesIn } from './phones-in';
 import { setWebSignin, webGet, webSignIn, webWrite, WEB_ORIGIN } from './web-member';
 
 /**
@@ -355,7 +356,10 @@ describe('send a version to a professional (spec 12.10 rule 4, D-EC-1804)', () =
       made_with_ai: true,
       homeowner_first_name: 'Meera',
     });
-    expect(JSON.stringify(received)).not.toMatch(/\+?91\d{10}|9876543210/);
+    const people = await h.db.sql<{ phone: string }[]>`
+      SELECT phone FROM users WHERE id IN ${h.db.sql([ho.userId, other.userId, pro.userId, outsider.userId])}`;
+    expect(people).toHaveLength(4);
+    expect(phonesIn(received, ['9876543210', ...people.map((u) => u.phone)])).toEqual([]);
     // Another professional, or someone outside the conversation, gets the same 404.
     await api('get', `/rooms/received/${conversationId}/${share![2]}`, outsider.token).expect(404);
     await api('get', `/rooms/received/${conversationId}/${share![2]}`, other.token).expect(404);

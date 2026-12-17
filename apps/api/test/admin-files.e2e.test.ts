@@ -8,6 +8,7 @@ import { keys, type Storage } from '@tatva/storage';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { STORAGE } from '../src/infra/infra.module';
+import { saidByFile, setLabels } from './declared-ai-kit';
 import { createHarness, type Harness } from './harness';
 import { portfolioKit } from './portfolio';
 import { staffSession, type StaffRole } from './staff-session';
@@ -112,6 +113,48 @@ describe('image review queue (D-RW-04)', () => {
       .set('X-Action-Reason', encodeURIComponent(reason))
       .send({ decision });
 
+  it('SMC-07: staff can list the waiting pictures whose file declared AI, only while on', async () => {
+    const said = await file('cover', { moderation: 'pending' });
+    const quiet = await file('cover', { moderation: 'pending' });
+    await saidByFile(h, said, 'trained_algorithmic');
+    await saidByFile(h, quiet, 'other');
+    const list = (q: string, status = 200) =>
+      request(server())
+        .get(`/api/v1/admin/files/review${q}`)
+        .set('Cookie', cookies.support!)
+        .expect(status);
+    const read = async (q: string) => AdminReviewList.parse((await list(q)).body);
+    const of = (l: AdminReviewList, id: string) => l.data.find((i) => i.file_id === id)!;
+    // Off: the list keeps its shape, and the filter is refused instead of listing everything.
+    expect(of(await read(''), said)).not.toHaveProperty('declared_ai');
+    await list('?filter=declared_ai', 400);
+    await setLabels(h, true);
+    try {
+      const all = await read('');
+      expect(of(all, said).declared_ai).toBe('other_tool');
+      expect(of(all, quiet).declared_ai).toBeNull();
+      const only = await read('?filter=declared_ai');
+      expect(only.data.map((i) => i.file_id)).toEqual([said]);
+      expect(only.total).toBe(1);
+      // The image list comes a hundred at a time: a labelled picture behind them is still found.
+      await h.db.sql`
+        INSERT INTO files (owner_user_id, purpose, storage_key, mime, size_bytes, scan_status,
+                           exif_stripped, moderation_status, upload_completed_at, created_at, source_kind, visibility)
+        SELECT ${owner}, 'ai_output', 'k-said-' || n, 'image/jpeg', 10, 'clean', true, 'pending', now(),
+               now() - interval '20 days', 'ai_output', 'private'
+          FROM generate_series(1, 105) n`;
+      expect((await read('')).data.map((i) => i.file_id)).not.toContain(said);
+      const behind = await read('?filter=declared_ai');
+      expect(behind.data.map((i) => i.file_id)).toEqual([said]);
+      expect(behind.total).toBe(1);
+    } finally {
+      await setLabels(h, false);
+      await h.db
+        .sql`UPDATE files SET moderation_status = 'approved' WHERE id IN (${said}, ${quiet})`;
+      await h.db.sql`DELETE FROM files WHERE storage_key LIKE 'k-said-%'`;
+    }
+  });
+
   it('lists waiting cover and portfolio images oldest first, never documents', async () => {
     const waiting = await file('cover', { moderation: 'pending' });
     const pro = await kit.professional('Queue Owner');
@@ -160,6 +203,38 @@ describe('image review queue (D-RW-04)', () => {
     expect(res.total).toBeGreaterThanOrEqual(2);
     // Support may look at a pending image (held), the same entitlement as flagged.
     await read('support', waiting).expect(200);
+  });
+
+  it('a professional photo behind a hundred Tatva AI images can still be reached', async () => {
+    await h.db.sql`
+      INSERT INTO files (owner_user_id, purpose, storage_key, mime, size_bytes, scan_status,
+                         exif_stripped, moderation_status, upload_completed_at, created_at, source_kind, visibility)
+      SELECT ${owner}, 'ai_output', 'k-old-' || n, 'image/jpeg', 10, 'clean', true, 'pending', now(),
+             now() - interval '20 days', 'ai_output', 'private'
+        FROM generate_series(1, 105) n`;
+    const photo = await file('cover', { moderation: 'pending' });
+    const read = async (q: string) =>
+      AdminReviewList.parse(
+        (
+          await request(server())
+            .get(`/api/v1/admin/files/review${q}`)
+            .set('Cookie', cookies.ops!)
+            .expect(200)
+        ).body,
+      );
+    const first = await read('');
+    expect(first.data).toHaveLength(100);
+    expect(first.data.map((i) => i.file_id)).not.toContain(photo);
+    const rest = await read('?offset=100');
+    expect(rest.data.map((i) => i.file_id)).toContain(photo);
+    expect(first.data.length + rest.data.length).toBe(first.total);
+    expect(rest.oldest_waiting_at).toBe(first.oldest_waiting_at);
+    const photos = await read('?filter=professionals');
+    expect(photos.data.map((i) => i.file_id)).toContain(photo);
+    expect(photos.data.every((i) => i.purpose !== 'ai_output')).toBe(true);
+    const designs = await read('?filter=ai_designs');
+    expect(designs.total).toBe(first.total - photos.total);
+    await h.db.sql`DELETE FROM files WHERE storage_key LIKE 'k-old-%'`;
   });
 
   it('lets ops approve or remove, audits the decision and refuses a second decision', async () => {

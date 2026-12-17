@@ -345,11 +345,20 @@ export const SubmitDocument = z
   });
 export type SubmitDocument = z.infer<typeof SubmitDocument>;
 
+/**
+ * The declaration the professional accepted (D-PM-10; words and version in `@tatva/core`,
+ * `PROFESSIONAL_DECLARATION`). Optional on both submit bodies: installed apps do not send it. An
+ * unknown version answers 400 `unknown_version`.
+ */
+export const VerificationDeclaration = z.object({ version: z.string().min(1).max(40) }).strict();
+export type VerificationDeclaration = z.infer<typeof VerificationDeclaration>;
+
 /** 2. POST /professionals/me/verification (Idempotency-Key required). */
 export const SubmitVerification = z
   .object({
     documents: z.array(SubmitDocument).min(1).max(VERIFICATION_LIMITS.documents_max),
     references: z.array(ReferenceInput).max(VERIFICATION_LIMITS.references_max),
+    declaration: VerificationDeclaration.optional(),
   })
   .strict()
   .superRefine((body, ctx) => {
@@ -399,6 +408,7 @@ export const ResubmitVerification = z
   .object({
     documents: z.array(ResubmitDocument).max(VERIFICATION_LIMITS.documents_max),
     references: z.array(ResubmitReference).max(2),
+    declaration: VerificationDeclaration.optional(),
   })
   .strict()
   .refine((b) => b.documents.length + b.references.length > 0, {

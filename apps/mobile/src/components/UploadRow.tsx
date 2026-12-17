@@ -190,7 +190,60 @@ export function UploadRow({
         <Icon name={ThumbIcon} size={size.iconLg} color={color.textTertiary} />
       </View>
     );
-  return (
+  // Replace and Remove side by side leave no room for the words on a phone: they get their own line.
+  const stacked = doc && phase === 'ready' && !!onReplace;
+  const actions = (
+    <View style={[styles.actions, stacked && styles.below]}>
+      {moving ? (
+        <Button label="Cancel" variant="tertiary" size="sm" fullWidth={false} onPress={onCancel} />
+      ) : null}
+      {retryable ? (
+        <>
+          <Button
+            label="Try again"
+            variant="tertiary"
+            size="sm"
+            fullWidth={false}
+            onPress={onRetry}
+          />
+          {doc ? null : (
+            <IconButton icon="close" label="Remove" iconSize={size.iconMd} onPress={onRemove} />
+          )}
+        </>
+      ) : null}
+      {doc && phase === 'blocked' ? (
+        <Button
+          label="Upload another"
+          variant="tertiary"
+          size="sm"
+          fullWidth={false}
+          accessibilityHint={`Replaces ${label}`}
+          onPress={onUploadAnother ?? onRemove}
+        />
+      ) : null}
+      {doc && phase === 'ready' && onReplace ? (
+        <Button
+          label="Replace"
+          variant="tertiary"
+          size="sm"
+          fullWidth={false}
+          accessibilityHint={`Replaces ${label}`}
+          onPress={onReplace}
+        />
+      ) : null}
+      {(refused && !(doc && phase === 'blocked')) || phase === 'ready' ? (
+        <Button
+          label="Remove"
+          variant="tertiary"
+          size="sm"
+          fullWidth={false}
+          accessibilityHint={`Removes ${label}`}
+          onPress={onRemove}
+        />
+      ) : null}
+    </View>
+  );
+  const row = (
     <View style={styles.row}>
       {onOpen && !noThumb ? (
         <Pressable accessibilityRole="button" accessibilityLabel={`Open ${label}`} onPress={onOpen}>
@@ -233,61 +286,14 @@ export function UploadRow({
           </Text>
         ) : null}
       </View>
-      <View style={styles.actions}>
-        {moving ? (
-          <Button
-            label="Cancel"
-            variant="tertiary"
-            size="sm"
-            fullWidth={false}
-            onPress={onCancel}
-          />
-        ) : null}
-        {retryable ? (
-          <>
-            <Button
-              label="Try again"
-              variant="tertiary"
-              size="sm"
-              fullWidth={false}
-              onPress={onRetry}
-            />
-            {doc ? null : (
-              <IconButton icon="close" label="Remove" iconSize={size.iconMd} onPress={onRemove} />
-            )}
-          </>
-        ) : null}
-        {doc && phase === 'blocked' ? (
-          <Button
-            label="Upload another"
-            variant="tertiary"
-            size="sm"
-            fullWidth={false}
-            accessibilityHint={`Replaces ${label}`}
-            onPress={onUploadAnother ?? onRemove}
-          />
-        ) : null}
-        {doc && phase === 'ready' && onReplace ? (
-          <Button
-            label="Replace"
-            variant="tertiary"
-            size="sm"
-            fullWidth={false}
-            accessibilityHint={`Replaces ${label}`}
-            onPress={onReplace}
-          />
-        ) : null}
-        {(refused && !(doc && phase === 'blocked')) || phase === 'ready' ? (
-          <Button
-            label="Remove"
-            variant="tertiary"
-            size="sm"
-            fullWidth={false}
-            accessibilityHint={`Removes ${label}`}
-            onPress={onRemove}
-          />
-        ) : null}
-      </View>
+      {stacked ? null : actions}
+    </View>
+  );
+  if (!stacked) return row;
+  return (
+    <View>
+      {row}
+      {actions}
     </View>
   );
 }
@@ -324,4 +330,5 @@ const styles = StyleSheet.create({
   statusIcon: { paddingTop: space[2] },
   spin: { transform: [{ scale: 0.7 }] },
   actions: { flexDirection: 'row', alignItems: 'center' },
+  below: { justifyContent: 'flex-end', paddingBottom: space[8] },
 });

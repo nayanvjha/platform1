@@ -1,4 +1,5 @@
 import * as Sentry from '@sentry/nextjs';
+import { releaseName } from '@tatva/core';
 import { sentryOptions } from './sentry-options';
 
 /**
@@ -12,7 +13,11 @@ export function register() {
   Sentry.init(
     sentryOptions(dsn, {
       appEnv: process.env.APP_ENV,
-      release: process.env.RELEASE,
+      release: releaseName({
+        GIT_COMMIT_SHA: process.env.GIT_COMMIT_SHA,
+        RAILWAY_GIT_COMMIT_SHA: process.env.RAILWAY_GIT_COMMIT_SHA,
+        RELEASE: process.env.RELEASE,
+      }),
       rate: process.env.SENTRY_SAMPLE_RATE,
     }),
   );

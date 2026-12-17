@@ -52,8 +52,8 @@ describe('Studio Tatva AI capabilities (DS-042)', () => {
     for (const c of PlanAiCapability.options) expect(AiCapability.options).toContain(c);
     // ARD 03A adds the six engine steps (0066); SI-008 adds spatial_explain (0070); G-11 adds the
     // four image capabilities and G-18's image_to_video (0074); AI3-09 adds furniture_spec (0106);
-    // AHS-P02.7 adds part_model (0130).
-    expect(AiCapability.options).toHaveLength(26);
+    // AHS-P02.7 adds part_model (0130); SMC-10 adds search_parse (0212).
+    expect(AiCapability.options).toHaveLength(27);
     expect(AiCapabilityLive.options).toEqual([
       'room_analysis',
       'room_redesign',

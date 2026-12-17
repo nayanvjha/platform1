@@ -6,8 +6,8 @@ JSON, never this page.
 
 Production states read from /api/v1/app/features on 9 Dec 2026 (91 switches: 65 on, 14 off, 12 not set up), with the four switches outside MVP scope turned off and the registry rules applied (a switch whose requirement is off is off). Staging keeps the positions it had on 9 Dec 2026 (76 on, 12 off, 3 not set up): it is where work is tested, so the scope freeze does not turn anything off there. Not decided: the founder decides before any switch is changed.
 
-109 switches. Intended staging: 80 on, 29 off.
-Intended production: 65 on, 44 off.
+118 switches. Intended staging: 81 on, 37 off.
+Intended production: 65 on, 53 off.
 
 Compare a live environment with this matrix (read-only):
 
@@ -145,6 +145,7 @@ staff override in the console, with a reason and an audit row (registry rule 3).
 | `phone_3d` | Phone 3D plan viewer | House plans | yes | off | off |
 | `plan_app_review` | Plan review on the phone | House plans | yes | off | off |
 | `plan_site_visit` | Site visits and site capture | House plans | yes | off | off |
+| `smc_canvas_edit` | Crop, flip and paste on the canvas |  | yes | off | off |
 | `smc_board_sections` | Sections in a board | Ideas and boards | yes | off | off |
 | `smc_board_discovery` | Ideas and professionals for a board | Ideas and boards | yes | off | off |
 | `smc_templates` | Board templates and page sizes | Ideas and boards | yes | off | off |
@@ -152,3 +153,11 @@ staff override in the console, with a reason and an audit row (registry rule 3).
 | `smc_canvas_polish` | Creative Canvas polish | Ideas and boards | yes | off | off |
 | `smc_journey` | Home journey | People and projects | yes | off | off |
 | `smc_design_layer` | Studio and community design layer | Ideas and boards | yes | off | off |
+| `smc_nav_v3` | Navigation with Community and Create | Web | yes | off | off |
+| `smc_board_check` | Check this board | Ideas and boards | yes | off | off |
+| `smc_accessibility_settings` | Accessibility settings | People and projects | yes | off | off |
+| `room_visualise` | See the room for real | Tatva AI helpers | yes | on | off |
+| `quotation_studio` | Quotation studio | People and projects | yes | off | off |
+| `smc_search_suggest` | Search suggestions and the city filter | Ideas and boards | yes | off | off |
+| `smc_provenance_labels` | Labels on pictures made with other tools | Ideas and boards | yes | off | off |
+| `smc_nl_search` | Search by sentence | Ideas and boards | yes | off | off |

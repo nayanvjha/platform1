@@ -1,11 +1,22 @@
-import type { IdeasSearchFilters, RoomType, Style } from '@tatva/contracts';
+import {
+  ideasSearchOf,
+  type IdeasSearchFilters,
+  type RoomType,
+  type Style,
+} from '@tatva/contracts';
 import { ROOM_LABEL } from '@tatva/core';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ApiError, NetworkError } from '@/lib/api';
-import { ideasApi, ideasSearchSession, recentSearches, searchRefusal } from '@/lib/ideas';
+import {
+  ideasApi,
+  ideasSearchSession,
+  needsPost,
+  recentSearches,
+  searchRefusal,
+} from '@/lib/ideas';
 import { color, size, space } from '@/theme';
 import { Button } from '../Button';
 import { FilterChips } from '../canvas/FilterChips';
@@ -15,6 +26,7 @@ import { IconButton } from '../IconButton';
 import { SearchField } from '../SearchField';
 import { useOffline } from '../States';
 import { Text } from '../Text';
+import { Understood, useUnderstanding, type Understanding } from '../search/Understood';
 import { IDEAS } from './copy';
 import { track } from '@/lib/analytics';
 
@@ -30,7 +42,8 @@ const ROOMS = Object.keys(ROOM_LABEL) as RoomType[];
  * Filters live in the "Filter ideas" sheet on C-01. Offline: field, recents and chips disabled
  * with "Connect to search." The answer to the submit is handed to C-01 with the search, so the
  * results page shows it without asking again (A2 T-E12). A long number is refused as an error
- * with an icon (T-E10); a 429 says to wait a minute (T-E06).
+ * with an icon (T-E10); a 429 says to wait a minute (T-E06). SMC-10, while `smc_nl_search` is on:
+ * a submit first shows the filters read in the words, and "Show results" searches with those kept.
  */
 export function SearchScreen() {
   const start = ideasSearchSession.get();
@@ -53,7 +66,12 @@ export function SearchScreen() {
   const valid = q.trim().length > 0 && refusal === null;
 
   /** Sends the text (with any filters) and returns to C-01 with the search kept. */
-  const submit = (text: string, filters: IdeasSearchFilters, labels = start?.labels) => {
+  const submit = (
+    text: string,
+    filters: IdeasSearchFilters,
+    labels = start?.labels,
+    typed = text,
+  ) => {
     if (submitting || offline) return;
     setSubmitting(true);
     setFailed(null);
@@ -65,7 +83,7 @@ export function SearchScreen() {
           { chip_count: r.meta.interpreted.length, text_length: text.trim().length },
           'C-03',
         );
-        recentSearches.add(text);
+        recentSearches.add(typed);
         ideasSearchSession.set(
           {
             q: text,
@@ -89,8 +107,41 @@ export function SearchScreen() {
     );
   };
 
+  const sentence = useUnderstanding('ideas');
+  /** Reads the words into filters first (SMC-10), or searches at once while that is off. */
+  const ask = (text: string) => {
+    if (offline) return;
+    const plain = () => submit(text, start?.filters ?? {});
+    if (!sentence.on) {
+      plain();
+      return;
+    }
+    setFailed(null);
+    sentence.read(text, {
+      plain,
+      failed: (err) => {
+        if (err instanceof ApiError) setFailed('rate_limited');
+      },
+    });
+  };
+
+  const show = ({ text, chips }: Understanding) => {
+    const { q: words = '', filters: read } = ideasSearchOf(chips, text);
+    const filters = { ...start?.filters, ...read };
+    const names = Object.fromEntries(chips.map((c) => [`${c.kind}:${c.slug}`, c.label]));
+    const labels = { ...start?.labels, ...names };
+    if (words || needsPost(filters)) {
+      submit(words, filters, labels, text);
+      return;
+    }
+    // Filters the feed knows: C-01 reads it, as for a suggestion chip.
+    recentSearches.add(text);
+    ideasSearchSession.set({ q: '', filters, chips: [], residual: '', labels });
+    router.back();
+  };
+
   const onSubmit = () => {
-    if (valid) submit(q, start?.filters ?? {});
+    if (valid) ask(q);
   };
 
   /** A Rooms or Styles suggestion: narrows valid text, else applies as a filters-only search. */
@@ -126,12 +177,14 @@ export function SearchScreen() {
             onChangeText={(v) => {
               setQ(v);
               setFailed(null);
+              // Filters read from other words would mislead.
+              sentence.clear();
             }}
             label={IDEAS.searchLabel}
             placeholder={IDEAS.searchPlaceholder}
             autoFocus
             maxLength={100}
-            searching={submitting}
+            searching={submitting || sentence.reading}
             disabled={offline}
             disabledReason={offline ? IDEAS.searchOfflineShort : undefined}
             caption={refusal === 'digits' ? undefined : message}
@@ -150,80 +203,91 @@ export function SearchScreen() {
           onPress={() => router.back()}
         />
       </View>
-      <ScrollView contentContainerStyle={s.body} keyboardShouldPersistTaps="handled">
-        {recent.length > 0 ? (
-          <View style={s.group}>
-            <Text variant="eyebrow" tone="secondary">
-              {IDEAS.recentTitle}
-            </Text>
-            <View>
-              {recent.map((r) => (
-                <ListRow
-                  key={r}
-                  icon="status-pending"
-                  title={r}
-                  dense
+      {sentence.reading || sentence.understanding ? (
+        <Understood
+          understanding={sentence.understanding}
+          busy={submitting}
+          disabled={offline}
+          onRemove={sentence.remove}
+          onClear={sentence.clear}
+          onShow={show}
+        />
+      ) : (
+        <ScrollView contentContainerStyle={s.body} keyboardShouldPersistTaps="handled">
+          {recent.length > 0 ? (
+            <View style={s.group}>
+              <Text variant="eyebrow" tone="secondary">
+                {IDEAS.recentTitle}
+              </Text>
+              <View>
+                {recent.map((r) => (
+                  <ListRow
+                    key={r}
+                    icon="status-pending"
+                    title={r}
+                    dense
+                    disabled={offline}
+                    onPress={() => {
+                      setQ(r);
+                      ask(r);
+                    }}
+                    trailing={
+                      <IconButton
+                        icon="close"
+                        label={IDEAS.removeRecent(r)}
+                        iconSize={size.iconMd}
+                        disabled={offline}
+                        onPress={() => recentSearches.remove(r)}
+                      />
+                    }
+                  />
+                ))}
+              </View>
+              <View style={s.start}>
+                <Button
+                  label={IDEAS.clearRecent}
+                  variant="tertiary"
+                  size="sm"
+                  fullWidth={false}
                   disabled={offline}
-                  onPress={() => {
-                    setQ(r);
-                    submit(r, start?.filters ?? {});
-                  }}
-                  trailing={
-                    <IconButton
-                      icon="close"
-                      label={IDEAS.removeRecent(r)}
-                      iconSize={size.iconMd}
-                      disabled={offline}
-                      onPress={() => recentSearches.remove(r)}
-                    />
-                  }
+                  onPress={() => recentSearches.clear()}
                 />
-              ))}
+              </View>
             </View>
-            <View style={s.start}>
-              <Button
-                label={IDEAS.clearRecent}
-                variant="tertiary"
-                size="sm"
-                fullWidth={false}
-                disabled={offline}
-                onPress={() => recentSearches.clear()}
-              />
-            </View>
-          </View>
-        ) : null}
-        <View style={s.group}>
-          <Text variant="eyebrow" tone="secondary">
-            {IDEAS.focusRooms}
-          </Text>
-          <FilterChips
-            variant="room"
-            wrap
-            disabled={offline}
-            chips={ROOMS.map((r) => ({ id: r, label: ROOM_LABEL[r] }))}
-            selected={[]}
-            onToggle={(id) => suggest({ room: [id as RoomType] }, {})}
-          />
-        </View>
-        {styles.length > 0 ? (
+          ) : null}
           <View style={s.group}>
             <Text variant="eyebrow" tone="secondary">
-              {IDEAS.focusStyles}
+              {IDEAS.focusRooms}
             </Text>
             <FilterChips
-              variant="style"
+              variant="room"
               wrap
               disabled={offline}
-              chips={styles.map((st) => ({ id: st.slug, label: st.name }))}
+              chips={ROOMS.map((r) => ({ id: r, label: ROOM_LABEL[r] }))}
               selected={[]}
-              onToggle={(id) => {
-                const name = styles.find((st) => st.slug === id)?.name ?? id;
-                suggest({ style: [id] }, { [`style:${id}`]: name });
-              }}
+              onToggle={(id) => suggest({ room: [id as RoomType] }, {})}
             />
           </View>
-        ) : null}
-      </ScrollView>
+          {styles.length > 0 ? (
+            <View style={s.group}>
+              <Text variant="eyebrow" tone="secondary">
+                {IDEAS.focusStyles}
+              </Text>
+              <FilterChips
+                variant="style"
+                wrap
+                disabled={offline}
+                chips={styles.map((st) => ({ id: st.slug, label: st.name }))}
+                selected={[]}
+                onToggle={(id) => {
+                  const name = styles.find((st) => st.slug === id)?.name ?? id;
+                  suggest({ style: [id] }, { [`style:${id}`]: name });
+                }}
+              />
+            </View>
+          ) : null}
+        </ScrollView>
+      )}
     </SafeAreaView>
   );
 }

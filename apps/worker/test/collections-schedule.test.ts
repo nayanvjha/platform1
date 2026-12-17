@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { LIBRARY_HOLDER_USER_ID } from '@tatva/db';
-import { createTempDatabase } from '@tatva/db/testing';
+import { connectAs, createTempDatabase } from '@tatva/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { runCollectionsSchedule } from '../src/content/collections-schedule';
 
@@ -11,18 +11,22 @@ import { runCollectionsSchedule } from '../src/content/collections-schedule';
  */
 type Temp = Awaited<ReturnType<typeof createTempDatabase>>;
 let temp: Temp;
+/** The job runs with the worker's own rights, so a missing GRANT fails here (0203). */
+let worker: ReturnType<typeof connectAs>;
 let staff: string;
 const T0 = new Date('2026-12-01T06:00:00.000Z');
 const plus = (min: number) => new Date(T0.getTime() + min * 60_000).toISOString();
 
 beforeAll(async () => {
   temp = await createTempDatabase();
+  worker = connectAs(temp.url, 'tatva_worker');
   const [s] = await temp.sql<{ id: string }[]>`
     INSERT INTO staff (email, name, role) VALUES ('sched@example.test', 'Sched', 'ops') RETURNING id`;
   staff = s!.id;
   await temp.sql`UPDATE settings SET value = '2'::jsonb WHERE key = 'collections.min_live_items'`;
 });
 afterAll(async () => {
+  await worker?.end();
   await temp?.drop();
 });
 
@@ -69,21 +73,21 @@ describe('J-49 collections schedule', () => {
       VALUES ('monsoon', 'Monsoon homes', 'scheduled', ${plus(10)}, ${plus(60)}, ${staff}) RETURNING id`;
     await libraryItem(c!.id);
     await libraryItem(c!.id);
-    expect(await runCollectionsSchedule(temp.sql, new Date(plus(5)))).toEqual({
+    expect(await runCollectionsSchedule(worker, new Date(plus(5)))).toEqual({
       published: 0,
       unpublished: 0,
       thin: 0,
     });
     expect(await status(c!.id)).toBe('scheduled');
-    expect((await runCollectionsSchedule(temp.sql, new Date(plus(11)))).published).toBe(1);
+    expect((await runCollectionsSchedule(worker, new Date(plus(11)))).published).toBe(1);
     expect(await status(c!.id)).toBe('live');
-    expect((await runCollectionsSchedule(temp.sql, new Date(plus(61)))).unpublished).toBe(1);
+    expect((await runCollectionsSchedule(worker, new Date(plus(61)))).unpublished).toBe(1);
     expect(await status(c!.id)).toBe('unpublished');
     expect((await audits(c!.id)).map((a) => [a.action, a.actor_type])).toEqual([
       ['collections.publish', 'system'],
       ['collections.unpublish', 'system'],
     ]);
-    expect(await runCollectionsSchedule(temp.sql, new Date(plus(120)))).toEqual({
+    expect(await runCollectionsSchedule(worker, new Date(plus(120)))).toEqual({
       published: 0,
       unpublished: 0,
       thin: 0,
@@ -96,9 +100,9 @@ describe('J-49 collections schedule', () => {
       VALUES ('dining-rooms', 'Dining rooms', 'live', now(), ${staff}) RETURNING id`;
     const a = await libraryItem(c!.id);
     await libraryItem(c!.id);
-    expect((await runCollectionsSchedule(temp.sql)).thin).toBe(0);
+    expect((await runCollectionsSchedule(worker)).thin).toBe(0);
     await temp.sql`UPDATE library_assets SET expires_at = now() - interval '1 minute' WHERE id = ${a.asset}`;
-    expect((await runCollectionsSchedule(temp.sql)).thin).toBe(1);
+    expect((await runCollectionsSchedule(worker)).thin).toBe(1);
     expect(await status(c!.id)).toBe('unpublished');
     expect((await audits(c!.id))[0]!.reason).toContain('thin-page rule');
   });
@@ -118,7 +122,7 @@ describe('J-49 collections schedule', () => {
       { n: number }[]
     >`SELECT count(*)::int AS n FROM collection_items_visible WHERE collection_id = ${c!.id}`;
     expect(row!.n).toBe(0);
-    expect((await runCollectionsSchedule(temp.sql)).thin).toBe(0);
+    expect((await runCollectionsSchedule(worker)).thin).toBe(0);
     expect(await status(c!.id)).toBe('live');
   });
 
@@ -127,7 +131,7 @@ describe('J-49 collections schedule', () => {
       INSERT INTO collections (slug, title, kind, status, published_at, starts_at, ends_at, created_by_staff_id)
       VALUES ('diwali', 'Diwali lighting', 'seasonal', 'live', now(), now() + interval '5 days', now() + interval '20 days', ${staff})
       RETURNING id`;
-    await runCollectionsSchedule(temp.sql);
+    await runCollectionsSchedule(worker);
     expect(await status(c!.id)).toBe('live');
   });
 });

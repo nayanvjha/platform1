@@ -487,3 +487,11 @@ export type LeadCreated = z.infer<typeof LeadCreated>;
  */
 export const CategoriesQuery = z.object({ listed: z.enum(['true', 'false']).optional() }).strict();
 export type CategoriesQuery = z.infer<typeof CategoriesQuery>;
+
+/**
+ * `GET /discovery/revision` (TATVA-DOCS/51-PROFESSIONAL-MARKETPLACE, build spec B): one opaque value
+ * that changes whenever what the marketplace shows could have changed. An open screen compares it
+ * every few seconds and reads its list or profile again only when it differs.
+ */
+export const DiscoveryRevision = z.object({ revision: z.string().min(1).max(64) }).strict();
+export type DiscoveryRevision = z.infer<typeof DiscoveryRevision>;

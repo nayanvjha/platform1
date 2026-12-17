@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { DeclaredAiLabel } from '@/components/site/DeclaredAiLabel';
 import { IdeasGrid, WEB_IDEAS_COPY as C } from '@/components/ideas/IdeasGrid';
 import styles from '@/components/ideas/ideas.module.css';
 import { NotAvailable } from '@/components/states/NotAvailable';
@@ -44,6 +45,7 @@ export default async function IdeaPage({ params }: { params: Promise<{ id: strin
           className={styles.detailImage}
         />
         <h1 className="t-title-1">{idea.project_title}</h1>
+        <DeclaredAiLabel value={idea.declared_ai} />
         {idea.caption ? <p>{idea.caption}</p> : null}
         <p>
           {C.by(idea.professional.display_name)}.{' '}

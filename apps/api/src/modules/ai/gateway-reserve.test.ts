@@ -1,3 +1,4 @@
+import { ROOM_VISUAL_KIND, ROOM_VISUAL_MAX_PAID_CALLS } from '@tatva/contracts';
 import { describe, expect, it } from 'vitest';
 import type { Env } from '../../config/env';
 import { AiGatewayService } from './gateway.service';
@@ -17,7 +18,7 @@ function gateway(opts: {
   envelope?: number;
   spent: number;
   inFlight: number;
-  estimate: number;
+  estimate: number | ((op: string, req: { concepts?: number }) => number);
   registry?: boolean;
 }) {
   const db = {
@@ -30,7 +31,12 @@ function gateway(opts: {
   };
   const registry = {
     resolve: () => ({
-      primary: { estimate: () => ({ paise: opts.estimate, basis: 'test' }) },
+      primary: {
+        estimate: (op: string, req: { concepts?: number }) => ({
+          paise: typeof opts.estimate === 'number' ? opts.estimate : opts.estimate(op, req),
+          basis: 'test',
+        }),
+      },
       modelId: 'fake-image-1',
       region: 'local',
     }),
@@ -91,6 +97,23 @@ describe('envelope reservation (debt 5)', () => {
         run('room_analysis'),
       ),
     ).rejects.toMatchObject({ code: 'AI_DISABLED', details: { reason: 'paused' } });
+  });
+
+  it('holds a plan picture and room to real at the picture price, not the text price of 0', async () => {
+    // As the real picture adapters answer: only a picture has a price.
+    const estimate = (op: string, req: { concepts?: number }) =>
+      op === 'editImage' ? 100 * (req.concepts ?? 1) : 0;
+    const held = (params: Record<string, unknown>) =>
+      gateway({ spent: 0, inFlight: 0, estimate }).reserve({
+        capability: 'plan_render',
+        inputFileIds: [],
+        params,
+      });
+    expect(await held({ kind: 'plan_picture', concepts: 1 })).toBe(100);
+    // One request for a real room may be charged for several calls (a correction, a hang).
+    expect(await held({ kind: ROOM_VISUAL_KIND, concepts: 1 })).toBe(
+      100 * ROOM_VISUAL_MAX_PAID_CALLS,
+    );
   });
 
   it('reserves nothing for segmentation or without a registry', async () => {

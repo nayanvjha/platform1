@@ -156,6 +156,41 @@ test.describe('ADM-23 Two-step verification', () => {
     });
   });
 
+  test('a server without the second step (testing only) opens the console from the password', async ({
+    page,
+  }) => {
+    await page.route('**/api/v1/admin/auth/login', async (route) => {
+      await signInStaff(page.context());
+      return route.fulfill(
+        ok({ needs_2fa: false, me: { ...ME, status: 'invited', totp_enrolled: false } }),
+      );
+    });
+    await page.goto(`${ADMIN}/login`);
+    await page.getByLabel('Work email').fill('e2e@tatva.local');
+    await page.getByLabel('Password', { exact: true }).fill('a-password');
+    await page.getByRole('button', { name: 'Sign in' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Today' })).toBeVisible({
+      timeout: 15_000,
+    });
+    await expect(page).toHaveURL(`${ADMIN}/`);
+  });
+
+  test('a setup link on such a server opens the console after the password', async ({ page }) => {
+    await page.route('**/api/v1/admin/auth/password/set', async (route) => {
+      await signInStaff(page.context());
+      return route.fulfill(
+        ok({ needs_2fa: false, me: { ...ME, status: 'invited', totp_enrolled: false } }),
+      );
+    });
+    await page.goto(`${ADMIN}/setup#token=e2e-not-a-real-token`);
+    await page.getByLabel('New password').fill('granite-Lamp-41-quiet');
+    await page.getByLabel('Repeat the password').fill('granite-Lamp-41-quiet');
+    await page.getByRole('button', { name: 'Continue' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Today' })).toBeVisible({
+      timeout: 15_000,
+    });
+  });
+
   test('without a live challenge the code step sends the person back to sign-in', async ({
     page,
   }) => {

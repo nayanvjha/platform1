@@ -137,6 +137,7 @@ export function EstimateEditorScreen({ id }: { id: string }) {
     | { kind: 'plan' }
     | { kind: 'quotation' }
     | { kind: 'send' }
+    | { kind: 'remove-unpriced' }
     | { kind: 'milestone'; index: number | null }
   >(null);
   const [menu, setMenu] = useState(false);
@@ -660,6 +661,19 @@ export function EstimateEditorScreen({ id }: { id: string }) {
             {barNote}
           </Text>
         ) : null}
+        {unpriced.length > 1 && draft.lines.length > unpriced.length ? (
+          // An estimate goes only when every line has a rate. After "Fill from plan" that can be
+          // dozens of lines outside this job, so they can go together.
+          <Button
+            label={EDITOR.removeUnpriced}
+            variant="tertiary"
+            size="sm"
+            fullWidth={false}
+            disabled={busy}
+            onPress={() => setSheet({ kind: 'remove-unpriced' })}
+            testID="remove-unpriced"
+          />
+        ) : null}
         {save.kind === 'failed' ? (
           <Button
             label={EDITOR.retrySave}
@@ -879,6 +893,31 @@ export function EstimateEditorScreen({ id }: { id: string }) {
         onClose={() => setMenu(false)}
         items={[{ label: EDITOR.openProject, onPress: () => router.push(`/record/${id}` as Href) }]}
       />
+      <BottomSheet
+        visible={sheet?.kind === 'remove-unpriced'}
+        onClose={() => setSheet(null)}
+        title={EDITOR.removeUnpricedTitle(unpriced.length)}
+      >
+        <View style={styles.sheetBody}>
+          <Text variant="body" tone="secondary">
+            {EDITOR.removeUnpricedBody}
+          </Text>
+          <Button
+            label={EDITOR.removeUnpriced}
+            onPress={() => {
+              setFlagged(new Set());
+              edit({ ...draft, lines: draft.lines.filter((l) => l.rate_paise > 0) });
+              setSheet(null);
+            }}
+            testID="remove-unpriced-go"
+          />
+          <Button
+            label={EDITOR.removeUnpricedKeep}
+            variant="tertiary"
+            onPress={() => setSheet(null)}
+          />
+        </View>
+      </BottomSheet>
     </SafeAreaView>
   );
 }

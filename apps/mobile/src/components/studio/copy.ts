@@ -89,6 +89,9 @@ export const STUDIO = {
     theme: 'Theme',
     colour_family: 'Colour',
     studio_category: 'Category',
+    // SMC-10: filters read from a sentence in Ideas.
+    budget: 'Budget',
+    city: 'City',
   },
   chipRemove: (kind: string, label: string) => `${kind}, ${label}, remove`,
   chipsGroup: 'Search chips',

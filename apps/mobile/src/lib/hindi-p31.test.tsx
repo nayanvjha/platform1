@@ -2,12 +2,20 @@ import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import * as SecureStore from 'expo-secure-store';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { CONTACT, FACTS, HOME, PROFILE, REPLIES, repliesIn } from '@/components/discovery/copy';
+import { HOME_BLOCKS_COPY } from '@/components/home/HomeBlocks';
 import { START_COPY, StartChooser } from '@/components/home/StartChooser';
 import { LANGUAGE_COPY, LanguageRow } from '@/components/LanguageRow';
 import { H11, INBOX, PILL, ROW } from '@/components/messaging/copy';
 import { ToastProvider } from '@/components/Overlays';
 import { BRAIN_COPY } from '@/components/projects/ProjectBrainSheet';
 import { MODE_COPY } from '@/components/projects/project-modes';
+import { START_COPY as PROJECT_START } from '@/components/projects/ProjectStart';
+import { TEAM_APP, briefSummary } from '@/components/plans/HomeProjectScreen';
+import { REQUIREMENTS_APP } from '@/components/plans/RequirementsList';
+import { BRIEF_TABS } from '@/components/projects/BriefTabs';
+import { BRIEF } from '@/lib/project-brief';
+import { CAPTURE, KIND_LABEL, METHOD_LABEL, STATE_CHIP } from '@/components/capture/capture-copy';
+import { requirementSentence, requirementStatusWord, roomWord } from '@/lib/requirement-words';
 import { ROOMS } from '@/components/projects/rooms-copy';
 import { activeLocale, localeOverride, resetLocale, setLocaleOverride } from '@/lib/i18n';
 import { START_CHOICE_WORDS, startChoices } from '@/lib/start-choices';
@@ -27,6 +35,7 @@ jest.mock('expo-router', () => ({
 
 const TABLES = {
   HOME,
+  HOME_BLOCKS_COPY,
   PROFILE,
   CONTACT,
   REPLIES,
@@ -39,6 +48,20 @@ const TABLES = {
   ROOMS,
   BRAIN_COPY,
   LANGUAGE_COPY,
+  PROJECT_START,
+  /** `onPlans` takes a list, so it is called here; a getter keeps it in the locale of the read. */
+  TEAM_APP: {
+    get all() {
+      const { onPlans, ...rest } = TEAM_APP;
+      return { ...rest, onPlans: onPlans(['Meera', 'Plan']) };
+    },
+  },
+  REQUIREMENTS_APP,
+  BRIEF,
+  CAPTURE,
+  KIND_LABEL,
+  METHOD_LABEL,
+  STATE_CHIP,
 } as const;
 
 /** Every string a table can show: leaves, and each function called with sample arguments. */
@@ -135,7 +158,9 @@ describe('English is unchanged (regression)', () => {
     expect(HOME.welcome(null)).toBe('Welcome to Tatva.');
     expect(HOME.near('Sector 54')).toBe('Verified professionals near Sector 54');
     expect(HOME.empty('Sector 54')).toBe("We're still verifying professionals near Sector 54.");
-    expect(HOME.aiLimit('1 Jan')).toBe("You've used this month's designs. They renew on 1 Jan.");
+    expect(HOME.aiLimit('1 Jan')).toBe(
+      "You've used your Tatva AI designs for now. They renew on 1 Jan.",
+    );
     expect(HOME.lastUpdated('4:05 pm')).toBe('Last updated 4:05 pm');
     expect(HOME.how).toEqual([
       'Our team checks every professional before they appear.',
@@ -157,7 +182,7 @@ describe('English is unchanged (regression)', () => {
     );
     expect(PILL.newMessages(1)).toBe('1 new message');
     expect(H11.title).toBe('Pick up where you left off');
-    expect(START_COPY.button).toBe('Start designing');
+    expect(START_COPY.button).toBe('Start');
     expect(MODE_COPY.labels.execution).toBe('Milestones');
     expect(MODE_COPY.estimateSub('Meera')).toBe('From Meera');
     const all = { catalogue: 'on', room_upload: 'on' } as unknown as Features;
@@ -226,5 +251,50 @@ describe('the Language row (P3.1)', () => {
     });
     expect(localeOverride()).toBeNull();
     expect(screen.getAllByText('Language').length).toBeGreaterThan(0);
+  });
+});
+
+describe('the brief in Hindi (116)', () => {
+  const asked = [
+    '3 bedrooms',
+    '1 bathroom',
+    'Parking for 2 cars',
+    'An open kitchen',
+    'A bedroom on the ground floor for an elder',
+    'A pooja room',
+    'The plan (version 14) has it',
+    'The plan has 2 bedrooms; you asked for 3',
+    'The plan has a open kitchen',
+    'The plan has no study room',
+    'Tatva cannot check this from the plan',
+    'Confirmed on version 3; please check again',
+  ];
+
+  it('reads what the server wrote about the plan in Hindi, and leaves a wish in its own words', async () => {
+    await act(() => setLocaleOverride('hi'));
+    for (const line of asked) expect(requirementSentence(line)).toMatch(/[\u0900-\u097f]/);
+    expect(requirementSentence('The plan has 2 bedrooms; you asked for 3')).toBe(
+      'नक्शे में 2 शयनकक्ष हैं; आपने 3 माँगे थे',
+    );
+    expect(requirementSentence('A sunny south window seat')).toBe('A sunny south window seat');
+    expect(requirementStatusWord('met')).toBe('पूरा हुआ');
+    expect(roomWord('Living room')).toBe('बैठक कक्ष');
+    expect(roomWord('Bedroom 2')).toBe('शयनकक्ष 2');
+    expect(roomWord('Aryan 2')).toBe('Aryan 2');
+    expect(
+      briefSummary({ home: 'villa', bedrooms: 3, bathrooms: 2, kitchen: 'open' } as Parameters<
+        typeof briefSummary
+      >[0]),
+    ).toBe('विला · 3 शयनकक्ष · 2 बाथरूम · खुली रसोई');
+  });
+
+  it('names the five tabs as the design does', async () => {
+    await act(() => setLocaleOverride('hi'));
+    expect(Object.values(BRIEF_TABS.tabs)).toEqual(['माँगा गया', 'कमरे', 'बजट', 'फ़ैसले', 'बोर्ड']);
+  });
+
+  it('English is untouched', () => {
+    for (const line of asked) expect(requirementSentence(line)).toBe(line);
+    expect(requirementStatusWord('open')).toBe('Open');
   });
 });

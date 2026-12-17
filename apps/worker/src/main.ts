@@ -2,6 +2,7 @@ import * as Sentry from '@sentry/node';
 import { REDESIGN_EXPORT_SWEEP_AFTER_MINUTES } from '@tatva/contracts';
 import {
   parseSmsTemplates,
+  releaseName,
   scrubReportBreadcrumb,
   scrubReportEvent,
   smsAppLink,
@@ -132,6 +133,7 @@ import { runRemovalPurge } from './content/removal-purge';
 import { REMOVAL_SLA_SWEEP_JOB, runRemovalSlaSweep } from './content/removal-sla';
 import { PORTFOLIO_PURGE_JOB, runPortfolioPurge } from './media/purge-portfolio';
 import { FEATURES_BACKFILL_JOB, runFeaturesBackfill } from './media/backfill-features';
+import { runFocusBackfill } from './media/focus';
 import { runSizesBackfill, SIZES_BACKFILL_JOB } from './media/sizes-backfill';
 import { createAiRegistry } from '@tatva/ai';
 import { runGeomExport } from './exports/geom-export';
@@ -194,15 +196,16 @@ import { QUEUE, SCHEDULE } from './queues';
 
 async function main(): Promise<void> {
   const env = loadWorkerEnv();
+  const release = releaseName({ ...process.env, RELEASE: env.RELEASE });
   const log = pino({
     level: env.LOG_LEVEL,
-    base: { service: 'tatva-worker', release: env.RELEASE },
+    base: { service: 'tatva-worker', release },
   });
   if (env.SENTRY_DSN) {
     Sentry.init({
       dsn: env.SENTRY_DSN,
       environment: env.APP_ENV,
-      release: env.RELEASE,
+      release,
       sendDefaultPii: false,
       tracesSampleRate: 0,
       // MVP-T30: the same scrubbing as the API and the phone.
@@ -438,6 +441,9 @@ async function main(): Promise<void> {
       if (job.name === FEATURES_BACKFILL_JOB) {
         const result = await runFeaturesBackfill({ sql: db.sql, storage, log });
         log.info({ job: job.name, ...result }, 'image features backfilled');
+        // SMC-04: does nothing while features.smc_canvas_edit is off.
+        const focus = await runFocusBackfill({ sql: db.sql, storage, log });
+        if (!focus.disabled) log.info({ job: job.name, ...focus }, 'picture focus backfilled');
         return result;
       }
       if (job.name === REMOVAL_SLA_SWEEP_JOB) {

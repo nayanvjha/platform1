@@ -187,6 +187,23 @@ describe('Decision bar (ADM-24 "Decision bar, every state")', () => {
     });
   });
 
+  it('a change to an approved profile has no documents and can still be verified', () => {
+    const change: DecisionInput = { ...BASE, kind: 're_review', documents: [], references: [] };
+    const none = { required: false, result: null, checked_on: null };
+    expect(decisionSummary({ ...change, coa: none })).toEqual({
+      status: 'No documents to check',
+      why: null,
+      canVerify: true,
+      canRequest: true,
+    });
+    expect(decisionSummary({ ...change, coa: { ...none, required: true } })).toMatchObject({
+      why: WHY.coa,
+      canVerify: false,
+    });
+    // A first application with no documents stays locked.
+    expect(decisionSummary({ ...BASE, documents: [] }).canVerify).toBe(false);
+  });
+
   it('request more available, and each disabled reason in order', () => {
     const more = decisionSummary({
       ...BASE,
@@ -619,6 +636,16 @@ describe('Decision dialogs and the comparison', () => {
     expect(t).toContain('Reference 2|');
     expect(t).toContain('Case reason (required)');
     expect(t).toContain('Send request');
+  });
+
+  it('a refused or returned change never says the profile goes away', () => {
+    const shared = { open: false, name: 'Imran Q', change: true, submitting: false, failure: null };
+    const reject = text(<RejectDialog {...shared} onConfirm={noop} onClose={noop} />);
+    expect(reject).toContain('Refuse this change?');
+    expect(reject).toContain('Imran Q stays verified and public with the current details.');
+    expect(reject).not.toContain('will not be public');
+    const more = text(<RequestMoreDialog {...shared} items={[]} onConfirm={noop} onClose={noop} />);
+    expect(more).toContain('Their profile stays public as it is.');
   });
 
   it('Reject: an alertdialog with the note and the audit reason kept apart', () => {

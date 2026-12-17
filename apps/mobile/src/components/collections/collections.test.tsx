@@ -233,6 +233,25 @@ describe('design detail', () => {
     expect(screen.queryByTestId('spec')).toBeNull();
   });
 
+  it("SMC-07: says what the picture's file declared; a Tatva AI concept keeps its own mark", async () => {
+    mockRequest.mockResolvedValue(detail({ declared_ai: 'other_tool' }));
+    wrap(<DesignScreen id={card().id} />);
+    await flush();
+    expect(screen.getByText('Photo: Tatva Environment')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Made with AI by another tool' })).toBeTruthy();
+    screen.unmount();
+    mockRequest.mockResolvedValue(
+      detail({
+        item: card({ source: 'ai_concept', made_with_ai: true, credit: null }),
+        declared_ai: 'tatva_ai',
+      }),
+    );
+    wrap(<DesignScreen id={card().id} />);
+    await flush();
+    expect(screen.getByTestId('made-with-ai')).toBeTruthy();
+    expect(screen.queryByTestId('declared-ai')).toBeNull();
+  });
+
   it('an item no longer shown says so', async () => {
     mockRequest.mockRejectedValue(new ApiError('COLLECTION_ITEM_NOT_FOUND', 404, 'r'));
     wrap(<DesignScreen id={card().id} />);

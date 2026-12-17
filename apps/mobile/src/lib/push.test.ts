@@ -12,6 +12,7 @@ import {
   registerDevice,
   setOpenThread,
   setupChannels,
+  permission,
   shouldOfferA08,
   unregisterDevice,
 } from './push';
@@ -288,5 +289,37 @@ describe('push links (D-P11-38)', () => {
         exists: true,
       });
     }
+  });
+});
+
+describe('A phone that was never asked (Android 13 and later)', () => {
+  const read = (status: string, canAskAgain: boolean) =>
+    mocked.getPermissionsAsync.mockResolvedValueOnce({
+      status,
+      canAskAgain,
+      granted: false,
+      expires: 'never',
+    } as never);
+
+  it('reads as never asked while Android would still show its question', async () => {
+    await onPlatform('android', 35, async () => {
+      read('denied', true);
+      const p = await permission();
+      expect(p).toEqual({ status: 'undetermined', canAskAgain: true });
+      expect(
+        shouldOfferA08('professional', p.status, p.canAskAgain, { shown: 0, lastNotNow: null }),
+      ).toBe(true);
+    });
+  });
+
+  it('stays refused once Android will not ask again, and always on iPhone', async () => {
+    await onPlatform('android', 35, async () => {
+      read('denied', false);
+      expect((await permission()).status).toBe('denied');
+    });
+    await onPlatform('ios', 18, async () => {
+      read('denied', true);
+      expect((await permission()).status).toBe('denied');
+    });
   });
 });

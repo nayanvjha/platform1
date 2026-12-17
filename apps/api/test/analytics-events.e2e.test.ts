@@ -443,4 +443,28 @@ describe('guest linking (ANALYTICS-006, D-P15-13)', () => {
     expect(after.filter((r) => r.user_id === b.user.id)).toEqual([]);
     expect(after.at(-1)).toEqual({ user_id: null, actor_type: 'guest', forward_state: 'held' });
   });
+
+  it('a failure to link never stops the sign-in, and the code is not wasted', async () => {
+    const device = randomUUID();
+    await guestEvent(device);
+    // What staging did on 15 Dec 2026: the database refused the UPDATE, after the code was used up.
+    await h.db.sql.unsafe(`
+      CREATE FUNCTION test_refuse_link() RETURNS trigger LANGUAGE plpgsql AS $$
+      BEGIN RAISE EXCEPTION 'permission denied for table analytics_events'; END $$;
+      CREATE TRIGGER test_refuse_link BEFORE UPDATE ON analytics_events
+        FOR EACH ROW EXECUTE FUNCTION test_refuse_link();`);
+    try {
+      const phone = newPhone();
+      const me = await signInWith(phone, device);
+      expect(me.is_new).toBe(true);
+      // The account, its session and its own events are kept; only the link is missing.
+      await request(server()).get('/api/v1/me').set(bearer(me.session.token)).expect(200);
+      expect(await rowsOf(device)).toEqual([
+        { user_id: null, actor_type: 'guest', forward_state: 'held' },
+      ]);
+    } finally {
+      await h.db.sql.unsafe(`
+        DROP TRIGGER test_refuse_link ON analytics_events; DROP FUNCTION test_refuse_link();`);
+    }
+  });
 });

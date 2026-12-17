@@ -11,6 +11,7 @@ import {
   type FileFacts,
   imagePublic,
   imageReady,
+  listingBlockers,
   ownerPublicReason,
   type ProfileFacts,
   professionalPublic,
@@ -51,6 +52,7 @@ interface Owner {
   userId: string;
   userStatus: string;
   verificationStatus: string;
+  listingHidden: boolean;
   hasActiveCategory: boolean;
 }
 
@@ -98,10 +100,36 @@ beforeAll(async () => {
           userId: u!.id,
           userStatus,
           verificationStatus,
+          listingHidden: false,
           hasActiveCategory: shape !== 'inactive',
         });
       }
     }
+  }
+  // 0200: an owner who passes every other rule, taken out of the marketplace by staff.
+  {
+    n += 1;
+    const [ops] = await sql<{ id: string }[]>`
+      INSERT INTO staff (email, name, role) VALUES ('parity-ops@tatva.test', 'Parity', 'ops')
+      RETURNING id`;
+    const [u] = await sql<{ id: string }[]>`
+      INSERT INTO users (phone, status) VALUES (${`+9190000${String(n).padStart(5, '0')}`}, 'active')
+      RETURNING id`;
+    const [p] = await sql<{ id: string }[]>`
+      INSERT INTO professionals (user_id, slug, display_name, primary_category_id,
+                                 verification_status, verified_at,
+                                 listing_hidden_at, listing_hidden_by_staff_id)
+      VALUES (${u!.id}, ${`parity-${n}`}, 'Parity owner', ${active!.id}, 'verified', ${NOW},
+              ${NOW}, ${ops!.id})
+      RETURNING id`;
+    owners.push({
+      proId: p!.id,
+      userId: u!.id,
+      userStatus: 'active',
+      verificationStatus: 'verified',
+      listingHidden: true,
+      hasActiveCategory: true,
+    });
   }
 
   for (const o of owners) profiles.push({ proId: o.proId, facts: { ...o, deletedAt: null } });
@@ -132,6 +160,7 @@ beforeAll(async () => {
       facts: {
         userStatus: e.userStatus,
         verificationStatus: 'verified',
+        listingHidden: false,
         hasActiveCategory: true,
         deletedAt: e.deleted ? new Date(NOW) : null,
       },
@@ -220,7 +249,7 @@ describe('portfolio visibility: TypeScript and SQL agree', () => {
       SELECT pr.id, ${ownerPublicSql('pr', 'u')} AS public
       FROM professionals pr JOIN users u ON u.id = pr.user_id`);
     const sqlPublic = new Map(rows.map((r) => [r.id, r.public]));
-    expect(owners).toHaveLength(54);
+    expect(owners).toHaveLength(55);
     let publicCount = 0;
     for (const o of owners) {
       const ts = ownerPublicReason(o) === null;
@@ -236,10 +265,14 @@ describe('portfolio visibility: TypeScript and SQL agree', () => {
       SELECT pr.id, ${professionalPublicSql('pr', 'u')} AS public
       FROM professionals pr JOIN users u ON u.id = pr.user_id`);
     const sqlPublic = new Map(rows.map((r) => [r.id, r.public]));
-    expect(profiles).toHaveLength(58);
+    expect(profiles).toHaveLength(59);
     let publicCount = 0;
     for (const p of profiles) {
       const ts = professionalPublic(p.facts);
+      // 0200: the staff record's reasons say "live" exactly when the rule does (a deleted profile
+      // has no record).
+      if (p.facts.deletedAt === null)
+        expect(listingBlockers(p.facts).length === 0, `blockers of ${p.proId}`).toBe(ts);
       if (ts) {
         publicCount += 1;
         expect(p.facts.verificationStatus).toBe('verified');

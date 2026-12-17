@@ -23,6 +23,7 @@ export interface BoardOption {
   roomLabel?: string | null;
   cover?: BoardCover | null;
   thumbs?: readonly string[];
+  swatches?: readonly string[];
   /** The board is at its item limit (`{n}` from settings): the row is disabled. */
   full?: number;
   /** The item is already on this board: the row is checked. */
@@ -327,6 +328,7 @@ export function SaveSheet({
       meta={fmt.boardRowMeta(b.roomLabel, b.itemCount)}
       cover={b.cover}
       thumbs={b.thumbs}
+      swatches={b.swatches}
       full={b.full}
       checked={isChecked(b)}
       pending={b.pending}

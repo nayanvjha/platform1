@@ -38,7 +38,7 @@ import {
   writeLink,
 } from './link';
 import { readMember, type MemberState } from './member-client';
-import { MOVE_COPY } from './move-to-account';
+import { deviceDesigns, MOVE_COPY } from './move-to-account';
 import { MoveToAccountDialog } from './MoveToAccountDialog';
 import { clearOutbox, readOutbox } from './outbox';
 import { SignInForm, SIGN_IN_COPY } from './SignInForm';
@@ -209,13 +209,25 @@ export function useAccountSaving(input: {
   }, [doc, locks, requirements, planId, link]);
 
   // First sign-in on this browser: offer to move every browser design (all ticked).
+  // D-W7-T1: only when a design here has no account copy yet. With nothing to move the dialog
+  // stays shut and the member is not marked as asked, so a later design still gets the offer.
   useEffect(() => {
     if (!me) return;
-    if (pendingMove.current || !moveAsked(me.id)) {
-      pendingMove.current = false;
-      markMoveAsked(me.id);
-      setMoveOpen(true);
-    }
+    if (!pendingMove.current && moveAsked(me.id)) return;
+    let live = true;
+    void deviceDesigns()
+      .then((all) => all.some((d) => !d.moved))
+      .catch(() => false)
+      .then((waiting) => {
+        if (!live) return;
+        pendingMove.current = false;
+        if (!waiting) return;
+        markMoveAsked(me.id);
+        setMoveOpen(true);
+      });
+    return () => {
+      live = false;
+    };
   }, [me]);
 
   const signedIn = (next: Me) => {

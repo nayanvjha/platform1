@@ -55,6 +55,7 @@ import { FEED_WORK_MEM } from '../ideas/ideas.query';
 import { IdeasSearchService } from '../ideas/ideas-search.service';
 import { IdeasService } from '../ideas/ideas.service';
 import { LibraryReader, type LibraryFacts } from '../library/library-reader';
+import { declaredAiField } from '../files/declared-ai';
 import { SETTING } from '../settings/keys';
 import { SettingsService } from '../settings/settings.service';
 import { facetPredicate } from './facets.query';
@@ -244,7 +245,13 @@ export class StudioService {
       weight: c.weight,
       name: families.length > 0 ? familyName(hexToLab(c.hex), families) : null,
     }));
-    return { ...this.toDesign(row), colours, related: related.map((r) => this.toDesign(r)) };
+    const design = this.toDesign(row);
+    return {
+      ...design,
+      colours,
+      related: related.map((r) => this.toDesign(r)),
+      ...(await declaredAiField(this.db, this.settings, design.idea.image.file_id)),
+    };
   }
 
   /**

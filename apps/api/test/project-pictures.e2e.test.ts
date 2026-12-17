@@ -158,6 +158,18 @@ describe('signed read of a private picture', () => {
     }
   });
 
+  it('the phone gets the same picture as an address on this API, for members only', async () => {
+    const linkPath = imagePath(upload.id, 'display').replace('/image?', '/link?');
+    for (const who of [owner, viewer]) {
+      const r = await as(who.token).get(linkPath).expect(200);
+      expect(r.headers['cache-control']).toBe('private, no-store');
+      expect(r.body.path).toMatch(/^\/files\/[0-9a-f-]{36}\/content\?variant=display&exp=\d+&sig=/);
+    }
+    const gone = await as(stranger.token).get(linkPath).expect(404);
+    expect(codeOf(gone.body)).toBe('PROJECT_NOT_FOUND');
+    expect(gone.body.path).toBeUndefined();
+  });
+
   it('a non-member gets 404 with no address, also through their own project id', async () => {
     expectGone(await as(stranger.token).get(imagePath(upload.id)));
     expectGone(await as(stranger.token).get(imagePath(upload.id, 'thumb', otherProjectId)));

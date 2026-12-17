@@ -29,6 +29,15 @@ export const Notification = z
     created_at: isoInstant,
     /** The target no longer exists or the viewer lost access; the client says so. */
     stale: z.boolean(),
+    /**
+     * 078: the home project this is about, only where the reader can see that project (owner or
+     * active member). Sent only to a client that names `notice_project`; absent otherwise.
+     */
+    home_project: z
+      .object({ id: z.uuid(), name: z.string().min(1).max(200) })
+      .strict()
+      .nullable()
+      .optional(),
   })
   .strict();
 export type Notification = z.infer<typeof Notification>;

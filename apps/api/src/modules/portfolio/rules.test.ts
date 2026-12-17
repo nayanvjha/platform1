@@ -13,6 +13,7 @@ import {
   projectPublicReason,
   STAGES_COUNTED_FOR_ONBOARDING,
   STAGES_WITH_OWNER_LINKS,
+  wireReason,
 } from './rules';
 
 const NOW = new Date('2026-10-16T08:00:00Z');
@@ -117,7 +118,12 @@ describe('evaluatePublish (UT-05)', () => {
 });
 
 describe('ownerPublicReason (PROFILE-015)', () => {
-  const owner = { userStatus: 'active', verificationStatus: 'verified', hasActiveCategory: true };
+  const owner = {
+    userStatus: 'active',
+    verificationStatus: 'verified',
+    listingHidden: false,
+    hasActiveCategory: true,
+  };
 
   it('is null for an active, verified owner with an active category', () => {
     expect(ownerPublicReason(owner)).toBeNull();
@@ -137,9 +143,19 @@ describe('ownerPublicReason (PROFILE-015)', () => {
       ownerPublicReason({
         userStatus: 'suspended',
         verificationStatus: 'pending',
+        listingHidden: true,
         hasActiveCategory: false,
       }),
     ).toBe('account_suspended');
+  });
+
+  it('a listing hidden by staff is not public, and a member is never told a value old apps lack', () => {
+    const reason = ownerPublicReason({ ...owner, listingHidden: true });
+    expect(reason).toBe('listing_hidden');
+    expect(wireReason(reason)).toBeNull();
+    expect(wireReason(ownerPublicReason({ ...owner, verificationStatus: 'pending' }))).toBe(
+      'not_verified',
+    );
   });
 });
 

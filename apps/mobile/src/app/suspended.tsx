@@ -14,6 +14,7 @@ import { api, NetworkError } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { OFFLINE_REASON, useIsOffline } from '@/lib/connection';
 import { formatDay } from '@/lib/dates';
+import { SupportContact } from '@/components/Placeholder';
 import { supportMailto } from '@/lib/links';
 import { color, radius, size, space } from '@/theme';
 
@@ -175,10 +176,7 @@ export default function SuspendedScreen() {
               onPress={() => void Linking.openURL(mail)}
             />
           ) : (
-            <Text variant="caption" tone="tertiary">
-              [Placeholder: support contact. Channel and review period are pending the founder,
-              MVP-D-046.]
-            </Text>
+            <SupportContact />
           )}
           <View>
             <Button

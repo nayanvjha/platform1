@@ -1,4 +1,4 @@
-import type { CanvasDocument, CanvasOp } from '@tatva/contracts';
+import type { CanvasDocument, CanvasOp, DeclaredAi } from '@tatva/contracts';
 import { scene } from '@tatva/core';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ApiError, NetworkError } from '../api';
@@ -7,6 +7,7 @@ import {
   beginSave,
   change,
   conflicted,
+  dropRefused,
   fromServer,
   keepMine,
   redo,
@@ -31,7 +32,11 @@ export type LoadState = 'loading' | 'ready' | 'missing' | 'failed';
 export function useCanvasDoc(id: string, askToRestore = false) {
   const [doc, setDoc] = useState<PhoneDoc | null>(null);
   const [meta, setMeta] = useState<CanvasDocument | null>(null);
+  /** SMC-07 C: what each picture's own file said about AI, by file, from the last server read. */
+  const [declared, setDeclared] = useState<ReadonlyMap<string, DeclaredAi>>(new Map());
   const [load, setLoad] = useState<LoadState>('loading');
+  /** An undo asked for a picture its owner has removed since; said until the next change. */
+  const [pictureGone, setPictureGone] = useState(false);
   const ref = useRef<PhoneDoc | null>(null);
   /**
    * SMC-06: unsaved changes from an earlier visit, held until the person chooses. They stay in the
@@ -61,6 +66,7 @@ export function useCanvasDoc(id: string, askToRestore = false) {
       ref.current = next;
       setDoc(next);
       setMeta(r.document);
+      setDeclared(new Map((r.declared_ai ?? []).map((d) => [d.file_id, d.value])));
       setLoad('ready');
     } catch (e) {
       if (e instanceof ApiError && e.status === 404) return setLoad('missing');
@@ -126,6 +132,11 @@ export function useCanvasDoc(id: string, askToRestore = false) {
           .then((r) => update((s) => saved(s, r.version)))
           .catch((e: unknown) => {
             if (e instanceof ApiError && e.status === 409) return update(conflicted);
+            const { element_id, reason } = e instanceof ApiError ? e.details : {};
+            if (reason === 'picture_removed' && typeof element_id === 'string') {
+              setPictureGone(true);
+              return update((s) => dropRefused(s, element_id));
+            }
             update(saveFailed);
           });
       },
@@ -134,7 +145,13 @@ export function useCanvasDoc(id: string, askToRestore = false) {
     return () => clearTimeout(t);
   }, [doc, id, update]);
 
-  const apply = useCallback((ops: scene.SceneOp[]) => update((s) => change(s, ops)), [update]);
+  const apply = useCallback(
+    (ops: scene.SceneOp[]) => {
+      setPictureGone(false);
+      update((s) => change(s, ops));
+    },
+    [update],
+  );
   const keepMineNow = useCallback(async () => {
     try {
       const r = await canvasDocsApi.read(id);
@@ -173,7 +190,9 @@ export function useCanvasDoc(id: string, askToRestore = false) {
     discard: () => setHeld([]),
     filled: (places: readonly string[], result: Parameters<typeof serverFilled>[2]) =>
       update((s) => serverFilled(s, places, result)),
+    declared,
     load,
+    pictureGone,
     reload,
     apply,
     undo: () => update(undo),
@@ -181,6 +200,8 @@ export function useCanvasDoc(id: string, askToRestore = false) {
     retry: () => update((s) => ({ ...s, retries: 0, status: 'unsaved' })),
     keepMine: keepMineNow,
     useTheirs,
+    /** The title the server now holds, after a rename. */
+    renamed: setMeta,
     canEdit: meta?.role === 'owner' || meta?.role === 'editor',
     canComment: meta?.role === 'owner' || meta?.role === 'editor' || meta?.role === 'commenter',
   };

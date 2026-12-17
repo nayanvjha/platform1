@@ -43,6 +43,8 @@ export function AITagCorner({ variant = 'chip' }: { variant?: AITagVariant }) {
 
 const styles = StyleSheet.create({
   tag: {
+    // As wide as its words, in a column as in a row.
+    alignSelf: 'flex-start',
     flexDirection: 'row',
     alignItems: 'center',
     gap: space[4],

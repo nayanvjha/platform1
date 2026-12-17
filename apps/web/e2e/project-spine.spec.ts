@@ -90,11 +90,11 @@ test('the project shows kinds, people with roles and steps; no placeholder actio
   await expect(page.getByTestId('asset-card')).toHaveCount(1);
 });
 
-test('the library filters by Made with AI', async ({ page }, info) => {
+test('the library filters by Made with Tatva AI', async ({ page }, info) => {
   test.skip(info.project.name !== 'desktop', 'one run');
   await page.goto('http://localhost:3000/library');
   await expect(page.getByTestId('asset-card')).toHaveCount(6);
-  await page.getByRole('button', { name: 'Made with AI' }).click();
+  await page.getByRole('button', { name: 'Made with Tatva AI' }).click();
   await expect(page.getByTestId('asset-card')).toHaveCount(1);
   await expect(page).toHaveURL(/made_with_ai=true/);
 });
