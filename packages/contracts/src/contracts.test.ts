@@ -306,6 +306,7 @@ describe('openapi', () => {
       '/home-projects/{id}/assets/{assetId}/cover',
       '/home-projects/{id}/assets/{assetId}/image',
       '/home-projects/{id}/brain',
+      '/home-projects/{id}/progress',
       '/home-projects/{id}/cover/image',
       '/home-projects/{id}/jobs',
       '/home-projects/{id}/members',

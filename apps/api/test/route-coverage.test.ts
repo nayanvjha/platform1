@@ -266,6 +266,7 @@ describe('route coverage', () => {
       'GET /api/v1/home-projects/:id/assets session',
       'GET /api/v1/home-projects/:id/assets/:assetId/image session',
       'GET /api/v1/home-projects/:id/brain session',
+      'GET /api/v1/home-projects/:id/progress session',
       'GET /api/v1/home-projects/:id/cover/image session',
       'GET /api/v1/home-projects/:id/jobs session',
       'GET /api/v1/home-projects/:id/members session',

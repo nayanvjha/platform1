@@ -3475,6 +3475,34 @@
                   "missing"
                 ]
               },
+              "smc_journey": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "on",
+                      "off",
+                      "not_set_up"
+                    ]
+                  },
+                  "missing": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "ai_key",
+                        "rate_source",
+                        "vastu_source"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "state",
+                  "missing"
+                ]
+              },
               "smc_design_layer": {
                 "type": "object",
                 "properties": {
@@ -3637,6 +3665,7 @@
                     "smc_templates",
                     "smc_phone_boards",
                     "smc_canvas_polish",
+                    "smc_journey",
                     "smc_design_layer"
                   ]
                 },
@@ -3774,6 +3803,7 @@
                     "smc_templates",
                     "smc_phone_boards",
                     "smc_canvas_polish",
+                    "smc_journey",
                     "smc_design_layer",
                     null
                   ]
@@ -3890,6 +3920,7 @@
                       "smc_templates",
                       "smc_phone_boards",
                       "smc_canvas_polish",
+                      "smc_journey",
                       "smc_design_layer"
                     ]
                   }
@@ -67406,6 +67437,79 @@
           "waiting",
           "open",
           "history"
+        ],
+        "additionalProperties": false
+      },
+      "ProjectProgress": {
+        "type": "object",
+        "properties": {
+          "project_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "designs": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "boards": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "canvases": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "plans": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "estimates": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "quotations": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "approvals": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "plan_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "job_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "project_id",
+          "designs",
+          "boards",
+          "canvases",
+          "plans",
+          "estimates",
+          "quotations",
+          "approvals",
+          "plan_id",
+          "job_id"
         ],
         "additionalProperties": false
       },
@@ -147959,6 +148063,87 @@
           },
           "404": {
             "description": "NOT_FOUND",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/home-projects/{id}/progress": {
+      "get": {
+        "operationId": "readProjectProgress",
+        "summary": "SMC-26: how many designs, boards, canvases, plans, sent estimates and recorded decisions a home project holds, for the five-step journey card, each following the switch and access rule of the list it links to (null: not available to the caller). Counts and two ids only, no price. Any member (view); a stranger gets 404 PROJECT_NOT_FOUND; 404 FEATURE_OFF while features.smc_journey or features.project_spine is off",
+        "tags": [
+          "Projects"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Project progress",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectProgress"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "FEATURE_OFF, PROJECT_NOT_FOUND",
             "headers": {
               "X-Request-Id": {
                 "schema": {

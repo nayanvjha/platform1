@@ -872,6 +872,14 @@
       "production": "off"
     },
     {
+      "id": "smc_journey",
+      "title": "Home journey",
+      "area": "People and projects",
+      "own_switch": true,
+      "staging": "off",
+      "production": "off"
+    },
+    {
       "id": "smc_design_layer",
       "title": "Studio and community design layer",
       "area": "Ideas and boards",

@@ -1495,6 +1495,11 @@ export function ecPublicRoute(path: string, res: ServerResponse): boolean {
             ...EC_FEATURES.flags,
             web_member_shell: { state: 'on', missing: [] },
             project_spine: { state: 'on', missing: [] },
+            // SMC-26: STUB_JOURNEY=on (project-journey.spec.ts only).
+            smc_journey: {
+              state: process.env.STUB_JOURNEY === 'on' ? 'on' : 'off',
+              missing: [],
+            },
           },
         }),
         true
@@ -3593,6 +3598,22 @@ function spineStub(url: URL): { status: number; body: unknown } | null {
       },
     };
   }
+  if (p === `/home-projects/${SPINE_PID}/progress`)
+    return {
+      status: 200,
+      body: {
+        project_id: SPINE_PID,
+        designs: 2,
+        boards: 1,
+        canvases: 1,
+        plans: 1,
+        estimates: 0,
+        quotations: null,
+        approvals: 0,
+        plan_id: '00000000-0000-4000-8000-00000000a0b1',
+        job_id: null,
+      },
+    };
   if (p === `/home-projects/${SPINE_PID}/members`)
     return {
       status: 200,

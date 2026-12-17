@@ -33,6 +33,7 @@ import {
   ROLE_LABEL,
 } from '@/lib/project-spine';
 import { AssetGrid, KindChips } from './AssetGrid';
+import { JourneyCard, type JourneyTools } from './JourneyCard';
 import { RequirementsSection } from './RequirementsSection';
 import styles from './spine.module.css';
 
@@ -57,7 +58,14 @@ type Head =
  * to the project are listed with their professional, status and accepted estimate, and the invite
  * form offers the Professional role with one line on what it can do.
  */
-export function SpineProject({ id }: { id: string }) {
+export function SpineProject({
+  id,
+  journey,
+}: {
+  id: string;
+  /** SMC-26 (`smc_journey`): the tools a first step may open. Absent: no journey card. */
+  journey?: JourneyTools;
+}) {
   const [head, setHead] = useState<Head>({ kind: 'loading' });
   const [assets, setAssets] = useState<ProjectAsset[]>([]);
   const [counts, setCounts] = useState<Partial<Record<ProjectAssetKind, number>>>({});
@@ -215,6 +223,9 @@ export function SpineProject({ id }: { id: string }) {
         </p>
       ) : null}
 
+      {journey ? (
+        <JourneyCard id={id} owner={owner} canEdit={canEdit} tools={journey} onShow={setKind} />
+      ) : null}
       <BriefSection detail={detail} owner={owner} />
       {/* W1.10: each requirement with Met, Open or Conflict. */}
       <RequirementsSection projectId={id} canConfirm={owner || p.role === 'professional'} />

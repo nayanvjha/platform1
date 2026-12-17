@@ -22,6 +22,7 @@ import {
   type HomeProjectPeople,
   type HomeProjectSteps,
   type ProjectBrain,
+  type ProjectProgress,
 } from '@tatva/contracts';
 import { Access, WebSession } from '../../common/access/access.decorator';
 import { CurrentUser, type UserActor } from '../../common/access/current-user.decorator';
@@ -31,6 +32,7 @@ import { ZodPipe } from '../../common/validation/zod.pipe';
 import { HomeProjectTeamService } from './home-project-team.service';
 import { HomeProjectsService } from './home-projects.service';
 import { ProjectBrainService } from './project-brain.service';
+import { ProjectProgressService } from './project-progress.service';
 
 const uuid = new ParseUUIDPipe({ exceptionFactory: () => new ApiError('NOT_FOUND') });
 const READ = {
@@ -60,6 +62,7 @@ export class HomeProjectsController {
     private readonly projects: HomeProjectsService,
     private readonly team: HomeProjectTeamService,
     private readonly brain: ProjectBrainService,
+    private readonly progress: ProjectProgressService,
   ) {}
 
   @Get()
@@ -148,6 +151,16 @@ export class HomeProjectsController {
   @Access(READ)
   readBrain(@CurrentUser() actor: UserActor, @Param('id', uuid) id: string): Promise<ProjectBrain> {
     return this.brain.read(actor, id);
+  }
+
+  /** SMC-26: the counts behind the journey card. Any member reads them; a stranger gets 404. */
+  @Get(':id/progress')
+  @Access(READ)
+  readProgress(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+  ): Promise<ProjectProgress> {
+    return this.progress.read(actor, id);
   }
 
   @Get(':id/people')

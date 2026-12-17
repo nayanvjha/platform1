@@ -125,6 +125,7 @@ export default defineConfig({
               command: 'node --no-warnings e2e/stub-api.ts',
               env: {
                 ...(spine ? { STUB_SPINE: 'on' } : {}),
+                ...(process.env.JOURNEY_E2E === 'on' ? { STUB_JOURNEY: 'on' } : {}),
                 ...(canvas ? { STUB_CANVAS: 'on' } : {}),
                 ...(process.env.CANVAS_POLISH === 'on' ? { STUB_CANVAS_POLISH: 'on' } : {}),
               },
