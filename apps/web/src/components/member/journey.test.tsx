@@ -177,6 +177,15 @@ describe('the home journey card', () => {
     );
   });
 
+  it('never leaves one project’s counts under another whose read failed', async () => {
+    serve(FULL);
+    await render(card());
+    expect(links()).toHaveLength(6);
+    serve(null);
+    await render(card({ id: '00000000-0000-4000-8000-0000000000a9' }));
+    expect(host.querySelector('[data-testid="journey"]')).toBeNull();
+  });
+
   it('hides a first step whose tool is off, and every first step from someone who may only look', async () => {
     serve(NONE);
     await render(card({ tools: { ideas: false, collections: true, canvas: false, plan: false } }));

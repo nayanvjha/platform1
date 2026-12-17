@@ -70,7 +70,7 @@ export function JourneyCard({
     let live = true;
     spineApi.progress(id).then(
       (r) => live && setP(r),
-      () => undefined,
+      () => live && setP(null),
     );
     return () => {
       live = false;

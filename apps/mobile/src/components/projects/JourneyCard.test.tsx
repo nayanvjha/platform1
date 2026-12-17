@@ -1,9 +1,10 @@
-import { fireEvent, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen } from '@testing-library/react-native';
 import type { ProjectProgress, SpineProject } from '@tatva/contracts';
 import { router } from 'expo-router';
 import { StyleSheet } from 'react-native';
 import type * as ApiModule from '@/lib/api';
 import { flush, wrap } from '../project-record/testing';
+import { JourneyCard } from './JourneyCard';
 import { SpineProjectScreen } from './SpineScreens';
 
 /** SMC-26: the home journey card on the phone and tablet. Every name and figure is a TEST FIXTURE. */
@@ -169,6 +170,19 @@ describe('the home journey card', () => {
     mockWidth = 834;
     await open(FULL);
     expect(flexOf()).toBe(1);
+  });
+
+  it('never leaves one project’s counts under another whose read failed', async () => {
+    const card = (id: string) => (
+      <JourneyCard id={id} owner canEdit features={{}} onShow={jest.fn()} />
+    );
+    mockRequest.mockResolvedValueOnce(FULL).mockRejectedValueOnce(new Error('off'));
+    const r = render(card(PID));
+    await flush();
+    expect(screen.getByTestId('journey')).toBeTruthy();
+    r.rerender(card('00000000-0000-4000-8000-0000000000a9'));
+    await flush();
+    expect(screen.queryByTestId('journey')).toBeNull();
   });
 
   it('a failed read leaves the project as it was; the switch off means no card and no read', async () => {
