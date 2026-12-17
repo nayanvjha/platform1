@@ -25,7 +25,7 @@ import {
   withholdPortfolioImage,
 } from '@tatva/db';
 import type { Storage } from '@tatva/storage';
-import { and, asc, eq, exists, inArray, isNull, or, sql } from 'drizzle-orm';
+import { and, asc, eq, exists, inArray, isNull, min, or, sql } from 'drizzle-orm';
 import type { StaffActor } from '../../common/access/current-user.decorator';
 import { AuditService } from '../../common/audit/audit.service';
 import { runnerOf, type Tx } from '../../common/database/transaction';
@@ -51,6 +51,14 @@ type FileRow = typeof schema.files.$inferSelect;
 const REVIEWED = ['cover', 'portfolio', 'ai_output'] as const;
 const WAITING = ['pending', 'flagged'] as const;
 const REVIEW_PAGE = 100;
+/** The duplicates filter needs the hints of the waiting images themselves: the oldest this many. */
+const DUPLICATES_SCAN = 1000;
+const REVIEW_PURPOSES = {
+  all: REVIEWED,
+  duplicates: REVIEWED,
+  professionals: ['cover', 'portfolio'],
+  ai_designs: ['ai_output'],
+} as const;
 const PREVIEWED = ['cover', 'portfolio'] as const;
 function entitled(staff: StaffActor, file: FileRow, underReview: boolean): boolean {
   if (staff.role === 'super_admin') return true;
@@ -128,7 +136,9 @@ export class AdminFilesService {
    * A portfolio photo is listed only while attached to a non-deleted project, with that project's
    * title and status (D-P6-26); uploads never attached are left to J-15 (D-P6-10).
    */
-  async reviewQueue(query: AdminReviewQuery = { filter: 'all' }): Promise<AdminReviewList> {
+  async reviewQueue(
+    query: AdminReviewQuery = { filter: 'all', offset: 0 },
+  ): Promise<AdminReviewList> {
     const pi = schema.portfolioImages;
     const pp = schema.portfolioProjects;
     const attached = exists(
@@ -139,7 +149,7 @@ export class AdminFilesService {
         .where(and(eq(pi.fileId, schema.files.id), isNull(pp.deletedAt))),
     );
     const waiting = and(
-      inArray(schema.files.purpose, [...REVIEWED]),
+      inArray(schema.files.purpose, [...REVIEW_PURPOSES[query.filter]]),
       inArray(schema.files.moderationStatus, [...WAITING]),
       eq(schema.files.scanStatus, 'clean'),
       isNull(schema.files.deletedAt),
@@ -165,8 +175,9 @@ export class AdminFilesService {
       .leftJoin(pi, eq(pi.fileId, schema.files.id))
       .leftJoin(pp, and(eq(pp.id, pi.projectId), isNull(pp.deletedAt)))
       .where(waiting)
-      .orderBy(asc(schema.files.createdAt))
-      .limit(REVIEW_PAGE);
+      .orderBy(asc(schema.files.createdAt), asc(schema.files.id))
+      .limit(query.filter === 'duplicates' ? DUPLICATES_SCAN : REVIEW_PAGE)
+      .offset(query.filter === 'duplicates' ? 0 : query.offset);
     const total = await this.db.db.$count(schema.files, waiting);
     const hints = await this.duplicateHints(rows.map((r) => r.id));
     const items = rows.map((r) => ({
@@ -184,13 +195,19 @@ export class AdminFilesService {
           : null,
       duplicate_of: hints.get(r.id) ?? [],
     }));
-    // W1.03: the age of the queue, from the oldest waiting image (rows are oldest first).
-    const oldest_waiting_at = items[0]?.created_at ?? null;
+    // W1.03: the age of the queue, from the oldest waiting image, whatever part of it is read.
+    const [oldest] = await this.db.db
+      .select({ at: min(schema.files.createdAt) })
+      .from(schema.files)
+      .where(waiting);
+    const oldest_waiting_at = oldest?.at ? new Date(oldest.at).toISOString() : null;
     if (query.filter === 'duplicates') {
-      // The filter applies to the page of waiting images (100, oldest first); at pilot volume the
-      // whole queue fits in one page (D-MB6-06).
       const dupes = items.filter((i) => i.duplicate_of.length > 0);
-      return { data: dupes, total: dupes.length, oldest_waiting_at };
+      return {
+        data: dupes.slice(query.offset, query.offset + REVIEW_PAGE),
+        total: dupes.length,
+        oldest_waiting_at: dupes[0]?.created_at ?? null,
+      };
     }
     return { data: items, total, oldest_waiting_at };
   }

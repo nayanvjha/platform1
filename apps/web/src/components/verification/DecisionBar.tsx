@@ -36,8 +36,8 @@ const plural = (n: number, one: string, many: string) => (n === 1 ? one : many);
 
 /**
  * The decision bar's status line and rules (ADM-24 "Decision bar, every state"; D-P7-11):
- * Verify needs every document accepted, both references confirmed and, for an architect, a COA
- * match, with no file still being checked; Request more needs at least one item flagged (a
+ * Verify needs every document accepted (a re-review may have none), both references confirmed and,
+ * for an architect, a COA match, with no file still being checked; Request more needs at least one item flagged (a
  * re-review may be sent back without one, D-P7-72). The first unmet rule is the reason line.
  */
 export function decisionSummary(c: DecisionInput): DecisionSummary {
@@ -54,7 +54,9 @@ export function decisionSummary(c: DecisionInput): DecisionSummary {
   let docPart = `${accepted} of ${docs.length} documents accepted`;
   if (more) docPart += `, ${more} ${plural(more, 'needs', 'need')} a new copy`;
   if (refused) docPart += `, ${refused} not accepted`;
-  const parts = [docPart];
+  // A change to an approved profile brings no documents: there is nothing to accept first.
+  const noDocs = c.kind === 're_review' && docs.length === 0;
+  const parts = [noDocs ? 'No documents to check' : docPart];
   if (scanning) parts.push(`${scanning} ${plural(scanning, 'file', 'files')} still being checked`);
   if (refs.length) {
     let refPart = `${confirmed} of ${refs.length} references confirmed`;
@@ -70,7 +72,7 @@ export function decisionSummary(c: DecisionInput): DecisionSummary {
     );
   }
 
-  const allDocs = docs.length > 0 && accepted === docs.length;
+  const allDocs = noDocs || (docs.length > 0 && accepted === docs.length);
   const allRefs = refs.every((r) => r.outcome === 'confirmed');
   const coaOk = !c.coa.required || c.coa.result === 'match';
   const why = scanning
