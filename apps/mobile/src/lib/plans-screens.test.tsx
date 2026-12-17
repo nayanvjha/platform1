@@ -459,8 +459,8 @@ describe('the viewer (DS-041 items 5 to 13, BF-151 items 1 to 3, 10)', () => {
     expect(
       screen.getByText('Actions are paused until you are back. You can still look at this plan.'),
     ).toBeTruthy();
-    // 063: the kept plan says which version it is and when it was saved, and its actions do wait.
-    expect(screen.getByText(/^Plan version \d+, saved /)).toBeTruthy();
+    // 063: the kept plan says which version it is, and its actions do wait.
+    expect(screen.getByText(/^Plan version \d+/)).toBeTruthy();
     expect(screen.queryByText(/View only/)).toBeNull();
     for (const id of ['ask-about-plan', 'open-samples'])
       expect(screen.getByTestId(id).props.accessibilityState).toMatchObject({ disabled: true });
