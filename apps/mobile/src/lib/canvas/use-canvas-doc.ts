@@ -144,6 +144,21 @@ export function useCanvasDoc(id: string) {
     }
   }, [id, update]);
 
+  /**
+   * "Use theirs": the server's copy with nothing of mine laid on top. `reload` would lay the kept
+   * changes back (as it should after a photo or a restart), so this reads without them. When the
+   * server cannot be reached nothing is let go and the dialog stays.
+   */
+  const useTheirs = useCallback(async () => {
+    try {
+      const r = await canvasDocsApi.read(id);
+      update(() => fromServer(r.document.version, r.elements));
+      setMeta(r.document);
+    } catch {
+      // Still offline: the dialog stays.
+    }
+  }, [id, update]);
+
   return {
     doc,
     meta,
@@ -155,7 +170,7 @@ export function useCanvasDoc(id: string) {
     redo: () => update(redo),
     retry: () => update((s) => ({ ...s, retries: 0, status: 'unsaved' })),
     keepMine: keepMineNow,
-    useTheirs: reload,
+    useTheirs,
     /** The title the server now holds, after a rename. */
     renamed: setMeta,
     canEdit: meta?.role === 'owner' || meta?.role === 'editor',
