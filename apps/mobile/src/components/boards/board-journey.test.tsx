@@ -425,6 +425,20 @@ describe('links', () => {
     ).toBeTruthy();
   });
 
+  it('?do=compare waits for the board’s products before it says anything', async () => {
+    mockParams = { id: B, do: 'compare' };
+    let arrive!: (v: unknown) => void;
+    routes[`GET /boards/${B}/products`] = () => new Promise((r) => (arrive = r));
+    await board();
+    expect(jest.mocked(router.setParams)).not.toHaveBeenCalled();
+    expect(
+      screen.queryByText('Save two or more products to this board to compare them.'),
+    ).toBeNull();
+    arrive({ board_id: B, product_items: products });
+    await flush();
+    expect(went()).toEqual([`/products/compare?ids=${uuid(1)},${uuid(2)}`]);
+  });
+
   it.each([
     ['project', JOURNEY_PATHS.boardToProject(B)],
     ['compare', JOURNEY_PATHS.compareBoard(B)],
@@ -460,7 +474,8 @@ describe('with the switch off', () => {
   it('the board is as it was and a link only opens the board', async () => {
     mockParams = { id: B, do: 'project' };
     await board();
-    expect(screen.queryByText(/You have no home project yet/)).toBeNull();
+    expect(jest.mocked(router.setParams)).not.toHaveBeenCalled();
+    expect(calls('GET', '/me/projects')).toEqual([]);
     expect(screen.queryByTestId('board-compare')).toBeNull();
     expect(screen.queryByTestId('board-quotes')).toBeNull();
     await menu();
