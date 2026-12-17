@@ -92,7 +92,11 @@ export function useSaveToBoard(
   returnTo: string,
   options: SaveToBoardOptions = {},
 ): {
-  open: (target: SaveTarget) => void;
+  /**
+   * SMC-26 "Use in project": with `forProject` nothing is saved by opening the sheet. The project
+   * (when there is one to choose) is already picked, and the member taps the board.
+   */
+  open: (target: SaveTarget, forProject?: { id: string | null }) => void;
   sheet: ReactNode;
   saved: ReadonlySet<string>;
 } {
@@ -312,7 +316,7 @@ export function useSaveToBoard(
     }
   }
 
-  function open(t: SaveTarget) {
+  function open(t: SaveTarget, forProject?: { id: string | null }) {
     if (!guest && offline) {
       // C-04 "Offline, tap on bookmark": the sheet does not open and nothing is queued.
       toast(COPY['C04.connectToSave']);
@@ -338,6 +342,7 @@ export function useSaveToBoard(
     setProjectFailed(false);
     setVisible(true);
     if (guest) return;
+    if (spine && forProject?.id) selectProject(forProject.id);
     if (spine) {
       // Owner or editor, invitation answered: the projects a board can join (MVP-T15's rule).
       spineApi.projects().then(
@@ -385,12 +390,12 @@ export function useSaveToBoard(
         // One tap saves only a photo that is on no board yet; otherwise the sheet shows where.
         const pick = list.value.data.find((b) => b.id === suggestion.board_id);
         const pickFull = !!known.items && !!pick && pick.item_count >= known.items;
-        if (suggestion.board_id && where.board_ids.length === 0 && !pickFull) {
+        if (!forProject && suggestion.board_id && where.board_ids.length === 0 && !pickFull) {
           await saveTo(t, suggestion.board_id);
         }
       } catch (err) {
         setLoading(false);
-        fail(err, () => open(t));
+        fail(err, () => open(t, forProject));
       }
     })();
   }

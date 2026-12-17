@@ -18,6 +18,7 @@ export default async function MemberProject({ params }: { params: Promise<{ id: 
   return f.projectSpine ? (
     <SpineProject
       id={id}
+      toPlan={f.canvasToPlan}
       journey={
         f.journey
           ? { ideas: f.ideas, collections: f.collections, canvas: f.canvas, plan: f.plan }

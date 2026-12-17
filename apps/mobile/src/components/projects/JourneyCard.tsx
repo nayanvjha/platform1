@@ -18,6 +18,7 @@ import { Text } from '../Text';
 export const JOURNEY_APP = {
   title: 'Your home journey',
   none: 'Nothing yet',
+  toPlan: 'Convert to plan',
 } as const;
 
 const enc = encodeURIComponent;

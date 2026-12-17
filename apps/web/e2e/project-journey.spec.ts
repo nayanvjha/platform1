@@ -83,3 +83,32 @@ test('a count filters the items below and takes you there', async ({ page }, inf
   await expect(heading).toBeInViewport();
   await expect(page.getByTestId('asset-card')).toHaveCount(1);
 });
+
+test('a canvas offers "Convert to plan", at a size that can be pressed', async ({ page }, info) => {
+  test.skip(info.project.name !== 'desktop', 'one run');
+  const CANVAS = '00000000-0000-4000-8000-00000000c0de';
+  // The shared fixtures hold no canvas (the library test counts them), so one is added here.
+  await page.route('**/api/v1/home-projects/*/assets?**', async (route) => {
+    const u = new URL(route.request().url());
+    const r = await route.fetch({ url: `http://127.0.0.1:4100${u.pathname}${u.search}` });
+    const body = (await r.json()) as { data: Record<string, unknown>[] };
+    body.data.unshift({
+      ...body.data[0],
+      id: '00000000-0000-4000-8000-00000000c0da',
+      kind: 'canvas_document',
+      ref_id: CANVAS,
+      file_id: null,
+      title: 'Living room canvas',
+    });
+    await route.fulfill({ response: r, json: body });
+  });
+  await page.goto(`http://localhost:3000/projects/${PID}`);
+  const link = page.getByRole('link', { name: 'Convert to plan: Living room canvas' });
+  await expect(link).toHaveAttribute('href', `/canvas/${CANVAS}?do=plan`);
+  for (const width of [1440, 834, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    await link.scrollIntoViewIfNeeded();
+    expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    if (SHOTS) await page.screenshot({ path: `${SHOTS}/to-plan-${width}.png` });
+  }
+});

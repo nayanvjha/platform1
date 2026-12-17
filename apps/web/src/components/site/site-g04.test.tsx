@@ -41,6 +41,7 @@ const F: SiteFeatures = {
   canvas: false,
   projectSpine: false,
   journey: false,
+  canvasToPlan: false,
   collections: false,
 };
 

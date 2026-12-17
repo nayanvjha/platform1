@@ -17,7 +17,7 @@ vi.mock('next/navigation', () => ({
     throw new Error('not found');
   },
 }));
-const flags = vi.hoisted(() => ({ on: [] as string[] }));
+const flags = vi.hoisted(() => ({ on: [] as string[], plans: 'on' }));
 vi.mock('@/lib/site-features', async (real) => {
   const actual = await real<typeof SiteFeaturesModule>();
   return {
@@ -28,7 +28,7 @@ vi.mock('@/lib/site-features', async (real) => {
           {
             flags: Object.fromEntries(flags.on.map((k) => [k, { state: 'on', missing: [] }])),
           },
-          {},
+          { PLAN_STUDIO: flags.plans },
         ),
       ),
   };
@@ -228,6 +228,64 @@ describe('the project page', () => {
     serve(NONE, row({ role: 'editor' }));
     await page();
     expect(links()[0]).toEqual(['Start with ideas', '/ideas']);
+  });
+
+  describe('Convert to plan', () => {
+    const NEEDS = ['project_spine', 'smc_journey', 'canvas_web', 'board_brief', 'plan_generation'];
+    const CANVAS = '00000000-0000-4000-8000-0000000000d1';
+    const item = (o: object) => ({
+      id: '00000000-0000-4000-8000-0000000000e1',
+      project_id: PID,
+      kind: 'canvas_document',
+      ref_id: CANVAS,
+      plan_version: null,
+      title: 'Living room canvas',
+      file_id: null,
+      made_with_ai: false,
+      source_kind: 'canvas',
+      credit: null,
+      available: true,
+      added_at: '2026-11-25T06:00:00.000Z',
+      ...o,
+    });
+    const show = async (items: object[], on = NEEDS, role: SpineProjectRow['role'] = 'owner') => {
+      flags.on = on;
+      serve(FULL, row({ role }));
+      const base = memberFetch.getMockImplementation()!;
+      memberFetch.mockImplementation((p) =>
+        p.includes('/assets')
+          ? Promise.resolve({
+              ok: true,
+              status: 200,
+              data: { data: items, next_cursor: null, counts: {}, viewer_role: role },
+            })
+          : base(p),
+      );
+      await render(<div />);
+      await page();
+      return [...host.querySelectorAll('a')].filter((a) => a.textContent === 'Convert to plan');
+    };
+
+    it('is on a project’s canvas only, and opens its brief', async () => {
+      const found = await show([item({}), item({ id: 'b', kind: 'board', title: 'Warm' })]);
+      expect(found.map((a) => a.getAttribute('href'))).toEqual([`/canvas/${CANVAS}?do=plan`]);
+      expect(found[0]!.getAttribute('aria-label')).toBe('Convert to plan: Living room canvas');
+    });
+
+    it('is not there for a viewer, for a canvas that is gone, or while a switch is off', async () => {
+      expect(await show([item({})], NEEDS, 'viewer')).toEqual([]);
+      expect(await show([item({ available: false })])).toEqual([]);
+      for (const k of NEEDS.slice(1))
+        expect(
+          await show(
+            [item({})],
+            NEEDS.filter((x) => x !== k),
+          ),
+        ).toEqual([]);
+      flags.plans = 'off';
+      expect(await show([item({})])).toEqual([]);
+      flags.plans = 'on';
+    });
   });
 
   it('with the switch off there is no card and no read', async () => {

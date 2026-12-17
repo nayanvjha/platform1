@@ -146,7 +146,7 @@ export default defineConfig({
                 IMAGE_ORIGINS: 'http://127.0.0.1:4100',
                 // G-16: the realtime service the canvas run starts inside the stub.
                 REALTIME_ORIGIN: 'ws://127.0.0.1:4101',
-                ...(planStudio ? { PLAN_STUDIO: 'on' } : {}),
+                ...(planStudio || process.env.JOURNEY_E2E === 'on' ? { PLAN_STUDIO: 'on' } : {}),
                 ...(planSimple ? { PLAN_STUDIO_SIMPLE: 'on' } : {}),
                 ...(planV2 ? { PLAN_GENERATOR_V2: 'on' } : {}),
                 ...(planFurniture ? { PLAN_STUDIO_FURNITURE: 'on' } : {}),

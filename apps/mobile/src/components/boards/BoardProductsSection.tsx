@@ -20,16 +20,22 @@ import { BOARDS } from './copy';
  */
 export function useBoardProducts(boardId: string, enabled: boolean) {
   const [items, setItems] = useState<BoardProductItem[]>([]);
+  /** The first read has answered, whatever it said. */
+  const [read, setRead] = useState(false);
   const seq = useRef(0);
   const refresh = useCallback(() => {
     if (!enabled) return;
     const mine = ++seq.current;
     boardsApi.products(boardId).then(
       (r) => {
-        if (mine === seq.current) setItems(r.product_items);
+        if (mine !== seq.current) return;
+        setItems(r.product_items);
+        setRead(true);
       },
       () => {
-        if (mine === seq.current) setItems([]);
+        if (mine !== seq.current) return;
+        setItems([]);
+        setRead(true);
       },
     );
   }, [boardId, enabled]);
@@ -46,7 +52,7 @@ export function useBoardProducts(boardId: string, enabled: boolean) {
     },
     [boardId],
   );
-  return { items, refresh, remove };
+  return { items, read, refresh, remove };
 }
 
 /**

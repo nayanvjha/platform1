@@ -208,10 +208,13 @@ export interface CanvasFeatures {
 export function CanvasEditor({
   id,
   interior = false,
+  openBrief = false,
   features = {},
 }: {
   id: string;
   interior?: boolean;
+  /** SMC-26: a link asked for the board brief. Opening it this way changes nothing. */
+  openBrief?: boolean;
   features?: CanvasFeatures;
 }) {
   const router = useRouter();
@@ -249,7 +252,11 @@ export function CanvasEditor({
   const mac = useSyncExternalStore(noChange, isMac, () => false);
   const polish = !!features.polish;
   /** G-15: the right-hand panel (Add, Comments, Versions) and the dialogs. */
-  const [side, setSide] = useState<'comments' | 'versions' | 'brief' | 'templates' | null>(null);
+  const [side, setSide] = useState<'comments' | 'versions' | 'brief' | 'templates' | null>(
+    openBrief && features.boardBrief ? 'brief' : null,
+  );
+  /** The brief is open because a link said so, not because the member pressed the button. */
+  const [byLink, setByLink] = useState(openBrief);
   /** SMC-02: the history as the last fill left it; the panel's Undo is offered only while it is. */
   const [filledAt, setFilledAt] = useState<scene.History | null>(null);
   const [dialog, setDialog] = useState<'export' | 'share' | null>(null);
@@ -1828,7 +1835,10 @@ export function CanvasEditor({
           type="button"
           className={styles.textButton}
           aria-pressed={side === 'brief'}
-          onClick={() => setSide((v) => (v === 'brief' ? null : 'brief'))}
+          onClick={() => {
+            setByLink(false);
+            setSide((v) => (v === 'brief' ? null : 'brief'));
+          }}
           data-testid="canvas-brief"
         >
           Board brief
@@ -1943,7 +1953,7 @@ export function CanvasEditor({
         }}
         onClose={closeSide}
       />
-    ) : side === 'brief' && features.boardBrief ? (
+    ) : side === 'brief' && features.boardBrief && meta?.project_id ? (
       <BoardBriefPanel
         docId={id}
         canEdit={!!canEdit}
@@ -1953,6 +1963,7 @@ export function CanvasEditor({
         roomImage={!!features.roomImage}
         planThis={!!features.planThis}
         place={place}
+        placeOnOpen={!byLink}
         where={middle}
       />
     ) : side === 'templates' && features.templates && canEdit ? (

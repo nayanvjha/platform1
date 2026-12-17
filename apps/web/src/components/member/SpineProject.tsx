@@ -61,8 +61,11 @@ type Head =
 export function SpineProject({
   id,
   journey,
+  toPlan = false,
 }: {
   id: string;
+  /** SMC-26: offer "Convert to plan" on this project's canvases. */
+  toPlan?: boolean;
   /** SMC-26 (`smc_journey`): the tools a first step may open. Absent: no journey card. */
   journey?: JourneyTools;
 }) {
@@ -314,6 +317,7 @@ export function SpineProject({
             onRemove={canEdit ? (a) => void remove(a) : undefined}
             onMakeCover={canEdit ? (a) => void makeCover(a) : undefined}
             coverFileId={p.cover_file_id}
+            toPlan={toPlan && canEdit}
           />
         )}
         {cursor ? (

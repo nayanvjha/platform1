@@ -57,6 +57,7 @@ const FULL: ProjectProgress = {
   plan_id: PLAN,
   job_id: JOB,
 };
+let mockAssets: unknown[] = [];
 const open = async (progress: ProjectProgress | null, role: SpineProject['role'] = 'owner') => {
   mockRequest.mockImplementation((path) => {
     if (path.endsWith('/progress'))
@@ -77,7 +78,12 @@ const open = async (progress: ProjectProgress | null, role: SpineProject['role']
         ],
       });
     if (path.includes('/assets'))
-      return Promise.resolve({ data: [], next_cursor: null, counts: {}, viewer_role: role });
+      return Promise.resolve({
+        data: mockAssets,
+        next_cursor: null,
+        counts: {},
+        viewer_role: role,
+      });
     return Promise.resolve({
       owner_first_name: 'Asha',
       data: [],
@@ -95,6 +101,7 @@ const reads = (part: string) => mockRequest.mock.calls.filter(([p]) => p.include
 
 beforeEach(() => {
   mockOn = ALL;
+  mockAssets = [];
   mockWidth = 390;
   mockRequest.mockReset();
   jest.mocked(router.push).mockClear();
@@ -195,5 +202,59 @@ describe('the home journey card', () => {
     await open(FULL);
     expect(screen.queryByTestId('journey')).toBeNull();
     expect(reads('/progress')).toBe(0);
+  });
+});
+
+describe('Convert to plan', () => {
+  const CANVAS = '00000000-0000-4000-8000-0000000000d1';
+  const item = (o: object = {}) => ({
+    id: '00000000-0000-4000-8000-0000000000e1',
+    project_id: PID,
+    kind: 'canvas_document',
+    ref_id: CANVAS,
+    plan_version: null,
+    title: 'Living room canvas',
+    file_id: null,
+    made_with_ai: false,
+    source_kind: 'canvas',
+    credit: null,
+    available: true,
+    added_at: '2026-11-25T06:00:00.000Z',
+    ...o,
+  });
+  const NEEDS = [...ALL, 'canvas_phone', 'smc_phone_boards', 'board_brief'];
+  const button = () => screen.queryByLabelText('Convert to plan: Living room canvas');
+
+  it('opens "Plan this" on a project’s canvas', async () => {
+    mockOn = NEEDS;
+    mockAssets = [item(), item({ id: 'b', kind: 'board', title: 'Warm living' })];
+    await open(FULL);
+    fireEvent.press(button()!);
+    expect(went()).toEqual([`/canvases/${CANVAS}?do=plan`]);
+    expect(screen.getAllByText('Convert to plan')).toHaveLength(1);
+  });
+
+  it('is not shown to a viewer, for a canvas that is gone, or while any switch it needs is off', async () => {
+    mockOn = NEEDS;
+    mockAssets = [item()];
+    await open(FULL, 'viewer');
+    expect(button()).toBeNull();
+    screen.unmount();
+    for (const k of [
+      'smc_journey',
+      'canvas_phone',
+      'smc_phone_boards',
+      'board_brief',
+      'plan_generation',
+    ]) {
+      mockOn = NEEDS.filter((x) => x !== k);
+      await open(FULL);
+      expect(button()).toBeNull();
+      screen.unmount();
+    }
+    mockOn = NEEDS;
+    mockAssets = [item({ available: false })];
+    await open(FULL);
+    expect(button()).toBeNull();
   });
 });

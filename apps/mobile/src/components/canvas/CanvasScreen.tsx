@@ -61,7 +61,14 @@ const SIZE: Record<Exclude<Tool, 'select'>, [number, number]> = {
   note: [200, 200],
 };
 
-export function CanvasScreen({ id }: { id: string }) {
+export function CanvasScreen({
+  id,
+  openPlan = false,
+}: {
+  id: string;
+  /** SMC-26: a link asked for "Plan this"; opened once, for someone who may edit. */
+  openPlan?: boolean;
+}) {
   const features = useFeatures();
   const phoneBoards = featureOn(features, 'smc_phone_boards');
   // SMC-15: the polished chrome. Off: the screen as it was.
@@ -89,6 +96,8 @@ export function CanvasScreen({ id }: { id: string }) {
     | null
   >(null);
   const [present, setPresent] = useState<number | null>(null);
+  /** SMC-26: the link's "Plan this" has been answered. */
+  const [planOpened, setPlanOpened] = useState(false);
   const [notice, setNotice] = useState('');
   // SMC-06 (F-73): a photo that did not finish is sent again when the canvas opens or comes back.
   const uploads = useCanvasUploads(id, phoneBoards && c.canEdit && !offline, () => {
@@ -163,6 +172,11 @@ export function CanvasScreen({ id }: { id: string }) {
     );
 
   const edit = c.canEdit && !offline;
+  // SMC-26: opening the panel only reads the briefs; a plan starts when the member says so.
+  if (openPlan && !planOpened && c.meta) {
+    setPlanOpened(true);
+    if (planThis && edit) setSheet('plan');
+  }
   const one = selected.length === 1 ? sc.get(selected[0]!) : undefined;
   const top = () => scene.childrenOf(sc, null).at(-1)?.z ?? 0;
 

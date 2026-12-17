@@ -110,6 +110,7 @@ export function BoardBriefPanel({
   roomImage = false,
   planThis = false,
   place,
+  placeOnOpen = true,
   where = () => ({ x: 0, y: 0 }),
   pollMs = 3000,
 }: {
@@ -125,6 +126,8 @@ export function BoardBriefPanel({
   planThis?: boolean;
   /** Places an import on the canvas (the editor's import path, one undo step). */
   place?: (body: CanvasImport) => Promise<unknown>;
+  /** SMC-26: off when a link opened the panel, so following a link never changes the canvas. */
+  placeOnOpen?: boolean;
   where?: () => { x: number; y: number };
   pollMs?: number;
 }) {
@@ -186,12 +189,12 @@ export function BoardBriefPanel({
     void listRoomImages(docId).then(async (r) => {
       if (!live || !r.ok) return;
       setRooms(r.data.items);
-      await placeNew(r.data.items);
+      if (placeOnOpen) await placeNew(r.data.items);
     });
     return () => {
       live = false;
     };
-  }, [roomImage, docId, placeNew]);
+  }, [roomImage, docId, placeNew, placeOnOpen]);
 
   // While my run is going, read it again every few seconds until it ends.
   useEffect(() => {

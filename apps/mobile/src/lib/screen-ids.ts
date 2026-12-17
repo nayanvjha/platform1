@@ -64,6 +64,8 @@ export const ROUTE_SCREENS: Readonly<Record<string, string | null>> = {
   'app/update': 'A-16',
   'boards/[id]/edit': 'B-03',
   'boards/[id]': 'B-02',
+  // SMC-26 "Request supplier quotes": no analytics screen id yet (the ScreenId list is a contract).
+  'boards/[id]/quotes': null,
   'boards/[id]/share': 'B-05',
   'boards/[id]/preview': 'B-06',
   'boards/[id]/canvas': 'B-04',

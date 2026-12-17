@@ -38,6 +38,9 @@ const client = vi.hoisted(() => ({
   listVersions: vi.fn(),
   startExport: vi.fn(),
   readExport: vi.fn(),
+  listBoardBriefs: vi.fn(),
+  listRoomImages: vi.fn(),
+  importInto: vi.fn(),
 }));
 vi.mock('./canvas-client', async (real) => ({ ...(await real<object>()), ...client }));
 const live = vi.hoisted(() => ({ status: 'off', others: [] as object[] }));
@@ -127,6 +130,9 @@ beforeEach(() => {
   client.importCandidates.mockReturnValue(ok({ data: [] }));
   client.listShares.mockReturnValue(ok({ data: [] }));
   client.listVersions.mockReturnValue(ok({ data: [] }));
+  client.listBoardBriefs.mockReturnValue(ok({ items: [] }));
+  client.listRoomImages.mockReturnValue(ok({ items: [] }));
+  client.importInto.mockReturnValue(ok({ elements: [], version: 2, merged: false }));
 });
 afterEach(() => {
   act(() => root.unmount());
@@ -178,6 +184,85 @@ describe('with the switch off', () => {
     expect((await props()).features.polish).toBe(false);
     flags.on = ['canvas_web', 'smc_canvas_polish'];
     expect((await props()).features.polish).toBe(true);
+  });
+});
+
+// SMC-26: `/canvas/{id}?do=plan`, from "Convert to plan" on a project or from a shared link.
+describe('a link that asks for the plan', () => {
+  const page = async (search?: Record<string, string>, on = PLAN, project: string | null = ID) => {
+    flags.on = on;
+    client.readDocument.mockReturnValue(
+      ok({
+        document: { title: 'Living room', role: 'owner', project_id: project, version: 1 },
+        elements: [TEXT],
+      }),
+    );
+    const el = await CanvasPage({
+      params: Promise.resolve({ id: ID }),
+      ...(search ? { searchParams: Promise.resolve(search) } : {}),
+    });
+    act(() => root.render(el));
+    await tick(20);
+    await tick(20);
+  };
+  const PLAN = ['canvas_web', 'smc_journey', 'board_brief', 'plan_generation', 'image_generate'];
+  const OUT = '00000000-0000-4000-8000-0000000000f1';
+
+  it('opens the board brief and changes nothing on the canvas, until the member opens it', async () => {
+    client.listRoomImages.mockReturnValue(
+      ok({
+        items: [
+          {
+            run_id: ID,
+            mine: true,
+            outputs: [{ output_id: OUT, placed: false }],
+            element_ids: [],
+            words_only_ids: [],
+          },
+        ],
+      }),
+    );
+    await page({ do: 'plan' });
+    expect(byId('brief-make')).not.toBeNull();
+    expect(byId('canvas-brief')!.getAttribute('aria-pressed')).toBe('true');
+    expect(client.listRoomImages).toHaveBeenCalled();
+    expect(client.importInto).not.toHaveBeenCalled();
+    click(byId('canvas-brief')!);
+    expect(byId('brief-make')).toBeNull();
+    click(byId('canvas-brief')!);
+    await tick(20);
+    expect(client.importInto).toHaveBeenCalledTimes(1);
+  });
+
+  it('the page offers "Plan this" by the switch the server names, and only with the links on', async () => {
+    const plans = async (on: string[]) => {
+      flags.on = on;
+      const el = await CanvasPage({ params: Promise.resolve({ id: ID }) });
+      return (el.props as { features: CanvasFeatures }).features.planThis;
+    };
+    vi.stubEnv('PLAN_STUDIO', 'on');
+    expect(await plans(PLAN)).toBe(true);
+    expect(await plans(PLAN.filter((k) => k !== 'smc_journey'))).toBe(false);
+    expect(await plans(PLAN.filter((k) => k !== 'plan_generation'))).toBe(false);
+    vi.stubEnv('PLAN_STUDIO', 'off');
+    expect(await plans(PLAN)).toBe(false);
+    vi.unstubAllEnvs();
+  });
+
+  it('is ignored for anything else asked, and while a switch is off', async () => {
+    for (const [search, on] of [
+      [undefined, PLAN],
+      [{ do: 'delete' }, PLAN],
+      [{ do: 'plan' }, PLAN.filter((k) => k !== 'smc_journey')],
+      [{ do: 'plan' }, PLAN.filter((k) => k !== 'board_brief')],
+    ] as const) {
+      await page(search, [...on]);
+      expect(byId('brief-make')).toBeNull();
+      act(() => root.render(<div />));
+    }
+    // A canvas outside any project has nothing to plan from.
+    await page({ do: 'plan' }, PLAN, null);
+    expect(byId('brief-make')).toBeNull();
   });
 });
 
