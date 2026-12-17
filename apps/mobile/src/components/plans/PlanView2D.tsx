@@ -1,9 +1,16 @@
 import type { PlanScene } from '@tatva/contracts';
 import {
   analysePlan,
+  feetInches,
   furnitureFootprint,
+  metres,
+  northBearingWords,
+  outerExtentsOf,
+  planNorth,
   pointAt,
   roomSides,
+  stateOfSource,
+  type PlanAnalysis,
   type PlanCommand,
   type Point,
   type SimpleUnits,
@@ -24,15 +31,24 @@ import {
   stepText,
 } from '@/lib/plan-edit';
 import { piecesInRoom, piecesOnLevel } from '@/lib/plan-furniture';
-import { AREA_EM, labelBox, type LabelBox, LINE_EM, roomLabel } from '@/lib/plan-label';
-import type { RoomRow } from '@/lib/plan-view-model';
+import {
+  labelBox,
+  type LabelBox,
+  labelBoxes,
+  LINE_EM,
+  roomLabel,
+  SIZE_EM,
+  sizeLines,
+} from '@/lib/plan-label';
+import { planUnits, type RoomRow } from '@/lib/plan-view-model';
 import { PLAN_EDIT } from '../plan-edit/copy';
 import { PLAN_APP } from './copy';
 
 /**
  * DS-041 item 6 (BF-151): the 2D plan of one floor. Walls, doors with their swing arcs, windows
  * and room fills come from the engine's analysis (`analysePlan`); each room shows its name and
- * size when it fits. Pinch to zoom and drag to pan (the installed gesture handler, no new native
+ * size when it fits. The overall width and depth run along the top and the left (062), by the one
+ * rule every output uses (`outerExtentsOf`), and north is shown beside Fit when the plan has it. Pinch to zoom and drag to pan (the installed gesture handler, no new native
  * module); "Fit" puts the whole floor back. Tapping a room selects it (for "this room" in the
  * sheet and for the room list).
  *
@@ -128,6 +144,28 @@ export function screenToPlan(p: Point, g: PlanViewGeometry): Point {
   return { x: g.box.minX + (sx - ox) / g.k, y: g.box.minY + (sy - oy) / g.k };
 }
 
+/** A hinged door's leaf, open: it hinges at one jamb and swings into the side the plan names. */
+export function swingOf(o: PlanAnalysis['openings'][number]) {
+  const { wall: w, opening: d } = o;
+  if (!w || !o.fits || d.kind !== 'door' || d.swing === 'none' || d.swing === 'sliding')
+    return null;
+  const a = pointAt(w, d.offset_mm - d.width_mm / 2);
+  const b = pointAt(w, d.offset_mm + d.width_mm / 2);
+  const [hinge, free] = d.swing === 'left' ? [a, b] : [b, a];
+  const n = { x: -w.dir.y * d.side * d.width_mm, y: w.dir.x * d.side * d.width_mm };
+  const leaf = { x: hinge.x + n.x, y: hinge.y + n.y };
+  return { hinge, free, leaf, sweep: [hinge, free, { x: free.x + n.x, y: free.y + n.y }, leaf] };
+}
+
+/** Whether the outer boxes of two outlines overlap. */
+function meet(p: readonly Point[], q: readonly Point[]): boolean {
+  const over = (k: 'x' | 'y') => {
+    const [a, b] = [p.map((v) => v[k]), q.map((v) => v[k])];
+    return Math.min(...a) < Math.max(...b) && Math.min(...b) < Math.max(...a);
+  };
+  return over('x') && over('y');
+}
+
 type HandleKind =
   | { kind: 'room'; roomId: string; name: string }
   | { kind: 'side'; roomId: string; wallId: string; index: number; normal: Point }
@@ -143,6 +181,11 @@ const SELECTED = color.actionPrimary;
 const PIECE_FILL = color.surfaceCard;
 const PIECE_LINE = color.textSecondary;
 const PAD_MM = 600;
+/** Screen points kept free along the top and the left for the overall sizes. */
+const MEASURE_PT = 32;
+const LABEL_PT = 13;
+/** The drawing is never taller than this many times its width. */
+const TALLEST = 1.6;
 const MIN_SCALE = 1;
 const MAX_SCALE = 6;
 
@@ -183,37 +226,50 @@ export function PlanView2D({
   const [start, setStart] = useState<View2>(FIT);
   const [drag, setDrag] = useState<Drag | null>(null);
   const an = useMemo(() => analysePlan(plan, levelId), [plan, levelId]);
+  const outer = useMemo(() => outerExtentsOf(an, plan), [an, plan]);
   const box = useMemo(() => {
-    const xs: number[] = [];
-    const ys: number[] = [];
-    for (const g of an.walls.values()) {
-      xs.push(g.a.x, g.b.x);
-      ys.push(g.a.y, g.b.y);
-    }
-    if (!xs.length) return null;
-    const minX = Math.min(...xs) - PAD_MM;
-    const minY = Math.min(...ys) - PAD_MM;
-    return { minX, minY, w: Math.max(...xs) + PAD_MM - minX, h: Math.max(...ys) + PAD_MM - minY };
-  }, [an]);
+    if (!outer) return null;
+    // The strip is a size on screen, so in plan millimetres it follows the scale the plan gets.
+    const mm = width
+      ? Math.max(
+          (outer.width_mm + 2 * PAD_MM) / (width - MEASURE_PT),
+          (outer.depth_mm + 2 * PAD_MM) / (width * TALLEST - MEASURE_PT),
+        )
+      : 0;
+    const strip = Math.max(PAD_MM, MEASURE_PT * mm);
+    const minX = outer.minX - strip;
+    const minY = outer.minY - strip;
+    return { minX, minY, w: outer.maxX + PAD_MM - minX, h: outer.maxY + PAD_MM - minY };
+  }, [outer, width]);
   const boxes = useMemo(
     () => new Map(an.rooms.flatMap((g) => (g.polygon ? [[g.room.id, labelBox(g.polygon)]] : []))),
     [an],
   );
-  // The same room with its drawn furniture kept clear, so a name does not run across a bed.
+  // What a name must not run across: the room's doors as they swing, and its drawn furniture.
   const drawsFurniture = furniture !== undefined;
-  const clearBoxes = useMemo(() => {
-    const out = new Map<string, LabelBox>();
-    if (!drawsFurniture) return out;
-    for (const g of an.rooms) {
-      const own = piecesInRoom(plan, g.room.id).map((f) => furnitureFootprint(f));
-      if (g.polygon && own.length) out.set(g.room.id, labelBox(g.polygon, own));
-    }
-    return out;
+  const taken = useMemo(() => {
+    const sweeps = an.openings.flatMap((o) => {
+      const swing = swingOf(o);
+      return swing ? [swing.sweep] : [];
+    });
+    return new Map(
+      an.rooms.map((g): [string, (readonly Point[])[]] => [
+        g.room.id,
+        [
+          ...(drawsFurniture
+            ? piecesInRoom(plan, g.room.id).map((f) => furnitureFootprint(f))
+            : []),
+          ...sweeps.filter((d) => g.polygon && meet(d, g.polygon)),
+        ],
+      ]),
+    );
   }, [an, plan, drawsFurniture]);
-  const height = box && width ? Math.min((width * box.h) / box.w, width * 1.4) : space[80] * 3;
+  const height = box && width ? Math.min((width * box.h) / box.w, width * TALLEST) : space[80] * 3;
   const mmPerPx = box && width ? Math.max(box.w / width, box.h / height) : 1;
   // Labels keep one size on screen, so zooming in makes room for more of them.
-  const font = (13 * mmPerPx) / view.s;
+  const font = (LABEL_PT * mmPerPx) / view.s;
+  const say = planUnits(plan) === 'metric' ? metres : feetInches;
+  const north = planNorth(plan);
 
   const pinch = Gesture.Pinch()
     .runOnJS(true)
@@ -300,6 +356,35 @@ export function PlanView2D({
     return out;
   }, [edit, selectedRoomId, an, k, view.s]);
 
+  // The open floor in each room. The round handles keep one size on screen, so they take more of the
+  // plan when it is small, and only the rooms they touch are worked out again as it is zoomed.
+  const openFloor = useMemo(
+    () =>
+      new Map(
+        an.rooms.flatMap((g) => {
+          const t = taken.get(g.room.id);
+          return g.polygon && t?.length ? [[g.room.id, labelBoxes(g.polygon, t)]] : [];
+        }),
+      ),
+    [an, taken],
+  );
+  const underHandles = useMemo(() => {
+    const half = size.target / 2 / (k * view.s);
+    const squares = handles.map(({ at }) =>
+      [-1, 1].flatMap((dx) =>
+        [-dx, dx].map((dy) => ({ x: at.x + dx * half, y: at.y + dy * half })),
+      ),
+    );
+    return new Map(
+      an.rooms.flatMap((g) => {
+        const own = squares.filter((q) => g.polygon && meet(q, g.polygon));
+        return g.polygon && own.length
+          ? [[g.room.id, labelBoxes(g.polygon, [...(taken.get(g.room.id) ?? []), ...own])]]
+          : [];
+      }),
+    );
+  }, [an, taken, handles, k, view.s]);
+
   /** The command a drag of `h` by screen points (dx, dy) would send, or null when it rounds to 0. */
   const dragCommand = (h: Handle, dxPt: number, dyPt: number): PlanCommand | null => {
     if (!edit) return null;
@@ -343,7 +428,20 @@ export function PlanView2D({
   const live = active && drag ? dragWords(dragCommand(active, drag.dx, drag.dy)) : null;
   const wallHit = Math.max(1, ((size.target / 2) * mmPerPx) / view.s);
 
-  const label = `Plan of ${plan.name}, ${rows.length} rooms. ${PLAN_APP.roomList} has every room in words.`;
+  // "est." until every wall of the floor is measured, as on the printed sheets (D-DS-214).
+  const unmeasured = [...an.walls.values()].some(
+    (g) => stateOfSource(g.wall.length.source) === 'estimated',
+  );
+  const overall = outer
+    ? [outer.width_mm, outer.depth_mm].map((mm) => `${say(mm)}${unmeasured ? ' est.' : ''}`)
+    : null;
+  const label = [
+    `Plan of ${plan.name}, ${rows.length} rooms.`,
+    overall ? PLAN_APP.overall(overall[0]!, overall[1]!) : null,
+    `${PLAN_APP.roomList} has every room in words.`,
+  ]
+    .filter(Boolean)
+    .join(' ');
   const pts = (ps: readonly { x: number; y: number }[]) => ps.map((p) => `${p.x},${p.y}`).join(' ');
 
   return (
@@ -447,20 +545,9 @@ export function PlanView2D({
                       strokeWidth={w.wall.thickness_mm + 2}
                     />
                   );
-                  if (
-                    o.opening.kind !== 'door' ||
-                    o.opening.swing === 'none' ||
-                    o.opening.swing === 'sliding'
-                  )
-                    return <G key={o.opening.id}>{gap}</G>;
-                  // The leaf hinges at one jamb and swings into the side the plan names.
-                  const hinge = o.opening.swing === 'left' ? a : b;
-                  const free = o.opening.swing === 'left' ? b : a;
-                  const n = { x: -w.dir.y * o.opening.side, y: w.dir.x * o.opening.side };
-                  const leaf = {
-                    x: hinge.x + n.x * o.opening.width_mm,
-                    y: hinge.y + n.y * o.opening.width_mm,
-                  };
+                  const swing = swingOf(o);
+                  if (!swing) return <G key={o.opening.id}>{gap}</G>;
+                  const { hinge, free, leaf } = swing;
                   return (
                     <G key={o.opening.id}>
                       {gap}
@@ -484,21 +571,28 @@ export function PlanView2D({
                 {an.rooms.map((g) => {
                   if (!g.polygon) return null;
                   const row = rows.find((r) => r.id === g.room.id);
-                  const area = row?.area ? (row.estimated ? `${row.area} est.` : row.area) : null;
+                  const sizes = sizeLines(row?.size ?? null, row?.estimated ?? false);
                   // A label is drawn only where it fits; the room list always has it.
-                  const fit = (b: LabelBox | undefined) => {
-                    const words = b && roomLabel(g.room.name, area, b.w, b.h, font);
+                  const fit = (b: LabelBox | undefined, sizes: readonly (readonly string[])[]) => {
+                    const words = b && roomLabel(g.room.name, sizes, b.w, b.h, font);
                     return words ? { at: b, words } : null;
                   };
-                  const placed = fit(clearBoxes.get(g.room.id)) ?? fit(boxes.get(g.room.id));
+                  // With no open floor for it, the name alone goes over what is there, except under its
+                  // own handles: the editor names the chosen room below the drawing.
+                  const clear = underHandles.get(g.room.id) ?? openFloor.get(g.room.id);
+                  const open = clear?.map((b) => fit(b, sizes));
+                  const placed =
+                    open?.find((o) => o?.words.size.length) ??
+                    open?.find(Boolean) ??
+                    (handles.some((h) => h.kind === 'room' && h.roomId === g.room.id)
+                      ? null
+                      : fit(boxes.get(g.room.id), clear ? [] : sizes));
                   if (!placed) return null;
                   const { at, words } = placed;
                   const line = font * LINE_EM;
                   // The first baseline, so the whole label sits in the middle of the room.
                   const top =
-                    at.cy -
-                    ((words.name.length + (words.area ? 1 : 0) - 1) * line) / 2 +
-                    font * 0.35;
+                    at.cy - ((words.name.length + words.size.length - 1) * line) / 2 + font * 0.35;
                   return (
                     // A tap on the name is a tap on the room.
                     <G key={`${g.room.id}-label`} pointerEvents="none">
@@ -515,21 +609,25 @@ export function PlanView2D({
                           {text}
                         </SvgText>
                       ))}
-                      {words.area ? (
+                      {words.size.map((text, i) => (
                         <SvgText
+                          key={`size-${i}`}
                           x={at.cx}
-                          y={top + words.name.length * line}
+                          y={top + (words.name.length + i) * line}
                           fontFamily={FONT.text}
-                          fontSize={font * AREA_EM}
+                          fontSize={font * SIZE_EM}
                           fill={color.textSecondary}
                           textAnchor="middle"
                         >
-                          {words.area}
+                          {text}
                         </SvgText>
-                      ) : null}
+                      ))}
                     </G>
                   );
                 })}
+                {outer && overall ? (
+                  <Overall outer={outer} text={overall} mm={mmPerPx} font={font} />
+                ) : null}
               </Svg>
             </View>
           ) : null}
@@ -610,6 +708,26 @@ export function PlanView2D({
           onPress={() => setView(FIT)}
           accessibilityLabel="Fit the whole plan on screen"
         />
+        {north ? (
+          <View
+            style={styles.north}
+            accessible
+            accessibilityLabel={northBearingWords(north.bearing_deg)}
+            testID="plan-north"
+          >
+            <Svg width={size.iconMd} height={size.iconMd} viewBox="0 0 24 24">
+              <G transform={`rotate(${north.bearing_deg} 12 12)`}>
+                <Path
+                  d="M12 21V4M6 10l6-6 6 6"
+                  stroke={color.textPrimary}
+                  strokeWidth={1.5}
+                  fill="none"
+                />
+              </G>
+            </Svg>
+            <Text variant="label">{PLAN_APP.north}</Text>
+          </View>
+        ) : null}
         {caption ? (
           <Text variant="caption" tone="tertiary" testID="plan-caption">
             {caption}
@@ -620,8 +738,57 @@ export function PlanView2D({
   );
 }
 
+/** The overall width along the top and depth along the left, over the outer faces of the walls. */
+function Overall({
+  outer,
+  text,
+  mm,
+  font,
+}: {
+  outer: { minX: number; minY: number; maxX: number; maxY: number };
+  text: readonly string[];
+  /** Plan millimetres in one screen point. */
+  mm: number;
+  font: number;
+}) {
+  const x = outer.minX - 8 * mm;
+  const y = outer.minY - 8 * mm;
+  const tick = 4 * mm;
+  const line = { stroke: color.textSecondary, strokeWidth: mm };
+  const words = {
+    fontFamily: FONT.text,
+    fontSize: font,
+    fill: color.textPrimary,
+    textAnchor: 'middle',
+  } as const;
+  const at = { x: (outer.minX + outer.maxX) / 2, y: (outer.minY + outer.maxY) / 2 };
+  return (
+    <G pointerEvents="none">
+      <Path
+        d={`M${outer.minX} ${y}H${outer.maxX}M${outer.minX} ${y - tick}v${2 * tick}M${outer.maxX} ${y - tick}v${2 * tick}`}
+        fill="none"
+        {...line}
+      />
+      <Path
+        d={`M${x} ${outer.minY}V${outer.maxY}M${x - tick} ${outer.minY}h${2 * tick}M${x - tick} ${outer.maxY}h${2 * tick}`}
+        fill="none"
+        {...line}
+      />
+      <SvgText x={at.x} y={y - 6 * mm} {...words}>
+        {text[0]}
+      </SvgText>
+      <G transform={`rotate(-90 ${x - 6 * mm} ${at.y})`}>
+        <SvgText x={x - 6 * mm} y={at.y} {...words}>
+          {text[1]}
+        </SvgText>
+      </G>
+    </G>
+  );
+}
+
 const styles = StyleSheet.create({
   frame: { gap: space[8], alignItems: 'flex-start' },
+  north: { flexDirection: 'row', alignItems: 'center', gap: space[4] },
   under: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space[12] },
   box: {
     width: '100%',

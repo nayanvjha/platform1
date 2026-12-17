@@ -52,7 +52,12 @@ export const PLAN_APP = {
   notLinked: "No room design yet. The plan's owner can start one.",
   checksEmpty: 'Nothing was checked: the plan has no walls or rooms yet.',
   checksNone: 'The checks flag nothing on this plan.',
-  version: (n: number) => `Plan version ${n}`,
+  /** 062, 063: when the version on screen was saved, also the one kept for no connection. */
+  versionSaved: (n: number, at: string) => `Plan version ${n}, saved ${at}. Pinch to zoom.`,
+  /** 062: the drawing's outside size, for a screen reader; the drawing shows it as lines. */
+  overall: (width: string, depth: string) => `${width} wide and ${depth} deep outside.`,
+  /** The letter beside the north arrow. */
+  north: 'N',
   editRoom: (room: string) => `Edit ${room}`,
   ask: 'Ask about this plan',
   askTitle: 'Ask about this plan',

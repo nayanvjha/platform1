@@ -25,7 +25,11 @@ export const PLAN_EDIT = localised({
       'Waiting for the network. Nothing has changed yet. Your edits stay on this phone until you Save.',
     step: 'Step',
     stepChoice: (text: string) => `Step ${text}`,
-    nothingSelected: 'Nothing selected. Tap a room or a wall on the plan.',
+    chooseRoom: 'Choose a room',
+    selectedRoom: 'Selected room',
+    /** Said after a size the screen marks "est.". */
+    sizeIsEstimate: 'this size is an estimate',
+    nothingSelected: 'Nothing selected. Choose a room above, or tap a room or a wall on the plan.',
     roomSelected: (name: string) => `${name} selected`,
     wallSelected: (length: string) => `Wall selected, ${length} long`,
     roomLocked: 'This room is kept as it is (locked), so it shows no handles.',
