@@ -62,6 +62,7 @@ import { FurniturePanel } from './FurniturePanel';
 import { chatFirst } from './chat-model';
 import { ConceptStrip, stripItems } from './ConceptStrip';
 import { ConceptWhy } from './ConceptWhy';
+import { DesignChanges } from './DesignChanges';
 import { DesignCanvas, type CanvasImage } from './DesignCanvas';
 import { GenerateBar } from './GenerateBar';
 import { IdeaEntry } from './IdeaEntry';
@@ -74,6 +75,7 @@ import { ReadingPanel } from './ReadingPanel';
 import { ReferenceSection } from './ReferenceSlots';
 import { useRegionEdit } from './RegionEdit';
 import { ResultActionRow } from './ResultActions';
+import { SendToBoardSheet } from './SendToBoardSheet';
 import { DesignDetailsSheet } from './DesignDetails';
 import { DesignStatusChip, useDesignStatuses } from './DesignStatusChip';
 import { SettingsPanel, type ImproveFn } from './SettingsPanel';
@@ -98,6 +100,7 @@ import { VersionHistory, VersionList } from './VersionList';
 import { RESULT_CANVAS_SHARE, WorkspaceShell, WorkspaceTopBar } from './WorkspaceShell';
 import { t } from './workspace-copy';
 import {
+  askedConcepts,
   activeRunOf,
   conceptCap,
   effectiveConcepts,
@@ -623,6 +626,17 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
   // 052: what is wrong with one Tatva AI picture, and what was already said about each.
   const [problemFor, setProblemFor] = useState<{ runId: string; outputId: string } | null>(null);
   const [problems, setProblems] = useState<Record<string, AiRunOutput>>({});
+  // 050: this picture onto a board the member has; `kept` when it needs no Save first.
+  const [boardFor, setBoardFor] = useState<{
+    runId: string;
+    outputId: string;
+    kept: boolean;
+  } | null>(null);
+  const loadChanges = useCallback(
+    (outputId: string, signal: AbortSignal) =>
+      workspaceApi.conceptReport(projectId, outputId, { signal }),
+    [projectId],
+  );
   // T2-3: "Make the moodboard" from the selected concept; opens the board once made.
   const moodToast = useToast();
   const [makingBoard, setMakingBoard] = useState(false);
@@ -1179,6 +1193,18 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
               }
             : undefined
         }
+        board={
+          sel.image?.ai && target?.outputId && targetRun
+            ? {
+                onOpen: () =>
+                  setBoardFor({
+                    runId: targetRun,
+                    outputId: target.outputId!,
+                    kept: actions.save === 'saved',
+                  }),
+              }
+            : undefined
+        }
         moodboard={
           sel.image?.ai && target?.outputId
             ? { busy: makingBoard, onMake: () => makeMoodboard(target.outputId!) }
@@ -1511,6 +1537,12 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
                   {conceptSelected ? (
                     <>
                       <DesignStatusChip status={statuses.get(conceptSelected.concept.output_id)} />
+                      <DesignChanges
+                        outputId={conceptSelected.outputId}
+                        n={conceptSelected.run.concepts.indexOf(conceptSelected.concept) + 1}
+                        of={askedConcepts(conceptSelected.run)}
+                        load={loadChanges}
+                      />
                       <ConceptWhy concept={conceptSelected.concept} run={conceptSelected.run} />
                     </>
                   ) : null}
@@ -1654,6 +1686,22 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
           versionId={exporting}
           kind="image"
           onClose={() => setExporting(null)}
+        />
+      ) : null}
+      {boardFor ? (
+        <SendToBoardSheet
+          runId={boardFor.runId}
+          outputId={boardFor.outputId}
+          offline={readOnly}
+          onKeep={boardFor.kept ? undefined : async () => (await ws.keep(boardFor.outputId)).ok}
+          onClose={() => setBoardFor(null)}
+          onSent={(b) => {
+            setBoardFor(null);
+            moodToast(t('ws.board.sent', { name: b.name }), {
+              label: t('ws.board.see'),
+              onPress: () => router.push({ pathname: '/boards/[id]', params: { id: b.id } }),
+            });
+          }}
         />
       ) : null}
       {detailsFor ? (

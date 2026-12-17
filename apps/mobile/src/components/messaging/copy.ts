@@ -276,7 +276,10 @@ export const ENQUIRY = {
   /** The editable first line when the enquiry starts from a C-02 idea (spec 60.2, D-A2-13). */
   ideaDraft: (first: string, title: string) =>
     `Hi ${first}, I saw your project '${title}' on Tatva.`,
-  offlineReason: 'Connect to send a message.', // PROPOSED
+  // 086 V1 and V3.
+  offlineTitle: "You're offline.",
+  offlineBody: 'Try again when connected. You can read this enquiry; sending needs a connection.',
+  offlineReason: "You're offline. Try again when connected.",
   limitTitle: (n: number) =>
     `You've started ${n} new enquiries in the last 24 hours, which is the limit`,
   limitBody: (time: string) =>

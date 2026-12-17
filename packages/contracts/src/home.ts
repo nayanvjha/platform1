@@ -1,6 +1,8 @@
 import { AiRunSummary } from './ai';
+import { ApprovalInboxItem } from './approval-inbox';
 import { BoardCard } from './boards';
 import { ConversationSummary } from './conversations';
+import { ProfessionalCard } from './discovery';
 import { ProjectAssetKind, ProjectRole } from './project-spine';
 import { PublicImage } from './refs';
 import { z } from './zod';
@@ -233,3 +235,45 @@ export const MeHome = z
   })
   .strict();
 export type MeHome = z.infer<typeof MeHome>;
+
+/**
+ * `GET /me/home/more`: the professional Home's later blocks (088 V9 and V10, 016 V6). A new route
+ * rather than new keys on `MeHome`, because installed builds parse that strictly.
+ */
+export const ME_HOME_MORE_LIMITS = { sent: 3, briefs: 3, professionals: 6 } as const;
+
+/** 088 V10: a project shared with an enquiry that the professional has not read yet. */
+export const MeHomeBrief = z
+  .object({
+    share_id: meId,
+    conversation_id: meId,
+    project_name: z.string().min(1).max(120),
+    homeowner_first_name: z.string().min(1).max(60).nullable(),
+    /** The share carries the project's brief; otherwise it is boards or plans only. */
+    has_brief: z.boolean(),
+    shared_at: meInstant,
+  })
+  .strict();
+export type MeHomeBrief = z.infer<typeof MeHomeBrief>;
+
+export const MeHomeMore = z
+  .object({
+    /** What the professional sent that the client has not answered: `GET /me/approvals` `open`. */
+    sent: z.discriminatedUnion('status', [
+      meOkTotal(ApprovalInboxItem, ME_HOME_MORE_LIMITS.sent),
+      meFailed,
+      meOff,
+    ]),
+    briefs: z.discriminatedUnion('status', [
+      meOkTotal(MeHomeBrief, ME_HOME_MORE_LIMITS.briefs),
+      meFailed,
+    ]),
+    /** Other professionals on the caller's home projects, public profiles only. */
+    professionals: z.discriminatedUnion('status', [
+      meOk(ProfessionalCard, ME_HOME_MORE_LIMITS.professionals),
+      meFailed,
+      meOff,
+    ]),
+  })
+  .strict();
+export type MeHomeMore = z.infer<typeof MeHomeMore>;

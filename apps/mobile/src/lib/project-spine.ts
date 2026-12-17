@@ -1,6 +1,7 @@
 import {
   HomeProjectDetail,
   HomeProjectList,
+  LibrarySearch,
   ProjectAsset,
   ProjectAssetList,
   ProjectMember,
@@ -147,6 +148,12 @@ export const spineApi = {
     }),
   library: (q: string) =>
     api.request(`/me/library?${q}`, { schema: ProjectAssetList, screenId: 'HP-03' }),
+  /** 039: items by a piece of their title, across every project the member can view. */
+  searchLibrary: (q: string, limit: number) =>
+    api.request(`/me/library/search?limit=${limit}&q=${enc(q)}`, {
+      schema: LibrarySearch,
+      screenId: 'C-05',
+    }),
   saveToProject: (itemId: string, projectId: string, key: string) =>
     api.request(`/collections/items/${enc(itemId)}/save-to-project`, {
       method: 'POST',
@@ -205,7 +212,7 @@ export const SPINE_COPY = {
   itemFailed: 'Could not load this picture',
   addedBy: (name: string | null, day: string) =>
     name ? `Added by ${name}, ${day}` : `Added ${day}`,
-  conceptNote: 'A concept picture, not a measured plan.',
+  conceptNote: 'Tatva AI concept. Not a measured plan.',
   pictureFailed: 'This picture did not load.',
   pictureRetry: 'Load again',
   download: 'Download',
@@ -290,6 +297,21 @@ export const KIND_LABEL: Record<ProjectAssetKind, string> = {
   design_version: 'Room designs',
 };
 
+/** One item, in a line that says what it is ("Plan, Rao residence"). */
+export const KIND_ONE: Record<ProjectAssetKind, string> = {
+  file: 'Upload',
+  studio_design: 'Design',
+  library_asset: 'Picture',
+  redesign_version: 'Room version',
+  ai_output: 'Picture',
+  plan_version: 'Plan',
+  canvas_document: 'Canvas',
+  video_job: 'Video',
+  board: 'Board',
+  product: 'Product',
+  design_version: 'Room design',
+};
+
 export const KIND_ICON: Record<ProjectAssetKind, IconName> = {
   file: 'file-upload',
   studio_design: 'studio',
@@ -337,6 +359,7 @@ export function assetRoute(a: ProjectAsset): string | undefined {
   if (!a.available || !a.ref_id) return undefined;
   if (a.kind === 'board') return `/boards/${a.ref_id}`;
   if (a.kind === 'plan_version') return `/plans/${a.ref_id}`;
+  if (a.kind === 'product') return `/products/${a.ref_id}`;
   if (pictureOfAsset(a)) return `/home-projects/item/${a.id}?project=${a.project_id}`;
   return undefined;
 }

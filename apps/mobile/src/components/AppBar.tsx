@@ -39,10 +39,14 @@ export interface AppBarProps {
   /** A string is the screen's title (title-3, at most two lines); a node fills the title slot,
    * for example ProgressSteps on onboarding. */
   title?: ReactNode;
+  /** One quiet line under a string title: where this screen belongs (118, the plan's name). */
+  subtitle?: string;
   /** back variant: false hides the back button (the first step of a flow). */
   back?: boolean;
   /** Defaults to router.back(), or home when there is no history. */
   onBack?: () => void;
+  /** back variant: what the back button says to a screen reader, when it names the place. */
+  backLabel?: string;
   /** modal variant: closes the task. */
   onClose?: () => void;
   /** At most two trailing icon actions. */
@@ -81,8 +85,10 @@ function goBack() {
 export function AppBar({
   variant = 'back',
   title,
+  subtitle,
   back = true,
   onBack = goBack,
+  backLabel = 'Back',
   onClose = goBack,
   actions = [],
   action,
@@ -118,7 +124,7 @@ export function AppBar({
     ) : variant === 'modal' ? (
       <IconButton icon="close" label="Close" onPress={onClose} />
     ) : back ? (
-      <IconButton icon="back" label="Back" onPress={onBack} />
+      <IconButton icon="back" label={backLabel} onPress={onBack} />
     ) : null;
   return (
     <>
@@ -126,9 +132,21 @@ export function AppBar({
         {leading}
         <View style={[styles.title, !leading && styles.titleAlone]}>
           {typeof title === 'string' ? (
-            <Text variant="title3" accessibilityRole="header" numberOfLines={2}>
-              {title}
-            </Text>
+            <>
+              <Text variant="title3" accessibilityRole="header" numberOfLines={subtitle ? 1 : 2}>
+                {title}
+              </Text>
+              {subtitle ? (
+                <Text
+                  variant="caption"
+                  tone="secondary"
+                  numberOfLines={1}
+                  testID="app-bar-subtitle"
+                >
+                  {subtitle}
+                </Text>
+              ) : null}
+            </>
           ) : (
             title
           )}

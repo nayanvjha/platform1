@@ -78,6 +78,11 @@ function Making({ run, onCancelled }: { run: AiRun; onCancelled: () => void }) {
         <Text variant="title1" accessibilityRole="header">
           {name.title}
         </Text>
+        {run.project_name ? (
+          <Text variant="body" tone="secondary" testID="run-project">
+            {RUN_STATUS.forProject(run.project_name)}
+          </Text>
+        ) : null}
       </View>
       <View style={styles.steps} accessibilityLiveRegion="polite">
         {steps.map((label, i) => {

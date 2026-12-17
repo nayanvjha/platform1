@@ -225,7 +225,7 @@ export class CanvasCollabService {
         fileIds.length
           ? (
               (await tx.execute(
-                sql`SELECT id FROM files WHERE id = ANY(${pgArray(fileIds)}::uuid[])`,
+                sql`SELECT id FROM files WHERE id = ANY(${pgArray(fileIds)}::uuid[]) AND deleted_at IS NULL FOR SHARE`,
               )) as unknown as { id: string }[]
             ).map((r) => r.id)
           : [],

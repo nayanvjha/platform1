@@ -1,9 +1,11 @@
 import type * as React from 'react';
+import type * as RN from 'react-native';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import type * as ApiModule from '@/lib/api';
 import type * as ConnectionModule from '@/lib/connection';
+import type * as FeaturesModule from '@/lib/features';
 import { setCacheScope } from '@/lib/offline-cache';
-import { recentHits, SEARCH_DEBOUNCE_MS } from '@/lib/universal-search';
+import { productsSearchable, recentHits, SEARCH_DEBOUNCE_MS } from '@/lib/universal-search';
 import { UniversalSearchScreen } from './UniversalSearchScreen';
 
 /**
@@ -21,6 +23,20 @@ jest.mock('@/lib/api', () => {
   return {
     ...actual,
     api: { request: (path: string, opts?: RequestOpts) => mockRequest(path, opts) },
+  };
+});
+
+let mockFeatures: Record<string, { state: 'on' | 'off' }> = {};
+jest.mock('@/lib/features', () => ({
+  ...jest.requireActual<typeof FeaturesModule>('@/lib/features'),
+  useFeatures: () => mockFeatures,
+}));
+jest.mock('@/components/ai/PrivateImage', () => {
+  const { Text } = jest.requireActual<typeof RN>('react-native');
+  return {
+    PrivateImage: ({ via, variant }: { via: string; variant: string }) => (
+      <Text>{`private:${variant}:${via}`}</Text>
+    ),
   };
 });
 
@@ -138,6 +154,7 @@ async function type(q: string) {
 beforeEach(() => {
   jest.useFakeTimers();
   mockConnection = 'online';
+  mockFeatures = {};
   mockRequest.mockReset();
   mockPush.mockReset();
   mockRecheck.mockReset();
@@ -410,6 +427,175 @@ describe('universal search (dp-search, C-05)', () => {
       ).toBeTruthy(),
     );
     expect(screen.queryByText("That didn't load")).toBeNull();
+  });
+
+  // 039 V3, V4 and V8: the groups behind the project spine and the product search.
+  const on = { state: 'on' as const };
+  const asset = (over: Record<string, unknown>) => ({
+    id: 'a-1',
+    project_id: 'proj-1',
+    kind: 'plan_version',
+    ref_id: 'plan-1',
+    plan_version: 7,
+    title: 'Ground floor plan',
+    file_id: null,
+    source_kind: 'plan',
+    made_with_ai: false,
+    credit: null,
+    available: true,
+    provenance: { origin: 'plan' },
+    added_by_first_name: 'Asha',
+    created_at: '2026-01-01T00:00:00Z',
+    ...over,
+  });
+  function okEverything() {
+    mockFeatures = { project_spine: on, catalogue: on, product_search: on };
+    okAll();
+    const real = mockRequest.getMockImplementation()!;
+    const row = {
+      id: 'proj-1',
+      name: 'Juhu Flat Renovation',
+      role: 'owner',
+      invite_id: null,
+      cover_file_id: null,
+      asset_count: 24,
+      last_activity_at: new Date().toISOString(),
+      owner_first_name: 'Asha',
+    };
+    mockRequest.mockImplementation((path, opts) => {
+      if (path === '/me/projects')
+        return Promise.resolve({
+          data: [
+            row,
+            {
+              ...row,
+              id: 'proj-2',
+              name: "Parents' flat, Juhu",
+              role: 'editor',
+              asset_count: 1,
+              last_activity_at: '2026-01-02T06:00:00Z',
+            },
+            { ...row, id: 'proj-3', name: 'Juhu invitation', invite_id: 'inv-1' },
+            { ...row, id: 'proj-4', name: 'Somewhere else' },
+          ],
+        });
+      if (path.startsWith('/me/library/search'))
+        return Promise.resolve({
+          items: [
+            { asset: asset({}), project_name: 'Rao residence' },
+            {
+              asset: asset({
+                id: 'a-2',
+                kind: 'ai_output',
+                ref_id: 'out-1',
+                file_id: 'file-2',
+                title: 'Living room, warm minimal',
+                made_with_ai: true,
+              }),
+              project_name: 'Rao residence',
+            },
+            {
+              asset: asset({ id: 'a-3', kind: 'design_version', title: 'Bedroom design' }),
+              project_name: 'Rao residence',
+            },
+          ],
+          total: 3,
+        });
+      if (path.startsWith('/catalogue/browse'))
+        return Promise.resolve({
+          data: [{ id: 'prod-1', name: 'Quartz slab, 20 mm', brand: 'Test Surfaces', cover: null }],
+        });
+      return real(path, opts);
+    });
+  }
+
+  it('asks for neither project items nor products while their switches are off', async () => {
+    okAll();
+    render(<UniversalSearchScreen />);
+    await type('juhu');
+    await waitFor(() => expect(screen.getByText('Reading nook')).toBeTruthy());
+    expect(screen.queryByTestId('search-section-items')).toBeNull();
+    expect(screen.queryByTestId('search-section-products')).toBeNull();
+    expect(mockRequest).toHaveBeenCalledTimes(4);
+    // Products need the catalogue as well as its search.
+    expect(productsSearchable({ product_search: on } as never)).toBe(false);
+  });
+
+  it('groups in the order of the design, and the box names products', async () => {
+    okEverything();
+    render(<UniversalSearchScreen />);
+    expect(screen.getByPlaceholderText('Search projects, ideas, people, products')).toBeTruthy();
+    await type('juhu');
+    await waitFor(() => expect(screen.getByText('Ground floor plan')).toBeTruthy());
+    expect(screen.getAllByTestId(/^search-section-/).map((n) => n.props.testID as string)).toEqual(
+      ['projects', 'items', 'ideas', 'collections', 'people', 'products'].map(
+        (k) => `search-section-${k}`,
+      ),
+    );
+  });
+
+  it('Your projects: the role, the items and when, shared projects too, never an open invitation', async () => {
+    okEverything();
+    render(<UniversalSearchScreen />);
+    await type('JUHU');
+    await waitFor(() => expect(screen.getByText('Owner, 24 items, active today')).toBeTruthy());
+    expect(screen.getByText('Can edit, 1 item, active 2 Jan 2026')).toBeTruthy();
+    expect(screen.queryByText('Juhu invitation')).toBeNull();
+    expect(screen.queryByText('Somewhere else')).toBeNull();
+  });
+
+  it('In your projects: says what each item is and where, and opens it', async () => {
+    okEverything();
+    render(<UniversalSearchScreen />);
+    await type('juhu');
+    await waitFor(() => expect(screen.getByText('Plan, Rao residence')).toBeTruthy());
+    fireEvent.press(screen.getByText('Ground floor plan'));
+    expect(mockPush).toHaveBeenLastCalledWith('/plans/plan-1');
+
+    // A Tatva AI picture says so, with its level, and draws through the project's own link.
+    expect(
+      screen.getByLabelText(
+        'Living room, warm minimal, Tatva AI concept, Rao residence, Level 1: Visual idea only',
+      ),
+    ).toBeTruthy();
+    expect(screen.getByText('private:thumb:/home-projects/proj-1/assets/a-2/link')).toBeTruthy();
+    fireEvent.press(screen.getByText('Living room, warm minimal'));
+    expect(mockPush).toHaveBeenLastCalledWith('/home-projects/item/a-2?project=proj-1');
+
+    // An item with no page of its own opens its project.
+    fireEvent.press(screen.getByText('Bedroom design'));
+    expect(mockPush).toHaveBeenLastCalledWith('/home-projects/proj-1');
+
+    fireEvent.press(screen.getByRole('button', { name: 'See all items in your projects' }));
+    expect(mockPush).toHaveBeenLastCalledWith('/library');
+  });
+
+  it('Products: the maker and the honest price line', async () => {
+    okEverything();
+    render(<UniversalSearchScreen />);
+    await type('juhu');
+    await waitFor(() => expect(screen.getByText('Quartz slab, 20 mm')).toBeTruthy());
+    expect(
+      screen.getByLabelText('Quartz slab, 20 mm, Test Surfaces, Price not shown on Tatva yet'),
+    ).toBeTruthy();
+    fireEvent.press(screen.getByText('Quartz slab, 20 mm'));
+    expect(mockPush).toHaveBeenLastCalledWith('/products/prod-1');
+  });
+
+  it('no item matches: no "See all" to an unrelated list', async () => {
+    okEverything();
+    const real = mockRequest.getMockImplementation()!;
+    mockRequest.mockImplementation((path, opts) =>
+      path.startsWith('/me/library/search')
+        ? Promise.resolve({ items: [], total: 0 })
+        : real(path, opts),
+    );
+    render(<UniversalSearchScreen />);
+    await type('juhu');
+    await waitFor(() =>
+      expect(screen.getByText('No items in your projects matched your search.')).toBeTruthy(),
+    );
+    expect(screen.queryByText('See all')).toBeNull();
   });
 
   it('the arrow goes back', () => {

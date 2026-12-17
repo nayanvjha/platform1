@@ -235,6 +235,54 @@ describe('the service routes', () => {
     expect(after!.x).toBe(70);
   });
 
+  it('an undo of a picture its owner has removed is left out, and the rest of the session is saved', async () => {
+    const f = randomUUID();
+    const gone = randomUUID();
+    await h.db.sql`
+      INSERT INTO files (id, owner_user_id, purpose, visibility, storage_key, mime, size_bytes, width, height, sha256,
+                         scan_status, moderation_status, exif_stripped, upload_completed_at, deleted_at)
+      VALUES (${f}, ${owner.userId}, 'canvas_asset', 'private', ${`files/${f}/x.jpg`}, 'image/jpeg', 10, 12, 9,
+              ${'e'.repeat(64)}, 'clean', 'pending', true, now(), now())`;
+    await h.db.sql`
+      INSERT INTO canvas_elements (id, document_id, type, z, x, y, w, h, props, file_id, deleted_at, created_by)
+      VALUES (${gone}, ${doc}, 'image', 5, 0, 0, 10, 10, ${JSON.stringify({ file_id: f })}::jsonb, ${f}, now(),
+              ${owner.userId})`;
+    const el = (id: string, type: string, props: object) => ({
+      id,
+      type,
+      parent_id: null,
+      z: 5,
+      x: 0,
+      y: 0,
+      w: 10,
+      h: 10,
+      rotation: 0,
+      props,
+      locked: false,
+    });
+    const note = randomUUID();
+    const [d] = await h.db.sql<{ version: number }[]>`
+      SELECT version FROM canvas_documents WHERE id = ${doc}`;
+    const save = (base_version: number, ops: object[]) =>
+      request(server())
+        .post(`/api/v1/internal/realtime/canvas/${doc}`)
+        .set('authorization', service())
+        .send({ user_id: owner.userId, base_version, ops, ydoc_state: 'AA==' });
+    const back = { op: 'create', element: el(gone, 'image', { file_id: f }) };
+    const r = await save(d!.version, [
+      back,
+      { op: 'update', id: gone, fields: { x: 4 } },
+      { op: 'create', element: el(note, 'sticky', { text: 'Kept' }) },
+    ]).expect(200);
+    const live = await h.db.sql<{ id: string }[]>`
+      SELECT id FROM canvas_elements WHERE id IN (${gone}, ${note}) AND deleted_at IS NULL`;
+    expect(live.map((e) => e.id)).toEqual([note]);
+    // Nothing else to save: the refusal is passed on, and the loop ends.
+    await save((r.body as { version: number }).version, [back]).expect(404);
+    // Put the version back where the next test expects the canvas.
+    await h.db.sql`DELETE FROM canvas_elements WHERE id IN (${gone}, ${note})`;
+  });
+
   it("a viewer's or a removed member's save is refused", async () => {
     const op = { op: 'update', id: randomUUID(), fields: { x: 1 } };
     await request(server())

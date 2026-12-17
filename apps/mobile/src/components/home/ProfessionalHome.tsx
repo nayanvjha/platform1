@@ -40,9 +40,10 @@ import { proBoardShown, ProBoardsBlock, useProBoard } from './ProBoardsBlock';
 import { ProProjectsSection, proProjectsShown } from '../project-record/ProjectsList';
 import { useProjects } from '@/lib/project-record';
 import { useFeatures } from '@/lib/features';
-import { useMeHome } from '@/lib/me-home';
+import { useMeHome, useMeHomeMore } from '@/lib/me-home';
 import { startChoices } from '@/lib/start-choices';
 import { HomeBlocks, homeBlockDrawn } from './HomeBlocks';
+import { ProfessionalWaits, VerifiedLine, WorkWithProfessionals } from './ProfessionalMore';
 import { START_COPY, StartChooser } from './StartChooser';
 
 function openSupport() {
@@ -75,6 +76,7 @@ export function ProfessionalHome() {
   // R-05-home (016): the same `GET /me/home` read as the homeowner Home, professional face.
   const home = useMeHome(!!me);
   const blocks = home.data?.face === 'professional' ? home.data : null;
+  const later = useMeHomeMore(!!me);
   const choices = startChoices(useFeatures());
   const [chooser, setChooser] = useState(false);
 
@@ -103,8 +105,9 @@ export function ProfessionalHome() {
       refreshPro();
       readDraft();
       home.retry();
+      later.retry();
       setBoardsKey((k) => k + 1);
-    }, [refresh, refreshPro, readDraft, home.retry]),
+    }, [refresh, refreshPro, readDraft, home.retry, later.retry]),
   );
 
   function pull() {
@@ -114,6 +117,7 @@ export function ProfessionalHome() {
     readDraft();
     enquiries.refresh();
     home.retry();
+    later.retry();
     setBoardsKey((k) => k + 1);
     // The page re-reads in place; the spinner only acknowledges the gesture.
     setTimeout(() => setRefreshing(false), 600);
@@ -305,12 +309,20 @@ export function ProfessionalHome() {
           const node =
             key === 'blocks'
               ? blocks && (
-                  <HomeBlocks
-                    home={blocks}
-                    offline={offline}
-                    loadedAt={home.loadedAt}
-                    stale={!offline && (home.fromCache || home.failed)}
-                  />
+                  <>
+                    <HomeBlocks
+                      home={blocks}
+                      offline={offline}
+                      loadedAt={home.loadedAt}
+                      stale={!offline && (home.fromCache || home.failed)}
+                      afterJobs={
+                        later.data ? (
+                          <ProfessionalWaits more={later.data} offline={offline} />
+                        ) : null
+                      }
+                    />
+                    {later.data ? <WorkWithProfessionals more={later.data} /> : null}
+                  </>
                 )
               : slot[key]();
           return node ? (
@@ -347,10 +359,13 @@ export function ProfessionalHome() {
         }
       >
         <Stack gap={16} style={styles.column}>
-          <Text variant="title1" accessibilityRole="header">
-            {/* 016 V2: "Hello, Meera" with no sub line where the blocks draw. */}
-            {blocks ? HOME.hello(name?.trim().split(/\s+/)[0] ?? null) : greeting(name)}
-          </Text>
+          <View>
+            <Text variant="title1" accessibilityRole="header">
+              {/* 016 V2: "Hello, Meera" with no sub line where the blocks draw. */}
+              {blocks ? HOME.hello(name?.trim().split(/\s+/)[0] ?? null) : greeting(name)}
+            </Text>
+            {dash?.banner.state === 'verified' ? <VerifiedLine /> : null}
+          </View>
           {blocks && choices.length > 0 ? (
             <Button
               label={START_COPY.button}

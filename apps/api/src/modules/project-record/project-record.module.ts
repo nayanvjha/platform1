@@ -31,5 +31,6 @@ import { ProjectRecordService } from './project-record.service';
     ProjectHomeLinksAdminService,
     ApprovalInboxService,
   ],
+  exports: [ApprovalInboxService],
 })
 export class ProjectRecordModule {}
