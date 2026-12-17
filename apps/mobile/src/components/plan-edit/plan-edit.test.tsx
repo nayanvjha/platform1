@@ -27,7 +27,7 @@ import {
 import type * as ReactModule from 'react';
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
-import { Linking } from 'react-native';
+import { Linking, StyleSheet } from 'react-native';
 import { Polygon, Text as SvgText } from 'react-native-svg';
 import { State } from 'react-native-gesture-handler';
 import { fireGestureHandler, getByGestureTestId } from 'react-native-gesture-handler/jest-utils';
@@ -229,6 +229,11 @@ describe('064: the lines around the plan editor', () => {
         .size!.replace(' x ', ' by ');
     expect(line().getByText(PLAN_EDIT.roomSelected('Living room'))).toBeTruthy();
     expect(line().getByText(size())).toBeTruthy();
+    // Both may shrink, or the row does not wrap at large text and the name is squeezed to a sliver.
+    for (const part of [PLAN_EDIT.roomSelected('Living room'), size()])
+      expect(StyleSheet.flatten(line().getByText(part).props.style as never)).toMatchObject({
+        flexShrink: 1,
+      });
     const side = roomSides(analysePlan(scene, level), LIVING)[0]!;
     await press(screen.getByTestId(`plan-edit-grow-${side.index}`));
     expect(line().getByTestId('plan-edit-unsaved')).toBeTruthy();

@@ -1,3 +1,4 @@
+import { P10_ENQUIRIES, ROW } from '@/components/messaging/copy';
 import { dayLabel, formatDay, inboxTime, threadDayLabel, waitingAge } from './dates';
 import { resetLocale, setLocaleOverride } from './i18n';
 
@@ -24,4 +25,13 @@ it('in Hindi the words change and "14 Dec 2026" stays, as the Hindi design write
   expect(waitingAge(hoursAgo(5), NOW)).toBe('5 घंटे');
   expect(waitingAge(hoursAgo(72), NOW)).toBe('3 दिन');
   expect(formatDay('2026-12-14T06:00:00.000Z')).toBe('Mon 14 Dec 2026');
+});
+
+it.each([
+  ['the enquiry card on Home', () => P10_ENQUIRIES.age(waitingAge(hoursAgo(35), NOW))],
+  ['an enquiry in Messages', () => ROW.waiting(waitingAge(hoursAgo(35), NOW))],
+])('%s says the wait in one language', async (_where, words) => {
+  expect(words()).toBe('Waiting 35 h');
+  await setLocaleOverride('hi');
+  expect(words()).toBe('इंतज़ार: 35 घंटे');
 });
