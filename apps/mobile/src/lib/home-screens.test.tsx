@@ -563,7 +563,7 @@ describe('P-10 professional home', () => {
       ...PRO,
       verification_status: 'verified',
     });
-    expect(screen.getByText('You are offline. Your enquiries show once you connect.')).toBeTruthy();
+    expect(screen.getByText("You're offline. Your enquiries show once you connect.")).toBeTruthy();
     expect(screen.queryByText('No enquiries yet.')).toBeNull();
   });
 

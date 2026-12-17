@@ -17,7 +17,7 @@ jest.mock('@/lib/api', () => {
 const mockOffline = jest.fn(() => false);
 jest.mock('@/lib/connection', () => ({
   ...jest.requireActual<object>('@/lib/connection'),
-  useOfflineGate: (reason = 'You are offline') => {
+  useOfflineGate: (reason = "You're offline") => {
     const offline = mockOffline();
     return { disabled: offline, reason: offline ? reason : undefined };
   },
@@ -130,5 +130,5 @@ it('disables Create while offline, with the shared offline reason', async () => 
   fireEvent.press(create);
   await flush();
   expect(mockRequest).not.toHaveBeenCalled();
-  expect(screen.getByText('You are offline')).toBeTruthy();
+  expect(screen.getByText("You're offline")).toBeTruthy();
 });

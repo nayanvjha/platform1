@@ -19,5 +19,5 @@ export function appStripShows(goOffline?: () => void): boolean {
     </SafeAreaProvider>,
   );
   goOffline?.();
-  return strip.queryByText('You are offline') !== null;
+  return strip.queryByText("You're offline") !== null;
 }

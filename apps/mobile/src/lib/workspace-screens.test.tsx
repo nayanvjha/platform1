@@ -642,7 +642,7 @@ describe('project states (03-FLOWS-AND-STATES)', () => {
     await openProject();
     expect(screen.getByTestId('ws-offline')).toBeTruthy();
     expect(screen.getByTestId('ws-title').props.value).toBe('Cached room');
-    expect(generateLine()).toBe('You are offline');
+    expect(generateLine()).toBe("You're offline");
   });
 
   it('generate sends the settings, the capped concepts and one idempotency key per press', async () => {

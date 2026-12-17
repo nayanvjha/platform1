@@ -31,7 +31,7 @@ export const HANDOVER = {
   notFoundBody: 'It may have been removed, or it belongs to someone else.',
   notYetTitle: 'Handover opens once the job is under way',
   notYetBody: 'It starts after an estimate is accepted and the work is done.',
-  offline: 'You are offline. Connect to make changes.',
+  offline: "You're offline. Connect to make changes.",
   frozen: 'You can no longer make changes here',
   frozenBody: 'The handover stays readable.',
   // Where the job is

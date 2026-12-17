@@ -31,7 +31,7 @@ export const ACTIVITY_COPY = localised({
     emptyBody: 'Saved plans, comments, approvals and people show here as they happen.',
     emptyTab: 'Nothing of this kind yet.',
     failed: 'Activity could not load.',
-    offline: 'You are offline. Connect to read the activity.',
+    offline: "You're offline. Connect to read the activity.",
     tryAgain: 'Try again',
     notFound: 'This activity is not available',
     notFoundBody: 'The project may have been deleted, or it is no longer shared with you.',

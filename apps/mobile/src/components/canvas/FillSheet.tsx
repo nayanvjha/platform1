@@ -24,6 +24,7 @@ export function FillSheet({
   places,
   saved,
   onFilled,
+  undoable,
   onUndo,
   onClose,
 }: {
@@ -33,6 +34,8 @@ export function FillSheet({
   /** The server fills its own copy, so what is on the phone has to be saved first. */
   saved: boolean;
   onFilled: (places: string[], result: Result) => void;
+  /** The fill is still the last step: beside the canvas on a tablet, other changes may follow it. */
+  undoable: boolean;
   onUndo: () => void;
   onClose: () => void;
 }) {
@@ -88,14 +91,16 @@ export function FillSheet({
           <>
             <Text accessibilityLiveRegion="polite">{w.done}</Text>
             <Button label={w.keep} onPress={onClose} />
-            <Button
-              variant="secondary"
-              label={w.undo}
-              onPress={() => {
-                onUndo();
-                onClose();
-              }}
-            />
+            {undoable ? (
+              <Button
+                variant="secondary"
+                label={w.undo}
+                onPress={() => {
+                  onUndo();
+                  onClose();
+                }}
+              />
+            ) : null}
           </>
         ) : boards?.length === 0 ? (
           <Text tone="secondary">{w.noBoards}</Text>

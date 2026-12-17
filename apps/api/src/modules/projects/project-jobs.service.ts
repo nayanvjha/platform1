@@ -39,6 +39,9 @@ export class ProjectJobsService {
                THEN left(COALESCE(NULLIF(btrim(pr.business_name), ''), pr.display_name), 120) END)
                AS professional_name,
              p.accepted_estimate_version, p.updated_at,
+             (SELECT ae.total_paise FROM project_estimates ae
+               WHERE ae.project_id = p.id AND ae.version = p.accepted_estimate_version)
+               AS accepted_total_paise,
              p.homeowner_user_id, pr.user_id AS pro_user_id,
              ${sql.raw(blockedBetweenSql('p.homeowner_user_id', 'pr.user_id'))} AS blocked,
              EXISTS (SELECT 1 FROM project_estimates se
@@ -55,6 +58,7 @@ export class ProjectJobsService {
       professional_name: string | null;
       accepted_estimate_version: number | null;
       updated_at: string | Date;
+      accepted_total_paise: number | string | null;
       homeowner_user_id: string;
       pro_user_id: string;
       blocked: boolean;
@@ -68,6 +72,7 @@ export class ProjectJobsService {
     // unknown key, so an installed build that has never heard of the field would fail the whole
     // hub read. Older builds send no header and get exactly the keys they had.
     const sendWaiting = clientReadsJobField('waiting_count');
+    const sendTotal = clientReadsJobField('agreed_total_paise');
     return {
       data: rows.map((r) => {
         const base = {
@@ -78,12 +83,20 @@ export class ProjectJobsService {
           accepted_estimate_version: r.accepted_estimate_version,
           updated_at: iso(r.updated_at),
         };
-        if (!sendWaiting) return base;
+        if (!sendWaiting && !sendTotal) return base;
         // The count is the viewer's own, and this list is not homeowner-only. A member who is party
         // to neither side gets null, never 0: saying nothing waits on you is a claim, and there is
         // no count to give.
         const side = jobSideOf(r, actor.userId);
-        return { ...base, waiting_count: side === null ? null : waitingCountOf(r, side) };
+        // 007: the same rule for the agreed total. A price is between the two parties to the job.
+        const total = side === null ? null : r.accepted_total_paise;
+        return {
+          ...base,
+          ...(sendWaiting ? { waiting_count: side === null ? null : waitingCountOf(r, side) } : {}),
+          ...(sendTotal
+            ? { agreed_total_paise: total === null || total === undefined ? null : Number(total) }
+            : {}),
+        };
       }),
     };
   }

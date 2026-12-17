@@ -356,7 +356,7 @@ describe('generate bar (02-SCREEN-SPECS 3.8)', () => {
   it.each([
     [{ hasPhoto: false }, 'Add a photo first'],
     [{ running: true }, 'A design is already being made'],
-    [{ online: false }, 'You are offline'],
+    [{ online: false }, "You're offline"],
     [{ notSetUp: true }, 'Not set up yet'],
     [{ paused: true }, 'Paused for now'],
     [{ runElsewhere: true }, 'A design is already being made'],

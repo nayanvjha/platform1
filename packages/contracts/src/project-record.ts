@@ -1848,6 +1848,12 @@ export const HomeProjectJob = z
      * (`HEADER.jobFields`), which no build before this one sends.
      */
     waiting_count: z.number().int().min(0).nullable().optional(),
+    /**
+     * 007: the total of the accepted estimate version, for the hub's Estimate row. The two parties
+     * to the job only: any other member gets null, as does a job with nothing accepted yet. Sent
+     * only to a client that named `agreed_total_paise` in `x-tatva-job-fields`, like the count.
+     */
+    agreed_total_paise: z.number().int().min(0).nullable().optional(),
   })
   .strict();
 export type HomeProjectJob = z.infer<typeof HomeProjectJob>;

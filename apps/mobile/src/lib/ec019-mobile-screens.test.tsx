@@ -476,7 +476,7 @@ describe('EC-P-06 an enquiry thread', () => {
 describe('EC-C-01 the plan estimate tab', () => {
   it('with rate data not approved: quantities and the rupee line, no rupee figure', async () => {
     serve({});
-    show(<PlanEstimate plan={homePlan()} rates={{ state: 'off' }} />);
+    show(<PlanEstimate version={3} plan={homePlan()} rates={{ state: 'off' }} />);
     await flush();
     expect(screen.getByText('What it takes to build your home')).toBeTruthy();
     expect(screen.getByText('Rupee estimates arrive once rate data is approved')).toBeTruthy();
@@ -489,7 +489,7 @@ describe('EC-C-01 the plan estimate tab', () => {
     serve({
       '/rate-cards?city=gurugram': () => Promise.reject(new ApiError('NOT_FOUND', 404, 'r')),
     });
-    show(<PlanEstimate plan={homePlan()} />);
+    show(<PlanEstimate version={3} plan={homePlan()} />);
     await flush();
     expect(screen.getByText('Rupee estimates arrive once rate data is approved')).toBeTruthy();
   });
@@ -525,6 +525,7 @@ describe('EC-C-01 the plan estimate tab', () => {
     show(
       <PlanEstimate
         plan={homePlan()}
+        version={3}
         rates={{ state: 'ready', card: rateCard, today: '2026-11-21' }}
       />,
     );
@@ -634,6 +635,30 @@ describe('EC-J-06 a home project on the phone', () => {
     expect(mockRequest.mock.calls.some(([, o]) => o?.method === 'DELETE')).toBe(true);
     await flush();
     expect(screen.getByLabelText(/^Open: A sunny reading corner\./)).toBeTruthy();
+  });
+
+  it('004, 014: says what each professional does and their city, from their public profile', async () => {
+    const pro = { status: 'active' as const, phone_last4: null, is_me: false, plans: [] };
+    const listed = { trade: 'Interior Designer', city: 'Gurugram' };
+    serve({
+      [`/home-projects/${HP}/people`]: () =>
+        Promise.resolve({
+          project_id: HP,
+          people: [
+            { ...people.people[0]!, trade: null, city: null },
+            { ...pro, role: 'editor', first_name: 'Meera', ...listed },
+            { ...pro, role: 'professional', first_name: 'Ankit', ...listed },
+            { ...pro, role: 'viewer', first_name: 'Dev', trade: null, city: null },
+          ],
+        }),
+      [`/home-projects/${HP}/steps`]: () => Promise.resolve(steps(false)),
+    });
+    show(<HomeProjectScreen id={HP} name="TEST Home" />);
+    await flush();
+    expect(screen.getByLabelText('Meera. Can edit, interior designer, Gurugram')).toBeTruthy();
+    expect(screen.getByLabelText('Ankit. Interior Designer, Gurugram')).toBeTruthy();
+    expect(screen.getByLabelText('Dev. Can view')).toBeTruthy();
+    expect(screen.getByLabelText('You. Owner')).toBeTruthy();
   });
 
   it('lists the people and lets the owner tick a step', async () => {

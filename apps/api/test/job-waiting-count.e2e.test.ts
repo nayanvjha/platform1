@@ -242,4 +242,27 @@ describe('the waiting count on GET /home-projects/{id}/jobs (104 V1)', () => {
       'updated_at',
     ]);
   });
+
+  it('007: the agreed total is the accepted version for both parties, and stays when a newer one is sent', async () => {
+    const totals = async () => {
+      const out: (number | null | undefined)[] = [];
+      for (const t of [ho.token, pro.token, bystander.token]) {
+        const res = await request(server())
+          .get(`${API}/home-projects/${homeId}/jobs`)
+          .set(bearer(t))
+          .set(HEADER.jobFields, 'agreed_total_paise')
+          .expect(200);
+        out.push(HomeProjectJobList.parse(res.body).data[0]!.agreed_total_paise);
+      }
+      return out;
+    };
+    expect(await totals()).toEqual([null, null, null]);
+    await h.db.sql`
+      UPDATE projects SET accepted_estimate_version = 1, accepted_at = now() WHERE id = ${jobId}`;
+    expect(await totals()).toEqual([100_000, 100_000, null]);
+    await h.db.sql`
+      INSERT INTO project_estimates (project_id, version, status, change_reason, subtotal_paise, total_paise, sent_at)
+      VALUES (${jobId}, 2, 'sent', 'More cabinets', 900000, 900000, now())`;
+    expect(await totals()).toEqual([100_000, 100_000, null]);
+  });
 });

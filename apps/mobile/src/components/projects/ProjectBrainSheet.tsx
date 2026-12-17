@@ -77,7 +77,7 @@ export const BRAIN_COPY = localised({
     empty:
       'Nothing here yet. Write a brief or start a plan, and what this project knows shows here, with where each fact came from.',
     loadFailed: 'The Project Brain could not load. Try again.',
-    offline: 'You are offline. Connect to read the Project Brain.',
+    offline: "You're offline. Connect to read the Project Brain.",
     tryAgain: 'Try again',
     /** Between two short facts on one line (P3.1: Hindi uses its own full stop). */
     sep: '. ',

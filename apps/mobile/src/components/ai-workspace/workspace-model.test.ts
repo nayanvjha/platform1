@@ -173,7 +173,7 @@ describe('Generate button', () => {
       disabled: true,
     });
     expect(generateState({ ...base, hasPhoto: false }).line).toBe('Add a photo first');
-    expect(generateState({ ...base, online: false }).line).toBe('You are offline');
+    expect(generateState({ ...base, online: false }).line).toBe("You're offline");
     expect(generateState({ ...base, notSetUp: true }).line).toBe('Not set up yet');
     expect(generateState({ ...base, paused: true }).line).toBe('Paused for now');
     expect(generateState({ ...base, runElsewhere: true }).line).toBe(

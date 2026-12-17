@@ -6,6 +6,7 @@ import {
   type Locality,
   type RoomType,
   type Style,
+  type Tag,
 } from '@tatva/contracts';
 import { track } from '@/lib/analytics';
 import { ROOM_LABEL } from '@tatva/core';
@@ -21,6 +22,7 @@ import { Banner } from '@/components/States';
 import { Text } from '@/components/Text';
 import { FilterChips } from '@/components/canvas/FilterChips';
 import { discoveryApi } from '@/lib/discovery';
+import { featureOn, useFeatures } from '@/lib/features';
 import { feedQueryFor, ideasApi, needsPost } from '@/lib/ideas';
 import { color, size, space } from '@/theme';
 import { IDEAS } from './copy';
@@ -56,12 +58,12 @@ export function countIdeas(q: string, filters: IdeasSearchFilters): Promise<numb
  * The sticky button carries a live count 300 ms after the last change and works without typed
  * text. Offline the sheet is read-only under a "You're offline" banner with "Connect to search."
  * and the button disabled, still naming the last count it knows (A2 T-E11). A third style or a
- * sixth area does not select; the group's helper turns into a warning instead (A2 T-E08). Colour
- * or material is BLOCKED on the sheet and absent here. Mount it only while open: each opening
+ * sixth area does not select; the group's helper turns into a warning instead (A2 T-E08). Material
+ * is BLOCKED on the sheet and absent here. Mount it only while open: each opening
  * starts from `initial`. Design parity 033 (P1.5): the groups are exactly the fields
  * `IdeasSearchFilters` accepts. City (one, above Area, SMC-07) shows only while two or more cities
- * have Ideas, and the areas follow it. The reference's Colour waits on a contract field that does not
- * exist yet (colour families apply only through saved preferences, `prefs=2`).
+ * have Ideas, and the areas follow it. Colour (up to 3) shows only while `smc_nl_search` is on,
+ * because the server refuses a colour while it is off.
  */
 export function FilterSheet({
   q,
@@ -84,13 +86,15 @@ export function FilterSheet({
   const [filters, setFilters] = useState<IdeasSearchFilters>(initial);
   const [preview, setPreview] = useState<Preview>({ kind: 'counting' });
   const [styles, setStyles] = useState<Style[]>([]);
+  const [colours, setColours] = useState<Tag[]>([]);
+  const coloursOn = featureOn(useFeatures(), 'smc_nl_search');
   const [trades, setTrades] = useState<Category[]>([]);
   const [areas, setAreas] = useState<Locality[]>([]);
   /** SMC-07: empty while the city filter is switched off, or when the list cannot be read. */
   const [cities, setCities] = useState<CityItem[]>([]);
   const [areaText, setAreaText] = useState('');
   /** The group whose cap was just met by one tap too many (C-03 Sheet, style limit). */
-  const [limitHit, setLimitHit] = useState<'style' | 'locality' | null>(null);
+  const [limitHit, setLimitHit] = useState<'style' | 'locality' | 'colour_family' | null>(null);
   /** The last exact count, kept for the offline button. */
   const [lastCount, setLastCount] = useState<number | null>(knownCount);
   const seq = useRef(0);
@@ -103,6 +107,18 @@ export function FilterSheet({
     discoveryApi.trades().then(setTrades, () => setTrades([]));
     discoveryApi.cities().then(setCities, () => setCities([]));
   }, []);
+
+  useEffect(() => {
+    if (!coloursOn) return undefined;
+    let mine = true;
+    ideasApi.colours().then(
+      (c) => mine && setColours(c),
+      () => undefined,
+    );
+    return () => {
+      mine = false;
+    };
+  }, [coloursOn]);
 
   // The areas follow the city. A slow answer for the city before never replaces the chosen one's.
   const { city } = filters;
@@ -136,7 +152,7 @@ export function FilterSheet({
     return () => clearTimeout(timer);
   }, [q, filters, offline]);
 
-  const toggle = (key: 'style' | 'locality', id: string, max: number) => {
+  const toggle = (key: 'style' | 'locality' | 'colour_family', id: string, max: number) => {
     const cur: string[] = filters[key] ?? [];
     if (cur.includes(id)) {
       if (limitHit === key) setLimitHit(null);
@@ -168,12 +184,14 @@ export function FilterSheet({
   const apply = () => {
     const labels: Record<string, string> = {};
     for (const st of styles) labels[`style:${st.slug}`] = st.name;
+    for (const c of colours) labels[`colour_family:${c.slug}`] = c.name;
     for (const t of trades) labels[`trade:${t.slug}`] = t.name;
     for (const a of areas) labels[`area:${a.slug}`] = a.name;
     for (const c of cities) labels[`city:${c.slug}`] = c.name;
     // Only the names the chosen filters need travel with the search.
     const chosen = new Set([
       ...(filters.style ?? []).map((x) => `style:${x}`),
+      ...(filters.colour_family ?? []).map((x) => `colour_family:${x}`),
       ...(filters.category ? [`trade:${filters.category}`] : []),
       ...(filters.locality ?? []).map((x) => `area:${x}`),
       ...(filters.city ? [`city:${filters.city}`] : []),
@@ -272,6 +290,22 @@ export function FilterSheet({
             chips={styles.map((st) => ({ id: st.slug, label: st.name }))}
             selected={filters.style ?? []}
             onToggle={(id) => toggle('style', id, 2)}
+          />
+        </Group>
+      ) : null}
+      {coloursOn && colours.length > 0 ? (
+        <Group
+          title={IDEAS.coloursGroup}
+          hint={limitHit === 'colour_family' ? IDEAS.colourLimitWarn : IDEAS.chooseUpTo(3)}
+          warn={limitHit === 'colour_family'}
+        >
+          <FilterChips
+            variant="search"
+            wrap
+            disabled={offline}
+            chips={colours.map((c) => ({ id: c.slug, label: c.name }))}
+            selected={filters.colour_family ?? []}
+            onToggle={(id) => toggle('colour_family', id, 3)}
           />
         </Group>
       ) : null}

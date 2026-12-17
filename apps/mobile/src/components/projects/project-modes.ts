@@ -1,6 +1,7 @@
 import type { HomeProjectJob, ProjectStatus } from '@tatva/contracts';
 import type { IconName } from '@tatva/icons';
 import { localised } from '@/lib/i18n';
+import { inr } from '@/lib/project-record';
 
 /**
  * P0.3 (design parity 006, 007): the home project's mode bar, as data. Each mode names an
@@ -22,6 +23,7 @@ export type ProjectModeKey =
   | 'rooms'
   | 'drawings'
   | 'estimate'
+  | 'materials'
   | 'approvals'
   | 'files'
   | 'canvas'
@@ -77,6 +79,8 @@ const MODE_COPY_EN = {
   boardSub: 'Saved ideas for this project',
   briefSub: 'What the home needs',
   estimateSub: (name: string | null) => (name ? `From ${name}` : 'From your professional'),
+  /** 007: a change the two agree on makes a new version, so this is the total up to now. */
+  estimateAgreed: (amount: string) => `${amount} agreed so far`,
   filesSub: 'Uploads, designs and photos',
   executionSub: 'The stages you agreed, with dates and photos',
   canvas: 'Canvas',
@@ -87,6 +91,8 @@ const MODE_COPY_EN = {
   roomsSub: 'The rooms on the current plan',
   drawings: 'Drawings',
   drawingsSub: 'Sheets for the people building it',
+  materials: 'Materials',
+  materialsSub: 'What the plan needs, listed by material',
   approvals: 'Approvals',
   approvalsSub: 'What waits for a yes, and what was decided',
 } as const;
@@ -109,6 +115,7 @@ export const MODE_COPY = localised({
     boardSub: 'इस प्रोजेक्ट के लिए सहेजे गए आइडिया',
     briefSub: 'घर को क्या चाहिए',
     estimateSub: (name: string | null) => (name ? `${name} से` : 'आपके प्रोफ़ेशनल से'),
+    estimateAgreed: (amount: string) => `अब तक ${amount} पर सहमति`,
     filesSub: 'अपलोड, डिज़ाइन और फ़ोटो',
     executionSub: 'तय किए गए चरण, तारीख़ों और फ़ोटो के साथ',
     canvas: 'कैनवस',
@@ -118,6 +125,8 @@ export const MODE_COPY = localised({
     roomsSub: 'मौजूदा नक्शे के कमरे',
     drawings: 'ड्रॉइंग',
     drawingsSub: 'बनाने वालों के लिए शीट',
+    materials: 'सामग्री',
+    materialsSub: 'नक्शे में क्या-क्या लगेगा, सामग्री के हिसाब से',
     approvals: 'मंज़ूरियाँ',
     approvalsSub: 'किसकी मंज़ूरी बाकी है और क्या तय हुआ',
   },
@@ -222,11 +231,32 @@ export const PROJECT_MODES: readonly ProjectMode[] = [
     },
     icon: 'estimate',
     placement: 'more',
-    sub: (c) => MODE_COPY.estimateSub(primaryJob(c.jobs)?.professional_name ?? null),
+    sub: (c) => {
+      const j = primaryJob(c.jobs);
+      // Null for anyone who is not party to the job, and before anything is accepted.
+      return j?.agreed_total_paise
+        ? MODE_COPY.estimateAgreed(inr(j.agreed_total_paise))
+        : MODE_COPY.estimateSub(j?.professional_name ?? null);
+    },
     target: (c) => {
       const j = primaryJob(c.jobs);
       return j ? { kind: 'route', href: `/record/${enc(j.id)}` } : null;
     },
+  },
+  {
+    // 007: the materials the one plan counts, on that plan's own By material list. With several
+    // plans they are reached from each plan, so this never opens the wrong one.
+    key: 'materials',
+    get label() {
+      return MODE_COPY.materials;
+    },
+    icon: 'material-masonry',
+    placement: 'more',
+    sub: () => MODE_COPY.materialsSub,
+    target: (c) =>
+      c.planIds?.length === 1
+        ? { kind: 'route', href: `/plans/${enc(c.planIds[0]!)}?tab=estimate&by=material` }
+        : null,
   },
   {
     // 007 V6: the approvals inbox. No count here: a job's `waiting_count` also holds fixed snags,

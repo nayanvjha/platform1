@@ -5,7 +5,7 @@ export function messageFor(err: unknown): string {
   if (err instanceof NetworkError) {
     return err.timedOut
       ? 'Tatva took too long to answer. Try again.'
-      : 'You are offline. Check your connection and try again.';
+      : "You're offline. Check your connection and try again.";
   }
   if (!(err instanceof ApiError)) return 'We could not complete this. Try again.';
   const d = err.details;

@@ -28,6 +28,8 @@ export const CLIENT_FEATURES = [
   CLIENT_FEATURE.noticeProject,
   CLIENT_FEATURE.declaredAi,
   CLIENT_FEATURE.openFlags,
+  CLIENT_FEATURE.jobPhoto,
+  CLIENT_FEATURE.personTrade,
 ].join(',');
 
 /**
@@ -35,7 +37,7 @@ export const CLIENT_FEATURES = [
  * a field off unless the client names it here, because a job row is parsed with `.strict()` and an
  * unknown key fails the whole read, not just that field.
  */
-export const APP_JOB_FIELDS = ['waiting_count'] as const;
+export const APP_JOB_FIELDS = ['waiting_count', 'agreed_total_paise'] as const;
 
 /**
  * Bearer-session API client (ported from Rapidry customer-app/src/services/api.ts with its

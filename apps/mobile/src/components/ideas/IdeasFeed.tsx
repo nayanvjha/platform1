@@ -587,7 +587,7 @@ export function IdeasFeed({
     restart();
     setRoom(null);
     setStyleSlugs([]);
-    // SMC-10: the sheet knows no names for a colour or a material, so the search's own are kept.
+    // SMC-10: the sheet knows no name for a material (or for a colour while its list is away), so the search's own are kept.
     labels = { ...search?.labels, ...labels };
     if (textSearch && hasText(textSearch)) {
       // The understood chips come from the text alone, so they stay as they are.

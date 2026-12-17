@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
+  CLIENT_FEATURE,
   HOME_PROJECT_STEPS_MAX,
   type CreateHomeProjectStep,
   type HomeProjectPeople,
@@ -10,13 +11,14 @@ import {
   type PlanMemberStatus,
   type UpdateHomeProjectStep,
 } from '@tatva/contracts';
-import { screenText } from '@tatva/core';
-import type { DbHandle } from '@tatva/db';
+import { cityName, screenText } from '@tatva/core';
+import { type DbHandle, professionalPublicSql } from '@tatva/db';
 import { sql } from 'drizzle-orm';
 import type { UserActor } from '../../common/access/current-user.decorator';
 import { AuditService } from '../../common/audit/audit.service';
 import type { Tx } from '../../common/database/transaction';
 import { ApiError } from '../../common/errors/api-error';
+import { clientHasFeature } from '../../common/request-context';
 import { DB } from '../../infra/infra.module';
 import { projectAccess, type ProjectNeed } from '../projects/project-access';
 import { HomeProjectsService } from './home-projects.service';
@@ -146,6 +148,7 @@ export class HomeProjectTeamService {
         plans: plan ? [plan] : [],
       });
     }
+    await this.addTrades(byKey);
     return {
       project_id: projectId,
       people: [
@@ -156,10 +159,57 @@ export class HomeProjectTeamService {
           phone_last4: null,
           is_me: isOwner,
           plans: [],
+          ...(clientHasFeature(CLIENT_FEATURE.personTrade) ? { trade: null, city: null } : {}),
         },
         ...byKey.values(),
       ],
     };
+  }
+
+  /**
+   * 004, 014: what each person does and the city they work in, only from a profile anyone can
+   * already open (`professionalPublicSql`), and only for people who have joined and work on the
+   * project: somebody invited just to look may be listed too, and that is not this page's to say.
+   * The city is named
+   * when every area they list is in one city; with areas in several there is no one answer.
+   */
+  private async addTrades(byKey: Map<string, HomeProjectPerson>): Promise<void> {
+    // Installed builds read a person strictly, so the keys go only to a client that asked.
+    if (!clientHasFeature(CLIENT_FEATURE.personTrade)) return;
+    const joined = [...byKey].filter(
+      ([k, p]) => p.status === 'active' && p.role !== 'viewer' && !k.startsWith('invite:'),
+    );
+    const rows = joined.length
+      ? ((await this.db.execute(sql`
+          SELECT pr.user_id,
+                 (SELECT c.name FROM categories c
+                   WHERE c.status = 'active'
+                     AND (c.requires_registration IS NULL OR pr.coa_checked_at IS NOT NULL)
+                     AND (c.id = pr.primary_category_id
+                       OR c.id IN (SELECT category_id FROM professional_categories
+                                    WHERE professional_id = pr.id))
+                   ORDER BY (c.id = pr.primary_category_id) DESC, c.sort_order LIMIT 1) AS trade,
+                 (SELECT CASE WHEN count(DISTINCT l.city_slug) = 1 THEN min(l.city_slug) END
+                    FROM professional_localities pl JOIN localities l ON l.id = pl.locality_id
+                   WHERE pl.professional_id = pr.id AND l.active) AS city_slug
+            FROM professionals pr
+            JOIN users u ON u.id = pr.user_id
+           WHERE pr.user_id IN (${sql.join(
+             joined.map(([k]) => sql`${k}::uuid`),
+             sql`, `,
+           )})
+             AND ${sql.raw(professionalPublicSql('pr', 'u'))}`)) as unknown as {
+          user_id: string;
+          trade: string | null;
+          city_slug: string | null;
+        }[])
+      : [];
+    const found = new Map(rows.map((r) => [r.user_id, r]));
+    for (const [key, person] of byKey) {
+      const r = found.get(key);
+      person.trade = r?.trade ?? null;
+      person.city = r?.city_slug ? cityName(r.city_slug) : null;
+    }
   }
 
   // ---- checklist --------------------------------------------------------------------------------

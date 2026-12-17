@@ -352,7 +352,7 @@ export function EstimateScreen({ id, version }: { id: string; version: number })
               adjustsFontSizeToFit
               minimumFontScale={0.8}
             >
-              {ESTIMATE.barTitle(e.version, ESTIMATE.scopeCommercial)}
+              {ESTIMATE.barTitle(e.version, scopeLabel)}
             </Text>
             <Text variant="caption" tone="secondary" numberOfLines={1}>
               {/* 075 V1: the subtitle is the home project ("Rao residence"), not the job title.

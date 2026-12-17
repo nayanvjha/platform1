@@ -78,6 +78,18 @@ const PLAN_PICTURE = sql`
    ORDER BY r.created_at DESC
    LIMIT 1`;
 
+/**
+ * 088: the newest progress photo on a job, from either side, as both already see it on the job's
+ * own pages. Photos of a fault (`issue_id`) are left out: a fault is not the face of a job.
+ */
+const JOB_PICTURE = sql`
+  SELECT jsonb_build_object('id', f.id, 'variants', f.variants, 'variants_meta', f.variants_meta) AS picture
+    FROM project_evidence x
+    JOIN files f ON f.id = x.file_id AND ${SERVABLE}
+   WHERE x.project_id = p.id AND x.issue_id IS NULL
+   ORDER BY x.created_at DESC, x.id DESC
+   LIMIT 1`;
+
 type Read<T> = { status: 'ok'; value: T } | { status: 'failed' };
 type Off = { status: 'off' };
 
@@ -456,6 +468,8 @@ export class MeHomeService {
   // Jobs in progress (016 V4, V5): the professional's open jobs, with the next step.
 
   private async jobRows(me: string): Promise<{ items: MeHomeJob[]; total: number }> {
+    // Installed builds read a job strictly: only a client that says it can read a photo gets one.
+    const withPhoto = clientHasFeature(CLIENT_FEATURE.jobPhoto);
     const rows = await this.rows<{
       id: string;
       title: string;
@@ -464,10 +478,12 @@ export class MeHomeService {
       client_name: string | null;
       next_title: string | null;
       next_due: string | Date | null;
+      picture?: PublicFile | null;
       total: number;
     }>(sql`
       SELECT p.id, p.title, p.status::text AS status, p.updated_at, hu.name AS client_name,
              nm.title AS next_title, nm.due_date AS next_due,
+             ${withPhoto ? sql`jp.picture,` : sql``}
              count(*) OVER ()::int AS total
         FROM projects p
         JOIN professionals pr ON pr.id = p.professional_id
@@ -476,12 +492,20 @@ export class MeHomeService {
           SELECT m.title, m.due_date FROM project_milestones m
            WHERE m.project_id = p.id AND m.status NOT IN ('confirmed', 'withdrawn')
            ORDER BY m.seq LIMIT 1) nm ON p.status = 'active'
+        ${withPhoto ? sql`LEFT JOIN LATERAL (${JOB_PICTURE}) jp ON true` : sql``}
        WHERE pr.user_id = ${me} AND p.status IN ('proposed', 'active', 'handover')
        ORDER BY p.updated_at DESC, p.id DESC
        LIMIT ${ME_HOME_LIMITS.jobs}`);
+    const images = withPhoto
+      ? await Promise.all(
+          rows.map(async (r) =>
+            r.picture ? publicImage(this.storage, r.picture, 'thumb', '') : null,
+          ),
+        )
+      : [];
     return {
       total: rows[0]?.total ?? 0,
-      items: rows.map((r) => ({
+      items: rows.map((r, i) => ({
         id: r.id,
         title: r.title,
         status: r.status,
@@ -491,6 +515,7 @@ export class MeHomeService {
             ? { title: r.next_title, due_date: r.next_due === null ? null : isoDay(r.next_due) }
             : null,
         updated_at: iso(r.updated_at),
+        ...(withPhoto ? { image: images[i] ?? null } : {}),
       })),
     };
   }

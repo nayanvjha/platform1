@@ -8,6 +8,7 @@ import type {
 } from '@tatva/contracts';
 import { designApprovalWording } from '@tatva/core';
 import { simpleUnits } from '@tatva/design';
+import { Text as SvgText } from 'react-native-svg';
 import { State } from 'react-native-gesture-handler';
 import { fireGestureHandler, getByGestureTestId } from 'react-native-gesture-handler/jest-utils';
 import {
@@ -335,6 +336,75 @@ describe('076 and 077: review a plan version on the phone', () => {
     show(<PlanReviewScreen id={PLAN_ID} />);
     await flush();
     expect(screen.getByTestId('plan-review-loading')).toBeTruthy();
+  });
+
+  describe('a room name and its size are never under a comment pin', () => {
+    // As wide as the plan's own box, the type is 13 points, which gives the scale.
+    const words = () =>
+      screen
+        .UNSAFE_getAllByType(SvgText)
+        .map((t) => t.props as { x: number; y: number; fontSize: number; children: string });
+    const widen = async (width: number) => {
+      await act(async () => {
+        fireEvent(screen.getByTestId('plan-2d'), 'layout', {
+          nativeEvent: { layout: { width, height: width, x: 0, y: 0 } },
+        });
+        await Promise.resolve();
+      });
+    };
+    const kitchen = () => {
+      const all = words();
+      const i = all.findIndex((t) => t.children === 'Kitchen');
+      // The size lines follow the name and are set smaller.
+      const size = all.slice(i + 1).findIndex((t) => t.fontSize === all[i]?.fontSize);
+      return i < 0 ? [] : all.slice(i, size < 0 ? undefined : i + 1 + size);
+    };
+    const pinAt = (x_mm: number, y_mm: number, id = T1) =>
+      thread(id, { anchor: { kind: 'point', level_id: LEVEL, x_mm, y_mm }, x_mm, y_mm });
+    /** How far the nearest word is from the pin's edge, in plan millimetres; under 0 they meet. */
+    const gap = (lines: ReturnType<typeof words>, pin: { x: number; y: number }) => {
+      const half = (22 / 13) * lines[0]!.fontSize;
+      return Math.min(
+        ...lines.map((t) =>
+          Math.max(
+            Math.abs(t.x - pin.x) - half - (t.children.length * t.fontSize * 0.4) / 2,
+            // Letters stand on the line and go about 0.7 em up from it.
+            Math.abs(t.y - t.fontSize * 0.35 - pin.y) - half - t.fontSize * 0.35,
+          ),
+        ),
+      );
+    };
+
+    it('moves the name and the size beside the pin', async () => {
+      serve({ threads: [] });
+      await open();
+      await widen(420);
+      const before = kitchen();
+      expect(before.length).toBeGreaterThan(1);
+      screen.unmount();
+
+      // The middle of the Kitchen, where a comment usually goes.
+      const pin = { x: 2_000, y: 1_800 };
+      serve({ threads: [pinAt(pin.x, pin.y)] });
+      await open();
+      await widen(420);
+      expect(screen.getByTestId(`plan-pin-${T1}`)).toBeTruthy();
+      const after = kitchen();
+      expect(after.map((t) => t.children).join(' ')).toBe(before.map((t) => t.children).join(' '));
+      expect(gap(before, pin)).toBeLessThan(0);
+      expect(gap(after, pin)).toBeGreaterThanOrEqual(0);
+    });
+
+    it('with pins all over the room, says nothing there rather than half a word', async () => {
+      const ids = Array.from({ length: 10 }, (_, i) => `${T1.slice(0, -2)}${i + 10}`);
+      serve({ threads: ids.map((id, i) => pinAt(1_550 + i * 100, 1_300 + i * 110, id)) });
+      await open();
+      await widen(600);
+      expect(screen.getByTestId(`plan-pin-${ids[9]}`)).toBeTruthy();
+      expect(kitchen()).toEqual([]);
+      // The rooms with no pin are named as before.
+      expect(words().some((t) => t.children === 'Living room')).toBe(true);
+    });
   });
 
   it('076: the plan with numbered pins, the note, what changed and the comments', async () => {

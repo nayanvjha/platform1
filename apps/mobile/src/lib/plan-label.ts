@@ -7,7 +7,7 @@
 /** IBM Plex Sans averages about 0.55 em a letter; the margin keeps words clear of wall thickness. */
 const LETTER_EM = 0.55;
 /** A size is mostly figures, spaces and "ft": 0.39 to 0.41 em a letter as the phone draws it. */
-const SIZE_LETTER_EM = 0.42;
+export const SIZE_LETTER_EM = 0.42;
 const MARGIN_EM = 0.8;
 export const LINE_EM = 1.25;
 /** The size lines are set a little smaller than the name. */
@@ -32,6 +32,15 @@ function inTwo(name: string): string[] | null {
   return best;
 }
 
+/** How much of the drawing the words themselves take, without the margin. */
+export function labelExtent({ name, size }: RoomLabel, font: number): { w: number; h: number } {
+  const wide = Math.max(
+    ...name.map((l) => l.length * LETTER_EM),
+    ...size.map((l) => l.length * SIZE_LETTER_EM * SIZE_EM),
+  );
+  return { w: wide * font, h: (name.length + size.length) * LINE_EM * font };
+}
+
 /**
  * The fullest label that fits a room of `w` by `h`: name and size, then the name alone, the name on
  * one line or two. `sizes` holds the ways to write the size, best first. Null when even the name does
@@ -47,12 +56,8 @@ export function roomLabel(
   const two = inTwo(name);
   const names = two ? [[name], two] : [[name]];
   const fits = (lines: string[], size: readonly string[]) => {
-    const wide = Math.max(
-      ...lines.map((l) => l.length * LETTER_EM),
-      ...size.map((l) => l.length * SIZE_LETTER_EM * SIZE_EM),
-    );
-    const tall = (lines.length + size.length) * LINE_EM;
-    return (wide + MARGIN_EM) * font <= w && (tall + MARGIN_EM / 2) * font <= h;
+    const words = labelExtent({ name: lines, size }, font);
+    return words.w + MARGIN_EM * font <= w && words.h + (MARGIN_EM / 2) * font <= h;
   };
   for (const size of [...sizes, []])
     for (const lines of names) if (fits(lines, size)) return { name: lines, size };
@@ -148,4 +153,24 @@ export function labelBoxes(
       }
     }
   return found.length ? found.sort((a, b) => b.w * b.h - a.w * a.h) : [outer];
+}
+
+/**
+ * Where a figure `length` long goes along its line: the place nearest `middle` that no mark covers,
+ * inside `from` to `to`. `marks` are the covered stretches. The middle when no place is clear.
+ */
+export function clearMiddle(
+  middle: number,
+  length: number,
+  [from, to]: readonly [number, number],
+  marks: readonly (readonly [number, number])[],
+): number {
+  const half = length / 2;
+  const free = (at: number) => marks.every(([a, b]) => at + half <= a || at - half >= b);
+  if (free(middle)) return middle;
+  const beside = marks
+    .flatMap(([a, b]) => [a - half, b + half])
+    .filter((at) => at - half >= from && at + half <= to && free(at))
+    .sort((a, b) => Math.abs(a - middle) - Math.abs(b - middle));
+  return beside[0] ?? middle;
 }

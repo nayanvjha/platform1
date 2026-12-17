@@ -32,12 +32,15 @@ import {
 } from '@/lib/plan-edit';
 import { piecesInRoom, piecesOnLevel } from '@/lib/plan-furniture';
 import {
+  clearMiddle,
+  labelExtent,
   labelBox,
   type LabelBox,
   labelBoxes,
   LINE_EM,
   roomLabel,
   SIZE_EM,
+  SIZE_LETTER_EM,
   sizeLines,
 } from '@/lib/plan-label';
 import { planUnits, type RoomRow } from '@/lib/plan-view-model';
@@ -368,22 +371,36 @@ export function PlanView2D({
       ),
     [an, taken],
   );
-  const underHandles = useMemo(() => {
+  // Comment pins (076) are drawn over the plan at one size on screen, as the handles are.
+  const pinList = pins?.pins;
+  const underMarks = useMemo(() => {
     const half = size.target / 2 / (k * view.s);
-    const squares = handles.map(({ at }) =>
+    const square = ({ at }: { at: Point }) =>
       [-1, 1].flatMap((dx) =>
         [-dx, dx].map((dy) => ({ x: at.x + dx * half, y: at.y + dy * half })),
-      ),
-    );
+      );
+    const held = handles.map(square);
+    const pinned = (pinList ?? []).map(square);
     return new Map(
       an.rooms.flatMap((g) => {
-        const own = squares.filter((q) => g.polygon && meet(q, g.polygon));
-        return g.polygon && own.length
-          ? [[g.room.id, labelBoxes(g.polygon, [...(taken.get(g.room.id) ?? []), ...own])]]
-          : [];
+        const { polygon } = g;
+        if (!polygon) return [];
+        const own = held.filter((q) => meet(q, polygon));
+        const ownPins = pinned.filter((q) => meet(q, polygon));
+        if (!own.length && !ownPins.length) return [];
+        const t = taken.get(g.room.id) ?? [];
+        return [
+          [
+            g.room.id,
+            {
+              clear: labelBoxes(polygon, [...t, ...own, ...ownPins]),
+              pins: ownPins,
+            },
+          ],
+        ] as const;
       }),
     );
-  }, [an, taken, handles, k, view.s]);
+  }, [an, taken, handles, pinList, k, view.s]);
 
   /** The command a drag of `h` by screen points (dx, dy) would send, or null when it rounds to 0. */
   const dragCommand = (h: Handle, dxPt: number, dyPt: number): PlanCommand | null => {
@@ -573,13 +590,25 @@ export function PlanView2D({
                   const row = rows.find((r) => r.id === g.room.id);
                   const sizes = sizeLines(row?.size ?? null, row?.estimated ?? false);
                   // A label is drawn only where it fits; the room list always has it.
+                  const marks = underMarks.get(g.room.id);
                   const fit = (b: LabelBox | undefined, sizes: readonly (readonly string[])[]) => {
                     const words = b && roomLabel(g.room.name, sizes, b.w, b.h, font);
-                    return words ? { at: b, words } : null;
+                    if (!words) return null;
+                    // A room with a slanting wall, or very many pins, has only its outer box: a pin may be
+                    // in it.
+                    const { w, h } = labelExtent(words, font);
+                    const hidden = marks?.pins.some(
+                      (q) =>
+                        Math.min(...q.map((p) => p.x)) < b.cx + w / 2 &&
+                        Math.max(...q.map((p) => p.x)) > b.cx - w / 2 &&
+                        Math.min(...q.map((p) => p.y)) < b.cy + h / 2 &&
+                        Math.max(...q.map((p) => p.y)) > b.cy - h / 2,
+                    );
+                    return hidden ? null : { at: b, words };
                   };
                   // With no open floor for it, the name alone goes over what is there, except under its
-                  // own handles: the editor names the chosen room below the drawing.
-                  const clear = underHandles.get(g.room.id) ?? openFloor.get(g.room.id);
+                  // own handles (the editor names the chosen room below the drawing) and a comment pin.
+                  const clear = marks?.clear ?? openFloor.get(g.room.id);
                   const open = clear?.map((b) => fit(b, sizes));
                   const placed =
                     open?.find((o) => o?.words.size.length) ??
@@ -626,7 +655,15 @@ export function PlanView2D({
                   );
                 })}
                 {outer && overall ? (
-                  <Overall outer={outer} text={overall} mm={mmPerPx} font={font} />
+                  <Overall
+                    outer={outer}
+                    box={box}
+                    text={overall}
+                    mm={mmPerPx}
+                    font={font}
+                    marks={[...handles, ...(pinList ?? [])].map((m) => m.at)}
+                    half={size.target / 2 / (k * view.s)}
+                  />
                 ) : null}
               </Svg>
             </View>
@@ -738,15 +775,25 @@ export function PlanView2D({
   );
 }
 
-/** The overall width along the top and depth along the left, over the outer faces of the walls. */
+/**
+ * The overall width along the top and depth along the left, over the outer faces of the walls. Each
+ * figure sits in the middle of its line, or beside a drag handle or comment pin that would cover it.
+ */
 function Overall({
   outer,
+  box,
   text,
   mm,
   font,
+  marks,
+  half,
 }: {
   outer: { minX: number; minY: number; maxX: number; maxY: number };
+  box: { minX: number; minY: number; w: number; h: number };
   text: readonly string[];
+  /** Centres of the round marks drawn over the plan, and half their size, in plan millimetres. */
+  marks: readonly Point[];
+  half: number;
   /** Plan millimetres in one screen point. */
   mm: number;
   font: number;
@@ -761,7 +808,27 @@ function Overall({
     fill: color.textPrimary,
     textAnchor: 'middle',
   } as const;
-  const at = { x: (outer.minX + outer.maxX) / 2, y: (outer.minY + outer.maxY) / 2 };
+  const room = font / 4;
+  // A mark covers a figure only when it reaches out past the dimension line, to where the words are.
+  const along = (
+    a: 'x' | 'y',
+    across: 'x' | 'y',
+    line: number,
+    words: string,
+    ends: [number, number],
+  ) =>
+    clearMiddle(
+      (outer[a === 'x' ? 'minX' : 'minY'] + outer[a === 'x' ? 'maxX' : 'maxY']) / 2,
+      words.length * SIZE_LETTER_EM * font,
+      ends,
+      marks
+        .filter((m) => m[across] - half < line && m[across] + half > line - font)
+        .map((m) => [m[a] - half - room, m[a] + half + room]),
+    );
+  const at = {
+    x: along('x', 'y', y - 6 * mm, text[0]!, [box.minX, box.minX + box.w]),
+    y: along('y', 'x', x - 6 * mm, text[1]!, [box.minY, box.minY + box.h]),
+  };
   return (
     <G pointerEvents="none">
       <Path

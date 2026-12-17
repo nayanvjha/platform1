@@ -24,7 +24,7 @@ jest.mock('@/lib/features', () => ({
 const mockOffline = jest.fn(() => false);
 jest.mock('@/lib/connection', () => ({
   ...jest.requireActual<object>('@/lib/connection'),
-  useOfflineGate: (reason = 'You are offline') => {
+  useOfflineGate: (reason = "You're offline") => {
     const offline = mockOffline();
     return { disabled: offline, reason: offline ? reason : undefined };
   },

@@ -28,6 +28,7 @@ export interface AppBarTextAction {
   onPress: () => void;
   disabled?: boolean;
   loading?: boolean;
+  testID?: string;
 }
 
 export interface AppBarProps {
@@ -49,6 +50,8 @@ export interface AppBarProps {
   backLabel?: string;
   /** modal variant: closes the task. */
   onClose?: () => void;
+  /** modal variant: what the close button says to a screen reader, when closing drops something. */
+  closeLabel?: string;
   /** At most two trailing icon actions. */
   actions?: AppBarAction[];
   /** modal (and back) variant: one text action. */
@@ -80,7 +83,8 @@ function goBack() {
  * AppBar (06 §12.3, kit 40.25): 64 high on the page ground, never dark, never a search field.
  * Root screens carry the wordmark and put their title in the page body; pushed screens carry back
  * and a title; modal tasks carry close and one text action. No edge at rest, a 1 pt edge after
- * scroll. The title clamps at two lines (A11Y-20).
+ * scroll. The title clamps at two lines (A11Y-20); so does the line under it, because it can end
+ * in what matters ("My home, version 14").
  */
 export function AppBar({
   variant = 'back',
@@ -90,6 +94,7 @@ export function AppBar({
   onBack = goBack,
   backLabel = 'Back',
   onClose = goBack,
+  closeLabel = 'Close',
   actions = [],
   action,
   trailing: ownTrailing,
@@ -122,7 +127,7 @@ export function AppBar({
         mark
       )
     ) : variant === 'modal' ? (
-      <IconButton icon="close" label="Close" onPress={onClose} />
+      <IconButton icon="close" label={closeLabel} onPress={onClose} />
     ) : back ? (
       <IconButton icon="back" label={backLabel} onPress={onBack} />
     ) : null;
@@ -140,7 +145,7 @@ export function AppBar({
                 <Text
                   variant="caption"
                   tone="secondary"
-                  numberOfLines={1}
+                  numberOfLines={2}
                   testID="app-bar-subtitle"
                 >
                   {subtitle}
@@ -160,6 +165,7 @@ export function AppBar({
             disabled={action.disabled || action.loading}
             onPress={action.onPress}
             style={styles.textAction}
+            testID={action.testID}
           >
             {action.loading ? (
               <ActivityIndicator size="small" color={color.textLink} />

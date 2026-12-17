@@ -15,10 +15,10 @@ const quantityText = (q: number) => (Number.isInteger(q) ? String(q) : q.toFixed
 /**
  * Design parity P4.1 (068): the estimate by room, with room chips, as the web's BOQ "By room"
  * tab reads it: each room's lines from the same plan BOQ the trade view uses (`estimateView`'s
- * `boq`), each with its quantity, "Source: Plan" and where the number came from (the line's own
+ * `boq`), each with its quantity, "Source: Plan version 3" and where the number came from (the line's own
  * formula). Quantities only: no rate, price or total.
  */
-export function RoomQuantities({ boq }: { boq: PlanBoq }) {
+export function RoomQuantities({ boq, version }: { boq: PlanBoq; version: number }) {
   const [pick, setPick] = useState<string | null>(null);
   const rooms = boq.rooms;
   const room = rooms.find((r) => r.room_id === pick) ?? rooms[0] ?? null;
@@ -64,7 +64,7 @@ export function RoomQuantities({ boq }: { boq: PlanBoq }) {
                 <Text variant="label">{`${boqQuantityText(l)} ${QUOTATION_UNIT_LABEL[l.unit]}`}</Text>
               </View>
               <Text variant="caption" tone="secondary">
-                {PLAN_EDIT.sourcePlan}
+                {PLAN_EDIT.sourcePlan(version)}
               </Text>
               <Text variant="small" tone="secondary">
                 {l.formula}

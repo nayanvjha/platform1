@@ -185,6 +185,11 @@ export const MeHomeJob = z
       .strict()
       .nullable(),
     updated_at: meInstant,
+    /**
+     * 088: the newest progress photo on the job, null where there is none to show. Only to a client
+     * that lists `job_photo` in `x-tatva-client-features`.
+     */
+    image: PublicImage.nullable().optional(),
   })
   .strict();
 export type MeHomeJob = z.infer<typeof MeHomeJob>;

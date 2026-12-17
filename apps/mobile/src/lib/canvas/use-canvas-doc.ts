@@ -1,7 +1,9 @@
 import type { CanvasDocument, CanvasOp, DeclaredAi } from '@tatva/contracts';
 import { scene } from '@tatva/core';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { z } from 'zod';
 import { ApiError, NetworkError } from '../api';
+import { dropCache, readCache, writeCache } from '../offline-cache';
 import { canvasDocsApi } from './api';
 import {
   beginSave,
@@ -27,6 +29,12 @@ import { readKeptDoc, writeKeptDoc } from './store';
  * the A4 retry ladder, keeps the phone's copy after every change, and holds a conflict for the
  * dialog ("Keep mine" resends on the server's version; "Use theirs" reloads).
  */
+/**
+ * The canvas's name for opening it offline. Beside the kept copy, never in it: `KeptDocSchema` is
+ * strict, so an older build would refuse a copy with a key it does not know, and unsaved work with it.
+ */
+const nameKey = (id: string) => `canvas-name:${id}`;
+
 export type LoadState = 'loading' | 'ready' | 'missing' | 'failed';
 
 export function useCanvasDoc(id: string, askToRestore = false) {
@@ -37,6 +45,9 @@ export function useCanvasDoc(id: string, askToRestore = false) {
   const [load, setLoad] = useState<LoadState>('loading');
   /** An undo asked for a picture its owner has removed since; said until the next change. */
   const [pictureGone, setPictureGone] = useState(false);
+  const [keptName, setKeptName] = useState<string | null>(null);
+  /** The step the last board fill added here, while nothing has changed since. */
+  const [filledAt, setFilledAt] = useState<PhoneDoc['history'] | null>(null);
   const ref = useRef<PhoneDoc | null>(null);
   /**
    * SMC-06: unsaved changes from an earlier visit, held until the person chooses. They stay in the
@@ -71,12 +82,16 @@ export function useCanvasDoc(id: string, askToRestore = false) {
       setDeclared(new Map((r.declared_ai ?? []).map((d) => [d.file_id, d.value])));
       setLoad('ready');
     } catch (e) {
-      if (e instanceof ApiError && e.status === 404) return setLoad('missing');
+      if (e instanceof ApiError && e.status === 404) {
+        dropCache(nameKey(id));
+        return setLoad('missing');
+      }
       // The page stays as it is, with the question if it is still open.
       if (askToRestore && opened.current && ref.current) return setLoad('ready');
       if (kept) {
         // Shown on top while offline, so they are no longer a question when the server answers.
         opened.current = true;
+        setKeptName((await readCache(nameKey(id), z.string()))?.value ?? null);
         const next = {
           ...fromServer(kept.version, kept.elements, kept.pending),
           status: 'offline' as const,
@@ -99,6 +114,10 @@ export function useCanvasDoc(id: string, askToRestore = false) {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     void fetchDoc();
   }, [fetchDoc]);
+
+  useEffect(() => {
+    if (meta) writeCache(nameKey(id), meta.title);
+  }, [id, meta]);
 
   // The phone's copy: the scene as elements, the version and what is still unsent.
   useEffect(() => {
@@ -186,14 +205,28 @@ export function useCanvasDoc(id: string, askToRestore = false) {
     setHeld([]);
   }, [held, update]);
 
+  const filled = useCallback(
+    (places: readonly string[], result: Parameters<typeof serverFilled>[2]) => {
+      const was = ref.current?.history;
+      update((s) => serverFilled(s, places, result));
+      // A fill that changed nothing here has no step of its own: Undo would take back an older one.
+      const now = ref.current?.history ?? null;
+      setFilledAt(now === was ? null : now);
+    },
+    [update],
+  );
+
   return {
     doc,
     meta,
+    /** The name the server gave last, also when this visit could not reach it. */
+    title: meta?.title ?? keptName,
     held: held.length,
     restore,
     discard: () => setHeld([]),
-    filled: (places: readonly string[], result: Parameters<typeof serverFilled>[2]) =>
-      update((s) => serverFilled(s, places, result)),
+    filled,
+    /** Whether Undo would take back the board fill, and not a later change or an older one. */
+    fillUndoable: filledAt !== null && doc?.history === filledAt,
     declared,
     load,
     pictureGone,

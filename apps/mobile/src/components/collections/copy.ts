@@ -35,7 +35,7 @@ export const COLLECTIONS = localised({
     save: 'Save',
     share: 'Share',
     offlineSave: 'Connect to save or share.',
-    offline: 'You are offline. Showing what was saved on this phone.',
+    offline: "You're offline. Showing what was saved on this phone.",
     noLonger: 'No longer available',
     listFor: (t: string) => `Designs in ${t}`,
     designs: (n: number) => `${n} designs`,

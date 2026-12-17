@@ -44,6 +44,7 @@ export function ListRow({
   title,
   supporting,
   icon,
+  leading,
   onPress,
   trailing,
   value,
@@ -59,6 +60,8 @@ export function ListRow({
   title: string;
   supporting?: string;
   icon?: IconName;
+  /** A small picture in the icon's place. Decoration: the row's name says what it is. */
+  leading?: ReactNode;
   onPress?: () => void;
   trailing?: ReactNode;
   value?: string;
@@ -83,6 +86,7 @@ export function ListRow({
   const Chevron = disclosure ? (expanded ? 'chevron-up' : 'chevron-down') : 'chevron-right';
   const body = (
     <>
+      {leading}
       {icon ? (
         <View style={styles.rowIcon}>
           <Icon
@@ -178,11 +182,17 @@ export function Badge({
   count,
   tone = 'primary',
   cap = 99,
+  onIcon = false,
 }: {
   count: number;
   tone?: 'primary' | 'neutral';
   /** Above this the badge reads "{cap}+": 99 on rows, 9 on the tab bar (51.12). */
   cap?: number;
+  /**
+   * On an icon button: the number keeps its size, or at large text it hides the icon. A limit on
+   * the growth is not enough: Android limits the digits and still grows the line around them.
+   */
+  onIcon?: boolean;
 }) {
   if (count <= 0) return null;
   const primary = tone === 'primary';
@@ -194,6 +204,7 @@ export function Badge({
     >
       <Text
         variant="caption"
+        allowFontScaling={!onIcon}
         style={[styles.badgeText, { color: primary ? color.textOnAction : color.neutralText }]}
       >
         {count > cap ? `${cap}+` : String(count)}

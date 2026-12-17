@@ -51,6 +51,7 @@ import {
   type ProjectModeKey,
 } from '../projects/project-modes';
 import { DateField } from '../project-record/MilestoneParts';
+import { BottomSheet } from '../Overlays';
 import { PushedScreen } from '../PushedScreen';
 import { Banner, Skeleton, useOffline } from '../States';
 import { Text } from '../Text';
@@ -177,7 +178,7 @@ export const TEAM_APP = localised({
     limit: 'This checklist has the most steps it can have.',
     failed: 'Something went wrong. Try again.',
     loadFailed: 'People and checklist could not be loaded. Try again.',
-    offline: 'You are offline. Connect to change the checklist.',
+    offline: "You're offline. Connect to change the checklist.",
     // 025 V2, 031 V2.
     offlineTitle: "You're offline.",
     offlineBody: 'Showing what was loaded. Try again when connected.',
@@ -277,7 +278,11 @@ function personName(p: HomeProjectPerson): string {
 
 function personRole(p: HomeProjectPerson): string {
   const role = TEAM_APP.role[p.role];
-  return p.status === 'invited' ? `${role}. ${TEAM_APP.invited}` : role;
+  if (p.status === 'invited') return `${role}. ${TEAM_APP.invited}`;
+  // 004, 014: "Can edit, interior designer, Gurugram". Their trade says more than "Professional".
+  const what = p.trade && p.role === 'professional' ? p.trade : role;
+  const trade = p.trade && p.role !== 'professional' ? p.trade.toLowerCase() : null;
+  return [what, trade, p.city].filter(Boolean).join(', ');
 }
 
 /** W0.04: an approvals row in one line: what, version, decision in words, who and when. */
@@ -461,6 +466,8 @@ export function HomeProjectScreen({
   // The server's own name first, so a rename made here shows at once.
   const projectName = detail.data?.name ?? name;
   const [notice, setNotice] = useState<string | null>(null);
+  // 014: the menu of somebody the project is shared with.
+  const [memberMenu, setMemberMenu] = useState(false);
   const actions = useProjectActions((what) => {
     if (what === 'deleted') {
       if (router.canGoBack()) router.back();
@@ -556,6 +563,8 @@ export function HomeProjectScreen({
       <OfflineLine title={TEAM_APP.offlineTitle} message={TEAM_APP.offlineBody} />
     ) : undefined;
   const viewOnly = me?.role === 'viewer' || me?.role === 'commenter';
+  // Invited to look, comment or edit. The professional has the job's own pages for this.
+  const member = !!me && me.role !== 'owner' && me.role !== 'professional';
   const ownerName = people.data?.people.find((p) => p.role === 'owner')?.first_name ?? null;
 
   if (mode === 'rooms') {
@@ -680,7 +689,8 @@ export function HomeProjectScreen({
       banner={offlineLine}
       footer={modeBar}
       footerEdge
-      // 004: rename, duplicate, archive or delete, for the owner alone.
+      // 004: rename, duplicate, archive or delete, for the owner alone. 014: anybody else gets a
+      // menu that only opens pages they may already read.
       actions={
         owner && detail.data
           ? [
@@ -690,10 +700,48 @@ export function HomeProjectScreen({
                 onPress: () => actions.openMenu(detail.data!),
               },
             ]
-          : undefined
+          : member && detail.data
+            ? [
+                {
+                  icon: 'more',
+                  label: SPINE_COPY.projectMenu(detail.data.name),
+                  onPress: () => setMemberMenu(true),
+                },
+              ]
+            : undefined
       }
     >
       {actions.sheets}
+      <BottomSheet
+        visible={memberMenu}
+        onClose={() => setMemberMenu(false)}
+        title={projectName ?? TEAM_APP.title}
+      >
+        <ListRow
+          icon="history"
+          title={SPINE_COPY.memberActivity}
+          onPress={() => {
+            setMemberMenu(false);
+            router.push({
+              pathname: '/home-projects/activity/[id]',
+              params: { id, ...(projectName ? { name: projectName } : {}) },
+            });
+          }}
+          testID="member-activity"
+        />
+        {spine ? (
+          <ListRow
+            icon="library"
+            title={SPINE_COPY.memberFiles}
+            supporting={SPINE_COPY.memberFilesSub}
+            onPress={() => {
+              setMemberMenu(false);
+              router.push({ pathname: '/home-projects/[id]', params: { id, view: 'files' } });
+            }}
+            testID="member-files"
+          />
+        ) : null}
+      </BottomSheet>
       {detail.data?.archived ? <Banner tone="neutral" title={HUB.archived} /> : null}
       {notice ? <Banner tone="neutral" title={notice} /> : null}
       {/* 014: someone else's project says so first. */}

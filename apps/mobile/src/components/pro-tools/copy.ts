@@ -30,6 +30,8 @@ export const TOOL_TITLE: Record<ProTool, string> = {
 
 export const PRO = {
   forClient: (name: string) => `For ${name}`,
+  /** 090: the heading over what is sent. */
+  scopeTitle: 'What Tatva AI may read',
   scopeBrief: 'Only your notes and the boards you tick are sent to Tatva AI. No messages are read.',
   scopeQuotation:
     'Tatva AI drafts items, descriptions and units only. You enter every quantity and rate.',
@@ -60,6 +62,9 @@ export const PRO = {
   tryAgain: 'Try again',
   drafts: 'Your drafts',
   continueDraft: 'Continue',
+  sentBefore: 'Already sent',
+  newVersion: (day: string) => `Sent ${day}. Make a new version`,
+  newVersionFailed: "We couldn't make a new version. What you sent is unchanged. Try again.",
   figuresRemoved: 'We removed figures Tatva AI added that were not in your notes. Check the draft.',
   // D-TB-114: the budget is never drafted, even when the notes give one.
   figuresRemovedBrief:

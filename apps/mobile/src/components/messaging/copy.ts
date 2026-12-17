@@ -256,7 +256,11 @@ export const PILL = {
 
 /** M-03 Start an enquiry (tatva-messaging-homeowner section m-03, prompt 14.1). */
 export const ENQUIRY = {
-  title: (first: string) => `Message ${first}`,
+  // 083 V1: the task, then who it goes to and their trade (the trade once the profile is read).
+  title: 'Send an enquiry',
+  to: (name: string, trade: string | null) =>
+    trade ? `To ${name}, ${trade.charAt(0).toLowerCase()}${trade.slice(1)}` : `To ${name}`,
+  cancel: 'Cancel',
   /** M-03 "Blocked" (messaging-homeowner 252), the same for both directions (P10). */
   blocked: "You can't message this professional",
   category: 'What is it about?',
@@ -412,10 +416,30 @@ export const P10_ENQUIRIES = localised({
     emptyNew: 'No new enquiries right now.',
     emptyWaiting: 'Nothing is waiting on your reply.',
     loadFailed: 'Enquiries could not load. Pull down to try again.',
-    offlineNone: 'You are offline. Your enquiries show once you connect.',
+    offlineNone: "You're offline. Your enquiries show once you connect.",
     reply: 'Reply',
     offline: 'Connect to the internet to continue.',
   } as const,
+  // The age inside `age` follows the language, so the card has to as well: "Waiting 35 घंटे" otherwise.
+  hi: {
+    title: 'पूछताछ',
+    waiting: (n: number) => `${n} को आपके जवाब का इंतज़ार`,
+    all: 'सभी पूछताछ',
+    tabAll: 'सभी',
+    tabNew: 'नई',
+    tabWaiting: 'जवाब बाकी',
+    pillNew: 'नई',
+    pillWaiting: 'जवाब बाकी',
+    age: (age: string) => `इंतज़ार: ${age}`,
+    sharedProject: 'एक परियोजना साझा की',
+    order: 'जो पूछताछ सबसे ज़्यादा समय से रुकी है, वह सबसे ऊपर है।',
+    emptyNew: 'अभी कोई नई पूछताछ नहीं है।',
+    emptyWaiting: 'अभी किसी को आपके जवाब का इंतज़ार नहीं है।',
+    loadFailed: 'पूछताछ नहीं खुल सकी। फिर कोशिश करने के लिए नीचे खींचें।',
+    offlineNone: 'आप ऑफ़लाइन हैं। इंटरनेट से जुड़ते ही आपकी पूछताछ यहाँ दिखेगी।',
+    reply: 'जवाब दें',
+    offline: 'आगे बढ़ने के लिए इंटरनेट से जुड़ें।',
+  },
 });
 
 /** H-11 conversations slot (tatva-home-navigation; heading PROPOSED in the sheet). */

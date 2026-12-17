@@ -193,6 +193,12 @@ export const HomeProjectPerson = z
       .nullable(),
     is_me: z.boolean(),
     plans: z.array(z.object({ plan_id: id, title: z.string().max(200) }).strict()),
+    /**
+     * 004, 014: what they do and the city they work in, from their public Tatva profile; null for
+     * anyone without one and for somebody who may only view. Only to a client that lists `person_trade` in `x-tatva-client-features`.
+     */
+    trade: z.string().max(120).nullable().optional(),
+    city: z.string().max(120).nullable().optional(),
   })
   .strict();
 export type HomeProjectPerson = z.infer<typeof HomeProjectPerson>;

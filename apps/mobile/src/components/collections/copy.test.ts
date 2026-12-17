@@ -33,7 +33,7 @@ const BEFORE = {
   save: 'Save',
   share: 'Share',
   offlineSave: 'Connect to save or share.',
-  offline: 'You are offline. Showing what was saved on this phone.',
+  offline: "You're offline. Showing what was saved on this phone.",
   noLonger: 'No longer available',
 };
 

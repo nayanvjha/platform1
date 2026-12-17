@@ -261,6 +261,10 @@ export const SPINE_COPY = {
    * (`plan-studio/account/ProjectsPage.tsx`), so the two surfaces say the same thing.
    */
   projectMenu: (name: string) => `Options for ${name}`,
+  /** 014: what somebody else's project offers the people it is shared with. */
+  memberActivity: 'See what changed',
+  memberFiles: 'Files and people',
+  memberFilesSub: 'You can also leave this project there.',
   rename: 'Rename',
   saveName: 'Save name',
   duplicate: 'Duplicate',

@@ -15,6 +15,15 @@ export const PLAN_EDIT = localised({
     planLine: (title: string, version: number) => `${title}, version ${version}`,
     howTo:
       'Tap a room or a wall to select it. Then drag a handle, or use the step buttons. Nothing is saved until you choose Save.',
+    // 064: the line above the buttons: what is chosen, its size, and whether it is saved
+    pickHint: 'Choose a room or a wall',
+    wallChosen: 'Wall selected',
+    savedAt: (at: string) => `Saved ${at}`,
+    share: 'Share this plan',
+    shareUnsaved: 'The link shows the plan as last saved, without the changes you have not saved.',
+    /** "Owner Ananya, Editor Meera": who can change this project's plans. */
+    projectRole: { owner: 'Owner', editor: 'Editor', professional: 'Professional' },
+    projectMore: (n: number) => `and ${n} more`,
     loading: 'Opening the plan',
     loadFailed: 'The plan could not be opened. Try again.',
     tooNew: 'This plan was made with a newer version of Tatva. Update the app to edit it.',
@@ -194,7 +203,7 @@ export const PLAN_EDIT = localised({
     issueFailed: 'The drawings could not be issued. Try again.',
     issueConstruction: 'Drawings are issued for construction only after a professional review.',
     issueArchived: 'This project is archived. Restore it to issue drawings.',
-    offlineTryAgain: 'You are offline. Connect and try again.',
+    offlineTryAgain: "You're offline. Connect and try again.",
     drawAgain: 'Draw again',
     drawAgainFailed: 'It could not be drawn again. Try again.',
     drawingsFailed: 'The drawings could not be loaded. Try again.',
@@ -239,7 +248,7 @@ export const PLAN_EDIT = localised({
     byMaterial: 'By material',
     quantities: 'Quantities',
     quantitiesLine: 'Worked out from this plan. They change when the plan changes.',
-    sourcePlan: 'Source: Plan',
+    sourcePlan: (version: number) => `Source: Plan version ${version}`,
     roomNotMeasured: 'This room is not closed yet, so it has no quantities.',
     noLines: 'Nothing counted for this room yet.',
     materialEmpty: 'No closed rooms to measure yet.',

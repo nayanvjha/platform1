@@ -379,3 +379,14 @@ describe('loadEnv', () => {
     expect(loadEnv(base).DISCOVERY_CURSOR_KEY).toBeUndefined();
   });
 });
+
+describe('DATABASE_POOL_MAX', () => {
+  it('leaves room for the old and the new api together during a release', () => {
+    const poolerConnectionsPerLogin = 15;
+    expect(loadEnv(base).DATABASE_POOL_MAX * 2).toBeLessThanOrEqual(poolerConnectionsPerLogin);
+  });
+
+  it('can still be set by hand', () => {
+    expect(loadEnv({ ...base, DATABASE_POOL_MAX: '4' }).DATABASE_POOL_MAX).toBe(4);
+  });
+});
