@@ -8,6 +8,7 @@ import {
 
 import { uuidV4 } from '@tatva/core';
 import type { ZodType } from 'zod';
+import type { KeptReads } from './kept-reads';
 
 /**
  * The extra message kinds this app can draw. BF-140 added `plan` to the contract's list, but the
@@ -18,6 +19,22 @@ export const APP_MESSAGE_KINDS = EXTRA_MESSAGE_KINDS.filter((k) => k !== 'plan')
 
 /** Design scene versions this build reads (TB-8, `x-tatva-scene-versions`). */
 export const SCENE_VERSIONS = '1,2';
+
+/** Newer response shapes this build understands (`x-tatva-client-features`). */
+export const CLIENT_FEATURES = [
+  CLIENT_FEATURE.snagNoDue,
+  CLIENT_FEATURE.handoverWaits,
+  CLIENT_FEATURE.aiRunProject,
+  CLIENT_FEATURE.noticeProject,
+  CLIENT_FEATURE.declaredAi,
+].join(',');
+
+/**
+ * Extra job-row fields this build reads (104 V1 option 1, `x-tatva-job-fields`). The server leaves
+ * a field off unless the client names it here, because a job row is parsed with `.strict()` and an
+ * unknown key fails the whole read, not just that field.
+ */
+export const APP_JOB_FIELDS = ['waiting_count'] as const;
 
 /**
  * Bearer-session API client (ported from Rapidry customer-app/src/services/api.ts with its
@@ -59,6 +76,9 @@ export interface ApiClientOptions {
   fetchImpl?: typeof fetch;
   /** Sees every error response before it is thrown (A-23 maintenance, A-17 suspended). */
   onError?: (err: ApiError) => void;
+  /** Reads that stay readable offline (`kept-reads.ts`), used only while `isOffline` says so. */
+  kept?: KeptReads;
+  isOffline?: () => Promise<boolean>;
 }
 
 export interface RequestOptions<T> {
@@ -68,6 +88,8 @@ export interface RequestOptions<T> {
   idempotencyKey?: string;
   /** The screen that made the request (`X-Tatva-Screen-Id`, server events' `source_screen_id`). */
   screenId?: string;
+  /** The app reads again by itself: the server counts it as nothing the person did. */
+  background?: boolean;
   /**
    * ARD 04B: the caller's abort. It is linked to the client's own timeout controller, so aborting
    * it stops the fetch and the request throws a `NetworkError` with `aborted` set (never retried).
@@ -116,12 +138,16 @@ export function createApiClient(options: ApiClientOptions) {
       // TB-8 (D-TB-56): this build reads and edits scene v2 (L-shaped rooms, columns, beams,
       // service points, overrides); without this header the server sends v1 scenes only.
       [HEADER.sceneVersions]: SCENE_VERSIONS,
-      // SMC-07 C: this build reads `declared_ai` on a picture's own page and on a canvas.
-      [HEADER.clientFeatures]: CLIENT_FEATURE.declaredAi,
+      // 104 V1 (option 1): this build reads `waiting_count` on a job row, so the project hub can
+      // draw the job's badge before the job read returns. Without this header the server leaves the
+      // key off, which is what keeps already-installed builds parsing the jobs list at all.
+      [HEADER.jobFields]: APP_JOB_FIELDS.join(','),
+      [HEADER.clientFeatures]: CLIENT_FEATURES,
     };
     if (token) headers.Authorization = `Bearer ${token}`;
     if (req.idempotencyKey) headers[HEADER.idempotencyKey] = req.idempotencyKey;
     if (req.screenId) headers[HEADER.screenId] = req.screenId;
+    if (req.background) headers[HEADER.backgroundRead] = '1';
     if (req.body !== undefined) headers['Content-Type'] = 'application/json';
     const init: RequestInit = {
       method,
@@ -131,12 +157,23 @@ export function createApiClient(options: ApiClientOptions) {
 
     let res: Response;
     try {
-      res = await once(path, init, requestId, req.signal);
+      try {
+        res = await once(path, init, requestId, req.signal);
+      } catch (err) {
+        const retryable =
+          method === 'GET' && err instanceof NetworkError && !err.timedOut && !err.aborted;
+        if (!retryable) throw err;
+        res = await once(path, init, requestId, req.signal);
+      }
     } catch (err) {
-      const retryable =
-        method === 'GET' && err instanceof NetworkError && !err.timedOut && !err.aborted;
-      if (!retryable) throw err;
-      res = await once(path, init, requestId, req.signal);
+      // No connection: what was last loaded, for the pages that stay readable.
+      if (method === 'GET' && options.kept && err instanceof NetworkError && !err.aborted) {
+        if (await options.isOffline?.()) {
+          const copy = await options.kept.read(path, req.schema, token);
+          if (copy !== null) return copy;
+        }
+      }
+      throw err;
     }
 
     const payload: unknown =
@@ -152,11 +189,13 @@ export function createApiClient(options: ApiClientOptions) {
             envelope.data.error.details,
           )
         : new ApiError('UNEXPECTED_RESPONSE', res.status, serverRequestId);
+      if (method === 'GET' && [401, 403, 404, 410].includes(res.status)) options.kept?.drop(path);
       options.onError?.(err);
       throw err;
     }
     const parsed = req.schema.safeParse(payload);
     if (!parsed.success) throw new ApiError('UNEXPECTED_RESPONSE', res.status, serverRequestId);
+    if (method === 'GET') options.kept?.write(path, payload, token);
     return parsed.data;
   }
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { commitOf } from './platform.controller';
+import { commitOf } from '@tatva/core';
 
 /** MVP-T11: which commit id GET /version shows. */
 describe('commitOf', () => {

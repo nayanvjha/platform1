@@ -19,6 +19,7 @@ import {
   projectRecordApi,
   recordProblemOf,
 } from '@/lib/project-record';
+import { OwnsOfflineNotice } from '@/lib/screen-offline';
 import { color, size, space } from '@/theme';
 import { ACTIVITY, ACTIVITY_ICON, activityText } from './activity-copy';
 import { HOME_SCREEN } from './copy';
@@ -156,6 +157,7 @@ export function ActivityScreen({ id }: { id: string }) {
       </Text>
       {stale ? (
         <View style={styles.banner} testID="activity-stale">
+          <OwnsOfflineNotice />
           <Banner
             tone="warning"
             icon="offline"

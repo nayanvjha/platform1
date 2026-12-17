@@ -7,6 +7,7 @@ import {
   beginSave,
   change,
   conflicted,
+  dropRefused,
   fromServer,
   keepMine,
   redo,
@@ -33,6 +34,8 @@ export function useCanvasDoc(id: string) {
   /** SMC-07 C: what each picture's own file said about AI, by file, from the last server read. */
   const [declared, setDeclared] = useState<ReadonlyMap<string, DeclaredAi>>(new Map());
   const [load, setLoad] = useState<LoadState>('loading');
+  /** An undo asked for a picture its owner has removed since; said until the next change. */
+  const [pictureGone, setPictureGone] = useState(false);
   const ref = useRef<PhoneDoc | null>(null);
   const update = useCallback((fn: (s: PhoneDoc) => PhoneDoc) => {
     if (!ref.current) return;
@@ -115,6 +118,11 @@ export function useCanvasDoc(id: string) {
           .then((r) => update((s) => saved(s, r.version)))
           .catch((e: unknown) => {
             if (e instanceof ApiError && e.status === 409) return update(conflicted);
+            const { element_id, reason } = e instanceof ApiError ? e.details : {};
+            if (reason === 'picture_removed' && typeof element_id === 'string') {
+              setPictureGone(true);
+              return update((s) => dropRefused(s, element_id));
+            }
             update(saveFailed);
           });
       },
@@ -123,11 +131,32 @@ export function useCanvasDoc(id: string) {
     return () => clearTimeout(t);
   }, [doc, id, update]);
 
-  const apply = useCallback((ops: scene.SceneOp[]) => update((s) => change(s, ops)), [update]);
+  const apply = useCallback(
+    (ops: scene.SceneOp[]) => {
+      setPictureGone(false);
+      update((s) => change(s, ops));
+    },
+    [update],
+  );
   const keepMineNow = useCallback(async () => {
     try {
       const r = await canvasDocsApi.read(id);
       update((s) => keepMine(s, r.document.version));
+    } catch {
+      // Still offline: the dialog stays.
+    }
+  }, [id, update]);
+
+  /**
+   * "Use theirs": the server's copy with nothing of mine laid on top. `reload` would lay the kept
+   * changes back (as it should after a photo or a restart), so this reads without them. When the
+   * server cannot be reached nothing is let go and the dialog stays.
+   */
+  const useTheirs = useCallback(async () => {
+    try {
+      const r = await canvasDocsApi.read(id);
+      update(() => fromServer(r.document.version, r.elements));
+      setMeta(r.document);
     } catch {
       // Still offline: the dialog stays.
     }
@@ -138,13 +167,16 @@ export function useCanvasDoc(id: string) {
     meta,
     declared,
     load,
+    pictureGone,
     reload,
     apply,
     undo: () => update(undo),
     redo: () => update(redo),
     retry: () => update((s) => ({ ...s, retries: 0, status: 'unsaved' })),
     keepMine: keepMineNow,
-    useTheirs: reload,
+    useTheirs,
+    /** The title the server now holds, after a rename. */
+    renamed: setMeta,
     canEdit: meta?.role === 'owner' || meta?.role === 'editor',
     canComment: meta?.role === 'owner' || meta?.role === 'editor' || meta?.role === 'commenter',
   };

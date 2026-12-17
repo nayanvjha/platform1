@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
+import { KeyboardAvoidingView, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { color, size, space } from '@/theme';
 import { AppBar, type AppBarAction, type AppBarTextAction } from './AppBar';
@@ -62,7 +62,8 @@ export function TaskScreen({
     <SafeAreaView style={styles.safe} edges={['top', 'bottom', 'left', 'right']}>
       <KeyboardAvoidingView
         style={styles.flex}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        // Android draws edge to edge, so the window no longer shrinks for the keyboard by itself.
+        behavior="padding"
       >
         {appBar ? (
           <AppBar

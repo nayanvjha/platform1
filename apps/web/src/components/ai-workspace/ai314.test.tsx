@@ -424,7 +424,7 @@ describe('AI3-14 Inspector similar products', () => {
     expect(text()).toContain(SIMILAR_COPY.label);
     expect(text()).toContain('Same style');
     expect(host.querySelector('a')?.getAttribute('href')).toBe(`/products/item/${ID(201)}`);
-    expect(text()).not.toMatch(/exact item is|₹/);
+    expect(text()).not.toMatch(/exact item is|₹|\bRs\b/);
 
     const empty = vi.fn(() =>
       Promise.resolve({ ok: true as const, status: 200, data: { products: [] } }),

@@ -167,10 +167,23 @@ img {
   color: var(--tv-text-tertiary);
 }
 
+/* The ink logo is drawn almost black, so on a dark page it takes the page's text colour. Light
+   pages keep the brand ink. Same two conditions as tatva-dark.css. */
+:root[data-theme='dark'] svg[data-brand$='-ink'] > path {
+  fill: var(--tv-text-primary);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) svg[data-brand$='-ink'] > path {
+    fill: var(--tv-text-primary);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
+  /* SMC-29: a member may ask for full motion on a device that reduces it. */
+  :root:not([data-motion='full']),
+  :root:not([data-motion='full']) *,
+  :root:not([data-motion='full']) *::before,
+  :root:not([data-motion='full']) *::after {
     transition-duration: 0.01ms !important;
     animation: none !important;
   }

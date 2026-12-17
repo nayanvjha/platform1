@@ -41,9 +41,9 @@ describe('MVP-T28 web estimate helpers', () => {
 
   it('writes the totals as the phone does: GST "Not added", or the rate and amount', () => {
     expect(totalsOf(estimate(), 'Ankit')).toEqual([
-      ['Subtotal', '₹1,00,000'],
+      ['Subtotal', 'Rs 1,00,000'],
       ['GST', 'Not added'],
-      ['Estimate total', '₹1,00,000'],
+      ['Estimate total', 'Rs 1,00,000'],
     ]);
     const withGst = estimate({
       status: 'accepted',
@@ -53,9 +53,9 @@ describe('MVP-T28 web estimate helpers', () => {
       total_paise: 11_800_000,
     });
     expect(totalsOf(withGst, 'Ankit')).toEqual([
-      ['Subtotal', '₹1,00,000'],
-      ['GST at 18%, added by Ankit', '₹18,000'],
-      ['Agreed amount', '₹1,18,000'],
+      ['Subtotal', 'Rs 1,00,000'],
+      ['GST at 18%, added by Ankit', 'Rs 18,000'],
+      ['Agreed amount', 'Rs 1,18,000'],
     ]);
   });
 

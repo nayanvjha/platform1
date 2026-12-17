@@ -116,6 +116,12 @@ env:
     timeout: 15000
 - tapOn: 'Continue'
 
+# Logo, qualifications and prices: optional, still step 4 of 7 (written, not run).
+- extendedWaitUntil:
+    visible: 'Skip for now'
+    timeout: 15000
+- tapOn: 'Skip for now'
+
 # P-05 first project with three photos.
 - extendedWaitUntil:
     visible: 'Step 5 of 7: Your work'

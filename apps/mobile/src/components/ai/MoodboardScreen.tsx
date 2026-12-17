@@ -14,9 +14,9 @@ import { useIsOffline } from '@/lib/connection';
 import { color, size, space } from '@/theme';
 import { AITag } from './AITag';
 import { MOODBOARD } from './brief-copy';
-import { runErrorText } from './copy';
 import { RelatedIdeasRail } from './RelatedIdeasRail';
 import { slugName, TEST_ANSWER } from './room-copy';
+import { RunStatus } from './RunStatus';
 
 type Facet = 'colour' | 'material' | 'furniture';
 
@@ -36,18 +36,29 @@ export function MoodboardScreen({ id, room = null }: { id: string; room?: RoomTy
   const [saving, setSaving] = useState(false);
   const [saveFailed, setSaveFailed] = useState(false);
   const [swapFailed, setSwapFailed] = useState(false);
+  /** The moodboard a swap was asked on: a swap that did not work goes back to it. */
+  const [before, setBefore] = useState<string | null>(null);
   const undo = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => () => clearTimeout(undo.current ?? undefined), []);
 
-  const run: AiRun | null = load.k === 'ready' ? load.run : null;
+  const run: AiRun | null = load.k === 'ready' && load.run.id === runId ? load.run : null;
   const parsed = run?.output ? Moodboard.safeParse(run.output) : null;
   const board = parsed?.success ? parsed.data : null;
-  const working = load.k === 'loading' || (load.k === 'ready' && load.working);
+
+  const ended = load.k === 'ready' && run && !load.working ? run.status : null;
+  if (before && ended) {
+    setBefore(null);
+    if (ended !== 'done' && ended !== 'partial') {
+      setRunId(before);
+      setSwapFailed(ended !== 'cancelled');
+    }
+  }
 
   async function swap(facet: Facet, index: number) {
     setSwapFailed(false);
     try {
       const child = await aiApi.swapMoodboardItem(runId, { facet, index });
+      setBefore(runId);
       setRunId(child.id);
     } catch {
       setSwapFailed(true);
@@ -110,24 +121,27 @@ export function MoodboardScreen({ id, room = null }: { id: string; room?: RoomTy
   };
 
   let content: React.ReactNode;
-  if (working && !board) {
+  if (run && run.status !== 'done' && run.status !== 'partial') {
+    // Designs 047 and 048. A run that ended cannot be read into working, so "Try again" goes back
+    // to the board, brief or room reading it was started from.
+    content = (
+      <RunStatus
+        run={run}
+        onCancelled={reload}
+        onTryAgain={() => (router.canGoBack() ? router.back() : router.replace('/ai'))}
+      />
+    );
+  } else if (!run && load.k !== 'failed') {
     content = (
       <View aria-busy testID="ai-mood-generating" style={styles.stack}>
-        {MOODBOARD.generating.map((line) => (
-          <Text key={line} variant="small" tone="secondary">
-            {line}
-          </Text>
-        ))}
         <Skeleton lines={4} />
       </View>
     );
-  } else if (load.k === 'failed' || run?.status === 'failed' || run?.status === 'cancelled') {
+  } else if (load.k === 'failed') {
     content = (
       <Banner
         tone="danger"
-        title={MOODBOARD.failed}
-        // MVP-T46: provider down or timed out says so.
-        message={runErrorText(run?.error_code) ?? undefined}
+        title={MOODBOARD.loadFailed}
         action={
           <Button
             label={MOODBOARD.tryAgain}
@@ -139,8 +153,6 @@ export function MoodboardScreen({ id, room = null }: { id: string; room?: RoomTy
         }
       />
     );
-  } else if (run?.status === 'blocked_policy') {
-    content = <Banner tone="danger" title={MOODBOARD.blocked} />;
   } else if (board) {
     content = (
       <View style={styles.stack} testID="ai-mood-board">

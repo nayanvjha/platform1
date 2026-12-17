@@ -12,11 +12,13 @@ import {
   enquiryShareOn,
   shareBody,
   willSeeLines,
+  withNeeds,
   type ShareChoice,
   type ShareOptions,
 } from '@/lib/enquiry-share';
 import { useFeatures } from '@/lib/features';
 import { ideasApi } from '@/lib/ideas';
+import { discoverHref } from '@/lib/nav-v3';
 import { studioApi } from '@/lib/studio';
 import {
   drafts,
@@ -30,6 +32,7 @@ import { color, radius, size, space } from '@/theme';
 import { Button } from '../Button';
 import { Avatar, VerifiedBadge } from '../Display';
 import { EmptyState } from '../EmptyState';
+import { OfflineLine } from '../OfflineLine';
 import { Dialog } from '../Overlays';
 import { PushedScreen } from '../PushedScreen';
 import { RoleSwitchSheet } from '../RoleSwitchSheet';
@@ -92,7 +95,10 @@ export function EnquiryScreen({
   const shareOn = enquiryShareOn(useFeatures());
   const [shared, setShared] = useState<{ options: ShareOptions; choice: ShareChoice } | null>(null);
   const [shareSheet, setShareSheet] = useState<null | 'project' | 'items'>(null);
-  const projectShare = shareOn && shared ? shareBody(shared.options, shared.choice) : null;
+  const chosen = shareOn && shared ? shareBody(shared.options, shared.choice) : null;
+  // Only the needs ticked: they travel in the message itself, so there is nothing else to attach.
+  const projectShare =
+    chosen && (chosen.brief || chosen.board_ids.length || chosen.plan_ids.length) ? chosen : null;
 
   // The saved draft for this professional (M-03 "Draft restored"). With none, an enquiry from a
   // C-02 idea starts from an editable first line naming the project (D-A2-13): the title is read
@@ -218,9 +224,11 @@ export function EnquiryScreen({
       <PushedScreen onBack={back}>
         <EmptyState
           icon="search-empty"
-          title={ENQUIRY.notFoundTitle(business ?? (name || first))}
+          title={ENQUIRY.notFoundTitle(business || name || first)}
           body={ENQUIRY.notFoundBody}
-          action={<Button label={ENQUIRY.backToDiscover} onPress={() => router.replace('/')} />}
+          action={
+            <Button label={ENQUIRY.backToDiscover} onPress={() => router.replace(discoverHref())} />
+          }
         />
       </PushedScreen>
     );
@@ -263,8 +271,16 @@ export function EnquiryScreen({
     <PushedScreen
       title={ENQUIRY.title(first)}
       onBack={back}
+      banner={
+        offline ? (
+          <OfflineLine title={ENQUIRY.offlineTitle} message={ENQUIRY.offlineBody} />
+        ) : undefined
+      }
       footer={
         <View style={styles.footer}>
+          {/* Why a send did not go, beside the button just pressed: at the top of a long form it
+              was out of sight and Send seemed to do nothing. */}
+          {problem ? banner : null}
           <Text variant="small" tone="secondary">
             {localityId ? ENQUIRY.privacyArea(first) : ENQUIRY.privacy(first)}
           </Text>
@@ -279,7 +295,7 @@ export function EnquiryScreen({
         </View>
       }
     >
-      {banner}
+      {problem ? null : banner}
       {p || peek ? (
         <View
           style={styles.strip}
@@ -326,7 +342,10 @@ export function EnquiryScreen({
           disabled={sending}
           onChoose={() => setShareSheet('project')}
           onChangeItems={() => setShareSheet('items')}
-          onRemove={() => setShared(null)}
+          onRemove={() => {
+            if (shared) change(withNeeds(text, shared.options, { ...shared.choice, needs: false }));
+            setShared(null);
+          }}
         />
       ) : null}
       <TextField
@@ -353,6 +372,7 @@ export function EnquiryScreen({
           onClose={() => setShareSheet(null)}
           onDone={(options, choice) => {
             setShared({ options, choice });
+            change(withNeeds(text, options, choice));
             setShareSheet(null);
           }}
         />
@@ -491,7 +511,7 @@ function ProjectShareBlock({
 }
 
 function bannerFor(problem: EnquiryProblem | null, first: string, offline: boolean) {
-  if (offline) return null; // the global offline banner says it (A-15)
+  if (offline) return null; // the offline line under the app bar says it (086)
   if (!problem) return null;
   switch (problem.kind) {
     case 'limit':

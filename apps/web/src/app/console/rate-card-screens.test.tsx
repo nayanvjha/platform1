@@ -59,7 +59,7 @@ describe('rate card entry screen', () => {
 describe('rate card words', () => {
   it('reads a staff range, trade and budget plainly', () => {
     const i = { low_paise: 1_00_000_00, high_paise: 1_50_000_00, unit: 'sq_m' as const };
-    expect(itemRange(i)).toBe('₹1,00,000 to ₹1,50,000 per sq m');
+    expect(itemRange(i)).toBe('Rs 1,00,000 to Rs 1,50,000 per sq m');
     expect(itemTrade({ category: 'wall_finish' })).toBe('Wall finish');
     expect(itemBudget({ budget_band: null })).toBe('All budgets');
     expect(itemBudget({ budget_band: 'premium' })).toBe('Premium');

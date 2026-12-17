@@ -6,6 +6,7 @@ import { HomeProjectTeamService } from './home-project-team.service';
 import { ProjectRequirementsController } from './requirements.controller';
 import { RequirementsService } from './requirements.service';
 import { HomeProjectsService } from './home-projects.service';
+import { HomeProjectActivityService } from './home-project-activity.service';
 import { ProjectBrainService } from './project-brain.service';
 
 /** BF-081 running DS-009: home projects, the list above plans (`PlansModule` imports it). */
@@ -17,6 +18,7 @@ import { ProjectBrainService } from './project-brain.service';
     HomeProjectTeamService,
     RequirementsService,
     ProjectBrainService,
+    HomeProjectActivityService,
   ],
   exports: [HomeProjectsService],
 })

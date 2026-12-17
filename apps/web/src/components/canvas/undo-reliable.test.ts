@@ -1,6 +1,6 @@
 import type { CanvasElement } from '@tatva/contracts';
 import { describe, expect, it } from 'vitest';
-import { change, fromServer, undoStep, redoStep } from './doc-state';
+import { beginSave, change, dropRefused, fromServer, undoStep, redoStep } from './doc-state';
 
 /** Scenario 2 W2.01: undo never fails, a multi-select drag is one step, an image keeps its file. */
 const el = (id: string, o: Partial<CanvasElement> = {}): CanvasElement => ({
@@ -106,5 +106,24 @@ describe('imports (W2.01, AC-07)', () => {
       { op: 'delete', id: 'f' },
       { op: 'delete', id: 'p2' },
     ]);
+  });
+
+  it('an item the server will not bring back leaves the page, and later changes are still sent', () => {
+    let s = fromServer(1, [el('a'), el('b')]);
+    s = change(s, [{ op: 'delete', id: 'a' }]);
+    s = { ...beginSave(s).state, sending: [], status: 'saved', version: 2 };
+    s = beginSave(undoStep(s)).state;
+    s = change(s, [
+      { op: 'update', id: 'a', fields: { x: 3 } },
+      { op: 'update', id: 'b', fields: { x: 9 } },
+    ]);
+    s = dropRefused(s, 'a');
+    expect(s.scene.has('a')).toBe(false);
+    expect(s).toMatchObject({
+      sending: [],
+      retries: 0,
+      status: 'unsaved',
+      pending: [{ op: 'update', id: 'b', fields: { x: 9 } }],
+    });
   });
 });

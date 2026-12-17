@@ -41,6 +41,8 @@ export const PUSH_CODES: Readonly<Record<string, { group: PushGroup; channel: An
   'NTF-51': { group: 'verification', channel: 'account' },
   'NTF-54': { group: 'safety', channel: 'account' },
   'NTF-55': { group: 'safety', channel: 'account' },
+  // Pictures checked by staff (PROPOSED, TATVA-DOCS/51): approved or refused, one sentence for both.
+  'NTF-69': { group: 'verification', channel: 'account' },
   'NTF-70': { group: 'account', channel: 'account' },
   // Project record PR-1 (D-PR1-29): the messages group, so the Messages preference and quiet hours apply.
   'NTF-71': { group: 'messages', channel: 'messages' },
@@ -112,6 +114,7 @@ const FIXED: Readonly<Record<string, PushCopy>> = {
   // P14 publishing suspension and restore (SRS NTF-54, NTF-55 at 10210 and 10211).
   'NTF-54': { title: 'Publishing paused on your profile', body: 'See why in Tatva.' },
   'NTF-55': { title: 'Publishing restored', body: 'You can publish projects again.' },
+  'NTF-69': { title: 'We checked your photos', body: 'Open Tatva to see the result.' },
   // PROPOSED (D-P11-20): no frame draws the update notice.
   'NTF-70': {
     title: 'Update Tatva',
@@ -174,7 +177,7 @@ export function pushCopy(input: PushInput): PushCopy | null {
       return {
         title: `${fit(i.professionalLabel, PUSH_TITLE_MAX - tail.length)}${tail}`,
         body: fit(
-          `Reason: ${DECLINE_REASON_LABEL[i.reason]}. Find other professionals in Discover.`,
+          `Reason: ${DECLINE_REASON_LABEL[i.reason]}. Find other professionals on Tatva.`,
           PUSH_BODY_MAX,
         ),
       };
@@ -290,6 +293,8 @@ export const PUSH_LINK_ROUTES = [
   '/plans/[id]',
   // P2.6 design parity: NTF-68 opens the homeowner's portfolio request (screen 092).
   '/account/portfolio-requests/[id]',
+  // NTF-69: a checked profile photo or logo opens the page that holds both.
+  '/pro/profile',
 ] as const;
 
 const routeRegex = (route: string) =>

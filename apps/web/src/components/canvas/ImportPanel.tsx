@@ -107,6 +107,7 @@ export function ImportPanel({
   inProject,
   where,
   place,
+  first,
   onClose,
 }: {
   docId: string;
@@ -114,10 +115,12 @@ export function ImportPanel({
   inProject: boolean;
   where: () => { x: number; y: number };
   place: (body: CanvasImport) => Promise<PlaceFailure>;
+  /** The tab to open at, when it is offered. */
+  first?: CanvasImportTab;
   onClose: () => void;
 }) {
   const tabs = importTabs(interior, inProject);
-  const [tab, setTab] = useState<CanvasImportTab>(tabs[0]!);
+  const [tab, setTab] = useState<CanvasImportTab>(first && tabs.includes(first) ? first : tabs[0]!);
   const [items, setItems] = useState<CanvasImportCandidate[] | null>(null);
   const [note, setNote] = useState('');
 

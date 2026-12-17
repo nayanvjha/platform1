@@ -264,6 +264,11 @@ export const AiRunSummary = z
     created_at: isoInstant,
     kept_count: z.number().int().min(0),
     cover_output_id: id.nullable(),
+    /**
+     * The home project the run was made for, by name; null when it was made for none. Sent only to a
+     * client that lists `ai_run_project` in `x-tatva-client-features`.
+     */
+    project_name: z.string().max(80).nullable().optional(),
   })
   .strict();
 export type AiRunSummary = z.infer<typeof AiRunSummary>;
@@ -276,6 +281,8 @@ export const AiRun = z
     created_at: isoInstant,
     kept_count: z.number().int().min(0),
     cover_output_id: id.nullable(),
+    /** As on `AiRunSummary`. */
+    project_name: z.string().max(80).nullable().optional(),
     progress: AiProgress,
     output: z.record(z.string(), z.unknown()).nullable(),
     outputs: z.array(AiRunOutput),

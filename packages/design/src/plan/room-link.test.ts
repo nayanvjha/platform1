@@ -285,19 +285,22 @@ describe('DS-007 projection: TB-8 mirror', () => {
       expect(got.width.state).toBe('site_verified');
     }
     expect(room.wall_material_id).toBe(fixture.room.wall_material_id);
-    expect(room.floor_material_id).toBeNull();
+    expect(room.floor_material_id).toBe('tile-vitrified-ivory');
     expect(DesignSceneV2Schema.parse(r.scene)).toEqual(r.scene);
     const before = errorRules(fixture);
     for (const rule of errorRules(r.scene)) expect(before.has(rule)).toBe(true);
     expect(r.scene.origin).toEqual({ kind: 'blank', idea_id: null, strategy: 'plan_room' });
     expect(r.scene.objects).toEqual([]);
     expect(r.scene.structure).toEqual([]);
-    expect(codes(r)).toEqual(
-      expect.arrayContaining(['AC_UNKNOWN', 'FURNITURE_NOT_CARRIED', 'MATERIAL_NOT_IN_LIBRARY']),
-    );
-    expect(r.notes.find((n) => n.code === 'MATERIAL_NOT_IN_LIBRARY')!.ref).toBe(
-      'tile-vitrified-ivory',
-    );
+    expect(codes(r)).toEqual(expect.arrayContaining(['AC_UNKNOWN', 'FURNITURE_NOT_CARRIED']));
+    expect(codes(r)).not.toContain('MATERIAL_NOT_IN_LIBRARY');
+  });
+
+  it('leaves a finish the room designer does not hold unset, and says so', () => {
+    const plan = tb8Plan();
+    const r = projected({ ...plan, style: { ...plan.style, floor: 'kota-stone' } });
+    expect(r.scene.room.floor_material_id).toBeNull();
+    expect(r.notes.find((n) => n.code === 'MATERIAL_NOT_IN_LIBRARY')!.ref).toBe('kota-stone');
   });
 
   it('maps the door swing for each hinge end and leaf side', () => {
@@ -1081,6 +1084,10 @@ describe('DS-007 reconcile', () => {
     expect(r1.differences.map((d) => [d.kind, d.key, d.changed_in])).toEqual([
       ['opening_removed', 'opening:window-1', 'plan'],
     ]);
+    // In a person's words: where it is, never its id.
+    expect(r1.differences[0]!.label).toMatch(
+      /^Window on the (north|east|south|west) wall: plan none, room at [\d,]+ mm, [\d,]+ mm wide \(changed in the plan\)$/,
+    );
     const moved = PlanSceneSchema.parse({
       ...plan,
       openings: plan.openings.map((o) => (o.id === 'window-1' ? { ...o, offset_mm: 2_007 } : o)),

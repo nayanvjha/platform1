@@ -6,6 +6,7 @@ import {
   readyCase,
   referenceFixture,
 } from '../src/lib/verification-case.fixture';
+import { WITH_EXTRAS } from './professional-record';
 import { signInStaff } from './session';
 import { apiError, routeCase, routeQueue, type Call } from './verification-routes';
 
@@ -94,6 +95,70 @@ test.describe('ADM-24 verification case (P7 phase 2.7)', () => {
       'aria-disabled',
       'true',
     );
+  });
+
+  test('what the professional added: read with the reason already given, no second question', async ({
+    page,
+  }) => {
+    const pro = caseFixture().professional.id;
+    const record = {
+      ...WITH_EXTRAS,
+      id: pro,
+      declarations: [
+        { version: '2026-12-draft-1', accepted_at: '2026-10-02T11:30:00.000Z', case_id: CASE_ID },
+      ],
+    };
+    const r = await routeCase(page, caseFixture(), (c) =>
+      c.path === `/professionals/${pro}` ? { status: 200, body: record } : null,
+    );
+    await page.goto(CASE);
+    await openCase(page);
+    const panel = page.getByRole('region', { name: 'Added by the professional' });
+    await expect(panel.getByRole('img', { name: 'Logo of Asha Electricals' })).toBeVisible();
+    await expect(panel.getByText('Wireman licence')).toBeVisible();
+    await expect(panel.getByText('Not checked by Tatva')).toBeVisible();
+    await expect(panel.getByText('Checked by Meera Ops, Wed 16 Dec 2026')).toBeVisible();
+    await expect(panel.getByText('Rs 1,50,000 per project')).toBeVisible();
+    await expect(
+      panel.getByText('Accepted on Fri 2 Oct 2026, wording 2026-12-draft-1'),
+    ).toBeVisible();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    const read = r.calls.filter((c) => c.path === `/professionals/${pro}`);
+    expect(read).toHaveLength(1);
+    expect(decoded(read[0]!, 'x-access-reason')).toBe('Verification review');
+    await expect(
+      panel.getByRole('link', { name: "Open the professional's record" }),
+    ).toHaveAttribute('href', `/professionals/${pro}`);
+  });
+
+  test('what the professional added cannot load: the panel says so, the case works, Try again', async ({
+    page,
+  }) => {
+    const pro = caseFixture().professional.id;
+    let up = false;
+    await routeCase(page, readyCase(), (c) => {
+      if (c.path !== `/professionals/${pro}`) return null;
+      return up
+        ? { status: 200, body: { ...WITH_EXTRAS, id: pro, logo_file_id: null } }
+        : { status: 500, body: apiError('INTERNAL') };
+    });
+    await page.goto(CASE);
+    await openCase(page);
+    const panel = page.getByRole('region', { name: 'Added by the professional' });
+    await expect(
+      panel.getByText("We couldn't load these details. The rest of this case still works."),
+    ).toBeVisible();
+    await bar(page).getByRole('button', { name: 'Verify' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Verify Studio Kanika Bhalla?' });
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole('button', { name: 'Cancel' }).click();
+    up = true;
+    await panel.getByRole('button', { name: 'Try again' }).click();
+    await expect(panel.getByText('Wireman licence')).toBeVisible();
+    // The stored declaration belongs to another case, so this one has none.
+    await expect(
+      panel.getByText('Not recorded: sent from an earlier version of the app.'),
+    ).toBeVisible();
   });
 
   test('per-document decision: reason required, the sentence, saved with its recorded reason', async ({

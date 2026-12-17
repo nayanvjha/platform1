@@ -39,6 +39,8 @@ export class TaxonomyController {
     };
     const etag = `"${createHash('sha256').update(JSON.stringify(body)).digest('base64url').slice(0, 27)}"`;
     res.setHeader('ETag', etag);
+    // Listed trades change with each approval or suspension: a phone asks every time.
+    if (query.listed === 'true') res.setHeader('Cache-Control', 'no-cache');
     if (req.get('if-none-match') === etag) {
       res.status(304);
       return undefined;

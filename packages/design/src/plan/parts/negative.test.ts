@@ -66,13 +66,17 @@ describe('AHS-P02.3 negative cases ported from the research prototype', () => {
     const r = refused(
       table('n3_cm_values_out_of_range'),
       'PS-03',
-      /overall_width 120 mm is outside 300 to 3000 mm/,
+      /overall width 120 mm is outside 300 to 3000 mm/,
     );
     expect(r.findings.filter((f) => f.rule === 'PS-03')).toHaveLength(3);
   });
 
-  it('n5_drawer_too_wide: 1150 mm does not fit between the legs (max 1050) (G-12)', () => {
-    refused(table('n5_drawer_too_wide'), 'G-12', /does not fit between the legs \(max 1050\)/);
+  it('n5_drawer_too_wide: 1150 mm does not fit between the legs (1050 mm at most) (G-12)', () => {
+    refused(
+      table('n5_drawer_too_wide'),
+      'G-12',
+      /does not fit between the legs \(1050 mm at most\)/,
+    );
   });
 
   it('n9_radius_exposes_leg: a 200 mm corner radius would expose a leg (G-12)', () => {

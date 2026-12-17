@@ -19,6 +19,11 @@ jest.mock('@/lib/api', () => {
   };
 });
 
+let mockUnsaved = { canvases: 0, messages: 0, visits: 0 };
+jest.mock('@/lib/kept-work', () => ({
+  countUnsentWork: () => Promise.resolve(mockUnsaved),
+}));
+
 const mockReplace = jest.fn<void, unknown[]>();
 const mockPush = jest.fn<void, unknown[]>();
 jest.mock('expo-router', () => ({
@@ -264,6 +269,29 @@ describe('A-09 homeowner', () => {
     await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/'));
   });
 
+  it('both ways out say what work on this phone Tatva has not received', async () => {
+    serve(baseMe);
+    mockUnsaved = { canvases: 1, messages: 0, visits: 0 };
+    show(<AccountScreen />);
+    const one = /^1 canvas or board with unsaved changes\. Logging out removes it/;
+    fireEvent.press(await screen.findByRole('button', { name: 'Log out' }));
+    expect(await screen.findByText(one)).toBeTruthy();
+    fireEvent.press(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByText(one)).toBeNull();
+    mockUnsaved = { canvases: 2, messages: 1, visits: 1 };
+    fireEvent.press(screen.getByRole('button', { name: 'Sign out of all devices' }));
+    expect(
+      await screen.findByText(
+        /^2 canvases or boards with unsaved changes, 1 message not sent and 1 site visit not sent\./,
+      ),
+    ).toBeTruthy();
+    fireEvent.press(screen.getByRole('button', { name: 'Cancel' }));
+    mockUnsaved = { canvases: 0, messages: 0, visits: 0 };
+    fireEvent.press(screen.getByRole('button', { name: 'Log out' }));
+    await act(() => Promise.resolve());
+    expect(screen.queryByText(/has not received/)).toBeNull();
+  });
+
   it('sign out of all devices: confirm, signing out, failure keeps the sheet', async () => {
     let fail = true;
     serve(baseMe, {
@@ -313,7 +341,7 @@ describe('A-09 homeowner', () => {
         "Your mobile number is how you sign in, so it can't be changed in the app. Contact Tatva support from the number ending 42 and we'll move your account to the new one.",
       ),
     ).toBeTruthy();
-    expect(screen.getByText('Placeholder: support contact')).toBeTruthy();
+    expect(screen.getByText('Find help at tatvaenvironment.com/help')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Contact support' })).toBeTruthy();
   });
 });

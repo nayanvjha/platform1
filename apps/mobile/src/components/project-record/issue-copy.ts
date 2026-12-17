@@ -63,7 +63,7 @@ export const ISSUE = {
   due: (date: string) => `Due ${dateInWords(date)}`,
   overdue: (n: number) => `${days(n)} overdue`,
   noLocation: 'No room given',
-  raisedBy: (who: string) => `Added by ${who}`,
+  raisedBy: (who: string) => `Added by ${who === 'You' ? 'you' : who}`,
   reopened: (n: number) => `Reopened ${n === 1 ? 'once' : `${n} times`}`,
   // Add snag sheet
   add: 'Add snag',
@@ -89,6 +89,7 @@ export const ISSUE = {
   fieldLocationHint: 'For example, kitchen, left of the sink',
   photosTitle: 'Photos',
   photosHelpSnag: 'Add 1 to 6 photos of the snag.',
+  photosHelpFix: 'Add 1 to 6 photos of the fix.',
   photosHelpIssue: 'Optional. Up to 6 photos.',
   photosNeeded: 'Add at least one photo of the snag.',
   photosMax: 'You can add up to 6 photos.',
@@ -103,6 +104,8 @@ export const ISSUE = {
   added: 'Snag added',
   addedIssue: 'Issue added',
   datePast: 'Pick today or a later date.',
+  /** R-05-snag: the due date is optional, but a half-typed one is not a date. */
+  dateIncomplete: 'Enter the whole date, or leave it empty for no due date.',
   // PR-05a
   photosReport: 'Photos of the snag',
   photosFix: 'Photos of the fix',

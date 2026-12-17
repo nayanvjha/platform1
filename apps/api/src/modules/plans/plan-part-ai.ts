@@ -10,6 +10,7 @@ import {
 import {
   applyPartCommand,
   partChecks,
+  partFamilyOfPiece,
   partProposalFromStep,
   planCheckFindings,
   specHash,
@@ -55,10 +56,13 @@ export function partModelSaid(message: string): string {
  */
 export function partModelUserText(piece: PlanFurniture, said: string): string {
   const spec = piece.part_spec;
+  const family = partFamilyOfPiece(piece);
   return [
     `Piece: ${piece.id}`,
     `Name: ${line(piece.item.label, 60)}`,
     `Parts: ${spec ? spec.family : 'none'}`,
+    // So a bookshelf is not answered with "which family is it?".
+    ...(spec || !family ? [] : [`Closest family for this piece: ${family}`]),
     ...(spec ? [`Part ids: ${spec.parts.map((p) => p.id).join(', ')}`] : []),
     ...(spec
       ? [

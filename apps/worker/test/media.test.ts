@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { createTempDatabase } from '@tatva/db/testing';
+import { connectAs, createTempDatabase } from '@tatva/db/testing';
 import { keys, Storage } from '@tatva/storage';
 import sharp from 'sharp';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -28,8 +28,11 @@ const approve: ImageModerator = {
   check: vi.fn(() => Promise.resolve({ flagged: false, categories: [] })),
 };
 
+/** The job runs with the worker's own rights, so a missing GRANT fails here (0203, 0211). */
+let worker: ReturnType<typeof connectAs>;
 beforeAll(async () => {
   temp = await createTempDatabase();
+  worker = connectAs(temp.url, 'tatva_worker');
   await storage.ensureBuckets();
   const [u] = await temp.sql<{ id: string }[]>`
     INSERT INTO users (phone, name, status, active_role) VALUES ('+919800000020', 'Asha', 'active', 'professional')
@@ -37,6 +40,7 @@ beforeAll(async () => {
   owner = u!.id;
 });
 afterAll(async () => {
+  await worker?.end();
   await temp?.drop();
 });
 
@@ -59,7 +63,7 @@ async function uploaded(
   return row!.id;
 }
 const fileRow = async (id: string) => (await temp.sql`SELECT * FROM files WHERE id = ${id}`)[0]!;
-const deps = (moderator: ImageModerator = approve) => ({ sql: temp.sql, storage, moderator, log });
+const deps = (moderator: ImageModerator = approve) => ({ sql: worker, storage, moderator, log });
 
 /** A 1200 x 800 photo-like JPEG carrying GPS EXIF and orientation 6 (rotate 90°). */
 async function phonePhoto(): Promise<Buffer> {

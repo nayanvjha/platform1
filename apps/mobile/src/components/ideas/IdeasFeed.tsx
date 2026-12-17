@@ -168,8 +168,15 @@ export function IdeasFeed({
   hero = false,
   segments,
   onStuckChange,
+  compact = false,
 }: {
   hero?: boolean;
+  /**
+   * Design 032, with navigation V3: the title with its Filters button, the segments, the rooms and
+   * then the pictures. The hero's actions are in the bar's Create, search is in the header, and the
+   * Design Studio and the rails sit under Collections.
+   */
+  compact?: boolean;
   segments?: ReactNode;
   onStuckChange?: (stuck: boolean) => void;
 } = {}) {
@@ -590,6 +597,15 @@ export function IdeasFeed({
     }
   };
 
+  const filtersButton = (
+    <IconButton
+      icon="filters"
+      label={badge > 0 ? IDEAS.filtersSelected(badge) : IDEAS.filters}
+      badge={badge}
+      disabled={off}
+      onPress={() => setFiltersOpen(true)}
+    />
+  );
   const searchRow = (
     <View style={styles_.searchRow}>
       <View style={styles_.searchField}>
@@ -603,13 +619,7 @@ export function IdeasFeed({
           onPressLink={() => router.push('/canvas/search')}
         />
       </View>
-      <IconButton
-        icon="filters"
-        label={badge > 0 ? IDEAS.filtersSelected(badge) : IDEAS.filters}
-        badge={badge}
-        disabled={off}
-        onPress={() => setFiltersOpen(true)}
-      />
+      {filtersButton}
     </View>
   );
   const notice = invalidCleared ? (
@@ -735,6 +745,17 @@ export function IdeasFeed({
       }}
     />
   );
+  const bandFilters = (
+    <BandFilters
+      value={bands}
+      disabled={off}
+      onChange={(next) => {
+        restart();
+        setBands(next);
+      }}
+    />
+  );
+  const plainTitle = compact && !search;
   const pinned = (
     <View style={styles_.pinnedBody}>
       {segments ? <View style={styles_.padded}>{segments}</View> : null}
@@ -743,11 +764,24 @@ export function IdeasFeed({
   );
   const header = (
     <View style={styles_.header}>
-      {hero ? <CanvasHero offline={off} /> : null}
+      {plainTitle ? (
+        <View style={[styles_.padded, styles_.titleRow]} testID="ideas-title">
+          <Text variant="title1" accessibilityRole="header">
+            {IDEAS.heroTitle}
+          </Text>
+          {filtersButton}
+        </View>
+      ) : null}
+      {hero && !compact ? <CanvasHero offline={off} /> : null}
       {/* The Design Studio entry rides under the hero on the Canvas tab only (28-DESIGN-STUDIO). */}
-      {hero ? <StudioEntry /> : null}
+      {hero && !compact ? <StudioEntry /> : null}
       {/* EC-007 (EC-I-01): Recently viewed and Trending, on the plain feed only. */}
-      {hero && !search && room === null && styleSlugs.length === 0 && bandCount(bands) === 0 ? (
+      {hero &&
+      !compact &&
+      !search &&
+      room === null &&
+      styleSlugs.length === 0 &&
+      bandCount(bands) === 0 ? (
         <InspirationRails signedIn={auth.kind === 'signed_in'} offline={off} />
       ) : null}
       <View
@@ -756,22 +790,20 @@ export function IdeasFeed({
           stickAt.current = e.nativeEvent.layout.y;
         }}
       >
-        {pinned}
+        {plainTitle ? <View style={styles_.padded}>{segments}</View> : pinned}
       </View>
       {notice}
       {summary}
       {scopeLine}
       {roomChips}
-      {!search ? (
-        <BandFilters
-          value={bands}
-          disabled={off}
-          onChange={(next) => {
-            restart();
-            setBands(next);
-          }}
-        />
-      ) : null}
+      {search ? null : compact ? (
+        <View style={styles_.toolsRow}>
+          {bandFilters}
+          <OrderLine short updatedAt={cachedAt} />
+        </View>
+      ) : (
+        bandFilters
+      )}
       {showStyles ? (
         <FilterChips
           variant="style"
@@ -785,7 +817,7 @@ export function IdeasFeed({
           }}
         />
       ) : null}
-      {oneFeed && !search && studioCategories.length > 0 ? (
+      {oneFeed && !compact && !search && studioCategories.length > 0 ? (
         <FilterChips
           variant="room"
           group={STUDIO.canvasGroup}
@@ -798,7 +830,7 @@ export function IdeasFeed({
           }}
         />
       ) : null}
-      <OrderLine updatedAt={cachedAt} />
+      {compact && !search ? null : <OrderLine updatedAt={cachedAt} />}
     </View>
   );
 
@@ -964,6 +996,14 @@ const styles_ = StyleSheet.create({
     borderBottomWidth: size.hairline,
     borderBottomColor: color.borderSubtle,
   },
+  titleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingTop: space[8],
+  },
+  // One line for both: the band filters lead, how the ideas are ordered ends it.
+  toolsRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   searchRow: { flexDirection: 'row', alignItems: 'flex-start', gap: space[8] },
   searchField: { flex: 1 },
   summary: { gap: space[8], paddingHorizontal: size.gutter },

@@ -310,6 +310,8 @@ describe('Rooms in the project hub (P2.9)', () => {
     serve();
     await openRooms();
     await press(screen.getByTestId('rooms-add'));
+    // The unit is drawn as text, never a bare string (the phone shows nothing for those).
+    expect(screen.getAllByText('ft')).toHaveLength(2);
     fireEvent.changeText(screen.getByTestId('add-room-width'), '10');
     await press(screen.getByTestId('add-room-save'));
     await flush();

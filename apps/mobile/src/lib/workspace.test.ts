@@ -26,6 +26,8 @@ jest.mock('@/lib/api', () => {
 });
 const mockCache = new Map<string, unknown>();
 jest.mock('@/lib/offline-cache', () => ({
+  readLaunch: () => Promise.resolve(null),
+  writeLaunch: () => undefined,
   readCache: (key: string) =>
     Promise.resolve(
       mockCache.has(key)

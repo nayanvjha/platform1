@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import type { ClientPlatform, OtpVerifyResult } from '@tatva/contracts';
 import { type DbHandle, schema } from '@tatva/db';
 import { and, eq, ne, sql } from 'drizzle-orm';
@@ -23,6 +23,8 @@ export interface ClientInfo {
 /** Sign-in after a verified code: find or create the account, open a session, audit it. */
 @Injectable()
 export class AuthService {
+  private readonly logger = new Logger(AuthService.name);
+
   constructor(
     @Inject(DB) private readonly db: DbHandle,
     private readonly otp: OtpService,
@@ -96,7 +98,18 @@ export class AuthService {
           is_in_deletion_grace: state?.status === 'deletion_pending',
         });
       }
-      if (client.anonymousId) await this.linkGuest(tx, userId, client.anonymousId);
+      if (client.anonymousId) {
+        // Analytics never decides a sign-in: the code is already used up by now. The savepoint keeps
+        // the account and session if the link fails, and the next sign-in tries again.
+        const anonymousId = client.anonymousId;
+        const linkedTo = userId;
+        try {
+          await tx.transaction((sp) => this.linkGuest(sp, linkedTo, anonymousId));
+        } catch (err) {
+          const code = (err as { cause?: { code?: unknown } } | null)?.cause?.code;
+          this.logger.error({ code }, 'guest events were not linked at sign-in');
+        }
+      }
       const user = await this.me.build(userId, tx);
       return {
         user,

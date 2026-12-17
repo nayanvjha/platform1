@@ -27,7 +27,10 @@ export type NavKey =
   | 'pricing'
   | 'search'
   // G-07
-  | 'collections';
+  | 'collections'
+  // SMC-16: navigation V3 (`smc_nav_v3`)
+  | 'community'
+  | 'create';
 
 export interface NavItem {
   key: NavKey;
@@ -47,6 +50,7 @@ export const START_DESIGNING: NavItem = {
  * editorial pages Studio and Pricing join while `site_editorial` is on.
  */
 export function navItems(f: SiteFeatures): NavItem[] {
+  if (f.navV3) return navItemsV3(f);
   const items: (NavItem | false)[] = [
     f.ideas && { key: 'ideas', label: 'Ideas', href: '/ideas' },
     f.collections && { key: 'collections', label: 'Collections', href: '/collections' },
@@ -60,9 +64,39 @@ export function navItems(f: SiteFeatures): NavItem[] {
   return items.filter((x): x is NavItem => Boolean(x));
 }
 
+/**
+ * SMC-16 (doc 19 section 3a.8): the V3 header, only while `smc_nav_v3` is on. Ideas, Studio, Plan,
+ * Products, Community; Help becomes a "?" icon, and Collections, Professionals and Pricing move to
+ * the footer (their pages are unchanged). Each item is still data-driven, so an off one is absent.
+ */
+export function navItemsV3(f: SiteFeatures): NavItem[] {
+  const items: (NavItem | false)[] = [
+    f.ideas && { key: 'ideas', label: 'Ideas', href: '/ideas' },
+    f.editorial && { key: 'studio_page', label: 'Studio', href: '/studio' },
+    f.plan && { key: 'plan_studio', label: 'Plan', href: '/studio/plan' },
+    f.products && { key: 'products', label: 'Products', href: '/products' },
+    { key: 'community', label: 'Community', href: COMMUNITY_PATH },
+  ];
+  return items.filter((x): x is NavItem => Boolean(x));
+}
+
+/** SMC-16: the public Community page (S-18 first release) and its Professionals section. */
+export const COMMUNITY_PATH = '/community';
+export const HELP_ITEM: NavItem = { key: 'help', label: 'Help', href: '/help' };
+
 /** G-04: the footer's product links: the header's, then How Tatva works, AI and Search. */
 export function footerItems(f: SiteFeatures): NavItem[] {
+  // SMC-16: with V3 on, the links that left the header stay one click away in the footer.
+  const moved: (NavItem | false)[] = f.navV3
+    ? [
+        f.collections && { key: 'collections', label: 'Collections', href: '/collections' },
+        { key: 'professionals', label: 'Professionals', href: '/professionals' },
+        f.editorial && { key: 'pricing', label: 'Pricing', href: '/pricing' },
+        HELP_ITEM,
+      ]
+    : [];
   const extra: (NavItem | false)[] = [
+    ...moved,
     f.editorial && { key: 'product', label: 'How Tatva works', href: '/product' },
     f.editorial && { key: 'ai', label: 'How Tatva AI works', href: '/ai' },
     f.editorial && { key: 'search', label: 'Search', href: '/search' },
@@ -147,6 +181,54 @@ export function memberModules(f: SiteFeatures): (NavItem & { icon: IconName })[]
       icon: 'ai',
     },
     f.plan && { key: 'plan_studio', label: 'Plans', href: '/studio/plan', icon: 'plan-view' },
+  ];
+  return all.filter((x): x is NavItem & { icon: IconName } => Boolean(x));
+}
+
+/**
+ * SMC-16 (doc 19 section 3a.5): the web Create menu for signed-in members, built from the home
+ * choices. An item whose flow is off, or has no web page yet (boards, templates, design questions,
+ * search with a photo), is absent: the menu never shows a dead item.
+ */
+export function createItems(f: SiteFeatures): HomeChoice[] {
+  const byKey = new Map(homeChoices(f).map((c) => [c.key, c]));
+  const pros = byKey.get('professionals');
+  const all: (HomeChoice | undefined)[] = [
+    byKey.get('redesign'),
+    byKey.get('plan_studio'),
+    pros && { ...pros, href: `${COMMUNITY_PATH}?segment=professionals` },
+  ];
+  return all.filter((x): x is HomeChoice => Boolean(x));
+}
+
+/**
+ * SMC-16 (doc 19 section 3a.8): the V3 member rail, only while `smc_nav_v3` is on. Home, Projects,
+ * Ideas, Community, Products, Plans, then Library; Notifications and Account live in the header.
+ * Studio joins when the member studio hub exists (UXP-17).
+ */
+export function memberRailV3(f: SiteFeatures): (NavItem & { icon: IconName })[] {
+  const place = (k: NavKey) => MEMBER_ITEMS.find((i) => i.key === k)!;
+  const all: ((NavItem & { icon: IconName }) | false)[] = [
+    place('home'),
+    place('projects'),
+    f.ideas && { key: 'ideas', label: 'Ideas', href: '/ideas', icon: 'gallery' },
+    { key: 'community', label: 'Community', href: COMMUNITY_PATH, icon: 'people' },
+    f.products && { key: 'products', label: 'Products', href: '/products', icon: 'shop' },
+    f.plan && { key: 'plan_studio', label: 'Plans', href: '/studio/plan', icon: 'plan-view' },
+    place('library'),
+  ];
+  return all.filter((x): x is NavItem & { icon: IconName } => Boolean(x));
+}
+
+/** SMC-16: the V3 compact member bar (below 768), mirroring the phone: Home, Ideas, Create, Projects, Community. */
+export function memberBarV3(f: SiteFeatures): (NavItem & { icon: IconName })[] {
+  const place = (k: NavKey) => MEMBER_ITEMS.find((i) => i.key === k)!;
+  const all: ((NavItem & { icon: IconName }) | false)[] = [
+    place('home'),
+    f.ideas && { key: 'ideas', label: 'Ideas', href: '/ideas', icon: 'gallery' },
+    { key: 'create', label: 'Create', href: START_DESIGNING.href, icon: 'add' },
+    place('projects'),
+    { key: 'community', label: 'Community', href: COMMUNITY_PATH, icon: 'people' },
   ];
   return all.filter((x): x is NavItem & { icon: IconName } => Boolean(x));
 }

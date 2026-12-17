@@ -25,6 +25,7 @@ import { radius, size, space, typography } from '@/theme';
 import { workspaceColor as c } from '@/theme/workspace';
 import { DesignStatusChip } from './DesignStatusChip';
 import { ideaHref, ideaRunHref } from './IdeaEntry';
+import { IdeaKeep } from './IdeaKeep';
 import {
   CATEGORY_WORDS,
   IDEA_COPY,
@@ -34,6 +35,7 @@ import {
   runState,
   type IdeaDraft,
 } from './idea-model';
+import { PictureTools, madeLine, toolWords } from './PictureTools';
 import { leave, useWorkspaceAi, WsScreen } from './WorkspaceScreens';
 import { WorkspaceTopBar } from './WorkspaceShell';
 import {
@@ -231,20 +233,32 @@ function useIdeaRun(runId: string): Load {
   return valid ? load : { k: 'missing' };
 }
 
-export function IdeaRunScreen({ runId }: { runId: string }) {
+/** `fromPlan`: the run is a "Picture from this view" of a home plan, a wide picture with no category. */
+export function IdeaRunScreen({ runId, fromPlan = false }: { runId: string; fromPlan?: boolean }) {
   const load = useIdeaRun(runId);
+  const ai = useWorkspaceAi();
+  const offline = useIsOffline();
   const run = load.k === 'ready' ? load.run : null;
   const state = run ? runState(run) : 'working';
   const category = run?.concept_category;
-  const subject = category ? CATEGORY_WORDS[category].title : IDEA_COPY.title;
+  const tool = toolWords(run?.capability);
+  const subject = tool
+    ? tool.title
+    : fromPlan
+      ? IDEA_COPY.planTitle
+      : category
+        ? CATEGORY_WORDS[category].title
+        : IDEA_COPY.title;
   const line =
     load.k === 'ready' && load.stalled
       ? IDEA_COPY.stalled
       : state === 'working'
-        ? IDEA_COPY.working
+        ? (tool?.working ?? IDEA_COPY.working)
         : state === 'failed' && run
           ? runErrorLine(run as unknown as WorkspaceRun)
-          : IDEA_COPY[state];
+          : tool && state === 'done'
+            ? 'Your picture is ready. The first one is unchanged.'
+            : IDEA_COPY[state];
   return (
     <WsScreen testID="ws-idea-run">
       <WorkspaceTopBar title={<WsText variant="title3">{subject}</WsText>} onBack={leave} />
@@ -266,18 +280,33 @@ export function IdeaRunScreen({ runId }: { runId: string }) {
                 <View key={o.output_id} style={s.picture}>
                   <PrivateImage
                     fileId={o.file_id}
-                    style={s.image}
+                    style={[
+                      s.image,
+                      fromPlan && s.planImage,
+                      tool && s.toolImage,
+                      run?.capability === 'image_outpaint' && s.wideImage,
+                    ]}
                     label={IDEA_COPY.pictureLabel(i + 1, subject)}
                     states={{ failed: IDEA_COPY.imageFailed, retry: IDEA_COPY.imageRetry }}
-                    resizeMode="cover"
+                    resizeMode={tool ? 'contain' : 'cover'}
                   />
                   <WsText variant="caption" tone="secondary">
-                    {IDEA_COPY.madeWith}
+                    {run ? madeLine(run) : IDEA_COPY.madeWith}
                   </WsText>
+                  {state === 'done' ? (
+                    <PictureTools
+                      pictureId={o.output_id}
+                      disabled={offline}
+                      withConsent={ai.withConsent}
+                    />
+                  ) : null}
                 </View>
               ) : null,
             )}
-            {state !== 'working' ? (
+            {run && state !== 'working' && run.outputs.some((o) => o.file_id) ? (
+              <IdeaKeep run={run} offline={offline} />
+            ) : null}
+            {state !== 'working' && !fromPlan && !tool ? (
               <WsButton
                 label={IDEA_COPY.another}
                 variant="secondary"
@@ -288,6 +317,7 @@ export function IdeaRunScreen({ runId }: { runId: string }) {
           </>
         )}
       </ScrollView>
+      <AIConsentSheet {...ai.sheet} />
     </WsScreen>
   );
 }
@@ -307,4 +337,7 @@ const s = StyleSheet.create({
   inputTall: { minHeight: size.textArea, paddingTop: space[8], textAlignVertical: 'top' },
   picture: { gap: space[4] },
   image: { width: '100%', aspectRatio: 1, borderRadius: radius.img, backgroundColor: c.bgSunken },
+  planImage: { aspectRatio: 3 / 2 },
+  toolImage: { aspectRatio: 3 / 2 },
+  wideImage: { aspectRatio: 16 / 9 },
 });

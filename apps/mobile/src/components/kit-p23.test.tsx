@@ -597,6 +597,29 @@ describe('SearchField', () => {
   });
 });
 
+// Android only, so it cannot show in jest directly: the focus halo is a shadow, and a shadow makes
+// React Native re-parent the input as it takes focus, which closed the keyboard on a real phone
+// (15 Dec 2026). The box around each input must therefore stay a native view of its own.
+describe('text inputs keep the Android keyboard open', () => {
+  it.each([
+    ['PhoneField', <PhoneField key="p" value="" onChangeText={jest.fn()} />, /Mobile number/],
+    ['TextField', <TextField key="t" label="Title" value="" onChangeText={jest.fn()} />, 'Title'],
+    [
+      'SearchField',
+      <SearchField key="s" label="Search" value="" onChangeText={jest.fn()} />,
+      'Search',
+    ],
+  ])('%s: the box with the halo is never flattened', (_name, ui, label) => {
+    render(ui);
+    const input = screen.getByLabelText(label);
+    fireEvent(input, 'focus');
+    let box = screen.getByLabelText(label).parent;
+    while (box && !flat(box.props.style)?.shadowColor) box = box.parent;
+    expect(box).not.toBeNull();
+    expect(box?.props.collapsable).toBe(false);
+  });
+});
+
 describe('IconButton', () => {
   it.each(['filled', 'outline', 'plain', 'on-image'] as const)('%s variant has a name', (v) => {
     render(

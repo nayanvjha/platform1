@@ -60,6 +60,8 @@ async function auditRows(action: string, entityId: string) {
 
 describe('ADM-14 categories', () => {
   it('lists every status with counts; support sees no targets', async () => {
+    // No seeded trade is inactive since D-PM-11: switch one off for this test.
+    await h.db.sql`UPDATE categories SET status = 'inactive' WHERE slug = 'furniture'`;
     const list = AdminCategoryList.parse(
       (await as('super_admin').get('/taxonomy/categories').expect(200)).body,
     );
@@ -68,7 +70,8 @@ describe('ADM-14 categories', () => {
     const inactive = AdminCategoryList.parse(
       (await as('ops').get('/taxonomy/categories?status=inactive').expect(200)).body,
     );
-    expect(inactive.data.every((c) => c.status === 'inactive')).toBe(true);
+    expect(inactive.data.map((c) => c.slug)).toEqual(['furniture']);
+    await h.db.sql`UPDATE categories SET status = 'active' WHERE slug = 'furniture'`;
     const support = AdminCategoryList.parse(
       (await as('support').get('/taxonomy/categories').expect(200)).body,
     );

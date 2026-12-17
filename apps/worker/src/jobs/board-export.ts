@@ -7,6 +7,7 @@ import type { Storage } from '@tatva/storage';
 import type { Sql } from 'postgres';
 import sharp from 'sharp';
 import { renderBoardPdf, type PdfFonts, type PdfItem, type PdfResult } from '../exports/board-pdf';
+import { switchOn } from '../switch-on';
 
 /**
  * J-25 board PDF export (A4 phase 11.5; D-A4-12, D-A4-13, D-A4-30). One job per export row on
@@ -55,6 +56,7 @@ interface ItemRow {
   pro_name: string | null;
   pro_slug: string | null;
   image_key: string | null;
+  section_id: string | null;
 }
 
 /** "5 Oct 2026" in India time. */
@@ -115,7 +117,7 @@ export async function runBoardExport(
                      AND af.deleted_at IS NULL AND af.owner_user_id = $2
                      AND af.moderation_status = 'approved')`;
     const items = (await sql.unsafe(
-      `SELECT i.id, i.kind::text AS kind, i.note_text, i.swatch,
+      `SELECT i.id, i.kind::text AS kind, i.note_text, i.swatch, i.section_id,
               coalesce(i.snapshot->>'title', pp.title) AS title,
               CASE WHEN i.kind = 'idea' THEN (pi.id IS NOT NULL AND ${visible})
                    WHEN i.kind = 'ai_design' THEN ${aiLive}
@@ -137,6 +139,13 @@ export async function runBoardExport(
       [row.board_id, board.owner_user_id],
     )) as unknown as ItemRow[];
     const byId = new Map(items.map((i) => [i.id, i]));
+    // SMC-01: Sources is listed by section, only while the switch is on and the board has sections.
+    const sections = (await switchOn(sql, 'smc_board_sections'))
+      ? await sql<{ id: string; name: string }[]>`
+          SELECT id, name FROM board_sections WHERE board_id = ${row.board_id}
+           ORDER BY sort_order, created_at, id`
+      : [];
+    const sectionName = new Map(sections.map((s) => [s.id, s.name]));
     const doc = cleanCanvas(
       canvas ?? { orientation: 'landscape', background: 'ivory', placements: [] },
       new Set(byId.keys()),
@@ -154,6 +163,7 @@ export async function runBoardExport(
           professionalListed: i.available,
           noteText: i.note_text,
           swatch: i.swatch,
+          section: i.section_id ? (sectionName.get(i.section_id) ?? null) : null,
         },
       ]),
     );
@@ -189,6 +199,7 @@ export async function runBoardExport(
         images,
         includeSources: row.options.include_sources !== false,
         includeNotes: row.options.include_notes !== false,
+        sections: sections.map((s) => s.name),
         webOrigin: deps.webOrigin,
       },
       loadFonts(),
