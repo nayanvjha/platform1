@@ -20,6 +20,13 @@ concurrency:
 permissions:
   contents: read
 
+# S6 (18 Dec 2026): Turborepo remote cache (Vercel), shared by CI and developer machines. Active
+# only when the TURBO_TOKEN secret and the TURBO_TEAM variable exist; without them turbo uses the
+# local cache restored by actions/cache exactly as before. Fork PRs never receive the secret.
+env:
+  TURBO_TOKEN: ${{ secrets.TURBO_TOKEN }}
+  TURBO_TEAM: ${{ vars.TURBO_TEAM }}
+
 jobs:
   # S1 (18 Dec 2026): a push to main reuses the result of the merged PR's last fully green run when
   # that run tested exactly this source tree (the tree hash covers every file, the workflows and
