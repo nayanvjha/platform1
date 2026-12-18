@@ -17,7 +17,10 @@ import {
 import {
   ROOM_LABEL,
   deriveBoardFacets,
-  screenText, type BoardFacet, type BoardFacetItem } from '@tatva/core';
+  screenText,
+  type BoardFacet,
+  type BoardFacetItem,
+} from '@tatva/core';
 import type { Storage } from '@tatva/storage';
 import { sql } from 'drizzle-orm';
 import type { UserActor } from '../../common/access/current-user.decorator';

@@ -497,7 +497,7 @@ export function registerBoards(registry: OpenAPIRegistry, { error, requestIdHead
     path: '/boards/{id}/sections/suggest',
     operationId: 'suggestBoardSection',
     summary:
-      "PT-04: the section a saved idea of this room goes into, or the name a new one takes; 404 while mvx_save_v2 is off",
+      'PT-04: the section a saved idea of this room goes into, or the name a new one takes; 404 while mvx_save_v2 is off',
     tags,
     security: session,
     request: { params: boardParams, query: SectionSuggestionQuery },
