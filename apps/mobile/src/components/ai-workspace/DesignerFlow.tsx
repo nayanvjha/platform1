@@ -141,12 +141,17 @@ function Frame({
         </WsText>
       </View>
       <ScrollView contentContainerStyle={st.body} keyboardShouldPersistTaps="handled">
-        <WsText variant="title2" header>
-          {COPY.titles[step]}
-        </WsText>
-        <WsText variant="body" tone="secondary">
-          {COPY.bodies[step]}
-        </WsText>
+        {/* Step 1: the intake carries its own headline, so the frame adds none (one headline). */}
+        {step === 'photo' ? null : (
+          <>
+            <WsText variant="title2" header>
+              {COPY.titles[step]}
+            </WsText>
+            <WsText variant="body" tone="secondary">
+              {COPY.bodies[step]}
+            </WsText>
+          </>
+        )}
         {children}
       </ScrollView>
       <View style={st.footer}>{footer}</View>
