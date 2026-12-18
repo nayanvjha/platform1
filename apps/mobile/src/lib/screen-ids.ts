@@ -38,6 +38,9 @@ export const ROUTE_SCREENS: Readonly<Record<string, string | null>> = {
   'account/portfolio-requests/[id]': null,
   // TC-6a (D-TC-95): ST-05 Interests.
   'account/interests': 'ST-05',
+  // PT-01 taste step and Your taste: no analytics screen id yet (the ScreenId list is a contract).
+  'account/taste': null,
+  'account/taste-step': null,
   ai: 'AI-01',
   // P2.7 credits ledger (042-043): no analytics screen id yet (the ScreenId list is a contract).
   'ai/credits': null,

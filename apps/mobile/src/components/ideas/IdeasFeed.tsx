@@ -32,6 +32,7 @@ import { CanvasHero } from '@/components/canvas/CanvasHero';
 import { FilterChips } from '@/components/canvas/FilterChips';
 import { IdeaTile } from '@/components/canvas/IdeaTile';
 import { MEMBER } from '@/components/community/copy';
+import { TasteCard } from '@/components/community/TasteCard';
 import { TileMenu } from '@/components/community/TileMenu';
 import { useToast } from '@/components/Overlays';
 import { BandFilters, bandCount, type Bands } from './BandFilters';
@@ -58,6 +59,7 @@ import {
   useInterests,
   type HideKind,
 } from '@/lib/member-controls';
+import { useTaste } from '@/lib/taste';
 import { ApiError, NetworkError } from '@/lib/api';
 import { canvasApi, loadCanvasFirstPage, splitCanvasPage } from '@/lib/canvas-feed';
 import { studioApi, useStudioStatus } from '@/lib/studio';
@@ -191,6 +193,9 @@ export function IdeasFeed({
   const interests = useInterests(role);
   const interestsOn = interests.active && !prefs.showEverything;
   const canHide = useCanHide(auth.kind === 'signed_in');
+  // PT-01 (`mvx_taste_onboarding`): the first-run taste step opens once after sign-in, and a member
+  // who skipped it sees the weekly card. TODO(UX-05): the onboarding wrapper will host the step.
+  const taste = useTaste(auth.kind === 'signed_in');
   const toast = useToast();
   const [menuFor, setMenuFor] = useState<{ kind: HideKind; id: string; photoId: string } | null>(
     null,
@@ -304,6 +309,24 @@ export function IdeasFeed({
     setStuck(false);
     setReloadKey((k) => k + 1);
   }, []);
+
+  const { wantsFirstRun, markFirstRun } = taste;
+  useEffect(() => {
+    if (!wantsFirstRun) return;
+    markFirstRun();
+    router.push('/account/taste-step');
+  }, [wantsFirstRun, markFirstRun]);
+  // A saved change in the step or Your taste reads the taste again (lib/taste), and changed picks
+  // reorder the feed at once.
+  const tasteKey = taste.view
+    ? [...taste.view.taste.rooms, ...taste.view.taste.styles, taste.view.taste.city_slug].join(',')
+    : null;
+  const lastTasteKey = useRef<string | null>(null);
+  useEffect(() => {
+    if (tasteKey === null) return;
+    if (lastTasteKey.current !== null && lastTasteKey.current !== tasteKey) restart();
+    lastTasteKey.current = tasteKey;
+  }, [tasteKey, restart]);
 
   /**
    * C-03 Invalid filters cleared (T-E07): the server refused the filters (a stale deep link or a
@@ -797,6 +820,7 @@ export function IdeasFeed({
       {notice}
       {summary}
       {scopeLine}
+      {!search ? <TasteCard show={taste.view?.taste.show_card === true} /> : null}
       {roomChips}
       {search ? null : compact ? (
         <View style={styles_.toolsRow}>
