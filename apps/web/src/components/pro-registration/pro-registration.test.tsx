@@ -34,10 +34,12 @@ let host: HTMLDivElement;
 let root: Root;
 let calls: { url: string; method: string; body: unknown }[];
 let registration: () => Response;
+let roles: () => Response;
 
 beforeEach(() => {
   calls = [];
   registration = () => json(200, draft());
+  roles = () => json(500, {});
   vi.stubGlobal('fetch', (url: string, init?: RequestInit) => {
     const path = url.replace('/api/v1', '');
     const method = init?.method ?? 'GET';
@@ -73,6 +75,7 @@ beforeEach(() => {
       return Promise.resolve(
         json(200, { data: [{ id: S, slug: 'test-style', name: 'TEST style', descriptor: null }] }),
       );
+    if (path === '/me/roles') return Promise.resolve(roles());
     if (path === '/professionals/me/areas')
       return Promise.resolve(json(200, draft({ pincodes: ['122001', '122002'] })));
     return Promise.resolve(json(500, {}));
@@ -102,6 +105,64 @@ describe('ProRegistration', () => {
       json(404, { error: { code: 'NOT_FOUND', message: 'm', details: {}, request_id: 'r' } });
     await render();
     expect(text()).toContain("This part of Tatva isn't available yet.");
+  });
+
+  it('a member without the professional side can add it here, then starts at step 1', async () => {
+    const e = (code: string) => ({ error: { code, message: 'm', details: {}, request_id: 'r' } });
+    let added = false;
+    registration = () =>
+      added
+        ? json(404, {
+            error: {
+              code: 'NOT_FOUND',
+              message: 'm',
+              details: { reason: 'not_started' },
+              request_id: 'r',
+            },
+          })
+        : json(403, e('ROLE_REQUIRED'));
+    roles = () => {
+      added = true;
+      return json(409, e('ROLE_ALREADY_HELD'));
+    };
+    await render();
+    expect(text()).toContain('Your account is set up as a homeowner.');
+    expect(text()).not.toContain("isn't available");
+    const add = [...host.querySelectorAll('button')].find(
+      (b) => b.textContent === 'Add professional to my account',
+    );
+    await act(async () => {
+      add?.click();
+      await new Promise((r) => setTimeout(r, 0));
+    });
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 0));
+    });
+    expect(calls.find((c) => c.url === '/me/roles')).toEqual({
+      url: '/me/roles',
+      method: 'PATCH',
+      body: { add: 'professional' },
+    });
+    expect(text()).toContain('Step 1 of 6');
+  });
+
+  it('says so when adding the professional side fails, and stays on the page', async () => {
+    registration = () =>
+      json(
+        403,
+        ((code: string) => ({ error: { code, message: 'm', details: {}, request_id: 'r' } }))(
+          'ROLE_REQUIRED',
+        ),
+      );
+    await render();
+    const add = [...host.querySelectorAll('button')].find(
+      (b) => b.textContent === 'Add professional to my account',
+    );
+    await act(async () => {
+      add?.click();
+      await new Promise((r) => setTimeout(r, 0));
+    });
+    expect(host.querySelector('[role="alert"]')?.textContent).toContain("We couldn't add it.");
   });
 
   it('offers sign-in when signed out', async () => {

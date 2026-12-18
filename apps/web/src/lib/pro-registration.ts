@@ -6,6 +6,7 @@ import {
   type RegistrationStep,
   type TravelLimitKm,
   type WorkLanguage,
+  WebRoleAddResult,
 } from '@tatva/contracts';
 import { memberFetch, type MemberResult } from './member-api';
 
@@ -106,6 +107,8 @@ export type RegistrationRead =
   /** Signed in, but no professional record yet: the first step creates it. */
   | { kind: 'not_started' }
   | { kind: 'signed_out' }
+  /** Signed in without the professional side on this account: it can be added here. */
+  | { kind: 'needs_role' }
   /** The switch is off on the server, or this account may not register. */
   | { kind: 'off' }
   | { kind: 'failed' };
@@ -116,8 +119,23 @@ export async function readRegistration(fetcher?: typeof fetch): Promise<Registra
   if (r.status === 401) return { kind: 'signed_out' };
   if (r.status === 404)
     return r.details.reason === 'not_started' ? { kind: 'not_started' } : { kind: 'off' };
-  if (r.status === 403) return { kind: 'off' };
+  if (r.status === 403)
+    return r.code === 'ROLE_REQUIRED' ? { kind: 'needs_role' } : { kind: 'off' };
   return { kind: 'failed' };
+}
+
+/**
+ * Adds the professional side to the signed-in account (`PATCH /me/roles`; the new session arrives
+ * as cookies). Already holding it counts as done.
+ */
+export async function addProfessionalRole(fetcher?: typeof fetch): Promise<boolean> {
+  const r = await memberFetch(
+    '/me/roles',
+    WebRoleAddResult,
+    { method: 'PATCH', body: { add: 'professional' } },
+    fetcher,
+  );
+  return r.ok || r.code === 'ROLE_ALREADY_HELD';
 }
 
 /** What a failed save says, in plain words. */

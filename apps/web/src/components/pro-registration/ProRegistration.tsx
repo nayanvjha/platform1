@@ -30,6 +30,7 @@ import {
   WEB_STEPS,
   pincodeProblem,
   readRegistration,
+  addProfessionalRole,
   saveProblemText,
   stepToShow,
   toggled,
@@ -44,7 +45,7 @@ import styles from './pro-registration.module.css';
  */
 type Load =
   | { kind: 'loading' }
-  | { kind: 'signed_out' | 'off' | 'failed' }
+  | { kind: 'signed_out' | 'needs_role' | 'off' | 'failed' }
   | { kind: 'ready'; state: RegistrationState | null };
 
 type Lists = { categories: Category[]; localities: Locality[]; styles: Style[] };
@@ -66,7 +67,12 @@ export function ProRegistration({ initialStep }: { initialStep?: string }) {
         memberFetch('/taxonomy/styles', StyleList),
       ]);
       if (!live) return;
-      if (reg.kind === 'signed_out' || reg.kind === 'off' || reg.kind === 'failed')
+      if (
+        reg.kind === 'signed_out' ||
+        reg.kind === 'needs_role' ||
+        reg.kind === 'off' ||
+        reg.kind === 'failed'
+      )
         return setLoad({ kind: reg.kind });
       if (!cats.ok || !locs.ok || !sty.ok) return setLoad({ kind: 'failed' });
       setLists({ categories: cats.data.data, localities: locs.data.data, styles: sty.data.data });
@@ -105,6 +111,8 @@ export function ProRegistration({ initialStep }: { initialStep?: string }) {
         </p>
       </main>
     );
+  if (load.kind === 'needs_role')
+    return <AddProfessionalRole onAdded={() => setAttempt((a) => a + 1)} />;
   if (load.kind === 'signed_out')
     return (
       <main className={styles.page}>
@@ -647,5 +655,47 @@ function RuleStep({ state, go }: { state: RegistrationState | null; go: (n: numb
         </Link>
       </div>
     </section>
+  );
+}
+
+/**
+ * A signed-in member whose account has no professional side yet (the welcome step was skipped, or
+ * they came straight here). One button adds it, then registration starts at step 1.
+ */
+function AddProfessionalRole({ onAdded }: { onAdded: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState(false);
+  return (
+    <main className={styles.page}>
+      <h1 className="t-title-1">Work with Tatva as a professional</h1>
+      <p className={styles.help}>
+        Your account is set up as a homeowner. Add the professional side to register your work. You
+        keep the same account and can switch between the two any time.
+      </p>
+      {problem ? (
+        <p role="alert" className={styles.help}>
+          We couldn&apos;t add it. Check your connection and try again.
+        </p>
+      ) : null}
+      <p>
+        <button
+          type="button"
+          className={styles.linkButton}
+          disabled={busy}
+          aria-busy={busy}
+          onClick={() => {
+            setBusy(true);
+            setProblem(false);
+            void addProfessionalRole().then((ok) => {
+              setBusy(false);
+              if (ok) onAdded();
+              else setProblem(true);
+            });
+          }}
+        >
+          Add professional to my account
+        </button>
+      </p>
+    </main>
   );
 }
