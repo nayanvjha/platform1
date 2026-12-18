@@ -40,6 +40,7 @@ import { PlanEstimate, type EstimateGroup } from './PlanEstimate';
 import { PlanIso } from './PlanIso';
 import { Plan3DViewer } from './Plan3DViewer';
 import { PlanView2D } from './PlanView2D';
+import { isUploadedPlan, PROJECT_PLAN_COPY, ProjectPlanPanel } from './ProjectPlanChip';
 import { RoomList } from './RoomList';
 import { usePlanProject } from './use-plan-project';
 
@@ -271,6 +272,9 @@ function PlanViewer({
   const paused = useIsOffline() || stale;
   // The editor opens from the plan itself too, not only from a project's Rooms (P4.1, AHS-P08.2).
   const mayEdit = usePhonePlanEdit() && (detail.my_role === 'owner' || detail.my_role === 'editor');
+  // PS-06 (`mvx_plan_upload_in_project`): an uploaded plan carries its project chip, scale line,
+  // versions, Share and "Open on a computer"; upload and scale are done on a computer.
+  const uploadPanel = featureOn(features, 'mvx_plan_upload_in_project') && isUploadedPlan(plan);
   return (
     <PushedScreen
       title={detail.title}
@@ -334,8 +338,18 @@ function PlanViewer({
         tone="secondary"
         accessibilityLabel={`${detail.title}. ${STEP_WORDS[detail.status]}`}
       >
-        {STEP_WORDS[detail.status]}.{mayEdit || paused ? '' : ` ${PLAN_APP.viewOnly}.`}
+        {STEP_WORDS[detail.status]}.
+        {mayEdit || paused
+          ? ''
+          : ` ${uploadPanel ? PROJECT_PLAN_COPY.uploadedViewOnly : PLAN_APP.viewOnly}.`}
       </Text>
+      {uploadPanel ? (
+        <ProjectPlanPanel
+          detail={detail}
+          project={project ? { id: project.modes.projectId, name: project.name } : null}
+          offline={paused}
+        />
+      ) : null}
       {paused ? (
         <>
           <OwnsOfflineNotice />
