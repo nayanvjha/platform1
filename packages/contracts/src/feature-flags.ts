@@ -221,6 +221,8 @@ export const FeatureFlagId = z.enum([
   'mvx_pro_claims',
   // AI-01 (TATVA-MVP-EXPERIENCE).
   'mvx_ai_designer_entry',
+  // AI-04 (TATVA-MVP-EXPERIENCE).
+  'mvx_ai_modes',
 ]);
 export type FeatureFlagId = z.infer<typeof FeatureFlagId>;
 
@@ -1683,6 +1685,17 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     requires: ['ai_workspace'],
     testingDefault: false,
     note: 'AI-01: one door "Redesign my room" (Tatva AI hub, Home, the old room photo and new redesign routes) into five steps on the phone: photo, room, job, look, go, with a draft kept on the phone for 24 hours ("Resume your redesign"). Entry and order only: generation, consent, limits and the per-picture ceiling are the existing ai_workspace path and are enforced by the server whether this is on or off. No legal gate (the consent sheet and its wording are unchanged). Off everywhere (seed 236) until the phone walk passes.',
+  },
+  {
+    id: 'mvx_ai_modes',
+    title: 'Furnish an empty room or redesign what is there',
+    area: 'Room photo and Tatva AI',
+    brief: false,
+    built: true,
+    backing: [feature('mvx_ai_modes')],
+    requires: ['mvx_ai_designer_entry'],
+    testingDefault: false,
+    note: 'AI-04 part 1: the job step of "Redesign my room" as two cards (Furnish an empty room, Redesign what is there) with the suggestion from the room reading and a furnished-room warning, a furnishing choice for Furnish, and "More ways" (renovate a bare room, renew an old room, soft furnishings only) while ahs_photo_tools is on. Existing settings only; generation, consent and limits are the existing ai_workspace path. No legal gate. Off everywhere (seed 237) until the phone walk passes.',
   },
 ];
 

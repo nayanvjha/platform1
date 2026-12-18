@@ -505,6 +505,8 @@ export const SETTING = {
     key: 'features.mvx_ai_designer_entry',
     schema: FeatureSwitchSetting,
   },
+  /** AI-04: the job cards of the room designer (seed 237). */
+  mvxAiModesFeatures: { key: 'features.mvx_ai_modes', schema: FeatureSwitchSetting },
   /** PS-02: scale set only from a typed length (seed 230). */
   mvxPlanScaleGateFeatures: { key: 'features.mvx_plan_scale_gate', schema: FeatureSwitchSetting },
   /** HZ-02: the profile completeness checklist (seed 231). */

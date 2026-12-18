@@ -1021,6 +1021,14 @@
       "own_switch": true,
       "staging": "off",
       "production": "off"
+    },
+    {
+      "id": "mvx_ai_modes",
+      "title": "Furnish an empty room or redesign what is there",
+      "area": "Room photo and Tatva AI",
+      "own_switch": true,
+      "staging": "off",
+      "production": "off"
     }
   ]
 }
