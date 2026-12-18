@@ -24,15 +24,15 @@ import { Stepper } from '@/components/Stepper';
 import { TaskScreen } from '@/components/TaskScreen';
 import { Text } from '@/components/Text';
 import { TextField } from '@/components/TextField';
-import { RUN_POLL_MS, useAiStatus } from '@/lib/ai';
+import { RUN_POLL_MS, useAiAllowance, useAiStatus } from '@/lib/ai';
 import { ApiError } from '@/lib/api';
-import { featureState, useFeatures } from '@/lib/features';
+import { featureOn, featureState, useFeatures } from '@/lib/features';
 import { ideasApi } from '@/lib/ideas';
 import { redesignApi } from '@/lib/redesign';
 import { color, radius, size, space } from '@/theme';
 import { AiFeedbackSheet } from './AiFeedbackSheet';
 import { BeforeAfter } from './BeforeAfter';
-import { FEEDBACK } from './copy';
+import { ALLOWANCE, FEEDBACK } from './copy';
 import { PrivateImage } from './PrivateImage';
 import { ProductShortlist } from './RedesignProducts';
 import { UsageMeter } from './UsageMeter';
@@ -97,6 +97,13 @@ function RedesignSetup({
 }) {
   const offline = useOffline();
   const { status: ai } = useAiStatus();
+  // AI-10: the counter "X of N left" and the cost line, only with `mvx_ai_allowance` on.
+  const allowanceOn = featureOn(useFeatures(), 'mvx_ai_allowance');
+  const { load: allowanceLoad } = useAiAllowance(allowanceOn);
+  const allowance =
+    allowanceLoad?.kind === 'ready'
+      ? (allowanceLoad.allowance.capabilities.find((c) => c.capability === 'room_redesign') ?? null)
+      : null;
   const [styles_, setStyles] = useState<Style[] | null>(null);
   const [styleId, setStyleId] = useState<string | null>(null);
   const [budget, setBudget] = useState<RedesignBudget>('refresh');
@@ -179,7 +186,16 @@ function RedesignSetup({
               reason={offline ? REDESIGN.offlineReason : undefined}
               onPress={() => void start()}
             />
-            <UsageMeter status={ai?.capabilities?.room_redesign} />
+            {allowance && allowance.remaining > 0 ? (
+              <Text variant="caption" tone="secondary" testID="ai-cost-line">
+                {ALLOWANCE.costLine}
+              </Text>
+            ) : null}
+            <UsageMeter
+              status={ai?.capabilities?.room_redesign}
+              allowance={allowance}
+              savedAt={allowanceLoad?.kind === 'ready' ? allowanceLoad.savedAt : null}
+            />
           </>
         )
       }

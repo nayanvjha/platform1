@@ -642,6 +642,20 @@ export const USAGE = {
   resets: (reset: string) => `Resets ${reset}.`,
 } as const;
 
+/**
+ * AI-10 (FR-2, FR-4; PROPOSED, behind `mvx_ai_allowance`): the counter with its limit and the cost
+ * line before Go. Windows are fixed, so every use in a window frees up on the same day. No price,
+ * plan, top-up or upgrade words, ever (AC-8).
+ */
+export const ALLOWANCE = {
+  left: (remaining: number, limit: number, noun: string) =>
+    `${remaining} of ${limit} ${noun} left.`,
+  frees: (day: string) => `More free up on ${day}.`,
+  costLine: 'This uses 1 design.',
+  lastUpdated: (when: string) => `Last updated ${when}.`,
+  noun: (limit: number) => (limit === 1 ? 'design' : 'designs'),
+} as const;
+
 // ---------------------------------------------------------------------------------------------
 // AI-01 (66.1) and AI-10 (68.1)
 
