@@ -25,6 +25,7 @@ import {
   type CanvasFocus,
   type MoodboardFromBoardResult,
   type MoodboardList,
+  type MoodboardPalette,
   type CanvasImportList,
   type CanvasDocument,
   type CanvasDocumentFull,
@@ -41,6 +42,7 @@ import { RateLimit } from '../../common/rate-limit/rate-limit.decorator';
 import { ZodPipe } from '../../common/validation/zod.pipe';
 import { BoardConvertService } from './board-convert.service';
 import { CanvasDocumentsService } from './canvas-documents.service';
+import { CanvasPaletteService } from './canvas-palette.service';
 import { CanvasPasteService } from './canvas-paste.service';
 
 const uuid = new ParseUUIDPipe({ exceptionFactory: () => new ApiError('NOT_FOUND') });
@@ -52,6 +54,8 @@ const L_OPS = { id: 'canvas.ops', limit: 120, windowS: 60, key: 'user' } as cons
 const L_IMPORT = { id: 'canvas.import', limit: 60, windowS: 60, key: 'user' } as const;
 /** G-14: a board can show a few hundred pictures; 1200 reads a minute (a target). */
 const L_FILE = { id: 'canvas.file', limit: 1200, windowS: 60, key: 'user' } as const;
+/** MB-05: palette reads, 60 an hour (the prompt's target). */
+const L_PALETTE = { id: 'canvas.palette', limit: 60, windowS: 3600, key: 'user' } as const;
 
 /**
  * G-13 (API_PLAN section 5): Creative Canvas documents, beside the unrelated `GET /canvas/feed`
@@ -65,6 +69,7 @@ export class CanvasDocumentsController {
     private readonly docs: CanvasDocumentsService,
     private readonly pastes: CanvasPasteService,
     private readonly boards: BoardConvertService,
+    private readonly palettes: CanvasPaletteService,
   ) {}
 
   /** MB-01: `include=boards` adds `board_stubs` (with `mvx_moodboard_entry` on); without it, unchanged. */
@@ -167,6 +172,19 @@ export class CanvasDocumentsController {
     @Body(new ZodPipe(CanvasPasteBody)) body: CanvasPasteBody,
   ): Promise<CanvasPasteResult> {
     return this.pastes.paste(actor, id, body);
+  }
+
+  /** MB-05: up to five colours of one picture on the moodboard, measured by code. */
+  @Post(':id/elements/:elementId/palette')
+  @Access(MEMBER_WRITE)
+  @RateLimit(L_PALETTE)
+  @HttpCode(200)
+  palette(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+    @Param('elementId', uuid) elementId: string,
+  ): Promise<MoodboardPalette> {
+    return this.palettes.extract(actor, id, elementId);
   }
 
   /** SMC-04: where a picture's detail is, for a suggested crop. */
