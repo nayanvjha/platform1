@@ -115,7 +115,7 @@ describe('Reach step (pincodes, travel limit, remote)', () => {
   it('shows saved values, refuses a bad pincode, and saves keeping the P-03 localities', async () => {
     serve({
       '/professionals/me/registration': () => Promise.resolve(state()),
-      'PUT /professionals/me/areas': (o) => Promise.resolve(state(o?.body as object)),
+      'PUT /professionals/me/areas': (o) => Promise.resolve(state(o?.body as Record<string, unknown>)),
     });
     show(<ReachStep />);
     expect(await screen.findByText('122002')).toBeTruthy();
@@ -170,7 +170,7 @@ describe('Your work step (budgets, languages, styles)', () => {
     serve({
       '/professionals/me/registration': () => Promise.resolve(state()),
       '/taxonomy/styles': () => Promise.resolve({ data: STYLES }),
-      'PUT /professionals/me/preferences': (o) => Promise.resolve(state(o?.body as object)),
+      'PUT /professionals/me/preferences': (o) => Promise.resolve(state(o?.body as Record<string, unknown>)),
       'PATCH /professionals/me': () =>
         Promise.resolve({ professional: { onboarding_step: 'P-04' } }),
     });

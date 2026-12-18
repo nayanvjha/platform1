@@ -135,6 +135,9 @@ export const ROUTE_SCREENS: Readonly<Record<string, string | null>> = {
   'onboarding/pro/extras': null,
   'onboarding/pro': 'P-01',
   'onboarding/pro/portfolio': 'P-05',
+  // HZ-01: pincodes and travel, then work preferences, are parts of step 3 (service area).
+  'onboarding/pro/preferences': 'P-03',
+  'onboarding/pro/reach': 'P-03',
   'onboarding/pro/preview': 'P-07',
   'onboarding/pro/services': 'P-04',
   'onboarding/pro/verification': 'P-06',
