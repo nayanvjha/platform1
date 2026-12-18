@@ -116933,7 +116933,7 @@
       },
       "delete": {
         "operationId": "undoSeeFewer",
-        "summary": "Undo a See fewer: the tile, its styles and its room come back",
+        "summary": "Undo one See fewer answer: the tile comes back, and only what that answer recorded",
         "tags": [
           "Canvas"
         ],
@@ -116942,9 +116942,43 @@
             "session": []
           }
         ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "not_my_style",
+                "wrong_room",
+                "too_expensive",
+                "already_seen"
+              ]
+            },
+            "required": true,
+            "name": "reason",
+            "in": "query"
+          }
+        ],
         "responses": {
           "204": {
             "description": "Undone"
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
           },
           "401": {
             "description": "Signed out",

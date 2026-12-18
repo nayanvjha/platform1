@@ -10,6 +10,7 @@ import { cityName } from '@tatva/core';
 import type { DbHandle } from '@tatva/db';
 import { sql, type SQL } from 'drizzle-orm';
 import type { Actor } from '../../common/access/access.guard';
+import { ServerEventsService } from '../../common/analytics/server-events.service';
 import { ApiError } from '../../common/errors/api-error';
 import { decodeCursor, encodeCursor, inputHash } from '../../common/pagination/cursor';
 import { ENV, type Env } from '../../config/env';
@@ -99,6 +100,7 @@ export class PersonalFeedService {
     @Inject(DB) private readonly db: DbHandle,
     @Inject(ENV) env: Env,
     private readonly settings: SettingsService,
+    private readonly events: ServerEventsService,
   ) {
     this.cursorKey = env.DISCOVERY_CURSOR_KEY
       ? Buffer.from(env.DISCOVERY_CURSOR_KEY, 'base64')
@@ -150,7 +152,14 @@ export class PersonalFeedService {
     let o: StreamPos | null = null;
     let mDone = false;
     if (query.cursor) {
-      const pos = decodeCursor(key, query.cursor, hash);
+      let pos;
+      try {
+        pos = decodeCursor(key, query.cursor, hash);
+      } catch {
+        // A default-feed cursor (the switch went on, or the first picks were made, mid-scroll):
+        // the default feed continues its own page; a bad cursor is refused there.
+        return null;
+      }
       const [md, ...rest] = pos.k;
       mDone = md === 1;
       m = streamPos(rest.slice(0, 5));
@@ -193,6 +202,15 @@ export class PersonalFeedService {
       active: boolean;
     }[];
     const thin = !query.cursor && matched.length + other.length < feed.thin_supply_min_per_room;
+    // MB-7 (21/12 M-03): one `idea_impression` row per page served, as the default feed writes.
+    await this.db.db.transaction((tx) =>
+      this.events.write(tx, { userId: viewer, role: actor.activeRole }, 'idea_impression', {
+        page_size: laid.page.length,
+        prefs_active: true,
+        widened: false,
+        cursor_depth: query.cursor ? 2 : 1,
+      }),
+    );
     return {
       rows: laid.page,
       next,
@@ -261,13 +279,20 @@ export class PersonalFeedService {
     return { reason, styles, room, hidden: true };
   }
 
-  /** FR-5 undo: the tile comes back and its styles and room are no longer seen fewer of. */
-  async undoSeeFewer(userId: string, ideaId: string): Promise<void> {
+  /**
+   * FR-5 undo of one answer: the tile comes back, and only what that answer wrote is removed (Not
+   * my style: the tile's styles; Wrong room: its room), so undoing one never clears another.
+   */
+  async undoSeeFewer(userId: string, ideaId: string, reason: SeeFewerReason): Promise<void> {
     if (!(await this.enabled())) throw new ApiError('NOT_FOUND');
     const facts = await this.facts(userId, ideaId);
     const keys = [
-      ...facts.styles.map((s) => sql`(axis = 'style' AND key = ${s.slug})`),
-      ...(facts.room ? [sql`(axis = 'room' AND key = ${facts.room})`] : []),
+      ...(reason === 'not_my_style'
+        ? facts.styles.map((s) => sql`(axis = 'style' AND key = ${s.slug})`)
+        : []),
+      ...(reason === 'wrong_room' && facts.room
+        ? [sql`(axis = 'room' AND key = ${facts.room})`]
+        : []),
     ];
     await this.db.db.transaction(async (tx) => {
       if (keys.length > 0) {
