@@ -76,6 +76,7 @@ beforeEach(() => {
         json(200, { data: [{ id: S, slug: 'test-style', name: 'TEST style', descriptor: null }] }),
       );
     if (path === '/me/roles') return Promise.resolve(roles());
+    if (path === '/me') return Promise.resolve(json(200, {}));
     if (path === '/professionals/me/areas')
       return Promise.resolve(json(200, draft({ pincodes: ['122001', '122002'] })));
     return Promise.resolve(json(500, {}));
@@ -163,6 +164,52 @@ describe('ProRegistration', () => {
       await new Promise((r) => setTimeout(r, 0));
     });
     expect(host.querySelector('[role="alert"]')?.textContent).toContain("We couldn't add it.");
+  });
+
+  it('asks for a name when the account has none, saves it, then adds the professional side', async () => {
+    const e = (code: string, details: Record<string, unknown> = {}) => ({
+      error: { code, message: 'm', details, request_id: 'r' },
+    });
+    let named = false;
+    let added = false;
+    registration = () =>
+      added ? json(404, e('NOT_FOUND', { reason: 'not_started' })) : json(403, e('ROLE_REQUIRED'));
+    roles = () => {
+      if (!named)
+        return json(
+          400,
+          e('VALIDATION_FAILED', { fields: [{ path: 'add', rule: 'name_required' }] }),
+        );
+      added = true;
+      return json(409, e('ROLE_ALREADY_HELD'));
+    };
+    await render();
+    const button = () =>
+      [...host.querySelectorAll('button')].find(
+        (b) => b.textContent === 'Add professional to my account',
+      );
+    const tick = () => act(async () => void (await new Promise((r) => setTimeout(r, 0))));
+    act(() => button()?.click());
+    await tick();
+    expect(host.querySelector('[role="alert"]')?.textContent).toContain('Add your name first.');
+    const input = host.querySelector('input') as HTMLInputElement;
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(
+        input,
+        'TEST Pro',
+      );
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    named = true;
+    act(() => button()?.click());
+    await tick();
+    await tick();
+    expect(calls.find((c) => c.url === '/me')).toEqual({
+      url: '/me',
+      method: 'PATCH',
+      body: { name: 'TEST Pro' },
+    });
+    expect(text()).toContain('Step 1 of 6');
   });
 
   it('offers sign-in when signed out', async () => {

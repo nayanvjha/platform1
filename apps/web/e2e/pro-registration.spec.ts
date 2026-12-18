@@ -57,6 +57,20 @@ test('professional registration, six screens, resumes on reload', async ({ page 
   const res = await page.goto(`${base}/professionals/register`);
   test.skip(res?.status() === 404, 'The web registration switch reads off on staging.');
 
+  // A fresh number has no professional side yet: the page offers to add it (PR 272), then step 1.
+  const addRole = page.getByRole('button', { name: 'Add professional to my account' });
+  await expect(page.getByText('Step 1 of 6').or(addRole)).toBeVisible({ timeout: 15000 });
+  if (await addRole.isVisible()) {
+    await addRole.click();
+    // An account with no name yet is asked for one first (the server needs it to add a role).
+    const nameField = page.getByLabel('Your name');
+    await expect(page.getByText('Step 1 of 6').or(nameField)).toBeVisible({ timeout: 15000 });
+    if (await nameField.isVisible()) {
+      await nameField.fill('TEST Pro');
+      await addRole.click();
+    }
+  }
+
   const heading = page.getByTestId('step-heading');
   const save = page.getByRole('button', { name: 'Save and continue' });
   const noSideScroll = async () =>

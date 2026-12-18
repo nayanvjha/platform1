@@ -8,6 +8,7 @@ import {
   type WorkLanguage,
   WebRoleAddResult,
 } from '@tatva/contracts';
+import { z } from 'zod';
 import { memberFetch, type MemberResult } from './member-api';
 
 /**
@@ -124,18 +125,31 @@ export async function readRegistration(fetcher?: typeof fetch): Promise<Registra
   return { kind: 'failed' };
 }
 
+/** What adding the professional side came to. */
+export type RoleAddOutcome = 'added' | 'name_required' | 'failed';
+
 /**
  * Adds the professional side to the signed-in account (`PATCH /me/roles`; the new session arrives
- * as cookies). Already holding it counts as done.
+ * as cookies). Already holding it counts as done. The server needs a name on the account first.
  */
-export async function addProfessionalRole(fetcher?: typeof fetch): Promise<boolean> {
+export async function addProfessionalRole(fetcher?: typeof fetch): Promise<RoleAddOutcome> {
   const r = await memberFetch(
     '/me/roles',
     WebRoleAddResult,
     { method: 'PATCH', body: { add: 'professional' } },
     fetcher,
   );
-  return r.ok || r.code === 'ROLE_ALREADY_HELD';
+  if (r.ok || r.code === 'ROLE_ALREADY_HELD') return 'added';
+  const fields = (r.details as { fields?: { rule?: unknown }[] }).fields ?? [];
+  return r.status === 400 && fields.some((f) => f.rule === 'name_required')
+    ? 'name_required'
+    : 'failed';
+}
+
+/** Saves the account's name (`PATCH /me`), which adding a role needs. Only success matters here. */
+export async function saveAccountName(name: string, fetcher?: typeof fetch): Promise<boolean> {
+  const r = await memberFetch('/me', z.unknown(), { method: 'PATCH', body: { name } }, fetcher);
+  return r.ok;
 }
 
 /** What a failed save says, in plain words. */
