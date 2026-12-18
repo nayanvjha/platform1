@@ -201,7 +201,8 @@ export class BoardConvertService {
         randomUUID,
       );
       const made = elements.map((e) => {
-        const item = byId.get(String(e.props.board_item_id ?? ''));
+        const ref = e.props.board_item_id;
+        const item = typeof ref === 'string' ? byId.get(ref) : undefined;
         if (item?.kind === 'note')
           return {
             ...e,
