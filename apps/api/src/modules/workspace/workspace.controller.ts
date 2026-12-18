@@ -24,6 +24,7 @@ import type {
   WorkspaceReading,
   WorkspaceProjectList,
   WorkspaceRoomTypeList,
+  WorkspacePresets,
   WorkspaceRun,
   PromptAssistResponse,
   StartEditResponse,
@@ -513,6 +514,16 @@ export class WorkspaceController {
   async styles(): Promise<WorkspaceStyleList> {
     await this.workspace.assertWorkspaceOn();
     return this.workspace.styles();
+  }
+
+  /** AI-03, public: the room presets and the styles tested so far (pure data, no member data). */
+  @Get('presets')
+  @Public()
+  @RateLimit(L_WORKSPACE_PUBLIC)
+  @Header('Cache-Control', 'public, max-age=300')
+  async presets(): Promise<WorkspacePresets> {
+    await this.workspace.assertWorkspaceOn();
+    return this.workspace.presets();
   }
 
   /** Public: the fixed room type list, Indian rooms first (D-ARD-19). */

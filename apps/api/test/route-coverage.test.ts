@@ -464,6 +464,7 @@ describe('route coverage', () => {
       'GET /api/v1/verification/requirements session',
       'GET /api/v1/version none',
       'GET /api/v1/workspace/from-design session',
+      'GET /api/v1/workspace/presets none',
       'GET /api/v1/workspace/projects session',
       'GET /api/v1/workspace/projects/:id session',
       'GET /api/v1/workspace/projects/:id/concepts/:outputId/products session',

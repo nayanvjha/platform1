@@ -22,6 +22,7 @@ import {
   AiEnvelopeSetting,
   AiEnvelopeAlertPctSetting,
   AiRunCeilingSetting,
+  AiStylesTestedSetting,
   AiIntakeSetting,
   AiKillSwitchSetting,
   AiLimitsInForce,
@@ -249,6 +250,8 @@ export const SETTING = {
   aiRunCeiling: { key: 'ai.run_ceiling_paise', schema: AiRunCeilingSetting },
   /** AI-10 (FR-6): staff spend alert threshold; absent means 80. */
   aiEnvelopeAlertPct: { key: 'ai.envelope_alert_pct', schema: AiEnvelopeAlertPctSetting },
+  /** AI-03: styles that passed the quality check (written by AI-11); absent means none yet. */
+  aiStylesTested: { key: 'ai.styles_tested', schema: AiStylesTestedSetting },
   aiKillSwitch: { key: 'ai.kill_switch', schema: AiKillSwitchSetting },
   aiPaused: { key: 'ai.paused_capabilities', schema: AiPausedCapabilitiesSetting },
   aiProviders: { key: 'ai.providers', schema: AiProvidersSetting },

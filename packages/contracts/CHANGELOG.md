@@ -2,6 +2,12 @@
 
 Records every contract change with date and reason (08 §1.18).
 
+## Unreleased (18 December 2026, AI-03 room presets, server; version bump at merge)
+
+- Additive. New `room-presets.ts`: `RoomPreset` and `ROOM_PRESETS` (one per `WorkspaceRoomType` except `auto`: three default styles, colour mood, preservation, furnishing, budget feel, Vastu default, protected items, typical catalogue categories), `ProtectedItem` (`mandir`, `idols`, `sacred_symbols`, pooja only), `NEVER_GENERATED` (`people`, `pets`).
+- Additive. New public route `GET /workspace/presets` (`WorkspacePresets` `{presets, tested_styles, tested_at, never_generated}`), 404 while `ai_workspace` is off. The tested list rides here, not on `GET /workspace/styles`, which installed apps read strictly.
+- New setting `ai.styles_tested` (`AiStylesTestedSetting` `{slugs, tested_at}`), unseeded: written by the AI-11 decision step; absent means no style is tested yet. OpenAPI regenerated.
+
 ## Unreleased (18 December 2026, AI-11 feedback rate; version bump at merge)
 
 - Additive. New staff route `GET /admin/ai/feedback` (`AdminAiFeedback` `{computed_at, days: 7, up, down, up_rate, target_rate, reasons}`) and `AI_FEEDBACK_TARGET_RATE` (0.6, `AI-Q11`). It reads the feedback members already give per result (`ai_run_outputs.feedback`: `liked` is up, every other value is down with that reason), so no new member route or table. OpenAPI regenerated.
