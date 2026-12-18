@@ -1029,6 +1029,14 @@
       "own_switch": true,
       "staging": "off",
       "production": "off"
+    },
+    {
+      "id": "mvx_ai_surfaces",
+      "title": "Walls, floor and light in Redesign my room",
+      "area": "Room photo and Tatva AI",
+      "own_switch": true,
+      "staging": "off",
+      "production": "off"
     }
   ]
 }
