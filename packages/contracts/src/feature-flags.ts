@@ -223,6 +223,8 @@ export const FeatureFlagId = z.enum([
   'mvx_idea_source_labels',
   // PT-04 (TATVA-MVP-EXPERIENCE).
   'mvx_save_v2',
+  // PT-05 (TATVA-MVP-EXPERIENCE).
+  'mvx_board_collab',
 ]);
 export type FeatureFlagId = z.infer<typeof FeatureFlagId>;
 
@@ -1696,6 +1698,17 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     requires: ['smc_board_sections'],
     testingDefault: false,
     note: "PT-04: the save sheet proposes the section for the idea's room on the chosen board (GET /boards/{id}/sections/suggest) and, when kept ticked, files the saved item there on close, making the room section first if the board has none (POST /boards/{id}/sections/file-item). The likes chips and note are the existing ones. Off: both routes 404 and the sheet is as before. Needs smc_board_sections. No legal gate. Off everywhere (seed 241) until the phone walk passes.",
+  },
+  {
+    id: 'mvx_board_collab',
+    title: 'Collaborative boards',
+    area: 'Ideas and boards',
+    brief: false,
+    built: true,
+    backing: [feature('mvx_board_collab')],
+    requires: ['collections'],
+    testingDefault: false,
+    note: 'PT-05: the owner invites family by phone number and a chosen professional by id as viewer, commenter or editor (board_members, migration 0220); invited members accept, may leave, and see the board, its members and its activity (GET /boards/{id}/as-member, /members, /activity; /boards/invitations, /boards/shared-with-me). Collaborators never invite; at most 8 people; a stranger reads 404, a lower role 403; an invitation never says whether a number has an account. Collaborator writes to items and sections are a later part. Off: owner-only, member rows kept. No legal gate. Off everywhere (seed 242) until the phone walk passes.',
   },
 ];
 

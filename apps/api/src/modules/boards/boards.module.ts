@@ -7,6 +7,8 @@ import { BoardsController, SharedBoardsController } from './boards.controller';
 import { BoardsService } from './boards.service';
 import { CanvasService } from './canvas.service';
 import { ExportsService } from './exports.service';
+import { BoardMembersController } from './members.controller';
+import { BoardMembersService } from './members.service';
 import { BoardSectionsController } from './sections.controller';
 import { BoardSectionsService } from './sections.service';
 import { SharesService } from './shares.service';
@@ -17,9 +19,16 @@ import { SharesService } from './shares.service';
  */
 @Module({
   imports: [ConversationsModule, LibraryModule, CatalogueModule],
-  controllers: [BoardSectionsController, BoardsController, SharedBoardsController],
+  // PT-05: members first, so `boards/invitations` and `boards/shared-with-me` beat `boards/:id`.
+  controllers: [
+    BoardMembersController,
+    BoardSectionsController,
+    BoardsController,
+    SharedBoardsController,
+  ],
   providers: [
     BoardAccess,
+    BoardMembersService,
     BoardSectionsService,
     BoardsService,
     SharesService,
