@@ -37,8 +37,15 @@ export async function routeToRealApi(page: Page) {
     throw new Error(`real-api: ${REAL_API} is not the real API on loopback`);
   await page.route(`${WEB}/api/v1/**`, async (route) => {
     const u = new URL(route.request().url());
-    const res = await route.fetch({ url: `${REAL_API}${u.pathname}${u.search}` });
-    await route.fulfill({ response: res });
+    try {
+      const res = await route.fetch({ url: `${REAL_API}${u.pathname}${u.search}` });
+      await route.fulfill({ response: res });
+    } catch (e) {
+      // A call still in flight when the test ends has nobody left to answer (CI, 18 Dec 2026:
+      // "route.fetch: Test ended" failed a run whose 10 tests all passed). Anything else is real.
+      if (page.isClosed() || /Test ended|has been closed/.test(String(e))) return;
+      throw e;
+    }
   });
 }
 
