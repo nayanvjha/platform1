@@ -102,6 +102,10 @@ export function captureBlockers(
 }
 
 /** True when the scene is confirmed enough for the SI-002 index to run (D-SI-05). */
-export function isConfirmedForScoring(scene: PlanScene, state: CaptureState): boolean {
-  return captureBlockers(scene, state).length === 0;
+export function isConfirmedForScoring(
+  scene: PlanScene,
+  state: CaptureState,
+  options: { scaleGate?: boolean } = {},
+): boolean {
+  return captureBlockers(scene, state, options).length === 0;
 }

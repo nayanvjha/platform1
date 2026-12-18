@@ -81,4 +81,71 @@ describe('SpatialCaptureConfirm (SI-003)', () => {
     });
     expect(onChange).toHaveBeenCalled();
   });
+
+  // PS-02: with the scale gate on, the scale row is words and a button; never a checkbox.
+  const withImage = (calibrated: boolean) => {
+    let plan = applyPlanCommand(uploadedPlan, {
+      type: 'set_underlay',
+      underlay: {
+        file_name: 'TEST-plan.png',
+        width_px: 1000,
+        height_px: 800,
+        mm_per_px: 10,
+        calibrated: false,
+        opacity: 0.5,
+      },
+    });
+    if (calibrated) plan = applyPlanCommand(plan, { type: 'calibrate_underlay', factor: 0.75 });
+    return plan;
+  };
+  const ticked = { ...unconfirmed, scaleSet: true };
+  const scaleRowBoxes = (el: HTMLElement) =>
+    [...el.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')].filter((b) =>
+      (b.parentElement?.textContent ?? '').includes('reference dimension'),
+    );
+
+  it('scale gate on: an uncalibrated image says Not scaled yet, whatever the box said, and offers Set the scale', () => {
+    const onSetScale = vi.fn();
+    const el = render(
+      <SpatialCaptureConfirm
+        scene={withImage(false)}
+        state={ticked}
+        onChange={vi.fn()}
+        scaleGate
+        onSetScale={onSetScale}
+      />,
+    );
+    expect(el.querySelector('[data-testid="si-scale-row"]')?.textContent).toBe('Not scaled yet');
+    expect(scaleRowBoxes(el)).toHaveLength(0);
+    const button = [...el.querySelectorAll('button')].find(
+      (b) => b.textContent === 'Set the scale',
+    )!;
+    act(() => button.click());
+    expect(onSetScale).toHaveBeenCalledTimes(1);
+  });
+
+  it('scale gate on: a calibrated image says the scale came from a typed length', () => {
+    const el = render(
+      <SpatialCaptureConfirm
+        scene={withImage(true)}
+        state={unconfirmed}
+        onChange={vi.fn()}
+        scaleGate
+      />,
+    );
+    expect(el.querySelector('[data-testid="si-scale-row"]')?.textContent).toBe(
+      'Scale set from a length you typed',
+    );
+    expect([...el.querySelectorAll('button')].some((b) => b.textContent === 'Set the scale')).toBe(
+      false,
+    );
+  });
+
+  it('scale gate off: the old checkbox is unchanged', () => {
+    const el = render(
+      <SpatialCaptureConfirm scene={withImage(false)} state={ticked} onChange={vi.fn()} />,
+    );
+    expect(el.querySelector('[data-testid="si-scale-row"]')).toBeNull();
+    expect(scaleRowBoxes(el)).toHaveLength(1);
+  });
 });

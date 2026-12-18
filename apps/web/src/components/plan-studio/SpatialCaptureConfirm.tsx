@@ -24,12 +24,18 @@ export function SpatialCaptureConfirm({
   scene,
   state,
   onChange,
+  scaleGate = false,
+  onSetScale,
 }: {
   scene: PlanScene;
   state: CaptureState;
   onChange: (next: CaptureState) => void;
+  /** PS-02: the scale comes from a typed length only, so its row is words, never a checkbox. */
+  scaleGate?: boolean;
+  /** PS-02: opens the calibrate tool. */
+  onSetScale?: () => void;
 }) {
-  const requirements = captureRequirements(scene, state);
+  const requirements = captureRequirements(scene, state, { scaleGate });
   const remaining = requirements.filter((r) => !r.met).length;
   return (
     <section className={styles.panel} aria-label="Confirm the uploaded plan">
@@ -43,6 +49,19 @@ export function SpatialCaptureConfirm({
       <ul className={styles.list}>
         {requirements.map((r) => {
           const toggle = TOGGLE_KEY[r.key];
+          if (scaleGate && r.key === 'scale_set')
+            return (
+              <li key={r.key} className={styles.compactPillar} data-testid="si-capture-req">
+                <span className={styles.where} data-testid="si-scale-row">
+                  {r.met ? 'Scale set from a length you typed' : 'Not scaled yet'}
+                </span>
+                {!r.met && onSetScale ? (
+                  <button type="button" className={styles.showBtn} onClick={onSetScale}>
+                    Set the scale
+                  </button>
+                ) : null}
+              </li>
+            );
           return (
             <li key={r.key} className={styles.compactPillar} data-testid="si-capture-req">
               {toggle ? (
