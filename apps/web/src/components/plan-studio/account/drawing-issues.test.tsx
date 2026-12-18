@@ -29,13 +29,39 @@ const json = (status: number, body: unknown) =>
 let host: HTMLDivElement;
 let root: Root;
 const posts: unknown[] = [];
+let refuse = false;
 beforeEach(() => {
+  refuse = false;
   posts.length = 0;
   vi.stubGlobal(
     'fetch',
     vi.fn((url: string, init?: RequestInit) => {
       if (init?.method === 'POST') {
         posts.push(JSON.parse(init.body as string));
+        if (refuse)
+          return Promise.resolve(
+            json(409, {
+              error: {
+                code: 'PLAN_APPROVAL_NOT_READY',
+                message: 'x',
+                request_id: 'r',
+                details: {
+                  reason: 'plan_has_errors',
+                  transition: 'construction_issue',
+                  version: 3,
+                  rule_ids: ['PL-GEO-01'],
+                  blockers: [
+                    {
+                      rule_id: 'PL-GEO-01',
+                      message: 'Bedroom is not closed by walls.',
+                      element_ids: ['r1'],
+                    },
+                  ],
+                  more: 2,
+                },
+              },
+            }),
+          );
         return Promise.resolve(json(201, issue('B')));
       }
       return Promise.resolve(
@@ -77,5 +103,19 @@ describe('DrawingIssues (W1.09)', () => {
         schedules: { doors: true, windows: true, furniture: true, materials: true },
       },
     ]);
+  });
+
+  it('PS-05: a refused issue says "Fix these first" with the blocker in words', async () => {
+    refuse = true;
+    act(() => root.render(<DrawingIssues accountPlanId={PLAN} />));
+    await wait();
+    act(() => (document.querySelector('form') as HTMLFormElement).requestSubmit());
+    await wait();
+    const box = document.querySelector('[data-testid="gate-refusal"]');
+    expect(box?.textContent).toContain('Fix these first');
+    expect(box?.textContent).toContain('Version 3 has an error');
+    expect(box?.textContent).toContain('Bedroom is not closed by walls.');
+    expect(box?.textContent).toContain('And 2 more.');
+    expect(box?.textContent).toContain('do not cover structure, plumbing or electrical');
   });
 });

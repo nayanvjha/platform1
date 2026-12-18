@@ -12,6 +12,7 @@ import { Banner } from '@/components/States';
 import { Text } from '@/components/Text';
 import { TextField } from '@/components/TextField';
 import { ApiError, NetworkError } from '@/lib/api';
+import { PLAN_GATE_COPY, planGateRefusalOf } from '@tatva/contracts';
 import { issueBody, planDrawingsApi, type IssuePaper } from '@/lib/plan-drawings';
 import { space } from '@/theme';
 import { PLAN_EDIT } from './copy';
@@ -22,6 +23,15 @@ const NOTE_MAX = 200;
 /** The words for a refused or failed issue: the server's own reason where it gives one. */
 export function issueProblem(e: unknown): string {
   if (e instanceof NetworkError) return PLAN_EDIT.offlineTryAgain;
+  // PS-05: the approval gate refused a construction issue; say what to fix, in the findings' words.
+  const gate = e instanceof ApiError ? planGateRefusalOf(e.details) : null;
+  if (gate)
+    return [
+      `${PLAN_GATE_COPY.title}. ${PLAN_GATE_COPY.intro(gate.version)}`,
+      ...gate.blockers.slice(0, 5).map((b) => b.message),
+      ...(gate.more > 0 ? [PLAN_GATE_COPY.more(gate.more)] : []),
+      PLAN_GATE_COPY.next,
+    ].join('\n');
   if (e instanceof ApiError && e.code === 'ISSUE_PURPOSE_NOT_ALLOWED')
     return PLAN_EDIT.issueConstruction;
   if (e instanceof ApiError && e.code === 'PROJECT_ARCHIVED') return PLAN_EDIT.issueArchived;
