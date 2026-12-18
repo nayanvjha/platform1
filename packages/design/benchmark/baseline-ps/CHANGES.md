@@ -1,3 +1,23 @@
 # Deliberate export changes since the last baseline
 
 One line each: `<plan id> <glb|ifc|dxf|svg>: <reason> (PR <number>)`.
+benchmark-home svg: each wall polygon names its plan wall id (data-wall-id); geometry unchanged (PS-04 part 5)
+blank svg: each wall polygon names its plan wall id (data-wall-id); geometry unchanged (PS-04 part 5)
+gen-1bhk-A svg: each wall polygon names its plan wall id (data-wall-id); geometry unchanged (PS-04 part 5)
+gen-1bhk-B svg: each wall polygon names its plan wall id (data-wall-id); geometry unchanged (PS-04 part 5)
+gen-1bhk-C svg: each wall polygon names its plan wall id (data-wall-id); geometry unchanged (PS-04 part 5)
+gen-2bhk-A svg: each wall polygon names its plan wall id (data-wall-id); geometry unchanged (PS-04 part 5)
+gen-2bhk-B svg: each wall polygon names its plan wall id (data-wall-id); geometry unchanged (PS-04 part 5)
+gen-2bhk-C svg: each wall polygon names its plan wall id (data-wall-id); geometry unchanged (PS-04 part 5)
+gen-3bhk-A svg: each wall polygon names its plan wall id (data-wall-id); geometry unchanged (PS-04 part 5)
+gen-3bhk-B svg: each wall polygon names its plan wall id (data-wall-id); geometry unchanged (PS-04 part 5)
+gen-3bhk-C svg: each wall polygon names its plan wall id (data-wall-id); geometry unchanged (PS-04 part 5)
+gen-4bhk-A svg: each wall polygon names its plan wall id (data-wall-id); geometry unchanged (PS-04 part 5)
+gen-4bhk-B svg: each wall polygon names its plan wall id (data-wall-id); geometry unchanged (PS-04 part 5)
+gen-4bhk-C svg: each wall polygon names its plan wall id (data-wall-id); geometry unchanged (PS-04 part 5)
+one-room svg: each wall polygon names its plan wall id (data-wall-id); geometry unchanged (PS-04 part 5)
+open-room svg: each wall polygon names its plan wall id (data-wall-id); geometry unchanged (PS-04 part 5)
+plot-east-vastu svg: each wall polygon names its plan wall id (data-wall-id); geometry unchanged (PS-04 part 5)
+site-verified-v1 svg: each wall polygon names its plan wall id (data-wall-id); geometry unchanged (PS-04 part 5)
+t-split svg: each wall polygon names its plan wall id (data-wall-id); geometry unchanged (PS-04 part 5)
+underlay-calibrated svg: each wall polygon names its plan wall id (data-wall-id); geometry unchanged (PS-04 part 5)
