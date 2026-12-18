@@ -9,6 +9,7 @@ import * as schema from '../schema';
 const GROUP_ROLES = ['tatva_app', 'tatva_admin', 'tatva_worker', 'tatva_ai'];
 /** Any fixed number; every test process takes the same advisory lock on the admin database. */
 const ROLE_LOCK = 742_011;
+const CREATE_DB_LOCK = 742_012;
 
 /**
  * Roles belong to the whole server, so two test processes migrating at once (db and worker under
@@ -41,7 +42,16 @@ export async function createTempDatabase(
   const name = `tatva_test_${randomBytes(6).toString('hex')}`;
   const admin = postgres(adminUrl, { max: 1, onnotice: () => undefined });
   await ensureGroupRoles(admin);
-  await admin.unsafe(`CREATE DATABASE ${name}`);
+  // CREATE DATABASE copies template1 and fails (55006, "template1 is being accessed by other
+  // users") while another CREATE DATABASE copies it. Packages test side by side on one server in
+  // CI, so creation is serialised with an advisory lock on the admin database every caller connects
+  // to (advisory locks are per database); nothing else waits on it.
+  await admin`SELECT pg_advisory_lock(${CREATE_DB_LOCK})`;
+  try {
+    await admin.unsafe(`CREATE DATABASE ${name}`);
+  } finally {
+    await admin`SELECT pg_advisory_unlock(${CREATE_DB_LOCK})`;
+  }
   const url = new URL(adminUrl);
   url.pathname = `/${name}`;
   const handle = createDb({ url: url.toString(), max: 4, applicationName: 'tatva-test' });
