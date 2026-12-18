@@ -76,6 +76,7 @@ import { ReadingPanel } from './ReadingPanel';
 import { ReferenceSection } from './ReferenceSlots';
 import { useRegionEdit } from './RegionEdit';
 import { ResultActionRow } from './ResultActions';
+import { ResultsRefine } from './ResultsRefine';
 import { SendToBoardSheet } from './SendToBoardSheet';
 import { DesignDetailsSheet } from './DesignDetails';
 import { DesignStatusChip, useDesignStatuses } from './DesignStatusChip';
@@ -600,6 +601,7 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
   const offline = useIsOffline();
   const features = useFeatures();
   const looks = useLooks(featureOn(features, 'mvx_ai_looks'));
+  const resultsOn = featureOn(features, 'mvx_ai_results');
   // AI-10: the room design allowance for the footer line while `mvx_ai_allowance` is on.
   const allowanceLoad = useAiAllowance(featureOn(features, 'mvx_ai_allowance')).load;
   const roomAllowance =
@@ -1132,115 +1134,123 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
           },
         }
       : undefined;
+  // AI-08 (`mvx_ai_results`): the Refine line under the picture, where the chat is on.
+  const inlineRefine =
+    resultsOn && p.chat_state === 'on' && sel.image?.ai ? (
+      <ResultsRefine chat={chat} target={chatTarget} />
+    ) : null;
   const resultRow = (controls: { openFull: () => void }) =>
     editPieces.open ? null : (
-      <ResultActionRow
-        actions={actions}
-        readOnly={readOnly}
-        review={review}
-        saving={keeping}
-        moreLike={{ disabled: gen.disabled, line: gen.line }}
-        edit={editEntry}
-        onSave={() => {
-          if (target?.outputId) void keep(target.outputId);
-        }}
-        onShare={() => {
-          if (targetVersion) setSharing(targetVersion);
-        }}
-        onDownload={() => {
-          if (targetVersion) setExporting(targetVersion.id);
-        }}
-        onRefine={() => {
-          setSheetTab('chat');
-          controls.openFull();
-        }}
-        onMoreLike={moreLike}
-        photo={
-          photoTools && sel.image?.ai
-            ? {
-                notSetUp: p.edits_state === 'not_set_up',
-                onContinue:
-                  continueBase && p.edits_state !== 'off'
-                    ? () => {
-                        setCompare(false);
-                        edit.start(continueBase);
-                      }
-                    : null,
-              }
-            : undefined
-        }
-        onAll={p.versions.length > 0 ? () => setHistoryOpen(true) : undefined}
-        keepParts={
-          lockState.locks && sel.image?.ai && targetVersion?.made_with_ai
-            ? {
-                kept: keptLine(lockState.locks, targetVersion.id),
-                disabled: readOnly || review !== undefined,
-                onOpen: () => setKeepFor(targetVersion.id),
-              }
-            : undefined
-        }
-        onDetails={
-          sel.image?.ai && target?.outputId ? () => setDetailsFor(target.outputId) : undefined
-        }
-        project={
-          targetVersion
-            ? {
-                note: toProject.note,
-                onAdd: () =>
-                  toProject.open({
-                    kind: 'redesign_version',
-                    redesign_version_id: targetVersion.id,
-                    // The name the member sees here (the stored number also counts the photo).
-                    title: `${p.title}, ${nameOf(targetVersion)}`.slice(0, 120),
-                  }),
-              }
-            : undefined
-        }
-        problem={
-          sel.image?.ai && target?.outputId && targetRun
-            ? {
-                sent: target.outputId in problems,
-                onOpen: () => setProblemFor({ runId: targetRun, outputId: target.outputId! }),
-              }
-            : undefined
-        }
-        board={
-          sel.image?.ai && target?.outputId && targetRun
-            ? {
-                onOpen: () =>
-                  setBoardFor({
-                    runId: targetRun,
-                    outputId: target.outputId!,
-                    kept: actions.save === 'saved',
-                  }),
-              }
-            : undefined
-        }
-        moodboard={
-          sel.image?.ai && target?.outputId
-            ? { busy: makingBoard, onMake: () => makeMoodboard(target.outputId!) }
-            : undefined
-        }
-        tools={
-          sel.image?.ai && target && toolsOn(features).length > 0 ? (
-            <PictureTools
-              key={target.outputId ?? targetVersion?.id}
-              pictureId={(target.outputId ?? targetVersion?.id)!}
-              disabled={readOnly || review === 'held'}
-              withConsent={ai.withConsent}
-            />
-          ) : undefined
-        }
-        plan3d={
-          sel.image?.ai && target?.outputId && p.scene_state === 'on'
-            ? {
-                disabled: !planReading,
-                hint: planReading ? undefined : t('ws.plan3d.read_first'),
-                onOpen: () => openPlan(target.outputId!),
-              }
-            : undefined
-        }
-      />
+      <>
+        <ResultActionRow
+          actions={actions}
+          readOnly={readOnly}
+          review={review}
+          saving={keeping}
+          moreLike={{ disabled: gen.disabled, line: gen.line }}
+          edit={editEntry}
+          onSave={() => {
+            if (target?.outputId) void keep(target.outputId);
+          }}
+          onShare={() => {
+            if (targetVersion) setSharing(targetVersion);
+          }}
+          onDownload={() => {
+            if (targetVersion) setExporting(targetVersion.id);
+          }}
+          onRefine={() => {
+            setSheetTab('chat');
+            controls.openFull();
+          }}
+          onMoreLike={moreLike}
+          photo={
+            photoTools && sel.image?.ai
+              ? {
+                  notSetUp: p.edits_state === 'not_set_up',
+                  onContinue:
+                    continueBase && p.edits_state !== 'off'
+                      ? () => {
+                          setCompare(false);
+                          edit.start(continueBase);
+                        }
+                      : null,
+                }
+              : undefined
+          }
+          onAll={p.versions.length > 0 ? () => setHistoryOpen(true) : undefined}
+          keepParts={
+            lockState.locks && sel.image?.ai && targetVersion?.made_with_ai
+              ? {
+                  kept: keptLine(lockState.locks, targetVersion.id),
+                  disabled: readOnly || review !== undefined,
+                  onOpen: () => setKeepFor(targetVersion.id),
+                }
+              : undefined
+          }
+          onDetails={
+            sel.image?.ai && target?.outputId ? () => setDetailsFor(target.outputId) : undefined
+          }
+          project={
+            targetVersion
+              ? {
+                  note: toProject.note,
+                  onAdd: () =>
+                    toProject.open({
+                      kind: 'redesign_version',
+                      redesign_version_id: targetVersion.id,
+                      // The name the member sees here (the stored number also counts the photo).
+                      title: `${p.title}, ${nameOf(targetVersion)}`.slice(0, 120),
+                    }),
+                }
+              : undefined
+          }
+          problem={
+            sel.image?.ai && target?.outputId && targetRun
+              ? {
+                  sent: target.outputId in problems,
+                  onOpen: () => setProblemFor({ runId: targetRun, outputId: target.outputId! }),
+                }
+              : undefined
+          }
+          board={
+            sel.image?.ai && target?.outputId && targetRun
+              ? {
+                  onOpen: () =>
+                    setBoardFor({
+                      runId: targetRun,
+                      outputId: target.outputId!,
+                      kept: actions.save === 'saved',
+                    }),
+                }
+              : undefined
+          }
+          moodboard={
+            sel.image?.ai && target?.outputId
+              ? { busy: makingBoard, onMake: () => makeMoodboard(target.outputId!) }
+              : undefined
+          }
+          tools={
+            sel.image?.ai && target && toolsOn(features).length > 0 ? (
+              <PictureTools
+                key={target.outputId ?? targetVersion?.id}
+                pictureId={(target.outputId ?? targetVersion?.id)!}
+                disabled={readOnly || review === 'held'}
+                withConsent={ai.withConsent}
+              />
+            ) : undefined
+          }
+          plan3d={
+            sel.image?.ai && target?.outputId && p.scene_state === 'on'
+              ? {
+                  disabled: !planReading,
+                  hint: planReading ? undefined : t('ws.plan3d.read_first'),
+                  onOpen: () => openPlan(target.outputId!),
+                }
+              : undefined
+          }
+        />
+        {inlineRefine}
+      </>
     );
   // AHS-P06.6: under the first step's pictures; gone once the design step has run.
   const firstStepReady = newest?.concepts.some((k) => k.version_id !== null) ?? false;
@@ -1326,6 +1336,7 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
               }
               below={
                 <ConceptStrip
+                  looks={resultsOn}
                   project={p}
                   selectedOutputId={conceptSelected?.outputId ?? null}
                   onSelect={(item) => {
