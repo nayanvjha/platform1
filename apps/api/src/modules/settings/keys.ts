@@ -520,7 +520,7 @@ export const SETTING = {
     key: 'features.mvx_moodboard_imports',
     schema: FeatureSwitchSetting,
   },
-  /** MB-05: palette from a photo (seed 255). */
+  /** MB-05: palette from a photo (seed 275). */
   mvxMoodboardPaletteFeatures: {
     key: 'features.mvx_moodboard_palette',
     schema: FeatureSwitchSetting,

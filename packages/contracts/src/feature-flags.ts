@@ -1734,7 +1734,7 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     backing: [feature('mvx_moodboard_palette')],
     requires: ['canvas_phone'],
     testingDefault: false,
-    note: 'MB-05: POST /canvas/documents/{id}/elements/{elementId}/palette answers up to five colours of one picture on the moodboard, heaviest first, near colours merged under delta E 8, each named after its colour family; from the stored measured colours, else a 64 px copy read now. Code only, never Tatva AI; nothing written. Editors only, 60 an hour, the picture rights checked as for showing it. The phone adds the colours as a row of swatches under the picture in one change. No legal gate. Off everywhere (seed 255) until the phone walk passes.',
+    note: 'MB-05: POST /canvas/documents/{id}/elements/{elementId}/palette answers up to five colours of one picture on the moodboard, heaviest first, near colours merged under delta E 8, each named after its colour family; from the stored measured colours, else a 64 px copy read now. Code only, never Tatva AI; nothing written. Editors only, 60 an hour, the picture rights checked as for showing it. The phone adds the colours as a row of swatches under the picture in one change. No legal gate. Off everywhere (seed 275) until the phone walk passes.',
   },
 ];
 
