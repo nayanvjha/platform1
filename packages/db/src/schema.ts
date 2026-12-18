@@ -1509,7 +1509,12 @@ export interface BoardItemSnapshot {
   h?: number | null;
 }
 
-export const boardPrivacy = pgEnum('board_privacy', ['private']);
+export const boardPrivacy = pgEnum('board_privacy', [
+  'private',
+  'collaborative',
+  'link',
+  'public',
+]);
 export const boardItemKind = pgEnum('board_item_kind', [
   'idea',
   'product',
@@ -1778,6 +1783,8 @@ export const M10_BOARD_TABLES = [
   // PT-05 (0220): collaborators and the activity list.
   'board_members',
   'board_activity',
+  // PT-05 part 2 (0222): seven-day invite links.
+  'board_invite_links',
 ] as const;
 
 /** Tables created by migration 0017 (batch M10 ideas, MB-4). The `ideas` view is read with raw SQL. */

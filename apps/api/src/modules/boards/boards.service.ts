@@ -637,17 +637,22 @@ export class BoardsService {
     boardId: string,
     body: AddBoardItem,
     key: string | undefined,
+    /** PT-05: an editor of someone else's board (checked by the caller's switch and role). */
+    asMember = false,
   ): Promise<{ status: number; body: AddBoardItemResult; replayed: boolean }> {
     await this.access.assertOn();
     const me = actor.userId;
     if (!WRITABLE.has(body.kind))
       throw new ApiError('BOARD_ITEM_KIND_UNAVAILABLE', { kind: body.kind });
+    const scope = asMember ? 'POST /boards/:id/member-items' : 'POST /boards/:id/items';
     return this.db.transaction((tx) =>
       this.idempotency.run(
         tx,
-        { userId: me, scope: 'POST /boards/:id/items', key, body: { board: boardId, ...body } },
+        { userId: me, scope, key, body: { board: boardId, ...body } },
         async () => {
-          const board = await this.access.owned(tx, me, boardId, true);
+          const board = asMember
+            ? await this.access.lockedAsMember(tx, me, boardId, 'editor')
+            : await this.access.owned(tx, me, boardId, true);
           let suggested = false;
           let snapshot: schema.BoardItemSnapshot = {};
           let insert;
@@ -658,7 +663,7 @@ export class BoardsService {
             const dup = await this.existing(tx, me, boardId, src.portfolio_image_id);
             if (dup) throw new ApiError('BOARD_ITEM_EXISTS', { item: dup });
             const suggestion = await this.suggestion(actor, src.room_type ?? undefined);
-            suggested = suggestion.board_id === board.id;
+            suggested = !asMember && suggestion.board_id === board.id;
             snapshot = {
               title: src.project_title.slice(0, 80),
               professional_name: src.pro_name.slice(0, 80),
@@ -860,12 +865,20 @@ export class BoardsService {
     });
   }
 
-  async removeItem(actor: UserActor, boardId: string, itemId: string): Promise<void> {
+  async removeItem(
+    actor: UserActor,
+    boardId: string,
+    itemId: string,
+    /** PT-05: an editor removes only the items they added. */
+    asMember = false,
+  ): Promise<void> {
     await this.access.assertOn();
     await this.db.transaction(async (tx) => {
-      await this.access.owned(tx, actor.userId, boardId, true);
+      if (asMember) await this.access.lockedAsMember(tx, actor.userId, boardId, 'editor');
+      else await this.access.owned(tx, actor.userId, boardId, true);
+      const own = asMember ? sql`AND added_by_user_id = ${actor.userId}` : sql``;
       const [removed] = (await tx.execute(sql`
-        DELETE FROM board_items WHERE id = ${itemId} AND board_id = ${boardId}
+        DELETE FROM board_items WHERE id = ${itemId} AND board_id = ${boardId} ${own}
         RETURNING kind`)) as unknown as { kind: BoardItemKind }[];
       if (!removed) throw new ApiError('NOT_FOUND');
       await this.repack(tx, boardId);

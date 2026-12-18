@@ -261,6 +261,8 @@ describe('migrations', () => {
       '0282',
       // The worker's own login may charge a finished Tatva AI run (G-24 on staging, 20 Dec 2026).
       '0283',
+      '0221',
+      '0222',
     ]);
     expect((await status(temp.sql)).every((m) => m.applied)).toBe(true);
   });

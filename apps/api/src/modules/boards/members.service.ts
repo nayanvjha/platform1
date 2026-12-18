@@ -1,9 +1,19 @@
+import { createHash, randomBytes } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import {
   BOARD_MEMBERS_MAX,
+  type AddBoardItem,
+  type AddBoardItemResult,
+  type BoardAddedBy,
+  BOARD_INVITE_LINK_DAYS,
+  type BoardInviteLink,
+  type BoardPrivacy,
+  type BoardPrivacyState,
+  type JoinedBoard,
   type BoardActivity,
   type BoardDetail,
   type BoardInvitations,
+  type BoardMemberRole,
   type BoardMembers,
   type InvitationSent,
   type InviteBoardMember,
@@ -261,6 +271,174 @@ export class BoardMembersService {
     await this.assertOn();
     const { board } = await this.access.accessible(this.db, actor.userId, boardId, 'viewer', true);
     return this.boards.detail(this.db, actor.userId, board);
+  }
+
+  /**
+   * POST /boards/{id}/member-items (PT-05 FR-1): an editor adds an item to someone else's board, by
+   * the same rules as the owner's save (kinds, limits, duplicates, screening); the owner may use it
+   * too. One "items added" line goes in the activity list. A viewer or commenter reads 403.
+   */
+  async addItem(
+    actor: UserActor,
+    boardId: string,
+    body: AddBoardItem,
+    key: string | undefined,
+  ): Promise<{ status: number; body: AddBoardItemResult; replayed: boolean }> {
+    await this.assertOn();
+    const result = await this.boards.addItem(actor, boardId, body, key, true);
+    if (!result.replayed) {
+      await this.log(this.db, boardId, actor.userId, 'items_added', { count: 1 });
+    }
+    return result;
+  }
+
+  /** DELETE /boards/{id}/member-items/{itemId}: an editor removes an item they added. */
+  async removeItem(actor: UserActor, boardId: string, itemId: string): Promise<void> {
+    await this.assertOn();
+    await this.boards.removeItem(actor, boardId, itemId, true);
+  }
+
+  /**
+   * GET /boards/{id}/added-by (FR-5): who added each item, for items not added by the owner, so a
+   * screen can say "Added by Ravi". Names as members see them; a removed member's items keep it.
+   */
+  async addedBy(actor: UserActor, boardId: string): Promise<BoardAddedBy> {
+    await this.assertOn();
+    const { board } = await this.access.accessible(this.db, actor.userId, boardId, 'viewer', true);
+    const rows = (await this.db.execute(sql`
+      SELECT i.id AS item_id, coalesce(nullif(u.name, ''), 'Tatva member') AS name
+        FROM board_items i JOIN users u ON u.id = i.added_by_user_id
+       WHERE i.board_id = ${boardId} AND i.added_by_user_id <> ${board.owner_user_id}
+       ORDER BY i.sort_order, i.id`)) as unknown as BoardAddedBy['items'];
+    return { board_id: boardId, items: rows };
+  }
+
+  // ---------------------------------------------------------------------------------------------
+  // Invite links and privacy (FR-2, FR-6)
+
+  /** GET /boards/{id}/privacy: any member. */
+  async privacy(actor: UserActor, boardId: string): Promise<BoardPrivacyState> {
+    await this.assertOn();
+    await this.access.accessible(this.db, actor.userId, boardId, 'viewer', true);
+    return this.privacyState(this.db, boardId);
+  }
+
+  private async privacyState(runner: Runner, boardId: string): Promise<BoardPrivacyState> {
+    const [row] = (await runner.execute(sql`
+      SELECT b.privacy::text AS privacy,
+             (SELECT to_char(l.expires_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')
+                FROM board_invite_links l
+               WHERE l.board_id = b.id AND l.revoked_at IS NULL AND l.expires_at > now()
+               ORDER BY l.created_at DESC LIMIT 1) AS link_expires_at
+        FROM boards b WHERE b.id = ${boardId}`)) as unknown as {
+      privacy: BoardPrivacy;
+      link_expires_at: string | null;
+    }[];
+    return { board_id: boardId, privacy: row!.privacy, link_expires_at: row!.link_expires_at };
+  }
+
+  /**
+   * PUT /boards/{id}/privacy (owner): `public` is refused until PT-08 can check the rights of
+   * every item (422 CANNOT_PUBLISH, "Publishing opens soon"); `private` also stops any invite link.
+   */
+  async setPrivacy(
+    actor: UserActor,
+    boardId: string,
+    privacy: BoardPrivacy,
+  ): Promise<BoardPrivacyState> {
+    await this.assertOn();
+    if (privacy === 'public') throw new ApiError('CANNOT_PUBLISH', { reason: 'publishing_soon' });
+    return this.db.transaction(async (tx) => {
+      await this.access.owned(tx, actor.userId, boardId, true);
+      await tx.execute(
+        sql`UPDATE boards SET privacy = ${privacy}::board_privacy WHERE id = ${boardId}`,
+      );
+      if (privacy === 'private') await this.revokeLinks(tx, boardId);
+      return this.privacyState(tx, boardId);
+    });
+  }
+
+  private async revokeLinks(runner: Runner, boardId: string): Promise<void> {
+    await runner.execute(sql`
+      UPDATE board_invite_links SET revoked_at = now()
+       WHERE board_id = ${boardId} AND revoked_at IS NULL`);
+  }
+
+  /** POST /boards/{id}/invite-link (owner): a new 7-day view-only link; older ones stop. */
+  async createLink(actor: UserActor, boardId: string): Promise<BoardInviteLink> {
+    await this.assertOn();
+    const token = randomBytes(32).toString('base64url');
+    const hash = createHash('sha256').update(token).digest('hex');
+    return this.db.transaction(async (tx) => {
+      await this.access.owned(tx, actor.userId, boardId, true);
+      await this.revokeLinks(tx, boardId);
+      const [row] = (await tx.execute(sql`
+        INSERT INTO board_invite_links (board_id, token_hash, created_by, expires_at)
+        VALUES (${boardId}, ${hash}, ${actor.userId},
+                now() + make_interval(days => ${BOARD_INVITE_LINK_DAYS}))
+        RETURNING to_char(expires_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS expires_at`)) as unknown as {
+        expires_at: string;
+      }[];
+      await tx.execute(sql`UPDATE boards SET privacy = 'link' WHERE id = ${boardId}`);
+      return { token, expires_at: row!.expires_at };
+    });
+  }
+
+  /** DELETE /boards/{id}/invite-link (owner): the link stops at once; the board is invite only. */
+  async revokeLink(actor: UserActor, boardId: string): Promise<BoardPrivacyState> {
+    await this.assertOn();
+    return this.db.transaction(async (tx) => {
+      await this.access.owned(tx, actor.userId, boardId, true);
+      await this.revokeLinks(tx, boardId);
+      await tx.execute(sql`
+        UPDATE boards SET privacy = 'collaborative' WHERE id = ${boardId} AND privacy = 'link'`);
+      return this.privacyState(tx, boardId);
+    });
+  }
+
+  /**
+   * POST /boards/invite-links/join: a live link makes the caller a viewer (an existing member keeps
+   * their role). Unknown, expired and revoked links, a deleted board and a blocked pair all read the
+   * same 404. The 8-person limit applies.
+   */
+  async joinByLink(actor: UserActor, token: string): Promise<JoinedBoard> {
+    await this.assertOn();
+    const hash = createHash('sha256').update(token).digest('hex');
+    const me = actor.userId;
+    return this.db.transaction(async (tx) => {
+      const [link] = (await tx.execute(sql`
+        SELECT l.board_id, b.owner_user_id, l.created_by
+          FROM board_invite_links l JOIN boards b ON b.id = l.board_id AND b.deleted_at IS NULL
+         WHERE l.token_hash = ${hash} AND l.revoked_at IS NULL AND l.expires_at > now()
+         FOR UPDATE OF b`)) as unknown as {
+        board_id: string;
+        owner_user_id: string;
+        created_by: string;
+      }[];
+      if (!link || (await blockedBetween(tx, me, link.owner_user_id))) {
+        throw new ApiError('BOARD_NOT_FOUND');
+      }
+      if (link.owner_user_id === me) return { board_id: link.board_id, role: 'editor' };
+      const [had] = (await tx.execute(sql`
+        SELECT role::text AS role, status::text AS status FROM board_members
+         WHERE board_id = ${link.board_id} AND user_id = ${me}`)) as unknown as {
+        role: BoardMemberRole;
+        status: string;
+      }[];
+      if (had?.status === 'active') return { board_id: link.board_id, role: had.role };
+      if (had) {
+        await tx.execute(sql`
+          UPDATE board_members SET status = 'active', accepted_at = now()
+           WHERE board_id = ${link.board_id} AND user_id = ${me}`);
+      } else {
+        await this.checkRoom(tx, link.board_id, me);
+        await tx.execute(sql`
+          INSERT INTO board_members (board_id, user_id, role, status, invited_by, accepted_at)
+          VALUES (${link.board_id}, ${me}, 'viewer', 'active', ${link.created_by}, now())`);
+      }
+      await this.log(tx, link.board_id, me, 'member_joined', { via: 'link' });
+      return { board_id: link.board_id, role: had?.role ?? 'viewer' };
+    });
   }
 
   /** GET /boards/{id}/activity: the newest lines, names as members see them. */

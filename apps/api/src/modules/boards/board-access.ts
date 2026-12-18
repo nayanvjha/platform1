@@ -71,6 +71,21 @@ export class BoardAccess {
     return { board, role };
   }
 
+  /**
+   * PT-05: a collaborator's write, under the board's lock. Collaborators count here only because
+   * the member routes check `mvx_board_collab` first; the owner passes too.
+   */
+  async lockedAsMember(
+    runner: Runner,
+    me: string,
+    boardId: string,
+    min: BoardViewerRole,
+  ): Promise<BoardRow> {
+    const { board } = await this.accessible(runner, me, boardId, min, true);
+    await runner.execute(sql`SELECT 1 FROM boards WHERE id = ${boardId} FOR UPDATE`);
+    return board;
+  }
+
   /** Marks the board as just edited (B-01 orders by it; the save suggestion reads it). */
   async touch(runner: Runner, boardId: string): Promise<void> {
     await runner.execute(
