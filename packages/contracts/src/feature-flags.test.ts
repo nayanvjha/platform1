@@ -87,7 +87,8 @@ describe('feature flag registry (EC-003)', () => {
     // Room to real adds `features.room_visualise` (seed 210). HZ-01 adds
     // `features.mvx_pro_registration_v2` and `features.mvx_pro_registration_web` (seed 227).
     // AI-10 adds `features.mvx_ai_allowance` (seed 228).
-    expect([...owners.keys()].filter((k) => k.startsWith('features.')).length).toBe(97);
+    // AI-03 adds `features.mvx_ai_looks` (seed 229).
+    expect([...owners.keys()].filter((k) => k.startsWith('features.')).length).toBe(98);
     // SI-008 adds `ai.capabilities.spatial_explain` (13), AHS-P11.1 `ai.capabilities.part_model`
     // (14). G-11's flags are backed by their feature switch only; the gateway checks the capability
     // switch on every request.

@@ -31,6 +31,7 @@ import type {
   CameraHeight,
   CameraLens,
   PreservationMode,
+  StyleSlug,
   WorkspacePreferences,
   WorkspaceReading,
   WorkspaceRoomTypeItem,
@@ -49,6 +50,7 @@ import { NeedsToKnow } from './NeedsToKnow';
 import { BuildingStatePicker, FLOW_COPY, FlowIntro, type FlowControl } from './PhotoFlows';
 import { RedesignToolSections } from './RedesignToolPicker';
 import { RoomStatePicker, RoomTypePicker, roomChoices } from './RoomTypePicker';
+import { LOOKS_COPY, applyRoomPreset, presetFor, roomPhrase } from './room-presets';
 import { StylePicker } from './StylePicker';
 import { t, type WsKey } from './workspace-copy';
 import {
@@ -196,6 +198,7 @@ export function SettingsPanel({
   onChange,
   roomTypes,
   styleLoad,
+  looks,
   cap,
   promptMax,
   seedShown,
@@ -234,6 +237,8 @@ export function SettingsPanel({
   onChange: (next: WorkspaceSettings) => void;
   roomTypes: readonly WorkspaceRoomTypeItem[];
   styleLoad: StyleLoad;
+  /** AI-03 (`mvx_ai_looks` on): room presets and tested looks; omitted or null: today's panel. */
+  looks?: { tested: readonly StyleSlug[] } | null;
   cap: number;
   promptMax: number;
   seedShown: boolean;
@@ -482,9 +487,14 @@ export function SettingsPanel({
                 <RoomTypePicker
                   roomTypes={roomTypes}
                   value={draft.room_type}
-                  onChange={(v) => set({ room_type: v })}
+                  onChange={(v) =>
+                    looks
+                      ? onChange(applyRoomPreset(draft, v, styleLoad.items))
+                      : set({ room_type: v })
+                  }
                   disabled={disabled}
                 />
+                {looks ? <PresetNote room={draft.room_type} /> : null}
               </WsSection>
             )}
 
@@ -495,6 +505,7 @@ export function SettingsPanel({
                 onChange={(id) => set({ style_id: id })}
                 disabled={disabled}
                 readingDone={readingDone}
+                tested={looks?.tested}
               />
             </WsSection>
           </View>
@@ -1034,3 +1045,24 @@ const k = StyleSheet.create({
   seedRow: { flexDirection: 'row', alignItems: 'center', gap: space[8] },
   seed: { flex: 1, minHeight: size.field },
 });
+
+/**
+ * AI-03 (FR-4, FR-5): after a room with a preset is chosen, say so plainly, and for a pooja room
+ * say the sacred items stay as they are. Announced politely; no colour carries the meaning.
+ */
+function PresetNote({ room }: { room: WorkspaceSettings['room_type'] }) {
+  const preset = presetFor(room);
+  if (!preset) return null;
+  return (
+    <View accessibilityLiveRegion="polite" testID="ws-preset-note">
+      <WsText variant="small" tone="secondary">
+        {LOOKS_COPY.presetChosen(roomPhrase(preset.room_type))}
+      </WsText>
+      {preset.protected.length > 0 ? (
+        <WsText variant="small" tone="secondary" testID="ws-preset-protected">
+          {LOOKS_COPY.poojaProtected}
+        </WsText>
+      ) : null}
+    </View>
+  );
+}

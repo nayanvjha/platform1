@@ -211,6 +211,8 @@ export const FeatureFlagId = z.enum([
   'mvx_pro_registration_web',
   // AI-10 (TATVA-MVP-EXPERIENCE).
   'mvx_ai_allowance',
+  // AI-03 (TATVA-MVP-EXPERIENCE).
+  'mvx_ai_looks',
 ]);
 export type FeatureFlagId = z.infer<typeof FeatureFlagId>;
 
@@ -1618,6 +1620,17 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     backing: [feature('mvx_ai_allowance')],
     testingDefault: false,
     note: 'AI-10: the phone counter "X of N designs left" with its reset date (GET /ai/allowance) and the cost line before Go. Display only: the limits in ai.limits and the per-picture ceiling ai.run_ceiling_paise are enforced by the server whether this is on or off. Off everywhere (seed 228) until the phone walk passes.',
+  },
+  {
+    id: 'mvx_ai_looks',
+    title: 'Tatva AI looks and room presets',
+    area: 'Room photo and Tatva AI',
+    brief: false,
+    built: true,
+    backing: [feature('mvx_ai_looks')],
+    requires: ['ai_workspace'],
+    testingDefault: false,
+    note: 'AI-03: choosing a room fills its preset (colour mood, furnishing, Vastu, a first style; never loosens Strict) and says so; a pooja room says the mandir and idols stay as they are; tested looks first, the rest marked Early (GET /workspace/presets). Off everywhere (seed 229) until the phone walk passes.',
   },
 ];
 

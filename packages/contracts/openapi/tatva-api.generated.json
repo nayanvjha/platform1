@@ -3867,6 +3867,34 @@
                   "state",
                   "missing"
                 ]
+              },
+              "mvx_ai_looks": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "on",
+                      "off",
+                      "not_set_up"
+                    ]
+                  },
+                  "missing": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "ai_key",
+                        "rate_source",
+                        "vastu_source"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "state",
+                  "missing"
+                ]
               }
             }
           }
@@ -4015,7 +4043,8 @@
                     "smc_nl_search",
                     "mvx_pro_registration_v2",
                     "mvx_pro_registration_web",
-                    "mvx_ai_allowance"
+                    "mvx_ai_allowance",
+                    "mvx_ai_looks"
                   ]
                 },
                 "title": {
@@ -4166,6 +4195,7 @@
                     "mvx_pro_registration_v2",
                     "mvx_pro_registration_web",
                     "mvx_ai_allowance",
+                    "mvx_ai_looks",
                     null
                   ]
                 },
@@ -4294,7 +4324,8 @@
                       "smc_nl_search",
                       "mvx_pro_registration_v2",
                       "mvx_pro_registration_web",
-                      "mvx_ai_allowance"
+                      "mvx_ai_allowance",
+                      "mvx_ai_looks"
                     ]
                   }
                 },

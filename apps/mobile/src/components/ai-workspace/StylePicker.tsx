@@ -8,13 +8,14 @@
  * the only colours not from tokens: they are the data being shown.
  */
 
-import type { WorkspaceStyleItem } from '@tatva/contracts';
+import type { StyleSlug, WorkspaceStyleItem } from '@tatva/contracts';
 import { Icon } from '@tatva/icons/native';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import type { StyleLoad } from '@/lib/workspace';
 import { radius, size, space } from '@/theme';
 import { workspaceColor as c } from '@/theme/workspace';
 import { t } from './workspace-copy';
+import { LOOKS_COPY, orderLooks } from './room-presets';
 import { slugWords } from './workspace-model';
 import { WsButton, WsText } from './ws-kit';
 
@@ -81,8 +82,14 @@ export function StylePicker({
   onChange,
   disabled,
   readingDone,
+  tested,
 }: {
   styleLoad: StyleLoad;
+  /**
+   * AI-03 (`mvx_ai_looks` on): the styles that passed the quality check. Given, the tested looks
+   * come first and the rest carry "Early"; omitted, the order and cards are exactly as before.
+   */
+  tested?: readonly StyleSlug[];
   /** `settings.style_id`: the chosen item's id, or null for Auto. */
   value: string | null;
   onChange: (id: string | null) => void;
@@ -144,7 +151,10 @@ export function StylePicker({
             </WsText>
           ) : null}
         </Card>
-        {styleLoad.items.map((item) => {
+        {(tested
+          ? orderLooks(styleLoad.items, tested)
+          : styleLoad.items.map((item) => ({ item, early: false }))
+        ).map(({ item, early }) => {
           const words = materialWords(item);
           const on = value === item.id;
           return (
@@ -153,7 +163,7 @@ export function StylePicker({
               testID={`ws-style-${item.slug}`}
               on={on}
               disabled={disabled}
-              label={item.display_name}
+              label={early ? `${item.display_name}, ${LOOKS_COPY.early}` : item.display_name}
               onPress={() => onChange(item.id)}
             >
               <Swatch colours={item.swatch} label={item.swatch_label} />
@@ -163,6 +173,15 @@ export function StylePicker({
               {words ? (
                 <WsText variant="caption" tone={on ? 'onInverse' : 'secondary'} numberOfLines={1}>
                   {words}
+                </WsText>
+              ) : null}
+              {early ? (
+                <WsText
+                  variant="caption"
+                  tone={on ? 'onInverse' : 'secondary'}
+                  testID={`ws-style-early-${item.slug}`}
+                >
+                  {LOOKS_COPY.early}
                 </WsText>
               ) : null}
             </Card>

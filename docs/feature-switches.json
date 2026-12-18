@@ -981,6 +981,14 @@
       "own_switch": true,
       "staging": "off",
       "production": "off"
+    },
+    {
+      "id": "mvx_ai_looks",
+      "title": "Tatva AI looks and room presets",
+      "area": "Room photo and Tatva AI",
+      "own_switch": true,
+      "staging": "off",
+      "production": "off"
     }
   ]
 }

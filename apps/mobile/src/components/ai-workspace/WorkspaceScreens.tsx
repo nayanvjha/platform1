@@ -47,6 +47,7 @@ import {
   useWorkspaceProjects,
   workspaceApi,
   type Selection,
+  useLooks,
 } from '@/lib/workspace';
 import { useReadingControls } from '@/lib/workspace-reading';
 import { radius, size, space, typography } from '@/theme';
@@ -446,6 +447,7 @@ export function WorkspaceStart({
 }) {
   const offline = useIsOffline();
   const features = useFeatures();
+  const looks = useLooks(featureOn(features, 'mvx_ai_looks'));
   const ai = useWorkspaceAi();
   const { roomTypes, styleLoad } = useWorkspaceData();
   const photoTools = photoToolsOn(features);
@@ -541,6 +543,7 @@ export function WorkspaceStart({
             }
             roomTypes={roomTypes}
             styleLoad={styleLoad}
+            looks={looks}
             cap={cap}
             promptMax={1000}
             seedShown={false}
@@ -596,6 +599,7 @@ export function WorkspaceProjectRoute({ projectId }: { projectId: string | undef
 export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
   const offline = useIsOffline();
   const features = useFeatures();
+  const looks = useLooks(featureOn(features, 'mvx_ai_looks'));
   const ai = useWorkspaceAi();
   const ws = useWorkspaceProject(projectId);
   const reading = useReadingControls(ws, features, offline);
@@ -1567,6 +1571,7 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
                     }}
                     roomTypes={roomTypes}
                     styleLoad={styleLoad}
+                    looks={looks}
                     cap={cap}
                     promptMax={p.limits.prompt_max_chars}
                     seedShown={p.seed_supported}
