@@ -1,6 +1,6 @@
 import { applyPlanCommand, createBlankPlan } from '@tatva/design';
 import { describe, expect, it } from 'vitest';
-import { wallLengthCaption } from './format';
+import { area, scaledFigure, wallLengthCaption } from './format';
 
 /** PS-02 (FR-5, FR-7, AC-2): the Inspector's wall length words. TEST FIXTURES only. */
 
@@ -51,5 +51,23 @@ describe('wallLengthCaption (PS-02)', () => {
     const words = wallLengthCaption(uploaded, longWall(), 4000, true);
     expect(words).toBe('not scaled');
     expect(words).not.toMatch(/\d/);
+  });
+
+  it('room area and width (AC-2): not scaled on an uncalibrated image, the figure otherwise', () => {
+    const uploaded = applyPlanCommand(drawn, {
+      type: 'set_underlay',
+      underlay: {
+        file_name: 'p.png',
+        width_px: 1000,
+        height_px: 800,
+        mm_per_px: 10,
+        calibrated: false,
+        opacity: 0.5,
+      },
+    });
+    const fig = () => area(12_000_000, 'metric');
+    expect(scaledFigure(uploaded, true, fig)).toBe('not scaled');
+    expect(scaledFigure(uploaded, false, fig)).toBe('12 m²');
+    expect(scaledFigure(drawn, true, fig)).toBe('12 m²');
   });
 });
