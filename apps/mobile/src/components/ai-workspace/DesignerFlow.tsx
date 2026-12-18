@@ -130,12 +130,7 @@ function Frame({
           onPress={onBack}
           testID="designer-back"
         />
-        <WsText
-          variant="small"
-          tone="secondary"
-          testID="designer-step-of"
-          live
-        >
+        <WsText variant="small" tone="secondary" testID="designer-step-of" live>
           {COPY.stepOf(n)}
         </WsText>
       </View>

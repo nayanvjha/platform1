@@ -199,5 +199,7 @@ export function draftAt(
 
 /** The door shows only while Tatva AI, the room designer and this flow are all on. */
 export function designerOn(f: Features): boolean {
-  return featureOn(f, 'ai') && featureOn(f, 'ai_workspace') && featureOn(f, 'mvx_ai_designer_entry');
+  return (
+    featureOn(f, 'ai') && featureOn(f, 'ai_workspace') && featureOn(f, 'mvx_ai_designer_entry')
+  );
 }
