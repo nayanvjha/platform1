@@ -45,6 +45,7 @@ import {
   area,
   len,
   lenBoth,
+  wallLengthCaption,
   parseAngle,
   parseTypedLength,
   ROOM_TYPE_LABEL,
@@ -143,6 +144,7 @@ export function Inspector({
   roomSizes = { all: false, rooms: {} },
   onRoomSizes = () => {},
   showSite = true,
+  scaleGate = false,
   onShowSite = () => {},
   wetOverlay = false,
   onWetOverlay = () => {},
@@ -172,6 +174,8 @@ export function Inspector({
   onRoomSizes?: (next: RoomSizePrefs) => void;
   /** DS-018: the Site layer on the drawing. */
   showSite?: boolean;
+  /** PS-02 (`features.mvx_plan_scale_gate`): lengths name their basis; unscaled says so. */
+  scaleGate?: boolean;
   onShowSite?: (on: boolean) => void;
   /** DS-052: the "Wet areas" overlay and the kitchen layout card shown on the canvas. */
   wetOverlay?: boolean;
@@ -408,7 +412,9 @@ export function Inspector({
             run({ type: 'set_wall_length', id: w.id, length_mm: v, keep: 'a', source: 'user' })
           }
         />
-        <p className={styles.caption}>{lenBoth(g.length_mm)}</p>
+        <p className={styles.caption} data-testid="wall-length-caption">
+          {wallLengthCaption(plan, w.id, g.length_mm, scaleGate)}
+        </p>
         <WallFaceFinishFields plan={plan} wallId={w.id} finishes={finishes} run={run} />
         <AngleField
           deg={wallAngleDeg(g)}
