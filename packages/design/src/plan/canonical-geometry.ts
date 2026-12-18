@@ -1,0 +1,109 @@
+import type { PlanScene } from '@tatva/contracts';
+import { analysePlan } from './analyse';
+import { columnPolygon } from './columns';
+import { wallFaces } from './faces';
+import { furnitureBoxes } from './furniture/boxes';
+import { canonicalJson } from './generate-v2/rng';
+import { levelWallHeight } from './model';
+import { compareIds } from './robust';
+import { stairSolids } from './stairs';
+
+/**
+ * PS-04 (FR-1): the one geometry every view and export must agree with. Each element of the plan
+ * (wall piece with its joins resolved, room floor inside the wall faces, furniture box, stair tread
+ * or landing, column) as a footprint polygon and a height range, every number rounded half away
+ * from zero to whole millimetres, sorted by id. Built only from the shared geometry functions
+ * (`wallFaces`, `furnitureBoxes`, `stairSolids`, `columnPolygon`), never from a writer, so the
+ * export checker (part 2) can read each file back and compare it with this.
+ *
+ * Three hashes exist and mean different things: `sceneGeometryHash` (here: the geometry itself),
+ * `geometryFingerprint` (review linking) and the phone 3D bridge's `sceneHash` (what the WebView
+ * was handed).
+ */
+
+export type CanonicalKind = 'wall_piece' | 'floor' | 'furniture' | 'stair' | 'column';
+
+export interface CanonicalElement {
+  /** Stable across formats: wall pieces are `<wall id>#<piece>`, stair solids `<stair id>#<n>`. */
+  id: string;
+  kind: CanonicalKind;
+  level_id: string;
+  /** Footprint, plan coordinates in whole millimetres. */
+  polygon_mm: [number, number][];
+  /** Bottom and top, millimetres above the level's floor. */
+  z0_mm: number;
+  z1_mm: number;
+}
+
+/** Half away from zero, so a value and its negative round the same distance (FR-1). */
+export const roundMm = (v: number): number => Math.sign(v) * Math.round(Math.abs(v));
+
+const poly = (pts: readonly { x: number; y: number }[]): [number, number][] =>
+  pts.map((p) => [roundMm(p.x), roundMm(p.y)]);
+
+export function canonicalGeometry(plan: PlanScene): CanonicalElement[] {
+  const out: CanonicalElement[] = [];
+  for (const level of plan.levels) {
+    const analysis = analysePlan(plan, level.id);
+    const height = roundMm(levelWallHeight(plan, level.id).value_mm);
+    for (const f of wallFaces(plan, analysis, level.id).faces)
+      out.push({
+        id: `${f.wall_id}#${f.piece}`,
+        kind: 'wall_piece',
+        level_id: level.id,
+        polygon_mm: poly(f.polygon),
+        z0_mm: 0,
+        z1_mm: height,
+      });
+    for (const r of analysis.rooms)
+      if (r.inner_polygon.length >= 3)
+        out.push({
+          id: r.room.id,
+          kind: 'floor',
+          level_id: level.id,
+          polygon_mm: poly(r.inner_polygon),
+          z0_mm: 0,
+          z1_mm: 0,
+        });
+    for (const b of furnitureBoxes(plan, level.id))
+      out.push({
+        id: b.id,
+        kind: 'furniture',
+        level_id: level.id,
+        polygon_mm: poly(b.polygon),
+        z0_mm: roundMm(b.z0),
+        z1_mm: roundMm(b.z1),
+      });
+    for (const c of plan.columns.filter((x) => x.level_id === level.id))
+      out.push({
+        id: c.id,
+        kind: 'column',
+        level_id: level.id,
+        polygon_mm: poly(columnPolygon(c)),
+        z0_mm: 0,
+        z1_mm: height,
+      });
+    for (const s of plan.stairs.filter((x) => x.from_level_id === level.id))
+      stairSolids(s, plan.levels).forEach((solid, n) =>
+        out.push({
+          id: `${s.id}#${n}`,
+          kind: 'stair',
+          level_id: level.id,
+          polygon_mm: poly(solid.polygon),
+          z0_mm: roundMm(solid.z0),
+          z1_mm: roundMm(solid.z1),
+        }),
+      );
+  }
+  return out.sort((a, b) => compareIds(a.id, b.id));
+}
+
+async function sha256Hex(text: string): Promise<string> {
+  const d = await globalThis.crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+  return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+/** SHA-256 of the canonical JSON of `canonicalGeometry(plan)` (FR-1). */
+export function sceneGeometryHash(plan: PlanScene): Promise<string> {
+  return sha256Hex(canonicalJson(canonicalGeometry(plan)));
+}
