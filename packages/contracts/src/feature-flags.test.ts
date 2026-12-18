@@ -1,4 +1,5 @@
 import { readFileSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   AppFeatures,
@@ -61,10 +62,10 @@ const PART_4 = [
 
 /** Every `features.*` key the seed files write (packages/db/seeds). */
 function seededFeatureSwitches(): Set<string> {
-  const dir = new URL('../../db/seeds/', import.meta.url);
+  const dir = join(__dirname, '..', '..', 'db', 'seeds');
   const keys = new Set<string>();
   for (const f of readdirSync(dir).filter((n) => n.endsWith('.sql')))
-    for (const m of readFileSync(new URL(f, dir), 'utf8').matchAll(/'features\.([a-z0-9_]+)'/g))
+    for (const m of readFileSync(join(dir, f), 'utf8').matchAll(/'features\.([a-z0-9_]+)'/g))
       keys.add(m[1]!);
   return keys;
 }
