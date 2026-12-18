@@ -147,6 +147,8 @@ export const ROUTE_SCREENS: Readonly<Record<string, string | null>> = {
   'pro/profile': 'P-12',
   'pro/verification/documents': 'P-06',
   'pro/verification': 'P-11',
+  // HZ-03: the claims list belongs to Verification.
+  'pro/claims': 'P-11',
   'professionals/[slug]': 'H-32',
   'professionals/[slug]/work/[projectId]': 'H-34',
   'projects/[id]': 'H-34',

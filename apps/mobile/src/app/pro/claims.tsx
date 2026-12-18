@@ -1,0 +1,271 @@
+import type { ClaimKind, ProfessionalClaim, ProfessionalClaimList } from '@tatva/contracts';
+import { useFocusEffect } from 'expo-router';
+import { useCallback, useRef, useState } from 'react';
+import { StyleSheet, View } from 'react-native';
+import { Button } from '@/components/Button';
+import { StatusPill } from '@/components/Display';
+import { BottomSheet, useToast } from '@/components/Overlays';
+import { Bone, Bones } from '@/components/pro/parts';
+import { ProScreen } from '@/components/pro/ProScreen';
+import { Banner, ErrorState, useOffline } from '@/components/States';
+import { Text } from '@/components/Text';
+import { TextField } from '@/components/TextField';
+import { ApiError } from '@/lib/api';
+import { useFeatures } from '@/lib/features';
+import {
+  claimsOn,
+  fetchClaims,
+  KIND,
+  ORDER,
+  putClaim,
+  stateOf,
+  valueProblem,
+} from '@/lib/pro-claims';
+import { color, radius, space } from '@/theme';
+
+type Editing = { kind: ClaimKind; current: ProfessionalClaim | null };
+
+const ICON = {
+  success: 'status-success',
+  info: 'status-pending',
+  warning: 'status-attention',
+  danger: 'status-danger',
+  neutral: 'status-not-started',
+} as const;
+
+/**
+ * HZ-03 SCR-62: the professional's claims, each with its evidence state in words ("Verified by
+ * Tatva on 12 Dec 2026", "Submitted, waiting for Tatva", "Self-declared", "Not provided", "Not
+ * accepted" with the reason in plain words) and its next step. Only Tatva staff verify; here a
+ * professional declares a claim or submits it for checking. Offline the list is read only.
+ * Behind `mvx_pro_claims`.
+ */
+// TODO(UX-03): replace the local states with the shared states kit once it lands.
+export default function ClaimsScreen() {
+  const on = claimsOn(useFeatures());
+  const offline = useOffline();
+  const toast = useToast();
+  const [data, setData] = useState<ProfessionalClaimList | null>(null);
+  const [failed, setFailed] = useState<unknown>(null);
+  const [gone, setGone] = useState(false);
+  const [editing, setEditing] = useState<Editing | null>(null);
+  const [value, setValue] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const reading = useRef(false);
+
+  const load = useCallback(() => {
+    if (!on || reading.current) return;
+    reading.current = true;
+    fetchClaims()
+      .then((d) => {
+        setData(d);
+        setFailed(null);
+      })
+      .catch((e: unknown) => {
+        if (e instanceof ApiError && e.status === 404) setGone(true);
+        else setFailed(e);
+      })
+      .finally(() => {
+        reading.current = false;
+      });
+  }, [on]);
+  useFocusEffect(load);
+
+  const open = (kind: ClaimKind, current: ProfessionalClaim | null) => {
+    setEditing({ kind, current });
+    setValue(current?.value ?? '');
+    setError(null);
+  };
+
+  async function save(submit: boolean) {
+    if (!editing) return;
+    const v =
+      editing.kind === 'gstin' || editing.kind === 'coa'
+        ? value.trim().toUpperCase()
+        : value.trim();
+    const problem = valueProblem(editing.kind, v);
+    if (problem) {
+      setError(problem);
+      return;
+    }
+    setSaving(true);
+    try {
+      setData(await putClaim({ kind: editing.kind, value: v, submit }));
+      setEditing(null);
+      toast(submit ? 'Sent to Tatva for checking' : 'Saved as self-declared');
+    } catch (e) {
+      setError(
+        e instanceof ApiError && e.code === 'VALIDATION_FAILED'
+          ? 'Check this value.'
+          : "Couldn't save. Try again in a moment.",
+      );
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  const required = new Set(data?.required ?? []);
+  const kinds = [...ORDER].sort((a, b) => Number(required.has(b)) - Number(required.has(a)));
+
+  const row = (kind: ClaimKind, c: ProfessionalClaim | null) => {
+    const s = stateOf(c);
+    const meta = KIND[kind];
+    const editable = c?.state !== 'verified' || !meta.multi;
+    return (
+      <View key={c?.id ?? `${kind}-empty`} style={styles.row} accessible={false}>
+        <View style={styles.rowHead}>
+          <View style={styles.flex}>
+            <Text variant="body">
+              {meta.title}
+              {required.has(kind) ? ' (required for your trade)' : ''}
+            </Text>
+            {c ? (
+              <Text variant="small" tone="secondary">
+                {c.value}
+              </Text>
+            ) : null}
+          </View>
+          <StatusPill tone={s.tone} icon={ICON[s.tone]} label={s.word} />
+        </View>
+        {s.reason ? (
+          <Text variant="small" accessibilityLiveRegion="polite">
+            {s.reason}
+          </Text>
+        ) : null}
+        {editable && (s.next || c?.state === 'verified' || c?.state === 'submitted') ? (
+          <View style={styles.actions}>
+            <Button
+              label={s.next ?? 'Change'}
+              variant={s.next ? 'secondary' : 'tertiary'}
+              size="sm"
+              fullWidth={false}
+              disabled={offline}
+              reason={offline ? 'You are offline. Changes open once you reconnect.' : undefined}
+              onPress={() => open(kind, c)}
+            />
+          </View>
+        ) : null}
+      </View>
+    );
+  };
+
+  return (
+    <ProScreen appBarTitle="Your claims">
+      {!on || gone ? (
+        <ErrorState
+          variant="page"
+          title="Not available yet"
+          message="Claims are not switched on for your account."
+        />
+      ) : failed && !data ? (
+        <ErrorState
+          variant="page"
+          title="Couldn't load your claims"
+          message={offline ? 'You are offline. Connect and try again.' : 'Try again in a moment.'}
+          error={failed}
+          onRetry={offline ? undefined : load}
+        />
+      ) : !data ? (
+        <Bones label="Loading your claims">
+          {ORDER.map((k) => (
+            <Bone key={k} height={space[48] + space[16]} />
+          ))}
+        </Bones>
+      ) : (
+        <View style={styles.column}>
+          <Text variant="body" tone="secondary">
+            Only Tatva staff can verify a claim. Clients see verified claims as checked by Tatva
+            staff, and the rest as self-declared by you. Rejected claims are never shown.
+          </Text>
+          {offline ? (
+            <Banner tone="info" title="You are offline. Your claims are read only for now." />
+          ) : null}
+          {kinds.map((kind) => {
+            const mine = data.claims.filter((c) => c.kind === kind);
+            const meta = KIND[kind];
+            return (
+              <View key={kind} style={styles.group}>
+                {mine.length === 0 ? row(kind, null) : mine.map((c) => row(kind, c))}
+                {meta.multi && mine.length > 0 ? (
+                  <Button
+                    label={`Add another ${meta.title.toLowerCase()}`}
+                    variant="tertiary"
+                    size="sm"
+                    fullWidth={false}
+                    disabled={offline}
+                    onPress={() => open(kind, null)}
+                  />
+                ) : null}
+              </View>
+            );
+          })}
+        </View>
+      )}
+      <BottomSheet
+        visible={editing !== null}
+        onClose={() => setEditing(null)}
+        title={editing ? KIND[editing.kind].title : ''}
+        footer={
+          <View style={styles.sheetActions}>
+            <Button
+              label="Submit for checking"
+              loading={saving}
+              disabled={saving || offline}
+              onPress={() => void save(true)}
+            />
+            <Button
+              label="Save as self-declared"
+              variant="secondary"
+              disabled={saving || offline}
+              onPress={() => void save(false)}
+            />
+          </View>
+        }
+      >
+        {editing ? (
+          <View style={styles.sheet}>
+            <TextField
+              label={KIND[editing.kind].field}
+              placeholder={KIND[editing.kind].placeholder}
+              value={value}
+              onChangeText={(t) => {
+                setValue(t);
+                setError(null);
+              }}
+              keyboardType={KIND[editing.kind].keyboard}
+              autoCapitalize={
+                editing.kind === 'gstin' || editing.kind === 'coa' ? 'characters' : 'sentences'
+              }
+              error={error ?? undefined}
+              autoFocus
+            />
+            <Text variant="small" tone="secondary">
+              {editing.current?.state === 'verified'
+                ? 'Changing a verified value hides its badge until Tatva staff check it again.'
+                : 'Tatva staff check a submitted claim against the documents in your verification. Your documents are never shown to clients.'}
+            </Text>
+          </View>
+        ) : null}
+      </BottomSheet>
+    </ProScreen>
+  );
+}
+
+const styles = StyleSheet.create({
+  column: { gap: space[16], paddingVertical: space[16] },
+  group: { gap: space[8] },
+  row: {
+    gap: space[8],
+    padding: space[16],
+    borderRadius: radius.card,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: color.borderSubtle,
+    backgroundColor: color.surfaceCard,
+  },
+  rowHead: { flexDirection: 'row', alignItems: 'flex-start', gap: space[12] },
+  actions: { flexDirection: 'row' },
+  flex: { flex: 1 },
+  sheet: { gap: space[12] },
+  sheetActions: { gap: space[8] },
+});
