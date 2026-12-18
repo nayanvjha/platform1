@@ -5,12 +5,12 @@ import type { DbHandle } from '@tatva/db';
 import { sql } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 import type { UserActor } from '../../common/access/current-user.decorator';
-import type { Tx } from '../../common/database/transaction';
 import { ApiError } from '../../common/errors/api-error';
 import { DB } from '../../infra/infra.module';
 import { FeatureFlagsService } from '../settings/feature-flags.service';
 import { SETTING } from '../settings/keys';
 import { SettingsService } from '../settings/settings.service';
+import { insertSceneElements } from './canvas-brief';
 import { CanvasDocumentsService, type DocRow } from './canvas-documents.service';
 
 const iso = (v: string | Date) => new Date(v).toISOString().replace(/\.\d{3}Z$/, '.000Z');
@@ -301,35 +301,13 @@ export class BoardConvertService {
           VALUES (${board.project_id}, 'canvas_document', ${documentId}, ${board.name.slice(0, 120)}, 'canvas',
                   '{"origin":"board","linked_by":"member"}'::jsonb, ${me})
           ON CONFLICT DO NOTHING`);
-      await this.insert(tx, documentId, made, me);
+      await insertSceneElements(tx, documentId, made, me);
       return {
         document_id: documentId,
         created: true,
         skipped,
       };
     });
-  }
-
-  private async insert(
-    tx: Tx,
-    documentId: string,
-    elements: readonly NewElement[],
-    createdBy: string,
-  ): Promise<void> {
-    if (!elements.length) return;
-    const rows = elements.map((e) => ({
-      ...e,
-      hidden: false,
-      file_id: typeof e.props.file_id === 'string' ? e.props.file_id : null,
-    }));
-    await tx.execute(sql`
-      INSERT INTO canvas_elements (id, document_id, parent_id, type, z, x, y, w, h, rotation, props, file_id, locked,
-                                   hidden, created_by)
-      SELECT x.id, ${documentId}, x.parent_id, x.type, x.z, x.x, x.y, x.w, x.h, x.rotation, x.props, x.file_id,
-             x.locked, x.hidden, ${createdBy}
-        FROM jsonb_to_recordset(${JSON.stringify(rows)}::jsonb) AS x(
-             id uuid, parent_id uuid, type text, z numeric, x float8, y float8, w float8, h float8, rotation real,
-             props jsonb, file_id uuid, locked boolean, hidden boolean)`);
   }
 
   /** A board item that needs no licence check (a note, a swatch, the caller's own photo), else none. */

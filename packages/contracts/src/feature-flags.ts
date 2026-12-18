@@ -221,6 +221,8 @@ export const FeatureFlagId = z.enum([
   'mvx_pro_claims',
   // MB-01 (TATVA-MVP-EXPERIENCE).
   'mvx_moodboard_entry',
+  // MB-02 (TATVA-MVP-EXPERIENCE).
+  'mvx_moodboard_brief',
 ]);
 export type FeatureFlagId = z.infer<typeof FeatureFlagId>;
 
@@ -1683,6 +1685,17 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     requires: ['canvas_web'],
     testingDefault: false,
     note: "MB-01: one Moodboard list and start sheet on phone and web. GET /canvas/documents?include=boards adds board_stubs (old boards not yet moodboards; the plain list is unchanged), POST /canvas/documents/from-board turns the caller's board into its board_a4 moodboard once (idempotent; the board is only read). Off: the separate Boards and Canvas entries as before; converted moodboards stay editable. No legal gate. Off everywhere (seed 271) until the phone walk passes.",
+  },
+  {
+    id: 'mvx_moodboard_brief',
+    title: 'Moodboard starting brief and starter templates',
+    area: 'Ideas and boards',
+    brief: false,
+    built: true,
+    backing: [feature('mvx_moodboard_brief')],
+    requires: ['mvx_moodboard_entry'],
+    testingDefault: false,
+    note: 'MB-02: POST /canvas/documents takes an optional brief (room, style, colour story); the server writes a removable label and a row of swatches into the new moodboard, so web and phone agree. Ignored while off. Seed 272 adds 12 Tatva-authored starter templates as drafts (no pictures, so no rights rows); staff publish them under smc_templates. No legal gate; the founder signs off template content before publish.',
   },
 ];
 

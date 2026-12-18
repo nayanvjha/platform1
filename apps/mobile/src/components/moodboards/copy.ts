@@ -46,3 +46,23 @@ export const MOODBOARD = {
   createChoice: 'Create a moodboard',
   createChoiceLine: 'Compose photos, colours and notes for a room.',
 } as const;
+
+/** MB-02 starting brief and templates. */
+export const MOODBOARD_BRIEF = {
+  fromTemplate: 'From a template',
+  fromTemplateLine: 'Start from a laid-out page for your room and look.',
+  step: (n: number) => `${n} of 3`,
+  roomTitle: 'Which room is it for?',
+  lookTitle: 'Which look do you like?',
+  colourTitle: 'A colour story to start with',
+  notSure: 'Not sure',
+  moreRooms: 'More rooms',
+  useColours: 'Use these colours',
+  chooseLater: 'Choose later',
+  colourNote: 'Colours from the look you chose. You can change them on the page.',
+  noLook: 'Choose a look first to see its colours, or skip.',
+  skip: 'Skip',
+  next: 'Next',
+  start: 'Start the moodboard',
+  back: 'Back',
+} as const;

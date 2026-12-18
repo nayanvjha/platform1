@@ -505,6 +505,11 @@ export const SETTING = {
     key: 'features.mvx_moodboard_entry',
     schema: FeatureSwitchSetting,
   },
+  /** MB-02: moodboard starting brief (seed 272). */
+  mvxMoodboardBriefFeatures: {
+    key: 'features.mvx_moodboard_brief',
+    schema: FeatureSwitchSetting,
+  },
   /** PS-02: scale set only from a typed length (seed 230). */
   mvxPlanScaleGateFeatures: { key: 'features.mvx_plan_scale_gate', schema: FeatureSwitchSetting },
   /** HZ-02: the profile completeness checklist (seed 231). */
