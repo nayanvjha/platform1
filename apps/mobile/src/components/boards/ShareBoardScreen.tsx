@@ -315,7 +315,18 @@ export function ShareBoardScreen({ id }: { id: string }) {
         <Text variant="small" tone="secondary">
           {status}
         </Text>
-        {collab ? <BoardPeople boardId={id} offline={offline} /> : null}
+        {collab ? (
+          <BoardPeople
+            boardId={id}
+            offline={offline}
+            boardName={board.name}
+            designers={(conversations ?? []).flatMap((c) =>
+              c.counterpart.kind === 'professional' && !c.counterpart.is_former_member
+                ? [{ professionalId: c.counterpart.professional_id, name: nameOf(c) }]
+                : [],
+            )}
+          />
+        ) : null}
         {offline ? (
           <>
             <OwnsOfflineNotice />
