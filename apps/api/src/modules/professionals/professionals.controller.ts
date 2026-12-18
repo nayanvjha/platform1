@@ -14,6 +14,7 @@ import {
   WaitingPhotoKind,
   type LocalitiesResult,
   type ProfessionalExtrasSelf,
+  type ProfileCompleteness,
   type ProfessionalPhotoChecks,
   type ProfessionalSelf,
   type ProfessionalUpdateResult,
@@ -102,6 +103,14 @@ export class ProfessionalsController {
   @Access(READ)
   getRegistration(@CurrentUser() actor: UserActor): Promise<RegistrationState> {
     return this.registration.get(actor.userId);
+  }
+
+  /** HZ-02: what the profile still needs before the directory lists it (404 while off). */
+  @Get('completeness')
+  @WebSession()
+  @Access(READ)
+  getCompleteness(@CurrentUser() actor: UserActor): Promise<ProfileCompleteness> {
+    return this.registration.completeness(actor.userId);
   }
 
   /** HZ-01: service areas by locality or pincode, travel limit, remote consultation. */

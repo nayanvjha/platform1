@@ -500,6 +500,11 @@ export const SETTING = {
   mvxAiLooksFeatures: { key: 'features.mvx_ai_looks', schema: FeatureSwitchSetting },
   /** PS-02: scale set only from a typed length (seed 230). */
   mvxPlanScaleGateFeatures: { key: 'features.mvx_plan_scale_gate', schema: FeatureSwitchSetting },
+  /** HZ-02: the profile completeness checklist (seed 231). */
+  mvxProCompletenessFeatures: {
+    key: 'features.mvx_pro_completeness',
+    schema: FeatureSwitchSetting,
+  },
   /** SMC-10 (D-SMC-12): no row until the founder picks the windows; read with `getOptional`. */
   searchBudgetAmountBands: {
     key: 'search.budget_amount_bands',
