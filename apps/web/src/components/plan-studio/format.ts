@@ -40,6 +40,18 @@ export function wallLengthCaption(
     : `${centre}, ${lengthWords(plan, null, inside, 'inside_face')}`;
 }
 
+/**
+ * PS-02 (AC-2): a room's area or width in the Inspector. With the switch on, a level traced over an
+ * image that was never calibrated shows "not scaled" instead of a made-up figure.
+ */
+export function scaledFigure(
+  plan: Pick<PlanScene, 'levels'>,
+  scaleGate: boolean,
+  figure: () => string,
+): string {
+  return scaleGate && isUnscaled(plan) ? 'not scaled' : figure();
+}
+
 export function area(mm2: number, units: Units): string {
   if (units === 'metric')
     return `${(mm2 / 1_000_000).toLocaleString('en-IN', { maximumFractionDigits: 1 })} m²`;

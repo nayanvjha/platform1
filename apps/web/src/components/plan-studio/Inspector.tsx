@@ -45,6 +45,7 @@ import {
   area,
   len,
   lenBoth,
+  scaledFigure,
   wallLengthCaption,
   parseAngle,
   parseTypedLength,
@@ -296,15 +297,21 @@ export function Inspector({
             <tbody>
               <tr>
                 <th scope="row">Floor area inside the walls</th>
-                <td className={styles.num}>{area(g.net_area_mm2, units)}</td>
+                <td className={styles.num}>
+                  {scaledFigure(plan, scaleGate, () => area(g.net_area_mm2, units))}
+                </td>
               </tr>
               <tr>
                 <th scope="row">To wall centres</th>
-                <td className={styles.num}>{area(g.area_mm2, units)}</td>
+                <td className={styles.num}>
+                  {scaledFigure(plan, scaleGate, () => area(g.area_mm2, units))}
+                </td>
               </tr>
               <tr>
                 <th scope="row">Least width</th>
-                <td className={styles.num}>{len(g.least_width_mm, units)}</td>
+                <td className={styles.num}>
+                  {scaledFigure(plan, scaleGate, () => len(g.least_width_mm, units))}
+                </td>
               </tr>
             </tbody>
           </table>
