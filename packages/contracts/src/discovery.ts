@@ -307,6 +307,27 @@ export const ProfessionalProfile = z
   .strict();
 export type ProfessionalProfile = z.infer<typeof ProfessionalProfile>;
 
+/** HZ-02 (FR-4): the preview banner, the one sentence the owner sees above their preview. */
+export const PROFILE_PREVIEW_BANNER = 'Only you can see this preview';
+
+/**
+ * `GET /professionals/me/preview` (HZ-02): the owner's profile exactly as the public route builds
+ * it, listed or not, under the preview banner. A wrapper, so the strict public profile gains no
+ * field that installed apps would refuse.
+ */
+export const ProfessionalPreview = z
+  .object({
+    preview_of: z.literal('draft'),
+    banner: z.string(),
+    // The one difference from the public profile: a profile not yet verified has no verification
+    // date (public profiles are always verified).
+    profile: ProfessionalProfile.extend({
+      verification: PublicVerification.extend({ verified_at: isoInstant.nullable() }).strict(),
+    }).strict(),
+  })
+  .strict();
+export type ProfessionalPreview = z.infer<typeof ProfessionalPreview>;
+
 /** Body of the 301 for a previous slug (SEO-001, D-P8-18). */
 export const CanonicalSlug = z.object({ canonical_slug: z.string() }).strict();
 export type CanonicalSlug = z.infer<typeof CanonicalSlug>;

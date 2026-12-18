@@ -9,6 +9,8 @@ import {
   type PortfolioProjectPublic,
   type ProfessionalExtras,
   type ProfessionalProfile,
+  type ProfessionalPreview,
+  PROFILE_PREVIEW_BANNER,
   type ProfileViewer,
   type PublicCheck,
   type PublicProjectImage,
@@ -27,7 +29,7 @@ import {
 import { reenquiryAfter, type ConversationStatus } from '@tatva/core';
 import type { Storage } from '@tatva/storage';
 import { sql as dsql } from 'drizzle-orm';
-import type { Sql } from 'postgres';
+import type { PendingQuery, Row, Sql } from 'postgres';
 import type { Actor } from '../../common/access/access.guard';
 import { ApiError } from '../../common/errors/api-error';
 import { ENV, type Env } from '../../config/env';
@@ -121,6 +123,34 @@ export class PublicService {
   async profile(actor: Actor | undefined, slug: string): Promise<ProfessionalProfile | Moved> {
     if (!PublicSlug.safeParse(slug).success || isReservedSlug(slug)) throw notFound();
     const sql = this.db.sql;
+    const row = await this.profileRow(
+      sql`pr.slug = ${slug} AND ${sql.unsafe(professionalPublicSql('pr', 'u'))}`,
+    );
+    if (!row) return this.moved(slug);
+    return this.toProfile(actor, row);
+  }
+
+  /**
+   * HZ-02 (FR-4, AC-3, AC-6): the owner's own profile exactly as the public route would build it,
+   * whether or not it is listed yet, wrapped with the preview banner (never new fields on the
+   * strict public profile, which installed apps parse). Owner only; 404 while
+   * `mvx_pro_completeness` is off, 404 not_started without a profile.
+   */
+  async preview(actor: Actor & { userId: string }): Promise<ProfessionalPreview> {
+    const s = SETTING.mvxProCompletenessFeatures;
+    if (!(await this.settings.get(s.key, s.schema)).enabled) throw notFound();
+    const sql = this.db.sql;
+    const row = await this.profileRow(sql`pr.user_id = ${actor.userId}`);
+    if (!row) throw new ApiError('NOT_FOUND', { reason: 'not_started' });
+    return {
+      preview_of: 'draft',
+      banner: PROFILE_PREVIEW_BANNER,
+      profile: await this.toProfile(actor, row),
+    };
+  }
+
+  private async profileRow(where: PendingQuery<Row[]>): Promise<ProfileRow | undefined> {
+    const sql = this.db.sql;
     const [row] = await sql<ProfileRow[]>`
       SELECT pr.id, pr.user_id, pr.slug, pr.display_name, pr.business_name, pr.headline, pr.bio,
              pr.years_experience, pr.team_size, pr.is_sample,
@@ -148,8 +178,12 @@ export class PublicService {
                  AND cf.moderation_status = 'approved' AND cf.deleted_at IS NULL) AS cover
         FROM professionals pr
         JOIN users u ON u.id = pr.user_id
-       WHERE pr.slug = ${slug} AND ${sql.unsafe(professionalPublicSql('pr', 'u'))}`;
-    if (!row) return this.moved(slug);
+       WHERE ${where}`;
+    return row;
+  }
+
+  private async toProfile(actor: Actor | undefined, row: ProfileRow): Promise<ProfessionalProfile> {
+    const sql = this.db.sql;
     const categories = row.categories ?? [];
     const primary = categories[0];
     if (!primary) throw notFound();
