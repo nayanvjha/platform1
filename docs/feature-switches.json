@@ -1013,6 +1013,14 @@
       "own_switch": true,
       "staging": "off",
       "production": "off"
+    },
+    {
+      "id": "mvx_plan_approval_gate",
+      "title": "Plan approval gate",
+      "area": "House plans",
+      "own_switch": true,
+      "staging": "off",
+      "production": "off"
     }
   ]
 }

@@ -219,6 +219,8 @@ export const FeatureFlagId = z.enum([
   'mvx_pro_completeness',
   // HZ-03 (TATVA-MVP-EXPERIENCE).
   'mvx_pro_claims',
+  // PS-05 (TATVA-MVP-EXPERIENCE).
+  'mvx_plan_approval_gate',
 ]);
 export type FeatureFlagId = z.infer<typeof FeatureFlagId>;
 
@@ -1670,6 +1672,17 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     requires: ['mvx_pro_registration_v2'],
     testingDefault: false,
     note: 'HZ-03: a professional declares or submits claims (COA registration, GSTIN, qualification, years of experience, award) with evidence (GET and PUT /professionals/me/claims); staff decide each one in the console (POST /admin/verifications/{id}/claims/{claimId}/decision: verified, needs more, rejected with a reason). Verified only by staff (the worker cannot write the table; a verified row names the staff member). A changed verified value goes back to submitted. Off everywhere (seed 232) until the console and phone walks pass; D-MVX-04 (mandatory claims) not decided.',
+  },
+  {
+    id: 'mvx_plan_approval_gate',
+    title: 'Plan approval gate',
+    area: 'House plans',
+    brief: false,
+    built: true,
+    backing: [feature('mvx_plan_approval_gate')],
+    requires: [],
+    testingDefault: false,
+    note: 'PS-05: a plan version with an error finding (recomputed on the server, never the stored count) cannot be marked professionally reviewed (a no or minor concerns review), issued for construction, or given execution approval; the call answers 409 PLAN_APPROVAL_NOT_READY with reason plan_has_errors, the first blockers and the member words, and writes plan.transition_refused (rule ids only). Saving, withdrawing, declining and concerns reviews are never gated. No legal gate. Off everywhere (seed 256) until the refusal walks pass.',
   },
 ];
 

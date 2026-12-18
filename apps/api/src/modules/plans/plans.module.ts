@@ -29,6 +29,7 @@ import { PlanBriefService } from './plan-brief.service';
 import { PlanCommentsController } from './plan-comments.controller';
 import { PlanCommentsService } from './plan-comments.service';
 import { PlanSendController } from './plan-send.controller';
+import { PlanGateService } from './plan-gate.service';
 import { PlanSendService } from './plan-send.service';
 import { PlanInvitesController, PlanSharesController } from './plan-shares.controller';
 import { PlanSharesService } from './plan-shares.service';
@@ -116,7 +117,8 @@ import { RoomLinksService } from './room-links.service';
     PlanSharesService,
     PlanCommentsService,
     PlanSendService,
+    PlanGateService,
   ],
-  exports: [PlanAiService, PlanBriefService, PlanAssistantService, PlansService],
+  exports: [PlanAiService, PlanBriefService, PlanAssistantService, PlansService, PlanGateService],
 })
 export class PlansModule {}
