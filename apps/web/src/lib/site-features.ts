@@ -42,6 +42,8 @@ export interface SiteFeatures {
   journey: boolean;
   /** SMC-26: "Convert to plan" on a project's canvas: every switch the canvas asks for is on. */
   canvasToPlan: boolean;
+  /** PS-06: "Upload a plan" and the plan list on a project (`mvx_plan_upload_in_project`). */
+  uploadPlan?: boolean;
 }
 
 export const readAppFeatures = cache(async (): Promise<AppFeatures | null> => {
@@ -83,6 +85,10 @@ export function siteFeaturesFrom(
     canvas:
       (flags?.flags as Record<string, { state: string } | undefined> | undefined)?.canvas_web
         ?.state === 'on',
+    uploadPlan:
+      webFlagOn('plan_generation', env) &&
+      signIn &&
+      flags?.flags.mvx_plan_upload_in_project?.state === 'on',
     ...((flags?.flags.smc_nav_v3?.state ?? 'off') === 'on' ? { navV3: true as const } : {}),
   };
 }
