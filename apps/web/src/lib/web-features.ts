@@ -127,6 +127,26 @@ export function phone3dOn(
 }
 
 /**
+ * HZ-01 (FR-9): whether the web professional registration route exists. The web switch
+ * `mvx_pro_registration_web` needs registration v2 (its `requires`), which the API resolves into
+ * the one state `GET /app/features` returns. Precedence, first match wins:
+ * 1. `PRO_REGISTRATION_WEB=off` on this server: off (a web-side kill switch).
+ * 2. `PRO_REGISTRATION_WEB=on` on this server: on (for the Playwright test server only).
+ * 3. Otherwise the API's resolved state of `mvx_pro_registration_web`: on only when `on`.
+ * 4. The API could not be read (`apiState` null): off.
+ * The page also needs web sign-in (`memberSignInOn`).
+ */
+export function proRegistrationWebOn(
+  apiState: string | null | undefined,
+  env: Record<string, string | undefined>,
+): boolean {
+  if (!memberSignInOn(env)) return false;
+  if (env.PRO_REGISTRATION_WEB === 'off') return false;
+  if (env.PRO_REGISTRATION_WEB === 'on') return true;
+  return apiState === 'on';
+}
+
+/**
  * G-03 task 9 (TD-36): the one web sign-in gate. Web member pages (sign-in, the Plan Studio
  * account pages, the AI helpers, Wall Studio, the supplier area, the member shell) exist only with
  * `WEB_MEMBER_SIGNIN=on` on this server; anything else, including unset, is off.
