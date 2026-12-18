@@ -1,0 +1,3 @@
+## 18 December 2026, HZ-02 profile completeness, part 1 (version bump at merge)
+
+- Additive. `ProfileMinimumCode` (headline, bio, service_area, budget_band, language, cover, project_photos), `profileMinimum(facts)`, the limits `PROFILE_HEADLINE_CHARS` (10 to 80), `PROFILE_BIO_CHARS` (80 to 400), `PROFILE_MIN_PROJECT_PHOTOS` (3), `PROFILE_MINIMUM_RULE`, and `ProfileCompleteness` for the new owner route `GET /professionals/me/completeness` (404 while `mvx_pro_completeness` is off). Its own codes: `MissingItem` and `profile_missing_items` are unchanged, because installed apps read them strictly. OpenAPI regenerated.

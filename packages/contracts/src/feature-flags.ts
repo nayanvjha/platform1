@@ -213,6 +213,8 @@ export const FeatureFlagId = z.enum([
   'mvx_ai_allowance',
   // AI-03 (TATVA-MVP-EXPERIENCE).
   'mvx_ai_looks',
+  // HZ-02 (TATVA-MVP-EXPERIENCE).
+  'mvx_pro_completeness',
 ]);
 export type FeatureFlagId = z.infer<typeof FeatureFlagId>;
 
@@ -1631,6 +1633,17 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     requires: ['ai_workspace'],
     testingDefault: false,
     note: 'AI-03: choosing a room fills its preset (colour mood, furnishing, Vastu, a first style; never loosens Strict) and says so; a pooja room says the mandir and idols stay as they are; tested looks first, the rest marked Early (GET /workspace/presets). Off everywhere (seed 229) until the phone walk passes.',
+  },
+  {
+    id: 'mvx_pro_completeness',
+    title: 'Profile completeness checklist',
+    area: 'People and projects',
+    brief: false,
+    built: true,
+    backing: [feature('mvx_pro_completeness')],
+    requires: ['mvx_pro_registration_v2'],
+    testingDefault: false,
+    note: 'HZ-02: GET /professionals/me/completeness lists what the profile still needs before the directory lists it (headline, bio, service area, budget band, language, a cover or logo, one published project with 3 photos), each with a reason and where to fix it, and whether it would be visible (verified and complete). Worked out on the fly: profile_missing_items and the directory are unchanged. Off everywhere (seed 231) until the phone checklist and its walk pass.',
   },
 ];
 

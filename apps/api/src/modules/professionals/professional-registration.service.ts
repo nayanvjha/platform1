@@ -7,8 +7,9 @@ import type {
   TravelLimitKm,
   WorkLanguage,
 } from '@tatva/contracts';
-import { type DbHandle, schema } from '@tatva/db';
-import { and, asc, eq, inArray } from 'drizzle-orm';
+import { PROFILE_MINIMUM_RULE, type ProfileCompleteness, profileMinimum } from '@tatva/contracts';
+import { type DbHandle, readyImageSql, schema } from '@tatva/db';
+import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import { AuditService } from '../../common/audit/audit.service';
 import type { Tx } from '../../common/database/transaction';
 import { ApiError } from '../../common/errors/api-error';
@@ -52,6 +53,53 @@ export class ProfessionalRegistrationService {
     const row = await this.professionals.row(userId);
     if (!row) throw new ApiError('NOT_FOUND', { reason: 'not_started' });
     return this.view(row, this.db.db);
+  }
+
+  /**
+   * HZ-02 (FR-1 to FR-6): what the profile still needs before the directory lists it, worked out
+   * on the fly from the profile (nothing stored, `profile_missing_items` untouched, so installed
+   * apps read the same answers). `visible` is the gate HZ-02 part 2 applies: verified and nothing
+   * missing. Owner only; 404 while `mvx_pro_completeness` is off.
+   */
+  async completeness(userId: string): Promise<ProfileCompleteness> {
+    const s = SETTING.mvxProCompletenessFeatures;
+    if (!(await this.settings.get(s.key, s.schema)).enabled) throw new ApiError('NOT_FOUND');
+    const row = await this.professionals.row(userId);
+    if (!row) throw new ApiError('NOT_FOUND', { reason: 'not_started' });
+    const [facts] = await this.db.db.execute<{ areas: number; best_photos: number }>(sql`
+      SELECT
+        (SELECT count(*)::int FROM professional_localities WHERE professional_id = ${row.id})
+          + (SELECT count(*)::int FROM professional_pincodes WHERE professional_id = ${row.id}) AS areas,
+        COALESCE((
+          SELECT max(n) FROM (
+            SELECT count(*)::int AS n
+              FROM portfolio_projects pp
+              JOIN portfolio_images pi ON pi.project_id = pp.id
+              JOIN files f ON f.id = pi.file_id
+             WHERE pp.professional_id = ${row.id} AND pp.status = 'published'
+               AND pp.deleted_at IS NULL AND ${sql.raw(readyImageSql('pi', 'f'))}
+             GROUP BY pp.id) per_project), 0)::int AS best_photos`);
+    const missing = profileMinimum({
+      headline: row.headline,
+      bio: row.bio,
+      serviceAreas: Number(facts?.areas ?? 0),
+      budgetBands: row.budgetBands.length,
+      languages: row.languages.length,
+      hasCoverOrLogo: Boolean(row.coverFileId ?? row.logoFileId),
+      bestProjectPhotos: Number(facts?.best_photos ?? 0),
+    });
+    const verified = row.verificationStatus === 'verified';
+    const visible = verified && missing.length === 0;
+    return {
+      missing,
+      visible,
+      reason_if_hidden: visible
+        ? null
+        : missing.length > 0
+          ? `Hidden: add ${missing[0]!.label.charAt(0).toLowerCase()}${missing[0]!.label.slice(1)}.`
+          : 'Hidden until Tatva verifies your profile.',
+      rule: PROFILE_MINIMUM_RULE,
+    };
   }
 
   async setAreas(userId: string, body: SetAreas): Promise<RegistrationState> {

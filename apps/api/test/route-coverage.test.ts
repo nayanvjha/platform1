@@ -379,6 +379,7 @@ describe('route coverage', () => {
       'GET /api/v1/professionals/:slug optional',
       'GET /api/v1/professionals/:slug/extras optional',
       'GET /api/v1/professionals/me session',
+      'GET /api/v1/professionals/me/completeness session',
       'GET /api/v1/professionals/me/dashboard session',
       'GET /api/v1/professionals/me/extras session',
       'GET /api/v1/professionals/me/photo-checks session',

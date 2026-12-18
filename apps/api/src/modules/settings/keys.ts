@@ -498,6 +498,11 @@ export const SETTING = {
   mvxAiAllowanceFeatures: { key: 'features.mvx_ai_allowance', schema: FeatureSwitchSetting },
   /** AI-03: room presets and tested looks on the phone (seed 229). */
   mvxAiLooksFeatures: { key: 'features.mvx_ai_looks', schema: FeatureSwitchSetting },
+  /** HZ-02: the profile completeness checklist (seed 231). */
+  mvxProCompletenessFeatures: {
+    key: 'features.mvx_pro_completeness',
+    schema: FeatureSwitchSetting,
+  },
   /** SMC-10 (D-SMC-12): no row until the founder picks the windows; read with `getOptional`. */
   searchBudgetAmountBands: {
     key: 'search.budget_amount_bands',
