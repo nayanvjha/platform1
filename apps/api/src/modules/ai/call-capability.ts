@@ -227,6 +227,8 @@ export interface CapabilityRunStart {
   route: { primary: string; model_id: string; region: string };
   /** The estimate reserved against `ai.envelope_paise_month` (see `estimateCall`). */
   estimatePaise: number;
+  /** AI-10 (FR-5): pictures the estimate covers, for the per-picture ceiling (default 1). */
+  pictures?: number;
   /** The member files the call reads (photo intake). */
   inputFileIds?: string[];
   /** Params known before the call (photo intake: `{ stage: 'intake' }`, which keeps it off run lists). */
@@ -289,6 +291,8 @@ export class CapabilityRun {
       SETTING.aiEnvelope.schema,
     );
     const estimate = Math.max(0, Math.round(input.estimatePaise));
+    // AI-10 (FR-5): the per-picture ceiling, before the reservation and any provider call.
+    await deps.gateway.assertWithinCeiling(estimate, input.pictures ?? 1);
     const id = await deps.sql.begin(async (tx) => {
       await tx`SELECT pg_advisory_xact_lock(hashtext('ai_envelope'))`;
       if (

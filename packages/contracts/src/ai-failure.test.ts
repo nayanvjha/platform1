@@ -49,6 +49,8 @@ describe('aiFailureOfError (an HTTP error answer)', () => {
 
   it('refused: a policy block', () => {
     expect(aiFailureOfError({ status: 422, code: 'AI_POLICY_BLOCKED' })?.kind).toBe('refused');
+    // AI-10 (FR-5): a picture over the per-run cost ceiling reads as refused, with no new kind.
+    expect(aiFailureOfError({ status: 422, code: 'AI_RUN_TOO_LARGE' })?.kind).toBe('refused');
   });
 
   it('provider down: the provider could not be reached', () => {

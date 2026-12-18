@@ -8,6 +8,7 @@ import {
   AiCapabilitiesSetting,
   AiRoute,
   type AdminAiMetrics,
+  type AdminAiEnvelope,
   type AdminAiPromptList,
   type AdminAiRunDetail,
   type AdminAiRunList,
@@ -112,6 +113,13 @@ export class AdminAiController {
     return this.metricsService.metrics(query);
   }
 
+  /** AI-10 (FR-6, FR-10): month spend against the envelope, alert, refunds and cost per run. */
+  @Get('envelope')
+  @Access(READ)
+  envelope(): Promise<AdminAiEnvelope> {
+    return this.metricsService.envelope();
+  }
+
   /** ARD 13: current AI settings and which adapters are set up (never a key value). */
   @Get('settings')
   @Access(READ)
@@ -207,6 +215,14 @@ export class AdminAiController {
           touched.add(SETTING.aiEnvelope.key);
           await tx.execute(sql`DELETE FROM settings WHERE key = ${SETTING.aiEnvelope.key}`);
         } else await put(SETTING.aiEnvelope.key, body.envelope_paise_month);
+      }
+      if (body.run_ceiling_paise !== undefined) {
+        if (body.run_ceiling_paise === null) {
+          before[SETTING.aiRunCeiling.key] = (await read(SETTING.aiRunCeiling.key)) ?? null;
+          after[SETTING.aiRunCeiling.key] = null;
+          touched.add(SETTING.aiRunCeiling.key);
+          await tx.execute(sql`DELETE FROM settings WHERE key = ${SETTING.aiRunCeiling.key}`);
+        } else await put(SETTING.aiRunCeiling.key, body.run_ceiling_paise);
       }
       if (body.routes && Object.keys(body.routes).length > 0) {
         const current = ((await read(SETTING.aiRoutes.key)) ?? {}) as Record<
