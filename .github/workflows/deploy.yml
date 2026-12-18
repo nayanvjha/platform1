@@ -1,0 +1,87 @@
+# S5 (18 Dec 2026): build once, deploy many. After ci and images pass for a commit on main, deploy
+# the exact images images.yml checked and published (tagged with the source tree) to staging,
+# wait until staging is healthy, then deploy the same digests to production.
+#
+# Off until the founder turns it on: it needs the RAILWAY_API_TOKEN secret and the repository
+# variable S5_DEPLOY ('staging' deploys staging only; 'all' continues to production). While it is
+# off, Railway keeps building from the repository as before. Rollback: run this workflow by hand
+# with an earlier commit (it redeploys that commit's images), or point the services back at the
+# repository (docs/deploy.md).
+name: deploy
+
+on:
+  workflow_run:
+    workflows: [images]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: 'Commit on main whose checked images to deploy (rollback or re-deploy)'
+        required: true
+      target:
+        description: 'staging or all'
+        required: true
+        default: staging
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  actions: read
+
+env:
+  PROJECT: 3ae3ca8f-c54c-4d0d-97a8-2f783140879c
+  # Service ids (the same in staging and production): api, worker, web.
+  SERVICES: 'api=041f8ca1-ca4c-4c2d-a3a6-02a5cf80d00f worker=4993973c-8d99-4770-8032-b6c64052e628 web=5a09e954-2791-4f40-9d0f-590695f90710'
+
+jobs:
+  deploy:
+    name: deploy the checked images
+    if: >-
+      vars.S5_DEPLOY != '' &&
+      (github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success')
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      RAILWAY_API_TOKEN: ${{ secrets.RAILWAY_API_TOKEN }}
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      SHA: ${{ github.event_name == 'workflow_dispatch' && inputs.commit || github.event.workflow_run.head_sha }}
+      TARGET: ${{ github.event_name == 'workflow_dispatch' && inputs.target || vars.S5_DEPLOY }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: ci passed for this commit too
+        run: |
+          [ -n "$RAILWAY_API_TOKEN" ] || { echo "RAILWAY_API_TOKEN is not set"; exit 1; }
+          ok=$(gh api "repos/$REPO/actions/workflows/ci.yml/runs?head_sha=$SHA&status=success&per_page=1" --jq '.total_count')
+          [ "$ok" -ge 1 ] || { echo "no green ci run for $SHA"; exit 1; }
+      - name: Resolve the checked image digests
+        id: images
+        run: |
+          tree=$(git rev-parse "$SHA^{tree}")
+          base="ghcr.io/${REPO,,}"
+          for app in api worker web; do
+            digest=$(docker buildx imagetools inspect "$base-$app:tree-$tree" --format '{{.Manifest.Digest}}')
+            [ -n "$digest" ] || { echo "no checked image for $app at tree $tree"; exit 1; }
+            echo "$app=$base-$app@$digest" | tee -a "$GITHUB_OUTPUT"
+          done
+      - name: Railway CLI
+        run: npm install -g @railway/cli@4.59.0
+      - name: Deploy to staging and wait until healthy
+        env:
+          API: ${{ steps.images.outputs.api }}
+          WORKER: ${{ steps.images.outputs.worker }}
+          WEB: ${{ steps.images.outputs.web }}
+        run: bash .github/scripts/railway-deploy-images.sh staging
+      - name: Deploy the same digests to production and wait until healthy
+        if: env.TARGET == 'all'
+        env:
+          API: ${{ steps.images.outputs.api }}
+          WORKER: ${{ steps.images.outputs.worker }}
+          WEB: ${{ steps.images.outputs.web }}
+        run: bash .github/scripts/railway-deploy-images.sh production
