@@ -3455,6 +3455,8 @@ createServer((req, res) => {
           editor_3d: { state: 'on', missing: [] },
           // AHS-P08.2: the phone 3D viewer's page (plan-phone-3d), stored switch on here only.
           phone_3d: { state: 'on', missing: [] },
+          // PS-06: upload a plan into a project (plan-upload-to-project), stored switch on here only.
+          mvx_plan_upload_in_project: { state: 'on', missing: [] },
         },
       });
     req.url = req.url.slice('/e3d'.length);

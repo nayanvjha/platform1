@@ -8,6 +8,7 @@ import {
   UPLOAD_MIME,
 } from '@tatva/contracts';
 import { useEffect, useRef } from 'react';
+import { z } from 'zod';
 import { memberFetch } from '@/lib/member-api';
 
 /**
@@ -95,6 +96,31 @@ export async function uploadPlanImage(blob: Blob, fetcher: Fetcher = fetch.bind(
     fetcher,
   );
   return done.ok ? created.data.file_id : null;
+}
+
+const FileLink = z.object({ url: z.string(), path: z.string(), expires_at: z.string() });
+
+/**
+ * PS-06: the plan picture kept on the server for an account plan (the `plan_input` file the capture
+ * record names), as a same-origin address the editor can draw, or null (none kept, not the owner,
+ * switched off, offline). Lets a plan uploaded on one computer show its drawing on another.
+ */
+export async function storedUnderlayUrl(
+  accountPlanId: string,
+  fetcher?: Fetcher,
+): Promise<string | null> {
+  const rec = await readServerCapture(accountPlanId, fetcher);
+  if (!rec?.file_id) return null;
+  for (const variant of ['original', 'display'] as const) {
+    const r = await memberFetch(
+      `/files/${enc(rec.file_id)}/link?variant=${variant}`,
+      FileLink,
+      {},
+      fetcher,
+    );
+    if (r.ok) return `/api/v1${r.data.path}`;
+  }
+  return null;
 }
 
 /**

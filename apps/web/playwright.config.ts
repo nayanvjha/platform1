@@ -606,6 +606,12 @@ export default defineConfig({
                 },
                 // AHS-P08.2: the page the phone app shows in a WebView (port 3011, phone_3d on there,
                 // off on 3000), on a touch phone viewport.
+                // PS-06: upload a plan and save it into a project (port 3011, stubbed account API).
+                {
+                  name: 'plan-upload-to-project',
+                  testMatch: /plan-upload-to-project\.spec\.ts$/,
+                  use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } },
+                },
                 {
                   name: 'plan-phone-3d',
                   testMatch: /plan-phone-3d\.spec\.ts$/,
