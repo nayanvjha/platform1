@@ -1,4 +1,4 @@
--- Seed 236 (MB-01, one Moodboard entry, 19 Dec 2026). Idempotent; runs in every environment.
+-- Seed 251 (MB-01, one Moodboard entry, 19 Dec 2026). Idempotent; runs in every environment.
 -- No personal data, no secrets. ON CONFLICT DO NOTHING, so a reseed never undoes a staff change.
 -- features.mvx_moodboard_entry: GET /canvas/documents?include=boards, POST /canvas/documents/from-board,
 -- and the one Moodboard list and start sheet on phone and web. Stored off until the phone walk passes.

@@ -72159,6 +72159,40 @@
               ],
               "additionalProperties": false
             }
+          },
+          "previews": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "document_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "file_ids": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "maxItems": 4
+                },
+                "swatches": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "pattern": "^#[0-9a-f]{6}$/i"
+                  },
+                  "maxItems": 5
+                }
+              },
+              "required": [
+                "document_id",
+                "file_ids",
+                "swatches"
+              ],
+              "additionalProperties": false
+            }
           }
         },
         "required": [
