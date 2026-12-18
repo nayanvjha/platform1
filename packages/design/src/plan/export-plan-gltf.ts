@@ -291,9 +291,13 @@ export function planToGlb(
       );
     }
     for (const r of an.rooms) {
-      if (!r.polygon) continue;
+      // PS-04 (FR-1): the floor inside the wall faces, the outline the drawings and the canonical
+      // geometry use; the centre-line outline only when the inner one could not be worked out.
+      // It was the centre-line outline, 115 mm under a 230 mm wall (found by the export check).
+      const outline = r.inner_polygon.length >= 3 ? r.inner_polygon : r.polygon;
+      if (!outline) continue;
       const p = new Prism();
-      p.flat(r.polygon, 0, base);
+      p.flat(outline, 0, base);
       if (p.empty) continue;
       children.push(
         meshNode(`${r.room.id} floor`, p, FLOOR, {

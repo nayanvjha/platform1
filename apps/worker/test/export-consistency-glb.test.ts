@@ -104,15 +104,20 @@ describe('GLB export against the canonical geometry (PS-04 part 2b)', () => {
     expect(r.corners_off).toBeGreaterThan(0);
   });
 
-  it('known gap, pinned until PS-04 part 3: 3D floors sit on the centre line, half a wall off the drawings', async () => {
-    // When the writer is corrected this fails: then delete this test and require floors above.
-    const scene = plans[0]![1];
-    const els = await readGlb(planToGlb(scene).glb);
-    const floorEdges = els.filter((e) => e.extras.kind === 'floor').flatMap((e) => e.edges);
-    const floor = canonicalGeometry(scene).find((e) => e.kind === 'floor')!;
-    const worst = Math.max(
-      ...floor.polygon_mm.map((p) => Math.min(...floorEdges.map((s) => toSegment(p, s)))),
-    );
-    expect(worst).toBeCloseTo(T / 2, 0); // measured: 115 mm, half the 230 mm wall
-  });
+  it.each(plans)(
+    '%s: every floor corner lies on that floor in 3D (PS-04 part 3a)',
+    async (_, scene) => {
+      const els = await readGlb(planToGlb(scene).glb);
+      for (const floor of canonicalGeometry(scene).filter((e) => e.kind === 'floor')) {
+        const edges = els
+          .filter((e) => e.extras.kind === 'floor' && e.extras.room_id === floor.id)
+          .flatMap((e) => e.edges);
+        expect(edges.length, floor.id).toBeGreaterThan(0);
+        const worst = Math.max(
+          ...floor.polygon_mm.map((p) => Math.min(...edges.map((s) => toSegment(p, s)))),
+        );
+        expect(worst, floor.id).toBeLessThanOrEqual(1);
+      }
+    },
+  );
 });
