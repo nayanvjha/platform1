@@ -1,0 +1,84 @@
+import { ProfessionalPreview, ProfessionalProfile } from '@tatva/contracts';
+import request from 'supertest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { createHarness, type Harness } from './harness';
+import { bearer, memberFactory } from './member';
+
+/**
+ * HZ-02 part 2 (FR-4, AC-3, AC-6): `GET /professionals/me/preview` builds the owner's profile with
+ * the same code as the public route, listed or not, under the preview banner. TEST FIXTURES only.
+ */
+let h: Harness;
+let pro: { token: string; userId: string };
+let slug: string;
+let proId: string;
+const server = () => h.app.getHttpServer();
+const setting = (key: string, value: unknown) =>
+  h.db
+    .sql`INSERT INTO settings (key, value, description) VALUES (${key}, ${JSON.stringify(value)}::jsonb, 'test')
+           ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`;
+const preview = (token: string) =>
+  request(server()).get('/api/v1/professionals/me/preview').set(bearer(token));
+
+beforeAll(async () => {
+  h = await createHarness({ valkeyDb: 7 });
+  const member = memberFactory(h, '92330');
+  pro = await member('TEST Preview Pro');
+  const [cat] = await h.db.sql<
+    { id: string }[]
+  >`SELECT id FROM categories WHERE slug = 'carpenters'`;
+  await request(server())
+    .post('/api/v1/professionals/me')
+    .set(bearer(pro.token))
+    .send({ primary_category_id: cat!.id })
+    .expect(201);
+  const [row] = await h.db.sql<{ id: string; slug: string }[]>`
+    SELECT id, slug FROM professionals WHERE user_id = ${pro.userId}`;
+  proId = row!.id;
+  slug = row!.slug;
+});
+
+afterAll(async () => {
+  if (h) await setting('features.mvx_pro_completeness', { enabled: false });
+  await h?.close();
+});
+
+describe('HZ-02 profile preview', () => {
+  it('is 404 while the switch is off', async () => {
+    await setting('features.mvx_pro_completeness', { enabled: false });
+    await preview(pro.token).expect(404);
+  });
+
+  it('shows the owner an unlisted profile that the public route still hides', async () => {
+    await setting('features.mvx_pro_completeness', { enabled: true });
+    await request(server()).get(`/api/v1/professionals/${slug}`).expect(404);
+    const body = ProfessionalPreview.parse((await preview(pro.token).expect(200)).body);
+    expect(body).toMatchObject({ preview_of: 'draft', banner: 'Only you can see this preview' });
+    expect(body.profile.slug).toBe(slug);
+  });
+
+  it('once listed, the preview equals the public profile field for field (AC-3) and holds no private field (AC-6)', async () => {
+    await setting('features.mvx_pro_completeness', { enabled: true });
+    await h.db.sql`UPDATE professionals SET verification_status = 'verified', verified_at = now()
+                    WHERE id = ${proId}`;
+    const pub = ProfessionalProfile.parse(
+      (
+        await request(server())
+          .get(`/api/v1/professionals/${slug}`)
+          .set(bearer(pro.token))
+          .expect(200)
+      ).body,
+    );
+    const prev = ProfessionalPreview.parse((await preview(pro.token).expect(200)).body);
+    expect(prev.profile).toEqual(pub);
+    // Strict parse: the profile carries exactly the public fields, nothing private.
+    expect(Object.keys(prev).sort()).toEqual(['banner', 'preview_of', 'profile']);
+  });
+
+  it('a professional account with no profile yet gets 404 not_started', async () => {
+    await setting('features.mvx_pro_completeness', { enabled: true });
+    const bare = await memberFactory(h, '92331')('TEST No Profile');
+    const res = await preview(bare.token).expect(404);
+    expect(JSON.stringify(res.body)).toContain('not_started');
+  });
+});

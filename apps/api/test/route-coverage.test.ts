@@ -389,6 +389,7 @@ describe('route coverage', () => {
       'GET /api/v1/professionals/me/portfolio-projects/:id/consent-requests session',
       'GET /api/v1/professionals/me/portfolio-projects/:id/ideas-tags session',
       'GET /api/v1/professionals/me/portfolio-projects/:id/inspiration-tags session',
+      'GET /api/v1/professionals/me/preview session',
       'GET /api/v1/professionals/me/registration session',
       'GET /api/v1/professionals/me/verification session',
       'GET /api/v1/professionals/requirements none',

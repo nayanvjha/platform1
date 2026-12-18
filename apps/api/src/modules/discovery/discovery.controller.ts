@@ -18,9 +18,11 @@ import {
   type ProfessionalExtras,
   type ProfessionalList,
   type ProfessionalProfile,
+  type ProfessionalPreview,
 } from '@tatva/contracts';
 import type { Response } from 'express';
-import { Access } from '../../common/access/access.decorator';
+import { Access, WebSession } from '../../common/access/access.decorator';
+import { CurrentUser, type UserActor } from '../../common/access/current-user.decorator';
 import type { ActorRequest } from '../../common/access/access.guard';
 import { ApiError } from '../../common/errors/api-error';
 import { RateLimit } from '../../common/rate-limit/rate-limit.decorator';
@@ -85,6 +87,19 @@ export class DiscoveryController {
     const origin = req.get('origin');
     if (origin && !this.env.ADMIN_ORIGINS.includes(origin)) throw new ApiError('CSRF_REJECTED');
     return this.discovery.search(req.actor, body);
+  }
+
+  /** HZ-02: the owner's profile as clients would see it, listed or not (404 while off). */
+  @Get('me/preview')
+  @WebSession()
+  @Access({
+    realm: 'app',
+    auth: 'session',
+    states: ['active', 'suspended', 'deletion_pending'],
+    role: 'professional',
+  })
+  preview(@CurrentUser() actor: UserActor): Promise<ProfessionalPreview> {
+    return this.publicReads.preview(actor);
   }
 
   /**
