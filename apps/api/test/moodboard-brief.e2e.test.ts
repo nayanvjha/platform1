@@ -3,6 +3,7 @@ import { CanvasDocument, CanvasDocumentFull, HomeProjectDetail } from '@tatva/co
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createHarness, type Harness } from './harness';
+import { ADMIN_ORIGIN, staffSession } from './staff-session';
 import { bearer, memberFactory } from './member';
 
 /**
@@ -115,5 +116,42 @@ describe('starting brief', () => {
       SELECT count(*)::int AS n FROM canvas_elements
        WHERE file_id IS NOT NULL AND document_id = ANY(${rows.map((r) => r.id)}::uuid[])`;
     expect(pics!.n).toBe(0);
+  });
+
+  it('a starter template, once staff publish it, makes a moodboard with its empty places', async () => {
+    await setFlag('features.smc_templates', true);
+    const ops = await staffSession(h, 'ops-mb02@tatva.test', 'ops');
+    const [t] = await h.db.sql<{ id: string }[]>`
+      SELECT id FROM canvas_documents WHERE kind = 'template' AND title = 'Living room, warm Japandi'`;
+    const staff = (path: string) =>
+      request(server())
+        .post(`/api/v1/admin/canvas/templates/${t!.id}/${path}`)
+        .set('Cookie', ops)
+        .set('Origin', ADMIN_ORIGIN)
+        .set('X-Action-Reason', encodeURIComponent('Starter templates'))
+        .send({});
+    await staff('publish').expect(200);
+    try {
+      const made = CanvasDocument.parse(
+        (
+          await request(server())
+            .post(`/api/v1/canvas/templates/${t!.id}/apply`)
+            .set(bearer(owner.token))
+            .set('Idempotency-Key', randomUUID())
+            .send({ home_project_id: projectId })
+            .expect(201)
+        ).body,
+      );
+      const els = await elements(made.id);
+      const places = els.filter((e) => e.type === 'frame' && e.props.slot);
+      expect(places).toHaveLength(4);
+      expect(els.filter((e) => e.type === 'swatch').length).toBeGreaterThanOrEqual(3);
+      expect(
+        els.some((e) => e.type === 'text' && e.props.text === 'Living room, warm Japandi'),
+      ).toBe(true);
+    } finally {
+      await staff('unpublish').expect(200);
+      await setFlag('features.smc_templates', false);
+    }
   });
 });

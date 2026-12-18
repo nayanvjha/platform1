@@ -1,4 +1,4 @@
-import { ROOM_LABEL, scene } from '@tatva/core';
+import { ROOM_LABEL, type scene } from '@tatva/core';
 import { styleSpec, type CanvasStartBrief } from '@tatva/contracts';
 import { sql } from 'drizzle-orm';
 import type { Tx } from '../../common/database/transaction';

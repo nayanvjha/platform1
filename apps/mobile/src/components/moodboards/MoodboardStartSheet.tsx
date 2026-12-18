@@ -57,7 +57,8 @@ export function MoodboardStartSheet({
   const [problem, setProblem] = useState<string | null>(null);
   const [skipped, setSkipped] = useState<{ id: string; n: number } | null>(null);
   // One key until a moodboard is made, so a second try after a lost answer never makes two.
-  const key = useRef<string | null>(null);
+  // One key per request body: a retry of the same start reuses it, a new project or brief does not.
+  const key = useRef<{ body: string; value: string } | null>(null);
 
   // Closing forgets the step and any message, so the next open starts at the top.
   const close = () => {
@@ -78,8 +79,14 @@ export function MoodboardStartSheet({
     setBusy('blank');
     setProblem(null);
     try {
-      key.current ??= Crypto.randomUUID();
-      const d = await canvasDocsApi.create(MOODBOARD.untitled, project.id, key.current, brief);
+      const body = JSON.stringify([project.id, brief ?? null]);
+      if (key.current?.body !== body) key.current = { body, value: Crypto.randomUUID() };
+      const d = await canvasDocsApi.create(
+        MOODBOARD.untitled,
+        project.id,
+        key.current.value,
+        brief,
+      );
       key.current = null;
       open(d.id);
     } catch (e) {
@@ -172,6 +179,13 @@ export function MoodboardStartSheet({
                 close();
                 router.push('/projects');
               }}
+            />
+            {/* A board's moodboard needs no project: it goes where its board is. */}
+            <CreateTile
+              icon="dashboard"
+              label={MOODBOARD.fromBoard}
+              line={MOODBOARD.fromBoardLine}
+              onPress={() => setStep('board')}
             />
           </View>
         ) : (
