@@ -1013,6 +1013,14 @@
       "own_switch": true,
       "staging": "off",
       "production": "off"
+    },
+    {
+      "id": "mvx_plan_upload_in_project",
+      "title": "Upload a plan into a home project",
+      "area": "House plans",
+      "own_switch": true,
+      "staging": "off",
+      "production": "off"
     }
   ]
 }

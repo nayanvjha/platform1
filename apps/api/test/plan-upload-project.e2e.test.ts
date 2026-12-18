@@ -1,0 +1,129 @@
+import { HomeProjectDetail, PlanDetail, PlanVersionList } from '@tatva/contracts';
+import { applyPlanCommand, createBlankPlan } from '@tatva/design';
+import request from 'supertest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { createHarness, type Harness } from './harness';
+import { bearer, memberFactory } from './member';
+
+/**
+ * PS-06 (FR-3, AC-4, section 13): an uploaded plan is saved into the member's own home project.
+ * With `mvx_plan_upload_in_project` on, `source: "upload"` records version 1 as an `import`;
+ * off, the field is accepted and ignored. A body without the new field (older clients) still
+ * works, and a person who is not in the project cannot add a plan to it or read the plan.
+ * TEST FIXTURES only.
+ */
+let h: Harness;
+let owner: string;
+let stranger: string;
+let studioBefore: unknown;
+const server = () => h.app.getHttpServer();
+const setting = (key: string, value: unknown) =>
+  h.db
+    .sql`INSERT INTO settings (key, value, description) VALUES (${key}, ${JSON.stringify(value)}::jsonb, 'test')
+           ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`;
+const flags = (on: boolean) =>
+  setting('features.flags', {
+    overrides: { plan_input: true, mvx_plan_upload_in_project: on },
+  });
+
+const uploaded = () =>
+  applyPlanCommand(createBlankPlan('TEST uploaded plan'), {
+    type: 'set_underlay',
+    underlay: {
+      file_name: 'TEST-plan.png',
+      width_px: 1_000,
+      height_px: 800,
+      mm_per_px: 10,
+      calibrated: false,
+      opacity: 0.5,
+    },
+  });
+
+async function project(token: string, name: string): Promise<string> {
+  const res = await request(server())
+    .post('/api/v1/home-projects')
+    .set(bearer(token))
+    .send({ name });
+  expect(res.status, JSON.stringify(res.body)).toBe(201);
+  return HomeProjectDetail.parse(res.body).id;
+}
+const create = (token: string, body: Record<string, unknown>) =>
+  request(server()).post('/api/v1/plans').set(bearer(token)).send(body);
+const firstVersion = async (id: string) => {
+  const res = await request(server()).get(`/api/v1/plans/${id}/versions`).set(bearer(owner));
+  expect(res.status, JSON.stringify(res.body)).toBe(200);
+  const items = PlanVersionList.parse(res.body).items;
+  return items.find((v) => v.version === 1)!;
+};
+
+beforeAll(async () => {
+  h = await createHarness({ valkeyDb: 12 });
+  const [row] = await h.db.sql<{ value: unknown }[]>`
+    SELECT value FROM settings WHERE key = 'features.plan_studio'`;
+  studioBefore = row?.value ?? { enabled: false };
+  await setting('features.plan_studio', { enabled: true });
+  const member = memberFactory(h, '92306');
+  owner = (await member('TEST Upload Owner', 'homeowner')).token;
+  stranger = (await member('TEST Upload Stranger', 'homeowner')).token;
+});
+
+afterAll(async () => {
+  if (h) {
+    await setting('features.flags', { overrides: {} });
+    await setting('features.plan_studio', studioBefore);
+  }
+  await h?.close();
+});
+
+describe('PS-06 upload a plan into a home project', () => {
+  it('switch on: the plan joins the chosen project and version 1 is an import', async () => {
+    await flags(true);
+    const pid = await project(owner, 'TEST Flat 4B');
+    const res = await create(owner, { scene: uploaded(), project_id: pid, source: 'upload' });
+    expect(res.status, JSON.stringify(res.body)).toBe(201);
+    const plan = PlanDetail.parse(res.body);
+    expect(plan.project_id).toBe(pid);
+    expect(plan.current_version).toBe(1);
+    const v1 = await firstVersion(plan.id);
+    expect(v1.kind).toBe('import');
+    expect(v1.note).toBe('Uploaded plan');
+    const hub = await request(server()).get(`/api/v1/home-projects/${pid}`).set(bearer(owner));
+    expect(HomeProjectDetail.parse(hub.body).plans.map((p) => p.id)).toContain(plan.id);
+  });
+
+  it('switch off: source is accepted and ignored; an older body without it still works', async () => {
+    await flags(false);
+    const pid = await project(owner, 'TEST Flat 4C');
+    const withSource = await create(owner, {
+      scene: uploaded(),
+      project_id: pid,
+      source: 'upload',
+    });
+    expect(withSource.status, JSON.stringify(withSource.body)).toBe(201);
+    expect((await firstVersion(withSource.body.id)).kind).toBe('save');
+    const older = await create(owner, { scene: uploaded(), project_id: pid });
+    expect(older.status, JSON.stringify(older.body)).toBe(201);
+    expect((await firstVersion(older.body.id)).kind).toBe('save');
+  });
+
+  it('a person outside the project cannot add a plan to it or open the plan', async () => {
+    await flags(true);
+    const pid = await project(owner, 'TEST Flat 4D');
+    const denied = await create(stranger, {
+      scene: uploaded(),
+      project_id: pid,
+      source: 'upload',
+    });
+    expect([403, 404]).toContain(denied.status);
+    const mine = await create(owner, { scene: uploaded(), project_id: pid, source: 'upload' });
+    expect(mine.status).toBe(201);
+    const read = await request(server()).get(`/api/v1/plans/${mine.body.id}`).set(bearer(stranger));
+    expect([403, 404]).toContain(read.status);
+  });
+
+  it('an unknown source is refused', async () => {
+    await flags(true);
+    const res = await create(owner, { scene: uploaded(), source: 'scan' });
+    expect(res.status).toBe(400);
+  });
+});
