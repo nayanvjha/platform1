@@ -1,6 +1,7 @@
 import {
   isReservedSlug,
   PortfolioProjectPublic,
+  PortfolioProof,
   ProfessionalExtras,
   ProfessionalProfile,
   PublicSlug,
@@ -24,6 +25,16 @@ export const loadProfile = cache(async (slug: string): Promise<PublicRead<Profes
  */
 export async function loadExtras(slug: string): Promise<ProfessionalExtras | null> {
   const read = await publicRead(`/professionals/${slug}/extras`, ProfessionalExtras);
+  return read.kind === 'ok' ? read.data : null;
+}
+
+/**
+ * HZ-04: "Done on Tatva" for a published project. Null while `mvx_portfolio_import` is off (404),
+ * on an older API or on failure: the project page renders exactly as before.
+ */
+export async function loadProof(id: string): Promise<PortfolioProof | null> {
+  if (!UUID.test(id)) return null;
+  const read = await publicRead(`/portfolio-projects/${id}/proof`, PortfolioProof);
   return read.kind === 'ok' ? read.data : null;
 }
 
