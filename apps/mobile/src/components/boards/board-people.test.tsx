@@ -53,11 +53,10 @@ describe('BoardPeople (PT-05)', () => {
     fireEvent.press(screen.getByTestId('board-people-role-viewer'));
     fireEvent.press(screen.getByTestId('board-people-invite'));
     await flush();
-    const post = mockRequest.mock.calls.find(([, o]) => o?.method === 'POST');
-    expect(post).toEqual([
+    expect(mockRequest).toHaveBeenCalledWith(
       `/boards/${BOARD}/members`,
-      expect.objectContaining({ body: { phone: '98765 43210', role: 'viewer' } }),
-    ]);
+      expect.objectContaining({ method: 'POST', body: { phone: '98765 43210', role: 'viewer' } }),
+    );
     expect(
       screen.getByText('Invitation sent. They will see it when they open Tatva.'),
     ).toBeTruthy();

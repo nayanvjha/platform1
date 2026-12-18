@@ -4,7 +4,6 @@ import {
   type BoardActivity,
   type BoardDetail,
   type BoardInvitations,
-  type BoardMemberRole,
   type BoardMembers,
   type InvitationSent,
   type InviteBoardMember,
@@ -283,9 +282,6 @@ export class BoardMembersService {
        WHERE a.board_id = ${boardId}
        ORDER BY a.created_at DESC, a.id DESC
        LIMIT ${ACTIVITY_SHOWN}`)) as unknown as BoardActivity['data'];
-    return {
-      board_id: boardId,
-      data: rows.map((r) => ({ ...r, role: (r.role as BoardMemberRole | null) ?? null })),
-    };
+    return { board_id: boardId, data: rows.map((r) => ({ ...r, role: r.role ?? null })) };
   }
 }
