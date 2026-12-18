@@ -75,7 +75,7 @@ section + .page {
   grid-template-columns: 1fr;
   gap: var(--tv-space-16);
   padding: var(--tv-space-16);
-  border: 1px solid var(--tv-border-subtle);
+  border: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
   border-radius: var(--tv-radius-card);
   background: var(--tv-surface-card);
 }
@@ -94,7 +94,7 @@ section + .page {
 .filter input:not([type='checkbox']) {
   min-height: var(--tv-target-min);
   padding: 0 var(--tv-space-12);
-  border: 1px solid var(--tv-border-control);
+  border: var(--tv-border-width-hairline) solid var(--tv-border-control);
   border-radius: var(--tv-radius-xs);
   background: var(--tv-surface-card);
   color: var(--tv-text-primary);
@@ -132,8 +132,8 @@ section + .page {
 }
 
 .apply:focus-visible {
-  outline: 2px solid var(--tv-focus-ring);
-  outline-offset: 2px;
+  outline: var(--tv-border-width-focus) solid var(--tv-focus-ring);
+  outline-offset: var(--tv-border-focus-offset);
 }
 
 .ordering {
