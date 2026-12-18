@@ -407,6 +407,10 @@ export const ERROR_STATUS = {
   COLLECTION_ITEM_EXISTS: 409,
   COLLECTION_STALE: 409,
   COLLECTION_THIN: 422,
+  // PT-05 part 2: a board cannot be public before PT-08 checks the rights on every item ("Publishing
+  // opens soon"); a board invite link that expired, was revoked or whose board left `link` privacy.
+  BOARD_PUBLISH_NOT_OPEN: 422,
+  BOARD_LINK_EXPIRED: 410,
 } as const;
 
 export type ErrorCode = keyof typeof ERROR_STATUS;

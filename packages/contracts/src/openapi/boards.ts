@@ -24,6 +24,12 @@ import {
 import { BoardAiPictures, BoardExtras, BoardProducts } from '../board-extras';
 import {
   BoardActivity,
+  BoardAddedBy,
+  BoardInviteLinkCreated,
+  BoardInviteLinks,
+  BoardJoined,
+  BoardPrivacyState,
+  SetBoardPrivacy,
   BoardInvitations,
   BoardMembers,
   InvitationSent,
@@ -592,6 +598,100 @@ export function registerBoards(registry: OpenAPIRegistry, { error, requestIdHead
     security: session,
     request: { params: boardParams },
     responses: { 200: ok('Board', detail), ...common },
+  });
+  // PT-05 part 2 (404 while mvx_board_collab is off).
+  registry.registerPath({
+    method: 'post',
+    path: '/boards/invitations/{id}/decline',
+    operationId: 'declineBoardInvitation',
+    summary: 'PT-05: the invited member declines',
+    tags,
+    security: session,
+    request: { params: boardParams },
+    responses: { 204: { description: 'Declined' }, ...common },
+  });
+  registry.registerPath({
+    method: 'post',
+    path: '/boards/join/{token}',
+    operationId: 'joinBoardByLink',
+    summary: 'PT-05: join a board as a viewer through a live 7-day link',
+    tags,
+    security: session,
+    request: { params: z.object({ token: z.string() }) },
+    responses: {
+      200: ok('Joined', BoardJoined),
+      409: error('LIMIT_REACHED'),
+      410: error('BOARD_LINK_EXPIRED'),
+      ...common,
+    },
+  });
+  registry.registerPath({
+    method: 'get',
+    path: '/boards/{id}/privacy',
+    operationId: 'getBoardPrivacy',
+    summary: "PT-05: the board's privacy, for any member",
+    tags,
+    security: session,
+    request: { params: boardParams },
+    responses: { 200: ok('Privacy', BoardPrivacyState), ...common },
+  });
+  registry.registerPath({
+    method: 'put',
+    path: '/boards/{id}/privacy',
+    operationId: 'setBoardPrivacy',
+    summary: 'PT-05: owner sets privacy; public waits for PT-08',
+    tags,
+    security: session,
+    request: { params: boardParams, body: json(SetBoardPrivacy) },
+    responses: {
+      200: ok('Privacy', BoardPrivacyState),
+      422: error('BOARD_PUBLISH_NOT_OPEN'),
+      ...common,
+    },
+  });
+  registry.registerPath({
+    method: 'get',
+    path: '/boards/{id}/invite-links',
+    operationId: 'listBoardInviteLinks',
+    summary: 'PT-05: live view-only links (owner only), never a token',
+    tags,
+    security: session,
+    request: { params: boardParams },
+    responses: { 200: ok('Links', BoardInviteLinks), ...common },
+  });
+  registry.registerPath({
+    method: 'post',
+    path: '/boards/{id}/invite-links',
+    operationId: 'createBoardInviteLink',
+    summary: 'PT-05: owner makes a view-only link for 7 days (10 a day per board)',
+    tags,
+    security: session,
+    request: { params: boardParams },
+    responses: {
+      200: ok('Link, its token shown once', BoardInviteLinkCreated),
+      409: error('LIMIT_REACHED'),
+      ...common,
+    },
+  });
+  registry.registerPath({
+    method: 'delete',
+    path: '/boards/{id}/invite-links/{linkId}',
+    operationId: 'revokeBoardInviteLink',
+    summary: 'PT-05: owner ends a link at once',
+    tags,
+    security: session,
+    request: { params: z.object({ id: z.uuid(), linkId: z.uuid() }) },
+    responses: { 204: { description: 'Revoked' }, ...common },
+  });
+  registry.registerPath({
+    method: 'get',
+    path: '/boards/{id}/added-by',
+    operationId: 'getBoardAddedBy',
+    summary: 'PT-05: items a collaborator added, with their name',
+    tags,
+    security: session,
+    request: { params: boardParams },
+    responses: { 200: ok('Added by', BoardAddedBy), ...common },
   });
   registry.registerPath({
     method: 'get',

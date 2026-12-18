@@ -529,4 +529,17 @@ export const NTF = {
     body: 'The record and the handover pack stay in Tatva for you both.',
     deepLink: `/record/${projectId}`,
   }),
+  /**
+   * NTF-100 (PT-05 part 2): the owner of a board invited this member. In-app only (not a push code),
+   * group `messages`. The owner's first name only, never the board name or the role; opens the
+   * invitations list. The first three-digit code: builds without `notice_long_code` do not list it.
+   */
+  boardInvitation: (ownerFirstName: string): InAppCopy => ({
+    code: 'NTF-100',
+    group: 'messages',
+    priority: 'normal',
+    title: `${ownerFirstName} invited you to a board`,
+    body: 'Open it to see the board and accept or decline.',
+    deepLink: '/boards/invitations',
+  }),
 };

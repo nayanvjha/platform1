@@ -356,6 +356,8 @@ async function seedEverything(): Promise<void> {
             VALUES (${othersBoard!.id}, ${erased}, 'editor', 'active', ${other}, now())`;
   await sql`INSERT INTO board_activity (board_id, actor_user_id, kind, detail)
             VALUES (${othersBoard!.id}, ${erased}, 'member_joined', '{}'::jsonb)`;
+  await sql`INSERT INTO board_invite_links (board_id, token_hash, created_by, expires_at)
+            VALUES (${board!.id}, ${'a'.repeat(64)}, ${erased}, now() + interval '7 days')`;
 
   const [project] = await sql<{ id: string }[]>`
     INSERT INTO design_projects (owner_user_id, title, room_type) VALUES (${erased}, 'My kitchen', 'kitchen')

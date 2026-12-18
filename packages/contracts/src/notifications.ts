@@ -18,7 +18,7 @@ export type NotificationGroup = z.infer<typeof NotificationGroup>;
 export const Notification = z
   .object({
     id: z.uuid(),
-    event_code: z.string().regex(/^NTF-\d{2}$/),
+    event_code: z.string().regex(/^NTF-\d{2,3}$/),
     event_group: NotificationGroup,
     title: z.string(),
     body: z.string().nullable(),
@@ -281,7 +281,7 @@ export const PushData = z
     n: z.uuid().optional(),
     code: z
       .string()
-      .regex(/^NTF-\d{2}$/)
+      .regex(/^NTF-\d{2,3}$/)
       .optional(),
     link: z.string().max(200).optional(),
   })

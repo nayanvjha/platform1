@@ -6,12 +6,14 @@ import type {
   PreferencesQuery,
   UpdatePreferences,
 } from '@tatva/contracts';
+import { CLIENT_FEATURE } from '@tatva/contracts';
 import { emailGroups, OFFABLE_GROUPS, type PushGroup, smsGroups } from '@tatva/core';
 import { type DbHandle } from '@tatva/db';
 import { sql } from 'drizzle-orm';
 import type { UserActor } from '../../common/access/current-user.decorator';
 import { ServerEventsService } from '../../common/analytics/server-events.service';
 import { ApiError } from '../../common/errors/api-error';
+import { clientHasFeature } from '../../common/request-context';
 import { DB } from '../../infra/infra.module';
 import { DevicesService } from './devices.service';
 import { NoticeEmailService } from './notice-email.service';
@@ -158,7 +160,10 @@ export class PreferencesService {
     const me = actor.userId;
     const [n] = (await this.db.db.execute(sql`
       SELECT count(*)::int AS n FROM notifications
-       WHERE user_id = ${me} AND read_at IS NULL`)) as unknown as { n: number }[];
+       WHERE user_id = ${me} AND read_at IS NULL
+         ${clientHasFeature(CLIENT_FEATURE.noticeLongCode) ? sql`` : sql`AND event_code ~ '^NTF-[0-9]{2}$'`}`)) as unknown as {
+      n: number;
+    }[];
     const side = actor.activeRole;
     if (!side) {
       return { notifications: n?.n ?? 0, messages: 0, conversations_with_unread: 0 };

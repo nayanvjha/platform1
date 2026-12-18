@@ -106,6 +106,7 @@ export const BoardActivityKind = z.enum([
   'member_removed',
   'member_left',
   'items_added',
+  'privacy_changed',
 ]);
 export type BoardActivityKind = z.infer<typeof BoardActivityKind>;
 
@@ -124,6 +125,8 @@ export const BoardActivity = z
           subject_name: z.string().nullable(),
           role: BoardMemberRole.nullable(),
           count: z.number().int().min(1).nullable(),
+          /** The new privacy, for a 'privacy_changed' line; null otherwise. */
+          privacy: z.enum(['private', 'collaborative', 'link', 'public']).nullable(),
           created_at: z.iso.datetime({ offset: false }),
         })
         .strict(),
@@ -144,3 +147,74 @@ export const BOARD_ROLE_RANK: Record<BoardViewerRole, number> = {
 export function boardRoleAtLeast(role: BoardViewerRole, min: BoardViewerRole): boolean {
   return BOARD_ROLE_RANK[role] >= BOARD_ROLE_RANK[min];
 }
+
+// ---------------------------------------------------------------------------------------------
+// PT-05 part 2: privacy, view-only invite links, "Added by", declining an invitation.
+
+/**
+ * FR-6. `private` (the default) is the owner alone or with people already invited; `collaborative`
+ * is invite only; `link` also lets anyone with a live link join as a viewer; `public` is a listing,
+ * refused with BOARD_PUBLISH_NOT_OPEN until PT-08 checks the rights on every item.
+ */
+export const BOARD_PRIVACY = ['private', 'collaborative', 'link', 'public'] as const;
+export const BoardPrivacy = z.enum(BOARD_PRIVACY);
+export type BoardPrivacy = z.infer<typeof BoardPrivacy>;
+
+/** `GET /boards/{id}/privacy` (any member) and the answer of `PUT` (owner only). */
+export const BoardPrivacyState = z
+  .object({ board_id: id, privacy: BoardPrivacy, viewer_role: BoardViewerRole })
+  .strict();
+export type BoardPrivacyState = z.infer<typeof BoardPrivacyState>;
+
+export const SetBoardPrivacy = z.object({ privacy: BoardPrivacy }).strict();
+export type SetBoardPrivacy = z.infer<typeof SetBoardPrivacy>;
+
+/** A link invite lives 7 days (FR-2) and at most 10 are made per board per day (section 11). */
+export const BOARD_INVITE_LINK_DAYS = 7;
+export const BOARD_INVITE_LINKS_PER_DAY = 10;
+
+/** The token in a link invite: 32 random bytes, base64url, shown once to the owner. */
+export const BoardInviteToken = z.string().regex(/^[A-Za-z0-9_-]{43}$/);
+
+export const BoardInviteLink = z
+  .object({
+    id,
+    created_at: z.iso.datetime({ offset: false }),
+    expires_at: z.iso.datetime({ offset: false }),
+  })
+  .strict();
+export type BoardInviteLink = z.infer<typeof BoardInviteLink>;
+
+/** `GET /boards/{id}/invite-links` (owner only): the live links, newest first; never a token. */
+export const BoardInviteLinks = z.object({ board_id: id, data: z.array(BoardInviteLink) }).strict();
+export type BoardInviteLinks = z.infer<typeof BoardInviteLinks>;
+
+/** `POST /boards/{id}/invite-links` (owner only): the one time the token is shown. */
+export const BoardInviteLinkCreated = z
+  .object({
+    id,
+    token: BoardInviteToken,
+    /** The path a phone opens: `/boards/join/{token}`. */
+    path: z.string().regex(/^\/boards\/join\/[A-Za-z0-9_-]{43}$/),
+    expires_at: z.iso.datetime({ offset: false }),
+    privacy: BoardPrivacy,
+  })
+  .strict();
+export type BoardInviteLinkCreated = z.infer<typeof BoardInviteLinkCreated>;
+
+/** `POST /boards/join/{token}`: the board the caller now views (or already had a place on). */
+export const BoardJoined = z.object({ board_id: id, role: BoardViewerRole }).strict();
+export type BoardJoined = z.infer<typeof BoardJoined>;
+
+/**
+ * `GET /boards/{id}/added-by` (any member): items a collaborator added, with their name as members
+ * see it (FR-5 "Added by"). Items the owner added are not listed. A separate read, because
+ * installed phones parse board items strictly.
+ */
+export const BoardAddedBy = z
+  .object({
+    board_id: id,
+    data: z.array(z.object({ item_id: id, name: z.string().min(1).max(120) }).strict()),
+  })
+  .strict();
+export type BoardAddedBy = z.infer<typeof BoardAddedBy>;

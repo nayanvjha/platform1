@@ -56,6 +56,11 @@ export const CLIENT_FEATURE = {
   openFlags: 'open_flags',
   /** PT-03: ideas may carry `source` and `place`, related ideas `relaxed`. Same reason. */
   ideaSource: 'idea_source',
+  /**
+   * PT-05 part 2: notices may carry a three-digit code (NTF-100 and up). Builds before it parse
+   * `event_code` as two digits only, so without this word the list leaves those notices out.
+   */
+  noticeLongCode: 'notice_long_code',
 } as const;
 
 export const API_PREFIX = '/api/v1';

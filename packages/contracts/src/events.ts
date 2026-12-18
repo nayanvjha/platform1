@@ -151,7 +151,7 @@ export const CLIENT_EVENT_PROPS = {
   notification_opened: z
     .object({
       notification_id: id,
-      notification_key: z.string().regex(/^NTF-\d{2}$/),
+      notification_key: z.string().regex(/^NTF-\d{2,3}$/),
       channel: z.enum(['in_app', 'push', 'email', 'sms']),
       minutes_since_sent: z.number().nonnegative(),
     })
@@ -815,7 +815,7 @@ export const SERVER_EVENT_PROPS = {
   notification_sent: z
     .object({
       notification_id: id,
-      notification_key: z.string().regex(/^NTF-\d{2}$/),
+      notification_key: z.string().regex(/^NTF-\d{2,3}$/),
       /** W4.05 adds email and W4.06 sms, which have no platform. */
       channel: z.enum(['push', 'email', 'sms']),
       platform: z.enum(['android', 'ios']).optional(),

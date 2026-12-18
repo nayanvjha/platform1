@@ -1472,7 +1472,8 @@ export interface BoardItemSnapshot {
   h?: number | null;
 }
 
-export const boardPrivacy = pgEnum('board_privacy', ['private']);
+// PT-05 part 2 (0223): collaborative, link and public.
+export const boardPrivacy = pgEnum('board_privacy', ['private', 'collaborative', 'link', 'public']);
 export const boardItemKind = pgEnum('board_item_kind', [
   'idea',
   'product',
@@ -1547,6 +1548,20 @@ export const boardMembers = pgTable(
   },
   (t) => [primaryKey({ columns: [t.boardId, t.userId] })],
 );
+/** PT-05 part 2 (0224): view-only invite links; only the token's SHA-256 is kept. */
+export const boardInviteLinks = pgTable('board_invite_links', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  boardId: uuid('board_id')
+    .notNull()
+    .references(() => boards.id, { onDelete: 'cascade' }),
+  tokenHash: text('token_hash').notNull(),
+  createdBy: uuid('created_by')
+    .notNull()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+  expiresAt: tstz('expires_at').notNull(),
+  revokedAt: tstz('revoked_at'),
+});
 export const boardActivity = pgTable('board_activity', {
   id: uuid('id').primaryKey().defaultRandom(),
   boardId: uuid('board_id')
@@ -1741,6 +1756,8 @@ export const M10_BOARD_TABLES = [
   // PT-05 (0220): collaborators and the activity list.
   'board_members',
   'board_activity',
+  // PT-05 part 2 (0224): view-only invite links.
+  'board_invite_links',
 ] as const;
 
 /** Tables created by migration 0017 (batch M10 ideas, MB-4). The `ideas` view is read with raw SQL. */

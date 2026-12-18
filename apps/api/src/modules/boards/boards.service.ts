@@ -647,7 +647,8 @@ export class BoardsService {
         tx,
         { userId: me, scope: 'POST /boards/:id/items', key, body: { board: boardId, ...body } },
         async () => {
-          const board = await this.access.owned(tx, me, boardId, true);
+          // PT-05: an editor may add too (with mvx_board_collab off this is owner only, as before).
+          const { board, role } = await this.access.member(tx, me, boardId, 'editor', true);
           let suggested = false;
           let snapshot: schema.BoardItemSnapshot = {};
           let insert;
@@ -715,6 +716,8 @@ export class BoardsService {
             id: string;
           }[];
           await this.access.touch(tx, boardId);
+          // PT-05 FR-8: the owner sees "Asha added 1 idea" under Recent.
+          if (role !== 'owner') await this.access.logItemsAdded(tx, boardId, me, 1);
           await this.events.write(tx, { userId: me, role: actor.activeRole }, 'board_item_added', {
             board_id: boardId,
             kind: body.kind,
@@ -768,7 +771,8 @@ export class BoardsService {
     const me = actor.userId;
     const itemNote = this.checkedItemNote(body.item_note);
     return this.db.transaction(async (tx) => {
-      await this.access.owned(tx, me, boardId, true);
+      // PT-05: an editor may move an item and note why they kept it (owner only while collab is off).
+      await this.access.member(tx, me, boardId, 'editor', true);
       const [item] = (await tx.execute(sql`
         SELECT id, kind, portfolio_image_id, studio_design_id, product_id, ai_run_output_id FROM board_items
          WHERE id = ${itemId} AND board_id = ${boardId} FOR UPDATE`)) as unknown as {
@@ -863,7 +867,15 @@ export class BoardsService {
   async removeItem(actor: UserActor, boardId: string, itemId: string): Promise<void> {
     await this.access.assertOn();
     await this.db.transaction(async (tx) => {
-      await this.access.owned(tx, actor.userId, boardId, true);
+      // PT-05 FR-1: an editor removes only the items they added; the owner removes any.
+      const { role } = await this.access.member(tx, actor.userId, boardId, 'editor', true);
+      if (role !== 'owner') {
+        const [own] = (await tx.execute(sql`
+          SELECT added_by_user_id = ${actor.userId} AS mine FROM board_items
+           WHERE id = ${itemId} AND board_id = ${boardId}`)) as unknown as { mine: boolean }[];
+        if (!own) throw new ApiError('NOT_FOUND');
+        if (!own.mine) throw new ApiError('FORBIDDEN');
+      }
       const [removed] = (await tx.execute(sql`
         DELETE FROM board_items WHERE id = ${itemId} AND board_id = ${boardId}
         RETURNING kind`)) as unknown as { kind: BoardItemKind }[];

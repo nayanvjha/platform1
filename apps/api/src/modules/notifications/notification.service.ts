@@ -214,12 +214,18 @@ export class NotificationService {
       after = Buffer.from(query.cursor, 'base64url').toString('utf8');
       if (!UUID_PATTERN.test(after)) throw new ApiError('INVALID_CURSOR');
     }
+    // PT-05 part 2: a build that does not name `notice_long_code` parses two-digit codes only, so it
+    // never sees a three-digit notice (NTF-100 and up), in the page or in the unread count.
+    const twoDigitOnly = clientHasFeature(CLIENT_FEATURE.noticeLongCode)
+      ? undefined
+      : sql`${schema.notifications.eventCode} ~ '^NTF-[0-9]{2}$'`;
     const rows = await this.db.db
       .select()
       .from(schema.notifications)
       .where(
         and(
           eq(schema.notifications.userId, userId),
+          twoDigitOnly,
           after
             ? sql`(${schema.notifications.createdAt}, ${schema.notifications.id}) <
                 (SELECT n.created_at, n.id FROM notifications n WHERE n.id = ${after}::uuid AND n.user_id = ${userId}::uuid)`
@@ -232,7 +238,13 @@ export class NotificationService {
     const [unread] = await this.db.db
       .select({ n: count() })
       .from(schema.notifications)
-      .where(and(eq(schema.notifications.userId, userId), isNull(schema.notifications.readAt)));
+      .where(
+        and(
+          eq(schema.notifications.userId, userId),
+          isNull(schema.notifications.readAt),
+          twoDigitOnly,
+        ),
+      );
     const [stale, projects] = await Promise.all([
       this.staleIds(userId, page),
       clientHasFeature(CLIENT_FEATURE.noticeProject) ? this.projectsOf(userId, page) : null,

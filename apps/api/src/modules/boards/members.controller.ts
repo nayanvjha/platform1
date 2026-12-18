@@ -8,11 +8,19 @@ import {
   ParseUUIDPipe,
   Patch,
   Post,
+  Put,
 } from '@nestjs/common';
 import {
+  BoardInviteToken,
   InviteBoardMember,
   PatchBoardMember,
+  SetBoardPrivacy,
   type BoardActivity,
+  type BoardAddedBy,
+  type BoardInviteLinkCreated,
+  type BoardInviteLinks,
+  type BoardJoined,
+  type BoardPrivacyState,
   type BoardDetail,
   type BoardInvitations,
   type BoardMembers,
@@ -138,5 +146,87 @@ export class BoardMembersController {
   @Access(READ)
   view(@CurrentUser() actor: UserActor, @Param('id', boardUuid) id: string): Promise<BoardDetail> {
     return this.members.view(actor, id);
+  }
+
+  // PT-05 part 2 ----------------------------------------------------------------------------
+
+  @Post('invitations/:id/decline')
+  @HttpCode(204)
+  @Access(WRITE)
+  @RateLimit(L32)
+  decline(@CurrentUser() actor: UserActor, @Param('id', boardUuid) id: string): Promise<void> {
+    return this.members.decline(actor, id);
+  }
+
+  /** A link token; anything else reads as a board that does not exist. */
+  @Post('join/:token')
+  @HttpCode(200)
+  @Access(WRITE)
+  @RateLimit(L32)
+  join(@CurrentUser() actor: UserActor, @Param('token') token: string): Promise<BoardJoined> {
+    if (!BoardInviteToken.safeParse(token).success) throw new ApiError('BOARD_NOT_FOUND');
+    return this.members.join(actor, token);
+  }
+
+  @Get(':id/privacy')
+  @Access(READ)
+  privacy(
+    @CurrentUser() actor: UserActor,
+    @Param('id', boardUuid) id: string,
+  ): Promise<BoardPrivacyState> {
+    return this.members.privacy(actor, id);
+  }
+
+  @Put(':id/privacy')
+  @Access(WRITE)
+  @RateLimit(L32)
+  setPrivacy(
+    @CurrentUser() actor: UserActor,
+    @Param('id', boardUuid) id: string,
+    @Body(new ZodPipe(SetBoardPrivacy)) body: SetBoardPrivacy,
+  ): Promise<BoardPrivacyState> {
+    return this.members.setPrivacy(actor, id, body);
+  }
+
+  @Get(':id/invite-links')
+  @Access(READ)
+  links(
+    @CurrentUser() actor: UserActor,
+    @Param('id', boardUuid) id: string,
+  ): Promise<BoardInviteLinks> {
+    return this.members.links(actor, id);
+  }
+
+  /** At most 10 links per board per day are made (counted in the database, section 11). */
+  @Post(':id/invite-links')
+  @HttpCode(200)
+  @Access(WRITE)
+  @RateLimit(L32)
+  createLink(
+    @CurrentUser() actor: UserActor,
+    @Param('id', boardUuid) id: string,
+  ): Promise<BoardInviteLinkCreated> {
+    return this.members.createLink(actor, id);
+  }
+
+  @Delete(':id/invite-links/:linkId')
+  @HttpCode(204)
+  @Access(WRITE)
+  @RateLimit(L32)
+  revokeLink(
+    @CurrentUser() actor: UserActor,
+    @Param('id', boardUuid) id: string,
+    @Param('linkId', uuid) linkId: string,
+  ): Promise<void> {
+    return this.members.revokeLink(actor, id, linkId);
+  }
+
+  @Get(':id/added-by')
+  @Access(READ)
+  addedBy(
+    @CurrentUser() actor: UserActor,
+    @Param('id', boardUuid) id: string,
+  ): Promise<BoardAddedBy> {
+    return this.members.addedBy(actor, id);
   }
 }

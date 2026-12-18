@@ -85,7 +85,7 @@ export class BoardSectionsService {
 
   async list(actor: UserActor, boardId: string): Promise<BoardSections> {
     await this.assertOn();
-    await this.access.owned(this.db, actor.userId, boardId);
+    await this.access.member(this.db, actor.userId, boardId, 'viewer');
     return this.view(this.db, actor.userId, boardId);
   }
 
@@ -169,7 +169,10 @@ export class BoardSectionsService {
   // ---------------------------------------------------------------------------------------------
   // Changes
 
-  /** One change to the caller's own board, under its lock; answers the list as it now is. */
+  /**
+   * One change to the board under its lock; answers the list as it now is. PT-05 FR-7: an editor may
+   * change sections too (owner only while `mvx_board_collab` is off).
+   */
   private async change(
     actor: UserActor,
     boardId: string,
@@ -177,7 +180,7 @@ export class BoardSectionsService {
   ): Promise<BoardSections> {
     await this.assertOn();
     return this.db.transaction(async (tx) => {
-      await this.access.owned(tx, actor.userId, boardId, true);
+      await this.access.member(tx, actor.userId, boardId, 'editor', true);
       await work(tx);
       await this.access.touch(tx, boardId);
       return this.view(tx, actor.userId, boardId);
@@ -285,7 +288,7 @@ export class BoardSectionsService {
   /** GET /boards/{id}/sections/suggest (PT-04 FR-1, FR-4): owner only, 404 while off. */
   async suggestFor(actor: UserActor, boardId: string, room: RoomType): Promise<SectionSuggestion> {
     await this.assertSaveV2();
-    await this.access.owned(this.db, actor.userId, boardId);
+    await this.access.member(this.db, actor.userId, boardId, 'editor');
     const now = await this.sections(this.db, boardId);
     const hit = this.roomSection(now, room);
     if (hit) return { section: { id: hit.id, name: hit.name }, create_name: null };
@@ -302,7 +305,7 @@ export class BoardSectionsService {
   async fileInRoom(actor: UserActor, boardId: string, body: FileItemInRoom): Promise<FiledItem> {
     await this.assertSaveV2();
     return this.db.transaction(async (tx) => {
-      await this.access.owned(tx, actor.userId, boardId, true);
+      await this.access.member(tx, actor.userId, boardId, 'editor', true);
       const now = await this.sections(tx, boardId);
       let hit = this.roomSection(now, body.room_type);
       let created = false;
@@ -375,7 +378,7 @@ export class BoardSectionsService {
     body: BoardSearchBody,
   ): Promise<BoardSearchResult> {
     await this.assertOn();
-    await this.access.owned(this.db, actor.userId, boardId);
+    await this.access.member(this.db, actor.userId, boardId, 'viewer');
     const like = body.q ? `%${escapeLike(body.q)}%` : null;
     const rows = (await this.db.execute(sql`
       SELECT i.id, i.kind::text AS kind, i.section_id,
@@ -420,14 +423,14 @@ export class BoardSectionsService {
     me: string,
     boardId: string,
   ): Promise<{ styles: string[]; rooms: string[] }> {
-    await this.access.owned(this.db, me, boardId);
+    await this.access.member(this.db, me, boardId, 'viewer');
     const found = deriveBoardFacets((await this.about(me, boardId)).items);
     return { styles: found.styles.map((f) => f.slug), rooms: found.rooms.map((f) => f.slug) };
   }
 
   async facets(actor: UserActor, boardId: string): Promise<BoardFacets> {
     await this.assertOn();
-    await this.access.owned(this.db, actor.userId, boardId);
+    await this.access.member(this.db, actor.userId, boardId, 'viewer');
     const { items, labels } = await this.about(actor.userId, boardId);
     const found = deriveBoardFacets(items);
     const named = (kind: keyof typeof found) =>

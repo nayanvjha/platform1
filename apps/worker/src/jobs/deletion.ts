@@ -396,6 +396,8 @@ async function eraseUser(tx: TransactionSql, userId: string): Promise<void> {
   await tx`DELETE FROM board_members WHERE user_id = ${userId} OR invited_by = ${userId}`;
   await tx`UPDATE board_activity SET actor_user_id = NULL WHERE actor_user_id = ${userId}`;
   await tx`UPDATE board_activity SET detail = detail - 'user_id' WHERE detail->>'user_id' = ${userId}`;
+  // PT-05 part 2 (0224): invite links they made (their own boards' links already went with them).
+  await tx`DELETE FROM board_invite_links WHERE created_by = ${userId}`;
   // EC-012 stage 1 = DS-037 (0052): plan room links go first (they would also cascade with either side).
   await tx`DELETE FROM plan_room_links WHERE owner_user_id = ${userId}`;
   // EC-018 (0065): links and conversation shares the person made, and any approval naming them, go
