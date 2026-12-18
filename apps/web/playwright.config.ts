@@ -82,6 +82,11 @@ export default defineConfig({
   fullyParallel: !ahsStaging,
   reporter: [['list']],
   use: { trace: 'retain-on-failure' },
+  // CI runners for this public repository have 4 vCPUs (printed by the smoke job); Playwright's
+  // default uses half. One retry in CI: a test that passes only on retry is reported as "flaky" in
+  // the list output, never hidden. Local runs keep the defaults (the 8 GB Mac). The staging and
+  // real-API modes below set one worker and override this.
+  ...(process.env.CI ? { workers: 4, retries: 1 } : {}),
   ...(realApi ? { workers: 1, ...(realApiOut ? { outputDir: realApiOut } : {}) } : {}),
   // One worker on staging: a few people's worth of load, never a burst (sign-in limits are per number).
   ...(ahsStaging ? { workers: 1, outputDir: `${ahsStagingOut}/playwright` } : {}),
