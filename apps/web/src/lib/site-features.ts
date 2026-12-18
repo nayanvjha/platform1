@@ -85,10 +85,12 @@ export function siteFeaturesFrom(
     canvas:
       (flags?.flags as Record<string, { state: string } | undefined> | undefined)?.canvas_web
         ?.state === 'on',
-    uploadPlan:
-      webFlagOn('plan_generation', env) &&
-      signIn &&
-      flags?.flags.mvx_plan_upload_in_project?.state === 'on',
+    // PS-06: only present when on, so older readers of the shape see no new key.
+    ...(webFlagOn('plan_generation', env) &&
+    signIn &&
+    flags?.flags.mvx_plan_upload_in_project?.state === 'on'
+      ? { uploadPlan: true as const }
+      : {}),
     ...((flags?.flags.smc_nav_v3?.state ?? 'off') === 'on' ? { navV3: true as const } : {}),
   };
 }
