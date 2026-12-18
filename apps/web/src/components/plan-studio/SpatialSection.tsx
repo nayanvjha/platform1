@@ -40,6 +40,8 @@ export interface SpatialFlags {
   report: boolean;
   simulation: boolean;
   capture: boolean;
+  /** PS-02 (`features.mvx_plan_scale_gate`): scale set only from a typed length. */
+  scaleGate?: boolean;
   /** G-21 (`features.plan_input`): read DXF and PDF lines, sketch mode, confidence bands. */
   input?: boolean;
   /** G-22 (`features.plan_ceilings`): ceilings, door leaves and the sun by time of day in 3D. */
@@ -95,7 +97,13 @@ export function SpatialSection({
   /** SI-007: the simulation layer controls (the editor owns the overlay drawn on the canvas). */
   sim?: SpatialSimControls;
   /** SI-003: the confirm-geometry gate for an uploaded plan. Absent for a Studio plan (confirmed). */
-  capture?: { needs: boolean; state: CaptureState; onChange: (next: CaptureState) => void };
+  capture?: {
+    needs: boolean;
+    state: CaptureState;
+    onChange: (next: CaptureState) => void;
+    /** PS-02: open the calibrate tool from the scale row. */
+    onSetScale?: () => void;
+  };
   /** SI-008: explain a finding in plain words (account plans only). */
   onExplain?: (findingId: string) => Promise<SpatialExplainResult | null>;
 }) {
@@ -139,10 +147,20 @@ export function SpatialSection({
 
   // SI-003: an uploaded plan is not scored until it is confirmed (D-SI-05). Show the checklist, not
   // a guessed score. Gated behind the capture flag; Studio plans never reach this branch.
-  if (flags.capture && capture?.needs && !isConfirmedForScoring(scene, capture.state)) {
+  if (
+    flags.capture &&
+    capture?.needs &&
+    !isConfirmedForScoring(scene, capture.state, { scaleGate: flags.scaleGate })
+  ) {
     return (
       <div className={styles.section} data-testid="spatial-section">
-        <SpatialCaptureConfirm scene={scene} state={capture.state} onChange={capture.onChange} />
+        <SpatialCaptureConfirm
+          scene={scene}
+          state={capture.state}
+          onChange={capture.onChange}
+          scaleGate={flags.scaleGate}
+          onSetScale={capture.onSetScale}
+        />
       </div>
     );
   }

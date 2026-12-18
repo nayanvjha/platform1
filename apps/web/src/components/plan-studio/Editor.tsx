@@ -87,6 +87,7 @@ import {
   planCameras,
   withCamera,
   withoutCamera,
+  calibrationFromReference,
 } from '@tatva/design';
 import { Icon, type IconName } from '@tatva/icons/web';
 import {
@@ -1363,16 +1364,28 @@ export function Editor({
   const applyCalibration = () => {
     if (!calib || !underlay) return;
     const v = parseLength(calibText);
-    const d = Math.hypot(calib.b.x - calib.a.x, calib.b.y - calib.a.y);
-    if (!v || v < 100 || d < 1) {
-      const msg = 'Type the real length, for example 3600, 3.6 m or 11 ft 10 in.';
+    // PS-02 (FR-1): the pure calibration step (design), with its named errors in plain words.
+    const r = v
+      ? calibrationFromReference({
+          mmPerPx: underlay.mm_per_px,
+          a: calib.a,
+          b: calib.b,
+          realLengthMm: v,
+        })
+      : null;
+    if (!r || !r.ok) {
+      const msg = !r
+        ? 'Type the real length, for example 3600, 3.6 m or 11 ft 10 in.'
+        : r.error === 'reference_too_short_pixels'
+          ? 'Pick two points further apart.'
+          : 'Use a length between 100 mm and 200 m.';
       setCalibError(msg);
       announcer.say(msg, { assertive: true });
       return;
     }
     // DS-002-A: one command scales the plan and upgrades the walls traced or checked on the image;
     // wall-finder walls stay "found" until checked.
-    const k = v / d;
+    const k = r.factor;
     const u = underlay;
     const cmds: PlanCommand[] = [{ type: 'calibrate_underlay', factor: k }];
     run(cmds);
@@ -2308,6 +2321,7 @@ export function Editor({
         needs: planNeedsCapture(doc),
         state: captureState,
         onChange: setCaptureState,
+        onSetScale: () => setTool('calibrate'),
       }}
       showOnPlan={spatialOnPlan}
       onToggleShowOnPlan={() => {

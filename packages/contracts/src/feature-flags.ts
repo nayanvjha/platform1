@@ -215,6 +215,8 @@ export const FeatureFlagId = z.enum([
   'mvx_ai_looks',
   // PS-02 (TATVA-MVP-EXPERIENCE).
   'mvx_plan_scale_gate',
+  // HZ-02 (TATVA-MVP-EXPERIENCE).
+  'mvx_pro_completeness',
   // HZ-03 (TATVA-MVP-EXPERIENCE).
   'mvx_pro_claims',
 ]);
@@ -1646,6 +1648,17 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     requires: ['spatial_capture'],
     testingDefault: false,
     note: 'PS-02: a plan counts as scaled only when every image underlay was calibrated from a typed length (scaleKnown); GET and PUT /plans/{id}/spatial-capture answer the derived scaleSet and ignore a ticked box (installed apps still get 200). Off: the stored answer decides, as before. Off everywhere (seed 230) until the editor part and its phone walk pass.',
+  },
+  {
+    id: 'mvx_pro_completeness',
+    title: 'Profile completeness checklist',
+    area: 'People and projects',
+    brief: false,
+    built: true,
+    backing: [feature('mvx_pro_completeness')],
+    requires: ['mvx_pro_registration_v2'],
+    testingDefault: false,
+    note: 'HZ-02: GET /professionals/me/completeness lists what the profile still needs before the directory lists it (headline, bio, service area, budget band, language, a cover or logo, one published project with 3 photos), each with a reason and where to fix it, and whether it would be visible (verified and complete). Worked out on the fly: profile_missing_items and the directory are unchanged. Off everywhere (seed 231) until the phone checklist and its walk pass.',
   },
   {
     id: 'mvx_pro_claims',

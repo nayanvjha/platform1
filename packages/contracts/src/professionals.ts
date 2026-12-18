@@ -261,6 +261,121 @@ export const RegistrationState = z.object({
 export type RegistrationState = z.infer<typeof RegistrationState>;
 
 /**
+ * HZ-02 (FR-1, FR-2, FR-5): the published minimum a profile meets before the directory lists it,
+ * one source for the API, phone and web. Its own codes, never added to `MissingItem`, which
+ * installed apps read strictly. Display name and primary trade are required by registration
+ * already (`business_name`, `primary_category`).
+ */
+export const ProfileMinimumCode = z.enum([
+  'headline',
+  'bio',
+  'service_area',
+  'budget_band',
+  'language',
+  'cover',
+  'project_photos',
+]);
+export type ProfileMinimumCode = z.infer<typeof ProfileMinimumCode>;
+
+export const PROFILE_HEADLINE_CHARS = { min: 10, max: 80 } as const;
+export const PROFILE_BIO_CHARS = { min: 80, max: 400 } as const;
+export const PROFILE_MIN_PROJECT_PHOTOS = 3;
+
+/** FR-6: the rule as shown to professionals and homeowners. */
+export const PROFILE_MINIMUM_RULE =
+  'Tatva lists only verified professionals with a complete profile. No one pays to appear higher.';
+
+export interface ProfileMinimumFacts {
+  headline: string | null;
+  bio: string | null;
+  serviceAreas: number;
+  budgetBands: number;
+  languages: number;
+  hasCoverOrLogo: boolean;
+  /** Ready photos in the professional's best published project. */
+  bestProjectPhotos: number;
+}
+
+const PROFILE_MINIMUM_ITEMS: Record<
+  ProfileMinimumCode,
+  { label: string; reason: string; jump_to: string }
+> = {
+  headline: {
+    label: `A headline of ${PROFILE_HEADLINE_CHARS.min} to ${PROFILE_HEADLINE_CHARS.max} characters`,
+    reason: 'It is the first line clients read on your card.',
+    jump_to: 'profile.headline',
+  },
+  bio: {
+    label: `About you, ${PROFILE_BIO_CHARS.min} to ${PROFILE_BIO_CHARS.max} characters`,
+    reason: 'Clients read it before they contact you.',
+    jump_to: 'profile.bio',
+  },
+  service_area: {
+    label: 'At least one area you work in',
+    reason: 'Clients search by area.',
+    jump_to: 'registration.areas',
+  },
+  budget_band: {
+    label: 'At least one budget you take on',
+    reason: 'Clients filter by budget.',
+    jump_to: 'registration.preferences',
+  },
+  language: {
+    label: 'At least one language you work in',
+    reason: 'Clients filter by language.',
+    jump_to: 'registration.preferences',
+  },
+  cover: {
+    label: 'A logo or a cover picture',
+    reason: 'A profile without a picture is easy to skip.',
+    jump_to: 'profile.cover',
+  },
+  project_photos: {
+    label: `One published project with at least ${PROFILE_MIN_PROJECT_PHOTOS} photos`,
+    reason: 'Clients choose by real work.',
+    jump_to: 'portfolio',
+  },
+};
+
+const within = (text: string | null, r: { min: number; max: number }) => {
+  const n = (text ?? '').trim().length;
+  return n >= r.min && n <= r.max;
+};
+
+/** What the profile still needs, in the fixed order above (empty when it meets the minimum). */
+export function profileMinimum(f: ProfileMinimumFacts) {
+  const missing: ProfileMinimumCode[] = [];
+  if (!within(f.headline, PROFILE_HEADLINE_CHARS)) missing.push('headline');
+  if (!within(f.bio, PROFILE_BIO_CHARS)) missing.push('bio');
+  if (f.serviceAreas < 1) missing.push('service_area');
+  if (f.budgetBands < 1) missing.push('budget_band');
+  if (f.languages < 1) missing.push('language');
+  if (!f.hasCoverOrLogo) missing.push('cover');
+  if (f.bestProjectPhotos < PROFILE_MIN_PROJECT_PHOTOS) missing.push('project_photos');
+  return missing.map((code) => ({ code, ...PROFILE_MINIMUM_ITEMS[code] }));
+}
+
+/** `GET /professionals/me/completeness` (HZ-02). `visible` is what the directory gate will use. */
+export const ProfileCompleteness = z
+  .object({
+    missing: z.array(
+      z
+        .object({
+          code: ProfileMinimumCode,
+          label: z.string(),
+          reason: z.string(),
+          jump_to: z.string(),
+        })
+        .strict(),
+    ),
+    visible: z.boolean(),
+    reason_if_hidden: z.string().nullable(),
+    rule: z.string(),
+  })
+  .strict();
+export type ProfileCompleteness = z.infer<typeof ProfileCompleteness>;
+
+/**
  * HZ-03 verification v2: each claim a professional makes, with its evidence state. `verified` is
  * only ever set by a staff decision (the database refuses it otherwise). Homeowners see verified
  * claims only; a rejected claim is never shown publicly.
