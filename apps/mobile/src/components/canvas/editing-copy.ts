@@ -32,3 +32,12 @@ export const IMPORT_WORDS = {
   } as Partial<Record<string, string>>,
   add: 'Add',
 } as const;
+
+/** MB-05 (`mvx_moodboard_palette`): colours from a photo. */
+export const PALETTE_WORDS = {
+  extract: 'Colours from this photo',
+  measuring: 'Measuring the colours',
+  added: (n: number) =>
+    `${n} colour${n === 1 ? '' : 's'} added. Colours measured from your photo. Real paint can look different.`,
+  failed: 'The colours of this photo could not be measured. Try another photo.',
+} as const;
