@@ -9,6 +9,7 @@ import {
   AiRoute,
   type AdminAiMetrics,
   type AdminAiEnvelope,
+  type AdminAiFeedback,
   type AdminAiPromptList,
   type AdminAiRunDetail,
   type AdminAiRunList,
@@ -111,6 +112,13 @@ export class AdminAiController {
     @Query(new ZodPipe(AdminAiMetricsQuery)) query: AdminAiMetricsQuery,
   ): Promise<AdminAiMetrics> {
     return this.metricsService.metrics(query);
+  }
+
+  /** AI-11 (FR-7): the 7-day thumbs-up rate from member feedback, with its count. */
+  @Get('feedback')
+  @Access(READ)
+  feedback(): Promise<AdminAiFeedback> {
+    return this.metricsService.feedback();
   }
 
   /** AI-10 (FR-6, FR-10): month spend against the envelope, alert, refunds and cost per run. */

@@ -1603,11 +1603,11 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     title: 'Professional registration on the web',
     area: 'Web',
     brief: false,
-    built: false,
+    built: true,
     backing: [feature('mvx_pro_registration_web')],
     requires: ['mvx_pro_registration_v2'],
     testingDefault: false,
-    note: 'HZ-01: the web registration route. Not built yet (the web route follows in a later HZ-01 PR); off everywhere (seed 227).',
+    note: 'HZ-01: the web registration route /professionals/register (PR 263), six saving screens over the registration v2 API; needs web sign-in and registration v2. Off everywhere (seed 227) until the staging web walk passes.',
   },
   {
     id: 'mvx_ai_allowance',
