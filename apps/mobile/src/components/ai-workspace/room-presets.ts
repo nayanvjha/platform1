@@ -25,7 +25,7 @@ export const LOOKS_COPY = {
 } as const;
 
 export const presetFor = (room: WorkspaceRoomType | undefined): RoomPreset | null =>
-  room && room !== 'auto' ? (ROOM_PRESET_BY_TYPE.get(room as PresetRoomType) ?? null) : null;
+  room && room !== 'auto' ? (ROOM_PRESET_BY_TYPE.get(room) ?? null) : null;
 
 /** "your living room", "your balcony": the room label in lower case after "for". */
 const ROOM_PHRASE_OVERRIDE: Partial<Record<PresetRoomType, string>> = {

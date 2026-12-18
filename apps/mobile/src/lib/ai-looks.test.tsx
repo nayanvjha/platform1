@@ -28,7 +28,7 @@ const STYLES = [
   style('traditional-indian', '00000000-0000-4000-8000-000000000003'),
   style('contemporary-indian', '00000000-0000-4000-8000-000000000004'),
 ];
-const base: WorkspaceSettings = { room_type: 'auto', preservation: 'strict' } as WorkspaceSettings;
+const base: WorkspaceSettings = { room_type: 'auto', preservation: 'strict' };
 
 describe('AI-03 applyRoomPreset', () => {
   it('a living room fills mood, furnishing, Vastu and its first available default style', () => {
@@ -50,11 +50,7 @@ describe('AI-03 applyRoomPreset', () => {
   });
 
   it('a pooja room turns Strict on and picks traditional Indian', () => {
-    const next = applyRoomPreset(
-      { ...base, preservation: 'flexible' } as WorkspaceSettings,
-      'pooja',
-      STYLES,
-    );
+    const next = applyRoomPreset({ ...base, preservation: 'flexible' }, 'pooja', STYLES);
     expect(next.preservation).toBe('strict');
     expect(next.style_id).toBe(STYLES[2]!.id);
     expect(presetFor('pooja')?.protected).toContain('mandir');
