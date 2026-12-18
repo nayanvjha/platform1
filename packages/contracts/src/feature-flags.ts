@@ -217,6 +217,8 @@ export const FeatureFlagId = z.enum([
   'mvx_plan_scale_gate',
   // HZ-02 (TATVA-MVP-EXPERIENCE).
   'mvx_pro_completeness',
+  // HZ-03 (TATVA-MVP-EXPERIENCE).
+  'mvx_pro_claims',
 ]);
 export type FeatureFlagId = z.infer<typeof FeatureFlagId>;
 
@@ -1657,6 +1659,17 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     requires: ['mvx_pro_registration_v2'],
     testingDefault: false,
     note: 'HZ-02: GET /professionals/me/completeness lists what the profile still needs before the directory lists it (headline, bio, service area, budget band, language, a cover or logo, one published project with 3 photos), each with a reason and where to fix it, and whether it would be visible (verified and complete). Worked out on the fly: profile_missing_items and the directory are unchanged. Off everywhere (seed 231) until the phone checklist and its walk pass.',
+  },
+  {
+    id: 'mvx_pro_claims',
+    title: 'Professional claims with evidence states',
+    area: 'People and projects',
+    brief: false,
+    built: true,
+    backing: [feature('mvx_pro_claims')],
+    requires: ['mvx_pro_registration_v2'],
+    testingDefault: false,
+    note: 'HZ-03: a professional declares or submits claims (COA registration, GSTIN, qualification, years of experience, award) with evidence (GET and PUT /professionals/me/claims); staff decide each one in the console (POST /admin/verifications/{id}/claims/{claimId}/decision: verified, needs more, rejected with a reason). Verified only by staff (the worker cannot write the table; a verified row names the staff member). A changed verified value goes back to submitted. Off everywhere (seed 232) until the console and phone walks pass; D-MVX-04 (mandatory claims) not decided.',
   },
 ];
 

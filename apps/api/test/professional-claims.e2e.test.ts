@@ -1,0 +1,134 @@
+import { ProfessionalClaim, ProfessionalClaimList } from '@tatva/contracts';
+import { connectAs } from '@tatva/db/testing';
+import request from 'supertest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { createHarness, type Harness } from './harness';
+import { bearer } from './member';
+import { ADMIN_ORIGIN, staffSession } from './staff-session';
+import { verificationKit } from './verification';
+
+/**
+ * HZ-03 verification v2: claims with evidence states. A professional declares or submits; only a
+ * staff decision verifies (FR-2), and the database refuses a verified row without staff or a
+ * worker write. A changed verified value goes back to submitted (FR-7). TEST FIXTURES only.
+ */
+let h: Harness;
+let kit: ReturnType<typeof verificationKit>;
+let ops: string;
+let pro: { token: string; userId: string; proId: string };
+let caseId: string;
+const server = () => h.app.getHttpServer();
+const setting = (key: string, value: unknown) =>
+  h.db
+    .sql`INSERT INTO settings (key, value, description) VALUES (${key}, ${JSON.stringify(value)}::jsonb, 'test')
+           ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`;
+const mine = () => request(server()).get('/api/v1/professionals/me/claims').set(bearer(pro.token));
+const put = (body: object) =>
+  request(server()).put('/api/v1/professionals/me/claims').set(bearer(pro.token)).send(body);
+const decide = (claimId: string, body: object) =>
+  request(server())
+    .post(`/api/v1/admin/verifications/${caseId}/claims/${claimId}/decision`)
+    .set('Cookie', ops)
+    .set('Origin', ADMIN_ORIGIN)
+    .set('X-Action-Reason', encodeURIComponent('Checked against the COA register'))
+    .send(body);
+const claim = async (kind: string) =>
+  ProfessionalClaimList.parse((await mine().expect(200)).body).claims.find((c) => c.kind === kind)!;
+
+beforeAll(async () => {
+  h = await createHarness({ valkeyDb: 8 });
+  kit = verificationKit(h, '92320');
+  ops = await staffSession(h, 'ops-claims@tatva.test', 'ops');
+  await setting('features.mvx_pro_claims', { enabled: true });
+  const a = await kit.professional('TEST Claims Architect', { primary: 'architects' });
+  pro = a;
+  await kit.submit(pro.token, await kit.body(pro.token)).expect(201);
+  const [c] = await h.db.sql<{ id: string }[]>`
+    SELECT id FROM verification_cases WHERE professional_id = ${pro.proId}
+     ORDER BY created_at DESC LIMIT 1`;
+  caseId = c!.id;
+});
+
+afterAll(async () => {
+  if (h) await setting('features.mvx_pro_claims', { enabled: false });
+  await h?.close();
+});
+
+describe('HZ-03 professional claims', () => {
+  it('is 404 while the switch is off, for the member and for staff', async () => {
+    await setting('features.mvx_pro_claims', { enabled: false });
+    await mine().expect(404);
+    await decide('00000000-0000-4000-8000-000000000001', {
+      decision: 'verified',
+      value_seen: 'CA/2019/12345',
+    }).expect(404);
+    await setting('features.mvx_pro_claims', { enabled: true });
+  });
+
+  it('an architect is asked for a COA number; a bad format is refused (400)', async () => {
+    const list = ProfessionalClaimList.parse((await mine().expect(200)).body);
+    expect(list.required).toEqual(['coa']);
+    const bad = await put({ kind: 'coa', value: 'COA-12345', submit: true }).expect(400);
+    expect(JSON.stringify(bad.body)).toContain('coa_format');
+  });
+
+  it('the member route never verifies: submit gives submitted', async () => {
+    await put({ kind: 'coa', value: 'CA/2019/12345', submit: true }).expect(200);
+    expect((await claim('coa')).state).toBe('submitted');
+    await put({ kind: 'gstin', value: '27AAPFU0939F1ZV' }).expect(200);
+    expect((await claim('gstin')).state).toBe('self_declared');
+  });
+
+  it('staff verify with who and when; a stale value is refused (409); reject needs a reason', async () => {
+    const coa = await claim('coa');
+    expect(
+      (await decide(coa.id, { decision: 'verified', value_seen: 'CA/2019/99999' })).status,
+    ).toBe(409);
+    const done = ProfessionalClaim.parse(
+      (await decide(coa.id, { decision: 'verified', value_seen: coa.value }).expect(200)).body,
+    );
+    expect(done.state).toBe('verified');
+    expect(done.decided_on).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    const [row] = await h.db.sql<{ staff: string | null }[]>`
+      SELECT decided_by_staff_id AS staff FROM professional_claims WHERE id = ${coa.id}`;
+    expect(row!.staff).not.toBeNull();
+    const gst = await claim('gstin');
+    await decide(gst.id, { decision: 'rejected', value_seen: gst.value }).expect(400);
+    const rejected = ProfessionalClaim.parse(
+      (
+        await decide(gst.id, {
+          decision: 'rejected',
+          reason_code: 'gstin_not_active',
+          value_seen: gst.value,
+        }).expect(200)
+      ).body,
+    );
+    expect(rejected).toMatchObject({ state: 'rejected', reason_code: 'gstin_not_active' });
+    const [events] = await h.db.sql<{ n: number }[]>`
+      SELECT count(*)::int AS n FROM verification_events
+       WHERE case_id = ${caseId} AND reason_code LIKE 'claim\\_%'`;
+    expect(events!.n).toBe(2);
+  });
+
+  it('a changed verified value goes back to submitted (FR-7); resubmitting a rejected one too', async () => {
+    await put({ kind: 'coa', value: 'CA/2020/54321' }).expect(200);
+    expect(await claim('coa')).toMatchObject({ state: 'submitted', value: 'CA/2020/54321' });
+    await put({ kind: 'gstin', value: '27AAPFU0939F1ZV', submit: true }).expect(200);
+    expect((await claim('gstin')).state).toBe('submitted');
+  });
+
+  it('the database refuses a verified row without staff, and any write by the worker role', async () => {
+    const coa = await claim('coa');
+    await expect(
+      h.db.sql`UPDATE professional_claims SET state = 'verified' WHERE id = ${coa.id}`,
+    ).rejects.toThrow(/professional_claims_verified_by_staff_ck/);
+    const worker = connectAs(h.db.url, 'tatva_worker');
+    try {
+      await expect(
+        worker`UPDATE professional_claims SET note = 'x' WHERE id = ${coa.id}`,
+      ).rejects.toThrow(/permission denied/);
+    } finally {
+      await worker.end();
+    }
+  });
+});
