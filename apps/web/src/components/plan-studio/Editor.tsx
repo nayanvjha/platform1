@@ -2347,6 +2347,7 @@ export function Editor({
   // it for rooms, walls and multi-selections.
   const inspectorProps: ComponentProps<typeof Inspector> = {
     plan,
+    scaleGate: spatial.scaleGate,
     analysis,
     selection,
     findings,

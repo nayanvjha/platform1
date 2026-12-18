@@ -55,16 +55,20 @@ export function canonicalGeometry(plan: PlanScene): CanonicalElement[] {
         z0_mm: 0,
         z1_mm: height,
       });
-    for (const r of analysis.rooms)
-      if (r.inner_polygon.length >= 3)
+    for (const r of analysis.rooms) {
+      // The floor inside the wall faces; a room whose inner outline could not be worked out keeps
+      // its centre-line outline (as every writer draws it), so no floor is silently dropped.
+      const outline = r.inner_polygon.length >= 3 ? r.inner_polygon : r.polygon;
+      if (outline && outline.length >= 3)
         out.push({
           id: r.room.id,
           kind: 'floor',
           level_id: level.id,
-          polygon_mm: poly(r.inner_polygon),
+          polygon_mm: poly(outline),
           z0_mm: 0,
           z1_mm: 0,
         });
+    }
     for (const b of furnitureBoxes(plan, level.id))
       out.push({
         id: b.id,
