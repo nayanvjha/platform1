@@ -22,6 +22,7 @@ import { FactsSheet } from '@/components/discovery/FactsSheet';
 import { useMessageAction } from '@/components/discovery/MessageAction';
 import { OrderingSheet } from '@/components/discovery/OrderingSheet';
 import { ProfessionalExtras } from '@/components/discovery/ProfessionalExtras';
+import { ProfileReviews } from '@/components/reviews/ProfileReviews';
 import { ProjectCard } from '@/components/discovery/ProjectCard';
 import { VerificationRow } from '@/components/discovery/VerificationRow';
 import { Avatar, SampleTag, Tag, VerifiedBadge } from '@/components/Display';
@@ -433,6 +434,7 @@ export default function ProfileScreen() {
                 </View>
               ) : null}
               <ProfessionalExtras pro={p} />
+              <ProfileReviews slug={p.slug} />
             </>
           )}
         </View>
