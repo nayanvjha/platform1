@@ -500,7 +500,7 @@ export const SETTING = {
   mvxAiLooksFeatures: { key: 'features.mvx_ai_looks', schema: FeatureSwitchSetting },
   /** HZ-03: claims with evidence states and staff decisions (seed 232). */
   mvxProClaimsFeatures: { key: 'features.mvx_pro_claims', schema: FeatureSwitchSetting },
-  /** MB-01: one Moodboard entry (seed 251). */
+  /** MB-01: one Moodboard entry (seed 271). */
   mvxMoodboardEntryFeatures: {
     key: 'features.mvx_moodboard_entry',
     schema: FeatureSwitchSetting,
