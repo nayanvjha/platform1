@@ -223,6 +223,8 @@ export const FeatureFlagId = z.enum([
   'mvx_moodboard_entry',
   // MB-02 (TATVA-MVP-EXPERIENCE).
   'mvx_moodboard_brief',
+  // MB-04 (TATVA-MVP-EXPERIENCE).
+  'mvx_moodboard_editing',
 ]);
 export type FeatureFlagId = z.infer<typeof FeatureFlagId>;
 
@@ -1696,6 +1698,17 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     requires: ['mvx_moodboard_entry'],
     testingDefault: false,
     note: 'MB-02: POST /canvas/documents takes an optional brief (room, style, colour story); the server writes a removable label and a row of swatches into the new moodboard, so web and phone agree. Ignored while off. Seed 272 adds 12 Tatva-authored starter templates as drafts (no pictures, so no rights rows); staff publish them under smc_templates. No legal gate; the founder signs off template content before publish.',
+  },
+  {
+    id: 'mvx_moodboard_editing',
+    title: 'Moodboard editing aids on the phone',
+    area: 'Ideas and boards',
+    brief: false,
+    built: true,
+    backing: [feature('mvx_moodboard_editing')],
+    requires: ['canvas_phone'],
+    testingDefault: false,
+    note: 'MB-04: on the phone editor, items being moved snap to the edges and centres of the items beside them and of their page within 6 screen points, with thin guide lines (Snap on or off in the item menu); two fingers tapped together fit everything to the screen; a tap on a locked item says how to unlock it. Phone only, no server change. No legal gate. Off everywhere (seed 253) until the phone walk passes.',
   },
 ];
 

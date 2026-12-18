@@ -61,8 +61,10 @@ import { OpacitySheet } from './OpacitySheet';
 import { FillSheet } from './FillSheet';
 import { CANVAS_WORDS } from './phone-boards-copy';
 import { POLISH_WORDS } from './phone-polish-copy';
+import { EDITING_WORDS } from './editing-copy';
 import { PlanThisSheet } from './PlanThisSheet';
 import { SceneView } from './SceneView';
+import { guideOnScreen, smartSnap, type SmartGuide } from '@/lib/canvas/smart-guides';
 
 /** The sheets drawn with `CanvasSheet`: on a tablet they stand beside the canvas. */
 const BESIDE: ReadonlySet<string> = new Set([
@@ -121,6 +123,10 @@ export function CanvasScreen({
     phoneBoards && featureOn(features, 'board_brief') && featureOn(features, 'plan_generation');
   // SMC-15: large tools, a small toolbar by the selection and the tablet layout. Off: none of it.
   const polish = featureOn(features, 'smc_canvas_polish');
+  // MB-04: smart guides while moving, two-finger tap to fit, a word on locked items.
+  const ergonomics = featureOn(features, 'mvx_moodboard_editing');
+  const [snapOn, setSnapOn] = useState(true);
+  const [guides, setGuides] = useState<SmartGuide[]>([]);
   const c = useCanvasDoc(id, phoneBoards);
   const offline = useIsOffline();
   /** SMC-26: the link's "Plan this" has been answered. */
@@ -342,7 +348,18 @@ export function CanvasScreen({
       if (tool !== 'select' && edit) return create(p, tool);
       if (handleUnder(e.x, e.y)) return;
       const hit = hitTest(sc, p);
+      if (ergonomics && edit && hit && sc.get(hit)?.locked) setNotice(EDITING_WORDS.locked);
       setSelected(hit ? [hit] : []);
+    });
+  // MB-04 FR-9: two fingers tapped together fit everything on the page to the screen.
+  const fit = Gesture.Tap()
+    .runOnJS(true)
+    .minPointers(2)
+    .maxDistance(TAP_SLOP * 4)
+    .onEnd(() => {
+      if (!ergonomics || present !== null) return;
+      setView(null);
+      AccessibilityInfo.announceForAccessibility(EDITING_WORDS.fitted);
     });
   const long = Gesture.LongPress()
     .runOnJS(true)
@@ -381,17 +398,24 @@ export function CanvasScreen({
         const el = d.start.get(one.id)!;
         return setLive([{ ...el, ...draggedBy(d.kind, el, box, d.v, d.from, e) }]);
       }
-      const dx = Math.round(e.translationX / v.scale);
-      const dy = Math.round(e.translationY / v.scale);
-      setLive(
-        selected
-          .map((s) => d.start.get(s))
-          .filter((s) => s !== undefined)
-          .filter((s) => !s.locked)
-          .map((s) => ({ ...s, x: s.x + dx, y: s.y + dy })),
+      const movers = selected.filter((s) => d.start.get(s) && !d.start.get(s)!.locked);
+      const snapped = smartSnap(
+        d.start,
+        movers,
+        e.translationX / v.scale,
+        e.translationY / v.scale,
+        v.scale,
+        ergonomics && snapOn,
       );
+      const dx = Math.round(snapped.dx);
+      const dy = Math.round(snapped.dy);
+      setGuides(snapped.guides);
+      setLive(movers.map((s) => d.start.get(s)!).map((s) => ({ ...s, x: s.x + dx, y: s.y + dy })));
     })
-    .onFinalize(() => setLive([]))
+    .onFinalize(() => {
+      setLive([]);
+      setGuides([]);
+    })
     .onEnd((e) => {
       const d = drag.current;
       drag.current = null;
@@ -407,8 +431,16 @@ export function CanvasScreen({
         return void c.apply([{ op: 'update', id: one.id, fields }]);
       }
       if (!d || d.kind !== 'move') return;
-      const dx = Math.round(e.translationX / v.scale);
-      const dy = Math.round(e.translationY / v.scale);
+      const end = smartSnap(
+        d.start,
+        selected.filter((s) => d.start.get(s) && !d.start.get(s)!.locked),
+        e.translationX / v.scale,
+        e.translationY / v.scale,
+        v.scale,
+        ergonomics && snapOn,
+      );
+      const dx = Math.round(end.dx);
+      const dy = Math.round(end.dy);
       c.apply(
         selected
           .filter((s) => !sc.get(s)?.locked)
@@ -458,7 +490,7 @@ export function CanvasScreen({
       }
     });
   /* eslint-enable react-hooks/refs */
-  const gestures = Gesture.Race(Gesture.Simultaneous(pan, zoom), Gesture.Exclusive(long, tap));
+  const gestures = Gesture.Race(Gesture.Simultaneous(pan, zoom), Gesture.Exclusive(fit, long, tap));
 
   // The two handles of the one selected item, drawn small inside a 44 pt touch area.
   const abs = one ? scene.absoluteRect(shown, one.id) : null;
@@ -554,6 +586,13 @@ export function CanvasScreen({
         selected.map((s) => ({ op: 'update', id: s, fields: { locked: !sc.get(s)!.locked } })),
       ),
     ),
+    ...(ergonomics
+      ? [
+          item(snapOn ? EDITING_WORDS.snapOff : EDITING_WORDS.snapOn, 'align-centre-vertical', () =>
+            setSnapOn((on) => !on),
+          ),
+        ]
+      : []),
     ...(selected.length > 1
       ? [
           item('Align left', 'align-start-horizontal', () =>
@@ -786,6 +825,14 @@ export function CanvasScreen({
               />
             ))
           : null}
+        {guides.map((g) => (
+          <View
+            key={`${g.axis}:${g.at}`}
+            pointerEvents="none"
+            testID={`canvas-guide-${g.axis}`}
+            style={[styles.guide, guideOnScreen(g, v)]}
+          />
+        ))}
         {scene.childrenOf(sc, null).length === 0 && !(polish && edit) ? (
           <Text variant="body" tone="secondary" style={styles.empty}>
             {edit
@@ -1242,6 +1289,8 @@ const styles = StyleSheet.create({
     borderRadius: radius.float,
   },
   dim: { opacity: 0.4 },
+  // MB-04: a smart guide, one hairline in the selection colour.
+  guide: { position: 'absolute', backgroundColor: color.borderSelected },
   handle: {
     position: 'absolute',
     width: KNOB,
