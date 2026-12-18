@@ -1552,6 +1552,20 @@ export const boardMembers = pgTable(
   },
   (t) => [primaryKey({ columns: [t.boardId, t.userId] })],
 );
+/** PT-05 part 2 (0228): seven-day view-only invite links; the token's hash only. */
+export const boardInviteLinks = pgTable('board_invite_links', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  boardId: uuid('board_id')
+    .notNull()
+    .references(() => boards.id, { onDelete: 'cascade' }),
+  tokenHash: text('token_hash').notNull(),
+  createdBy: uuid('created_by')
+    .notNull()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+  expiresAt: tstz('expires_at').notNull(),
+  revokedAt: tstz('revoked_at'),
+});
 export const boardActivity = pgTable('board_activity', {
   id: uuid('id').primaryKey().defaultRandom(),
   boardId: uuid('board_id')
