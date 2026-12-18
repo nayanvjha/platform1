@@ -39,6 +39,7 @@ function fakeIo({ status = STATUS, env = STAGING_ENV, answers = [] } = {}) {
     readEnv: () => env,
     save: (name) => calls.push(['save', name]),
     saveText: (name) => calls.push(['saveText', name]),
+    sleep: (ms) => calls.push(['sleep', ms]),
   };
 }
 
@@ -90,6 +91,13 @@ test('takes a screenshot before every tap (order of calls)', async () => {
       io.calls[t - 2][1] === 'shot' || io.calls[t - 1][1] === 'shot' ? 'ok' : 'no',
       'ok',
     );
+});
+
+test('waits for the screen to settle after a tap before the next screenshot', async () => {
+  const io = fakeIo();
+  await runJourney(sample(), io, { owner: 'QA-01', auto: true });
+  const i = io.calls.findIndex((c) => c[1] === 'tap');
+  assert.deepEqual(io.calls[i + 1], ['sleep', 1500]);
 });
 
 test('stops at a founder step and waits for the founder', async () => {

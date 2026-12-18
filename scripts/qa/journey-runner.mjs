@@ -93,7 +93,10 @@ export async function runJourney(journey, io, opts = {}) {
       continue;
     }
     const offline = step.network === 'offline';
-    if (offline) io.adb(['shell', 'cmd', 'connectivity', 'airplane-mode', 'enable']);
+    if (offline) {
+      io.adb(['shell', 'cmd', 'connectivity', 'airplane-mode', 'enable']);
+      io.sleep?.(2000); // give the app time to notice before the screenshot
+    }
     // Rule 1: the screenshot comes before any action on the phone.
     const name = shotName(journey.id, step, offline);
     const path = io.live(['shot', `${opts.evidenceId ?? journey.id}/${name}`]).trim();
@@ -113,6 +116,9 @@ export async function runJourney(journey, io, opts = {}) {
         `${label} Type "${step.text ?? ''}" into ${target} on the phone, then press Enter.`,
       );
     } else if (step.kind === 'wait') io.sleep?.(Number(step.seconds ?? 2) * 1000);
+    // Let the screen settle so the next step's screenshot shows the result, not the old screen.
+    if (['tap', 'back', 'scroll'].includes(step.kind))
+      io.sleep?.(Number(step.settle ?? 1.5) * 1000);
     if (offline) io.adb(['shell', 'cmd', 'connectivity', 'airplane-mode', 'disable']);
     const answer = opts.auto
       ? 'pass'
@@ -157,7 +163,22 @@ async function main(argv) {
   const evidenceId = flag('--evidence') ?? journey.id;
   const dir = join(EVIDENCE_ROOT, evidenceId);
   mkdirSync(dir, { recursive: true });
-  const rl = createInterface({ input: process.stdin, output: process.stdout });
+  const rl = createInterface({ input: process.stdin });
+  // A queue, so answers piped in ahead of time are not lost before the question is asked.
+  const lines = [];
+  const waiting = [];
+  let ended = false;
+  rl.on('line', (l) => (waiting.length ? waiting.shift()(l) : lines.push(l)));
+  rl.on('close', () => {
+    ended = true;
+    while (waiting.length) waiting.shift()('');
+  });
+  const ask = (q) => {
+    process.stdout.write(`${q}\n`);
+    if (lines.length) return Promise.resolve(lines.shift());
+    if (ended) return Promise.resolve('');
+    return new Promise((r) => waiting.push(r));
+  };
   const sh = (cmd, args) =>
     execFileSync(cmd, args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
   const crashLog = join(dir, `crash-${journey.id}.txt`);
@@ -168,7 +189,7 @@ async function main(argv) {
   const io = {
     live: (a) => sh('tatva-live', a),
     adb: (a) => sh('adb', a),
-    ask: (q) => rl.question(q),
+    ask,
     log: (l) => console.log(l),
     readEnv: () => (existsSync(LIVE_ENV) ? readFileSync(LIVE_ENV, 'utf8') : ''),
     save: (name, src) => src !== join(dir, name) && copyFileSync(src, join(dir, name)),

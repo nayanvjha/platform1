@@ -50,6 +50,7 @@ steps:
     target: Create         # visible text to tap (tap and type steps)
     timing: open-create    # optional timing point; scroll20s also reads janky frames
     network: offline       # optional: airplane mode for this step, "offline" goes in the file name
+    settle: 1.5            # optional: seconds to wait after tap, back or scroll (default 1.5)
     evidence: create sheet # becomes 01-create-sheet.png
     criteria: [OX-1]
 ```
