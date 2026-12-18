@@ -1013,6 +1013,14 @@
       "own_switch": true,
       "staging": "off",
       "production": "off"
+    },
+    {
+      "id": "mvx_taste_onboarding",
+      "title": "Taste step and Your taste",
+      "area": "Ideas and boards",
+      "own_switch": true,
+      "staging": "off",
+      "production": "off"
     }
   ]
 }

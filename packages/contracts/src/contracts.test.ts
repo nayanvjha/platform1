@@ -511,6 +511,7 @@ describe('openapi', () => {
       '/studio/find',
       '/studio/library-designs/{id}',
       '/studio/preferences',
+      '/studio/preferences/taste',
       '/studio/search',
       '/studio/search/popular',
       '/studio/search/related',

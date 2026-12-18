@@ -237,6 +237,8 @@ describe('migrations', () => {
       // HZ-01: registration v2 (travel limit, remote, budget bands, languages, styles, pincodes).
       '0213',
       '0214',
+      // PT-01: member_discovery_prefs (0215 is reserved by a step built in parallel).
+      '0216',
     ]);
     expect((await status(temp.sql)).every((m) => m.applied)).toBe(true);
   });
