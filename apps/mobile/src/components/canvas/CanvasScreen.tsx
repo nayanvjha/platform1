@@ -490,7 +490,11 @@ export function CanvasScreen({
       }
     });
   /* eslint-enable react-hooks/refs */
-  const gestures = Gesture.Race(Gesture.Simultaneous(pan, zoom), Gesture.Exclusive(fit, long, tap));
+  // MB-04: the two-finger fit joins only with its switch on, so off is exactly the old arbitration.
+  const gestures = Gesture.Race(
+    Gesture.Simultaneous(pan, zoom),
+    ergonomics ? Gesture.Exclusive(fit, long, tap) : Gesture.Exclusive(long, tap),
+  );
 
   // The two handles of the one selected item, drawn small inside a 44 pt touch area.
   const abs = one ? scene.absoluteRect(shown, one.id) : null;
