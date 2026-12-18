@@ -14,7 +14,16 @@ import { z } from './zod';
 export const SearchParseSurface = z.enum(['ideas', 'studio']);
 export type SearchParseSurface = z.infer<typeof SearchParseSurface>;
 
-export const SearchParseBody = z.object({ q: SearchText, surface: SearchParseSurface }).strict();
+/**
+ * PT-06 (`mvx_search_v2`): which results the sentence is for. Sent only by clients that know it, so
+ * an older client never receives `scope_chips`.
+ */
+export const SearchScope = z.enum(['ideas', 'professionals', 'boards']);
+export type SearchScope = z.infer<typeof SearchScope>;
+
+export const SearchParseBody = z
+  .object({ q: SearchText, surface: SearchParseSurface, scope: SearchScope.optional() })
+  .strict();
 export type SearchParseBody = z.infer<typeof SearchParseBody>;
 
 /**
@@ -58,6 +67,27 @@ export const SearchParseFallback = z.enum([
 ]);
 export type SearchParseFallback = z.infer<typeof SearchParseFallback>;
 
+export const ScopeChip = z
+  .object({
+    key: z.enum([
+      'room',
+      'style',
+      'colour_family',
+      'material',
+      'budget',
+      'city',
+      'trade',
+      'pincode',
+      'language',
+      'budget_band',
+    ]),
+    value: z.string().min(1).max(60),
+    label: z.string().min(1).max(100),
+    words: z.string().max(100).optional(),
+  })
+  .strict();
+export type ScopeChip = z.infer<typeof ScopeChip>;
+
 export const SearchParseResult = z
   .object({
     chips: z.array(ParsedChip).max(14),
@@ -67,6 +97,14 @@ export const SearchParseResult = z
     mode: z.enum(['tatva_ai', 'words_only']),
     /** Present only when words were left over and Tatva AI did not read them. */
     reason: SearchParseFallback.optional(),
+    /**
+     * PT-06: present only when the body named a `scope` and `mvx_search_v2` is on. The chips in that
+     * scope's own vocabulary (for professionals the HZ-06 keys: `trade`, `budget_band`, `language`,
+     * `pincode`, `city`, `style`); a budget band keeps the words it came from.
+     */
+    scope_chips: z.array(ScopeChip).max(20).optional(),
+    /** PT-06: chips this scope cannot filter by, by label ("Not used here"). */
+    scope_not_used: z.array(z.string().max(100)).max(20).optional(),
   })
   .strict();
 export type SearchParseResult = z.infer<typeof SearchParseResult>;

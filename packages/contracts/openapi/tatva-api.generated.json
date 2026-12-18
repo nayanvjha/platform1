@@ -3979,6 +3979,34 @@
                   "state",
                   "missing"
                 ]
+              },
+              "mvx_search_v2": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "on",
+                      "off",
+                      "not_set_up"
+                    ]
+                  },
+                  "missing": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "ai_key",
+                        "rate_source",
+                        "vastu_source"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "state",
+                  "missing"
+                ]
               }
             }
           }
@@ -4131,7 +4159,8 @@
                     "mvx_ai_looks",
                     "mvx_plan_scale_gate",
                     "mvx_pro_completeness",
-                    "mvx_pro_claims"
+                    "mvx_pro_claims",
+                    "mvx_search_v2"
                   ]
                 },
                 "title": {
@@ -4286,6 +4315,7 @@
                     "mvx_plan_scale_gate",
                     "mvx_pro_completeness",
                     "mvx_pro_claims",
+                    "mvx_search_v2",
                     null
                   ]
                 },
@@ -4418,7 +4448,8 @@
                       "mvx_ai_looks",
                       "mvx_plan_scale_gate",
                       "mvx_pro_completeness",
-                      "mvx_pro_claims"
+                      "mvx_pro_claims",
+                      "mvx_search_v2"
                     ]
                   }
                 },
@@ -23087,6 +23118,58 @@
               "limit_reached",
               "model_failed"
             ]
+          },
+          "scope_chips": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string",
+                  "enum": [
+                    "room",
+                    "style",
+                    "colour_family",
+                    "material",
+                    "budget",
+                    "city",
+                    "trade",
+                    "pincode",
+                    "language",
+                    "budget_band"
+                  ]
+                },
+                "value": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 60
+                },
+                "label": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100
+                },
+                "words": {
+                  "type": "string",
+                  "maxLength": 100
+                }
+              },
+              "required": [
+                "key",
+                "value",
+                "label"
+              ],
+              "additionalProperties": false
+            },
+            "maxItems": 20
+          },
+          "scope_not_used": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 100
+            },
+            "maxItems": 20
           }
         },
         "required": [
@@ -34163,6 +34246,26 @@
               "additionalProperties": false
             },
             "maxItems": 20
+          },
+          "cities": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "slug": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "slug",
+                "label"
+              ],
+              "additionalProperties": false
+            },
+            "maxItems": 8
           }
         },
         "required": [
@@ -102852,6 +102955,14 @@
                       "ideas",
                       "studio"
                     ]
+                  },
+                  "scope": {
+                    "type": "string",
+                    "enum": [
+                      "ideas",
+                      "professionals",
+                      "boards"
+                    ]
                   }
                 },
                 "required": [
@@ -114846,6 +114957,19 @@
             },
             "required": true,
             "name": "q",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "ideas",
+                "professionals",
+                "boards"
+              ]
+            },
+            "required": false,
+            "name": "scope",
             "in": "query"
           }
         ],
