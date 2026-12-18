@@ -48,13 +48,29 @@ export interface CaptureRequirement {
 
 const hasNorth = (scene: PlanScene): boolean => Boolean(scene.north ?? scene.facing);
 
-/** What the capture needs before the plan can be scored, each met or not. */
-export function captureRequirements(scene: PlanScene, state: CaptureState): CaptureRequirement[] {
+/**
+ * PS-02 (FR-2): the plan's scale is known only when no level carries an image underlay that was
+ * never calibrated from a typed length. A plan with no image (drawn or typed) is in real units.
+ */
+export function scaleKnown(scene: Pick<PlanScene, 'levels'>): boolean {
+  return scene.levels.every((l) => !l.underlay || l.underlay.calibrated === true);
+}
+
+/**
+ * What the capture needs before the plan can be scored, each met or not. With `scaleGate`
+ * (switch `mvx_plan_scale_gate`), `scale_set` comes from the scene and a ticked box counts for
+ * nothing; without it, the stored answer is used as before.
+ */
+export function captureRequirements(
+  scene: PlanScene,
+  state: CaptureState,
+  options: { scaleGate?: boolean } = {},
+): CaptureRequirement[] {
   return [
     { key: 'has_rooms', met: scene.rooms.length > 0, label: 'The plan has at least one room.' },
     {
       key: 'scale_set',
-      met: state.scaleSet,
+      met: options.scaleGate ? scaleKnown(scene) : state.scaleSet,
       label: 'Set one reference dimension so measurements are real, not pixels.',
     },
     { key: 'north_set', met: hasNorth(scene), label: 'Set which way is north (or the facing).' },
@@ -77,8 +93,12 @@ export function captureRequirements(scene: PlanScene, state: CaptureState): Capt
 }
 
 /** The requirements still blocking scoring (empty when confirmed). */
-export function captureBlockers(scene: PlanScene, state: CaptureState): CaptureRequirement[] {
-  return captureRequirements(scene, state).filter((r) => !r.met);
+export function captureBlockers(
+  scene: PlanScene,
+  state: CaptureState,
+  options: { scaleGate?: boolean } = {},
+): CaptureRequirement[] {
+  return captureRequirements(scene, state, options).filter((r) => !r.met);
 }
 
 /** True when the scene is confirmed enough for the SI-002 index to run (D-SI-05). */

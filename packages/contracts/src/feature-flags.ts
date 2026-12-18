@@ -213,6 +213,8 @@ export const FeatureFlagId = z.enum([
   'mvx_ai_allowance',
   // AI-03 (TATVA-MVP-EXPERIENCE).
   'mvx_ai_looks',
+  // PS-02 (TATVA-MVP-EXPERIENCE).
+  'mvx_plan_scale_gate',
 ]);
 export type FeatureFlagId = z.infer<typeof FeatureFlagId>;
 
@@ -1631,6 +1633,17 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     requires: ['ai_workspace'],
     testingDefault: false,
     note: 'AI-03: choosing a room fills its preset (colour mood, furnishing, Vastu, a first style; never loosens Strict) and says so; a pooja room says the mandir and idols stay as they are; tested looks first, the rest marked Early (GET /workspace/presets). Off everywhere (seed 229) until the phone walk passes.',
+  },
+  {
+    id: 'mvx_plan_scale_gate',
+    title: 'Plan scale only from a typed length',
+    area: 'House plans',
+    brief: false,
+    built: true,
+    backing: [feature('mvx_plan_scale_gate')],
+    requires: ['spatial_capture'],
+    testingDefault: false,
+    note: 'PS-02: a plan counts as scaled only when every image underlay was calibrated from a typed length (scaleKnown); GET and PUT /plans/{id}/spatial-capture answer the derived scaleSet and ignore a ticked box (installed apps still get 200). Off: the stored answer decides, as before. Off everywhere (seed 230) until the editor part and its phone walk pass.',
   },
 ];
 
