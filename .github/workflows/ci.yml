@@ -53,7 +53,7 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       # Turborepo's local cache: a task is replayed only when its inputs hash the same.
-      - uses: actions/cache@v4
+      - uses: actions/cache/restore@v4
         with:
           path: .turbo/cache
           key: turbo-static-${{ github.sha }}
@@ -70,10 +70,37 @@ jobs:
         run: pnpm --filter @tatva/contracts openapi && git diff --exit-code packages/contracts/openapi
       # The script tests ran only in the local check until now.
       - run: pnpm test:scripts
+      # Only main saves the Turborepo cache (PRs restore main's). Saving per PR and per job filled the
+      # 10 GB repository cache, so GitHub evicted entries before any run could reuse them (0 of 23
+      # tasks replayed, 18 Dec 2026). Tests still run in full on every PR.
+      - if: github.ref == 'refs/heads/main' && success()
+        uses: actions/cache/save@v4
+        with:
+          path: .turbo/cache
+          key: turbo-static-${{ github.sha }}
 
   packages-test:
-    name: tests (every package except the API)
+    # Split by measured test time (18 Dec 2026: mobile 8.2 min, worker 6.3, design 5.5, web 5.0, the
+    # rest under 2): one runner did all of it in 18 min and set the wall time of every run. The four
+    # groups together are every package except the API, the same set as before.
+    name: tests (${{ matrix.label }})
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - group: mobile
+            label: mobile app
+            filter: --filter=@tatva/mobile
+          - group: worker
+            label: worker
+            filter: --filter=@tatva/worker
+          - group: design
+            label: design engine
+            filter: --filter=@tatva/design
+          - group: rest
+            label: web and the other packages
+            filter: --filter=!@tatva/api --filter=!@tatva/mobile --filter=!@tatva/worker --filter=!@tatva/design
     services:
       postgres:
         image: mirror.gcr.io/library/postgres:16
@@ -98,26 +125,27 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: pnpm
-      - uses: actions/cache@v4
+      - uses: actions/cache/restore@v4
         with:
           path: .turbo/cache
-          key: turbo-packages-test-${{ github.sha }}
+          key: turbo-packages-test-${{ matrix.group }}-${{ github.sha }}
           restore-keys: |
-            turbo-packages-test-
+            turbo-packages-test-${{ matrix.group }}-
             turbo-static-
       - run: pnpm install --frozen-lockfile
       - name: S3 stand-in for the file tests (SeaweedFS; same test-only identities as local)
         run: bash scripts/ci-s3-standin.sh
-      - run: pnpm turbo run test --concurrency=2 --filter='!@tatva/api'
+      - run: pnpm turbo run test --concurrency=2 ${{ matrix.filter }}
       # AHS-P10.1: the geometry benchmark (doc 20 G-01 to G-12, doc 19 RT-1 to RT-10) on Manifold.
       # It also runs inside the worker tests above; this explicit run writes the dated report even
       # when turbo replays the tests from its cache. No secrets; thresholds are proposals (D-AHS-10).
       - name: Geometry benchmark report (AHS-P10.1, Manifold)
+        if: matrix.group == 'worker'
         env:
           GEOMETRY_BENCH_OUT: ${{ runner.temp }}/geometry-v1.json
         run: pnpm --filter @tatva/worker exec vitest run src/geometry/bench
       - name: Upload the geometry benchmark report
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && matrix.group == 'worker' }}
         uses: actions/upload-artifact@v4
         with:
           name: geometry-bench-report
@@ -125,16 +153,26 @@ jobs:
           if-no-files-found: ignore
       # SMC-27: the export suite of the benchmark harness (time reported, size is a hard rule).
       - name: SMC benchmark, export
+        if: matrix.group == 'worker'
         env:
           SMC_BENCH_OUT: ${{ runner.temp }}/smc-bench
         run: pnpm --filter @tatva/worker exec vitest run test/smc-bench-export.test.ts
       - name: Upload the SMC export benchmark
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && matrix.group == 'worker' }}
         uses: actions/upload-artifact@v4
         with:
           name: smc-bench-export
           path: ${{ runner.temp }}/smc-bench
           if-no-files-found: ignore
+
+      # Only main saves the Turborepo cache (PRs restore main's). Saving per PR and per job filled the
+      # 10 GB repository cache, so GitHub evicted entries before any run could reuse them (0 of 23
+      # tasks replayed, 18 Dec 2026). Tests still run in full on every PR.
+      - if: github.ref == 'refs/heads/main' && success()
+        uses: actions/cache/save@v4
+        with:
+          path: .turbo/cache
+          key: turbo-packages-test-${{ matrix.group }}-${{ github.sha }}
 
   api-test:
     name: API tests (shard ${{ matrix.shard }} of 6)
@@ -167,7 +205,7 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: pnpm
-      - uses: actions/cache@v4
+      - uses: actions/cache/restore@v4
         with:
           path: .turbo/cache
           key: turbo-api-test-${{ matrix.shard }}-${{ github.sha }}
@@ -226,7 +264,7 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       # The web build is replayed from Turborepo's cache when its inputs are unchanged.
-      - uses: actions/cache@v4
+      - uses: actions/cache/restore@v4
         with:
           path: .turbo/cache
           key: turbo-web-e2e-${{ github.sha }}
@@ -265,7 +303,7 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       # The web build is replayed from Turborepo's cache when its inputs are unchanged.
-      - uses: actions/cache@v4
+      - uses: actions/cache/restore@v4
         with:
           path: .turbo/cache
           key: turbo-web-e2e-plan-${{ github.sha }}
@@ -316,7 +354,7 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       # The web build is replayed from Turborepo's cache when its inputs are unchanged.
-      - uses: actions/cache@v4
+      - uses: actions/cache/restore@v4
         with:
           path: .turbo/cache
           key: turbo-web-e2e-3d-${{ github.sha }}
