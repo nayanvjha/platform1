@@ -25,7 +25,7 @@ function make(on: boolean, scene: unknown, storedErrors = 0) {
   const handle = { db: { transaction: (fn: (t: unknown) => unknown) => fn({}) } };
   const flags = { isOn: vi.fn(() => Promise.resolve(on)) };
   const tx = { execute: vi.fn(() => Promise.resolve([{ scene, errors: storedErrors }])) };
-  const svc = new PlanGateService(handle as never, flags as never, audit as never);
+  const svc = new PlanGateService(handle as never, flags as never, audit);
   const run = () => svc.assertPlanMayAdvance(tx as never, 'u1', 'p1', 3, 'construction_issue');
   return { audit, tx, run };
 }
