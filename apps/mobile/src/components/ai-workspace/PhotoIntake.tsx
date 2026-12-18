@@ -145,6 +145,8 @@ export function usePhotoIntake(
           return setState({ k: 'refused', text: refusalText(out.reason) });
         case 'failed':
           return setState({ k: 'error', text: t('ws.err.network') });
+        case 'needs_homeowner':
+          return setState({ k: 'error', text: t('ws.err.needs_homeowner') });
         case 'saved':
           setState({ k: 'saving' });
           return handOn(out.room.setId);

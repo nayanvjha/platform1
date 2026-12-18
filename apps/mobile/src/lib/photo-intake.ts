@@ -32,6 +32,8 @@ export type IntakeOutcome =
   | { kind: 'saved'; fileId: string; room: SavedRoom }
   | { kind: 'refused'; reason: PhotoResult }
   | { kind: 'failed'; progress: number }
+  /** The account is on its professional side; room redesign is for the homeowner side (403 ROLE_REQUIRED). */
+  | { kind: 'needs_homeowner' }
   | { kind: 'aborted' };
 
 /** What happens to a picked photo before anything is sent (the offline queue rule). */
@@ -123,6 +125,10 @@ export async function intakePhoto(
       };
     } catch (err) {
       if (signal?.aborted) return { kind: 'aborted' };
+      // A professional account on its professional side may not start a room redesign: say so,
+      // instead of the connection message every other failure shows (found on the RMX3782).
+      if (err instanceof ApiError && err.code === 'ROLE_REQUIRED')
+        return { kind: 'needs_homeowner' };
       if (err instanceof ApiError && err.code === 'AI_PHOTO_REFUSED') {
         const reason = (err.details.reason as PhotoResult | undefined) ?? 'wrong_file';
         return { kind: 'refused', reason };
