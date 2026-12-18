@@ -93,7 +93,7 @@ export interface ScopeReading {
 
 const NUMBER = String.raw`(\d+(?:[.,]\d+)*)`;
 const AMOUNT = new RegExp(
-  String.raw`(?:₹|rs\.?|inr)?\s*${NUMBER}\s*(lakhs?|lacs?|l\b|crores?|cr\b|k\b|thousand)?`,
+  String.raw`(?:(?<![a-z])(?:₹|rs\.?|inr))?\s*${NUMBER}\s*(lakhs?|lacs?|l\b|crores?|cr\b|k\b|thousand)?`,
   'gi',
 );
 
@@ -135,7 +135,7 @@ export function proBudgetFromText(text: string): { band: ProBudgetSlug; words: s
   for (const m of s.matchAll(AMOUNT)) {
     const unit = m[2];
     // A bare number is money only with a rupee mark, so a pincode is never read as a budget.
-    if (!unit && !/₹|rs|inr/.test(m[0])) continue;
+    if (!unit && !/^\s*(₹|rs|inr)/.test(m[0])) continue;
     const amount = rupees(m[1]!, unit);
     if (amount === null) continue;
     const after = s.slice((m.index ?? 0) + m[0].length);
