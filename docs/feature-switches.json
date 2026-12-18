@@ -1023,6 +1023,14 @@
       "production": "off"
     },
     {
+      "id": "mvx_feed_personalise",
+      "title": "Personalised Ideas order with Why and See fewer",
+      "area": "Ideas and boards",
+      "own_switch": true,
+      "staging": "off",
+      "production": "off"
+    },
+    {
       "id": "mvx_reviews",
       "title": "Reviews from a real job",
       "area": "People and projects",
