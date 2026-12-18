@@ -1,5 +1,11 @@
-import type { MeasurementState, PlanSource, PlanStatusStep, RoomType } from '@tatva/contracts';
-import { MM_PER_INCH, parseLength } from '@tatva/design';
+import type {
+  MeasurementState,
+  PlanScene,
+  PlanSource,
+  PlanStatusStep,
+  RoomType,
+} from '@tatva/contracts';
+import { MM_PER_INCH, isUnscaled, lengthWords, parseLength, wallLengths } from '@tatva/design';
 
 export type Units = 'metric' | 'imperial';
 
@@ -12,6 +18,26 @@ export function len(mm: number, units: Units): string {
 /** Both systems, metric first: "3,600 mm (11 ft 10 in)". */
 export function lenBoth(mm: number): string {
   return `${len(mm, 'metric')} (${len(mm, 'imperial')})`;
+}
+
+/**
+ * PS-02 (FR-5, FR-7): the wall length caption in the Inspector. With the scale gate on, an image
+ * never calibrated says "not scaled" (no number), and a scaled wall names its basis: the drawn
+ * centre-line length and the inside length a tape reads. Off: both unit systems, as before.
+ */
+export function wallLengthCaption(
+  plan: PlanScene,
+  wallId: string,
+  lengthMm: number,
+  scaleGate: boolean,
+): string {
+  if (!scaleGate) return lenBoth(lengthMm);
+  if (isUnscaled(plan)) return 'not scaled';
+  const inside = wallLengths(plan, wallId)?.inside_face;
+  const centre = `${lengthWords(plan, null, lengthMm)} centre to centre`;
+  return inside === undefined
+    ? centre
+    : `${centre}, ${lengthWords(plan, null, inside, 'inside_face')}`;
 }
 
 export function area(mm2: number, units: Units): string {
