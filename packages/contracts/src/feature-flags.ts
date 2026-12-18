@@ -1682,7 +1682,7 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     backing: [feature('mvx_search_v2')],
     requires: ['smc_nl_search'],
     testingDefault: false,
-    note: "PT-06: POST /search/parse takes an optional scope (ideas, professionals, boards) and then also answers scope_chips in that scope's vocabulary (for professionals the HZ-06 keys trade, budget_band, language, pincode, city, style; a budget band keeps the words it came from, Hindi amount phrases included) and scope_not_used. Code over word lists only; Tatva AI never adds these; the sentence is never stored or logged. No legal gate. Off everywhere (seed 252) until the phone search screen and its walk pass.",
+    note: "PT-06: POST /search/parse takes an optional scope (ideas, professionals, boards) and then also answers scope_chips in that scope's vocabulary (for professionals the HZ-06 keys trade, budget_band, language, city, style; a budget band keeps the words it came from, Hindi amount phrases included) and scope_not_used. Code over word lists only; Tatva AI never adds these; the sentence is never stored or logged. No legal gate. Off everywhere (seed 252) until the phone search screen and its walk pass.",
   },
 ];
 

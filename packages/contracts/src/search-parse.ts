@@ -77,7 +77,6 @@ export const ScopeChip = z
       'budget',
       'city',
       'trade',
-      'pincode',
       'language',
       'budget_band',
     ]),
@@ -100,7 +99,7 @@ export const SearchParseResult = z
     /**
      * PT-06: present only when the body named a `scope` and `mvx_search_v2` is on. The chips in that
      * scope's own vocabulary (for professionals the HZ-06 keys: `trade`, `budget_band`, `language`,
-     * `pincode`, `city`, `style`); a budget band keeps the words it came from.
+     * `city`, `style`; a pincode cannot travel in search text, which refuses six-digit runs); a budget band keeps the words it came from.
      */
     scope_chips: z.array(ScopeChip).max(20).optional(),
     /** PT-06: chips this scope cannot filter by, by label ("Not used here"). */
