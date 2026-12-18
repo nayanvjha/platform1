@@ -219,6 +219,8 @@ export const FeatureFlagId = z.enum([
   'mvx_pro_completeness',
   // HZ-03 (TATVA-MVP-EXPERIENCE).
   'mvx_pro_claims',
+  // MB-01 (TATVA-MVP-EXPERIENCE).
+  'mvx_moodboard_entry',
 ]);
 export type FeatureFlagId = z.infer<typeof FeatureFlagId>;
 
@@ -1670,6 +1672,17 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     requires: ['mvx_pro_registration_v2'],
     testingDefault: false,
     note: 'HZ-03: a professional declares or submits claims (COA registration, GSTIN, qualification, years of experience, award) with evidence (GET and PUT /professionals/me/claims); staff decide each one in the console (POST /admin/verifications/{id}/claims/{claimId}/decision: verified, needs more, rejected with a reason). Verified only by staff (the worker cannot write the table; a verified row names the staff member). A changed verified value goes back to submitted. Off everywhere (seed 232) until the console and phone walks pass; D-MVX-04 (mandatory claims) not decided.',
+  },
+  {
+    id: 'mvx_moodboard_entry',
+    title: 'One Moodboard entry',
+    area: 'Ideas and boards',
+    brief: false,
+    built: true,
+    backing: [feature('mvx_moodboard_entry')],
+    requires: ['canvas_web', 'canvas_phone'],
+    testingDefault: false,
+    note: 'MB-01: one Moodboard list and start sheet on phone and web. GET /canvas/documents?include=boards adds board_stubs (old boards not yet moodboards; the plain list is unchanged), POST /canvas/documents/from-board turns the caller\'s board into its board_a4 moodboard once (idempotent; the board is only read). Off: the separate Boards and Canvas entries as before; converted moodboards stay editable. No legal gate. Off everywhere (seed 236) until the phone walk passes.',
   },
 ];
 

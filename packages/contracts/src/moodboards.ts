@@ -1,0 +1,65 @@
+import { CanvasDocumentList } from './canvas-documents';
+import { RoomType } from './portfolio';
+import { z } from './zod';
+
+const id = z.uuid();
+const isoInstant = z.iso.datetime({ offset: false });
+
+/**
+ * MB-01 (`mvx_moodboard_entry`): one Moodboard entry. A moodboard is always a `canvas_documents` row;
+ * an old board (boards v1 with a saved A4 page) that has not been turned into one yet is listed as a
+ * stub beside the documents and becomes one on first open (`POST /canvas/documents/from-board`).
+ */
+export const MoodboardBoardStub = z
+  .object({
+    kind: z.literal('board_stub'),
+    board_id: id,
+    title: z.string(),
+    room_type: RoomType.nullable(),
+    /** Items on the board (its saved ideas), not only those placed on the page. */
+    item_count: z.number().int().min(0),
+    updated_at: isoInstant,
+  })
+  .strict();
+export type MoodboardBoardStub = z.infer<typeof MoodboardBoardStub>;
+
+/**
+ * `GET /canvas/documents?include=boards`: the plain list plus `board_stubs`. Without `include` the
+ * answer is exactly `CanvasDocumentList` (installed apps parse it strictly).
+ */
+export const MoodboardPreview = z
+  .object({
+    document_id: id,
+    /** Up to four pictures on the moodboard, top first, for the card (read through the file route). */
+    file_ids: z.array(id).max(4),
+    /** Up to five swatch colours on it, for a card with no picture. */
+    swatches: z.array(z.string().regex(/^#[0-9a-f]{6}$/i)).max(5),
+  })
+  .strict();
+export type MoodboardPreview = z.infer<typeof MoodboardPreview>;
+
+export const MoodboardList = CanvasDocumentList.extend({
+  board_stubs: z.array(MoodboardBoardStub).optional(),
+  previews: z.array(MoodboardPreview).optional(),
+}).strict();
+export type MoodboardList = z.infer<typeof MoodboardList>;
+
+export const MoodboardListInclude = z.enum(['boards']).optional();
+export type MoodboardListInclude = z.infer<typeof MoodboardListInclude>;
+
+/** `POST /canvas/documents/from-board`: the board's moodboard, made once. */
+export const MoodboardFromBoard = z.object({ board_id: id }).strict();
+export type MoodboardFromBoard = z.infer<typeof MoodboardFromBoard>;
+
+export const MoodboardFromBoardResult = z
+  .object({
+    document_id: id,
+    /** False when the board had been turned into a moodboard before (a retry, another device). */
+    created: z.boolean(),
+    /** Placements left out because their item has left the board; empty on a repeat. */
+    skipped: z.array(
+      z.object({ placement_id: z.string(), reason: z.literal('item_gone') }).strict(),
+    ),
+  })
+  .strict();
+export type MoodboardFromBoardResult = z.infer<typeof MoodboardFromBoardResult>;
