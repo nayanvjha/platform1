@@ -99,7 +99,7 @@ describe('pincode rules', () => {
     expect(pincodeProblem('12200', [], 0)).toBe('Enter a six-digit pincode.');
     expect(pincodeProblem('012345', [], 0)).toBe('An Indian pincode does not start with 0.');
     expect(pincodeProblem('122002', ['122002'], 0)).toBe('You have already added this pincode.');
-    expect(pincodeProblem('122003', Array(10).fill('x'), 20)).toBe(
+    expect(pincodeProblem('122003', Array<string>(10).fill('x'), 20)).toBe(
       'You can add up to 30 areas in all.',
     );
     expect(pincodeProblem(' 560001 ', [], 3)).toBeNull();
@@ -115,7 +115,8 @@ describe('Reach step (pincodes, travel limit, remote)', () => {
   it('shows saved values, refuses a bad pincode, and saves keeping the P-03 localities', async () => {
     serve({
       '/professionals/me/registration': () => Promise.resolve(state()),
-      'PUT /professionals/me/areas': (o) => Promise.resolve(state(o?.body as Record<string, unknown>)),
+      'PUT /professionals/me/areas': (o) =>
+        Promise.resolve(state(o?.body as Record<string, unknown>)),
     });
     show(<ReachStep />);
     expect(await screen.findByText('122002')).toBeTruthy();
@@ -170,7 +171,8 @@ describe('Your work step (budgets, languages, styles)', () => {
     serve({
       '/professionals/me/registration': () => Promise.resolve(state()),
       '/taxonomy/styles': () => Promise.resolve({ data: STYLES }),
-      'PUT /professionals/me/preferences': (o) => Promise.resolve(state(o?.body as Record<string, unknown>)),
+      'PUT /professionals/me/preferences': (o) =>
+        Promise.resolve(state(o?.body as Record<string, unknown>)),
       'PATCH /professionals/me': () =>
         Promise.resolve({ professional: { onboarding_step: 'P-04' } }),
     });
