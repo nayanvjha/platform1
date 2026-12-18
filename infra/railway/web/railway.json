@@ -3,12 +3,7 @@
   "build": {
     "builder": "DOCKERFILE",
     "dockerfilePath": "infra/compose/Dockerfile.web",
-    "watchPatterns": [
-      "**",
-      "!/docs/**",
-      "!**/*.md",
-      "!/.github/**"
-    ]
+    "watchPatterns": ["**", "!/docs/**", "!**/*.md", "!/.github/**"]
   },
   "deploy": {
     "startCommand": "node apps/web/server.js",

@@ -3,12 +3,7 @@
   "build": {
     "builder": "DOCKERFILE",
     "dockerfilePath": "infra/railway/Dockerfile.edge",
-    "watchPatterns": [
-      "**",
-      "!/docs/**",
-      "!**/*.md",
-      "!/.github/**"
-    ]
+    "watchPatterns": ["**", "!/docs/**", "!**/*.md", "!/.github/**"]
   },
   "deploy": {
     "restartPolicyType": "ALWAYS",
