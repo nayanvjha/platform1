@@ -17,6 +17,8 @@ import { useAuth } from '@/lib/auth';
 import { OFFLINE_SAVE, saveProblem, useProfessionalRole, useRateLimit } from '@/lib/pro-onboarding';
 import { saveStep, useProfessional } from '@/lib/professional';
 import { trackProStep } from '@/lib/onboarding-events';
+import { useFeatures } from '@/lib/features';
+import { registrationV2On } from '@/lib/pro-registration';
 import { color, radius, size, space } from '@/theme';
 
 /** Chips shown before "+n more" (pro-onboarding "Many selected": two lines, then the count). */
@@ -37,6 +39,8 @@ export default function AreaStep() {
   const role = useProfessionalRole();
   const rate = useRateLimit();
   const { pro, errorCode, reload } = useProfessional();
+  // HZ-01: with registration v2 on, pincodes, travel and work preferences follow this step.
+  const v2 = registrationV2On(useFeatures());
   const [localities, setLocalities] = useState<Locality[] | null>(null);
   const [loadError, setLoadError] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -97,6 +101,10 @@ export default function AreaStep() {
         return;
       }
       trackProStep('area', { locality_count: saved.localities.length });
+      if (v2) {
+        router.push('/onboarding/pro/reach');
+        return;
+      }
       await saveStep('P-04');
       router.push('/onboarding/pro/services');
     } catch (err) {
