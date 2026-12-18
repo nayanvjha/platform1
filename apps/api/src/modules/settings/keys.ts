@@ -491,6 +491,8 @@ export const SETTING = {
     key: 'features.mvx_pro_registration_web',
     schema: FeatureSwitchSetting,
   },
+  /** AI-10: the phone allowance counter and cost line (seed 228); display only. */
+  mvxAiAllowanceFeatures: { key: 'features.mvx_ai_allowance', schema: FeatureSwitchSetting },
   /** SMC-10 (D-SMC-12): no row until the founder picks the windows; read with `getOptional`. */
   searchBudgetAmountBands: {
     key: 'search.budget_amount_bands',
