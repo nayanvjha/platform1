@@ -161,3 +161,4 @@ export * from './parts/harness-eval';
 export * from './parts/backends/manifold';
 export * from './parts/backends/ts-box';
 export * from './canonical-geometry';
+export * from './dimension-semantics';
