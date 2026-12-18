@@ -856,10 +856,13 @@ describe('PT-04 save flow v2: the room section', () => {
     expect(screen.getByText('New section: Bedroom')).toBeTruthy();
     await done();
     expect(filed).toHaveBeenCalledTimes(1);
-    expect(filed.mock.calls[0]![0]).toMatchObject({
-      method: 'POST',
-      body: { item_id: expect.any(String), room_type: 'bedroom' },
-    });
+    const sent = filed.mock.calls[0]![0] as {
+      method?: string;
+      body?: { item_id?: unknown; room_type?: unknown };
+    };
+    expect(sent.method).toBe('POST');
+    expect(sent.body?.room_type).toBe('bedroom');
+    expect(typeof sent.body?.item_id).toBe('string');
   });
 
   it('unticked, the item stays unsorted', async () => {
