@@ -49,6 +49,9 @@ describe('PT-06 scope chips', () => {
 
   it('never reads a pincode or a size as a budget', () => {
     expect(proBudgetFromText('architect near 411001')).toBeNull();
+    // 'designers' ends in 'rs': that is not a rupee mark.
+    expect(proBudgetFromText('interior designers 411001')).toBeNull();
+    expect(proBudgetFromText('rs 50000 for paint')?.band).toBe('under_5l');
     expect(proBudgetFromText('a 1200 sq ft flat')).toBeNull();
     expect(pincodeFromText('architect near 411001')).toBe('411001');
     expect(pincodeFromText('call 98765 43210')).toBeNull();
