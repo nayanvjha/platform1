@@ -360,8 +360,14 @@ describe('the other routes', () => {
     const linked = async (runId: string) =>
       h.db.sql<{ project_id: string }[]>`
         SELECT project_id FROM room_redesigns WHERE run_id = ${runId}`;
+    // One room redesign at a time per member: end any open run before each request.
+    const endOpen = () =>
+      h.db.sql`UPDATE ai_runs SET status = 'cancelled'
+                WHERE user_id = ${ho.userId} AND status IN ('queued', 'running', 'partial')`;
+    await endOpen();
     const off = await run();
     expect(await linked(off)).toHaveLength(0);
+    await endOpen();
     await setting('features.ai_workspace', { enabled: true });
     await setting('features.mvx_ai_results', { enabled: true });
     try {
