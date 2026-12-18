@@ -357,10 +357,7 @@ export function useAiAllowance(enabled: boolean): {
   const [load, setLoad] = useState<AllowanceLoad | null>(null);
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
-    if (!enabled) {
-      setLoad(null);
-      return;
-    }
+    if (!enabled) return;
     let active = true;
     void loadAiAllowance().then((l) => active && setLoad(l));
     return () => {
@@ -368,7 +365,7 @@ export function useAiAllowance(enabled: boolean): {
     };
   }, [enabled, attempt]);
   const reload = useCallback(() => setAttempt((a) => a + 1), []);
-  return { load, reload };
+  return { load: enabled ? load : null, reload };
 }
 
 // ---------------------------------------------------------------------------------------------
