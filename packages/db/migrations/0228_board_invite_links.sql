@@ -1,4 +1,4 @@
--- 0222 board invite links (PT-05 part 2, 19 Dec 2026). The owner makes one link per board that lets
+-- 0228 board invite links (PT-05 part 2, 19 Dec 2026). The owner makes one link per board that lets
 -- anyone holding it join as a viewer for 7 days. Only the SHA-256 of the token is stored; the token
 -- itself is shown once to the owner. Revoked or expired links answer like an unknown one. Kept apart
 -- from board_shares so conversation shares and their reads are untouched. Additive.
