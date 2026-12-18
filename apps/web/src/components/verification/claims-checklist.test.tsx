@@ -10,8 +10,13 @@ const read = vi.fn();
 const send = vi.fn();
 vi.mock('@/lib/admin-client', () => {
   class AdminApiError extends Error {
-    constructor(readonly status: number) {
-      super(String(status));
+    constructor(
+      readonly code: string,
+      readonly details: Record<string, unknown> = {},
+      readonly requestId?: string,
+      readonly status?: number,
+    ) {
+      super(code);
     }
   }
   return {
@@ -108,7 +113,7 @@ describe('ClaimsChecklist', () => {
   });
 
   it('draws nothing while the switch is off (404)', async () => {
-    read.mockRejectedValue(new AdminApiError(404));
+    read.mockRejectedValue(new AdminApiError('NOT_FOUND', {}, undefined, 404));
     act(() => root.render(<ClaimsChecklist caseId={id(9)} accessReason="Checking claims" />));
     await flush();
     expect(host.textContent).toBe('');
