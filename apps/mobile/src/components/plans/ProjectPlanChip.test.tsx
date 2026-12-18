@@ -135,11 +135,12 @@ describe('PS-06 project plan panel', () => {
 
   it('not scaled says so; a typed length says the sizes are from it', () => {
     serve(uploadedScene(), []);
-    const { rerender } = show(
+    const first = show(
       <ProjectPlanPanel detail={homeDetail(uploadedScene())} project={null} offline={false} />,
     );
     expect(screen.getByText(PROJECT_PLAN_COPY.notScaled)).toBeTruthy();
-    rerender(
+    first.unmount();
+    show(
       <ProjectPlanPanel detail={homeDetail(calibratedScene())} project={null} offline={false} />,
     );
     expect(screen.getByText(PROJECT_PLAN_COPY.scaled)).toBeTruthy();
