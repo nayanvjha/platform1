@@ -63,6 +63,9 @@ jobs:
     needs: reuse
     if: needs.reuse.outputs.hit != 'true'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
     timeout-minutes: 30
     services:
       postgres:
@@ -157,6 +160,25 @@ jobs:
           done
           curl -fsS -o /dev/null -H 'Host: localhost:3000' http://127.0.0.1:3000/
           test "$(curl -s -o /dev/null -w '%{http_code}' -H 'Host: admin.localhost:3000' http://127.0.0.1:3000/)" = 307
+      # S5 (18 Dec 2026): the images that just passed every check above are published to the
+      # GitHub container registry, tagged with the source tree they were built from. The deploy
+      # workflow then deploys that exact image to staging and, once healthy, to production, so
+      # what runs is what was checked. Never from a fork (its token cannot write packages).
+      - name: Publish the checked images, tagged with the source tree
+        if: success() && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ACTOR: ${{ github.actor }}
+          REPO: ${{ github.repository }}
+        run: |
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$ACTOR" --password-stdin
+          tree=$(git rev-parse 'HEAD^{tree}')
+          base="ghcr.io/${REPO,,}"
+          for app in api worker web; do
+            docker tag "tatva-$app:ci" "$base-$app:tree-$tree"
+            docker push -q "$base-$app:tree-$tree"
+          done
+          echo "published $base-{api,worker,web}:tree-$tree"
       - name: Logs on failure
         if: failure()
         run: for c in api worker web; do echo "== $c"; docker logs $c 2>&1 | tail -50 || true; done
