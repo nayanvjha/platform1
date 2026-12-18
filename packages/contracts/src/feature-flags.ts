@@ -1721,7 +1721,7 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     backing: [feature('mvx_moodboard_imports')],
     requires: ['canvas_phone'],
     testingDefault: false,
-    note: 'MB-03: one Add sheet in the phone editor over the existing import routes (GET /canvas/documents/{id}/import-candidates, POST /canvas/documents/{id}/import): Saved and Products (with canvas_interior_tools), My photos, Project, and Camera through the existing canvas photo upload. Tap adds one at the middle of the view; press and hold picks up to 12, added as a three-column cluster. Rights re-checked by the server on each import. Phone only. Background removal (cut out) is not built: it needs a paid image model call, a founder spend gate. No legal gate. Off everywhere (seed 254) until the phone walk passes.',
+    note: 'MB-03: one Add sheet in the phone editor over the existing import routes (GET /canvas/documents/{id}/import-candidates, POST /canvas/documents/{id}/import): Saved and Products (with canvas_interior_tools), My photos, Project, and Camera through the existing canvas photo upload. Tap adds one at the middle of the view; press and hold picks up to 12, added as a three-column cluster. Rights re-checked by the server on each import. Phone only. Background removal (cut out) is not built: it needs a paid image model call, a founder spend gate. No legal gate. Off everywhere (seed 274) until the phone walk passes.',
   },
 ];
 

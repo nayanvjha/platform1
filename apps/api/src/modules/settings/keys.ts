@@ -515,7 +515,7 @@ export const SETTING = {
     key: 'features.mvx_moodboard_editing',
     schema: FeatureSwitchSetting,
   },
-  /** MB-03: phone Add sheet (seed 254). */
+  /** MB-03: phone Add sheet (seed 274). */
   mvxMoodboardImportsFeatures: {
     key: 'features.mvx_moodboard_imports',
     schema: FeatureSwitchSetting,
