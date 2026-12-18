@@ -23,6 +23,15 @@ import {
 } from '../boards';
 import { BoardAiPictures, BoardExtras, BoardProducts } from '../board-extras';
 import {
+  BoardActivity,
+  BoardInvitations,
+  BoardMembers,
+  InvitationSent,
+  InviteBoardMember,
+  PatchBoardMember,
+  SharedWithMe,
+} from '../board-members';
+import {
   BoardFacets,
   BoardIdeas,
   BoardIdeasQuery,
@@ -491,6 +500,98 @@ export function registerBoards(registry: OpenAPIRegistry, { error, requestIdHead
     security: session,
     request: { params: boardParams },
     responses: { 200: ok('Sections, in order', sections), ...common },
+  });
+  // PT-05 collaborative boards (404 while mvx_board_collab is off).
+  const memberParams = z.object({ id: z.uuid(), userId: z.uuid() });
+  const members = (description: string) => ({ 200: ok(description, BoardMembers), ...common });
+  registry.registerPath({
+    method: 'get',
+    path: '/boards/{id}/members',
+    operationId: 'listBoardMembers',
+    summary: 'PT-05: the owner and collaborators; a member sees active members only',
+    tags,
+    security: session,
+    request: { params: boardParams },
+    responses: members('Members'),
+  });
+  registry.registerPath({
+    method: 'post',
+    path: '/boards/{id}/members',
+    operationId: 'inviteBoardMember',
+    summary:
+      'PT-05: owner invites by phone number or a professional by id; the answer never says whether a number has an account',
+    tags,
+    security: session,
+    request: { params: boardParams, body: json(InviteBoardMember) },
+    responses: { 200: ok('Sent', InvitationSent), 409: error('LIMIT_REACHED'), ...common },
+  });
+  registry.registerPath({
+    method: 'patch',
+    path: '/boards/{id}/members/{userId}',
+    operationId: 'updateBoardMember',
+    summary: "PT-05: owner changes a collaborator's role",
+    tags,
+    security: session,
+    request: { params: memberParams, body: json(PatchBoardMember) },
+    responses: members('Members'),
+  });
+  registry.registerPath({
+    method: 'delete',
+    path: '/boards/{id}/members/{userId}',
+    operationId: 'removeBoardMember',
+    summary: 'PT-05: owner removes a collaborator, or a member leaves',
+    tags,
+    security: session,
+    request: { params: memberParams },
+    responses: { 204: { description: 'Removed' }, ...common },
+  });
+  registry.registerPath({
+    method: 'post',
+    path: '/boards/invitations/{id}/accept',
+    operationId: 'acceptBoardInvitation',
+    summary: 'PT-05: the invited member joins the board',
+    tags,
+    security: session,
+    request: { params: boardParams },
+    responses: members('Members'),
+  });
+  registry.registerPath({
+    method: 'get',
+    path: '/boards/invitations',
+    operationId: 'listBoardInvitations',
+    summary: "PT-05: the caller's unanswered board invitations",
+    tags,
+    security: session,
+    responses: { 200: ok('Invitations', BoardInvitations), ...common },
+  });
+  registry.registerPath({
+    method: 'get',
+    path: '/boards/shared-with-me',
+    operationId: 'listBoardsSharedWithMe',
+    summary: 'PT-05: boards where the caller is an active collaborator',
+    tags,
+    security: session,
+    responses: { 200: ok('Boards', SharedWithMe), ...common },
+  });
+  registry.registerPath({
+    method: 'get',
+    path: '/boards/{id}/activity',
+    operationId: 'listBoardActivity',
+    summary: 'PT-05: the newest 50 activity lines members see',
+    tags,
+    security: session,
+    request: { params: boardParams },
+    responses: { 200: ok('Activity', BoardActivity), ...common },
+  });
+  registry.registerPath({
+    method: 'get',
+    path: '/boards/{id}/as-member',
+    operationId: 'getBoardAsMember',
+    summary: 'PT-05: the board as a collaborator sees it',
+    tags,
+    security: session,
+    request: { params: boardParams },
+    responses: { 200: ok('Board', detail), ...common },
   });
   registry.registerPath({
     method: 'get',
