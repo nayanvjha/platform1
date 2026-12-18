@@ -24,6 +24,7 @@ import {
   withSentence,
 } from '@/components/ai-workspace/designer-model';
 import type * as FeaturesModule from './features';
+import { startChoices } from './start-choices';
 
 // AI-01 (TATVA-MVP-EXPERIENCE): "Redesign my room", five steps reachable with only a photo, the
 // summary saying what was assumed, the phone draft for "Resume your redesign", and the old doors
@@ -180,6 +181,13 @@ describe('AI-01 draft (FR-8)', () => {
 });
 
 describe('AI-01 doors', () => {
+  it('the Create sheet Redesign choice opens the guided flow only while it is on', () => {
+    const route = (f: Record<string, { state: 'on' | 'off' }>) =>
+      startChoices(f as never).find((c) => c.id === 'redesign')?.route;
+    expect(route({ ...ALL_ON, ...on('room_upload') })).toBe('/ai/designer');
+    expect(route(on('ai', 'ai_workspace', 'room_upload'))).toBe('/ai');
+  });
+
   it('needs Tatva AI, the room designer and this switch all on', () => {
     expect(designerOn(ALL_ON)).toBe(true);
     expect(designerOn(on('ai', 'ai_workspace'))).toBe(false);
