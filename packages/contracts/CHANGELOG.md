@@ -2,6 +2,8 @@
 
 Records every contract change with date and reason (08 §1.18).
 
+**New entries go in `changes/` as one file per pull request (from 18 Dec 2026; see `changes/README.md`).** This file keeps the history and receives the fragments at a version bump.
+
 ## Unreleased (18 December 2026, AI-03 room presets, server; version bump at merge)
 
 - Additive. New `room-presets.ts`: `RoomPreset` and `ROOM_PRESETS` (one per `WorkspaceRoomType` except `auto`: three default styles, colour mood, preservation, furnishing, budget feel, Vastu default, protected items, typical catalogue categories), `ProtectedItem` (`mandir`, `idols`, `sacred_symbols`, pooja only), `NEVER_GENERATED` (`people`, `pets`).

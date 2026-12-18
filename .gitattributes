@@ -1,0 +1,3 @@
+# Generated: rebuild with `pnpm regen` (never hand-merge). Collapsed in GitHub diffs.
+packages/contracts/openapi/tatva-api.generated.json linguist-generated=true
+docs/feature-switches.md linguist-generated=true
