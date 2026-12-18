@@ -56,3 +56,39 @@ export const PROFILE_PAGE_REVIEWS_SHOWN = 3;
 
 /** The words beside every self-declared fact on the page (P8). */
 export const PROFILE_SELF_DECLARED = 'Self-declared by the professional';
+
+/** The words for each HZ-01 budget band, one source for the phone and the web. */
+export const PRO_BUDGET_BAND_LABEL: Record<ProBudgetBand, string> = {
+  under_5l: 'Up to 5 lakh rupees',
+  '5_to_15l': '5 to 15 lakh rupees',
+  '15_to_40l': '15 to 40 lakh rupees',
+  '40l_plus': 'Above 40 lakh rupees',
+};
+
+/** Lakh rupees at each band's ends; null is open. */
+const BAND_ENDS: Record<ProBudgetBand, [number | null, number | null]> = {
+  under_5l: [null, 5],
+  '5_to_15l': [5, 15],
+  '15_to_40l': [15, 40],
+  '40l_plus': [40, null],
+};
+
+/**
+ * The header's price band (FR-2), self-declared: one range when the bands the professional ticked
+ * touch each other, else the bands named one by one, so a gap is never hidden. Null when none.
+ */
+export function priceBandText(bands: readonly ProBudgetBand[]): string | null {
+  const order = ProBudgetBand.options;
+  const sorted = order.filter((b) => bands.includes(b));
+  if (sorted.length === 0) return null;
+  const contiguous = sorted.every(
+    (b, i) => i === 0 || order.indexOf(b) === order.indexOf(sorted[i - 1]!) + 1,
+  );
+  if (!contiguous) return sorted.map((b) => PRO_BUDGET_BAND_LABEL[b]).join(', ');
+  const lo = BAND_ENDS[sorted[0]!][0];
+  const hi = BAND_ENDS[sorted[sorted.length - 1]!][1];
+  if (lo === null && hi === null) return 'Projects of any size';
+  if (lo === null) return `Projects up to ${hi} lakh rupees`;
+  if (hi === null) return `Projects above ${lo} lakh rupees`;
+  return `Projects of ${lo} to ${hi} lakh rupees`;
+}
