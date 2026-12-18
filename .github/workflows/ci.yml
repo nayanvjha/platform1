@@ -314,9 +314,10 @@ jobs:
             turbo-static-
       - run: pnpm install --frozen-lockfile
       # Everything is built, as before: several API suites import the worker.
-      # Only what the API depends on (18 Dec 2026): the unfiltered build also built the Next.js
-      # website, 2 min of an API shard on a cache miss.
-      - run: pnpm turbo run build --filter=@tatva/api...
+      # The API and worker graphs only (18 Dec 2026): the unfiltered build also built the Next.js
+      # website, 2 min of an API shard on a cache miss. The worker graph is needed because API e2e
+      # tests run worker jobs (J-30), which load @tatva/tokens and @tatva/pdf.
+      - run: pnpm turbo run build --filter=@tatva/api... --filter=@tatva/worker...
       - name: S3 stand-in for the file tests (SeaweedFS; same test-only identities as local)
         run: bash scripts/ci-s3-standin.sh
       - run: pnpm --filter @tatva/api exec vitest run --shard=${{ matrix.shard }}/8
