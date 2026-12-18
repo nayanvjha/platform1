@@ -6,3 +6,7 @@ INSERT INTO settings (key, value, description) VALUES
   ('features.mvx_board_collab', '{"enabled":false}',
    'PT-05: invite family and a chosen professional to a board; off until the phone walk')
 ON CONFLICT (key) DO NOTHING;
+-- PT-05 section 11: board invitations per member per day (bucket L-BOARD-INVITE).
+UPDATE settings
+   SET value = value || '{"boards_invites_per_day":30}'::jsonb
+ WHERE key = 'limits.rate' AND NOT (value ? 'boards_invites_per_day');

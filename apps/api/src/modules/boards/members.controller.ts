@@ -43,10 +43,10 @@ const L32 = {
   key: 'user',
   limitSetting: 'boards_write_per_min',
 } as const;
-/** PT-05 section 11: invitations are rate limited apart from other writes. */
+/** PT-05 section 11: invitations per member per day, apart from other writes (seed 242). */
 const L_INVITE = {
   id: 'L-BOARD-INVITE',
-  limit: 10,
+  limit: 30,
   windowS: 86_400,
   key: 'user',
   limitSetting: 'boards_invites_per_day',

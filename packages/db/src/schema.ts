@@ -1704,6 +1704,9 @@ export const M10_BOARD_TABLES = [
   'board_items',
   'board_sections',
   'board_shares',
+  // PT-05 (0220): collaborators and the activity list.
+  'board_members',
+  'board_activity',
 ] as const;
 
 /** Tables created by migration 0017 (batch M10 ideas, MB-4). The `ideas` view is read with raw SQL. */
