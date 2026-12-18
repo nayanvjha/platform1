@@ -1708,7 +1708,7 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     backing: [feature('mvx_board_collab')],
     requires: ['collections'],
     testingDefault: false,
-    note: 'PT-05: the owner invites family by phone number and a chosen professional by id as viewer, commenter or editor (board_members, migration 0220); invited members accept, may leave, and see the board, its members and its activity (GET /boards/{id}/as-member, /members, /activity; /boards/invitations, /boards/shared-with-me). Collaborators never invite; at most 8 people; a stranger reads 404, a lower role 403; an invitation never says whether a number has an account. Collaborator writes to items and sections are a later part. Off: owner-only, member rows kept. No legal gate. Off everywhere (seed 242) until the phone walk passes.',
+    note: 'PT-05: the owner invites family by phone number and a chosen professional by id as viewer, commenter or editor (board_members, migration 0220); invited members accept, may leave, and see the board, its members and its activity (GET /boards/{id}/as-member, /members, /activity; /boards/invitations, /boards/shared-with-me). Collaborators never invite; at most 8 people; a stranger reads 404, a lower role 403; an invitation never says whether a number has an account. Part 2: editors add and remove their own items (POST /boards/{id}/member-items, Added by), 7-day view-only invite links (migration 0228), privacy in words with public refused until PT-08 (migration 0227), the invitations screen and Add your designer on the phone. Off: owner-only, member rows kept. No legal gate. Off everywhere (seed 242) until the phone walk passes.',
   },
 ];
 
