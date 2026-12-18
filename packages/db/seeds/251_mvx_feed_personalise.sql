@@ -1,4 +1,4 @@
--- Seed 238 (PT-02, personalised Ideas feed with explained ranking, 19 Dec 2026). Idempotent; runs
+-- Seed 251 (PT-02, personalised Ideas feed with explained ranking, 19 Dec 2026). Idempotent; runs
 -- in every environment. No personal data, no secrets. ON CONFLICT DO NOTHING, so a reseed never
 -- undoes a staff change.
 -- features.mvx_feed_personalise: the member's own order on GET /canvas/feed, GET
