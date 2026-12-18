@@ -240,6 +240,8 @@ export default function PlanStudioApp({
     } catch {
       // The upload step still opens without session storage or a history API.
     }
+    // A one-time read of the address once the store is open (an outside system), like the boot above.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setStart('upload');
   }, [boot, spatial.uploadInProject]);
 

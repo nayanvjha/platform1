@@ -47,6 +47,7 @@ const PROJECTS = [
 vi.mock('@/lib/member-api', () => ({
   memberFetch: vi.fn(
     async (path: string, _schema: unknown, init: { method?: string; body?: unknown } = {}) => {
+      await Promise.resolve();
       const method = init.method ?? 'GET';
       calls.list.push({ path, method, body: init.body });
       if (calls.fail.has(`${method} ${path}`))
@@ -111,7 +112,7 @@ const flush = () =>
     await new Promise((r) => setTimeout(r, 0));
   });
 const render = async (node: React.ReactNode) => {
-  await act(async () => {
+  act(() => {
     root = createRoot(host);
     root.render(node);
   });
@@ -219,7 +220,9 @@ describe('PS-06 upload to project, the panel', () => {
     const select = host.querySelector('select') as HTMLSelectElement;
     expect(select.value).toBe(P_OLD);
     expect(host.textContent).toContain(UPLOAD_PROJECT_COPY.privacy);
-    await act(async () => button(UPLOAD_PROJECT_COPY.save)!.click());
+    act(() => {
+      button(UPLOAD_PROJECT_COPY.save)!.click();
+    });
     await flush();
     expect(onSaved).toHaveBeenCalledWith(
       expect.objectContaining({ project_id: P_OLD }),
@@ -240,12 +243,16 @@ describe('PS-06 upload to project, the panel', () => {
         onSaved={onSaved}
       />,
     );
-    await act(async () => button(UPLOAD_PROJECT_COPY.save)!.click());
+    act(() => {
+      button(UPLOAD_PROJECT_COPY.save)!.click();
+    });
     await flush();
     expect(onSaved).not.toHaveBeenCalled();
     expect(host.textContent).toContain(UPLOAD_PROJECT_COPY.failed);
     calls.fail.clear();
-    await act(async () => button(UPLOAD_PROJECT_COPY.tryAgain)!.click());
+    act(() => {
+      button(UPLOAD_PROJECT_COPY.tryAgain)!.click();
+    });
     await flush();
     expect(onSaved).toHaveBeenCalledTimes(1);
   });
@@ -304,7 +311,9 @@ describe('PS-06 in the editor (useAccountSaving)', () => {
   it('after saving, the plan links back with Project: <name>', async () => {
     window.sessionStorage.setItem(UPLOAD_PROJECT_KEY, P_NEW);
     await render(withFlag(<Editor on scene={uploaded()} />));
-    await act(async () => button(UPLOAD_PROJECT_COPY.save)!.click());
+    act(() => {
+      button(UPLOAD_PROJECT_COPY.save)!.click();
+    });
     await flush();
     expect(host.querySelector('[data-testid="upload-to-project"]')).toBeNull();
     const link = host.querySelector('[data-testid="plan-project-link"]') as HTMLAnchorElement;
