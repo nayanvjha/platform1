@@ -1,0 +1,1363 @@
+{
+  "inputs": "benchmark home and golden plans; no model, network, clock or random input",
+  "plans": [
+    {
+      "exports": {
+        "dxf": {
+          "bytes": 46315,
+          "sha256": "94e10498603aace62fb11a247e00bd67603770375ef3c78d766c8b88d8bf6c77"
+        },
+        "glb": {
+          "bytes": 121072,
+          "sha256": "bbdbb9a7ffcda2cf48cebb0ae37ac7bdfbf302da37c234cf37396547f694e4c2"
+        },
+        "ifc": {
+          "bytes": 62416,
+          "sha256": "9608b90f4f0a75aaff825437303a36b98bcb7bd71a6c031d548730a829e02290"
+        },
+        "svg": {
+          "bytes": 9370,
+          "sha256": "56d3815572ea828498911fccaefe453a012041774f5356991acb840a204d3424"
+        }
+      },
+      "findings": {
+        "error": 0,
+        "info": 1,
+        "warning": 8
+      },
+      "geometry_fingerprint": "g1-e3053b29ee3812bb",
+      "ladder": [
+        {
+          "reached": false,
+          "step": "ai_generated"
+        },
+        {
+          "reached": true,
+          "step": "user_edited"
+        },
+        {
+          "reached": true,
+          "step": "rule_checked"
+        },
+        {
+          "reached": true,
+          "step": "geometry_validated"
+        },
+        {
+          "reached": false,
+          "step": "professionally_reviewed"
+        },
+        {
+          "reached": false,
+          "step": "site_verified"
+        },
+        {
+          "reached": false,
+          "step": "execution_approved"
+        }
+      ],
+      "openings": 11,
+      "plan_id": "benchmark-home",
+      "room_area_mm2": 71280000,
+      "rooms": 7,
+      "rule_ids": [
+        "PL-DOOR-01",
+        "PL-FURN-04",
+        "PL-VENT-01",
+        "PL-WET-01",
+        "PL-WET-02",
+        "PL-WIN-01"
+      ],
+      "walls": 19
+    },
+    {
+      "exports": {
+        "dxf": {
+          "bytes": 4481,
+          "sha256": "2a7616ae7e467e3ce1c6d7801811bb6ad3d75a01244e71ddb3d3e69c2827fb96"
+        },
+        "glb": {
+          "bytes": 864,
+          "sha256": "2351a7c213baee580c6bd794a4350784dcdbb1f5417b7266f170dacbc6184923"
+        },
+        "ifc": {
+          "bytes": 1849,
+          "sha256": "f242ac6c70374f2be54875bf9fac275daaecc61d067958dfe6c87ae5bacfc016"
+        },
+        "svg": {
+          "bytes": 1020,
+          "sha256": "964115e5240dae5fda11e5a490d4549726a8a45f5399ce0754eaef8ccd5aa050"
+        }
+      },
+      "findings": {
+        "error": 0,
+        "info": 0,
+        "warning": 0
+      },
+      "geometry_fingerprint": "g1-f44a13d9f663f943",
+      "ladder": [
+        {
+          "reached": false,
+          "step": "ai_generated"
+        },
+        {
+          "reached": true,
+          "step": "user_edited"
+        },
+        {
+          "reached": false,
+          "step": "rule_checked"
+        },
+        {
+          "reached": false,
+          "step": "geometry_validated"
+        },
+        {
+          "reached": false,
+          "step": "professionally_reviewed"
+        },
+        {
+          "reached": false,
+          "step": "site_verified"
+        },
+        {
+          "reached": false,
+          "step": "execution_approved"
+        }
+      ],
+      "openings": 0,
+      "plan_id": "blank",
+      "room_area_mm2": 0,
+      "rooms": 0,
+      "rule_ids": [],
+      "walls": 0
+    },
+    {
+      "exports": {
+        "dxf": {
+          "bytes": 31776,
+          "sha256": "44ce719e4632f398ba73fc6b14ee8baa6b7d8791bc777dafaf31b3b7c3ada41a"
+        },
+        "glb": {
+          "bytes": 107124,
+          "sha256": "187b6754f19b555a28c9f6c09cb38164cf9b1388070b36e97af8d2867dc79a79"
+        },
+        "ifc": {
+          "bytes": 46881,
+          "sha256": "83b62d45579cdbb1d7dd1ed6f5b69100de76eb269c293c6dd98f87c98f7cdd90"
+        },
+        "svg": {
+          "bytes": 8308,
+          "sha256": "6341b3db10398a8c0301bc565d8caa990dff1c6baf3a0527dc8849997eb36f6a"
+        }
+      },
+      "findings": {
+        "error": 0,
+        "info": 1,
+        "warning": 1
+      },
+      "geometry_fingerprint": "g1-e02f0c7572c07b5f",
+      "ladder": [
+        {
+          "reached": true,
+          "step": "ai_generated"
+        },
+        {
+          "reached": false,
+          "step": "user_edited"
+        },
+        {
+          "reached": true,
+          "step": "rule_checked"
+        },
+        {
+          "reached": false,
+          "step": "geometry_validated"
+        },
+        {
+          "reached": false,
+          "step": "professionally_reviewed"
+        },
+        {
+          "reached": false,
+          "step": "site_verified"
+        },
+        {
+          "reached": false,
+          "step": "execution_approved"
+        }
+      ],
+      "openings": 11,
+      "plan_id": "gen-1bhk-A",
+      "room_area_mm2": 75000000,
+      "rooms": 6,
+      "rule_ids": [
+        "PL-MEAS-01",
+        "RM-02"
+      ],
+      "walls": 11
+    },
+    {
+      "exports": {
+        "dxf": {
+          "bytes": 31038,
+          "sha256": "8a1d8088889c73efc0d8410dd68533b204cf93772d21d0294d09737cf8dc6090"
+        },
+        "glb": {
+          "bytes": 101964,
+          "sha256": "24622cc8e2f12ede645978ab6b44ae866773c44c6346c8efc017b87dc9babd59"
+        },
+        "ifc": {
+          "bytes": 43945,
+          "sha256": "b2c8a7a1b2ec6c7bd3a9279afced37e7a3fee18806a9a8150077c9490f7d13d7"
+        },
+        "svg": {
+          "bytes": 7988,
+          "sha256": "cf7d808ba5576c832038ae93cea1d6d0d3a4c5f8049991d693f081398d92f1f3"
+        }
+      },
+      "findings": {
+        "error": 0,
+        "info": 1,
+        "warning": 4
+      },
+      "geometry_fingerprint": "g1-c81e4fcf667d9d99",
+      "ladder": [
+        {
+          "reached": true,
+          "step": "ai_generated"
+        },
+        {
+          "reached": false,
+          "step": "user_edited"
+        },
+        {
+          "reached": true,
+          "step": "rule_checked"
+        },
+        {
+          "reached": false,
+          "step": "geometry_validated"
+        },
+        {
+          "reached": false,
+          "step": "professionally_reviewed"
+        },
+        {
+          "reached": false,
+          "step": "site_verified"
+        },
+        {
+          "reached": false,
+          "step": "execution_approved"
+        }
+      ],
+      "openings": 11,
+      "plan_id": "gen-1bhk-B",
+      "room_area_mm2": 75000000,
+      "rooms": 6,
+      "rule_ids": [
+        "PL-DOOR-01",
+        "PL-KIT-01",
+        "PL-MEAS-01",
+        "RM-01",
+        "RM-02"
+      ],
+      "walls": 9
+    },
+    {
+      "exports": {
+        "dxf": {
+          "bytes": 30964,
+          "sha256": "c477b8cbffa0322d7d270828d8eaac932dfc7fec18e8579e82350bad52e5c074"
+        },
+        "glb": {
+          "bytes": 101908,
+          "sha256": "f55680c66caebdb81351c8659d352d58d538266ad78146ff7892a3edf4479ab7"
+        },
+        "ifc": {
+          "bytes": 43972,
+          "sha256": "c5026c77d877b82e4ad58c93209d78a35acab1c9945f8a9a6ed06d8ef110c7ef"
+        },
+        "svg": {
+          "bytes": 7992,
+          "sha256": "4ef9deafef5166385a88473db29b4e570da90b73c9058772241cb6b8f56c777b"
+        }
+      },
+      "findings": {
+        "error": 0,
+        "info": 1,
+        "warning": 2
+      },
+      "geometry_fingerprint": "g1-f977d7da2db84e1c",
+      "ladder": [
+        {
+          "reached": true,
+          "step": "ai_generated"
+        },
+        {
+          "reached": false,
+          "step": "user_edited"
+        },
+        {
+          "reached": true,
+          "step": "rule_checked"
+        },
+        {
+          "reached": false,
+          "step": "geometry_validated"
+        },
+        {
+          "reached": false,
+          "step": "professionally_reviewed"
+        },
+        {
+          "reached": false,
+          "step": "site_verified"
+        },
+        {
+          "reached": false,
+          "step": "execution_approved"
+        }
+      ],
+      "openings": 11,
+      "plan_id": "gen-1bhk-C",
+      "room_area_mm2": 75000000,
+      "rooms": 6,
+      "rule_ids": [
+        "PL-DOOR-01",
+        "PL-MEAS-01",
+        "RM-01"
+      ],
+      "walls": 9
+    },
+    {
+      "exports": {
+        "dxf": {
+          "bytes": 43587,
+          "sha256": "03cc88468c7c098bd686c854fe3b1c824a436e86c0727ca84d98b7faaa19600f"
+        },
+        "glb": {
+          "bytes": 147832,
+          "sha256": "2c7dabd944991567e65c42b9bf1017d0e121e2734d9d8585fbecc0e58f836601"
+        },
+        "ifc": {
+          "bytes": 67665,
+          "sha256": "6add3c2896995f2461ed3e5358dbe995c10c9fd7e2784a56c23e4fdaf4277208"
+        },
+        "svg": {
+          "bytes": 11591,
+          "sha256": "ebbfb86ab834f0d242bcd2655b8fb5641af9f8f46b9070307a88bd816f0d9d48"
+        }
+      },
+      "findings": {
+        "error": 0,
+        "info": 2,
+        "warning": 5
+      },
+      "geometry_fingerprint": "g1-5b9f9f5434502d92",
+      "ladder": [
+        {
+          "reached": true,
+          "step": "ai_generated"
+        },
+        {
+          "reached": false,
+          "step": "user_edited"
+        },
+        {
+          "reached": true,
+          "step": "rule_checked"
+        },
+        {
+          "reached": false,
+          "step": "geometry_validated"
+        },
+        {
+          "reached": false,
+          "step": "professionally_reviewed"
+        },
+        {
+          "reached": false,
+          "step": "site_verified"
+        },
+        {
+          "reached": false,
+          "step": "execution_approved"
+        }
+      ],
+      "openings": 15,
+      "plan_id": "gen-2bhk-A",
+      "room_area_mm2": 108000000,
+      "rooms": 9,
+      "rule_ids": [
+        "PL-DOOR-01",
+        "PL-MEAS-01",
+        "PL-VENT-01",
+        "PL-WET-01",
+        "PL-WET-02",
+        "RM-02",
+        "RM-04"
+      ],
+      "walls": 15
+    },
+    {
+      "exports": {
+        "dxf": {
+          "bytes": 43165,
+          "sha256": "fac6b1ce88d5fdbc7628edd31c7e338c13a8cad9c0c0e9350d4e6f5f7baffc1a"
+        },
+        "glb": {
+          "bytes": 149872,
+          "sha256": "ce5513cdb346fdbb908feb9f642bef64c201b230ee3136afe1ce9e2efeb03d83"
+        },
+        "ifc": {
+          "bytes": 66189,
+          "sha256": "a2aa0ca1a8acc549d5df476400aaca56c4239aabd61a2b119b6e80a56b2fd122"
+        },
+        "svg": {
+          "bytes": 11457,
+          "sha256": "a1fab274d2fc9cb9f6cd846d30a265e308f3c9a31906acec5b2b302619315d30"
+        }
+      },
+      "findings": {
+        "error": 0,
+        "info": 2,
+        "warning": 6
+      },
+      "geometry_fingerprint": "g1-dd0485359c79b8e7",
+      "ladder": [
+        {
+          "reached": true,
+          "step": "ai_generated"
+        },
+        {
+          "reached": false,
+          "step": "user_edited"
+        },
+        {
+          "reached": true,
+          "step": "rule_checked"
+        },
+        {
+          "reached": false,
+          "step": "geometry_validated"
+        },
+        {
+          "reached": false,
+          "step": "professionally_reviewed"
+        },
+        {
+          "reached": false,
+          "step": "site_verified"
+        },
+        {
+          "reached": false,
+          "step": "execution_approved"
+        }
+      ],
+      "openings": 16,
+      "plan_id": "gen-2bhk-B",
+      "room_area_mm2": 108000000,
+      "rooms": 9,
+      "rule_ids": [
+        "PL-DOOR-01",
+        "PL-KIT-01",
+        "PL-MEAS-01",
+        "PL-WET-01",
+        "PL-WET-02",
+        "RM-02",
+        "RM-04"
+      ],
+      "walls": 13
+    },
+    {
+      "exports": {
+        "dxf": {
+          "bytes": 43653,
+          "sha256": "9f4cce6ef8f4fb16334fb4bc000637a1124e596bce4389fd79667edec43e4e47"
+        },
+        "glb": {
+          "bytes": 147980,
+          "sha256": "156c78f85d0a419502e873074cddb4dfa34722ff46deee4c9f29d3811c787773"
+        },
+        "ifc": {
+          "bytes": 67689,
+          "sha256": "917c84f0219eedabe2a6e65fdd4e0efb7786d921124b38eb9c81eb3fbb85646a"
+        },
+        "svg": {
+          "bytes": 11587,
+          "sha256": "b7b81bf5c0cea0dcf0c824d9906a87435edd7923fc53a630fe2fdc0d0f019608"
+        }
+      },
+      "findings": {
+        "error": 0,
+        "info": 2,
+        "warning": 5
+      },
+      "geometry_fingerprint": "g1-6444ebf2b82d8aac",
+      "ladder": [
+        {
+          "reached": true,
+          "step": "ai_generated"
+        },
+        {
+          "reached": false,
+          "step": "user_edited"
+        },
+        {
+          "reached": true,
+          "step": "rule_checked"
+        },
+        {
+          "reached": false,
+          "step": "geometry_validated"
+        },
+        {
+          "reached": false,
+          "step": "professionally_reviewed"
+        },
+        {
+          "reached": false,
+          "step": "site_verified"
+        },
+        {
+          "reached": false,
+          "step": "execution_approved"
+        }
+      ],
+      "openings": 15,
+      "plan_id": "gen-2bhk-C",
+      "room_area_mm2": 108000000,
+      "rooms": 9,
+      "rule_ids": [
+        "PL-DOOR-01",
+        "PL-MEAS-01",
+        "PL-VENT-01",
+        "PL-WET-01",
+        "PL-WET-02",
+        "RM-02"
+      ],
+      "walls": 15
+    },
+    {
+      "exports": {
+        "dxf": {
+          "bytes": 59971,
+          "sha256": "9ad9366df73924863266a9b31e436903d7bf4e994246493e970e815c07ac757e"
+        },
+        "glb": {
+          "bytes": 213668,
+          "sha256": "de3c1ae41b1e0d64090f589d168bf2414aab6b72cb86e3655f05a1a55c810f9a"
+        },
+        "ifc": {
+          "bytes": 97725,
+          "sha256": "2a72f837e50c71b884031e452b97ece475b05f391e89a92f14a484abf209570e"
+        },
+        "svg": {
+          "bytes": 16104,
+          "sha256": "8c569997144419bf9b23fc3bdaedcff2ffe7a9172c9c6a197f7a10a16c9342ec"
+        }
+      },
+      "findings": {
+        "error": 0,
+        "info": 2,
+        "warning": 8
+      },
+      "geometry_fingerprint": "g1-990036fbf6c58ca9",
+      "ladder": [
+        {
+          "reached": true,
+          "step": "ai_generated"
+        },
+        {
+          "reached": false,
+          "step": "user_edited"
+        },
+        {
+          "reached": true,
+          "step": "rule_checked"
+        },
+        {
+          "reached": false,
+          "step": "geometry_validated"
+        },
+        {
+          "reached": false,
+          "step": "professionally_reviewed"
+        },
+        {
+          "reached": false,
+          "step": "site_verified"
+        },
+        {
+          "reached": false,
+          "step": "execution_approved"
+        }
+      ],
+      "openings": 22,
+      "plan_id": "gen-3bhk-A",
+      "room_area_mm2": 111630000,
+      "rooms": 13,
+      "rule_ids": [
+        "PL-DOOR-01",
+        "PL-MEAS-01",
+        "PL-WET-01",
+        "PL-WET-02",
+        "RM-01",
+        "RM-02"
+      ],
+      "walls": 20
+    },
+    {
+      "exports": {
+        "dxf": {
+          "bytes": 59962,
+          "sha256": "d3837426c5063d813fe08568f09d15cb786b9dc47508a4e64d83fcbd392412b5"
+        },
+        "glb": {
+          "bytes": 213992,
+          "sha256": "55cc482054078f131d6a89954f8a9a12a5e01203cbc5e02d55f7f1bf23bb3f2a"
+        },
+        "ifc": {
+          "bytes": 97721,
+          "sha256": "e15403483bc744638c731b2bf53ec0cadb53936413f51c979fa7ddc23795fa0d"
+        },
+        "svg": {
+          "bytes": 16100,
+          "sha256": "7655ba319d259f37a30321308a2732803d7da0ef1c7f13fd0f43ae44f939d0cf"
+        }
+      },
+      "findings": {
+        "error": 0,
+        "info": 2,
+        "warning": 8
+      },
+      "geometry_fingerprint": "g1-e16040ff517cb589",
+      "ladder": [
+        {
+          "reached": true,
+          "step": "ai_generated"
+        },
+        {
+          "reached": false,
+          "step": "user_edited"
+        },
+        {
+          "reached": true,
+          "step": "rule_checked"
+        },
+        {
+          "reached": false,
+          "step": "geometry_validated"
+        },
+        {
+          "reached": false,
+          "step": "professionally_reviewed"
+        },
+        {
+          "reached": false,
+          "step": "site_verified"
+        },
+        {
+          "reached": false,
+          "step": "execution_approved"
+        }
+      ],
+      "openings": 22,
+      "plan_id": "gen-3bhk-B",
+      "room_area_mm2": 111630000,
+      "rooms": 13,
+      "rule_ids": [
+        "PL-DOOR-01",
+        "PL-MEAS-01",
+        "PL-WET-01",
+        "PL-WET-02",
+        "RM-01",
+        "RM-02"
+      ],
+      "walls": 20
+    },
+    {
+      "exports": {
+        "dxf": {
+          "bytes": 59889,
+          "sha256": "c5f61daff3294c4780412e2f77f51b169a50ce765dc61bfc223845e2463fb531"
+        },
+        "glb": {
+          "bytes": 213324,
+          "sha256": "70c77cd479f40d47af156674e9ac5cd182698a2b6d1895f364263b9c691a6584"
+        },
+        "ifc": {
+          "bytes": 97772,
+          "sha256": "2958bf9cb455797388936b18b46434e9e457224a3d5b292006cf517e29adf4bb"
+        },
+        "svg": {
+          "bytes": 16105,
+          "sha256": "09251e8501f185bc732f7f89b0fc721fd79bb664a6c410d2cf7ab90b8b7f2a05"
+        }
+      },
+      "findings": {
+        "error": 0,
+        "info": 2,
+        "warning": 9
+      },
+      "geometry_fingerprint": "g1-dd35f3f96a4f2397",
+      "ladder": [
+        {
+          "reached": true,
+          "step": "ai_generated"
+        },
+        {
+          "reached": false,
+          "step": "user_edited"
+        },
+        {
+          "reached": true,
+          "step": "rule_checked"
+        },
+        {
+          "reached": false,
+          "step": "geometry_validated"
+        },
+        {
+          "reached": false,
+          "step": "professionally_reviewed"
+        },
+        {
+          "reached": false,
+          "step": "site_verified"
+        },
+        {
+          "reached": false,
+          "step": "execution_approved"
+        }
+      ],
+      "openings": 22,
+      "plan_id": "gen-3bhk-C",
+      "room_area_mm2": 111630000,
+      "rooms": 13,
+      "rule_ids": [
+        "PL-DOOR-01",
+        "PL-KIT-01",
+        "PL-MEAS-01",
+        "PL-WET-01",
+        "PL-WET-02",
+        "RM-01",
+        "RM-02"
+      ],
+      "walls": 20
+    },
+    {
+      "exports": {
+        "dxf": {
+          "bytes": 64984,
+          "sha256": "b40b954ad60d7fd8fa31829387f2f5f799df10da80f88b741ab20a76d6222f38"
+        },
+        "glb": {
+          "bytes": 240768,
+          "sha256": "e853e8f53a30fdf80848227eaff3aa7d679d1f6c96a7e1cadad9d3e7d4ed306b"
+        },
+        "ifc": {
+          "bytes": 108517,
+          "sha256": "ab9c7c31e6e67c07917cb131cdaf8d1d366f75c0664a0463dfd67267238e1548"
+        },
+        "svg": {
+          "bytes": 17866,
+          "sha256": "b5521bf409da4c3530826b28bcb03407c56a048d6c2106dca0d2e2d46c9fe2d5"
+        }
+      },
+      "findings": {
+        "error": 0,
+        "info": 1,
+        "warning": 15
+      },
+      "geometry_fingerprint": "g1-430adb1ad828adb0",
+      "ladder": [
+        {
+          "reached": true,
+          "step": "ai_generated"
+        },
+        {
+          "reached": false,
+          "step": "user_edited"
+        },
+        {
+          "reached": true,
+          "step": "rule_checked"
+        },
+        {
+          "reached": false,
+          "step": "geometry_validated"
+        },
+        {
+          "reached": false,
+          "step": "professionally_reviewed"
+        },
+        {
+          "reached": false,
+          "step": "site_verified"
+        },
+        {
+          "reached": false,
+          "step": "execution_approved"
+        }
+      ],
+      "openings": 25,
+      "plan_id": "gen-4bhk-A",
+      "room_area_mm2": 180000000,
+      "rooms": 14,
+      "rule_ids": [
+        "PL-DOOR-01",
+        "PL-MEAS-01",
+        "PL-VENT-02",
+        "PL-WET-01",
+        "PL-WIN-01",
+        "RM-01",
+        "RM-02"
+      ],
+      "walls": 22
+    },
+    {
+      "exports": {
+        "dxf": {
+          "bytes": 64775,
+          "sha256": "cdf39c165e871efada75f1dc4cf43a46d505888a5ed48db4398f8c69a097a01b"
+        },
+        "glb": {
+          "bytes": 249768,
+          "sha256": "5139e6609fab52fc635594c81d6b3413e64d65663c47f11111f8875daee654fe"
+        },
+        "ifc": {
+          "bytes": 108475,
+          "sha256": "f8ee446d3abbb18cffdd77b7366f5461a77e65305b9a8069cbe59a7155bfda2f"
+        },
+        "svg": {
+          "bytes": 17868,
+          "sha256": "c12b37041bbd0daeedb1c1cd19ff1d2e31ffdc87268c67c46174d66d6b85a89e"
+        }
+      },
+      "findings": {
+        "error": 0,
+        "info": 2,
+        "warning": 14
+      },
+      "geometry_fingerprint": "g1-7508c9b318f994cd",
+      "ladder": [
+        {
+          "reached": true,
+          "step": "ai_generated"
+        },
+        {
+          "reached": false,
+          "step": "user_edited"
+        },
+        {
+          "reached": true,
+          "step": "rule_checked"
+        },
+        {
+          "reached": false,
+          "step": "geometry_validated"
+        },
+        {
+          "reached": false,
+          "step": "professionally_reviewed"
+        },
+        {
+          "reached": false,
+          "step": "site_verified"
+        },
+        {
+          "reached": false,
+          "step": "execution_approved"
+        }
+      ],
+      "openings": 27,
+      "plan_id": "gen-4bhk-B",
+      "room_area_mm2": 180000000,
+      "rooms": 14,
+      "rule_ids": [
+        "PL-DOOR-01",
+        "PL-KIT-01",
+        "PL-MEAS-01",
+        "PL-WET-01",
+        "PL-WET-02",
+        "PL-WIN-01",
+        "RM-01",
+        "RM-02",
+        "RM-04"
+      ],
+      "walls": 20
+    },
+    {
+      "exports": {
+        "dxf": {
+          "bytes": 65585,
+          "sha256": "e724f3ff2da0535c1a7c9331a8245458a77f4b18e401230f0f880c6a270c0eca"
+        },
+        "glb": {
+          "bytes": 247832,
+          "sha256": "122cf17028f490efe0ddbd21bb7dca4eda308493d49f9b9b2ba36a5ea68c1e61"
+        },
+        "ifc": {
+          "bytes": 110121,
+          "sha256": "ce035d14772f7725f84161f55ce06805f7c21799fa371aa3230a728da3da7203"
+        },
+        "svg": {
+          "bytes": 18059,
+          "sha256": "6bd6d50c9971a18ae7414e997b0cac44f36b615034be837dbac14e2cf66cb982"
+        }
+      },
+      "findings": {
+        "error": 0,
+        "info": 1,
+        "warning": 13
+      },
+      "geometry_fingerprint": "g1-628123353faacadf",
+      "ladder": [
+        {
+          "reached": true,
+          "step": "ai_generated"
+        },
+        {
+          "reached": false,
+          "step": "user_edited"
+        },
+        {
+          "reached": true,
+          "step": "rule_checked"
+        },
+        {
+          "reached": false,
+          "step": "geometry_validated"
+        },
+        {
+          "reached": false,
+          "step": "professionally_reviewed"
+        },
+        {
+          "reached": false,
+          "step": "site_verified"
+        },
+        {
+          "reached": false,
+          "step": "execution_approved"
+        }
+      ],
+      "openings": 26,
+      "plan_id": "gen-4bhk-C",
+      "room_area_mm2": 180000000,
+      "rooms": 14,
+      "rule_ids": [
+        "PL-DOOR-01",
+        "PL-MEAS-01",
+        "PL-WET-01",
+        "PL-WIN-01",
+        "RM-01",
+        "RM-02"
+      ],
+      "walls": 22
+    },
+    {
+      "exports": {
+        "dxf": {
+          "bytes": 10152,
+          "sha256": "480f577e0ebb3891e7a1cb80eca65ab418598e45f167773c4b032d3be192ede4"
+        },
+        "glb": {
+          "bytes": 11492,
+          "sha256": "3f396bdc2d3e0262232d2004945461dc03f29bf1682f86e60cd10583918b2c5e"
+        },
+        "ifc": {
+          "bytes": 8369,
+          "sha256": "adc1fbd2a3734d4a5fc55c41224839c6d9c43226366a5b524877d1ee0ec428d9"
+        },
+        "svg": {
+          "bytes": 2261,
+          "sha256": "0811c5efea7e20c12b0476ce5cdaa3326a6ace566dc85f8e3ba097885cb02cb6"
+        }
+      },
+      "findings": {
+        "error": 0,
+        "info": 0,
+        "warning": 2
+      },
+      "geometry_fingerprint": "g1-f9585e308d18acee",
+      "ladder": [
+        {
+          "reached": false,
+          "step": "ai_generated"
+        },
+        {
+          "reached": true,
+          "step": "user_edited"
+        },
+        {
+          "reached": true,
+          "step": "rule_checked"
+        },
+        {
+          "reached": true,
+          "step": "geometry_validated"
+        },
+        {
+          "reached": false,
+          "step": "professionally_reviewed"
+        },
+        {
+          "reached": false,
+          "step": "site_verified"
+        },
+        {
+          "reached": false,
+          "step": "execution_approved"
+        }
+      ],
+      "openings": 0,
+      "plan_id": "one-room",
+      "room_area_mm2": 12000000,
+      "rooms": 1,
+      "rule_ids": [
+        "PL-GEO-04",
+        "PL-WIN-01"
+      ],
+      "walls": 4
+    },
+    {
+      "exports": {
+        "dxf": {
+          "bytes": 6030,
+          "sha256": "8637d57de191ba09122f526569f0053038fd72d9e9df0ec0dc8054734523c09a"
+        },
+        "glb": {
+          "bytes": 7460,
+          "sha256": "c85e0ba4a85b2b097c0fcdb6d0fc29e1e2c65b35a3451695be74edfb4fb41e96"
+        },
+        "ifc": {
+          "bytes": 5224,
+          "sha256": "2011b58d065b92cf1a67d2e305f1e00b283a7d1c95aaf97e4f4004f034a59b65"
+        },
+        "svg": {
+          "bytes": 1849,
+          "sha256": "338bcb8fc511ed0bd223be23737690c87cb9a16393a4153d5a1756a33b64d86d"
+        }
+      },
+      "findings": {
+        "error": 1,
+        "info": 0,
+        "warning": 0
+      },
+      "geometry_fingerprint": "g1-d3e480d6c51338f8",
+      "ladder": [
+        {
+          "reached": false,
+          "step": "ai_generated"
+        },
+        {
+          "reached": true,
+          "step": "user_edited"
+        },
+        {
+          "reached": false,
+          "step": "rule_checked"
+        },
+        {
+          "reached": false,
+          "step": "geometry_validated"
+        },
+        {
+          "reached": false,
+          "step": "professionally_reviewed"
+        },
+        {
+          "reached": false,
+          "step": "site_verified"
+        },
+        {
+          "reached": false,
+          "step": "execution_approved"
+        }
+      ],
+      "openings": 0,
+      "plan_id": "open-room",
+      "room_area_mm2": 0,
+      "rooms": 1,
+      "rule_ids": [
+        "PL-GEO-01"
+      ],
+      "walls": 3
+    },
+    {
+      "exports": {
+        "dxf": {
+          "bytes": 43575,
+          "sha256": "876fc9d489f5723879fdf418c912d9d8860779ef96fd93cf7ae88bf86aa3557b"
+        },
+        "glb": {
+          "bytes": 147832,
+          "sha256": "2c7dabd944991567e65c42b9bf1017d0e121e2734d9d8585fbecc0e58f836601"
+        },
+        "ifc": {
+          "bytes": 67629,
+          "sha256": "32c344683b9d45a4b02556600467fa7a9914dc8957381a5b4f550c9e3ad31804"
+        },
+        "svg": {
+          "bytes": 11577,
+          "sha256": "0ba5703898c4353d71ddf3e3a6b1f26ebd5fc63cbd647269d22c5e9769b064ad"
+        }
+      },
+      "findings": {
+        "error": 0,
+        "info": 5,
+        "warning": 5
+      },
+      "geometry_fingerprint": "g1-5b9f9f5434502d92",
+      "ladder": [
+        {
+          "reached": true,
+          "step": "ai_generated"
+        },
+        {
+          "reached": false,
+          "step": "user_edited"
+        },
+        {
+          "reached": true,
+          "step": "rule_checked"
+        },
+        {
+          "reached": false,
+          "step": "geometry_validated"
+        },
+        {
+          "reached": false,
+          "step": "professionally_reviewed"
+        },
+        {
+          "reached": false,
+          "step": "site_verified"
+        },
+        {
+          "reached": false,
+          "step": "execution_approved"
+        }
+      ],
+      "openings": 15,
+      "plan_id": "plot-east-vastu",
+      "room_area_mm2": 108000000,
+      "rooms": 9,
+      "rule_ids": [
+        "PL-DOOR-01",
+        "PL-MEAS-01",
+        "PL-VASTU-01",
+        "PL-VASTU-02",
+        "PL-VASTU-03",
+        "PL-VENT-01",
+        "PL-WET-01",
+        "PL-WET-02",
+        "RM-02",
+        "RM-04"
+      ],
+      "walls": 15
+    },
+    {
+      "exports": {
+        "dxf": {
+          "bytes": 10122,
+          "sha256": "abcab15b11e25b0e16ca79efdcc9999c751fb842ee3dbcb8227ddecf0190bcdd"
+        },
+        "glb": {
+          "bytes": 11492,
+          "sha256": "3f396bdc2d3e0262232d2004945461dc03f29bf1682f86e60cd10583918b2c5e"
+        },
+        "ifc": {
+          "bytes": 8405,
+          "sha256": "765ae492881b3aa32d4312f89e363ab1171d593f0b5926c7ee4b1c7f78ab2ac0"
+        },
+        "svg": {
+          "bytes": 2251,
+          "sha256": "58ac4c337374483b3c5afb5b96223e7a8de63bc2a32f7275f8c6d64288e7a909"
+        }
+      },
+      "findings": {
+        "error": 0,
+        "info": 0,
+        "warning": 2
+      },
+      "geometry_fingerprint": "g1-f9585e308d18acee",
+      "ladder": [
+        {
+          "reached": false,
+          "step": "ai_generated"
+        },
+        {
+          "reached": true,
+          "step": "user_edited"
+        },
+        {
+          "reached": true,
+          "step": "rule_checked"
+        },
+        {
+          "reached": true,
+          "step": "geometry_validated"
+        },
+        {
+          "reached": true,
+          "step": "professionally_reviewed"
+        },
+        {
+          "reached": true,
+          "step": "site_verified"
+        },
+        {
+          "reached": false,
+          "step": "execution_approved"
+        }
+      ],
+      "openings": 0,
+      "plan_id": "site-verified-v1",
+      "room_area_mm2": 12000000,
+      "rooms": 1,
+      "rule_ids": [
+        "PL-GEO-04",
+        "PL-WIN-01"
+      ],
+      "walls": 4
+    },
+    {
+      "exports": {
+        "dxf": {
+          "bytes": 13149,
+          "sha256": "20ec8e4ecde185c1716e9bf39a11a05f92ae8d880627f1e775a1af4beff8b27e"
+        },
+        "glb": {
+          "bytes": 18172,
+          "sha256": "836bf7e66def88999fe795f9384f3b22efd66108b6769be8cf21bc0eb9eed63d"
+        },
+        "ifc": {
+          "bytes": 12200,
+          "sha256": "b58ba77468df3ba9ac2e86bd6c2ab771103c6671fd004b9d48e1e355afd3b5a7"
+        },
+        "svg": {
+          "bytes": 2883,
+          "sha256": "54cb518452cf02f7fcc81416c68b137ee3f02a92c0266c7c5a895595eae07b92"
+        }
+      },
+      "findings": {
+        "error": 0,
+        "info": 0,
+        "warning": 3
+      },
+      "geometry_fingerprint": "g1-b21132c88d157fde",
+      "ladder": [
+        {
+          "reached": false,
+          "step": "ai_generated"
+        },
+        {
+          "reached": true,
+          "step": "user_edited"
+        },
+        {
+          "reached": true,
+          "step": "rule_checked"
+        },
+        {
+          "reached": true,
+          "step": "geometry_validated"
+        },
+        {
+          "reached": false,
+          "step": "professionally_reviewed"
+        },
+        {
+          "reached": false,
+          "step": "site_verified"
+        },
+        {
+          "reached": false,
+          "step": "execution_approved"
+        }
+      ],
+      "openings": 0,
+      "plan_id": "t-split",
+      "room_area_mm2": 12000000,
+      "rooms": 2,
+      "rule_ids": [
+        "PL-GEO-04",
+        "PL-WIN-01",
+        "RM-01"
+      ],
+      "walls": 5
+    },
+    {
+      "exports": {
+        "dxf": {
+          "bytes": 10625,
+          "sha256": "40e09bb2f12d5d44533ed1e486b1f425273f0b87803e3ef53d79427d71242bfc"
+        },
+        "glb": {
+          "bytes": 13204,
+          "sha256": "c64797b1ef1a24785c6572e000f0fbad893a1d8303652ad32e802966c106de96"
+        },
+        "ifc": {
+          "bytes": 9489,
+          "sha256": "669d33f712d764fd21e73e459ef79500db9c6bd30d6bad248bb7c6725106e548"
+        },
+        "svg": {
+          "bytes": 2384,
+          "sha256": "dcb01abfdfd24a32e7c5c9f27083cf6e778c2f379beac41832a22e75fa5a8e9f"
+        }
+      },
+      "findings": {
+        "error": 0,
+        "info": 1,
+        "warning": 2
+      },
+      "geometry_fingerprint": "g1-ffcde2728c1ec22c",
+      "ladder": [
+        {
+          "reached": false,
+          "step": "ai_generated"
+        },
+        {
+          "reached": true,
+          "step": "user_edited"
+        },
+        {
+          "reached": true,
+          "step": "rule_checked"
+        },
+        {
+          "reached": false,
+          "step": "geometry_validated"
+        },
+        {
+          "reached": false,
+          "step": "professionally_reviewed"
+        },
+        {
+          "reached": false,
+          "step": "site_verified"
+        },
+        {
+          "reached": false,
+          "step": "execution_approved"
+        }
+      ],
+      "openings": 0,
+      "plan_id": "underlay-calibrated",
+      "room_area_mm2": 48000000,
+      "rooms": 1,
+      "rule_ids": [
+        "PL-GEO-04",
+        "PL-MEAS-01",
+        "PL-WIN-01"
+      ],
+      "walls": 5
+    }
+  ],
+  "rules_version": "plan-rules-2026.11-v2"
+}
