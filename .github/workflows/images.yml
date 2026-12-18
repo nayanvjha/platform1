@@ -6,20 +6,62 @@ name: images
 #    PostgreSQL 16 and Valkey, so a broken image fails before Railway tries to deploy it.
 
 on:
+  # Pull requests too (18 Dec 2026): image problems surface before merge, and a full PR run lets
+  # the push to main reuse its result (below), so the image build no longer delays every deploy
+  # (Railway waits for every workflow on the commit). Docs and Markdown alone cannot change an image.
+  pull_request:
+    paths-ignore: ['docs/**', '**/*.md']
   push:
     branches: [main]
   workflow_dispatch:
 
 concurrency:
-  group: images-${{ github.ref }}
+  group: images-${{ github.ref }}-${{ github.event_name }}
   cancel-in-progress: true
 
 permissions:
   contents: read
 
 jobs:
+  # The same rule as ci.yml: a push to main skips the image smoke only when the merged PR's last
+  # green image run, for its final commit, recorded exactly this source tree. Anything else builds.
+  reuse:
+    name: reuse a verified PR image check
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
+    outputs:
+      hit: ${{ steps.find.outputs.hit }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: find
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          set -u
+          miss() { echo "hit=false" >> "$GITHUB_OUTPUT"; echo "full run: $1"; exit 0; }
+          [ "$EVENT" = push ] || miss "event $EVENT never reuses"
+          tree=$(git rev-parse 'HEAD^{tree}') || miss "no tree"
+          pr=$(gh api "repos/$REPO/commits/$SHA/pulls" --jq '[.[] | select(.merged_at != null)][0].number // empty') || miss "PR lookup failed"
+          [ -n "$pr" ] || miss "no merged PR for $SHA"
+          head=$(gh api "repos/$REPO/pulls/$pr" --jq .head.sha) || miss "PR head lookup failed"
+          run=$(gh api "repos/$REPO/actions/workflows/images.yml/runs?event=pull_request&head_sha=$head&status=success&per_page=1" --jq '.workflow_runs[0].id // empty') || miss "run lookup failed"
+          [ -n "$run" ] || miss "no green image run for PR #$pr at $head"
+          dir=$(mktemp -d)
+          gh run download "$run" -R "$REPO" -n images-tested-tree -D "$dir" || miss "run $run recorded no tested tree"
+          [ "$(cat "$dir/tree.txt")" = "$tree" ] || miss "PR #$pr image run tested another tree (main moved)"
+          echo "hit=true" >> "$GITHUB_OUTPUT"
+          echo "reuse: PR #$pr image run $run checked this exact tree $tree"
+
   smoke:
     name: image smoke (amd64)
+    needs: reuse
+    if: needs.reuse.outputs.hit != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     services:
@@ -40,12 +82,14 @@ jobs:
       DB_URL: postgres://postgres:postgres@127.0.0.1:5432/tatva
     steps:
       - uses: actions/checkout@v4
+      # cleanup: false skips removing the throwaway builder at the end (1m16s measured 18 Dec 2026).
       - uses: docker/setup-buildx-action@v3
+        with:
+          cleanup: false
+      # The three images build together (infra/compose/docker-bake.hcl); they were built one after
+      # another (6m11s measured 18 Dec 2026). Same Dockerfiles, same tags.
       - name: Build api, worker, web
-        run: |
-          docker buildx build --load -f infra/compose/Dockerfile.node --build-arg APP=api -t tatva-api:ci .
-          docker buildx build --load -f infra/compose/Dockerfile.node --build-arg APP=worker -t tatva-worker:ci .
-          docker buildx build --load -f infra/compose/Dockerfile.web -t tatva-web:ci .
+        run: docker buildx bake -f infra/compose/docker-bake.hcl --load
       - name: Images run as non-root with production defaults and no env files
         run: |
           for img in tatva-api:ci tatva-worker:ci tatva-web:ci; do
@@ -116,3 +160,18 @@ jobs:
       - name: Logs on failure
         if: failure()
         run: for c in api worker web; do echo "== $c"; docker logs $c 2>&1 | tail -50 || true; done
+
+  # Records the tree a PR image run checked, only when the smoke passed, for the reuse rule above.
+  record:
+    name: record the image-checked tree
+    if: github.event_name == 'pull_request'
+    needs: smoke
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: git rev-parse 'HEAD^{tree}' > tree.txt && cat tree.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: images-tested-tree
+          path: tree.txt
+          retention-days: 30
