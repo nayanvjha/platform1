@@ -205,6 +205,22 @@ describe('HZ-04 job facts and permission in the editor', () => {
     );
   });
 
+  it('says photos must finish their checks when the ask is refused for that', async () => {
+    routes();
+    const base = mockRequest.getMockImplementation()!;
+    mockRequest.mockImplementation((path, o) =>
+      path.endsWith('/consent-requests') && o.method === 'POST'
+        ? Promise.reject(httpError(409, 'INVALID_STATE', { rule: 'images_not_ready' }))
+        : base(path, o),
+    );
+    await features();
+    wrap(<Editor mode="permission" />);
+    await flush();
+    fireEvent.press(screen.getByText('Ask client for permission'));
+    await flush();
+    expect(screen.getByText('Every photo must finish its checks before you ask.')).toBeTruthy();
+  });
+
   it('offers no ask while portfolio_consent is off (counsel wording)', async () => {
     routes({ consentOn: false });
     await features();

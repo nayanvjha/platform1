@@ -19,7 +19,8 @@ import { TextField } from '@/components/TextField';
 import { useToast } from '@/components/Overlays';
 import { useLoad } from '@/lib/design';
 import { useFeatures } from '@/lib/features';
-import { portfolioConsentApi, portfolioConsentOn } from '@/lib/portfolio-consent';
+import { ASK } from '@/components/portfolio-consent/copy';
+import { portfolioConsentApi, portfolioConsentOn, refusalRule } from '@/lib/portfolio-consent';
 import {
   IMPORT_COPY,
   importRefusal,
@@ -56,6 +57,12 @@ export function importPublishReason(facts: PortfolioJobFacts | null): string | n
   if (!facts?.source_job) return null;
   const s = STAGE_COPY[facts.consent_stage];
   return s.canPublish ? null : s.line;
+}
+
+/** The consent route's own refusals (photos still being checked, already asked) in its words. */
+function askRefusal(err: unknown): string | null {
+  const rule = refusalRule(err);
+  return rule ? (ASK.refused[rule] ?? null) : null;
 }
 
 const STAGE_TONE: Record<PortfolioConsentStage, Tone> = {
@@ -225,7 +232,7 @@ export function ImportPermission({
       state.reload();
       onAsked?.();
     } catch (err) {
-      toast(importRefusal(err) ?? portfolioErrorCopy(err));
+      toast(askRefusal(err) ?? importRefusal(err) ?? portfolioErrorCopy(err));
     } finally {
       setAsking(false);
     }
