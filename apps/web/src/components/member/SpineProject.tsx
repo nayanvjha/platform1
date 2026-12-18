@@ -234,7 +234,13 @@ export function SpineProject({
         <JourneyCard id={id} owner={owner} canEdit={canEdit} tools={journey} onShow={setKind} />
       ) : null}
       {uploadPlan ? (
-        <ProjectPlans projectId={id} plans={detail ? detail.plans : null} canAdd={canEdit} />
+        <ProjectPlans
+          projectId={id}
+          plans={detail ? detail.plans : null}
+          canAdd={canEdit}
+          owner={owner}
+          onRestored={() => setTick((n) => n + 1)}
+        />
       ) : null}
       <BriefSection detail={detail} owner={owner} />
       {/* W1.10: each requirement with Met, Open or Conflict. */}

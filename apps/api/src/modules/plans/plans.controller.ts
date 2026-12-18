@@ -43,6 +43,7 @@ import {
   type PlanDetail,
   type PlanAiStatus,
   type PlanList,
+  type PlanTrashList,
   PlanListQuery,
   type PlanStatus,
   PutSpatialCapture,
@@ -188,6 +189,25 @@ export class PlansController {
     @Query(new ZodPipe(PlanListQuery)) query: PlanListQuery,
   ): Promise<PlanList> {
     return this.plans.list(actor, query.project_id);
+  }
+
+  /** PS-06 (FR-8): the owner's recently deleted plans (`?project_id=` for one project). */
+  @Get('trash')
+  @Access(READ)
+  trash(
+    @CurrentUser() actor: UserActor,
+    @Query(new ZodPipe(PlanListQuery)) query: PlanListQuery,
+  ): Promise<PlanTrashList> {
+    return this.plans.trash(actor, query.project_id);
+  }
+
+  /** PS-06 (FR-8): restore a plan deleted in the last 30 days (owner only). */
+  @Post(':id/restore')
+  @Access(WRITE)
+  @RateLimit(L_PLAN)
+  @HttpCode(200)
+  restore(@CurrentUser() actor: UserActor, @Param('id', uuid) id: string): Promise<PlanDetail> {
+    return this.plans.restore(actor, id);
   }
 
   @Post()
