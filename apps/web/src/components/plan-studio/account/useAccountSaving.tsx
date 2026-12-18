@@ -216,11 +216,19 @@ export function useAccountSaving(input: {
     });
   }, [doc, locks, requirements, planId, link]);
 
+  // PS-06: while an uploaded plan waits for "Save to my project", the move dialog does not open by
+  // itself (it would put the plan in a new project of its own, with no choice of project).
+  const holdMove = useRef(false);
+  const holding = Boolean(input.upload?.on && !link && isUploadedPlan(doc));
+  useEffect(() => {
+    holdMove.current = holding;
+  });
   // First sign-in on this browser: offer to move every browser design (all ticked).
   // D-W7-T1: only when a design here has no account copy yet. With nothing to move the dialog
   // stays shut and the member is not marked as asked, so a later design still gets the offer.
   useEffect(() => {
     if (!me) return;
+    if (holdMove.current) return;
     if (!pendingMove.current && moveAsked(me.id)) return;
     let live = true;
     void deviceDesigns()
@@ -314,7 +322,7 @@ export function useAccountSaving(input: {
     });
 
   const menuEntries: ProjectMenuEntry[] = [];
-  if (!link && !viewOnly)
+  if (!link && !viewOnly && !uploadPanel)
     menuEntries.push({ id: 'account-save', label: OFFER_COPY.menu, onSelect: startSave });
   if (me)
     menuEntries.push({

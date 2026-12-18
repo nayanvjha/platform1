@@ -72,6 +72,11 @@ vi.mock('@/lib/member-api', () => ({
     },
   ),
 }));
+const device = vi.hoisted(() => ({ designs: [] as { meta: unknown; moved: boolean }[] }));
+vi.mock('./move-to-account', async (orig) => ({
+  ...(await orig<Record<string, unknown>>()),
+  deviceDesigns: vi.fn(() => Promise.resolve(device.designs)),
+}));
 vi.mock('./member-client', () => ({
   readMember: vi.fn(() => Promise.resolve({ kind: 'signed_in', me: { id: USER, name: 'Asha' } })),
 }));
@@ -127,6 +132,14 @@ beforeEach(() => {
   calls.fail.clear();
   window.sessionStorage.clear();
   window.localStorage.clear();
+  device.designs = [];
+  const proto = window.HTMLDialogElement.prototype as unknown as Record<string, unknown>;
+  proto.showModal = function (this: HTMLDialogElement) {
+    this.setAttribute('open', '');
+  };
+  proto.close = function (this: HTMLDialogElement) {
+    this.removeAttribute('open');
+  };
   host = document.createElement('div');
   document.body.appendChild(host);
 });
@@ -285,7 +298,12 @@ function Editor({ on, scene }: { on: boolean; scene: ReturnType<typeof uploaded>
     onReplaceScene: () => {},
     upload: { on, onSetScale: () => {} },
   });
-  return <>{saving.notices}</>;
+  return (
+    <>
+      {saving.notices}
+      {saving.dialogs}
+    </>
+  );
 }
 
 describe('PS-06 in the editor (useAccountSaving)', () => {
@@ -301,6 +319,24 @@ describe('PS-06 in the editor (useAccountSaving)', () => {
     act(() => root?.unmount());
     await render(withFlag(<Editor on scene={createBlankPlan('Drawn')} />));
     expect(host.querySelector('[data-testid="upload-to-project"]')).toBeNull();
+  });
+
+  it('an unmoved browser design does not open the move dialog over the upload panel', async () => {
+    device.designs = [
+      {
+        meta: {
+          id: '44444444-4444-4444-8444-444444444444',
+          name: 'Builder plan',
+          updated_at: '2026-12-18T10:00:00.000Z',
+          rooms: 0,
+        },
+        moved: false,
+      },
+    ];
+    await render(withFlag(<Editor on scene={uploaded()} />));
+    await flush();
+    expect(host.querySelector('[data-testid="upload-to-project"]')).not.toBeNull();
+    expect(host.querySelector('dialog[open]')).toBeNull();
   });
 
   it('switch off: no panel (the account behaves as before)', async () => {

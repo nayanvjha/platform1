@@ -202,7 +202,11 @@ export default function PlanStudioApp({
           // Opening still works without a history API.
         }
         if (opened) {
-          setScreen({ kind: 'editor', id: opened.id, scene: opened.scene, underlayUrl: null });
+          // PS-06: the drawing kept in this browser comes back with the account plan (another
+          // computer has no copy of the picture: the plan opens without it).
+          const underlayUrl = await underlayUrlFor(opened.id, opened.scene);
+          if (!live) return;
+          setScreen({ kind: 'editor', id: opened.id, scene: opened.scene, underlayUrl });
         } else setAccountMissing(true);
       }
       const scene = simpleAvailable && openPlanId ? await loadPlan(openPlanId) : null;
