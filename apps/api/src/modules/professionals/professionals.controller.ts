@@ -4,6 +4,8 @@ import {
   SetCategories,
   SetLocalities,
   SetProfessionalLogo,
+  SetAreas,
+  SetPreferences,
   SetQualifications,
   SetRates,
   SetServices,
@@ -15,13 +17,16 @@ import {
   type ProfessionalPhotoChecks,
   type ProfessionalSelf,
   type ProfessionalUpdateResult,
+  type RegistrationState,
   type ServicesResult,
 } from '@tatva/contracts';
 import { Access } from '../../common/access/access.decorator';
+import { RateLimit } from '../../common/rate-limit/rate-limit.decorator';
 import { CurrentUser, type UserActor } from '../../common/access/current-user.decorator';
 import { ZodPipe } from '../../common/validation/zod.pipe';
 import { PhotoChecksService } from './photo-checks.service';
 import { ProfessionalExtrasService } from './professional-extras.service';
+import { ProfessionalRegistrationService } from './professional-registration.service';
 import { ProfessionalsService } from './professionals.service';
 
 const READ = {
@@ -39,6 +44,7 @@ export class ProfessionalsController {
     private readonly professionals: ProfessionalsService,
     private readonly extras: ProfessionalExtrasService,
     private readonly photoChecks: PhotoChecksService,
+    private readonly registration: ProfessionalRegistrationService,
   ) {}
 
   @Get()
@@ -83,6 +89,36 @@ export class ProfessionalsController {
     @Body(new ZodPipe(SetLocalities)) body: SetLocalities,
   ): Promise<LocalitiesResult> {
     return this.professionals.setLocalities(actor, body);
+  }
+
+  /** HZ-01: the registration v2 draft, its next step and what is missing (404 while off). */
+  @Get('registration')
+  @Access(READ)
+  getRegistration(@CurrentUser() actor: UserActor): Promise<RegistrationState> {
+    return this.registration.get(actor.userId);
+  }
+
+  /** HZ-01: service areas by locality or pincode, travel limit, remote consultation. */
+  // HZ-01: 30 registration writes a minute per user (shared bucket for both routes).
+  @RateLimit({ id: 'L-PRO-REG', limit: 30, windowS: 60, key: 'user' })
+  @Put('areas')
+  @Access(WRITE)
+  areas(
+    @CurrentUser() actor: UserActor,
+    @Body(new ZodPipe(SetAreas)) body: SetAreas,
+  ): Promise<RegistrationState> {
+    return this.registration.setAreas(actor.userId, body);
+  }
+
+  /** HZ-01: budget bands, working languages and up to five styles. */
+  @RateLimit({ id: 'L-PRO-REG', limit: 30, windowS: 60, key: 'user' })
+  @Put('preferences')
+  @Access(WRITE)
+  preferences(
+    @CurrentUser() actor: UserActor,
+    @Body(new ZodPipe(SetPreferences)) body: SetPreferences,
+  ): Promise<RegistrationState> {
+    return this.registration.setPreferences(actor.userId, body);
   }
 
   @Put('services')

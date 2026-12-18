@@ -10,6 +10,7 @@ import {
   SetWaitingPhoto,
   WaitingPhotoKind,
 } from '../professional-extras';
+import { RegistrationState, SetAreas, SetPreferences } from '../professionals';
 import { z } from '../zod';
 
 interface Helpers {
@@ -131,5 +132,46 @@ export function registerProfessionalExtras(
       404: error('Not available'),
       429: error('Rate limited (L-14)'),
     },
+  });
+
+  // HZ-01: registration v2 (404 while features.mvx_pro_registration_v2 is off).
+  const registration = registry.register('ProfessionalRegistrationState', RegistrationState);
+  const regWrite = {
+    ...write,
+    404: error('NOT_FOUND: registration v2 is off, or no professional profile yet'),
+    429: error('Rate limited (L-PRO-REG, 30 writes a minute per member)'),
+  };
+  registry.registerPath({
+    method: 'get',
+    path: '/professionals/me/registration',
+    operationId: 'getMyProfessionalRegistration',
+    summary: 'My registration draft, the next step and what is still missing',
+    tags,
+    security,
+    responses: { 200: ok('OK', registration), ...common },
+  });
+  registry.registerPath({
+    method: 'put',
+    path: '/professionals/me/areas',
+    operationId: 'setMyServiceAreas',
+    summary: 'Where I work: localities or pincodes (up to 30), travel limit, remote consultation',
+    tags,
+    security,
+    request: { body: json(SetAreas) },
+    responses: {
+      200: ok('Saved', registration),
+      ...regWrite,
+      422: error('CATEGORY_INACTIVE: a locality is not active'),
+    },
+  });
+  registry.registerPath({
+    method: 'put',
+    path: '/professionals/me/preferences',
+    operationId: 'setMyWorkPreferences',
+    summary: 'Budget bands, working languages and up to five styles',
+    tags,
+    security,
+    request: { body: json(SetPreferences) },
+    responses: { 200: ok('Saved', registration), ...regWrite },
   });
 }

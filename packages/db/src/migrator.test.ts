@@ -224,6 +224,8 @@ describe('migrations', () => {
       // SMC-07 file provenance uses its reserved 0211 (0145 to 0210 belong to steps built in parallel).
       '0211',
       '0212',
+      // HZ-01: registration v2 (travel limit, remote, budget bands, languages, styles, pincodes).
+      '0213',
     ]);
     expect((await status(temp.sql)).every((m) => m.applied)).toBe(true);
   });
@@ -378,12 +380,13 @@ describe('seeds', () => {
     // SMC-06 adds `features.smc_phone_boards` (seed 221).
     // SMC-15 adds `features.smc_canvas_polish` (seed 224).
     // SMC-26 adds `features.smc_journey` (seed 225).
-    expect(settingsCount?.n).toBe(209);
+    // HZ-01 adds `features.mvx_pro_registration_v2` and `_web` (seed 227).
+    expect(settingsCount?.n).toBe(211);
     expect(noticeCount?.n).toBe(3);
     const [categories] = await temp.sql<{ active: number; total: number }[]>`
       SELECT count(*) FILTER (WHERE status = 'active')::int AS active, count(*)::int AS total FROM categories`;
-    // Seed 200 opens Furniture (D-PM-11).
-    expect(categories).toEqual({ active: 16, total: 16 });
+    // Seed 200 opens Furniture (D-PM-11). Seed 227 (HZ-01) adds four draft trades, none active.
+    expect(categories).toEqual({ active: 16, total: 20 });
     const [localities] = await temp.sql<{ n: number }[]>`SELECT count(*)::int AS n FROM localities`;
     expect(localities?.n).toBe(26);
   });

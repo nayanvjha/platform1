@@ -65,7 +65,7 @@ describe('ADM-14 categories', () => {
     const list = AdminCategoryList.parse(
       (await as('super_admin').get('/taxonomy/categories').expect(200)).body,
     );
-    expect(list.data).toHaveLength(16);
+    expect(list.data).toHaveLength(20); // 16 seeded active + HZ-01's four draft trades (seed 227)
     expect(list.data.some((c) => c.status === 'inactive')).toBe(true);
     const inactive = AdminCategoryList.parse(
       (await as('ops').get('/taxonomy/categories?status=inactive').expect(200)).body,

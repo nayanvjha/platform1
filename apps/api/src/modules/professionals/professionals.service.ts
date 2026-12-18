@@ -686,7 +686,12 @@ export class ProfessionalsService {
       .select({ n: sql<number>`count(*)::int` })
       .from(schema.professionalLocalities)
       .where(eq(schema.professionalLocalities.professionalId, professionalId));
-    if ((localities?.n ?? 0) === 0) missing.push('localities');
+    // HZ-01: pincodes (written only while registration v2 is on) count as service areas too.
+    const [pincodes] = await tx
+      .select({ n: sql<number>`count(*)::int` })
+      .from(schema.professionalPincodes)
+      .where(eq(schema.professionalPincodes.professionalId, professionalId));
+    if ((localities?.n ?? 0) === 0 && (pincodes?.n ?? 0) === 0) missing.push('localities');
     // D-P6-09: at least `min_onboarding_images` ready photos across non-deleted projects.
     // Photos waiting for staff review, held or removed do not count (D-RW-04).
     const { min_onboarding_images: minImages } = await this.settings.get(
