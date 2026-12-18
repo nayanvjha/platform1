@@ -2,6 +2,10 @@
 
 Records every contract change with date and reason (08 §1.18).
 
+## Unreleased (18 December 2026, AI-11 feedback rate; version bump at merge)
+
+- Additive. New staff route `GET /admin/ai/feedback` (`AdminAiFeedback` `{computed_at, days: 7, up, down, up_rate, target_rate, reasons}`) and `AI_FEEDBACK_TARGET_RATE` (0.6, `AI-Q11`). It reads the feedback members already give per result (`ai_run_outputs.feedback`: `liked` is up, every other value is down with that reason), so no new member route or table. OpenAPI regenerated.
+
 ## Unreleased (18 December 2026, AI-10 allowance and cost ceiling, server; version bump at merge)
 
 - Additive. New route `GET /ai/allowance` (`AiAllowance` `{capabilities: AiAllowanceEntry[], paused, first_free_available}`; each entry `{capability, limit, used, remaining, warn_at, period_days, next_free_at}` for a live capability with a limit in force). Session; `ai.read` rate limit. Read from the same `ai_usage` windows the limit check enforces. Older apps keep `GET /ai/status`.

@@ -340,6 +340,27 @@ export const AiStatus = z
 export type AiStatus = z.infer<typeof AiStatus>;
 
 /**
+ * AI-11 (FR-7, `AI-Q11`): `GET /admin/ai/feedback`, the rolling 7-day thumbs-up rate with its count,
+ * read from the feedback members already give on each result (`ai_run_outputs.feedback`: `liked`
+ * is a thumbs up, every other value a thumbs down with that reason). The rate is null with no
+ * answer. Figures only: no member, run or note text.
+ */
+export const AdminAiFeedback = z
+  .object({
+    computed_at: isoInstant,
+    days: z.literal(7),
+    up: z.number().int().min(0),
+    down: z.number().int().min(0),
+    up_rate: z.number().min(0).max(1).nullable(),
+    target_rate: z.number().min(0).max(1),
+    reasons: z.array(z.object({ reason: AiFeedback, count: z.number().int().min(0) }).strict()),
+  })
+  .strict();
+export type AdminAiFeedback = z.infer<typeof AdminAiFeedback>;
+/** `AI-Q11`: at least 60% thumbs up over 7 days (a target, reported with its count). */
+export const AI_FEEDBACK_TARGET_RATE = 0.6;
+
+/**
  * AI-10 (FR-1, FR-2, FR-3): `GET /ai/allowance`, one entry per live capability that has a limit in
  * force (`ai.limits`), so a screen can say "7 of 10 designs left" and when one frees up. Additive:
  * older apps keep reading `GET /ai/status`. Windows are the existing fixed `period_days` windows

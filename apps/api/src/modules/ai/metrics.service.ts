@@ -2,6 +2,9 @@ import { Inject, Injectable } from '@nestjs/common';
 import {
   ACCEPTED_IMAGE_DEFINITION,
   AI_ENVELOPE_ALERT_PCT_DEFAULT,
+  AI_FEEDBACK_TARGET_RATE,
+  type AdminAiFeedback,
+  type AiFeedback,
   type AdminAiEnvelope,
   type AdminAiMetrics,
   type AdminAiMetricsQuery,
@@ -196,6 +199,33 @@ export class AiMetricsService {
           cost_paise: Math.round(Number(r.cost)),
         })),
       },
+    };
+  }
+
+  /**
+   * AI-11 (FR-7, `AI-Q11`): thumbs up and down on results made in the last 7 days, from the feedback
+   * members already give per result (`ai_run_outputs.feedback`; `liked` is up, every other value is
+   * down with that reason). The rate is reported with its count and is null with no answer.
+   */
+  async feedback(now = new Date()): Promise<AdminAiFeedback> {
+    const since = new Date(now.getTime() - 7 * 86_400_000).toISOString();
+    const rows = await this.db.sql<{ feedback: string; n: number }[]>`
+      SELECT feedback::text AS feedback, count(*)::int AS n FROM ai_run_outputs
+       WHERE feedback IS NOT NULL AND created_at >= ${since}::timestamptz
+       GROUP BY feedback ORDER BY feedback`;
+    const up = rows.find((r) => r.feedback === 'liked')?.n ?? 0;
+    const reasons = rows
+      .filter((r) => r.feedback !== 'liked')
+      .map((r) => ({ reason: r.feedback as AiFeedback, count: Number(r.n) }));
+    const down = reasons.reduce((n, r) => n + r.count, 0);
+    return {
+      computed_at: now.toISOString(),
+      days: 7,
+      up: Number(up),
+      down,
+      up_rate: up + down > 0 ? Number(up) / (up + down) : null,
+      target_rate: AI_FEEDBACK_TARGET_RATE,
+      reasons,
     };
   }
 }

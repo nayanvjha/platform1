@@ -85,7 +85,8 @@ describe('admin RBAC matrix (P14.7-1)', () => {
     // TATVA-DOCS/51 adds the six staff register routes (rows 118 to 123) and the qualification check
     // (row 124).
     // AI-10 adds the spend guard read `GET /admin/ai/envelope` (ops and super admin, as metrics).
-    expect(staffRoutes().length).toBe(226);
+    // AI-11 adds the 7-day feedback read `GET /admin/ai/feedback` (ops and super admin).
+    expect(staffRoutes().length).toBe(227);
   });
 
   it('answers 401 with no session, and 401 for a member app session, on every staff route', async () => {
