@@ -1746,7 +1746,7 @@ export const M10_BOARD_TABLES = [
   // PT-05 (0220): collaborators and the activity list.
   'board_members',
   'board_activity',
-  // PT-05 part 2 (0222): seven-day invite links.
+  // PT-05 part 2 (0228): seven-day invite links.
   'board_invite_links',
 ] as const;
 
