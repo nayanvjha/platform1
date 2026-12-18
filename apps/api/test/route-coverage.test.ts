@@ -703,6 +703,7 @@ describe('route coverage', () => {
       'POST /api/v1/canvas/documents/:id/versions session',
       'POST /api/v1/canvas/documents/:id/versions/:n/restore session',
       'POST /api/v1/canvas/documents/:id/versions/:n/revision-reason session',
+      'POST /api/v1/canvas/documents/from-board session',
       'POST /api/v1/canvas/exports/:id/cancel session',
       'POST /api/v1/canvas/templates/:id/apply session',
       'POST /api/v1/canvas/threads/:id/comments session',

@@ -500,6 +500,11 @@ export const SETTING = {
   mvxAiLooksFeatures: { key: 'features.mvx_ai_looks', schema: FeatureSwitchSetting },
   /** HZ-03: claims with evidence states and staff decisions (seed 232). */
   mvxProClaimsFeatures: { key: 'features.mvx_pro_claims', schema: FeatureSwitchSetting },
+  /** MB-01: one Moodboard entry (seed 251). */
+  mvxMoodboardEntryFeatures: {
+    key: 'features.mvx_moodboard_entry',
+    schema: FeatureSwitchSetting,
+  },
   /** PS-02: scale set only from a typed length (seed 230). */
   mvxPlanScaleGateFeatures: { key: 'features.mvx_plan_scale_gate', schema: FeatureSwitchSetting },
   /** HZ-02: the profile completeness checklist (seed 231). */

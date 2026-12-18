@@ -118,6 +118,7 @@ beforeAll(async () => {
   await setFlag('features.plan_studio', true);
   await setFlag('features.project_spine', true);
   await setFlag('features.canvas_web', true);
+  await setFlag('features.canvas_phone', true);
   await setFlag('features.mvx_moodboard_entry', true);
 });
 afterAll(async () => {
