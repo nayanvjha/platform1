@@ -153,6 +153,8 @@ export const ERROR_STATUS = {
   // TC-15 (D-EV-06): a library asset whose licence does not allow AI features, or any training use.
   AI_INPUT_NOT_ALLOWED: 422,
   AI_RUN_NOT_CANCELLABLE: 409,
+  // AI-10 (FR-5): the projected cost of one picture passes `ai.run_ceiling_paise`; no provider is called.
+  AI_RUN_TOO_LARGE: 422,
   AI_RUN_NOT_FOUND: 404,
   // TB-3: editing a brief version that was sent (D-TB-25)
   AI_BRIEF_LOCKED: 409,
