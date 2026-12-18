@@ -217,7 +217,10 @@ function ProjectSteps({
   const looks = useLooks(featureOn(features, 'mvx_ai_looks'));
   const allowanceLoad = useAiAllowance(featureOn(features, 'mvx_ai_allowance')).load;
   const [step, setStep] = useState<DesignerStep>(initial.step);
-  const [job, setJob] = useState<DesignerJob>(initial.job);
+  const [chosenJob, setJob] = useState<DesignerJob>(initial.job);
+  // AI-04: an extra job kept from a draft counts as Redesign while the job cards are off.
+  const job: DesignerJob =
+    modes || (MAIN_JOBS as readonly DesignerJob[]).includes(chosenJob) ? chosenJob : 'redesign';
   const [sending, setSending] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const p = ws.project;
@@ -310,6 +313,11 @@ function ProjectSteps({
         {room ? (
           <WsText variant="small" tone="secondary" testID="designer-allowance">
             {allowanceLine(room)}
+          </WsText>
+        ) : null}
+        {modes && twoStepJob(job, photoTools) ? (
+          <WsText variant="small" tone="secondary" testID="designer-two-steps">
+            {COPY.twoStepCost}
           </WsText>
         ) : null}
         <WsButton

@@ -82,6 +82,7 @@ export const DESIGNER_COPY = {
     full: { name: 'Full', body: 'A fully styled room with art, plants and accessories' },
   },
   picturesLabel: 'Pictures',
+  twoStepCost: 'This job has two steps, and each step uses 1 design.',
   surprise: 'Surprise me',
   surpriseBody: 'Tatva AI picks a look that suits the room.',
   sentenceLabel: 'In one sentence (optional)',
