@@ -4,7 +4,7 @@ import { localised } from '@/lib/i18n';
 /**
  * PT-01 and PT-02 words (FR-8, AC-6): every room and style tile label has its own string key here,
  * so the Hindi review can translate them; a style the taxonomy adds later falls back to its own
- * name until it has a key. Copy says "Tatva AI", never bare "AI"; no em dashes.
+ * name until it has a key. Product copy follows the naming rule; no em dashes.
  */
 export const TASTE = localised({
   en: {
