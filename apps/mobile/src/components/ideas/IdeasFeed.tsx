@@ -203,7 +203,6 @@ export function IdeasFeed({
   // signed-in member when either Not for me (community) or personalisation is on.
   const features = useFeatures();
   const feedPersonal = auth.kind === 'signed_in' && featureOn(features, 'mvx_feed_personalise');
-  const canHide = hideOn || feedPersonal;
   const [whyFor, setWhyFor] = useState<string | null>(null);
   const [fewerFor, setFewerFor] = useState<string | null>(null);
   // PT-01 (`mvx_taste_onboarding`): the first-run taste step opens once after sign-in, and a member
@@ -263,6 +262,9 @@ export function IdeasFeed({
   const [reloadKey, setReloadKey] = useState(0);
   const saver = useSaveToBoard('/canvas');
   const [search, setSearch] = useState<IdeasSearchState | null>(ideasSearchSession.get());
+  // Why and See fewer belong to the feed, not to search results, so in a search the menu opens only
+  // for Not for me (never empty).
+  const canHide = hideOn || (feedPersonal && !search);
   useEffect(
     () =>
       ideasSearchSession.subscribe((next) => {
@@ -961,6 +963,8 @@ export function IdeasFeed({
         onScroll={onScroll}
         onEndReached={() => void more()}
         onRetry={items.length > 0 ? () => void more(true) : () => restart()}
+        // PT-02 FR-7: pull to refresh reloads page 1, with the personalised switch on.
+        onRefresh={feedPersonal && !search ? () => restart() : undefined}
         emptyVariant={emptyVariant}
         emptyReason="no_results"
         endRoom={room ? ROOM_LABEL[room] : undefined}
