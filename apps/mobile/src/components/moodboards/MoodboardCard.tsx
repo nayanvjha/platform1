@@ -125,7 +125,7 @@ const styles = StyleSheet.create({
   meta: { flexDirection: 'row', alignItems: 'center', gap: space[8] },
   chip: {
     paddingHorizontal: space[8],
-    paddingVertical: 2,
+    paddingVertical: space[2],
     borderRadius: radius.ctl,
     backgroundColor: color.bgSubtle,
   },
