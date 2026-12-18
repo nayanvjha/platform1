@@ -33,6 +33,10 @@ import {
   BoardSectionCreate,
   BoardSectionPatch,
   BoardSections,
+  FiledItem,
+  FileItemInRoom,
+  SectionSuggestion,
+  SectionSuggestionQuery,
 } from '../board-sections';
 import {
   BoardCanvasView,
@@ -487,6 +491,28 @@ export function registerBoards(registry: OpenAPIRegistry, { error, requestIdHead
     security: session,
     request: { params: boardParams },
     responses: { 200: ok('Sections, in order', sections), ...common },
+  });
+  registry.registerPath({
+    method: 'get',
+    path: '/boards/{id}/sections/suggest',
+    operationId: 'suggestBoardSection',
+    summary:
+      "PT-04: the section a saved idea of this room goes into, or the name a new one takes; 404 while mvx_save_v2 is off",
+    tags,
+    security: session,
+    request: { params: boardParams, query: SectionSuggestionQuery },
+    responses: { 200: ok('The room section or its new name', SectionSuggestion), ...common },
+  });
+  registry.registerPath({
+    method: 'post',
+    path: '/boards/{id}/sections/file-item',
+    operationId: 'fileBoardItemInRoom',
+    summary:
+      "PT-04: puts one item at the end of its room's section, making the section first when needed",
+    tags,
+    security: session,
+    request: { params: boardParams, body: json(FileItemInRoom) },
+    responses: { 200: ok('Where the item went', FiledItem), ...common },
   });
   registry.registerPath({
     method: 'patch',

@@ -221,6 +221,8 @@ export const FeatureFlagId = z.enum([
   'mvx_pro_claims',
   // PT-03 (TATVA-MVP-EXPERIENCE).
   'mvx_idea_source_labels',
+  // PT-04 (TATVA-MVP-EXPERIENCE).
+  'mvx_save_v2',
 ]);
 export type FeatureFlagId = z.infer<typeof FeatureFlagId>;
 
@@ -1683,6 +1685,17 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     requires: ['inspiration_feed'],
     testingDefault: false,
     note: 'PT-03: every idea tile and detail says where its picture came from (Real project, Licensed photograph, Made with Tatva AI, the SMC-07 other-tool words, Edited with AI, Source not stated), worked out by ideaSourceLabel from stored provenance only, with the project area in the caption; the related rail says when it widened past the same room. Only for clients listing idea_source. No legal gate of its own: the other-tool words still need smc_provenance_labels (counsel wording OD-15). Off everywhere (seed 240) until the phone walk passes.',
+  },
+  {
+    id: 'mvx_save_v2',
+    title: 'Save into the room section',
+    area: 'Ideas and boards',
+    brief: false,
+    built: true,
+    backing: [feature('mvx_save_v2')],
+    requires: ['smc_board_sections'],
+    testingDefault: false,
+    note: 'PT-04: the save sheet proposes the section for the idea\'s room on the chosen board (GET /boards/{id}/sections/suggest) and, when kept ticked, files the saved item there on close, making the room section first if the board has none (POST /boards/{id}/sections/file-item). The likes chips and note are the existing ones. Off: both routes 404 and the sheet is as before. Needs smc_board_sections. No legal gate. Off everywhere (seed 241) until the phone walk passes.',
   },
 ];
 
