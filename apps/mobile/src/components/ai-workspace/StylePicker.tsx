@@ -10,7 +10,8 @@
 
 import type { StyleSlug, WorkspaceStyleItem } from '@tatva/contracts';
 import { Icon } from '@tatva/icons/native';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { useEffect, useRef } from 'react';
+import { type LayoutChangeEvent, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import type { StyleLoad } from '@/lib/workspace';
 import { radius, size, space } from '@/theme';
 import { workspaceColor as c } from '@/theme/workspace';
@@ -48,6 +49,7 @@ function Card({
   label,
   onPress,
   testID,
+  onLayout,
   children,
 }: {
   on: boolean;
@@ -55,11 +57,13 @@ function Card({
   label: string;
   onPress: () => void;
   testID: string;
+  onLayout?: (e: LayoutChangeEvent) => void;
   children: React.ReactNode;
 }) {
   return (
     <Pressable
       testID={testID}
+      onLayout={onLayout}
       accessibilityRole="radio"
       accessibilityLabel={label}
       accessibilityState={{ checked: on, disabled }}
@@ -97,6 +101,30 @@ export function StylePicker({
   /** The room reading is done, so Auto can use what it saw. */
   readingDone: boolean;
 }) {
+  // AI-03 (found on the RMX3782): a room preset can choose a style off screen; bring the chosen
+  // card into view whenever the choice changes, so the member sees what was picked.
+  const scroller = useRef<ScrollView>(null);
+  const cardX = useRef(new Map<string, number>());
+  const pending = useRef<string | null>(value);
+  const reveal = (x: number) =>
+    scroller.current?.scrollTo({ x: Math.max(0, x - space[16]), animated: true });
+  useEffect(() => {
+    pending.current = value;
+    const x = value === null ? 0 : cardX.current.get(value);
+    if (x !== undefined) {
+      reveal(x);
+      pending.current = null;
+    }
+  }, [value]);
+  const placed = (id: string) => (e: LayoutChangeEvent) => {
+    const x = e.nativeEvent.layout.x;
+    cardX.current.set(id, x);
+    if (pending.current === id) {
+      reveal(x);
+      pending.current = null;
+    }
+  };
+
   if (styleLoad.state === 'loading') {
     return (
       <View
@@ -128,6 +156,7 @@ export function StylePicker({
   return (
     <View style={k.wrap}>
       <ScrollView
+        ref={scroller}
         horizontal
         showsHorizontalScrollIndicator={false}
         accessibilityRole="radiogroup"
@@ -163,6 +192,7 @@ export function StylePicker({
               testID={`ws-style-${item.slug}`}
               on={on}
               disabled={disabled}
+              onLayout={placed(item.id)}
               label={early ? `${item.display_name}, ${LOOKS_COPY.early}` : item.display_name}
               onPress={() => onChange(item.id)}
             >
