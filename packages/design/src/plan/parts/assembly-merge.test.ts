@@ -29,23 +29,25 @@ const sha = (b: Uint8Array) => createHash('sha256').update(b).digest('hex');
 /**
  * SHA-256 of `planToGlb` for plans without part specs, recorded on 11 Dec 2026 at the start of
  * AHS-P03.4 (branch base ef86fafb, `export-plan-gltf.ts` equal to origin/main after PR #110).
+ * Re-recorded 18 Dec 2026 for PS-04 part 3a: floors moved from the centre-line outline to the
+ * floor inside the wall faces (the outline the drawings use); nothing else in the GLB changed.
  */
 const BEFORE: Record<string, string> = {
-  'benchmark-home': 'bbdbb9a7ffcda2cf48cebb0ae37ac7bdfbf302da37c234cf37396547f694e4c2',
-  'ie-01-small-living': 'e15c025bd27040621f5fe737fd080933a072513a8ae1e732295cbfe90ccfc658',
-  'ie-02-large-living': '39db70a9a7bd9c2db535517ab5fb75cda5cdd239b6de449ab1c3ec2e660eff83',
-  'ie-03-small-bedroom': 'c5ace3f93869a2533e8cb6b218a4f26e966b898b6b87fe121c236a727649085c',
-  'ie-04-master-bedroom': '3e435c5211af361236ef17f5b60ada48b2bdb2ead9bf63ccc759690e0295ba8e',
-  'ie-05-modular-kitchen': '363ab733704f865784b617882f77a765fa9b091e255566e00b92756d2a832530',
-  'ie-06-dining': 'f44caea097c78e4f0a1232e7fdc5b1f681b6caa571df535dbaae855a326e7f77',
-  'ie-07-bathroom': 'f0a96e2e0a554e55cab08c4717a8bcce6ab5ab78e317c5b158814d6ace2caab2',
-  'ie-08-home-office': '6848482b4d3d4aa75b31bbb2f4a2cbc9f3772a2d209adfc1690b122cb1ef9705',
-  'ie-09-indian-2bhk': '94bfbaa4092f182a7073516ba29d13bb1eb50a575c9a038ec7f8158ae8263c0d',
-  'ie-10-open-plan': '684224316e2552e60f4124740cecac504b5b800abc7fa9a1d46500d15932812e',
-  'ie-09-drm05-home': '97184dec47fcaa095f0ae8b4bbecf04914f12ea378449914228c064578e039f1',
-  'two-floors-stair': '3c1b5bb00f46d2fe54fcd7364f15731437b508c61db49cf01c2cfb6abf7f4cd0',
-  'grid-50': '21538955b3d12ff8d6de4ba8673a7afe52b6f0c82aeb54f3d8be60f04a0b0abc',
-  'plan-with-table': '8ff63ed5ac4e3bf8efe9b79df4b0176178a9e6ffb2d2c818cbebda7a9af3a380',
+  'benchmark-home': '47262827bc2b6f0541d1e459fdf147aefc51011138f831d4f8ce101137ac7fe4',
+  'ie-01-small-living': 'fe9765d14fe79a20ca2b4785f040cf3189dc35c155ef5f6e24289911cc132219',
+  'ie-02-large-living': 'f36b7a6f77abb77f0aa4bf9ed16da8ba614639e8f6916c2e5735fe2cc0f53f09',
+  'ie-03-small-bedroom': '45a7bff0e3455173cbd5b893bec3b3ae1fab8f8ce1cdf9d1890794daa0c50412',
+  'ie-04-master-bedroom': 'a6ff53f901a54d6eb71467301cd49eb0efc377ceaf8a487a8b6e4fb19a99fe50',
+  'ie-05-modular-kitchen': '1a4ccf777303a07cd6e9f2df9b0c73670716825e8ef0be2a71286b8aa657fa3b',
+  'ie-06-dining': '1bf122d2f8f5f5375768e534429927c696a50b7eca11c98e56e062aac052476b',
+  'ie-07-bathroom': '663b57f18931b4674334d011878bef968f202f4b0cffadfeb1c48f273f1b7719',
+  'ie-08-home-office': 'eff7862f1d4905acbbd85e99567879706840e71bf9e25df3dcc29bc4f952fe27',
+  'ie-09-indian-2bhk': 'c1f2b987d15834aca069fff4508fddfae8d9d9d3f0a248b5296b1081fc82e860',
+  'ie-10-open-plan': 'baf448b5653342b2b7558e0f1a42ed71593ce337a2748a561c5f20c6ab9c0b08',
+  'ie-09-drm05-home': '55b87ebf3ed1c13d3746c1f289e9b222a43884192564f5317f1bcebb17d14481',
+  'two-floors-stair': '8d5ed0046fd1e5ba025de0e7d8b43f6e2a0130611d105f8ec55a676bf73ad5d5',
+  'grid-50': '79900170382633fdc3d46e65712ece23ccbd6db1a7cb800efa597ac44fa4d9ad',
+  'plan-with-table': 'cbd677f3a7e07378c38ffed7d7dbcede86355ad17d97c98d69a5f63eb361436a',
 };
 
 const TABLE_PARAMS = { overall_width: 1200, overall_depth: 600, table_height: 750 };

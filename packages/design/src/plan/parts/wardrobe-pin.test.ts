@@ -124,14 +124,14 @@ const PINNED_WARDROBE: Record<string, Record<string, string>> = {
   hinged: {
     cutlist: 'a7ac93b8b624a187a24b6a51acac9355086c52582603e6f2c1680ee9d997deca',
     footprints: '02255d32db8e5fa00f25b55748044ac1ef6a1be72a982ff3dcc16c70061ab835',
-    glb: '5dd9fabb02e2a94c6f4dee7ed011f8c2ae7365adad3f2bdc8c2dbba61f7bd92f',
+    glb: '19c719f7ffa3f2d6d97bebcf3b4fe545714a20e4b7a6bc80020007e1db87d479',
     hardware: '96d60a1a985d41a01a1d34a00c1ce00b2c0799fd70b6b57454f6b646d3d94460',
     schedule: '0df186dc191561208715a358b4f8eb5de81151d820124f2b509ca9a47d82496d',
   },
   sliding: {
     cutlist: 'f8513fe989abf4547887978f4a4125c4158feefb2d8bd45b920658a689d9751b',
     footprints: '02255d32db8e5fa00f25b55748044ac1ef6a1be72a982ff3dcc16c70061ab835',
-    glb: '5dd9fabb02e2a94c6f4dee7ed011f8c2ae7365adad3f2bdc8c2dbba61f7bd92f',
+    glb: '19c719f7ffa3f2d6d97bebcf3b4fe545714a20e4b7a6bc80020007e1db87d479',
     hardware: 'dbb8992b6cd08f4eb6e0b3a775ed4231b7d059e45ec2cd6df2d9308d389d7699',
     schedule: '0df186dc191561208715a358b4f8eb5de81151d820124f2b509ca9a47d82496d',
   },

@@ -74,7 +74,7 @@ describe('AHS-P04.2 existing cabinet output is unchanged (part model off)', () =
 const PINNED = {
   cutlist: 'ee150750008ad1f776b826f4da841ec766d0945e167975f0327c75ecda45de99',
   footprints: 'ee8ed3ec6b5f7736a230fc1ab893bab9a3843889f666415c9af9a0ced1061d8b',
-  glb: 'a875439fa7063790b76258df4c00e1ea431aea81ccfd2e5f5549c8f85cb57778',
+  glb: '4c8330486b40eef28a3d910b0be882ec291d95812ffe3bbbe6897778c78bafca',
   hardware: '6d173765965d7c789784a407c63662948f76545c781e990077363aadda6deece',
   schedule: '7a31cd0d1952c7b7b77c9252064813d8c82ea87bc4e13602622c08493b5f02c7',
 };
