@@ -37,7 +37,7 @@ import { NotSetUp } from '@/components/NotSetUp';
 import { BottomSheet, Dialog, useToast } from '@/components/Overlays';
 import { useAttachToProject } from '@/components/projects/SaveToProject';
 import { Skeleton } from '@/components/States';
-import { useAiStatus } from '@/lib/ai';
+import { useAiAllowance, useAiStatus } from '@/lib/ai';
 import { useIsOffline } from '@/lib/connection';
 import { featureOn, featureState, useFeatures, type Features } from '@/lib/features';
 import {
@@ -600,6 +600,12 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
   const offline = useIsOffline();
   const features = useFeatures();
   const looks = useLooks(featureOn(features, 'mvx_ai_looks'));
+  // AI-10: the room design allowance for the footer line while `mvx_ai_allowance` is on.
+  const allowanceLoad = useAiAllowance(featureOn(features, 'mvx_ai_allowance')).load;
+  const roomAllowance =
+    allowanceLoad?.kind === 'ready'
+      ? (allowanceLoad.allowance.capabilities.find((c) => c.capability === 'room_redesign') ?? null)
+      : null;
   const ai = useWorkspaceAi();
   const ws = useWorkspaceProject(projectId);
   const reading = useReadingControls(ws, features, offline);
@@ -811,6 +817,7 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
     consentNeeded: needsConsent(ai.status) || refusal?.kind === 'consent',
     lastFailed,
     uses: p.uses,
+    allowance: roomAllowance,
   });
 
   // AHS-P06.6: the guided photo design this is, and whether its newest pictures are a first step's.
