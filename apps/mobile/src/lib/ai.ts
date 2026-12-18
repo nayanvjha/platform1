@@ -1,5 +1,6 @@
 import {
   AI_TERMINAL_STATUSES,
+  AiAllowance,
   AiRun,
   AiRunList,
   AiRunOutput,
@@ -65,6 +66,8 @@ function runsPath(q: AiRunsQuery = {}): string {
 export const aiApi = {
   /** Always answers, with `enabled: false` while the flag is off (21/08 C.3). */
   status: () => api.request('/ai/status', { schema: AiStatus, screenId: 'AI-01' }),
+  /** AI-10: the member's own allowance per capability (`GET /ai/allowance`). */
+  allowance: () => api.request('/ai/allowance', { schema: AiAllowance }),
   runs: (q: AiRunsQuery = {}) => api.request(runsPath(q), { schema: AiRunList, screenId: 'AI-10' }),
   run: (id: string) => api.request(`/ai/runs/${enc(id)}`, { schema: AiRun }),
   /** 202 while queued, running or partial; 409 once finished. */
@@ -317,6 +320,55 @@ export function useAiStatus(): {
   }, [attempt]);
   const reload = useCallback(() => setAttempt((a) => a + 1), []);
   return { status, failed, reload, setStatus };
+}
+
+// ---------------------------------------------------------------------------------------------
+// AI-10 allowance
+
+const AI_ALLOWANCE_CACHE = 'ai-allowance';
+
+export type AllowanceLoad =
+  | { kind: 'ready'; allowance: AiAllowance; savedAt: null }
+  | { kind: 'ready'; allowance: AiAllowance; savedAt: string }
+  | { kind: 'failed' };
+
+/**
+ * AI-10 (FR-2, section 6 offline): the server's allowance; a failed read falls back to the copy
+ * from the last good read with the time it was saved, so the counter says "Last updated".
+ */
+export async function loadAiAllowance(now = Date.now()): Promise<AllowanceLoad> {
+  try {
+    const allowance = await aiApi.allowance();
+    writeCache(AI_ALLOWANCE_CACHE, allowance);
+    return { kind: 'ready', allowance, savedAt: null };
+  } catch {
+    const copy = await readCache(AI_ALLOWANCE_CACHE, AiAllowance, now);
+    return copy
+      ? { kind: 'ready', allowance: copy.value, savedAt: copy.savedAt }
+      : { kind: 'failed' };
+  }
+}
+
+/** AI-10: the allowance while `enabled` (the `mvx_ai_allowance` switch); null until read or off. */
+export function useAiAllowance(enabled: boolean): {
+  load: AllowanceLoad | null;
+  reload: () => void;
+} {
+  const [load, setLoad] = useState<AllowanceLoad | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    if (!enabled) {
+      setLoad(null);
+      return;
+    }
+    let active = true;
+    void loadAiAllowance().then((l) => active && setLoad(l));
+    return () => {
+      active = false;
+    };
+  }, [enabled, attempt]);
+  const reload = useCallback(() => setAttempt((a) => a + 1), []);
+  return { load, reload };
 }
 
 // ---------------------------------------------------------------------------------------------

@@ -1,6 +1,11 @@
-import { AdminAiMetrics, AdminAiMetricsQuery, AiCapability } from '@tatva/contracts';
+import {
+  AdminAiEnvelope,
+  AdminAiMetrics,
+  AdminAiMetricsQuery,
+  AiCapability,
+} from '@tatva/contracts';
 import type { Metadata } from 'next';
-import { MetricsTables } from '@/components/admin/ai/MetricsTables';
+import { EnvelopeFacts, MetricsTables } from '@/components/admin/ai/MetricsTables';
 import styles from '@/components/admin/console.module.css';
 import { PageHeader } from '@/components/admin/PageHeader';
 import { PageState } from '@/components/admin/PageState';
@@ -43,7 +48,11 @@ export default async function AiMetricsPage({
     provider: param(sp.provider) || undefined,
   });
   const query: AdminAiMetricsQuery = parsed.success ? parsed.data : window;
-  const res = await adminGet(hrefWith('/ai/metrics', query), AdminAiMetrics);
+  const [res, envelope] = await Promise.all([
+    adminGet(hrefWith('/ai/metrics', query), AdminAiMetrics),
+    // AI-10: the spend guard; an API without the route answers an error and the section is left out.
+    adminGet('/ai/envelope', AdminAiEnvelope),
+  ]);
   if (!res.ok && res.status === 401) await signInAgain(res.ended ?? null);
   return (
     <>
@@ -89,6 +98,7 @@ export default async function AiMetricsPage({
           Those filters were not valid, so the last 30 days are shown.
         </p>
       ) : null}
+      {envelope.ok ? <EnvelopeFacts e={envelope.data} /> : null}
       {res.ok ? (
         res.data.totals.runs === 0 ? (
           <p className="t-body">{AI_ADMIN_COPY.metricsEmpty}</p>

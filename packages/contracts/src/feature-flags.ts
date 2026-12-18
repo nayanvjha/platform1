@@ -209,6 +209,8 @@ export const FeatureFlagId = z.enum([
   // HZ-01 (TATVA-MVP-EXPERIENCE).
   'mvx_pro_registration_v2',
   'mvx_pro_registration_web',
+  // AI-10 (TATVA-MVP-EXPERIENCE).
+  'mvx_ai_allowance',
 ]);
 export type FeatureFlagId = z.infer<typeof FeatureFlagId>;
 
@@ -1606,6 +1608,16 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     requires: ['mvx_pro_registration_v2'],
     testingDefault: false,
     note: 'HZ-01: the web registration route. Not built yet (the web route follows in a later HZ-01 PR); off everywhere (seed 227).',
+  },
+  {
+    id: 'mvx_ai_allowance',
+    title: 'Tatva AI allowance counter',
+    area: 'Room photo and Tatva AI',
+    brief: false,
+    built: true,
+    backing: [feature('mvx_ai_allowance')],
+    testingDefault: false,
+    note: 'AI-10: the phone counter "X of N designs left" with its reset date (GET /ai/allowance) and the cost line before Go. Display only: the limits in ai.limits and the per-picture ceiling ai.run_ceiling_paise are enforced by the server whether this is on or off. Off everywhere (seed 228) until the phone walk passes.',
   },
 ];
 

@@ -86,7 +86,8 @@ describe('feature flag registry (EC-003)', () => {
     // all have an owner (AHS-P08.2 adds `features.phone_3d`); W3.01 adds `features.plan_specification`, W3.03 `features.plan_modules`, W3.05 `features.plan_panels`, W3.06 `features.estimate_fill_from_plan`, AHS-P02.5 `features.part_model`, AHS-P05.1 `features.editor_3d`, P2.5 `features.enquiry_project_share`, AHS-P06.1 `features.ahs_photo_tools`, P2.6 `features.portfolio_consent`, AHS-P07.1 `features.plan_picture_from_view`, AHS-P08.2 `features.phone_plan_edit`, P2.13 `features.plan_app_furniture`, P2.18 `features.plan_app_review`, P2.10 `features.plan_site_visit` (BF-141's existing switch, now in the registry), SMC-17 `features.smc_design_layer`, SMC-16 `features.smc_nav_v3`, SMC-09 `features.smc_board_check`, SMC-04 `features.smc_canvas_edit`, SMC-01 `features.smc_board_sections` and `features.smc_board_discovery`, SMC-29 `features.smc_accessibility_settings`.
     // Room to real adds `features.room_visualise` (seed 210). HZ-01 adds
     // `features.mvx_pro_registration_v2` and `features.mvx_pro_registration_web` (seed 227).
-    expect([...owners.keys()].filter((k) => k.startsWith('features.')).length).toBe(96);
+    // AI-10 adds `features.mvx_ai_allowance` (seed 228).
+    expect([...owners.keys()].filter((k) => k.startsWith('features.')).length).toBe(97);
     // SI-008 adds `ai.capabilities.spatial_explain` (13), AHS-P11.1 `ai.capabilities.part_model`
     // (14). G-11's flags are backed by their feature switch only; the gateway checks the capability
     // switch on every request.

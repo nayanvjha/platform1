@@ -1,4 +1,4 @@
-import type { AdminAiMetrics } from '@tatva/contracts';
+import type { AdminAiEnvelope, AdminAiMetrics } from '@tatva/contracts';
 import { DataTable } from '@/components/ui/DataTable';
 import { envelopeText, msText, paiseText, percentText } from '@/lib/ai-admin-model';
 import { CAPABILITY_LABEL, NOT_RECORDED } from '@/lib/ai-model';
@@ -96,5 +96,45 @@ export function MetricsTables({ m }: { m: AdminAiMetrics }) {
       <p className="t-small">{m.images.definition}</p>
       <Facts label="Monthly cap" rows={[{ label: 'Used', value: envelopeText(m.envelope) }]} />
     </>
+  );
+}
+
+/**
+ * AI-10 (FR-6, FR-10, SCR-83): the spend guard from `GET /admin/ai/envelope`. Spend counts every
+ * reservation in flight, the figure the envelope check reads. The alert and pause lines are words,
+ * never colour alone.
+ */
+export function EnvelopeFacts({ e }: { e: AdminAiEnvelope }) {
+  const cap = e.envelope_paise ?? null;
+  const state = e.paused
+    ? 'Paused: the monthly cap is reached, Tatva AI is resting'
+    : e.alert
+      ? `Alert: spend has passed ${e.alert_pct}% of the monthly cap`
+      : cap === null
+        ? 'No monthly cap set'
+        : `Under ${e.alert_pct}% of the monthly cap`;
+  const d = e.last_30_days;
+  return (
+    <Facts
+      label="Spend guard"
+      rows={[
+        { label: 'State', value: state },
+        {
+          label: `Spend since ${e.month_start}`,
+          value:
+            cap === null
+              ? paiseText(e.spend_paise)
+              : `${paiseText(e.spend_paise)} of ${paiseText(cap)}`,
+        },
+        {
+          label: 'Most one picture may cost',
+          value: e.run_ceiling_paise === null ? 'No ceiling set' : paiseText(e.run_ceiling_paise),
+        },
+        { label: 'Runs, last 30 days', value: String(d.runs) },
+        { label: 'Failed, last 30 days', value: String(d.failed) },
+        { label: 'Uses given back, last 30 days', value: String(d.refunds) },
+        { label: 'Cost per run, last 30 days', value: paiseText(d.cost_per_run_paise) },
+      ]}
+    />
   );
 }
