@@ -68,6 +68,7 @@ afterEach(() => {
 const show = (moodboard: boolean) =>
   act(async () => {
     root.render(<CanvasList moodboard={moodboard} />);
+    await Promise.resolve();
   });
 
 describe('CanvasList as Moodboards', () => {
@@ -76,7 +77,7 @@ describe('CanvasList as Moodboards', () => {
     expect(client.listMoodboards).toHaveBeenCalledTimes(1);
     expect(client.listDocuments).not.toHaveBeenCalled();
     expect(host.querySelector('h1')!.textContent).toBe('Moodboards');
-    expect(host.textContent!.toLowerCase()).not.toContain('canvas');
+    expect(host.textContent.toLowerCase()).not.toContain('canvas');
     expect(host.querySelector('[data-testid="moodboard-boards"]')!.textContent).toContain(
       'Old kitchen board',
     );
@@ -87,7 +88,10 @@ describe('CanvasList as Moodboards', () => {
     const button = host.querySelector<HTMLButtonElement>(
       '[data-testid="moodboard-boards"] button',
     )!;
-    await act(async () => button.click());
+    await act(async () => {
+      button.click();
+      await Promise.resolve();
+    });
     expect(client.moodboardFromBoard).toHaveBeenCalledWith(BOARD);
     expect(push).toHaveBeenCalledWith(`/canvas/${DOC}`);
   });
