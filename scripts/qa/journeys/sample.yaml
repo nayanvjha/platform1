@@ -1,0 +1,31 @@
+# QA-01 sample journey: open Home, open Ideas, go back. Used for the harness dry run.
+id: SAMPLE
+title: Home to Ideas and back
+role: professional
+preconditions:
+  switches: [nav_v3]
+  account: staging test professional (signed in)
+  network: wifi
+steps:
+  - n: 1
+    do: Look at Home, then open the Ideas tab
+    screen: SCR-05
+    expect: Home is showing with the tab bar
+    kind: tap
+    target: Ideas
+    evidence: home before tap
+    criteria: [AC-1]
+  - n: 2
+    do: On Ideas, go back
+    screen: SCR-10
+    expect: The Ideas feed is showing
+    kind: back
+    evidence: ideas before tap
+    criteria: [AC-1]
+  - n: 3
+    do: Back on Home, observe it again
+    screen: SCR-05
+    expect: Home is showing again with no error
+    kind: observe
+    evidence: back before tap
+    criteria: [AC-1]
