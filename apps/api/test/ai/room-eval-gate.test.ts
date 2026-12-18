@@ -79,6 +79,12 @@ describe('room eval real-run gate', () => {
     expect(reasons(real({ envelopePaise: undefined }))).toContain('ai.envelope_paise_month');
   });
 
+  it('AI-11: refuses a run that would take the month past 80% of the cap, and passes at 80%', () => {
+    // A 1,500,000 cap puts 80% at 1,200,000; the run's estimate is 1,000 (2 cases at 500).
+    expect(reasons(real({ monthSpendPaise: 1_199_001 }))).toContain('80% of the monthly AI cap');
+    expect(checkRoomEvalGate(real({ monthSpendPaise: 1_199_000 })).ok).toBe(true);
+  });
+
   it('refuses private team photos for a provider that trains on inputs', () => {
     const trains = { ...GEMINI_FEATURES, trains_on_inputs: true };
     expect(reasons(real({ features: trains, cases: [privateCase] }))).toContain('train on inputs');
