@@ -1557,6 +1557,45 @@ const saidIdea = () => ({
   declared_ai: 'other_tool',
 });
 
+/**
+ * PT-03: an idea the server labels (switch `mvx_idea_source_labels` on): its source, its area, and a
+ * related rail that had to widen because fewer than 4 ideas share the room (TEST FIXTURES only).
+ */
+const PT03_IDEA = '00000000-0000-4000-8000-0000000d0801';
+const PT03_RELATED = '00000000-0000-4000-8000-0000000d0802';
+const pt03Idea = () => ({
+  ...saidIdea(),
+  id: PT03_IDEA,
+  project_title: 'Terrace living room',
+  room_type: 'living_room',
+  caption: null,
+  declared_ai: null,
+  image: { ...saidIdea().image, alt: 'Terrace living room, photo 1' },
+  source: { code: 'real_project', label: 'Real project' },
+  place: 'Indiranagar',
+});
+const pt03Related = () => {
+  // A related tile is an Idea, without the detail-only fields.
+  const { colours, position, category, locality, declared_ai, ...idea } = pt03Idea();
+  void [colours, position, category, locality, declared_ai];
+  return {
+    data: [
+      {
+        ...idea,
+        id: PT03_RELATED,
+        project_title: 'Courtyard study',
+        room_type: 'study',
+        image: { ...saidIdea().image, alt: 'Courtyard study, photo 1' },
+        source: { code: 'licensed_photo', label: 'Licensed photograph' },
+        place: null,
+      },
+    ],
+    seed_id: PT03_IDEA,
+    tiers_used: [0, 1],
+    relaxed: true,
+  };
+};
+
 /** Answers the EC guest reads; false when the path is not one of them. */
 export function ecPublicRoute(path: string, res: ServerResponse): boolean {
   const url = new URL(path, 'http://stub');
@@ -1579,6 +1618,9 @@ export function ecPublicRoute(path: string, res: ServerResponse): boolean {
   if (url.pathname === `/api/v1/ideas/${SAID_IDEA}/related`)
     return (ecSend(res, 200, { data: [], next_cursor: null }), true);
   if (url.pathname === `/api/v1/ideas/${SAID_IDEA}`) return (ecSend(res, 200, saidIdea()), true);
+  if (url.pathname === `/api/v1/ideas/${PT03_IDEA}/related`)
+    return (ecSend(res, 200, pt03Related()), true);
+  if (url.pathname === `/api/v1/ideas/${PT03_IDEA}`) return (ecSend(res, 200, pt03Idea()), true);
   const share = SHARE_READ.exec(url.pathname);
   if (share) {
     const known = SHARES.get(url.pathname);
