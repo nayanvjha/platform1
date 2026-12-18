@@ -1,0 +1,225 @@
+import {
+  BOARD_MEMBER_ROLES,
+  BOARD_MEMBERS_MAX,
+  type BoardMemberRole,
+  type BoardMembers,
+} from '@tatva/contracts';
+import { useCallback, useEffect, useState } from 'react';
+import { StyleSheet, View } from 'react-native';
+import { ApiError } from '@/lib/api';
+import { boardsApi } from '@/lib/boards';
+import { space } from '@/theme';
+import { Button } from '../Button';
+import { Avatar, FilterChip, ListRow } from '../Display';
+import { useToast } from '../Overlays';
+import { Banner } from '../States';
+import { Text } from '../Text';
+import { TextField } from '../TextField';
+
+/** PT-05 copy (PROPOSED). Roles are said in words, never as icons alone. */
+export const PEOPLE = {
+  title: 'People on this board',
+  intro: 'Invite family to plan together. Only people you invite can see this board.',
+  role: {
+    owner: 'Owner',
+    editor: 'Can edit',
+    commenter: 'Can comment',
+    viewer: 'Can view',
+  } as Record<BoardMemberRole | 'owner', string>,
+  invited: 'Invited',
+  professional: 'Professional',
+  inviteFamily: 'Invite family',
+  phone: 'Their phone number',
+  invite: 'Send invitation',
+  sent: 'Invitation sent. They will see it when they open Tatva.',
+  badPhone: 'Check the phone number.',
+  full: `A board can have ${BOARD_MEMBERS_MAX} people, including you.`,
+  failed: "Couldn't load the people on this board.",
+  retry: 'Try again',
+  remove: (name: string) => `Remove ${name}`,
+  removed: (name: string) => `${name} was removed from this board.`,
+  offline: 'Connect to invite or change who can see this board.',
+} as const;
+
+/**
+ * PT-05 (`mvx_board_collab`): the board's people on its Share screen. The owner sees everyone with
+ * their role in words, invites family by phone number with a role, changes a role and removes a
+ * person; a collaborator sees the active members only. The invitation always answers "sent", so the
+ * screen never says whether a number has an account. TODO(UX-03): states kit.
+ */
+export function BoardPeople({ boardId, offline }: { boardId: string; offline: boolean }) {
+  const toast = useToast();
+  const [data, setData] = useState<BoardMembers | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [phone, setPhone] = useState('');
+  const [role, setRole] = useState<BoardMemberRole>('editor');
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const load = useCallback(() => {
+    setFailed(false);
+    boardsApi.members(boardId).then(setData, () => setFailed(true));
+  }, [boardId]);
+  useEffect(load, [load]);
+
+  const owner = data?.viewer_role === 'owner';
+
+  async function invite() {
+    setSending(true);
+    setError(null);
+    try {
+      await boardsApi.inviteMember(boardId, { phone: phone.trim(), role });
+      setPhone('');
+      toast(PEOPLE.sent);
+      load();
+    } catch (err) {
+      setError(
+        err instanceof ApiError && err.status === 409
+          ? PEOPLE.full
+          : err instanceof ApiError && err.status === 400
+            ? PEOPLE.badPhone
+            : PEOPLE.failed,
+      );
+    } finally {
+      setSending(false);
+    }
+  }
+
+  async function changeRole(userId: string, next: BoardMemberRole) {
+    try {
+      setData(await boardsApi.changeMemberRole(boardId, userId, next));
+    } catch {
+      toast(PEOPLE.failed);
+    }
+  }
+
+  async function remove(userId: string, name: string) {
+    try {
+      await boardsApi.removeMember(boardId, userId);
+      toast(PEOPLE.removed(name));
+      load();
+    } catch {
+      toast(PEOPLE.failed);
+    }
+  }
+
+  if (failed) {
+    return (
+      <Banner
+        tone="danger"
+        title={PEOPLE.failed}
+        action={
+          <Button
+            label={PEOPLE.retry}
+            variant="tertiary"
+            size="sm"
+            fullWidth={false}
+            onPress={load}
+          />
+        }
+      />
+    );
+  }
+  if (!data) return null;
+
+  return (
+    <View style={styles.wrap} testID="board-people">
+      <Text variant="eyebrow" tone="tertiary" accessibilityRole="header">
+        {PEOPLE.title}
+      </Text>
+      {owner ? (
+        <Text variant="small" tone="secondary">
+          {PEOPLE.intro}
+        </Text>
+      ) : null}
+      {data.members.map((m) => {
+        const words = [
+          PEOPLE.role[m.role],
+          ...(m.status === 'invited' ? [PEOPLE.invited] : []),
+          ...(m.is_professional ? [PEOPLE.professional] : []),
+        ].join(', ');
+        const editable = owner && m.role !== 'owner';
+        return (
+          <View key={m.user_id} style={styles.person}>
+            <ListRow
+              title={m.name}
+              supporting={words}
+              leading={<Avatar name={m.name} size="sm" />}
+              accessibilityLabel={`${m.name}, ${words}`}
+              trailing={
+                editable ? (
+                  <Button
+                    label={PEOPLE.remove(m.name)}
+                    variant="tertiary"
+                    size="sm"
+                    fullWidth={false}
+                    disabled={offline}
+                    onPress={() => void remove(m.user_id, m.name)}
+                  />
+                ) : undefined
+              }
+              testID={`board-person-${m.user_id}`}
+            />
+            {editable ? (
+              <View style={styles.chips} accessibilityRole="radiogroup">
+                {BOARD_MEMBER_ROLES.filter((r) => !(m.is_professional && r === 'viewer')).map(
+                  (r) => (
+                    <FilterChip
+                      key={r}
+                      label={PEOPLE.role[r]}
+                      selected={m.role === r}
+                      onPress={() =>
+                        m.role === r || offline ? undefined : void changeRole(m.user_id, r)
+                      }
+                    />
+                  ),
+                )}
+              </View>
+            ) : null}
+          </View>
+        );
+      })}
+      {owner ? (
+        <View style={styles.invite}>
+          <Text variant="label">{PEOPLE.inviteFamily}</Text>
+          {offline ? <Banner tone="warning" title={PEOPLE.offline} /> : null}
+          <TextField
+            label={PEOPLE.phone}
+            value={phone}
+            onChangeText={setPhone}
+            keyboardType="phone-pad"
+            error={error}
+            editable={!sending}
+            testID="board-people-phone"
+          />
+          <View style={styles.chips} accessibilityRole="radiogroup">
+            {BOARD_MEMBER_ROLES.map((r) => (
+              <FilterChip
+                key={r}
+                label={PEOPLE.role[r]}
+                selected={role === r}
+                onPress={() => setRole(r)}
+                testID={`board-people-role-${r}`}
+              />
+            ))}
+          </View>
+          <Button
+            label={PEOPLE.invite}
+            loading={sending}
+            disabled={offline || phone.trim().length < 6}
+            reason={offline ? PEOPLE.offline : undefined}
+            onPress={() => void invite()}
+            testID="board-people-invite"
+          />
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  wrap: { gap: space[8] },
+  person: { gap: space[4] },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space[8] },
+  invite: { gap: space[8], paddingTop: space[8] },
+});
