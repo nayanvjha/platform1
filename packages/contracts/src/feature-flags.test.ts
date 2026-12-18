@@ -1,3 +1,5 @@
+import { readFileSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   AppFeatures,
@@ -58,6 +60,30 @@ const PART_4 = [
   'project_management',
 ];
 
+/** Every `features.*` key the seed files write (packages/db/seeds). */
+function seededFeatureSwitches(): Set<string> {
+  const dir = join(__dirname, '..', '..', 'db', 'seeds');
+  const keys = new Set<string>();
+  for (const f of readdirSync(dir).filter((n) => n.endsWith('.sql')))
+    for (const m of readFileSync(join(dir, f), 'utf8').matchAll(/'features\.([a-z0-9_]+)'/g))
+      keys.add(m[1]!);
+  return keys;
+}
+
+/**
+ * Seeded switches read outside this registry (older routes check them directly), reviewed
+ * 18 Dec 2026. A new switch belongs in the registry, not here.
+ */
+const SEEDED_OUTSIDE_REGISTRY = new Set<string>([
+  'flags',
+  'plan_estimates',
+  'plan_estimates_display',
+  'plan_execution_approval',
+  'plan_quotes',
+  'plan_review',
+  'spatial_ai',
+]);
+
 describe('feature flag registry (EC-003)', () => {
   it('names the 22 flags of Part 4 and web sign-in, each once, with plain titles', () => {
     expect(FEATURE_FLAGS.filter((f) => f.brief).map((f) => f.id)).toEqual(PART_4);
@@ -78,17 +104,17 @@ describe('feature flag registry (EC-003)', () => {
         expect(owners.get(backingPath(b)), backingPath(b)).toBeUndefined();
         owners.set(backingPath(b), f.id);
       }
-    // The 17 features.* switches 001 found, EC-012 stage 3's `features.editor_2d`, BF-151's
-    // `features.plan_app_viewer`, EC-004's `features.plan_catalogue`, 003a's
-    // `features.web_member_signin`, SI-002's `features.spatial_index`, SI-003/004/005/006/007's
-    // `features.spatial_capture`, `.spatial_findings`, `.spatial_recommendations`, `.spatial_report`
-    // and `.spatial_simulation`, G-01's `features.dark_theme`, G-03's `features.web_member_shell`, G-04's `features.site_editorial`, G-05's `features.design_collections`, G-06's `features.design_collections_admin`, G-08's `features.design_collections_app`, G-10's `features.project_spine`, G-11's five `features.image_*`, G-12's `features.studio_workspace_v2`, G-13's `features.canvas_web`, G-14's `features.canvas_interior_tools`, G-15's three `features.canvas_*`, G-16's `features.canvas_realtime`, G-17's `features.canvas_phone`, G-21's `features.plan_input`, G-22's three `features.plan_*`, G-23's two `features.plan_export_*`, G-24's `features.credits`, G-26's `features.admin_job_failures`, Scenario 2 W2.02's `features.board_brief`, AI3-06's `features.ai_project_chat`, AI3-08's `features.design_spec`, AI3-09's `features.furniture_spec`, AI3-10's `features.validation_records`, AI3-11's `features.spatial_plan`, AI3-12's `features.dataset_signals`, AI3-14's `features.studio_ux`, and the 12 AI capabilities
-    // all have an owner (AHS-P08.2 adds `features.phone_3d`); W3.01 adds `features.plan_specification`, W3.03 `features.plan_modules`, W3.05 `features.plan_panels`, W3.06 `features.estimate_fill_from_plan`, AHS-P02.5 `features.part_model`, AHS-P05.1 `features.editor_3d`, P2.5 `features.enquiry_project_share`, AHS-P06.1 `features.ahs_photo_tools`, P2.6 `features.portfolio_consent`, AHS-P07.1 `features.plan_picture_from_view`, AHS-P08.2 `features.phone_plan_edit`, P2.13 `features.plan_app_furniture`, P2.18 `features.plan_app_review`, P2.10 `features.plan_site_visit` (BF-141's existing switch, now in the registry), SMC-17 `features.smc_design_layer`, SMC-16 `features.smc_nav_v3`, SMC-09 `features.smc_board_check`, SMC-04 `features.smc_canvas_edit`, SMC-01 `features.smc_board_sections` and `features.smc_board_discovery`, SMC-29 `features.smc_accessibility_settings`.
-    // Room to real adds `features.room_visualise` (seed 210). HZ-01 adds
-    // `features.mvx_pro_registration_v2` and `features.mvx_pro_registration_web` (seed 227).
-    // AI-10 adds `features.mvx_ai_allowance` (seed 228).
-    // AI-03 adds `features.mvx_ai_looks` (seed 229).
-    expect([...owners.keys()].filter((k) => k.startsWith('features.')).length).toBe(98);
+    // Derived, not typed (18 Dec 2026): a typed count made every PR that adds a switch conflict
+    // with every other such PR. Instead the registry and the seed files must agree both ways, so a
+    // switch dropped from the registry while its seed row stays (or a seed without an owner) fails.
+    const owned = [...owners.keys()]
+      .filter((k) => k.startsWith('features.'))
+      .map((k) => k.slice('features.'.length).split('#')[0]!);
+    const seeded = seededFeatureSwitches();
+    expect(owned.filter((k) => !seeded.has(k)).sort()).toEqual([]);
+    expect(
+      [...seeded].filter((k) => !owned.includes(k) && !SEEDED_OUTSIDE_REGISTRY.has(k)).sort(),
+    ).toEqual([]);
     // SI-008 adds `ai.capabilities.spatial_explain` (13), AHS-P11.1 `ai.capabilities.part_model`
     // (14). G-11's flags are backed by their feature switch only; the gateway checks the capability
     // switch on every request.
