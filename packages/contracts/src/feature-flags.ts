@@ -225,6 +225,8 @@ export const FeatureFlagId = z.enum([
   'mvx_moodboard_brief',
   // MB-04 (TATVA-MVP-EXPERIENCE).
   'mvx_moodboard_editing',
+  // MB-03 (TATVA-MVP-EXPERIENCE).
+  'mvx_moodboard_imports',
 ]);
 export type FeatureFlagId = z.infer<typeof FeatureFlagId>;
 
@@ -1709,6 +1711,17 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     requires: ['canvas_phone'],
     testingDefault: false,
     note: 'MB-04: on the phone editor, items being moved snap to the edges and centres of the items beside them and of their page within 6 screen points, with thin guide lines (Snap on or off in the item menu); two fingers tapped together fit everything to the screen; a tap on a locked item says how to unlock it. Phone only, no server change. No legal gate. Off everywhere (seed 273) until the phone walk passes.',
+  },
+  {
+    id: 'mvx_moodboard_imports',
+    title: 'Moodboard Add sheet on the phone',
+    area: 'Ideas and boards',
+    brief: false,
+    built: true,
+    backing: [feature('mvx_moodboard_imports')],
+    requires: ['canvas_phone'],
+    testingDefault: false,
+    note: 'MB-03: one Add sheet in the phone editor over the existing import routes (GET /canvas/documents/{id}/import-candidates, POST /canvas/documents/{id}/import): Saved and Products (with canvas_interior_tools), My photos, Project, and Camera through the existing canvas photo upload. Tap adds one at the middle of the view; press and hold picks up to 12, added as a three-column cluster. Rights re-checked by the server on each import. Phone only. Background removal (cut out) is not built: it needs a paid image model call, a founder spend gate. No legal gate. Off everywhere (seed 254) until the phone walk passes.',
   },
 ];
 

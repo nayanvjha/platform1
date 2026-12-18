@@ -515,6 +515,11 @@ export const SETTING = {
     key: 'features.mvx_moodboard_editing',
     schema: FeatureSwitchSetting,
   },
+  /** MB-03: phone Add sheet (seed 254). */
+  mvxMoodboardImportsFeatures: {
+    key: 'features.mvx_moodboard_imports',
+    schema: FeatureSwitchSetting,
+  },
   /** PS-02: scale set only from a typed length (seed 230). */
   mvxPlanScaleGateFeatures: { key: 'features.mvx_plan_scale_gate', schema: FeatureSwitchSetting },
   /** HZ-02: the profile completeness checklist (seed 231). */

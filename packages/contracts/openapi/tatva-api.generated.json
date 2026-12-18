@@ -4063,6 +4063,34 @@
                   "state",
                   "missing"
                 ]
+              },
+              "mvx_moodboard_imports": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "on",
+                      "off",
+                      "not_set_up"
+                    ]
+                  },
+                  "missing": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "ai_key",
+                        "rate_source",
+                        "vastu_source"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "state",
+                  "missing"
+                ]
               }
             }
           }
@@ -4218,7 +4246,8 @@
                     "mvx_pro_claims",
                     "mvx_moodboard_entry",
                     "mvx_moodboard_brief",
-                    "mvx_moodboard_editing"
+                    "mvx_moodboard_editing",
+                    "mvx_moodboard_imports"
                   ]
                 },
                 "title": {
@@ -4376,6 +4405,7 @@
                     "mvx_moodboard_entry",
                     "mvx_moodboard_brief",
                     "mvx_moodboard_editing",
+                    "mvx_moodboard_imports",
                     null
                   ]
                 },
@@ -4511,7 +4541,8 @@
                       "mvx_pro_claims",
                       "mvx_moodboard_entry",
                       "mvx_moodboard_brief",
-                      "mvx_moodboard_editing"
+                      "mvx_moodboard_editing",
+                      "mvx_moodboard_imports"
                     ]
                   }
                 },
