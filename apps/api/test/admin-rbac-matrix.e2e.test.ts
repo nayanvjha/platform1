@@ -84,7 +84,8 @@ describe('admin RBAC matrix (P14.7-1)', () => {
     // SMC-02 adds the seven board template routes (list, read, picture, import, change, publish, take down).
     // TATVA-DOCS/51 adds the six staff register routes (rows 118 to 123) and the qualification check
     // (row 124).
-    expect(staffRoutes().length).toBe(225);
+    // AI-10 adds the spend guard read `GET /admin/ai/envelope` (ops and super admin, as metrics).
+    expect(staffRoutes().length).toBe(226);
   });
 
   it('answers 401 with no session, and 401 for a member app session, on every staff route', async () => {

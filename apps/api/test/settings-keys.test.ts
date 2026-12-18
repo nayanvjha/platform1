@@ -22,11 +22,18 @@ afterAll(async () => {
  * Keys deliberately left unseeded until a founder decision; the reader treats absence as "no cap"
  * (D-MB8-03, OD-08). `ai.limits` has a row for every capability (seeds 028, 030, 034)
  * and EC-020 seeded `ai.envelope_paise_month` with the budget's hard cap (seed 052, D-EC-2004).
- * Two keys are unseeded today. SMC-09: `canvas.board_check_essentials` is stored only when staff
+ * Four keys are unseeded today. SMC-09: `canvas.board_check_essentials` is stored only when staff
  * replace the code default. SMC-10: the budget band windows wait for the founder's figures
- * (D-SMC-12); without them an amount in a sentence stays left out.
+ * (D-SMC-12); without them an amount in a sentence stays left out. AI-10: `ai.run_ceiling_paise`
+ * (absent means no ceiling, so production is unchanged until the founder stores one, D-MVX-02) and
+ * `ai.envelope_alert_pct` (absent means 80).
  */
-const UNSEEDED = new Set<string>(['canvas.board_check_essentials', 'search.budget_amount_bands']);
+const UNSEEDED = new Set<string>([
+  'canvas.board_check_essentials',
+  'search.budget_amount_bands',
+  'ai.run_ceiling_paise',
+  'ai.envelope_alert_pct',
+]);
 
 describe('settings keys', () => {
   it.each(Object.entries(SETTING))('%s parses as seeded', async (_name, { key, schema }) => {

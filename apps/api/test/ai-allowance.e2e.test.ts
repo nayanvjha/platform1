@@ -178,7 +178,7 @@ describe('AI-10 AC-4 the last use under parallel requests', () => {
         expect(made.length).toBeLessThanOrEqual(1);
         for (const r of results.filter((x) => x.status === 'rejected'))
           expect(['AI_RUN_IN_PROGRESS', 'AI_LIMIT_REACHED']).toContain(
-            ((r).reason as { code: string }).code,
+            (r.reason as { code: string }).code,
           );
         const [n] = await h.db.sql<{ n: number }[]>`
           SELECT count(*)::int AS n FROM ai_runs
