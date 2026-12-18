@@ -20,6 +20,8 @@ import {
   BoardExportSetting,
   AiConcurrencySetting,
   AiEnvelopeSetting,
+  AiEnvelopeAlertPctSetting,
+  AiRunCeilingSetting,
   AiIntakeSetting,
   AiKillSwitchSetting,
   AiLimitsInForce,
@@ -243,6 +245,10 @@ export const SETTING = {
    */
   aiPhotosAbroad: { key: 'ai.photos_abroad_allowed', schema: FeatureSwitchSetting },
   aiEnvelope: { key: 'ai.envelope_paise_month', schema: AiEnvelopeSetting },
+  /** AI-10 (FR-5): per-picture cost ceiling; absent means no ceiling. */
+  aiRunCeiling: { key: 'ai.run_ceiling_paise', schema: AiRunCeilingSetting },
+  /** AI-10 (FR-6): staff spend alert threshold; absent means 80. */
+  aiEnvelopeAlertPct: { key: 'ai.envelope_alert_pct', schema: AiEnvelopeAlertPctSetting },
   aiKillSwitch: { key: 'ai.kill_switch', schema: AiKillSwitchSetting },
   aiPaused: { key: 'ai.paused_capabilities', schema: AiPausedCapabilitiesSetting },
   aiProviders: { key: 'ai.providers', schema: AiProvidersSetting },
