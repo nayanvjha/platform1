@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
+  CLIENT_FEATURE,
   EXECUTION_APPROVAL_WORDING,
   EXECUTION_APPROVAL_WORDING_VERSION,
   type ApproveExecution,
@@ -12,16 +13,21 @@ import {
   type SiteVisitListQuery,
   type SiteVisitSubmitted,
   type SiteVisitSummary,
+  type SiteWallDifference,
   type WithdrawExecutionApproval,
+  type PlanScene,
 } from '@tatva/contracts';
 import { executionSnapshot, screenText, type ApproverRole } from '@tatva/core';
 import {
   analysePlan,
   applySiteVerification,
   compareSiteMeasurements,
+  compareSiteMeasurementsV2,
   drawnWallLengths,
   geometryFingerprint,
+  insideFaceWallLengths,
   statusLadder,
+  type SiteReadingInput,
 } from '@tatva/design';
 import type { DbHandle } from '@tatva/db';
 import { sql } from 'drizzle-orm';
@@ -29,6 +35,7 @@ import type { UserActor } from '../../common/access/current-user.decorator';
 import { ServerEventsService } from '../../common/analytics/server-events.service';
 import { AuditService } from '../../common/audit/audit.service';
 import { ApiError } from '../../common/errors/api-error';
+import { clientHasFeature } from '../../common/request-context';
 import { IdempotencyService } from '../../common/idempotency/idempotency.service';
 import { DB } from '../../infra/infra.module';
 import type { Runner } from '../conversations/conversation-views';
@@ -161,6 +168,21 @@ export class SiteVisitsService {
     return this.handle.db;
   }
 
+  /** PS-03: inside-face readings and like-for-like comparison (needs `planSiteVisit` too). */
+  private async insideOn(): Promise<boolean> {
+    const k = SETTING.mvxPlanSiteInsideFaceFeatures;
+    return (await this.settings.get(k.key, k.schema)).enabled;
+  }
+
+  /**
+   * PS-03: the new response keys (a reading's basis and room, a wall's room options, the detail's
+   * `measurement_basis_supported`) go only to a client that reads them: installed builds parse
+   * these objects with `.strict()`, so one unknown key would fail the whole read.
+   */
+  private async basisKeys(): Promise<boolean> {
+    return clientHasFeature(CLIENT_FEATURE.siteBasis) && (await this.insideOn());
+  }
+
   private async on(key: 'planSiteVisit' | 'planExecutionApproval'): Promise<boolean> {
     return (await this.settings.get(SETTING[key].key, SETTING[key].schema)).enabled;
   }
@@ -201,7 +223,7 @@ export class SiteVisitsService {
 
   private async measurements(runner: Runner, visitId: string): Promise<SiteMeasurement[]> {
     const rows = (await runner.execute(sql`
-      SELECT m.element_id, m.measured_mm, m.note,
+      SELECT m.element_id, m.measured_mm, m.note, m.basis, m.room_id,
              COALESCE(array_agg(ph.file_id ORDER BY ph.file_id) FILTER (WHERE ph.file_id IS NOT NULL), '{}') AS photos
         FROM site_measurements m
         LEFT JOIN site_measurement_photos ph ON ph.measurement_id = m.id
@@ -210,13 +232,53 @@ export class SiteVisitsService {
       element_id: string;
       measured_mm: number;
       note: string | null;
+      basis: SiteMeasurement['basis'] | null;
+      room_id: string | null;
       photos: string[];
     }[];
+    // PS-03: `basis` and `room_id` only when stored (a legacy reading has neither key).
     return rows.map((r) => ({
       element_id: r.element_id,
       measured_mm: r.measured_mm,
       note: r.note,
       photo_file_ids: r.photos,
+      ...(r.basis ? { basis: r.basis } : {}),
+      ...(r.room_id ? { room_id: r.room_id } : {}),
+    }));
+  }
+
+  /** The stored readings, without their basis and room for a client that does not read them. */
+  private async measurementsFor(runner: Runner, visitId: string): Promise<SiteMeasurement[]> {
+    const all = await this.measurements(runner, visitId);
+    if (await this.basisKeys()) return all;
+    return all.map(({ basis: _b, room_id: _r, ...m }) => m);
+  }
+
+  /**
+   * Per measured wall, largest difference first. Switched off: the centre-line comparison for every
+   * reading (as before PS-03). On (FR-2): an inside-face reading against that wall's inside-face
+   * length in its room, a legacy reading against the centre line; `basis` and `room_id` are added
+   * only for a client that reads them.
+   */
+  private async differencesOf(
+    scene: PlanScene,
+    measured: readonly SiteMeasurement[],
+    toleranceMm: number,
+  ): Promise<SiteWallDifference[]> {
+    if (!(await this.insideOn()))
+      return compareSiteMeasurements(scene, measured.map(legacyReading), toleranceMm);
+    const keys = await this.basisKeys();
+    const levelOf = new Map(scene.nodes.map((n) => [n.id, n.level_id]));
+    const wallLevel = new Map(scene.walls.map((w) => [w.id, levelOf.get(w.a) ?? '']));
+    return compareSiteMeasurementsV2(scene, measured.map(siteReading), toleranceMm).map((d) => ({
+      wall_id: d.wall_id,
+      level_id: wallLevel.get(d.wall_id) ?? '',
+      drawn_mm: d.drawn_mm,
+      measured_mm: d.measured_mm,
+      difference_mm: d.difference_mm,
+      within_tolerance: d.within_tolerance,
+      photos: d.photos,
+      ...(keys ? { basis: d.basis, ...(d.room_id ? { room_id: d.room_id } : {}) } : {}),
     }));
   }
 
@@ -225,15 +287,7 @@ export class SiteVisitsService {
     const measured = await this.measurements(runner, v.id);
     const differences =
       v.status === 'submitted' && v.tolerance_mm !== null
-        ? compareSiteMeasurements(
-            scene,
-            measured.map((m) => ({
-              element_id: m.element_id,
-              measured_mm: m.measured_mm,
-              photos: m.photo_file_ids.length,
-            })),
-            v.tolerance_mm,
-          )
+        ? await this.differencesOf(scene, measured, v.tolerance_mm)
         : [];
     return {
       id: v.id,
@@ -488,26 +542,39 @@ export class SiteVisitsService {
         }
     }
     const limits = await this.limits();
+    // PS-03 (FR-3, FR-8, FR-9): room chips with each side's inside-face length, the open-wall flag
+    // and the support word, only for a client that reads them.
+    const keys = await this.basisKeys();
+    const inside = keys ? insideFaceWallLengths(scene) : new Map<string, Map<string, number>>();
     return {
       visit: await this.toSummary(this.db, v),
       plan_title: v.plan_title,
       owner_first_name: firstNameOf(v.owner_name),
       walls: scene.walls.map((w) => {
         const level = levelOf.get(w.a) ?? '';
+        const sides = [...(inside.get(w.id) ?? new Map<string, number>())]
+          .map(([room_id, inside_mm]) => ({
+            room_id,
+            name: roomName.get(room_id) ?? room_id,
+            inside_mm,
+          }))
+          .sort((a, b) => a.name.localeCompare(b.name) || a.room_id.localeCompare(b.room_id));
         return {
           wall_id: w.id,
           level_id: level,
           level_name: levelName.get(level) ?? '',
           rooms: [...(roomsOfWall.get(w.id) ?? [])].map((id) => roomName.get(id) ?? id).sort(),
           drawn_mm: drawn.get(w.id) ?? 0,
+          ...(keys ? { room_options: sides, open_wall: sides.length === 0 } : {}),
         };
       }),
-      measurements: await this.measurements(this.db, v.id),
+      measurements: await this.measurementsFor(this.db, v.id),
       limits: {
         tolerance_mm: limits.tolerance_mm,
         photos_min_per_wall: limits.photos_min_per_wall,
         photos_max_per_wall: limits.photos_max_per_wall,
       },
+      ...(keys ? { measurement_basis_supported: true as const } : {}),
     };
   }
 
@@ -522,6 +589,8 @@ export class SiteVisitsService {
     const limits = await this.limits();
     for (const m of body.measurements)
       if (m.note && screenText(m.note) !== null) throw new ApiError('BLOCKED_TEXT');
+    // PS-03: a basis and room are kept only while the switch is on; off, the reading is legacy.
+    const keepBasis = await this.insideOn();
     await this.db.transaction(async (tx) => {
       const v = await this.visitorVisit(tx, me, visitId, true);
       this.openVisit(v);
@@ -536,6 +605,16 @@ export class SiteVisitsService {
         if (m.photo_file_ids.length > limits.photos_max_per_wall)
           throw new ApiError('PLAN_SITE_MEASUREMENT_INVALID', { reason: 'too_many_photos' });
       }
+      // FR-3: an inside-face reading must name a closed room the wall bounds (an open wall has
+      // none: centre to centre or skip). Never a guess.
+      const inside = keepBasis ? insideFaceWallLengths(scene) : null;
+      if (inside)
+        for (const m of body.measurements)
+          if (m.basis === 'inside_face' && !inside.get(m.element_id)?.has(m.room_id!))
+            throw new ApiError('PLAN_SITE_MEASUREMENT_INVALID', {
+              reason: inside.has(m.element_id) ? 'room_not_on_wall' : 'open_wall',
+              element_id: m.element_id,
+            });
       const photoIds = [...new Set(body.measurements.flatMap((m) => m.photo_file_ids))];
       if (photoIds.length) {
         const ok = (await tx.execute(sql`
@@ -549,8 +628,11 @@ export class SiteVisitsService {
       await tx.execute(sql`DELETE FROM site_measurements WHERE visit_id = ${visitId}`);
       for (const m of body.measurements) {
         const [row] = (await tx.execute(sql`
-          INSERT INTO site_measurements (visit_id, element_kind, element_id, drawn_mm, measured_mm, note)
-          VALUES (${visitId}, 'wall', ${m.element_id}, ${drawn.get(m.element_id)!}, ${m.measured_mm}, ${m.note ?? null})
+          INSERT INTO site_measurements
+            (visit_id, element_kind, element_id, drawn_mm, measured_mm, note, basis, room_id)
+          VALUES (${visitId}, 'wall', ${m.element_id}, ${drawn.get(m.element_id)!}, ${m.measured_mm},
+                  ${m.note ?? null}, ${keepBasis ? (m.basis ?? null) : null},
+                  ${keepBasis && m.basis === 'inside_face' ? m.room_id! : null})
           RETURNING id`)) as unknown as { id: string }[];
         for (const f of m.photo_file_ids)
           await tx.execute(sql`
@@ -595,13 +677,13 @@ export class SiteVisitsService {
         });
       const { scene } = await this.versionScene(tx, v.plan_id, v.version);
       const name = pro!.display_name.slice(0, 120);
+      // PS-03 (FR-5): still only in-tolerance walls are verified and no node moves. With the switch
+      // on, an inside-face reading is judged like for like: it is read as the centre-line length it
+      // implies (centre line plus its difference from the inside-face length).
+      const insideOn = await this.insideOn();
       const applied = applySiteVerification(
         scene,
-        measured.map((m) => ({
-          element_id: m.element_id,
-          measured_mm: m.measured_mm,
-          photos: m.photo_file_ids.length,
-        })),
+        insideOn ? impliedCentreReadings(scene, measured) : measured.map(legacyReading),
         limits.tolerance_mm,
         { visitor_name: name, date: day(new Date()) },
       );
@@ -665,15 +747,7 @@ export class SiteVisitsService {
         result_version: next,
         verified_count: applied.verified.length,
         outside_count: applied.outside.length,
-        differences: compareSiteMeasurements(
-          scene,
-          measured.map((m) => ({
-            element_id: m.element_id,
-            measured_mm: m.measured_mm,
-            photos: m.photo_file_ids.length,
-          })),
-          limits.tolerance_mm,
-        ),
+        differences: await this.differencesOf(scene, measured, limits.tolerance_mm),
       };
     });
   }
@@ -980,4 +1054,39 @@ export class SiteVisitsService {
       return this.state(tx, planId, body.version, row.owner_name_snapshot);
     });
   }
+}
+
+/** A stored reading as the design comparison reads it, ignoring its basis (switched off). */
+function legacyReading(m: SiteMeasurement) {
+  return { element_id: m.element_id, measured_mm: m.measured_mm, photos: m.photo_file_ids.length };
+}
+
+/** PS-03: a stored reading with its basis and room (absent basis: legacy, centre to centre). */
+export function siteReading(m: SiteMeasurement): SiteReadingInput {
+  return {
+    element_id: m.element_id,
+    measured_mm: m.measured_mm,
+    photos: m.photo_file_ids.length,
+    basis: m.basis ?? null,
+    room_id: m.room_id ?? null,
+  };
+}
+
+/**
+ * PS-03 (FR-5): readings for `applySiteVerification`, which compares centre lines. An inside-face
+ * reading becomes the centre-line length it implies, so its difference (and so its tolerance) is the
+ * inside-face one. An inside-face reading with nothing to compare it with is left out (never
+ * verified), as `compareSiteMeasurementsV2` leaves it out.
+ */
+function impliedCentreReadings(scene: PlanScene, measured: readonly SiteMeasurement[]) {
+  const centre = drawnWallLengths(scene);
+  const inside = insideFaceWallLengths(scene);
+  return measured.flatMap((m) => {
+    const legacy = legacyReading(m);
+    if (m.basis !== 'inside_face') return [legacy];
+    const own = m.room_id ? inside.get(m.element_id)?.get(m.room_id) : undefined;
+    const c = centre.get(m.element_id);
+    if (own === undefined || c === undefined) return [];
+    return [{ ...legacy, measured_mm: c + (m.measured_mm - own) }];
+  });
 }

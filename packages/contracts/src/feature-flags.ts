@@ -219,6 +219,8 @@ export const FeatureFlagId = z.enum([
   'mvx_pro_completeness',
   // HZ-03 (TATVA-MVP-EXPERIENCE).
   'mvx_pro_claims',
+  // PS-03 (TATVA-MVP-EXPERIENCE).
+  'mvx_plan_site_inside_face',
 ]);
 export type FeatureFlagId = z.infer<typeof FeatureFlagId>;
 
@@ -1670,6 +1672,17 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     requires: ['mvx_pro_registration_v2'],
     testingDefault: false,
     note: 'HZ-03: a professional declares or submits claims (COA registration, GSTIN, qualification, years of experience, award) with evidence (GET and PUT /professionals/me/claims); staff decide each one in the console (POST /admin/verifications/{id}/claims/{claimId}/decision: verified, needs more, rejected with a reason). Verified only by staff (the worker cannot write the table; a verified row names the staff member). A changed verified value goes back to submitted. Off everywhere (seed 232) until the console and phone walks pass; D-MVX-04 (mandatory claims) not decided.',
+  },
+  {
+    id: 'mvx_plan_site_inside_face',
+    title: 'Inside-face site readings and owner corrections',
+    area: 'House plans',
+    brief: false,
+    built: true,
+    backing: [feature('mvx_plan_site_inside_face')],
+    requires: ['plan_site_visit'],
+    testingDefault: false,
+    note: 'PS-03: a site visit reading carries its basis (inside face or centre to centre) and, for inside face, the room it was read from (site_measurements.basis and room_id, 0230); an inside-face reading is compared with the inside-face length of that wall in that room, so a correct tape reading is no longer marked wrong by half the end walls; submit still stamps only in-tolerance walls site_verified. POST /site-visits/{id}/corrections/preview (visitor or owner, read only) lists one proposal per out-of-tolerance reading (move one side of a rectangular room, redraw, or measure again); POST /plans/{id}/site-corrections/apply (plan owner only, confirm required, 409 PLAN_SITE_VERSION_STALE when the plan moved on) writes one new version, never stamping a wall site_verified. New response keys go only to clients that list site_basis in x-tatva-client-features. A legal gate applies through plan_site_visit (counsel reads the wording), so it is never switched on for customers before that. Off everywhere (seed 280).',
   },
 ];
 

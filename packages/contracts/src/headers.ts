@@ -54,6 +54,11 @@ export const CLIENT_FEATURE = {
    * `FLAGS_OLD_BUILDS_READ`.
    */
   openFlags: 'open_flags',
+  /**
+   * PS-03: site visit reads may carry a reading's `basis` and `room_id`, a wall's `room_options`
+   * and `open_wall`, and `measurement_basis_supported`. Older builds parse those objects strictly.
+   */
+  siteBasis: 'site_basis',
 } as const;
 
 export const API_PREFIX = '/api/v1';

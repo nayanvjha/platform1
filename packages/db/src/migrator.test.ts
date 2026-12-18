@@ -237,6 +237,8 @@ describe('migrations', () => {
       // HZ-01: registration v2 (travel limit, remote, budget bands, languages, styles, pincodes).
       '0213',
       '0214',
+      // PS-03: a site reading's basis and room (0215 to 0229 belong to steps built in parallel).
+      '0230',
     ]);
     expect((await status(temp.sql)).every((m) => m.applied)).toBe(true);
   });
