@@ -20,7 +20,7 @@ import {
   type RegistrationState,
   type ServicesResult,
 } from '@tatva/contracts';
-import { Access } from '../../common/access/access.decorator';
+import { Access, WebSession } from '../../common/access/access.decorator';
 import { RateLimit } from '../../common/rate-limit/rate-limit.decorator';
 import { CurrentUser, type UserActor } from '../../common/access/current-user.decorator';
 import { ZodPipe } from '../../common/validation/zod.pipe';
@@ -54,6 +54,8 @@ export class ProfessionalsController {
   }
 
   @Post()
+  // HZ-01 (FR-9): the web registration route calls this with the web session cookie.
+  @WebSession()
   @HttpCode(201)
   @Access(WRITE)
   create(
@@ -73,6 +75,8 @@ export class ProfessionalsController {
   }
 
   @Post('categories')
+  // HZ-01 (FR-9): the web registration route calls this with the web session cookie.
+  @WebSession()
   @HttpCode(200)
   @Access(WRITE)
   categories(
@@ -93,6 +97,8 @@ export class ProfessionalsController {
 
   /** HZ-01: the registration v2 draft, its next step and what is missing (404 while off). */
   @Get('registration')
+  // HZ-01 (FR-9): the web registration route calls this with the web session cookie.
+  @WebSession()
   @Access(READ)
   getRegistration(@CurrentUser() actor: UserActor): Promise<RegistrationState> {
     return this.registration.get(actor.userId);
@@ -102,6 +108,8 @@ export class ProfessionalsController {
   // HZ-01: 30 registration writes a minute per user (shared bucket for both routes).
   @RateLimit({ id: 'L-PRO-REG', limit: 30, windowS: 60, key: 'user' })
   @Put('areas')
+  // HZ-01 (FR-9): the web registration route calls this with the web session cookie.
+  @WebSession()
   @Access(WRITE)
   areas(
     @CurrentUser() actor: UserActor,
@@ -113,6 +121,8 @@ export class ProfessionalsController {
   /** HZ-01: budget bands, working languages and up to five styles. */
   @RateLimit({ id: 'L-PRO-REG', limit: 30, windowS: 60, key: 'user' })
   @Put('preferences')
+  // HZ-01 (FR-9): the web registration route calls this with the web session cookie.
+  @WebSession()
   @Access(WRITE)
   preferences(
     @CurrentUser() actor: UserActor,

@@ -381,8 +381,9 @@ describe('seeds', () => {
     // SMC-15 adds `features.smc_canvas_polish` (seed 224).
     // SMC-26 adds `features.smc_journey` (seed 225).
     // HZ-01 adds `features.mvx_pro_registration_v2` and `_web` (seed 227).
+    // AI-10 adds `features.mvx_ai_allowance` (seed 228).
     // AI-03 adds `features.mvx_ai_looks` (seed 229).
-    expect(settingsCount?.n).toBe(212);
+    expect(settingsCount?.n).toBe(213);
     expect(noticeCount?.n).toBe(3);
     const [categories] = await temp.sql<{ active: number; total: number }[]>`
       SELECT count(*) FILTER (WHERE status = 'active')::int AS active, count(*)::int AS total FROM categories`;

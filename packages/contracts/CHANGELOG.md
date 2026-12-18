@@ -8,6 +8,17 @@ Records every contract change with date and reason (08 §1.18).
 - Additive. New public route `GET /workspace/presets` (`WorkspacePresets` `{presets, tested_styles, tested_at, never_generated}`), 404 while `ai_workspace` is off. The tested list rides here, not on `GET /workspace/styles`, which installed apps read strictly.
 - New setting `ai.styles_tested` (`AiStylesTestedSetting` `{slugs, tested_at}`), unseeded: written by the AI-11 decision step; absent means no style is tested yet. OpenAPI regenerated.
 
+## Unreleased (18 December 2026, AI-11 feedback rate; version bump at merge)
+
+- Additive. New staff route `GET /admin/ai/feedback` (`AdminAiFeedback` `{computed_at, days: 7, up, down, up_rate, target_rate, reasons}`) and `AI_FEEDBACK_TARGET_RATE` (0.6, `AI-Q11`). It reads the feedback members already give per result (`ai_run_outputs.feedback`: `liked` is up, every other value is down with that reason), so no new member route or table. OpenAPI regenerated.
+
+## Unreleased (18 December 2026, AI-10 allowance and cost ceiling, server; version bump at merge)
+
+- Additive. New route `GET /ai/allowance` (`AiAllowance` `{capabilities: AiAllowanceEntry[], paused, first_free_available}`; each entry `{capability, limit, used, remaining, warn_at, period_days, next_free_at}` for a live capability with a limit in force). Session; `ai.read` rate limit. Read from the same `ai_usage` windows the limit check enforces. Older apps keep `GET /ai/status`.
+- Additive. New staff route `GET /admin/ai/envelope` (`AdminAiEnvelope`): month spend with reservations against `ai.envelope_paise_month`, `alert_pct`, `alert`, `paused`, `run_ceiling_paise` and the last 30 days of runs, failures, refunds and cost per run. A separate route because `AdminAiMetrics` is read strictly by older consoles.
+- New settings `ai.run_ceiling_paise` (`AiRunCeilingSetting`; absent means no ceiling; `AI_RUN_CEILING_PROPOSED_PAISE` 500 is the planning figure, an estimate) and `ai.envelope_alert_pct` (`AiEnvelopeAlertPctSetting`, absent means `AI_ENVELOPE_ALERT_PCT_DEFAULT` 80). `AdminAiSettings` gains optional `run_ceiling_paise` (null removes it).
+- New error code `AI_RUN_TOO_LARGE` (422, `details.ceiling_paise`, `details.estimate_paise`): one picture's projected cost passes the ceiling; refused before any run row or provider call. `aiFailureOfError` maps it to the existing `refused` kind. OpenAPI regenerated.
+
 ## Unreleased (18 December 2026, HZ-01 professional registration v2; version bump at merge)
 
 - Additive. New routes `GET /professionals/me/registration` (`RegistrationState`), `PUT /professionals/me/areas` (`SetAreas` `{locality_ids, pincodes, travel_limit_km, remote_ok}`) and `PUT /professionals/me/preferences` (`SetPreferences` `{budget_bands, languages, style_ids}`). 404 while `features.mvx_pro_registration_v2` is off; writes share the L-PRO-REG bucket (30 a minute per member). New enums `ProBudgetBand`, `WorkLanguage`, `RegistrationStep`, `RegistrationMissing`; `TravelLimitKm`, `Pincode`, `MAX_SERVICE_AREAS` (30), `MAX_STYLE_TAGS` (5).

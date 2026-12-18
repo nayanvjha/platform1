@@ -1,10 +1,10 @@
-import type { AiCapabilityStatus } from '@tatva/contracts';
+import type { AiAllowanceEntry, AiCapabilityStatus } from '@tatva/contracts';
 import { Icon } from '@tatva/icons/native';
 import { StyleSheet, View } from 'react-native';
-import { formatDay } from '@/lib/dates';
+import { formatDay, noticeTime } from '@/lib/dates';
 import { color, size, space } from '@/theme';
 import { Text } from '../Text';
-import { USAGE } from './copy';
+import { ALLOWANCE, USAGE } from './copy';
 
 /**
  * UsageMeter (prompt 68.6): uses left this period. It renders only when the API sends
@@ -16,10 +16,17 @@ import { USAGE } from './copy';
 export function UsageMeter({
   status,
   kind = 'designs',
+  allowance,
+  savedAt,
 }: {
   status: AiCapabilityStatus | undefined | null;
   kind?: 'designs' | 'drafts';
+  /** AI-10 (`mvx_ai_allowance` on): the server allowance; the meter then shows "X of N left". */
+  allowance?: AiAllowanceEntry | null;
+  /** AI-10: when the allowance came from the offline copy, the time it was saved. */
+  savedAt?: string | null;
 }) {
+  if (allowance) return <AllowanceMeter entry={allowance} savedAt={savedAt ?? null} />;
   const n = status?.remaining;
   if (n === undefined || n === null || n <= 0) return null;
   const reset = status?.reset_at ? formatDay(status.reset_at) : null;
@@ -51,6 +58,44 @@ export function UsageMeter({
       <Text variant="caption" tone="secondary" style={styles.tabular}>
         {USAGE.plenty(n, kind, reset)}
       </Text>
+    </View>
+  );
+}
+
+/**
+ * AI-10 (FR-2): "7 of 10 designs left. More free up on 14 Jan." At or under `warn_at` the words turn
+ * to the warning tone with the gauge icon, never colour alone. None left draws nothing: the limit
+ * panel says it with the date. An offline copy adds "Last updated".
+ */
+function AllowanceMeter({ entry, savedAt }: { entry: AiAllowanceEntry; savedAt: string | null }) {
+  if (entry.remaining <= 0) return null;
+  const left = ALLOWANCE.left(entry.remaining, entry.limit, ALLOWANCE.noun(entry.limit));
+  const frees = ALLOWANCE.frees(formatDay(entry.next_free_at));
+  const updated = savedAt ? ALLOWANCE.lastUpdated(noticeTime(savedAt)) : null;
+  const low = entry.remaining <= entry.warn_at;
+  return (
+    <View
+      style={styles.row}
+      testID="usage-meter"
+      accessible
+      accessibilityLabel={[left, frees, updated].filter(Boolean).join(' ')}
+    >
+      {low ? <Icon name="score" size={size.iconSm} color={color.warningText} /> : null}
+      <Text
+        variant="caption"
+        tone={low ? undefined : 'secondary'}
+        style={low ? styles.warn : styles.tabular}
+      >
+        {left}
+      </Text>
+      <Text variant="caption" tone="tertiary">
+        {frees}
+      </Text>
+      {updated ? (
+        <Text variant="caption" tone="tertiary" testID="usage-meter-updated">
+          {updated}
+        </Text>
+      ) : null}
     </View>
   );
 }

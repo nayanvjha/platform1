@@ -1,6 +1,11 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
   ACCEPTED_IMAGE_DEFINITION,
+  AI_ENVELOPE_ALERT_PCT_DEFAULT,
+  AI_FEEDBACK_TARGET_RATE,
+  type AdminAiFeedback,
+  type AiFeedback,
+  type AdminAiEnvelope,
   type AdminAiMetrics,
   type AdminAiMetricsQuery,
   type AiCapability,
@@ -142,6 +147,85 @@ export class AiMetricsService {
         definition: ACCEPTED_IMAGE_DEFINITION,
       },
       envelope: { month_spend_paise: Math.round(spend), envelope_paise_month: envelope ?? null },
+    };
+  }
+
+  /**
+   * AI-10 (FR-6, FR-10): the month's spend (recorded cost plus reservations in flight, the figure
+   * the envelope check reads) against the envelope and the alert threshold, and the last 30 days of
+   * runs, failures, refunds and cost per run. Figures only: no prompt, photo or member id.
+   */
+  async envelope(now = new Date()): Promise<AdminAiEnvelope> {
+    const sql = this.db.sql;
+    const since = new Date(now.getTime() - 30 * 86_400_000).toISOString();
+    const [spend, envelope, alertPct, ceiling, kill, rows] = await Promise.all([
+      this.gateway.monthSpend(now),
+      this.settings.getOptional(SETTING.aiEnvelope.key, SETTING.aiEnvelope.schema),
+      this.settings.getOptional(SETTING.aiEnvelopeAlertPct.key, SETTING.aiEnvelopeAlertPct.schema),
+      this.settings.getOptional(SETTING.aiRunCeiling.key, SETTING.aiRunCeiling.schema),
+      this.settings.get(SETTING.aiKillSwitch.key, SETTING.aiKillSwitch.schema),
+      sql<{ capability: string; runs: number; failed: number; refunds: number; cost: string }[]>`
+        SELECT capability::text AS capability, count(*)::int AS runs,
+               count(*) FILTER (WHERE status = 'failed')::int AS failed,
+               count(*) FILTER (WHERE output->>'usage_returned' = 'true'
+                                   OR progress->>'use_returned' = 'true')::int AS refunds,
+               coalesce(sum(cost_paise), 0)::text AS cost
+          FROM ai_runs WHERE created_at >= ${since}::timestamptz
+         GROUP BY capability ORDER BY capability`,
+    ]);
+    const pct = alertPct ?? AI_ENVELOPE_ALERT_PCT_DEFAULT;
+    const spent = Math.max(0, Math.round(spend));
+    const runs = rows.reduce((n, r) => n + Number(r.runs), 0);
+    const cost = rows.reduce((n, r) => n + Number(r.cost), 0);
+    const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
+    return {
+      computed_at: now.toISOString(),
+      month_start: monthStart.toISOString().slice(0, 10),
+      spend_paise: spent,
+      envelope_paise: envelope ?? null,
+      alert_pct: pct,
+      alert: envelope !== undefined && spent * 100 >= envelope * pct,
+      paused: kill || (envelope !== undefined && spent >= envelope),
+      run_ceiling_paise: ceiling ?? null,
+      last_30_days: {
+        runs,
+        failed: rows.reduce((n, r) => n + Number(r.failed), 0),
+        refunds: rows.reduce((n, r) => n + Number(r.refunds), 0),
+        cost_paise: Math.round(cost),
+        cost_per_run_paise: runs > 0 ? Math.round(cost / runs) : null,
+        per_capability: rows.map((r) => ({
+          capability: r.capability as AiCapability,
+          runs: Number(r.runs),
+          cost_paise: Math.round(Number(r.cost)),
+        })),
+      },
+    };
+  }
+
+  /**
+   * AI-11 (FR-7, `AI-Q11`): thumbs up and down on results made in the last 7 days, from the feedback
+   * members already give per result (`ai_run_outputs.feedback`; `liked` is up, every other value is
+   * down with that reason). The rate is reported with its count and is null with no answer.
+   */
+  async feedback(now = new Date()): Promise<AdminAiFeedback> {
+    const since = new Date(now.getTime() - 7 * 86_400_000).toISOString();
+    const rows = await this.db.sql<{ feedback: string; n: number }[]>`
+      SELECT feedback::text AS feedback, count(*)::int AS n FROM ai_run_outputs
+       WHERE feedback IS NOT NULL AND created_at >= ${since}::timestamptz
+       GROUP BY feedback ORDER BY feedback`;
+    const up = rows.find((r) => r.feedback === 'liked')?.n ?? 0;
+    const reasons = rows
+      .filter((r) => r.feedback !== 'liked')
+      .map((r) => ({ reason: r.feedback as AiFeedback, count: Number(r.n) }));
+    const down = reasons.reduce((n, r) => n + r.count, 0);
+    return {
+      computed_at: now.toISOString(),
+      days: 7,
+      up: Number(up),
+      down,
+      up_rate: up + down > 0 ? Number(up) / (up + down) : null,
+      target_rate: AI_FEEDBACK_TARGET_RATE,
+      reasons,
     };
   }
 }

@@ -193,6 +193,9 @@ export type GateResult =
   | { ok: true; cases: RoomEvalCase[]; estimate_paise: number; record: Record<string, unknown> }
   | { ok: false; code: 1 | 3; reasons: string[]; record: Record<string, unknown> };
 
+/** AI-11: an evaluation run may bring the month's spend to at most this share of the cap. */
+export const EVAL_SPEND_CEILING_PCT = 80;
+
 export function checkRoomEvalGate(g: GateInput): GateResult {
   const record: Record<string, unknown> = {
     provider: g.provider,
@@ -237,6 +240,12 @@ export function checkRoomEvalGate(g: GateInput): GateResult {
   else if (g.monthSpendPaise + estimate > g.envelopePaise)
     reasons.push(
       `Refused: the estimate (${estimate} paise) plus this month's AI spend (${g.monthSpendPaise} paise) exceeds the remaining monthly AI cap (${g.envelopePaise} paise)`,
+    );
+  // AI-11 (section 8): an evaluation may not take the month past the staff alert line, so member
+  // runs always keep the last fifth of the cap.
+  else if ((g.monthSpendPaise + estimate) * 100 > g.envelopePaise * EVAL_SPEND_CEILING_PCT)
+    reasons.push(
+      `Refused: the estimate (${estimate} paise) plus this month's AI spend (${g.monthSpendPaise} paise) passes ${EVAL_SPEND_CEILING_PCT}% of the monthly AI cap (${g.envelopePaise} paise); member runs keep the rest`,
     );
   if (reasons.length) return { ok: false, code: 1, reasons, record };
   if (!g.registered.includes(g.provider))

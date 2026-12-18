@@ -8,7 +8,8 @@
  * - `paused`: 503 `AI_DISABLED` `paused` or `capability_paused`, or no reason. The Tatva-wide monthly
  *   spend cap (D-SB-06) and the kill switch give the same answer today, so the words must be true
  *   for both (a separate server reason for the cap is a recorded follow-up).
- * - `refused`: a policy block (422 `AI_POLICY_BLOCKED`, run `POLICY_BLOCKED`).
+ * - `refused`: a policy block (422 `AI_POLICY_BLOCKED`, run `POLICY_BLOCKED`), or a picture whose
+ *   projected cost passes the per-run ceiling (422 `AI_RUN_TOO_LARGE`, AI-10 FR-5).
  * - `timed_out`: run `TIMED_OUT`, or `STALE_RUN` (stopped after it stopped moving).
  * - `provider_down`: the outside service failed (run `PROVIDER_UNAVAILABLE`, `PROVIDER_RATE_LIMITED`;
  *   `AI_DISABLED` `provider_unavailable` or `unavailable`).
@@ -58,6 +59,7 @@ export function aiFailureOfError(err: {
       return { kind: 'limit_reached', resetAt: typeof at === 'string' ? at : null };
     }
     case 'AI_POLICY_BLOCKED':
+    case 'AI_RUN_TOO_LARGE':
       return { kind: 'refused' };
     case 'AI_DISABLED': {
       const reason = typeof details.reason === 'string' ? details.reason : null;

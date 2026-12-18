@@ -158,6 +158,7 @@
                   "AI_RUN_IN_PROGRESS",
                   "AI_INPUT_NOT_ALLOWED",
                   "AI_RUN_NOT_CANCELLABLE",
+                  "AI_RUN_TOO_LARGE",
                   "AI_RUN_NOT_FOUND",
                   "AI_BRIEF_LOCKED",
                   "PRO_TOOLS_UNAVAILABLE",
@@ -3839,6 +3840,34 @@
                   "missing"
                 ]
               },
+              "mvx_ai_allowance": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "on",
+                      "off",
+                      "not_set_up"
+                    ]
+                  },
+                  "missing": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "ai_key",
+                        "rate_source",
+                        "vastu_source"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "state",
+                  "missing"
+                ]
+              },
               "mvx_ai_looks": {
                 "type": "object",
                 "properties": {
@@ -4014,6 +4043,7 @@
                     "smc_nl_search",
                     "mvx_pro_registration_v2",
                     "mvx_pro_registration_web",
+                    "mvx_ai_allowance",
                     "mvx_ai_looks"
                   ]
                 },
@@ -4164,6 +4194,7 @@
                     "smc_nl_search",
                     "mvx_pro_registration_v2",
                     "mvx_pro_registration_web",
+                    "mvx_ai_allowance",
                     "mvx_ai_looks",
                     null
                   ]
@@ -4293,6 +4324,7 @@
                       "smc_nl_search",
                       "mvx_pro_registration_v2",
                       "mvx_pro_registration_web",
+                      "mvx_ai_allowance",
                       "mvx_ai_looks"
                     ]
                   }

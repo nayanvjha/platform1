@@ -339,6 +339,58 @@ export const AiStatus = z
   .strict();
 export type AiStatus = z.infer<typeof AiStatus>;
 
+/**
+ * AI-11 (FR-7, `AI-Q11`): `GET /admin/ai/feedback`, the rolling 7-day thumbs-up rate with its count,
+ * read from the feedback members already give on each result (`ai_run_outputs.feedback`: `liked`
+ * is a thumbs up, every other value a thumbs down with that reason). The rate is null with no
+ * answer. Figures only: no member, run or note text.
+ */
+export const AdminAiFeedback = z
+  .object({
+    computed_at: isoInstant,
+    days: z.literal(7),
+    up: z.number().int().min(0),
+    down: z.number().int().min(0),
+    up_rate: z.number().min(0).max(1).nullable(),
+    target_rate: z.number().min(0).max(1),
+    reasons: z.array(z.object({ reason: AiFeedback, count: z.number().int().min(0) }).strict()),
+  })
+  .strict();
+export type AdminAiFeedback = z.infer<typeof AdminAiFeedback>;
+/** `AI-Q11`: at least 60% thumbs up over 7 days (a target, reported with its count). */
+export const AI_FEEDBACK_TARGET_RATE = 0.6;
+
+/**
+ * AI-10 (FR-1, FR-2, FR-3): `GET /ai/allowance`, one entry per live capability that has a limit in
+ * force (`ai.limits`), so a screen can say "7 of 10 designs left" and when one frees up. Additive:
+ * older apps keep reading `GET /ai/status`. Windows are the existing fixed `period_days` windows
+ * (`ai_usage.period_start`), so `next_free_at` is when the current window ends. The words are the
+ * app's (copy catalogue), never the server's.
+ */
+export const AiAllowanceEntry = z
+  .object({
+    capability: AiCapabilityLive,
+    limit: z.number().int().min(0),
+    used: z.number().int().min(0),
+    remaining: z.number().int().min(0),
+    warn_at: z.number().int().min(0),
+    period_days: z.number().int().min(1),
+    next_free_at: isoInstant,
+  })
+  .strict();
+export type AiAllowanceEntry = z.infer<typeof AiAllowanceEntry>;
+
+export const AiAllowance = z
+  .object({
+    capabilities: z.array(AiAllowanceEntry),
+    /** The kill switch or the monthly envelope: generation is resting for everyone. */
+    paused: z.boolean(),
+    /** True until the member's first generation starts (FR-3: the first result is never walled). */
+    first_free_available: z.boolean(),
+  })
+  .strict();
+export type AiAllowance = z.infer<typeof AiAllowance>;
+
 export const UpdateAiRunOutput = z
   .object({
     kept: z.boolean().optional(),
@@ -455,6 +507,8 @@ export const AdminAiSettings = z
     /** DS-042 (D-DS-206): room for every capability, so staff can pause all of them. */
     paused_capabilities: z.array(AiPauseTarget).max(AiPauseTarget.options.length).optional(),
     envelope_paise_month: z.number().int().min(0).nullable().optional(),
+    /** AI-10 (FR-5): the per-picture cost ceiling; null removes it (no ceiling). */
+    run_ceiling_paise: z.number().int().min(1).nullable().optional(),
     /**
      * ARD 13 (D-ARD-20): per-capability route changes, merged into `ai.routes` (capabilities not
      * named keep their route). The primary must be a registered adapter or carry
@@ -667,6 +721,47 @@ export const AdminAiMetrics = z
   })
   .strict();
 export type AdminAiMetrics = z.infer<typeof AdminAiMetrics>;
+
+/**
+ * AI-10 (FR-6, FR-10): `GET /admin/ai/envelope`, the month's spend against the envelope and the last 30
+ * days of runs, refunds and cost per run, for the staff dashboard (SCR-83). A separate route so an
+ * older console that reads `AdminAiMetrics` strictly is never handed a field it does not know.
+ */
+export const AdminAiEnvelope = z
+  .object({
+    computed_at: isoInstant,
+    month_start: z.iso.date(),
+    /** Recorded cost this month plus every reservation in flight (what the envelope check reads). */
+    spend_paise: z.number().int().min(0),
+    envelope_paise: z.number().int().min(0).nullable(),
+    alert_pct: z.number().int().min(1).max(100),
+    /** Spend has reached `alert_pct` of the envelope. */
+    alert: z.boolean(),
+    /** Spend has reached the envelope (or the kill switch is on): generation is resting. */
+    paused: z.boolean(),
+    run_ceiling_paise: z.number().int().min(1).nullable(),
+    last_30_days: z
+      .object({
+        runs: z.number().int().min(0),
+        failed: z.number().int().min(0),
+        /** Runs that gave their use back (failed, cancelled, refused or every picture held). */
+        refunds: z.number().int().min(0),
+        cost_paise: z.number().int().min(0),
+        cost_per_run_paise: z.number().nullable(),
+        per_capability: z.array(
+          z
+            .object({
+              capability: AiCapability,
+              runs: z.number().int().min(0),
+              cost_paise: z.number().int().min(0),
+            })
+            .strict(),
+        ),
+      })
+      .strict(),
+  })
+  .strict();
+export type AdminAiEnvelope = z.infer<typeof AdminAiEnvelope>;
 
 // ---------------------------------------------------------------------------------------------
 // Provider port (21/04 section 6.3). Serialisable parts are zod; the adapter interface is TS.
@@ -1111,6 +1206,17 @@ export const AiLimitsInForce = AiLimitsSetting.transform((stored) => ({
 }));
 
 export const AiEnvelopeSetting = z.number().int().min(0);
+/**
+ * AI-10 (FR-5): `ai.run_ceiling_paise`, the most one picture may be projected to cost. A run whose
+ * estimate per picture passes it is refused (422 `AI_RUN_TOO_LARGE`) before any provider call. No
+ * stored row means no ceiling, so a server that meets an unset production row behaves as before;
+ * `AI_RUN_CEILING_PROPOSED_PAISE` is the planning ceiling staff store (Rs 5, AI-Q8, an estimate).
+ */
+export const AiRunCeilingSetting = z.number().int().min(1);
+export const AI_RUN_CEILING_PROPOSED_PAISE = 500;
+/** AI-10 (FR-6): `ai.envelope_alert_pct`, when staff see the spend alert; absent means 80. */
+export const AiEnvelopeAlertPctSetting = z.number().int().min(1).max(100);
+export const AI_ENVELOPE_ALERT_PCT_DEFAULT = 80;
 export const AiKillSwitchSetting = z.boolean();
 export const AiPausedCapabilitiesSetting = z.array(AiPauseTarget);
 export const AiProvidersSetting = z.record(z.string(), z.object({ enabled: z.boolean() }).strict());

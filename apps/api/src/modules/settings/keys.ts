@@ -20,6 +20,8 @@ import {
   BoardExportSetting,
   AiConcurrencySetting,
   AiEnvelopeSetting,
+  AiEnvelopeAlertPctSetting,
+  AiRunCeilingSetting,
   AiStylesTestedSetting,
   AiIntakeSetting,
   AiKillSwitchSetting,
@@ -244,6 +246,10 @@ export const SETTING = {
    */
   aiPhotosAbroad: { key: 'ai.photos_abroad_allowed', schema: FeatureSwitchSetting },
   aiEnvelope: { key: 'ai.envelope_paise_month', schema: AiEnvelopeSetting },
+  /** AI-10 (FR-5): per-picture cost ceiling; absent means no ceiling. */
+  aiRunCeiling: { key: 'ai.run_ceiling_paise', schema: AiRunCeilingSetting },
+  /** AI-10 (FR-6): staff spend alert threshold; absent means 80. */
+  aiEnvelopeAlertPct: { key: 'ai.envelope_alert_pct', schema: AiEnvelopeAlertPctSetting },
   /** AI-03: styles that passed the quality check (written by AI-11); absent means none yet. */
   aiStylesTested: { key: 'ai.styles_tested', schema: AiStylesTestedSetting },
   aiKillSwitch: { key: 'ai.kill_switch', schema: AiKillSwitchSetting },
@@ -488,6 +494,8 @@ export const SETTING = {
     key: 'features.mvx_pro_registration_web',
     schema: FeatureSwitchSetting,
   },
+  /** AI-10: the phone allowance counter and cost line (seed 228); display only. */
+  mvxAiAllowanceFeatures: { key: 'features.mvx_ai_allowance', schema: FeatureSwitchSetting },
   /** AI-03: room presets and tested looks on the phone (seed 229). */
   mvxAiLooksFeatures: { key: 'features.mvx_ai_looks', schema: FeatureSwitchSetting },
   /** SMC-10 (D-SMC-12): no row until the founder picks the windows; read with `getOptional`. */

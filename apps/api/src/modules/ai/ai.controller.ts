@@ -30,6 +30,7 @@ import {
   type AiRun,
   type AiRunList,
   type AiRunOutput,
+  type AiAllowance,
   type AiStatus,
   type Message,
   type RoomPhotoCheck,
@@ -100,6 +101,15 @@ export class AiController {
   @Header('Cache-Control', 'no-store')
   status(@CurrentUser() actor: UserActor): Promise<AiStatus> {
     return this.gateway.status(actor);
+  }
+
+  /** AI-10 (FR-1 to FR-3): the member's own allowance per capability; additive to `/ai/status`. */
+  @Get('allowance')
+  @Access(SESSION)
+  @RateLimit(AI_READ)
+  @Header('Cache-Control', 'no-store')
+  allowance(@CurrentUser() actor: UserActor): Promise<AiAllowance> {
+    return this.gateway.allowance(actor);
   }
 
   @Get('runs')

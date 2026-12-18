@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { Inject, Injectable, Optional } from '@nestjs/common';
 import {
   AI_ACTIVE_STATUSES,
+  type AiAllowance,
   AiCapabilityLive,
   type AiCapabilityStatus,
   type AiCapabilitiesSetting,
@@ -476,6 +477,8 @@ export class AiGatewayService {
     // ARD 03C (debt 5): price the run before it exists; W0.02 (A19): the hold is checked and written
     // inside the insert transaction below, under the global envelope lock.
     const priced = await this.priceRun({ ...input, userText });
+    // AI-10 (FR-5): a picture projected above `ai.run_ceiling_paise` is refused before any write.
+    await this.assertWithinCeiling(priced.estimate, priced.pictures ?? 1);
 
     const maxActive =
       (await this.settings.getOptional(
@@ -672,7 +675,7 @@ export class AiGatewayService {
    */
   private async priceRun(
     input: CreateRunInput,
-  ): Promise<{ estimate: number; envelope: number | undefined }> {
+  ): Promise<{ estimate: number; envelope: number | undefined; pictures?: number }> {
     if (!this.registry || UNPRICED_CAPABILITIES.has(input.capability))
       return { estimate: 0, envelope: undefined };
     const [routes, providers, envelope] = await Promise.all([
@@ -708,6 +711,8 @@ export class AiGatewayService {
         return {
           estimate: Math.max(0, resolved.primary.estimate('editImage', req).paise),
           envelope,
+          // AI-10 (FR-5): the ceiling is per picture, so a four-concept run is judged per concept.
+          pictures: req.concepts,
         };
       }
       const req = {
@@ -734,6 +739,62 @@ export class AiGatewayService {
       // No adapter here: preflight has already answered "not set up" for a member route.
       return { estimate: 0, envelope: undefined };
     }
+  }
+
+  /**
+   * AI-10 (FR-5): 422 `AI_RUN_TOO_LARGE` when the projected cost of one picture (`estimate` over
+   * `pictures`) passes `ai.run_ceiling_paise`. No stored ceiling means none is enforced. Called
+   * before any provider call by `createRun` and by `CapabilityRun.start`.
+   */
+  async assertWithinCeiling(estimate: number, pictures = 1): Promise<void> {
+    const ceiling = await this.settings.getOptional(
+      SETTING.aiRunCeiling.key,
+      SETTING.aiRunCeiling.schema,
+    );
+    if (ceiling === undefined) return;
+    const perPicture = estimate / Math.max(1, Math.floor(pictures));
+    if (perPicture > ceiling)
+      throw new ApiError('AI_RUN_TOO_LARGE', {
+        ceiling_paise: ceiling,
+        estimate_paise: Math.ceil(perPicture),
+      });
+  }
+
+  /**
+   * AI-10 (FR-1 to FR-3): `GET /ai/allowance`. One entry per live capability with a limit in force,
+   * read from the same `ai_usage` windows `assertWithinLimits` enforces, so the counter can never
+   * promise more than the server allows. `first_free_available` is true until the member's first
+   * generation has started.
+   */
+  async allowance(actor: UserActor, now = new Date()): Promise<AiAllowance> {
+    const [kill, limits, envelope] = await Promise.all([
+      this.settings.get(SETTING.aiKillSwitch.key, SETTING.aiKillSwitch.schema),
+      this.settings.getOptional(SETTING.aiLimits.key, SETTING.aiLimits.schema),
+      this.settings.getOptional(SETTING.aiEnvelope.key, SETTING.aiEnvelope.schema),
+    ]);
+    const capabilities: AiAllowance['capabilities'] = [];
+    for (const c of AiCapabilityLive.options) {
+      const limit = limits?.[c];
+      if (!limit) continue;
+      const used = await this.usedInPeriod(actor.userId, c, limit.period_days, now);
+      capabilities.push({
+        capability: c,
+        limit: limit.count,
+        used: Math.min(used.count, limit.count),
+        remaining: Math.max(0, limit.count - used.count),
+        warn_at: limit.warn_at,
+        period_days: limit.period_days,
+        next_free_at: used.resetAt.toISOString(),
+      });
+    }
+    const [started] = await this.db.sql<{ n: number }[]>`
+      SELECT count(*)::int AS n FROM (
+        SELECT 1 FROM ai_runs WHERE user_id = ${actor.userId} AND started_at IS NOT NULL LIMIT 1) s`;
+    return {
+      capabilities,
+      paused: kill || (await this.envelopeReached(envelope, now)),
+      first_free_available: (started?.n ?? 0) === 0,
+    };
   }
 
   /** Refuses a run whose estimate would pass the envelope; returns the paise to hold. */
