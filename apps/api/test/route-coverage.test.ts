@@ -96,6 +96,7 @@ describe('route coverage', () => {
       'GET /api/v1/admin/ai/eval-runs staff',
       'GET /api/v1/admin/ai/eval-runs/:id/pairs/next staff',
       'GET /api/v1/admin/ai/eval-runs/:id/summary staff',
+      'GET /api/v1/admin/ai/feedback staff',
       'GET /api/v1/admin/ai/knowledge staff',
       'GET /api/v1/admin/ai/knowledge/:kind/:key staff',
       'GET /api/v1/admin/ai/knowledge/relations staff',
