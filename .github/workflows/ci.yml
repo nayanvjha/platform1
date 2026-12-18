@@ -246,8 +246,13 @@ jobs:
           done
 
   web-e2e:
-    name: web smoke (Playwright)
+    # Two runners (18 Dec 2026): 496 tests took 6.4 min on one runner even at 4 workers.
+    name: web smoke (Playwright, part ${{ matrix.shard }} of 2)
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -269,7 +274,7 @@ jobs:
         run: for i in 1 2 3; do pnpm --filter @tatva/web exec playwright install --with-deps chromium && exit 0; sleep $((i * 15)); done; exit 1
       - name: Runner size (for the Playwright worker count)
         run: echo "vCPU $(nproc)"; free -g | head -2
-      - run: pnpm --filter @tatva/web e2e
+      - run: pnpm --filter @tatva/web e2e --shard=${{ matrix.shard }}/2
         env:
           CI: 'true'
       # BF-170 (D-BF-1702): the beginner suite, rule-based path only, at laptop, tablet and phone
@@ -279,6 +284,7 @@ jobs:
       # versions; accept, decline, plan changed). Spine on; the specs answer the job's reads
       # themselves. No secrets.
       - name: Job decisions on the web
+        if: matrix.shard == 1
         run: pnpm --filter @tatva/web exec playwright test e2e/job-decisions.spec.ts e2e/job-estimate.spec.ts --project=desktop
         env:
           CI: 'true'
@@ -338,8 +344,14 @@ jobs:
 
   # The 3D editor suite (about 8 min) runs in its own runner too (dev speed policy, 14 Dec 2026).
   web-e2e-3d:
-    name: web 3D editor (Playwright)
+    # One runner per screen width (18 Dec 2026): the 30 tests are CPU-bound software WebGL, about
+    # 56 s each across 4 workers, 7.0 min on one runner.
+    name: web 3D editor (Playwright, ${{ matrix.project }})
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        project: [plan-3d-editor, plan-3d-editor-1024, plan-3d-editor-768]
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -361,7 +373,7 @@ jobs:
       - name: Install Chromium for Playwright, retried because apt mirrors fail now and then
         run: for i in 1 2 3; do pnpm --filter @tatva/web exec playwright install --with-deps chromium && exit 0; sleep $((i * 15)); done; exit 1
       - name: 3D editor (Plan Studio)
-        run: pnpm --filter @tatva/web exec playwright test --project=plan-3d-editor --project=plan-3d-editor-1024 --project=plan-3d-editor-768
+        run: pnpm --filter @tatva/web exec playwright test --project=${{ matrix.project }}
         env:
           CI: 'true'
           PLAN_STUDIO_E2E: 'on'
@@ -372,7 +384,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: plan-3d-editor-report
+          name: plan-3d-editor-report-${{ matrix.project }}
           path: |
             apps/web/test-results
             apps/web/playwright-report
