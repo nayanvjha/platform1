@@ -4,6 +4,7 @@ import {
   POLL_CEILING_MS,
   conceptCap,
   generateRequest,
+  allowanceLine,
   generateState,
   nextPollDelay,
   overrideCount,
@@ -161,6 +162,20 @@ describe('uses and refusals', () => {
 });
 
 describe('Generate button', () => {
+  it('AI-10: with the allowance, the footer says the cost and what is left (found on the RMX3782)', () => {
+    const allowance = { remaining: 19, limit: 20, next_free_at: null };
+    expect(generateState({ ...base, allowance }).line).toBe(
+      'This uses 1 design. 19 of 20 designs left.',
+    );
+    expect(generateState({ ...base, allowance: null }).line).toBe(generateState(base).line);
+    expect(allowanceLine({ remaining: 0, limit: 1, next_free_at: null })).toBe(
+      '0 of 1 design left.',
+    );
+    expect(allowanceLine({ remaining: 0, limit: 3, next_free_at: '2026-12-24T00:00:00Z' })).toMatch(
+      /^0 of 3 designs left\. More free up on 24 Dec\.$/,
+    );
+  });
+
   it('each disabled reason in order, and the actions', () => {
     expect(generateState({ ...base, guest: true })).toMatchObject({
       label: 'Sign in to generate',

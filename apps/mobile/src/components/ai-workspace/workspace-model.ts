@@ -1,3 +1,4 @@
+import { ALLOWANCE } from '../ai/copy';
 import {
   AI_ACTIVE_STATUSES,
   PROVIDER_DOWN_TEXT,
@@ -456,10 +457,28 @@ export interface GenInput {
   /** The newest run ended with nothing made: the button reads "Try again". */
   lastFailed: boolean;
   uses: WorkspaceUses | null;
+  /** AI-10 (`mvx_ai_allowance` on): the room design allowance from GET /ai/allowance. */
+  allowance?: { remaining: number; limit: number; next_free_at: string | null } | null;
 }
 
 /** The Generate button (screen spec 3.8): the first rule that applies wins. */
+/**
+ * AI-10 (found on the RMX3782): the studio footer says what a design costs and what is left, in
+ * the allowance words ('This uses 1 design. 19 of 20 designs left.'), instead of the older uses
+ * line, while `mvx_ai_allowance` is on.
+ */
+export function allowanceLine(a: {
+  remaining: number;
+  limit: number;
+  next_free_at: string | null;
+}): string {
+  const left = ALLOWANCE.left(a.remaining, a.limit, ALLOWANCE.noun(a.limit));
+  if (a.remaining > 0) return `${ALLOWANCE.costLine} ${left}`;
+  return a.next_free_at ? `${left} ${ALLOWANCE.frees(shortDate(a.next_free_at))}` : left;
+}
+
 export function generateState(i: GenInput): GenState {
+  const line = () => (i.allowance ? allowanceLine(i.allowance) : usesLine(i.uses));
   const off = (line: string, label = t('ws.gen.button')): GenState => ({
     label,
     line,
@@ -494,18 +513,18 @@ export function generateState(i: GenInput): GenState {
   if (i.consentNeeded)
     return {
       label: t('ws.gen.consent'),
-      line: usesLine(i.uses),
+      line: line(),
       disabled: false,
       action: 'consent',
     };
   if (i.lastFailed)
     return {
       label: t('ws.gen.try_again'),
-      line: usesLine(i.uses),
+      line: line(),
       disabled: false,
       action: 'retry',
     };
-  return { label: t('ws.gen.button'), line: usesLine(i.uses), disabled: false, action: 'generate' };
+  return { label: t('ws.gen.button'), line: line(), disabled: false, action: 'generate' };
 }
 
 // ---- versions --------------------------------------------------------------------------------------
