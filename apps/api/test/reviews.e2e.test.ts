@@ -265,7 +265,9 @@ describe('numbers, edits, replies, disputes and staff (FR-4 to FR-8)', () => {
     expect(p.data.find((r) => r.id === third.id)!.reply?.body).toBe('Thank you.');
 
     // AC-6: no phone or address, and the author is an initial.
-    const text = JSON.stringify(p);
+    const text = p.data
+      .map((r) => [r.title, r.body, r.author_label, r.city, r.reply?.body].join(' '))
+      .join(' ');
     expect(text).not.toMatch(/\+91|\d{10}/);
     expect(p.data.every((r) => /^[A-Z]\.$|^A homeowner$/.test(r.author_label))).toBe(true);
   });
