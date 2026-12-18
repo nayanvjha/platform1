@@ -829,6 +829,8 @@ export const WS = {
   'ws.err.not_found': 'We could not find this design.',
   'ws.err.rate_limited': 'Too many tries in a short time. Please wait a minute.',
   'ws.err.network': 'We could not reach Tatva. Check your connection and try again.',
+  'ws.err.needs_homeowner':
+    'Room redesign is for your homeowner side. Switch to homeowner from your account to use it.',
   'ws.err.unknown': 'Something went wrong. Please try again.',
   'ws.run.provider_unavailable':
     'The design service is busy right now. Please try again in a few minutes.',

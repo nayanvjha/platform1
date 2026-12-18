@@ -87,6 +87,14 @@ describe('photo intake (04B)', () => {
     expect(mockSet).not.toHaveBeenCalled();
   });
 
+  it('a professional on the professional side is told to switch, not that the connection failed', async () => {
+    mockCheck.mockRejectedValue(
+      new ApiError('ROLE_REQUIRED', 403, 'r', { required_role: 'homeowner' }),
+    );
+    expect(await intakePhoto(picked)).toEqual({ kind: 'needs_homeowner' });
+    expect(mockSet).not.toHaveBeenCalled();
+  });
+
   it('not set up keeps the photo in a saved room', async () => {
     mockCheck.mockRejectedValue(new ApiError('AI_DISABLED', 503, 'r', { reason: 'not_set_up' }));
     expect(await intakePhoto(picked)).toEqual({
