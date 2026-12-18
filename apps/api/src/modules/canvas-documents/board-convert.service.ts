@@ -29,15 +29,6 @@ interface BoardHead {
   project_id: string | null;
 }
 
-interface ItemRow {
-  id: string;
-  kind: string;
-  file_id: string | null;
-  product_id: string | null;
-  note_text: string | null;
-  swatch: unknown;
-}
-
 /** A board item laid out in a grid on a portrait page, for a board that was never arranged. */
 export function gridPlacements(itemIds: readonly string[]): scene.BoardPlacementLike[] {
   const page = PAGE.portrait;
@@ -53,11 +44,43 @@ export function gridPlacements(itemIds: readonly string[]): scene.BoardPlacement
   }));
 }
 
+type NewElement = Omit<scene.SceneElement, 'version'>;
+const TEXT_COLOURS = new Set([
+  'ink',
+  'muted',
+  'accent',
+  'sage',
+  'clay',
+  'sand',
+  'sky',
+  'rose',
+  'white',
+]);
+
+/** A board label as canvas text: the board's fonts and sizes mapped onto the canvas's own words. */
+export function labelProps(p: scene.BoardPlacementLike): Record<string, unknown> {
+  const size = p.size === 'title' || p.size === 'display' ? 'l' : p.size === 'eyebrow' ? 's' : 'm';
+  const align =
+    p.align === 'centre' || p.align === 'center'
+      ? 'centre'
+      : p.align === 'right'
+        ? 'right'
+        : 'left';
+  return {
+    text: (p.text ?? '').slice(0, 5000),
+    font: p.font === 'spectral' || p.font === 'display' ? 'display' : 'body',
+    size,
+    colour: p.colour && TEXT_COLOURS.has(p.colour) ? p.colour : 'ink',
+    align,
+  };
+}
+
 /**
  * MB-01 (`mvx_moodboard_entry`): an old board becomes its moodboard on first open, once. The same
  * mapping as the J-56 batch job (`apps/worker/src/content/canvas-board-migration.ts`, through
- * `scene.boardToElements`), on demand and for the caller's own board only. Notes become sticky notes
- * and colour and material swatches become swatches; a board that was never arranged gets its items in a grid.
+ * `scene.boardToElements`) for the page and the boxes, and each item through the same rules as
+ * importing it by hand (`boardItemElement`): eligible sources only, credits, Tatva AI marks; an item
+ * that may not be shown is skipped and listed. A board that was never arranged gets its items in a grid.
  * The board and its items are only read. `source_board_id` is unique, so a retry or a second device
  * gets the same document back.
  */
@@ -171,55 +194,16 @@ export class BoardConvertService {
           sql`UPDATE canvas_documents SET source_board_id = NULL WHERE id = ${existing.id}`,
         );
 
-      const items = (await tx.execute(sql`
-        SELECT i.id, i.kind::text AS kind, i.product_id, i.note_text, i.swatch,
-               coalesce(i.file_id, pi.file_id, o.file_id, sd.file_id) AS file_id
-          FROM board_items i
-          LEFT JOIN portfolio_images pi ON pi.id = i.portfolio_image_id
-          LEFT JOIN studio_designs sd ON sd.id = i.studio_design_id
-          LEFT JOIN ai_run_outputs o ON o.id = i.ai_run_output_id
-         WHERE i.board_id = ${boardId}
-         ORDER BY i.sort_order, i.created_at`)) as unknown as ItemRow[];
+      const itemIds = (
+        (await tx.execute(sql`
+          SELECT id FROM board_items WHERE board_id = ${boardId}
+           ORDER BY sort_order, created_at`)) as unknown as { id: string }[]
+      ).map((r) => r.id);
+      const present = new Set(itemIds);
       const saved = json<scene.BoardPlacementLike[] | null>(board.placements);
       const arranged = board.orientation !== null && saved !== null;
-      const placements = arranged ? saved : gridPlacements(items.map((i) => i.id));
+      const placements = arranged ? saved : gridPlacements(itemIds);
       const page = PAGE[arranged ? board.orientation! : 'portrait'];
-      const byId = new Map(items.map((i) => [i.id, i]));
-      const { elements, skipped } = scene.boardToElements(
-        page,
-        placements,
-        new Map(
-          items.map((i) => [
-            i.id,
-            {
-              kind: i.kind === 'product' ? ('product' as const) : ('image' as const),
-              file_id: i.file_id,
-              product_id: i.product_id,
-            },
-          ]),
-        ),
-        randomUUID,
-      );
-      const made = elements.map((e) => {
-        const ref = e.props.board_item_id;
-        const item = typeof ref === 'string' ? byId.get(ref) : undefined;
-        if (item?.kind === 'note')
-          return {
-            ...e,
-            type: 'sticky' as const,
-            props: { text: (item.note_text ?? '').slice(0, 2000) },
-          };
-        const swatch = item?.swatch
-          ? json<{ hex?: string; name?: string } | null>(item.swatch)
-          : null;
-        if (swatch?.hex)
-          return {
-            ...e,
-            type: 'swatch' as const,
-            props: { hex: swatch.hex, name: (swatch.name ?? swatch.hex).slice(0, 120) },
-          };
-        return e;
-      });
 
       const [d] = (await tx.execute(sql`
         INSERT INTO canvas_documents (project_id, owner_user_id, title, kind, source_board_id)
@@ -232,11 +216,74 @@ export class BoardConvertService {
           VALUES (${board.project_id}, 'canvas_document', ${documentId}, ${board.name.slice(0, 120)}, 'canvas',
                   '{"origin":"board","linked_by":"member"}'::jsonb, ${me})
           ON CONFLICT DO NOTHING`);
+      const { doc } = await this.docs.access(tx, me, documentId, 'edit');
+
+      // One A4 frame of the board's page size; each placement keeps its box inside it.
+      const frame = randomUUID();
+      const made: NewElement[] = [
+        {
+          id: frame,
+          type: 'frame',
+          parent_id: null,
+          z: 0,
+          x: 0,
+          y: 0,
+          w: page.w,
+          h: page.h,
+          rotation: 0,
+          props: { name: 'A4 page', clip: true },
+          locked: false,
+        },
+      ];
+      const skipped: MoodboardFromBoardResult['skipped'] = [];
+      for (const [i, p] of placements.entries()) {
+        const base = {
+          id: randomUUID(),
+          parent_id: frame,
+          z: i + 1,
+          x: p.x,
+          y: p.y,
+          w: p.w,
+          h: p.h,
+          rotation: p.rotation ?? 0,
+          locked: false,
+        };
+        if (p.kind === 'label') {
+          made.push({ ...base, type: 'text', props: labelProps(p) });
+          continue;
+        }
+        if (p.kind !== 'item' || !p.item_id || !present.has(p.item_id)) {
+          skipped.push({ placement_id: p.id, reason: 'item_gone' });
+          continue;
+        }
+        // The same rules as importing the item by hand: eligible sources only, credits locked,
+        // Tatva AI marked, notes as notes, swatches as swatches, products through the catalogue.
+        try {
+          const got = await this.docs.boardItemElement(actor, doc, p.item_id, frame);
+          const el = got.elements[0];
+          if (!el) {
+            skipped.push({ placement_id: p.id, reason: 'unavailable' });
+            continue;
+          }
+          const picture = el.type === 'image' || el.type === 'product';
+          made.push({
+            ...base,
+            type: el.type,
+            props: {
+              ...el.props,
+              ...(picture ? { crop: p.crop ?? null, caption: p.caption ?? el.props.caption } : {}),
+            },
+          });
+        } catch (e) {
+          if (!(e instanceof ApiError)) throw e;
+          skipped.push({ placement_id: p.id, reason: 'unavailable' });
+        }
+      }
       await this.insert(tx, documentId, made, me);
       return {
         document_id: documentId,
         created: true,
-        skipped: skipped.map((placement_id) => ({ placement_id, reason: 'item_gone' as const })),
+        skipped,
       };
     });
   }
@@ -244,7 +291,7 @@ export class BoardConvertService {
   private async insert(
     tx: Tx,
     documentId: string,
-    elements: ReturnType<typeof scene.boardToElements>['elements'],
+    elements: readonly NewElement[],
     createdBy: string,
   ): Promise<void> {
     if (!elements.length) return;

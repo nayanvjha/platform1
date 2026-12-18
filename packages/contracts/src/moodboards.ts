@@ -56,9 +56,12 @@ export const MoodboardFromBoardResult = z
     document_id: id,
     /** False when the board had been turned into a moodboard before (a retry, another device). */
     created: z.boolean(),
-    /** Placements left out because their item has left the board; empty on a repeat. */
+    /**
+     * Placements left out: `item_gone` when the item has left the board, `unavailable` when its
+     * source may not be shown any more (taken down, licence ended). Empty on a repeat.
+     */
     skipped: z.array(
-      z.object({ placement_id: z.string(), reason: z.literal('item_gone') }).strict(),
+      z.object({ placement_id: z.string(), reason: z.enum(['item_gone', 'unavailable']) }).strict(),
     ),
   })
   .strict();

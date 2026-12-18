@@ -72221,7 +72221,8 @@
                 "reason": {
                   "type": "string",
                   "enum": [
-                    "item_gone"
+                    "item_gone",
+                    "unavailable"
                   ]
                 }
               },

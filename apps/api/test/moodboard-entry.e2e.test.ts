@@ -189,6 +189,11 @@ describe('from-board', () => {
     ]);
     const swatch = doc.elements.find((e) => e.type === 'swatch')!;
     expect(swatch.props).toMatchObject({ hex: '#eae4d8', name: 'Tone #eae4d8' });
+    expect(doc.elements.find((e) => e.type === 'text')!.props).toMatchObject({
+      text: 'Living room, Sector 56',
+      font: 'display',
+      size: 'l',
+    });
     const note = doc.elements.find((e) => e.type === 'sticky')!;
     expect(String(note.props.text)).toMatch(/^Keep the teak swing/);
     expect(items).toHaveLength(6);
@@ -206,6 +211,44 @@ describe('from-board', () => {
       (await as(owner.token).get(`/canvas/documents/${r.document_id}`).expect(200)).body,
     );
     expect(doc.elements).toHaveLength(1 + 5 + 1);
+  });
+
+  it('a photo item becomes a picture with its crop; an item that may not be shown is skipped', async () => {
+    const b = await board(owner.token, 'Photos');
+    const f = randomUUID();
+    await h.db.sql`
+      INSERT INTO files (id, owner_user_id, purpose, visibility, storage_key, mime, size_bytes, width, height,
+        sha256, scan_status, moderation_status, exif_stripped, upload_completed_at, variants)
+      VALUES (${f}, ${owner.userId}, 'canvas_asset', 'private', ${`files/${f}/x.jpg`}, 'image/jpeg', 10, 1200, 900,
+        ${'d'.repeat(64)}, 'clean', 'pending', true, now(), ${JSON.stringify({ display: `files/${f}/d.jpg` })}::jsonb)`;
+    const [photo] = await h.db.sql<{ id: string }[]>`
+      INSERT INTO board_items (board_id, kind, file_id, added_by_user_id, sort_order)
+      VALUES (${b.id}, 'own_photo', ${f}, ${owner.userId}, 0) RETURNING id`;
+    // An idea whose picture has been erased: nothing left that may be shown.
+    const [gone] = await h.db.sql<{ id: string }[]>`
+      INSERT INTO board_items (board_id, kind, added_by_user_id, sort_order)
+      VALUES (${b.id}, 'idea', ${owner.userId}, 1) RETURNING id`;
+    const pPhoto = { ...at(photo!.id, 30), crop: { t: 0, r: 0.1, b: 0, l: 0.1 } };
+    const pGone = at(gone!.id, 200);
+    await h.db.sql`
+      INSERT INTO board_canvases (board_id, orientation, background, placements, version)
+      VALUES (${b.id}, 'landscape', 'ivory', ${JSON.stringify([pPhoto, pGone])}::jsonb, 1)`;
+    const r = MoodboardFromBoardResult.parse(
+      (await as(owner.token).post('/canvas/documents/from-board', { board_id: b.id }).expect(200))
+        .body,
+    );
+    expect(r.skipped).toEqual([{ placement_id: pGone.id, reason: 'unavailable' }]);
+    const doc = CanvasDocumentFull.parse(
+      (await as(owner.token).get(`/canvas/documents/${r.document_id}`).expect(200)).body,
+    );
+    const pic = doc.elements.find((e) => e.type === 'image')!;
+    expect(pic.file_id).toBe(f);
+    expect(pic).toMatchObject({ x: 30, y: 40, w: 120, h: 120 });
+    expect(pic.props).toMatchObject({
+      board_item_id: photo!.id,
+      crop: { t: 0, r: 0.1, b: 0, l: 0.1 },
+      source: { kind: 'board_item', id: photo!.id },
+    });
   });
 
   it('lays out a board that was never arranged in a grid', async () => {
