@@ -8,6 +8,7 @@ import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { ApiError } from '@/lib/api';
 import { boardsApi } from '@/lib/boards';
+import { shareLink } from '@/lib/share';
 import { space } from '@/theme';
 import { Button } from '../Button';
 import { Avatar, FilterChip, ListRow } from '../Display';
@@ -39,7 +40,22 @@ export const PEOPLE = {
   remove: (name: string) => `Remove ${name}`,
   removed: (name: string) => `${name} was removed from this board.`,
   offline: 'Connect to invite or change who can see this board.',
+  addDesigner: 'Add your designer',
+  addDesignerHint: 'Pick a professional you already talk to. They see only this board.',
+  noDesigners: 'Start a conversation with a professional first, then add them here.',
+  addAs: 'Add as collaborator',
+  designerAdded: (name: string) => `${name} was invited to this board.`,
+  copyLink: 'Share a view-only link',
+  linkHint:
+    'Anyone with the link can view this board for 7 days. Making a new link stops the old one.',
+  linkTitle: 'A board',
 } as const;
+
+/** A professional from the owner's conversations, for "Add your designer" (FR-3). */
+export interface DesignerChoice {
+  professionalId: string;
+  name: string;
+}
 
 /**
  * PT-05 (`mvx_board_collab`): the board's people on its Share screen. The owner sees everyone with
@@ -47,7 +63,18 @@ export const PEOPLE = {
  * person; a collaborator sees the active members only. The invitation always answers "sent", so the
  * screen never says whether a number has an account. TODO(UX-03): states kit.
  */
-export function BoardPeople({ boardId, offline }: { boardId: string; offline: boolean }) {
+export function BoardPeople({
+  boardId,
+  offline,
+  designers = [],
+  boardName = PEOPLE.linkTitle,
+}: {
+  boardId: string;
+  offline: boolean;
+  /** Professionals from the owner's conversations (FR-3: never a search of everyone). */
+  designers?: readonly DesignerChoice[];
+  boardName?: string;
+}) {
   const toast = useToast();
   const [data, setData] = useState<BoardMembers | null>(null);
   const [failed, setFailed] = useState(false);
@@ -55,6 +82,9 @@ export function BoardPeople({ boardId, offline }: { boardId: string; offline: bo
   const [role, setRole] = useState<BoardMemberRole>('editor');
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [designer, setDesigner] = useState<string | null>(null);
+  const [designerRole, setDesignerRole] = useState<'commenter' | 'editor'>('commenter');
+  const [linking, setLinking] = useState(false);
 
   // Each read is asked for by bumping `tick`; the effect only sets state once the read answers.
   const [tick, setTick] = useState(0);
@@ -96,6 +126,37 @@ export function BoardPeople({ boardId, offline }: { boardId: string; offline: bo
       );
     } finally {
       setSending(false);
+    }
+  }
+
+  async function addDesigner() {
+    const pick = designers.find((d) => d.professionalId === designer);
+    if (!pick) return;
+    setSending(true);
+    try {
+      await boardsApi.inviteMember(boardId, {
+        professional_id: pick.professionalId,
+        role: designerRole,
+      });
+      toast(PEOPLE.designerAdded(pick.name));
+      setDesigner(null);
+      load();
+    } catch (err) {
+      toast(err instanceof ApiError && err.status === 409 ? PEOPLE.full : PEOPLE.failed);
+    } finally {
+      setSending(false);
+    }
+  }
+
+  async function shareViewLink() {
+    setLinking(true);
+    try {
+      const link = await boardsApi.createInviteLink(boardId);
+      await shareLink(boardName, `tatva://boards/join/${link.token}`).catch(() => false);
+    } catch {
+      toast(PEOPLE.failed);
+    } finally {
+      setLinking(false);
     }
   }
 
@@ -224,6 +285,55 @@ export function BoardPeople({ boardId, offline }: { boardId: string; offline: bo
             reason={offline ? PEOPLE.offline : undefined}
             onPress={() => void invite()}
             testID="board-people-invite"
+          />
+          <Text variant="label">{PEOPLE.addDesigner}</Text>
+          <Text variant="small" tone="secondary">
+            {designers.length > 0 ? PEOPLE.addDesignerHint : PEOPLE.noDesigners}
+          </Text>
+          {designers.length > 0 ? (
+            <>
+              <View style={styles.chips} accessibilityRole="radiogroup">
+                {designers.map((d) => (
+                  <FilterChip
+                    key={d.professionalId}
+                    label={d.name}
+                    selected={designer === d.professionalId}
+                    onPress={() => setDesigner(d.professionalId)}
+                    testID={`board-people-designer-${d.professionalId}`}
+                  />
+                ))}
+              </View>
+              <View style={styles.chips} accessibilityRole="radiogroup">
+                {(['commenter', 'editor'] as const).map((r) => (
+                  <FilterChip
+                    key={r}
+                    label={PEOPLE.role[r]}
+                    selected={designerRole === r}
+                    onPress={() => setDesignerRole(r)}
+                    testID={`board-people-designer-role-${r}`}
+                  />
+                ))}
+              </View>
+              <Button
+                label={PEOPLE.addAs}
+                variant="secondary"
+                loading={sending}
+                disabled={offline || !designer}
+                onPress={() => void addDesigner()}
+                testID="board-people-add-designer"
+              />
+            </>
+          ) : null}
+          <Text variant="small" tone="secondary">
+            {PEOPLE.linkHint}
+          </Text>
+          <Button
+            label={PEOPLE.copyLink}
+            variant="tertiary"
+            loading={linking}
+            disabled={offline}
+            onPress={() => void shareViewLink()}
+            testID="board-people-link"
           />
         </View>
       ) : null}
