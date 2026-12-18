@@ -34871,6 +34871,28 @@
               },
               "show_card": {
                 "type": "boolean"
+              },
+              "see_fewer": {
+                "type": "object",
+                "properties": {
+                  "styles": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "rooms": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "required": [
+                  "styles",
+                  "rooms"
+                ],
+                "additionalProperties": false
               }
             },
             "required": [
@@ -34882,7 +34904,8 @@
               "budget_band",
               "role",
               "onboarding",
-              "show_card"
+              "show_card",
+              "see_fewer"
             ],
             "additionalProperties": false
           },
@@ -116040,6 +116063,42 @@
                     "enum": [
                       true
                     ]
+                  },
+                  "undo_see_fewer": {
+                    "type": "object",
+                    "properties": {
+                      "styles": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "maxLength": 64,
+                          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+                        },
+                        "maxItems": 50
+                      },
+                      "rooms": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "enum": [
+                            "living",
+                            "bedroom",
+                            "master_bedroom",
+                            "kids_bedroom",
+                            "kitchen",
+                            "dining",
+                            "bathroom",
+                            "balcony",
+                            "study",
+                            "pooja",
+                            "foyer",
+                            "utility"
+                          ]
+                        },
+                        "maxItems": 12
+                      }
+                    },
+                    "additionalProperties": false
                   }
                 },
                 "additionalProperties": false

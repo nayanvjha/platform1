@@ -144,9 +144,20 @@ describe('PT-01 taste profile', () => {
     expect((await view(other.token)).taste.show_card).toBe(false);
   });
 
-  it('reset hard-deletes picks and preferences, keeps the old Interests, and the card returns (AC-3)', async () => {
-    await h.db.sql`INSERT INTO user_interests (user_id, axis, key, weight, source)
-                   VALUES (${home.userId}, 'material', 'teak-test', 1, 'chosen')`;
+  it('lists and undoes See fewer answers, then reset hard-deletes every chosen row (AC-3)', async () => {
+    await h.db.sql`INSERT INTO user_interests (user_id, axis, key, weight, source) VALUES
+      (${home.userId}, 'material', 'teak-test', 1, 'chosen'),
+      (${home.userId}, 'style', 'contemporary', -1, 'like'),
+      (${home.userId}, 'room', 'kitchen', -1, 'like')`;
+    expect((await view(home.token)).taste.see_fewer).toEqual({
+      styles: ['contemporary'],
+      rooms: ['kitchen'],
+    });
+    const undone = TasteView.parse(
+      (await put(home.token, { undo_see_fewer: { rooms: ['kitchen'] } }).expect(200)).body,
+    );
+    expect(undone.taste.see_fewer).toEqual({ styles: ['contemporary'], rooms: [] });
+
     const after = TasteView.parse((await reset(home.token).expect(200)).body);
     expect(after.taste).toMatchObject({
       rooms: [],
@@ -155,12 +166,12 @@ describe('PT-01 taste profile', () => {
       budget_band: null,
       onboarding: 'skipped',
       show_card: true,
+      see_fewer: { styles: [], rooms: [] },
     });
-    const [left] = await h.db.sql<{ n: number; m: number }[]>`
-      SELECT count(*) FILTER (WHERE axis IN ('room', 'style', 'category'))::int AS n,
-             count(*) FILTER (WHERE axis = 'material')::int AS m
-        FROM user_interests WHERE user_id = ${home.userId} AND source = 'chosen'`;
-    expect(left).toEqual({ n: 0, m: 1 });
+    const [left] = await h.db.sql<{ n: number }[]>`
+      SELECT count(*)::int AS n FROM user_interests
+       WHERE user_id = ${home.userId} AND (source = 'chosen' OR weight < 0)`;
+    expect(left!.n).toBe(0);
     const [prefs] = await h.db.sql<{ city_slug: string | null; budget_band: string | null }[]>`
       SELECT city_slug, budget_band FROM member_discovery_prefs WHERE user_id = ${home.userId}`;
     expect(prefs).toEqual({ city_slug: null, budget_band: null });

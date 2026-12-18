@@ -51,6 +51,11 @@ export const TasteProfile = z
     onboarding: TasteOnboarding.nullable(),
     /** FR-7: show the "Tell us your taste" card in Ideas now (skipped, not dismissed, weekly). */
     show_card: z.boolean(),
+    /**
+     * PT-02 FR-5: the styles and rooms the member said "See fewer" to in Ideas, so Your taste can
+     * list and undo them. Empty until PT-02 is on.
+     */
+    see_fewer: z.object({ styles: z.array(z.string()), rooms: z.array(z.string()) }).strict(),
   })
   .strict();
 export type TasteProfile = z.infer<typeof TasteProfile>;
@@ -93,6 +98,14 @@ export const PutTaste = z
     /** FR-7: the Ideas card was shown now (starts the week). */
     card_shown: z.literal(true).optional(),
     dismiss_card: z.literal(true).optional(),
+    /** PT-02 FR-5: stop seeing fewer of these styles and rooms (undo from Your taste). */
+    undo_see_fewer: z
+      .object({
+        styles: z.array(StyleSlug).max(50).optional(),
+        rooms: z.array(TasteRoom).max(12).optional(),
+      })
+      .strict()
+      .optional(),
   })
   .strict();
 export type PutTaste = z.infer<typeof PutTaste>;

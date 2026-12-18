@@ -76,6 +76,13 @@ export class TasteService {
               OR (ui.axis = 'category' AND EXISTS (SELECT 1 FROM categories c
                                                     WHERE c.slug = ui.key AND c.status = 'active')))
        ORDER BY ui.axis, ui.key`;
+    const negatives = await this.db.sql<{ axis: string; key: string }[]>`
+      SELECT axis::text AS axis, key FROM user_interests
+       WHERE user_id = ${userId} AND weight < 0 AND axis IN ('room', 'style')
+       ORDER BY axis, key`;
+    const neg = (axis: string) => [
+      ...new Set(negatives.filter((n) => n.axis === axis).map((n) => n.key)),
+    ];
     const of = (axis: string) => picks.filter((p) => p.axis === axis).map((p) => p.key);
     const rooms = of('room').filter((r): r is TasteRoom =>
       (TASTE_ROOMS as readonly string[]).includes(r),
@@ -97,6 +104,7 @@ export class TasteService {
       role: prefs?.role_hint ?? null,
       onboarding: prefs?.onboarding ?? null,
       show_card: prefs?.show_card === true,
+      see_fewer: { styles: neg('style'), rooms: neg('room') },
     };
   }
 
@@ -205,6 +213,17 @@ export class TasteService {
         }
       }
 
+      const undo = body.undo_see_fewer;
+      const undoKeys = [
+        ...(undo?.styles ?? []).map((k) => sql`(axis = 'style' AND key = ${k})`),
+        ...(undo?.rooms ?? []).map((k) => sql`(axis = 'room' AND key = ${k})`),
+      ];
+      if (undoKeys.length > 0) {
+        await run(sql`
+          DELETE FROM user_interests
+           WHERE user_id = ${userId} AND weight < 0 AND (${sql.join(undoKeys, sql` OR `)})`);
+      }
+
       const set: SQL[] = [];
       if (body.city_slug !== undefined) set.push(sql`city_slug = ${body.city_slug}`);
       if (body.budget_band !== undefined) set.push(sql`budget_band = ${body.budget_band}`);
@@ -224,16 +243,17 @@ export class TasteService {
   }
 
   /**
-   * FR-4 "Reset my taste": hard-deletes every picked room, style and trade and the discovery
-   * preferences. The step is then counted as skipped (a row with nothing else in it), so the weekly
-   * card in Ideas returns rather than the whole first-run step.
+   * FR-4 "Reset my taste": hard-deletes every chosen interest (rooms, styles, trades, and the ST-05
+   * materials and colours too: AC-3 counts every `chosen` row), every "See fewer" answer (PT-02) and
+   * the discovery preferences. The step is then counted as skipped (a row with nothing else in it),
+   * so the weekly card in Ideas returns rather than the whole first-run step.
    */
   async reset(userId: string): Promise<TasteView> {
     await this.assertOn();
     await this.db.db.transaction(async (tx) => {
       await tx.execute(sql`
         DELETE FROM user_interests
-         WHERE user_id = ${userId} AND source = 'chosen' AND axis IN ('room', 'style', 'category')`);
+         WHERE user_id = ${userId} AND (source = 'chosen' OR weight < 0)`);
       await tx.execute(sql`DELETE FROM member_discovery_prefs WHERE user_id = ${userId}`);
       await tx.execute(sql`
         INSERT INTO member_discovery_prefs (user_id, onboarding) VALUES (${userId}, 'skipped')`);
