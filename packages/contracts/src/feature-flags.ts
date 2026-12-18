@@ -1682,7 +1682,7 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     backing: [feature('mvx_ai_results')],
     requires: ['ai_workspace'],
     testingDefault: false,
-    note: 'AI-08 part 1: the pictures of a run are named Look A, Look B, Look C (with the concept name when it has one), and a Refine with Tatva AI line sits under the picture where the chat is on (the same chat, consent, limits and turn route). Display only; no new route or paid call. No legal gate. Off everywhere (seed 238) until the phone walk passes.',
+    note: 'AI-08 part 1: the pictures of a run are named Look A, Look B, Look C (with the concept name when it has one), and a Refine with Tatva AI line sits under the picture where the chat is on (the same chat, consent, limits and turn route). With redesign_variations also on, Another look asks POST /workspace/projects/{id}/variations for two more takes on the version shown, and the server ties that run to the design project (room_redesigns) so its pictures join the strip; off, the route behaves as before. Paid like any room redesign (the existing allowance and ceiling apply). No legal gate. Off everywhere (seed 238) until the phone walk passes.',
   },
 ];
 

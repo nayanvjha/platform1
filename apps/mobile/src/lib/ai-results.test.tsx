@@ -14,7 +14,14 @@ import { RESULTS_COPY } from '@/components/ai-workspace/ResultsRefine';
 import type * as ApiModule from '@/lib/api';
 import { resetFeatures } from '@/lib/features';
 import { emitConnection, show } from '@/lib/testing/fixtures';
-import { WS_PROJECT, wsConcept, wsId, wsProject, wsRun } from '@/lib/testing/workspace-fixtures';
+import {
+  WS_PROJECT,
+  wsConcept,
+  wsId,
+  wsProject,
+  wsRun,
+  wsVersion,
+} from '@/lib/testing/workspace-fixtures';
 
 // AI-08 part 1 (`mvx_ai_results`): Look A, B, C names on the pictures of a run, and the Refine
 // line under the picture (the same chat). Every id is a TEST FIXTURE.
@@ -145,6 +152,10 @@ const flush = async (n = 12) => {
     for (let i = 0; i < n; i += 1) await Promise.resolve();
   });
 };
+const calls = (method: string, prefix: string) =>
+  mockRequest.mock.calls.filter(
+    ([path, o]) => (o?.method ?? 'GET') === method && path.startsWith(prefix),
+  );
 const press = async (el: Parameters<typeof fireEvent.press>[0]) => {
   await act(async () => {
     fireEvent.press(el);
@@ -217,5 +228,47 @@ describe('AI-08 refine line', () => {
     serve({ flags: ON, project: wsProject({ chat_state: 'not_set_up', runs: [done()] }) });
     await open();
     expect(screen.queryByTestId('ws-results-refine')).toBeNull();
+  });
+});
+
+describe('AI-08 Another look', () => {
+  const v = wsVersion(1, { is_current: true });
+  const project = () => wsProject({ versions: [v], current_version_id: v.id });
+  const VARIATIONS = { ...ON, redesign_variations: 'on' } as const;
+
+  it('asks for two more takes on the version shown, then reads the project again', async () => {
+    serve(
+      { flags: VARIATIONS, project },
+      {
+        [`POST /workspace/projects/${WS_PROJECT}/variations`]: () =>
+          Promise.resolve({
+            run_id: wsId(30),
+            capability: 'room_redesign',
+            status: 'queued',
+            outputs: [],
+          }),
+      },
+    );
+    await open();
+    const before = calls('GET', `/workspace/projects/${WS_PROJECT}`).length;
+    await press(screen.getByTestId('ws-another-look'));
+    const sent = calls('POST', `/workspace/projects/${WS_PROJECT}/variations`);
+    expect(sent).toHaveLength(1);
+    expect(sent[0]![1]!.body).toEqual({ version_id: v.id, count: 2 });
+    expect(calls('GET', `/workspace/projects/${WS_PROJECT}`).length).toBeGreaterThan(before);
+  });
+
+  it('is absent without redesign_variations, and the refine line hides where chat is off', async () => {
+    serve({ flags: ON, project });
+    await open();
+    expect(screen.queryByTestId('ws-another-look')).toBeNull();
+    expect(screen.queryByTestId('ws-results-refine')).toBeNull();
+  });
+
+  it('shows Another look without the chat line when chat is off', async () => {
+    serve({ flags: VARIATIONS, project });
+    await open();
+    expect(screen.getByTestId('ws-another-look')).toBeTruthy();
+    expect(screen.queryByTestId('ws-results-refine-note')).toBeNull();
   });
 });

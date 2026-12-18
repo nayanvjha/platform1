@@ -602,6 +602,9 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
   const features = useFeatures();
   const looks = useLooks(featureOn(features, 'mvx_ai_looks'));
   const resultsOn = featureOn(features, 'mvx_ai_results');
+  // AI-08 "Another look": the press is in flight, and whether the last one failed.
+  const [looking, setLooking] = useState(false);
+  const [lookFailed, setLookFailed] = useState(false);
   // AI-10: the room design allowance for the footer line while `mvx_ai_allowance` is on.
   const allowanceLoad = useAiAllowance(featureOn(features, 'mvx_ai_allowance')).load;
   const roomAllowance =
@@ -1135,9 +1138,34 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
         }
       : undefined;
   // AI-08 (`mvx_ai_results`): the Refine line under the picture, where the chat is on.
+  const variationsOn = resultsOn && featureState(features, 'redesign_variations') === 'on';
+  const lookVersion = variationsOn && sel.image?.ai ? targetVersion : null;
   const inlineRefine =
-    resultsOn && p.chat_state === 'on' && sel.image?.ai ? (
-      <ResultsRefine chat={chat} target={chatTarget} />
+    resultsOn && sel.image?.ai && (p.chat_state === 'on' || lookVersion) ? (
+      <ResultsRefine
+        chat={chat}
+        target={chatTarget}
+        showChat={p.chat_state === 'on'}
+        {...(lookVersion
+          ? {
+              anotherLook: {
+                busy: looking,
+                failed: lookFailed,
+                disabled: readOnly || looking || active !== null,
+                onPress: () =>
+                  ai.withConsent(() => {
+                    setLooking(true);
+                    setLookFailed(false);
+                    void workspaceApi.variations(p.id, lookVersion.id, uuidV4()).then((r) => {
+                      setLooking(false);
+                      if (r.ok) ws.reload();
+                      else setLookFailed(true);
+                    });
+                  }),
+              },
+            }
+          : {})}
+      />
     ) : null;
   const resultRow = (controls: { openFull: () => void }) =>
     editPieces.open ? null : (
