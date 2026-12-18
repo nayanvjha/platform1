@@ -49,7 +49,7 @@ export function ProjectPlans({
         </a>
       ) : null}
       {plans.length === 0 ? (
-        <EmptyState icon="file-upload" title={PROJECT_PLANS_COPY.emptyTitle} headingLevel={3}>
+        <EmptyState icon="file-upload" title={PROJECT_PLANS_COPY.emptyTitle} headingLevel={2}>
           {PROJECT_PLANS_COPY.empty}
         </EmptyState>
       ) : (
