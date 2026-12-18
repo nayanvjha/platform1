@@ -47,6 +47,7 @@ import {
   planBoq,
   statusLadder,
   validatePlan,
+  scaleKnown,
 } from '@tatva/design';
 import type { DbHandle } from '@tatva/db';
 import { sql } from 'drizzle-orm';
@@ -430,7 +431,7 @@ export class PlansService {
   async getSpatialCapture(actor: UserActor, id: string): Promise<SpatialCaptureRecord> {
     await this.flags.assertOn('spatial_capture', () => new ApiError('NOT_FOUND'));
     const { plan } = await this.access(this.db, actor.userId, id, 'read');
-    return this.readSpatialCapture(plan.id);
+    return this.readSpatialCapture(plan);
   }
 
   /**
@@ -469,10 +470,14 @@ export class PlansService {
           SET state = EXCLUDED.state, file_id = EXCLUDED.file_id,
               updated_by_user_id = EXCLUDED.updated_by_user_id`);
     }
-    return this.readSpatialCapture(plan.id);
+    return this.readSpatialCapture(plan);
   }
 
-  private async readSpatialCapture(planId: string): Promise<SpatialCaptureRecord> {
+  private async readSpatialCapture(plan: {
+    id: string;
+    scene: unknown;
+  }): Promise<SpatialCaptureRecord> {
+    const planId = plan.id;
     const rows = (await this.db.execute(sql`
       SELECT state, file_id,
              to_char(updated_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS updated_at
@@ -483,17 +488,23 @@ export class PlansService {
     }[];
     const row = rows[0];
     const parsed = row ? SpatialCaptureState.safeParse(row.state) : null;
+    const state = parsed?.success
+      ? parsed.data
+      : {
+          scaleSet: false,
+          boundariesConfirmed: false,
+          roomTypesConfirmed: false,
+          entranceConfirmed: false,
+        };
+    // PS-02 (FR-4, FR-9): with the scale gate on, "scale set" is derived from the scene (every
+    // image underlay calibrated from a typed length); a client's ticked box counts for nothing,
+    // and a sent `true` gets a 200 with `false`. The stored row is never rewritten.
+    if (await this.flags.isOn('mvx_plan_scale_gate'))
+      state.scaleSet = scaleKnown(PlansService.readStored(planId, plan.scene));
     return {
       plan_id: planId,
       stored: Boolean(row),
-      state: parsed?.success
-        ? parsed.data
-        : {
-            scaleSet: false,
-            boundariesConfirmed: false,
-            roomTypesConfirmed: false,
-            entranceConfirmed: false,
-          },
+      state,
       file_id: row?.file_id ?? null,
       updated_at: row?.updated_at ?? null,
     };

@@ -991,6 +991,14 @@
       "production": "off"
     },
     {
+      "id": "mvx_plan_scale_gate",
+      "title": "Plan scale only from a typed length",
+      "area": "House plans",
+      "own_switch": true,
+      "staging": "off",
+      "production": "off"
+    },
+    {
       "id": "mvx_pro_completeness",
       "title": "Profile completeness checklist",
       "area": "People and projects",

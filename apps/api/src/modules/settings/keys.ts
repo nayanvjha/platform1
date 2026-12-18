@@ -498,6 +498,8 @@ export const SETTING = {
   mvxAiAllowanceFeatures: { key: 'features.mvx_ai_allowance', schema: FeatureSwitchSetting },
   /** AI-03: room presets and tested looks on the phone (seed 229). */
   mvxAiLooksFeatures: { key: 'features.mvx_ai_looks', schema: FeatureSwitchSetting },
+  /** PS-02: scale set only from a typed length (seed 230). */
+  mvxPlanScaleGateFeatures: { key: 'features.mvx_plan_scale_gate', schema: FeatureSwitchSetting },
   /** HZ-02: the profile completeness checklist (seed 231). */
   mvxProCompletenessFeatures: {
     key: 'features.mvx_pro_completeness',
