@@ -56,6 +56,7 @@ import styles from './studio.module.css';
 import { useAccountFlag } from './account/account-flag';
 import { ACCOUNT_PLAN_MISSING, openAccountPlan } from './account/open-account-plan';
 import { UPLOAD_PROJECT_KEY } from './account/UploadToProject';
+import { storedUnderlayUrl } from './spatial-capture-client';
 import {
   ACCEPT,
   ACCEPT_WITH_DXF,
@@ -204,7 +205,14 @@ export default function PlanStudioApp({
         if (opened) {
           // PS-06: the drawing kept in this browser comes back with the account plan (another
           // computer has no copy of the picture: the plan opens without it).
-          const underlayUrl = await underlayUrlFor(opened.id, opened.scene);
+          let underlayUrl = await underlayUrlFor(opened.id, opened.scene);
+          // PS-06: opened on another computer, the picture kept on the server is drawn instead.
+          if (
+            !underlayUrl &&
+            spatial.uploadInProject === true &&
+            opened.scene.levels.some((l) => l.underlay)
+          )
+            underlayUrl = await storedUnderlayUrl(accountFlag.openAccountPlanId);
           if (!live) return;
           setScreen({ kind: 'editor', id: opened.id, scene: opened.scene, underlayUrl });
         } else setAccountMissing(true);
