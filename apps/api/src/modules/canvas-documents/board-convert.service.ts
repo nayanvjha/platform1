@@ -11,7 +11,7 @@ import { DB } from '../../infra/infra.module';
 import { FeatureFlagsService } from '../settings/feature-flags.service';
 import { SETTING } from '../settings/keys';
 import { SettingsService } from '../settings/settings.service';
-import { CanvasDocumentsService } from './canvas-documents.service';
+import { CanvasDocumentsService, type DocRow } from './canvas-documents.service';
 
 const iso = (v: string | Date) => new Date(v).toISOString().replace(/\.\d{3}Z$/, '.000Z');
 const json = <T>(v: unknown): T => (typeof v === 'string' ? (JSON.parse(v) as T) : (v as T));
@@ -168,19 +168,109 @@ export class BoardConvertService {
     await this.assertOn();
     if (!(await this.boardsOn())) throw new ApiError('BOARD_NOT_FOUND');
     const me = actor.userId;
+    // Read and resolve first, outside the write (the import rules read with the shared handle, as the
+    // template fill does); the write then locks the board and makes the document once.
+    const [board] = (await this.db.execute(sql`
+      SELECT b.id, b.name, c.orientation, c.placements,
+             (SELECT a.project_id FROM project_assets a
+                JOIN home_projects hp ON hp.id = a.project_id AND hp.deleted_at IS NULL
+               WHERE a.board_id = b.id AND a.deleted_at IS NULL AND hp.owner_user_id = b.owner_user_id
+               ORDER BY a.created_at LIMIT 1) AS project_id
+        FROM boards b LEFT JOIN board_canvases c ON c.board_id = b.id
+       WHERE b.id = ${boardId} AND b.owner_user_id = ${me} AND b.deleted_at IS NULL`)) as unknown as BoardHead[];
+    if (!board) throw new ApiError('BOARD_NOT_FOUND');
+    const itemIds = (
+      (await this.db.execute(sql`
+        SELECT id FROM board_items WHERE board_id = ${boardId}
+         ORDER BY sort_order, created_at`)) as unknown as { id: string }[]
+    ).map((r) => r.id);
+    const present = new Set(itemIds);
+    const saved = json<scene.BoardPlacementLike[] | null>(board.placements);
+    const arranged = board.orientation !== null && saved !== null;
+    const placements = arranged ? saved : gridPlacements(itemIds);
+    const page = PAGE[arranged ? board.orientation! : 'portrait'];
+    // The import rules need a document; this one is made below with the same project and owner.
+    const draft: DocRow = {
+      id: randomUUID(),
+      project_id: board.project_id,
+      owner_user_id: me,
+      title: board.name.slice(0, 120),
+      kind: 'board_a4',
+      source_board_id: boardId,
+      version: 1,
+      updated_at: new Date(),
+      element_count: 0,
+    };
+
+    // One A4 frame of the board's page size; each placement keeps its box inside it.
+    const frame = randomUUID();
+    const made: NewElement[] = [
+      {
+        id: frame,
+        type: 'frame',
+        parent_id: null,
+        z: 0,
+        x: 0,
+        y: 0,
+        w: page.w,
+        h: page.h,
+        rotation: 0,
+        props: { name: 'A4 page', clip: true },
+        locked: false,
+      },
+    ];
+    const skipped: MoodboardFromBoardResult['skipped'] = [];
+    for (const [i, p] of placements.entries()) {
+      const base = {
+        id: randomUUID(),
+        parent_id: frame,
+        z: i + 1,
+        x: p.x,
+        y: p.y,
+        w: p.w,
+        h: p.h,
+        rotation: p.rotation ?? 0,
+        locked: false,
+      };
+      if (p.kind === 'label') {
+        made.push({ ...base, type: 'text', props: labelProps(p) });
+        continue;
+      }
+      if (p.kind !== 'item' || !p.item_id || !present.has(p.item_id)) {
+        skipped.push({ placement_id: p.id, reason: 'item_gone' });
+        continue;
+      }
+      // The same rules as importing the item by hand: eligible sources only, credits locked,
+      // Tatva AI marked, notes as notes, swatches as swatches, products through the catalogue.
+      try {
+        const got = await this.docs.boardItemElement(actor, draft, p.item_id, frame);
+        const el = got.elements[0];
+        if (!el) {
+          skipped.push({ placement_id: p.id, reason: 'unavailable' });
+          continue;
+        }
+        const picture = el.type === 'image' || el.type === 'product';
+        made.push({
+          ...base,
+          type: el.type,
+          props: {
+            ...el.props,
+            ...(picture ? { crop: p.crop ?? null, caption: p.caption ?? el.props.caption } : {}),
+          },
+        });
+      } catch (e) {
+        if (!(e instanceof ApiError)) throw e;
+        skipped.push({ placement_id: p.id, reason: 'unavailable' });
+      }
+    }
+
     return this.db.transaction(async (tx) => {
       // The board row is locked so two taps at once wait for each other instead of racing the index.
-      const [board] = (await tx.execute(sql`
-        SELECT b.id, b.name, c.orientation, c.placements,
-               (SELECT a.project_id FROM project_assets a
-                  JOIN home_projects hp ON hp.id = a.project_id AND hp.deleted_at IS NULL
-                 WHERE a.board_id = b.id AND a.deleted_at IS NULL AND hp.owner_user_id = b.owner_user_id
-                 ORDER BY a.created_at LIMIT 1) AS project_id
-          FROM boards b LEFT JOIN board_canvases c ON c.board_id = b.id
+      const [locked] = (await tx.execute(sql`
+        SELECT b.id FROM boards b
          WHERE b.id = ${boardId} AND b.owner_user_id = ${me} AND b.deleted_at IS NULL
-         FOR UPDATE OF b`)) as unknown as BoardHead[];
-      if (!board) throw new ApiError('BOARD_NOT_FOUND');
-
+         FOR UPDATE OF b`)) as unknown as { id: string }[];
+      if (!locked) throw new ApiError('BOARD_NOT_FOUND');
       const [existing] = (await tx.execute(sql`
         SELECT id, deleted_at FROM canvas_documents WHERE source_board_id = ${boardId}`)) as unknown as {
         id: string;
@@ -193,18 +283,6 @@ export class BoardConvertService {
         await tx.execute(
           sql`UPDATE canvas_documents SET source_board_id = NULL WHERE id = ${existing.id}`,
         );
-
-      const itemIds = (
-        (await tx.execute(sql`
-          SELECT id FROM board_items WHERE board_id = ${boardId}
-           ORDER BY sort_order, created_at`)) as unknown as { id: string }[]
-      ).map((r) => r.id);
-      const present = new Set(itemIds);
-      const saved = json<scene.BoardPlacementLike[] | null>(board.placements);
-      const arranged = board.orientation !== null && saved !== null;
-      const placements = arranged ? saved : gridPlacements(itemIds);
-      const page = PAGE[arranged ? board.orientation! : 'portrait'];
-
       const [d] = (await tx.execute(sql`
         INSERT INTO canvas_documents (project_id, owner_user_id, title, kind, source_board_id)
         VALUES (${board.project_id}, ${me}, ${board.name.slice(0, 120)}, 'board_a4', ${boardId})
@@ -216,69 +294,6 @@ export class BoardConvertService {
           VALUES (${board.project_id}, 'canvas_document', ${documentId}, ${board.name.slice(0, 120)}, 'canvas',
                   '{"origin":"board","linked_by":"member"}'::jsonb, ${me})
           ON CONFLICT DO NOTHING`);
-      const { doc } = await this.docs.access(tx, me, documentId, 'edit');
-
-      // One A4 frame of the board's page size; each placement keeps its box inside it.
-      const frame = randomUUID();
-      const made: NewElement[] = [
-        {
-          id: frame,
-          type: 'frame',
-          parent_id: null,
-          z: 0,
-          x: 0,
-          y: 0,
-          w: page.w,
-          h: page.h,
-          rotation: 0,
-          props: { name: 'A4 page', clip: true },
-          locked: false,
-        },
-      ];
-      const skipped: MoodboardFromBoardResult['skipped'] = [];
-      for (const [i, p] of placements.entries()) {
-        const base = {
-          id: randomUUID(),
-          parent_id: frame,
-          z: i + 1,
-          x: p.x,
-          y: p.y,
-          w: p.w,
-          h: p.h,
-          rotation: p.rotation ?? 0,
-          locked: false,
-        };
-        if (p.kind === 'label') {
-          made.push({ ...base, type: 'text', props: labelProps(p) });
-          continue;
-        }
-        if (p.kind !== 'item' || !p.item_id || !present.has(p.item_id)) {
-          skipped.push({ placement_id: p.id, reason: 'item_gone' });
-          continue;
-        }
-        // The same rules as importing the item by hand: eligible sources only, credits locked,
-        // Tatva AI marked, notes as notes, swatches as swatches, products through the catalogue.
-        try {
-          const got = await this.docs.boardItemElement(actor, doc, p.item_id, frame);
-          const el = got.elements[0];
-          if (!el) {
-            skipped.push({ placement_id: p.id, reason: 'unavailable' });
-            continue;
-          }
-          const picture = el.type === 'image' || el.type === 'product';
-          made.push({
-            ...base,
-            type: el.type,
-            props: {
-              ...el.props,
-              ...(picture ? { crop: p.crop ?? null, caption: p.caption ?? el.props.caption } : {}),
-            },
-          });
-        } catch (e) {
-          if (!(e instanceof ApiError)) throw e;
-          skipped.push({ placement_id: p.id, reason: 'unavailable' });
-        }
-      }
       await this.insert(tx, documentId, made, me);
       return {
         document_id: documentId,
