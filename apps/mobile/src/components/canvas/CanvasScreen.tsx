@@ -61,7 +61,8 @@ import { OpacitySheet } from './OpacitySheet';
 import { FillSheet } from './FillSheet';
 import { CANVAS_WORDS } from './phone-boards-copy';
 import { POLISH_WORDS } from './phone-polish-copy';
-import { EDITING_WORDS } from './editing-copy';
+import { AddSheet } from './AddSheet';
+import { EDITING_WORDS, IMPORT_WORDS } from './editing-copy';
 import { PlanThisSheet } from './PlanThisSheet';
 import { SceneView } from './SceneView';
 import { guideOnScreen, smartSnap, type SmartGuide } from '@/lib/canvas/smart-guides';
@@ -126,6 +127,9 @@ export function CanvasScreen({
   // MB-04: smart guides while moving, two-finger tap to fit, a word on locked items.
   const ergonomics = featureOn(features, 'mvx_moodboard_editing');
   const [snapOn, setSnapOn] = useState(true);
+  // MB-03: one Add sheet (saved ideas, products, my photos, the project, camera).
+  const importsOn = featureOn(features, 'mvx_moodboard_imports');
+  const interior = featureOn(features, 'canvas_interior_tools');
   const [guides, setGuides] = useState<SmartGuide[]>([]);
   const c = useCanvasDoc(id, phoneBoards);
   const offline = useIsOffline();
@@ -161,6 +165,7 @@ export function CanvasScreen({
     | 'elements'
     | 'item'
     | 'move'
+    | 'add'
     | null
   >(null);
   const [deleting, setDeleting] = useState<'ask' | 'busy' | 'failed' | null>(null);
@@ -500,9 +505,10 @@ export function CanvasScreen({
   const abs = one ? scene.absoluteRect(shown, one.id) : null;
   const spots = abs && edit && !one?.locked ? handleSpots(v, abs, ROTATE_GAP) : null;
 
-  const addPhoto = async () => {
-    const picked = await pickImage('library');
-    if (!picked || picked === 'denied') return;
+  const addPhoto = async (from: 'library' | 'camera' = 'library'): Promise<'denied' | void> => {
+    const picked = await pickImage(from);
+    if (picked === 'denied') return 'denied';
+    if (!picked) return;
     if (phoneBoards)
       return void uploads
         .add(picked, toCanvas(v, area.w / 2, area.h / 2))
@@ -623,6 +629,7 @@ export function CanvasScreen({
       active: tool === t.tool,
       onPress: () => setTool(t.tool),
     })),
+    ...(importsOn ? [item(IMPORT_WORDS.add, 'add', () => setSheet('add'), offline)] : []),
     item('Photo', 'image-add', () => void addPhoto(), offline),
     ...(templates
       ? [item(CANVAS_WORDS.templates, 'view-grid', () => setSheet('templates'), offline)]
@@ -1102,6 +1109,22 @@ export function CanvasScreen({
             docId={id}
             offline={offline}
             onSelect={selectFound}
+          />
+        ) : null}
+        {importsOn && edit ? (
+          <AddSheet
+            visible={sheet === 'add'}
+            onClose={() => setSheet(null)}
+            docId={id}
+            interior={interior}
+            inProject={!!c.meta?.project_id}
+            centre={toCanvas(v, area.w / 2, area.h / 2)}
+            offline={offline}
+            onAdded={(n) => {
+              setNotice(n ? IMPORT_WORDS.added(n) : IMPORT_WORDS.noneAdded);
+              if (n) void c.reload();
+            }}
+            onCamera={() => addPhoto('camera')}
           />
         ) : null}
         {canStyle && edit && one && scene.canFade(one) ? (
