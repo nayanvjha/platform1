@@ -1,0 +1,131 @@
+import {
+  MAX_SERVICE_AREAS,
+  MAX_STYLE_TAGS,
+  RegistrationState,
+  type ProBudgetBand,
+  type RegistrationStep,
+  type TravelLimitKm,
+  type WorkLanguage,
+} from '@tatva/contracts';
+import { memberFetch, type MemberResult } from './member-api';
+
+/**
+ * HZ-01 (FR-9): the web side of professional registration v2. Same words, limits and rules as the
+ * phone (`apps/mobile/src/lib/pro-registration.ts`), so the two surfaces agree. Everything the
+ * professional enters is self-declared, and the draft is owner-only.
+ */
+export { MAX_SERVICE_AREAS, MAX_STYLE_TAGS };
+
+export const PRO_REGISTER_PATH = '/professionals/register';
+
+export const BUDGET_BANDS: { id: ProBudgetBand; label: string }[] = [
+  { id: 'under_5l', label: 'Up to 5 lakh rupees' },
+  { id: '5_to_15l', label: '5 to 15 lakh rupees' },
+  { id: '15_to_40l', label: '15 to 40 lakh rupees' },
+  { id: '40l_plus', label: 'Above 40 lakh rupees' },
+];
+
+export const LANGUAGES: { id: WorkLanguage; label: string }[] = [
+  { id: 'en', label: 'English' },
+  { id: 'hi', label: 'Hindi' },
+  { id: 'mr', label: 'Marathi' },
+  { id: 'gu', label: 'Gujarati' },
+  { id: 'ta', label: 'Tamil' },
+  { id: 'te', label: 'Telugu' },
+  { id: 'kn', label: 'Kannada' },
+  { id: 'ml', label: 'Malayalam' },
+  { id: 'bn', label: 'Bengali' },
+  { id: 'pa', label: 'Punjabi' },
+];
+
+export const TRAVEL_LIMITS: TravelLimitKm[] = [5, 10, 25, 50];
+
+/** The web steps, in order. The server's finer steps (budget, languages) share one screen. */
+export const WEB_STEPS = [
+  { n: 1, id: 'trade', label: 'Your trade' },
+  { n: 2, id: 'areas', label: 'Where you work' },
+  { n: 3, id: 'reach', label: 'How far you go' },
+  { n: 4, id: 'work', label: 'Your work' },
+  { n: 5, id: 'styles', label: 'Your styles' },
+  { n: 6, id: 'rule', label: 'How listing works' },
+] as const;
+export type WebStepId = (typeof WEB_STEPS)[number]['id'];
+
+/** Where the draft stands on the web: the furthest step a person can open. */
+export function furthestStep(next: RegistrationStep | null): number {
+  switch (next) {
+    case 'trade':
+      return 1;
+    case 'areas':
+      return 2;
+    case 'budget':
+    case 'languages':
+      return 4;
+    case 'styles':
+      return 5;
+    default:
+      return 6;
+  }
+}
+
+/** The step to show: the one asked for in the address, kept within what the draft allows. */
+export function stepToShow(
+  asked: string | null | undefined,
+  next: RegistrationStep | null,
+): number {
+  const furthest = furthestStep(next);
+  const n = Number(asked);
+  if (!Number.isInteger(n) || n < 1) return furthest;
+  return Math.min(n, furthest);
+}
+
+/** Pincode input: digits only, six long, not starting with 0 (India Post). */
+export function pincodeProblem(
+  raw: string,
+  existing: string[],
+  localityCount: number,
+): string | null {
+  const p = raw.trim();
+  if (!/^\d{6}$/.test(p)) return 'Enter a six-digit pincode.';
+  if (p.startsWith('0')) return 'An Indian pincode does not start with 0.';
+  if (existing.includes(p)) return 'You have already added this pincode.';
+  if (existing.length + localityCount >= MAX_SERVICE_AREAS)
+    return `You can add up to ${MAX_SERVICE_AREAS} areas in all.`;
+  return null;
+}
+
+/** Toggles an id in a list, keeping the order of first choice. */
+export function toggled<T>(list: T[], id: T, max?: number): T[] {
+  if (list.includes(id)) return list.filter((x) => x !== id);
+  if (max !== undefined && list.length >= max) return list;
+  return [...list, id];
+}
+
+export type RegistrationRead =
+  | { kind: 'ready'; state: RegistrationState }
+  /** Signed in, but no professional record yet: the first step creates it. */
+  | { kind: 'not_started' }
+  | { kind: 'signed_out' }
+  /** The switch is off on the server, or this account may not register. */
+  | { kind: 'off' }
+  | { kind: 'failed' };
+
+export async function readRegistration(fetcher?: typeof fetch): Promise<RegistrationRead> {
+  const r = await memberFetch('/professionals/me/registration', RegistrationState, {}, fetcher);
+  if (r.ok) return { kind: 'ready', state: r.data };
+  if (r.status === 401) return { kind: 'signed_out' };
+  if (r.status === 404)
+    return r.details.reason === 'not_started' ? { kind: 'not_started' } : { kind: 'off' };
+  if (r.status === 403) return { kind: 'off' };
+  return { kind: 'failed' };
+}
+
+/** What a failed save says, in plain words. */
+export function saveProblemText(r: Extract<MemberResult<unknown>, { ok: false }>): string {
+  if (r.status === 0)
+    return 'You are offline. What you chose is still here. Try again when you are back online.';
+  if (r.status === 429)
+    return 'You have made a lot of changes in a short time. Wait a minute and try again.';
+  if (r.status === 409) return 'This account is suspended, so changes cannot be saved.';
+  return "We couldn't save. What you chose is still here. Try again.";
+}

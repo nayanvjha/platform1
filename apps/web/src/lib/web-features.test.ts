@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { editor3dOn, phone3dOn, pictureFromViewOn, webEnv, webFlagOn } from './web-features';
+import {
+  editor3dOn,
+  phone3dOn,
+  pictureFromViewOn,
+  proRegistrationWebOn,
+  webEnv,
+  webFlagOn,
+} from './web-features';
 
 describe('web feature switches (EC-003, D-EC-01)', () => {
   it('unset takes the registry default: on in local and staging, off in production', () => {
@@ -99,5 +106,20 @@ describe('pictureFromViewOn (AHS-P07.1)', () => {
   it('lets PLAN_PICTURE_FROM_VIEW on or off on this server win', () => {
     expect(pictureFromViewOn('off', { ...prod, PLAN_PICTURE_FROM_VIEW: 'on' })).toBe(true);
     expect(pictureFromViewOn('on', { ...prod, PLAN_PICTURE_FROM_VIEW: 'off' })).toBe(false);
+  });
+});
+
+describe('HZ-01 web registration switch', () => {
+  const signIn = { WEB_MEMBER_SIGNIN: 'on' };
+  it('is on only when the API says on and web sign-in is on', () => {
+    expect(proRegistrationWebOn('on', signIn)).toBe(true);
+    expect(proRegistrationWebOn('off', signIn)).toBe(false);
+    expect(proRegistrationWebOn(null, signIn)).toBe(false);
+    expect(proRegistrationWebOn('on', {})).toBe(false);
+  });
+  it('the server variable overrides the API, and web sign-in still has to be on', () => {
+    expect(proRegistrationWebOn('on', { ...signIn, PRO_REGISTRATION_WEB: 'off' })).toBe(false);
+    expect(proRegistrationWebOn(null, { ...signIn, PRO_REGISTRATION_WEB: 'on' })).toBe(true);
+    expect(proRegistrationWebOn('on', { PRO_REGISTRATION_WEB: 'on' })).toBe(false);
   });
 });
