@@ -9,6 +9,7 @@ import { StyleSheet, View } from 'react-native';
 import { Text } from '@/components/Text';
 import { api } from '@/lib/api';
 import { usePublicRead } from '@/lib/discovery';
+import { featureOn, useFeatures } from '@/lib/features';
 import { color, radius, size, space } from '@/theme';
 
 export const DONE_ON_TATVA = {
@@ -50,12 +51,13 @@ export function DoneOnTatvaBlock({ proof }: { proof: Proof | null }) {
 }
 
 /**
- * HZ-04 on a public project page: reads `GET /portfolio-projects/{id}/proof`. A 404 (switch off,
+ * HZ-04 on a public project page: reads `GET /portfolio-projects/{id}/proof` only while `mvx_portfolio_import` is on. A 404 (switch off,
  * older server) or a failed read shows nothing, so the page is unchanged.
  */
 export function DoneOnTatva({ projectId }: { projectId: string }) {
+  const on = featureOn(useFeatures(), 'mvx_portfolio_import');
   const read = usePublicRead(
-    `project-proof:${projectId}`,
+    on ? `project-proof:${projectId}` : null,
     () =>
       api.request(`/portfolio-projects/${encodeURIComponent(projectId)}/proof`, {
         schema: PortfolioProof,
