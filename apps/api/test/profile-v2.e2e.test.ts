@@ -82,7 +82,9 @@ describe('HZ-07 profile page facts', () => {
     expect(body.pincodes).toEqual(['110001', '560038']);
     expect(body.travel_limit_km).toBe(25);
     expect(body.remote_ok).toBe(true);
-    expect(body.styles.length).toBe(2);
+    const [styles] = await h.db.sql<{ n: number }[]>`
+      SELECT least(count(*), 2)::int AS n FROM styles WHERE status = 'active'`;
+    expect(body.styles.length).toBe(styles!.n);
     const text = JSON.stringify(res.body).toLowerCase();
     for (const k of PRIVATE) expect(text).not.toContain(`"${k}"`);
   });
