@@ -3,6 +3,7 @@ import type { AppFeatures, FeatureFlagId, PlanScene } from '@tatva/contracts';
 import { applyPlanCommand, calibrationFromReference } from '@tatva/design';
 import type * as ReactModule from 'react';
 import type * as ApiModule from '@/lib/api';
+import type * as LinksModule from '@/lib/links';
 import { refreshFeatures, resetFeatures } from '@/lib/features';
 import { homeDetail, homePlan, PLAN_ID, PROJECT_ID } from '@/lib/plan-test-fixtures';
 import { forgetPlans } from '@/lib/plans';
@@ -43,7 +44,7 @@ jest.mock('expo-router', () => {
 const mockCopy = jest.fn((_text: string) => Promise.resolve(true));
 jest.mock('expo-clipboard', () => ({ setStringAsync: (t: string) => mockCopy(t) }));
 jest.mock('@/lib/links', () => ({
-  ...jest.requireActual('@/lib/links'),
+  ...jest.requireActual<typeof LinksModule>('@/lib/links'),
   websiteUrl: (path: string) => `https://app.example.test${path}`,
 }));
 
