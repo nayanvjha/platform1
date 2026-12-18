@@ -219,6 +219,8 @@ export const FeatureFlagId = z.enum([
   'mvx_pro_completeness',
   // HZ-03 (TATVA-MVP-EXPERIENCE).
   'mvx_pro_claims',
+  // HZ-02 part 3 (TATVA-MVP-EXPERIENCE).
+  'mvx_pro_gate',
 ]);
 export type FeatureFlagId = z.infer<typeof FeatureFlagId>;
 
@@ -1670,6 +1672,16 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     requires: ['mvx_pro_registration_v2'],
     testingDefault: false,
     note: 'HZ-03: a professional declares or submits claims (COA registration, GSTIN, qualification, years of experience, award) with evidence (GET and PUT /professionals/me/claims); staff decide each one in the console (POST /admin/verifications/{id}/claims/{claimId}/decision: verified, needs more, rejected with a reason). Verified only by staff (the worker cannot write the table; a verified row names the staff member). A changed verified value goes back to submitted. Off everywhere (seed 232) until the console and phone walks pass; D-MVX-04 (mandatory claims) not decided.',
+  },
+  {
+    id: 'mvx_pro_gate',
+    title: 'Directory lists only complete profiles',
+    area: 'People and projects',
+    brief: false,
+    built: true,
+    backing: [feature('mvx_pro_gate')],
+    testingDefault: false,
+    note: 'HZ-02 part 3: while on, GET /professionals, search, the counts, the home rail and a profile page (404) list only professionals who are verified and meet the published profile minimum (the same rule as the completeness checklist). Existing conversations, enquiries and project teams are unaffected. No legal gate. Hides live profiles: stays off in production until the count of listed profiles it would hide is reported to the founder (HZ-02 section 12; count query in EVIDENCE/HZ-02/hidden-count.sql). Off everywhere (seed 233).',
   },
 ];
 

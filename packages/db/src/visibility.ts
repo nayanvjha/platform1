@@ -89,6 +89,34 @@ export function imagePublicSql(
 }
 
 /**
+ * HZ-02 directory gate: the profile meets the published minimum, the SQL twin of contracts
+ * `profileMinimum` (headline 10 to 80 characters and about 80 to 400 after trimming, one service
+ * area by locality or pincode, one budget band, one language, a cover or logo, and one published
+ * project with at least 3 ready photos). A test in `apps/api/test/profile-gate.e2e.test.ts` runs
+ * both over the same fixtures so the two cannot drift. Applied only while `mvx_pro_gate` is on;
+ * `pro` aliases `professionals`.
+ */
+export function professionalCompleteSql(pro = 'pr'): string {
+  const p = alias(pro);
+  const len = (col: string) =>
+    `char_length(regexp_replace(coalesce(${p}.${col}, ''), '^\\s+|\\s+$', '', 'g'))`;
+  return `(${len('headline')} BETWEEN 10 AND 80
+    AND ${len('bio')} BETWEEN 80 AND 400
+    AND (EXISTS (SELECT 1 FROM professional_localities cmp_l WHERE cmp_l.professional_id = ${p}.id)
+      OR EXISTS (SELECT 1 FROM professional_pincodes cmp_pc WHERE cmp_pc.professional_id = ${p}.id))
+    AND cardinality(${p}.budget_bands) > 0
+    AND cardinality(${p}.languages) > 0
+    AND (${p}.cover_file_id IS NOT NULL OR ${p}.logo_file_id IS NOT NULL)
+    AND EXISTS (SELECT 1 FROM portfolio_projects cmp_pp
+                 WHERE cmp_pp.professional_id = ${p}.id AND cmp_pp.status = 'published'
+                   AND cmp_pp.deleted_at IS NULL
+                   AND (SELECT count(*) FROM portfolio_images cmp_pi
+                          JOIN files cmp_f ON cmp_f.id = cmp_pi.file_id
+                         WHERE cmp_pi.project_id = cmp_pp.id
+                           AND ${readyImageSql('cmp_pi', 'cmp_f')}) >= 3))`;
+}
+
+/**
  * How many ready images a professional has across non-deleted projects (D-P6-09, P6-Q5): the
  * `portfolio_images` completeness item clears at `limits.professional.min_onboarding_images`.
  * Pending staff review, held and removed photos do not count. A scalar subquery; `pro` aliases
