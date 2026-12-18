@@ -138,6 +138,7 @@ describe('HZ-06 directory v2', () => {
   it('refuses a bad pincode or an unknown key (400)', async () => {
     await setting('features.mvx_directory_v2', { enabled: true });
     await dir({ pincode: '012345' }).expect(400);
+    await dir({ years_min: 4 }).expect(400);
     await dir({ rating_min: 4 }).expect(400);
   });
 });

@@ -111,6 +111,7 @@ export class DirectoryService {
       q,
       category: body.category ?? null,
       locality: body.locality ?? [],
+      years_min: body.years_min ?? null,
       ...v2,
     });
     const after = body.cursor && !body.count_only ? decodeCursor(key, body.cursor, hash) : null;
@@ -119,7 +120,7 @@ export class DirectoryService {
       const filter: DiscoveryFilter = {
         categoryId: body.category ? await categoryId(sql, body.category) : null,
         localityIds: body.locality ? await localityIds(sql, body.locality) : [],
-        yearsMin: null,
+        yearsMin: body.years_min ?? null,
         text: q
           ? {
               q,
@@ -243,6 +244,7 @@ export class DirectoryService {
         SELECT name FROM localities WHERE id = ANY(${f.localityIds as string[]}::uuid[]) ORDER BY sort_order`;
       lines.push(`Area: ${joinWords(rows.map((r) => r.name))}`);
     }
+    if (f.yearsMin) lines.push(`At least ${f.yearsMin} years of experience`);
     if (v.pincode) lines.push(`Serves pincode ${v.pincode}`);
     if (v.budgetBand)
       lines.push(`Budget: ${DIRECTORY_BUDGET_LABEL[v.budgetBand as ProBudgetBand]}`);

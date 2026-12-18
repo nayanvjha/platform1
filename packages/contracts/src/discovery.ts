@@ -539,6 +539,7 @@ export const DirectoryQuery = z
     q: SearchText.optional(),
     category: SlugOrId.optional(),
     locality: z.array(SlugOrId).max(DISCOVERY_PAGE.max_localities).optional(),
+    years_min: YearsMin.optional(),
     budget_band: ProBudgetBand.optional(),
     languages: z.array(WorkLanguage).min(1).max(10).optional(),
     style_ids: z.array(id).min(1).max(3).optional(),
