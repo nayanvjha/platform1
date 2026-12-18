@@ -3,6 +3,7 @@
 import {
   CategoryList,
   LocalityList,
+  PersonName,
   RegistrationState,
   StyleList,
   type Category,
@@ -31,6 +32,7 @@ import {
   pincodeProblem,
   readRegistration,
   addProfessionalRole,
+  saveAccountName,
   saveProblemText,
   stepToShow,
   toggled,
@@ -660,11 +662,30 @@ function RuleStep({ state, go }: { state: RegistrationState | null; go: (n: numb
 
 /**
  * A signed-in member whose account has no professional side yet (the welcome step was skipped, or
- * they came straight here). One button adds it, then registration starts at step 1.
+ * they came straight here). One button adds it, then registration starts at step 1. The server
+ * needs a name on the account first, so the name field appears when it is missing.
  */
 function AddProfessionalRole({ onAdded }: { onAdded: () => void }) {
   const [busy, setBusy] = useState(false);
-  const [problem, setProblem] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [needName, setNeedName] = useState(false);
+  const [name, setName] = useState('');
+  const add = async () => {
+    if (needName) {
+      const clean = name.trim().replace(/\s+/g, ' ');
+      if (!PersonName.safeParse(clean).success)
+        return setProblem('Enter your name as you would like homeowners to see it.');
+      if (!(await saveAccountName(clean)))
+        return setProblem("We couldn't save your name. Check your connection and try again.");
+    }
+    const outcome = await addProfessionalRole();
+    if (outcome === 'added') return onAdded();
+    if (outcome === 'name_required') {
+      setNeedName(true);
+      return setProblem('Add your name first. Homeowners see it on your profile.');
+    }
+    setProblem("We couldn't add it. Check your connection and try again.");
+  };
   return (
     <main className={styles.page}>
       <h1 className="t-title-1">Work with Tatva as a professional</h1>
@@ -672,9 +693,17 @@ function AddProfessionalRole({ onAdded }: { onAdded: () => void }) {
         Your account is set up as a homeowner. Add the professional side to register your work. You
         keep the same account and can switch between the two any time.
       </p>
+      {needName ? (
+        <Field
+          label="Your name"
+          autoComplete="name"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+        />
+      ) : null}
       {problem ? (
         <p role="alert" className={styles.help}>
-          We couldn&apos;t add it. Check your connection and try again.
+          {problem}
         </p>
       ) : null}
       <p>
@@ -685,12 +714,8 @@ function AddProfessionalRole({ onAdded }: { onAdded: () => void }) {
           aria-busy={busy}
           onClick={() => {
             setBusy(true);
-            setProblem(false);
-            void addProfessionalRole().then((ok) => {
-              setBusy(false);
-              if (ok) onAdded();
-              else setProblem(true);
-            });
+            setProblem(null);
+            void add().finally(() => setBusy(false));
           }}
         >
           Add professional to my account
