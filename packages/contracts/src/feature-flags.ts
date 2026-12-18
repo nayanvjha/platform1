@@ -1708,7 +1708,7 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     backing: [feature('mvx_moodboard_editing')],
     requires: ['canvas_phone'],
     testingDefault: false,
-    note: 'MB-04: on the phone editor, items being moved snap to the edges and centres of the items beside them and of their page within 6 screen points, with thin guide lines (Snap on or off in the item menu); two fingers tapped together fit everything to the screen; a tap on a locked item says how to unlock it. Phone only, no server change. No legal gate. Off everywhere (seed 253) until the phone walk passes.',
+    note: 'MB-04: on the phone editor, items being moved snap to the edges and centres of the items beside them and of their page within 6 screen points, with thin guide lines (Snap on or off in the item menu); two fingers tapped together fit everything to the screen; a tap on a locked item says how to unlock it. Phone only, no server change. No legal gate. Off everywhere (seed 273) until the phone walk passes.',
   },
 ];
 

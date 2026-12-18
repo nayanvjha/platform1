@@ -510,7 +510,7 @@ export const SETTING = {
     key: 'features.mvx_moodboard_brief',
     schema: FeatureSwitchSetting,
   },
-  /** MB-04: phone editing aids (seed 253). */
+  /** MB-04: phone editing aids (seed 273). */
   mvxMoodboardEditingFeatures: {
     key: 'features.mvx_moodboard_editing',
     schema: FeatureSwitchSetting,
