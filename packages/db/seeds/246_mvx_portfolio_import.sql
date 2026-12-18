@@ -1,4 +1,4 @@
--- Seed 238 (HZ-04, portfolio import from a Tatva job, 19 Dec 2026). Idempotent; runs in every environment.
+-- Seed 246 (HZ-04, portfolio import from a Tatva job, 19 Dec 2026). Idempotent; runs in every environment.
 -- No personal data, no secrets. ON CONFLICT DO NOTHING, so a reseed never undoes a staff change.
 -- features.mvx_portfolio_import: importable jobs, import, job facts and the public "Done on Tatva" proof.
 -- Stored off until the phone walk passes. No legal gate of its own; publishing an imported project still

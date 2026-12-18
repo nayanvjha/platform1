@@ -500,7 +500,7 @@ export const SETTING = {
   mvxAiLooksFeatures: { key: 'features.mvx_ai_looks', schema: FeatureSwitchSetting },
   /** HZ-03: claims with evidence states and staff decisions (seed 232). */
   mvxProClaimsFeatures: { key: 'features.mvx_pro_claims', schema: FeatureSwitchSetting },
-  /** HZ-04: portfolio job facts and import from a Tatva job (seed 238). */
+  /** HZ-04: portfolio job facts and import from a Tatva job (seed 246). */
   mvxPortfolioImportFeatures: {
     key: 'features.mvx_portfolio_import',
     schema: FeatureSwitchSetting,

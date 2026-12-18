@@ -24,7 +24,7 @@ import { JPEG } from './uploads';
  * professional; an imported project is published only with a granted, current consent from that
  * job's homeowner (409 otherwise, and the database refuses it too); job facts are validated; the public
  * proof says "Done on Tatva" and carries no homeowner detail; and every route answers 404 while
- * `features.mvx_portfolio_import` is off (seed 238).
+ * `features.mvx_portfolio_import` is off (seed 246).
  */
 let h: Harness;
 let k: ReturnType<typeof conversationKit>;
@@ -164,7 +164,7 @@ afterAll(async () => {
   await h?.close();
 });
 
-describe('switch off (seed 238)', () => {
+describe('switch off (seed 246)', () => {
   it('answers 404 on every import route', async () => {
     await setting('features.mvx_portfolio_import', false);
     expect(
