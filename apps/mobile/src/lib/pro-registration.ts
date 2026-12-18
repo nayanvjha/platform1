@@ -20,10 +20,10 @@ export const fetchRegistration = () =>
   api.request('/professionals/me/registration', { schema: RegistrationState });
 
 export const BUDGET_BANDS: { id: ProBudgetBand; label: string; spoken: string }[] = [
-  { id: 'under_5l', label: 'Up to ₹5 lakh', spoken: 'up to 5 lakh rupees' },
-  { id: '5_to_15l', label: '₹5 to 15 lakh', spoken: '5 to 15 lakh rupees' },
-  { id: '15_to_40l', label: '₹15 to 40 lakh', spoken: '15 to 40 lakh rupees' },
-  { id: '40l_plus', label: 'Above ₹40 lakh', spoken: 'above 40 lakh rupees' },
+  { id: 'under_5l', label: 'Up to 5 lakh rupees', spoken: 'up to 5 lakh rupees' },
+  { id: '5_to_15l', label: '5 to 15 lakh rupees', spoken: '5 to 15 lakh rupees' },
+  { id: '15_to_40l', label: '15 to 40 lakh rupees', spoken: '15 to 40 lakh rupees' },
+  { id: '40l_plus', label: 'Above 40 lakh rupees', spoken: 'above 40 lakh rupees' },
 ];
 
 export const LANGUAGES: { id: WorkLanguage; label: string }[] = [

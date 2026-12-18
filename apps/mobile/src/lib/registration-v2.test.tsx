@@ -175,9 +175,9 @@ describe('Your work step (budgets, languages, styles)', () => {
         Promise.resolve({ professional: { onboarding_step: 'P-04' } }),
     });
     show(<PreferencesStep />);
-    expect(await screen.findByRole('checkbox', { name: 'Up to ₹5 lakh' })).toBeTruthy();
+    expect(await screen.findByRole('checkbox', { name: 'Up to 5 lakh rupees' })).toBeTruthy();
     expect(screen.getByText('Choose at least one budget.')).toBeTruthy();
-    fireEvent.press(screen.getByRole('checkbox', { name: '₹5 to 15 lakh' }));
+    fireEvent.press(screen.getByRole('checkbox', { name: '5 to 15 lakh rupees' }));
     expect(screen.getByText('Choose at least one language.')).toBeTruthy();
     fireEvent.press(screen.getByRole('checkbox', { name: 'Hindi' }));
     fireEvent.press(screen.getByRole('checkbox', { name: 'English' }));
@@ -211,7 +211,7 @@ describe('Your work step (budgets, languages, styles)', () => {
       ).toMatchObject({
         checked: true,
       });
-    await checked('Above ₹40 lakh');
+    await checked('Above 40 lakh rupees');
     await checked('Tamil');
     await checked('Style 2');
   });
