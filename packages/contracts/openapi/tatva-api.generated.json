@@ -4007,6 +4007,34 @@
                   "state",
                   "missing"
                 ]
+              },
+              "mvx_moodboard_brief": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "on",
+                      "off",
+                      "not_set_up"
+                    ]
+                  },
+                  "missing": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "ai_key",
+                        "rate_source",
+                        "vastu_source"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "state",
+                  "missing"
+                ]
               }
             }
           }
@@ -4160,7 +4188,8 @@
                     "mvx_plan_scale_gate",
                     "mvx_pro_completeness",
                     "mvx_pro_claims",
-                    "mvx_moodboard_entry"
+                    "mvx_moodboard_entry",
+                    "mvx_moodboard_brief"
                   ]
                 },
                 "title": {
@@ -4316,6 +4345,7 @@
                     "mvx_pro_completeness",
                     "mvx_pro_claims",
                     "mvx_moodboard_entry",
+                    "mvx_moodboard_brief",
                     null
                   ]
                 },
@@ -4449,7 +4479,8 @@
                       "mvx_plan_scale_gate",
                       "mvx_pro_completeness",
                       "mvx_pro_claims",
-                      "mvx_moodboard_entry"
+                      "mvx_moodboard_entry",
+                      "mvx_moodboard_brief"
                     ]
                   }
                 },
@@ -160121,6 +160152,58 @@
                   "home_project_id": {
                     "type": "string",
                     "format": "uuid"
+                  },
+                  "brief": {
+                    "type": "object",
+                    "properties": {
+                      "room": {
+                        "type": "string",
+                        "enum": [
+                          "living",
+                          "bedroom",
+                          "master_bedroom",
+                          "kids_bedroom",
+                          "kitchen",
+                          "dining",
+                          "bathroom",
+                          "balcony",
+                          "study",
+                          "pooja",
+                          "foyer",
+                          "utility",
+                          "other"
+                        ]
+                      },
+                      "style": {
+                        "type": "string",
+                        "enum": [
+                          "contemporary-indian",
+                          "modern-indian",
+                          "contemporary-luxury",
+                          "japandi",
+                          "scandinavian",
+                          "minimal",
+                          "mid-century-modern",
+                          "industrial",
+                          "mediterranean",
+                          "traditional-indian",
+                          "transitional",
+                          "art-deco",
+                          "rustic",
+                          "contemporary-classic",
+                          "biophilic"
+                        ]
+                      },
+                      "palette": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "pattern": "^#[0-9a-f]{6}$/i"
+                        },
+                        "maxItems": 6
+                      }
+                    },
+                    "additionalProperties": false
                   }
                 },
                 "required": [

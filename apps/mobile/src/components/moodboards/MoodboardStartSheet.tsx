@@ -1,10 +1,11 @@
-import type { MoodboardBoardStub } from '@tatva/contracts';
+import type { CanvasStartBrief, MoodboardBoardStub } from '@tatva/contracts';
 import * as Crypto from 'expo-crypto';
 import { router } from 'expo-router';
 import { useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { canvasDocsApi } from '@/lib/canvas/api';
 import { useLoad } from '@/lib/design';
+import { featureOn, useFeatures } from '@/lib/features';
 import { messageFor } from '@/lib/errors';
 import { moodboardsApi } from '@/lib/moodboards';
 import { spineApi } from '@/lib/project-spine';
@@ -15,9 +16,10 @@ import { BottomSheet } from '../Overlays';
 import { CreateTile } from '../smc/SmcParts';
 import { Banner, Skeleton } from '../States';
 import { Text } from '../Text';
-import { MOODBOARD } from './copy';
+import { BriefSteps } from './BriefSteps';
+import { MOODBOARD, MOODBOARD_BRIEF } from './copy';
 
-type Step = 'start' | 'project' | 'board';
+type Step = 'start' | 'project' | 'board' | 'brief';
 
 /**
  * MB-01 SCR-20, "New moodboard": where it will be saved (one of the member's projects they may edit,
@@ -41,6 +43,11 @@ export function MoodboardStartSheet({
   offline: boolean;
 }) {
   const projects = useLoad(() => spineApi.projects(), 'moodboard-projects');
+  const features = useFeatures();
+  // MB-02: the brief before a blank page, and the template gallery, each behind its own switch.
+  const briefOn = featureOn(features, 'mvx_moodboard_brief');
+  const templatesOn =
+    featureOn(features, 'smc_templates') && featureOn(features, 'smc_phone_boards');
   const mine = (projects.data?.data ?? []).filter(
     (p) => !p.invite_id && (p.role === 'owner' || p.role === 'editor'),
   );
@@ -66,13 +73,13 @@ export function MoodboardStartSheet({
     router.push({ pathname: '/canvases/[id]', params: { id } });
   };
 
-  const blank = async () => {
+  const blank = async (brief?: CanvasStartBrief) => {
     if (!project || busy) return;
     setBusy('blank');
     setProblem(null);
     try {
       key.current ??= Crypto.randomUUID();
-      const d = await canvasDocsApi.create(MOODBOARD.untitled, project.id, key.current);
+      const d = await canvasDocsApi.create(MOODBOARD.untitled, project.id, key.current, brief);
       key.current = null;
       open(d.id);
     } catch (e) {
@@ -116,6 +123,8 @@ export function MoodboardStartSheet({
             </Text>
             <Button label={MOODBOARD.newTitle} onPress={() => open(skipped.id)} />
           </View>
+        ) : step === 'brief' ? (
+          <BriefSteps busy={busy === 'blank'} onDone={(b) => void blank(b)} />
         ) : step === 'board' ? (
           <View style={styles.body}>
             {boards.length === 0 ? (
@@ -184,11 +193,25 @@ export function MoodboardStartSheet({
               pointerEvents={offline ? 'none' : 'auto'}
             >
               <View style={styles.body}>
+                {templatesOn ? (
+                  <CreateTile
+                    icon="view-grid"
+                    label={MOODBOARD_BRIEF.fromTemplate}
+                    line={MOODBOARD_BRIEF.fromTemplateLine}
+                    onPress={() => {
+                      close();
+                      router.push({
+                        pathname: '/canvases/templates',
+                        params: { project: project.id },
+                      });
+                    }}
+                  />
+                ) : null}
                 <CreateTile
                   icon="add"
                   label={busy === 'blank' ? MOODBOARD.making : MOODBOARD.blank}
                   line={MOODBOARD.blankLine}
-                  onPress={() => void blank()}
+                  onPress={() => (briefOn ? setStep('brief') : void blank())}
                 />
                 <CreateTile
                   icon="dashboard"

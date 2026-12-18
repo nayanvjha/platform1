@@ -44,6 +44,7 @@ import { declaredAiOf, declaredAiOn } from '../files/declared-ai';
 import { SETTING } from '../settings/keys';
 import { SettingsService } from '../settings/settings.service';
 import { FeatureFlagsService } from '../settings/feature-flags.service';
+import { briefElements, insertSceneElements } from './canvas-brief';
 import { MEMBER_DOCUMENT } from './canvas-template-sql';
 
 const iso = (v: string | Date) => new Date(v).toISOString().replace(/\.\d{3}Z$/, '.000Z');
@@ -234,6 +235,14 @@ export class CanvasDocumentsService {
                       '{"origin":"canvas","linked_by":"member"}'::jsonb, ${actor.userId})
               ON CONFLICT DO NOTHING`);
           }
+          // MB-02: a starting brief writes its label and swatches (ignored while the switch is off).
+          if (body.brief && (await this.features.isOn('mvx_moodboard_brief')))
+            await insertSceneElements(
+              tx,
+              d!.id,
+              briefElements(body.brief, randomUUID),
+              actor.userId,
+            );
           await start?.fill(tx, d!.id);
           const { doc, role } = await this.access(tx, actor.userId, d!.id, 'view');
           return {
