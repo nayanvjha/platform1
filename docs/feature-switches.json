@@ -1013,6 +1013,14 @@
       "own_switch": true,
       "staging": "off",
       "production": "off"
+    },
+    {
+      "id": "mvx_pro_gate",
+      "title": "Directory lists only complete profiles",
+      "area": "People and projects",
+      "own_switch": true,
+      "staging": "off",
+      "production": "off"
     }
   ]
 }
