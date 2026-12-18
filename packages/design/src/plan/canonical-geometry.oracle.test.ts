@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { canonicalGeometry, roundMm, sceneGeometryHash } from './canonical-geometry';
+import { canonicalGeometry, roundHalfAwayMm, sceneGeometryHash } from './canonical-geometry';
 import { applyPlanCommand } from './commands';
 import { goldenPlanFixtures } from './baseline/plan-fixtures';
 import { createBlankPlan } from './model';
@@ -67,7 +67,7 @@ describe('canonical geometry against plain arithmetic (PS-04 FR-7)', () => {
       const plan = room(w, h, x, y);
       const g = canonicalGeometry(plan);
       const { outer, inner, nodes } = byHand(plan);
-      const r = (pts: Pt[]) => pts.map(([a, b]) => [roundMm(a), roundMm(b)] as Pt);
+      const r = (pts: Pt[]) => pts.map(([a, b]) => [roundHalfAwayMm(a), roundHalfAwayMm(b)] as Pt);
       const walls = g.filter((e) => e.kind === 'wall_piece');
       expect(walls).toHaveLength(4);
       expect(set(walls.flatMap((e) => e.polygon_mm))).toEqual(
@@ -98,7 +98,12 @@ describe('canonical geometry against plain arithmetic (PS-04 FR-7)', () => {
   });
 
   it('rounds half away from zero, and the hash is stable and sensitive', async () => {
-    expect([roundMm(2.5), roundMm(-2.5), roundMm(2.4), roundMm(-2.6)]).toEqual([3, -3, 2, -3]);
+    expect([
+      roundHalfAwayMm(2.5),
+      roundHalfAwayMm(-2.5),
+      roundHalfAwayMm(2.4),
+      roundHalfAwayMm(-2.6),
+    ]).toEqual([3, -3, 2, -3]);
     const a = room(4000, 3000);
     expect(await sceneGeometryHash(a)).toBe(await sceneGeometryHash(room(4000, 3000)));
     expect(await sceneGeometryHash(a)).not.toBe(await sceneGeometryHash(room(4001, 3000)));

@@ -36,16 +36,16 @@ export interface CanonicalElement {
 }
 
 /** Half away from zero, so a value and its negative round the same distance (FR-1). */
-export const roundMm = (v: number): number => Math.sign(v) * Math.round(Math.abs(v));
+export const roundHalfAwayMm = (v: number): number => Math.sign(v) * Math.round(Math.abs(v));
 
 const poly = (pts: readonly { x: number; y: number }[]): [number, number][] =>
-  pts.map((p) => [roundMm(p.x), roundMm(p.y)]);
+  pts.map((p) => [roundHalfAwayMm(p.x), roundHalfAwayMm(p.y)]);
 
 export function canonicalGeometry(plan: PlanScene): CanonicalElement[] {
   const out: CanonicalElement[] = [];
   for (const level of plan.levels) {
     const analysis = analysePlan(plan, level.id);
-    const height = roundMm(levelWallHeight(plan, level.id).value_mm);
+    const height = roundHalfAwayMm(levelWallHeight(plan, level.id).value_mm);
     for (const f of wallFaces(plan, analysis, level.id).faces)
       out.push({
         id: `${f.wall_id}#${f.piece}`,
@@ -71,8 +71,8 @@ export function canonicalGeometry(plan: PlanScene): CanonicalElement[] {
         kind: 'furniture',
         level_id: level.id,
         polygon_mm: poly(b.polygon),
-        z0_mm: roundMm(b.z0),
-        z1_mm: roundMm(b.z1),
+        z0_mm: roundHalfAwayMm(b.z0),
+        z1_mm: roundHalfAwayMm(b.z1),
       });
     for (const c of plan.columns.filter((x) => x.level_id === level.id))
       out.push({
@@ -90,8 +90,8 @@ export function canonicalGeometry(plan: PlanScene): CanonicalElement[] {
           kind: 'stair',
           level_id: level.id,
           polygon_mm: poly(solid.polygon),
-          z0_mm: roundMm(solid.z0),
-          z1_mm: roundMm(solid.z1),
+          z0_mm: roundHalfAwayMm(solid.z0),
+          z1_mm: roundHalfAwayMm(solid.z1),
         }),
       );
   }
