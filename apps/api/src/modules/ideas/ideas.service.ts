@@ -329,7 +329,7 @@ export class IdeasService {
       weight: c.weight,
       name: families.length > 0 ? familyName(hexToLab(c.hex), families) : null,
     }));
-    const [idea] = await this.withSource([this.toIdea(row)]);
+    const idea = (await this.withSource([this.toIdea(row)]))[0]!;
     return {
       ...idea,
       colours,

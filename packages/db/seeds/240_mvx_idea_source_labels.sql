@@ -1,4 +1,4 @@
--- Seed 233 (PT-03, source labels on ideas, 19 Dec 2026). Idempotent; runs in every environment. No
+-- Seed 240 (PT-03, source labels on ideas, 19 Dec 2026). Idempotent; runs in every environment. No
 -- personal data, no secrets. ON CONFLICT DO NOTHING, so a reseed never undoes a staff change.
 -- features.mvx_idea_source_labels: ideas carry `source` and `place`, related ideas `relaxed`, for a
 -- client that lists idea_source. Stored off until the phone walk passes.
