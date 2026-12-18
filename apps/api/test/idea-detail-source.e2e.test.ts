@@ -59,7 +59,8 @@ beforeAll(async () => {
   const [loc] = await h.db.sql<{ id: string; name: string }[]>`
     SELECT id, name FROM localities WHERE active ORDER BY sort_order LIMIT 1`;
   if (loc) {
-    await h.db.sql`UPDATE portfolio_projects SET locality_id = ${loc.id} WHERE id = ${seed.projectId}`;
+    await h.db
+      .sql`UPDATE portfolio_projects SET locality_id = ${loc.id} WHERE id = ${seed.projectId}`;
   }
 });
 
@@ -120,9 +121,7 @@ describe('idea source labels (PT-03)', () => {
 
   it('the related rail says it widened when fewer than 4 share the room', async () => {
     await on(true);
-    const rel = RelatedIdeas.parse(
-      (await guest(`${IDEAS}/${seed.id}/related`).expect(200)).body,
-    );
+    const rel = RelatedIdeas.parse((await guest(`${IDEAS}/${seed.id}/related`).expect(200)).body);
     expect(rel.relaxed).toBe(true);
     expect(rel.data.map((i) => i.id)).toEqual(expect.arrayContaining(kitchens));
     for (const idea of rel.data) expect(idea.source?.code).toBe('real_project');
@@ -132,9 +131,7 @@ describe('idea source labels (PT-03)', () => {
     await on(true);
     kitchens.push((await work('Kitchen Three', 'kitchen')).id);
     kitchens.push((await work('Kitchen Four', 'kitchen')).id);
-    const rel = RelatedIdeas.parse(
-      (await guest(`${IDEAS}/${seed.id}/related`).expect(200)).body,
-    );
+    const rel = RelatedIdeas.parse((await guest(`${IDEAS}/${seed.id}/related`).expect(200)).body);
     expect(rel.relaxed).toBe(false);
   });
 

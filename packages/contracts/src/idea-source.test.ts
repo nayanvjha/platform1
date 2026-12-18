@@ -27,9 +27,9 @@ describe('ideaSourceLabel (PT-03 FR-2)', () => {
     expect(ideaSourceLabel({ ...all, declaredAi: null, aiEdited: false }).code).toBe(
       'licensed_photo',
     );
-    expect(
-      ideaSourceLabel({ ...all, declaredAi: null, aiEdited: false, licensed: false }),
-    ).toEqual({ code: 'real_project', label: 'Real project' });
+    expect(ideaSourceLabel({ ...all, declaredAi: null, aiEdited: false, licensed: false })).toEqual(
+      { code: 'real_project', label: 'Real project' },
+    );
   });
 
   it('never says "Real project" without a published portfolio project with rights', () => {

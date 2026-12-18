@@ -30,7 +30,8 @@ export const WEB_IDEAS_COPY = {
   byAt: (name: string, place: string | null | undefined) =>
     place ? `By ${name}, ${place}` : `By ${name}`,
   /** PT-03 (FR-5): fewer than 4 ideas share the room. */
-  relatedRelaxed: 'Only a few ideas share this room so far, so these also share a style, trade or area.',
+  relatedRelaxed:
+    'Only a few ideas share this room so far, so these also share a style, trade or area.',
 } as const;
 
 export interface WebBands {
