@@ -4,7 +4,7 @@ import {
   type BoardMemberRole,
   type BoardMembers,
 } from '@tatva/contracts';
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { ApiError } from '@/lib/api';
 import { boardsApi } from '@/lib/boards';
@@ -56,11 +56,25 @@ export function BoardPeople({ boardId, offline }: { boardId: string; offline: bo
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const load = useCallback(() => {
-    setFailed(false);
-    boardsApi.members(boardId).then(setData, () => setFailed(true));
-  }, [boardId]);
-  useEffect(load, [load]);
+  // Each read is asked for by bumping `tick`; the effect only sets state once the read answers.
+  const [tick, setTick] = useState(0);
+  useEffect(() => {
+    let active = true;
+    boardsApi.members(boardId).then(
+      (value) => {
+        if (!active) return;
+        setData(value);
+        setFailed(false);
+      },
+      () => {
+        if (active) setFailed(true);
+      },
+    );
+    return () => {
+      active = false;
+    };
+  }, [boardId, tick]);
+  const load = () => setTick((t) => t + 1);
 
   const owner = data?.viewer_role === 'owner';
 
