@@ -68,7 +68,9 @@ async function arranged(token: string, name = 'Living room') {
   for (let i = 0; i < 3; i++)
     items.push(await add(token, b.id, { kind: 'note', note_text: `Keep the teak swing ${i}` }));
   for (const hex of ['#eae4d8', '#7d5d2e', '#6f7358'])
-    items.push(await add(token, b.id, { kind: 'colour_swatch', swatch: { hex, name: `Tone ${hex}` } }));
+    items.push(
+      await add(token, b.id, { kind: 'colour_swatch', swatch: { hex, name: `Tone ${hex}` } }),
+    );
   const placements = [
     ...items.map((it, i) => at(it.id, 20 + i * 130)),
     {
@@ -129,8 +131,11 @@ describe('from-board', () => {
     try {
       expect(
         codeOf(
-          (await as(owner.token).post('/canvas/documents/from-board', { board_id: b.id }).expect(404))
-            .body,
+          (
+            await as(owner.token)
+              .post('/canvas/documents/from-board', { board_id: b.id })
+              .expect(404)
+          ).body,
         ),
       ).toBe('FEATURE_OFF');
       const list = (await as(owner.token).get('/canvas/documents?include=boards').expect(200)).body;
@@ -171,7 +176,16 @@ describe('from-board', () => {
     expect(doc.document.title).toBe('Bedroom');
     const types = doc.elements.map((e) => e.type).sort();
     // One page frame, 3 notes as sticky notes, 3 swatches and the label as text.
-    expect(types).toEqual(['frame', 'sticky', 'sticky', 'sticky', 'swatch', 'swatch', 'swatch', 'text']);
+    expect(types).toEqual([
+      'frame',
+      'sticky',
+      'sticky',
+      'sticky',
+      'swatch',
+      'swatch',
+      'swatch',
+      'text',
+    ]);
     const swatch = doc.elements.find((e) => e.type === 'swatch')!;
     expect(swatch.props).toMatchObject({ hex: '#eae4d8', name: 'Tone #eae4d8' });
     const note = doc.elements.find((e) => e.type === 'sticky')!;
@@ -196,7 +210,10 @@ describe('from-board', () => {
   it('lays out a board that was never arranged in a grid', async () => {
     const b = await board(owner.token, 'Balcony');
     await add(owner.token, b.id, { kind: 'note', note_text: 'Hanging planters' });
-    await add(owner.token, b.id, { kind: 'colour_swatch', swatch: { hex: '#6f7358', name: 'Olive' } });
+    await add(owner.token, b.id, {
+      kind: 'colour_swatch',
+      swatch: { hex: '#6f7358', name: 'Olive' },
+    });
     const r = MoodboardFromBoardResult.parse(
       (await as(owner.token).post('/canvas/documents/from-board', { board_id: b.id }).expect(200))
         .body,
@@ -281,8 +298,11 @@ describe('list include=boards', () => {
     expect(stub).toMatchObject({ kind: 'board_stub', title: 'Pooja room', item_count: 6 });
     // A converted board is no longer a stub; the stranger sees none of the owner's boards.
     const r = MoodboardFromBoardResult.parse(
-      (await as(owner.token).post('/canvas/documents/from-board', { board_id: fresh.id }).expect(200))
-        .body,
+      (
+        await as(owner.token)
+          .post('/canvas/documents/from-board', { board_id: fresh.id })
+          .expect(200)
+      ).body,
     );
     const after = MoodboardList.parse(
       (await as(owner.token).get('/canvas/documents?include=boards').expect(200)).body,

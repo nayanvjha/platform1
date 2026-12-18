@@ -1,10 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { PAGE, PAGE_MARGIN, scene } from '@tatva/core';
-import type {
-  MoodboardBoardStub,
-  MoodboardFromBoardResult,
-  MoodboardList,
-} from '@tatva/contracts';
+import type { MoodboardBoardStub, MoodboardFromBoardResult, MoodboardList } from '@tatva/contracts';
 import type { DbHandle } from '@tatva/db';
 import { sql } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
@@ -84,18 +80,14 @@ export class BoardConvertService {
   }
 
   private async boardsOn(): Promise<boolean> {
-    const flag = await this.settings.get(
-      SETTING.boardsFeatures.key,
-      SETTING.boardsFeatures.schema,
-    );
+    const flag = await this.settings.get(SETTING.boardsFeatures.key, SETTING.boardsFeatures.schema);
     return flag.enabled;
   }
 
   /** `GET /canvas/documents?include=boards`: the plain list plus the caller's boards not yet moodboards. */
   async listWithBoards(actor: UserActor): Promise<MoodboardList> {
     const list = await this.docs.list(actor);
-    if (!(await this.features.isOn('mvx_moodboard_entry')) || !(await this.boardsOn()))
-      return list;
+    if (!(await this.features.isOn('mvx_moodboard_entry')) || !(await this.boardsOn())) return list;
     const rows = (await this.db.execute(sql`
       SELECT b.id, b.name, b.room_type::text AS room_type, b.last_edited_at,
              (SELECT count(*)::int FROM board_items i WHERE i.board_id = b.id) AS item_count
@@ -211,8 +203,14 @@ export class BoardConvertService {
       const made = elements.map((e) => {
         const item = byId.get(String(e.props.board_item_id ?? ''));
         if (item?.kind === 'note')
-          return { ...e, type: 'sticky' as const, props: { text: (item.note_text ?? '').slice(0, 2000) } };
-        const swatch = item?.swatch ? json<{ hex?: string; name?: string } | null>(item.swatch) : null;
+          return {
+            ...e,
+            type: 'sticky' as const,
+            props: { text: (item.note_text ?? '').slice(0, 2000) },
+          };
+        const swatch = item?.swatch
+          ? json<{ hex?: string; name?: string } | null>(item.swatch)
+          : null;
         if (swatch?.hex)
           return {
             ...e,
