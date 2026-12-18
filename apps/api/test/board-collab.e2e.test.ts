@@ -181,8 +181,8 @@ describe('collaborative boards (PT-05)', () => {
 
   it('at most 8 people including the owner', async () => {
     const b = await board('Big family');
-    for (let n = 0; n < 7; n += 1) {
-      const m = await k.homeowner(`Cousin ${n}`, 'homeowner');
+    for (const who of ['Anu', 'Bina', 'Chetan', 'Diya', 'Esha', 'Farhan', 'Gita']) {
+      const m = await k.homeowner(`${who} Cousin`, 'homeowner');
       await invite(b, { phone: await phoneOf(m), role: 'viewer' }).expect(200);
     }
     expect(await memberRows(b)).toHaveLength(7);
