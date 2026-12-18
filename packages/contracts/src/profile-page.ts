@@ -1,0 +1,58 @@
+import { ProBudgetBand, TravelLimitKm, WorkLanguage } from './professionals';
+import { z } from './zod';
+
+/**
+ * HZ-07, the professional profile page v2 (TATVA-MVP-EXPERIENCE). The page is composed on the
+ * client from routes that each own their data: the strict profile (`GET /professionals/{slug}`,
+ * never given a new field because installed apps parse it closed), the extras (rates, logo,
+ * qualifications), the HZ-03 claims, the HZ-05 reviews, and this route,
+ * `GET /professionals/{slug}/page`, which adds the self-declared HZ-01 facts a homeowner reads on
+ * the page. 404 while `features.mvx_profile_v2` is off, so clients fall back to the old page; the
+ * same 404 and the same 301 from a previous slug as the profile.
+ *
+ * Everything here is self-declared by the professional and is labelled so on screen. No phone,
+ * email, address, GSTIN or registration number is ever part of it.
+ */
+export const ProfileStyle = z.object({ slug: z.string(), name: z.string() }).strict();
+export type ProfileStyle = z.infer<typeof ProfileStyle>;
+
+export const ProfessionalPage = z
+  .object({
+    /** The project sizes the professional says they take on, smallest first. */
+    budget_bands: z.array(ProBudgetBand),
+    /** The languages they work in, in the order of `WorkLanguage`. */
+    languages: z.array(WorkLanguage),
+    /** Up to 5 active styles they declared (HZ-01). */
+    styles: z.array(ProfileStyle).max(5),
+    /** Service coverage by pincode, never a home address (HZ-01 FR-2). */
+    pincodes: z.array(z.string().regex(/^[1-9][0-9]{5}$/)).max(30),
+    travel_limit_km: TravelLimitKm.nullable(),
+    remote_ok: z.boolean(),
+  })
+  .strict();
+export type ProfessionalPage = z.infer<typeof ProfessionalPage>;
+
+/**
+ * FR-1: the one section order of the page, top to bottom, shared by the phone and the web. A
+ * section with nothing to show is left out, never shown as "No data".
+ */
+export const PROFILE_PAGE_SECTIONS = [
+  'header',
+  'actions',
+  'checked_by_tatva',
+  'about',
+  'services_and_areas',
+  'bands_and_languages',
+  'rates',
+  'projects',
+  'reviews',
+  'report_and_help',
+] as const;
+export type ProfilePageSection = (typeof PROFILE_PAGE_SECTIONS)[number];
+
+/** FR-4 and FR-5: how many projects and reviews the page shows before "See all". */
+export const PROFILE_PAGE_PROJECTS_SHOWN = 6;
+export const PROFILE_PAGE_REVIEWS_SHOWN = 3;
+
+/** The words beside every self-declared fact on the page (P8). */
+export const PROFILE_SELF_DECLARED = 'Self-declared by the professional';

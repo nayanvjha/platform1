@@ -4007,6 +4007,34 @@
                   "state",
                   "missing"
                 ]
+              },
+              "mvx_profile_v2": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "on",
+                      "off",
+                      "not_set_up"
+                    ]
+                  },
+                  "missing": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "ai_key",
+                        "rate_source",
+                        "vastu_source"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "state",
+                  "missing"
+                ]
               }
             }
           }
@@ -4160,7 +4188,8 @@
                     "mvx_plan_scale_gate",
                     "mvx_pro_completeness",
                     "mvx_pro_claims",
-                    "mvx_reviews"
+                    "mvx_reviews",
+                    "mvx_profile_v2"
                   ]
                 },
                 "title": {
@@ -4316,6 +4345,7 @@
                     "mvx_pro_completeness",
                     "mvx_pro_claims",
                     "mvx_reviews",
+                    "mvx_profile_v2",
                     null
                   ]
                 },
@@ -4449,7 +4479,8 @@
                       "mvx_plan_scale_gate",
                       "mvx_pro_completeness",
                       "mvx_pro_claims",
-                      "mvx_reviews"
+                      "mvx_reviews",
+                      "mvx_profile_v2"
                     ]
                   }
                 },
@@ -30702,6 +30733,112 @@
           "profile_photo",
           "logo",
           "project_photos"
+        ],
+        "additionalProperties": false
+      },
+      "ProfessionalPage": {
+        "type": "object",
+        "properties": {
+          "budget_bands": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "under_5l",
+                "5_to_15l",
+                "15_to_40l",
+                "40l_plus"
+              ]
+            }
+          },
+          "languages": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "en",
+                "hi",
+                "mr",
+                "gu",
+                "ta",
+                "te",
+                "kn",
+                "ml",
+                "bn",
+                "pa"
+              ]
+            }
+          },
+          "styles": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "slug": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "slug",
+                "name"
+              ],
+              "additionalProperties": false
+            },
+            "maxItems": 5
+          },
+          "pincodes": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{5}$"
+            },
+            "maxItems": 30
+          },
+          "travel_limit_km": {
+            "anyOf": [
+              {
+                "type": "number",
+                "enum": [
+                  5
+                ]
+              },
+              {
+                "type": "number",
+                "enum": [
+                  10
+                ]
+              },
+              {
+                "type": "number",
+                "enum": [
+                  25
+                ]
+              },
+              {
+                "type": "number",
+                "enum": [
+                  50
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "remote_ok": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "budget_bands",
+          "languages",
+          "styles",
+          "pincodes",
+          "travel_limit_km",
+          "remote_ok"
         ],
         "additionalProperties": false
       },
@@ -113188,6 +113325,120 @@
           },
           "404": {
             "description": "Not available",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited (L-14)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/professionals/{slug}/page": {
+      "get": {
+        "operationId": "getPublicProfessionalPage",
+        "summary": "Self-declared budget bands, languages, styles and service areas of a verified professional; the same 404 as the profile",
+        "tags": [
+          "Discovery"
+        ],
+        "security": [
+          {},
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "slug",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The profile page facts",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfessionalPage"
+                }
+              }
+            }
+          },
+          "301": {
+            "description": "A previous slug: Location is the current one (SEO-001)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              },
+              "Location": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Current path"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "canonical_slug": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "canonical_slug"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not available, or the switch is off",
             "headers": {
               "X-Request-Id": {
                 "schema": {
