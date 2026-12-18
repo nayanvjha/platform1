@@ -126,6 +126,8 @@ export const FEED_WHY = localised({
     different: 'Something different',
     notPersonal: 'Your Ideas are in the newest order. Pick your taste to change that.',
     changeTaste: 'Change my taste',
+    rulePersonal: 'Ordered by your picks, then newest work. No one pays to appear in Ideas.',
+    rulePublished: 'Newest work first. No one pays to appear in Ideas.',
     whyFailed: 'Could not load the reason. Try again.',
     seeFewerTitle: 'What is not right?',
     notMyStyle: 'Not my style',

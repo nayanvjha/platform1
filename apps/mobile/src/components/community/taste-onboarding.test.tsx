@@ -65,7 +65,7 @@ const wrap = (ui: ReactModule.ReactElement) => (
     <ToastProvider>{ui}</ToastProvider>
   </SafeAreaProvider>
 );
-const flush = () => act(async () => undefined);
+const flush = () => act(() => Promise.resolve());
 const writes = () => mockRequest.mock.calls.filter(([, o]) => o?.method === 'PUT');
 
 beforeEach(() => {
@@ -103,7 +103,8 @@ describe('PT-01 taste step', () => {
   it('an offline Finish keeps the picks for later and sends nothing', async () => {
     render(wrap(<TasteStep onDone={jest.fn()} />));
     await flush();
-    for (const t of ['Living room', 'Kitchen', 'Japandi']) fireEvent.press(screen.getByLabelText(t));
+    for (const t of ['Living room', 'Kitchen', 'Japandi'])
+      fireEvent.press(screen.getByLabelText(t));
     fireEvent.press(screen.getByRole('button', { name: 'Continue' }));
     fireEvent.changeText(screen.getByLabelText('Search your city'), 'pu');
     mockConnection = 'offline';
