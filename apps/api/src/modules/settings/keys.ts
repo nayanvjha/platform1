@@ -505,7 +505,7 @@ export const SETTING = {
     key: 'features.mvx_taste_onboarding',
     schema: FeatureSwitchSetting,
   },
-  /** PT-02: the personalised Ideas order, Why and See fewer (seed 238). */
+  /** PT-02: the personalised Ideas order, Why and See fewer (seed 251). */
   mvxFeedPersonaliseFeatures: {
     key: 'features.mvx_feed_personalise',
     schema: FeatureSwitchSetting,
