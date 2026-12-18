@@ -59,8 +59,10 @@ Check every script parses: `node scripts/qa/journey-runner.mjs <file> --dry-run`
 
 ## Measure
 
-- **Tap to first response**: record with `adb shell screenrecord --time-limit 20 /sdcard/r.mp4`, pull it, find
-  the tap frame, then `node scripts/qa/frames-latency.mjs r.mp4 --tap-frame 31`. Five runs:
+- **Tap to first response**: record with scrcpy from the SSD (the RMX3782 refuses `adb shell screenrecord`):
+  `scrcpy --no-playback --no-audio --no-control --max-fps 30 --max-size 720 --record r.mp4 --time-limit 6`.
+  Turn on Android "show touches" for the recording so the tap frame is visible (`adb shell settings put system
+  show_touches 1`, then back to 0). Find the tap frame, then `node scripts/qa/frames-latency.mjs r.mp4 --tap-frame 31`. Five runs:
   `--median a.mp4 b.mp4 c.mp4 d.mp4 e.mp4 --tap-frames 31,29,30,33,30`. The output shows the threshold and
   frame numbers so a person can check them by hand. Run `ffmpeg` through `cdt-heavy`.
 - **Janky frames over a 20 s scroll**: a `scroll` step with `timing: scroll20s` resets

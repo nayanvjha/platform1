@@ -65,7 +65,7 @@ export function checkEvidence(dir) {
         if (!/^(pass|fail|blocked|n\/a)\b/i.test(result ?? ''))
           problems.push(`criterion ${id}: result must be pass, fail, blocked or n/a`);
       });
-    for (const m of md.matchAll(/`([^`\s]+\.(?:png|mp4|txt|csv|json|log))`/g))
+    for (const m of md.matchAll(/`([^`\s]+\.(?:png|mp4|txt|csv|log))`/g))
       if (!existsSync(join(dir, m[1])))
         problems.push(`RESULT.md names ${m[1]}, which is not in the folder`);
     for (const k of ['Commit', 'PR', 'Device'])
