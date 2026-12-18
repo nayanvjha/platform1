@@ -10,7 +10,8 @@ import { SamplePill, VerifiedPill } from '@/components/public/ProfileHeader';
 import { ProjectGallery } from '@/components/public/ProjectGallery';
 import { Avatar } from '@/components/ui/Avatar';
 import { publicOrigin, storeLinks } from '@/lib/public-api';
-import { cspNonce, isDesktop, loadProject } from '@/lib/public-pages';
+import { DoneOnTatva } from '@/components/public/DoneOnTatva';
+import { cspNonce, isDesktop, loadProject, loadProof } from '@/lib/public-pages';
 import {
   NOT_AVAILABLE_TITLE,
   profilePath,
@@ -76,6 +77,7 @@ export default async function ProjectPage({ params }: Params) {
   if (read.kind === 'failed') throw new Error('project_unavailable');
   const p = read.data;
   if (p.professional.slug !== slug) permanentRedirect(projectPath(p.professional.slug, p.id));
+  const proof = await loadProof(p.id);
   const origin = publicOrigin();
   const nonce = await cspNonce();
   const desktop = await isDesktop();
@@ -112,6 +114,7 @@ export default async function ProjectPage({ params }: Params) {
                 <li key={f}>{f}</li>
               ))}
             </ul>
+            <DoneOnTatva proof={proof} />
             {p.ai_edited ? (
               <p className={styles.ai}>
                 <Icon name="status-info" size={16} />
