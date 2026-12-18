@@ -202,6 +202,11 @@ export class BoardConvertService {
       element_count: 0,
     };
 
+    // With the interior tools on, every item goes through the full import rules; off, those rules
+    // refuse every board item, so only what needs no licence check is carried: notes, swatches and
+    // the member's own photos. Everything else is listed as unavailable.
+    const interior = await this.features.isOn('canvas_interior_tools');
+
     // One A4 frame of the board's page size; each placement keeps its box inside it.
     const frame = randomUUID();
     const made: NewElement[] = [
@@ -243,7 +248,9 @@ export class BoardConvertService {
       // The same rules as importing the item by hand: eligible sources only, credits locked,
       // Tatva AI marked, notes as notes, swatches as swatches, products through the catalogue.
       try {
-        const got = await this.docs.boardItemElement(actor, draft, p.item_id, frame);
+        const got = interior
+          ? await this.docs.boardItemElement(actor, draft, p.item_id, frame)
+          : await this.plainItem(me, p.item_id);
         const el = got.elements[0];
         if (!el) {
           skipped.push({ placement_id: p.id, reason: 'unavailable' });
@@ -323,5 +330,53 @@ export class BoardConvertService {
         FROM jsonb_to_recordset(${JSON.stringify(rows)}::jsonb) AS x(
              id uuid, parent_id uuid, type text, z numeric, x float8, y float8, w float8, h float8, rotation real,
              props jsonb, file_id uuid, locked boolean, hidden boolean)`);
+  }
+
+  /** A board item that needs no licence check (a note, a swatch, the caller's own photo), else none. */
+  private async plainItem(
+    me: string,
+    itemId: string,
+  ): Promise<{ elements: { type: NewElement['type']; props: Record<string, unknown> }[] }> {
+    const [b] = (await this.db.execute(sql`
+      SELECT i.note_text, i.label_text, i.swatch, f.id AS own_file
+        FROM board_items i JOIN boards b ON b.id = i.board_id
+        LEFT JOIN files f ON f.id = i.file_id AND f.owner_user_id = ${me} AND f.deleted_at IS NULL
+       WHERE i.id = ${itemId} AND b.owner_user_id = ${me} AND b.deleted_at IS NULL
+         AND i.portfolio_image_id IS NULL AND i.studio_design_id IS NULL
+         AND i.ai_run_output_id IS NULL AND i.product_id IS NULL`)) as unknown as {
+      note_text: string | null;
+      label_text: string | null;
+      swatch: unknown;
+      own_file: string | null;
+    }[];
+    if (!b) return { elements: [] };
+    const sw = json<{ hex?: string; name?: string } | null>(b.swatch);
+    if (sw?.hex && /^#[0-9a-f]{6}$/i.test(sw.hex))
+      return {
+        elements: [
+          {
+            type: 'swatch',
+            props: { hex: sw.hex.toLowerCase(), name: (sw.name ?? sw.hex).slice(0, 120) },
+          },
+        ],
+      };
+    if (b.own_file)
+      return {
+        elements: [
+          {
+            type: 'image',
+            props: {
+              file_id: b.own_file,
+              status: 'ready',
+              board_item_id: itemId,
+              source: { kind: 'board_item', id: itemId },
+            },
+          },
+        ],
+      };
+    const text = b.note_text ?? b.label_text;
+    return text
+      ? { elements: [{ type: 'sticky', props: { text: text.slice(0, 2000) } }] }
+      : { elements: [] };
   }
 }

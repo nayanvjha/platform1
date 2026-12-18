@@ -119,6 +119,7 @@ beforeAll(async () => {
   await setFlag('features.project_spine', true);
   await setFlag('features.canvas_web', true);
   await setFlag('features.canvas_phone', true);
+  await setFlag('features.canvas_interior_tools', true);
   await setFlag('features.mvx_moodboard_entry', true);
 });
 afterAll(async () => {
@@ -251,6 +252,24 @@ describe('from-board', () => {
     });
   });
 
+  it('with the interior tools off, notes and swatches still carry over', async () => {
+    await setFlag('features.canvas_interior_tools', false);
+    try {
+      const { board: b } = await arranged(owner.token, 'Plain');
+      const r = MoodboardFromBoardResult.parse(
+        (await as(owner.token).post('/canvas/documents/from-board', { board_id: b.id }).expect(200))
+          .body,
+      );
+      expect(r.skipped).toEqual([]);
+      const doc = CanvasDocumentFull.parse(
+        (await as(owner.token).get(`/canvas/documents/${r.document_id}`).expect(200)).body,
+      );
+      expect(doc.elements.filter((e) => e.type === 'sticky')).toHaveLength(3);
+    } finally {
+      await setFlag('features.canvas_interior_tools', true);
+    }
+  });
+
   it('lays out a board that was never arranged in a grid', async () => {
     const b = await board(owner.token, 'Balcony');
     await add(owner.token, b.id, { kind: 'note', note_text: 'Hanging planters' });
@@ -330,6 +349,8 @@ describe('from-board', () => {
 
 describe('list include=boards', () => {
   it('adds stubs for boards that are not moodboards yet; the plain list is unchanged', async () => {
+    // Many boards were made above; start this one with fresh write allowances.
+    await h.valkey.flushdb();
     const { board: fresh } = await arranged(owner.token, 'Pooja room');
     const plain = (await as(owner.token).get('/canvas/documents').expect(200)).body;
     expect(Object.keys(plain)).toEqual(['data']);
