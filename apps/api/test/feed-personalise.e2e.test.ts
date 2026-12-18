@@ -57,8 +57,8 @@ const why = (token: string, id: string) =>
   request(server()).get(`${FEED}/why/${id}`).set(bearer(token));
 const seeFewer = (token: string, id: string, reason: string) =>
   request(server()).post(`/api/v1/ideas/${id}/see-fewer`).set(bearer(token)).send({ reason });
-const undo = (token: string, id: string) =>
-  request(server()).delete(`/api/v1/ideas/${id}/see-fewer`).set(bearer(token));
+const undo = (token: string, id: string, reason: string) =>
+  request(server()).delete(`/api/v1/ideas/${id}/see-fewer?reason=${reason}`).set(bearer(token));
 
 async function project(name: string, style: string, room: string, day: string): Promise<string[]> {
   const pro = await k.verifiedPro(name);
@@ -78,6 +78,7 @@ beforeAll(async () => {
   k = conversationKit(h, '9238');
   await flag('features.canvas', true);
   await flag('features.studio', true);
+  await flag('features.mvx_taste_onboarding', true);
   await flag('features.mvx_feed_personalise', true);
   await h.db
     .sql`UPDATE settings SET value = value || '{"thin_supply_min_per_room":0}' WHERE key = 'ideas.feed'`;
@@ -173,7 +174,7 @@ describe('PT-02 personalised feed', () => {
     const fresh = await walk(`${FEED}?limit=10`, member.token);
     expect(fresh.filter((id) => sets.japandi.has(id))).toEqual([]);
     // Undo (FR-5): the style and the tile come back.
-    await undo(member.token, tapped).expect(204);
+    await undo(member.token, tapped, 'not_my_style').expect(204);
     const back = await walk(`${FEED}?limit=50`, member.token);
     expect(back.filter((id) => sets.japandi.has(id))).toHaveLength(8);
   });
@@ -194,8 +195,25 @@ describe('PT-02 personalised feed', () => {
     // Nothing leaks to another member's feed.
     const guest = await walk(`${FEED}?limit=50`);
     expect(guest.filter((id) => sets.kitchen.has(id))).toHaveLength(8);
-    await undo(member.token, kitchenTile).expect(204);
-    await undo(member.token, seen).expect(204);
+    // Undoing Already seen brings the tile back and leaves the earlier Wrong room in place.
+    await undo(member.token, seen, 'already_seen').expect(204);
+    const [still] = await h.db.sql<{ n: number }[]>`
+      SELECT count(*)::int AS n FROM user_interests
+       WHERE user_id = ${member.userId} AND axis = 'room' AND key = 'kitchen' AND weight < 0`;
+    expect(still!.n).toBe(1);
+    expect(await walk(`${FEED}?limit=50`, member.token)).toContain(seen);
+    await undo(member.token, kitchenTile, 'wrong_room').expect(204);
+  });
+
+  it('a default-feed cursor continues the default feed (picks made or switch on mid-scroll)', async () => {
+    const res = await request(server())
+      .get(`${FEED}?limit=5&personalise=0`)
+      .set(bearer(member.token))
+      .expect(200);
+    const first = CanvasFeedList.parse(res.body);
+    const rest = await walk(`${FEED}?limit=10`, member.token, first.next_cursor);
+    const guest = await walk(`${FEED}?limit=50`);
+    expect([...first.data.map(photoOf), ...rest]).toEqual(guest);
   });
 
   it('is off with the switch: published order, Why and See fewer 404', async () => {

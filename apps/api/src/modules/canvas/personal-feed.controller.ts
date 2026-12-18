@@ -7,6 +7,7 @@ import {
   Param,
   ParseUUIDPipe,
   Post,
+  Query,
 } from '@nestjs/common';
 import { SeeFewerBody, type FeedWhy, type SeeFewerResult } from '@tatva/contracts';
 import { Access } from '../../common/access/access.decorator';
@@ -69,7 +70,11 @@ export class PersonalFeedController {
   @Access(WRITE)
   @RateLimit(L_SEE_FEWER)
   @HttpCode(204)
-  async undo(@CurrentUser() actor: UserActor, @Param('id', uuid) id: string): Promise<void> {
-    await this.personal.undoSeeFewer(actor.userId, id);
+  async undo(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+    @Query(new ZodPipe(SeeFewerBody)) query: SeeFewerBody,
+  ): Promise<void> {
+    await this.personal.undoSeeFewer(actor.userId, id, query.reason);
   }
 }
