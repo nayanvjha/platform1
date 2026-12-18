@@ -35,6 +35,8 @@ import {
   WorkspaceLocks,
   type UpdateWorkspaceLocks,
   WorkspaceStyleList,
+  WorkspacePresets,
+  type StyleSlug,
   workspaceRoomTypeList,
   type AddWorkspaceReference,
   type ApproximateSceneRequest,
@@ -592,6 +594,13 @@ export const workspaceApi = {
   styles: (o: Opts = {}) =>
     call('/workspace/styles', {
       schema: WorkspaceStyleList,
+      screenId: WS_SCREEN.settings,
+      signal: o.signal,
+    }),
+  /** AI-03: room presets and the tested styles (public; 404 while `ai_workspace` is off). */
+  presets: (o: Opts = {}) =>
+    call('/workspace/presets', {
+      schema: WorkspacePresets,
       screenId: WS_SCREEN.settings,
       signal: o.signal,
     }),
@@ -1499,4 +1508,23 @@ export function useWorkspaceProject(projectId: string): WorkspaceProjectHook {
     editReading,
     cancelReading,
   };
+}
+
+/**
+ * AI-03 (`mvx_ai_looks`): the looks state the settings panel reads. Null while the switch is off.
+ * The presets themselves are bundled (`ROOM_PRESETS`), so only the tested list is fetched; a failed
+ * read leaves it empty, and every look then shows as early: never claimed tested without the server.
+ */
+export function useLooks(enabled: boolean): { tested: readonly StyleSlug[] } | null {
+  const [tested, setTested] = useState<readonly StyleSlug[]>([]);
+  useEffect(() => {
+    if (!enabled) return;
+    const ctrl = new AbortController();
+    workspaceApi
+      .presets({ signal: ctrl.signal })
+      .then((r) => setTested(r.ok ? r.data.tested_styles : []))
+      .catch(() => setTested([]));
+    return () => ctrl.abort();
+  }, [enabled]);
+  return enabled ? { tested } : null;
 }

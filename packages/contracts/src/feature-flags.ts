@@ -209,6 +209,8 @@ export const FeatureFlagId = z.enum([
   // HZ-01 (TATVA-MVP-EXPERIENCE).
   'mvx_pro_registration_v2',
   'mvx_pro_registration_web',
+  // AI-03 (TATVA-MVP-EXPERIENCE).
+  'mvx_ai_looks',
 ]);
 export type FeatureFlagId = z.infer<typeof FeatureFlagId>;
 
@@ -1606,6 +1608,17 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     requires: ['mvx_pro_registration_v2'],
     testingDefault: false,
     note: 'HZ-01: the web registration route. Not built yet (the web route follows in a later HZ-01 PR); off everywhere (seed 227).',
+  },
+  {
+    id: 'mvx_ai_looks',
+    title: 'Tatva AI looks and room presets',
+    area: 'Room photo and Tatva AI',
+    brief: false,
+    built: true,
+    backing: [feature('mvx_ai_looks')],
+    requires: ['ai_workspace'],
+    testingDefault: false,
+    note: 'AI-03: choosing a room fills its preset (colour mood, furnishing, Vastu, a first style; never loosens Strict) and says so; a pooja room says the mandir and idols stay as they are; tested looks first, the rest marked Early (GET /workspace/presets). Off everywhere (seed 229) until the phone walk passes.',
   },
 ];
 
