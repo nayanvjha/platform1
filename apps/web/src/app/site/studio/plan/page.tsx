@@ -102,6 +102,8 @@ export default async function PlanStudioPage({
     report: webFlagOn('spatial_report', process.env),
     simulation: webFlagOn('spatial_simulation', process.env),
     capture: webFlagOn('spatial_capture', process.env),
+    // PS-02: the API's own switch, so the scale row says what the server derives.
+    scaleGate: (await readAppFeatures())?.flags.mvx_plan_scale_gate?.state === 'on',
     input: webFlagOn('plan_input', process.env),
     runningDims: webFlagOn('plan_tape_measure', process.env),
     ceilings: webFlagOn('plan_ceilings', process.env),
