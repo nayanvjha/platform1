@@ -1,4 +1,4 @@
-import { cpSync, mkdtempSync, appendFileSync, readFileSync } from 'node:fs';
+import { cpSync, mkdtempSync, appendFileSync, readFileSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { getTableColumns, getTableName, is } from 'drizzle-orm';
@@ -48,6 +48,16 @@ beforeAll(async () => {
 afterAll(async () => {
   await temp?.drop();
 });
+
+/** Every `features.*` key the seed files name (the same rule as the contracts registry test). */
+function seededFeatureKeys(): Set<string> {
+  const dir = join(__dirname, '..', 'seeds');
+  const keys = new Set<string>();
+  for (const f of readdirSync(dir).filter((n) => n.endsWith('.sql')))
+    for (const m of readFileSync(join(dir, f), 'utf8').matchAll(/'(features\.[a-z0-9_]+)'/g))
+      keys.add(m[1]!);
+  return keys;
+}
 
 describe('migrations', () => {
   it('applies batch M1 once and skips it on the next run', async () => {
@@ -281,109 +291,23 @@ describe('seeds', () => {
   });
 
   it('are idempotent', async () => {
+    const settingsCount = async () =>
+      (await temp.sql<{ n: number }[]>`SELECT count(*)::int AS n FROM settings`)[0]?.n ?? 0;
     await seed(temp.sql);
-    const [settingsCount] = await temp.sql<
-      { n: number }[]
-    >`SELECT count(*)::int AS n FROM settings`;
+    const once = await settingsCount();
+    await seed(temp.sql);
+    // Derived, not typed (18 Dec 2026): a typed total made every PR that seeds a setting conflict
+    // with every other such PR. Seeding again adds nothing, every switch the seed files name is
+    // stored, and the total cannot fall below those switches.
+    expect(await settingsCount()).toBe(once);
+    const named = seededFeatureKeys();
+    const stored = await temp.sql<{ key: string }[]>`
+      SELECT key FROM settings WHERE key = ANY(${[...named]}::text[])`;
+    expect([...named].filter((k) => !stored.some((r) => r.key === k)).sort()).toEqual([]);
+    expect(once).toBeGreaterThanOrEqual(named.size);
     const [noticeCount] = await temp.sql<
       { n: number }[]
     >`SELECT count(*)::int AS n FROM legal_notices`;
-    // 42 through MB-7, plus the 11 MB-8 `features.ai` and `ai.*` keys and the AI processing notice,
-    // plus P14's `moderation.sla_hours`, P15's `analytics.retention`, A4's `features.board_export`,
-    // the Design Studio's `features.studio` and `studio.feed` (seed 018), and the AI design slice's
-    // `features.design_studio` and `limits.design` (seed 019), and TB-2's `ai.capabilities` (seed 020),
-    // and community Phase 1's `features.community`, `features.studio_foryou`, `features.studio_web` (seed 022),
-    // and TC-3's `library.min_long_edge`, `library.import`, `library.two_person` (seed 023),
-    // and TC-4b's `features.studio_facets`, `studio.search`, `studio.search.popular`, `studio.facets` (seed 024),
-    // and TC-5b's `studio.rights_line` (seed 025), and TC-6a's `limits.interests` (seed 026),
-    // TC-14's `ideas.feed_order` (seed 027) and TB-9's `ai.limits` (seed 028, the design
-    // assistant's cap only); TB-11's seed 029 and TC-15's seed 030 merge into existing `ai.*` keys and add
-    // none; and PS-1's `features.plan_studio` and `limits.plans` (seed 031, merged by DS-002); and PR-1's
-    // `features.project_record` (seed 032; its three `limits.rate` keys merge into an existing key);
-    // and DS-019's `features.plan_generator_v2` (seed 033); DS-042's seed 034 merges into existing
-    // `ai.*` keys and adds none; and DS-063's `features.plan_sheets` (seed 036).
-    // EC-003 adds `features.flags` (seed 039); EC-007 adds `ideas.trending` (seed 040).
-    // BF-081 adds `features.web_member_signin` (seed 042, DS-008) and `limits.home_projects`
-    // (seed 043, DS-009); seed 042's `limits.rate` key merges into an existing key.
-    // BF-092 adds `features.plan_catalogue` and `limits.catalogue_import` (seed 044, DS-032).
-    // BF-140 adds `limits.plan_shares` (seed 045, DS-059; its `limits.rate` key merges into an existing
-    // key) and `limits.plan_comments` (seed 046, DS-060). BF-131 adds `features.plan_estimates`,
-    // `features.plan_estimates_display`, `features.plan_quotes` and `limits.plan_quotes` (seed 047,
-    // DS-058); its `limits.rate` key merges into an existing key.
-    // EC-012 stage 3 adds `features.editor_2d` (seed 048).
-    // BF-141 adds `features.plan_review`, `plan_review.eligibility`, `limits.plan_review` (seed 049,
-    // DS-054) and `features.plan_site_visit`, `features.plan_execution_approval`,
-    // `plan_site_visit.eligibility`, `limits.plan_site_visit` (seed 050, DS-055).
-    // BF-151 adds `features.plan_app_viewer` (seed 051).
-    // EC-020 adds `ai.envelope_paise_month` (seed 052, D-EC-2004).
-    // ARD 03A adds `ai.max_active_runs_per_user`, `ai.reaper`, `ai.workspace` and `ai.checks` (seed 053);
-    // its other rows merge into existing `ai.*` keys.
-    // G-01 adds `features.dark_theme` (seed 065, D-G-09).
-    // G-03 adds `features.web_member_shell` (seed 066). Counted on a real database on 24 Nov 2026:
-    // the earlier figure (108) had not been run since the SI and ARD seeds 053 to 064, which add
-    // nine more rows, so the true total with seed 066 is 118.
-    // G-04 adds `features.site_editorial` (seed 067).
-    // G-05 adds `collections.min_live_items`, `collections.page_size`, `features.design_collections` (seed 068).
-    // G-06 adds `features.design_collections_admin`, `collections.expiry_warning_days` (seed 069).
-    // G-07 adds `collections.trending`, `collections.home_minimums` (seed 070).
-    // G-08 adds `features.design_collections_app` (seed 071).
-    // G-10 adds `features.project_spine`, `projects.max_members` (seed 072).
-    // G-11 adds the five `features.image_*` and `ai.edit` (seed 073).
-    // G-12 adds `features.studio_workspace_v2` (seed 074).
-    // G-13 adds `features.canvas_web`, `canvas.limits` (seed 075).
-    // G-14 adds `features.canvas_interior_tools` (seed 076).
-    // G-15 adds `features.canvas_export`, `.canvas_comments`, `.canvas_sharing`, `canvas.collab` (seed 077).
-    // G-16 adds `features.canvas_realtime`, `realtime` (seed 078).
-    // G-17 adds `features.canvas_phone` (seed 081).
-    // G-21 adds `features.plan_input`, `plans.input` (seed 083).
-    // G-22 adds `features.plan_tape_measure`, `.plan_ceilings`, `.plan_saved_cameras` (seed 085).
-    // G-23 adds `features.plan_export_ifc`, `.plan_export_boq_xlsx` (seed 087).
-    // G-24 adds `features.credits`, `credits`, `ai.fx.inr_per_usd` (seed 088).
-    // G-26 adds `features.admin_job_failures`, `ops.job_failures` (seed 089).
-    // W0.03 adds `projects.job_home_project`, `ops.project_job_backfill` (seed 096).
-    // W0.04 adds `ops.approvals_backfill` (seed 097).
-    // W1.07 adds `ops.plan_locks_backfill` (seed 099).
-    // AI3-05 adds `ai.workflows.context` (seed 100).
-    // W2.02 adds `features.board_brief` and `ai.photos_abroad_allowed` (seed 101).
-    // AI3-06 adds `features.ai_project_chat` (seed 104).
-    // AI3-07's seed 102 adds prompt rows only (no settings row, no route).
-    // AI3-08 adds `features.design_spec` (seed 105).
-    // AI3-09 adds `features.furniture_spec` (seed 106).
-    // AI3-10 adds `features.validation_records` and `validation.production_approvers` (seed 107).
-    // AI3-11 adds `features.spatial_plan` (seed 108; no migration).
-    // AI3-12 adds `features.dataset_signals` (seed 109).
-    // AI3-14 adds `features.studio_ux` (seed 110; no migration).
-    // W3.01 adds `features.plan_specification` (seed 111).
-    // W4.05 adds `notifications.channels` (seed 115; its two `limits.rate` keys merge into an existing key).
-    // AHS-P02.5 adds `features.part_model` (seed 117).
-    // AHS-P02.4 adds `geometry.eval` (seed 119).
-    // AHS-P02.9 adds `geometry.executor_enabled` (seed 129).
-    // AHS-P05.1 adds `features.editor_3d` (seed 140).
-    // P2.5 adds `features.enquiry_project_share` (seed 141).
-    // P2.6 adds `features.portfolio_consent` (seed 143).
-    // AHS-P06.1 adds `features.ahs_photo_tools` (seed 156).
-    // P2.13 adds `features.plan_app_furniture` (seed 145).
-    // AHS-P07.1 adds `features.plan_picture_from_view` (seed 155; its prompt row is not a setting).
-    // AHS-P07.2 seed 158 adds only the inactive plan_render row picture.p2 (no setting).
-    // AHS-P08.2 adds `features.phone_plan_edit` (seed 165, D-AHS-17).
-    // P2.18 adds `features.plan_app_review` (seed 146); AHS-P08.2 adds `features.phone_3d` (seed 153).
-    // SMC-17 adds `features.smc_design_layer` (seed 168).
-    // Design parity R-05-home adds `home.blocks` (seed 180).
-    // SMC-17 adds `features.smc_design_layer` (seed 168); SMC-16 `features.smc_nav_v3` (seed 190).
-    // SMC-09 adds `features.smc_board_check` (seed 192).
-    // SMC-04 adds `features.smc_canvas_edit` (seed 193).
-    // SMC-01 adds `features.smc_board_sections` and `features.smc_board_discovery` (seed 194).
-    // SMC-29 adds `features.smc_accessibility_settings` (seed 195).
-    // Room to real adds `features.room_visualise` (seed 210).
-    // DQ-2 adds `features.quotation_studio` (seed 142).
-    // SMC-02 adds `features.smc_templates` and `canvas.template_author` (seed 220).
-    // SMC-06 adds `features.smc_phone_boards` (seed 221).
-    // SMC-15 adds `features.smc_canvas_polish` (seed 224).
-    // SMC-26 adds `features.smc_journey` (seed 225).
-    // HZ-01 adds `features.mvx_pro_registration_v2` and `_web` (seed 227).
-    // AI-10 adds `features.mvx_ai_allowance` (seed 228).
-    // AI-03 adds `features.mvx_ai_looks` (seed 229).
-    expect(settingsCount?.n).toBe(213);
     expect(noticeCount?.n).toBe(3);
     const [categories] = await temp.sql<{ active: number; total: number }[]>`
       SELECT count(*) FILTER (WHERE status = 'active')::int AS active, count(*)::int AS total FROM categories`;
