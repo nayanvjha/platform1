@@ -1,4 +1,4 @@
--- Seed 233 (HZ-02 part 3, the directory gate, 19 Dec 2026). Idempotent; runs in every environment.
+-- Seed 245 (HZ-02 part 3, the directory gate, 19 Dec 2026). Idempotent; runs in every environment.
 -- No personal data, no secrets. ON CONFLICT DO NOTHING, so a reseed never undoes a staff change.
 -- features.mvx_pro_gate: the directory, search, the rail and a profile's public page list only
 -- professionals who are verified AND meet the published profile minimum (contracts
