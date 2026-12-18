@@ -1472,12 +1472,7 @@ export interface BoardItemSnapshot {
   h?: number | null;
 }
 
-export const boardPrivacy = pgEnum('board_privacy', [
-  'private',
-  'collaborative',
-  'link',
-  'public',
-]);
+export const boardPrivacy = pgEnum('board_privacy', ['private', 'collaborative', 'link', 'public']);
 export const boardItemKind = pgEnum('board_item_kind', [
   'idea',
   'product',
