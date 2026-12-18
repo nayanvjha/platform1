@@ -219,6 +219,8 @@ export const FeatureFlagId = z.enum([
   'mvx_pro_completeness',
   // HZ-03 (TATVA-MVP-EXPERIENCE).
   'mvx_pro_claims',
+  // HZ-04 (TATVA-MVP-EXPERIENCE).
+  'mvx_portfolio_import',
 ]);
 export type FeatureFlagId = z.infer<typeof FeatureFlagId>;
 
@@ -1670,6 +1672,16 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     requires: ['mvx_pro_registration_v2'],
     testingDefault: false,
     note: 'HZ-03: a professional declares or submits claims (COA registration, GSTIN, qualification, years of experience, award) with evidence (GET and PUT /professionals/me/claims); staff decide each one in the console (POST /admin/verifications/{id}/claims/{claimId}/decision: verified, needs more, rejected with a reason). Verified only by staff (the worker cannot write the table; a verified row names the staff member). A changed verified value goes back to submitted. Off everywhere (seed 232) until the console and phone walks pass; D-MVX-04 (mandatory claims) not decided.',
+  },
+  {
+    id: 'mvx_portfolio_import',
+    title: 'Portfolio import from a Tatva job',
+    area: 'People and projects',
+    brief: false,
+    built: true,
+    backing: [feature('mvx_portfolio_import')],
+    testingDefault: false,
+    note: 'HZ-04: a professional imports a handed-over or closed job as a draft portfolio project (GET /professionals/me/importable-jobs, GET .../{jobId}/photos, POST /professionals/me/portfolio-projects/import); only camera photos of the job with no sign of AI are offered, and each chosen photo is copied into a new portfolio file that goes through the usual checks. Job facts on any project: area in sq ft, budget band (HZ-01 codes), scope tags (GET and PATCH .../{id}/job-facts); public "Done on Tatva" proof (GET /portfolio-projects/{id}/proof). An imported project is published only with a granted, current consent from that job\'s homeowner, whatever this switch says; a database trigger (0215) backs it. Asking for consent is portfolio_consent, which has a legal gate (counsel wording): while it is off, an imported draft cannot be published. This switch has no legal gate of its own. Off everywhere (seed 238) until the phone walk passes.',
   },
 ];
 
