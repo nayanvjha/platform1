@@ -3895,6 +3895,34 @@
                   "state",
                   "missing"
                 ]
+              },
+              "mvx_plan_scale_gate": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "on",
+                      "off",
+                      "not_set_up"
+                    ]
+                  },
+                  "missing": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "ai_key",
+                        "rate_source",
+                        "vastu_source"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "state",
+                  "missing"
+                ]
               }
             }
           }
@@ -4044,7 +4072,8 @@
                     "mvx_pro_registration_v2",
                     "mvx_pro_registration_web",
                     "mvx_ai_allowance",
-                    "mvx_ai_looks"
+                    "mvx_ai_looks",
+                    "mvx_plan_scale_gate"
                   ]
                 },
                 "title": {
@@ -4196,6 +4225,7 @@
                     "mvx_pro_registration_web",
                     "mvx_ai_allowance",
                     "mvx_ai_looks",
+                    "mvx_plan_scale_gate",
                     null
                   ]
                 },
@@ -4325,7 +4355,8 @@
                       "mvx_pro_registration_v2",
                       "mvx_pro_registration_web",
                       "mvx_ai_allowance",
-                      "mvx_ai_looks"
+                      "mvx_ai_looks",
+                      "mvx_plan_scale_gate"
                     ]
                   }
                 },
