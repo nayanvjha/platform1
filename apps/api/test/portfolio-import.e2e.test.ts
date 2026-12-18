@@ -318,8 +318,11 @@ describe('import, consent and publish (FR-2 to FR-5)', () => {
 
   it('keeps an imported draft unpublishable with portfolio_consent off, and the database agrees (AC-1)', async () => {
     const other = await job('active', pro, 'Living room handover', ho3);
-    const pic = await evidence(other, ho3.userId);
+    const pic = await evidence(other, pro.userId);
+    // A photo the homeowner added to the job is never offered (her erasure must not leave a copy).
+    const hers = await evidence(other, ho3.userId);
     await finish(other, 'handover');
+    await importJob(pro.token, { job_id: other, image_file_ids: [hers] }).expect(400);
     const id = await imported(other, [pic]);
     await setting('features.portfolio_consent', false);
     await k.kit.patch(pro.token, id, { rights_confirmed: true }).expect(200);

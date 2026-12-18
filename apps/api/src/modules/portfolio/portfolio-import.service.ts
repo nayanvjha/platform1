@@ -95,7 +95,8 @@ export class PortfolioImportService {
              to_char(p.closed_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS closed_at,
              l.name AS city,
              (SELECT count(*)::int FROM project_evidence pe JOIN files f ON f.id = pe.file_id
-               WHERE pe.project_id = p.id AND ${sql.raw(OFFERED_SQL)}) AS photo_count
+               WHERE pe.project_id = p.id AND pe.uploaded_by_user_id = ${pro.userId}
+                 AND ${sql.raw(OFFERED_SQL)}) AS photo_count
         FROM projects p
         JOIN conversations c ON c.id = p.conversation_id
         LEFT JOIN localities l ON l.id = c.locality_id
@@ -120,7 +121,7 @@ export class PortfolioImportService {
     await this.assertOn();
     const pro = await this.views.professional(actor.userId);
     await this.ownJob(pro.id, jobId, this.db.db);
-    const rows = await this.offered(jobId, this.db.db);
+    const rows = await this.offered(jobId, pro.userId, this.db.db);
     const data: ImportableJobPhoto[] = [];
     for (const r of rows) {
       const key = r.variants.thumb ?? r.variants.display;
@@ -140,7 +141,7 @@ export class PortfolioImportService {
     const job = await this.ownJob(pro.id, body.job_id, this.db.db);
     // Only photos offered for this job, never a raw id from elsewhere (FR-8 and 11).
     const offered = new Map(
-      (await this.offered(job.id, this.db.db)).map((r) => [r.file_id, r] as const),
+      (await this.offered(job.id, pro.userId, this.db.db)).map((r) => [r.file_id, r] as const),
     );
     const chosen = body.image_file_ids.map((fid) => offered.get(fid));
     if (chosen.some((c) => !c)) {
@@ -158,17 +159,23 @@ export class PortfolioImportService {
 
     // Copy each chosen photo into a new portfolio file of the professional before the transaction,
     // so no storage call holds row locks. An object left by a failed transaction is never served.
+    // Four at a time, in the chosen order (AC-5: 14 photos in about 2 s).
     const copies: { fileId: string; bytes: number; sha256: string; caption: string | null }[] = [];
-    for (const c of chosen) {
-      const bytes = await this.storage.read(c!.variants.original!, COPY_MAX_BYTES);
-      const fileId = randomUUID();
-      await this.storage.write(keys.incoming(fileId), bytes, 'image/jpeg');
-      copies.push({
-        fileId,
-        bytes: bytes.length,
-        sha256: createHash('sha256').update(bytes).digest('hex'),
-        caption: c!.caption,
-      });
+    for (let i = 0; i < chosen.length; i += 4) {
+      const batch = await Promise.all(
+        chosen.slice(i, i + 4).map(async (c) => {
+          const bytes = await this.storage.read(c!.variants.original!, COPY_MAX_BYTES);
+          const fileId = randomUUID();
+          await this.storage.write(keys.incoming(fileId), bytes, 'image/jpeg');
+          return {
+            fileId,
+            bytes: bytes.length,
+            sha256: createHash('sha256').update(bytes).digest('hex'),
+            caption: c!.caption,
+          };
+        }),
+      );
+      copies.push(...batch);
     }
 
     const projectId = await this.db.db.transaction(async (tx) => {
@@ -377,12 +384,17 @@ export class PortfolioImportService {
     return job;
   }
 
-  private async offered(jobId: string, runner: Runner) {
+  /**
+   * Only photos the professional took and added to the job: a copy of a homeowner's own photo would
+   * outlive her erasure before any consent exists (whether to offer hers is a founder decision).
+   */
+  private async offered(jobId: string, proUserId: string, runner: Runner) {
     return (await runner.execute(sql`
       SELECT f.id AS file_id, pe.caption, f.variants,
              to_char(pe.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS added_at
         FROM project_evidence pe JOIN files f ON f.id = pe.file_id
-       WHERE pe.project_id = ${jobId} AND ${sql.raw(OFFERED_SQL)}
+       WHERE pe.project_id = ${jobId} AND pe.uploaded_by_user_id = ${proUserId}
+         AND ${sql.raw(OFFERED_SQL)}
        ORDER BY pe.created_at, pe.id
        LIMIT ${IMPORTABLE_PHOTOS_MAX}`)) as unknown as {
       file_id: string;
