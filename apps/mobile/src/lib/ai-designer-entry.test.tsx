@@ -1,6 +1,7 @@
 import { render, screen } from '@testing-library/react-native';
 import type { WorkspaceSettings } from '@tatva/contracts';
 import type * as ReactModule from 'react';
+import type * as RN from 'react-native';
 import RedesignRoute from '@/app/ai/redesign/[id]';
 import RoomPhotoRoute from '@/app/ai/room-photo';
 import { DesignerHomeCard } from '@/components/ai-workspace/DesignerHomeCard';
@@ -56,8 +57,15 @@ jest.mock('./features', () => {
 });
 
 // The old screens are not under test here: a marker each, so a redirect is told apart from them.
-jest.mock('@/components/ai/RoomPhoto', () => ({ RoomPhoto: () => 'old-room-photo' }));
-jest.mock('@/components/ai/RoomRedesign', () => ({ RoomRedesign: () => 'old-redesign' }));
+function mockMarker(text: string) {
+  return function Marker() {
+    const { Text } = jest.requireActual<typeof RN>('react-native');
+    const React = jest.requireActual<typeof ReactModule>('react');
+    return React.createElement(Text, null, text);
+  };
+}
+jest.mock('@/components/ai/RoomPhoto', () => ({ RoomPhoto: mockMarker('old-room-photo') }));
+jest.mock('@/components/ai/RoomRedesign', () => ({ RoomRedesign: mockMarker('old-redesign') }));
 jest.mock('@/components/ai-workspace/WorkspaceHandOff', () => ({
   RedesignHandOff: ({ fallback }: { fallback: unknown }) => fallback,
 }));
