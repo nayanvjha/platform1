@@ -148,6 +148,8 @@ export const ROUTE_SCREENS: Readonly<Record<string, string | null>> = {
   'pro/verification/documents': 'P-06',
   'pro/verification': 'P-11',
   'professionals/[slug]': 'H-32',
+  // HZ-05: the one-time review link screen; no screen id yet (the ScreenId list is a contract).
+  'review/[token]': null,
   'professionals/[slug]/work/[projectId]': 'H-34',
   'projects/[id]': 'H-34',
   // dp-search: universal search over Projects, Ideas, People and Collections (038-040).
