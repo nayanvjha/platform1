@@ -86,7 +86,7 @@ export class SearchParseService {
 
   /**
    * PT-06 (`mvx_search_v2`): the chips in the asked scope's own vocabulary, by code over word lists
-   * (Tatva AI never adds a trade, band, language or pincode). Only when the body named a scope, so
+   * (Tatva AI never adds a trade, band or language). Only when the body named a scope, so
    * an older client's answer is unchanged; the sentence is read here and never kept.
    */
   private async withScope(

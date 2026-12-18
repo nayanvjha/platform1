@@ -45,18 +45,13 @@ beforeEach(async () => {
 describe('PT-06 scope on POST /search/parse', () => {
   it('reads the professional keys from a sentence, with the budget words kept', async () => {
     const r = await read({
-      q: 'japandi interior designer under 8 lakh speaks Marathi 411001',
+      q: 'japandi interior designer under 8 lakh speaks Marathi',
       surface: 'ideas',
       scope: 'professionals',
     });
     const keys = (r.scope_chips ?? []).map((c) => `${c.key}:${c.value}`);
     expect(keys).toEqual(
-      expect.arrayContaining([
-        'style:japandi',
-        'budget_band:5_to_15l',
-        'language:mr',
-        'pincode:411001',
-      ]),
+      expect.arrayContaining(['style:japandi', 'budget_band:5_to_15l', 'language:mr']),
     );
     expect(r.scope_chips?.find((c) => c.key === 'budget_band')?.words).toBe('under 8 lakh');
     // Tatva AI is off: the word lists answered, and that is never an error (FR-6).
@@ -95,6 +90,10 @@ describe('PT-06 scope on POST /search/parse', () => {
       scope: 'professionals',
     }).expect(200);
     expect(r.body).not.toHaveProperty('scope_chips');
+  });
+
+  it('a six-digit run is refused by search text itself, scope or not (400)', async () => {
+    await parse({ q: 'architect 411001', surface: 'ideas', scope: 'professionals' }).expect(400);
   });
 
   it('refuses an unknown scope (400)', async () => {

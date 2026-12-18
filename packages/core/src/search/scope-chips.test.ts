@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import {
   bandOf,
   languagesFromText,
-  pincodeFromText,
   proBudgetFromText,
   scopeChips,
   type ReadChip,
@@ -53,8 +52,6 @@ describe('PT-06 scope chips', () => {
     expect(proBudgetFromText('interior designers 411001')).toBeNull();
     expect(proBudgetFromText('rs 50000 for paint')?.band).toBe('under_5l');
     expect(proBudgetFromText('a 1200 sq ft flat')).toBeNull();
-    expect(pincodeFromText('architect near 411001')).toBe('411001');
-    expect(pincodeFromText('call 98765 43210')).toBeNull();
   });
 
   it('keeps the Ideas chips unchanged for scope ideas', () => {
@@ -75,9 +72,8 @@ describe('PT-06 scope chips', () => {
     expect(r.not_used_here).toEqual(['Pune', 'Comfort']);
   });
 
-  it('reads the directory keys for professionals: trade, budget band, language, pincode', () => {
-    const sentence =
-      'interior designer for a kitchen under 8 lakh in Pune 411001 who speaks Marathi';
+  it('reads the directory keys for professionals: trade, budget band, language', () => {
+    const sentence = 'interior designer for a kitchen under 8 lakh in Pune who speaks Marathi';
     const r = scopeChips('professionals', read, sentence, vocab);
     expect(r.chips.map((c) => `${c.key}:${c.value}`)).toEqual([
       'style:warm-modern',
@@ -85,7 +81,6 @@ describe('PT-06 scope chips', () => {
       'trade:interior-designers',
       'budget_band:5_to_15l',
       'language:mr',
-      'pincode:411001',
     ]);
     expect(r.chips.find((c) => c.key === 'budget_band')?.words).toBe('under 8 lakh');
     expect(r.not_used_here).toEqual(['Kitchen', 'Beige']);

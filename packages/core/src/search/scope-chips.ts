@@ -2,7 +2,7 @@
  * PT-06 (TATVA-MVP-EXPERIENCE): one sentence, three scopes. The sentence reader (`search-parse.ts`)
  * gives chips in the Ideas vocabulary; this maps them to what each scope can filter by, and reads
  * the professional directory's own keys from the words (HZ-06 vocabulary: `trade`, `budget_band`,
- * `languages`, `pincode`, `city`). Pure code over word lists: no model, nothing stored.
+ * `languages`, `city`). Pure code over word lists: no model, nothing stored.
  *
  * Budget words (FR-7): an amount ("8 lakh", "8,00,000", "Rs 12 lakh", "1.2 crore"), a range ("5 to
  * 10 lakh", Hindi "5 se 10 lakh") or a ceiling ("under 8 lakh", Hindi "8 lakh ke andar", "8 lakh
@@ -72,7 +72,6 @@ export interface ScopeChip {
     | 'budget'
     | 'city'
     | 'trade'
-    | 'pincode'
     | 'language'
     | 'budget_band';
   value: string;
@@ -152,11 +151,6 @@ export function proBudgetFromText(text: string): { band: ProBudgetSlug; words: s
   return null;
 }
 
-/** A six-digit Indian pincode in the words. */
-export function pincodeFromText(text: string): string | null {
-  return /(?<!\d)([1-9]\d{5})(?!\d)/.exec(text)?.[1] ?? null;
-}
-
 const words = (text: string) => ` ${text.toLowerCase().replace(/[^\p{L}\p{M}\d]+/gu, ' ')} `;
 
 /** Languages named in the words. */
@@ -186,7 +180,7 @@ export function tradesFromText(text: string, vocab: ScopeVocabulary): ScopeChip[
 /**
  * The chips for one scope. Ideas: the reader's chips unchanged. Boards: rooms, styles, colours and
  * materials (boards have no budget or city). Professionals: city and style from the reader, plus
- * trade, budget band, languages and pincode from the words; rooms, colours and materials are
+ * trade, budget band and languages from the words; rooms, colours and materials are
  * listed as not used here.
  */
 export function scopeChips(
@@ -223,8 +217,6 @@ export function scopeChips(
   for (const code of languagesFromText(sentence)) {
     chips.push({ key: 'language', value: code, label: LANGUAGE_LABEL[code] ?? code });
   }
-  const pin = pincodeFromText(sentence);
-  if (pin) chips.push({ key: 'pincode', value: pin, label: pin });
   return {
     chips,
     not_used_here: read.filter((c) => !keep.has(c.kind) && c.kind !== 'budget').map((c) => c.label),
