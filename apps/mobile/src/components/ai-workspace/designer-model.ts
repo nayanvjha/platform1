@@ -69,6 +69,8 @@ export const DESIGNER_COPY = {
   assumedTitle: 'We will use',
   startFailed: 'The design did not start. Your choices are kept. Try again.',
   saveFailed: 'Your choices were not saved. Check the connection and try again.',
+  loadFailed: 'Your redesign could not be opened. Check the connection, or start again.',
+  newPhoto: 'Start with a new photo',
 } as const;
 
 /** 1-based number of a step, for "Step n of 5". */

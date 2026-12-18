@@ -7,7 +7,7 @@
  * stopped (24 hours) for "Resume your redesign". Nothing here charges or runs without Go.
  */
 
-import { fromRoomType, type WorkspaceSettings } from '@tatva/contracts';
+import { fromRoomType, type StyleSlug, type WorkspaceSettings } from '@tatva/contracts';
 import { uuidV4 } from '@tatva/core';
 import { router } from 'expo-router';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
@@ -17,7 +17,7 @@ import { useAiAllowance } from '@/lib/ai';
 import { useIsOffline } from '@/lib/connection';
 import { featureOn, useFeatures } from '@/lib/features';
 import { dropCache, readCache, writeCache } from '@/lib/offline-cache';
-import { useWorkspaceData, useWorkspaceProject, workspaceApi } from '@/lib/workspace';
+import { useLooks, useWorkspaceData, useWorkspaceProject, workspaceApi } from '@/lib/workspace';
 import { useReadingControls } from '@/lib/workspace-reading';
 import { radius, size, space, typography } from '@/theme';
 import { workspaceColor as c } from '@/theme/workspace';
@@ -205,6 +205,8 @@ function ProjectSteps({
   const ws = useWorkspaceProject(projectId);
   useReadingControls(ws, features, offline);
   const { roomTypes, styleLoad } = useWorkspaceData();
+  // AI-03: tested looks first while `mvx_ai_looks` is on (null leaves the picker as before).
+  const looks = useLooks(featureOn(features, 'mvx_ai_looks'));
   const allowanceLoad = useAiAllowance(featureOn(features, 'mvx_ai_allowance')).load;
   const [step, setStep] = useState<DesignerStep>(initial.step);
   const [job, setJob] = useState<DesignerJob>(initial.job);
@@ -218,13 +220,23 @@ function ProjectSteps({
   }, [projectId, step, job]);
 
   // FR-2: the room chip follows the room reading until the person chooses one themselves.
+  // Once per guess, and never for a guess that maps to Auto (no save loop).
   const roomTouched = useRef(false);
+  const applied = useRef<string | null>(null);
   const guess = p?.reading?.v3?.room_type_guess ?? null;
   useEffect(() => {
-    if (roomTouched.current || !guess) return;
-    if (draft.room_type && draft.room_type !== 'auto') return;
-    ws.saveDraft({ ...draft, room_type: fromRoomType(guess) });
+    if (roomTouched.current || !guess || applied.current === guess) return;
+    applied.current = guess;
+    const room = fromRoomType(guess);
+    if (room === 'auto' || (draft.room_type && draft.room_type !== 'auto')) return;
+    ws.saveDraft({ ...draft, room_type: room });
   }, [guess, draft, ws]);
+
+  // A kept draft whose design is gone (deleted elsewhere): drop it and start from the photo.
+  const gone = ws.status === 'not_found';
+  useEffect(() => {
+    if (gone) onNewPhoto();
+  }, [gone, onNewPhoto]);
 
   const save = (next: WorkspaceSettings) => ws.saveDraft(next);
   const styleName = useMemo(
@@ -314,6 +326,16 @@ function ProjectSteps({
       <Frame step={step} onBack={goBack} footer={footer}>
         {offline ? <WsNote title={COPY.offline} testID="designer-offline" /> : null}
         {ws.save === 'failed' ? <WsNote title={COPY.saveFailed} tone="danger" /> : null}
+        {ws.status === 'failed' && !p ? (
+          <WsNote
+            title={COPY.loadFailed}
+            tone="danger"
+            testID="designer-load-failed"
+            action={
+              <WsButton label={COPY.newPhoto} small variant="secondary" onPress={onNewPhoto} />
+            }
+          />
+        ) : null}
         {problem ? <WsNote title={problem} tone="danger" testID="designer-problem" /> : null}
         {step === 'room' ? (
           <RoomTypePicker
@@ -341,7 +363,13 @@ function ProjectSteps({
           </WsText>
         ) : null}
         {step === 'look' ? (
-          <LookStep draft={draft} styleLoad={styleLoad} onChange={save} disabled={!p} />
+          <LookStep
+            draft={draft}
+            styleLoad={styleLoad}
+            tested={looks?.tested}
+            onChange={save}
+            disabled={!p}
+          />
         ) : null}
         {step === 'go' ? <Summary rows={rows} /> : null}
       </Frame>
@@ -353,9 +381,11 @@ function ProjectSteps({
 function LookStep({
   draft,
   styleLoad,
+  tested,
   onChange,
   disabled,
 }: {
+  tested?: readonly StyleSlug[];
   draft: WorkspaceSettings;
   styleLoad: ReturnType<typeof useWorkspaceData>['styleLoad'];
   onChange: (next: WorkspaceSettings) => void;
@@ -380,6 +410,7 @@ function LookStep({
         onChange={(id) => onChange({ ...draft, style_id: id })}
         disabled={disabled}
         readingDone={false}
+        {...(tested ? { tested } : {})}
       />
       <WsText variant="label">{COPY.sentenceLabel}</WsText>
       <TextInput
@@ -390,9 +421,11 @@ function LookStep({
         value={text}
         maxLength={DESIGNER_SENTENCE_MAX}
         editable={!disabled}
-        onChangeText={setText}
-        onEndEditing={() => onChange(withSentence(draft, text))}
-        onBlur={() => onChange(withSentence(draft, text))}
+        onChangeText={(v) => {
+          // Saved as it is typed (the save is debounced), so Next never loses the words.
+          setText(v);
+          onChange(withSentence(draft, v));
+        }}
         style={st.input}
       />
       <WsText variant="caption" tone="secondary">

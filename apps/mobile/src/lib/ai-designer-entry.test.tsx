@@ -186,12 +186,20 @@ describe('AI-01 doors', () => {
     expect(designerOn(on('ai', 'mvx_ai_designer_entry'))).toBe(false);
   });
 
-  it('the old room photo door opens the new flow while on, and is unchanged while off (FR-6)', () => {
+  it('the old redesign photo door opens the new flow while on, and is unchanged while off (FR-6)', () => {
     mockFlags = ALL_ON;
+    mockParams = { intent: 'redesign' };
     render(<RoomPhotoRoute />);
     expect(mockReplace).toHaveBeenCalledWith('/ai/designer');
     mockReplace.mockClear();
     mockFlags = on('ai', 'ai_workspace');
+    render(<RoomPhotoRoute />);
+    expect(mockReplace).not.toHaveBeenCalled();
+    expect(screen.getByText('old-room-photo')).toBeTruthy();
+  });
+
+  it('the plain room photo door (reading and brief) stays the old screen', () => {
+    mockFlags = ALL_ON;
     render(<RoomPhotoRoute />);
     expect(mockReplace).not.toHaveBeenCalled();
     expect(screen.getByText('old-room-photo')).toBeTruthy();
