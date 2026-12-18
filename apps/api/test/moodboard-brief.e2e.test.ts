@@ -8,7 +8,7 @@ import { bearer, memberFactory } from './member';
 
 /**
  * MB-02 (`mvx_moodboard_brief`): a new moodboard with a starting brief gets its label and swatch row
- * from the server; with the switch off the brief is ignored; an unknown look is refused. Seed 252's
+ * from the server; with the switch off the brief is ignored; an unknown look is refused. Seed 272's
  * starter templates are drafts, so no member sees them until staff publish.
  */
 const STARTERS = [

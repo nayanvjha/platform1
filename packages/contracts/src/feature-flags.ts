@@ -1695,7 +1695,7 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     backing: [feature('mvx_moodboard_brief')],
     requires: ['mvx_moodboard_entry'],
     testingDefault: false,
-    note: 'MB-02: POST /canvas/documents takes an optional brief (room, style, colour story); the server writes a removable label and a row of swatches into the new moodboard, so web and phone agree. Ignored while off. Seed 252 adds 12 Tatva-authored starter templates as drafts (no pictures, so no rights rows); staff publish them under smc_templates. No legal gate; the founder signs off template content before publish.',
+    note: 'MB-02: POST /canvas/documents takes an optional brief (room, style, colour story); the server writes a removable label and a row of swatches into the new moodboard, so web and phone agree. Ignored while off. Seed 272 adds 12 Tatva-authored starter templates as drafts (no pictures, so no rights rows); staff publish them under smc_templates. No legal gate; the founder signs off template content before publish.',
   },
 ];
 

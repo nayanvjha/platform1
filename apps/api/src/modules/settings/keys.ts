@@ -505,7 +505,7 @@ export const SETTING = {
     key: 'features.mvx_moodboard_entry',
     schema: FeatureSwitchSetting,
   },
-  /** MB-02: moodboard starting brief (seed 252). */
+  /** MB-02: moodboard starting brief (seed 272). */
   mvxMoodboardBriefFeatures: {
     key: 'features.mvx_moodboard_brief',
     schema: FeatureSwitchSetting,

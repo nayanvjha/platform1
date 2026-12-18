@@ -1,4 +1,4 @@
--- Seed 252 (MB-02, moodboard starting brief and starter templates, 19 Dec 2026). Idempotent; runs in
+-- Seed 272 (MB-02, moodboard starting brief and starter templates, 19 Dec 2026). Idempotent; runs in
 -- every environment. No personal data, no secrets, no pictures (so no rights rows are needed: every
 -- place waits for the member's own photo). ON CONFLICT DO NOTHING, so a reseed never undoes a change.
 -- Generated from a fixed list (12 Tatva-authored starter templates over 10 rooms and 12 styles, three
