@@ -2,7 +2,13 @@
   "$schema": "https://railway.com/railway.schema.json",
   "build": {
     "builder": "DOCKERFILE",
-    "dockerfilePath": "infra/compose/Dockerfile.node"
+    "dockerfilePath": "infra/compose/Dockerfile.node",
+    "watchPatterns": [
+      "**",
+      "!/docs/**",
+      "!**/*.md",
+      "!/.github/**"
+    ]
   },
   "deploy": {
     "startCommand": "node dist/main.js",
