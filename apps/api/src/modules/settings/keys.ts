@@ -505,6 +505,11 @@ export const SETTING = {
     key: 'features.mvx_taste_onboarding',
     schema: FeatureSwitchSetting,
   },
+  /** PT-02: the personalised Ideas order, Why and See fewer (seed 238). */
+  mvxFeedPersonaliseFeatures: {
+    key: 'features.mvx_feed_personalise',
+    schema: FeatureSwitchSetting,
+  },
   /** PS-02: scale set only from a typed length (seed 230). */
   mvxPlanScaleGateFeatures: { key: 'features.mvx_plan_scale_gate', schema: FeatureSwitchSetting },
   /** HZ-02: the profile completeness checklist (seed 231). */

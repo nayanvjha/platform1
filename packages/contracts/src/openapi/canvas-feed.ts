@@ -1,5 +1,11 @@
 import type { OpenAPIRegistry, ResponseConfig } from '@asteasolutions/zod-to-openapi';
-import { CanvasFeedList, CanvasFeedQuery } from '../canvas-feed';
+import {
+  CanvasFeedList,
+  CanvasFeedQuery,
+  FeedWhy,
+  SeeFewerBody,
+  SeeFewerResult,
+} from '../canvas-feed';
 import type { z } from '../zod';
 
 interface Helpers {
@@ -32,6 +38,53 @@ export function registerCanvasFeed(registry: OpenAPIRegistry, { error, requestId
       400: error('INVALID_CURSOR, VALIDATION_FAILED (an unknown studio_category)'),
       404: error('Canvas or Studio off'),
       429: error('RATE_LIMITED (guest 60 per minute per IP, member 300)'),
+    },
+  });
+
+  // PT-02 (TATVA-MVP-EXPERIENCE): Why and See fewer, 404 while `mvx_feed_personalise` is off.
+  const session = [{ session: [] }];
+  const off = error('NOT_FOUND (mvx_feed_personalise off, or a tile the member cannot see)');
+  registry.registerPath({
+    method: 'get',
+    path: '/canvas/feed/why/{ideaId}',
+    operationId: 'getFeedWhy',
+    summary: "Why am I seeing this: at most two reasons from the member's own picks, and the rule",
+    tags: ['Canvas'],
+    security: session,
+    responses: {
+      200: ok('The reasons', registry.register('FeedWhy', FeedWhy)),
+      401: error('Signed out'),
+      404: off,
+    },
+  });
+  registry.registerPath({
+    method: 'post',
+    path: '/ideas/{id}/see-fewer',
+    operationId: 'seeFewer',
+    summary: 'See fewer like this: not my style, wrong room, too expensive or already seen',
+    tags: ['Canvas'],
+    security: session,
+    request: { body: { content: { 'application/json': { schema: SeeFewerBody } } } },
+    responses: {
+      200: ok('What was recorded', registry.register('SeeFewerResult', SeeFewerResult)),
+      400: error('VALIDATION_FAILED'),
+      401: error('Signed out'),
+      404: off,
+      429: error('RATE_LIMITED (60 per hour)'),
+    },
+  });
+  registry.registerPath({
+    method: 'delete',
+    path: '/ideas/{id}/see-fewer',
+    operationId: 'undoSeeFewer',
+    summary: 'Undo a See fewer: the tile, its styles and its room come back',
+    tags: ['Canvas'],
+    security: session,
+    responses: {
+      204: { description: 'Undone' },
+      401: error('Signed out'),
+      404: off,
+      429: error('RATE_LIMITED (60 per hour)'),
     },
   });
 }
