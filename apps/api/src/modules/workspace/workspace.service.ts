@@ -60,6 +60,9 @@ import {
   type WorkspaceReading,
   type WorkspaceRoomType,
   type WorkspaceRoomTypeList,
+  type WorkspacePresets,
+  NEVER_GENERATED,
+  ROOM_PRESETS,
   type WorkspaceRun,
   type WorkspaceStyleList,
   type WorkspaceVastu,
@@ -408,6 +411,22 @@ export class WorkspaceService {
   /** ARD 07: the fifteen workspace style specs plus Auto (`WorkspaceStylesService`). */
   styles(): Promise<WorkspaceStyleList> {
     return this.styleLibrary.list();
+  }
+
+  /**
+   * AI-03 (`GET /workspace/presets`): the 13 room presets from contracts, the styles tested so far
+   * (`ai.styles_tested`, empty until AI-11 records them) and the items never generated.
+   */
+  async presets(): Promise<WorkspacePresets> {
+    const tested = await this.settings
+      .getOptional(SETTING.aiStylesTested.key, SETTING.aiStylesTested.schema)
+      .catch(() => undefined);
+    return {
+      presets: [...ROOM_PRESETS],
+      tested_styles: tested?.slugs ?? [],
+      tested_at: tested?.tested_at ?? null,
+      never_generated: [...NEVER_GENERATED],
+    };
   }
 
   roomTypes(): WorkspaceRoomTypeList {

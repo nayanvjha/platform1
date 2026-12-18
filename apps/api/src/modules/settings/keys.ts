@@ -20,6 +20,7 @@ import {
   BoardExportSetting,
   AiConcurrencySetting,
   AiEnvelopeSetting,
+  AiStylesTestedSetting,
   AiIntakeSetting,
   AiKillSwitchSetting,
   AiLimitsInForce,
@@ -243,6 +244,8 @@ export const SETTING = {
    */
   aiPhotosAbroad: { key: 'ai.photos_abroad_allowed', schema: FeatureSwitchSetting },
   aiEnvelope: { key: 'ai.envelope_paise_month', schema: AiEnvelopeSetting },
+  /** AI-03: styles that passed the quality check (written by AI-11); absent means none yet. */
+  aiStylesTested: { key: 'ai.styles_tested', schema: AiStylesTestedSetting },
   aiKillSwitch: { key: 'ai.kill_switch', schema: AiKillSwitchSetting },
   aiPaused: { key: 'ai.paused_capabilities', schema: AiPausedCapabilitiesSetting },
   aiProviders: { key: 'ai.providers', schema: AiProvidersSetting },

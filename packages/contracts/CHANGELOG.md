@@ -2,6 +2,12 @@
 
 Records every contract change with date and reason (08 §1.18).
 
+## Unreleased (18 December 2026, AI-03 room presets, server; version bump at merge)
+
+- Additive. New `room-presets.ts`: `RoomPreset` and `ROOM_PRESETS` (one per `WorkspaceRoomType` except `auto`: three default styles, colour mood, preservation, furnishing, budget feel, Vastu default, protected items, typical catalogue categories), `ProtectedItem` (`mandir`, `idols`, `sacred_symbols`, pooja only), `NEVER_GENERATED` (`people`, `pets`).
+- Additive. New public route `GET /workspace/presets` (`WorkspacePresets` `{presets, tested_styles, tested_at, never_generated}`), 404 while `ai_workspace` is off. The tested list rides here, not on `GET /workspace/styles`, which installed apps read strictly.
+- New setting `ai.styles_tested` (`AiStylesTestedSetting` `{slugs, tested_at}`), unseeded: written by the AI-11 decision step; absent means no style is tested yet. OpenAPI regenerated.
+
 ## Unreleased (18 December 2026, HZ-01 professional registration v2; version bump at merge)
 
 - Additive. New routes `GET /professionals/me/registration` (`RegistrationState`), `PUT /professionals/me/areas` (`SetAreas` `{locality_ids, pincodes, travel_limit_km, remote_ok}`) and `PUT /professionals/me/preferences` (`SetPreferences` `{budget_bands, languages, style_ids}`). 404 while `features.mvx_pro_registration_v2` is off; writes share the L-PRO-REG bucket (30 a minute per member). New enums `ProBudgetBand`, `WorkLanguage`, `RegistrationStep`, `RegistrationMissing`; `TravelLimitKm`, `Pincode`, `MAX_SERVICE_AREAS` (30), `MAX_STYLE_TAGS` (5).

@@ -26,7 +26,12 @@ afterAll(async () => {
  * replace the code default. SMC-10: the budget band windows wait for the founder's figures
  * (D-SMC-12); without them an amount in a sentence stays left out.
  */
-const UNSEEDED = new Set<string>(['canvas.board_check_essentials', 'search.budget_amount_bands']);
+const UNSEEDED = new Set<string>([
+  'canvas.board_check_essentials',
+  'search.budget_amount_bands',
+  // AI-03: written by the AI-11 decision step; absent means no style is tested yet.
+  'ai.styles_tested',
+]);
 
 describe('settings keys', () => {
   it.each(Object.entries(SETTING))('%s parses as seeded', async (_name, { key, schema }) => {
