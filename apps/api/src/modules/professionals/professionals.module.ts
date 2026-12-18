@@ -4,6 +4,7 @@ import { TaxonomyModule } from '../taxonomy/taxonomy.module';
 import { PhotoChecksService } from './photo-checks.service';
 import { ProfessionalExtrasService } from './professional-extras.service';
 import { ProfessionalRegistrationService } from './professional-registration.service';
+import { ProfessionalClaimsService } from './professional-claims.service';
 import { ProfessionalsController } from './professionals.controller';
 import { ProfessionalsService } from './professionals.service';
 import { RequirementsController } from './requirements.controller';
@@ -17,9 +18,10 @@ import { RequirementsController } from './requirements.controller';
     ProfessionalsService,
     ProfessionalExtrasService,
     ProfessionalRegistrationService,
+    ProfessionalClaimsService,
     PhotoChecksService,
     PortfolioViews,
   ],
-  exports: [ProfessionalsService, PortfolioViews],
+  exports: [ProfessionalsService, PortfolioViews, ProfessionalClaimsService],
 })
 export class ProfessionalsModule {}

@@ -215,6 +215,8 @@ export const FeatureFlagId = z.enum([
   'mvx_ai_looks',
   // PS-02 (TATVA-MVP-EXPERIENCE).
   'mvx_plan_scale_gate',
+  // HZ-03 (TATVA-MVP-EXPERIENCE).
+  'mvx_pro_claims',
 ]);
 export type FeatureFlagId = z.infer<typeof FeatureFlagId>;
 
@@ -1644,6 +1646,17 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     requires: ['spatial_capture'],
     testingDefault: false,
     note: 'PS-02: a plan counts as scaled only when every image underlay was calibrated from a typed length (scaleKnown); GET and PUT /plans/{id}/spatial-capture answer the derived scaleSet and ignore a ticked box (installed apps still get 200). Off: the stored answer decides, as before. Off everywhere (seed 230) until the editor part and its phone walk pass.',
+  },
+  {
+    id: 'mvx_pro_claims',
+    title: 'Professional claims with evidence states',
+    area: 'People and projects',
+    brief: false,
+    built: true,
+    backing: [feature('mvx_pro_claims')],
+    requires: ['mvx_pro_registration_v2'],
+    testingDefault: false,
+    note: 'HZ-03: a professional declares or submits claims (COA registration, GSTIN, qualification, years of experience, award) with evidence (GET and PUT /professionals/me/claims); staff decide each one in the console (POST /admin/verifications/{id}/claims/{claimId}/decision: verified, needs more, rejected with a reason). Verified only by staff (the worker cannot write the table; a verified row names the staff member). A changed verified value goes back to submitted. Off everywhere (seed 232) until the console and phone walks pass; D-MVX-04 (mandatory claims) not decided.',
   },
 ];
 

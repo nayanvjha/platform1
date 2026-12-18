@@ -13,6 +13,7 @@ import {
 } from '@nestjs/common';
 import {
   AdminVerificationQuery,
+  ClaimDecision,
   CoaCheck,
   DocumentDecision,
   ReferenceOutcomeUpdate,
@@ -21,6 +22,7 @@ import {
   VerificationDecision,
   type AdminVerificationCase,
   type AdminVerificationCoa,
+  type ProfessionalClaim,
   type AdminVerificationDocument,
   type AdminVerificationList,
   type AdminVerificationReference,
@@ -135,6 +137,20 @@ export class AdminVerificationController {
     @Body(new ZodPipe(CoaCheck)) body: CoaCheck,
   ): Promise<AdminVerificationCoa> {
     return this.service.recordCoa(staff, id, body, reason);
+  }
+
+  /** HZ-03: decide one claim of the case's professional (verified, needs more, rejected). */
+  @Post(':id/claims/:claimId/decision')
+  @HttpCode(200)
+  @Access(STAFF)
+  decideClaim(
+    @CurrentStaff() staff: StaffActor,
+    @Param('id', uuid) id: string,
+    @Param('claimId', uuid) claimId: string,
+    @ActionReason('R') reason: string,
+    @Body(new ZodPipe(ClaimDecision)) body: ClaimDecision,
+  ): Promise<ProfessionalClaim> {
+    return this.service.decideClaim(staff, id, claimId, body, reason);
   }
 
   /** 12. Verify, ask for more or reject; the reason level follows the outcome. */

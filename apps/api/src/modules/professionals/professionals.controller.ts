@@ -5,6 +5,7 @@ import {
   SetLocalities,
   SetProfessionalLogo,
   SetAreas,
+  PutClaim,
   SetPreferences,
   SetQualifications,
   SetRates,
@@ -14,6 +15,7 @@ import {
   WaitingPhotoKind,
   type LocalitiesResult,
   type ProfessionalExtrasSelf,
+  type ProfessionalClaimList,
   type ProfessionalPhotoChecks,
   type ProfessionalSelf,
   type ProfessionalUpdateResult,
@@ -27,6 +29,7 @@ import { ZodPipe } from '../../common/validation/zod.pipe';
 import { PhotoChecksService } from './photo-checks.service';
 import { ProfessionalExtrasService } from './professional-extras.service';
 import { ProfessionalRegistrationService } from './professional-registration.service';
+import { ProfessionalClaimsService } from './professional-claims.service';
 import { ProfessionalsService } from './professionals.service';
 
 const READ = {
@@ -45,6 +48,7 @@ export class ProfessionalsController {
     private readonly extras: ProfessionalExtrasService,
     private readonly photoChecks: PhotoChecksService,
     private readonly registration: ProfessionalRegistrationService,
+    private readonly claims: ProfessionalClaimsService,
   ) {}
 
   @Get()
@@ -102,6 +106,26 @@ export class ProfessionalsController {
   @Access(READ)
   getRegistration(@CurrentUser() actor: UserActor): Promise<RegistrationState> {
     return this.registration.get(actor.userId);
+  }
+
+  /** HZ-03: the professional's claims with their evidence state (404 while off). */
+  @Get('claims')
+  @WebSession()
+  @Access(READ)
+  getClaims(@CurrentUser() actor: UserActor): Promise<ProfessionalClaimList> {
+    return this.claims.list(actor.userId);
+  }
+
+  /** HZ-03: declare or submit one claim; never verified here (staff decide). */
+  @RateLimit({ id: 'L-PRO-REG', limit: 30, windowS: 60, key: 'user' })
+  @Put('claims')
+  @WebSession()
+  @Access(WRITE)
+  putClaim(
+    @CurrentUser() actor: UserActor,
+    @Body(new ZodPipe(PutClaim)) body: PutClaim,
+  ): Promise<ProfessionalClaimList> {
+    return this.claims.put(actor.userId, body);
   }
 
   /** HZ-01: service areas by locality or pincode, travel limit, remote consultation. */

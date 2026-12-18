@@ -1097,6 +1097,29 @@ export const verificationDocuments = pgTable('verification_documents', {
 });
 
 /** Append-only history (D-P7-32); only the worker deletes, on account erasure. */
+/** HZ-03 (0214): one row per claim with its evidence state; `verified` only by a staff decision. */
+export const professionalClaims = pgTable('professional_claims', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  professionalId: uuid('professional_id')
+    .notNull()
+    .references(() => professionals.id, { onDelete: 'cascade' }),
+  kind: text('kind')
+    .$type<'coa' | 'gstin' | 'qualification' | 'experience_years' | 'award'>()
+    .notNull(),
+  value: text('value').notNull(),
+  state: text('state')
+    .$type<'self_declared' | 'submitted' | 'verified' | 'rejected'>()
+    .notNull()
+    .default('self_declared'),
+  evidenceFileId: uuid('evidence_file_id').references(() => files.id),
+  decidedByStaffId: uuid('decided_by_staff_id').references(() => staff.id),
+  decidedAt: tstz('decided_at'),
+  reasonCode: text('reason_code'),
+  note: text('note'),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+  updatedAt: tstz('updated_at').notNull().defaultNow(),
+});
+
 export const verificationEvents = pgTable('verification_events', {
   id: uuid('id').primaryKey().defaultRandom(),
   professionalId: uuid('professional_id')
@@ -2125,6 +2148,9 @@ export const SMC_07_PROVENANCE_TABLES = ['file_provenance'] as const;
 /** Tables created by migration 0213 (HZ-01, registration v2). */
 export const HZ_01_REGISTRATION_TABLES = ['professional_styles', 'professional_pincodes'] as const;
 
+/** Tables created by migration 0214 (HZ-03, verification v2 claims). */
+export const HZ_03_CLAIMS_TABLES = ['professional_claims'] as const;
+
 /** DQ-2 quotation studio (0142): business details, numbering, rate library, fee options, shares. */
 export const DQ_QUOTATION_STUDIO_TABLES = [
   'pro_quote_profiles',
@@ -2222,6 +2248,7 @@ export const ALL_TABLES = [
   ...P2_10_SITE_CAPTURE_TABLES,
   ...SMC_07_PROVENANCE_TABLES,
   ...HZ_01_REGISTRATION_TABLES,
+  ...HZ_03_CLAIMS_TABLES,
 ] as const;
 
 // ---------------------------------------------------------------------------------------------

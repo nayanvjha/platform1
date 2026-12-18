@@ -259,3 +259,72 @@ export const RegistrationState = z.object({
   missing: z.array(RegistrationMissing),
 });
 export type RegistrationState = z.infer<typeof RegistrationState>;
+
+/**
+ * HZ-03 verification v2: each claim a professional makes, with its evidence state. `verified` is
+ * only ever set by a staff decision (the database refuses it otherwise). Homeowners see verified
+ * claims only; a rejected claim is never shown publicly.
+ */
+export const ClaimKind = z.enum(['coa', 'gstin', 'qualification', 'experience_years', 'award']);
+export type ClaimKind = z.infer<typeof ClaimKind>;
+export const ClaimState = z.enum(['self_declared', 'submitted', 'verified', 'rejected']);
+export type ClaimState = z.infer<typeof ClaimState>;
+/** One value per professional for these kinds; qualifications and awards can be several. */
+export const SINGLE_VALUE_CLAIMS: readonly ClaimKind[] = ['coa', 'gstin', 'experience_years'];
+
+/** Council of Architecture registration, as printed: CA/<year>/<number>. */
+export const COA_NUMBER_RE = /^CA\/(19|20)\d{2}\/\d{3,6}$/;
+/** GSTIN: state code, PAN, entity number, Z, check character. */
+export const GSTIN_RE = /^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/;
+
+/** The value is well formed for its kind (400 VALIDATION_FAILED otherwise). */
+export function claimValueIssue(kind: ClaimKind, value: string): string | null {
+  const v = value.trim();
+  if (v.length < 1 || v.length > 200) return 'claim_value_length';
+  if (kind === 'coa' && !COA_NUMBER_RE.test(v)) return 'coa_format';
+  if (kind === 'gstin' && !GSTIN_RE.test(v)) return 'gstin_format';
+  if (kind === 'experience_years' && !/^(0|[1-9]\d?)$/.test(v)) return 'experience_years_format';
+  return null;
+}
+
+export const ProfessionalClaim = z
+  .object({
+    id: z.uuid(),
+    kind: ClaimKind,
+    value: z.string(),
+    state: ClaimState,
+    evidence_file_id: z.uuid().nullable(),
+    decided_on: z.string().nullable(),
+    reason_code: z.string().nullable(),
+  })
+  .strict();
+export type ProfessionalClaim = z.infer<typeof ProfessionalClaim>;
+
+/** `GET /professionals/me/claims`: the claims and which kinds the professional's trade requires. */
+export const ProfessionalClaimList = z
+  .object({ claims: z.array(ProfessionalClaim), required: z.array(ClaimKind) })
+  .strict();
+export type ProfessionalClaimList = z.infer<typeof ProfessionalClaimList>;
+
+/** `PUT /professionals/me/claims`: declare or submit one claim (never verified by this route). */
+export const PutClaim = z
+  .object({
+    kind: ClaimKind,
+    value: z.string().min(1).max(200),
+    submit: z.boolean().default(false),
+    evidence_file_id: z.uuid().nullable().optional(),
+  })
+  .strict();
+export type PutClaim = z.infer<typeof PutClaim>;
+
+/** `POST /admin/verifications/:id/claims/:claimId/decision` (staff). */
+export const ClaimDecision = z
+  .object({
+    decision: z.enum(['verified', 'needs_more', 'rejected']),
+    reason_code: z.string().min(1).max(60).nullable().optional(),
+    note: z.string().max(500).nullable().optional(),
+    /** The value the staff member saw; 409 when the professional changed it since. */
+    value_seen: z.string().min(1).max(200),
+  })
+  .strict();
+export type ClaimDecision = z.infer<typeof ClaimDecision>;

@@ -13,6 +13,8 @@ import {
   type VerificationDecision,
   type VerificationDecisionResult,
   type VerificationReasonCode,
+  type ClaimDecision,
+  type ProfessionalClaim,
 } from '@tatva/contracts';
 import {
   ntf10Verified,
@@ -34,6 +36,7 @@ import { FIELD_CRYPTO, type FieldCrypto } from '../../common/field-crypto';
 import { DB } from '../../infra/infra.module';
 import { NotificationService } from '../notifications/notification.service';
 import { ProfessionalsService } from '../professionals/professionals.service';
+import { ProfessionalClaimsService, claimView } from '../professionals/professional-claims.service';
 import { proposedField } from '../verification/rereview';
 import {
   decisionBlockers,
@@ -81,6 +84,7 @@ export class AdminVerificationService {
     private readonly notifications: NotificationService,
     private readonly audit: AuditService,
     private readonly events: ServerEventsService,
+    private readonly claims: ProfessionalClaimsService,
   ) {}
 
   /** Route 7: the audit row with the access reason is written before any case data is read. */
@@ -530,6 +534,91 @@ export class AdminVerificationService {
    * The case locked for an item decision; only a `pending` case takes one. Anything else answers
    * 409 `INVALID_STATE` with who decided first (the ADM-24 banner).
    */
+  /**
+   * HZ-03 (FR-2, FR-4, FR-8): a staff decision on one claim of the case's professional: verified
+   * (with who and when), needs more (stays submitted, with the reason) or rejected (reason
+   * required). 409 when the professional changed the value since staff read it. Allowed on a
+   * decided case too, so a changed claim of a verified professional can be checked again (FR-7).
+   * Writes a verification event and an audit row. 404 while `mvx_pro_claims` is off.
+   */
+  async decideClaim(
+    staff: StaffActor,
+    caseId: string,
+    claimId: string,
+    body: ClaimDecision,
+    reason: string,
+  ): Promise<ProfessionalClaim> {
+    await this.claims.assertOn();
+    if (body.decision !== 'verified' && !body.reason_code)
+      throw new ApiError('VALIDATION_FAILED', {
+        fields: [{ path: 'reason_code', rule: 'required' }],
+      });
+    return this.db.db.transaction(async (tx) => {
+      const [c] = await tx
+        .select()
+        .from(schema.verificationCases)
+        .where(eq(schema.verificationCases.id, caseId));
+      if (!c) throw new ApiError('NOT_FOUND');
+      const t = schema.professionalClaims;
+      const [claim] = await tx
+        .select()
+        .from(t)
+        .where(and(eq(t.id, claimId), eq(t.professionalId, c.professionalId)))
+        .for('update');
+      if (!claim) throw new ApiError('NOT_FOUND');
+      if (claim.value !== body.value_seen)
+        throw new ApiError('INVALID_STATE', { reason: 'claim_value_changed' });
+      const now = new Date();
+      const [row] = await tx
+        .update(t)
+        .set(
+          body.decision === 'verified'
+            ? {
+                state: 'verified',
+                decidedByStaffId: staff.staffId,
+                decidedAt: now,
+                reasonCode: null,
+                note: body.note ?? null,
+                updatedAt: now,
+              }
+            : body.decision === 'rejected'
+              ? {
+                  state: 'rejected',
+                  decidedByStaffId: staff.staffId,
+                  decidedAt: now,
+                  reasonCode: body.reason_code!,
+                  note: body.note ?? null,
+                  updatedAt: now,
+                }
+              : {
+                  state: 'submitted',
+                  reasonCode: body.reason_code!,
+                  note: body.note ?? null,
+                  updatedAt: now,
+                },
+        )
+        .where(eq(t.id, claim.id))
+        .returning();
+      await tx.insert(schema.verificationEvents).values({
+        professionalId: c.professionalId,
+        caseId: c.id,
+        kind: body.decision,
+        staffId: staff.staffId,
+        // vevents_reason_ck allows ^[a-z][a-z_]{1,39}$; the decision's own reason is on the claim row.
+        reasonCode: `claim_${claim.kind}`,
+      });
+      await this.audit.write(tx, {
+        actor: { actorType: 'staff', actorId: staff.staffId, reason },
+        action: 'professional.claim_decision',
+        entityType: 'professional_claim',
+        entityId: claim.id,
+        before: { state: claim.state, value: claim.value },
+        after: { state: row!.state, reason_code: row!.reasonCode },
+      });
+      return claimView(row!);
+    });
+  }
+
   private async lockOpenCase(id: string, tx: Tx): Promise<CaseRow> {
     const [c] = await tx
       .select()

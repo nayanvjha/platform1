@@ -1,0 +1,139 @@
+import { Inject, Injectable } from '@nestjs/common';
+import {
+  type ClaimKind,
+  type ProfessionalClaim,
+  type ProfessionalClaimList,
+  type PutClaim,
+  SINGLE_VALUE_CLAIMS,
+  claimValueIssue,
+} from '@tatva/contracts';
+import { type DbHandle, schema } from '@tatva/db';
+import { and, asc, eq, isNull } from 'drizzle-orm';
+import { ApiError } from '../../common/errors/api-error';
+import { DB } from '../../infra/infra.module';
+import { SETTING } from '../settings/keys';
+import { SettingsService } from '../settings/settings.service';
+import { ProfessionalsService } from './professionals.service';
+
+type ClaimRow = typeof schema.professionalClaims.$inferSelect;
+
+/** The member's view of a claim (no staff identity, the decision day only). */
+export function claimView(r: ClaimRow): ProfessionalClaim {
+  return {
+    id: r.id,
+    kind: r.kind,
+    value: r.value,
+    state: r.state,
+    evidence_file_id: r.evidenceFileId,
+    decided_on: r.decidedAt ? r.decidedAt.toISOString().slice(0, 10) : null,
+    reason_code: r.state === 'rejected' || r.state === 'submitted' ? r.reasonCode : null,
+  };
+}
+
+/**
+ * HZ-03 verification v2, the member side: a professional declares or submits claims with their
+ * evidence. This route never writes `verified` or any decision column (FR-2); changing the value
+ * of a verified single-value claim sends it back to `submitted` (FR-7). 404 while `mvx_pro_claims`
+ * is off.
+ */
+@Injectable()
+export class ProfessionalClaimsService {
+  constructor(
+    @Inject(DB) private readonly db: DbHandle,
+    private readonly professionals: ProfessionalsService,
+    private readonly settings: SettingsService,
+  ) {}
+
+  async assertOn(): Promise<void> {
+    const s = SETTING.mvxProClaimsFeatures;
+    if (!(await this.settings.get(s.key, s.schema)).enabled) throw new ApiError('NOT_FOUND');
+  }
+
+  private async pro(userId: string) {
+    const row = await this.professionals.row(userId);
+    if (!row) throw new ApiError('NOT_FOUND', { reason: 'not_started' });
+    return row;
+  }
+
+  async list(userId: string): Promise<ProfessionalClaimList> {
+    await this.assertOn();
+    const row = await this.pro(userId);
+    const claims = await this.db.db
+      .select()
+      .from(schema.professionalClaims)
+      .where(eq(schema.professionalClaims.professionalId, row.id))
+      .orderBy(asc(schema.professionalClaims.kind), asc(schema.professionalClaims.createdAt));
+    // D-MVX-04 as proposed (not decided): a COA number for trades that require registration.
+    const held = await this.professionals.heldCategories(row, this.db.db);
+    const required: ClaimKind[] = held.some(
+      (c) => c.id === row.primaryCategoryId && c.requiresRegistration === 'coa',
+    )
+      ? ['coa']
+      : [];
+    return { claims: claims.map(claimView), required };
+  }
+
+  async put(userId: string, body: PutClaim): Promise<ProfessionalClaimList> {
+    await this.assertOn();
+    const row = await this.pro(userId);
+    const value = body.value.trim();
+    const issue = claimValueIssue(body.kind, value);
+    if (issue)
+      throw new ApiError('VALIDATION_FAILED', { fields: [{ path: 'value', rule: issue }] });
+    if (body.evidence_file_id) {
+      const [owned] = await this.db.db
+        .select({ id: schema.files.id })
+        .from(schema.files)
+        .where(
+          and(
+            eq(schema.files.id, body.evidence_file_id),
+            eq(schema.files.ownerUserId, userId),
+            isNull(schema.files.deletedAt),
+          ),
+        );
+      if (!owned) throw new ApiError('NOT_FOUND');
+    }
+    const state = body.submit ? ('submitted' as const) : ('self_declared' as const);
+    const t = schema.professionalClaims;
+    await this.db.db.transaction(async (tx) => {
+      const existing = SINGLE_VALUE_CLAIMS.includes(body.kind)
+        ? await tx
+            .select()
+            .from(t)
+            .where(and(eq(t.professionalId, row.id), eq(t.kind, body.kind)))
+            .for('update')
+        : await tx
+            .select()
+            .from(t)
+            .where(and(eq(t.professionalId, row.id), eq(t.kind, body.kind), eq(t.value, value)))
+            .for('update');
+      const cur = existing[0];
+      if (!cur) {
+        await tx.insert(t).values({
+          professionalId: row.id,
+          kind: body.kind,
+          value,
+          state,
+          evidenceFileId: body.evidence_file_id ?? null,
+        });
+        return;
+      }
+      // The same value already verified stays verified: nothing to resubmit.
+      if (cur.value === value && cur.state === 'verified') return;
+      const changed = cur.value !== value;
+      await tx
+        .update(t)
+        .set({
+          value,
+          // FR-7: a changed value waits for a staff check again, and the old decision is cleared,
+          // so no stale staff decision can stand behind a later `verified`.
+          state: changed && cur.state === 'verified' ? 'submitted' : state,
+          ...(changed ? { decidedByStaffId: null, decidedAt: null, reasonCode: null } : {}),
+          evidenceFileId: body.evidence_file_id ?? cur.evidenceFileId,
+          updatedAt: new Date(),
+        })
+        .where(eq(t.id, cur.id));
+    });
+    return this.list(userId);
+  }
+}

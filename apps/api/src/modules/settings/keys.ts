@@ -498,6 +498,8 @@ export const SETTING = {
   mvxAiAllowanceFeatures: { key: 'features.mvx_ai_allowance', schema: FeatureSwitchSetting },
   /** AI-03: room presets and tested looks on the phone (seed 229). */
   mvxAiLooksFeatures: { key: 'features.mvx_ai_looks', schema: FeatureSwitchSetting },
+  /** HZ-03: claims with evidence states and staff decisions (seed 232). */
+  mvxProClaimsFeatures: { key: 'features.mvx_pro_claims', schema: FeatureSwitchSetting },
   /** PS-02: scale set only from a typed length (seed 230). */
   mvxPlanScaleGateFeatures: { key: 'features.mvx_plan_scale_gate', schema: FeatureSwitchSetting },
   /** SMC-10 (D-SMC-12): no row until the founder picks the windows; read with `getOptional`. */
