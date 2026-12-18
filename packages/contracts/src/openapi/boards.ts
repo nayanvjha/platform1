@@ -23,6 +23,12 @@ import {
 } from '../boards';
 import { BoardAiPictures, BoardExtras, BoardProducts } from '../board-extras';
 import {
+  BoardAddedBy,
+  BoardInviteLink,
+  BoardPrivacyState,
+  JoinBoardByLink,
+  JoinedBoard,
+  SetBoardPrivacy,
   BoardActivity,
   BoardInvitations,
   BoardMembers,
@@ -582,6 +588,86 @@ export function registerBoards(registry: OpenAPIRegistry, { error, requestIdHead
     security: session,
     request: { params: boardParams },
     responses: { 200: ok('Activity', BoardActivity), ...common },
+  });
+  registry.registerPath({
+    method: 'post',
+    path: '/boards/{id}/member-items',
+    operationId: 'addBoardItemAsMember',
+    summary: "PT-05: an editor adds an item to someone else's board, by the owner's save rules",
+    tags,
+    security: session,
+    request: { params: boardParams, headers: idempotency, body: json(AddBoardItem) },
+    responses: { 201: ok('Added', added), 403: error('FORBIDDEN'), ...common },
+  });
+  registry.registerPath({
+    method: 'delete',
+    path: '/boards/{id}/member-items/{itemId}',
+    operationId: 'removeBoardItemAsMember',
+    summary: 'PT-05: an editor removes an item they added',
+    tags,
+    security: session,
+    request: { params: itemParams },
+    responses: { 204: { description: 'Removed' }, 403: error('FORBIDDEN'), ...common },
+  });
+  registry.registerPath({
+    method: 'get',
+    path: '/boards/{id}/added-by',
+    operationId: 'listBoardAddedBy',
+    summary: 'PT-05: who added each item not added by the owner',
+    tags,
+    security: session,
+    request: { params: boardParams },
+    responses: { 200: ok('Added by', BoardAddedBy), ...common },
+  });
+  registry.registerPath({
+    method: 'get',
+    path: '/boards/{id}/privacy',
+    operationId: 'getBoardPrivacy',
+    summary: "PT-05: the board's privacy and its live invite link's expiry",
+    tags,
+    security: session,
+    request: { params: boardParams },
+    responses: { 200: ok('Privacy', BoardPrivacyState), ...common },
+  });
+  registry.registerPath({
+    method: 'put',
+    path: '/boards/{id}/privacy',
+    operationId: 'setBoardPrivacy',
+    summary: 'PT-05: owner sets privacy; public is refused until PT-08 (422 CANNOT_PUBLISH)',
+    tags,
+    security: session,
+    request: { params: boardParams, body: json(SetBoardPrivacy) },
+    responses: { 200: ok('Privacy', BoardPrivacyState), 422: error('CANNOT_PUBLISH'), ...common },
+  });
+  registry.registerPath({
+    method: 'post',
+    path: '/boards/{id}/invite-link',
+    operationId: 'createBoardInviteLink',
+    summary: 'PT-05: owner makes a 7-day view-only invite link; the token is shown once',
+    tags,
+    security: session,
+    request: { params: boardParams },
+    responses: { 200: ok('The link', BoardInviteLink), ...common },
+  });
+  registry.registerPath({
+    method: 'delete',
+    path: '/boards/{id}/invite-link',
+    operationId: 'revokeBoardInviteLink',
+    summary: 'PT-05: owner stops the invite link at once',
+    tags,
+    security: session,
+    request: { params: boardParams },
+    responses: { 200: ok('Privacy', BoardPrivacyState), ...common },
+  });
+  registry.registerPath({
+    method: 'post',
+    path: '/boards/invite-links/join',
+    operationId: 'joinBoardByLink',
+    summary: 'PT-05: a live invite link makes the caller a viewer; anything else is 404',
+    tags,
+    security: session,
+    request: { body: json(JoinBoardByLink) },
+    responses: { 200: ok('Joined', JoinedBoard), ...common },
   });
   registry.registerPath({
     method: 'get',

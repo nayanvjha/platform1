@@ -239,6 +239,8 @@ describe('migrations', () => {
       '0214',
       // PT-05: board members and activity.
       '0220',
+      '0221',
+      '0222',
     ]);
     expect((await status(temp.sql)).every((m) => m.applied)).toBe(true);
   });

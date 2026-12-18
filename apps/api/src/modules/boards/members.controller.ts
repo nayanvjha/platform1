@@ -3,15 +3,27 @@ import {
   Controller,
   Delete,
   Get,
+  Headers,
   HttpCode,
   Param,
   ParseUUIDPipe,
   Patch,
   Post,
+  Put,
+  Res,
 } from '@nestjs/common';
+import type { Response } from 'express';
 import {
+  AddBoardItem,
   InviteBoardMember,
+  JoinBoardByLink,
   PatchBoardMember,
+  SetBoardPrivacy,
+  type AddBoardItemResult,
+  type BoardAddedBy,
+  type BoardInviteLink,
+  type BoardPrivacyState,
+  type JoinedBoard,
   type BoardActivity,
   type BoardDetail,
   type BoardInvitations,
@@ -83,6 +95,59 @@ export class BoardMembersController {
     return this.members.accept(actor, id);
   }
 
+  /** The token travels in the body, never in an address (it would reach logs). */
+  @Post('invite-links/join')
+  @HttpCode(200)
+  @Access(WRITE)
+  @RateLimit(L32)
+  join(
+    @CurrentUser() actor: UserActor,
+    @Body(new ZodPipe(JoinBoardByLink)) body: JoinBoardByLink,
+  ): Promise<JoinedBoard> {
+    return this.members.joinByLink(actor, body.token);
+  }
+
+  @Get(':id/privacy')
+  @Access(READ)
+  privacy(
+    @CurrentUser() actor: UserActor,
+    @Param('id', boardUuid) id: string,
+  ): Promise<BoardPrivacyState> {
+    return this.members.privacy(actor, id);
+  }
+
+  @Put(':id/privacy')
+  @Access(WRITE)
+  @RateLimit(L32)
+  setPrivacy(
+    @CurrentUser() actor: UserActor,
+    @Param('id', boardUuid) id: string,
+    @Body(new ZodPipe(SetBoardPrivacy)) body: SetBoardPrivacy,
+  ): Promise<BoardPrivacyState> {
+    return this.members.setPrivacy(actor, id, body.privacy);
+  }
+
+  @Post(':id/invite-link')
+  @HttpCode(200)
+  @Access(WRITE)
+  @RateLimit(L32)
+  createLink(
+    @CurrentUser() actor: UserActor,
+    @Param('id', boardUuid) id: string,
+  ): Promise<BoardInviteLink> {
+    return this.members.createLink(actor, id);
+  }
+
+  @Delete(':id/invite-link')
+  @Access(WRITE)
+  @RateLimit(L32)
+  revokeLink(
+    @CurrentUser() actor: UserActor,
+    @Param('id', boardUuid) id: string,
+  ): Promise<BoardPrivacyState> {
+    return this.members.revokeLink(actor, id);
+  }
+
   @Get(':id/members')
   @Access(READ)
   list(@CurrentUser() actor: UserActor, @Param('id', boardUuid) id: string): Promise<BoardMembers> {
@@ -132,6 +197,43 @@ export class BoardMembersController {
     @Param('id', boardUuid) id: string,
   ): Promise<BoardActivity> {
     return this.members.activity(actor, id);
+  }
+
+  @Post(':id/member-items')
+  @Access(WRITE)
+  @RateLimit(L32)
+  async addItem(
+    @CurrentUser() actor: UserActor,
+    @Param('id', boardUuid) id: string,
+    @Body(new ZodPipe(AddBoardItem)) body: AddBoardItem,
+    @Headers('idempotency-key') key: string | undefined,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<AddBoardItemResult> {
+    const result = await this.members.addItem(actor, id, body, key);
+    res.status(result.status);
+    if (result.replayed) res.setHeader('Idempotent-Replayed', 'true');
+    return result.body;
+  }
+
+  @Delete(':id/member-items/:itemId')
+  @HttpCode(204)
+  @Access(WRITE)
+  @RateLimit(L32)
+  removeItem(
+    @CurrentUser() actor: UserActor,
+    @Param('id', boardUuid) id: string,
+    @Param('itemId', uuid) itemId: string,
+  ): Promise<void> {
+    return this.members.removeItem(actor, id, itemId);
+  }
+
+  @Get(':id/added-by')
+  @Access(READ)
+  addedBy(
+    @CurrentUser() actor: UserActor,
+    @Param('id', boardUuid) id: string,
+  ): Promise<BoardAddedBy> {
+    return this.members.addedBy(actor, id);
   }
 
   @Get(':id/as-member')

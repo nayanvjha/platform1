@@ -350,6 +350,8 @@ async function seedEverything(): Promise<void> {
   // PT-05: the person invited someone to their own board, and is a member of another's board.
   await sql`INSERT INTO board_members (board_id, user_id, role, invited_by)
             VALUES (${board!.id}, ${other}, 'viewer', ${erased})`;
+  await sql`INSERT INTO board_invite_links (board_id, token_hash, created_by, expires_at)
+            VALUES (${board!.id}, ${'a'.repeat(64)}, ${erased}, now() + interval '7 days')`;
   const [othersBoard] = await sql<{ id: string }[]>`
     INSERT INTO boards (owner_user_id, name) VALUES (${other}, 'Family flat') RETURNING id`;
   await sql`INSERT INTO board_members (board_id, user_id, role, status, invited_by, accepted_at)

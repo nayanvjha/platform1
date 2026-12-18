@@ -1,6 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import {
   BoardActivity,
+  BoardAddedBy,
+  BoardInviteLink,
+  BoardPrivacyState,
   BoardDetail,
   BoardInvitations,
   BoardMembers,
@@ -25,7 +28,7 @@ let stranger: Member;
 let pro: Member & { proId: string };
 
 const BOARDS = '/api/v1/boards';
-const call = (m: 'get' | 'post' | 'patch' | 'delete', path: string, who: Member = owner) =>
+const call = (m: 'get' | 'post' | 'patch' | 'put' | 'delete', path: string, who: Member = owner) =>
   request(k.server())[m](`${BOARDS}${path}`).set(bearer(who.token));
 const overrides = (o: Record<string, boolean>) => h.db.sql`
   INSERT INTO settings (key, value) VALUES ('features.flags', ${JSON.stringify({ overrides: o })}::jsonb)
@@ -199,5 +202,91 @@ describe('collaborative boards (PT-05)', () => {
     await call('get', `/${b}/as-member`, family).expect(404);
     await call('get', `/${b}`).expect(200);
     expect(await memberRows(b)).toHaveLength(1);
+  });
+});
+
+describe('collaborative boards, part 2 (PT-05)', () => {
+  const addAsMember = (b: string, body: object, who: Member) =>
+    call('post', `/${b}/member-items`, who).set('Idempotency-Key', randomUUID()).send(body);
+
+  async function withMember(role: string): Promise<string> {
+    const b = await board(`Shared ${role}`);
+    await invite(b, { phone: await phoneOf(family), role }).expect(200);
+    await call('post', `/invitations/${b}/accept`, family).expect(200);
+    return b;
+  }
+
+  it('an editor adds and removes their own items; the owner sees "Added by" and the activity', async () => {
+    const b = await withMember('editor');
+    const res = await addAsMember(b, { kind: 'note', note_text: 'Warm lamp' }, family).expect(201);
+    const itemId = (res.body as { item: { id: string } }).item.id;
+    const by = BoardAddedBy.parse((await call('get', `/${b}/added-by`).expect(200)).body);
+    expect(by.items).toEqual([{ item_id: itemId, name: 'Ravi Iyer' }]);
+    const act = BoardActivity.parse((await call('get', `/${b}/activity`).expect(200)).body);
+    expect(act.data[0]).toMatchObject({ kind: 'items_added', actor_name: 'Ravi Iyer', count: 1 });
+    // The owner's own item cannot be removed by the editor.
+    const ownerItem = (
+      (
+        await call('post', `/${b}/items`).set('Idempotency-Key', randomUUID()).send({
+          kind: 'note',
+          note_text: 'Owner note',
+        })
+      ).body as { item: { id: string } }
+    ).item.id;
+    await call('delete', `/${b}/member-items/${ownerItem}`, family).expect(404);
+    await call('delete', `/${b}/member-items/${itemId}`, family).expect(204);
+  });
+
+  it('a viewer or commenter reads 403 on a write; a stranger 404', async () => {
+    const b = await withMember('viewer');
+    await addAsMember(b, { kind: 'note', note_text: 'Hello' }, family).expect(403);
+    await call('patch', `/${b}/members/${family.userId}`).send({ role: 'commenter' }).expect(200);
+    await addAsMember(b, { kind: 'note', note_text: 'Hello' }, family).expect(403);
+    await addAsMember(b, { kind: 'note', note_text: 'Hello' }, stranger).expect(404);
+    // Downgraded from editor: the next add fails.
+    await call('patch', `/${b}/members/${family.userId}`).send({ role: 'editor' }).expect(200);
+    await addAsMember(b, { kind: 'note', note_text: 'Now allowed' }, family).expect(201);
+    await call('patch', `/${b}/members/${family.userId}`).send({ role: 'viewer' }).expect(200);
+    await addAsMember(b, { kind: 'note', note_text: 'Not now' }, family).expect(403);
+  });
+
+  it('a 7-day view-only link: join, revoke, expiry, and privacy words', async () => {
+    const b = await board('Link board');
+    const link = BoardInviteLink.parse((await call('post', `/${b}/invite-link`).expect(200)).body);
+    const days = (Date.parse(link.expires_at) - Date.now()) / 86_400_000;
+    expect(days).toBeGreaterThan(6.9);
+    expect(days).toBeLessThanOrEqual(7.01);
+    const state = BoardPrivacyState.parse((await call('get', `/${b}/privacy`).expect(200)).body);
+    expect(state.privacy).toBe('link');
+    const joined = await call('post', '/invite-links/join', stranger)
+      .send({ token: link.token })
+      .expect(200);
+    expect(joined.body).toEqual({ board_id: b, role: 'viewer' });
+    await call('get', `/${b}/as-member`, stranger).expect(200);
+    // Revoked: the same token is an unknown one.
+    await call('delete', `/${b}/invite-link`).expect(200);
+    await call('post', '/invite-links/join', family).send({ token: link.token }).expect(404);
+    // Expired: a new link moved past its date.
+    const again = BoardInviteLink.parse((await call('post', `/${b}/invite-link`).expect(200)).body);
+    await h.db.sql`UPDATE board_invite_links SET created_at = now() - interval '8 days',
+                     expires_at = now() - interval '1 day' WHERE board_id = ${b} AND revoked_at IS NULL`;
+    await call('post', '/invite-links/join', family).send({ token: again.token }).expect(404);
+    await call('post', '/invite-links/join', family)
+      .send({ token: 'x'.repeat(43) })
+      .expect(404);
+  });
+
+  it('public is refused before PT-08; private stops the link', async () => {
+    const b = await board('Privacy board');
+    await call('put', `/${b}/privacy`).send({ privacy: 'public' }).expect(422);
+    const link = BoardInviteLink.parse((await call('post', `/${b}/invite-link`).expect(200)).body);
+    const state = BoardPrivacyState.parse(
+      (await call('put', `/${b}/privacy`).send({ privacy: 'private' }).expect(200)).body,
+    );
+    expect(state).toMatchObject({ privacy: 'private', link_expires_at: null });
+    await call('post', '/invite-links/join', family).send({ token: link.token }).expect(404);
+    const [n] = await h.db.sql<{ n: number }[]>`
+      SELECT count(*)::int AS n FROM boards WHERE privacy = 'public'`;
+    expect(n!.n).toBe(0);
   });
 });
