@@ -23,7 +23,7 @@ const setting = (key: string, value: unknown) =>
            ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`;
 const flags = (on: boolean) =>
   setting('features.flags', {
-    overrides: { plan_input: true, mvx_plan_upload_in_project: on },
+    overrides: { spatial_capture: true, plan_input: true, mvx_plan_upload_in_project: on },
   });
 
 const uploaded = () =>
