@@ -1,7 +1,9 @@
-import type { ProfessionalCard as Card } from '@tatva/contracts';
+import type { DirectoryCard, ProfessionalCard as Card } from '@tatva/contracts';
+import { PROFESSIONAL_RATE_BASIS_LABEL } from '@tatva/core';
 import { Icon } from '@tatva/icons/native';
 import { useState } from 'react';
 import { Image, Pressable, StyleSheet, View } from 'react-native';
+import { inr } from '@/lib/project-record';
 import { color, radius, size, space } from '@/theme';
 import { SampleTag, VerifiedBadge } from '../Display';
 import { Bone } from '../pro/parts';
@@ -39,6 +41,18 @@ export function ProfessionalCard({
   const years = n === null ? null : `${n} ${n === 1 ? 'year' : 'years'}`;
   const replies = repliesIn(card.first_reply_median_s);
   const compact = variant === 'compact';
+  // HZ-06 directory v2 cards carry why they are shown, a starting price and checked claims.
+  const extra = card as Card &
+    Partial<Pick<DirectoryCard, 'why' | 'price_from_paise' | 'price_basis' | 'badges'>>;
+  const why = extra.why?.length ? extra.why.join(', ') : null;
+  const price =
+    extra.price_from_paise != null
+      ? `From ${inr(extra.price_from_paise)}${
+          extra.price_basis && extra.price_basis in PROFESSIONAL_RATE_BASIS_LABEL
+            ? ` ${PROFESSIONAL_RATE_BASIS_LABEL[extra.price_basis as keyof typeof PROFESSIONAL_RATE_BASIS_LABEL].toLowerCase()}`
+            : ''
+        }`
+      : null;
   const uri = !failed ? card.cover?.url : undefined;
   const body = (
     <>
@@ -91,6 +105,28 @@ export function ProfessionalCard({
       {replies && !compact ? (
         <Text variant="caption" tone="tertiary">
           {replies}
+        </Text>
+      ) : null}
+      {price && !compact ? (
+        <Text variant="small" tone="secondary">
+          {price}
+        </Text>
+      ) : null}
+      {extra.badges?.length && !compact ? (
+        <View style={styles.marks}>
+          {extra.badges.map((b) => (
+            <View key={b} style={styles.loc}>
+              <Icon name="verified" size={size.iconSm} color={color.textSecondary} />
+              <Text variant="caption" tone="secondary">
+                {b}
+              </Text>
+            </View>
+          ))}
+        </View>
+      ) : null}
+      {why && !compact ? (
+        <Text variant="caption" tone="secondary" numberOfLines={2}>
+          {`Why you see this: ${why}`}
         </Text>
       ) : null}
     </>
