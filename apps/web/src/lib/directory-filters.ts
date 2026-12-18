@@ -77,7 +77,7 @@ export const LANGUAGE_OPTIONS = Object.entries(DIRECTORY_LANGUAGE_LABEL) as [
   string,
 ][];
 
-/** "From Rs 1,500 per sq ft" from the card's lowest published typical price. */
+/** "From Rs <amount> per sq ft" from the card's lowest published typical price. */
 export function priceLine(
   c: Pick<DirectoryCard, 'price_from_paise' | 'price_basis'>,
 ): string | null {
