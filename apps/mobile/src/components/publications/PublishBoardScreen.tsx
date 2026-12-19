@@ -85,7 +85,7 @@ export function PublishBoardScreen({ id }: { id: string }) {
   const [loadError, setLoadError] = useState<unknown>(null);
   const [ticked, setTicked] = useState<Set<string>>(new Set());
   const [accepted, setAccepted] = useState(false);
-  const [name, setName] = useState(() => (me ? shortPersonName(me.name) : ''));
+  const [name, setName] = useState<string>(() => (me ? (shortPersonName(me.name) ?? '') : ''));
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<PublishProblem | null>(null);
   const [refusals, setRefusals] = useState<Map<string, IneligibleReason>>(new Map());
