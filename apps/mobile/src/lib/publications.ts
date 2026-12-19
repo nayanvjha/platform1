@@ -14,21 +14,19 @@ import { api, ApiError, NetworkError } from './api';
 const enc = encodeURIComponent;
 
 export const publicationsApi = {
-  list: () => api.request('/publications', { schema: PublicationList, screenId: 'SCR-17' }),
+  list: () => api.request('/publications', { schema: PublicationList }),
   publish: (body: PublishBoard, idempotencyKey: string) =>
     api.request('/publications', {
       method: 'POST',
       body,
       schema: Publication,
       idempotencyKey,
-      screenId: 'SCR-17',
     }),
   withdraw: (id: string) =>
     api.request(`/publications/${enc(id)}/withdraw`, {
       method: 'POST',
       body: {},
       schema: Publication,
-      screenId: 'SCR-17',
     }),
 };
 

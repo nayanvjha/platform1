@@ -2187,6 +2187,12 @@ export const HZ_01_REGISTRATION_TABLES = ['professional_styles', 'professional_p
 
 /** Tables created by migration 0214 (HZ-03, verification v2 claims). */
 export const HZ_03_CLAIMS_TABLES = ['professional_claims'] as const;
+/** PT-08 (0260): publishing with rights. */
+export const PT_08_PUBLICATION_TABLES = [
+  'publications',
+  'publication_items',
+  'publication_events',
+] as const;
 
 /** Tables created by migration 0217 (HZ-05, reviews tied to a real job). */
 export const HZ_05_REVIEWS_TABLES = [
@@ -2307,6 +2313,7 @@ export const ALL_TABLES = [
   ...HZ_08_SHORTLIST_TABLES,
   ...UX_04_NEXT_STEP_TABLES,
   ...MB_08_ASSIST_TABLES,
+  ...PT_08_PUBLICATION_TABLES,
 ] as const;
 
 // ---------------------------------------------------------------------------------------------

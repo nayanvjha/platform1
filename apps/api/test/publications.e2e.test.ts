@@ -69,6 +69,9 @@ beforeAll(async () => {
   k = conversationKit(h, '9525');
   owner = await k.homeowner('Asha Kapoor', 'homeowner');
   other = await k.homeowner('Dev Khanna', 'homeowner');
+  // Every case here publishes as the same owner: lift the daily cap (10) for this file.
+  await h.db.sql`UPDATE settings SET value = value || '{"publications_per_day":1000}'::jsonb
+                 WHERE key = 'limits.rate'`;
 });
 beforeEach(async () => {
   await overrides(ON);
@@ -112,7 +115,8 @@ describe('publishing with rights (PT-08)', () => {
     const key = randomUUID();
     const first = Publication.parse((await publish(b.id, b.items, {}, key).expect(201)).body);
     const again = await publish(b.id, b.items, {}, key);
-    expect(again.status).toBe(200);
+    expect(again.status).toBe(201);
+    expect(again.headers['idempotent-replayed']).toBe('true');
     expect(Publication.parse(again.body).id).toBe(first.id);
     const [row] = await h.db.sql<{ n: number }[]>`
       SELECT count(*)::int AS n FROM publications WHERE item_id = ${b.id}`;
