@@ -500,6 +500,16 @@ export const SETTING = {
   mvxAiLooksFeatures: { key: 'features.mvx_ai_looks', schema: FeatureSwitchSetting },
   /** HZ-03: claims with evidence states and staff decisions (seed 232). */
   mvxProClaimsFeatures: { key: 'features.mvx_pro_claims', schema: FeatureSwitchSetting },
+  /** PT-01: the taste step and Your taste (seed 250). */
+  mvxTasteOnboardingFeatures: {
+    key: 'features.mvx_taste_onboarding',
+    schema: FeatureSwitchSetting,
+  },
+  /** PT-02: the personalised Ideas order, Why and See fewer (seed 251). */
+  mvxFeedPersonaliseFeatures: {
+    key: 'features.mvx_feed_personalise',
+    schema: FeatureSwitchSetting,
+  },
   /** AI-01: the guided room designer entry on the phone (seed 236). */
   mvxAiDesignerEntryFeatures: {
     key: 'features.mvx_ai_designer_entry',
