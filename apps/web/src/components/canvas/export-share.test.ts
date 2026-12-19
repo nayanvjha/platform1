@@ -23,3 +23,13 @@ describe('exportBody (MB-09)', () => {
     expect(png).not.toHaveProperty('item_list');
   });
 });
+
+import { presentMode } from './shared-canvas';
+describe('presentMode (MB-09)', () => {
+  it('needs the switch and present=1', () => {
+    expect(presentMode(true, '1')).toBe(true);
+    expect(presentMode(true, ['1', '0'])).toBe(true);
+    expect(presentMode(true, undefined)).toBe(false);
+    expect(presentMode(false, '1')).toBe(false);
+  });
+});
