@@ -4,7 +4,7 @@ import { router } from 'expo-router';
 import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { ApiError } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
-import { useFeatureSnapshot } from '@/lib/features';
+import { featureOn, useFeatureSnapshot } from '@/lib/features';
 import { spineApi, spineOn } from '@/lib/project-spine';
 import {
   boardProblemOf,
@@ -104,7 +104,11 @@ export function useSaveToBoard(
   const guest = state.kind !== 'signed_in';
   // Design parity P1.3: the project row only while the project spine is on (MVP-T15's rows). The
   // features as the app last read them (the tabs read them at launch); the sheet never asks again.
-  const spine = spineOn(useFeatureSnapshot()) && !guest;
+  const snapshot = useFeatureSnapshot();
+  const spine = spineOn(snapshot) && !guest;
+  // PT-04: the room section row, only with both switches on (the section routes 404 otherwise).
+  const saveV2 =
+    !guest && featureOn(snapshot, 'mvx_save_v2') && featureOn(snapshot, 'smc_board_sections');
   const offline = useOffline();
   const toast = useToast();
   const keys = useRef(new IdempotencyKeys());
@@ -147,6 +151,12 @@ export function useSaveToBoard(
   const [liked, setLiked] = useState<BoardLikedAspect[]>([]);
   const [note, setNote] = useState('');
   const [likesDirty, setLikesDirty] = useState(false);
+  // PT-04: the room section proposed for the board just saved to, and whether to file it there.
+  const [section, setSection] = useState<{ boardId: string; name: string; isNew: boolean } | null>(
+    null,
+  );
+  const [sectionOn, setSectionOn] = useState(true);
+  const sectionRead = useRef(0);
 
   const bump = (boardId: string, by: 1 | -1) =>
     setBoards((bs) =>
@@ -204,6 +214,9 @@ export function useSaveToBoard(
           'C-04',
         );
       }
+      if (!r.already_present && saveV2 && t.roomType && !t.productId) {
+        void proposeSection(boardId, t.roomType);
+      }
       setLastBoard(boardId);
       setChanged(true);
       setSavedIn(new Set(savedInRef.current).add(boardId));
@@ -214,6 +227,35 @@ export function useSaveToBoard(
       fail(err, () => void saveTo(t, boardId), boardId);
     } finally {
       busy(boardId, false);
+    }
+  }
+
+  /** PT-04 (FR-1, FR-4): the room's section on that board, or the one the save will make. */
+  async function proposeSection(boardId: string, roomType: RoomType) {
+    const read = ++sectionRead.current;
+    try {
+      const s = await boardsApi.sectionSuggestion(boardId, roomType);
+      if (read !== sectionRead.current) return;
+      setSection(
+        s.section
+          ? { boardId, name: s.section.name, isNew: false }
+          : s.create_name
+            ? { boardId, name: s.create_name, isNew: true }
+            : null,
+      );
+    } catch {
+      // Not shown: the item stays unsorted, as before PT-04.
+      if (read === sectionRead.current) setSection(null);
+    }
+  }
+
+  /** PT-04: files the saved item in the room's section when the sheet closes. */
+  async function fileSection(t: SaveTarget, boardId: string, roomType: RoomType) {
+    try {
+      const itemId = await itemIdOn(t, boardId);
+      if (itemId) await boardsApi.fileInRoom(boardId, itemId, roomType);
+    } catch {
+      toast(COPY['C04.sectionFailed']);
     }
   }
 
@@ -301,6 +343,7 @@ export function useSaveToBoard(
         }
       }
       itemIds.current.delete(boardId);
+      setSection((s) => (s?.boardId === boardId ? null : s));
       if (itemId && savedInRef.current.has(boardId)) bump(boardId, -1);
       forgetBoard(boardId);
       setChanged(true);
@@ -336,6 +379,9 @@ export function useSaveToBoard(
     setLiked([]);
     setNote('');
     setLikesDirty(false);
+    sectionRead.current += 1;
+    setSection(null);
+    setSectionOn(true);
     projectRead.current += 1;
     setProjectId(null);
     setProjectBoards(null);
@@ -439,6 +485,9 @@ export function useSaveToBoard(
     if (t && likesDirty && !guest && savedInRef.current.size > 0) {
       void writeLikes(t, [...savedInRef.current]);
     }
+    if (t?.roomType && section && sectionOn && savedInRef.current.has(section.boardId)) {
+      void fileSection(t, section.boardId, t.roomType);
+    }
     if (!t || !changed || guest) return;
     if (savedIn.size > 0) {
       // As the sheet's rows read: the suggested board first, then list order.
@@ -540,6 +589,16 @@ export function useSaveToBoard(
           setNote(text);
         },
       }}
+      section={
+        section && saveV2
+          ? {
+              name: section.name,
+              isNew: section.isNew,
+              checked: sectionOn,
+              onToggle: () => setSectionOn((v) => !v),
+            }
+          : null
+      }
       onSave={(id) => target && void saveTo(target, id)}
       onUnsave={(id) => target && void unsaveFrom(target, id)}
       onCreateBoard={(name, r) => void create(name, r)}

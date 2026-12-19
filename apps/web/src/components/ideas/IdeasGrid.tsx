@@ -26,6 +26,12 @@ export const WEB_IDEAS_COPY = {
   related: 'Related ideas',
   back: 'All ideas',
   professional: 'See the professional',
+  /** PT-03 (FR-3): the maker and, when known, the project's area. */
+  byAt: (name: string, place: string | null | undefined) =>
+    place ? `By ${name}, ${place}` : `By ${name}`,
+  /** PT-03 (FR-5): fewer than 4 ideas share the room. */
+  relatedRelaxed:
+    'Only a few ideas share this room so far, so these also share a style, trade or area.',
 } as const;
 
 export interface WebBands {
@@ -62,7 +68,13 @@ export function IdeaCard({ idea }: { idea: Idea }) {
           className={styles.image}
         />
         <span className={styles.meta}>
-          <span>{WEB_IDEAS_COPY.by(idea.professional.display_name)}</span>
+          {/* PT-03: where the picture came from, while the server sends it. */}
+          {idea.source ? (
+            <span className={styles.sample} data-testid="idea-source">
+              {idea.source.label}
+            </span>
+          ) : null}
+          <span>{WEB_IDEAS_COPY.byAt(idea.professional.display_name, idea.place)}</span>
           {idea.is_sample ? <span className={styles.sample}>{WEB_IDEAS_COPY.sample}</span> : null}
         </span>
       </Link>

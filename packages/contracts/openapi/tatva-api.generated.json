@@ -3980,6 +3980,62 @@
                   "missing"
                 ]
               },
+              "mvx_idea_source_labels": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "on",
+                      "off",
+                      "not_set_up"
+                    ]
+                  },
+                  "missing": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "ai_key",
+                        "rate_source",
+                        "vastu_source"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "state",
+                  "missing"
+                ]
+              },
+              "mvx_save_v2": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "on",
+                      "off",
+                      "not_set_up"
+                    ]
+                  },
+                  "missing": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "ai_key",
+                        "rate_source",
+                        "vastu_source"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "state",
+                  "missing"
+                ]
+              },
               "mvx_ai_designer_entry": {
                 "type": "object",
                 "properties": {
@@ -4160,6 +4216,8 @@
                     "mvx_plan_scale_gate",
                     "mvx_pro_completeness",
                     "mvx_pro_claims",
+                    "mvx_idea_source_labels",
+                    "mvx_save_v2",
                     "mvx_ai_designer_entry"
                   ]
                 },
@@ -4315,6 +4373,8 @@
                     "mvx_plan_scale_gate",
                     "mvx_pro_completeness",
                     "mvx_pro_claims",
+                    "mvx_idea_source_labels",
+                    "mvx_save_v2",
                     "mvx_ai_designer_entry",
                     null
                   ]
@@ -4449,6 +4509,8 @@
                       "mvx_plan_scale_gate",
                       "mvx_pro_completeness",
                       "mvx_pro_claims",
+                      "mvx_idea_source_labels",
+                      "mvx_save_v2",
                       "mvx_ai_designer_entry"
                     ]
                   }
@@ -21160,6 +21222,40 @@
                 },
                 "is_sample": {
                   "type": "boolean"
+                },
+                "source": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "tatva_ai",
+                        "other_tool",
+                        "other_tool_edited",
+                        "ai_edited",
+                        "licensed_photo",
+                        "real_project",
+                        "not_stated"
+                      ]
+                    },
+                    "label": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 32
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "label"
+                  ],
+                  "additionalProperties": false
+                },
+                "place": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "maxLength": 80
                 }
               },
               "required": [
@@ -21877,6 +21973,40 @@
                 },
                 "is_sample": {
                   "type": "boolean"
+                },
+                "source": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "tatva_ai",
+                        "other_tool",
+                        "other_tool_edited",
+                        "ai_edited",
+                        "licensed_photo",
+                        "real_project",
+                        "not_stated"
+                      ]
+                    },
+                    "label": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 32
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "label"
+                  ],
+                  "additionalProperties": false
+                },
+                "place": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "maxLength": 80
                 }
               },
               "required": [
@@ -22198,6 +22328,40 @@
           },
           "is_sample": {
             "type": "boolean"
+          },
+          "source": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "enum": [
+                  "tatva_ai",
+                  "other_tool",
+                  "other_tool_edited",
+                  "ai_edited",
+                  "licensed_photo",
+                  "real_project",
+                  "not_stated"
+                ]
+              },
+              "label": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 32
+              }
+            },
+            "required": [
+              "code",
+              "label"
+            ],
+            "additionalProperties": false
+          },
+          "place": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 80
           },
           "colours": {
             "type": "array",
@@ -22657,6 +22821,40 @@
                 },
                 "is_sample": {
                   "type": "boolean"
+                },
+                "source": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "tatva_ai",
+                        "other_tool",
+                        "other_tool_edited",
+                        "ai_edited",
+                        "licensed_photo",
+                        "real_project",
+                        "not_stated"
+                      ]
+                    },
+                    "label": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 32
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "label"
+                  ],
+                  "additionalProperties": false
+                },
+                "place": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "maxLength": 80
                 }
               },
               "required": [
@@ -22965,6 +23163,40 @@
                 },
                 "is_sample": {
                   "type": "boolean"
+                },
+                "source": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "tatva_ai",
+                        "other_tool",
+                        "other_tool_edited",
+                        "ai_edited",
+                        "licensed_photo",
+                        "real_project",
+                        "not_stated"
+                      ]
+                    },
+                    "label": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 32
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "label"
+                  ],
+                  "additionalProperties": false
+                },
+                "place": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "maxLength": 80
                 }
               },
               "required": [
@@ -22996,6 +23228,9 @@
               "minimum": 0,
               "maximum": 3
             }
+          },
+          "relaxed": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -23327,6 +23562,40 @@
                 },
                 "is_sample": {
                   "type": "boolean"
+                },
+                "source": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "tatva_ai",
+                        "other_tool",
+                        "other_tool_edited",
+                        "ai_edited",
+                        "licensed_photo",
+                        "real_project",
+                        "not_stated"
+                      ]
+                    },
+                    "label": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 32
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "label"
+                  ],
+                  "additionalProperties": false
+                },
+                "place": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "maxLength": 80
                 }
               },
               "required": [
@@ -23552,6 +23821,40 @@
                 },
                 "is_sample": {
                   "type": "boolean"
+                },
+                "source": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "tatva_ai",
+                        "other_tool",
+                        "other_tool_edited",
+                        "ai_edited",
+                        "licensed_photo",
+                        "real_project",
+                        "not_stated"
+                      ]
+                    },
+                    "label": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 32
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "label"
+                  ],
+                  "additionalProperties": false
+                },
+                "place": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "maxLength": 80
                 }
               },
               "required": [
@@ -31148,6 +31451,40 @@
                     },
                     "is_sample": {
                       "type": "boolean"
+                    },
+                    "source": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "tatva_ai",
+                            "other_tool",
+                            "other_tool_edited",
+                            "ai_edited",
+                            "licensed_photo",
+                            "real_project",
+                            "not_stated"
+                          ]
+                        },
+                        "label": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 32
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "label"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "place": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "maxLength": 80
                     }
                   },
                   "required": [
@@ -31429,6 +31766,40 @@
               },
               "is_sample": {
                 "type": "boolean"
+              },
+              "source": {
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "type": "string",
+                    "enum": [
+                      "tatva_ai",
+                      "other_tool",
+                      "other_tool_edited",
+                      "ai_edited",
+                      "licensed_photo",
+                      "real_project",
+                      "not_stated"
+                    ]
+                  },
+                  "label": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 32
+                  }
+                },
+                "required": [
+                  "code",
+                  "label"
+                ],
+                "additionalProperties": false
+              },
+              "place": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 80
               }
             },
             "required": [
@@ -31714,6 +32085,40 @@
                     },
                     "is_sample": {
                       "type": "boolean"
+                    },
+                    "source": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "tatva_ai",
+                            "other_tool",
+                            "other_tool_edited",
+                            "ai_edited",
+                            "licensed_photo",
+                            "real_project",
+                            "not_stated"
+                          ]
+                        },
+                        "label": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 32
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "label"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "place": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "maxLength": 80
                     }
                   },
                   "required": [
@@ -32014,6 +32419,40 @@
                     },
                     "is_sample": {
                       "type": "boolean"
+                    },
+                    "source": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "tatva_ai",
+                            "other_tool",
+                            "other_tool_edited",
+                            "ai_edited",
+                            "licensed_photo",
+                            "real_project",
+                            "not_stated"
+                          ]
+                        },
+                        "label": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 32
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "label"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "place": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "maxLength": 80
                     }
                   },
                   "required": [
@@ -32379,6 +32818,40 @@
                             },
                             "is_sample": {
                               "type": "boolean"
+                            },
+                            "source": {
+                              "type": "object",
+                              "properties": {
+                                "code": {
+                                  "type": "string",
+                                  "enum": [
+                                    "tatva_ai",
+                                    "other_tool",
+                                    "other_tool_edited",
+                                    "ai_edited",
+                                    "licensed_photo",
+                                    "real_project",
+                                    "not_stated"
+                                  ]
+                                },
+                                "label": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 32
+                                }
+                              },
+                              "required": [
+                                "code",
+                                "label"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "place": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "maxLength": 80
                             }
                           },
                           "required": [
@@ -33066,6 +33539,40 @@
                             },
                             "is_sample": {
                               "type": "boolean"
+                            },
+                            "source": {
+                              "type": "object",
+                              "properties": {
+                                "code": {
+                                  "type": "string",
+                                  "enum": [
+                                    "tatva_ai",
+                                    "other_tool",
+                                    "other_tool_edited",
+                                    "ai_edited",
+                                    "licensed_photo",
+                                    "real_project",
+                                    "not_stated"
+                                  ]
+                                },
+                                "label": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 32
+                                }
+                              },
+                              "required": [
+                                "code",
+                                "label"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "place": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "maxLength": 80
                             }
                           },
                           "required": [
@@ -33580,6 +34087,40 @@
                                 },
                                 "is_sample": {
                                   "type": "boolean"
+                                },
+                                "source": {
+                                  "type": "object",
+                                  "properties": {
+                                    "code": {
+                                      "type": "string",
+                                      "enum": [
+                                        "tatva_ai",
+                                        "other_tool",
+                                        "other_tool_edited",
+                                        "ai_edited",
+                                        "licensed_photo",
+                                        "real_project",
+                                        "not_stated"
+                                      ]
+                                    },
+                                    "label": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 32
+                                    }
+                                  },
+                                  "required": [
+                                    "code",
+                                    "label"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                "place": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ],
+                                  "maxLength": 80
                                 }
                               },
                               "required": [
@@ -34733,6 +35274,40 @@
                     },
                     "is_sample": {
                       "type": "boolean"
+                    },
+                    "source": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "tatva_ai",
+                            "other_tool",
+                            "other_tool_edited",
+                            "ai_edited",
+                            "licensed_photo",
+                            "real_project",
+                            "not_stated"
+                          ]
+                        },
+                        "label": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 32
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "label"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "place": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "maxLength": 80
                     }
                   },
                   "required": [
@@ -34994,6 +35569,40 @@
                         },
                         "is_sample": {
                           "type": "boolean"
+                        },
+                        "source": {
+                          "type": "object",
+                          "properties": {
+                            "code": {
+                              "type": "string",
+                              "enum": [
+                                "tatva_ai",
+                                "other_tool",
+                                "other_tool_edited",
+                                "ai_edited",
+                                "licensed_photo",
+                                "real_project",
+                                "not_stated"
+                              ]
+                            },
+                            "label": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 32
+                            }
+                          },
+                          "required": [
+                            "code",
+                            "label"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "place": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "maxLength": 80
                         }
                       },
                       "required": [
@@ -35265,6 +35874,40 @@
                             },
                             "is_sample": {
                               "type": "boolean"
+                            },
+                            "source": {
+                              "type": "object",
+                              "properties": {
+                                "code": {
+                                  "type": "string",
+                                  "enum": [
+                                    "tatva_ai",
+                                    "other_tool",
+                                    "other_tool_edited",
+                                    "ai_edited",
+                                    "licensed_photo",
+                                    "real_project",
+                                    "not_stated"
+                                  ]
+                                },
+                                "label": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 32
+                                }
+                              },
+                              "required": [
+                                "code",
+                                "label"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "place": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "maxLength": 80
                             }
                           },
                           "required": [
@@ -101141,6 +101784,331 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/BoardSections"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Signed out",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Boards off, or not the caller's board",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/boards/{id}/sections/suggest": {
+      "get": {
+        "operationId": "suggestBoardSection",
+        "summary": "PT-04: the section a saved idea of this room goes into, or the name a new one takes; 404 while mvx_save_v2 is off",
+        "tags": [
+          "Boards"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "living",
+                "bedroom",
+                "master_bedroom",
+                "kids_bedroom",
+                "kitchen",
+                "dining",
+                "bathroom",
+                "balcony",
+                "study",
+                "pooja",
+                "foyer",
+                "utility",
+                "other"
+              ]
+            },
+            "required": true,
+            "name": "room_type",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The room section or its new name",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "section": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "name": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 60
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "name"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "create_name": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "minLength": 1,
+                      "maxLength": 60
+                    }
+                  },
+                  "required": [
+                    "section",
+                    "create_name"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Signed out",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Boards off, or not the caller's board",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/boards/{id}/sections/file-item": {
+      "post": {
+        "operationId": "fileBoardItemInRoom",
+        "summary": "PT-04: puts one item at the end of its room's section, making the section first when needed",
+        "tags": [
+          "Boards"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "item_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "room_type": {
+                    "type": "string",
+                    "enum": [
+                      "living",
+                      "bedroom",
+                      "master_bedroom",
+                      "kids_bedroom",
+                      "kitchen",
+                      "dining",
+                      "bathroom",
+                      "balcony",
+                      "study",
+                      "pooja",
+                      "foyer",
+                      "utility",
+                      "other"
+                    ]
+                  }
+                },
+                "required": [
+                  "item_id",
+                  "room_type"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Where the item went",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "section": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "name": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 60
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "name"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "created": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "section",
+                    "created"
+                  ],
+                  "additionalProperties": false
                 }
               }
             }
