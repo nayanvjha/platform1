@@ -2150,6 +2150,12 @@ export const HZ_01_REGISTRATION_TABLES = ['professional_styles', 'professional_p
 
 /** Tables created by migration 0214 (HZ-03, verification v2 claims). */
 export const HZ_03_CLAIMS_TABLES = ['professional_claims'] as const;
+/** PT-08 (0260): publishing with rights. */
+export const PT_08_PUBLICATION_TABLES = [
+  'publications',
+  'publication_items',
+  'publication_events',
+] as const;
 
 /** DQ-2 quotation studio (0142): business details, numbering, rate library, fee options, shares. */
 export const DQ_QUOTATION_STUDIO_TABLES = [
@@ -2249,6 +2255,7 @@ export const ALL_TABLES = [
   ...SMC_07_PROVENANCE_TABLES,
   ...HZ_01_REGISTRATION_TABLES,
   ...HZ_03_CLAIMS_TABLES,
+  ...PT_08_PUBLICATION_TABLES,
 ] as const;
 
 // ---------------------------------------------------------------------------------------------
@@ -5644,4 +5651,44 @@ export const fileProvenance = pgTable('file_provenance', {
   tatvaRunMatched: boolean('tatva_run_matched').notNull().default(false),
   readError: boolean('read_error').notNull().default(false),
   readAt: tstz('read_at').notNull().defaultNow(),
+});
+
+/** PT-08 (0260): a published board; the page is the frozen `publication_items.content`. */
+export const publications = pgTable('publications', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  itemKind: text('item_kind').$type<'board'>().notNull(),
+  itemId: uuid('item_id').notNull(),
+  ownerUserId: uuid('owner_user_id')
+    .notNull()
+    .references(() => users.id, { onDelete: 'restrict' }),
+  title: text('title').notNull(),
+  displayName: text('display_name').notNull(),
+  statementVersion: text('statement_version').notNull(),
+  contentSha256: text('content_sha256').notNull(),
+  status: text('status').$type<'published' | 'held' | 'withdrawn'>().notNull().default('published'),
+  publishedAt: tstz('published_at').notNull().defaultNow(),
+  withdrawnAt: tstz('withdrawn_at'),
+});
+export const publicationItems = pgTable(
+  'publication_items',
+  {
+    publicationId: uuid('publication_id')
+      .notNull()
+      .references(() => publications.id, { onDelete: 'cascade' }),
+    itemRef: uuid('item_ref').notNull(),
+    sortOrder: integer('sort_order').notNull(),
+    content: jsonb('content').notNull(),
+    tickedAt: tstz('ticked_at').notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.publicationId, t.itemRef] })],
+);
+/** PT-08 (0260): append-only (a trigger refuses update and delete). */
+export const publicationEvents = pgTable('publication_events', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  publicationId: uuid('publication_id')
+    .notNull()
+    .references(() => publications.id, { onDelete: 'restrict' }),
+  kind: text('kind').$type<'published' | 'withdrawn' | 'held' | 'released'>().notNull(),
+  actorUserId: uuid('actor_user_id').references(() => users.id, { onDelete: 'restrict' }),
+  at: tstz('at').notNull().defaultNow(),
 });
