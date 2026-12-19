@@ -16,7 +16,18 @@ export function latestOf(list: readonly SpineProject[]): { id: string; name: str
  * project" or nothing, never a dead row.
  */
 export function useLatestProject(active: boolean): { id: string; name: string } | null {
-  const [latest, setLatest] = useState<{ id: string; name: string } | null>(null);
+  return useLatestProjectLoad(active).latest;
+}
+
+/** The same read, also saying whether it has answered, so "no project" is told from "not yet". */
+export function useLatestProjectLoad(active: boolean): {
+  latest: { id: string; name: string } | null;
+  loaded: boolean;
+} {
+  const [state, setState] = useState<{
+    latest: { id: string; name: string } | null;
+    loaded: boolean;
+  }>({ latest: null, loaded: false });
   useEffect(() => {
     if (!active) return;
     let live = true;
@@ -24,7 +35,7 @@ export function useLatestProject(active: boolean): { id: string; name: string } 
       .then(() => spineApi.projects())
       .then(
         (res) => {
-          if (live) setLatest(latestOf(res.data));
+          if (live) setState({ latest: latestOf(res.data), loaded: true });
         },
         () => undefined,
       );
@@ -32,5 +43,5 @@ export function useLatestProject(active: boolean): { id: string; name: string } 
       live = false;
     };
   }, [active]);
-  return latest;
+  return state;
 }
