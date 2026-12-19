@@ -280,6 +280,21 @@ jobs:
           path: ${{ runner.temp }}/smc-bench
           if-no-files-found: ignore
 
+      # PS-04: the export consistency report (GLB, IFC and DXF read back against the plan; ids and the
+      # geometry hash). It also runs inside the worker tests; this run saves the JSON.
+      - name: Export consistency report (PS-04)
+        if: matrix.group == 'worker-1'
+        env:
+          PS_CONSISTENCY_REPORT: ${{ runner.temp }}/export-consistency/consistency-report.json
+        run: pnpm --filter @tatva/worker exec vitest run test/export-consistency.test.ts
+      - name: Upload the export consistency report
+        if: ${{ !cancelled() && matrix.group == 'worker-1' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: export-consistency-report
+          path: ${{ runner.temp }}/export-consistency
+          if-no-files-found: ignore
+
       # Only main saves the Turborepo cache (PRs restore main's). Saving per PR and per job filled the
       # 10 GB repository cache, so GitHub evicted entries before any run could reuse them (0 of 23
       # tasks replayed, 18 Dec 2026). Tests still run in full on every PR.
