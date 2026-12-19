@@ -25,6 +25,7 @@ import {
   CanvasOpBatch,
   CanvasOpResult,
 } from '../canvas-documents';
+import { MoodboardNotesSummary } from '../moodboard-notes';
 import { CanvasFocus, CanvasPasteBody, CanvasPasteResult } from '../canvas-edit';
 import { z } from '../zod';
 
@@ -53,6 +54,19 @@ export function registerCanvasDocuments(
   const result = registry.register('CanvasOpResult', CanvasOpResult);
   const missing = error('FEATURE_OFF, NOT_FOUND');
   const one = z.object({ id: z.uuid() });
+  registry.registerPath({
+    method: 'get',
+    path: '/canvas/documents/{id}/notes-summary',
+    operationId: 'canvasNotesSummary',
+    summary: 'Sticky notes and open comments in reading order, for the professional (MB-07)',
+    tags,
+    security,
+    request: { params: one },
+    responses: {
+      200: ok('The lines', registry.register('MoodboardNotesSummary', MoodboardNotesSummary)),
+      404: missing,
+    },
+  });
   registry.registerPath({
     method: 'get',
     path: '/canvas/documents',

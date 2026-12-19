@@ -3979,6 +3979,34 @@
                   "state",
                   "missing"
                 ]
+              },
+              "mvx_moodboard_notes": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "on",
+                      "off",
+                      "not_set_up"
+                    ]
+                  },
+                  "missing": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "ai_key",
+                        "rate_source",
+                        "vastu_source"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "state",
+                  "missing"
+                ]
               }
             }
           }
@@ -4131,7 +4159,8 @@
                     "mvx_ai_looks",
                     "mvx_plan_scale_gate",
                     "mvx_pro_completeness",
-                    "mvx_pro_claims"
+                    "mvx_pro_claims",
+                    "mvx_moodboard_notes"
                   ]
                 },
                 "title": {
@@ -4286,6 +4315,7 @@
                     "mvx_plan_scale_gate",
                     "mvx_pro_completeness",
                     "mvx_pro_claims",
+                    "mvx_moodboard_notes",
                     null
                   ]
                 },
@@ -4418,7 +4448,8 @@
                       "mvx_ai_looks",
                       "mvx_plan_scale_gate",
                       "mvx_pro_completeness",
-                      "mvx_pro_claims"
+                      "mvx_pro_claims",
+                      "mvx_moodboard_notes"
                     ]
                   }
                 },
@@ -71916,6 +71947,63 @@
           "version",
           "merged",
           "elements"
+        ],
+        "additionalProperties": false
+      },
+      "MoodboardNotesSummary": {
+        "type": "object",
+        "properties": {
+          "lines": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "note",
+                    "comment"
+                  ]
+                },
+                "element_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "uuid"
+                },
+                "thread_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "uuid"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "text": {
+                  "type": "string"
+                },
+                "line": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "kind",
+                "element_id",
+                "thread_id",
+                "name",
+                "text",
+                "line"
+              ],
+              "additionalProperties": false
+            },
+            "maxItems": 200
+          }
+        },
+        "required": [
+          "lines"
         ],
         "additionalProperties": false
       },
@@ -159768,6 +159856,69 @@
           },
           "404": {
             "description": "NOT_FOUND",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/canvas/documents/{id}/notes-summary": {
+      "get": {
+        "operationId": "canvasNotesSummary",
+        "summary": "Sticky notes and open comments in reading order, for the professional (MB-07)",
+        "tags": [
+          "Canvas"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The lines",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MoodboardNotesSummary"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "FEATURE_OFF, NOT_FOUND",
             "headers": {
               "X-Request-Id": {
                 "schema": {
