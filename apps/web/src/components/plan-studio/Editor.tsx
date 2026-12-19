@@ -2147,6 +2147,7 @@ export function Editor({
         pro={{
           ifc: spatial.exportIfc === true,
           xlsx: spatial.exportXlsx === true,
+          exportHash: spatial.exportHash === true,
           confirmed:
             doc.origin.kind !== 'uploaded' ||
             !doc.walls.some((w) => w.length.source === 'extracted'),

@@ -69,7 +69,9 @@ export function furnitureBlocks(
     draw: (w) => {
       for (const o of sorted) {
         const at = P({ x: o.x_mm, y: o.y_mm });
-        w.insert('FURNITURE', furnitureBlockName(o), at, (360 - o.rotation_deg) % 360);
+        w.tagged(o.id, () =>
+          w.insert('FURNITURE', furnitureBlockName(o), at, (360 - o.rotation_deg) % 360),
+        );
         w.text('FURNITURE', at, o.label, textHeight);
       }
     },
