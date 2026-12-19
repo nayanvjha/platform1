@@ -502,6 +502,13 @@ export const SETTING = {
   mvxProClaimsFeatures: { key: 'features.mvx_pro_claims', schema: FeatureSwitchSetting },
   /** AI-08: Look labels and the refine line on the phone (seed 238). */
   mvxAiResultsFeatures: { key: 'features.mvx_ai_results', schema: FeatureSwitchSetting },
+    schema: FeatureSwitchSetting,
+  },
+  /** AI-01: the guided room designer entry on the phone (seed 236). */
+  mvxAiDesignerEntryFeatures: {
+    key: 'features.mvx_ai_designer_entry',
+    schema: FeatureSwitchSetting,
+  },
   /** PS-02: scale set only from a typed length (seed 230). */
   mvxPlanScaleGateFeatures: { key: 'features.mvx_plan_scale_gate', schema: FeatureSwitchSetting },
   /** HZ-02: the profile completeness checklist (seed 231). */
