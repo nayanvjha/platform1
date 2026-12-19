@@ -244,6 +244,30 @@ describe('PT-08 publish a board on the phone', () => {
     expect(screen.getAllByText(PUBLISH.refused('not_yours')).length).toBeGreaterThan(0);
   });
 
+  it('a retry keeps its key; a changed choice gets a new one', async () => {
+    routes['POST /publications'] = () => {
+      throw new ApiError('INTERNAL_ERROR', 500, 'r');
+    };
+    await open();
+    for (const t of ['TEST keep the window wall clear', 'TEST low seating', 'TEST brass handles']) {
+      fireEvent.press(screen.getByText(t));
+    }
+    fireEvent.press(screen.getByText(PUBLISH.statement_tick));
+    await flush();
+    fireEvent.press(submit());
+    await flush();
+    fireEvent.press(submit());
+    await flush();
+    fireEvent.press(screen.getByText('Colour: Warm sand'));
+    await flush();
+    fireEvent.press(submit());
+    await flush();
+    const keys = posts().map(([, o]) => o?.idempotencyKey);
+    expect(keys).toHaveLength(3);
+    expect(keys[1]).toBe(keys[0]);
+    expect(keys[2]).not.toBe(keys[0]);
+  });
+
   it('opens on the published state when the board already has a live page', async () => {
     routes['GET /publications'] = () => ({ data: [publication('held')] });
     await open();
