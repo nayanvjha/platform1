@@ -33,9 +33,12 @@ export function saveShareRows(i: {
   onProject: (() => void) | null;
   onShare: (() => void) | null;
   onDownload: (() => void) | null;
-  /** Checking: the first two stay, sharing and download wait for the check. */
+  /** Checking: sharing and download wait for the check. */
   checking: boolean;
+  /** Offline or a saved copy: nothing that writes. */
+  readOnly?: boolean;
 }): SaveShareRow[] {
+  const off = i.readOnly === true;
   const rows: (SaveShareRow | null)[] = [
     i.onKeep || i.saved
       ? {
@@ -44,6 +47,7 @@ export function saveShareRows(i: {
           says: 'ws.saveshare.keep_says',
           onPress: i.saved ? null : i.onKeep,
           done: i.saved,
+          ...(off ? { disabled: true } : {}),
         }
       : null,
     i.onProject
@@ -52,6 +56,7 @@ export function saveShareRows(i: {
           title: 'ws.saveshare.project',
           says: 'ws.saveshare.project_says',
           onPress: i.onProject,
+          ...(off ? { disabled: true } : {}),
         }
       : null,
     i.onShare
@@ -60,7 +65,7 @@ export function saveShareRows(i: {
           title: 'ws.saveshare.share',
           says: 'ws.saveshare.share_says',
           onPress: i.onShare,
-          disabled: i.checking,
+          disabled: i.checking || off,
         }
       : null,
     i.onDownload
@@ -69,7 +74,7 @@ export function saveShareRows(i: {
           title: 'ws.saveshare.download',
           says: 'ws.saveshare.download_says',
           onPress: i.onDownload,
-          disabled: i.checking,
+          disabled: i.checking || off,
         }
       : null,
   ];

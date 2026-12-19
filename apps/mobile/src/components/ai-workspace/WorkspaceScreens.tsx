@@ -1755,6 +1755,7 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
                   }
                 : null,
             checking: review !== undefined,
+            readOnly,
           })}
           checking={review === 'checking'}
           pictureDate={targetVersion?.created_at ?? null}

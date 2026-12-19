@@ -41,6 +41,10 @@ describe('AI-12 saveShareRows', () => {
     expect(some.map((r) => r.id)).toEqual(['keep', 'project']);
     expect(some[0]!.done).toBe(true);
   });
+  it('offline or read only: nothing is offered to press', () => {
+    const rows = saveShareRows({ saved: false, checking: false, readOnly: true, ...fns() });
+    expect(rows.every((r) => r.disabled === true)).toBe(true);
+  });
   it('holds sharing and download while the picture is being checked', () => {
     const rows = saveShareRows({ saved: true, checking: true, ...fns() });
     expect(rows.find((r) => r.id === 'share')!.disabled).toBe(true);
@@ -94,7 +98,7 @@ describe('AI-12 SaveShareSheet', () => {
       .map(([, v]) => v)
       .join(' ');
     expect(copy).not.toMatch(/—/);
-    expect(copy).not.toMatch(/(^|[^a-z])AI(?! concept)(?=\b)/);
-    expect(t('ws.saveshare.download_says')).toContain('cannot be switched off');
+    expect(copy).not.toMatch(/(?<!Tatva )AI/);
+    expect(t('ws.saveshare.download_says')).toContain('free');
   });
 });

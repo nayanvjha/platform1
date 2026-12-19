@@ -11,8 +11,6 @@ describe('AI-12 concept label', () => {
       'Tatva AI concept, not measured. Not to scale. 19 Dec 2026',
     );
     expect(aiConceptLabelLine(null)).toBe('Tatva AI concept, not measured. Not to scale.');
-    expect(aiConceptLabelLine('not a date')).toBe(
-      'Tatva AI concept, not measured. Not to scale.',
-    );
+    expect(aiConceptLabelLine('not a date')).toBe('Tatva AI concept, not measured. Not to scale.');
   });
 });

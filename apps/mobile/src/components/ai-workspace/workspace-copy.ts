@@ -1081,10 +1081,10 @@ export const WS = {
     'Puts this picture on your home project as a concept picture, not a plan, not a quote.',
   'ws.saveshare.share': 'Share a link or send it',
   'ws.saveshare.share_says':
-    'A private link to this picture only, or a message to a professional. They see the picture and its label, never your settings or other versions. You can stop sharing any time.',
+    'A private link to this picture only, or a message to a professional. They see this picture, not your settings or other versions. You can stop a link any time.',
   'ws.saveshare.download': 'Download',
   'ws.saveshare.download_says':
-    'A picture file with the label drawn in the corner. Free, and it cannot be switched off.',
+    'A picture file with the Tatva AI mark drawn in the corner. It is free.',
   // RR-8: the budget band (words only) and the wall's direction for Vastu.
   'ws.budget.title': 'Budget (optional)',
   'ws.budget.help': 'A rough level for finishes and how much changes. No amounts are used.',
