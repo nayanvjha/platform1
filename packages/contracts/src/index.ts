@@ -135,3 +135,4 @@ export * from './plan-parts';
 export * from './ahs-harness';
 export * from './plan-compare';
 export * from './room-presets';
+export * from './labels';
