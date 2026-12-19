@@ -223,6 +223,8 @@ export const FeatureFlagId = z.enum([
   'mvx_idea_source_labels',
   // PT-04 (TATVA-MVP-EXPERIENCE).
   'mvx_save_v2',
+  // AI-01 (TATVA-MVP-EXPERIENCE).
+  'mvx_ai_designer_entry',
 ]);
 export type FeatureFlagId = z.infer<typeof FeatureFlagId>;
 
@@ -1696,6 +1698,17 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     requires: ['smc_board_sections'],
     testingDefault: false,
     note: "PT-04: the save sheet proposes the section for the idea's room on the chosen board (GET /boards/{id}/sections/suggest) and, when kept ticked, files the saved item there on close, making the room section first if the board has none (POST /boards/{id}/sections/file-item). The likes chips and note are the existing ones. Off: both routes 404 and the sheet is as before. Needs smc_board_sections. No legal gate. Off everywhere (seed 241) until the phone walk passes.",
+    },
+    {
+    id: 'mvx_ai_designer_entry',
+    title: 'Redesign my room, the guided Tatva AI flow',
+    area: 'Room photo and Tatva AI',
+    brief: false,
+    built: true,
+    backing: [feature('mvx_ai_designer_entry')],
+    requires: ['ai_workspace'],
+    testingDefault: false,
+    note: 'AI-01: one door "Redesign my room" (Tatva AI hub, Home, the old room photo and new redesign routes) into five steps on the phone: photo, room, job, look, go, with a draft kept on the phone for 24 hours ("Resume your redesign"). Entry and order only: generation, consent, limits and the per-picture ceiling are the existing ai_workspace path and are enforced by the server whether this is on or off. No legal gate (the consent sheet and its wording are unchanged). Off everywhere (seed 236) until the phone walk passes.',
   },
 ];
 
