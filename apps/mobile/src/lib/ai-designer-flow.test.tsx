@@ -201,6 +201,17 @@ describe('AI-01 DesignerFlow', () => {
     expect(mockCache.has(DESIGNER_DRAFT_KEY)).toBe(false);
   });
 
+  it('resumed at step 4, the sentence typed before the app closed is back in the box', async () => {
+    // Found on the RMX3782 (19 Dec): the box read its text once, before the design had loaded.
+    mockCache.set(DESIGNER_DRAFT_KEY, { project_id: WS_PROJECT, step: 'look', job: 'redesign' });
+    serve({ project: wsProject({ settings: { prompt: 'warm and calm' } }) });
+    show(<DesignerRoute />);
+    await flush();
+    expect(screen.getByText('Step 4 of 5')).toBeTruthy();
+    expect(screen.getByTestId('designer-sentence').props.value).toBe('warm and calm');
+    expect(screen.getByText('13 of 200')).toBeTruthy();
+  });
+
   it('a kept draft whose design is gone drops the draft and starts from the photo', async () => {
     mockCache.set(DESIGNER_DRAFT_KEY, { project_id: WS_PROJECT, step: 'look', job: 'redesign' });
     serve(
