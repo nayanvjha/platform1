@@ -6,7 +6,7 @@ import { InboxSegments } from './InboxSegments';
 const mock = { messages: 0, updates: 0 };
 jest.mock('@/lib/inbox', () => ({ useUnreadBadge: () => mock.messages }));
 jest.mock('@/lib/notifications', () => ({ useBellBadge: () => mock.updates }));
-jest.mock('expo-router', () => ({ router: { push: jest.fn(), replace: jest.fn() } }));
+jest.mock('expo-router', () => ({ router: { push: jest.fn(), dismissTo: jest.fn() } }));
 
 beforeEach(() => {
   mock.messages = 0;
@@ -44,11 +44,14 @@ describe('Inbox bell (UX-02 FR-2)', () => {
 });
 
 describe('Inbox segments', () => {
-  it('moves between Messages and Updates without stacking screens', () => {
-    render(<InboxSegments active="messages" />);
+  it('pushes Updates over the tabs and pops back to Messages', () => {
+    const { rerender } = render(<InboxSegments active="messages" />);
     fireEvent.press(screen.getByLabelText('Updates, 2 of 2'));
-    expect(router.replace).toHaveBeenCalledWith('/notifications');
+    expect(router.push).toHaveBeenCalledWith('/notifications');
+    rerender(<InboxSegments active="updates" />);
     fireEvent.press(screen.getByLabelText('Messages, 1 of 2'));
-    expect(router.replace).toHaveBeenCalledTimes(1);
+    expect(router.dismissTo).toHaveBeenCalledWith('/messages');
+    fireEvent.press(screen.getByLabelText('Updates, 2 of 2'));
+    expect(router.push).toHaveBeenCalledTimes(1);
   });
 });
