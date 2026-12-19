@@ -21941,6 +21941,10 @@
               "board"
             ]
           },
+          "item_id": {
+            "type": "string",
+            "format": "uuid"
+          },
           "status": {
             "type": "string",
             "enum": [
@@ -21980,6 +21984,7 @@
         "required": [
           "id",
           "kind",
+          "item_id",
           "status",
           "title",
           "display_name",
@@ -22008,6 +22013,10 @@
                   "enum": [
                     "board"
                   ]
+                },
+                "item_id": {
+                  "type": "string",
+                  "format": "uuid"
                 },
                 "status": {
                   "type": "string",
@@ -22048,6 +22057,7 @@
               "required": [
                 "id",
                 "kind",
+                "item_id",
                 "status",
                 "title",
                 "display_name",

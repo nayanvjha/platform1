@@ -57,6 +57,8 @@ export const Publication = z
   .object({
     id,
     kind: PublicationKind,
+    /** The published thing (the board's id for `board`), so its owner can find its page. */
+    item_id: id,
     status: PublicationStatus,
     title: z.string(),
     display_name: z.string(),

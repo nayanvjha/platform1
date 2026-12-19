@@ -95,6 +95,7 @@ describe('publishing with rights (PT-08)', () => {
     const res = await publish(b.id, ticked).expect(201);
     const pub = Publication.parse(res.body);
     expect(pub.item_count).toBe(3);
+    expect(pub.item_id).toBe(b.id);
     expect(pub.status).toBe('published');
     const page = PublicPublication.parse(
       (await request(k.server()).get(`${API}/publications/${pub.id}/public`).expect(200)).body,

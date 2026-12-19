@@ -24,6 +24,7 @@ import { canonicalContent, checkTicked, type BoardItemRow } from './eligibility'
 interface PublicationRow {
   id: string;
   item_kind: 'board';
+  item_id: string;
   title: string;
   display_name: string;
   statement_version: string;
@@ -35,13 +36,14 @@ interface PublicationRow {
 
 const ISO = (c: string) =>
   sql.raw(`to_char(${c} AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`);
-const COLUMNS = sql`p.id, p.item_kind, p.title, p.display_name, p.statement_version, p.status,
+const COLUMNS = sql`p.id, p.item_kind, p.item_id, p.title, p.display_name, p.statement_version, p.status,
   ${ISO('p.published_at')} AS published_at, ${ISO('p.withdrawn_at')} AS withdrawn_at,
   (SELECT count(*)::int FROM publication_items i WHERE i.publication_id = p.id) AS item_count`;
 
 const toPublication = (r: PublicationRow): Publication => ({
   id: r.id,
   kind: r.item_kind,
+  item_id: r.item_id,
   status: r.status,
   title: r.title,
   display_name: r.display_name,
