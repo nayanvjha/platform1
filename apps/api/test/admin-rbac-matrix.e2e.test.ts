@@ -86,8 +86,8 @@ describe('admin RBAC matrix (P14.7-1)', () => {
     // (row 124).
     // AI-10 adds the spend guard read `GET /admin/ai/envelope` (ops and super admin, as metrics).
     // AI-11 adds the 7-day feedback read `GET /admin/ai/feedback` (ops and super admin).
-    // HZ-03 adds the claim decision; HZ-05 adds the review queue and decision (ops and super admin).
-    expect(staffRoutes().length).toBe(230);
+    // HZ-03 adds the claim decision and the case claims checklist read; HZ-05 adds the review queue and decision (ops and super admin).
+    expect(staffRoutes().length).toBe(231);
   });
 
   it('answers 401 with no session, and 401 for a member app session, on every staff route', async () => {
