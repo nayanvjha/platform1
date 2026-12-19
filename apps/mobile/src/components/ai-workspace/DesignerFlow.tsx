@@ -256,9 +256,12 @@ function ProjectSteps({
       return;
     }
     briefDone.current = true;
+    // Resumed at the Look step or later: the sentence box is already drawn, so a brief laid in now
+    // would be sent without being seen. Only fill it before the person reaches step 4.
+    if (step === 'look' || step === 'go') return;
     const next = withBrief(draft, brief);
     if (next) ws.saveDraft(next);
-  }, [brief, p, draft, ws]);
+  }, [brief, p, draft, ws, step]);
 
   // A kept draft whose design is gone (deleted elsewhere): drop it and start from the photo.
   const gone = ws.status === 'not_found';

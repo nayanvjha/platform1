@@ -265,6 +265,19 @@ describe('AI-01 DesignerFlow with ?brief= (UX-04)', () => {
     expect(screen.getByTestId('designer-sentence').props.value).toBe('my own words');
   });
 
+  it('resumed at step 4 it leaves the sentence alone, so nothing unseen is sent', async () => {
+    mockParams = { resume: '1', brief: 'something new' };
+    mockCache.set(DESIGNER_DRAFT_KEY, { project_id: WS_PROJECT, step: 'look', job: 'redesign' });
+    serve();
+    show(<DesignerRoute />);
+    await flush();
+    expect(screen.getByText('Step 4 of 5')).toBeTruthy();
+    expect(screen.getByTestId('designer-sentence').props.value).toBe('');
+    await press(screen.getByTestId('designer-next'));
+    expect(screen.getByText('Step 5 of 5')).toBeTruthy();
+    expect(screen.queryByText('something new')).toBeNull();
+  });
+
   it('cleans the parameter and cuts it to the step limit', () => {
     expect(briefFromParam(undefined)).toBeNull();
     expect(briefFromParam('   ')).toBeNull();
