@@ -185,6 +185,22 @@ export const workspaceApi = {
     if (r.ok) keys.release(action);
     return r;
   },
+  /**
+   * AI-08 "Another look": two more takes on one version (`POST .../variations`), one key per press.
+   * With `mvx_ai_results` on the server ties the run to the project, so it joins the strip.
+   */
+  variations: async (projectId: string, versionId: string, pressId: string) => {
+    const action = `ws-variations:${projectId}:${pressId}`;
+    const r = await call(`/workspace/projects/${enc(projectId)}/variations`, {
+      method: 'POST',
+      body: { version_id: versionId, count: 2 },
+      schema: AiImageRun,
+      idempotencyKey: keys.keyFor(action),
+      screenId: WS_SCREEN.project,
+    });
+    if (r.ok) keys.release(action);
+    return r;
+  },
   /** AI3-07: one image run of the caller's (404 for anyone else's). */
   imageRun: (runId: string, o: Opts = {}) =>
     call(`/ai/images/runs/${enc(runId)}`, {
