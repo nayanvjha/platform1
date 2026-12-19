@@ -412,7 +412,12 @@ export function Inspector({
       <div className={styles.panel}>
         <h2 className={styles.h2}>Wall</h2>
         <LengthField
-          label="Length (moves the far end)"
+          // PS-02 (FR-7): with the scale gate on, the label names the basis a typed length means.
+          label={
+            scaleGate
+              ? 'Length, centre to centre (moves the far end)'
+              : 'Length (moves the far end)'
+          }
           mm={g.length_mm}
           min={100}
           onCommit={(v) =>
