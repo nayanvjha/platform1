@@ -16,11 +16,12 @@ import {
 import type { Point } from '../geometry';
 import { pointInPolygon } from '../geometry';
 import { analysePlan, interiorPoint, type PlanAnalysis, pointAt, type WallGeom } from './analyse';
+import { wallFaces } from './faces';
 import { columnPolygon } from './columns';
 import { noteLeaderEnd, roomSizeLines, storedDimensionLines } from './dimensions';
 import { levelsByElevation } from './levels';
 import { DEFAULT_LEVEL_ID, DEFAULT_LEVEL_NAME, levelView, planLevel, stateOfSource } from './model';
-import { planBounds, wallBands, type Bounds } from './outputs';
+import { planBounds, type Bounds } from './outputs';
 import { stairGeometry } from './stairs';
 import { upgradePlan } from './upgrade';
 import { runningDimensionLines } from './view3d-extras';
@@ -276,10 +277,15 @@ function levelEntities(
   const poly = (pts: Point[]) => pts.map(P);
 
   // WALLS: the DS-014 wall faces with their joins, cut at openings (D-DS-217).
-  const bands = [...wallBands(scene, an, level.id)].sort((a, b) =>
-    a.wall_id < b.wall_id ? -1 : a.wall_id > b.wall_id ? 1 : 0,
+  // PS-04 (FR-4): each wall piece's lines carry its canonical id (`<wall id>#<piece>`). The order
+  // is the order the bands gave: by wall id, then along the wall.
+  const faces = [...wallFaces(scene, an, level.id).faces].sort((a, b) =>
+    a.wall_id < b.wall_id ? -1 : a.wall_id > b.wall_id ? 1 : a.t0 - b.t0,
   );
-  for (const band of bands) for (const piece of band.pieces) w.polygon('WALLS', poly(piece));
+  for (const f of faces)
+    w.tagged(`${f.wall_id}#${f.piece}`, () => {
+      for (const solid of f.solids) w.polygon('WALLS', poly(solid));
+    });
 
   // OPENINGS: the opening across its wall on the centre line; a swinging door's leaf.
   for (const o of [...an.openings].sort((a, b) => byId(a.opening, b.opening))) {
@@ -300,14 +306,15 @@ function levelEntities(
   }
 
   // STRUCTURE: columns (drawn, never sized: D-DS-110).
-  for (const c of [...view.columns].sort(byId)) w.polygon('STRUCTURE', poly(columnPolygon(c)));
+  for (const c of [...view.columns].sort(byId))
+    w.tagged(c.id, () => w.polygon('STRUCTURE', poly(columnPolygon(c))));
 
   // ROOMS: the floor outline inside the wall faces (the centre-line outline when that could not
   // be built), with the name and the area.
   for (const r of [...an.rooms].sort((a, b) => byId(a.room, b.room))) {
     if (!r.polygon) continue;
     const outline = r.inner_polygon.length >= 3 ? r.inner_polygon : r.polygon;
-    w.polygon('ROOMS', poly(outline));
+    w.tagged(r.room.id, () => w.polygon('ROOMS', poly(outline)));
     const p = P(interiorPoint(r.polygon));
     w.text('ROOMS', { x: p.x, y: p.y + ROOM_NAME_MM }, r.room.name, ROOM_NAME_MM);
     w.text(
