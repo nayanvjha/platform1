@@ -1,0 +1,319 @@
+import {
+  AdminJobReviewList,
+  ErrorEnvelope,
+  JobReview,
+  JobReviewState,
+  ProfessionalReviewPage,
+  ReviewRequestCreated,
+  ReviewRequestView,
+} from '@tatva/contracts';
+import request from 'supertest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { conversationKit } from './conversations';
+import { createHarness, type Harness } from './harness';
+import { bearer } from './member';
+import { ADMIN_ORIGIN, staffSession } from './staff-session';
+
+/**
+ * HZ-05: reviews tied to a real job. The properties under test: only the homeowner of a handed-over
+ * or closed job writes a review, once; a review link opens once and only for that homeowner; edits
+ * keep every earlier version; the professional replies once; a dispute for private data holds the
+ * review at once; staff decisions apply to the public list; the stored numbers always equal a
+ * recomputation from rows, with no average below 3 reviews; an erased author reads "A homeowner";
+ * public payloads carry no phone or address; and every route answers 404 while the switch is off.
+ */
+let h: Harness;
+let k: ReturnType<typeof conversationKit>;
+let pro: { token: string; userId: string; proId: string };
+let other: { token: string; userId: string };
+let ops: string;
+let slug: string;
+const homeowners: { token: string; userId: string }[] = [];
+const server = () => h.app.getHttpServer();
+const codeOf = (body: unknown) => ErrorEnvelope.parse(body).error.code;
+const ruleOf = (body: unknown) =>
+  (ErrorEnvelope.parse(body).error.details as { rule?: string } | undefined)?.rule;
+const setFlag = (enabled: boolean) =>
+  h.db
+    .sql`UPDATE settings SET value = ${JSON.stringify({ enabled })}::jsonb WHERE key = 'features.mvx_reviews'`;
+
+async function job(
+  homeowner: { token: string; userId: string },
+  status: 'active' | 'handover' | 'closed' = 'closed',
+) {
+  const conversation = await k.enquire(homeowner.token, pro.proId);
+  const [row] = await h.db.sql<{ id: string }[]>`
+    INSERT INTO projects (conversation_id, homeowner_user_id, professional_id, title, status,
+                          accepted_estimate_version, accepted_at, closed_at, handover_requested_at,
+                          created_by_user_id)
+    VALUES (${conversation.conversation.id}, ${homeowner.userId}, ${pro.proId}, 'Kitchen', ${status},
+            1, now(), ${status === 'closed' ? new Date().toISOString() : null},
+            ${status === 'handover' ? new Date().toISOString() : null}, ${pro.userId})
+    RETURNING id`;
+  return row!.id;
+}
+
+const write = (token: string, jobId: string, body: object) =>
+  request(server()).post(`/api/v1/projects/${jobId}/review`).set(bearer(token)).send(body);
+const GOOD = { rating: 5, body: 'Neat work, on time, and the site was left clean.' };
+const page = async () =>
+  ProfessionalReviewPage.parse(
+    (await request(server()).get(`/api/v1/professionals/${slug}/reviews`).expect(200)).body,
+  );
+const decide = (id: string, decision: string, reason_code = 'other') =>
+  request(server())
+    .post(`/api/v1/admin/reviews/${id}/decision`)
+    .set('Cookie', ops)
+    .set('Origin', ADMIN_ORIGIN)
+    .set('X-Action-Reason', encodeURIComponent('Checked the job record'))
+    .send({ decision, reason_code });
+
+/** The stored numbers against a recomputation from the rows (AC-2). */
+async function statsMatchRows() {
+  const [stored] = await h.db.sql<{ n: number; avg: string | null }[]>`
+    SELECT review_count AS n, rating_avg::text AS avg FROM professional_review_stats
+     WHERE professional_id = ${pro.proId}`;
+  const [rows] = await h.db.sql<{ n: number; avg: string | null }[]>`
+    SELECT count(*)::int AS n, round(avg(rating), 2)::text AS avg FROM professional_reviews
+     WHERE professional_id = ${pro.proId} AND status = 'published'`;
+  expect(stored).toEqual(rows);
+}
+
+beforeAll(async () => {
+  h = await createHarness({ valkeyDb: 13 });
+  k = conversationKit(h, '9439');
+  pro = await k.verifiedPro('Kavya Interiors');
+  other = await k.homeowner('Ira Shah', 'homeowner');
+  for (const name of ['Ritu Menon', 'Arjun Pillai', 'Sana Qureshi', 'Dev Kapoor', 'Neha Bose']) {
+    homeowners.push(await k.homeowner(name, 'homeowner'));
+  }
+  ops = await staffSession(h, 'ops-reviews@tatva.test', 'ops');
+  const [p] = await h.db.sql<
+    { slug: string }[]
+  >`SELECT slug FROM professionals WHERE id = ${pro.proId}`;
+  slug = p!.slug;
+  await h.valkey.flushdb();
+});
+
+beforeEach(async () => {
+  await setFlag(true);
+});
+
+afterAll(async () => {
+  if (h) await setFlag(false);
+  await h?.close();
+});
+
+describe('switch off (seed 239)', () => {
+  it('answers 404 on member, public and staff routes', async () => {
+    const j = await job(other);
+    await setFlag(false);
+    expect(codeOf((await write(other.token, j, GOOD).expect(404)).body)).toBe('NOT_FOUND');
+    await request(server())
+      .get(`/api/v1/projects/${j}/review`)
+      .set(bearer(other.token))
+      .expect(404);
+    await request(server()).get(`/api/v1/professionals/${slug}/reviews`).expect(404);
+    await request(server())
+      .get('/api/v1/admin/reviews')
+      .set('Cookie', ops)
+      .set('Origin', ADMIN_ORIGIN)
+      .expect(404);
+  });
+});
+
+describe('writing a review (FR-1 to FR-4, AC-1)', () => {
+  it('refuses a job not handed over, another homeowner and the professional', async () => {
+    const running = await job(homeowners[3]!, 'active');
+    expect(ruleOf((await write(homeowners[3]!.token, running, GOOD).expect(409)).body)).toBe(
+      'job_not_handed_over',
+    );
+    const done = await job(homeowners[4]!, 'handover');
+    // Not one of the job's people: the same 404 as no job.
+    await write(other.token, done, GOOD).expect(404);
+    expect(ruleOf((await write(pro.token, done, GOOD).expect(403)).body)).toBe('not_job_homeowner');
+    await write(homeowners[4]!.token, done, { rating: 6, body: GOOD.body }).expect(400);
+    await write(homeowners[4]!.token, done, { rating: 4, body: 'Too short' }).expect(400);
+  });
+
+  it('opens a link once, only for the job homeowner, and allows one review per job', async () => {
+    const ho = homeowners[0]!;
+    const j = await job(ho);
+    const link = ReviewRequestCreated.parse(
+      (
+        await request(server())
+          .post(`/api/v1/projects/${j}/review-request`)
+          .set(bearer(pro.token))
+          .expect(201)
+      ).body,
+    );
+    const open = (token: string) =>
+      request(server()).get(`/api/v1/review-requests/${link.token}`).set(bearer(token));
+    expect(ruleOf((await open(other.token).expect(403)).body)).toBe('not_job_homeowner');
+    const view = ReviewRequestView.parse((await open(ho.token).expect(200)).body);
+    expect(view).toMatchObject({
+      project_id: j,
+      project_title: 'Kitchen',
+      already_reviewed: false,
+    });
+
+    const made = JobReview.parse(
+      (
+        await write(ho.token, j, {
+          ...GOOD,
+          request_token: link.token,
+          answers: { on_time: true },
+        }).expect(201)
+      ).body,
+    );
+    expect(made.status).toBe('published');
+    expect(made.can_edit).toBe(true);
+    expect(ruleOf((await write(ho.token, j, GOOD).expect(409)).body)).toBe('already_reviewed');
+    // The link is spent (AC-8).
+    const j2 = await job(homeowners[1]!);
+    const link2 = ReviewRequestCreated.parse(
+      (
+        await request(server())
+          .post(`/api/v1/projects/${j2}/review-request`)
+          .set(bearer(pro.token))
+          .expect(201)
+      ).body,
+    );
+    await write(homeowners[1]!.token, j2, {
+      ...GOOD,
+      rating: 4,
+      request_token: link2.token,
+    }).expect(201);
+    const j3 = await job(homeowners[2]!);
+    expect(
+      ruleOf(
+        (await write(homeowners[2]!.token, j3, { ...GOOD, request_token: link2.token }).expect(409))
+          .body,
+      ),
+    ).toBe('link_expired');
+
+    const state = JobReviewState.parse(
+      (
+        await request(server())
+          .get(`/api/v1/projects/${j}/review`)
+          .set(bearer(pro.token))
+          .expect(200)
+      ).body,
+    );
+    expect(state.role).toBe('professional');
+    expect(state.review?.can_reply).toBe(true);
+  });
+});
+
+describe('numbers, edits, replies, disputes and staff (FR-4 to FR-8)', () => {
+  it('shows no average below 3 reviews, then a computed one; edits keep history', async () => {
+    let p = await page();
+    expect(p.summary.review_count).toBe(2);
+    expect(p.summary.rating_avg).toBeNull();
+    await statsMatchRows();
+
+    const ho = homeowners[2]!;
+    const [j3] = await h.db.sql<{ id: string }[]>`
+      SELECT id FROM projects WHERE homeowner_user_id = ${ho.userId} AND status = 'closed'`;
+    const third = JobReview.parse(
+      (await write(ho.token, j3!.id, { ...GOOD, rating: 3 }).expect(201)).body,
+    );
+    p = await page();
+    expect(p.summary.review_count).toBe(3);
+    expect(p.summary.rating_avg).toBe(4);
+    expect(p.summary.answer_counts.on_time).toBe(1);
+    await statsMatchRows();
+
+    for (const rating of [4, 2, 5]) {
+      await request(server())
+        .patch(`/api/v1/reviews/${third.id}`)
+        .set(bearer(ho.token))
+        .send({ rating })
+        .expect(200);
+    }
+    const [edits] = await h.db.sql<{ n: number }[]>`
+      SELECT count(*)::int AS n FROM professional_review_edits WHERE review_id = ${third.id}`;
+    expect(edits!.n).toBe(3);
+    // Someone else cannot edit it.
+    await request(server())
+      .patch(`/api/v1/reviews/${third.id}`)
+      .set(bearer(other.token))
+      .send({ rating: 1 })
+      .expect(404);
+    p = await page();
+    expect(p.data.find((r) => r.id === third.id)!.edited_at).not.toBeNull();
+    await statsMatchRows();
+
+    // One reply, shown under the review.
+    await request(server())
+      .post(`/api/v1/reviews/${third.id}/reply`)
+      .set(bearer(pro.token))
+      .send({ body: 'Thank you.' })
+      .expect(200);
+    expect(
+      ruleOf(
+        (
+          await request(server())
+            .post(`/api/v1/reviews/${third.id}/reply`)
+            .set(bearer(pro.token))
+            .send({ body: 'Again' })
+            .expect(409)
+        ).body,
+      ),
+    ).toBe('already_replied');
+    p = await page();
+    expect(p.data.find((r) => r.id === third.id)!.reply?.body).toBe('Thank you.');
+
+    // AC-6: no phone or address, and the author is an initial.
+    const text = p.data
+      .map((r) => [r.title, r.body, r.author_label, r.city, r.reply?.body].join(' '))
+      .join(' ');
+    expect(text).not.toMatch(/\+91|\d{10}/);
+    expect(p.data.every((r) => /^[A-Z]\.$|^A homeowner$/.test(r.author_label))).toBe(true);
+  });
+
+  it('holds a private-data dispute at once, and staff decisions apply (AC-4)', async () => {
+    const p = await page();
+    const target = p.data[0]!;
+    const disputed = JobReview.parse(
+      (
+        await request(server())
+          .post(`/api/v1/reviews/${target.id}/dispute`)
+          .set(bearer(pro.token))
+          .send({ reason_code: 'private_data', note: "Shows my client's flat number" })
+          .expect(200)
+      ).body,
+    );
+    expect(disputed.status).toBe('held');
+    expect((await page()).data.map((r) => r.id)).not.toContain(target.id);
+    await statsMatchRows();
+
+    const queue = AdminJobReviewList.parse(
+      (
+        await request(server())
+          .get('/api/v1/admin/reviews')
+          .set('Cookie', ops)
+          .set('Origin', ADMIN_ORIGIN)
+          .expect(200)
+      ).body,
+    );
+    expect(queue.data.map((r) => r.id)).toContain(target.id);
+    await decide(target.id, 'publish', 'staff_restored').expect(200);
+    expect((await page()).data.map((r) => r.id)).toContain(target.id);
+    await decide(target.id, 'remove', 'private_data').expect(200);
+    expect((await page()).data.map((r) => r.id)).not.toContain(target.id);
+    await statsMatchRows();
+    const [d] = await h.db.sql<{ status: string; staff: string | null }[]>`
+      SELECT status, decided_by_staff_id AS staff FROM review_disputes WHERE review_id = ${target.id}`;
+    expect(d!.status).toBe('decided');
+    expect(d!.staff).not.toBeNull();
+  });
+
+  it('shows an erased author as "A homeowner" (FR-8)', async () => {
+    const ho = homeowners[1]!;
+    await h.db.sql`UPDATE users SET status = 'deleted', phone = NULL, name = NULL, email = NULL,
+                     deleted_at = now() WHERE id = ${ho.userId}`;
+    const p = await page();
+    expect(p.data.some((r) => r.author_label === 'A homeowner')).toBe(true);
+  });
+});

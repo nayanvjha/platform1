@@ -2151,6 +2151,15 @@ export const HZ_01_REGISTRATION_TABLES = ['professional_styles', 'professional_p
 /** Tables created by migration 0214 (HZ-03, verification v2 claims). */
 export const HZ_03_CLAIMS_TABLES = ['professional_claims'] as const;
 
+/** Tables created by migration 0217 (HZ-05, reviews tied to a real job). */
+export const HZ_05_REVIEWS_TABLES = [
+  'professional_reviews',
+  'professional_review_edits',
+  'review_requests',
+  'review_disputes',
+  'professional_review_stats',
+] as const;
+
 /** DQ-2 quotation studio (0142): business details, numbering, rate library, fee options, shares. */
 export const DQ_QUOTATION_STUDIO_TABLES = [
   'pro_quote_profiles',
@@ -2249,6 +2258,7 @@ export const ALL_TABLES = [
   ...SMC_07_PROVENANCE_TABLES,
   ...HZ_01_REGISTRATION_TABLES,
   ...HZ_03_CLAIMS_TABLES,
+  ...HZ_05_REVIEWS_TABLES,
 ] as const;
 
 // ---------------------------------------------------------------------------------------------
@@ -5644,4 +5654,89 @@ export const fileProvenance = pgTable('file_provenance', {
   tatvaRunMatched: boolean('tatva_run_matched').notNull().default(false),
   readError: boolean('read_error').notNull().default(false),
   readAt: tstz('read_at').notNull().defaultNow(),
+});
+
+/** HZ-05 (0217): one review per job, by its homeowner after handover; staff hold or remove. */
+export const professionalReviews = pgTable('professional_reviews', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  professionalId: uuid('professional_id')
+    .notNull()
+    .references(() => professionals.id, { onDelete: 'cascade' }),
+  projectId: uuid('project_id')
+    .notNull()
+    .unique()
+    .references(() => projects.id),
+  authorUserId: uuid('author_user_id')
+    .notNull()
+    .references(() => users.id),
+  rating: smallint('rating').notNull(),
+  title: text('title'),
+  body: text('body').notNull(),
+  answers: jsonb('answers')
+    .$type<{ on_time?: boolean; on_budget?: boolean; clean_site?: boolean }>()
+    .notNull()
+    .default({}),
+  status: text('status').$type<'published' | 'held' | 'removed'>().notNull().default('published'),
+  statusReason: text('status_reason'),
+  replyBody: text('reply_body'),
+  repliedAt: tstz('replied_at'),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+  editedAt: tstz('edited_at'),
+  updatedAt: tstz('updated_at').notNull().defaultNow(),
+});
+
+/** HZ-05 (0217): every earlier version of a review, append-only. */
+export const professionalReviewEdits = pgTable('professional_review_edits', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  reviewId: uuid('review_id')
+    .notNull()
+    .references(() => professionalReviews.id, { onDelete: 'cascade' }),
+  previousRating: smallint('previous_rating').notNull(),
+  previousTitle: text('previous_title'),
+  previousBody: text('previous_body').notNull(),
+  previousAnswers: jsonb('previous_answers').notNull().default({}),
+  editedAt: tstz('edited_at').notNull().defaultNow(),
+});
+
+/** HZ-05 (0217): a one-time review link per job; the token is stored hashed. */
+export const reviewRequests = pgTable('review_requests', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  projectId: uuid('project_id')
+    .notNull()
+    .references(() => projects.id, { onDelete: 'cascade' }),
+  tokenHash: text('token_hash').notNull().unique(),
+  expiresAt: tstz('expires_at').notNull(),
+  usedAt: tstz('used_at'),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+});
+
+/** HZ-05 (0217): a professional's dispute of a review; staff decide. */
+export const reviewDisputes = pgTable('review_disputes', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  reviewId: uuid('review_id')
+    .notNull()
+    .references(() => professionalReviews.id, { onDelete: 'cascade' }),
+  reasonCode: text('reason_code')
+    .$type<'not_their_job' | 'abusive' | 'private_data' | 'factually_wrong'>()
+    .notNull(),
+  note: text('note'),
+  status: text('status').$type<'open' | 'decided'>().notNull().default('open'),
+  decision: text('decision').$type<'publish' | 'hold' | 'remove'>(),
+  decidedByStaffId: uuid('decided_by_staff_id').references(() => staff.id),
+  decidedAt: tstz('decided_at'),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+});
+
+/** HZ-05 (0217): stored aggregates per professional, recomputed with every status change. */
+export const professionalReviewStats = pgTable('professional_review_stats', {
+  professionalId: uuid('professional_id')
+    .primaryKey()
+    .references(() => professionals.id, { onDelete: 'cascade' }),
+  reviewCount: integer('review_count').notNull().default(0),
+  ratingAvg: numeric('rating_avg', { precision: 3, scale: 2 }),
+  distribution: jsonb('distribution')
+    .$type<Record<'1' | '2' | '3' | '4' | '5', number>>()
+    .notNull(),
+  answerCounts: jsonb('answer_counts').$type<Record<string, number>>().notNull().default({}),
+  updatedAt: tstz('updated_at').notNull().defaultNow(),
 });

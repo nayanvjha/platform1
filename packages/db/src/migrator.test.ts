@@ -237,6 +237,8 @@ describe('migrations', () => {
       // HZ-01: registration v2 (travel limit, remote, budget bands, languages, styles, pincodes).
       '0213',
       '0214',
+      // HZ-05: professional reviews, edits, requests, disputes and stats.
+      '0217',
     ]);
     expect((await status(temp.sql)).every((m) => m.applied)).toBe(true);
   });
