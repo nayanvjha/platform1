@@ -13,6 +13,7 @@ import {
   TURN_STEP_JSON_SCHEMA,
   TurnAction,
   TurnIntent,
+  TurnPlanPreviewRequest,
   TurnStep,
   WorkspaceSettings,
   WorkspaceTurnListQuery,
@@ -22,6 +23,7 @@ import {
   type RedesignVersion,
   type StructuredRequest,
   type TurnControlsPatch,
+  type TurnPlanPreview,
   type WorkspaceProject,
   type WorkspaceReading,
   type WorkspaceTurn,
@@ -47,6 +49,7 @@ import type { ChatToolResult } from './chat-figures';
 import { resultsLine, runChatTool, sceneConfirmed } from './chat-engine-tools';
 import { createToolLoop, type ToolLoopState } from './chat-tools';
 import { keepFromMessages, mergeKeep } from './keep-list';
+import { previewTurnPlan } from './turn-plan-preview';
 import {
   MEMORY_FULL_REPLY,
   MEMORY_SAVED_REPLY,
@@ -438,6 +441,34 @@ export class WorkspaceTurnsService {
       await this.valkey.del(claim).catch(() => undefined);
       throw err;
     }
+  }
+
+  /**
+   * AI-08: the plan shown before a refinement runs. Worked out in code (`previewTurnPlan`): no
+   * model call, no turn written, no nonce, nothing used up. The keep list is the one the last
+   * assistant turn stored.
+   */
+  async preview(
+    projectId: string,
+    currentVersionId: string | null,
+    versionIds: readonly string[],
+    rawBody: unknown,
+  ): Promise<TurnPlanPreview> {
+    const body = new ZodPipe(TurnPlanPreviewRequest).transform(rawBody ?? {});
+    if (body.version_id && !versionIds.includes(body.version_id)) throw new ApiError('NOT_FOUND');
+    const kept = await this.db.sql<{ keep_list: unknown }[]>`
+      SELECT action->'keep_list' AS keep_list FROM workspace_turns
+       WHERE project_id = ${projectId} AND role = 'assistant' AND action ? 'keep_list'
+       ORDER BY created_at DESC, id DESC LIMIT 1`;
+    const stored = json<unknown>(kept[0]?.keep_list);
+    const previousKeep = Array.isArray(stored)
+      ? stored.filter((k): k is string => typeof k === 'string')
+      : [];
+    return previewTurnPlan({
+      text: body.text,
+      previousKeep,
+      hasVersion: (body.version_id ?? currentVersionId) !== null,
+    });
   }
 
   /** RR-9: claims a turn nonce for the planner call (expires on its own; fails open without Valkey). */
