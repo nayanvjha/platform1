@@ -745,6 +745,7 @@ describe('route coverage', () => {
       'POST /api/v1/home-projects/:id/steps session',
       'POST /api/v1/ideas/:id/hide session',
       'POST /api/v1/ideas/search optional',
+      'POST /api/v1/ideas/visual-search session',
       'POST /api/v1/internal/realtime/canvas/:id optional',
       'POST /api/v1/leads none',
       'POST /api/v1/me/consents session',

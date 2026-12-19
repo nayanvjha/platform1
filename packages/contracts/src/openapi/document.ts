@@ -48,6 +48,7 @@ import { registerImageEngine } from './image-engine';
 import { registerCanvasCollab } from './canvas-collab';
 import { registerCanvasDocuments } from './canvas-documents';
 import { registerCanvasTemplates } from './canvas-templates';
+import { registerVisualSearch } from './visual-search';
 
 /**
  * The OpenAPI 3.1 document is generated from the same zod schemas the API validates with
@@ -251,6 +252,7 @@ export function buildOpenApiDocument(version = '0.1.0') {
   registerPlanPictures(registry, { error, requestIdHeader });
   registerRoomVisuals(registry, { error, requestIdHeader });
   registerPanels(registry, { error, requestIdHeader });
+  registerVisualSearch(registry, { error, requestIdHeader });
 
   return new OpenApiGeneratorV31(registry.definitions).generateDocument({
     openapi: '3.1.0',
