@@ -57,8 +57,11 @@ export function useRootBar(): AppBarProps {
   const bell = useBellAction();
   const avatar = useAccountAvatar();
   // SMC-16: with navigation V3 the bar already carries Search (and Messages) before the bell.
-  const v3 = useContext(RootBarContext) !== null;
-  const actions = state.kind !== 'signed_in' ? [] : v3 ? [bell] : [search, bell];
+  const shell = useContext(RootBarContext);
+  const v3 = shell !== null;
+  // UX-02 FR-2: with the Inbox bell in the header, the notifications bell would be a second door.
+  const actions =
+    state.kind !== 'signed_in' ? [] : v3 ? (shell.inbox ? [] : [bell]) : [search, bell];
   return { variant: 'root', actions, avatar };
 }
 
