@@ -103580,11 +103580,15 @@
                             "type": "string",
                             "minLength": 1,
                             "maxLength": 120
+                          },
+                          "mine": {
+                            "type": "boolean"
                           }
                         },
                         "required": [
                           "item_id",
-                          "name"
+                          "name",
+                          "mine"
                         ],
                         "additionalProperties": false
                       }

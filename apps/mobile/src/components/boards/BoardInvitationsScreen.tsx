@@ -128,6 +128,9 @@ export function BoardInvitationsScreen() {
                     key={b.board_id}
                     title={b.name}
                     supporting={`${SHARED.from(b.owner_name, PEOPLE.role[b.role])} ${SHARED.items(b.item_count)}`}
+                    onPress={() =>
+                      router.push({ pathname: '/boards/member/[id]', params: { id: b.board_id } })
+                    }
                     testID={`board-shared-${b.board_id}`}
                   />
                 ))}

@@ -149,7 +149,16 @@ export function boardRoleAtLeast(role: BoardViewerRole, min: BoardViewerRole): b
 export const BoardAddedBy = z
   .object({
     board_id: id,
-    items: z.array(z.object({ item_id: id, name: z.string().min(1).max(120) }).strict()),
+    items: z.array(
+      z
+        .object({
+          item_id: id,
+          name: z.string().min(1).max(120),
+          /** True when the caller added it: an editor may remove only these. */
+          mine: z.boolean(),
+        })
+        .strict(),
+    ),
   })
   .strict();
 export type BoardAddedBy = z.infer<typeof BoardAddedBy>;

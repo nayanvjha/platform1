@@ -26,6 +26,8 @@ import type { UserActor } from '../../common/access/current-user.decorator';
 import type { Tx } from '../../common/database/transaction';
 import { ApiError } from '../../common/errors/api-error';
 import { blockedBetween, type Runner } from '../conversations/conversation-views';
+import { NTF } from '../notifications/catalogue';
+import { NotificationService } from '../notifications/notification.service';
 import { FeatureFlagsService } from '../settings/feature-flags.service';
 import { BoardAccess } from './board-access';
 import { BoardsService } from './boards.service';
@@ -44,6 +46,7 @@ export class BoardMembersService {
     private readonly access: BoardAccess,
     private readonly flags: FeatureFlagsService,
     private readonly boards: BoardsService,
+    private readonly notifications: NotificationService,
   ) {}
 
   private get db() {
@@ -146,9 +149,25 @@ export class BoardMembersService {
         INSERT INTO board_members (board_id, user_id, role, invited_by, is_professional)
         VALUES (${boardId}, ${target}, ${body.role}, ${me}, ${professional})
         ON CONFLICT (board_id, user_id) DO NOTHING
-        RETURNING user_id`)) as unknown as unknown[];
+        RETURNING user_id, extract(epoch FROM created_at)::text AS at`)) as unknown as {
+        user_id: string;
+        at: string;
+      }[];
       if (inserted.length > 0) {
         await this.log(tx, boardId, me, 'member_invited', { user_id: target, role: body.role });
+        // PT-05 FR: the invited person hears about it (in the app, and by push on every ready
+        // device, Android and iPhone alike). Only an existing account is reached, so the answer to
+        // the owner stays "sent" either way. First name only, never the board name.
+        const [o] = (await tx.execute(sql`
+          SELECT name FROM users WHERE id = ${me}`)) as unknown as { name: string | null }[];
+        await this.notifications.emit(tx, {
+          userId: target,
+          copy: NTF.boardInvited(o?.name?.trim().split(/\s+/)[0] || 'Someone'),
+          entity: { type: 'board', id: boardId },
+          // Per invitation, not per pair: an invitation after a removal or a leave notifies again.
+          dedupeKey: `boardinvite:${boardId}:${target}:${inserted[0]!.at}`,
+          actorUserId: me,
+        });
       }
       return SENT;
     });
@@ -306,7 +325,8 @@ export class BoardMembersService {
     await this.assertOn();
     const { board } = await this.access.accessible(this.db, actor.userId, boardId, 'viewer', true);
     const rows = (await this.db.execute(sql`
-      SELECT i.id AS item_id, coalesce(nullif(u.name, ''), 'Tatva member') AS name
+      SELECT i.id AS item_id, coalesce(nullif(u.name, ''), 'Tatva member') AS name,
+             (i.added_by_user_id = ${actor.userId}) AS mine
         FROM board_items i JOIN users u ON u.id = i.added_by_user_id
        WHERE i.board_id = ${boardId} AND i.added_by_user_id <> ${board.owner_user_id}
        ORDER BY i.sort_order, i.id`)) as unknown as BoardAddedBy['items'];
@@ -353,7 +373,8 @@ export class BoardMembersService {
       await tx.execute(
         sql`UPDATE boards SET privacy = ${privacy}::board_privacy WHERE id = ${boardId}`,
       );
-      if (privacy === 'private') await this.revokeLinks(tx, boardId);
+      // Anything but `link` stops every invite link: "Invite only" must mean only the invited.
+      if (privacy !== 'link') await this.revokeLinks(tx, boardId);
       return this.privacyState(tx, boardId);
     });
   }

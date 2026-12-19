@@ -14,6 +14,10 @@ import {
   FiledItem,
   SectionSuggestion,
   BoardMembers,
+  BoardActivity,
+  BoardAddedBy,
+  BoardPrivacyState,
+  type BoardPrivacy,
   InvitationSent,
   BoardInvitations,
   SharedWithMe,
@@ -147,6 +151,49 @@ export const boardsApi = {
     api.request(`/boards/${enc(boardId)}/members/${enc(userId)}`, {
       method: 'DELETE',
       schema: NoContent,
+      screenId: 'B-05',
+    }),
+  /** PT-05: the board as a collaborator sees it (the owner may read it too). 404 once removed. */
+  asMember: (boardId: string) =>
+    api.request(`/boards/${enc(boardId)}/as-member`, { schema: BoardDetail, screenId: 'B-02' }),
+  /** PT-05: the newest lines under "Recent". */
+  activity: (boardId: string) =>
+    api.request(`/boards/${enc(boardId)}/activity`, { schema: BoardActivity, screenId: 'B-02' }),
+  /** PT-05: who added each item that is not the owner's, for "Added by". */
+  addedBy: (boardId: string) =>
+    api.request(`/boards/${enc(boardId)}/added-by`, { schema: BoardAddedBy, screenId: 'B-02' }),
+  /** PT-05: an editor adds an item to someone else's board. */
+  addMemberItem: (boardId: string, body: AddBoardItem, idempotencyKey: string) =>
+    api.request(`/boards/${enc(boardId)}/member-items`, {
+      method: 'POST',
+      body,
+      schema: AddBoardItemResult,
+      idempotencyKey,
+      screenId: 'B-02',
+    }),
+  /** PT-05: an editor removes an item they added. */
+  removeMemberItem: (boardId: string, itemId: string) =>
+    api.request(`/boards/${enc(boardId)}/member-items/${enc(itemId)}`, {
+      method: 'DELETE',
+      schema: NoContent,
+      screenId: 'B-02',
+    }),
+  /** PT-05: a member leaves (their own id); the owner removes anyone with `removeMember`. */
+  leaveBoard: (boardId: string, myUserId: string) =>
+    api.request(`/boards/${enc(boardId)}/members/${enc(myUserId)}`, {
+      method: 'DELETE',
+      schema: NoContent,
+      screenId: 'B-02',
+    }),
+  /** PT-05: the board's privacy and whether a live invite link exists. */
+  privacy: (boardId: string) =>
+    api.request(`/boards/${enc(boardId)}/privacy`, { schema: BoardPrivacyState, screenId: 'B-05' }),
+  /** PT-05 (owner): `public` answers 422 until publishing opens. */
+  setPrivacy: (boardId: string, privacy: BoardPrivacy) =>
+    api.request(`/boards/${enc(boardId)}/privacy`, {
+      method: 'PUT',
+      body: { privacy },
+      schema: BoardPrivacyState,
       screenId: 'B-05',
     }),
   /** PT-04 (`mvx_save_v2`): the board's section for this room, or the name a new one takes. */
