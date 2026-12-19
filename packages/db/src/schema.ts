@@ -881,6 +881,15 @@ export const portfolioProjects = pgTable('portfolio_projects', {
   homeTypeBand: inspirationHomeType('home_type_band'),
   budgetBand: inspirationBudgetBand('budget_band'),
   roomSizeBand: inspirationRoomSize('room_size_band'),
+  /** HZ-04 (0215): job facts a homeowner reads; the money band uses the HZ-01 codes. */
+  areaSqft: integer('area_sqft'),
+  jobBudgetBand: text('job_budget_band'),
+  scope: text('scope')
+    .array()
+    .notNull()
+    .default(sql`'{}'`),
+  /** HZ-04 (0215): the job this project was imported from; publishing then needs the homeowner's consent. */
+  sourceJobId: uuid('source_job_id'),
   /** MB-4: maintained by the portfolio service on save (PII stripped); trigram-indexed for MB-5 search. */
   searchText: text('search_text').notNull().default(''),
   createdAt: tstz('created_at').notNull().defaultNow(),

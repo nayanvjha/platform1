@@ -3980,6 +3980,34 @@
                   "missing"
                 ]
               },
+              "mvx_portfolio_import": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "on",
+                      "off",
+                      "not_set_up"
+                    ]
+                  },
+                  "missing": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "ai_key",
+                        "rate_source",
+                        "vastu_source"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "state",
+                  "missing"
+                ]
+              },
               "mvx_ai_designer_entry": {
                 "type": "object",
                 "properties": {
@@ -4160,6 +4188,7 @@
                     "mvx_plan_scale_gate",
                     "mvx_pro_completeness",
                     "mvx_pro_claims",
+                    "mvx_portfolio_import",
                     "mvx_ai_designer_entry"
                   ]
                 },
@@ -4315,6 +4344,7 @@
                     "mvx_plan_scale_gate",
                     "mvx_pro_completeness",
                     "mvx_pro_claims",
+                    "mvx_portfolio_import",
                     "mvx_ai_designer_entry",
                     null
                   ]
@@ -4449,6 +4479,7 @@
                       "mvx_plan_scale_gate",
                       "mvx_pro_completeness",
                       "mvx_pro_claims",
+                      "mvx_portfolio_import",
                       "mvx_ai_designer_entry"
                     ]
                   }
