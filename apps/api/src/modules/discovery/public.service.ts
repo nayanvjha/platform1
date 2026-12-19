@@ -15,6 +15,7 @@ import {
   ProBudgetBand,
   type ProfileViewer,
   type PublicCheck,
+  type PublicClaims,
   type PublicProjectImage,
   type PublicProjectSummary,
   type ServiceRef,
@@ -48,6 +49,7 @@ import {
 } from './image-version';
 import { publicImage, type PublicFile } from './images';
 import { pagePositions } from './query';
+import { publicClaimsOf } from '../professionals/claims-store';
 import {
   CONVERSATION_JOINS,
   conversationColumns,
@@ -228,6 +230,27 @@ export class PublicService {
       ),
       is_sample: row.is_sample,
     };
+  }
+
+  /**
+   * `GET /professionals/{slug}/claims` (HZ-03 part 2, FR-6): what Tatva staff checked and what the
+   * professional only declared, available exactly when the profile is (same 404, same move from a
+   * previous slug). A new route, so the strict public profile is unchanged for installed apps.
+   * 404 while `mvx_pro_claims` is off.
+   */
+  async claims(slug: string): Promise<PublicClaims | Moved> {
+    const s = SETTING.mvxProClaimsFeatures;
+    if (!(await this.settings.get(s.key, s.schema)).enabled) throw notFound();
+    if (!PublicSlug.safeParse(slug).success || isReservedSlug(slug)) throw notFound();
+    const sql = this.db.sql;
+    const [row] = await sql<{ id: string; shown: boolean }[]>`
+      SELECT pr.id, EXISTS (SELECT 1 FROM categories c WHERE ${sql.unsafe(SHOWN_CATEGORY)}) AS shown
+        FROM professionals pr
+        JOIN users u ON u.id = pr.user_id
+       WHERE pr.slug = ${slug} AND ${sql.unsafe(professionalPublicSql('pr', 'u'))}`;
+    if (!row) return this.moved(slug);
+    if (!row.shown) throw notFound();
+    return publicClaimsOf(this.db.db, row.id);
   }
 
   /** The current slug behind a previous one, else the 404 every unavailable cause answers. */

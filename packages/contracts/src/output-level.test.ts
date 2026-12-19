@@ -6,6 +6,8 @@ import {
   OutputLevel,
   PlanVersionStatus,
   outputLevel,
+  outputLevelHint,
+  outputLevelLabel,
 } from './output-level';
 
 describe('outputLevel (W1.01)', () => {
@@ -79,5 +81,35 @@ describe('outputLevel (W1.01)', () => {
     expect(OutputLevel.safeParse(6).success).toBe(false);
     expect(AI_PICTURE_FOOTER).toBe('Made with Tatva AI. Level 1: Visual idea only');
     for (const label of Object.values(OUTPUT_LEVEL_LABELS)) expect(label).not.toMatch(/—/);
+  });
+});
+
+describe('PS-05 FR-7: sizes not measured', () => {
+  it('a level 2 plan whose scale is not known never reads "Measured layout"', () => {
+    for (const planStatus of ['ai_generated', 'user_edited', 'rule_checked'] as const) {
+      const r = outputLevel({ planStatus, scaleKnown: false });
+      expect(r).toEqual({
+        output_level: 2,
+        output_level_reason: 'Sizes not measured: scale not set',
+      });
+      expect(outputLevelLabel(r)).toBe('Level 2: Sizes not measured');
+      expect(outputLevelLabel(r)).not.toContain('Measured layout');
+      expect(outputLevelHint(r)).toContain('scale was never set');
+    }
+  });
+
+  it('a known scale, or no scale input (older readers), keeps "Measured layout"', () => {
+    for (const scaleKnown of [true, null, undefined]) {
+      const r = outputLevel({ planStatus: 'user_edited', scaleKnown });
+      expect(r.output_level_reason).toBe('Sizes are estimates or not checked');
+      expect(outputLevelLabel(r)).toBe(OUTPUT_LEVEL_LABELS[2]);
+    }
+  });
+
+  it('the level number never changes with the scale input', () => {
+    for (const planStatus of PlanVersionStatus.options)
+      expect(outputLevel({ planStatus, scaleKnown: false }).output_level).toBe(
+        outputLevel({ planStatus }).output_level,
+      );
   });
 });
