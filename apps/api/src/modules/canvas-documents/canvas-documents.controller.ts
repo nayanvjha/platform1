@@ -21,6 +21,8 @@ import {
   CanvasOpBatch,
   CanvasPasteBody,
   type CanvasFocus,
+  MoodboardVariantBody,
+  type MoodboardProductList,
   type CanvasImportList,
   type CanvasDocument,
   type CanvasDocumentFull,
@@ -36,6 +38,7 @@ import { ApiError } from '../../common/errors/api-error';
 import { RateLimit } from '../../common/rate-limit/rate-limit.decorator';
 import { ZodPipe } from '../../common/validation/zod.pipe';
 import { CanvasDocumentsService } from './canvas-documents.service';
+import { CanvasProductsService } from './canvas-products.service';
 import { CanvasPasteService } from './canvas-paste.service';
 
 const uuid = new ParseUUIDPipe({ exceptionFactory: () => new ApiError('NOT_FOUND') });
@@ -59,6 +62,7 @@ export class CanvasDocumentsController {
   constructor(
     private readonly docs: CanvasDocumentsService,
     private readonly pastes: CanvasPasteService,
+    private readonly products: CanvasProductsService,
   ) {}
 
   @Get()
@@ -145,6 +149,30 @@ export class CanvasDocumentsController {
     @Body(new ZodPipe(CanvasPasteBody)) body: CanvasPasteBody,
   ): Promise<CanvasPasteResult> {
     return this.pastes.paste(actor, id, body);
+  }
+
+  /** MB-06: the real products on a moodboard, with honest size and status labels; no price. */
+  @Get(':id/products')
+  @Access(MEMBER_READ)
+  listProducts(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+  ): Promise<MoodboardProductList> {
+    return this.products.list(actor, id);
+  }
+
+  /** MB-06: choose another size variant of a product element, as one change. */
+  @Post(':id/elements/:elementId/variant')
+  @Access(MEMBER_WRITE)
+  @RateLimit(L_OPS)
+  @HttpCode(200)
+  setVariant(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+    @Param('elementId', uuid) elementId: string,
+    @Body(new ZodPipe(MoodboardVariantBody)) body: MoodboardVariantBody,
+  ): Promise<CanvasOpResult> {
+    return this.products.setVariant(actor, id, elementId, body);
   }
 
   /** SMC-04: where a picture's detail is, for a suggested crop. */
