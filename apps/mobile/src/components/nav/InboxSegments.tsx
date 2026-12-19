@@ -1,11 +1,9 @@
 import { router } from 'expo-router';
 import { SegmentTabs } from '../SegmentTabs';
+import { SHELL } from './shell-copy';
 
-const ITEMS = [
-  { id: 'messages', label: 'Messages' },
-  { id: 'updates', label: 'Updates' },
-] as const;
-export type InboxSegment = (typeof ITEMS)[number]['id'];
+const IDS = ['messages', 'updates'] as const;
+export type InboxSegment = (typeof IDS)[number];
 
 /**
  * UX-02 FR-2: the two halves of the Inbox. Messages is the conversations list (`/messages`);
@@ -16,7 +14,7 @@ export type InboxSegment = (typeof ITEMS)[number]['id'];
 export function InboxSegments({ active }: { active: InboxSegment }) {
   return (
     <SegmentTabs
-      items={ITEMS}
+      items={IDS.map((id) => ({ id, label: SHELL[id] }))}
       value={active}
       onChange={(v) => {
         if (v === active) return;

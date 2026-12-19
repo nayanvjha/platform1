@@ -10,6 +10,7 @@ import { color, motion, space } from '@/theme';
 import { Button } from '../Button';
 import { Card } from '../Display';
 import { ErrorState, Skeleton, useOffline } from '../States';
+import { SHELL } from '../nav/shell-copy';
 import { Text } from '../Text';
 
 /**
@@ -31,18 +32,18 @@ export function NextStepCard({ enabled }: { enabled: boolean }) {
     return (
       <ErrorState
         variant="region"
-        title="Could not load your next step"
-        message="Your work is safe."
+        title={SHELL.home.failed}
+        message={SHELL.home.workSafe}
         onRetry={undefined}
       />
     );
   if (!latest)
     return (
       <StepBody
-        reason="Suggested by your project"
-        title="Start your first project"
-        line="One place for your rooms, ideas and designers."
-        action={{ label: 'Start a project', route: '/home-projects' }}
+        reason={SHELL.home.reason}
+        title={SHELL.home.firstTitle}
+        line={SHELL.choices.startProject.body}
+        action={{ label: SHELL.choices.startProject.title, route: '/home-projects' }}
       />
     );
   if (load.kind === 'off') return null;
@@ -51,8 +52,8 @@ export function NextStepCard({ enabled }: { enabled: boolean }) {
     return (
       <ErrorState
         variant="region"
-        title="Could not load your next step"
-        message="Your work is safe."
+        title={SHELL.home.failed}
+        message={SHELL.home.workSafe}
         onRetry={offline ? undefined : retry}
       />
     );
@@ -108,13 +109,13 @@ function StepBody({
         </Text>
         {stale ? (
           <Text variant="caption" tone="tertiary">
-            {`Last updated ${stale}`}
+            {SHELL.home.lastUpdated(stale)}
           </Text>
         ) : null}
         <View style={styles.actions}>
           <Button label={action.label} onPress={() => router.push(action.route)} />
           {onNotNow ? (
-            <Button label="Not now" variant="tertiary" size="sm" onPress={onNotNow} />
+            <Button label={SHELL.home.notNow} variant="tertiary" size="sm" onPress={onNotNow} />
           ) : null}
         </View>
       </Card>
