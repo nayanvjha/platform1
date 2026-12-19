@@ -4,6 +4,8 @@ name: ci
 
 on:
   pull_request:
+    # ready_for_review: marking a draft ready starts the full run (drafts run the fast checks only).
+    types: [opened, synchronize, reopened, ready_for_review]
   push:
     branches: [main]
   # A full run on main every 3 hours: when pushes reuse PR results, main saves no new Turborepo
@@ -59,10 +61,16 @@ jobs:
       - id: areas
         env:
           EVENT: ${{ github.event_name }}
+          # Draft PRs (19 Dec 2026, parallel run: 48 runs queued on ~40 job slots): typecheck, lint,
+          # unit and API tests only; the browser suites wait until the PR is marked ready, which
+          # starts a full run. `full` stays false for a draft so its result is never reused on main.
+          DRAFT: ${{ github.event.pull_request.draft == true }}
         run: |
           all='[{"group":"mobile","label":"mobile app","filter":"--filter=@tatva/mobile"},{"group":"worker-1","label":"worker, half 1","filter":"--filter=@tatva/worker -- --shard=1/2"},{"group":"worker-2","label":"worker, half 2","filter":"--filter=@tatva/worker -- --shard=2/2"},{"group":"design","label":"design engine","filter":"--filter=@tatva/design"},{"group":"rest","label":"web and the other packages","filter":"--filter=!@tatva/api --filter=!@tatva/mobile --filter=!@tatva/worker --filter=!@tatva/design"}]'
           out() { echo "$1=$2" >> "$GITHUB_OUTPUT"; }
-          full() { out full true; out groups "$all"; for a in api web canvas realapi; do out "$a" true; done; echo "full run: $1"; exit 0; }
+          full() {
+            if [ "$DRAFT" = true ]; then out full false; out groups "$all"; out api true; for a in web canvas realapi; do out "$a" false; done; echo "draft: fast checks only ($1)"; exit 0; fi
+            out full true; out groups "$all"; for a in api web canvas realapi; do out "$a" true; done; echo "full run: $1"; exit 0; }
           [ "$EVENT" = pull_request ] || full "event $EVENT"
           changed=$(git diff --name-only HEAD^1 HEAD) || full "no diff"
           [ -n "$changed" ] || full "empty diff"
@@ -83,9 +91,10 @@ jobs:
             '[.[] | select((.group == "mobile" and $m) or ((.group | startswith("worker")) and $w) or (.group == "rest" and $r))]')
           out groups "$groups"
           out api "$api"
+          if [ "$DRAFT" = true ]; then web=false realtime=false; fi
           out web "$web"
           out canvas "$([ "$web" = true ] || [ "$realtime" = true ] && echo true || echo false)"
-          out realapi "$([ "$api" = true ] || [ "$worker" = true ] || [ "$web" = true ] && echo true || echo false)"
+          out realapi "$([ "$DRAFT" != true ] && { [ "$api" = true ] || [ "$worker" = true ] || [ "$web" = true ]; } && echo true || echo false)"
           echo "affected: mobile=$mobile worker=$worker api=$api web=$web realtime=$realtime groups=$groups"
       - id: find
         env:
