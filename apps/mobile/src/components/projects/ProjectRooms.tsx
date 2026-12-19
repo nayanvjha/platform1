@@ -8,7 +8,7 @@ import { Icon } from '@tatva/icons/native';
 import { ApiError } from '@/lib/api';
 import { formatDay } from '@/lib/dates';
 import { useLoad } from '@/lib/design';
-import { useFeatures } from '@/lib/features';
+import { featureOn, useFeatures } from '@/lib/features';
 import { addRoomToScene, currentPlanId, planRoomsApi, planShareUrl } from '@/lib/plan-rooms';
 import { planUnits, roomRows, type RoomRow } from '@/lib/plan-view-model';
 import {
@@ -112,7 +112,9 @@ export function ProjectRooms({
 }) {
   useLocale(); // P3.1: re-render on a language change (Hindi, screens 114 to 119)
   const offline = useOffline();
-  const canCreate = planOnPhoneOn(useFeatures()) && !!projectId && !viewOnly;
+  const features = useFeatures();
+  const canCreate = planOnPhoneOn(features) && !!projectId && !viewOnly;
+  const scaleGate = featureOn(features, 'mvx_plan_scale_gate');
   // P2.10: site capture, behind `plan_site_visit` (off until counsel reads the wording).
   const captureOn = useSiteCaptureOn();
   const planId = plans ? currentPlanId(plans) : null;
@@ -167,8 +169,11 @@ export function ProjectRooms({
   const shown: PlanDetail | null =
     plan.data ?? (plan.error && planId ? rememberedPlan(planId) : null);
   const rows = useMemo(
-    () => (shown ? roomRows(shown.scene, planUnits(shown.scene), links.data?.items ?? []) : []),
-    [shown, links.data],
+    () =>
+      shown
+        ? roomRows(shown.scene, planUnits(shown.scene), links.data?.items ?? [], { scaleGate })
+        : [],
+    [shown, links.data, scaleGate],
   );
   // Read only from the hub role, or from a loaded plan's own role; never assumed while loading.
   const role = shown?.my_role ?? null;

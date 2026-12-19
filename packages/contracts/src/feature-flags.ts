@@ -223,6 +223,8 @@ export const FeatureFlagId = z.enum([
   'mvx_taste_onboarding',
   // PT-02 (TATVA-MVP-EXPERIENCE).
   'mvx_feed_personalise',
+  // AI-01 (TATVA-MVP-EXPERIENCE).
+  'mvx_ai_designer_entry',
 ]);
 export type FeatureFlagId = z.infer<typeof FeatureFlagId>;
 
@@ -1695,6 +1697,17 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     requires: ['mvx_taste_onboarding'],
     testingDefault: false,
     note: 'PT-02: for a signed-in member with picks (PT-01), the plain Canvas feed is ordered by deterministic rules over explicit choices only (room 3, style 2, city 1; follows inert until PT-09), with every 5th tile from outside the picks; a filtered feed, guests and members with no picks keep the published order. GET /canvas/feed/why/{ideaId} gives at most two reasons and the rule; POST and DELETE /ideas/{id}/see-fewer record or undo a See fewer (a style or room the member sees fewer of is left out of the feed; every answer hides the tile). No legal gate: saves, views and dwell time are never read (OD-07, counsel, stays open). Off everywhere (seed 251) until the phone menu and its walk pass.',
+    },
+    {
+    id: 'mvx_ai_designer_entry',
+    title: 'Redesign my room, the guided Tatva AI flow',
+    area: 'Room photo and Tatva AI',
+    brief: false,
+    built: true,
+    backing: [feature('mvx_ai_designer_entry')],
+    requires: ['ai_workspace'],
+    testingDefault: false,
+    note: 'AI-01: one door "Redesign my room" (Tatva AI hub, Home, the old room photo and new redesign routes) into five steps on the phone: photo, room, job, look, go, with a draft kept on the phone for 24 hours ("Resume your redesign"). Entry and order only: generation, consent, limits and the per-picture ceiling are the existing ai_workspace path and are enforced by the server whether this is on or off. No legal gate (the consent sheet and its wording are unchanged). Off everywhere (seed 236) until the phone walk passes.',
   },
 ];
 
