@@ -34,11 +34,14 @@ describe('findRaw', () => {
 function addedLines(): { file: string; line: string }[] | null {
   const git = (...args: string[]) =>
     execFileSync('git', args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
-  let base: string;
-  try {
-    base = git('merge-base', 'HEAD', 'origin/main').trim();
-  } catch {
-    return null; // no origin/main in this checkout (shallow clone): CI fetches it
+  // CI names the base (the PR merge commit's first parent); locally it is where this branch left main.
+  let base = process.env.RAW_COLOUR_BASE ?? '';
+  if (!base) {
+    try {
+      base = git('merge-base', 'HEAD', 'origin/main').trim();
+    } catch {
+      return null; // no origin/main here; the CI step always names a base
+    }
   }
   const out = git('diff', '-U0', '--no-color', base);
   const found: { file: string; line: string }[] = [];
@@ -56,7 +59,8 @@ describe('lines added by this branch', () => {
   it('use no raw hex colour and no off-token radius (OX-9)', () => {
     const added = addedLines();
     if (!added) {
-      // No origin/main to compare with (a shallow checkout): say so, never pass silently.
+      // Only without RAW_COLOUR_BASE (the shallow package-test run). The CI step "No raw colours or
+      // radii in added lines" always names one, and a base git cannot read fails that step.
       process.stderr.write('no-raw-colour: origin/main not found, the diff check did not run\n');
       return;
     }

@@ -27,7 +27,7 @@ export const HONESTY_LABELS: Record<
   },
   estimate: {
     text: 'Estimate, not a quote',
-    hint: 'A guide to help you plan. A professional gives the price you pay.',
+    hint: 'An indicative price to help you plan. The final price depends on the agreed scope and is confirmed by your professional.',
     icon: 'estimate',
   },
   measured: {
@@ -42,7 +42,7 @@ export const HONESTY_LABELS: Record<
   },
   verified: {
     text: 'Verified',
-    hint: 'A person at Tatva or a named professional checked this.',
+    hint: 'Tatva checked the details marked here, such as identity or documents. It is not a guarantee of workmanship, quality or safety.',
     icon: 'verified',
   },
 };
