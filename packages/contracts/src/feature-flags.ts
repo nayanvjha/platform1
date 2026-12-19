@@ -221,6 +221,8 @@ export const FeatureFlagId = z.enum([
   'mvx_pro_claims',
   // HZ-05 (TATVA-MVP-EXPERIENCE).
   'mvx_reviews',
+  // AI-01 (TATVA-MVP-EXPERIENCE).
+  'mvx_ai_designer_entry',
 ]);
 export type FeatureFlagId = z.infer<typeof FeatureFlagId>;
 
@@ -1682,6 +1684,17 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     backing: [feature('mvx_reviews')],
     testingDefault: false,
     note: 'HZ-05: only the homeowner of a handed-over or closed job writes a review, one per job (POST /projects/{id}/review; GET for the job state); the professional sends a one-time link (POST /projects/{id}/review-request, 30 days, hashed, single use; GET /review-requests/{token}), replies once and disputes (POST /reviews/{id}/reply and /dispute; private data or abuse holds it at once); the author edits for 30 days with every version kept (PATCH /reviews/{id}); public GET /professionals/{slug}/reviews with numbers computed from stored reviews and no average below 3 reviews ("New on Tatva", an estimate to confirm); staff decide (GET /admin/reviews, POST /admin/reviews/{id}/decision). A legal gate: the review wording and the dispute policy wait for counsel, so it stays off for customers in production. Off everywhere (seed 239).',
+    },
+    {
+    id: 'mvx_ai_designer_entry',
+    title: 'Redesign my room, the guided Tatva AI flow',
+    area: 'Room photo and Tatva AI',
+    brief: false,
+    built: true,
+    backing: [feature('mvx_ai_designer_entry')],
+    requires: ['ai_workspace'],
+    testingDefault: false,
+    note: 'AI-01: one door "Redesign my room" (Tatva AI hub, Home, the old room photo and new redesign routes) into five steps on the phone: photo, room, job, look, go, with a draft kept on the phone for 24 hours ("Resume your redesign"). Entry and order only: generation, consent, limits and the per-picture ceiling are the existing ai_workspace path and are enforced by the server whether this is on or off. No legal gate (the consent sheet and its wording are unchanged). Off everywhere (seed 236) until the phone walk passes.',
   },
 ];
 
