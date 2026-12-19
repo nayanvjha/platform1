@@ -41,6 +41,7 @@ import { PlanIso } from './PlanIso';
 import { Plan3DViewer } from './Plan3DViewer';
 import { PlanView2D } from './PlanView2D';
 import { RoomList } from './RoomList';
+import { SiteCorrectionsBanner } from './SiteCorrectionsBanner';
 import { usePlanProject } from './use-plan-project';
 
 /** The web address of the Plan Studio, from the app's own site setting; null when it is not set. */
@@ -350,6 +351,14 @@ function PlanViewer({
             message={PLAN_APP.offlineBody}
           />
         </>
+      ) : null}
+      {/* PS-03: the owner applies site visit corrections (hidden while switched off). */}
+      {detail.my_role === 'owner' && featureOn(features, 'mvx_plan_site_inside_face') ? (
+        <SiteCorrectionsBanner
+          planId={detail.id}
+          paused={paused}
+          onApplied={() => void plansApi.get(detail.id).then(onSaved, () => undefined)}
+        />
       ) : null}
       <View style={styles.actions}>
         {mayEdit ? (
