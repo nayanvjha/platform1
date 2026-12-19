@@ -221,6 +221,8 @@ export const FeatureFlagId = z.enum([
   'mvx_pro_claims',
   // HZ-05 (TATVA-MVP-EXPERIENCE).
   'mvx_reviews',
+  // HZ-07 (TATVA-MVP-EXPERIENCE).
+  'mvx_profile_v2',
 ]);
 export type FeatureFlagId = z.infer<typeof FeatureFlagId>;
 
@@ -1682,6 +1684,17 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     backing: [feature('mvx_reviews')],
     testingDefault: false,
     note: 'HZ-05: only the homeowner of a handed-over or closed job writes a review, one per job (POST /projects/{id}/review; GET for the job state); the professional sends a one-time link (POST /projects/{id}/review-request, 30 days, hashed, single use; GET /review-requests/{token}), replies once and disputes (POST /reviews/{id}/reply and /dispute; private data or abuse holds it at once); the author edits for 30 days with every version kept (PATCH /reviews/{id}); public GET /professionals/{slug}/reviews with numbers computed from stored reviews and no average below 3 reviews ("New on Tatva", an estimate to confirm); staff decide (GET /admin/reviews, POST /admin/reviews/{id}/decision). A legal gate: the review wording and the dispute policy wait for counsel, so it stays off for customers in production. Off everywhere (seed 239).',
+  },
+  {
+    id: 'mvx_profile_v2',
+    title: 'Professional profile page v2',
+    area: 'People and projects',
+    brief: false,
+    built: true,
+    backing: [feature('mvx_profile_v2')],
+    requires: ['mvx_pro_registration_v2'],
+    testingDefault: false,
+    note: 'HZ-07: GET /professionals/{slug}/page adds the self-declared registration facts (budget bands, languages, styles, pincodes, travel limit, remote consultation) to the public profile, on its own route so the strict profile is unchanged for installed apps; the phone and web draw one ordered page from it plus the profile, extras, HZ-03 claims and HZ-05 reviews routes (each section hidden when its route answers 404). 404 while off, so both surfaces fall back to the old page. No legal gate of its own: reviews keep the mvx_reviews gate and claims the mvx_pro_claims switch. Off everywhere (seed 260) until the phone and web walks pass.',
   },
 ];
 
