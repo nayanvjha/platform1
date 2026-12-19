@@ -57,3 +57,46 @@ export function itemLines(items: readonly ListedProduct[]): string[] {
     return parts.join(', ');
   });
 }
+
+export type ExportSize = '4_3' | 'a4' | '9_16';
+const ASPECT: Record<ExportSize, number> = { '4_3': 4 / 3, a4: 210 / 297, '9_16': 9 / 16 };
+
+/** The smallest canvas of the chosen shape that holds the content, never cropping it. */
+export function sizeBox(size: ExportSize, w: number, h: number): { w: number; h: number } {
+  const r = ASPECT[size];
+  const width = Math.max(w, Math.ceil(h * r));
+  return { w: width, h: Math.max(h, Math.ceil(width / r)) };
+}
+
+/** PDF page in points for a chosen shape (a long side of 842, as A4 landscape). */
+export function pdfSizePoints(size: ExportSize): [number, number] {
+  const r = ASPECT[size];
+  return r >= 1 ? [842, Math.round(842 / r)] : [Math.round(842 * r), 842];
+}
+
+const xml = (s: string) =>
+  s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+/** The footer band of a PNG or JPG: an SVG strip `width` wide and `FOOTER_BAND * scale` high. */
+export function footerSvg(
+  width: number,
+  scale: number,
+  words: ReturnType<typeof footerWords>,
+): string {
+  const band = FOOTER_BAND * scale;
+  const size = 9 * scale;
+  const y = band * 0.65;
+  const font = "font-family=\"'IBM Plex Sans','Helvetica Neue',Arial,sans-serif\"";
+  const t = (x: number, anchor: string, text: string) =>
+    text
+      ? `<text x="${x}" y="${y}" ${font} font-size="${size}" fill="#4d4a43" text-anchor="${anchor}">${xml(text)}</text>`
+      : '';
+  return (
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${band}" viewBox="0 0 ${width} ${band}">` +
+    `<rect width="${width}" height="${band}" fill="#ffffff"/>` +
+    t(14 * scale, 'start', words.left) +
+    t(width / 2, 'middle', words.middle) +
+    t(width - 14 * scale, 'end', words.right) +
+    '</svg>'
+  );
+}

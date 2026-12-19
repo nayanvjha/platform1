@@ -155,7 +155,9 @@ export const CanvasExportCreate = z
      * Words are written as selectable text either way.
      */
     paper: z.enum(['A4-portrait', 'A4-landscape', 'A3-portrait', 'A3-landscape']).optional(),
-    /** MB-09 (`mvx_moodboard_share`): a PDF gets a footer band (title, date, Made on Tatva). */
+    /** MB-09 (`mvx_moodboard_share`): the page shape. Absent: the content's own size. */
+    size: z.enum(['4_3', 'a4', '9_16']).optional(),
+    /** MB-09: a footer band under the content (title, date, Made on Tatva); PDF, PNG and JPG. */
     footer: z.boolean().optional(),
     /** MB-09: a PDF gets a last page "What is on this moodboard" (products, no price). */
     item_list: z.boolean().optional(),

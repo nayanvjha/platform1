@@ -224,6 +224,8 @@ export interface CanvasFeatures {
   templates?: boolean;
   /** SMC-15: the polished chrome (`features.smc_canvas_polish`). Off: the editor as it was. */
   polish?: boolean;
+  /** MB-09: page shapes, a footer and the product list in the export (`features.mvx_moodboard_share`). */
+  share?: boolean;
 }
 
 export function CanvasEditor({
@@ -2519,6 +2521,7 @@ export function CanvasEditor({
       {dialog === 'export' && doc ? (
         <ExportDialog
           docId={id}
+          share={!!features.share}
           frames={scene
             .childrenOf(doc.scene, null)
             .filter((e) => e.type === 'frame')

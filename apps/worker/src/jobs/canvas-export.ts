@@ -9,7 +9,11 @@ import { canvasSvg, exportPages, missingPageSvg, textRuns } from '../exports/can
 import { loadFonts } from './board-export';
 import {
   FOOTER_BAND,
+  footerSvg,
   footerWords,
+  pdfSizePoints,
+  sizeBox,
+  type ExportSize,
   itemLines,
   type ListedProduct,
 } from '../exports/canvas-footer';
@@ -49,6 +53,8 @@ interface Row {
   /** 0250 (MB-09): the footer band and the item list page of a PDF. */
   footer: boolean;
   item_list: boolean;
+  /** 0252 (MB-09): 4:3, A4 portrait or 9:16; null: the content's own size. */
+  size: ExportSize | null;
 }
 
 /** Paper in PDF points (ISO 216): A4 595.28 x 841.89, A3 841.89 x 1190.55. */
@@ -230,7 +236,7 @@ export async function runCanvasExport(
   const [row] = await sql<Row[]>`
     UPDATE canvas_exports SET status = 'preparing', stage = 'preparing', progress = 0
      WHERE id = ${exportId} AND status = 'queued'
-     RETURNING id, document_id, requested_by, format, scope, scale, paper, footer, item_list`;
+     RETURNING id, document_id, requested_by, format, scope, scale, paper, footer, item_list, size`;
   if (!row) return 'skipped';
   try {
     const els = shownOnly(
@@ -275,6 +281,10 @@ export async function runCanvasExport(
     if (!(await stage(sql, row.id, 'writing', 85))) return 'skipped';
     let bytes: Buffer;
     let mime: string;
+    const hasAi = els.some((e) => e.props && typeof e.props === 'object' && 'generated' in e.props);
+    const [doc] = row.footer
+      ? await sql<{ title: string }[]>`SELECT title FROM canvas_documents WHERE id = ${row.document_id}`
+      : [];
     if (row.format === 'pdf') {
       const pdf = await PDFDocument.create();
       pdf.setTitle('Canvas export');
@@ -282,16 +292,16 @@ export async function runCanvasExport(
       pdf.registerFontkit(fontkit);
       const font = await pdf.embedFont(loadFonts().plex, { subset: true });
       const band = row.footer ? FOOTER_BAND : 0;
-      const hasAi = els.some((e) => e.props && typeof e.props === 'object' && 'generated' in e.props);
-      const [doc] = row.footer
-        ? await sql<{ title: string }[]>`SELECT title FROM canvas_documents WHERE id = ${row.document_id}`
-        : [];
       for (const [i, r] of rasters.entries()) {
         const img = await pdf.embedPng(r.png);
         const rect = pages[i]!.rect;
         // One page point per canvas unit, or the content fitted (centred) to the chosen paper. A footer
         // band sits under the content, never over it.
-        const [pw, ph] = row.paper ? paperSize(row.paper) : [rect.w, rect.h + band];
+        const [pw, ph] = row.paper
+          ? paperSize(row.paper)
+          : row.size
+            ? pdfSizePoints(row.size)
+            : [rect.w, rect.h + band];
         const k = Math.min(pw / rect.w, (ph - band) / rect.h);
         const ox = (pw - rect.w * k) / 2;
         const oy = band + (ph - band - rect.h * k) / 2;
@@ -320,7 +330,11 @@ export async function runCanvasExport(
       }
       if (row.item_list) {
         const items = await listProducts(sql, row.document_id);
-        const [pw, ph] = row.paper ? paperSize(row.paper) : [595.28, 841.89];
+        const [pw, ph] = row.paper
+          ? paperSize(row.paper)
+          : row.size
+            ? pdfSizePoints(row.size)
+            : [595.28, 841.89];
         let page = pdf.addPage([pw, ph]);
         let y = ph - 56;
         page.drawText('What is on this moodboard', { x: 40, y, size: 16, font, color: rgb(0.12, 0.11, 0.1) });
@@ -360,6 +374,42 @@ export async function runCanvasExport(
           .composite(layers)
           .png()
           .toBuffer();
+      }
+      if (row.size || row.footer) {
+        const meta = await sharp(one).metadata();
+        const cw = meta.width ?? rasters[0]!.w;
+        const ch = meta.height ?? rasters[0]!.h;
+        const box = row.size ? sizeBox(row.size, cw, ch) : { w: cw, h: ch };
+        if (box.w * box.h > maxPixels) throw new CanvasExportError('too_large');
+        const white = { r: 255, g: 255, b: 255, alpha: 1 };
+        let framed = sharp(one).flatten({ background: white });
+        if (box.w !== cw || box.h !== ch)
+          framed = sharp(
+            await framed
+              .extend({
+                top: Math.floor((box.h - ch) / 2),
+                bottom: Math.ceil((box.h - ch) / 2),
+                left: Math.floor((box.w - cw) / 2),
+                right: Math.ceil((box.w - cw) / 2),
+                background: white,
+              })
+              .png()
+              .toBuffer(),
+          );
+        if (row.footer) {
+          const strip = FOOTER_BAND * row.scale;
+          const svg = footerSvg(
+            box.w,
+            row.scale,
+            footerWords({ title: doc?.title ?? '', date: new Date(), hasAi }),
+          );
+          one = await sharp(
+            await framed.extend({ bottom: strip, background: white }).png().toBuffer(),
+          )
+            .composite([{ input: Buffer.from(svg), top: box.h, left: 0 }])
+            .png()
+            .toBuffer();
+        } else one = await framed.png().toBuffer();
       }
       bytes =
         row.format === 'jpg'
