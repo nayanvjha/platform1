@@ -1,0 +1,43 @@
+import {
+  CONSULTATION_MODE_LABELS,
+  LeadNotePut,
+  Pipeline,
+  PipelineLead,
+  PIPELINE_STAGE_LABELS,
+  ProMetrics,
+  type PipelineStage,
+} from '@tatva/contracts';
+import { api } from './api';
+import { featureOn, type Features } from './features';
+
+/** HZ-10 SCR-66: the professional's leads in seven stages, a private note and their own numbers. */
+export const pipelineOn = (f: Features) => featureOn(f, 'mvx_pro_pipeline');
+
+export const fetchPipeline = () => api.request('/professionals/me/pipeline', { schema: Pipeline });
+export const fetchMetrics = () => api.request('/professionals/me/metrics', { schema: ProMetrics });
+export const moveLead = (id: string, stage: PipelineStage) =>
+  api.request(`/professionals/me/conversations/${id}/stage`, {
+    method: 'PATCH',
+    body: { stage },
+    schema: PipelineLead,
+  });
+export const saveNote = (id: string, body: string | null) =>
+  api.request(`/professionals/me/conversations/${id}/note`, {
+    method: 'PUT',
+    body: { body } satisfies LeadNotePut,
+    schema: PipelineLead,
+  });
+
+export const stageLabel = (s: PipelineStage) => PIPELINE_STAGE_LABELS[s];
+
+/** "About 3 hours" or "About 2 days"; never a precise-looking figure from a small sample. */
+export function replyWords(s: number | null): string {
+  if (s === null) return 'Not enough requests yet';
+  const h = Math.max(1, Math.round(s / 3600));
+  return h < 24 ? `About ${h} ${h === 1 ? 'hour' : 'hours'}` : `About ${Math.round(h / 24)} days`;
+}
+
+export const requestLine = (l: PipelineLead): string | null =>
+  l.request
+    ? `${l.request.room_type.replace(/_/g, ' ')}, ${CONSULTATION_MODE_LABELS[l.request.mode].toLowerCase()}`
+    : null;
