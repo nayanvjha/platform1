@@ -1066,6 +1066,25 @@ export const WS = {
   'ws.details.similar_style': 'Same style',
   'ws.details.similar_material': 'Same material',
   'ws.details.similar_open': 'Open {name}',
+  // AI-12: one Save and share step. Every picture carries the label from `ai-label.ts`.
+  // TODO(UX-03): the shared kit owns sheet copy keys.
+  'ws.saveshare.open': 'Save and share',
+  'ws.saveshare.open_hint': 'Keep it, add it to a project, share it or download it.',
+  'ws.saveshare.title': 'Save and share',
+  'ws.saveshare.checking': 'We are checking this picture. Sharing opens when the check is done.',
+  'ws.saveshare.keep': 'Keep this design',
+  'ws.saveshare.kept': 'Kept. This design stays until you delete it.',
+  'ws.saveshare.keep_says':
+    'Designs you do not keep are removed after a while. A kept design stays until you delete it.',
+  'ws.saveshare.project': 'Add to a project',
+  'ws.saveshare.project_says':
+    'Puts this picture on your home project as a concept picture, not a plan, not a quote.',
+  'ws.saveshare.share': 'Share a link or send it',
+  'ws.saveshare.share_says':
+    'A private link to this picture only, or a message to a professional. They see this picture, not your settings or other versions. You can stop a link any time.',
+  'ws.saveshare.download': 'Download',
+  'ws.saveshare.download_says':
+    'A picture file with the Tatva AI mark drawn in the corner. It is free.',
   // RR-8: the budget band (words only) and the wall's direction for Vastu.
   'ws.budget.title': 'Budget (optional)',
   'ws.budget.help': 'A rough level for finishes and how much changes. No amounts are used.',

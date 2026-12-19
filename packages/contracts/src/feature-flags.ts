@@ -219,6 +219,8 @@ export const FeatureFlagId = z.enum([
   'mvx_pro_completeness',
   // HZ-03 (TATVA-MVP-EXPERIENCE).
   'mvx_pro_claims',
+  // AI-12 (TATVA-MVP-EXPERIENCE).
+  'mvx_ai_save_share',
 ]);
 export type FeatureFlagId = z.infer<typeof FeatureFlagId>;
 
@@ -1670,6 +1672,17 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     requires: ['mvx_pro_registration_v2'],
     testingDefault: false,
     note: 'HZ-03: a professional declares or submits claims (COA registration, GSTIN, qualification, years of experience, award) with evidence (GET and PUT /professionals/me/claims); staff decide each one in the console (POST /admin/verifications/{id}/claims/{claimId}/decision: verified, needs more, rejected with a reason). Verified only by staff (the worker cannot write the table; a verified row names the staff member). A changed verified value goes back to submitted. Off everywhere (seed 232) until the console and phone walks pass; D-MVX-04 (mandatory claims) not decided.',
+  },
+  {
+    id: 'mvx_ai_save_share',
+    title: 'Tatva AI: Save and share step',
+    area: 'Room photo and Tatva AI',
+    brief: false,
+    built: true,
+    backing: [feature('mvx_ai_save_share')],
+    requires: ['ai_workspace'],
+    testingDefault: false,
+    note: 'AI-12 part 1: one Save and share sheet on the phone results screen (Keep, Add to a project, Share a link or send, Download), each row saying what happens and what the receiver sees, under the one label "Tatva AI concept, not measured. Not to scale." from packages/contracts/src/ai-label.ts. Each row calls the existing action (keep, project attach, redesign_share, redesign_export), so those switches still decide what is offered. POST /rooms/versions/{versionId}/shares/revoke-all (stop every link of a version) is an additive route and needs no switch. No model call, no spend, no legal gate. Concept-to-project record kind and the label on export files wait for INT-02. Off everywhere (seed 311) until the phone walk passes.',
   },
 ];
 
