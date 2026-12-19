@@ -1458,6 +1458,32 @@ export const CreateTurnResponse = z
   .strict();
 export type CreateTurnResponse = z.infer<typeof CreateTurnResponse>;
 
+/**
+ * AI-08: `POST /workspace/projects/:id/turns/preview`. The plan shown before a refinement runs,
+ * worked out in code from the member's words (no model, nothing queued, nothing used up).
+ */
+export const TurnPlanPreviewRequest = z
+  .object({
+    text: z.string().trim().min(1).max(TURN_TEXT_MAX),
+    version_id: id.nullable(),
+  })
+  .strict();
+export type TurnPlanPreviewRequest = z.infer<typeof TurnPlanPreviewRequest>;
+export const TurnPlanPreview = z
+  .object({
+    kind: z.enum(['plan', 'ask', 'needs_version', 'refused']),
+    /** What stays as it is, in words the member reads. */
+    keeps: z.array(z.string().max(60)).max(8),
+    /** The areas the sentence asks to change (a closed list). */
+    changes: z.array(z.string().max(40)).max(6),
+    makes_picture: z.boolean(),
+    /** Designs this run would use (0 or 1). */
+    uses: z.number().int().min(0).max(1),
+    needs_version: z.boolean(),
+  })
+  .strict();
+export type TurnPlanPreview = z.infer<typeof TurnPlanPreview>;
+
 /** ARD 10: `GET /workspace/projects/:id/turns?before=&limit=` (newest first). */
 export const WorkspaceTurnListQuery = z
   .object({
