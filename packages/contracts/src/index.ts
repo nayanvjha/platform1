@@ -26,6 +26,7 @@ export * from './conversations';
 export * from './enquiry-project-share';
 export * from './portfolio-consent';
 export * from './consultation';
+export * from './pro-pipeline';
 export * from './safety';
 export * from './boards';
 export * from './board-extras';

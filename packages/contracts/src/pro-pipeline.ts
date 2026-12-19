@@ -1,0 +1,105 @@
+import { ProBudgetBand } from './professionals';
+import { RoomType } from './portfolio';
+import { ConsultationMode } from './consultation';
+import { z } from './zod';
+
+const id = z.uuid();
+const isoInstant = z.iso.datetime({ offset: false });
+
+/**
+ * HZ-10: the professional's leads pipeline and their own response metrics. Behind
+ * `mvx_pro_pipeline` (404 while off). Visible only to the owning professional; notes are private;
+ * metrics are counts and medians with their window and sample size, never a rank or a score.
+ */
+export const PIPELINE_STAGES = [
+  'new',
+  'contacted',
+  'site_visit',
+  'quote_sent',
+  'negotiating',
+  'won',
+  'lost',
+] as const;
+export const PipelineStage = z.enum(PIPELINE_STAGES);
+export type PipelineStage = z.infer<typeof PipelineStage>;
+
+export const PIPELINE_STAGE_LABELS: Record<PipelineStage, string> = {
+  new: 'New',
+  contacted: 'Contacted',
+  site_visit: 'Site visit',
+  quote_sent: 'Quote sent',
+  negotiating: 'Negotiating',
+  won: 'Won',
+  lost: 'Lost',
+};
+
+/** A reply is due when a lead has waited this long with no reply from the professional. */
+export const REPLY_DUE_AFTER_HOURS = 24;
+/** A median or a rate is shown only from this many requests (below it: "Not enough requests yet"). */
+export const METRIC_MIN_SAMPLE = 10;
+export const LEAD_NOTE_MAX = 500;
+
+export const PipelineLead = z
+  .object({
+    conversation_id: id,
+    stage: PipelineStage,
+    /** True when the professional moved it by hand ("Marked by you"); false when facts decided it. */
+    manual: z.boolean(),
+    stage_changed_at: isoInstant.nullable(),
+    homeowner_first_name: z.string().nullable(),
+    created_at: isoInstant,
+    last_message_at: isoInstant.nullable(),
+    /** No reply from the professional yet and the lead has waited past the due time. */
+    reply_due: z.boolean(),
+    request: z
+      .object({
+        room_type: RoomType,
+        budget_band: ProBudgetBand,
+        mode: ConsultationMode,
+        windows: z.number().int().min(0).max(3),
+      })
+      .strict()
+      .nullable(),
+    note: z.string().max(LEAD_NOTE_MAX).nullable(),
+  })
+  .strict();
+export type PipelineLead = z.infer<typeof PipelineLead>;
+
+export const Pipeline = z
+  .object({
+    /** Counts per stage, every stage present. */
+    counts: z.record(PipelineStage, z.number().int().min(0)),
+    /** Oldest waiting first. */
+    leads: z.array(PipelineLead),
+    reply_due: z.number().int().min(0),
+  })
+  .strict();
+export type Pipeline = z.infer<typeof Pipeline>;
+
+export const PipelineStagePatch = z.object({ stage: PipelineStage }).strict();
+export type PipelineStagePatch = z.infer<typeof PipelineStagePatch>;
+
+/** `null` clears the note. */
+export const LeadNotePut = z
+  .object({ body: z.string().trim().min(1).max(LEAD_NOTE_MAX).nullable() })
+  .strict();
+export type LeadNotePut = z.infer<typeof LeadNotePut>;
+
+export const ProMetrics = z
+  .object({
+    /** Median first reply over the last 90 days; null below the sample minimum. */
+    median_first_reply_s: z.number().int().min(0).nullable(),
+    reply_sample: z.number().int().min(0),
+    reply_window_days: z.literal(90),
+    /** Requests answered within 48 hours over requests received (30 days); null below the minimum. */
+    reply_rate_percent: z.number().int().min(0).max(100).nullable(),
+    rate_window_days: z.literal(30),
+    requests_received_30d: z.number().int().min(0),
+    jobs_won_90d: z.number().int().min(0),
+    min_sample: z.literal(METRIC_MIN_SAMPLE),
+    note: z.string(),
+  })
+  .strict();
+export type ProMetrics = z.infer<typeof ProMetrics>;
+export const PRO_METRICS_NOTE =
+  'These numbers help clients choose. You can change them by replying sooner.';

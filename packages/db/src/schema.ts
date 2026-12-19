@@ -1142,6 +1142,35 @@ export const consultationRequests = pgTable('consultation_requests', {
   createdAt: tstz('created_at').notNull().defaultNow(),
 });
 
+/** 0272 (HZ-10): a hand-moved stage of a lead; the stage is otherwise derived from facts. */
+export const leadPipeline = pgTable('lead_pipeline', {
+  conversationId: uuid('conversation_id').primaryKey(),
+  professionalId: uuid('professional_id').notNull(),
+  stage: text('stage').notNull(),
+  changedAt: tstz('changed_at').notNull().defaultNow(),
+});
+
+export const leadStageEvents = pgTable('lead_stage_events', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  conversationId: uuid('conversation_id').notNull(),
+  professionalId: uuid('professional_id').notNull(),
+  fromStage: text('from_stage').notNull(),
+  toStage: text('to_stage').notNull(),
+  actor: text('actor').notNull().default('professional'),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+});
+
+export const leadNotes = pgTable(
+  'lead_notes',
+  {
+    conversationId: uuid('conversation_id').notNull(),
+    professionalId: uuid('professional_id').notNull(),
+    body: text('body').notNull(),
+    updatedAt: tstz('updated_at').notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.conversationId, t.professionalId] })],
+);
+
 export const verificationEvents = pgTable('verification_events', {
   id: uuid('id').primaryKey().defaultRandom(),
   professionalId: uuid('professional_id')
@@ -2176,6 +2205,9 @@ export const HZ_03_CLAIMS_TABLES = ['professional_claims'] as const;
 /** Tables created by migration 0271 (HZ-09, consultation requests). */
 export const HZ_09_CONSULTATION_TABLES = ['consultation_requests'] as const;
 
+/** Tables created by migration 0272 (HZ-10, leads pipeline). */
+export const HZ_10_PIPELINE_TABLES = ['lead_pipeline', 'lead_stage_events', 'lead_notes'] as const;
+
 /** DQ-2 quotation studio (0142): business details, numbering, rate library, fee options, shares. */
 export const DQ_QUOTATION_STUDIO_TABLES = [
   'pro_quote_profiles',
@@ -2275,6 +2307,7 @@ export const ALL_TABLES = [
   ...HZ_01_REGISTRATION_TABLES,
   ...HZ_03_CLAIMS_TABLES,
   ...HZ_09_CONSULTATION_TABLES,
+  ...HZ_10_PIPELINE_TABLES,
 ] as const;
 
 // ---------------------------------------------------------------------------------------------
