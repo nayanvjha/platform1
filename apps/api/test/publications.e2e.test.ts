@@ -114,9 +114,9 @@ describe('publishing with rights (PT-08)', () => {
     const again = await publish(b.id, b.items, {}, key);
     expect(again.status).toBe(200);
     expect(Publication.parse(again.body).id).toBe(first.id);
-    const [{ n }] = await h.db.sql<{ n: number }[]>`
+    const [row] = await h.db.sql<{ n: number }[]>`
       SELECT count(*)::int AS n FROM publications WHERE item_id = ${b.id}`;
-    expect(n).toBe(1);
+    expect(row?.n).toBe(1);
   });
 
   it('needs the statement, three items and a clean display name; refuses other kinds item by item', async () => {
