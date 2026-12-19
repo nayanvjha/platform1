@@ -182,7 +182,7 @@ export function memberModules(f: SiteFeatures): (NavItem & { icon: IconName })[]
       icon: 'ai',
     },
     f.plan && { key: 'plan_studio', label: 'Plans', href: '/studio/plan', icon: 'plan-view' },
-    f.boardCollab && { key: 'boards', label: 'Boards', href: '/boards', icon: 'saved' },
+    f.boardCollab === true && { key: 'boards', label: 'Boards', href: '/boards', icon: 'saved' },
   ];
   return all.filter((x): x is NavItem & { icon: IconName } => Boolean(x));
 }
