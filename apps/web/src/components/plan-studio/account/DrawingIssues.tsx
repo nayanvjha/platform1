@@ -5,10 +5,13 @@ import {
   DrawingIssue,
   DrawingIssueList,
   type DrawingIssuePurpose,
+  planGateRefusalOf,
+  type PlanGateRefusal,
 } from '@tatva/contracts';
 import { useCallback, useEffect, useState } from 'react';
 import { memberFetch } from '@/lib/member-api';
 import styles from '../studio.module.css';
+import { GateRefusal } from '../review/GateRefusal';
 
 /**
  * Scenario 2 W1.09: formal drawing issues of an account plan. The owner issues the last saved version
@@ -49,6 +52,8 @@ export function DrawingIssues({ accountPlanId }: { accountPlanId: string }) {
   const [purpose, setPurpose] = useState<DrawingIssuePurpose>('client_approval');
   const [paper, setPaper] = useState<'A4' | 'A3'>('A3');
   const [message, setMessage] = useState<string | null>(null);
+  // PS-05: the approval gate's refusal (a construction issue on a version with an error).
+  const [refusal, setRefusal] = useState<PlanGateRefusal | null>(null);
 
   const [tick, setTick] = useState(0);
   const load = useCallback(() => setTick((n) => n + 1), []);
@@ -68,8 +73,10 @@ export function DrawingIssues({ accountPlanId }: { accountPlanId: string }) {
       method: 'POST',
       body: { purpose, paper, schedules: SCHEDULES },
     });
+    const gate = r.ok ? null : planGateRefusalOf(r.details);
+    setRefusal(gate);
     setMessage(
-      r.ok
+      r.ok || gate
         ? null
         : r.code === 'ISSUE_PURPOSE_NOT_ALLOWED'
           ? ISSUE_COPY.construction
@@ -124,6 +131,7 @@ export function DrawingIssues({ accountPlanId }: { accountPlanId: string }) {
         </button>
       </form>
       <p className={styles.muted}>{ISSUE_COPY.hint}</p>
+      {refusal ? <GateRefusal refusal={refusal} /> : null}
       {message ? (
         <p className={styles.muted} role="status">
           {message}
