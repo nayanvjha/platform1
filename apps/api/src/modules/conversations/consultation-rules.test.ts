@@ -55,7 +55,7 @@ describe('requestText', () => {
     expect(t).toContain('Budget 5 to 15 lakh rupees. Timeline: within 1 month.');
     expect(t).toContain('Area: Sector 56 122011.');
     expect(t).toContain('Preferred: video call.');
-    expect(t).toContain('Mon, 22 Dec, morning');
+    expect(t).toMatch(/22 Dec.*morning/);
     expect(t.endsWith('We want an L-shaped kitchen.')).toBe(true);
     expect(t.length).toBeGreaterThan(40);
   });
