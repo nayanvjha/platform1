@@ -239,6 +239,8 @@ describe('migrations', () => {
       '0214',
       // HZ-05: professional reviews, edits, requests, disputes and stats.
       '0217',
+      // HZ-05: a review can be reported (`review` on the report and moderation target enums).
+      '0275',
     ]);
     expect((await status(temp.sql)).every((m) => m.applied)).toBe(true);
   });
@@ -3768,16 +3770,18 @@ describe('0038 trust and organisation (TC-15, D-EV-01 to D-EV-04)', () => {
     ).map((r) => r.v);
 
   it('appends library_design to the report, moderation and board item enums', async () => {
-    // BF-140 (0053) appends `plan_comment` after it, and W4.01 (0118) `project`.
-    expect((await values('report_target')).slice(-3)).toEqual([
+    // BF-140 (0053) appends `plan_comment` after it, W4.01 (0118) `project`, HZ-05 (0275) `review`.
+    expect((await values('report_target')).slice(-4)).toEqual([
       'library_design',
       'plan_comment',
       'project',
+      'review',
     ]);
-    expect((await values('moderation_target')).slice(-3)).toEqual([
+    expect((await values('moderation_target')).slice(-4)).toEqual([
       'library_design',
       'plan_comment',
       'project',
+      'review',
     ]);
     expect((await values('board_item_kind')).slice(-2)).toEqual(['post', 'library_design']);
   });

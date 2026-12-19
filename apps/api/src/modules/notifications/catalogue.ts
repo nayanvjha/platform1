@@ -529,4 +529,40 @@ export const NTF = {
     body: 'The record and the handover pack stay in Tatva for you both.',
     deepLink: `/record/${projectId}`,
   }),
+  /** NTF-60 (HZ-05): a homeowner reviewed the job; to the professional. States the fact, never the words. */
+  reviewReceived: (projectTitle: string, projectId: string): InAppCopy => ({
+    code: 'NTF-60',
+    group: 'messages',
+    priority: 'normal',
+    title: `You have a new review for ${projectTitle}.`,
+    body: 'Open it to read it and reply.',
+    deepLink: `/record/${projectId}`,
+  }),
+  /** NTF-61 (HZ-05): staff removed the member's own review; to its author. The staff note stays private. */
+  reviewRemoved: (projectTitle: string, projectId: string): InAppCopy => ({
+    code: 'NTF-61',
+    group: 'safety',
+    priority: 'high',
+    title: `Your review of ${projectTitle} was removed.`,
+    body: 'It did not follow our review rules.',
+    deepLink: `/record/${projectId}`,
+  }),
+  /** NTF-62 (HZ-05): staff decided a dispute the professional raised; to the professional. */
+  reviewDisputeDecided: (
+    decision: 'publish' | 'hold' | 'remove',
+    projectTitle: string,
+    projectId: string,
+  ): InAppCopy => ({
+    code: 'NTF-62',
+    group: 'messages',
+    priority: 'normal',
+    title: `Your dispute about the review of ${projectTitle} was decided.`,
+    body:
+      decision === 'publish'
+        ? 'The review stays on your profile.'
+        : decision === 'hold'
+          ? 'The review is hidden while we keep checking.'
+          : 'The review was taken off your profile.',
+    deepLink: `/record/${projectId}`,
+  }),
 };
