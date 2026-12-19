@@ -8,6 +8,8 @@ import {
   PublicProjectsController,
 } from './public-reads.controller';
 import { PublicService } from './public.service';
+import { SavedSearchesController } from './saved-searches.controller';
+import { SavedSearchesService } from './saved-searches.service';
 import { DiscoveryRevisionController } from './revision.controller';
 import { DiscoveryRevisionService } from './revision.service';
 
@@ -19,8 +21,9 @@ import { DiscoveryRevisionService } from './revision.service';
     PublicProjectsController,
     HomeController,
     PublicImagesController,
+    SavedSearchesController,
   ],
-  providers: [DiscoveryService, DiscoveryRevisionService, PublicService, DirectoryService],
+  providers: [DiscoveryService, DiscoveryRevisionService, PublicService, DirectoryService, SavedSearchesService],
   exports: [DiscoveryService, PublicService],
 })
 export class DiscoveryModule {}

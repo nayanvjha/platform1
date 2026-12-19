@@ -4007,6 +4007,34 @@
                   "state",
                   "missing"
                 ]
+              },
+              "mvx_saved_searches": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "on",
+                      "off",
+                      "not_set_up"
+                    ]
+                  },
+                  "missing": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "ai_key",
+                        "rate_source",
+                        "vastu_source"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "state",
+                  "missing"
+                ]
               }
             }
           }
@@ -4160,7 +4188,8 @@
                     "mvx_plan_scale_gate",
                     "mvx_pro_completeness",
                     "mvx_pro_claims",
-                    "mvx_directory_v2"
+                    "mvx_directory_v2",
+                    "mvx_saved_searches"
                   ]
                 },
                 "title": {
@@ -4316,6 +4345,7 @@
                     "mvx_pro_completeness",
                     "mvx_pro_claims",
                     "mvx_directory_v2",
+                    "mvx_saved_searches",
                     null
                   ]
                 },
@@ -4449,7 +4479,8 @@
                       "mvx_plan_scale_gate",
                       "mvx_pro_completeness",
                       "mvx_pro_claims",
-                      "mvx_directory_v2"
+                      "mvx_directory_v2",
+                      "mvx_saved_searches"
                     ]
                   }
                 },

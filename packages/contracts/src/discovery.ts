@@ -605,3 +605,37 @@ export const DIRECTORY_LANGUAGE_LABEL: Readonly<Record<WorkLanguage, string>> = 
   bn: 'Bengali',
   pa: 'Punjabi',
 };
+
+// ---------------------------------------------------------------------------------------------
+// HZ-06 saved searches (behind `mvx_saved_searches`, 404 while off)
+
+export const SAVED_SEARCH_LIMIT = 10;
+export const SAVED_SEARCH_NAME_MAX = 60;
+
+/** The filters a saved search keeps: the directory vocabulary without paging or the count flag. */
+export const SavedSearchQuery = DirectoryQuery.omit({
+  cursor: true,
+  limit: true,
+  count_only: true,
+});
+export type SavedSearchQuery = z.infer<typeof SavedSearchQuery>;
+
+export const SavedSearchCreate = z
+  .object({ name: z.string().trim().min(1).max(SAVED_SEARCH_NAME_MAX), query: SavedSearchQuery })
+  .strict();
+export type SavedSearchCreate = z.infer<typeof SavedSearchCreate>;
+
+export const SavedSearch = z
+  .object({
+    id: z.uuid(),
+    name: z.string(),
+    query: SavedSearchQuery,
+    created_at: z.iso.datetime({ offset: false }),
+  })
+  .strict();
+export type SavedSearch = z.infer<typeof SavedSearch>;
+
+export const SavedSearchList = z
+  .object({ searches: z.array(SavedSearch), limit: z.literal(SAVED_SEARCH_LIMIT) })
+  .strict();
+export type SavedSearchList = z.infer<typeof SavedSearchList>;
