@@ -221,6 +221,8 @@ export const FeatureFlagId = z.enum([
   'mvx_pro_claims',
   // PT-03 (TATVA-MVP-EXPERIENCE).
   'mvx_idea_source_labels',
+  // PS-06 (TATVA-MVP-EXPERIENCE).
+  'mvx_plan_upload_in_project',
   // AI-01 (TATVA-MVP-EXPERIENCE).
   'mvx_ai_designer_entry',
 ]);
@@ -1685,6 +1687,17 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     requires: ['inspiration_feed'],
     testingDefault: false,
     note: 'PT-03: every idea tile and detail says where its picture came from (Real project, Licensed photograph, Made with Tatva AI, the SMC-07 other-tool words, Edited with AI, Source not stated), worked out by ideaSourceLabel from stored provenance only, with the project area in the caption; the related rail says when it widened past the same room. Only for clients listing idea_source. No legal gate of its own: the other-tool words still need smc_provenance_labels (counsel wording OD-15). Off everywhere (seed 240) until the phone walk passes.',
+    },
+    {
+    id: 'mvx_plan_upload_in_project',
+    title: 'Upload a plan into a home project',
+    area: 'House plans',
+    brief: false,
+    built: true,
+    backing: [feature('mvx_plan_upload_in_project')],
+    requires: ['plan_input'],
+    testingDefault: false,
+    note: 'PS-06: an uploaded plan (PNG, JPEG, PDF, DXF) is saved into the member\'s chosen home project or a new one; POST /plans takes an optional source "upload" (version 1 is an import); the web shows "Not scaled yet" until a typed length and lists the project\'s plans with an upload entry; the phone viewer shows a project chip, versions and "Open on a computer". No legal gate. Off everywhere (seed 233) until the web and phone walks pass.',
     },
     {
     id: 'mvx_ai_designer_entry',
