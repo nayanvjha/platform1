@@ -16,6 +16,10 @@ describe('findRaw', () => {
     expect(findRaw('  border-radius: var(--tv-radius-card);')).toBeNull();
     expect(findRaw('  <a href="/help#top">Help</a>')).toBeNull();
     expect(findRaw("  color: '#123456', // ux-allow-raw: brand file")).toBeNull();
+    // Issue and PR numbers are not colours.
+    expect(findRaw('  // see PR #359 and #123456')).toBeNull();
+    expect(findRaw("  label: 'Fixes #359 in the list',")).toBeNull();
+    expect(findRaw(' * Closes #359')).toBeNull();
   });
   it('covers product UI files only', () => {
     expect(isCheckedPath('apps/mobile/src/components/states/StateKit.tsx')).toBe(true);
@@ -51,7 +55,11 @@ function addedLines(): { file: string; line: string }[] | null {
 describe('lines added by this branch', () => {
   it('use no raw hex colour and no off-token radius (OX-9)', () => {
     const added = addedLines();
-    if (!added) return;
+    if (!added) {
+      // No origin/main to compare with (a shallow checkout): say so, never pass silently.
+      console.warn('no-raw-colour: origin/main not found, the diff check did not run');
+      return;
+    }
     const bad = added
       .map((a) => ({ ...a, hit: findRaw(a.line) }))
       .filter((a) => a.hit)

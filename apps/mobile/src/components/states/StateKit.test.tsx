@@ -20,6 +20,7 @@ afterEach(() => {
   jest.restoreAllMocks();
 });
 
+jest.mock('@/lib/error-events', () => ({ trackErrorShown: jest.fn() }));
 describe('loading placeholders (UX-03 FR-6)', () => {
   it('show nothing before 150 ms and the tiles after, capped at 8', () => {
     render(<LoadingGrid count={20} />);
@@ -130,5 +131,17 @@ describe('HonestyLabel', () => {
     render(<HonestyLabel kind="ai_concept" />);
     expect(screen.getByText('Tatva AI concept, not measured')).toBeTruthy();
     expect(screen.getByLabelText(/Tatva AI concept, not measured\. /)).toBeTruthy();
+  });
+});
+
+describe('ErrorPanel analytics', () => {
+  it('sends one error_shown when it appears', () => {
+    const { trackErrorShown } = jest.requireMock<{ trackErrorShown: jest.Mock }>(
+      '@/lib/error-events',
+    );
+    trackErrorShown.mockClear();
+    render(<ErrorPanel onRetry={() => undefined} />);
+    expect(trackErrorShown).toHaveBeenCalledTimes(1);
+    expect(trackErrorShown).toHaveBeenCalledWith('inline', true, undefined);
   });
 });

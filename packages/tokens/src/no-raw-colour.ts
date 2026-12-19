@@ -3,7 +3,11 @@
  * the semantic roles from `tatva-tokens.json` (`color.*`, `radius.*` on the phone, `var(--tv-*)`
  * on the web). A line that must keep a literal says why with `ux-allow-raw` in a comment.
  */
-const HEX = /#(?:[0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{4}|[0-9a-fA-F]{3})\b/;
+const HEX_BODY = '#(?:[0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{4}|[0-9a-fA-F]{3})';
+/** A colour is the whole string (`'#7D5D2E'`) or a CSS value (`color: #fff;`), never a "#359" in prose. */
+const HEX = new RegExp(`['"\`]${HEX_BODY}['"\`]|:\\s*${HEX_BODY}\\b\\s*[;,)]?\\s*$`);
+/** A comment line (`//`, `*`, `/*`) is prose: issue and PR numbers such as "#359" live there. */
+const COMMENT_LINE = /^\s*(?:\/\/|\*|\/\*)/;
 /** `borderRadius: 12`, `borderTopLeftRadius: 8` (a literal number other than 0). */
 const RN_RADIUS = /[bB]order(?:Top|Bottom)?(?:Left|Right)?Radius\s*:\s*(?!0\b)\d/;
 /** `border-radius: 12px` (a literal length other than 0). */
@@ -12,7 +16,7 @@ const CSS_RADIUS = /border(?:-(?:top|bottom)-(?:left|right))?-radius\s*:\s*(?!0\
 export type RawFinding = { kind: 'colour' | 'radius'; text: string };
 
 export function findRaw(line: string): RawFinding | null {
-  if (line.includes('ux-allow-raw')) return null;
+  if (line.includes('ux-allow-raw') || COMMENT_LINE.test(line)) return null;
   // A url fragment such as "#section" is not a colour: require the match to sit outside quotes
   // that look like a link target.
   const hex = HEX.exec(line);

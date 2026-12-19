@@ -1,3 +1,4 @@
+import { trackErrorShown } from '@/lib/error-events';
 import { Icon, type IconName } from '@tatva/icons/native';
 import { HONESTY_LABELS, STATE_COPY, offlineLine, type HonestyLabelKind } from '@tatva/contracts';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
@@ -46,7 +47,7 @@ export function useAfterDelay(ms: number = motion.skeletonDelay): boolean {
  */
 function useShimmer(): Animated.Value {
   const reduced = useReducedMotion();
-  const value = useRef(new Animated.Value(1)).current;
+  const [value] = useState(() => new Animated.Value(1));
   useEffect(() => {
     if (reduced) {
       value.setValue(1);
@@ -111,10 +112,7 @@ export function LoadingGrid({
           {Array.from({ length: n }, (_, i) => (
             <View key={i} style={[styles.tileCell, { width }]}>
               <View
-                style={[
-                  styles.tile,
-                  tileColours?.[i] ? { backgroundColor: tileColours[i] } : null,
-                ]}
+                style={[styles.tile, tileColours?.[i] ? { backgroundColor: tileColours[i] } : null]}
               />
             </View>
           ))}
@@ -249,6 +247,7 @@ export function ErrorPanel({
   notCharged = false,
   children,
   testID = 'error-panel',
+  error,
 }: {
   title?: string;
   line?: string;
@@ -258,8 +257,15 @@ export function ErrorPanel({
   /** The last good content, kept on screen under the panel while a retry runs. */
   children?: ReactNode;
   testID?: string;
+  /** The failure behind the panel, for the one `error_shown` event (codes only). */
+  error?: unknown;
 }) {
   const titleRef = useRef<View>(null);
+  useEffect(() => {
+    // One `error_shown` per appearance, as the older error state sends (ANALYTICS-009).
+    trackErrorShown('inline', Boolean(onRetry), error);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   useEffect(() => {
     const node = titleRef.current ? findNodeHandle(titleRef.current) : null;
     if (node) AccessibilityInfo.setAccessibilityFocus(node);
