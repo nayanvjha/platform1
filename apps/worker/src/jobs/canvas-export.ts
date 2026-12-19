@@ -7,6 +7,12 @@ import type { Sql } from 'postgres';
 import sharp from 'sharp';
 import { canvasSvg, exportPages, missingPageSvg, textRuns } from '../exports/canvas-render';
 import { loadFonts } from './board-export';
+import {
+  FOOTER_BAND,
+  footerWords,
+  itemLines,
+  type ListedProduct,
+} from '../exports/canvas-footer';
 
 /**
  * G-15 canvas export (09_CANVAS section 12) on the `canvas-export` queue (concurrency 1). Claims the
@@ -40,6 +46,9 @@ interface Row {
   scale: 1 | 2;
   /** 0100 (W2.01): A4 or A3, portrait or landscape; null: each page at its frame's size. */
   paper: 'A4-portrait' | 'A4-landscape' | 'A3-portrait' | 'A3-landscape' | null;
+  /** 0250 (MB-09): the footer band and the item list page of a PDF. */
+  footer: boolean;
+  item_list: boolean;
 }
 
 /** Paper in PDF points (ISO 216): A4 595.28 x 841.89, A3 841.89 x 1190.55. */
@@ -51,6 +60,73 @@ export function paperSize(paper: NonNullable<Row['paper']>): [number, number] {
   const [size, orient] = paper.split('-') as ['A4' | 'A3', 'portrait' | 'landscape'];
   const [w, h] = PAPER[size]!;
   return orient === 'landscape' ? [h, w] : [w, h];
+}
+
+type PdfPage = ReturnType<PDFDocument['addPage']>;
+type PdfFont = Awaited<ReturnType<PDFDocument['embedFont']>>;
+
+/** The footer band: title and date left, the Tatva AI label in the middle when needed, "Made on Tatva" right. */
+function drawFooter(
+  page: PdfPage,
+  font: PdfFont,
+  width: number,
+  words: ReturnType<typeof footerWords>,
+): void {
+  const size = 8;
+  const y = 10;
+  const color = rgb(0.3, 0.29, 0.26);
+  page.drawText(words.left, { x: 14, y, size, font, color });
+  if (words.middle)
+    page.drawText(words.middle, {
+      x: (width - font.widthOfTextAtSize(words.middle, size)) / 2,
+      y,
+      size,
+      font,
+      color,
+    });
+  page.drawText(words.right, {
+    x: width - 14 - font.widthOfTextAtSize(words.right, size),
+    y,
+    size,
+    font,
+    color,
+  });
+}
+
+/** The product elements of a moodboard, resolved against the catalogue; no price is read. */
+async function listProducts(sql: Sql, documentId: string): Promise<ListedProduct[]> {
+  const rows = await sql<
+    {
+      name: string | null;
+      pname: string | null;
+      maker: string | null;
+      materials: string[] | null;
+      colours: string[] | null;
+      status: string | null;
+      prov: ListedProduct['provenance'];
+      pid: string | null;
+    }[]
+  >`
+    SELECT e.props->>'name' AS name, p.name AS pname,
+           (SELECT m.name FROM catalogue_makers m WHERE m.id = p.maker_id) AS maker,
+           p.materials, p.colours, p.status, p.id AS pid,
+           (SELECT v.size_provenance FROM catalogue_variants v
+             WHERE v.product_id = p.id AND v.status = 'active'
+               AND (e.props->>'variant_id' IS NULL OR v.id::text = e.props->>'variant_id')
+             ORDER BY v.code LIMIT 1) AS prov
+      FROM canvas_elements e
+      LEFT JOIN catalogue_products p
+             ON (e.props->>'product_id') ~ '^[0-9a-f-]{36}$' AND p.id = (e.props->>'product_id')::uuid
+     WHERE e.document_id = ${documentId} AND e.type = 'product' AND e.deleted_at IS NULL AND NOT e.hidden
+     ORDER BY e.y, e.x, e.id`;
+  return rows.map((r) => ({
+    name: (r.pname ?? r.name ?? 'Product').slice(0, 80),
+    maker: r.maker,
+    materials: r.materials ?? [],
+    colours: r.colours ?? [],
+    retired: !r.pid || r.status === 'retired',
+    provenance: r.prov ?? null,
+  }));
 }
 
 export class CanvasExportError extends Error {
@@ -154,7 +230,7 @@ export async function runCanvasExport(
   const [row] = await sql<Row[]>`
     UPDATE canvas_exports SET status = 'preparing', stage = 'preparing', progress = 0
      WHERE id = ${exportId} AND status = 'queued'
-     RETURNING id, document_id, requested_by, format, scope, scale, paper`;
+     RETURNING id, document_id, requested_by, format, scope, scale, paper, footer, item_list`;
   if (!row) return 'skipped';
   try {
     const els = shownOnly(
@@ -205,15 +281,22 @@ export async function runCanvasExport(
       pdf.setProducer('Tatva');
       pdf.registerFontkit(fontkit);
       const font = await pdf.embedFont(loadFonts().plex, { subset: true });
+      const band = row.footer ? FOOTER_BAND : 0;
+      const hasAi = els.some((e) => e.props && typeof e.props === 'object' && 'generated' in e.props);
+      const [doc] = row.footer
+        ? await sql<{ title: string }[]>`SELECT title FROM canvas_documents WHERE id = ${row.document_id}`
+        : [];
       for (const [i, r] of rasters.entries()) {
         const img = await pdf.embedPng(r.png);
         const rect = pages[i]!.rect;
-        // One page point per canvas unit, or the content fitted (centred) to the chosen paper.
-        const [pw, ph] = row.paper ? paperSize(row.paper) : [rect.w, rect.h];
-        const k = Math.min(pw / rect.w, ph / rect.h);
+        // One page point per canvas unit, or the content fitted (centred) to the chosen paper. A footer
+        // band sits under the content, never over it.
+        const [pw, ph] = row.paper ? paperSize(row.paper) : [rect.w, rect.h + band];
+        const k = Math.min(pw / rect.w, (ph - band) / rect.h);
         const ox = (pw - rect.w * k) / 2;
-        const oy = (ph - rect.h * k) / 2;
+        const oy = band + (ph - band - rect.h * k) / 2;
         const page = pdf.addPage([pw, ph]);
+        if (row.footer) drawFooter(page, font, pw, footerWords({ title: doc?.title ?? '', date: new Date(), hasAi }));
         page.drawImage(img, { x: ox, y: oy, width: rect.w * k, height: rect.h * k });
         // W2.01 (AC-09): the words as selectable text, where the picture would have drawn them.
         if (!pages[i]!.missing)
@@ -234,6 +317,28 @@ export async function runCanvasExport(
               ...(t.opacity === undefined ? {} : { opacity: t.opacity }),
             });
           }
+      }
+      if (row.item_list) {
+        const items = await listProducts(sql, row.document_id);
+        const [pw, ph] = row.paper ? paperSize(row.paper) : [595.28, 841.89];
+        let page = pdf.addPage([pw, ph]);
+        let y = ph - 56;
+        page.drawText('What is on this moodboard', { x: 40, y, size: 16, font, color: rgb(0.12, 0.11, 0.1) });
+        y -= 28;
+        const lines = itemLines(items);
+        if (!lines.length) {
+          page.drawText('No products on this moodboard.', { x: 40, y, size: 11, font, color: rgb(0.12, 0.11, 0.1) });
+        }
+        for (const line of lines) {
+          if (y < 56) {
+            page = pdf.addPage([pw, ph]);
+            y = ph - 56;
+          }
+          page.drawText(line.slice(0, 110), { x: 40, y, size: 10, font, color: rgb(0.12, 0.11, 0.1) });
+          y -= 18;
+        }
+        if (row.footer)
+          drawFooter(page, font, pw, footerWords({ title: doc?.title ?? '', date: new Date(), hasAi }));
       }
       bytes = Buffer.from(await pdf.save());
       mime = 'application/pdf';
