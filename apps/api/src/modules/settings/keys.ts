@@ -505,6 +505,11 @@ export const SETTING = {
     key: 'features.mvx_moodboard_entry',
     schema: FeatureSwitchSetting,
   },
+  /** AI-01: the guided room designer entry on the phone (seed 236). */
+  mvxAiDesignerEntryFeatures: {
+    key: 'features.mvx_ai_designer_entry',
+    schema: FeatureSwitchSetting,
+  },
   /** PS-02: scale set only from a typed length (seed 230). */
   mvxPlanScaleGateFeatures: { key: 'features.mvx_plan_scale_gate', schema: FeatureSwitchSetting },
   /** HZ-02: the profile completeness checklist (seed 231). */

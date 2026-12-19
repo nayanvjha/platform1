@@ -14,7 +14,9 @@ import {
   type VerificationDecisionResult,
   type VerificationReasonCode,
   type ClaimDecision,
+  type ClaimKind,
   type ProfessionalClaim,
+  type StaffClaimList,
 } from '@tatva/contracts';
 import {
   ntf10Verified,
@@ -534,6 +536,63 @@ export class AdminVerificationService {
    * The case locked for an item decision; only a `pending` case takes one. Anything else answers
    * 409 `INVALID_STATE` with who decided first (the ADM-24 banner).
    */
+  /**
+   * HZ-03 part 2 (FR-3, FR-4): the staff checklist, one row per claim of the case's professional
+   * with its value, state, staff note and the case document holding its evidence (when the
+   * evidence file is one of this case's documents), required kinds first. Audited with the access
+   * reason like the case itself. 404 while `mvx_pro_claims` is off.
+   */
+  async claimsOf(staff: StaffActor, caseId: string, reason: string): Promise<StaffClaimList> {
+    await this.claims.assertOn();
+    const c = await this.read.caseRow(caseId);
+    const t = schema.professionalClaims;
+    const rows = await this.db.db
+      .select()
+      .from(t)
+      .where(eq(t.professionalId, c.professionalId))
+      .orderBy(t.kind, t.createdAt);
+    const files = rows.map((r) => r.evidenceFileId).filter((f): f is string => f !== null);
+    const docs =
+      files.length === 0
+        ? []
+        : await this.db.db
+            .select({
+              id: schema.verificationDocuments.id,
+              fileId: schema.verificationDocuments.fileId,
+            })
+            .from(schema.verificationDocuments)
+            .where(
+              and(
+                eq(schema.verificationDocuments.caseId, c.id),
+                inArray(schema.verificationDocuments.fileId, files),
+              ),
+            );
+    const docOf = new Map(docs.map((d) => [d.fileId, d.id]));
+    const [reg] = await this.db.db.execute<{ coa: boolean }>(sql`
+      SELECT EXISTS (SELECT 1 FROM professionals p JOIN categories cat ON cat.id = p.primary_category_id
+                      WHERE p.id = ${c.professionalId} AND cat.requires_registration = 'coa') AS coa`);
+    const required: ClaimKind[] = reg?.coa ? ['coa'] : [];
+    await this.db.db.transaction((tx) =>
+      this.audit.write(tx, {
+        actor: { actorType: 'staff', actorId: staff.staffId, reason },
+        action: 'verification.read_claims',
+        entityType: 'verification_case',
+        entityId: c.id,
+        after: { claims: rows.length },
+      }),
+    );
+    const claims = rows
+      .map((r) => ({
+        ...claimView(r),
+        // Staff see the reason on every decided claim, and their own note.
+        reason_code: r.reasonCode,
+        note: r.note,
+        evidence_document_id: r.evidenceFileId ? (docOf.get(r.evidenceFileId) ?? null) : null,
+      }))
+      .sort((a, b) => Number(required.includes(b.kind)) - Number(required.includes(a.kind)));
+    return { claims, required };
+  }
+
   /**
    * HZ-03 (FR-2, FR-4, FR-8): a staff decision on one claim of the case's professional: verified
    * (with who and when), needs more (stays submitted, with the reason) or rejected (reason
