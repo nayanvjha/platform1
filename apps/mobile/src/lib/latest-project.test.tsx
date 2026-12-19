@@ -1,8 +1,10 @@
 import { renderHook, waitFor } from '@testing-library/react-native';
 import { useLatestProjectLoad } from './latest-project';
 
-const mock = { read: jest.fn(), saved: null as unknown };
-jest.mock('./project-spine', () => ({ spineApi: { projects: () => mock.read() } }));
+const mock = { read: jest.fn<Promise<unknown>, []>(), saved: null as unknown };
+jest.mock('./project-spine', () => ({
+  spineApi: { projects: (): Promise<unknown> => mock.read() },
+}));
 jest.mock('./offline-cache', () => ({
   readCache: () => Promise.resolve(mock.saved),
   writeCache: jest.fn(),
@@ -10,7 +12,7 @@ jest.mock('./offline-cache', () => ({
 
 beforeEach(() => {
   mock.saved = null;
-  mock.read = jest.fn();
+  mock.read = jest.fn<Promise<unknown>, []>();
 });
 
 describe('useLatestProjectLoad (UX-04)', () => {
