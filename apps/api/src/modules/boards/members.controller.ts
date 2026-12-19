@@ -31,7 +31,7 @@ import {
   type InvitationSent,
   type SharedWithMe,
 } from '@tatva/contracts';
-import { Access } from '../../common/access/access.decorator';
+import { Access, WebSession } from '../../common/access/access.decorator';
 import { CurrentUser, type UserActor } from '../../common/access/current-user.decorator';
 import { ApiError } from '../../common/errors/api-error';
 import { RateLimit } from '../../common/rate-limit/rate-limit.decorator';
@@ -69,6 +69,7 @@ const L_INVITE = {
  * `shared-with-me` are never read as a board id. 404 while `mvx_board_collab` is off.
  */
 @Controller('boards')
+@WebSession()
 export class BoardMembersController {
   constructor(private readonly members: BoardMembersService) {}
 
