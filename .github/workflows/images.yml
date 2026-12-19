@@ -10,6 +10,7 @@ on:
   # the push to main reuse its result (below), so the image build no longer delays every deploy
   # (Railway waits for every workflow on the commit). Docs and Markdown alone cannot change an image.
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
     paths-ignore: ['docs/**', '**/*.md']
   push:
     branches: [main]
@@ -27,6 +28,8 @@ jobs:
   # green image run, for its final commit, recorded exactly this source tree. Anything else builds.
   reuse:
     name: reuse a verified PR image check
+    # Draft PRs build no images (19 Dec 2026, CI queue); marking the PR ready starts the build.
+    if: github.event.pull_request.draft != true
     runs-on: ubuntu-latest
     permissions:
       contents: read
