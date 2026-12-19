@@ -1,0 +1,3 @@
+## 19 December 2026, MB-09 moodboard export footer and item list, part 1 (version bump at merge)
+
+- Additive. `CanvasExportCreate` gains optional `footer` and `item_list` (PDF only; ignored, not refused, while switch `mvx_moodboard_share` is off, seed 322). Migration 0250 adds `canvas_exports.footer` and `item_list` (boolean, default false). The PDF gets a footer band under the content (title, DD MMM YYYY, "Made on Tatva", and "Tatva AI concept, not measured" when a Tatva AI item is on the moodboard) and a last page "What is on this moodboard" with no price. Response shape unchanged. No legal gate.
