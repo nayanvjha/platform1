@@ -1015,9 +1015,9 @@
       "production": "off"
     },
     {
-      "id": "mvx_idea_source_labels",
-      "title": "Source labels on ideas",
-      "area": "Ideas and boards",
+      "id": "mvx_ai_designer_entry",
+      "title": "Redesign my room, the guided Tatva AI flow",
+      "area": "Room photo and Tatva AI",
       "own_switch": true,
       "staging": "off",
       "production": "off"
