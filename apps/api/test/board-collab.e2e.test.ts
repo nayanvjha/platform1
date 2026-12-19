@@ -14,6 +14,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { conversationKit } from './conversations';
 import { createHarness, type Harness } from './harness';
 import { bearer } from './member';
+import { setWebSignin, webGet, webSignIn, webWrite } from './web-member';
 
 /**
  * PT-05 collaborative boards, server part 1: members, roles, invitations, leaving, the member's
@@ -144,6 +145,20 @@ describe('collaborative boards (PT-05)', () => {
       .set(bearer(stranger.token))
       .send({ token: link.token })
       .expect(404);
+  });
+
+  it('the web session cookie reaches the board routes the web page calls', async () => {
+    await setWebSignin(h, true);
+    const web = await webSignIn(h, '9715500123');
+    await webGet(h, web, '/api/v1/boards/invitations').expect(200);
+    await webGet(h, web, '/api/v1/boards/shared-with-me').expect(200);
+    const made = await webWrite(h, web, 'post', '/api/v1/boards')
+      .set('Idempotency-Key', randomUUID())
+      .send({ name: 'Web board' })
+      .expect(201);
+    const id = BoardDetail.parse(made.body).id;
+    await webGet(h, web, `/api/v1/boards/${id}/as-member`).expect(200);
+    await webGet(h, web, `/api/v1/boards/${id}/members`).expect(200);
   });
 
   it('invite by phone, accept, read as a member, see the activity', async () => {
