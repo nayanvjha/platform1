@@ -23,6 +23,13 @@ jest.mock('expo-router', () => ({
   useFocusEffect: (cb: () => void) => jest.requireActual<typeof React>('react').useEffect(cb, []),
   useNavigation: () => ({ addListener: () => () => undefined, dispatch: jest.fn() }),
 }));
+const mockPick = jest.fn();
+const mockUpload = jest.fn();
+jest.mock('@/lib/upload', () => ({
+  pickImage: (...a: unknown[]) => mockPick(...a),
+  uploadFile: (...a: unknown[]) => mockUpload(...a),
+  failureMessage: () => 'The upload stopped. Check your connection and try again.',
+}));
 let mockOn = true;
 jest.mock('@/lib/features', () => ({
   useFeatures: () => ({}),
@@ -65,6 +72,8 @@ const press = async (name: string | RegExp) => {
 
 beforeEach(() => {
   mockRequest.mockReset();
+  mockPick.mockReset();
+  mockUpload.mockReset();
   mockOn = true;
 });
 
@@ -125,6 +134,48 @@ describe('Your claims screen', () => {
       body: { kind: 'coa', value: 'CA/2020/54321', submit: true },
     });
     expect(screen.getByText('Submitted, waiting for Tatva')).toBeTruthy();
+  });
+
+  it('attaches a photo of the document and sends its file id with the claim', async () => {
+    mockRequest.mockResolvedValueOnce(
+      JSON.parse(
+        JSON.stringify({
+          claims: [claim({ state: 'rejected', reason_code: 'number_mismatch' })],
+          required: ['coa'],
+        }),
+      ),
+    );
+    mockPick.mockResolvedValue({ uri: 'file:///c.jpg', width: 100, height: 100 });
+    mockUpload.mockResolvedValue({ fileId: id(9) });
+    await show();
+    await press('Resubmit');
+    await press('Choose a photo');
+    expect(mockUpload).toHaveBeenCalledWith(expect.anything(), 'verification');
+    expect(screen.getByText(/A photo is attached/)).toBeTruthy();
+    mockRequest.mockResolvedValueOnce({
+      claims: [claim({ state: 'submitted', evidence_file_id: id(9) })],
+      required: ['coa'],
+    });
+    fireEvent.changeText(screen.getByLabelText('COA registration number'), 'ca/2020/54321');
+    await press('Submit for checking');
+    expect(mockRequest.mock.calls.at(-1)![1]).toMatchObject({
+      method: 'PUT',
+      body: { kind: 'coa', submit: true, evidence_file_id: id(9) },
+    });
+    expect(screen.getByText('Document photo attached')).toBeTruthy();
+  });
+
+  it('shows the reason when the upload fails and sends nothing', async () => {
+    mockRequest.mockResolvedValueOnce({ claims: [], required: ['coa'] });
+    mockPick.mockResolvedValue({ uri: 'file:///c.jpg', width: 100, height: 100 });
+    mockUpload.mockRejectedValue(new Error('x'));
+    await show();
+    await press('Add');
+    await press('Choose a photo');
+    expect(
+      screen.getByText('The upload stopped. Check your connection and try again.'),
+    ).toBeTruthy();
+    expect(mockRequest).toHaveBeenCalledTimes(1);
   });
 
   it('is not available while the switch is off, and reads nothing', async () => {

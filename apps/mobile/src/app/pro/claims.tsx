@@ -11,6 +11,7 @@ import { Banner, ErrorState, useOffline } from '@/components/States';
 import { Text } from '@/components/Text';
 import { TextField } from '@/components/TextField';
 import { ApiError } from '@/lib/api';
+import { failureMessage, pickImage, uploadFile } from '@/lib/upload';
 import { useFeatures } from '@/lib/features';
 import {
   claimsOn,
@@ -52,6 +53,9 @@ export default function ClaimsScreen() {
   const [value, setValue] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  // HZ-03 evidence: a photo of the document, kept on the claim for the staff check (never public).
+  const [evidence, setEvidence] = useState<string | null>(null);
+  const [uploading, setUploading] = useState(false);
   const reading = useRef(false);
 
   const load = useCallback(() => {
@@ -76,7 +80,29 @@ export default function ClaimsScreen() {
     setEditing({ kind, current });
     setValue(current?.value ?? '');
     setError(null);
+    setEvidence(null);
   };
+
+  async function attach(source: 'library' | 'camera') {
+    if (uploading) return;
+    setError(null);
+    try {
+      const picked = await pickImage(source);
+      if (picked === 'denied') {
+        setError('Allow the camera in Settings to take a photo.');
+        return;
+      }
+      if (!picked) return;
+      setUploading(true);
+      const up = await uploadFile(picked, 'verification');
+      setEvidence(up.fileId);
+      toast('Photo attached');
+    } catch (e) {
+      setError(failureMessage(e));
+    } finally {
+      setUploading(false);
+    }
+  }
 
   async function save(submit: boolean) {
     if (!editing) return;
@@ -91,7 +117,14 @@ export default function ClaimsScreen() {
     }
     setSaving(true);
     try {
-      setData(await putClaim({ kind: editing.kind, value: v, submit }));
+      setData(
+        await putClaim({
+          kind: editing.kind,
+          value: v,
+          submit,
+          ...(evidence ? { evidence_file_id: evidence } : {}),
+        }),
+      );
       setEditing(null);
       toast(submit ? 'Sent to Tatva for checking' : 'Saved as self-declared');
     } catch (e) {
@@ -128,6 +161,11 @@ export default function ClaimsScreen() {
           </View>
           <StatusPill tone={s.tone} icon={ICON[s.tone]} label={s.word} />
         </View>
+        {c?.evidence_file_id ? (
+          <Text variant="small" tone="secondary">
+            Document photo attached
+          </Text>
+        ) : null}
         {s.reason ? (
           <Text variant="small" accessibilityLiveRegion="polite">
             {s.reason}
@@ -211,7 +249,7 @@ export default function ClaimsScreen() {
             <Button
               label="Submit for checking"
               loading={saving}
-              disabled={saving || offline}
+              disabled={saving || uploading || offline}
               onPress={() => void save(true)}
             />
             <Button
@@ -240,6 +278,36 @@ export default function ClaimsScreen() {
               error={error ?? undefined}
               autoFocus
             />
+            <View style={styles.evidence}>
+              <Text variant="label">Photo of the document (optional)</Text>
+              <Text variant="small" tone="secondary" accessibilityLiveRegion="polite">
+                {uploading
+                  ? 'Uploading and checking the photo...'
+                  : evidence || editing.current?.evidence_file_id
+                    ? 'A photo is attached. Only Tatva staff can open it.'
+                    : 'Add a clear photo of the certificate or letter. Only Tatva staff can open it.'}
+              </Text>
+              <View style={styles.evidenceRow}>
+                <Button
+                  label="Choose a photo"
+                  variant="secondary"
+                  size="sm"
+                  fullWidth={false}
+                  loading={uploading}
+                  disabled={offline}
+                  reason={offline ? 'You are offline. Connect to add a photo.' : undefined}
+                  onPress={() => void attach('library')}
+                />
+                <Button
+                  label="Take a photo"
+                  variant="secondary"
+                  size="sm"
+                  fullWidth={false}
+                  disabled={offline || uploading}
+                  onPress={() => void attach('camera')}
+                />
+              </View>
+            </View>
             <Text variant="small" tone="secondary">
               {editing.current?.state === 'verified'
                 ? 'Changing a verified value hides its badge until Tatva staff check it again.'
@@ -253,6 +321,8 @@ export default function ClaimsScreen() {
 }
 
 const styles = StyleSheet.create({
+  evidence: { gap: space[8] },
+  evidenceRow: { flexDirection: 'row', gap: space[8] },
   column: { gap: space[16], paddingVertical: space[16] },
   group: { gap: space[8] },
   row: {
