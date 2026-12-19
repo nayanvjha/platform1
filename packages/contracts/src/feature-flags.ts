@@ -219,6 +219,8 @@ export const FeatureFlagId = z.enum([
   'mvx_pro_completeness',
   // HZ-03 (TATVA-MVP-EXPERIENCE).
   'mvx_pro_claims',
+  // PT-01 (TATVA-MVP-EXPERIENCE).
+  'mvx_taste_onboarding',
   // AI-01 (TATVA-MVP-EXPERIENCE).
   'mvx_ai_designer_entry',
 ]);
@@ -1674,6 +1676,16 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     note: 'HZ-03: a professional declares or submits claims (COA registration, GSTIN, qualification, years of experience, award) with evidence (GET and PUT /professionals/me/claims); staff decide each one in the console (POST /admin/verifications/{id}/claims/{claimId}/decision: verified, needs more, rejected with a reason). Verified only by staff (the worker cannot write the table; a verified row names the staff member). A changed verified value goes back to submitted. Off everywhere (seed 232) until the console and phone walks pass; D-MVX-04 (mandatory claims) not decided.',
   },
   {
+    id: 'mvx_taste_onboarding',
+    title: 'Taste step and Your taste',
+    area: 'Ideas and boards',
+    brief: false,
+    built: true,
+    backing: [feature('mvx_taste_onboarding')],
+    testingDefault: false,
+    note: 'PT-01: a first-run step where a member picks 3 to 8 rooms and styles (or trades, as a professional), a city and a budget feel, and a Your taste screen to see, change or reset them (GET, PUT and DELETE /studio/preferences/taste). Picks are user_interests rows (source chosen); the rest is member_discovery_prefs (0216). Private to the member, never shown to others, never used to train anything; reset is a hard delete. No legal gate: explicit choices only (implicit signals wait on OD-07). Off everywhere (seed 250) until the phone step and its walk pass.',
+    },
+    {
     id: 'mvx_ai_designer_entry',
     title: 'Redesign my room, the guided Tatva AI flow',
     area: 'Room photo and Tatva AI',

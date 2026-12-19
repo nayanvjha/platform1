@@ -88,6 +88,7 @@ describe('route coverage', () => {
       'DELETE /api/v1/rooms/photo-sets/:id/photos/:fileId session',
       'DELETE /api/v1/rooms/versions/:versionId/shares/:shareId session',
       'DELETE /api/v1/studio/designs/:id/hide session',
+      'DELETE /api/v1/studio/preferences/taste session',
       'DELETE /api/v1/workspace/projects/:id session',
       'DELETE /api/v1/workspace/projects/:id/furniture-specs/:specId session',
       'DELETE /api/v1/workspace/projects/:id/memory/:memoryId session',
@@ -444,6 +445,7 @@ describe('route coverage', () => {
       'GET /api/v1/studio/feed optional',
       'GET /api/v1/studio/library-designs/:id optional',
       'GET /api/v1/studio/preferences session',
+      'GET /api/v1/studio/preferences/taste session',
       'GET /api/v1/studio/search/popular optional',
       'GET /api/v1/studio/search/related optional',
       'GET /api/v1/studio/search/suggest optional',
@@ -931,6 +933,7 @@ describe('route coverage', () => {
       'PUT /api/v1/projects/:id/handover/lines/:lineKey session',
       'PUT /api/v1/site-visits/:visitId/measurements session',
       'PUT /api/v1/studio/preferences session',
+      'PUT /api/v1/studio/preferences/taste session',
       'PUT /api/v1/supplier/profile session',
       'PUT /api/v1/workspace/projects/:id/locks session',
     ]);

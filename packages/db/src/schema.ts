@@ -2151,6 +2151,9 @@ export const HZ_01_REGISTRATION_TABLES = ['professional_styles', 'professional_p
 /** Tables created by migration 0214 (HZ-03, verification v2 claims). */
 export const HZ_03_CLAIMS_TABLES = ['professional_claims'] as const;
 
+/** Tables created by migration 0216 (PT-01, the taste step's discovery preferences). */
+export const PT_01_TASTE_TABLES = ['member_discovery_prefs'] as const;
+
 /** DQ-2 quotation studio (0142): business details, numbering, rate library, fee options, shares. */
 export const DQ_QUOTATION_STUDIO_TABLES = [
   'pro_quote_profiles',
@@ -2249,6 +2252,7 @@ export const ALL_TABLES = [
   ...SMC_07_PROVENANCE_TABLES,
   ...HZ_01_REGISTRATION_TABLES,
   ...HZ_03_CLAIMS_TABLES,
+  ...PT_01_TASTE_TABLES,
 ] as const;
 
 // ---------------------------------------------------------------------------------------------
@@ -2692,6 +2696,22 @@ export const studioPreferences = pgTable('studio_preferences', {
     .primaryKey()
     .references(() => users.id, { onDelete: 'cascade' }),
   realProjectsOnly: boolean('real_projects_only').notNull().default(false),
+  updatedAt: tstz('updated_at').notNull().defaultNow(),
+});
+
+/** PT-01 (0216): the taste step beside the picks (rooms, styles, trades are `user_interests`). */
+export const memberDiscoveryPrefs = pgTable('member_discovery_prefs', {
+  userId: uuid('user_id')
+    .primaryKey()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  citySlug: text('city_slug'),
+  budgetBand: text('budget_band').$type<
+    'under_5l' | '5_to_15l' | '15_to_40l' | '40l_plus' | 'not_sure'
+  >(),
+  roleHint: text('role_hint').$type<'homeowner' | 'professional'>(),
+  onboarding: text('onboarding').$type<'done' | 'skipped'>(),
+  cardShownAt: tstz('card_shown_at'),
+  cardDismissedAt: tstz('card_dismissed_at'),
   updatedAt: tstz('updated_at').notNull().defaultNow(),
 });
 
