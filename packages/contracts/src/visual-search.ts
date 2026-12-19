@@ -48,7 +48,9 @@ export const VisualSearchRequest = z
     image_base64: z
       .string()
       .min(16)
-      .max(Math.ceil((VISUAL_SEARCH_MAX_BYTES * 4) / 3) + 8)
+      // Loose on purpose: the body limit (1.5 MB) bounds it, and the route answers 413 itself
+      // when the decoded photo is over VISUAL_SEARCH_MAX_BYTES.
+      .max(2_000_000)
       .regex(/^[A-Za-z0-9+/]+={0,2}$/),
     crop: VisualSearchCrop.optional(),
   })

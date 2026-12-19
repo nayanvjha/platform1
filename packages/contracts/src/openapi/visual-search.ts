@@ -1,6 +1,6 @@
 import type { OpenAPIRegistry, ResponseConfig } from '@asteasolutions/zod-to-openapi';
 import { VisualSearchRequest, VisualSearchResult } from '../visual-search';
-import { z } from '../zod';
+import type { z } from '../zod';
 
 interface Helpers {
   error: (description: string) => ResponseConfig;
