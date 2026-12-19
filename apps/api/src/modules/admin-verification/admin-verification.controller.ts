@@ -23,6 +23,7 @@ import {
   type AdminVerificationCase,
   type AdminVerificationCoa,
   type ProfessionalClaim,
+  type StaffClaimList,
   type AdminVerificationDocument,
   type AdminVerificationList,
   type AdminVerificationReference,
@@ -137,6 +138,18 @@ export class AdminVerificationController {
     @Body(new ZodPipe(CoaCheck)) body: CoaCheck,
   ): Promise<AdminVerificationCoa> {
     return this.service.recordCoa(staff, id, body, reason);
+  }
+
+  /** HZ-03 part 2: the claims checklist of the case's professional, audited like the case. */
+  @Get(':id/claims')
+  @Access(STAFF)
+  @Header('Cache-Control', 'no-store')
+  claims(
+    @CurrentStaff() staff: StaffActor,
+    @Param('id', uuid) id: string,
+    @AccessReason() reason: string,
+  ): Promise<StaffClaimList> {
+    return this.service.claimsOf(staff, id, reason);
   }
 
   /** HZ-03: decide one claim of the case's professional (verified, needs more, rejected). */
