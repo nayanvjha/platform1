@@ -509,6 +509,8 @@ export const SETTING = {
   },
   /** HZ-06: directory v2 filters and explained results (seed 246). */
   mvxDirectoryV2Features: { key: 'features.mvx_directory_v2', schema: FeatureSwitchSetting },
+  /** HZ-06: saved directory searches (seed 363). */
+  mvxSavedSearchesFeatures: { key: 'features.mvx_saved_searches', schema: FeatureSwitchSetting },
   /** SMC-10 (D-SMC-12): no row until the founder picks the windows; read with `getOptional`. */
   searchBudgetAmountBands: {
     key: 'search.budget_amount_bands',

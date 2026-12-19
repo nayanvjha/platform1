@@ -239,6 +239,8 @@ describe('migrations', () => {
       '0214',
       // HZ-06: directory v2 filter indexes.
       '0222',
+      // HZ-06: saved directory searches.
+      '0273',
     ]);
     expect((await status(temp.sql)).every((m) => m.applied)).toBe(true);
   });
