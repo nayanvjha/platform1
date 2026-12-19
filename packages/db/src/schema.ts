@@ -5812,4 +5812,42 @@ export const professionalReviewStats = pgTable('professional_review_stats', {
     .notNull(),
   answerCounts: jsonb('answer_counts').$type<Record<string, number>>().notNull().default({}),
   updatedAt: tstz('updated_at').notNull().defaultNow(),
+/** PT-08 (0260): a published board; the page is the frozen `publication_items.content`. */
+export const publications = pgTable('publications', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  itemKind: text('item_kind').$type<'board'>().notNull(),
+  itemId: uuid('item_id').notNull(),
+  ownerUserId: uuid('owner_user_id')
+    .notNull()
+    .references(() => users.id, { onDelete: 'restrict' }),
+  title: text('title').notNull(),
+  displayName: text('display_name').notNull(),
+  statementVersion: text('statement_version').notNull(),
+  contentSha256: text('content_sha256').notNull(),
+  status: text('status').$type<'published' | 'held' | 'withdrawn'>().notNull().default('published'),
+  publishedAt: tstz('published_at').notNull().defaultNow(),
+  withdrawnAt: tstz('withdrawn_at'),
+});
+export const publicationItems = pgTable(
+  'publication_items',
+  {
+    publicationId: uuid('publication_id')
+      .notNull()
+      .references(() => publications.id, { onDelete: 'cascade' }),
+    itemRef: uuid('item_ref').notNull(),
+    sortOrder: integer('sort_order').notNull(),
+    content: jsonb('content').notNull(),
+    tickedAt: tstz('ticked_at').notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.publicationId, t.itemRef] })],
+);
+/** PT-08 (0260): append-only (a trigger refuses update and delete). */
+export const publicationEvents = pgTable('publication_events', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  publicationId: uuid('publication_id')
+    .notNull()
+    .references(() => publications.id, { onDelete: 'restrict' }),
+  kind: text('kind').$type<'published' | 'withdrawn' | 'held' | 'released'>().notNull(),
+  actorUserId: uuid('actor_user_id').references(() => users.id, { onDelete: 'restrict' }),
+  at: tstz('at').notNull().defaultNow(),
 });

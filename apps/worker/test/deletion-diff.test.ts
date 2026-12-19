@@ -70,6 +70,11 @@ const KEEP: Record<string, string> = {
   // "A homeowner" once the account is closed (FR-8); the row holds no name, phone or address.
   'professional_reviews.author_user_id':
     'a review of a real job, shown as "A homeowner" after erasure (HZ-05 FR-8); no name, phone or address in the row',
+  // PT-08 (0260): the proof of what was published under which statement is kept as ids, dates and a
+  // hash; the name, title and frozen items are erased and the page is withdrawn first.
+  'publications.owner_user_id':
+    'proof of a publication (hash, dates, statement version); name, title and items erased, page withdrawn (PT-08)',
+  'publication_events.actor_user_id': 'append-only proof of a publish or withdraw act (PT-08)',
 };
 
 async function userColumns(): Promise<string[]> {
@@ -350,6 +355,17 @@ async function seedEverything(): Promise<void> {
     INSERT INTO boards (owner_user_id, name) VALUES (${erased}, 'Kitchen ideas') RETURNING id`;
   await sql`INSERT INTO board_items (board_id, kind, note_text, added_by_user_id)
             VALUES (${board!.id}, 'note', 'Brass handles', ${erased})`;
+  // PT-08: a published board and its publish event.
+  const [pub] = await sql<{ id: string }[]>`
+    INSERT INTO publications (item_kind, item_id, owner_user_id, title, display_name,
+                              statement_version, content_sha256)
+    VALUES ('board', ${board!.id}, ${erased}, 'Kitchen ideas', 'Asha R.', 'member-board-1',
+            ${hex64()})
+    RETURNING id`;
+  await sql`INSERT INTO publication_items (publication_id, item_ref, sort_order, content)
+            VALUES (${pub!.id}, ${randomUUID()}, 0, '{"kind":"note","text":"Brass handles"}'::jsonb)`;
+  await sql`INSERT INTO publication_events (publication_id, kind, actor_user_id)
+            VALUES (${pub!.id}, 'published', ${erased})`;
   await sql`INSERT INTO board_shares (board_id, kind, conversation_id, created_by)
             VALUES (${board!.id}, 'conversation', ${asHomeowner!.id}, ${erased})`;
   await sql`INSERT INTO board_canvases (board_id, updated_by_user_id) VALUES (${board!.id}, ${erased})`;
