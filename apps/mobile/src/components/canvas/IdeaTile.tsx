@@ -49,6 +49,9 @@ export function IdeaTile({
   tag,
   name,
   onMore,
+  source,
+  place,
+  onProfessional,
 }: {
   image: IdeaImage;
   /** "Bedroom": the room label. */
@@ -82,6 +85,16 @@ export function IdeaTile({
    * screen reader's "More options" action. No visible control is added to the tile.
    */
   onMore?: () => void;
+  /**
+   * PT-03 (`mvx_idea_source_labels`): where the picture came from ("Real project", "Made with
+   * Tatva AI"), from the server's `source.label`; drawn at the photo's lower-start corner and said
+   * first. Absent while the switch is off: the tile is as before.
+   */
+  source?: string;
+  /** PT-03: the project's area, after the maker in the caption ("Kavya R., Sector 56"). */
+  place?: string | null;
+  /** PT-03 (FR-3): a tap on the maker's name opens their profile; elsewhere opens the idea. */
+  onProfessional?: () => void;
 }) {
   const reduce = useReducedMotion();
   const [failed, setFailed] = useState(false);
@@ -102,12 +115,17 @@ export function IdeaTile({
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={
+          (source ? `${source}. ` : '') +
           // A library design (tagged, never saveable, D-TC-49) is read by its name alone.
-          name && tag && !onSave
+          (name && tag && !onSave
             ? name
             : name
               ? fmt.namedLabel(name, saved)
-              : fmt.ideaLabel(title ? `${title}, ${room}` : room, professional, saved)
+              : fmt.ideaLabel(
+                  title ? `${title}, ${room}` : room,
+                  place ? `${professional}, ${place}` : professional,
+                  saved,
+                ))
         }
         accessibilityHint={failed ? COPY['C01.imageFailed'] : undefined}
         onPress={failed ? retry : onPress}
@@ -138,9 +156,10 @@ export function IdeaTile({
             />
           )}
           {aiTag ? <AITagCorner /> : null}
-          {sample ? (
-            <View style={styles.sample} pointerEvents="none">
-              <SampleTag />
+          {sample || source ? (
+            <View style={styles.sample} pointerEvents="none" testID="idea-source-corner">
+              {source ? <Tag label={source} /> : null}
+              {sample ? <SampleTag /> : null}
             </View>
           ) : tag ? (
             <View style={styles.sample} pointerEvents="none">
@@ -152,9 +171,23 @@ export function IdeaTile({
           <Text variant={title ? 'label' : 'caption'} numberOfLines={title ? 2 : 1}>
             {title || room}
           </Text>
-          <Text variant="caption" tone="secondary" numberOfLines={1}>
-            {professional}
-          </Text>
+          {onProfessional ? (
+            <Pressable
+              accessibilityRole="link"
+              accessibilityLabel={professional}
+              onPress={onProfessional}
+              hitSlop={space[8]}
+              testID="idea-tile-maker"
+            >
+              <Text variant="caption" tone="secondary" numberOfLines={1}>
+                {place ? `${professional}, ${place}` : professional}
+              </Text>
+            </Pressable>
+          ) : (
+            <Text variant="caption" tone="secondary" numberOfLines={1}>
+              {place ? `${professional}, ${place}` : professional}
+            </Text>
+          )}
         </View>
       </Pressable>
       {onSave ? (
@@ -181,7 +214,15 @@ const styles = StyleSheet.create({
     backgroundColor: color.bgSunken,
   },
   fill: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 },
-  sample: { position: 'absolute', left: space[8], bottom: space[8] },
+  sample: {
+    position: 'absolute',
+    left: space[8],
+    right: space[8],
+    bottom: space[8],
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: space[4],
+  },
   failed: {
     position: 'absolute',
     top: 0,
