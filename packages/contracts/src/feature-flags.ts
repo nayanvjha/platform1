@@ -229,6 +229,8 @@ export const FeatureFlagId = z.enum([
   'mvx_ai_results',
   // AI-01 (TATVA-MVP-EXPERIENCE).
   'mvx_ai_designer_entry',
+  // HZ-02 part 3 (TATVA-MVP-EXPERIENCE).
+  'mvx_pro_gate',
 ]);
 export type FeatureFlagId = z.infer<typeof FeatureFlagId>;
 
@@ -1735,6 +1737,16 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     requires: ['ai_workspace'],
     testingDefault: false,
     note: 'AI-01: one door "Redesign my room" (Tatva AI hub, Home, the old room photo and new redesign routes) into five steps on the phone: photo, room, job, look, go, with a draft kept on the phone for 24 hours ("Resume your redesign"). Entry and order only: generation, consent, limits and the per-picture ceiling are the existing ai_workspace path and are enforced by the server whether this is on or off. No legal gate (the consent sheet and its wording are unchanged). Off everywhere (seed 236) until the phone walk passes.',
+  },
+  {
+    id: 'mvx_pro_gate',
+    title: 'Directory lists only complete profiles',
+    area: 'People and projects',
+    brief: false,
+    built: true,
+    backing: [feature('mvx_pro_gate')],
+    testingDefault: false,
+    note: 'HZ-02 part 3: while on, GET /professionals, search, the counts, the home rail and a profile page (404) list only professionals who are verified and meet the published profile minimum (the same rule as the completeness checklist). Existing conversations, enquiries and project teams are unaffected. No legal gate. Hides live profiles: stays off in production until the count of listed profiles it would hide is reported to the founder (HZ-02 section 12; count query in EVIDENCE/HZ-02/hidden-count.sql). Off everywhere (seed 245).',
   },
 ];
 

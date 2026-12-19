@@ -531,6 +531,8 @@ export const SETTING = {
     key: 'features.mvx_pro_completeness',
     schema: FeatureSwitchSetting,
   },
+  /** HZ-02 part 3: the directory lists only complete profiles (seed 245). */
+  mvxProGateFeatures: { key: 'features.mvx_pro_gate', schema: FeatureSwitchSetting },
   /** SMC-10 (D-SMC-12): no row until the founder picks the windows; read with `getOptional`. */
   searchBudgetAmountBands: {
     key: 'search.budget_amount_bands',
