@@ -6,6 +6,7 @@ import { furnitureBoxes } from './furniture/boxes';
 import { focusLevel, levelsByElevation } from './levels';
 import { levelWallHeight } from './model';
 import { stairSolids, stairsStartingOn } from './stairs';
+import { PLAN_RULES_VERSION } from './validate';
 
 /**
  * G-23 task 2 (D-G-08, decided under 8.1): IFC4 from the plan, written as STEP text in TypeScript with
@@ -81,6 +82,9 @@ export interface PlanIfcOptions {
   generated_at: string;
   /** "Not confirmed" goes into the header when the plan has not passed the confirm gate. */
   confirmed?: boolean;
+  /** PS-04 (`mvx_plan_export_hash`): the scene's `sceneGeometryHash`, named in the header
+   * description. Absent: the header is what it was. */
+  geometry_hash?: string;
 }
 
 /** IFC4 stair types for the plan's stair kinds (spiral stairs are not exported). */
@@ -396,10 +400,13 @@ export function planIfc(scene: PlanScene, o: PlanIfcOptions): string {
 
   const status =
     o.confirmed === false ? ' Not confirmed: the plan has not passed the confirm step.' : '';
+  const hashed = o.geometry_hash
+    ? ` Tatva geometry_hash ${o.geometry_hash} rules ${PLAN_RULES_VERSION}.`
+    : '';
   return [
     'ISO-10303-21;',
     'HEADER;',
-    `FILE_DESCRIPTION(('ViewDefinition [ReferenceView]',${stepString(`${PLAN_PRECISION_SENTENCE}${status}`)}),'2;1');`,
+    `FILE_DESCRIPTION(('ViewDefinition [ReferenceView]',${stepString(`${PLAN_PRECISION_SENTENCE}${status}${hashed}`)}),'2;1');`,
     `FILE_NAME(${stepString(`${scene.name}.ifc`)},${stepString(o.generated_at.slice(0, 19))},(''),('Tatva'),'Tatva Plan Studio','Tatva Plan Studio','');`,
     "FILE_SCHEMA(('IFC4'));",
     'ENDSEC;',

@@ -206,6 +206,9 @@ export interface DxfDocumentInput {
   entities: (w: DxfWriter) => void;
   /** W1.05: `R2000` (the default) or `R12` (today's bytes). */
   version?: DxfVersion;
+  /** PS-04: lines written as group-999 comments before the first section, which every reader
+   * ignores. Absent: the bytes are what they were before. */
+  comments?: readonly string[];
 }
 
 /** A whole DXF file in `input.version` (R2000 by default; see the file comment). */
@@ -223,6 +226,7 @@ function r12Document(input: DxfDocumentInput): string {
   const w = new DxfWriter();
   const linetypes = input.linetypes ?? DXF_LINETYPES;
 
+  for (const c of input.comments ?? []) w.pair(999, ascii(c));
   w.pair(0, 'SECTION');
   w.pair(2, 'HEADER');
   w.pair(9, '$ACADVER');
@@ -516,6 +520,7 @@ function r2000Document(input: DxfDocumentInput): string {
 
   // The header comes first in the file but is written last, once `$HANDSEED` is known.
   const h = new DxfWriter('R12');
+  for (const c of input.comments ?? []) h.pair(999, ascii(c));
   h.pair(0, 'SECTION');
   h.pair(2, 'HEADER');
   h.pair(9, '$ACADVER');

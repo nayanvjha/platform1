@@ -507,6 +507,8 @@ export const SETTING = {
     key: 'features.mvx_pro_completeness',
     schema: FeatureSwitchSetting,
   },
+  /** PS-04: exports name the geometry hash of the plan they were made from (seed 330). */
+  mvxPlanExportHashFeatures: { key: 'features.mvx_plan_export_hash', schema: FeatureSwitchSetting },
   /** SMC-10 (D-SMC-12): no row until the founder picks the windows; read with `getOptional`. */
   searchBudgetAmountBands: {
     key: 'search.budget_amount_bands',
