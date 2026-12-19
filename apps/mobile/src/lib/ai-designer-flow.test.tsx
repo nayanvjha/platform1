@@ -14,7 +14,12 @@ import { ApiError } from '@/lib/api';
 import { resetFeatures } from '@/lib/features';
 import { emitConnection, show } from '@/lib/testing/fixtures';
 import { WS_PROJECT, wsId, wsProject, wsRun } from '@/lib/testing/workspace-fixtures';
-import { DESIGNER_COPY, DESIGNER_DRAFT_KEY } from '@/components/ai-workspace/designer-model';
+import {
+  DESIGNER_COPY,
+  DESIGNER_DRAFT_KEY,
+  DESIGNER_SENTENCE_MAX,
+  briefFromParam,
+} from '@/components/ai-workspace/designer-model';
 
 // AI-01: the guided flow rendered end to end from a kept draft, with the API stubbed in the real
 // contracts shape (every id is a TEST FIXTURE): Next through job and look to Go, the sentence kept
@@ -214,5 +219,72 @@ describe('AI-01 DesignerFlow', () => {
     await flush();
     expect(screen.getByText('Step 1 of 5')).toBeTruthy();
     expect(mockCache.has(DESIGNER_DRAFT_KEY)).toBe(false);
+  });
+});
+
+// UX-04 FR-4: the Home "Describe the room you want" sentence arrives as `?brief=`.
+describe('AI-01 DesignerFlow with ?brief= (UX-04)', () => {
+  const toLook = async () => {
+    await press(screen.getByTestId('designer-next'));
+    await press(screen.getByTestId('designer-next'));
+    expect(screen.getByText('Step 4 of 5')).toBeTruthy();
+  };
+
+  it('fills the step 4 sentence and runs nothing before Go', async () => {
+    mockParams = { resume: '1', brief: '  a calm reading corner\nby the window ' };
+    mockCache.set(DESIGNER_DRAFT_KEY, { project_id: WS_PROJECT, step: 'room', job: 'redesign' });
+    serve(
+      {},
+      {
+        [`POST /workspace/projects/${WS_PROJECT}/generations`]: () =>
+          Promise.resolve(wsRun({ run_id: wsId(22), status: 'queued', stage: 'queued' })),
+      },
+    );
+    show(<DesignerRoute />);
+    await flush();
+    await toLook();
+    expect(screen.getByTestId('designer-sentence').props.value).toBe(
+      'a calm reading corner by the window',
+    );
+    expect(calls('POST', `/workspace/projects/${WS_PROJECT}/generations`)).toHaveLength(0);
+    await press(screen.getByTestId('designer-next'));
+    await press(screen.getByTestId('designer-go'));
+    const sent = calls('POST', `/workspace/projects/${WS_PROJECT}/generations`);
+    expect(sent).toHaveLength(1);
+    const body = sent[0]![1]!.body as { settings: Record<string, unknown> };
+    expect(body.settings.prompt).toBe('a calm reading corner by the window');
+  });
+
+  it('never replaces a sentence the person already wrote', async () => {
+    mockParams = { resume: '1', brief: 'something else' };
+    mockCache.set(DESIGNER_DRAFT_KEY, { project_id: WS_PROJECT, step: 'room', job: 'redesign' });
+    serve({ project: wsProject({ settings: { prompt: 'my own words' } }) });
+    show(<DesignerRoute />);
+    await flush();
+    await toLook();
+    expect(screen.getByTestId('designer-sentence').props.value).toBe('my own words');
+  });
+
+  it('resumed at step 4 it leaves the sentence alone, so nothing unseen is sent', async () => {
+    mockParams = { resume: '1', brief: 'something new' };
+    mockCache.set(DESIGNER_DRAFT_KEY, { project_id: WS_PROJECT, step: 'look', job: 'redesign' });
+    serve();
+    show(<DesignerRoute />);
+    await flush();
+    expect(screen.getByText('Step 4 of 5')).toBeTruthy();
+    expect(screen.getByTestId('designer-sentence').props.value).toBe('');
+    await press(screen.getByTestId('designer-next'));
+    expect(screen.getByText('Step 5 of 5')).toBeTruthy();
+    expect(screen.queryByText('something new')).toBeNull();
+  });
+
+  it('cleans the parameter and cuts it to the step limit', () => {
+    expect(briefFromParam(undefined)).toBeNull();
+    expect(briefFromParam('   ')).toBeNull();
+    expect(briefFromParam(['first', 'second'])).toBe('first');
+    expect(briefFromParam('a\tb\u0000c')).toBe('a b c');
+    expect(briefFromParam('x'.repeat(DESIGNER_SENTENCE_MAX + 50))).toHaveLength(
+      DESIGNER_SENTENCE_MAX,
+    );
   });
 });
