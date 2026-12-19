@@ -20,6 +20,7 @@ import { DeletionModule } from './modules/deletion/deletion.module';
 import { BoardDiscoveryModule } from './modules/board-discovery/board-discovery.module';
 import { BoardsModule } from './modules/boards/boards.module';
 import { IdeasModule } from './modules/ideas/ideas.module';
+import { VisualSearchModule } from './modules/visual-search/visual-search.module';
 import { StudioModule } from './modules/studio/studio.module';
 import { CommunityModule } from './modules/community/community.module';
 import { LibraryModule } from './modules/library/library.module';
@@ -93,6 +94,7 @@ export const FEATURE_MODULES: Type[] = [
   BoardsModule,
   BoardDiscoveryModule,
   IdeasModule,
+  VisualSearchModule,
   StudioModule,
   CanvasModule,
   DesignModule,
