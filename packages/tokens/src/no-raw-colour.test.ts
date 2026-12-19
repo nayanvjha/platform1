@@ -57,7 +57,7 @@ describe('lines added by this branch', () => {
     const added = addedLines();
     if (!added) {
       // No origin/main to compare with (a shallow checkout): say so, never pass silently.
-      console.warn('no-raw-colour: origin/main not found, the diff check did not run');
+      process.stderr.write('no-raw-colour: origin/main not found, the diff check did not run\n');
       return;
     }
     const bad = added
