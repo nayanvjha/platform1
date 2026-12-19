@@ -103,7 +103,7 @@ describe('collaborative boards (PT-05)', () => {
     await invite(b, { phone: '+919000011122', role: 'viewer' }).expect(200);
     const notes = await h.db.sql<{ id: string; title: string; deep_link: string }[]>`
       SELECT id, title, deep_link FROM notifications
-       WHERE user_id = ${family.userId} AND event_code = 'NTF-61' AND entity_id = ${b}`;
+       WHERE user_id = ${family.userId} AND event_code = 'NTF-65' AND entity_id = ${b}`;
     expect(notes).toHaveLength(1);
     expect(notes[0]).toMatchObject({
       title: 'Asha invited you to a board',
@@ -119,6 +119,31 @@ describe('collaborative boards (PT-05)', () => {
     ]);
     // The push never names the board or the owner.
     expect(JSON.stringify(rows)).not.toMatch(/Push board|Asha/);
+  });
+
+  it('inviting again after a removal notifies again; Invite only stops a live link', async () => {
+    const b = await board('Again board');
+    const phone = await phoneOf(family);
+    const count = async () =>
+      (
+        await h.db.sql<{ n: number }[]>`
+          SELECT count(*)::int AS n FROM notifications
+           WHERE user_id = ${family.userId} AND event_code = 'NTF-65' AND entity_id = ${b}`
+      )[0]!.n;
+    await invite(b, { phone, role: 'viewer' }).expect(200);
+    await call('post', `/invitations/${b}/accept`, family).expect(200);
+    await call('delete', `/${b}/members/${family.userId}`).expect(204);
+    await new Promise((r) => setTimeout(r, 15));
+    await invite(b, { phone, role: 'viewer' }).expect(200);
+    expect(await count()).toBe(2);
+    // A live link, then "Invite only": the link stops working.
+    const link = BoardInviteLink.parse((await call('post', `/${b}/invite-link`).expect(200)).body);
+    await call('put', `/${b}/privacy`).send({ privacy: 'collaborative' }).expect(200);
+    await request(k.server())
+      .post(`${BOARDS}/invite-links/join`)
+      .set(bearer(stranger.token))
+      .send({ token: link.token })
+      .expect(404);
   });
 
   it('invite by phone, accept, read as a member, see the activity', async () => {

@@ -149,7 +149,10 @@ export class BoardMembersService {
         INSERT INTO board_members (board_id, user_id, role, invited_by, is_professional)
         VALUES (${boardId}, ${target}, ${body.role}, ${me}, ${professional})
         ON CONFLICT (board_id, user_id) DO NOTHING
-        RETURNING user_id`)) as unknown as unknown[];
+        RETURNING user_id, extract(epoch FROM created_at)::text AS at`)) as unknown as {
+        user_id: string;
+        at: string;
+      }[];
       if (inserted.length > 0) {
         await this.log(tx, boardId, me, 'member_invited', { user_id: target, role: body.role });
         // PT-05 FR: the invited person hears about it (in the app, and by push on every ready
@@ -161,7 +164,8 @@ export class BoardMembersService {
           userId: target,
           copy: NTF.boardInvited(o?.name?.trim().split(/\s+/)[0] || 'Someone'),
           entity: { type: 'board', id: boardId },
-          dedupeKey: `boardinvite:${boardId}:${target}`,
+          // Per invitation, not per pair: an invitation after a removal or a leave notifies again.
+          dedupeKey: `boardinvite:${boardId}:${target}:${inserted[0]!.at}`,
           actorUserId: me,
         });
       }
@@ -369,7 +373,8 @@ export class BoardMembersService {
       await tx.execute(
         sql`UPDATE boards SET privacy = ${privacy}::board_privacy WHERE id = ${boardId}`,
       );
-      if (privacy === 'private') await this.revokeLinks(tx, boardId);
+      // Anything but `link` stops every invite link: "Invite only" must mean only the invited.
+      if (privacy !== 'link') await this.revokeLinks(tx, boardId);
       return this.privacyState(tx, boardId);
     });
   }

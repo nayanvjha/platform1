@@ -326,11 +326,11 @@ export const NTF = {
   }),
   /**
    * PT-05 (`mvx_board_collab`): a board invitation, group `messages`. First name only; never the
-   * board name. NTF-61 sits in the 2-digit space the older apps accept (their reader reads
+   * board name. NTF-65 is "board shared to you" in the Amendment A list (NTF-61 onwards: order placed, order stage changed, delivery slot, problem decision, board shared to you, Tatva AI done), and stays in the 2-digit space the installed apps parse (their reader reads
    * `NTF-` and two digits only). Pushes on Android and iPhone alike through the one outbox.
    */
   boardInvited: (ownerFirstName: string): InAppCopy => ({
-    code: 'NTF-61',
+    code: 'NTF-65',
     group: 'messages',
     priority: 'normal',
     title: `${ownerFirstName} invited you to a board`,
