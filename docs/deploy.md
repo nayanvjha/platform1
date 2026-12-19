@@ -30,6 +30,8 @@ Railway's per-service `railway.json` files are deprecated and cannot be used by 
 | `web` | `infra/compose/Dockerfile.web` | `node apps/web/server.js` | none | `/healthz` | on failure, 5 |
 | `edge`, `edge-admin` | `infra/railway/Dockerfile.edge` | image default | none | none | always |
 
+**Watch paths (every service, staging and production, from 18 Dec 2026):** `**`, `!/docs/**`, `!**/*.md`, `!/.github/**`. A push that changes only docs, Markdown or CI files creates no deployment; any other change deploys as before. Set with `railway environment edit -e <env> --service-config <service> build.watchPatterns '<json array>'`; mirrored in each `railway.json` and checked by `scripts/railway-config.test.mjs`. Rollback: set it to `["**"]`.
+
 Every service runs one replica in `asia-southeast1-eqsg3a`.
 
 ## Flow
