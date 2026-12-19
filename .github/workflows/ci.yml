@@ -287,6 +287,11 @@ jobs:
         env:
           PS_CONSISTENCY_REPORT: ${{ runner.temp }}/export-consistency/consistency-report.json
         run: pnpm --filter @tatva/worker exec vitest run test/export-consistency.test.ts
+      - name: Export consistency on 200 random plans (PS-04)
+        if: matrix.group == 'design'
+        env:
+          PLAN_FUZZ_RUNS: '200'
+        run: pnpm --filter @tatva/design exec vitest run src/plan/export-fuzz.test.ts
       - name: Upload the export consistency report
         if: ${{ !cancelled() && matrix.group == 'worker-1' }}
         uses: actions/upload-artifact@v4
