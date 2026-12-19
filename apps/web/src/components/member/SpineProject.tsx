@@ -16,7 +16,6 @@ import {
   type SpineProject as SpineProjectRow,
 } from '@tatva/contracts';
 import { buttonClass } from '@tatva/ui-web';
-import { ShortlistLink } from '@/components/shortlist/ShortlistLink';
 import { APPROVAL_SHEET_COPY } from '@tatva/ui-web/kit/ApprovalSheet';
 import { EmptyState } from '@tatva/ui-web/states/EmptyState';
 import Link from 'next/link';
@@ -233,8 +232,6 @@ export function SpineProject({
       <BriefSection detail={detail} owner={owner} />
       {/* W1.10: each requirement with Met, Open or Conflict. */}
       <RequirementsSection projectId={id} canConfirm={owner || p.role === 'professional'} />
-      {/* HZ-08: the shortlist, while `mvx_shortlist` is on. */}
-      <ShortlistLink projectId={id} />
 
       <section className={styles.section} aria-labelledby="jobs-title" data-testid="jobs">
         <h2 id="jobs-title" className="t-title-3">
