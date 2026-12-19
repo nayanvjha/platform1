@@ -93,9 +93,15 @@ export function BottomSheet({
         behavior="padding"
         style={[styles.sheetHost, panel && styles.panelHost]}
       >
+        {/* Tap outside closes for sighted users. The scrim is not an accessibility element, so
+            TalkBack (where accessibilityViewIsModal has no effect) reaches the sheet's heading
+            first; the sheet's own Close button and Back close it (UX-02, coordinator decision
+            19 Dec 2026). */}
         <Pressable
-          accessibilityLabel="Close"
-          accessibilityRole="button"
+          accessible={false}
+          importantForAccessibility="no-hide-descendants"
+          accessibilityElementsHidden
+          testID="sheet-scrim"
           style={styles.scrim}
           onPress={() => dismissible && onClose()}
         />
