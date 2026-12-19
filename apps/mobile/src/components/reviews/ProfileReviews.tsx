@@ -19,10 +19,13 @@ import { ReviewCard, ReviewSummaryBlock } from './ReviewParts';
 export function ProfileReviews({
   slug,
   onSummary,
+  onReport,
 }: {
   slug: string;
   /** HZ-07 FR-2: the header repeats the rating with its count from this one read. */
   onSummary?: (summary: ReviewSummary) => void;
+  /** HZ-05: report one review (absent for the owner of the profile). */
+  onReport?: (review: PublicReview) => void;
 }) {
   const on = reviewsOn(useFeatures());
   const first = useLoad(
@@ -75,7 +78,7 @@ export function ProfileReviews({
             {REVIEW_COPY.empty}
           </Text>
         ) : (
-          shown.map((r) => <ReviewCard key={r.id} review={r} />)
+          shown.map((r) => <ReviewCard key={r.id} review={r} onReport={onReport} />)
         )}
         {!expanded && page.summary.review_count > 3 ? (
           <Button
