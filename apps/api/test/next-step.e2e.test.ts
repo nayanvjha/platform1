@@ -45,7 +45,7 @@ beforeAll(async () => {
   stranger = await k.homeowner('Neha Jain', 'homeowner');
   pro = await k.verifiedPro('Ankit Sharma');
   await h.valkey.flushdb();
-  for (const f of ['plan_studio', 'project_spine', 'mvx_home_next_step'])
+  for (const f of ['plan_studio', 'project_spine', 'smc_nav_v3', 'mvx_home_next_step'])
     await setting(`features.${f}`, true);
   projectId = HomeProjectDetail.parse(
     (await as(owner.token).post('/home-projects', { name: 'Our flat' }).expect(201)).body,
@@ -64,6 +64,10 @@ describe('Home next step (UX-04)', () => {
       .post(`/home-projects/${projectId}/next-step/dismiss`, { step_id: 'add_brief' })
       .expect(404);
     await setting('features.mvx_home_next_step', true);
+    // It follows navigation V3 (registry `requires`): off there, off here.
+    await setting('features.smc_nav_v3', false);
+    await as(owner.token).get(`/home-projects/${projectId}/next-step`).expect(404);
+    await setting('features.smc_nav_v3', true);
   });
 
   it('a stranger gets 404, never a hint that the project exists', async () => {

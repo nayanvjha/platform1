@@ -1757,8 +1757,9 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     brief: false,
     built: true,
     backing: [feature('mvx_home_next_step')],
+    requires: ['smc_nav_v3'],
     testingDefault: false,
-    note: 'UX-04: Home shows one next step for the member\'s project, computed from records with no model call (GET /home-projects/{id}/next-step; POST .../next-step/dismiss hides a step for that member for 24 hours). Labelled "Suggested by your project". Gates only the card: the intent tiles and Home work without it. No legal gate, no new spend. Off everywhere (seed 300) until the phone walk passes.',
+    note: 'UX-04: Home shows one next step for the member\'s project, computed from records with no model call (GET /home-projects/{id}/next-step; POST .../next-step/dismiss hides a step for that member for 24 hours). Labelled "Suggested by your project". Gates only the card: the intent tiles and Home work without it. The phone card sits in the navigation V3 Home, so it shows only while smc_nav_v3 is also on (a founder gate in production); the server answer links to the V3 Community. No legal gate, no new spend. Off everywhere (seed 300) until the phone walk passes.',
   },
 ];
 
