@@ -239,6 +239,8 @@ describe('migrations', () => {
       '0214',
       // HZ-09: consultation requests.
       '0271',
+      // HZ-10: the leads pipeline.
+      '0272',
     ]);
     expect((await status(temp.sql)).every((m) => m.applied)).toBe(true);
   });
