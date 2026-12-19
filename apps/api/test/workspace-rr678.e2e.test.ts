@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import {
   ConceptSimilarProducts,
+  ShopTheLook,
   RoomPhotoSet,
   VASTU_INTERPRETATIONS_NOTE,
   WorkspaceProject,
@@ -491,5 +492,41 @@ describe('RR-7 similar products', () => {
       `/workspace/projects/${c.projectId}/concepts/${randomUUID()}/products`,
       ho.token,
     ).expect(404);
+  });
+
+  // AI-09: the same match, grouped by the items the concept names, on a new route behind a switch.
+  it('AI-09 shop the look: items with similar products, no price, off by default, narrowed by category', async () => {
+    const c = await concept({ style_slug: 'japandi', materials: ['teak', 'linen'] });
+    const path = `/workspace/projects/${c.projectId}/concepts/${c.outputId}/shop-the-look`;
+    await api('get', path, ho.token).expect(404);
+    await setting('features.flags', { overrides: { mvx_ai_shop_look: true } });
+    const res = ShopTheLook.parse((await api('get', path, ho.token).expect(200)).body);
+    expect(res.matching).toBe('on');
+    expect(res.price_display).toBe('not_shown');
+    expect(res.items.length).toBeGreaterThan(0);
+    expect(res.items.length).toBeLessThanOrEqual(6);
+    const names = res.items.flatMap((i) => i.products.map((p) => p.product.name));
+    expect(names).toContain('TEST Japandi bed');
+    expect(names).not.toContain('TEST Own source bed');
+    expect(names).not.toContain('TEST Demo bed');
+    expect(res.items.every((i) => i.products.length <= 3)).toBe(true);
+    expect(JSON.stringify(res)).not.toMatch(/price_paise|mrp|₹|"price"/i);
+    const bed = res.items.find((i) =>
+      i.products.some((p) => p.product.name === 'TEST Japandi bed'),
+    )!;
+    const one = ShopTheLook.parse(
+      (await api('get', `${path}?category=${bed.category}`, ho.token).expect(200)).body,
+    );
+    expect(one.items.map((i) => i.category)).toEqual([bed.category]);
+    await api('get', `${path}?category=not_a_category`, ho.token).expect(400);
+    await api('get', path, other.token).expect(404);
+    await setting('features.flags', {
+      overrides: { mvx_ai_shop_look: true, product_matching: false },
+    });
+    expect(ShopTheLook.parse((await api('get', path, ho.token).expect(200)).body)).toMatchObject({
+      matching: 'off',
+      items: [],
+    });
+    await setting('features.flags', { overrides: {} });
   });
 });

@@ -21,6 +21,8 @@ import {
   type PromptAssistResponse,
   GENERATION_SPEC_VERSION,
   GenerateConceptsRequest,
+  CatalogueCategory,
+  type ConceptDirection,
   GenerationSpec,
   PatchWorkspaceReading,
   applyReadingEdits,
@@ -67,6 +69,7 @@ import {
   type WorkspaceStyleList,
   type WorkspaceVastu,
   type CreateTurnResponse,
+  type ShopTheLook,
   type WorkspaceTurnList,
   type WorkspaceUses,
   CreateProjectMemoryRequest,
@@ -1603,6 +1606,46 @@ export class WorkspaceService {
     outputId: string,
   ): Promise<ConceptSimilarProducts> {
     await this.assertWorkspaceOn();
+    const input = await this.conceptMatchInput(actor, projectId, outputId);
+    const products = await this.conceptProducts.similar(input);
+    return { output_id: outputId, products, price_display: 'not_shown' };
+  }
+
+  /**
+   * AI-09: `GET /workspace/projects/:id/concepts/:outputId/shop-the-look`. 404 while `mvx_ai_shop_look`
+   * or `ai_workspace` is off or for a concept that is not this member's. No model call, no price.
+   */
+  async shopTheLook(
+    actor: UserActor,
+    projectId: string,
+    outputId: string,
+    rawCategory: unknown,
+  ): Promise<ShopTheLook> {
+    await this.assertWorkspaceOn();
+    await this.features.assertOn('mvx_ai_shop_look');
+    const category =
+      rawCategory === undefined || rawCategory === ''
+        ? null
+        : CatalogueCategory.safeParse(rawCategory);
+    if (category && !category.success) throw new ApiError('VALIDATION_FAILED');
+    const input = await this.conceptMatchInput(actor, projectId, outputId);
+    const { matching, items } = await this.conceptProducts.shopItems(
+      input,
+      category ? category.data : null,
+    );
+    return { output_id: outputId, matching, items, price_display: 'not_shown' };
+  }
+
+  /** The concept's room, direction and style, read from what the run stored (404 for another's). */
+  private async conceptMatchInput(
+    actor: UserActor,
+    projectId: string,
+    outputId: string,
+  ): Promise<{
+    room: ReturnType<typeof toRoomType>;
+    direction: ConceptDirection | null;
+    styleSlug: string | null;
+  }> {
     const row = await this.own(actor, projectId);
     const [o] = await this.db.sql<{ variant_index: number; spec: unknown }[]>`
       SELECT o.variant_index, s.spec
@@ -1622,12 +1665,7 @@ export class WorkspaceService {
       roomType === 'auto'
         ? await this.roomGuess(row, await this.readingOf(actor, row).catch(() => null))
         : toRoomType(roomType);
-    const products = await this.conceptProducts.similar({
-      room,
-      direction,
-      styleSlug: spec?.style_slug ?? null,
-    });
-    return { output_id: outputId, products, price_display: 'not_shown' };
+    return { room, direction, styleSlug: spec?.style_slug ?? null };
   }
 
   /**

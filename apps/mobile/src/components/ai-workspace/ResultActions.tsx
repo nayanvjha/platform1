@@ -43,6 +43,7 @@ export function ResultActionRow({
   problem,
   photo,
   tools,
+  shop,
 }: {
   /** AHS-P08.5: the photo tools row; `onContinue` null when there is no picture to edit. */
   photo?: { onContinue: (() => void) | null; notSetUp: boolean };
@@ -81,6 +82,8 @@ export function ResultActionRow({
   project?: { note: string | null; onAdd: () => void };
   /** 052: "What is wrong?" on this picture (a Tatva AI one only); `sent` once it was told. */
   problem?: { sent: boolean; onOpen: () => void };
+  /** AI-09: "Shop the look" (a Tatva AI picture, while `mvx_ai_shop_look` is on). */
+  shop?: { onOpen: () => void };
   /** Make it wider, Adjust light and Enlarge, for a Tatva AI picture whose tools are on. */
   tools?: ReactNode;
 }) {
@@ -107,6 +110,7 @@ export function ResultActionRow({
     (plan3d ? 1 : 0) +
     (project ? 1 : 0) +
     (problem ? 1 : 0) +
+    (shop ? 1 : 0) +
     (tools ? 1 : 0);
   const anything =
     actions.save !== null ||
@@ -235,6 +239,17 @@ export function ResultActionRow({
               disabled={moreLike.disabled}
               hint={moreLike.line ?? t('ws.result.more_like_hint')}
               onPress={onMoreLike}
+            />
+          ) : null}
+          {shop ? (
+            <WsButton
+              testID="ws-shop-look"
+              label={t('ws.shop.open')}
+              hint={t('ws.shop.open_hint')}
+              variant="secondary"
+              small
+              disabled={closed}
+              onPress={shop.onOpen}
             />
           ) : null}
           {onDetails ? (

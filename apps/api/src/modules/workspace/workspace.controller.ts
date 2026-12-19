@@ -31,6 +31,7 @@ import type {
   StartSegmentsResponse,
   WorkspaceStyleList,
   CreateTurnResponse,
+  type ShopTheLook,
   ProjectMemoryItem,
   ProjectMemoryList,
   WorkspaceTurnList,
@@ -327,6 +328,24 @@ export class WorkspaceController {
     @Param('outputId', uuid) outputId: string,
   ): Promise<ConceptSimilarProducts> {
     return this.workspace.conceptSimilarProducts(actor, id, outputId);
+  }
+
+  /**
+   * AI-09: "Shop the look". The items the concept names, each with similar listed products (no
+   * price). 200 `ShopTheLook`; `?category=` narrows to one item. 404 while `mvx_ai_shop_look` is
+   * off or for a concept that is not the caller's; 400 for an unknown category.
+   */
+  @Get('projects/:id/concepts/:outputId/shop-the-look')
+  @Access(HOMEOWNER)
+  @WebSession()
+  @RateLimit(AI_READ)
+  shopTheLook(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+    @Param('outputId', uuid) outputId: string,
+    @Query('category') category?: string,
+  ): Promise<ShopTheLook> {
+    return this.workspace.shopTheLook(actor, id, outputId, category);
   }
 
   /** RR-8: the budget band, the wall direction the member gave, and Vastu guidance for that wall. */
