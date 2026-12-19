@@ -28,13 +28,17 @@ export const RESULTS_COPY = {
   planRun: 'Run',
   planCancel: 'Cancel',
   planChecking: 'Checking the plan',
+  planAsk:
+    'I could not tell which part you want changed, so Tatva AI will ask you. Nothing changes until you answer.',
 } as const;
 
 /** The plan card's lines, from the server's preview (nothing a model wrote). */
 export function planLines(plan: TurnPlanPreview): { keep: string; change: string; cost: string } {
   return {
     keep: `${RESULTS_COPY.planKeep}: ${plan.keeps.join(', ')}`,
-    change: `${RESULTS_COPY.planChange}: ${plan.changes.join(', ')}`,
+    change: plan.changes.length
+      ? `${RESULTS_COPY.planChange}: ${plan.changes.join(', ')}`
+      : RESULTS_COPY.planAsk,
     cost: plan.uses > 0 ? RESULTS_COPY.planCost : '',
   };
 }
@@ -75,7 +79,8 @@ export function ResultsRefine({
     setChecking(true);
     const found = await previewPlan(words, target.versionId).catch(() => null);
     setChecking(false);
-    if (found && found.kind === 'plan') {
+    // A sentence the list does not read (kind ask) still gets the card, with Tatva AI asking next.
+    if (found && (found.kind === 'plan' || found.kind === 'ask')) {
       planFor.current = words;
       setPlan(found);
       return;

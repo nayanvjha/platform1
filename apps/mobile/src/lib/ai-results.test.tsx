@@ -341,6 +341,22 @@ describe('AI-08 plan before Run', () => {
     expect(turnCalls()).toHaveLength(1);
   });
 
+  it('a sentence the preview cannot read still shows a card that says Tatva AI will ask', async () => {
+    serve(
+      { flags: ON, project },
+      {
+        [PREVIEW]: () =>
+          Promise.resolve({ ...plan, kind: 'ask', changes: [], makes_picture: false, uses: 0 }),
+      },
+    );
+    await open();
+    await type('Hmm, not sure');
+    await send();
+    expect(screen.getByText(RESULTS_COPY.planAsk)).toBeTruthy();
+    expect(screen.queryByTestId('ws-plan-cost')).toBeNull();
+    expect(turnCalls()).toHaveLength(0);
+  });
+
   it('drops the plan when the words change', async () => {
     serve({ flags: ON, project }, { [PREVIEW]: () => Promise.resolve(plan) });
     await open();
