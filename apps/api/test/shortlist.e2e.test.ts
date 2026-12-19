@@ -1,0 +1,213 @@
+import {
+  ErrorEnvelope,
+  HomeProjectDetail,
+  ProjectMember,
+  ShortlistCompare,
+  ShortlistList,
+  SpineProjectList,
+} from '@tatva/contracts';
+import request from 'supertest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { createHarness, type Harness } from './harness';
+import { bearer, memberFactory } from './member';
+import { portfolioKit } from './portfolio';
+
+/**
+ * HZ-08: the shortlist and the facts-only compare. Any member reads, edit rights write, a stranger
+ * gets 404; at most 10 entries; compare takes 2 or 3 ids; a hidden professional shows as not
+ * available with the note kept; no score or winner; nothing for a professional to read. TEST
+ * FIXTURES only.
+ */
+let h: Harness;
+const PREFIX = '97530';
+const server = () => h.app.getHttpServer();
+type Who = { token: string; userId: string };
+let owner: Who;
+let viewer: Who;
+let stranger: Who;
+let projectId: string;
+let pros: { token: string; userId: string; proId: string }[] = [];
+const codeOf = (body: unknown) => ErrorEnvelope.parse(body).error.code;
+const setFlag = (key: string, enabled: boolean) =>
+  h.db
+    .sql`INSERT INTO settings (key, value, description) VALUES (${key}, ${JSON.stringify({ enabled })}::jsonb, 'test')
+             ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`;
+const as = (t: string) => ({
+  get: (p: string) => request(server()).get(`/api/v1${p}`).set(bearer(t)),
+  put: (p: string, b: object = {}) => request(server()).put(`/api/v1${p}`).set(bearer(t)).send(b),
+  post: (p: string, b: object = {}) => request(server()).post(`/api/v1${p}`).set(bearer(t)).send(b),
+  del: (p: string) => request(server()).delete(`/api/v1${p}`).set(bearer(t)),
+});
+const list = (t: string) => as(t).get(`/home-projects/${projectId}/shortlist`);
+const add = (t: string, i: number, body: object = {}) =>
+  as(t).put(`/home-projects/${projectId}/shortlist/${pros[i]!.proId}`, body);
+const compare = (t: string, idx: number[]) =>
+  as(t).get(
+    `/home-projects/${projectId}/shortlist/compare?ids=${idx.map((i) => pros[i]!.proId).join(',')}`,
+  );
+
+beforeAll(async () => {
+  h = await createHarness({ valkeyDb: 9 });
+  const make = memberFactory(h, PREFIX);
+  const kit = portfolioKit(h, '97531');
+  owner = await make('Asha Rao', 'homeowner'); // seq 0
+  viewer = await make('Kabir Das', 'homeowner'); // seq 1
+  stranger = await make('Stranger Person', 'homeowner'); // seq 2
+  await h.valkey.flushdb();
+  await setFlag('features.project_spine', true);
+  await setFlag('features.mvx_shortlist', true);
+  for (let i = 0; i < 12; i += 1) {
+    if (i % 4 === 3) await h.valkey.flushdb();
+    const p = await kit.professional(`TEST Shortlist Pro ${i}`);
+    await h.db.sql`UPDATE professionals SET verification_status = 'verified', verified_at = now(),
+                          languages = ARRAY['hi','en'], budget_bands = ARRAY['5_to_15l'], years_experience = ${i + 1}
+                    WHERE id = ${p.proId}`;
+    pros.push(p);
+  }
+  projectId = HomeProjectDetail.parse(
+    (await as(owner.token).post('/home-projects', { name: 'Our flat' }).expect(201)).body,
+  ).id;
+  const invited = ProjectMember.parse(
+    (
+      await as(owner.token)
+        .post(`/home-projects/${projectId}/members`, { phone: `${PREFIX}00001`, role: 'viewer' })
+        .expect(201)
+    ).body,
+  );
+  expect(invited.role).toBe('viewer');
+  const mine = SpineProjectList.parse(
+    (await as(viewer.token).get('/me/projects').expect(200)).body,
+  );
+  const row = mine.data.find((p) => p.id === projectId)!;
+  await as(viewer.token).post(`/me/project-invites/${row.invite_id}/accept`).expect(200);
+});
+afterAll(async () => {
+  await h?.close();
+});
+
+describe('shortlist', () => {
+  it('is 404 while the switch is off', async () => {
+    await setFlag('features.mvx_shortlist', false);
+    const res = await list(owner.token);
+    expect(res.status).toBe(404);
+    await setFlag('features.mvx_shortlist', true);
+  });
+
+  it('adds, edits the note, and lists in the order added', async () => {
+    const a = ShortlistList.parse(
+      (await add(owner.token, 0, { note: 'Good with kitchens' }).expect(200)).body,
+    );
+    expect(a.entries).toHaveLength(1);
+    expect(a.entries[0]).toMatchObject({ available: true, note: 'Good with kitchens' });
+    expect(a.limit).toBe(10);
+    expect(a.can_edit).toBe(true);
+    await add(owner.token, 1).expect(200);
+    const edited = ShortlistList.parse(
+      (await add(owner.token, 0, { note: 'Called on Monday' }).expect(200)).body,
+    );
+    expect(edited.entries.map((e) => e.note)).toEqual(['Called on Monday', null]);
+    // Adding again without a note keeps the note; a null clears it.
+    await add(owner.token, 0).expect(200);
+    expect(ShortlistList.parse((await list(owner.token).expect(200)).body).entries[0]!.note).toBe(
+      'Called on Monday',
+    );
+    await add(owner.token, 0, { note: null }).expect(200);
+    expect(
+      ShortlistList.parse((await list(owner.token).expect(200)).body).entries[0]!.note,
+    ).toBeNull();
+  });
+
+  it('rejects a note over 200 characters', async () => {
+    const res = await add(owner.token, 0, { note: 'x'.repeat(201) });
+    expect(res.status).toBe(400);
+  });
+
+  it('lets a viewer read but not write; a stranger gets 404 everywhere', async () => {
+    const seen = ShortlistList.parse((await list(viewer.token).expect(200)).body);
+    expect(seen.can_edit).toBe(false);
+    expect(seen.entries.length).toBeGreaterThan(0);
+    expect((await add(viewer.token, 2)).status).toBe(404);
+    expect(
+      (await as(viewer.token).del(`/home-projects/${projectId}/shortlist/${pros[0]!.proId}`))
+        .status,
+    ).toBe(404);
+    for (const res of [
+      await list(stranger.token),
+      await add(stranger.token, 2),
+      await compare(stranger.token, [0, 1]),
+      await as(stranger.token).del(`/home-projects/${projectId}/shortlist/${pros[0]!.proId}`),
+    ])
+      expect(codeOf(res.body)).toBe('PROJECT_NOT_FOUND');
+  });
+
+  it('refuses the 11th professional with a clear limit error', async () => {
+    for (let i = 2; i < 10; i += 1) await add(owner.token, i).expect(200);
+    expect(ShortlistList.parse((await list(owner.token).expect(200)).body).entries).toHaveLength(
+      10,
+    );
+    const res = await add(owner.token, 10);
+    expect(res.status).toBe(409);
+    expect(codeOf(res.body)).toBe('LIMIT_REACHED');
+  });
+
+  it('answers 404 for a professional who is not listed', async () => {
+    await h.db
+      .sql`UPDATE professionals SET verification_status = 'not_started' WHERE id = ${pros[11]!.proId}`;
+    expect((await add(owner.token, 11)).status).toBe(404);
+  });
+
+  it('compares two or three on facts only: no score, no winner', async () => {
+    const res = ShortlistCompare.parse((await compare(owner.token, [2, 0, 1]).expect(200)).body);
+    expect(res.columns.map((c) => c.professional_id)).toEqual([
+      pros[2]!.proId,
+      pros[0]!.proId,
+      pros[1]!.proId,
+    ]);
+    expect(res.columns[0]).toMatchObject({
+      languages: ['hi', 'en'],
+      budget_bands: ['5_to_15l'],
+      years_experience: 3,
+    });
+    expect(JSON.stringify(res)).not.toMatch(/score|winner|best|rank/i);
+    expect(
+      ShortlistCompare.parse((await compare(viewer.token, [0, 1]).expect(200)).body).columns,
+    ).toHaveLength(2);
+  });
+
+  it('rejects one id, four ids and an id that is not on the list', async () => {
+    expect((await compare(owner.token, [0])).status).toBe(400);
+    expect((await compare(owner.token, [0, 1, 2, 3])).status).toBe(400);
+    expect((await compare(owner.token, [0, 11])).status).toBe(404);
+  });
+
+  it('shows a hidden professional as not available, keeping the note, and drops the facts', async () => {
+    await add(owner.token, 3, { note: 'Ask about timelines' }).expect(200);
+    await h.db.sql`UPDATE users SET status = 'suspended' WHERE id = ${pros[3]!.userId}`;
+    const l = ShortlistList.parse((await list(owner.token).expect(200)).body);
+    const e = l.entries.find((x) => x.professional_id === pros[3]!.proId)!;
+    expect(e).toMatchObject({
+      available: false,
+      display_name: null,
+      slug: null,
+      note: 'Ask about timelines',
+    });
+    const c = ShortlistCompare.parse((await compare(owner.token, [3, 0]).expect(200)).body);
+    expect(c.columns[0]).toMatchObject({
+      available: false,
+      display_name: null,
+      languages: [],
+      note: 'Ask about timelines',
+    });
+    await h.db.sql`UPDATE users SET status = 'active' WHERE id = ${pros[3]!.userId}`;
+  });
+
+  it('removes an entry, and the professional has no route that reads the list', async () => {
+    await as(owner.token)
+      .del(`/home-projects/${projectId}/shortlist/${pros[0]!.proId}`)
+      .expect(204);
+    const l = ShortlistList.parse((await list(owner.token).expect(200)).body);
+    expect(l.entries.some((e) => e.professional_id === pros[0]!.proId)).toBe(false);
+    // A professional who is not on the project cannot read it (404, never a count).
+    expect(codeOf((await list(pros[1]!.token)).body)).toBe('PROJECT_NOT_FOUND');
+  });
+});
