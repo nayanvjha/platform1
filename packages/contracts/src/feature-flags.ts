@@ -221,6 +221,8 @@ export const FeatureFlagId = z.enum([
   'mvx_pro_claims',
   // PS-06 (TATVA-MVP-EXPERIENCE).
   'mvx_plan_upload_in_project',
+  // AI-01 (TATVA-MVP-EXPERIENCE).
+  'mvx_ai_designer_entry',
 ]);
 export type FeatureFlagId = z.infer<typeof FeatureFlagId>;
 
@@ -1683,6 +1685,17 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     requires: ['plan_input'],
     testingDefault: false,
     note: 'PS-06: an uploaded plan (PNG, JPEG, PDF, DXF) is saved into the member\'s chosen home project or a new one; POST /plans takes an optional source "upload" (version 1 is an import); the web shows "Not scaled yet" until a typed length and lists the project\'s plans with an upload entry; the phone viewer shows a project chip, versions and "Open on a computer". No legal gate. Off everywhere (seed 233) until the web and phone walks pass.',
+    },
+    {
+    id: 'mvx_ai_designer_entry',
+    title: 'Redesign my room, the guided Tatva AI flow',
+    area: 'Room photo and Tatva AI',
+    brief: false,
+    built: true,
+    backing: [feature('mvx_ai_designer_entry')],
+    requires: ['ai_workspace'],
+    testingDefault: false,
+    note: 'AI-01: one door "Redesign my room" (Tatva AI hub, Home, the old room photo and new redesign routes) into five steps on the phone: photo, room, job, look, go, with a draft kept on the phone for 24 hours ("Resume your redesign"). Entry and order only: generation, consent, limits and the per-picture ceiling are the existing ai_workspace path and are enforced by the server whether this is on or off. No legal gate (the consent sheet and its wording are unchanged). Off everywhere (seed 236) until the phone walk passes.',
   },
 ];
 

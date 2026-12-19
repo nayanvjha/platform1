@@ -1015,9 +1015,9 @@
       "production": "off"
     },
     {
-      "id": "mvx_plan_upload_in_project",
-      "title": "Upload a plan into a home project",
-      "area": "House plans",
+      "id": "mvx_ai_designer_entry",
+      "title": "Redesign my room, the guided Tatva AI flow",
+      "area": "Room photo and Tatva AI",
       "own_switch": true,
       "staging": "off",
       "production": "off"
