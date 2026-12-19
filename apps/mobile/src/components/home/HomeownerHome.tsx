@@ -43,6 +43,8 @@ import { useProfessionalRole } from '@/lib/pro-onboarding';
 import { useSignInFlow } from '@/lib/sign-in-flow';
 import { color, radius, size, space } from '@/theme';
 import { HomeProjectsSection } from '@/components/project-record/ProjectsList';
+import { DesignerHomeCard } from '@/components/ai-workspace/DesignerHomeCard';
+import { designerOn } from '@/components/ai-workspace/designer-model';
 import { ContinueList } from './ContinueList';
 import { FeatureTile } from './FeatureTile';
 import { START_COPY, StartChooser } from './StartChooser';
@@ -60,7 +62,15 @@ const H11_ROWS = 2;
 
 /** One block of Home. A1 (hub redesign) replaces or adds slots without rewriting the screen. */
 export interface HomeSlot {
-  key: 'blocks' | 'projects' | 'conversations' | 'area' | 'tiles' | 'near_you' | 'how_it_works';
+  key:
+    | 'blocks'
+    | 'projects'
+    | 'conversations'
+    | 'area'
+    | 'designer'
+    | 'tiles'
+    | 'near_you'
+    | 'how_it_works';
   node: ReactNode;
 }
 
@@ -372,6 +382,8 @@ export function HomeownerHome() {
         </Panel>
       ),
     });
+  // AI-01 (`mvx_ai_designer_entry`): "Redesign my room" and "Resume your redesign" above the tiles.
+  if (designerOn(features)) slots.push({ key: 'designer', node: <DesignerHomeCard /> });
   slots.push({
     key: 'tiles',
     node: (
