@@ -168,4 +168,4 @@ staff override in the console, with a reason and an audit row (registry rule 3).
 | `mvx_plan_scale_gate` | Plan scale only from a typed length | House plans | yes | off | off |
 | `mvx_pro_completeness` | Profile completeness checklist | People and projects | yes | off | off |
 | `mvx_pro_claims` | Professional claims with evidence states | People and projects | yes | off | off |
-| `mvx_search_v2` | One search box with a scope | Ideas and boards | yes | off | off |
+| `mvx_ai_designer_entry` | Redesign my room, the guided Tatva AI flow | Room photo and Tatva AI | yes | off | off |

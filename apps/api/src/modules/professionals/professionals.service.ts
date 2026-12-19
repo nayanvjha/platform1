@@ -49,6 +49,7 @@ import {
   verificationStillMissing,
   type CaseRow,
 } from '../verification/verification-reads';
+import { syncProfileClaim } from './claims-store';
 import { checkProfileImage, dropWaitingFile, ownImageUrl } from './profile-image';
 
 type Runner = DbHandle['db'] | Tx;
@@ -224,7 +225,11 @@ export class ProfessionalsService {
         set.coaCheckedAt = null;
         set.coaCheckedByStaffId = null;
         await dropCoaCheck(tx, row.id);
+        await syncProfileClaim(tx, row.id, 'coa', set.coaRegistrationNo ?? null);
       }
+      // HZ-03 FR-7: a changed GSTIN takes its claim back to waiting for a staff check.
+      if (set.gstin !== undefined && set.gstin !== row.gstin)
+        await syncProfileClaim(tx, row.id, 'gstin', set.gstin ?? null);
       if (Object.keys(set).length > 0) {
         await tx.update(schema.professionals).set(set).where(eq(schema.professionals.id, row.id));
       }
@@ -396,9 +401,13 @@ export class ProfessionalsService {
     const c = changes as ProposedChanges;
     const set: Partial<typeof schema.professionals.$inferInsert> = {};
     if (c.business_name) set.businessName = c.business_name.to;
-    if (c.gstin) set.gstin = c.gstin.to;
+    if (c.gstin) {
+      set.gstin = c.gstin.to;
+      await syncProfileClaim(tx, professionalId, 'gstin', c.gstin.to);
+    }
     if (c.coa_registration_no) {
       set.coaRegistrationNo = c.coa_registration_no.to;
+      await syncProfileClaim(tx, professionalId, 'coa', c.coa_registration_no.to);
       // The old number's check goes with it; the decision then writes the one staff just made.
       set.coaCheckedAt = null;
       set.coaCheckedByStaffId = null;
