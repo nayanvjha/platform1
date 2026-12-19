@@ -531,6 +531,9 @@ export const SETTING = {
   },
   /** HZ-02 part 3: the directory lists only complete profiles (seed 245). */
   mvxProGateFeatures: { key: 'features.mvx_pro_gate', schema: FeatureSwitchSetting },
+  /** PT-08: publishing with rights, the master switch (seed 340) and member boards (seed 341). */
+  mvxPublishV2Features: { key: 'features.mvx_publish_v2', schema: FeatureSwitchSetting },
+  mvxMemberPublishFeatures: { key: 'features.mvx_member_publish', schema: FeatureSwitchSetting },
   /** SMC-10 (D-SMC-12): no row until the founder picks the windows; read with `getOptional`. */
   searchBudgetAmountBands: {
     key: 'search.budget_amount_bands',
