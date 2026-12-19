@@ -77,6 +77,7 @@ export const ROUTE_SCREENS: Readonly<Record<string, string | null>> = {
   // PT-05: invitations and boards shared with me; joining by an invite link.
   'boards/invitations': 'B-08',
   'boards/join/[token]': 'B-08',
+  'boards/member/[id]': 'B-02',
   'boards/[id]/preview': 'B-06',
   'boards/[id]/canvas': 'B-04',
   'boards/[id]/present': 'B-07',
