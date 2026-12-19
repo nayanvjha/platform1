@@ -110,6 +110,39 @@ test.describe('SMC-16 navigation V3 (web)', () => {
     expect(fallback.slice(0, 2)).toEqual(['professionals', 'projects']);
   });
 
+  // UX-02 FR-7: the public header follows the V3 order (Ideas, Studio, Plan, Products, Community);
+  // an item whose switch is off is absent, never greyed, so the check keeps the order of what shows.
+  const V3_ORDER = ['Ideas', 'Studio', 'Plan', 'Products', 'Community'];
+  const inV3Order = (labels: string[]) =>
+    labels.filter((l) => V3_ORDER.includes(l)).join('|') ===
+    V3_ORDER.filter((l) => labels.includes(l)).join('|');
+
+  test('UX-02: at 1280 the header links run in the V3 order and end with Community', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto(`${BASE}/`);
+    const links = page.getByTestId('site-nav').getByRole('link');
+    const labels = (await links.allInnerTexts()).map((t) => t.trim());
+    expect(labels.length).toBeGreaterThanOrEqual(2);
+    expect(inV3Order(labels)).toBe(true);
+    expect(labels[labels.length - 1]).toBe('Community');
+  });
+
+  test('UX-02: at 390 the menu sheet holds the same V3 order, then Help', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(`${BASE}/`);
+    await expect(page.getByTestId('site-nav')).toBeHidden();
+    const button = page.getByTestId('site-menu-button');
+    await button.click();
+    await expect(button).toHaveAttribute('aria-expanded', 'true');
+    const menu = page.getByTestId('site-menu');
+    const labels = (await menu.getByRole('link').allInnerTexts()).map((t) => t.trim());
+    expect(inV3Order(labels)).toBe(true);
+    expect(labels).toContain('Community');
+    expect(labels.indexOf('Help')).toBeGreaterThan(labels.indexOf('Community'));
+  });
+
   for (const w of WIDTHS) {
     test(`Community passes axe and never scrolls sideways at ${w.width} (${w.name})`, async ({
       page,
