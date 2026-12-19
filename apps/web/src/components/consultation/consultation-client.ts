@@ -1,0 +1,32 @@
+import {
+  type ConsultationCreate,
+  ConsultationCreated,
+  MessageList,
+  type SendMessage,
+  Message,
+} from '@tatva/contracts';
+import { memberFetch } from '@/lib/member-api';
+
+/**
+ * HZ-09 on the web: the structured consultation request (`POST /conversations/consultation`,
+ * behind `mvx_consultation`, 404 while off) and the thread reads and writes the web needs to see
+ * the reply. One idempotency key per set of answers, so a double click never sends twice.
+ */
+const enc = encodeURIComponent;
+export const consultationApi = {
+  create: (body: ConsultationCreate, key: string) =>
+    memberFetch('/conversations/consultation', ConsultationCreated, {
+      method: 'POST',
+      body,
+      headers: { 'Idempotency-Key': key },
+    }),
+};
+export const threadApi = {
+  messages: (conversationId: string) =>
+    memberFetch(`/conversations/${enc(conversationId)}/messages`, MessageList),
+  send: (conversationId: string, body: SendMessage) =>
+    memberFetch(`/conversations/${enc(conversationId)}/messages`, Message, {
+      method: 'POST',
+      body,
+    }),
+};
