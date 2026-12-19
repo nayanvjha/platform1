@@ -324,6 +324,19 @@ export const NTF = {
     body: 'Open Projects to accept or decline.',
     deepLink: '/projects',
   }),
+  /**
+   * PT-05 (`mvx_board_collab`): a board invitation, group `messages`. First name only; never the
+   * board name. NTF-61 sits in the 2-digit space the older apps accept (their reader reads
+   * `NTF-` and two digits only). Pushes on Android and iPhone alike through the one outbox.
+   */
+  boardInvited: (ownerFirstName: string): InAppCopy => ({
+    code: 'NTF-61',
+    group: 'messages',
+    priority: 'normal',
+    title: `${ownerFirstName} invited you to a board`,
+    body: 'Open Boards to accept or decline.',
+    deepLink: '/boards/invitations',
+  }),
   projectInviteAccepted: (memberFirstName: string, projectId: string): InAppCopy => ({
     code: 'NTF-87',
     group: 'messages',

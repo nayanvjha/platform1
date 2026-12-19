@@ -77,6 +77,50 @@ describe('collaborative boards (PT-05)', () => {
     await call('get', `/${b}/as-member`).expect(404);
   });
 
+  it('an invitation notifies the invited member in the app and by push on Android and iPhone', async () => {
+    const b = await board('Push board');
+    let seq = 0;
+    const register = (platform: 'android' | 'ios') =>
+      request(k.server())
+        .post('/api/v1/me/devices')
+        .set(bearer(family.token))
+        .send({
+          installation_id: `install-board-${Date.now()}-${seq++}`,
+          platform,
+          push_token: `ExponentPushToken[board-${platform}-${Date.now()}]`,
+          os_permission: 'granted',
+          app_version: '0.4.0',
+          build_number: null,
+          os_version: null,
+          locale: null,
+        })
+        .expect(201);
+    await register('android');
+    await register('ios');
+    await invite(b, { phone: await phoneOf(family), role: 'viewer' }).expect(200);
+    // A repeat invitation does not notify twice; a number with no account notifies nobody.
+    await invite(b, { phone: await phoneOf(family), role: 'viewer' }).expect(200);
+    await invite(b, { phone: '+919000011122', role: 'viewer' }).expect(200);
+    const notes = await h.db.sql<{ id: string; title: string; deep_link: string }[]>`
+      SELECT id, title, deep_link FROM notifications
+       WHERE user_id = ${family.userId} AND event_code = 'NTF-61' AND entity_id = ${b}`;
+    expect(notes).toHaveLength(1);
+    expect(notes[0]).toMatchObject({
+      title: 'Asha invited you to a board',
+      deep_link: '/boards/invitations',
+    });
+    const rows = await h.db.sql<{ platform: string; push_title: string; status: string }[]>`
+      SELECT dv.platform::text AS platform, d.push_title, d.status::text AS status
+        FROM notification_deliveries d JOIN devices dv ON dv.id = d.device_id
+       WHERE d.notification_id = ${notes[0]!.id} AND d.channel = 'push' ORDER BY dv.platform`;
+    expect(rows.map((r) => [r.platform, r.push_title, r.status])).toEqual([
+      ['android', 'You were invited to a board', 'queued'],
+      ['ios', 'You were invited to a board', 'queued'],
+    ]);
+    // The push never names the board or the owner.
+    expect(JSON.stringify(rows)).not.toMatch(/Push board|Asha/);
+  });
+
   it('invite by phone, accept, read as a member, see the activity', async () => {
     const b = await board('Our flat');
     const sent = await invite(b, { phone: await phoneOf(family), role: 'editor' }).expect(200);
@@ -221,7 +265,11 @@ describe('collaborative boards, part 2 (PT-05)', () => {
     const res = await addAsMember(b, { kind: 'note', note_text: 'Warm lamp' }, family).expect(201);
     const itemId = (res.body as { item: { id: string } }).item.id;
     const by = BoardAddedBy.parse((await call('get', `/${b}/added-by`).expect(200)).body);
-    expect(by.items).toEqual([{ item_id: itemId, name: 'Ravi Iyer' }]);
+    expect(by.items).toEqual([{ item_id: itemId, name: 'Ravi Iyer', mine: false }]);
+    const byFamily = BoardAddedBy.parse(
+      (await call('get', `/${b}/added-by`, family).expect(200)).body,
+    );
+    expect(byFamily.items.map((i) => i.mine)).toEqual([true]);
     const act = BoardActivity.parse((await call('get', `/${b}/activity`).expect(200)).body);
     expect(act.data[0]).toMatchObject({ kind: 'items_added', actor_name: 'Ravi Iyer', count: 1 });
     // The owner's own item cannot be removed by the editor.

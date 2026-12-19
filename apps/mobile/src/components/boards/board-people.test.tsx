@@ -14,6 +14,8 @@ jest.mock('@/lib/api', () => {
   };
 });
 
+jest.mock('expo-router', () => ({ router: { push: jest.fn() } }));
+
 const uuid = (n: number) => `00000000-0000-4000-8000-${n.toString(16).padStart(12, '0')}`;
 const BOARD = uuid(1);
 const OWNER = { user_id: uuid(2), name: 'Asha Iyer', role: 'owner', status: 'active' };
