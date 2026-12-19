@@ -2,6 +2,7 @@ import { fireEvent, screen } from '@testing-library/react-native';
 import { PROFILE_PAGE_SECTIONS, type ProfessionalPage } from '@tatva/contracts';
 import { PROFILE_V2, priceBandText } from '@/lib/profile-page';
 import { wrap } from '../project-record/testing';
+import { ProfileClaims } from './ProfileClaims';
 import { ProfilePageFacts, ReportAndHelp } from './ProfilePageFacts';
 
 /** HZ-07: the profile page v2 parts on the phone. Pure parts only; no network. */
@@ -91,5 +92,38 @@ describe('HZ-07 budget and languages section', () => {
     wrap(<ReportAndHelp onHelp={() => undefined} />);
     expect(screen.queryByText(PROFILE_V2.report)).toBeNull();
     expect(screen.getByText(PROFILE_V2.help)).toBeTruthy();
+  });
+});
+
+describe('HZ-07 Checked by Tatva (HZ-03 claims seam)', () => {
+  it('names the day staff checked a verified claim and labels the declared ones', () => {
+    wrap(
+      <ProfileClaims
+        claims={{
+          verified: [
+            {
+              kind: 'coa',
+              label: 'Council of Architecture registration',
+              decided_on: '2026-12-05T20:00:00.000Z',
+            },
+          ],
+          self_declared: [
+            { kind: 'experience_years', label: '8 years of experience', decided_on: null },
+          ],
+        }}
+      />,
+    );
+    expect(screen.getByText(PROFILE_V2.checkedTitle)).toBeTruthy();
+    expect(screen.getByText('Council of Architecture registration')).toBeTruthy();
+    expect(screen.getByText('Checked by Tatva staff on 6 Dec 2026')).toBeTruthy();
+    expect(screen.getByText('8 years of experience')).toBeTruthy();
+    expect(screen.getByText('Self-declared by the professional')).toBeTruthy();
+  });
+
+  it('is hidden when there is nothing to show or it did not load', () => {
+    wrap(<ProfileClaims claims={{ verified: [], self_declared: [] }} />);
+    expect(screen.queryByTestId('profile-claims')).toBeNull();
+    wrap(<ProfileClaims claims={null} />);
+    expect(screen.queryByTestId('profile-claims')).toBeNull();
   });
 });
