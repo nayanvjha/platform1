@@ -1693,8 +1693,8 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     requires: ['inspiration_feed'],
     testingDefault: false,
     note: 'PT-03: every idea tile and detail says where its picture came from (Real project, Licensed photograph, Made with Tatva AI, the SMC-07 other-tool words, Edited with AI, Source not stated), worked out by ideaSourceLabel from stored provenance only, with the project area in the caption; the related rail says when it widened past the same room. Only for clients listing idea_source. No legal gate of its own: the other-tool words still need smc_provenance_labels (counsel wording OD-15). Off everywhere (seed 240) until the phone walk passes.',
-    },
-    {
+  },
+  {
     id: 'mvx_plan_upload_in_project',
     title: 'Upload a plan into a home project',
     area: 'House plans',
@@ -1704,8 +1704,8 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     requires: ['plan_input'],
     testingDefault: false,
     note: 'PS-06: an uploaded plan (PNG, JPEG, PDF, DXF) is saved into the member\'s chosen home project or a new one; POST /plans takes an optional source "upload" (version 1 is an import); the web shows "Not scaled yet" until a typed length and lists the project\'s plans with an upload entry; the phone viewer shows a project chip, versions and "Open on a computer". No legal gate. Off everywhere (seed 233) until the web and phone walks pass.',
-    },
-    {
+  },
+  {
     id: 'mvx_moodboard_entry',
     title: 'One Moodboard entry',
     area: 'Ideas and boards',
@@ -1715,8 +1715,8 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     requires: ['canvas_web'],
     testingDefault: false,
     note: "MB-01: one Moodboard list and start sheet on phone and web. GET /canvas/documents?include=boards adds board_stubs (old boards not yet moodboards; the plain list is unchanged), POST /canvas/documents/from-board turns the caller's board into its board_a4 moodboard once (idempotent; the board is only read). Off: the separate Boards and Canvas entries as before; converted moodboards stay editable. No legal gate. Off everywhere (seed 271) until the phone walk passes.",
-    },
-    {
+  },
+  {
     id: 'mvx_ai_results',
     title: 'Tatva AI results: looks and the refine line',
     area: 'Room photo and Tatva AI',
@@ -1726,8 +1726,8 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     requires: ['ai_workspace'],
     testingDefault: false,
     note: 'AI-08 part 1: the pictures of a run are named Look A, Look B, Look C (with the concept name when it has one), and a Refine with Tatva AI line sits under the picture where the chat is on (the same chat, consent, limits and turn route). With redesign_variations also on, Another look asks POST /workspace/projects/{id}/variations for two more takes on the version shown, and the server ties that run to the design project (room_redesigns) so its pictures join the strip; off, the route behaves as before. Paid like any room redesign (the existing allowance and ceiling apply). No legal gate. Off everywhere (seed 238) until the phone walk passes.',
-    },
-    {
+  },
+  {
     id: 'mvx_ai_designer_entry',
     title: 'Redesign my room, the guided Tatva AI flow',
     area: 'Room photo and Tatva AI',
