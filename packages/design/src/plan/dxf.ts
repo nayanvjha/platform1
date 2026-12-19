@@ -78,6 +78,9 @@ export interface PlanDxfOptions {
   runningDims?: boolean;
   /** W1.05: `R2000` (the default: `$INSUNITS` millimetres) or `R12` for older tools. */
   version?: DxfVersion;
+  /** PS-04 (`mvx_plan_export_hash`): the scene's `sceneGeometryHash`. Written as a group-999
+   * comment before the first section (readers ignore it). Absent: the bytes are what they were. */
+  geometry_hash?: string;
 }
 
 export interface PlanDxfFile {
@@ -237,6 +240,11 @@ function document(
     ),
     blocks: blocks ?? undefined,
     version: options.version ?? DEFAULT_DXF_VERSION,
+    ...(options.geometry_hash
+      ? {
+          comments: [`Tatva geometry_hash ${options.geometry_hash} rules ${PLAN_RULES_VERSION}`],
+        }
+      : {}),
     entities: (w) => {
       draw(w);
       notes.forEach((t, i) =>

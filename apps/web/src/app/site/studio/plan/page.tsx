@@ -112,6 +112,8 @@ export default async function PlanStudioPage({
     cameras: webFlagOn('plan_saved_cameras', process.env),
     exportIfc: webFlagOn('plan_export_ifc', process.env),
     exportXlsx: webFlagOn('plan_export_boq_xlsx', process.env),
+    // PS-04: the API's own switch, so the export dialog says whether a file matches the plan.
+    exportHash: (await readAppFeatures())?.flags.mvx_plan_export_hash?.state === 'on',
   };
   return (
     <PlanStudio

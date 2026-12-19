@@ -12,6 +12,7 @@ import {
   phoneGlbVariantIds,
   planToGlb,
   planVariantIds,
+  sceneGeometryHash,
   specHash,
   type PlanGlbAssembly,
   type PlanGlbEmbedded,
@@ -111,7 +112,13 @@ export class PlanGlbService {
     planId: string,
     version?: number,
     view: PlanGlbView = { profile: 'full' },
-  ): Promise<{ glb: Uint8Array; embedded: PlanGlbEmbedded[]; version: number }> {
+  ): Promise<{
+    glb: Uint8Array;
+    embedded: PlanGlbEmbedded[];
+    version: number;
+    /** PS-04: hash of the whole version's geometry; only with `mvx_plan_export_hash` on. */
+    geometry_hash?: string;
+  }> {
     const v =
       version ??
       (await planAccess(this.handle.db, actor.userId, planId, 'read')).plan.current_version;
@@ -133,7 +140,15 @@ export class PlanGlbService {
       { ...scene, furniture: pieces },
       budget - used,
     );
-    return { ...planToGlb(scene, models, assemblies), version: v };
+    // PS-04: the hash is of the whole version (`detail.scene`), never of a reduced phone view.
+    const geometry_hash = (await this.flags.isOn('mvx_plan_export_hash'))
+      ? await sceneGeometryHash(detail.scene)
+      : undefined;
+    return {
+      ...planToGlb(scene, models, assemblies, geometry_hash),
+      version: v,
+      ...(geometry_hash ? { geometry_hash } : {}),
+    };
   }
 
   /** The part assemblies of a plan version's pieces, keyed by furniture id (empty when off). */
