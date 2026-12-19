@@ -160,7 +160,7 @@ test.describe('SMC-16 navigation V3 (web)', () => {
     await expect(page.getByTestId('header-inbox')).toHaveCount(0);
   });
 
-  for (const width of [1280, 390]) {
+  for (const width of [1280, 768, 390]) {
     test(`UX-02: signed in at ${width}, the bell names its count and opens the Inbox`, async ({
       page,
     }) => {
@@ -172,6 +172,11 @@ test.describe('SMC-16 navigation V3 (web)', () => {
       await expect(bell).toBeVisible();
       await expect(bell).toHaveText('3');
       await expect(bell).toHaveAttribute('href', '/notifications');
+      // The bell sits beside the other header actions; the header never scrolls sideways.
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      );
+      expect(overflow).toBeLessThanOrEqual(0);
     });
   }
 
