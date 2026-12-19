@@ -217,6 +217,7 @@ describe('route coverage', () => {
       'GET /api/v1/canvas/documents/:id/files/:fileId session',
       'GET /api/v1/canvas/documents/:id/files/:fileId/focus session',
       'GET /api/v1/canvas/documents/:id/import-candidates session',
+      'GET /api/v1/canvas/documents/:id/notes-summary session',
       'GET /api/v1/canvas/documents/:id/people session',
       'GET /api/v1/canvas/documents/:id/room-images session',
       'GET /api/v1/canvas/documents/:id/shares session',
