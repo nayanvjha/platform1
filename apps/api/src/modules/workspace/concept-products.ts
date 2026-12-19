@@ -8,7 +8,10 @@ import {
   type CatalogueMaterial,
   type ConceptDirection,
   type ConceptSimilarProduct,
+  type ConceptShopItem,
   type ConceptSimilarReason,
+  SHOP_ITEMS_MAX,
+  SHOP_MATCHES_PER_ITEM,
   type RoomType,
 } from '@tatva/contracts';
 import { type DbHandle } from '@tatva/db';
@@ -103,6 +106,12 @@ export function conceptCategories(
  * - products whose every size is marked not available are left out.
  * Empty (never an error) while `catalogue` or `product_matching` is off.
  */
+export interface ConceptMatchInput {
+  room: RoomType | null;
+  direction: ConceptDirection | null;
+  styleSlug: string | null;
+}
+
 @Injectable()
 export class ConceptProductsService {
   constructor(
@@ -111,18 +120,62 @@ export class ConceptProductsService {
     private readonly catalogue: CatalogueBrowseService,
   ) {}
 
-  async similar(input: {
-    room: RoomType | null;
-    direction: ConceptDirection | null;
-    styleSlug: string | null;
-  }): Promise<ConceptSimilarProduct[]> {
-    if (!(await this.features.isOn('catalogue'))) return [];
-    if (!(await this.features.isOn('product_matching'))) return [];
+  async similar(input: ConceptMatchInput): Promise<ConceptSimilarProduct[]> {
+    const { products } = await this.collect(input, 2);
+    return this.cap(products);
+  }
+
+  /**
+   * AI-09 "Shop the look": the items the concept names (at most `SHOP_ITEMS_MAX`, from its own
+   * furniture words, in code, no model), each with up to `SHOP_MATCHES_PER_ITEM` similar listed
+   * products. An item with no match stays in the list with an empty `products`, so the sheet can
+   * say so. `category` narrows to one item. Same rules as `similar` for what counts as a match.
+   */
+  async shopItems(
+    input: ConceptMatchInput,
+    category: CatalogueCategory | null = null,
+  ): Promise<{ matching: 'on' | 'off'; items: ConceptShopItem[] }> {
+    const { categories, products, matching } = await this.collect(input, SHOP_MATCHES_PER_ITEM);
+    if (matching === 'off') return { matching, items: [] };
+    const shown = categories
+      .filter((c) => category === null || c === category)
+      .slice(0, SHOP_ITEMS_MAX);
+    return {
+      matching,
+      items: shown.map((c) => ({
+        category: c,
+        label: redesignCategoryLabel(c),
+        products: products
+          .filter((p) => p.category === c)
+          .sort((a, b) => b.reasons.length - a.reasons.length)
+          .slice(0, SHOP_MATCHES_PER_ITEM),
+      })),
+    };
+  }
+
+  private cap(products: ConceptSimilarProduct[]): ConceptSimilarProduct[] {
+    // Products sharing both style and material first, then in the order the match gave them.
+    return [...products]
+      .sort((a, b) => b.reasons.length - a.reasons.length)
+      .slice(0, CONCEPT_SIMILAR_PRODUCTS_MAX);
+  }
+
+  private async collect(
+    input: ConceptMatchInput,
+    perCategory: number,
+  ): Promise<{
+    matching: 'on' | 'off';
+    categories: CatalogueCategory[];
+    products: ConceptSimilarProduct[];
+  }> {
+    const none = { matching: 'on' as const, categories: [], products: [] };
+    if (!(await this.features.isOn('catalogue'))) return { ...none, matching: 'off' };
+    if (!(await this.features.isOn('product_matching'))) return { ...none, matching: 'off' };
     const style = input.direction?.style_slug ?? input.styleSlug ?? null;
     const materials = conceptMaterials(input.direction?.materials);
-    if (!style && materials.length === 0) return [];
     const categories = conceptCategories(input.room, input.direction?.furniture_language);
-    if (categories.length === 0) return [];
+    if (categories.length === 0) return none;
+    if (!style && materials.length === 0) return { ...none, categories };
 
     const found = new Map<string, ConceptSimilarProduct>();
     const passes: (CatalogueMaterial | null)[] = materials.length > 0 ? materials : [null];
@@ -133,7 +186,7 @@ export class ConceptProductsService {
         colour: null,
         material,
         maxWidthMm: null,
-        perCategory: 2,
+        perCategory,
       });
       for (const [category, list] of byCategory) {
         for (const item of list) {
@@ -155,13 +208,13 @@ export class ConceptProductsService {
         }
       }
     }
-    if (found.size === 0) return [];
+    if (found.size === 0) return { ...none, categories };
     const real = await this.notTatvaOwn([...found.keys()]);
-    // Products sharing both style and material first, then in the order the match gave them.
-    return [...found.values()]
-      .filter((p) => real.has(p.product.id))
-      .sort((a, b) => b.reasons.length - a.reasons.length)
-      .slice(0, CONCEPT_SIMILAR_PRODUCTS_MAX);
+    return {
+      matching: 'on',
+      categories,
+      products: [...found.values()].filter((p) => real.has(p.product.id)),
+    };
   }
 
   /** The ids whose source is not Tatva's own (the demo templates' source). */

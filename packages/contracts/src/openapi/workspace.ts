@@ -18,6 +18,7 @@ import {
 import { PatchWorkspaceReading } from '../room-photos';
 import {
   ConceptSimilarProducts,
+  ShopTheLook,
   UpdateWorkspaceLocks,
   UpdateWorkspaceRoomOptions,
   WorkspaceLocks,
@@ -221,6 +222,26 @@ export function registerWorkspace(registry: OpenAPIRegistry, { error, requestIdH
       200: ok(
         'Up to six similar products; empty when none match or product matching is off',
         registry.register('ConceptSimilarProducts', ConceptSimilarProducts),
+      ),
+      ...common,
+    },
+  });
+  registry.registerPath({
+    method: 'get',
+    path: '/workspace/projects/{id}/concepts/{outputId}/shop-the-look',
+    operationId: 'getWorkspaceShopTheLook',
+    summary:
+      'Shop the look: the items a concept names, each with up to three similar listed catalogue products; no price, no model call (AI-09, switch mvx_ai_shop_look)',
+    tags: ['Workspace'],
+    security: member,
+    request: {
+      params: z.object({ id: z.uuid(), outputId: z.uuid() }),
+      query: z.object({ category: z.string().optional() }),
+    },
+    responses: {
+      200: ok(
+        'Up to six items with similar products; matching off is an empty list',
+        registry.register('ShopTheLook', ShopTheLook),
       ),
       ...common,
     },

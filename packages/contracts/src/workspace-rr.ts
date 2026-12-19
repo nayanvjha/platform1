@@ -100,6 +100,36 @@ export const ConceptSimilarProducts = z
   .strict();
 export type ConceptSimilarProducts = z.infer<typeof ConceptSimilarProducts>;
 
+/** AI-09: "Shop the look" shows at most this many items, each with at most this many matches. */
+export const SHOP_ITEMS_MAX = 6;
+export const SHOP_MATCHES_PER_ITEM = 3;
+
+/** AI-09: one item of the concept (a sofa, a rug) and the similar listed products for it. */
+export const ConceptShopItem = z
+  .object({
+    category: CatalogueCategory,
+    label: z.string().max(60),
+    products: z.array(ConceptSimilarProduct).max(SHOP_MATCHES_PER_ITEM),
+  })
+  .strict();
+export type ConceptShopItem = z.infer<typeof ConceptShopItem>;
+
+/**
+ * AI-09: `GET /workspace/projects/{id}/concepts/{outputId}/shop-the-look?category=`. The items the
+ * concept names, each with similar listed products (never a price; sizes only where the maker
+ * confirmed them, on the product card). `matching: off` is an empty list, not an error. A new route,
+ * so the answer of `.../products` that older apps read is unchanged.
+ */
+export const ShopTheLook = z
+  .object({
+    output_id: z.uuid(),
+    matching: z.enum(['on', 'off']),
+    items: z.array(ConceptShopItem).max(SHOP_ITEMS_MAX),
+    price_display: CataloguePriceDisplay,
+  })
+  .strict();
+export type ShopTheLook = z.infer<typeof ShopTheLook>;
+
 // ---- T2 lock elements: keep parts of a chosen design, change the rest ---------------------------
 
 /**

@@ -1066,6 +1066,22 @@ export const WS = {
   'ws.details.similar_style': 'Same style',
   'ws.details.similar_material': 'Same material',
   'ws.details.similar_open': 'Open {name}',
+  // AI-09: Shop the look. Similar listed products per item; never a price, never "this exact item".
+  // TODO(UX-03): the shared kit owns sheet copy keys.
+  'ws.shop.open': 'Shop the look',
+  'ws.shop.open_hint': 'Similar products for the items in this picture. Free.',
+  'ws.shop.title': 'Shop the look',
+  'ws.shop.note':
+    'Similar products. The picture was made by Tatva AI and does not show these exact items. No prices are shown here.',
+  'ws.shop.loading': 'Finding similar products',
+  'ws.shop.failed': 'Similar products could not be loaded. Try again.',
+  'ws.shop.off': 'Matching products is switched off for now.',
+  'ws.shop.none_item': 'No similar listed products yet.',
+  'ws.shop.none_all':
+    'No similar listed products yet. Save the picture and look again when makers list more.',
+  'ws.shop.size_unknown': 'Size not confirmed',
+  'ws.shop.all_items': 'All items',
+  'ws.shop.item_count': 'Choose an item',
   // RR-8: the budget band (words only) and the wall's direction for Vastu.
   'ws.budget.title': 'Budget (optional)',
   'ws.budget.help': 'A rough level for finishes and how much changes. No amounts are used.',

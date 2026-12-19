@@ -77,6 +77,7 @@ import { ReferenceSection } from './ReferenceSlots';
 import { useRegionEdit } from './RegionEdit';
 import { ResultActionRow } from './ResultActions';
 import { SendToBoardSheet } from './SendToBoardSheet';
+import { ShopTheLookSheet } from './ShopTheLook';
 import { DesignDetailsSheet } from './DesignDetails';
 import { DesignStatusChip, useDesignStatuses } from './DesignStatusChip';
 import { SettingsPanel, type ImproveFn } from './SettingsPanel';
@@ -633,6 +634,8 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
   const [historyOpen, setHistoryOpen] = useState(false);
   // AIA-5: the concept whose "Design details" sheet is open (its output id), else null.
   const [detailsFor, setDetailsFor] = useState<string | null>(null);
+  // AI-09: the concept whose "Shop the look" sheet is open.
+  const [shopFor, setShopFor] = useState<string | null>(null);
   // 052: what is wrong with one Tatva AI picture, and what was already said about each.
   const [problemFor, setProblemFor] = useState<{ runId: string; outputId: string } | null>(null);
   const [problems, setProblems] = useState<Record<string, AiRunOutput>>({});
@@ -692,6 +695,10 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
   const loadDetails = useCallback(
     (signal: AbortSignal) => workspaceApi.conceptReport(projectId, detailsFor ?? '', { signal }),
     [projectId, detailsFor],
+  );
+  const loadShop = useCallback(
+    (signal: AbortSignal) => workspaceApi.shopTheLook(projectId, shopFor ?? '', { signal }),
+    [projectId, shopFor],
   );
   // RR-7: the concept's similar real products (the section shows only when there are some).
   const loadSimilar = useCallback(
@@ -870,6 +877,7 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
   const sel = resolveSelection(p, ws.selected);
   const sharingOn = featureState(features, 'sharing') === 'on';
   const exportsOn = featureState(features, 'design_exports') === 'on';
+  const shopOn = featureState(features, 'mvx_ai_shop_look') === 'on';
   const conceptSelected = sel.kind === 'concept' ? sel : null;
   const shownVersion = sel.kind === 'version' ? sel.version : null;
   // AHS-P08.5: the photo tools on the phone (only while `ahs_photo_tools` is on): Continue from
@@ -1181,6 +1189,11 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
         }
         onDetails={
           sel.image?.ai && target?.outputId ? () => setDetailsFor(target.outputId) : undefined
+        }
+        shop={
+          shopOn && sel.image?.ai && target?.outputId
+            ? { onOpen: () => setShopFor(target.outputId!) }
+            : undefined
         }
         project={
           targetVersion
@@ -1713,6 +1726,18 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
               label: t('ws.board.see'),
               onPress: () => router.push({ pathname: '/boards/[id]', params: { id: b.id } }),
             });
+          }}
+        />
+      ) : null}
+      {shopFor ? (
+        <ShopTheLookSheet
+          key={shopFor}
+          load={loadShop}
+          onClose={() => setShopFor(null)}
+          onOpenProduct={(id) => {
+            // Close the sheet first so the product page never opens under a modal.
+            setShopFor(null);
+            router.push({ pathname: '/products/[id]', params: { id } });
           }}
         />
       ) : null}

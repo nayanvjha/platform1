@@ -8,6 +8,7 @@ import {
   ProjectMemoryList,
   PromptAssistResponse,
   WorkspaceTurnList,
+  ShopTheLook,
   RedesignVersion,
   StartEditResponse,
   StartSegmentsResponse,
@@ -402,6 +403,16 @@ export const workspaceApi = {
   conceptProducts: (id: string, outputId: string, o: Opts = {}) =>
     call(`/workspace/projects/${enc(id)}/concepts/${enc(outputId)}/products`, {
       schema: ConceptSimilarProducts,
+      screenId: WS_SCREEN.project,
+      signal: o.signal,
+    }),
+  /**
+   * AI-09: the items of a concept with similar listed products (`GET .../shop-the-look`). 404 while
+   * `mvx_ai_shop_look` is off or on an older server: the sheet then does not open.
+   */
+  shopTheLook: (id: string, outputId: string, o: Opts = {}) =>
+    call(`/workspace/projects/${enc(id)}/concepts/${enc(outputId)}/shop-the-look`, {
+      schema: ShopTheLook,
       screenId: WS_SCREEN.project,
       signal: o.signal,
     }),
