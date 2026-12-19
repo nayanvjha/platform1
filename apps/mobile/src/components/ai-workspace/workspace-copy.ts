@@ -1081,7 +1081,7 @@ export const WS = {
     'No similar listed products yet. Save the picture and look again when makers list more.',
   'ws.shop.size_unknown': 'Size not confirmed',
   'ws.shop.all_items': 'All items',
-  'ws.shop.item_count': '{count} items in this picture',
+  'ws.shop.item_count': 'Choose an item',
   // RR-8: the budget band (words only) and the wall's direction for Vastu.
   'ws.budget.title': 'Budget (optional)',
   'ws.budget.help': 'A rough level for finishes and how much changes. No amounts are used.',

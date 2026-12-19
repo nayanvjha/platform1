@@ -89,7 +89,7 @@ export function ShopTheLookSheet({
           <>
             {data.items.length > 1 ? (
               <WsChips
-                label={t('ws.shop.item_count', { count: String(data.items.length) })}
+                label={t('ws.shop.item_count')}
                 value={pick}
                 options={[
                   { value: ALL, label: t('ws.shop.all_items') },
