@@ -510,6 +510,10 @@ export const SETTING = {
     key: 'features.mvx_moodboard_entry',
     schema: FeatureSwitchSetting,
   },
+  /** AI-08: Look labels and the refine line on the phone (seed 238). */
+  mvxAiResultsFeatures: { key: 'features.mvx_ai_results', schema: FeatureSwitchSetting },
+    schema: FeatureSwitchSetting,
+  },
   /** AI-01: the guided room designer entry on the phone (seed 236). */
   mvxAiDesignerEntryFeatures: {
     key: 'features.mvx_ai_designer_entry',

@@ -225,6 +225,8 @@ export const FeatureFlagId = z.enum([
   'mvx_plan_upload_in_project',
   // MB-01 (TATVA-MVP-EXPERIENCE).
   'mvx_moodboard_entry',
+  // AI-08 (TATVA-MVP-EXPERIENCE).
+  'mvx_ai_results',
   // AI-01 (TATVA-MVP-EXPERIENCE).
   'mvx_ai_designer_entry',
 ]);
@@ -1711,6 +1713,17 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     requires: ['canvas_web'],
     testingDefault: false,
     note: "MB-01: one Moodboard list and start sheet on phone and web. GET /canvas/documents?include=boards adds board_stubs (old boards not yet moodboards; the plain list is unchanged), POST /canvas/documents/from-board turns the caller's board into its board_a4 moodboard once (idempotent; the board is only read). Off: the separate Boards and Canvas entries as before; converted moodboards stay editable. No legal gate. Off everywhere (seed 271) until the phone walk passes.",
+    },
+    {
+    id: 'mvx_ai_results',
+    title: 'Tatva AI results: looks and the refine line',
+    area: 'Room photo and Tatva AI',
+    brief: false,
+    built: true,
+    backing: [feature('mvx_ai_results')],
+    requires: ['ai_workspace'],
+    testingDefault: false,
+    note: 'AI-08 part 1: the pictures of a run are named Look A, Look B, Look C (with the concept name when it has one), and a Refine with Tatva AI line sits under the picture where the chat is on (the same chat, consent, limits and turn route). With redesign_variations also on, Another look asks POST /workspace/projects/{id}/variations for two more takes on the version shown, and the server ties that run to the design project (room_redesigns) so its pictures join the strip; off, the route behaves as before. Paid like any room redesign (the existing allowance and ceiling apply). No legal gate. Off everywhere (seed 238) until the phone walk passes.',
     },
     {
     id: 'mvx_ai_designer_entry',
