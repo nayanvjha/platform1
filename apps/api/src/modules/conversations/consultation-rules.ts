@@ -1,0 +1,71 @@
+import {
+  CONSULTATION_MODE_LABELS,
+  CONSULTATION_TIMELINE_LABELS,
+  type ConsultationCreate,
+  type ConsultationWindow,
+} from '@tatva/contracts';
+
+/** HZ-09 pure rules: window validation and the plain-text card that rides on the first message. */
+
+const BAND_WORDS: Record<ConsultationCreate['budget_band'], string> = {
+  under_5l: 'up to 5 lakh rupees',
+  '5_to_15l': '5 to 15 lakh rupees',
+  '15_to_40l': '15 to 40 lakh rupees',
+  '40l_plus': 'above 40 lakh rupees',
+};
+const PART_WORDS = { morning: 'morning', afternoon: 'afternoon', evening: 'evening' } as const;
+const ROOM_WORDS = (r: string) => r.replace(/_/g, ' ');
+
+/**
+ * A window is a real calendar day from today (India date) to 90 days ahead, no repeats. Returns the
+ * rule that failed, or null.
+ */
+export function windowsIssue(windows: ConsultationWindow[], today: string): string | null {
+  const t = Date.parse(`${today}T00:00:00Z`);
+  const seen = new Set<string>();
+  for (const w of windows) {
+    const d = Date.parse(`${w.date}T00:00:00Z`);
+    if (Number.isNaN(d)) return 'window_invalid';
+    if (d < t) return 'window_in_the_past';
+    if (d - t > 90 * 86_400_000) return 'window_too_far';
+    const key = `${w.date}:${w.part}`;
+    if (seen.has(key)) return 'window_repeated';
+    seen.add(key);
+  }
+  return null;
+}
+
+export const windowWords = (w: ConsultationWindow): string => {
+  const day = new Date(`${w.date}T00:00:00Z`).toLocaleDateString('en-IN', {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+    timeZone: 'UTC',
+  });
+  return `${day}, ${PART_WORDS[w.part]}`;
+};
+
+/**
+ * The first message of a consultation request, as plain words an older app can show. Facts only,
+ * then the member's own message. No phone number, no address (the pincode is an area, not a home).
+ */
+export function requestText(b: ConsultationCreate, localityName: string | null): string {
+  const lines = [
+    `Consultation request: ${ROOM_WORDS(b.room_type)}${b.area_sqft ? `, about ${b.area_sqft} sq ft` : ''}.`,
+    `Budget ${BAND_WORDS[b.budget_band]}. Timeline: ${CONSULTATION_TIMELINE_LABELS[b.timeline].toLowerCase()}.`,
+  ];
+  const where = [localityName, b.pincode].filter(Boolean).join(' ');
+  if (where) lines.push(`Area: ${where}.`);
+  lines.push(`Preferred: ${CONSULTATION_MODE_LABELS[b.mode].toLowerCase()}.`);
+  if (b.windows.length > 0)
+    lines.push(`Times that suit: ${b.windows.map(windowWords).join('; ')}.`);
+  if (b.message) lines.push('', b.message);
+  return lines.join('\n');
+}
+
+/** The professional's reply as a plain message. */
+export function responseText(action: 'accept' | 'propose', w: ConsultationWindow): string {
+  return action === 'accept'
+    ? `I can do ${windowWords(w)}. Please confirm.`
+    : `Could we do ${windowWords(w)} instead?`;
+}
