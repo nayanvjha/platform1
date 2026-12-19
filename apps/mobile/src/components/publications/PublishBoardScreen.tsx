@@ -121,7 +121,10 @@ export function PublishBoardScreen({ id }: { id: string }) {
           ? C.reason_name
           : null;
 
+  // A changed choice is a new request: a new key, so a kept retry key never meets another body.
+  const changed = () => setAttempt((n) => n + 1);
   const toggle = (itemId: string, next: boolean) => {
+    changed();
     setTicked((prev) => {
       const out = new Set(prev);
       if (next && out.size < PUBLICATION_MAX_ITEMS) out.add(itemId);
@@ -348,7 +351,10 @@ export function PublishBoardScreen({ id }: { id: string }) {
             label={C.statement_tick}
             description={C.statement}
             checked={accepted}
-            onChange={setAccepted}
+            onChange={(next) => {
+              changed();
+              setAccepted(next);
+            }}
           />
         </View>
 
@@ -356,7 +362,10 @@ export function PublishBoardScreen({ id }: { id: string }) {
           label={C.name_label}
           helper={C.name_helper}
           value={name}
-          onChangeText={setName}
+          onChangeText={(t) => {
+            changed();
+            setName(t);
+          }}
           maxLength={PUBLICATION_DISPLAY_NAME_MAX}
           error={nameProblem || problem?.kind === 'name' ? C.name_problem : null}
           autoCapitalize="words"
