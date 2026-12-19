@@ -5,10 +5,11 @@ import { StyleSheet, View } from 'react-native';
 import { useAuth } from '@/lib/auth';
 import { formatTime } from '@/lib/dates';
 import { markConversationRead, useInbox, type InboxFilter } from '@/lib/inbox';
-import { discoverHref } from '@/lib/nav-v3';
+import { discoverHref, useNavV3 } from '@/lib/nav-v3';
 import { useProfessional } from '@/lib/professional';
 import { color, size, space } from '@/theme';
 import { useRootBar } from '../AccountAvatar';
+import { InboxSegments } from '../nav/InboxSegments';
 import { Button } from '../Button';
 import { Divider, FilterChip } from '../Display';
 import { EmptyState } from '../EmptyState';
@@ -42,6 +43,7 @@ export function InboxScreen({ onHold = false }: { onHold?: boolean }) {
   const side = me?.active_role === 'professional' ? 'professional' : 'homeowner';
   const pro = side === 'professional';
   const rootBar = useRootBar();
+  const v3 = useNavV3();
   const params = useLocalSearchParams<{ filter?: string }>();
   const asked: InboxFilter = params.filter === 'new' ? 'new' : 'all';
   const [filter, setFilter] = useState<InboxFilter>(asked);
@@ -163,6 +165,7 @@ export function InboxScreen({ onHold = false }: { onHold?: boolean }) {
       refreshing={inbox.refreshing}
       onRefresh={inbox.refresh}
     >
+      {v3 && !onHold ? <InboxSegments active="messages" /> : null}
       {banner}
       {chips}
       {stale ? (
