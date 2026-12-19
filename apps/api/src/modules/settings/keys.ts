@@ -505,6 +505,11 @@ export const SETTING = {
     key: 'features.mvx_plan_upload_in_project',
     schema: FeatureSwitchSetting,
   },
+  /** MB-01: one Moodboard entry (seed 271). */
+  mvxMoodboardEntryFeatures: {
+    key: 'features.mvx_moodboard_entry',
+    schema: FeatureSwitchSetting,
+  },
   /** AI-01: the guided room designer entry on the phone (seed 236). */
   mvxAiDesignerEntryFeatures: {
     key: 'features.mvx_ai_designer_entry',

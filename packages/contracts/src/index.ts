@@ -51,6 +51,7 @@ export * from './image-engine';
 export * from './canvas-documents';
 export * from './canvas-edit';
 export * from './canvas-templates';
+export * from './moodboards';
 export * from './canvas-collab';
 export * from './credits';
 export * from './realtime';

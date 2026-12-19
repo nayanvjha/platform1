@@ -223,6 +223,8 @@ export const FeatureFlagId = z.enum([
   'mvx_idea_source_labels',
   // PS-06 (TATVA-MVP-EXPERIENCE).
   'mvx_plan_upload_in_project',
+  // MB-01 (TATVA-MVP-EXPERIENCE).
+  'mvx_moodboard_entry',
   // AI-01 (TATVA-MVP-EXPERIENCE).
   'mvx_ai_designer_entry',
 ]);
@@ -1698,6 +1700,17 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     requires: ['plan_input'],
     testingDefault: false,
     note: 'PS-06: an uploaded plan (PNG, JPEG, PDF, DXF) is saved into the member\'s chosen home project or a new one; POST /plans takes an optional source "upload" (version 1 is an import); the web shows "Not scaled yet" until a typed length and lists the project\'s plans with an upload entry; the phone viewer shows a project chip, versions and "Open on a computer". No legal gate. Off everywhere (seed 233) until the web and phone walks pass.',
+    },
+    {
+    id: 'mvx_moodboard_entry',
+    title: 'One Moodboard entry',
+    area: 'Ideas and boards',
+    brief: false,
+    built: true,
+    backing: [feature('mvx_moodboard_entry')],
+    requires: ['canvas_web'],
+    testingDefault: false,
+    note: "MB-01: one Moodboard list and start sheet on phone and web. GET /canvas/documents?include=boards adds board_stubs (old boards not yet moodboards; the plain list is unchanged), POST /canvas/documents/from-board turns the caller's board into its board_a4 moodboard once (idempotent; the board is only read). Off: the separate Boards and Canvas entries as before; converted moodboards stay editable. No legal gate. Off everywhere (seed 271) until the phone walk passes.",
     },
     {
     id: 'mvx_ai_designer_entry',
