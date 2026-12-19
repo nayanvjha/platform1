@@ -10,6 +10,7 @@ import {
 } from './site-visits.controller';
 import { SiteCaptureController } from './site-capture.controller';
 import { SiteCaptureService } from './site-capture.service';
+import { SiteCorrectionsService } from './site-corrections.service';
 import { SiteVisitsService } from './site-visits.service';
 
 /**
@@ -28,6 +29,6 @@ import { SiteVisitsService } from './site-visits.service';
     ReviewerApprovalController,
     SiteCaptureController,
   ],
-  providers: [SiteVisitsService, SiteCaptureService],
+  providers: [SiteVisitsService, SiteCaptureService, SiteCorrectionsService],
 })
 export class SiteVisitsModule {}
