@@ -502,6 +502,11 @@ export const SETTING = {
   mvxProClaimsFeatures: { key: 'features.mvx_pro_claims', schema: FeatureSwitchSetting },
   /** PS-02: scale set only from a typed length (seed 230). */
   mvxPlanScaleGateFeatures: { key: 'features.mvx_plan_scale_gate', schema: FeatureSwitchSetting },
+  /** PT-03: source labels on ideas (seed 240). */
+  mvxIdeaSourceLabelsFeatures: {
+    key: 'features.mvx_idea_source_labels',
+    schema: FeatureSwitchSetting,
+  },
   /** HZ-02: the profile completeness checklist (seed 231). */
   mvxProCompletenessFeatures: {
     key: 'features.mvx_pro_completeness',

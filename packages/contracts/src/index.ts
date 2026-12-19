@@ -2,6 +2,7 @@ export * from './errors';
 export * from './envelope';
 export * from './headers';
 export * from './provenance';
+export * from './idea-source';
 export * from './search-parse';
 export * from './platform';
 export * from './auth';
