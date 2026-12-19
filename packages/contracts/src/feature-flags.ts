@@ -219,6 +219,8 @@ export const FeatureFlagId = z.enum([
   'mvx_pro_completeness',
   // HZ-03 (TATVA-MVP-EXPERIENCE).
   'mvx_pro_claims',
+  // MB-08 (TATVA-MVP-EXPERIENCE).
+  'mvx_moodboard_assist',
 ]);
 export type FeatureFlagId = z.infer<typeof FeatureFlagId>;
 
@@ -1670,6 +1672,17 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     requires: ['mvx_pro_registration_v2'],
     testingDefault: false,
     note: 'HZ-03: a professional declares or submits claims (COA registration, GSTIN, qualification, years of experience, award) with evidence (GET and PUT /professionals/me/claims); staff decide each one in the console (POST /admin/verifications/{id}/claims/{claimId}/decision: verified, needs more, rejected with a reason). Verified only by staff (the worker cannot write the table; a verified row names the staff member). A changed verified value goes back to submitted. Off everywhere (seed 232) until the console and phone walks pass; D-MVX-04 (mandatory claims) not decided.',
+  },
+  {
+    id: 'mvx_moodboard_assist',
+    title: 'Suggest with Tatva AI on a moodboard',
+    area: 'Ideas and boards',
+    brief: false,
+    built: true,
+    backing: [feature('mvx_moodboard_assist')],
+    requires: ['moodboard', 'canvas_web'],
+    testingDefault: false,
+    note: 'MB-08: POST /canvas/documents/{id}/assist starts one run of the existing moodboard capability (colours, material and furniture words only, from a short brief and up to 12 of the person\'s saves); GET returns the direction (name and why written by code, up to 6 of their saves nearest the palette, up to 4 catalogue products, no price) and POST .../apply lays it out in one change. Owner of the moodboard only; the usage limits, consent and refund are the gateway\'s. A live run spends model money (about Rs 1.34 a request, an estimate), so this stays OFF everywhere until the founder approves the spend (D-EC-03, D-MVX-01); the fake adapter covers tests. Off everywhere (seed 323).',
   },
 ];
 
