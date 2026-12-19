@@ -21,6 +21,7 @@ import {
   CanvasDocumentFull,
   CanvasDocumentList,
   CanvasExport,
+  MoodboardNotesSummary,
   CanvasFocus,
   CanvasImportList,
   CanvasPasteResult,
@@ -255,3 +256,7 @@ export const planFromBoard = (id: string, body: BoardPlanStartBody) =>
     method: 'POST',
     body,
   });
+
+/** MB-07: sticky notes and open comments as lines (`features.mvx_moodboard_notes`). */
+export const readNotesSummary = (id: string) =>
+  memberFetch(`/canvas/documents/${enc(id)}/notes-summary`, MoodboardNotesSummary);
