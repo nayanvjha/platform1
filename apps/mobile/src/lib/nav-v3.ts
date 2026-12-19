@@ -3,6 +3,7 @@ import type { IconName } from '@tatva/icons/native';
 import type { Href } from 'expo-router';
 import { currentFeatures, featureOn, useFeatureSnapshot, type Features } from './features';
 import { startChoices, type StartChoiceId } from './start-choices';
+import { SHELL } from '@/components/nav/shell-copy';
 
 /**
  * SMC-16 (TATVA-DOCS/50 doc 19 section 3a): navigation V3 on the phone, behind `smc_nav_v3`. With
@@ -71,7 +72,7 @@ export interface CreateContext {
  * Create a moodboard, Find an architect or interior designer, Plan my home or upload a plan, and
  * Continue my project (or "Start a project" while there is none). A professional gets Add a
  * project, New board, Plan a home. Every item opens a flow that works on this phone today: one
- * whose switch is off is absent, never greyed. Words are English here until the UX-09 catalogue.
+ * whose switch is off is absent, never greyed. Words come from `SHELL` (UX-09: English, Hindi draft).
  */
 export function createChoices(
   f: Features,
@@ -93,24 +94,24 @@ export function createChoices(
     add({
       id: 'portfolio',
       icon: 'gallery',
-      title: 'Add a project',
-      body: 'Show homeowners your finished work.',
+      title: SHELL.choices.portfolio.title,
+      body: SHELL.choices.portfolio.body,
       route: '/portfolio?add=1',
     });
     if (boards)
       add({
         id: 'board',
         icon: 'dashboard',
-        title: 'New board',
-        body: 'Collect photos, products and colours.',
+        title: SHELL.choices.board.title,
+        body: SHELL.choices.board.body,
         route: '/boards/new',
       });
     add(
       fromStart('plan', {
         id: 'plan',
         icon: 'plan-view',
-        title: 'Plan a home',
-        body: 'Rooms, floors and a layout for a plot.',
+        title: SHELL.choices.planPro.title,
+        body: SHELL.choices.planPro.body,
       }),
     );
     return out;
@@ -119,47 +120,47 @@ export function createChoices(
     fromStart('redesign', {
       id: 'redesign',
       icon: 'ai',
-      title: 'Redesign my room with Tatva AI',
-      body: 'Start from a photo of your room.',
+      title: SHELL.choices.redesign.title,
+      body: SHELL.choices.redesign.body,
     }),
   );
   add(
     fromStart('ideas', {
       id: 'inspiration',
       icon: 'discover',
-      title: 'Find inspiration',
-      body: 'Photos of real Indian homes, saved to boards.',
+      title: SHELL.choices.inspiration.title,
+      body: SHELL.choices.inspiration.body,
     }),
   );
   if (boards)
     add({
       id: 'moodboard',
       icon: 'dashboard',
-      title: 'Create a moodboard',
-      body: 'Collect photos, products and colours.',
+      title: SHELL.choices.moodboard.title,
+      body: SHELL.choices.moodboard.body,
       route: '/boards/new',
     });
   add(
     fromStart('professional', {
       id: 'professional',
       icon: 'people',
-      title: 'Find an architect or interior designer',
-      body: 'Verified designers and contractors near you.',
+      title: SHELL.choices.professional.title,
+      body: SHELL.choices.professional.body,
     }),
   );
   add(
     fromStart('plan', {
       id: 'plan',
       icon: 'plan-view',
-      title: 'Plan my home or upload a plan',
-      body: 'Rooms, floors and a layout for your plot.',
+      title: SHELL.choices.plan.title,
+      body: SHELL.choices.plan.body,
     }),
   );
   if (ctx.latestProject)
     add({
       id: 'continue',
       icon: 'project',
-      title: 'Continue my project',
+      title: SHELL.choices.continue.title,
       body: ctx.latestProject.name,
       route: { pathname: '/home-projects/[id]', params: { id: ctx.latestProject.id } },
     });
@@ -167,8 +168,8 @@ export function createChoices(
     add({
       id: 'start_project',
       icon: 'project',
-      title: 'Start a project',
-      body: 'One place for your rooms, ideas and designers.',
+      title: SHELL.choices.startProject.title,
+      body: SHELL.choices.startProject.body,
       route: '/home-projects',
     });
   return out;
