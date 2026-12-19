@@ -525,6 +525,11 @@ export const SETTING = {
     key: 'features.mvx_moodboard_palette',
     schema: FeatureSwitchSetting,
   },
+  /** MB-06: real products inside a moodboard (seed 320). */
+  mvxMoodboardProductsFeatures: {
+    key: 'features.mvx_moodboard_products',
+    schema: FeatureSwitchSetting,
+  },
   /** PS-02: scale set only from a typed length (seed 230). */
   mvxPlanScaleGateFeatures: { key: 'features.mvx_plan_scale_gate', schema: FeatureSwitchSetting },
   /** HZ-02: the profile completeness checklist (seed 231). */

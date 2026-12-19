@@ -1,6 +1,12 @@
-import { ProfessionalUpdateResult, ServiceList, type ProfessionalSelf } from '@tatva/contracts';
+import {
+  PROFILE_BIO_CHARS,
+  PROFILE_HEADLINE_CHARS,
+  ProfessionalUpdateResult,
+  ServiceList,
+  type ProfessionalSelf,
+} from '@tatva/contracts';
 import type { Href } from 'expo-router';
-import { router, useFocusEffect, useNavigation } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams, useNavigation } from 'expo-router';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { StyleSheet, View, type ScrollView, type TextInput } from 'react-native';
 import { Button } from '@/components/Button';
@@ -18,6 +24,7 @@ import { Text } from '@/components/Text';
 import { TextField } from '@/components/TextField';
 import { api, ApiError } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
+import { featureOn, useFeatures } from '@/lib/features';
 import {
   OFFLINE_SAVE,
   saveProblem,
@@ -118,6 +125,11 @@ export default function EditProfile() {
   const role = useProfessionalRole();
   const rate = useRateLimit();
   const navigation = useNavigation();
+  // HZ-02: the checklist opens this screen on the field to fix (`?focus=headline|bio`), and while
+  // the checklist is on the fields say the published minimum clients need.
+  const { focus } = useLocalSearchParams<{ focus?: string }>();
+  const minimumOn = featureOn(useFeatures(), 'mvx_pro_completeness');
+  const focused = useRef(false);
   // Categories, area and services are edited on their own screens: re-read on return.
   useFocusEffect(useCallback(() => refresh(), [refresh]));
   const [form, setForm] = useState<Form | null>(null);
@@ -156,6 +168,13 @@ export default function EditProfile() {
     // The category set is what matters; the profile object changes on every re-read.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [catKey]);
+
+  useEffect(() => {
+    if (!form || focused.current || (focus !== 'headline' && focus !== 'bio')) return;
+    focused.current = true;
+    const t = setTimeout(() => refs.current[focus]?.focus(), 300);
+    return () => clearTimeout(t);
+  }, [form, focus]);
 
   const changed = form && saved ? KEYS.filter((k) => form[k] !== saved[k]) : [];
   const photoBusy = PHOTO_BUSY.includes(photoPhase);
@@ -434,6 +453,11 @@ export default function EditProfile() {
               placeholder="One line about your work"
               value={form.headline}
               readOnly={ro}
+              helper={
+                minimumOn
+                  ? `Clients see your profile once this is ${PROFILE_HEADLINE_CHARS.min} to ${PROFILE_HEADLINE_CHARS.max} characters.`
+                  : undefined
+              }
               error={errors.headline}
               onChangeText={set('headline')}
             />
@@ -448,6 +472,11 @@ export default function EditProfile() {
                 placeholder="Tell homeowners how you work, in a few lines."
                 value={form.bio}
                 readOnly={ro}
+                helper={
+                  minimumOn
+                    ? `Clients see your profile once this is at least ${PROFILE_BIO_CHARS.min} characters.`
+                    : undefined
+                }
                 error={errors.bio}
                 onChangeText={set('bio')}
               />

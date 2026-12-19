@@ -229,6 +229,8 @@ export const FeatureFlagId = z.enum([
   'mvx_moodboard_imports',
   // MB-05 (TATVA-MVP-EXPERIENCE).
   'mvx_moodboard_palette',
+  // MB-06 (TATVA-MVP-EXPERIENCE).
+  'mvx_moodboard_products',
 ]);
 export type FeatureFlagId = z.infer<typeof FeatureFlagId>;
 
@@ -1735,6 +1737,17 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     requires: ['canvas_phone'],
     testingDefault: false,
     note: 'MB-05: POST /canvas/documents/{id}/elements/{elementId}/palette answers up to five colours of one picture on the moodboard, heaviest first, near colours merged under delta E 8, each named after its colour family; from the stored measured colours, else a 64 px copy read now. Code only, never Tatva AI; nothing written. Editors only, 60 an hour, the picture rights checked as for showing it. The phone adds the colours as a row of swatches under the picture in one change. No legal gate. Off everywhere (seed 275) until the phone walk passes.',
+  },
+  {
+    id: 'mvx_moodboard_products',
+    title: 'Real products inside a moodboard',
+    area: 'Ideas and boards',
+    brief: false,
+    built: true,
+    backing: [feature('mvx_moodboard_products')],
+    requires: ['canvas_web'],
+    testingDefault: false,
+    note: 'MB-06: GET /canvas/documents/{id}/products lists every product on a moodboard against the catalogue (maker, materials, colours, size variants, a status of active, retired or removed) with the words "Sample size, not confirmed by the maker" or "Size confirmed by the maker" by the size provenance, and the fixed note "Price not shown on Tatva yet"; no price is ever sent. POST /canvas/documents/{id}/elements/{elementId}/variant picks another size variant of the product as one undoable change. A retired product keeps its picture. Nothing is ordered. No legal gate. Off everywhere (seed 320) until the phone walk passes.',
   },
 ];
 
