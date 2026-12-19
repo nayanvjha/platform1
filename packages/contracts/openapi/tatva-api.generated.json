@@ -166751,6 +166751,14 @@
                       "A3-landscape"
                     ]
                   },
+                  "size": {
+                    "type": "string",
+                    "enum": [
+                      "4_3",
+                      "a4",
+                      "9_16"
+                    ]
+                  },
                   "footer": {
                     "type": "boolean"
                   },

@@ -6,6 +6,9 @@ import {
   footerDate,
   footerWords,
   itemLines,
+  pdfSizePoints,
+  sizeBox,
+  footerSvg,
 } from '../src/exports/canvas-footer';
 
 /** MB-09: the words of the export footer and of "What is on this moodboard". Never a price. */
@@ -33,5 +36,24 @@ describe('item lines', () => {
     expect(lines[1]).toBe(`Chair, ${SIZE_CONFIRMED}`);
     expect(lines[2]).toBe('Lamp by Atelier, No longer available');
     expect(lines.join(' ')).not.toMatch(/₹|\$|price/i);
+  });
+});
+
+describe('shapes and the image footer', () => {
+  it('fits content into the shape without cropping it', () => {
+    expect(sizeBox('4_3', 800, 600)).toEqual({ w: 800, h: 600 });
+    expect(sizeBox('4_3', 800, 800)).toEqual({ w: 1067, h: 801 });
+    const tall = sizeBox('9_16', 1000, 600);
+    expect(tall.w).toBeGreaterThanOrEqual(1000);
+    expect(tall.h).toBeGreaterThanOrEqual(600);
+    expect(Math.abs(tall.w / tall.h - 9 / 16)).toBeLessThan(0.01);
+    expect(pdfSizePoints('4_3')).toEqual([842, 632]);
+    expect(pdfSizePoints('9_16')).toEqual([474, 842]);
+  });
+  it('the footer strip carries the words, escaped, at the chosen scale', () => {
+    const svg = footerSvg(800, 2, { left: 'A & B, 19 Dec 2026', middle: '', right: 'Made on Tatva' });
+    expect(svg).toContain('height="56"');
+    expect(svg).toContain('A &amp; B, 19 Dec 2026');
+    expect(svg).toContain('Made on Tatva');
   });
 });

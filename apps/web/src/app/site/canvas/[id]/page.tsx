@@ -46,6 +46,7 @@ export default async function CanvasPage({
         edit: on('smc_canvas_edit'),
         templates: on('smc_templates'),
         polish: on('smc_canvas_polish'),
+        share: on('mvx_moodboard_share'),
       }}
     />
   );

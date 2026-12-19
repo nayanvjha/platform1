@@ -421,4 +421,26 @@ describe('footer and item list (MB-09)', () => {
     const listed = await make(true, true);
     expect(listed.getPageCount()).toBe(2);
   });
+
+  it('a PNG gets the footer band and a 9:16 shape without cropping the frame', async () => {
+    const frame = await insert(
+      el({ type: 'frame', x: 6000, y: 0, w: 800, h: 600, props: { name: 'Shape', clip: true, fill: 'white' } }),
+    );
+    const make = async (footer: boolean, size: string | null) => {
+      const [r] = await temp.sql<{ id: string }[]>`
+        INSERT INTO canvas_exports (document_id, requested_by, format, scope, scale, doc_version, footer, size)
+        VALUES (${doc}, ${owner}, 'png', ${JSON.stringify({ kind: 'frames', ids: [frame] })}::jsonb, 1, 1, ${footer}, ${size})
+        RETURNING id`;
+      expect(await runCanvasExport({ sql: temp.sql, storage }, r!.id)).toBe('ready');
+      const [f] = await temp.sql<{ key: string }[]>`
+        SELECT f.storage_key AS key FROM canvas_exports e JOIN files f ON f.id = e.file_id WHERE e.id = ${r!.id}`;
+      const m = await sharp(objects.get(f!.key)!).metadata();
+      return [m.width, m.height];
+    };
+    expect(await make(false, null)).toEqual([800, 600]);
+    expect(await make(true, null)).toEqual([800, 628]);
+    const [w, h] = await make(false, '9_16');
+    expect(w! / h!).toBeCloseTo(9 / 16, 1);
+    expect(h!).toBeGreaterThanOrEqual(600);
+  });
 });
