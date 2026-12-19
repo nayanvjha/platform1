@@ -1,6 +1,7 @@
 import {
   CategoryList,
   CityList,
+  DirectoryList,
   DISCOVERY_PAGE,
   hasDigitRun,
   HomeContinue,
@@ -14,12 +15,16 @@ import {
   ProfessionalProfile,
   type Category,
   type DiscoveryMeta,
+  type DirectoryRespondsWithin,
   type Locality,
+  type ProBudgetBand,
   type ProfessionalCard,
+  type WorkLanguage,
 } from '@tatva/contracts';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ZodType } from 'zod';
 import { api, ApiError, NetworkError } from './api';
+import { currentFeatures, featureOn } from './features';
 import { revisionNow, useLiveReread } from './live-marketplace';
 import { dropCache, readCache, writeCache } from './offline-cache';
 
@@ -35,23 +40,107 @@ export interface Filters {
   categoryId: string | null;
   localityIds: string[];
   minYears: Experience;
+  /** HZ-06 directory v2 (only sent while `mvx_directory_v2` is on): hard filters that exclude. */
+  budgetBand?: ProBudgetBand | null;
+  languages?: WorkLanguage[];
+  respondsWithin?: DirectoryRespondsWithin | null;
+  pincode?: string | null;
 }
 
 export const NO_FILTERS: Filters = { categoryId: null, localityIds: [], minYears: null };
 
+/** HZ-06: the directory v2 route answers while its switch is on; the older routes otherwise. */
+export const directoryOn = () => featureOn(currentFeatures(), 'mvx_directory_v2');
+
 /** The number of filter groups in use: trade, area, experience ("Filters, 3 active"). */
 export function filterGroups(f: Filters): number {
-  return (f.categoryId ? 1 : 0) + (f.localityIds.length > 0 ? 1 : 0) + (f.minYears ? 1 : 0);
+  return (
+    (f.categoryId ? 1 : 0) +
+    (f.localityIds.length > 0 ? 1 : 0) +
+    (f.minYears ? 1 : 0) +
+    (f.budgetBand ? 1 : 0) +
+    ((f.languages?.length ?? 0) > 0 ? 1 : 0) +
+    (f.respondsWithin ? 1 : 0) +
+    (f.pincode ? 1 : 0)
+  );
 }
 
 export function sameFilters(a: Filters, b: Filters): boolean {
+  const langs = (f: Filters) => (f.languages ?? []).join(',');
   return (
     a.categoryId === b.categoryId &&
     a.minYears === b.minYears &&
     a.localityIds.length === b.localityIds.length &&
-    a.localityIds.every((id, i) => id === b.localityIds[i])
+    a.localityIds.every((id, i) => id === b.localityIds[i]) &&
+    (a.budgetBand ?? null) === (b.budgetBand ?? null) &&
+    langs(a) === langs(b) &&
+    (a.respondsWithin ?? null) === (b.respondsWithin ?? null) &&
+    (a.pincode ?? null) === (b.pincode ?? null)
   );
 }
+
+/** `POST /professionals/directory` (HZ-06). The text travels only in this body, as with search. */
+export function directoryBody(
+  text: string | null,
+  f: Filters,
+  opts: { cursor?: string; countOnly?: boolean; limit?: number } = {},
+): Record<string, unknown> {
+  return {
+    ...(text ? { q: text } : {}),
+    ...(f.categoryId ? { category: f.categoryId } : {}),
+    ...(f.localityIds.length ? { locality: f.localityIds } : {}),
+    ...(f.minYears ? { years_min: f.minYears } : {}),
+    ...(f.budgetBand ? { budget_band: f.budgetBand } : {}),
+    ...(f.languages?.length ? { languages: f.languages } : {}),
+    ...(f.respondsWithin ? { responds_within: f.respondsWithin } : {}),
+    ...(f.pincode ? { pincode: f.pincode } : {}),
+    ...(opts.countOnly ? { count_only: true } : {}),
+    ...(opts.cursor ? { cursor: opts.cursor } : {}),
+    ...(opts.limit ? { limit: opts.limit } : {}),
+  };
+}
+
+/**
+ * A directory page in the list shape the screens already draw. The cards keep their extra facts
+ * (why, price, reply time, badges); the published ordering text gains one line per filter.
+ */
+function fromDirectory(d: DirectoryList): ProfessionalList {
+  return {
+    data: d.data,
+    next_cursor: d.next_cursor,
+    meta: d.meta
+      ? {
+          ordering_explained: [d.meta.ordering_explained, ...d.meta.filter_lines].join('\n'),
+          result_count: d.meta.result_count,
+          match: {
+            matched_kind: 'none',
+            matched_category_id: null,
+            matched_service_id: null,
+            matched_locality_id: null,
+          },
+          suggestions: null,
+        }
+      : null,
+  };
+}
+
+const directoryRead = (
+  text: string | null,
+  f: Filters,
+  cursor?: string,
+  screenId?: string,
+  background?: boolean,
+  limit?: number,
+) =>
+  api
+    .request('/professionals/directory', {
+      method: 'POST',
+      body: directoryBody(text, f, { cursor, limit }),
+      schema: DirectoryList,
+      screenId,
+      background,
+    })
+    .then(fromDirectory);
 
 /** `GET /professionals` with structured filters only (ids are not personal and may be in a URL). */
 export function listPath(
@@ -93,11 +182,13 @@ export const discoveryApi = {
     background?: boolean,
     limit?: number,
   ) =>
-    api.request(listPath(f, { cursor, limit }), {
-      schema: ProfessionalList,
-      screenId,
-      background,
-    }),
+    directoryOn()
+      ? directoryRead(null, f, cursor, screenId, background, limit)
+      : api.request(listPath(f, { cursor, limit }), {
+          schema: ProfessionalList,
+          screenId,
+          background,
+        }),
   search: async (
     text: string,
     f: Filters,
@@ -106,21 +197,29 @@ export const discoveryApi = {
     background?: boolean,
     limit?: number,
   ) =>
-    api.request('/professionals/search', {
-      method: 'POST',
-      body: searchBody(text, f, { cursor, limit }),
-      schema: ProfessionalList,
-      screenId,
-      background,
-    }),
-  count: async (f: Filters, text: string | null) =>
-    text
-      ? api.request('/professionals/search', {
+    directoryOn()
+      ? directoryRead(text, f, cursor, screenId, background, limit)
+      : api.request('/professionals/search', {
           method: 'POST',
-          body: searchBody(text, f, { countOnly: true }),
+          body: searchBody(text, f, { cursor, limit }),
+          schema: ProfessionalList,
+          screenId,
+          background,
+        }),
+  count: async (f: Filters, text: string | null) =>
+    directoryOn()
+      ? api.request('/professionals/directory', {
+          method: 'POST',
+          body: directoryBody(text, f, { countOnly: true }),
           schema: ProfessionalCount,
         })
-      : api.request(listPath(f, { countOnly: true }), { schema: ProfessionalCount }),
+      : text
+        ? api.request('/professionals/search', {
+            method: 'POST',
+            body: searchBody(text, f, { countOnly: true }),
+            schema: ProfessionalCount,
+          })
+        : api.request(listPath(f, { countOnly: true }), { schema: ProfessionalCount }),
   /** Only trades with somebody visible (D-P8-07): a trade is never drawn disabled. */
   trades: async () =>
     api.request('/taxonomy/categories?listed=true', { schema: CategoryList }).then((r) => r.data),

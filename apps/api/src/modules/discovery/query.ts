@@ -36,7 +36,24 @@ export interface DiscoveryFilter {
    * D-P10-14). Null or absent for guests, the web and the sitemap.
    */
   viewerId?: string | null;
+  /**
+   * HZ-06 directory v2 hard filters (`POST /professionals/directory` only). They exclude and never
+   * rank; absent keeps the old scope, so the older routes are unchanged.
+   */
+  v2?: DirectoryFilterV2;
 }
+
+export interface DirectoryFilterV2 {
+  budgetBand: string | null;
+  languages: readonly string[];
+  styleIds: readonly string[];
+  /** Seconds; only profiles with at least `FIRST_REPLY_MIN_SAMPLE` measured replies. */
+  respondsWithinS: number | null;
+  pincode: string | null;
+}
+
+/** The reply-time filter needs this many measured first replies (HZ-F33: a sample of 10). */
+export const REPLY_FILTER_MIN_SAMPLE = 10;
 
 export interface Position extends CursorPosition {
   k: [number, number, number, number];
@@ -125,6 +142,7 @@ function scoped(sql: Sql, f: DiscoveryFilter): Fragment {
                               AND fl.locality_id = ANY(${f.localityIds as string[]}::uuid[]))`
       }
       ${f.yearsMin === null ? sql`` : sql`AND pr.years_experience >= ${f.yearsMin}`}
+      ${f.v2 ? v2Filters(sql, f.v2) : sql``}
       ${
         f.viewerId
           ? sql`AND NOT EXISTS (SELECT 1 FROM blocks bk_a WHERE bk_a.blocker_user_id = ${f.viewerId}::uuid
@@ -134,6 +152,32 @@ function scoped(sql: Sql, f: DiscoveryFilter): Fragment {
           : sql``
       }
       ${textFilter}`;
+}
+
+/** HZ-06 hard filters: each one present narrows the scope; none of them changes the order. */
+function v2Filters(sql: Sql, v: DirectoryFilterV2): Fragment {
+  return sql`
+      ${v.budgetBand === null ? sql`` : sql`AND ${v.budgetBand}::text = ANY(pr.budget_bands)`}
+      ${v.languages.length === 0 ? sql`` : sql`AND pr.languages && ${v.languages as string[]}::text[]`}
+      ${
+        v.styleIds.length === 0
+          ? sql``
+          : sql`AND EXISTS (SELECT 1 FROM professional_styles fs
+                            WHERE fs.professional_id = pr.id
+                              AND fs.style_id = ANY(${v.styleIds as string[]}::uuid[]))`
+      }
+      ${
+        v.respondsWithinS === null
+          ? sql``
+          : sql`AND pr.first_reply_sample_size >= ${REPLY_FILTER_MIN_SAMPLE}
+                AND pr.first_reply_median_s <= ${v.respondsWithinS}`
+      }
+      ${
+        v.pincode === null
+          ? sql``
+          : sql`AND EXISTS (SELECT 1 FROM professional_pincodes fp
+                            WHERE fp.professional_id = pr.id AND fp.pincode = ${v.pincode})`
+      }`;
 }
 
 function withText(sql: Sql, f: DiscoveryFilter, body: Fragment): Fragment {

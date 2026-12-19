@@ -1,6 +1,13 @@
-import type { CategoryRef, LocalityRef } from '@tatva/contracts';
+import {
+  DIRECTORY_BUDGET_LABEL,
+  DIRECTORY_LANGUAGE_LABEL,
+  type CategoryRef,
+  type LocalityRef,
+  type ProBudgetBand,
+  type WorkLanguage,
+} from '@tatva/contracts';
 import { Icon } from '@tatva/icons/native';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { color, size, space } from '@/theme';
 import { Button } from '../Button';
@@ -9,8 +16,15 @@ import { FilterChip } from '../Display';
 import { BottomSheet } from '../Overlays';
 import { SearchField } from '../SearchField';
 import { Text } from '../Text';
+import { TextField } from '../TextField';
 import { ANYWHERE, FILTERS } from './copy';
 import { NO_FILTERS, type Experience, type Filters, type LiveCount } from '@/lib/discovery';
+import { featureOn, useFeatures } from '@/lib/features';
+
+/** HZ-06: the directory v2 filter groups (shown only while `mvx_directory_v2` is on). */
+const BANDS = Object.keys(DIRECTORY_BUDGET_LABEL) as ProBudgetBand[];
+const LANGS = Object.keys(DIRECTORY_LANGUAGE_LABEL) as WorkLanguage[];
+const REPLIES = [null, 24, 48] as const;
 
 /** A homeowner can pick up to five areas at once (DISCOVERY-003, 08 §2.4 `locality_ids`). */
 export const AREA_LIMIT = 5;
@@ -56,8 +70,28 @@ export function FilterSheet({
   const shownAreas = allAreas
     ? areas.filter((a) => !q || a.name.toLowerCase().includes(q))
     : areas.slice(0, AREAS_FOLDED);
+  const v2 = featureOn(useFeatures(), 'mvx_directory_v2');
+  const [pin, setPin] = useState(draft.pincode ?? '');
+  // The sheet opens on the screen's draft; a pincode removed from the chips clears here too.
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (visible) setPin(draft.pincode ?? '');
+    // Only on opening: typing keeps its own partial value.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [visible]);
+  const pinProblem = pin && !/^[1-9][0-9]{5}$/.test(pin) ? 'Enter a six-digit pincode.' : null;
   const dirty =
-    draft.categoryId !== null || draft.localityIds.length > 0 || draft.minYears !== null;
+    draft.categoryId !== null ||
+    draft.localityIds.length > 0 ||
+    draft.minYears !== null ||
+    !!draft.budgetBand ||
+    (draft.languages?.length ?? 0) > 0 ||
+    !!draft.respondsWithin ||
+    !!draft.pincode;
+  const toggleLanguage = (l: WorkLanguage) => {
+    const now = draft.languages ?? [];
+    onChange({ ...draft, languages: now.includes(l) ? now.filter((x) => x !== l) : [...now, l] });
+  };
 
   const toggleArea = (id: string) => {
     const on = draft.localityIds.includes(id);
@@ -107,7 +141,10 @@ export function FilterSheet({
           size="md"
           fullWidth={false}
           disabled={!dirty}
-          onPress={() => onChange(NO_FILTERS)}
+          onPress={() => {
+            setPin('');
+            onChange(NO_FILTERS);
+          }}
         />
       </View>
 
@@ -172,6 +209,71 @@ export function FilterSheet({
           />
         ) : null}
       </Group>
+
+      {v2 ? (
+        <>
+          <Group title="Budget">
+            <View style={styles.chips} accessibilityRole="radiogroup">
+              {BANDS.map((b) => (
+                <FilterChip
+                  key={b}
+                  single
+                  label={DIRECTORY_BUDGET_LABEL[b]}
+                  selected={draft.budgetBand === b}
+                  onPress={() =>
+                    onChange({ ...draft, budgetBand: draft.budgetBand === b ? null : b })
+                  }
+                />
+              ))}
+            </View>
+          </Group>
+          <Group title="Language">
+            <View style={styles.chips}>
+              {LANGS.map((l) => (
+                <FilterChip
+                  key={l}
+                  label={DIRECTORY_LANGUAGE_LABEL[l]}
+                  selected={draft.languages?.includes(l) ?? false}
+                  onPress={() => toggleLanguage(l)}
+                />
+              ))}
+            </View>
+          </Group>
+          <Group title="Replies">
+            <View accessibilityRole="radiogroup">
+              {REPLIES.map((h) => (
+                <Radio
+                  key={h ?? 'any'}
+                  label={h === null ? FILTERS.any : `Usually replies within ${h} hours`}
+                  selected={(draft.respondsWithin ?? null) === h}
+                  onSelect={() => onChange({ ...draft, respondsWithin: h })}
+                />
+              ))}
+            </View>
+            <Text variant="caption" tone="tertiary">
+              Measured from 10 or more replies. Professionals without enough replies are left out.
+            </Text>
+          </Group>
+          <Group title="Your pincode">
+            <TextField
+              label="Pincode"
+              placeholder="Six digits, for example 560034"
+              keyboardType="number-pad"
+              maxLength={6}
+              value={pin}
+              error={pinProblem ?? undefined}
+              onChangeText={(t) => {
+                const digits = t.replace(/[^0-9]/g, '');
+                setPin(digits);
+                onChange({
+                  ...draft,
+                  pincode: /^[1-9][0-9]{5}$/.test(digits) ? digits : null,
+                });
+              }}
+            />
+          </Group>
+        </>
+      ) : null}
 
       <Group title={FILTERS.experience}>
         <View accessibilityRole="radiogroup">
