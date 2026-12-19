@@ -6,12 +6,20 @@ import { NextStepCard } from './NextStepCard';
 const mock: {
   latest: { id: string; name: string } | null;
   loaded: boolean;
+  failed: boolean;
   load: unknown;
   dismiss: jest.Mock;
   offline: boolean;
-} = { latest: null, loaded: true, load: { kind: 'loading' }, dismiss: jest.fn(), offline: false };
+} = {
+  latest: null,
+  loaded: true,
+  failed: false,
+  load: { kind: 'loading' },
+  dismiss: jest.fn(),
+  offline: false,
+};
 jest.mock('@/lib/latest-project', () => ({
-  useLatestProjectLoad: () => ({ latest: mock.latest, loaded: mock.loaded }),
+  useLatestProjectLoad: () => ({ latest: mock.latest, loaded: mock.loaded, failed: mock.failed }),
 }));
 jest.mock('@/lib/home-next-step', () => ({
   useHomeNextStep: () => ({ load: mock.load, retry: jest.fn(), dismiss: mock.dismiss }),
@@ -33,6 +41,7 @@ const step = {
 beforeEach(() => {
   mock.latest = { id: 'p1', name: 'Flat' };
   mock.loaded = true;
+  mock.failed = false;
   mock.load = { kind: 'ready', step, offline: false, savedAt: null };
   mock.offline = false;
   jest.clearAllMocks();
@@ -64,6 +73,14 @@ describe('NextStepCard (UX-04)', () => {
     render(<NextStepCard enabled />);
     expect(screen.getByText(/Last updated/)).toBeTruthy();
     expect(screen.queryByText('Not now')).toBeNull();
+  });
+
+  it('a failed project read with nothing saved says so instead of waiting on a skeleton', () => {
+    mock.latest = null;
+    mock.failed = true;
+    render(<NextStepCard enabled />);
+    expect(screen.getByText('Could not load your next step')).toBeTruthy();
+    expect(screen.queryByTestId('next-step-card')).toBeNull();
   });
 
   it('with no project: Start your first project', () => {

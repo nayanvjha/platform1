@@ -22,11 +22,20 @@ import { Text } from '../Text';
  * TODO(UX-03): swap the local loading and error pieces for the shared states kit once it is merged.
  */
 export function NextStepCard({ enabled }: { enabled: boolean }) {
-  const { latest, loaded } = useLatestProjectLoad(enabled);
+  const { latest, loaded, failed } = useLatestProjectLoad(enabled);
   const { load, retry, dismiss } = useHomeNextStep(latest?.id ?? null, enabled && !!latest);
   const offline = useOffline();
   if (!enabled) return null;
   if (!loaded) return <Skeleton preset="card" />;
+  if (!latest && failed)
+    return (
+      <ErrorState
+        variant="region"
+        title="Could not load your next step"
+        message="Your work is safe."
+        onRetry={undefined}
+      />
+    );
   if (!latest)
     return (
       <StepBody

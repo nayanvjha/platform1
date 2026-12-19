@@ -504,7 +504,7 @@ export function HomeownerHome() {
           one next step leads while `mvx_home_next_step` is on. The "Start" button stays without V3. */}
       {navV3 ? (
         <View style={styles.intentStack}>
-          <NextStepCard enabled={featureOn(features, 'mvx_home_next_step')} />
+          <NextStepCard enabled={featureOn(features, 'mvx_home_next_step') && spineOn(features)} />
           <IntentTiles boards={flags.boards} role="homeowner" />
         </View>
       ) : null}
