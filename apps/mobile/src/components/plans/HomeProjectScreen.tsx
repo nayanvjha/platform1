@@ -39,6 +39,7 @@ import {
   HubItems,
   HubRooms,
 } from '../projects/HubSections';
+import { HubShortlist } from '../projects/ShortlistActions';
 import { ProjectThumb, useToken } from '../projects/ProjectThumb';
 import { useProjectBoards } from '../projects/project-boards';
 import { brainApi, ProjectBrainSheet } from '../projects/ProjectBrainSheet';
@@ -876,6 +877,7 @@ export function HomeProjectScreen({
       {feed.data ? <HubActivity feed={feed.data} projectId={id} name={projectName} /> : null}
       {drawings.data ? <HubDrawings feed={drawings.data} canOpen={phoneEdit} /> : null}
       {items.data ? <HubItems items={items.data} projectId={id} /> : null}
+      <HubShortlist projectId={id} />
       {viewOnly ? null : peopleBlock}
       {steps.data ? (
         <View style={styles.block} testID="project-checklist">
