@@ -104,6 +104,18 @@ export class RedesignSharesController {
     await this.shares.revoke(actor, versionId, shareId);
   }
 
+  /** AI-12: "Stop sharing this design": every open link and send of the version at once. */
+  @Post('versions/:versionId/shares/revoke-all')
+  @Access(HOMEOWNER)
+  @RateLimit(AI_WRITE)
+  @HttpCode(200)
+  revokeAll(
+    @CurrentUser() actor: UserActor,
+    @Param('versionId', uuid) versionId: string,
+  ): Promise<{ revoked: number }> {
+    return this.shares.revokeAll(actor, versionId);
+  }
+
   // W0.04: POST versions/:versionId/approve and projects/:projectId/approval/withdraw moved to
   // `modules/projects/redesign-approval.controller.ts` (same paths), beside the approvals record.
 

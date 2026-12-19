@@ -296,6 +296,32 @@ export class RedesignSharesService {
     });
   }
 
+  /**
+   * AI-12: stops every link and conversation share of one version at once. Idempotent (a version
+   * with none open answers `{ revoked: 0 }`); another person's version is 404. One audit row.
+   */
+  async revokeAll(actor: UserActor, versionId: string): Promise<{ revoked: number }> {
+    await this.assertOn();
+    const me = actor.userId;
+    return this.db.transaction(async (tx) => {
+      const version = await this.ownVersion(tx, me, versionId);
+      const rows = (await tx.execute(sql`
+        UPDATE redesign_shares SET revoked_at = now()
+         WHERE version_id = ${version.id} AND revoked_at IS NULL
+        RETURNING id`)) as unknown as { id: string }[];
+      if (rows.length > 0) {
+        await this.audit.write(tx, {
+          actor: { actorType: 'user', actorId: me },
+          action: 'redesign_share.revoke_all',
+          entityType: 'design_project',
+          entityId: version.project_id,
+          after: { version_id: version.id, revoked: rows.length },
+        });
+      }
+      return { revoked: rows.length };
+    });
+  }
+
   // ---- approval -------------------------------------------------------------------------------
   // W0.04: approve and withdraw moved to `modules/projects/redesign-approval.service.ts`, beside the
   // approvals record, so no code under `modules/ai` can reach that record.

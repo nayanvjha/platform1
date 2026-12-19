@@ -43,6 +43,7 @@ export function ResultActionRow({
   problem,
   photo,
   tools,
+  saveShare,
 }: {
   /** AHS-P08.5: the photo tools row; `onContinue` null when there is no picture to edit. */
   photo?: { onContinue: (() => void) | null; notSetUp: boolean };
@@ -81,6 +82,8 @@ export function ResultActionRow({
   project?: { note: string | null; onAdd: () => void };
   /** 052: "What is wrong?" on this picture (a Tatva AI one only); `sent` once it was told. */
   problem?: { sent: boolean; onOpen: () => void };
+  /** AI-12: "Save and share" (a Tatva AI picture, while `mvx_ai_save_share` is on). */
+  saveShare?: { onOpen: () => void };
   /** Make it wider, Adjust light and Enlarge, for a Tatva AI picture whose tools are on. */
   tools?: ReactNode;
 }) {
@@ -107,6 +110,7 @@ export function ResultActionRow({
     (plan3d ? 1 : 0) +
     (project ? 1 : 0) +
     (problem ? 1 : 0) +
+    (saveShare ? 1 : 0) +
     (tools ? 1 : 0);
   const anything =
     actions.save !== null ||
@@ -235,6 +239,16 @@ export function ResultActionRow({
               disabled={moreLike.disabled}
               hint={moreLike.line ?? t('ws.result.more_like_hint')}
               onPress={onMoreLike}
+            />
+          ) : null}
+          {saveShare ? (
+            <WsButton
+              testID="ws-save-share-open"
+              label={t('ws.saveshare.open')}
+              hint={t('ws.saveshare.open_hint')}
+              variant="secondary"
+              small
+              onPress={saveShare.onOpen}
             />
           ) : null}
           {onDetails ? (

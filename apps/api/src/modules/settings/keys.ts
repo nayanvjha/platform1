@@ -498,6 +498,8 @@ export const SETTING = {
   mvxAiAllowanceFeatures: { key: 'features.mvx_ai_allowance', schema: FeatureSwitchSetting },
   /** AI-03: room presets and tested looks on the phone (seed 229). */
   mvxAiLooksFeatures: { key: 'features.mvx_ai_looks', schema: FeatureSwitchSetting },
+  /** AI-12: the Save and share step on the phone (seed 311). */
+  mvxAiSaveShareFeatures: { key: 'features.mvx_ai_save_share', schema: FeatureSwitchSetting },
   /** HZ-03: claims with evidence states and staff decisions (seed 232). */
   mvxProClaimsFeatures: { key: 'features.mvx_pro_claims', schema: FeatureSwitchSetting },
   /** PS-02: scale set only from a typed length (seed 230). */
