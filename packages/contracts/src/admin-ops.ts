@@ -543,6 +543,16 @@ export const AdminReportTarget = z.discriminatedUnion('type', [
       status: z.string(),
     })
     .strict(),
+  /** HZ-05: a review reported by a member. Staff see its job, rating and state and decide it in Reviews. */
+  z
+    .object({
+      type: z.literal('review'),
+      review_id: id,
+      project_title: z.string(),
+      rating: z.number().int().min(1).max(5),
+      status: z.string(),
+    })
+    .strict(),
 ]);
 export type AdminReportTarget = z.infer<typeof AdminReportTarget>;
 
