@@ -1120,6 +1120,28 @@ export const professionalClaims = pgTable('professional_claims', {
   updatedAt: tstz('updated_at').notNull().defaultNow(),
 });
 
+/** 0271 (HZ-09): the structured facts of a consultation request on a conversation. */
+export const consultationRequests = pgTable('consultation_requests', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  conversationId: uuid('conversation_id').notNull(),
+  messageId: uuid('message_id').notNull(),
+  requestedByUserId: uuid('requested_by_user_id').notNull(),
+  homeProjectId: uuid('home_project_id'),
+  roomType: text('room_type').notNull(),
+  areaSqft: integer('area_sqft'),
+  budgetBand: text('budget_band').notNull(),
+  timeline: text('timeline').notNull(),
+  localityId: uuid('locality_id'),
+  pincode: text('pincode'),
+  mode: text('mode').notNull(),
+  windows: jsonb('windows').notNull().default(sql`'[]'::jsonb`),
+  note: text('note'),
+  status: text('status').notNull().default('requested'),
+  acceptedWindow: jsonb('accepted_window'),
+  respondedAt: tstz('responded_at'),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+});
+
 export const verificationEvents = pgTable('verification_events', {
   id: uuid('id').primaryKey().defaultRandom(),
   professionalId: uuid('professional_id')
@@ -2151,6 +2173,9 @@ export const HZ_01_REGISTRATION_TABLES = ['professional_styles', 'professional_p
 /** Tables created by migration 0214 (HZ-03, verification v2 claims). */
 export const HZ_03_CLAIMS_TABLES = ['professional_claims'] as const;
 
+/** Tables created by migration 0271 (HZ-09, consultation requests). */
+export const HZ_09_CONSULTATION_TABLES = ['consultation_requests'] as const;
+
 /** DQ-2 quotation studio (0142): business details, numbering, rate library, fee options, shares. */
 export const DQ_QUOTATION_STUDIO_TABLES = [
   'pro_quote_profiles',
@@ -2249,6 +2274,7 @@ export const ALL_TABLES = [
   ...SMC_07_PROVENANCE_TABLES,
   ...HZ_01_REGISTRATION_TABLES,
   ...HZ_03_CLAIMS_TABLES,
+  ...HZ_09_CONSULTATION_TABLES,
 ] as const;
 
 // ---------------------------------------------------------------------------------------------

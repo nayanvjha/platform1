@@ -121,7 +121,8 @@ export class ConversationsService {
       : randomBytes(32);
   }
 
-  private limits() {
+  /** HZ-09: the consultation service reads the same messaging limits. */
+  limits() {
     return this.settings.get(SETTING.messagingLimits.key, SETTING.messagingLimits.schema);
   }
 
@@ -175,7 +176,7 @@ export class ConversationsService {
     );
   }
 
-  private async projectShareGates(): Promise<ProjectShareGates> {
+  async projectShareGates(): Promise<ProjectShareGates> {
     await this.flags.assertOn('enquiry_project_share');
     return {
       boards: await this.flags.isOn('sharing'),
@@ -193,7 +194,19 @@ export class ConversationsService {
     return loadProjectShare(this.db.db, actor.userId, conversationId, shareId);
   }
 
-  private async startEnquiry(
+  /** HZ-09: what a replayed first message returns (the conversation and the message). */
+  async createdOf(tx: Tx, actor: UserActor, messageId: string) {
+    const limits = await this.limits();
+    const message = await loadMessage(tx, messageId);
+    const { row, viewer } = await this.participant(tx, actor, message.conversation_id);
+    return {
+      conversation: await toDetail(row, viewer, this.storage, limits.reenquiry_after_days),
+      message: toMessage(message, actor.userId),
+    };
+  }
+
+  /** HZ-09: also used by the consultation request, inside its own transaction. */
+  async startEnquiry(
     tx: Tx,
     actor: UserActor,
     body: CreateConversation,
