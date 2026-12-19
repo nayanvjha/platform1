@@ -231,6 +231,8 @@ export const FeatureFlagId = z.enum([
   'mvx_ai_designer_entry',
   // HZ-02 part 3 (TATVA-MVP-EXPERIENCE).
   'mvx_pro_gate',
+  // UX-04 (TATVA-MVP-EXPERIENCE).
+  'mvx_home_next_step',
 ]);
 export type FeatureFlagId = z.infer<typeof FeatureFlagId>;
 
@@ -1747,6 +1749,16 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     backing: [feature('mvx_pro_gate')],
     testingDefault: false,
     note: 'HZ-02 part 3: while on, GET /professionals, search, the counts, the home rail and a profile page (404) list only professionals who are verified and meet the published profile minimum (the same rule as the completeness checklist). Existing conversations, enquiries and project teams are unaffected. No legal gate. Hides live profiles: stays off in production until the count of listed profiles it would hide is reported to the founder (HZ-02 section 12; count query in EVIDENCE/HZ-02/hidden-count.sql). Off everywhere (seed 245).',
+  },
+  {
+    id: 'mvx_home_next_step',
+    title: 'Home next step',
+    area: 'People and projects',
+    brief: false,
+    built: true,
+    backing: [feature('mvx_home_next_step')],
+    testingDefault: false,
+    note: 'UX-04: Home shows one next step for the member\'s project, computed from records with no model call (GET /home-projects/{id}/next-step; POST .../next-step/dismiss hides a step for that member for 24 hours). Labelled "Suggested by your project". Gates only the card: the intent tiles and Home work without it. No legal gate, no new spend. Off everywhere (seed 300) until the phone walk passes.',
   },
 ];
 
