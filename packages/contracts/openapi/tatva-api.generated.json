@@ -103590,26 +103590,8 @@
           }
         },
         "responses": {
-          "200": {
-            "description": "Replay of the same publication",
-            "headers": {
-              "X-Request-Id": {
-                "schema": {
-                  "type": "string"
-                },
-                "description": "Correlation id"
-              }
-            },
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Publication"
-                }
-              }
-            }
-          },
           "201": {
-            "description": "Published",
+            "description": "Published; a replay of the same Idempotency-Key answers the same publication with Idempotent-Replayed: true",
             "headers": {
               "X-Request-Id": {
                 "schema": {

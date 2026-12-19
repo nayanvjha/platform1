@@ -2150,6 +2150,12 @@ export const HZ_01_REGISTRATION_TABLES = ['professional_styles', 'professional_p
 
 /** Tables created by migration 0214 (HZ-03, verification v2 claims). */
 export const HZ_03_CLAIMS_TABLES = ['professional_claims'] as const;
+/** PT-08 (0260): publishing with rights. */
+export const PT_08_PUBLICATION_TABLES = [
+  'publications',
+  'publication_items',
+  'publication_events',
+] as const;
 
 /** DQ-2 quotation studio (0142): business details, numbering, rate library, fee options, shares. */
 export const DQ_QUOTATION_STUDIO_TABLES = [
@@ -2249,6 +2255,7 @@ export const ALL_TABLES = [
   ...SMC_07_PROVENANCE_TABLES,
   ...HZ_01_REGISTRATION_TABLES,
   ...HZ_03_CLAIMS_TABLES,
+  ...PT_08_PUBLICATION_TABLES,
 ] as const;
 
 // ---------------------------------------------------------------------------------------------

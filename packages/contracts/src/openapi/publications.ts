@@ -44,8 +44,10 @@ export function registerPublications(
     security: session,
     request: { headers: z.object({ 'idempotency-key': z.uuid() }), body: json(PublishBoard) },
     responses: {
-      200: ok('Replay of the same publication', publication),
-      201: ok('Published', publication),
+      201: ok(
+        'Published; a replay of the same Idempotency-Key answers the same publication with Idempotent-Replayed: true',
+        publication,
+      ),
       400: error('VALIDATION_FAILED'),
       422: error('CANNOT_PUBLISH (details.items lists each refused item and why)'),
       ...common,
