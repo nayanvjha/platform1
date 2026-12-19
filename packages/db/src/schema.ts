@@ -1120,6 +1120,26 @@ export const professionalClaims = pgTable('professional_claims', {
   updatedAt: tstz('updated_at').notNull().defaultNow(),
 });
 
+/** 0270 (HZ-08): a project's shortlist of professionals, with a private note for project members. */
+export const projectShortlist = pgTable(
+  'project_shortlist',
+  {
+    homeProjectId: uuid('home_project_id')
+      .notNull()
+      .references(() => homeProjects.id, { onDelete: 'cascade' }),
+    professionalId: uuid('professional_id')
+      .notNull()
+      .references(() => professionals.id, { onDelete: 'cascade' }),
+    addedByUserId: uuid('added_by_user_id')
+      .notNull()
+      .references(() => users.id),
+    note: text('note'),
+    createdAt: tstz('created_at').notNull().defaultNow(),
+    updatedAt: tstz('updated_at').notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.homeProjectId, t.professionalId] })],
+);
+
 export const verificationEvents = pgTable('verification_events', {
   id: uuid('id').primaryKey().defaultRandom(),
   professionalId: uuid('professional_id')
@@ -2151,6 +2171,9 @@ export const HZ_01_REGISTRATION_TABLES = ['professional_styles', 'professional_p
 /** Tables created by migration 0214 (HZ-03, verification v2 claims). */
 export const HZ_03_CLAIMS_TABLES = ['professional_claims'] as const;
 
+/** Tables created by migration 0270 (HZ-08, project shortlist). */
+export const HZ_08_SHORTLIST_TABLES = ['project_shortlist'] as const;
+
 /** DQ-2 quotation studio (0142): business details, numbering, rate library, fee options, shares. */
 export const DQ_QUOTATION_STUDIO_TABLES = [
   'pro_quote_profiles',
@@ -2249,6 +2272,7 @@ export const ALL_TABLES = [
   ...SMC_07_PROVENANCE_TABLES,
   ...HZ_01_REGISTRATION_TABLES,
   ...HZ_03_CLAIMS_TABLES,
+  ...HZ_08_SHORTLIST_TABLES,
 ] as const;
 
 // ---------------------------------------------------------------------------------------------
