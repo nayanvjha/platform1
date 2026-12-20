@@ -54,8 +54,9 @@ async function place(props: Record<string, unknown>) {
   return id;
 }
 const version = async () =>
-  (await h.db.sql<{ version: number }[]>`SELECT version FROM canvas_documents WHERE id = ${doc}`)[0]!
-    .version;
+  (
+    await h.db.sql<{ version: number }[]>`SELECT version FROM canvas_documents WHERE id = ${doc}`
+  )[0]!.version;
 
 beforeAll(async () => {
   h = await createHarness({ valkeyDb: 12 });
@@ -104,7 +105,11 @@ describe('products on a moodboard', () => {
     const gone = await product('gone', 'retired');
     await gone.variant('a', 'demo_template');
     const e1 = await place({ product_id: sample.id, name: 'Sofa sample' });
-    const e2 = await place({ product_id: confirmed.id, name: 'Sofa confirmed', room: 'Living room' });
+    const e2 = await place({
+      product_id: confirmed.id,
+      name: 'Sofa confirmed',
+      room: 'Living room',
+    });
     const e3 = await place({ product_id: gone.id, name: 'Sofa gone' });
     const e4 = await place({ product_id: randomUUID(), name: 'Vanished sofa' });
     const res = await list(owner.token).expect(200);

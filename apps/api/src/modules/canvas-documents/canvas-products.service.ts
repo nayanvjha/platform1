@@ -87,7 +87,11 @@ export class CanvasProductsService {
       const prov = shown?.size_provenance ?? null;
       return {
         element_id: r.element_id,
-        product_id: r.product_id ?? (typeof props.product_id === 'string' && UUID.test(props.product_id) ? props.product_id : docId),
+        product_id:
+          r.product_id ??
+          (typeof props.product_id === 'string' && UUID.test(props.product_id)
+            ? props.product_id
+            : docId),
         variant_id: wanted && variants.some((v) => v.id === wanted) ? wanted : null,
         name: r.name ?? (typeof props.name === 'string' ? props.name : 'Product'),
         maker: r.maker ?? (typeof props.maker === 'string' ? props.maker : null),
@@ -140,7 +144,10 @@ export class CanvasProductsService {
       height_mm: number;
       size_provenance: string;
     }[];
-    if (!v) throw new ApiError('VALIDATION_FAILED', { issues: [{ path: '$.variant_id', rule: 'not_a_variant_of_product' }] });
+    if (!v)
+      throw new ApiError('VALIDATION_FAILED', {
+        issues: [{ path: '$.variant_id', rule: 'not_a_variant_of_product' }],
+      });
     const next: Record<string, unknown> = { ...props, variant_id: body.variant_id };
     const line = scene.sizeLine(v);
     if (line) next.size_line = line;
