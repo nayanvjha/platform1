@@ -44,6 +44,9 @@ interface RunRow {
   output: unknown;
 }
 
+/** What a created element carries when its builder did not say (spread before the element). */
+const ELEMENT_DEFAULTS = { parent_id: null, rotation: 0, locked: false } as const;
+
 /**
  * MB-08 (`mvx_moodboard_assist`): "Suggest with Tatva AI" on a moodboard. One run of the existing
  * `moodboard` capability (words and colour values only; the slugs it may use are listed in the
@@ -256,7 +259,7 @@ export class BoardAssistService {
           item_id: itemId,
           ...at(n),
         } as never);
-        for (const e of r.elements) elements.push(e as never);
+        for (const e of r.elements) elements.push(e);
         trusted.push(...r.trusted);
         n += 1;
       } catch {
@@ -270,7 +273,7 @@ export class BoardAssistService {
           product_id: productId,
           ...at(n),
         } as never);
-        for (const e of r.elements) elements.push(e as never);
+        for (const e of r.elements) elements.push(e);
         trusted.push(...r.trusted);
         n += 1;
       } catch {
@@ -285,13 +288,12 @@ export class BoardAssistService {
         ops: elements.map((e, i) => ({
           op: 'create' as const,
           element: {
-            parent_id: null,
-            rotation: 0,
-            locked: false,
+            // Defaults for an element a builder left without them; the element's own values win.
+            ...ELEMENT_DEFAULTS,
             ...e,
             id: randomUUID(),
             z: far!.z + 1 + i,
-          } as CanvasElementCreate,
+          },
         })),
       },
       new Set(trusted),
