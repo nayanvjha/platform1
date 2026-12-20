@@ -239,6 +239,8 @@ describe('migrations', () => {
       '0214',
       // MB-09: moodboard export footer.
       '0250',
+      // MB-09 (B): moodboard page shapes for export.
+      '0252',
       // HZ-02 gate and the staff listing hide in the Ideas view.
       '0280',
     ]);
