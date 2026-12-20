@@ -15,6 +15,7 @@ import { CanvasCollabService } from './canvas-collab.service';
 import { CanvasDocumentsController } from './canvas-documents.controller';
 import { CanvasDocumentsService } from './canvas-documents.service';
 import { CanvasExportsService } from './canvas-exports.service';
+import { CanvasProductsService } from './canvas-products.service';
 import { CanvasPasteService } from './canvas-paste.service';
 import { CanvasTemplatesAdminController } from './canvas-templates-admin.controller';
 import { CanvasTemplatesAdminService } from './canvas-templates-admin.service';
@@ -50,6 +51,7 @@ import { RealtimeService } from './realtime.service';
     CanvasCollabService,
     CanvasExportsService,
     CanvasPasteService,
+    CanvasProductsService,
     CanvasTemplatesService,
     CanvasTemplatesAdminService,
     RealtimeService,

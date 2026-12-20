@@ -1120,6 +1120,26 @@ export const professionalClaims = pgTable('professional_claims', {
   updatedAt: tstz('updated_at').notNull().defaultNow(),
 });
 
+/** 0270 (HZ-08): a project's shortlist of professionals, with a private note for project members. */
+export const projectShortlist = pgTable(
+  'project_shortlist',
+  {
+    homeProjectId: uuid('home_project_id')
+      .notNull()
+      .references(() => homeProjects.id, { onDelete: 'cascade' }),
+    professionalId: uuid('professional_id')
+      .notNull()
+      .references(() => professionals.id, { onDelete: 'cascade' }),
+    addedByUserId: uuid('added_by_user_id')
+      .notNull()
+      .references(() => users.id),
+    note: text('note'),
+    createdAt: tstz('created_at').notNull().defaultNow(),
+    updatedAt: tstz('updated_at').notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.homeProjectId, t.professionalId] })],
+);
+
 /** UX-04 (0240): "Not now" on the Home next-step card, hidden for one member until `until`. */
 export const homeProjectStepDismissals = pgTable(
   'home_project_step_dismissals',
@@ -2176,6 +2196,9 @@ export const HZ_05_REVIEWS_TABLES = [
   'review_disputes',
   'professional_review_stats',
 ] as const;
+/** Tables created by migration 0270 (HZ-08, project shortlist). */
+export const HZ_08_SHORTLIST_TABLES = ['project_shortlist'] as const;
+
 /** Tables created by migration 0240 (UX-04, the Home next-step card). */
 export const UX_04_NEXT_STEP_TABLES = ['home_project_step_dismissals'] as const;
 
@@ -2278,6 +2301,7 @@ export const ALL_TABLES = [
   ...HZ_01_REGISTRATION_TABLES,
   ...HZ_03_CLAIMS_TABLES,
   ...HZ_05_REVIEWS_TABLES,
+  ...HZ_08_SHORTLIST_TABLES,
   ...UX_04_NEXT_STEP_TABLES,
 ] as const;
 
