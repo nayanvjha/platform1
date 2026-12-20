@@ -54,6 +54,8 @@ beforeAll(async () => {
   viewer = await make('Kabir Das', 'homeowner'); // seq 1
   stranger = await make('Stranger Person', 'homeowner'); // seq 2
   await h.valkey.flushdb();
+  // Home projects are behind `features.plan_studio` (seed 031 has it off); do not rely on another file.
+  await setFlag('features.plan_studio', true);
   await setFlag('features.project_spine', true);
   await setFlag('features.mvx_shortlist', true);
   for (let i = 0; i < 12; i += 1) {
