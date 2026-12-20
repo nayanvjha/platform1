@@ -190,6 +190,15 @@ export default function ResultsScreen() {
             ))}
           </View>
         </View>
+      ) : text.length === 0 && trades.value && trades.value.length === 0 ? (
+        // No trade is listed, so no professional is public yet (HZ-02 gate or a new city): say so
+        // instead of an empty page (RMX3782 walk, 20 Dec 2026).
+        <View style={styles.zero} testID="results-none-listed">
+          <Text variant="body">{DISCOVER.emptyArea('Gurugram')}</Text>
+          <Text variant="small" tone="secondary">
+            {DISCOVER.emptyAreaBody}
+          </Text>
+        </View>
       ) : null;
   } else if (r.status === 'loading') {
     body = <CardSkeletons label={RESULTS.loading} />;

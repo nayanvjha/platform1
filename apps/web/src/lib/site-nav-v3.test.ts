@@ -169,3 +169,13 @@ describe('Community page data', () => {
     );
   });
 });
+
+// UX-02 FR-2 and FR-7: the web Inbox bell's accessible name carries the count.
+describe('Inbox bell name (UX-02)', () => {
+  it('says the count, and "more than 9" past nine', async () => {
+    const { inboxLabel } = await import('@/components/public/HeaderInboxBell');
+    expect(inboxLabel(0)).toBe('Inbox');
+    expect(inboxLabel(3)).toBe('Inbox, 3 unread');
+    expect(inboxLabel(12)).toBe('Inbox, more than 9 unread');
+  });
+});

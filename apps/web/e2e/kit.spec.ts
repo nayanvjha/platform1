@@ -86,3 +86,88 @@ test.describe('web kit (P2)', () => {
     await expect(c2.getByText('At least 10 characters. Recorded in the audit log.')).toBeVisible();
   });
 });
+
+// UX-03: the five shared states and the honest labels from @tatva/ui-web, on the console kit page.
+test.describe('shared states kit (UX-03)', () => {
+  test.beforeEach(async ({ context }) => signInStaff(context));
+
+  test('loading, empty, error, offline and denied each render their catalogue words', async ({
+    page,
+  }) => {
+    await page.goto(KIT);
+    const kit = page.getByTestId('states-kit');
+    const panel = kit.getByTestId('states-kit-panel');
+    const pick = (name: string) => kit.getByRole('radio', { name }).click();
+
+    // Loading: a busy region that says "Loading" to screen readers.
+    await expect(panel.locator('[aria-busy="true"]')).toHaveText('Loading');
+
+    await pick('Empty');
+    await expect(panel.getByRole('heading', { name: 'Nothing here yet' })).toBeVisible();
+    await expect(panel.getByRole('button', { name: 'Start a project' })).toBeVisible();
+
+    // Error: plain words, work is safe, no code, focus on the heading, Retry keeps the content.
+    await pick('Error');
+    const title = panel.getByRole('heading', { name: 'Could not load this' });
+    await expect(title).toBeFocused();
+    await expect(panel.getByText('Your work is safe. Not charged.')).toBeVisible();
+    await expect(panel.getByText(/Code:/)).toHaveCount(0);
+    await panel.getByRole('button', { name: 'Retry' }).click();
+    await expect(panel.getByRole('button', { name: 'Trying again' })).toHaveAttribute(
+      'aria-busy',
+      'true',
+    );
+    await expect(panel.getByText('Last good content stays here.')).toBeVisible();
+
+    await pick('Offline');
+    await expect(panel).toContainText(
+      'You are offline. Showing what was saved on this device. Last synced 14:05.',
+    );
+
+    // Denied: never says whether the record exists; Back always, Request access where wired.
+    await pick('Denied');
+    await expect(
+      panel.getByRole('heading', { name: 'You do not have access to this project' }),
+    ).toBeVisible();
+    await expect(panel.getByText('Ask the owner to invite you.')).toBeVisible();
+    await expect(panel.getByRole('button', { name: 'Back' })).toBeVisible();
+    await expect(panel.getByRole('button', { name: 'Request access' })).toBeVisible();
+  });
+
+  test('the live offline strip appears only while the browser is offline', async ({
+    page,
+    context,
+  }) => {
+    await page.goto(KIT);
+    const kit = page.getByTestId('states-kit');
+    const line = 'You are offline. Showing what was saved on this device. Last synced 14:05.';
+    await expect(kit.getByText(line)).toHaveCount(0);
+    await context.setOffline(true);
+    await expect(kit.getByText(line)).toBeVisible();
+    await context.setOffline(false);
+    await expect(kit.getByText(line)).toHaveCount(0);
+  });
+
+  test('honest labels show icon and text, and Verified and Estimate say what they are not', async ({
+    page,
+  }) => {
+    await page.goto(KIT);
+    const labels = page.getByTestId('states-kit').getByRole('group', { name: 'Honest labels' });
+    for (const text of [
+      'Tatva AI concept, not measured',
+      'Estimate, not a quote',
+      'Measured',
+      'Inferred, please check',
+      'Verified',
+    ]) {
+      await expect(labels.getByText(text, { exact: true })).toBeVisible();
+    }
+    await expect(labels.locator('svg')).toHaveCount(5);
+    await expect(labels.locator('[data-honesty-kind="verified"]')).toContainText(
+      'It is not a guarantee of workmanship, quality or safety.',
+    );
+    await expect(labels.locator('[data-honesty-kind="estimate"]')).toContainText(
+      'confirmed by your professional',
+    );
+  });
+});

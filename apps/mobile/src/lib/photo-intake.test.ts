@@ -104,6 +104,25 @@ describe('photo intake (04B)', () => {
     });
   });
 
+  it.each(['unavailable', 'paused', 'capability_off'])(
+    'Tatva AI %s: the photo is kept and the check is marked unavailable, never a connection failure',
+    async (reason) => {
+      mockCheck.mockRejectedValue(new ApiError('AI_DISABLED', 503, 'r', { reason }));
+      expect(await intakePhoto(picked)).toEqual({
+        kind: 'saved',
+        fileId: FILE,
+        room: { setId: SET, lowResolution: false },
+        checkUnavailable: true,
+      });
+    },
+  );
+
+  it('Tatva AI unavailable and the room cannot be saved: unavailable, not failed', async () => {
+    mockCheck.mockRejectedValue(new ApiError('AI_DISABLED', 503, 'r', { reason: 'unavailable' }));
+    mockSet.mockRejectedValue(new Error('down'));
+    expect(await intakePhoto(picked)).toEqual({ kind: 'unavailable' });
+  });
+
   it('a photo still being scanned is checked once more', async () => {
     mockCheck
       .mockRejectedValueOnce(
