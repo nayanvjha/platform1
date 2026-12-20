@@ -71,9 +71,11 @@ beforeAll(async () => {
     'mvx_moodboard_products',
   ])
     await setFlag(`features.${f}`, true);
-  [{ id: maker }] = await h.db.sql<{ id: string }[]>`
+  ({ id: maker } = (
+    await h.db.sql<{ id: string }[]>`
     INSERT INTO catalogue_makers (slug, name) VALUES ('mb06-test-maker', 'TEST FIXTURE Maker')
-    RETURNING id`;
+    RETURNING id`
+  )[0]!);
   const projectId = HomeProjectDetail.parse(
     (
       await request(server())

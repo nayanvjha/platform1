@@ -333,6 +333,7 @@ describe('openapi', () => {
       '/ideas/recently-viewed',
       '/ideas/search',
       '/ideas/trending',
+      '/ideas/visual-search',
       '/ideas/{id}',
       '/ideas/{id}/hide',
       '/ideas/{id}/related',

@@ -148,8 +148,12 @@ export function usePhotoIntake(
         case 'needs_homeowner':
           return setState({ k: 'error', text: t('ws.err.needs_homeowner') });
         case 'saved':
+          if (out.checkUnavailable)
+            return setState({ k: 'error', text: t('ws.err.photo_check_down_saved') });
           setState({ k: 'saving' });
           return handOn(out.room.setId);
+        case 'unavailable':
+          return setState({ k: 'error', text: t('ws.err.photo_check_down') });
         case 'checked':
           if (!out.room) return setState({ k: 'error', text: t('ws.err.unknown') });
           if (out.result !== 'good')
