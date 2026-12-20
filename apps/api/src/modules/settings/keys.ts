@@ -502,6 +502,10 @@ export const SETTING = {
   mvxProClaimsFeatures: { key: 'features.mvx_pro_claims', schema: FeatureSwitchSetting },
   /** MB-09: export footer and item list page (seed 322). */
   mvxMoodboardShareFeatures: { key: 'features.mvx_moodboard_share', schema: FeatureSwitchSetting },
+  /** HZ-05: reviews tied to a real job (seed 239). */
+  mvxReviewsFeatures: { key: 'features.mvx_reviews', schema: FeatureSwitchSetting },
+  /** HZ-08: shortlist and compare professionals on a project (seed 360). */
+  mvxShortlistFeatures: { key: 'features.mvx_shortlist', schema: FeatureSwitchSetting },
   /** PS-06: upload a plan into a home project (seed 233). */
   mvxPlanUploadInProjectFeatures: {
     key: 'features.mvx_plan_upload_in_project',
@@ -517,6 +521,11 @@ export const SETTING = {
   /** AI-01: the guided room designer entry on the phone (seed 236). */
   mvxAiDesignerEntryFeatures: {
     key: 'features.mvx_ai_designer_entry',
+    schema: FeatureSwitchSetting,
+  },
+  /** MB-06: real products inside a moodboard (seed 320). */
+  mvxMoodboardProductsFeatures: {
+    key: 'features.mvx_moodboard_products',
     schema: FeatureSwitchSetting,
   },
   /** PT-07: Find this look, search by photo (seed 375); gated on D-VD-02 and D-SMC-11. */
