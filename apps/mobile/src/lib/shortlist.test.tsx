@@ -94,11 +94,11 @@ describe('compareRows', () => {
     const by = Object.fromEntries(rows.map((r) => [r.key, r]));
     expect(by.languages).toMatchObject({ values: ['Hindi, English', 'English'], same: false });
     expect(by.experience).toMatchObject({ values: ['8 years', '1 year'], same: false });
-    expect(by.trade.same).toBe(true);
-    expect(by.budget.values[0]).toBe('5 to 15 lakh rupees');
-    expect(by.checked.values[0]).toBe('COA registration checked');
+    expect(by.trade!.same).toBe(true);
+    expect(by.budget!.values[0]).toBe('5 to 15 lakh rupees');
+    expect(by.checked!.values[0]).toBe('COA registration checked');
     // The member's own note is never folded away.
-    expect(by.note.same).toBe(false);
+    expect(by.note!.same).toBe(false);
   });
 
   it('shows nothing checked, not stated, and never a score or winner', () => {
@@ -111,8 +111,8 @@ describe('compareRows', () => {
       column(P2, 'Ravi') as never,
     ]);
     const by = Object.fromEntries(rows.map((r) => [r.key, r]));
-    expect(by.checked.values[0]).toBe('Nothing checked yet');
-    expect(by.reply.values[0]).toBe('Not stated');
+    expect(by.checked!.values[0]).toBe('Nothing checked yet');
+    expect(by.reply!.values[0]).toBe('Not stated');
     expect(JSON.stringify(rows)).not.toMatch(/score|winner|best match|rank/i);
   });
 
