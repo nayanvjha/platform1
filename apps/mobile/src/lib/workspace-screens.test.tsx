@@ -1060,7 +1060,8 @@ describe('RR-4: the result row', () => {
     serve({ project: wsProject({ chat_state: 'on', runs: [done()] }) });
     await openProject();
     await press(screen.getByTestId('ws-refine'));
-    expect(screen.getByTestId('ws-chat-input')).toBeTruthy();
+    // AI-08: the one chat box on the result screen (no second box under the picture).
+    expect(screen.getAllByTestId('ws-chat-input')).toHaveLength(1);
     expect(
       (screen.getByRole('radio', { name: 'Chat' }).props as { accessibilityState: object })
         .accessibilityState,
