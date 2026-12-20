@@ -1,4 +1,4 @@
-import { StyleSheet } from 'react-native';
+import { StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
 import type * as ReactModule from 'react';
 import { act, fireEvent, screen, within } from '@testing-library/react-native';
 import {
@@ -440,8 +440,8 @@ describe('AI-08 proposal before spend (was: plan before Run)', () => {
     // Nothing was confirmed: no paid step was asked for.
     expect(calls('POST', CONFIRM_PATH)).toHaveLength(0);
     // Blueprint 09: Make it is the only filled button; Send steps back to an outlined one.
-    const sendStyle = StyleSheet.flatten(
-      screen.getByTestId('ws-chat-send').props.style as Parameters<typeof StyleSheet.flatten>[0],
+    const sendStyle = StyleSheet.flatten<ViewStyle>(
+      screen.getByTestId('ws-chat-send').props.style as StyleProp<ViewStyle>,
     );
     expect(sendStyle.borderWidth ?? 0).toBeGreaterThan(0);
   });
