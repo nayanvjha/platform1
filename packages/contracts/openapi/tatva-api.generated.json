@@ -4148,6 +4148,34 @@
                   "missing"
                 ]
               },
+              "mvx_moodboard_share": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "on",
+                      "off",
+                      "not_set_up"
+                    ]
+                  },
+                  "missing": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "ai_key",
+                        "rate_source",
+                        "vastu_source"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "state",
+                  "missing"
+                ]
+              },
               "mvx_visual_search": {
                 "type": "object",
                 "properties": {
@@ -4362,6 +4390,7 @@
                     "mvx_ai_results",
                     "mvx_ai_designer_entry",
                     "mvx_pro_gate",
+                    "mvx_moodboard_share",
                     "mvx_visual_search",
                     "mvx_home_next_step"
                   ]
@@ -4524,6 +4553,7 @@
                     "mvx_ai_results",
                     "mvx_ai_designer_entry",
                     "mvx_pro_gate",
+                    "mvx_moodboard_share",
                     "mvx_visual_search",
                     "mvx_home_next_step",
                     null
@@ -4665,6 +4695,7 @@
                       "mvx_ai_results",
                       "mvx_ai_designer_entry",
                       "mvx_pro_gate",
+                      "mvx_moodboard_share",
                       "mvx_visual_search",
                       "mvx_home_next_step"
                     ]
@@ -167899,6 +167930,12 @@
                       "A3-portrait",
                       "A3-landscape"
                     ]
+                  },
+                  "footer": {
+                    "type": "boolean"
+                  },
+                  "item_list": {
+                    "type": "boolean"
                   }
                 },
                 "required": [
