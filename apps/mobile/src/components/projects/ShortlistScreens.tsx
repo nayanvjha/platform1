@@ -243,12 +243,14 @@ export function CompareScreen({ projectId, ids }: { projectId: string; ids: stri
   const [heights, setHeights] = useState<Record<string, number>>({});
   const reading = useRef(false);
   const valid = on && !!projectId && canCompare(ids.length);
+  // One comparison is keyed on its ids, not on the array's identity (the route passes a new array).
+  const idsKey = ids.join(',');
 
   const load = useCallback(() => {
     if (!valid || reading.current) return;
     reading.current = true;
     shortlistApi
-      .compare(projectId, ids)
+      .compare(projectId, idsKey.split(','))
       .then((r) => {
         setColumns(r.columns);
         setFailed(null);
@@ -257,9 +259,7 @@ export function CompareScreen({ projectId, ids }: { projectId: string; ids: stri
       .finally(() => {
         reading.current = false;
       });
-    // `ids` is a stable list for one comparison: the route keys the screen on it.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [valid, projectId, ids.join(',')]);
+  }, [valid, projectId, idsKey]);
   useFocusEffect(load);
 
   const rows = columns ? compareRows(columns) : [];
