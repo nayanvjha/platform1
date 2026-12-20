@@ -40,6 +40,7 @@ import { BoardBriefPanel, COPIED_WARNING, GENERATED_LABEL } from './BoardBriefPa
 import { CanvasSkeleton, FirstSteps, keyWords, SidePanel, type RightTab } from './CanvasPolish';
 import { CropOverlay, type CropPlace } from './CropOverlay';
 import { ExportDialog } from './ExportDialog';
+import { MoodboardListDialog } from './MoodboardListDialog';
 import { ImportPanel, importFailureWords, type PlaceFailure } from './ImportPanel';
 import { avatarRow, STATUS_WORDS, useRealtimeCanvas } from './realtime';
 import {
@@ -224,6 +225,8 @@ export interface CanvasFeatures {
   templates?: boolean;
   /** SMC-15: the polished chrome (`features.smc_canvas_polish`). Off: the editor as it was. */
   polish?: boolean;
+  /** MB-06 (`features.mvx_moodboard_products`): the list of real products on the moodboard. */
+  products?: boolean;
 }
 
 export function CanvasEditor({
@@ -283,7 +286,7 @@ export function CanvasEditor({
   const [byLink, setByLink] = useState(openBrief);
   /** SMC-02: the history as the last fill left it; the panel's Undo is offered only while it is. */
   const [filledAt, setFilledAt] = useState<scene.History | null>(null);
-  const [dialog, setDialog] = useState<'export' | 'share' | null>(null);
+  const [dialog, setDialog] = useState<'export' | 'share' | 'list' | null>(null);
   const [threads, setThreads] = useState<CanvasThread[]>([]);
   const [unread, setUnread] = useState(0);
   const [pending, setPending] = useState<Anchor | null>(null);
@@ -2129,6 +2132,17 @@ export function CanvasEditor({
           Export
         </button>
       ) : null}
+      {features.products ? (
+        <button
+          type="button"
+          className={styles.textButton}
+          aria-haspopup="dialog"
+          onClick={() => setDialog('list')}
+          data-testid="canvas-list"
+        >
+          Products
+        </button>
+      ) : null}
       {features.sharing && meta?.role === 'owner' ? (
         <button
           type="button"
@@ -2533,6 +2547,7 @@ export function CanvasEditor({
           onClose={closeDialog}
         />
       ) : null}
+      {dialog === 'list' ? <MoodboardListDialog docId={id} onClose={closeDialog} /> : null}
       {dialog === 'share' ? (
         <ShareDialog
           docId={id}

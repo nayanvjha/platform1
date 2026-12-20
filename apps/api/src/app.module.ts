@@ -53,6 +53,7 @@ import { TaxonomyModule } from './modules/taxonomy/taxonomy.module';
 import { MeModule } from './modules/me/me.module';
 import { PlatformModule } from './modules/platform/platform.module';
 import { PortfolioModule } from './modules/portfolio/portfolio.module';
+import { ReviewsModule } from './modules/reviews/reviews.module';
 import { SettingsModule } from './modules/settings/settings.module';
 import { StaffModule } from './modules/staff/staff.module';
 import { VerificationModule } from './modules/verification/verification.module';
@@ -70,6 +71,7 @@ export const FEATURE_MODULES: Type[] = [
   TaxonomyModule,
   ProfessionalsModule,
   PortfolioModule,
+  ReviewsModule,
   AdminTaxonomyModule,
   HomeownerModule,
   FilesModule,

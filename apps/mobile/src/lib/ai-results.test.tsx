@@ -1,5 +1,5 @@
 import type * as ReactModule from 'react';
-import { act, fireEvent, screen } from '@testing-library/react-native';
+import { act, fireEvent, screen, within } from '@testing-library/react-native';
 import {
   AUTO_STYLE_CARD,
   workspaceRoomTypeList,
@@ -270,5 +270,99 @@ describe('AI-08 Another look', () => {
     await open();
     expect(screen.getByTestId('ws-another-look')).toBeTruthy();
     expect(screen.queryByTestId('ws-results-refine-note')).toBeNull();
+  });
+});
+
+describe('AI-08 plan before Run', () => {
+  const PREVIEW = `POST /workspace/projects/${WS_PROJECT}/turns/preview`;
+  const TURN = `POST /workspace/projects/${WS_PROJECT}/turns`;
+  const plan = {
+    kind: 'plan',
+    keeps: ['Your room layout', 'Windows and doors'],
+    changes: ['Warmer colours', 'Less clutter'],
+    makes_picture: true,
+    uses: 1,
+    needs_version: false,
+  };
+  const project = () => wsProject({ chat_state: 'on', runs: [done()] });
+  // The sheet's footer has a composer too: the Refine line is the one inside ws-results-refine.
+  const inline = () => within(screen.getByTestId('ws-results-refine'));
+  const send = () => press(inline().getByTestId('ws-chat-send'));
+  const type = async (words: string) => {
+    fireEvent.changeText(inline().getByTestId('ws-chat-input'), words);
+    await flush();
+  };
+  const turnCalls = () =>
+    mockRequest.mock.calls.filter(
+      ([path, o]) => o?.method === 'POST' && path === `/workspace/projects/${WS_PROJECT}/turns`,
+    );
+
+  it('shows what changes, what stays and the cost before anything is sent', async () => {
+    serve({ flags: ON, project }, { [PREVIEW]: () => Promise.resolve(plan) });
+    await open();
+    await type('Make it warmer, less clutter');
+    await send();
+    expect(screen.getByTestId('ws-plan-card')).toBeTruthy();
+    expect(screen.getByText(/Changes: Warmer colours, Less clutter/)).toBeTruthy();
+    expect(screen.getByText(/Stays as it is: Your room layout/)).toBeTruthy();
+    expect(screen.getByText(RESULTS_COPY.planCost)).toBeTruthy();
+    expect(turnCalls()).toHaveLength(0);
+  });
+
+  it('Run sends the words as the chat turn, Cancel sends nothing', async () => {
+    serve(
+      { flags: ON, project },
+      { [PREVIEW]: () => Promise.resolve(plan), [TURN]: () => Promise.reject(new Error('stop')) },
+    );
+    await open();
+    await type('Make it warmer');
+    await send();
+    await press(screen.getByTestId('ws-plan-cancel'));
+    expect(screen.queryByTestId('ws-plan-card')).toBeNull();
+    expect(turnCalls()).toHaveLength(0);
+    await send();
+    await press(screen.getByTestId('ws-plan-run'));
+    expect(turnCalls()).toHaveLength(1);
+    expect((turnCalls()[0]![1]!.body as { text: string }).text).toBe('Make it warmer');
+  });
+
+  it('sends the turn as before when the server has no preview', async () => {
+    serve(
+      { flags: ON, project },
+      {
+        [PREVIEW]: () => Promise.reject(Object.assign(new Error('nf'), { status: 404 })),
+        [TURN]: () => Promise.reject(new Error('stop')),
+      },
+    );
+    await open();
+    await type('Make it warmer');
+    await send();
+    expect(screen.queryByTestId('ws-plan-card')).toBeNull();
+    expect(turnCalls()).toHaveLength(1);
+  });
+
+  it('a sentence the preview cannot read still shows a card that says Tatva AI will ask', async () => {
+    serve(
+      { flags: ON, project },
+      {
+        [PREVIEW]: () =>
+          Promise.resolve({ ...plan, kind: 'ask', changes: [], makes_picture: false, uses: 0 }),
+      },
+    );
+    await open();
+    await type('Hmm, not sure');
+    await send();
+    expect(screen.getByText(RESULTS_COPY.planAsk)).toBeTruthy();
+    expect(screen.queryByTestId('ws-plan-cost')).toBeNull();
+    expect(turnCalls()).toHaveLength(0);
+  });
+
+  it('drops the plan when the words change', async () => {
+    serve({ flags: ON, project }, { [PREVIEW]: () => Promise.resolve(plan) });
+    await open();
+    await type('Make it warmer');
+    await send();
+    await type('Make it cooler');
+    expect(screen.queryByTestId('ws-plan-card')).toBeNull();
   });
 });

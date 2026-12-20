@@ -8,6 +8,8 @@ import {
   ProjectMemoryList,
   PromptAssistResponse,
   WorkspaceTurnList,
+  TurnPlanPreview,
+  type TurnPlanPreviewRequest,
   RedesignVersion,
   StartEditResponse,
   StartSegmentsResponse,
@@ -584,6 +586,19 @@ export const workspaceApi = {
         : `/workspace/from-design?design_project_id=${enc(by.design_project_id)}`,
       { schema: FromThisDesign, screenId: WS_SCREEN.project, signal: o.signal },
     ),
+  /**
+   * AI-08: the plan of a refinement before it runs (`POST .../turns/preview`). Worked out on the
+   * server in code: no model, nothing used up. A 404 (older server, chat off) is not an error to
+   * show: the caller sends the turn without a plan.
+   */
+  previewTurn: (id: string, body: TurnPlanPreviewRequest, o: Opts = {}) =>
+    call(`/workspace/projects/${enc(id)}/turns/preview`, {
+      method: 'POST',
+      body,
+      schema: TurnPlanPreview,
+      screenId: WS_SCREEN.project,
+      signal: o.signal,
+    }),
   /** ARD 10: older turns for "Show earlier messages" (newest first, `next` cursor). */
   turns: (id: string, q: { before?: string | null; limit?: number } = {}, o: Opts = {}) => {
     const params = [

@@ -2,6 +2,7 @@ import type * as ReactModule from 'react';
 import { act, fireEvent, screen, within } from '@testing-library/react-native';
 import {
   AUTO_STYLE_CARD,
+  INSUFFICIENT_CREDITS_WORDS,
   workspaceRoomTypeList,
   type AiRunSummary,
   type AiStatus,
@@ -657,6 +658,22 @@ describe('project states (03-FLOWS-AND-STATES)', () => {
     await openProject();
     await press(screen.getByRole('button', { name: 'Generate' }));
     expect(screen.getByTestId('ws-run-elsewhere')).toBeTruthy();
+  });
+
+  it('credits short (409 INSUFFICIENT_CREDITS): says why, not the generic line', async () => {
+    serve(
+      {},
+      {
+        [`POST /workspace/projects/${WS_PROJECT}/generations`]: () =>
+          Promise.reject(
+            new ApiError('INSUFFICIENT_CREDITS', 409, 'r', { price: 2, available: 0, balance: 0 }),
+          ),
+      },
+    );
+    await openProject();
+    await press(screen.getByRole('button', { name: 'Generate' }));
+    expect(screen.getByText(INSUFFICIENT_CREDITS_WORDS)).toBeTruthy();
+    expect(screen.queryByText('Something went wrong. Please try again.')).toBeNull();
   });
 
   it('paused: the kill switch shows its note and turns Generate off', async () => {

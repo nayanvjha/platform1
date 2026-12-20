@@ -66,6 +66,10 @@ const KEEP: Record<string, string> = {
     'proof of a portfolio permission, withdrawn as account_closed and the project hidden (P2.6, 07 section 9.1 KEEP)',
   'portfolio_consent_events.actor_user_id':
     'append-only proof of a portfolio permission act (P2.6, 07 section 9.1 KEEP)',
+  // HZ-05 (0217): a review of a real job stays for the professional and other homeowners, shown as
+  // "A homeowner" once the account is closed (FR-8); the row holds no name, phone or address.
+  'professional_reviews.author_user_id':
+    'a review of a real job, shown as "A homeowner" after erasure (HZ-05 FR-8); no name, phone or address in the row',
 };
 
 async function userColumns(): Promise<string[]> {
@@ -248,6 +252,9 @@ async function seedEverything(): Promise<void> {
     RETURNING id`;
   await sql`INSERT INTO portfolio_consent_events (consent_id, action, actor_user_id, wording_version, content_sha256)
             VALUES (${portfolioConsent!.id}, 'given', ${erased}, 'draft-counsel-2026-12-13', ${'e'.repeat(64)})`;
+  // HZ-05 (0217): the person reviewed that job; the review stays, shown as "A homeowner".
+  await sql`INSERT INTO professional_reviews (professional_id, project_id, author_user_id, rating, body)
+            VALUES (${otherPro}, ${hoProject!.id}, ${erased}, 5, 'Neat work and the site was left clean.')`;
   // Scenario 2 W4.04 (0116): a milestone on that job with the person's photo and a date move by them.
   const [hoMilestone] = await sql<{ id: string }[]>`
     INSERT INTO project_milestones (project_id, milestone_key, seq, title, planned_date, due_date,
@@ -386,6 +393,9 @@ async function seedEverything(): Promise<void> {
             VALUES (${spineProject!.id}, 'board', ${board!.id}, 'board', ${erased})`;
   await sql`INSERT INTO project_assets (project_id, kind, plan_id, source_kind, added_by)
             VALUES (${homeProject!.id}, 'plan_version', ${plan!.id}, 'plan', ${erased})`;
+  // HZ-08 (0270): the person put a professional on the other member's shortlist, with a note.
+  await sql`INSERT INTO project_shortlist (home_project_id, professional_id, added_by_user_id, note)
+            VALUES (${spineProject!.id}, ${otherPro}, ${erased}, 'Call back on Monday')`;
   // G-13 (0077): the person's own canvas (no project) with an element, and an element they made in
   // another member's canvas (it passes to that canvas's owner).
   const [myCanvas] = await sql<{ id: string }[]>`

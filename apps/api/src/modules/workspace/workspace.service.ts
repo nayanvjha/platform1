@@ -67,6 +67,7 @@ import {
   type WorkspaceStyleList,
   type WorkspaceVastu,
   type CreateTurnResponse,
+  type TurnPlanPreview,
   type WorkspaceTurnList,
   type WorkspaceUses,
   CreateProjectMemoryRequest,
@@ -970,6 +971,20 @@ export class WorkspaceService {
     await this.scenes.assertOn();
     const row = await this.own(actor, projectId);
     return this.scenes.create(actor, row.id, body, () => this.readingOf(actor, row));
+  }
+
+  /** AI-08: `POST /workspace/projects/:id/turns/preview`. 404 like the turns route; calls no model. */
+  async previewTurn(actor: UserActor, projectId: string, body: unknown): Promise<TurnPlanPreview> {
+    await this.assertWorkspaceOn();
+    await this.features.assertOn('ai_workspace_chat');
+    const row = await this.own(actor, projectId);
+    const timeline = await this.versions.listFor(actor.userId, row.id);
+    return this.turns.preview(
+      row.id,
+      row.current_version_id,
+      timeline.items.map((v) => v.id),
+      body,
+    );
   }
 
   /** ARD 10: `GET /workspace/projects/:id/turns`. */
