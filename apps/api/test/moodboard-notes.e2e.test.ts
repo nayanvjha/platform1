@@ -21,7 +21,13 @@ const setFlag = (key: string, enabled: boolean) =>
 const ask = (token: string) =>
   request(server()).get(`/api/v1/canvas/documents/${doc}/notes-summary`).set(bearer(token));
 
-async function place(type: string, x: number, y: number, props: Record<string, unknown>, extra = '') {
+async function place(
+  type: string,
+  x: number,
+  y: number,
+  props: Record<string, unknown>,
+  extra = '',
+) {
   const id = randomUUID();
   await h.db.sql`
     INSERT INTO canvas_elements (id, document_id, type, z, x, y, w, h, rotation, props, locked,
@@ -31,7 +37,13 @@ async function place(type: string, x: number, y: number, props: Record<string, u
       ${extra === 'deleted' ? new Date().toISOString() : null})`;
   return id;
 }
-async function thread(element: string | null, x: number, y: number, body: string, resolved = false) {
+async function thread(
+  element: string | null,
+  x: number,
+  y: number,
+  body: string,
+  resolved = false,
+) {
   const [t] = await h.db.sql<{ id: string }[]>`
     INSERT INTO canvas_threads (document_id, made_on_version, anchor_kind, element_id, x, y, created_by, resolved_at)
     VALUES (${doc}, 1, ${element ? 'element' : 'point'}, ${element}, ${x}, ${y}, ${owner.userId},
@@ -47,7 +59,13 @@ beforeAll(async () => {
   const make = memberFactory(h, '97595');
   owner = await make('Ishita Rao', 'homeowner');
   stranger = await make('Varun Shah', 'homeowner');
-  for (const f of ['plan_studio', 'project_spine', 'canvas_web', 'canvas_comments', 'mvx_moodboard_notes'])
+  for (const f of [
+    'plan_studio',
+    'project_spine',
+    'canvas_web',
+    'canvas_comments',
+    'mvx_moodboard_notes',
+  ])
     await setFlag(`features.${f}`, true);
   const projectId = HomeProjectDetail.parse(
     (
@@ -80,7 +98,8 @@ describe('notes for the professional', () => {
     await thread(sofa, 0, 0, 'Resolved one', true);
     await place('sticky', 0, 0, { text: 'Hidden note' }, 'hidden');
     await place('sticky', 0, 0, { text: 'Deleted note' }, 'deleted');
-    const before = await h.db.sql`SELECT count(*)::int AS n FROM canvas_elements WHERE document_id = ${doc}`;
+    const before = await h.db
+      .sql`SELECT count(*)::int AS n FROM canvas_elements WHERE document_id = ${doc}`;
     const body = MoodboardNotesSummary.parse((await ask(owner.token).expect(200)).body);
     expect(body.lines.map((l) => l.line)).toEqual([
       'Note: Warm light only',
@@ -88,7 +107,9 @@ describe('notes for the professional', () => {
       'Linen sofa: Can this come in grey?',
     ]);
     expect(body.lines.map((l) => l.kind)).toEqual(['note', 'comment', 'comment']);
-    expect(await h.db.sql`SELECT count(*)::int AS n FROM canvas_elements WHERE document_id = ${doc}`).toEqual(before);
+    expect(
+      await h.db.sql`SELECT count(*)::int AS n FROM canvas_elements WHERE document_id = ${doc}`,
+    ).toEqual(before);
   });
 
   it('a stranger gets 404 and off is 404 FEATURE_OFF', async () => {
