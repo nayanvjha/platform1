@@ -239,10 +239,14 @@ describe('migrations', () => {
       '0214',
       // UX-04: the Home next-step card's "Not now" (0240 to 0244 are reserved for the UX stream).
       '0240',
+      // HZ-08: the project shortlist.
+      '0270',
       // HZ-02 gate and the staff listing hide in the Ideas view.
       '0280',
       // PT-07 part 2: file_embeddings, created only where pgvector is installed.
       '0281',
+      // HZ-08: the worker may erase a member's shortlist rows.
+      '0282',
       // The worker's own login may charge a finished Tatva AI run (G-24 on staging, 20 Dec 2026).
       '0283',
     ]);

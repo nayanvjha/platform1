@@ -219,6 +219,8 @@ export const FeatureFlagId = z.enum([
   'mvx_pro_completeness',
   // HZ-03 (TATVA-MVP-EXPERIENCE).
   'mvx_pro_claims',
+  // HZ-08 (TATVA-MVP-EXPERIENCE).
+  'mvx_shortlist',
   // PT-03 (TATVA-MVP-EXPERIENCE).
   'mvx_idea_source_labels',
   // PS-06 (TATVA-MVP-EXPERIENCE).
@@ -1686,6 +1688,17 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     requires: ['mvx_pro_registration_v2'],
     testingDefault: false,
     note: 'HZ-03: a professional declares or submits claims (COA registration, GSTIN, qualification, years of experience, award) with evidence (GET and PUT /professionals/me/claims); staff decide each one in the console (POST /admin/verifications/{id}/claims/{claimId}/decision: verified, needs more, rejected with a reason). Verified only by staff (the worker cannot write the table; a verified row names the staff member). A changed verified value goes back to submitted. Off everywhere (seed 232) until the console and phone walks pass; D-MVX-04 (mandatory claims) not decided.',
+  },
+  {
+    id: 'mvx_shortlist',
+    title: 'Shortlist and compare professionals',
+    area: 'People and projects',
+    brief: false,
+    built: true,
+    backing: [feature('mvx_shortlist')],
+    requires: ['project_spine'],
+    testingDefault: false,
+    note: 'HZ-08: a project keeps up to 10 professionals on a shortlist with a private note for project members (GET /home-projects/{id}/shortlist, PUT and DELETE .../{professionalId}), and compares 2 or 3 side by side on stored facts only (GET .../shortlist/compare?ids=): trade, areas, budget bands, languages, experience, reply time, what Tatva staff checked, published projects, the note. No score and no winner. The professional is never told who shortlisted them; nothing here is returned to a professional. Off everywhere (seed 360) until the phone walk passes. No legal gate.',
   },
   {
     id: 'mvx_idea_source_labels',
