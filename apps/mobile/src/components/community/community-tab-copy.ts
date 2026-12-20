@@ -4,6 +4,8 @@ import { localised } from '@/lib/i18n';
 export const COMMUNITY = localised({
   en: {
     title: 'Community',
+    /** UX-02 FR-5: says what the tab holds, so it does not promise more. */
+    line: 'Verified professionals and their homes',
     professionals: 'Professionals',
     projects: 'Projects',
     projectsHeading: 'Real homes by verified professionals',

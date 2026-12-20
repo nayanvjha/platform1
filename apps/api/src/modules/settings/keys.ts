@@ -519,6 +519,10 @@ export const SETTING = {
     key: 'features.mvx_ai_designer_entry',
     schema: FeatureSwitchSetting,
   },
+  /** PT-07: Find this look, search by photo (seed 375); gated on D-VD-02 and D-SMC-11. */
+  mvxVisualSearchFeatures: { key: 'features.mvx_visual_search', schema: FeatureSwitchSetting },
+  /** UX-04: the Home next-step card (seed 300). */
+  mvxHomeNextStepFeatures: { key: 'features.mvx_home_next_step', schema: FeatureSwitchSetting },
   /** PS-02: scale set only from a typed length (seed 230). */
   mvxPlanScaleGateFeatures: { key: 'features.mvx_plan_scale_gate', schema: FeatureSwitchSetting },
   /** PT-03: source labels on ideas (seed 240). */

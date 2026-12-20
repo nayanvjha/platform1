@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import { AiRegistry } from '@tatva/ai';
 import {
   type AiFileRef,
@@ -73,6 +73,7 @@ interface FileRow {
  */
 @Injectable()
 export class AiIntakeService {
+  private readonly log = new Logger(AiIntakeService.name);
   /** How long the check waits for J-12 to finish the scan (D-TB-22). Tests shorten it. */
   scanWaitMs = 10_000;
   /** Total time allowed for the model call (MB-9 intake timeout). */
@@ -169,6 +170,13 @@ export class AiIntakeService {
         answeredModel = answer.answered_model;
       } catch (err) {
         await this.record(run, 'failed', null, started, usage, answered, answeredModel);
+        // The provider's error kind and code (for example refused, provider_401), never its message
+        // or the key: a rejected key read as a bare PROVIDER_UNAVAILABLE before (20 Dec 2026).
+        const e = err as { name?: unknown; kind?: unknown; message?: unknown };
+        if (e?.name === 'AiProviderError')
+          this.log.warn(
+            `room_analysis provider error kind=${String(e.kind)} code=${String(e.message)}`,
+          );
         if (err instanceof ApiError) throw err;
         throw new ApiError('AI_DISABLED', { reason: 'unavailable' });
       }
