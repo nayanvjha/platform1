@@ -237,6 +237,8 @@ describe('migrations', () => {
       // HZ-01: registration v2 (travel limit, remote, budget bands, languages, styles, pincodes).
       '0213',
       '0214',
+      // MB-08: Suggest with Tatva AI runs on a moodboard.
+      '0251',
       // HZ-02 gate and the staff listing hide in the Ideas view.
       '0280',
     ]);
