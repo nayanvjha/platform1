@@ -241,6 +241,8 @@ describe('migrations', () => {
       '0240',
       // HZ-02 gate and the staff listing hide in the Ideas view.
       '0280',
+      // PT-07 part 2: file_embeddings, created only where pgvector is installed.
+      '0281',
     ]);
     expect((await status(temp.sql)).every((m) => m.applied)).toBe(true);
   });
