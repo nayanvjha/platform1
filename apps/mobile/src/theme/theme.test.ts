@@ -27,12 +27,10 @@ describe('native theme', () => {
     expect(typography.eyebrow.textTransform).toBe('uppercase');
   });
 
-  it('workspace colours have the same keys as color and come from the scoped theme (D-ARD-03)', () => {
+  it('workspace colours have the same keys as color and equal it: forest retired (D-UX-01b)', () => {
     expect(Object.keys(workspaceColor)).toEqual(Object.keys(color));
-    expect(workspaceColor.bgPage).toBe(tokens.color['ws-ivory']);
-    expect(workspaceColor.actionPrimary).toBe(tokens.color['ws-green']);
-    expect(workspaceColor.textOnAction).toBe(tokens.color['ws-ivory']);
-    expect(workspaceColor.borderSelected).toBe(tokens.color['ws-gold-deep']);
+    expect(workspaceColor).toEqual(color);
+    expect(Object.values(workspaceColor)).not.toContain(tokens.color['ws-green']);
     expect(Object.values(workspaceColor)).not.toContain(tokens.color['ws-gold']);
   });
 
