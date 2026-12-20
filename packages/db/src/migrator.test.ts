@@ -239,6 +239,8 @@ describe('migrations', () => {
       '0214',
       // HZ-05: professional reviews, edits, requests, disputes and stats.
       '0217',
+      // HZ-02 gate and the staff listing hide in the Ideas view.
+      '0280',
     ]);
     expect((await status(temp.sql)).every((m) => m.applied)).toBe(true);
   });

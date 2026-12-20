@@ -364,6 +364,9 @@ function ProjectSteps({
         ) : null}
         {step === 'look' ? (
           <LookStep
+            // Remount once the design has loaded: the box reads the kept sentence when it first
+            // draws, and on a resume it first draws before the design arrives (RMX3782, 19 Dec).
+            key={p ? 'loaded' : 'loading'}
             draft={draft}
             styleLoad={styleLoad}
             tested={looks?.tested}

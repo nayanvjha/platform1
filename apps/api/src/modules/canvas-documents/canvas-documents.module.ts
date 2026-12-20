@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { AiModule } from '../ai/ai.module';
 import { BoardsModule } from '../boards/boards.module';
 import { NotificationsModule } from '../notifications/notifications.module';
+import { BoardConvertService } from './board-convert.service';
 import { BoardBriefController } from './board-brief.controller';
 import { BoardBriefService } from './board-brief.service';
 import { BoardCheckController } from './board-check.controller';
@@ -42,6 +43,7 @@ import { RealtimeService } from './realtime.service';
   providers: [
     BoardBriefService,
     BoardCheckService,
+    BoardConvertService,
     BoardRoomImageService,
     BoardToPlanService,
     CanvasDocumentsService,

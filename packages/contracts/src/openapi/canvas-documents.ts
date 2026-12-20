@@ -26,6 +26,12 @@ import {
   CanvasOpResult,
 } from '../canvas-documents';
 import { CanvasFocus, CanvasPasteBody, CanvasPasteResult } from '../canvas-edit';
+import {
+  MoodboardFromBoard,
+  MoodboardFromBoardResult,
+  MoodboardList,
+  MoodboardListInclude,
+} from '../moodboards';
 import { z } from '../zod';
 
 interface Helpers {
@@ -58,11 +64,32 @@ export function registerCanvasDocuments(
     path: '/canvas/documents',
     operationId: 'listCanvasDocuments',
     summary: 'The member’s canvases and those in their projects (G-13)',
+    description:
+      'MB-01: with `include=boards` and `mvx_moodboard_entry` on, the answer is a `MoodboardList` (adds `board_stubs`). Without it, exactly `CanvasDocumentList`.',
     tags,
     security,
+    request: { query: z.object({ include: MoodboardListInclude }) },
     responses: {
       200: ok('Documents', registry.register('CanvasDocumentList', CanvasDocumentList)),
       404: missing,
+    },
+  });
+  registry.register('MoodboardList', MoodboardList);
+  registry.registerPath({
+    method: 'post',
+    path: '/canvas/documents/from-board',
+    operationId: 'canvasDocumentFromBoard',
+    summary: 'The moodboard made from one of the caller’s boards, made once (MB-01)',
+    tags,
+    security,
+    request: { body: json(MoodboardFromBoard) },
+    responses: {
+      200: ok(
+        'The board’s moodboard',
+        registry.register('MoodboardFromBoardResult', MoodboardFromBoardResult),
+      ),
+      404: error('FEATURE_OFF, NOT_FOUND, BOARD_NOT_FOUND'),
+      422: error('VALIDATION_FAILED (the board has no saved page)'),
     },
   });
   registry.registerPath({

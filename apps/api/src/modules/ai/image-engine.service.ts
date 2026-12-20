@@ -387,15 +387,20 @@ export class ImageEngineService {
     await this.on('image_generate');
     await this.gateway.preflight(actor, 'room_redesign');
     const [v] = await this.db.sql<
-      { file_id: string; run_id: string | null; instruction: string | null }[]
+      {
+        file_id: string;
+        run_id: string | null;
+        instruction: string | null;
+        current_version: number;
+      }[]
     >`
-      SELECT v.file_id, v.run_id, r.params ->> 'instruction' AS instruction
+      SELECT v.file_id, v.run_id, r.params ->> 'instruction' AS instruction, p.current_version
         FROM redesign_versions v
         JOIN design_projects p ON p.id = v.project_id AND p.owner_user_id = ${actor.userId} AND p.deleted_at IS NULL
         LEFT JOIN ai_runs r ON r.id = v.run_id
        WHERE v.id = ${body.version_id} AND v.project_id = ${projectId}`;
     if (!v) throw new ApiError('NOT_FOUND');
-    return this.start(actor, 'room_redesign', {
+    const started = await this.start(actor, 'room_redesign', {
       inputFileIds: [v.file_id],
       params: {
         instruction: v.instruction ?? '',
@@ -406,6 +411,16 @@ export class ImageEngineService {
       homeProjectId: body.home_project_id,
       ...(v.run_id ? { parentRunId: v.run_id } : {}),
     });
+    // AI-08 "Another look" (`mvx_ai_results`): tie the run to the design project, so its pictures
+    // join the project's strip like any other run (the project reads runs through
+    // `room_redesigns`). Off: the run stays outside the project, as before. A replay keeps its row.
+    if (await this.features.isOn('mvx_ai_results'))
+      await this.db.sql`
+        INSERT INTO room_redesigns (run_id, user_id, project_id, base_version, set_id, source_file_id, request)
+        VALUES (${started.run.run_id}, ${actor.userId}, ${projectId}, ${Number(v.current_version)},
+                NULL, ${v.file_id}, ${JSON.stringify({ variations_of: body.version_id, count: body.count })}::jsonb)
+        ON CONFLICT (run_id) DO NOTHING`;
+    return started;
   }
 
   /** The caller's own image run with its outputs and labels. */
