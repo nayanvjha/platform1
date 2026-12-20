@@ -126,17 +126,20 @@ export function LoadingGrid({
 export function LoadingList({
   rows = 5,
   delayMs,
+  label,
   testID = 'loading-list',
 }: {
   rows?: number;
   delayMs?: number;
+  /** What is loading, read once instead of "Loading" (the sheet kit passes its own words). */
+  label?: string;
   testID?: string;
 }) {
   const shown = useAfterDelay(delayMs);
   const shimmer = useShimmer();
   const n = Math.max(0, Math.min(rows, MAX_PLACEHOLDERS));
   return (
-    <Busy>
+    <Busy label={label}>
       {shown ? (
         <Animated.View style={{ opacity: shimmer }} testID={testID}>
           {Array.from({ length: n }, (_, i) => (
