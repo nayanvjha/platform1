@@ -9,7 +9,7 @@ import {
   isTurnProposal,
 } from '@tatva/contracts';
 import request from 'supertest';
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createHarness, type Harness } from './harness';
 import { bearer, memberFactory } from './member';
 
@@ -22,7 +22,6 @@ import { bearer, memberFactory } from './member';
 let h: Harness;
 let ho: { token: string; userId: string };
 let other: { token: string; userId: string };
-let noConsent: { token: string; userId: string };
 let routes: Record<string, Record<string, unknown>>;
 let providers: Record<string, Record<string, unknown>>;
 let aiNotice: string;
@@ -86,7 +85,6 @@ async function project(m: { token: string; userId: string }) {
   return { id: p.id, versionId: v!.id };
 }
 
-const BOX = { kind: 'box', x: 0.2, y: 0.2, w: 0.4, h: 0.4, mode: 'paint' };
 const GRID = { cols: 96, rows: 72, runs: [96 * 50, 96 * 22] };
 
 /** A done tap-to-select run on the version with a floor and a sofa. */
@@ -129,7 +127,6 @@ beforeAll(async () => {
   const member = memberFactory(h, '98774');
   ho = await member('Kavya Rao', 'homeowner');
   other = await member('Rohan Das', 'homeowner');
-  noConsent = await member('Meera Iyer', 'homeowner');
   const [n] = await h.db.sql<
     { id: string }[]
   >`SELECT id FROM legal_notices WHERE kind = 'ai_processing'`;
@@ -226,10 +223,17 @@ describe('AI-08: hold_spend makes a proposal, confirm queues it once', () => {
     const a = CreateTurnResponse.parse(
       (await turn(ho, p.id, held(p.versionId, 'change the floor to light oak')).expect(200)).body,
     ).assistant_turn;
-    expect(a).toMatchObject({ status: 'planned', intent: { kind: 'edit' }, action: { kind: 'none' } });
-    expect(await h.db.sql`SELECT id FROM workspace_edits WHERE project_id = ${p.id}`).toHaveLength(0);
-    const done = TurnDecisionResponse.parse((await confirm(p.id, a.id).expect(200)).body)
-      .assistant_turn;
+    expect(a).toMatchObject({
+      status: 'planned',
+      intent: { kind: 'edit' },
+      action: { kind: 'none' },
+    });
+    expect(await h.db.sql`SELECT id FROM workspace_edits WHERE project_id = ${p.id}`).toHaveLength(
+      0,
+    );
+    const done = TurnDecisionResponse.parse(
+      (await confirm(p.id, a.id).expect(200)).body,
+    ).assistant_turn;
     expect(done).toMatchObject({ status: 'queued', action: { kind: 'edit' } });
     const [edit] = await h.db.sql<{ base_version_id: string; selection: { label: string } }[]>`
       SELECT base_version_id, selection FROM workspace_edits WHERE id = ${done.action!.edit_id!}`;
@@ -262,9 +266,13 @@ describe('AI-08: hold_spend makes a proposal, confirm queues it once', () => {
         .body,
     ).assistant_turn;
     const before = await imageRuns(ho.userId);
-    const off = TurnDecisionResponse.parse((await cancel(p.id, a.id).expect(200)).body)
-      .assistant_turn;
-    expect(off).toMatchObject({ status: 'blocked', action: { kind: 'none', failure_code: 'not_now' } });
+    const off = TurnDecisionResponse.parse(
+      (await cancel(p.id, a.id).expect(200)).body,
+    ).assistant_turn;
+    expect(off).toMatchObject({
+      status: 'blocked',
+      action: { kind: 'none', failure_code: 'not_now' },
+    });
     await cancel(p.id, a.id).expect(200);
     expect(err((await confirm(p.id, a.id).expect(409)).body).code).toBe('INVALID_STATE');
     expect(await imageRuns(ho.userId)).toBe(before);
@@ -331,7 +339,9 @@ describe('AI-08: hold_spend makes a proposal, confirm queues it once', () => {
 
   it('an older app reads a proposal with its own strict schemas (no stored-only key leaks)', async () => {
     const p = await project(ho);
-    const a = await turn(ho, p.id, held(p.versionId, 'make it Japandi with more plants')).expect(200);
+    const a = await turn(ho, p.id, held(p.versionId, 'make it Japandi with more plants')).expect(
+      200,
+    );
     const raw = (a.body as { assistant_turn: Record<string, unknown> }).assistant_turn;
     // The turn and action keys are exactly the ones the earlier contracts know.
     expect(Object.keys(raw.action as object).sort()).toEqual(['kind']);

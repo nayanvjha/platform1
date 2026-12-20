@@ -187,7 +187,12 @@ type HeldAction =
       request: GenerateConceptsRequest;
       keep_list: string[] | null;
     }
-  | { kind: 'edit'; base_version_id: string; request: EditRegionRequest; keep_list: string[] | null };
+  | {
+      kind: 'edit';
+      base_version_id: string;
+      request: EditRegionRequest;
+      keep_list: string[] | null;
+    };
 
 /** AI-08: refusals after which the proposal stays, so the member can press Make it again. */
 const HOLD_AGAIN: readonly string[] = [
@@ -919,7 +924,7 @@ export class WorkspaceTurnsService {
               hold.held = {
                 kind: 'edit',
                 base_version_id: base!.id,
-                request: request as EditRegionRequest,
+                request,
                 keep_list: t2 ? keepList : null,
               };
               return { ok: true, held: true, action: { kind: 'none' } };
@@ -1146,7 +1151,10 @@ export class WorkspaceTurnsService {
          SET status = 'planned', action = action - 'confirm_nonce'
        WHERE id = ${turnId} AND status = 'queued' AND action->>'confirm_nonce' = ${body.nonce}
          AND NOT action ? 'run_id'`;
-    const end = async (status: 'queued' | 'failed' | 'blocked', action: Record<string, unknown>) => {
+    const end = async (
+      status: 'queued' | 'failed' | 'blocked',
+      action: Record<string, unknown>,
+    ) => {
       await this.db.sql`
         UPDATE workspace_turns
            SET status = ${status}, action = action || ${JSON.stringify(action)}::jsonb
@@ -1195,7 +1203,12 @@ export class WorkspaceTurnsService {
       if (!f) throw err;
     }
     this.logger.log(
-      JSON.stringify({ event: 'workspace.turn.confirm', project_id: project.id, turn_id: turnId, kind }),
+      JSON.stringify({
+        event: 'workspace.turn.confirm',
+        project_id: project.id,
+        turn_id: turnId,
+        kind,
+      }),
     );
     const row = await this.turnRow(project.id, turnId);
     return { response: { assistant_turn: this.toTurn(row!) }, replayed: false };

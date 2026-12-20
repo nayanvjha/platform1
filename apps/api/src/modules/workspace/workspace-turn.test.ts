@@ -479,10 +479,18 @@ describe('AI-08: a held image step is a proposal', () => {
   const heldTools = (): TurnTools => ({
     ...tools(),
     queue_generation: vi.fn(() =>
-      Promise.resolve({ ok: true as const, held: true as const, action: { kind: 'none' as const } }),
+      Promise.resolve({
+        ok: true as const,
+        held: true as const,
+        action: { kind: 'none' as const },
+      }),
     ),
     queue_edit: vi.fn(() =>
-      Promise.resolve({ ok: true as const, held: true as const, action: { kind: 'none' as const } }),
+      Promise.resolve({
+        ok: true as const,
+        held: true as const,
+        action: { kind: 'none' as const },
+      }),
     ),
   });
   const RESTYLE: TurnStep = {
@@ -494,7 +502,12 @@ describe('AI-08: a held image step is a proposal', () => {
 
   it('an edit is planned, not queued, with the code-owned reply and its changes and keeps', async () => {
     const t = heldTools();
-    const out = await workspaceTurn({ facts: facts(), injection: false, call: model(FLOOR), tools: t });
+    const out = await workspaceTurn({
+      facts: facts(),
+      injection: false,
+      call: model(FLOOR),
+      tools: t,
+    });
     expect(t.queue_edit).toHaveBeenCalledTimes(1);
     expect(out).toMatchObject({
       status: 'planned',
