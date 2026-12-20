@@ -2,6 +2,7 @@ import type * as ReactModule from 'react';
 import { act, fireEvent, screen, within } from '@testing-library/react-native';
 import {
   AUTO_STYLE_CARD,
+  INSUFFICIENT_CREDITS_WORDS,
   workspaceRoomTypeList,
   type AiRunSummary,
   type AiStatus,
@@ -376,6 +377,42 @@ describe('new design and samples (02-SCREEN-SPECS 3.1)', () => {
     expect(calls('POST', '/workspace/projects')).toHaveLength(0);
   });
 
+  it('Tatva AI cannot check photos: the true reason and the photo kept, never the connection line', async () => {
+    mockParams = { new: '1' };
+    serve();
+    mockSample.mockResolvedValue({ uri: 'file:///s.jpg', width: 10, height: 10 });
+    mockIntake.mockResolvedValue({
+      kind: 'saved',
+      fileId: wsId(3),
+      room: { setId: wsId(2), lowResolution: false },
+      checkUnavailable: true,
+    });
+    show(<WorkspaceIndexRoute />);
+    await flush();
+    await press(screen.getByRole('button', { name: 'Living room wall' }));
+    expect(
+      screen.getByText(
+        'Tatva AI cannot check photos right now. Your photo is saved; try again later.',
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByText(/could not reach Tatva/)).toBeNull();
+    expect(calls('POST', '/workspace/projects')).toHaveLength(0);
+  });
+
+  it('Tatva AI cannot check photos and nothing was saved: says so without claiming it was saved', async () => {
+    mockParams = { new: '1' };
+    serve();
+    mockSample.mockResolvedValue({ uri: 'file:///s.jpg', width: 10, height: 10 });
+    mockIntake.mockResolvedValue({ kind: 'unavailable' });
+    show(<WorkspaceIndexRoute />);
+    await flush();
+    await press(screen.getByRole('button', { name: 'Living room wall' }));
+    expect(
+      screen.getByText('Tatva AI cannot check photos right now. Try again later.'),
+    ).toBeTruthy();
+    expect(screen.queryByText(/could not reach Tatva/)).toBeNull();
+  });
+
   it('a photo with a warning asks "Use it anyway" before the project is made', async () => {
     mockParams = { new: '1' };
     serve({}, { 'POST /workspace/projects': () => Promise.resolve(wsProject()) });
@@ -621,6 +658,22 @@ describe('project states (03-FLOWS-AND-STATES)', () => {
     await openProject();
     await press(screen.getByRole('button', { name: 'Generate' }));
     expect(screen.getByTestId('ws-run-elsewhere')).toBeTruthy();
+  });
+
+  it('credits short (409 INSUFFICIENT_CREDITS): says why, not the generic line', async () => {
+    serve(
+      {},
+      {
+        [`POST /workspace/projects/${WS_PROJECT}/generations`]: () =>
+          Promise.reject(
+            new ApiError('INSUFFICIENT_CREDITS', 409, 'r', { price: 2, available: 0, balance: 0 }),
+          ),
+      },
+    );
+    await openProject();
+    await press(screen.getByRole('button', { name: 'Generate' }));
+    expect(screen.getByText(INSUFFICIENT_CREDITS_WORDS)).toBeTruthy();
+    expect(screen.queryByText('Something went wrong. Please try again.')).toBeNull();
   });
 
   it('paused: the kill switch shows its note and turns Generate off', async () => {

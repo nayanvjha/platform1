@@ -1120,6 +1120,23 @@ export const professionalClaims = pgTable('professional_claims', {
   updatedAt: tstz('updated_at').notNull().defaultNow(),
 });
 
+/** UX-04 (0240): "Not now" on the Home next-step card, hidden for one member until `until`. */
+export const homeProjectStepDismissals = pgTable(
+  'home_project_step_dismissals',
+  {
+    homeProjectId: uuid('home_project_id')
+      .notNull()
+      .references(() => homeProjects.id, { onDelete: 'cascade' }),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    stepId: text('step_id').notNull(),
+    until: tstz('until').notNull(),
+    createdAt: tstz('created_at').notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.homeProjectId, t.userId, t.stepId] })],
+);
+
 export const verificationEvents = pgTable('verification_events', {
   id: uuid('id').primaryKey().defaultRandom(),
   professionalId: uuid('professional_id')
@@ -2159,6 +2176,8 @@ export const HZ_05_REVIEWS_TABLES = [
   'review_disputes',
   'professional_review_stats',
 ] as const;
+/** Tables created by migration 0240 (UX-04, the Home next-step card). */
+export const UX_04_NEXT_STEP_TABLES = ['home_project_step_dismissals'] as const;
 
 /** DQ-2 quotation studio (0142): business details, numbering, rate library, fee options, shares. */
 export const DQ_QUOTATION_STUDIO_TABLES = [
@@ -2259,6 +2278,7 @@ export const ALL_TABLES = [
   ...HZ_01_REGISTRATION_TABLES,
   ...HZ_03_CLAIMS_TABLES,
   ...HZ_05_REVIEWS_TABLES,
+  ...UX_04_NEXT_STEP_TABLES,
 ] as const;
 
 // ---------------------------------------------------------------------------------------------

@@ -176,3 +176,4 @@ staff override in the console, with a reason and an audit row (registry rule 3).
 | `mvx_ai_designer_entry` | Redesign my room, the guided Tatva AI flow | Room photo and Tatva AI | yes | off | off |
 | `mvx_pro_gate` | Directory lists only complete profiles | People and projects | yes | off | off |
 | `mvx_visual_search` | Find this look (search by photo) | Ideas and boards | yes | off | off |
+| `mvx_home_next_step` | Home next step | People and projects | yes | off | off |

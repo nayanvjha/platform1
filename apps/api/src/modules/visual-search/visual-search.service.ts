@@ -12,12 +12,15 @@ import { sql } from 'drizzle-orm';
 import type { UserActor } from '../../common/access/current-user.decorator';
 import { ApiError } from '../../common/errors/api-error';
 import { RateLimitService } from '../../common/rate-limit/rate-limit.service';
+import { ENV, type Env } from '../../config/env';
 import { DB } from '../../infra/infra.module';
 import { notBlocked, notHidden } from '../ideas/ideas.query';
 import { FeatureFlagsService } from '../settings/feature-flags.service';
 import { SETTING } from '../settings/keys';
 import { SettingsService } from '../settings/settings.service';
+import { selectEmbedder } from './engine';
 import { sniffImage, validVector } from './image-check';
+import { PgVisualIndex } from './pg-visual-index';
 import type { ImageEmbedder, VisualIndex } from './ports';
 
 /**
@@ -51,7 +54,29 @@ export class VisualSearchService {
     private readonly settings: SettingsService,
     private readonly limiter: RateLimitService,
     private readonly engine: VisualSearchEngine,
+    @Inject(ENV) private readonly env: Env,
   ) {}
+
+  private configured: { embedder: ImageEmbedder; index: VisualIndex } | null | undefined;
+
+  /**
+   * The fakes set on the engine win (tests). Otherwise the real encoder, only when a model path is
+   * configured (the switch is already known to be on), over the guarded pgvector index.
+   */
+  private wiring(): { embedder: ImageEmbedder; index: VisualIndex | null } | null {
+    const { embedder, index } = this.engine;
+    if (embedder) return { embedder, index };
+    if (this.configured === undefined) {
+      const real = selectEmbedder(this.env);
+      this.configured = real ? { embedder: real, index: new PgVisualIndex(this.db) } : null;
+    }
+    return (
+      this.configured && {
+        embedder: this.configured.embedder,
+        index: index ?? this.configured.index,
+      }
+    );
+  }
 
   async search(actor: UserActor, body: VisualSearchRequest): Promise<VisualSearchResult> {
     await this.flags.assertOn('mvx_visual_search');
@@ -68,8 +93,11 @@ export class VisualSearchService {
       });
     }
 
-    const { embedder, index } = this.engine;
+    const wired = this.wiring();
+    const embedder = wired?.embedder;
+    const index = wired?.index;
     if (!embedder || !index) throw notReady();
+    if (index.ready && !(await index.ready())) throw notReady();
     const vector = await embedder.embed(image, kind, body.crop);
     if (!validVector(vector, embedder.dimensions)) throw new ApiError('SERVICE_UNAVAILABLE');
     const near = await index.nearest(

@@ -10,6 +10,7 @@ import {
   MAX_PLACEHOLDERS,
   OfflinePanel,
 } from './StateKit';
+import { resetLocale, setLocaleOverride } from '@/lib/i18n';
 
 beforeEach(() => {
   jest.useFakeTimers();
@@ -143,5 +144,41 @@ describe('ErrorPanel analytics', () => {
     render(<ErrorPanel onRetry={() => undefined} />);
     expect(trackErrorShown).toHaveBeenCalledTimes(1);
     expect(trackErrorShown).toHaveBeenCalledWith('inline', true, undefined);
+  });
+});
+
+// UX-09: the kit's words follow the chosen language; Hindi is a draft shown only on choice.
+describe('states kit in Hindi (UX-09)', () => {
+  afterEach(async () => {
+    await setLocaleOverride(null);
+    resetLocale();
+  });
+
+  it('English by default, Hindi after the person picks it', async () => {
+    const { unmount } = render(<ErrorPanel onRetry={() => {}} />);
+    expect(screen.getByText('Could not load this')).toBeTruthy();
+    unmount();
+    await setLocaleOverride('hi');
+    render(<ErrorPanel onRetry={() => {}} />);
+    expect(screen.getByText('यह लोड नहीं हो सका')).toBeTruthy();
+    expect(screen.getByText('आपका काम सुरक्षित है।')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'फिर से कोशिश करें' })).toBeTruthy();
+  });
+
+  it('Denied, Offline and the honest labels read their Hindi draft', async () => {
+    await setLocaleOverride('hi');
+    render(
+      <>
+        <DeniedPanel onBack={() => {}} onRequestAccess={() => {}} requested />
+        <OfflinePanel lastSync={new Date(2026, 11, 19, 14, 5)} />
+        <HonestyLabel kind="verified" testID="hi-verified" />
+      </>,
+    );
+    expect(screen.getByText('आपके पास इस प्रोजेक्ट का एक्सेस नहीं है')).toBeTruthy();
+    expect(screen.getByText('माँग भेज दी गई। मालिक को बता दिया गया है।')).toBeTruthy();
+    expect(screen.getByText(/आख़िरी सिंक 14:05।/)).toBeTruthy();
+    expect(String(screen.getByTestId('hi-verified').props.accessibilityLabel)).toContain(
+      'गारंटी नहीं',
+    );
   });
 });

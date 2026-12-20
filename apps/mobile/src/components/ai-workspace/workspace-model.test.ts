@@ -1,4 +1,8 @@
-import type { WorkspaceRun, WorkspaceSettings } from '@tatva/contracts';
+import {
+  INSUFFICIENT_CREDITS_WORDS,
+  type WorkspaceRun,
+  type WorkspaceSettings,
+} from '@tatva/contracts';
 import { WS, t } from './workspace-copy';
 import {
   POLL_CEILING_MS,
@@ -158,6 +162,15 @@ describe('uses and refusals', () => {
     expect(refusalOf({ code: 'AI_RUN_IN_PROGRESS', details: {} }).kind).toBe('run_in_progress');
     expect(refusalOf({ code: 'NETWORK', details: {} }).text).toBe(WS['ws.err.network']);
     expect(refusalOf({ code: 'SOMETHING', details: {} }).text).toBe(WS['ws.err.unknown']);
+  });
+
+  it('says why a design cannot start when the credits are short (409 INSUFFICIENT_CREDITS)', () => {
+    const why = refusalOf({
+      code: 'INSUFFICIENT_CREDITS',
+      details: { price: 2, available: 0, balance: 0 },
+    });
+    expect(why).toEqual({ kind: 'message', text: INSUFFICIENT_CREDITS_WORDS });
+    expect(why.text).not.toBe(WS['ws.err.unknown']);
   });
 });
 

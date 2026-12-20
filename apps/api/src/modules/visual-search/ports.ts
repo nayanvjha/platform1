@@ -1,9 +1,9 @@
 import type { VisualSearchCrop, VisualSearchMime } from '@tatva/contracts';
 
 /**
- * PT-07 ports. No real adapter exists: the image model waits on D-VD-02 (model and weights licence)
- * and the index waits on D-SMC-11 (counsel) and pgvector. With either missing the route answers 503
- * `index_not_ready`. Tests plug in the fakes in `fake-adapters.ts`.
+ * PT-07 ports. The real encoder (`onnx-clip-embedder.ts`) is chosen only when a model path is
+ * configured and the switch is on; the index (`pg-visual-index.ts`) needs pgvector. With either
+ * missing the route answers 503 `index_not_ready`. Tests plug in the fakes in `fake-adapters.ts`.
  */
 export interface ImageEmbedder {
   /** Recorded with every vector, so a model change can re-embed (section 9). */
@@ -13,6 +13,8 @@ export interface ImageEmbedder {
 }
 
 export interface VisualIndex {
+  /** Optional cheap check before any photo is encoded: false while the table is missing. */
+  ready?(): Promise<boolean>;
   /**
    * Nearest eligible images (licence allows Tatva AI features, published, visible, not held, not
    * blocked for the caller), nearest first. `null` while the index is not ready (FR-8).
