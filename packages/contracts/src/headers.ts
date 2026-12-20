@@ -54,6 +54,8 @@ export const CLIENT_FEATURE = {
    * `FLAGS_OLD_BUILDS_READ`.
    */
   openFlags: 'open_flags',
+  /** PT-03: ideas may carry `source` and `place`, related ideas `relaxed`. Same reason. */
+  ideaSource: 'idea_source',
 } as const;
 
 export const API_PREFIX = '/api/v1';
