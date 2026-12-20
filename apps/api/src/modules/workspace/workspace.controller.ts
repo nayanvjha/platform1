@@ -448,7 +448,8 @@ export class WorkspaceController {
   @Post('projects/:id/turns/preview')
   @Access(HOMEOWNER)
   @WebSession()
-  @RateLimit(AI_READ)
+  // A POST, so the write bucket (ARD 13: L-41 for every workspace write), though it calls no model.
+  @RateLimit(AI_WRITE)
   @HttpCode(200)
   previewTurn(
     @CurrentUser() actor: UserActor,
