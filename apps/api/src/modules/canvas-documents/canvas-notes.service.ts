@@ -63,8 +63,15 @@ export class CanvasNotesService {
          AND (t.anchor_kind = 'point' OR e.id IS NOT NULL)`)) as unknown as ThreadRow[];
     const named = (props: unknown, type: string | null): string => {
       const p = json<Record<string, unknown>>(props) ?? {};
-      const n = typeof p.name === 'string' && p.name.trim() ? p.name : typeof p.title === 'string' ? p.title : '';
-      return oneLine(n) || (type === 'image' ? 'Picture' : type === 'product' ? 'Product' : 'Moodboard');
+      const n =
+        typeof p.name === 'string' && p.name.trim()
+          ? p.name
+          : typeof p.title === 'string'
+            ? p.title
+            : '';
+      return (
+        oneLine(n) || (type === 'image' ? 'Picture' : type === 'product' ? 'Product' : 'Moodboard')
+      );
     };
     const entries: (MoodboardNoteLine & { x: number; y: number })[] = [];
     for (const n of notes) {
