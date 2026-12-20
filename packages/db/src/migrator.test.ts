@@ -237,6 +237,8 @@ describe('migrations', () => {
       // HZ-01: registration v2 (travel limit, remote, budget bands, languages, styles, pincodes).
       '0213',
       '0214',
+      // HZ-02 gate and the staff listing hide in the Ideas view.
+      '0280',
       // PT-07 part 2: file_embeddings, created only where pgvector is installed.
       '0281',
     ]);
