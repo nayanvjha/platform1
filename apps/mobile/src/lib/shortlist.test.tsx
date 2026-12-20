@@ -1,0 +1,202 @@
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import type React from 'react';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { CompareScreen, ShortlistScreen } from '@/components/projects/ShortlistScreens';
+import { ToastProvider } from '@/components/Overlays';
+import type * as ApiModule from '@/lib/api';
+import { canCompare, compareRows } from '@/lib/shortlist';
+
+// HZ-08: the shortlist and the facts-only compare on the phone. The server decides who is
+// available; the screens show it in words, with no score and no winner.
+type RequestOpts = { method?: string; body?: unknown };
+const mockRequest = jest.fn<Promise<unknown>, [string, RequestOpts?]>();
+jest.mock('@/lib/api', () => {
+  const actual = jest.requireActual<typeof ApiModule>('@/lib/api');
+  return {
+    ...actual,
+    api: { request: (path: string, opts?: RequestOpts) => mockRequest(path, opts) },
+  };
+});
+const mockPush = jest.fn<void, unknown[]>();
+jest.mock('expo-router', () => ({
+  router: {
+    push: (...a: unknown[]) => {
+      mockPush(...a);
+    },
+    replace: jest.fn(),
+    back: jest.fn(),
+    canGoBack: () => true,
+  },
+  useFocusEffect: (cb: () => void) => jest.requireActual<typeof React>('react').useEffect(cb, []),
+  useNavigation: () => ({ addListener: () => () => undefined, dispatch: jest.fn() }),
+}));
+jest.mock('@/lib/features', () => ({
+  useFeatures: () => ({}),
+  featureOn: (_f: unknown, id: string) => id === 'mvx_shortlist',
+}));
+
+const P1 = '11111111-1111-4111-8111-111111111111';
+const P2 = '22222222-2222-4222-8222-222222222222';
+const P3 = '33333333-3333-4333-8333-333333333333';
+const entry = (id: string, name: string, over: object = {}) => ({
+  professional_id: id,
+  available: true,
+  slug: name.toLowerCase().replace(/ /g, '-'),
+  display_name: name,
+  business_name: null,
+  trade: 'Architects',
+  note: null,
+  added_at: '2026-12-19T00:00:00.000Z',
+  ...over,
+});
+const column = (id: string, name: string, over: object = {}) => ({
+  professional_id: id,
+  available: true,
+  slug: name.toLowerCase(),
+  display_name: name,
+  business_name: null,
+  trade: 'Architects',
+  areas: ['Sector 56'],
+  budget_bands: ['5_to_15l'],
+  languages: ['hi', 'en'],
+  years_experience: 8,
+  first_reply_median_s: 3 * 3600,
+  verified_claims: ['COA registration checked'],
+  published_projects: 4,
+  note: null,
+  ...over,
+});
+const metrics = {
+  frame: { x: 0, y: 0, width: 390, height: 844 },
+  insets: { top: 0, left: 0, right: 0, bottom: 0 },
+};
+const mount = async (ui: React.ReactElement) => {
+  render(
+    <SafeAreaProvider initialMetrics={metrics}>
+      <ToastProvider>{ui}</ToastProvider>
+    </SafeAreaProvider>,
+  );
+  await act(async () => {
+    await Promise.resolve();
+  });
+};
+beforeEach(() => {
+  mockRequest.mockReset();
+  mockPush.mockReset();
+});
+
+describe('compareRows', () => {
+  it('writes differences in words and folds what is the same', () => {
+    const rows = compareRows([
+      column(P1, 'Asha') as never,
+      column(P2, 'Ravi', { languages: ['en'], years_experience: 1 }) as never,
+    ]);
+    const by = Object.fromEntries(rows.map((r) => [r.key, r]));
+    expect(by.languages).toMatchObject({ values: ['Hindi, English', 'English'], same: false });
+    expect(by.experience).toMatchObject({ values: ['8 years', '1 year'], same: false });
+    expect(by.trade!.same).toBe(true);
+    expect(by.budget!.values[0]).toBe('5 to 15 lakh rupees');
+    expect(by.checked!.values[0]).toBe('COA registration checked');
+    // The member's own note is never folded away.
+    expect(by.note!.same).toBe(false);
+  });
+
+  it('shows nothing checked, not stated, and never a score or winner', () => {
+    const rows = compareRows([
+      column(P1, 'Asha', {
+        verified_claims: [],
+        first_reply_median_s: null,
+        years_experience: null,
+      }) as never,
+      column(P2, 'Ravi') as never,
+    ]);
+    const by = Object.fromEntries(rows.map((r) => [r.key, r]));
+    expect(by.checked!.values[0]).toBe('Nothing checked yet');
+    expect(by.reply!.values[0]).toBe('Not stated');
+    expect(JSON.stringify(rows)).not.toMatch(/score|winner|best match|rank/i);
+  });
+
+  it('marks a professional who is gone and does not fold the row', () => {
+    const rows = compareRows([
+      column(P1, 'Asha') as never,
+      column(P2, 'Ravi', { available: false, note: 'Ask about timing', trade: null }) as never,
+    ]);
+    expect(rows.find((r) => r.key === 'trade')).toMatchObject({
+      values: ['Architects', 'No longer available'],
+      same: false,
+    });
+    expect(rows.find((r) => r.key === 'note')!.values[1]).toBe('Ask about timing');
+  });
+
+  it('compares two or three only', () => {
+    expect([0, 1, 2, 3, 4].map(canCompare)).toEqual([false, false, true, true, false]);
+  });
+});
+
+describe('ShortlistScreen', () => {
+  const list = (entries: object[], can_edit = true) => ({ entries, limit: 10, can_edit });
+
+  it('lists entries, keeps a note on one that is gone, and offers Compare after two ticks', async () => {
+    mockRequest.mockResolvedValue(
+      list([
+        entry(P1, 'Asha Rao', { note: 'Good with kitchens' }),
+        entry(P2, 'Ravi Kumar'),
+        entry(P3, 'Gone', {
+          available: false,
+          slug: null,
+          display_name: null,
+          trade: null,
+          note: 'Ask later',
+        }),
+      ]),
+    );
+    await mount(<ShortlistScreen projectId="p-1" />);
+    expect(screen.getByText('Good with kitchens')).toBeTruthy();
+    expect(screen.getByText('No longer available')).toBeTruthy();
+    expect(screen.getByText('Ask later')).toBeTruthy();
+    expect(screen.queryByTestId('shortlist-compare')).toBeNull();
+    const boxes = screen.getAllByRole('checkbox');
+    // The professional who is gone has no Compare tick.
+    expect(boxes).toHaveLength(2);
+    fireEvent.press(boxes[0]!);
+    expect(screen.queryByTestId('shortlist-compare')).toBeNull();
+    fireEvent.press(boxes[1]!);
+    fireEvent.press(screen.getByTestId('shortlist-compare'));
+    expect(mockPush).toHaveBeenCalledWith({
+      pathname: '/home-projects/compare',
+      params: { project: 'p-1', ids: `${P1},${P2}` },
+    });
+  });
+
+  it('hides the edit buttons from a viewer', async () => {
+    mockRequest.mockResolvedValue(list([entry(P1, 'Asha Rao')], false));
+    await mount(<ShortlistScreen projectId="p-1" />);
+    expect(screen.queryByText('Add a note')).toBeNull();
+    expect(screen.queryByText('Remove')).toBeNull();
+    expect(screen.getByText(/Only people who can edit the project change it/)).toBeTruthy();
+  });
+
+  it('says what to do when nothing is shortlisted', async () => {
+    mockRequest.mockResolvedValue(list([]));
+    await mount(<ShortlistScreen projectId="p-1" />);
+    expect(screen.getByText(/Nothing shortlisted yet/)).toBeTruthy();
+  });
+});
+
+describe('CompareScreen', () => {
+  it('renders the facts with the labels, folds the same, and has no winner element', async () => {
+    mockRequest.mockResolvedValue({
+      columns: [column(P1, 'Asha') as never, column(P2, 'Ravi', { languages: ['en'] }) as never],
+    });
+    await mount(<CompareScreen projectId="p-1" ids={[P1, P2]} />);
+    expect(mockRequest.mock.calls[0]![0]).toBe(
+      `/home-projects/p-1/shortlist/compare?ids=${P1},${P2}`,
+    );
+    expect(screen.getByLabelText('Languages: Hindi, English')).toBeTruthy();
+    expect(screen.getByLabelText('Languages: English')).toBeTruthy();
+    expect(screen.getByText('Same for all')).toBeTruthy();
+    // Only the notice says the word: no highlighted column, no score, no best match.
+    expect(screen.queryByText(/best match|score|recommended/i)).toBeNull();
+    expect(screen.getAllByText(/winner/i)).toHaveLength(1);
+  });
+});
