@@ -493,6 +493,10 @@ export function ChatComposer({
   onSend?: () => void;
 }) {
   const { inputOff, canSend, sending, offlineOrState } = chat;
+  // AI-08 (blueprint 09): while a proposal waits, Make it is the only filled button on the
+  // screen, so Send steps back to an outlined button. Its behaviour does not change.
+  const lastReply = [...chat.turns].reverse().find((x) => x.role === 'assistant');
+  const quiet = !!lastReply && isTurnProposal(lastReply);
   return (
     <View style={s.composer} testID="ws-chat-composer">
       {target.selection ? (
@@ -537,9 +541,9 @@ export function ChatComposer({
           accessibilityState={{ disabled: !canSend, busy: sending }}
           disabled={!canSend}
           onPress={() => (onSend ? onSend() : void chat.submit(chat.text, target))}
-          style={[s.send, !canSend && s.sendOff]}
+          style={[s.send, quiet && s.sendQuiet, !canSend && s.sendOff]}
         >
-          <WsText variant="label" tone={canSend ? 'onInverse' : 'tertiary'}>
+          <WsText variant="label" tone={!canSend ? 'tertiary' : quiet ? 'primary' : 'onInverse'}>
             {sending ? t('ws.chat.sending') : t('ws.chat.send')}
           </WsText>
         </Pressable>
@@ -931,7 +935,15 @@ function AssistantReply({
 }
 
 const s = StyleSheet.create({
-  proposal: { gap: space[4], paddingVertical: space[4] },
+  // AI-08: the proposal card (blueprint 09: semantic surface, border and radius only).
+  proposal: {
+    gap: space[8],
+    padding: space[12],
+    borderRadius: radius.card,
+    borderWidth: size.hairline,
+    borderColor: c.borderSubtle,
+    backgroundColor: c.surfaceCard,
+  },
   wrap: { gap: space[12], paddingVertical: space[8] },
   composer: { gap: space[8] },
   empty: { gap: space[8] },
@@ -1035,4 +1047,9 @@ const s = StyleSheet.create({
     backgroundColor: c.actionPrimary,
   },
   sendOff: { backgroundColor: c.bgSunken },
+  sendQuiet: {
+    backgroundColor: c.surfaceCard,
+    borderWidth: size.hairline,
+    borderColor: c.borderControl,
+  },
 });

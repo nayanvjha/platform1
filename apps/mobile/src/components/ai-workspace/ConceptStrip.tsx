@@ -201,8 +201,9 @@ const s = StyleSheet.create({
   item: { borderRadius: radius.tile, borderWidth: 2, borderColor: c.bgSubtle },
   itemOn: { borderColor: c.borderSelected },
   thumb: {
+    // Square thumbnails (blueprint 09); the selected one carries the border.selected ring.
     width: space[64] + space[32],
-    height: space[64] + space[8],
+    height: space[64] + space[32],
     borderRadius: radius.tile,
     backgroundColor: c.bgSunken,
   },

@@ -14,13 +14,15 @@
 
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { space } from '@/theme';
+import { radius, size, space } from '@/theme';
+import { workspaceColor as c } from '@/theme/workspace';
 import { PROPOSAL_COPY } from './proposal';
 import { WsButton, WsText } from './ws-kit';
 
 export const RESULTS_COPY = {
   anotherLook: 'Another look',
-  anotherLookHint: 'Two more takes on this picture, added to the strip. This uses 1 design.',
+  // The cost shows on the confirm card only (blueprint 09), with the real number left.
+  anotherLookHint: 'Two more takes on this picture, added to the strip.',
   anotherLookFailed: 'Another look did not start. Try again.',
 } as const;
 
@@ -86,5 +88,13 @@ export function ResultsRefine({
 
 const s = StyleSheet.create({
   wrap: { gap: space[4], paddingTop: space[8] },
-  ask: { gap: space[4], paddingVertical: space[4] },
+  // The confirm card: semantic surface, border and radius only (blueprint 09).
+  ask: {
+    gap: space[8],
+    padding: space[12],
+    borderRadius: radius.card,
+    borderWidth: size.hairline,
+    borderColor: c.borderSubtle,
+    backgroundColor: c.surfaceCard,
+  },
 });
