@@ -52,6 +52,7 @@ export * from './project-spine';
 export * from './image-engine';
 export * from './canvas-documents';
 export * from './canvas-edit';
+export * from './moodboard-assist';
 export * from './moodboard-products';
 export * from './canvas-templates';
 export * from './moodboards';

@@ -235,6 +235,8 @@ export const FeatureFlagId = z.enum([
   'mvx_ai_designer_entry',
   // HZ-02 part 3 (TATVA-MVP-EXPERIENCE).
   'mvx_pro_gate',
+  // MB-08 (TATVA-MVP-EXPERIENCE).
+  'mvx_moodboard_assist',
   // MB-09 (TATVA-MVP-EXPERIENCE).
   'mvx_moodboard_share',
   // MB-06 (TATVA-MVP-EXPERIENCE).
@@ -1780,6 +1782,17 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     backing: [feature('mvx_pro_gate')],
     testingDefault: false,
     note: 'HZ-02 part 3: while on, GET /professionals, search, the counts, the home rail and a profile page (404) list only professionals who are verified and meet the published profile minimum (the same rule as the completeness checklist). Existing conversations, enquiries and project teams are unaffected. No legal gate. Hides live profiles: stays off in production until the count of listed profiles it would hide is reported to the founder (HZ-02 section 12; count query in EVIDENCE/HZ-02/hidden-count.sql). Off everywhere (seed 245).',
+  },
+  {
+    id: 'mvx_moodboard_assist',
+    title: 'Suggest with Tatva AI on a moodboard',
+    area: 'Ideas and boards',
+    brief: false,
+    built: true,
+    backing: [feature('mvx_moodboard_assist')],
+    requires: ['moodboard', 'canvas_web'],
+    testingDefault: false,
+    note: "MB-08: POST /canvas/documents/{id}/assist starts one run of the existing moodboard capability (colours, material and furniture words only, from a short brief and up to 12 of the person's saves); GET returns the direction (name and why written by code, up to 6 of their saves nearest the palette, up to 4 catalogue products, no price) and POST .../apply lays it out in one change. Owner of the moodboard only; the usage limits, consent and refund are the gateway's. A live run spends model money (about Rs 1.34 a request, an estimate), so this stays OFF everywhere until the founder approves the spend (D-EC-03, D-MVX-01); the fake adapter covers tests. Off everywhere (seed 323).",
   },
   {
     id: 'mvx_moodboard_share',

@@ -4204,6 +4204,34 @@
                   "missing"
                 ]
               },
+              "mvx_moodboard_assist": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "on",
+                      "off",
+                      "not_set_up"
+                    ]
+                  },
+                  "missing": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "ai_key",
+                        "rate_source",
+                        "vastu_source"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "state",
+                  "missing"
+                ]
+              },
               "mvx_moodboard_share": {
                 "type": "object",
                 "properties": {
@@ -4476,6 +4504,7 @@
                     "mvx_ai_results",
                     "mvx_ai_designer_entry",
                     "mvx_pro_gate",
+                    "mvx_moodboard_assist",
                     "mvx_moodboard_share",
                     "mvx_moodboard_products",
                     "mvx_visual_search",
@@ -4642,6 +4671,7 @@
                     "mvx_ai_results",
                     "mvx_ai_designer_entry",
                     "mvx_pro_gate",
+                    "mvx_moodboard_assist",
                     "mvx_moodboard_share",
                     "mvx_moodboard_products",
                     "mvx_visual_search",
@@ -4787,6 +4817,7 @@
                       "mvx_ai_results",
                       "mvx_ai_designer_entry",
                       "mvx_pro_gate",
+                      "mvx_moodboard_assist",
                       "mvx_moodboard_share",
                       "mvx_moodboard_products",
                       "mvx_visual_search",
@@ -72869,6 +72900,229 @@
           "version",
           "merged",
           "elements"
+        ],
+        "additionalProperties": false
+      },
+      "MoodboardAssistBody": {
+        "type": "object",
+        "properties": {
+          "brief": {
+            "type": "object",
+            "properties": {
+              "room": {
+                "type": "string",
+                "enum": [
+                  "living",
+                  "bedroom",
+                  "master_bedroom",
+                  "kids_bedroom",
+                  "kitchen",
+                  "dining",
+                  "bathroom",
+                  "balcony",
+                  "study",
+                  "pooja",
+                  "foyer",
+                  "utility",
+                  "other"
+                ]
+              },
+              "style": {
+                "type": "string",
+                "maxLength": 60
+              },
+              "avoid_colours": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "^#[0-9a-f]{6}$"
+                },
+                "maxItems": 5
+              },
+              "note": {
+                "type": "string",
+                "maxLength": 200
+              }
+            },
+            "required": [
+              "room"
+            ],
+            "additionalProperties": false
+          },
+          "save_item_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "maxItems": 12,
+            "default": []
+          }
+        },
+        "required": [
+          "brief"
+        ],
+        "additionalProperties": false
+      },
+      "MoodboardAssistStarted": {
+        "type": "object",
+        "properties": {
+          "run_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "run_id"
+        ],
+        "additionalProperties": false
+      },
+      "MoodboardAssistState": {
+        "type": "object",
+        "properties": {
+          "run_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "working",
+              "done",
+              "failed",
+              "blocked"
+            ]
+          },
+          "message": {
+            "type": "string"
+          },
+          "notice": {
+            "type": "string",
+            "enum": [
+              "Suggestions only. Colours and picks come from your saves and the Tatva catalogue."
+            ]
+          },
+          "directions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "palette": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "hex": {
+                        "type": "string",
+                        "pattern": "^#[0-9a-f]{6}$"
+                      },
+                      "name": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "hex",
+                      "name"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "minItems": 1,
+                  "maxItems": 6
+                },
+                "materials": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "maxItems": 5
+                },
+                "furniture": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "maxItems": 4
+                },
+                "why": {
+                  "type": "string"
+                },
+                "picks": {
+                  "type": "object",
+                  "properties": {
+                    "saves": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "maxItems": 6
+                    },
+                    "products": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "maxItems": 4
+                    }
+                  },
+                  "required": [
+                    "saves",
+                    "products"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "name",
+                "palette",
+                "materials",
+                "furniture",
+                "why",
+                "picks"
+              ],
+              "additionalProperties": false
+            },
+            "maxItems": 3
+          },
+          "applied_direction": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 2
+          }
+        },
+        "required": [
+          "run_id",
+          "status",
+          "message",
+          "notice",
+          "directions",
+          "applied_direction"
+        ],
+        "additionalProperties": false
+      },
+      "MoodboardAssistApplyBody": {
+        "type": "object",
+        "properties": {
+          "direction": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2
+          },
+          "base_version": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "direction",
+          "base_version"
         ],
         "additionalProperties": false
       },
@@ -161132,6 +161386,285 @@
           },
           "404": {
             "description": "NOT_FOUND",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/canvas/documents/{id}/assist": {
+      "post": {
+        "operationId": "startCanvasAssist",
+        "summary": "Suggest with Tatva AI: start a run from a short brief and saves (MB-08)",
+        "tags": [
+          "Canvas"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MoodboardAssistBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "The run",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MoodboardAssistStarted"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "FEATURE_OFF, NOT_FOUND",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "AI_CONSENT_REQUIRED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED, AI_LIMIT_REACHED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/canvas/documents/{id}/assist/{runId}": {
+      "get": {
+        "operationId": "getCanvasAssist",
+        "summary": "The state and the direction of a Suggest with Tatva AI run (MB-08)",
+        "tags": [
+          "Canvas"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "runId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The state",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MoodboardAssistState"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "FEATURE_OFF, NOT_FOUND",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/canvas/documents/{id}/assist/{runId}/apply": {
+      "post": {
+        "operationId": "applyCanvasAssist",
+        "summary": "Apply one suggested direction as one change (MB-08)",
+        "tags": [
+          "Canvas"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "runId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MoodboardAssistApplyBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The change",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CanvasOpResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "FEATURE_OFF, NOT_FOUND",
             "headers": {
               "X-Request-Id": {
                 "schema": {

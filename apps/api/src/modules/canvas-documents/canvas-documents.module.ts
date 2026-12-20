@@ -2,6 +2,8 @@ import { Module } from '@nestjs/common';
 import { AiModule } from '../ai/ai.module';
 import { BoardsModule } from '../boards/boards.module';
 import { NotificationsModule } from '../notifications/notifications.module';
+import { BoardAssistController } from './board-assist.controller';
+import { BoardAssistService } from './board-assist.service';
 import { BoardConvertService } from './board-convert.service';
 import { BoardBriefController } from './board-brief.controller';
 import { BoardBriefService } from './board-brief.service';
@@ -37,6 +39,7 @@ import { RealtimeService } from './realtime.service';
     CanvasCollabController,
     RealtimeController,
     BoardBriefController,
+    BoardAssistController,
     BoardCheckController,
     CanvasTemplatesController,
     CanvasTemplatesAdminController,
@@ -51,6 +54,7 @@ import { RealtimeService } from './realtime.service';
     CanvasCollabService,
     CanvasExportsService,
     CanvasPasteService,
+    BoardAssistService,
     CanvasProductsService,
     CanvasTemplatesService,
     CanvasTemplatesAdminService,
