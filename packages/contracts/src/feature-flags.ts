@@ -233,6 +233,8 @@ export const FeatureFlagId = z.enum([
   'mvx_ai_designer_entry',
   // HZ-02 part 3 (TATVA-MVP-EXPERIENCE).
   'mvx_pro_gate',
+  // MB-06 (TATVA-MVP-EXPERIENCE).
+  'mvx_moodboard_products',
   // PT-07 (TATVA-MVP-EXPERIENCE).
   'mvx_visual_search',
   // UX-04 (TATVA-MVP-EXPERIENCE).
@@ -1764,6 +1766,17 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     backing: [feature('mvx_pro_gate')],
     testingDefault: false,
     note: 'HZ-02 part 3: while on, GET /professionals, search, the counts, the home rail and a profile page (404) list only professionals who are verified and meet the published profile minimum (the same rule as the completeness checklist). Existing conversations, enquiries and project teams are unaffected. No legal gate. Hides live profiles: stays off in production until the count of listed profiles it would hide is reported to the founder (HZ-02 section 12; count query in EVIDENCE/HZ-02/hidden-count.sql). Off everywhere (seed 245).',
+  },
+  {
+    id: 'mvx_moodboard_products',
+    title: 'Real products inside a moodboard',
+    area: 'Ideas and boards',
+    brief: false,
+    built: true,
+    backing: [feature('mvx_moodboard_products')],
+    requires: ['canvas_web'],
+    testingDefault: false,
+    note: 'MB-06: GET /canvas/documents/{id}/products lists every product on a moodboard against the catalogue (maker, materials, colours, size variants, a status of active, retired or removed) with the words "Sample size, not confirmed by the maker" or "Size confirmed by the maker" by the size provenance, and the fixed note "Price not shown on Tatva yet"; no price is ever sent. POST /canvas/documents/{id}/elements/{elementId}/variant picks another size variant of the product as one undoable change. A retired product keeps its picture. Nothing is ordered. No legal gate. Off everywhere (seed 320) until the phone walk passes.',
   },
   {
     id: 'mvx_visual_search',

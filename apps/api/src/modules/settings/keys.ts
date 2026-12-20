@@ -519,6 +519,11 @@ export const SETTING = {
     key: 'features.mvx_ai_designer_entry',
     schema: FeatureSwitchSetting,
   },
+  /** MB-06: real products inside a moodboard (seed 320). */
+  mvxMoodboardProductsFeatures: {
+    key: 'features.mvx_moodboard_products',
+    schema: FeatureSwitchSetting,
+  },
   /** PT-07: Find this look, search by photo (seed 375); gated on D-VD-02 and D-SMC-11. */
   mvxVisualSearchFeatures: { key: 'features.mvx_visual_search', schema: FeatureSwitchSetting },
   /** UX-04: the Home next-step card (seed 300). */

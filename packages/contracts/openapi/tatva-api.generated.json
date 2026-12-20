@@ -4176,6 +4176,34 @@
                   "missing"
                 ]
               },
+              "mvx_moodboard_products": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "on",
+                      "off",
+                      "not_set_up"
+                    ]
+                  },
+                  "missing": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "ai_key",
+                        "rate_source",
+                        "vastu_source"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "state",
+                  "missing"
+                ]
+              },
               "mvx_visual_search": {
                 "type": "object",
                 "properties": {
@@ -4391,6 +4419,7 @@
                     "mvx_ai_results",
                     "mvx_ai_designer_entry",
                     "mvx_pro_gate",
+                    "mvx_moodboard_products",
                     "mvx_visual_search",
                     "mvx_home_next_step"
                   ]
@@ -4554,6 +4583,7 @@
                     "mvx_ai_results",
                     "mvx_ai_designer_entry",
                     "mvx_pro_gate",
+                    "mvx_moodboard_products",
                     "mvx_visual_search",
                     "mvx_home_next_step",
                     null
@@ -4696,6 +4726,7 @@
                       "mvx_ai_results",
                       "mvx_ai_designer_entry",
                       "mvx_pro_gate",
+                      "mvx_moodboard_products",
                       "mvx_visual_search",
                       "mvx_home_next_step"
                     ]
@@ -72776,6 +72807,169 @@
           "version",
           "merged",
           "elements"
+        ],
+        "additionalProperties": false
+      },
+      "MoodboardProductList": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "element_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "product_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "variant_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "uuid"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "maker": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "active",
+                    "retired",
+                    "removed"
+                  ]
+                },
+                "size_provenance": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "enum": [
+                    "demo_template",
+                    "manufacturer_confirmed",
+                    null
+                  ]
+                },
+                "size_label": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "size_line": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "variants": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "code": {
+                        "type": "string"
+                      },
+                      "label": {
+                        "type": "string"
+                      },
+                      "size_provenance": {
+                        "type": "string",
+                        "enum": [
+                          "demo_template",
+                          "manufacturer_confirmed"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "code",
+                      "label",
+                      "size_provenance"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "materials": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "colours": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "room": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "element_id",
+                "product_id",
+                "variant_id",
+                "name",
+                "maker",
+                "status",
+                "size_provenance",
+                "size_label",
+                "size_line",
+                "variants",
+                "materials",
+                "colours",
+                "room"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "price_note": {
+            "type": "string",
+            "enum": [
+              "Price not shown on Tatva yet"
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "price_note"
+        ],
+        "additionalProperties": false
+      },
+      "MoodboardVariantBody": {
+        "type": "object",
+        "properties": {
+          "variant_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "base_version": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "variant_id",
+          "base_version"
         ],
         "additionalProperties": false
       },
@@ -160876,6 +161070,186 @@
           },
           "404": {
             "description": "NOT_FOUND",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/canvas/documents/{id}/products": {
+      "get": {
+        "operationId": "listCanvasDocumentProducts",
+        "summary": "The real products on a moodboard, with honest size labels and no price (MB-06)",
+        "tags": [
+          "Canvas"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The products",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MoodboardProductList"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "FEATURE_OFF, NOT_FOUND",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/canvas/documents/{id}/elements/{elementId}/variant": {
+      "post": {
+        "operationId": "setCanvasProductVariant",
+        "summary": "Choose another size variant of a product on the moodboard (MB-06)",
+        "tags": [
+          "Canvas"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "elementId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MoodboardVariantBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The change",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CanvasOpResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED (not an active variant of this product)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "FEATURE_OFF, NOT_FOUND",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
             "headers": {
               "X-Request-Id": {
                 "schema": {
