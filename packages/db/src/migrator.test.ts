@@ -243,6 +243,8 @@ describe('migrations', () => {
       '0280',
       // PT-07 part 2: file_embeddings, created only where pgvector is installed.
       '0281',
+      // The worker's own login may charge a finished Tatva AI run (G-24 on staging, 20 Dec 2026).
+      '0283',
     ]);
     expect((await status(temp.sql)).every((m) => m.applied)).toBe(true);
   });
