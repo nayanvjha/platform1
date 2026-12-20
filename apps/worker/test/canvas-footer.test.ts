@@ -28,9 +28,30 @@ describe('footer words', () => {
 describe('item lines', () => {
   it('says the size honestly, flags a retired product and shows no price', () => {
     const lines = itemLines([
-      { name: 'Sofa', maker: 'Atelier', materials: ['solid_wood'], colours: ['walnut'], retired: false, provenance: 'demo_template' },
-      { name: 'Chair', maker: null, materials: [], colours: [], retired: false, provenance: 'manufacturer_confirmed' },
-      { name: 'Lamp', maker: 'Atelier', materials: [], colours: [], retired: true, provenance: 'demo_template' },
+      {
+        name: 'Sofa',
+        maker: 'Atelier',
+        materials: ['solid_wood'],
+        colours: ['walnut'],
+        retired: false,
+        provenance: 'demo_template',
+      },
+      {
+        name: 'Chair',
+        maker: null,
+        materials: [],
+        colours: [],
+        retired: false,
+        provenance: 'manufacturer_confirmed',
+      },
+      {
+        name: 'Lamp',
+        maker: 'Atelier',
+        materials: [],
+        colours: [],
+        retired: true,
+        provenance: 'demo_template',
+      },
     ]);
     expect(lines[0]).toBe(`Sofa by Atelier, solid wood, walnut, ${SIZE_SAMPLE}`);
     expect(lines[1]).toBe(`Chair, ${SIZE_CONFIRMED}`);
