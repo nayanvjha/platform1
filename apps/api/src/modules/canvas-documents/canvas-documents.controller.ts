@@ -20,9 +20,13 @@ import {
   CanvasImportTab,
   CanvasOpBatch,
   CanvasPasteBody,
+  MoodboardFromBoard,
+  MoodboardListInclude,
   type CanvasFocus,
   MoodboardVariantBody,
   type MoodboardProductList,
+  type MoodboardFromBoardResult,
+  type MoodboardList,
   type CanvasImportList,
   type CanvasDocument,
   type CanvasDocumentFull,
@@ -37,6 +41,7 @@ import { MEMBER_READ, MEMBER_WRITE } from '../../common/access/policies';
 import { ApiError } from '../../common/errors/api-error';
 import { RateLimit } from '../../common/rate-limit/rate-limit.decorator';
 import { ZodPipe } from '../../common/validation/zod.pipe';
+import { BoardConvertService } from './board-convert.service';
 import { CanvasDocumentsService } from './canvas-documents.service';
 import { CanvasProductsService } from './canvas-products.service';
 import { CanvasPasteService } from './canvas-paste.service';
@@ -63,13 +68,30 @@ export class CanvasDocumentsController {
     private readonly docs: CanvasDocumentsService,
     private readonly pastes: CanvasPasteService,
     private readonly products: CanvasProductsService,
+    private readonly boards: BoardConvertService,
   ) {}
 
+  /** MB-01: `include=boards` adds `board_stubs` (with `mvx_moodboard_entry` on); without it, unchanged. */
   @Get()
   @Access(MEMBER_READ)
   @RateLimit(L_READ)
-  list(@CurrentUser() actor: UserActor): Promise<CanvasDocumentList> {
-    return this.docs.list(actor);
+  list(
+    @CurrentUser() actor: UserActor,
+    @Query('include', new ZodPipe(MoodboardListInclude)) include: MoodboardListInclude,
+  ): Promise<CanvasDocumentList | MoodboardList> {
+    return include === 'boards' ? this.boards.listWithBoards(actor) : this.docs.list(actor);
+  }
+
+  /** MB-01: the caller's board as its moodboard, made once (a retry answers the same document). */
+  @Post('from-board')
+  @Access(MEMBER_WRITE)
+  @RateLimit(L_CREATE)
+  @HttpCode(200)
+  fromBoard(
+    @CurrentUser() actor: UserActor,
+    @Body(new ZodPipe(MoodboardFromBoard)) body: MoodboardFromBoard,
+  ): Promise<MoodboardFromBoardResult> {
+    return this.boards.fromBoard(actor, body.board_id);
   }
 
   @Post()

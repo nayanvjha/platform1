@@ -72,6 +72,7 @@ import {
   isFilterOnly,
   loadFirstPage,
   removeApplied,
+  ideaSourceProps,
   tileUri,
   type AppliedChip,
   type IdeaQuery,
@@ -537,6 +538,7 @@ export function IdeasFeed({
               room={roomLabel}
               professional={shortName(idea.professional.display_name)}
               sample={idea.is_sample}
+              {...ideaSourceProps(idea, (slug) => router.push(`/professionals/${slug}`))}
               width={width}
               onPress={() => {
                 track(
