@@ -73,7 +73,10 @@ export function registerCanvasDocuments(
     summary: 'Suggest with Tatva AI: start a run from a short brief and saves (MB-08)',
     tags,
     security,
-    request: { params: one, body: json(registry.register('MoodboardAssistBody', MoodboardAssistBody)) },
+    request: {
+      params: one,
+      body: json(registry.register('MoodboardAssistBody', MoodboardAssistBody)),
+    },
     responses: {
       202: ok('The run', registry.register('MoodboardAssistStarted', MoodboardAssistStarted)),
       404: missing,

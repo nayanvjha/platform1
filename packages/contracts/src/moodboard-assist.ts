@@ -31,7 +31,10 @@ export type MoodboardAssistStarted = z.infer<typeof MoodboardAssistStarted>;
 export const MoodboardAssistDirection = z
   .object({
     name: z.string(),
-    palette: z.array(z.object({ hex, name: z.string() }).strict()).min(1).max(6),
+    palette: z
+      .array(z.object({ hex, name: z.string() }).strict())
+      .min(1)
+      .max(6),
     materials: z.array(z.string()).max(5),
     furniture: z.array(z.string()).max(4),
     /** Written by code from the brief words, never by the model. */

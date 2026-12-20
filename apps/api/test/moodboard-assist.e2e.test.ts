@@ -98,7 +98,6 @@ async function finishAsJ30(runId: string, modelOutput?: unknown): Promise<string
   return status;
 }
 
-
 const BODY = () => ({
   brief: { room: 'living', style: 'Japandi', note: 'Warm and calm' },
   save_item_ids: [saveId],
@@ -114,7 +113,9 @@ beforeAll(async () => {
   const member = memberFactory(h, '9883');
   ho = await member('Priya Malhotra', 'homeowner');
   other = await member('Kabir Rao', 'homeowner');
-  const [n] = await h.db.sql<{ id: string }[]>`SELECT id FROM legal_notices WHERE kind = 'ai_processing'`;
+  const [n] = await h.db.sql<
+    { id: string }[]
+  >`SELECT id FROM legal_notices WHERE kind = 'ai_processing'`;
   await switches(true, true);
   for (const f of ['plan_studio', 'project_spine', 'canvas_web', 'canvas_phone'])
     await setting(`features.${f}`, { enabled: true });
@@ -128,10 +129,23 @@ beforeAll(async () => {
       .expect(201);
   }
   const projectId = HomeProjectDetail.parse(
-    (await request(server()).post('/api/v1/home-projects').set(bearer(ho.token)).send({ name: 'Our flat' }).expect(201)).body,
+    (
+      await request(server())
+        .post('/api/v1/home-projects')
+        .set(bearer(ho.token))
+        .send({ name: 'Our flat' })
+        .expect(201)
+    ).body,
   ).id;
-  doc = (await postJson('/canvas/documents', ho.token, { title: 'Living room', home_project_id: projectId }).expect(201)).body.id;
-  const [b] = await h.db.sql<{ id: string }[]>`INSERT INTO boards (owner_user_id, name) VALUES (${ho.userId}, 'Saves') RETURNING id`;
+  doc = (
+    await postJson('/canvas/documents', ho.token, {
+      title: 'Living room',
+      home_project_id: projectId,
+    }).expect(201)
+  ).body.id;
+  const [b] = await h.db.sql<
+    { id: string }[]
+  >`INSERT INTO boards (owner_user_id, name) VALUES (${ho.userId}, 'Saves') RETURNING id`;
   const [i] = await h.db.sql<{ id: string }[]>`
     INSERT INTO board_items (board_id, kind, swatch, added_by_user_id)
     VALUES (${b!.id}, 'colour_swatch', ${JSON.stringify({ hex: '#c8b89a', name: 'Sand' })}::jsonb, ${ho.userId}) RETURNING id`;
@@ -145,7 +159,8 @@ beforeEach(async () => {
   if (rl.length) await h.valkey.del(...rl);
   await switches(true, true);
   await flag(true);
-  await h.db.sql`UPDATE ai_runs SET status = 'cancelled' WHERE status IN ('queued', 'running', 'partial')`;
+  await h.db
+    .sql`UPDATE ai_runs SET status = 'cancelled' WHERE status IN ('queued', 'running', 'partial')`;
 });
 
 describe('Suggest with Tatva AI on a moodboard', () => {
@@ -155,7 +170,9 @@ describe('Suggest with Tatva AI on a moodboard', () => {
     const working = MoodboardAssistState.parse((await state(ho.token, id).expect(200)).body);
     expect(working.status).toBe('working');
     expect(working.directions).toEqual([]);
-    const [row] = await h.db.sql<{ ai_run_id: string }[]>`SELECT ai_run_id FROM canvas_assist_runs WHERE id = ${id}`;
+    const [row] = await h.db.sql<
+      { ai_run_id: string }[]
+    >`SELECT ai_run_id FROM canvas_assist_runs WHERE id = ${id}`;
     expect(await finishAsJ30(row!.ai_run_id)).toBe('done');
     const done = MoodboardAssistState.parse((await state(ho.token, id).expect(200)).body);
     expect(done.status).toBe('done');
@@ -164,28 +181,44 @@ describe('Suggest with Tatva AI on a moodboard', () => {
     expect(dir.why).toContain('japandi');
     expect(dir.picks.saves).toEqual([saveId]);
     expect(JSON.stringify(done)).not.toMatch(/price|₹/);
-    const [{ v }] = await h.db.sql<{ v: number }[]>`SELECT version AS v FROM canvas_documents WHERE id = ${doc}`;
-    const res = await postJson(`/canvas/documents/${doc}/assist/${id}/apply`, ho.token, { direction: 0, base_version: v }).expect(200);
+    const [{ v }] = await h.db.sql<
+      { v: number }[]
+    >`SELECT version AS v FROM canvas_documents WHERE id = ${doc}`;
+    const res = await postJson(`/canvas/documents/${doc}/assist/${id}/apply`, ho.token, {
+      direction: 0,
+      base_version: v,
+    }).expect(200);
     expect(res.body.elements.length).toBeGreaterThanOrEqual(dir.palette.length);
     expect(res.body.version).toBe(v + 1);
-    expect(MoodboardAssistState.parse((await state(ho.token, id).expect(200)).body).applied_direction).toBe(0);
-    await postJson(`/canvas/documents/${doc}/assist/${id}/apply`, ho.token, { direction: 2, base_version: v + 1 }).expect(400);
+    expect(
+      MoodboardAssistState.parse((await state(ho.token, id).expect(200)).body).applied_direction,
+    ).toBe(0);
+    await postJson(`/canvas/documents/${doc}/assist/${id}/apply`, ho.token, {
+      direction: 2,
+      base_version: v + 1,
+    }).expect(400);
   });
 
   it('a failed run says nothing was used', async () => {
     const id = (await start(ho.token).expect(202)).body.run_id as string;
-    const [row] = await h.db.sql<{ ai_run_id: string }[]>`SELECT ai_run_id FROM canvas_assist_runs WHERE id = ${id}`;
+    const [row] = await h.db.sql<
+      { ai_run_id: string }[]
+    >`SELECT ai_run_id FROM canvas_assist_runs WHERE id = ${id}`;
     await h.db.sql`UPDATE ai_runs SET status = 'failed' WHERE id = ${row!.ai_run_id}`;
     const s = MoodboardAssistState.parse((await state(ho.token, id).expect(200)).body);
     expect(s.status).toBe('failed');
-    expect(s.message).toBe('Tatva AI could not finish this. Your saves were not changed and nothing was used.');
+    expect(s.message).toBe(
+      'Tatva AI could not finish this. Your saves were not changed and nothing was used.',
+    );
   });
 
   it("a stranger, someone else's save and the off switch are refused", async () => {
     await start(other.token).expect(404);
     const id = (await start(ho.token).expect(202)).body.run_id as string;
     await state(other.token, id).expect(404);
-    const [b] = await h.db.sql<{ id: string }[]>`INSERT INTO boards (owner_user_id, name) VALUES (${other.userId}, 'Theirs') RETURNING id`;
+    const [b] = await h.db.sql<
+      { id: string }[]
+    >`INSERT INTO boards (owner_user_id, name) VALUES (${other.userId}, 'Theirs') RETURNING id`;
     const [i] = await h.db.sql<{ id: string }[]>`
       INSERT INTO board_items (board_id, kind, swatch, added_by_user_id)
       VALUES (${b!.id}, 'colour_swatch', ${JSON.stringify({ hex: '#111111', name: 'Ink' })}::jsonb, ${other.userId}) RETURNING id`;

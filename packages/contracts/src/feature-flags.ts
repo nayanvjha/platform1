@@ -1759,7 +1759,7 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     backing: [feature('mvx_moodboard_assist')],
     requires: ['moodboard', 'canvas_web'],
     testingDefault: false,
-    note: 'MB-08: POST /canvas/documents/{id}/assist starts one run of the existing moodboard capability (colours, material and furniture words only, from a short brief and up to 12 of the person\'s saves); GET returns the direction (name and why written by code, up to 6 of their saves nearest the palette, up to 4 catalogue products, no price) and POST .../apply lays it out in one change. Owner of the moodboard only; the usage limits, consent and refund are the gateway\'s. A live run spends model money (about Rs 1.34 a request, an estimate), so this stays OFF everywhere until the founder approves the spend (D-EC-03, D-MVX-01); the fake adapter covers tests. Off everywhere (seed 323).',
+    note: "MB-08: POST /canvas/documents/{id}/assist starts one run of the existing moodboard capability (colours, material and furniture words only, from a short brief and up to 12 of the person's saves); GET returns the direction (name and why written by code, up to 6 of their saves nearest the palette, up to 4 catalogue products, no price) and POST .../apply lays it out in one change. Owner of the moodboard only; the usage limits, consent and refund are the gateway's. A live run spends model money (about Rs 1.34 a request, an estimate), so this stays OFF everywhere until the founder approves the spend (D-EC-03, D-MVX-01); the fake adapter covers tests. Off everywhere (seed 323).",
   },
 ];
 

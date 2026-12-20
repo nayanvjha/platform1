@@ -22,7 +22,8 @@ import { AiGatewayService } from '../ai/gateway.service';
 import { FeatureFlagsService } from '../settings/feature-flags.service';
 import { CanvasDocumentsService } from './canvas-documents.service';
 
-const NOTICE = 'Suggestions only. Colours and picks come from your saves and the Tatva catalogue.' as const;
+const NOTICE =
+  'Suggestions only. Colours and picks come from your saves and the Tatva catalogue.' as const;
 const FAILED = 'Tatva AI could not finish this. Your saves were not changed and nothing was used.';
 const json = <T>(v: unknown): T => (typeof v === 'string' ? (JSON.parse(v) as T) : (v as T));
 const words = (slug: string) => slug.replace(/[_-]+/g, ' ');
@@ -31,7 +32,12 @@ const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 interface RunRow {
   id: string;
   ai_run_id: string | null;
-  brief: { room: keyof typeof BRIEF_ROOM_LABEL; style?: string; avoid_colours?: string[]; note?: string };
+  brief: {
+    room: keyof typeof BRIEF_ROOM_LABEL;
+    style?: string;
+    avoid_colours?: string[];
+    note?: string;
+  };
   save_item_ids: string[];
   applied_direction: number | null;
   status: string | null;
@@ -84,7 +90,9 @@ export class BoardAssistService {
     const text = [
       `From a moodboard brief for: ${BRIEF_ROOM_LABEL[brief.room]}`,
       ...(brief.style ? [`Style: ${brief.style}`] : []),
-      ...(brief.avoid_colours?.length ? [`Colours to avoid: ${JSON.stringify(brief.avoid_colours)}`] : []),
+      ...(brief.avoid_colours?.length
+        ? [`Colours to avoid: ${JSON.stringify(brief.avoid_colours)}`]
+        : []),
       ...(brief.note ? [`Note: ${brief.note}`] : []),
       ...(saves.length ? [`Saves picked: ${saves.length}`] : []),
       allowedLines(allowed),
@@ -133,8 +141,7 @@ export class BoardAssistService {
     const base = { run_id: r.id, notice: NOTICE, applied_direction: r.applied_direction };
     if (r.status === 'done' && r.output) {
       const parsed = Moodboard.safeParse(r.output);
-      if (!parsed.success)
-        return { ...base, status: 'failed', message: FAILED, directions: [] };
+      if (!parsed.success) return { ...base, status: 'failed', message: FAILED, directions: [] };
       return {
         ...base,
         status: 'done',
@@ -144,7 +151,12 @@ export class BoardAssistService {
     }
     if (r.status === 'blocked_policy')
       return { ...base, status: 'blocked', message: FAILED, directions: [] };
-    if (!r.status || r.status === 'failed' || r.status === 'cancelled' || r.status === 'unclear_photo')
+    if (
+      !r.status ||
+      r.status === 'failed' ||
+      r.status === 'cancelled' ||
+      r.status === 'unclear_photo'
+    )
       return { ...base, status: 'failed', message: FAILED, directions: [] };
     return {
       ...base,
@@ -175,7 +187,9 @@ export class BoardAssistService {
         colours: unknown;
       }[];
       const dist = (colours: unknown): number => {
-        const cs = (json<{ hex?: string }[] | null>(colours) ?? []).filter((c) => typeof c.hex === 'string');
+        const cs = (json<{ hex?: string }[] | null>(colours) ?? []).filter(
+          (c) => typeof c.hex === 'string',
+        );
         if (!cs.length) return 1000;
         return Math.min(...cs.flatMap((c) => lab.map((l) => deltaE(hexToLab(c.hex!), l))));
       };
@@ -209,7 +223,10 @@ export class BoardAssistService {
   ): Promise<CanvasOpResult> {
     const state = await this.get(actor, docId, runId);
     const dir = state.status === 'done' ? state.directions[body.direction] : undefined;
-    if (!dir) throw new ApiError('VALIDATION_FAILED', { issues: [{ path: '$.direction', rule: 'no_such_direction' }] });
+    if (!dir)
+      throw new ApiError('VALIDATION_FAILED', {
+        issues: [{ path: '$.direction', rule: 'no_such_direction' }],
+      });
     const { doc } = await this.docs.access(this.handle.db, actor.userId, docId, 'edit');
     const [far] = (await this.handle.db.execute(sql`
       SELECT coalesce(max(x + w), 0)::float AS right_edge, coalesce(max(z), 0)::float AS z
@@ -234,7 +251,11 @@ export class BoardAssistService {
     let n = 0;
     for (const itemId of dir.picks.saves) {
       try {
-        const r = await this.docs.resolveImport(actor, doc, { source: 'board_item', item_id: itemId, ...at(n) } as never);
+        const r = await this.docs.resolveImport(actor, doc, {
+          source: 'board_item',
+          item_id: itemId,
+          ...at(n),
+        } as never);
         for (const e of r.elements) elements.push(e as never);
         trusted.push(...r.trusted);
         n += 1;
@@ -244,7 +265,11 @@ export class BoardAssistService {
     }
     for (const productId of dir.picks.products) {
       try {
-        const r = await this.docs.resolveImport(actor, doc, { source: 'catalogue_product', product_id: productId, ...at(n) } as never);
+        const r = await this.docs.resolveImport(actor, doc, {
+          source: 'catalogue_product',
+          product_id: productId,
+          ...at(n),
+        } as never);
         for (const e of r.elements) elements.push(e as never);
         trusted.push(...r.trusted);
         n += 1;
