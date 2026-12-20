@@ -77,6 +77,7 @@ import { ReferenceSection } from './ReferenceSlots';
 import { useRegionEdit } from './RegionEdit';
 import { ResultActionRow } from './ResultActions';
 import { ResultsRefine } from './ResultsRefine';
+import { proposalCost } from './proposal';
 import { SendToBoardSheet } from './SendToBoardSheet';
 import { DesignDetailsSheet } from './DesignDetails';
 import { DesignStatusChip, useDesignStatuses } from './DesignStatusChip';
@@ -602,17 +603,33 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
   const features = useFeatures();
   const looks = useLooks(featureOn(features, 'mvx_ai_looks'));
   const resultsOn = featureOn(features, 'mvx_ai_results');
-  // AI-08 "Another look": the press is in flight, and whether the last one failed.
+  // AI-08 "Another look": the press is in flight, and whether the last one failed. The ref makes
+  // a double tap one press; the key is minted once per confirmed press (its idempotency key).
   const [looking, setLooking] = useState(false);
   const [lookFailed, setLookFailed] = useState(false);
+  const lookPress = useRef<string | null>(null);
   // AI-10: the room design allowance for the footer line while `mvx_ai_allowance` is on.
-  const allowanceLoad = useAiAllowance(featureOn(features, 'mvx_ai_allowance')).load;
-  const roomAllowance =
+  const allowanceState = useAiAllowance(featureOn(features, 'mvx_ai_allowance'));
+  const allowanceLoad = allowanceState.load;
+  const allowanceOf = (cap: 'room_redesign' | 'room_edit') =>
     allowanceLoad?.kind === 'ready'
-      ? (allowanceLoad.allowance.capabilities.find((c) => c.capability === 'room_redesign') ?? null)
+      ? (allowanceLoad.allowance.capabilities.find((c) => c.capability === cap) ?? null)
       : null;
+  const roomAllowance = allowanceOf('room_redesign');
   const ai = useWorkspaceAi();
   const ws = useWorkspaceProject(projectId);
+  // AI-08 (found on the phone: "20 of 20" after a design was made): a use counts when the worker
+  // starts the run, so the allowance is read again whenever a run or an edit changes state.
+  const runsKey = [
+    ...(ws.project?.runs ?? []).map((r) => `${r.run_id}:${r.status}`),
+    ...(ws.project?.edits ?? []).map((e) => `${e.id}:${e.status}`),
+  ].join(',');
+  const reloadAllowance = allowanceState.reload;
+  const seenRuns = useRef<string | null>(null);
+  useEffect(() => {
+    if (seenRuns.current !== null && seenRuns.current !== runsKey) reloadAllowance();
+    seenRuns.current = runsKey;
+  }, [runsKey, reloadAllowance]);
   const reading = useReadingControls(ws, features, offline);
   const { roomTypes, styleLoad } = useWorkspaceData();
   const [refusal, setRefusal] = useState<Refusal | null>(null);
@@ -730,6 +747,8 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
     offline: offline || ws.cachedAt !== null,
     paused: !!ai.status && (ai.status.paused || !ai.status.enabled),
     send: ws.sendTurn,
+    confirm: ws.confirmTurn,
+    decline: ws.cancelTurn,
     loadEarlier: ws.olderTurns,
     askConsent: ai.askConsent,
   });
@@ -1140,37 +1159,38 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
   // AI-08 (`mvx_ai_results`): the Refine line under the picture, where the chat is on.
   const variationsOn = resultsOn && featureState(features, 'redesign_variations') === 'on';
   const lookVersion = variationsOn && sel.image?.ai ? targetVersion : null;
+  // AI-08: one chat box on the result screen (the sheet's composer); "Another look" asks first.
   const inlineRefine =
-    resultsOn && sel.image?.ai && (p.chat_state === 'on' || lookVersion) ? (
+    resultsOn && sel.image?.ai && lookVersion ? (
       <ResultsRefine
-        chat={chat}
-        target={chatTarget}
-        showChat={p.chat_state === 'on'}
-        previewPlan={async (text, versionId) => {
-          const r = await workspaceApi.previewTurn(p.id, { text, version_id: versionId });
-          return r.ok ? r.data : null;
+        anotherLook={{
+          busy: looking,
+          failed: lookFailed,
+          disabled: readOnly || looking || active !== null,
+          cost: proposalCost('generate', roomAllowance, p.uses.remaining ?? null),
+          onPress: () =>
+            ai.withConsent(() => {
+              // One press at a time, whatever the taps: the ref is set before any await.
+              if (lookPress.current !== null) return;
+              const press = uuidV4();
+              lookPress.current = press;
+              setLooking(true);
+              setLookFailed(false);
+              void workspaceApi.variations(p.id, lookVersion.id, press).then((r) => {
+                lookPress.current = null;
+                setLooking(false);
+                if (r.ok) ws.reload();
+                else setLookFailed(true);
+              });
+            }),
         }}
-        {...(lookVersion
-          ? {
-              anotherLook: {
-                busy: looking,
-                failed: lookFailed,
-                disabled: readOnly || looking || active !== null,
-                onPress: () =>
-                  ai.withConsent(() => {
-                    setLooking(true);
-                    setLookFailed(false);
-                    void workspaceApi.variations(p.id, lookVersion.id, uuidV4()).then((r) => {
-                      setLooking(false);
-                      if (r.ok) ws.reload();
-                      else setLookFailed(true);
-                    });
-                  }),
-              },
-            }
-          : {})}
       />
     ) : null;
+  // AI-08: the cost line on a chat proposal, from the server's allowance and uses.
+  const chatCost = (kind: 'generate' | 'edit') =>
+    kind === 'edit'
+      ? proposalCost('edit', allowanceOf('room_edit'), p.edit_uses.remaining ?? null)
+      : proposalCost('generate', roomAllowance, p.uses.remaining ?? null);
   const resultRow = (controls: { openFull: () => void }) =>
     editPieces.open ? null : (
       <>
@@ -1520,6 +1540,7 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
                   target={chatTarget}
                   refine={refineFirst}
                   memory={memory}
+                  costLine={chatCost}
                   onMarkPart={
                     markTarget && p.edits_state !== 'off'
                       ? (words) => {
@@ -1553,6 +1574,9 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
                     offline={readOnly}
                     selection={chatSelection}
                     send={ws.sendTurn}
+                    confirm={ws.confirmTurn}
+                    decline={ws.cancelTurn}
+                    costLine={chatCost}
                     loadEarlier={ws.olderTurns}
                     askConsent={ai.askConsent}
                     onFocus={openFull}

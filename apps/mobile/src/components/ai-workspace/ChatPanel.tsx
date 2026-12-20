@@ -24,9 +24,11 @@
 import { Icon } from '@tatva/icons/native';
 import {
   TURN_TEXT_MAX,
+  isTurnProposal,
   type CreateTurnRequest,
   type CreateTurnResponse,
   type MaskSelection,
+  type TurnDecisionResponse,
   type WorkspaceProject,
   type WorkspaceTurn,
   type WorkspaceTurnList,
@@ -54,6 +56,7 @@ import {
 import { CHAT_DIFF } from './chat-diff-copy';
 import { chatDiff, workingOnLine, type ChatDiff, type DiffState } from './chat-diff';
 import { editStageLine } from './edit-model';
+import { PROPOSAL_COPY, TURN_DECLINED, TURN_REPLACED } from './proposal';
 import { FigureList, MemoryList, type MemoryState } from './MemoryList';
 import { StageIndicator } from './StageIndicator';
 import { t } from './workspace-copy';
@@ -67,6 +70,11 @@ export interface ChatPanelProps {
   /** The area drawn in the mask editor on the version on screen, or null. */
   selection: MaskSelection | null;
   send: (body: CreateTurnRequest) => Promise<WsResult<CreateTurnResponse>>;
+  /** AI-08: "Make it" and "Not now" on a proposal. */
+  confirm: (turnId: string, nonce: string) => Promise<WsResult<TurnDecisionResponse>>;
+  decline: (turnId: string) => Promise<WsResult<TurnDecisionResponse>>;
+  /** AI-08: the cost line on a proposal card ("This uses 1 design. 19 of 20 designs left."). */
+  costLine?: (kind: 'generate' | 'edit') => string;
   loadEarlier: (before: string | null) => Promise<WsResult<WorkspaceTurnList>>;
   onSeeVersion: (versionId: string) => void;
   onSeeDesigns: () => void;
@@ -91,6 +99,10 @@ export interface ChatInput {
   /** Design 057: the server says Tatva AI is paused, so the box says it before anything is typed. */
   paused?: boolean;
   send: (body: CreateTurnRequest) => Promise<WsResult<CreateTurnResponse>>;
+  /** AI-08: "Make it" on a proposal (queues what it planned, once). */
+  confirm: (turnId: string, nonce: string) => Promise<WsResult<TurnDecisionResponse>>;
+  /** AI-08: "Not now" on a proposal. */
+  decline: (turnId: string) => Promise<WsResult<TurnDecisionResponse>>;
   loadEarlier: (before: string | null) => Promise<WsResult<WorkspaceTurnList>>;
   askConsent: (run: () => void, onCancel?: () => void) => void;
 }
@@ -103,6 +115,8 @@ export function useChat({
   offline,
   paused = false,
   send,
+  confirm,
+  decline,
   loadEarlier,
   askConsent,
 }: ChatInput) {
@@ -115,11 +129,16 @@ export function useChat({
   const [loadingEarlier, setLoadingEarlier] = useState(false);
   /** The nonce of a send whose answer was lost: a resend of the same words reuses it. */
   const nonce = useRef<{ text: string; value: string } | null>(null);
+  /** AI-08: the proposal a Make it or Not now is in flight for (a ref, so a double tap is one). */
+  const deciding = useRef<string | null>(null);
+  const [decidingId, setDecidingId] = useState<string | null>(null);
+  /** AI-08: one nonce per proposal, so a resend after a lost answer is the same press. */
+  const confirmNonce = useRef(new Map<string, string>());
 
   const payloadTurns = p?.turns ?? [];
   const notSetUp = p?.chat_state === 'not_set_up' || refusal?.kind === 'not_set_up';
   const limited = refusal?.kind === 'limit';
-  const sending = pending !== null;
+  const sending = pending !== null || decidingId !== null;
   const inputOff = offline || notSetUp || paused || sending;
   const turns = withTurns(earlier, payloadTurns);
   const lastAssistant = [...turns].reverse().find((x) => x.role === 'assistant') ?? null;
@@ -138,6 +157,8 @@ export function useChat({
       version_id: target.versionId,
       nonce: n,
       ...(useSelection && target.selection ? { selection: target.selection } : {}),
+      // AI-08: a new picture or an edit comes back as a proposal; only Make it spends.
+      hold_spend: true,
     };
     setPending(body);
     setRefusal(null);
@@ -156,6 +177,26 @@ export function useChat({
     // Words typed in the box stay there; an option button's words go into it for a resend.
     if (!text.trim()) setText(body);
     if (why.kind === 'consent') askConsent(() => void submit(body, target));
+  }
+
+  /** AI-08: "Make it" (`yes`) or "Not now" on a proposal. Never two at once, never twice. */
+  async function decide(turnId: string, yes: boolean) {
+    if (deciding.current !== null || offline || notSetUp || paused) return;
+    deciding.current = turnId;
+    setDecidingId(turnId);
+    setRefusal(null);
+    let n = confirmNonce.current.get(turnId);
+    if (!n) {
+      n = uuidV4();
+      confirmNonce.current.set(turnId, n);
+    }
+    const r = yes ? await confirm(turnId, n) : await decline(turnId);
+    deciding.current = null;
+    setDecidingId(null);
+    if (r.ok || r.aborted) return;
+    const why = chatRefusalOf(r);
+    setRefusal(why);
+    if (yes && why.kind === 'consent') askConsent(() => void decide(turnId, true));
   }
 
   async function showOlder() {
@@ -210,6 +251,8 @@ export function useChat({
     offlineOrState,
     paused: paused && !offline && !notSetUp,
     submit,
+    decide,
+    decidingId,
     showOlder,
     askConsent,
   };
@@ -221,6 +264,9 @@ export function ChatPanel({
   offline,
   selection,
   send,
+  confirm,
+  decline,
+  costLine,
   loadEarlier,
   onSeeVersion,
   onSeeDesigns,
@@ -229,7 +275,7 @@ export function ChatPanel({
   onFocus,
   memory,
 }: ChatPanelProps) {
-  const chat = useChat({ project: p, offline, send, loadEarlier, askConsent });
+  const chat = useChat({ project: p, offline, send, confirm, decline, loadEarlier, askConsent });
   const target = { versionId, selection };
   return (
     // Keyboard avoiding: the sheet's scroll view adjusts its insets for the keyboard
@@ -243,6 +289,7 @@ export function ChatPanel({
         onSeeVersion={onSeeVersion}
         onSeeDesigns={onSeeDesigns}
         onSelect={onSelect}
+        {...(costLine ? { costLine } : {})}
         {...(memory ? { memory } : {})}
       />
       <ChatComposer chat={chat} target={target} onFocus={onFocus} />
@@ -261,6 +308,7 @@ export function ChatThread({
   onMarkPart,
   refine = false,
   memory,
+  costLine,
 }: {
   chat: ChatState;
   project: WorkspaceProject;
@@ -274,6 +322,8 @@ export function ChatThread({
   refine?: boolean;
   /** AI3-06: "What Tatva remembers". */
   memory?: MemoryState;
+  /** AI-08: the cost line on a proposal card, from the server's allowance. */
+  costLine?: (kind: 'generate' | 'edit') => string;
 }) {
   const { turns, pending, refusal, offline } = chat;
   const working = workingTurnId(turns, p);
@@ -333,6 +383,12 @@ export function ChatThread({
               mark={onMarkPart ? wordsToMark(turns, turn.id) : null}
               onMark={(w) => onMarkPart?.(w)}
               onOption={(o) => void chat.submit(o, target)}
+              proposal={{
+                deciding: chat.decidingId,
+                disabled: chat.offline || chat.notSetUp || chat.paused,
+                cost: (k) => (costLine ? costLine(k) : ''),
+                onDecide: (yes) => void chat.decide(turn.id, yes),
+              }}
               onSeeVersion={onSeeVersion}
               onSeeDesigns={onSeeDesigns}
               onSelect={onSelect}
@@ -665,6 +721,7 @@ function AssistantReply({
   mark,
   onMark,
   onOption,
+  proposal,
   onSeeVersion,
   onSeeDesigns,
   onSelect,
@@ -681,11 +738,21 @@ function AssistantReply({
   mark: string | null;
   onMark: (words: string) => void;
   onOption: (o: string) => void;
+  /** AI-08: Make it and Not now on a proposal (the newest reply only). */
+  proposal: {
+    deciding: string | null;
+    disabled: boolean;
+    cost: (kind: 'generate' | 'edit') => string;
+    onDecide: (yes: boolean) => void;
+  };
   onSeeVersion: (id: string) => void;
   onSeeDesigns: () => void;
   onSelect?: (s: Selection) => void;
 }) {
   const action = chatAction(turn, project);
+  const proposed = isTurnProposal(turn);
+  const proposedKind = turn.intent?.kind === 'edit' ? 'edit' : 'generate';
+  const ended = turn.status === 'blocked' ? (turn.action?.failure_code ?? null) : null;
   const options = latest ? askOptions(turn) : [];
   const diff = chatDiff(turn, project);
   return (
@@ -696,6 +763,43 @@ function AssistantReply({
       <WsText variant="body">{turn.text}</WsText>
       {turn.figures?.length ? <FigureList figures={turn.figures} /> : null}
       {diff ? <ChangeList diff={diff} /> : null}
+      {proposed && latest ? (
+        <View style={s.proposal} testID="ws-chat-proposal" accessibilityLiveRegion="polite">
+          {proposal.cost(proposedKind) ? (
+            <WsText variant="small" testID="ws-chat-proposal-cost">
+              {proposal.cost(proposedKind)}
+            </WsText>
+          ) : null}
+          <View style={s.chips}>
+            <WsButton
+              testID="ws-chat-make-it"
+              label={proposal.deciding === turn.id ? PROPOSAL_COPY.making : PROPOSAL_COPY.make}
+              small
+              busy={proposal.deciding === turn.id}
+              disabled={proposal.disabled || proposal.deciding !== null}
+              onPress={() => proposal.onDecide(true)}
+            />
+            <WsButton
+              testID="ws-chat-not-now"
+              label={PROPOSAL_COPY.notNow}
+              variant="tertiary"
+              small
+              disabled={proposal.disabled || proposal.deciding !== null}
+              onPress={() => proposal.onDecide(false)}
+            />
+          </View>
+        </View>
+      ) : null}
+      {proposed && !latest ? (
+        <WsText variant="small" tone="secondary" testID="ws-chat-proposal-older">
+          {PROPOSAL_COPY.older}
+        </WsText>
+      ) : null}
+      {ended === TURN_DECLINED || ended === TURN_REPLACED ? (
+        <WsText variant="small" tone="secondary" testID="ws-chat-proposal-ended">
+          {ended === TURN_DECLINED ? PROPOSAL_COPY.declined : PROPOSAL_COPY.replaced}
+        </WsText>
+      ) : null}
       {latest && mark !== null ? (
         <View style={s.chips}>
           <WsButton
@@ -808,6 +912,7 @@ function AssistantReply({
 }
 
 const s = StyleSheet.create({
+  proposal: { gap: space[4], paddingVertical: space[4] },
   wrap: { gap: space[12], paddingVertical: space[8] },
   composer: { gap: space[8] },
   empty: { gap: space[8] },
