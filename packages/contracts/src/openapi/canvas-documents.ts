@@ -31,6 +31,7 @@ import {
   MoodboardAssistStarted,
   MoodboardAssistState,
 } from '../moodboard-assist';
+import { MoodboardProductList, MoodboardVariantBody } from '../moodboard-products';
 import { CanvasFocus, CanvasPasteBody, CanvasPasteResult } from '../canvas-edit';
 import {
   MoodboardFromBoard,
@@ -112,6 +113,37 @@ export function registerCanvasDocuments(
       200: ok('The change', result),
       400: error('VALIDATION_FAILED'),
       404: missing,
+    },
+  });
+  registry.registerPath({
+    method: 'get',
+    path: '/canvas/documents/{id}/products',
+    operationId: 'listCanvasDocumentProducts',
+    summary: 'The real products on a moodboard, with honest size labels and no price (MB-06)',
+    tags,
+    security,
+    request: { params: one },
+    responses: {
+      200: ok('The products', registry.register('MoodboardProductList', MoodboardProductList)),
+      404: missing,
+    },
+  });
+  registry.registerPath({
+    method: 'post',
+    path: '/canvas/documents/{id}/elements/{elementId}/variant',
+    operationId: 'setCanvasProductVariant',
+    summary: 'Choose another size variant of a product on the moodboard (MB-06)',
+    tags,
+    security,
+    request: {
+      params: z.object({ id: z.uuid(), elementId: z.uuid() }),
+      body: json(registry.register('MoodboardVariantBody', MoodboardVariantBody)),
+    },
+    responses: {
+      200: ok('The change', result),
+      400: error('VALIDATION_FAILED (not an active variant of this product)'),
+      404: missing,
+      429: error('RATE_LIMITED'),
     },
   });
   registry.registerPath({

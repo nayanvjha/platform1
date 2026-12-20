@@ -82,11 +82,15 @@ export class CanvasExportsService {
         throw new ApiError('VALIDATION_FAILED', {
           issues: [{ path: '$.save_to_project', rule: 'no_project' }],
         });
+      // MB-09: the footer, the shape and (PDF only) the item list need mvx_moodboard_share on.
+      const shared = await this.features.isOn('mvx_moodboard_share');
+      const pdfExtras = body.format === 'pdf' && shared;
       const [row] = (await tx.execute(sql`
-        INSERT INTO canvas_exports (document_id, requested_by, format, scope, scale, doc_version, paper)
+        INSERT INTO canvas_exports (document_id, requested_by, format, scope, scale, doc_version, paper, footer, item_list, size)
         VALUES (${id}, ${actor.userId}, ${body.format},
                 ${JSON.stringify({ ...body.scope, save_to_project: body.save_to_project })}::jsonb, ${body.scale}, ${doc.version},
-                ${body.format === 'pdf' ? (body.paper ?? null) : null})
+                ${body.format === 'pdf' ? (body.paper ?? null) : null},
+                ${shared && !!body.footer}, ${pdfExtras && !!body.item_list}, ${shared ? (body.size ?? null) : null})
         RETURNING id`)) as unknown as { id: string }[];
       return row!.id;
     });

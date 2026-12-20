@@ -355,6 +355,9 @@ async function eraseUser(tx: TransactionSql, userId: string): Promise<void> {
             WHERE project_id IN (SELECT id FROM home_projects WHERE owner_user_id = ${userId})`;
   await tx`DELETE FROM project_members WHERE user_id = ${userId} OR invited_by = ${userId}`;
   await tx`DELETE FROM project_assets WHERE added_by = ${userId}`;
+  // HZ-08 (0270): a professional the person put on another member's shortlist, with the private note they
+  // wrote. The person's own projects' lists cascade with the projects below.
+  await tx`DELETE FROM project_shortlist WHERE added_by_user_id = ${userId}`;
   // G-13 (0077): elements the person made in other members' canvases are those canvases' content: they
   // pass to the document's owner. The person's own canvases go (with a project they cascade too).
   await tx`
