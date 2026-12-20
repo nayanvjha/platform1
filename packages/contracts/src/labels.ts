@@ -77,11 +77,74 @@ export const STATE_COPY = {
   },
 } as const;
 
-/** "Last saved 14:05" for the offline strip; no clock, no suffix when the time is unknown. */
-export function offlineLine(lastSync?: Date | null, where: 'phone' | 'web' = 'phone'): string {
-  const base = where === 'web' ? STATE_COPY.offlineWeb.line : STATE_COPY.offline.line;
+/**
+ * UX-09: the review state of the Hindi words below. `draft` until a native speaker reviews them
+ * (the reviewer is a founder decision not yet recorded), so they show only where the phone's Hindi
+ * preview is on and `REVIEWED_LOCALES` stays English only. Product words people say in English
+ * (Tatva AI, project, Verified) stay in English or Latin script where that is how they are said.
+ */
+export const LABELS_HI_REVIEW: 'draft' | 'reviewed' = 'draft';
+
+type Strings<T> = { [K in keyof T]: T[K] extends string ? string : Strings<T[K]> };
+
+/** Hindi for the honest labels (draft, UX-09). Same keys as `HONESTY_LABELS`, icons unchanged. */
+export const HONESTY_LABELS_HI: Record<HonestyLabelKind, { text: string; hint: string }> = {
+  ai_concept: {
+    text: 'Tatva AI कॉन्सेप्ट, नापा हुआ नहीं',
+    hint: 'Tatva AI ने इसे एक आइडिया की तरह बनाया है। यह बिल्डिंग ड्रॉइंग नहीं है और इसके साइज़ जाँचे नहीं गए हैं।',
+  },
+  estimate: {
+    text: 'अनुमान, कोटेशन नहीं',
+    hint: 'प्लान करने में मदद के लिए एक अंदाज़न कीमत। आख़िरी कीमत तय हुए काम पर निर्भर है और आपके प्रोफ़ेशनल उसे पक्का करते हैं।',
+  },
+  measured: {
+    text: 'नापा हुआ',
+    hint: 'ये साइज़ नाप कर लिए गए हैं, अंदाज़े से नहीं।',
+  },
+  inferred: {
+    text: 'अंदाज़ा, कृपया जाँच लें',
+    hint: 'दूसरी जानकारी से निकाला गया है। कमरे से मिलाकर जाँच लें।',
+  },
+  verified: {
+    text: 'Verified',
+    hint: 'Tatva ने यहाँ बताई गई बातें जाँची हैं, जैसे पहचान या दस्तावेज़। यह कारीगरी, क्वालिटी या सुरक्षा की गारंटी नहीं है।',
+  },
+};
+
+/** Hindi for the state copy (draft, UX-09). Same keys as `STATE_COPY`. */
+export const STATE_COPY_HI: Strings<typeof STATE_COPY> = {
+  loading: { label: 'लोड हो रहा है' },
+  empty: { title: 'अभी यहाँ कुछ नहीं है' },
+  error: {
+    title: 'यह लोड नहीं हो सका',
+    line: 'आपका काम सुरक्षित है।',
+    retry: 'फिर से कोशिश करें',
+    retrying: 'फिर से कोशिश हो रही है',
+    notCharged: 'कोई चार्ज नहीं लगा।',
+  },
+  offline: { line: 'आप ऑफ़लाइन हैं। इस फ़ोन पर सेव की हुई चीज़ें दिख रही हैं।' },
+  offlineWeb: { line: 'आप ऑफ़लाइन हैं। इस डिवाइस पर सेव की हुई चीज़ें दिख रही हैं।' },
+  denied: {
+    title: 'आपके पास इस प्रोजेक्ट का एक्सेस नहीं है',
+    line: 'मालिक से कहें कि वे आपको इनवाइट करें।',
+    request: 'एक्सेस माँगें',
+    back: 'वापस',
+  },
+};
+
+/**
+ * "Last synced 14:05" for the offline strip; no clock, no suffix when the time is unknown.
+ * `locale` 'hi' writes the Hindi draft (UX-09); anything else writes English.
+ */
+export function offlineLine(
+  lastSync?: Date | null,
+  where: 'phone' | 'web' = 'phone',
+  locale: 'en' | 'hi' = 'en',
+): string {
+  const copy = locale === 'hi' ? STATE_COPY_HI : STATE_COPY;
+  const base = where === 'web' ? copy.offlineWeb.line : copy.offline.line;
   if (!lastSync || Number.isNaN(lastSync.getTime())) return base;
   const hh = String(lastSync.getHours()).padStart(2, '0');
   const mm = String(lastSync.getMinutes()).padStart(2, '0');
-  return `${base} Last synced ${hh}:${mm}.`;
+  return locale === 'hi' ? `${base} आख़िरी सिंक ${hh}:${mm}।` : `${base} Last synced ${hh}:${mm}.`;
 }
