@@ -415,11 +415,14 @@ export function ChatComposer({
   target,
   onFocus,
   placeholder,
+  onSend,
 }: {
   chat: ChatState;
   target: ChatTarget;
   onFocus?: () => void;
   placeholder?: string;
+  /** AI-08: replaces the Send press (the Refine line shows the plan first, then sends). */
+  onSend?: () => void;
 }) {
   const { inputOff, canSend, sending, offlineOrState } = chat;
   return (
@@ -465,7 +468,7 @@ export function ChatComposer({
           accessibilityHint={offlineOrState}
           accessibilityState={{ disabled: !canSend, busy: sending }}
           disabled={!canSend}
-          onPress={() => void chat.submit(chat.text, target)}
+          onPress={() => (onSend ? onSend() : void chat.submit(chat.text, target))}
           style={[s.send, !canSend && s.sendOff]}
         >
           <WsText variant="label" tone={canSend ? 'onInverse' : 'tertiary'}>

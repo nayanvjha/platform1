@@ -1146,6 +1146,10 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
         chat={chat}
         target={chatTarget}
         showChat={p.chat_state === 'on'}
+        previewPlan={async (text, versionId) => {
+          const r = await workspaceApi.previewTurn(p.id, { text, version_id: versionId });
+          return r.ok ? r.data : null;
+        }}
         {...(lookVersion
           ? {
               anotherLook: {
