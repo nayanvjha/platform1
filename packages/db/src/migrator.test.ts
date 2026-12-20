@@ -247,6 +247,8 @@ describe('migrations', () => {
       '0281',
       // HZ-08: the worker may erase a member's shortlist rows.
       '0282',
+      // The worker's own login may charge a finished Tatva AI run (G-24 on staging, 20 Dec 2026).
+      '0283',
     ]);
     expect((await status(temp.sql)).every((m) => m.applied)).toBe(true);
   });

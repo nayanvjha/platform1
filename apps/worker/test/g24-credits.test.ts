@@ -105,6 +105,35 @@ describe('credits on J-30 (G-24)', () => {
     expect(await ledger()).toEqual([]);
   });
 
+  // Migration 0283: the AI jobs run on `tatva_ai` (DATABASE_URL_AI) or, without it, on the worker's
+  // own login. Both must be able to charge: the test database owner may do everything, so the charge
+  // runs under each role, for a member with an account and for one without, then rolls back.
+  it.each(['tatva_ai', 'tatva_worker'])('lets %s charge a finished run', async (role) => {
+    const undo = new Error('undo');
+    await expect(
+      temp.sql.begin(async (tx) => {
+        // The runs and the member without an account are made as the owner, then rolled back too.
+        const t = tx as unknown as typeof temp.sql;
+        const id = await newRun(t, owner, 'room_redesign', {
+          inputs: [await newFile(t, owner)],
+          params: { concepts: 2 },
+        });
+        const fresh = await newUser(t, '+919800024002');
+        const freshRun = await newRun(t, fresh, 'room_redesign', {
+          inputs: [await newFile(t, fresh)],
+          params: { concepts: 2 },
+        });
+        await tx.unsafe(`SET LOCAL ROLE ${role}`);
+        const run = { capability: 'room_redesign', credit_price: 2 };
+        expect(await chargeRun(tx, { ...run, id, user_id: owner })).toBe(2);
+        // No account yet: the row is created and nothing is charged from a zero balance.
+        expect(await chargeRun(tx, { ...run, id: freshRun, user_id: fresh })).toBe(0);
+        throw undo;
+      }),
+    ).rejects.toBe(undo);
+    expect(await balance()).toBe(5);
+  });
+
   it('never takes the balance below zero (a revoke while the run went on caps the charge)', async () => {
     await temp.sql`UPDATE credit_accounts SET balance = 1 WHERE user_id = ${owner}`;
     const id = await priced({}, 4);
