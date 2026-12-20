@@ -44,6 +44,8 @@ export const ROUTE_SCREENS: Readonly<Record<string, string | null>> = {
   'ai/history': 'AI-10',
   // The link for one AI design lands in AI-10 (A1, D-A1-26).
   'ai/designs/[id]': 'AI-10',
+  // AI-01 (MVX) Redesign my room: no analytics screen id yet (the ScreenId list is a contract).
+  'ai/designer': null,
   // TB2.4: the room photo and the reading of it.
   'ai/room-photo': 'AI-02',
   'ai/room/[id]': 'AI-03',
@@ -146,6 +148,9 @@ export const ROUTE_SCREENS: Readonly<Record<string, string | null>> = {
   'pro/portfolio/[projectId]': 'P-14',
   'pro/portfolio': null,
   'pro/profile': 'P-12',
+  // HZ-02: the profile checklist belongs to Edit profile; the client preview to the P-07 preview.
+  'pro/completeness': 'P-12',
+  'pro/preview-as-client': 'P-07',
   'pro/verification/documents': 'P-06',
   'pro/verification': 'P-11',
   'professionals/[slug]': 'H-32',

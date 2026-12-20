@@ -217,6 +217,7 @@ function AccountSettings({ me }: { me: Me }) {
   ) : null;
   // G-10: Projects and Library rows, behind `features.project_spine` (the five tabs are unchanged).
   const features = useFeatures();
+  const checklistOn = featureOn(features, 'mvx_pro_completeness');
   const spine = spineOn(features);
   // S-26 (SMC-29): beside Notification preferences, in both looks of this page.
   const accessibilityRow = featureOn(features, 'smc_accessibility_settings') ? (
@@ -470,6 +471,15 @@ function AccountSettings({ me }: { me: Me }) {
               ) : null
             }
           />
+          {/* HZ-02: what clients need before the directory lists the profile. */}
+          {checklistOn && !unfinished ? (
+            <ListRow
+              title="Profile checklist"
+              supporting="What clients need to see before you are listed"
+              dense
+              onPress={() => router.push('/pro/completeness')}
+            />
+          ) : null}
           {/* Verified opens the real public profile; before that, the P-07 preview (D-NG-40). */}
           <ListRow
             title={verified && slug ? 'My public profile' : 'Preview my profile'}
@@ -477,7 +487,9 @@ function AccountSettings({ me }: { me: Me }) {
             onPress={() =>
               verified && slug
                 ? router.push({ pathname: '/professionals/[slug]', params: { slug } })
-                : router.push('/onboarding/pro/preview')
+                : checklistOn && !unfinished
+                  ? router.push('/pro/preview-as-client')
+                  : router.push('/onboarding/pro/preview')
             }
           />
           {/* Copies the full link with a Toast and works offline (account sheet, link copied). */}
