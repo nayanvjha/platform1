@@ -31,7 +31,7 @@ import type {
   StartSegmentsResponse,
   WorkspaceStyleList,
   CreateTurnResponse,
-  type TurnPlanPreview,
+  TurnPlanPreview,
   ProjectMemoryItem,
   ProjectMemoryList,
   WorkspaceTurnList,
