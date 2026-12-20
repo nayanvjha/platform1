@@ -28,8 +28,13 @@ export interface SavedRoom {
 export type IntakeOutcome =
   /** The server checked the photo (`good` or a warning) and the room is saved when it could be. */
   | { kind: 'checked'; fileId: string; result: PhotoResult; room: SavedRoom | null }
-  /** The photo check is not set up; the photo is kept in a saved room. */
-  | { kind: 'saved'; fileId: string; room: SavedRoom }
+  /**
+   * The photo check is not set up, or Tatva AI cannot check photos right now
+   * (`checkUnavailable`); either way the photo is kept in a saved room.
+   */
+  | { kind: 'saved'; fileId: string; room: SavedRoom; checkUnavailable?: true }
+  /** Tatva AI cannot check photos right now and the room could not be saved either. */
+  | { kind: 'unavailable' }
   | { kind: 'refused'; reason: PhotoResult }
   | { kind: 'failed'; progress: number }
   /** The account is on its professional side; room redesign is for the homeowner side (403 ROLE_REQUIRED). */
@@ -133,16 +138,16 @@ export async function intakePhoto(
         const reason = (err.details.reason as PhotoResult | undefined) ?? 'wrong_file';
         return { kind: 'refused', reason };
       }
-      // EC-008 (spec 12.4 item 1, D-EC-02): no provider key yet. The photo is kept in a room.
-      if (
-        err instanceof ApiError &&
-        err.code === 'AI_DISABLED' &&
-        err.details.reason === 'not_set_up'
-      ) {
+      // EC-008 (spec 12.4 item 1, D-EC-02): no provider key yet, or Tatva AI cannot check photos
+      // right now (unavailable, paused, switched off). The photo is kept in a room either way, and
+      // the member is told the true reason, never "check your connection" (RMX3782, 20 Dec 2026:
+      // a rejected provider key showed the connection line).
+      if (err instanceof ApiError && err.code === 'AI_DISABLED') {
+        const notSetUp = err.details.reason === 'not_set_up' || err.details.reason === 'no_adapter';
         const room = await saveRoom(fileId);
         if (signal?.aborted) return { kind: 'aborted' };
-        if (room) return { kind: 'saved', fileId, room };
-        return { kind: 'failed', progress };
+        if (room) return notSetUp ? { kind: 'saved', fileId, room } : { kind: 'saved', fileId, room, checkUnavailable: true };
+        return notSetUp ? { kind: 'failed', progress } : { kind: 'unavailable' };
       }
       if (
         err instanceof ApiError &&
