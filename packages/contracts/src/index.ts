@@ -138,3 +138,4 @@ export * from './plan-compare';
 export * from './room-presets';
 export * from './labels';
 export * from './visual-search';
+export * from './next-step';
