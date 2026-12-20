@@ -31,6 +31,7 @@ import type {
   StartSegmentsResponse,
   WorkspaceStyleList,
   CreateTurnResponse,
+  TurnPlanPreview,
   ProjectMemoryItem,
   ProjectMemoryList,
   WorkspaceTurnList,
@@ -437,6 +438,25 @@ export class WorkspaceController {
     @Param('memoryId', uuid) memoryId: string,
   ): Promise<void> {
     await this.workspace.removeMemory(actor, id, memoryId);
+  }
+
+  /**
+   * AI-08: the plan of a refinement, shown before it runs. 200 `TurnPlanPreview`. Worked out in
+   * code: no model call, nothing queued, nothing used up. 404 while `ai_workspace_chat` is off, for
+   * a foreign project or version, or on a server older than this route.
+   */
+  @Post('projects/:id/turns/preview')
+  @Access(HOMEOWNER)
+  @WebSession()
+  // A POST, so the write bucket (ARD 13: L-41 for every workspace write), though it calls no model.
+  @RateLimit(AI_WRITE)
+  @HttpCode(200)
+  previewTurn(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+    @Body() body: unknown,
+  ): Promise<TurnPlanPreview> {
+    return this.workspace.previewTurn(actor, id, body);
   }
 
   /** ARD 10: earlier chat turns, newest first (`before` cursor, `limit` up to 50). */
