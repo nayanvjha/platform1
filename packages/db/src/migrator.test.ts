@@ -239,6 +239,8 @@ describe('migrations', () => {
       '0214',
       // HZ-04: portfolio job facts, the source job and its consent guard.
       '0215',
+      // HZ-02 gate and the staff listing hide in the Ideas view.
+      '0280',
     ]);
     expect((await status(temp.sql)).every((m) => m.applied)).toBe(true);
   });
