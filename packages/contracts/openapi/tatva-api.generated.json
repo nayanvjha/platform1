@@ -4148,7 +4148,35 @@
                   "missing"
                 ]
               },
-              "mvx_moodboard_assist": {
+              "mvx_visual_search": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "on",
+                      "off",
+                      "not_set_up"
+                    ]
+                  },
+                  "missing": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "ai_key",
+                        "rate_source",
+                        "vastu_source"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "state",
+                  "missing"
+                ]
+              },
+              "mvx_home_next_step": {
                 "type": "object",
                 "properties": {
                   "state": {
@@ -4334,7 +4362,8 @@
                     "mvx_ai_results",
                     "mvx_ai_designer_entry",
                     "mvx_pro_gate",
-                    "mvx_moodboard_assist"
+                    "mvx_visual_search",
+                    "mvx_home_next_step"
                   ]
                 },
                 "title": {
@@ -4495,7 +4524,8 @@
                     "mvx_ai_results",
                     "mvx_ai_designer_entry",
                     "mvx_pro_gate",
-                    "mvx_moodboard_assist",
+                    "mvx_visual_search",
+                    "mvx_home_next_step",
                     null
                   ]
                 },
@@ -4635,7 +4665,8 @@
                       "mvx_ai_results",
                       "mvx_ai_designer_entry",
                       "mvx_pro_gate",
-                      "mvx_moodboard_assist"
+                      "mvx_visual_search",
+                      "mvx_home_next_step"
                     ]
                   }
                 },
@@ -72717,229 +72748,6 @@
         ],
         "additionalProperties": false
       },
-      "MoodboardAssistBody": {
-        "type": "object",
-        "properties": {
-          "brief": {
-            "type": "object",
-            "properties": {
-              "room": {
-                "type": "string",
-                "enum": [
-                  "living",
-                  "bedroom",
-                  "master_bedroom",
-                  "kids_bedroom",
-                  "kitchen",
-                  "dining",
-                  "bathroom",
-                  "balcony",
-                  "study",
-                  "pooja",
-                  "foyer",
-                  "utility",
-                  "other"
-                ]
-              },
-              "style": {
-                "type": "string",
-                "maxLength": 60
-              },
-              "avoid_colours": {
-                "type": "array",
-                "items": {
-                  "type": "string",
-                  "pattern": "^#[0-9a-f]{6}$"
-                },
-                "maxItems": 5
-              },
-              "note": {
-                "type": "string",
-                "maxLength": 200
-              }
-            },
-            "required": [
-              "room"
-            ],
-            "additionalProperties": false
-          },
-          "save_item_ids": {
-            "type": "array",
-            "items": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "maxItems": 12,
-            "default": []
-          }
-        },
-        "required": [
-          "brief"
-        ],
-        "additionalProperties": false
-      },
-      "MoodboardAssistStarted": {
-        "type": "object",
-        "properties": {
-          "run_id": {
-            "type": "string",
-            "format": "uuid"
-          }
-        },
-        "required": [
-          "run_id"
-        ],
-        "additionalProperties": false
-      },
-      "MoodboardAssistState": {
-        "type": "object",
-        "properties": {
-          "run_id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "status": {
-            "type": "string",
-            "enum": [
-              "working",
-              "done",
-              "failed",
-              "blocked"
-            ]
-          },
-          "message": {
-            "type": "string"
-          },
-          "notice": {
-            "type": "string",
-            "enum": [
-              "Suggestions only. Colours and picks come from your saves and the Tatva catalogue."
-            ]
-          },
-          "directions": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "name": {
-                  "type": "string"
-                },
-                "palette": {
-                  "type": "array",
-                  "items": {
-                    "type": "object",
-                    "properties": {
-                      "hex": {
-                        "type": "string",
-                        "pattern": "^#[0-9a-f]{6}$"
-                      },
-                      "name": {
-                        "type": "string"
-                      }
-                    },
-                    "required": [
-                      "hex",
-                      "name"
-                    ],
-                    "additionalProperties": false
-                  },
-                  "minItems": 1,
-                  "maxItems": 6
-                },
-                "materials": {
-                  "type": "array",
-                  "items": {
-                    "type": "string"
-                  },
-                  "maxItems": 5
-                },
-                "furniture": {
-                  "type": "array",
-                  "items": {
-                    "type": "string"
-                  },
-                  "maxItems": 4
-                },
-                "why": {
-                  "type": "string"
-                },
-                "picks": {
-                  "type": "object",
-                  "properties": {
-                    "saves": {
-                      "type": "array",
-                      "items": {
-                        "type": "string",
-                        "format": "uuid"
-                      },
-                      "maxItems": 6
-                    },
-                    "products": {
-                      "type": "array",
-                      "items": {
-                        "type": "string",
-                        "format": "uuid"
-                      },
-                      "maxItems": 4
-                    }
-                  },
-                  "required": [
-                    "saves",
-                    "products"
-                  ],
-                  "additionalProperties": false
-                }
-              },
-              "required": [
-                "name",
-                "palette",
-                "materials",
-                "furniture",
-                "why",
-                "picks"
-              ],
-              "additionalProperties": false
-            },
-            "maxItems": 3
-          },
-          "applied_direction": {
-            "type": [
-              "integer",
-              "null"
-            ],
-            "minimum": 0,
-            "maximum": 2
-          }
-        },
-        "required": [
-          "run_id",
-          "status",
-          "message",
-          "notice",
-          "directions",
-          "applied_direction"
-        ],
-        "additionalProperties": false
-      },
-      "MoodboardAssistApplyBody": {
-        "type": "object",
-        "properties": {
-          "direction": {
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 2
-          },
-          "base_version": {
-            "type": "integer",
-            "minimum": 1
-          }
-        },
-        "required": [
-          "direction",
-          "base_version"
-        ],
-        "additionalProperties": false
-      },
       "CanvasDocumentList": {
         "type": "object",
         "properties": {
@@ -87731,6 +87539,41 @@
           "designs",
           "findings",
           "schedule"
+        ],
+        "additionalProperties": false
+      },
+      "VisualSearchResult": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "portfolio_image_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "rank": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              },
+              "required": [
+                "portfolio_image_id",
+                "rank"
+              ],
+              "additionalProperties": false
+            },
+            "maxItems": 24
+          },
+          "model_version": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "data",
+          "model_version"
         ],
         "additionalProperties": false
       },
@@ -161021,285 +160864,6 @@
         }
       }
     },
-    "/canvas/documents/{id}/assist": {
-      "post": {
-        "operationId": "startCanvasAssist",
-        "summary": "Suggest with Tatva AI: start a run from a short brief and saves (MB-08)",
-        "tags": [
-          "Canvas"
-        ],
-        "security": [
-          {
-            "session": []
-          }
-        ],
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "required": true,
-            "name": "id",
-            "in": "path"
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/MoodboardAssistBody"
-              }
-            }
-          }
-        },
-        "responses": {
-          "202": {
-            "description": "The run",
-            "headers": {
-              "X-Request-Id": {
-                "schema": {
-                  "type": "string"
-                },
-                "description": "Correlation id"
-              }
-            },
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/MoodboardAssistStarted"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "FEATURE_OFF, NOT_FOUND",
-            "headers": {
-              "X-Request-Id": {
-                "schema": {
-                  "type": "string"
-                },
-                "description": "Correlation id"
-              }
-            },
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "AI_CONSENT_REQUIRED",
-            "headers": {
-              "X-Request-Id": {
-                "schema": {
-                  "type": "string"
-                },
-                "description": "Correlation id"
-              }
-            },
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "RATE_LIMITED, AI_LIMIT_REACHED",
-            "headers": {
-              "X-Request-Id": {
-                "schema": {
-                  "type": "string"
-                },
-                "description": "Correlation id"
-              }
-            },
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/canvas/documents/{id}/assist/{runId}": {
-      "get": {
-        "operationId": "getCanvasAssist",
-        "summary": "The state and the direction of a Suggest with Tatva AI run (MB-08)",
-        "tags": [
-          "Canvas"
-        ],
-        "security": [
-          {
-            "session": []
-          }
-        ],
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "required": true,
-            "name": "id",
-            "in": "path"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "required": true,
-            "name": "runId",
-            "in": "path"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "The state",
-            "headers": {
-              "X-Request-Id": {
-                "schema": {
-                  "type": "string"
-                },
-                "description": "Correlation id"
-              }
-            },
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/MoodboardAssistState"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "FEATURE_OFF, NOT_FOUND",
-            "headers": {
-              "X-Request-Id": {
-                "schema": {
-                  "type": "string"
-                },
-                "description": "Correlation id"
-              }
-            },
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/canvas/documents/{id}/assist/{runId}/apply": {
-      "post": {
-        "operationId": "applyCanvasAssist",
-        "summary": "Apply one suggested direction as one change (MB-08)",
-        "tags": [
-          "Canvas"
-        ],
-        "security": [
-          {
-            "session": []
-          }
-        ],
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "required": true,
-            "name": "id",
-            "in": "path"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "required": true,
-            "name": "runId",
-            "in": "path"
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/MoodboardAssistApplyBody"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "The change",
-            "headers": {
-              "X-Request-Id": {
-                "schema": {
-                  "type": "string"
-                },
-                "description": "Correlation id"
-              }
-            },
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CanvasOpResult"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "VALIDATION_FAILED",
-            "headers": {
-              "X-Request-Id": {
-                "schema": {
-                  "type": "string"
-                },
-                "description": "Correlation id"
-              }
-            },
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "FEATURE_OFF, NOT_FOUND",
-            "headers": {
-              "X-Request-Id": {
-                "schema": {
-                  "type": "string"
-                },
-                "description": "Correlation id"
-              }
-            },
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/canvas/documents": {
       "get": {
         "operationId": "listCanvasDocuments",
@@ -182230,6 +181794,210 @@
           },
           "429": {
             "description": "RATE_LIMITED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ideas/visual-search": {
+      "post": {
+        "operationId": "visualSearchIdeas",
+        "summary": "PT-07: ideas that look like one photo (read in memory, never kept); ranked, never a percentage",
+        "tags": [
+          "Ideas"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "mime": {
+                    "type": "string",
+                    "enum": [
+                      "image/jpeg",
+                      "image/png",
+                      "image/webp"
+                    ]
+                  },
+                  "image_base64": {
+                    "type": "string",
+                    "minLength": 16,
+                    "maxLength": 2000000,
+                    "pattern": "^[A-Za-z0-9+/]+={0,2}$"
+                  },
+                  "crop": {
+                    "type": "object",
+                    "properties": {
+                      "x": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 1
+                      },
+                      "y": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 1
+                      },
+                      "w": {
+                        "type": "number",
+                        "exclusiveMinimum": 0,
+                        "maximum": 1
+                      },
+                      "h": {
+                        "type": "number",
+                        "exclusiveMinimum": 0,
+                        "maximum": 1
+                      }
+                    },
+                    "required": [
+                      "x",
+                      "y",
+                      "w",
+                      "h"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "mime",
+                  "image_base64"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Look-alike ideas",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VisualSearchResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED (not a JPEG, PNG or WebP, or a crop outside the photo)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Signed out",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Visual search off",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "PAYLOAD_TOO_LARGE",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED (6 a minute, 40 a day)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "SERVICE_UNAVAILABLE (details.reason index_not_ready)",
             "headers": {
               "X-Request-Id": {
                 "schema": {
