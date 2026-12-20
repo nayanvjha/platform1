@@ -401,7 +401,14 @@ describe('crop, flip and opacity (SMC-04)', () => {
 describe('footer and item list (MB-09)', () => {
   it('a footer adds a band under the content and the item list adds a last page; off by default', async () => {
     const frame = await insert(
-      el({ type: 'frame', x: 4000, y: 0, w: 800, h: 600, props: { name: 'Footer', clip: true, fill: 'white' } }),
+      el({
+        type: 'frame',
+        x: 4000,
+        y: 0,
+        w: 800,
+        h: 600,
+        props: { name: 'Footer', clip: true, fill: 'white' },
+      }),
     );
     const make = async (footer: boolean, itemList: boolean) => {
       const [r] = await temp.sql<{ id: string }[]>`

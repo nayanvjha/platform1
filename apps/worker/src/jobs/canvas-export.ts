@@ -7,12 +7,7 @@ import type { Sql } from 'postgres';
 import sharp from 'sharp';
 import { canvasSvg, exportPages, missingPageSvg, textRuns } from '../exports/canvas-render';
 import { loadFonts } from './board-export';
-import {
-  FOOTER_BAND,
-  footerWords,
-  itemLines,
-  type ListedProduct,
-} from '../exports/canvas-footer';
+import { FOOTER_BAND, footerWords, itemLines, type ListedProduct } from '../exports/canvas-footer';
 
 /**
  * G-15 canvas export (09_CANVAS section 12) on the `canvas-export` queue (concurrency 1). Claims the
@@ -282,9 +277,13 @@ export async function runCanvasExport(
       pdf.registerFontkit(fontkit);
       const font = await pdf.embedFont(loadFonts().plex, { subset: true });
       const band = row.footer ? FOOTER_BAND : 0;
-      const hasAi = els.some((e) => e.props && typeof e.props === 'object' && 'generated' in e.props);
+      const hasAi = els.some(
+        (e) => e.props && typeof e.props === 'object' && 'generated' in e.props,
+      );
       const [doc] = row.footer
-        ? await sql<{ title: string }[]>`SELECT title FROM canvas_documents WHERE id = ${row.document_id}`
+        ? await sql<
+            { title: string }[]
+          >`SELECT title FROM canvas_documents WHERE id = ${row.document_id}`
         : [];
       for (const [i, r] of rasters.entries()) {
         const img = await pdf.embedPng(r.png);
@@ -296,7 +295,13 @@ export async function runCanvasExport(
         const ox = (pw - rect.w * k) / 2;
         const oy = band + (ph - band - rect.h * k) / 2;
         const page = pdf.addPage([pw, ph]);
-        if (row.footer) drawFooter(page, font, pw, footerWords({ title: doc?.title ?? '', date: new Date(), hasAi }));
+        if (row.footer)
+          drawFooter(
+            page,
+            font,
+            pw,
+            footerWords({ title: doc?.title ?? '', date: new Date(), hasAi }),
+          );
         page.drawImage(img, { x: ox, y: oy, width: rect.w * k, height: rect.h * k });
         // W2.01 (AC-09): the words as selectable text, where the picture would have drawn them.
         if (!pages[i]!.missing)
@@ -323,22 +328,45 @@ export async function runCanvasExport(
         const [pw, ph] = row.paper ? paperSize(row.paper) : [595.28, 841.89];
         let page = pdf.addPage([pw, ph]);
         let y = ph - 56;
-        page.drawText('What is on this moodboard', { x: 40, y, size: 16, font, color: rgb(0.12, 0.11, 0.1) });
+        page.drawText('What is on this moodboard', {
+          x: 40,
+          y,
+          size: 16,
+          font,
+          color: rgb(0.12, 0.11, 0.1),
+        });
         y -= 28;
         const lines = itemLines(items);
         if (!lines.length) {
-          page.drawText('No products on this moodboard.', { x: 40, y, size: 11, font, color: rgb(0.12, 0.11, 0.1) });
+          page.drawText('No products on this moodboard.', {
+            x: 40,
+            y,
+            size: 11,
+            font,
+            color: rgb(0.12, 0.11, 0.1),
+          });
         }
         for (const line of lines) {
           if (y < 56) {
             page = pdf.addPage([pw, ph]);
             y = ph - 56;
           }
-          page.drawText(line.slice(0, 110), { x: 40, y, size: 10, font, color: rgb(0.12, 0.11, 0.1) });
+          page.drawText(line.slice(0, 110), {
+            x: 40,
+            y,
+            size: 10,
+            font,
+            color: rgb(0.12, 0.11, 0.1),
+          });
           y -= 18;
         }
         if (row.footer)
-          drawFooter(page, font, pw, footerWords({ title: doc?.title ?? '', date: new Date(), hasAi }));
+          drawFooter(
+            page,
+            font,
+            pw,
+            footerWords({ title: doc?.title ?? '', date: new Date(), hasAi }),
+          );
       }
       bytes = Buffer.from(await pdf.save());
       mime = 'application/pdf';
