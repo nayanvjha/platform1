@@ -3980,34 +3980,6 @@
                   "missing"
                 ]
               },
-              "mvx_moodboard_products": {
-                "type": "object",
-                "properties": {
-                  "state": {
-                    "type": "string",
-                    "enum": [
-                      "on",
-                      "off",
-                      "not_set_up"
-                    ]
-                  },
-                  "missing": {
-                    "type": "array",
-                    "items": {
-                      "type": "string",
-                      "enum": [
-                        "ai_key",
-                        "rate_source",
-                        "vastu_source"
-                      ]
-                    }
-                  }
-                },
-                "required": [
-                  "state",
-                  "missing"
-                ]
-              },
               "mvx_idea_source_labels": {
                 "type": "object",
                 "properties": {
@@ -4149,6 +4121,34 @@
                 ]
               },
               "mvx_pro_gate": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "on",
+                      "off",
+                      "not_set_up"
+                    ]
+                  },
+                  "missing": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "ai_key",
+                        "rate_source",
+                        "vastu_source"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "state",
+                  "missing"
+                ]
+              },
+              "mvx_moodboard_products": {
                 "type": "object",
                 "properties": {
                   "state": {
@@ -4384,13 +4384,13 @@
                     "mvx_plan_scale_gate",
                     "mvx_pro_completeness",
                     "mvx_pro_claims",
-                    "mvx_moodboard_products",
                     "mvx_idea_source_labels",
                     "mvx_plan_upload_in_project",
                     "mvx_moodboard_entry",
                     "mvx_ai_results",
                     "mvx_ai_designer_entry",
                     "mvx_pro_gate",
+                    "mvx_moodboard_products",
                     "mvx_visual_search",
                     "mvx_home_next_step"
                   ]
@@ -4547,13 +4547,13 @@
                     "mvx_plan_scale_gate",
                     "mvx_pro_completeness",
                     "mvx_pro_claims",
-                    "mvx_moodboard_products",
                     "mvx_idea_source_labels",
                     "mvx_plan_upload_in_project",
                     "mvx_moodboard_entry",
                     "mvx_ai_results",
                     "mvx_ai_designer_entry",
                     "mvx_pro_gate",
+                    "mvx_moodboard_products",
                     "mvx_visual_search",
                     "mvx_home_next_step",
                     null
@@ -4689,13 +4689,13 @@
                       "mvx_plan_scale_gate",
                       "mvx_pro_completeness",
                       "mvx_pro_claims",
-                      "mvx_moodboard_products",
                       "mvx_idea_source_labels",
                       "mvx_plan_upload_in_project",
                       "mvx_moodboard_entry",
                       "mvx_ai_results",
                       "mvx_ai_designer_entry",
                       "mvx_pro_gate",
+                      "mvx_moodboard_products",
                       "mvx_visual_search",
                       "mvx_home_next_step"
                     ]
