@@ -383,6 +383,9 @@ async function seedEverything(): Promise<void> {
             VALUES (${spineProject!.id}, 'board', ${board!.id}, 'board', ${erased})`;
   await sql`INSERT INTO project_assets (project_id, kind, plan_id, source_kind, added_by)
             VALUES (${homeProject!.id}, 'plan_version', ${plan!.id}, 'plan', ${erased})`;
+  // HZ-08 (0270): the person put a professional on the other member's shortlist, with a note.
+  await sql`INSERT INTO project_shortlist (home_project_id, professional_id, added_by_user_id, note)
+            VALUES (${spineProject!.id}, ${otherPro}, ${erased}, 'Call back on Monday')`;
   // G-13 (0077): the person's own canvas (no project) with an element, and an element they made in
   // another member's canvas (it passes to that canvas's owner).
   const [myCanvas] = await sql<{ id: string }[]>`

@@ -1697,6 +1697,8 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     requires: ['project_spine'],
     testingDefault: false,
     note: 'HZ-08: a project keeps up to 10 professionals on a shortlist with a private note for project members (GET /home-projects/{id}/shortlist, PUT and DELETE .../{professionalId}), and compares 2 or 3 side by side on stored facts only (GET .../shortlist/compare?ids=): trade, areas, budget bands, languages, experience, reply time, what Tatva staff checked, published projects, the note. No score and no winner. The professional is never told who shortlisted them; nothing here is returned to a professional. Off everywhere (seed 360) until the phone walk passes. No legal gate.',
+  },
+  {
     id: 'mvx_idea_source_labels',
     title: 'Source labels on ideas',
     area: 'Ideas and boards',
