@@ -431,7 +431,14 @@ describe('footer and item list (MB-09)', () => {
 
   it('a PNG gets the footer band and a 9:16 shape without cropping the frame', async () => {
     const frame = await insert(
-      el({ type: 'frame', x: 6000, y: 0, w: 800, h: 600, props: { name: 'Shape', clip: true, fill: 'white' } }),
+      el({
+        type: 'frame',
+        x: 6000,
+        y: 0,
+        w: 800,
+        h: 600,
+        props: { name: 'Shape', clip: true, fill: 'white' },
+      }),
     );
     const make = async (footer: boolean, size: string | null) => {
       const [r] = await temp.sql<{ id: string }[]>`
@@ -441,7 +448,7 @@ describe('footer and item list (MB-09)', () => {
       expect(await runCanvasExport({ sql: temp.sql, storage }, r!.id)).toBe('ready');
       const [f] = await temp.sql<{ key: string }[]>`
         SELECT f.storage_key AS key FROM canvas_exports e JOIN files f ON f.id = e.file_id WHERE e.id = ${r!.id}`;
-      const m = await sharp(objects.get(f!.key)!).metadata();
+      const m = await sharp(objects.get(f!.key)).metadata();
       return [m.width, m.height];
     };
     expect(await make(false, null)).toEqual([800, 600]);

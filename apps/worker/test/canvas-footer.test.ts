@@ -72,7 +72,11 @@ describe('shapes and the image footer', () => {
     expect(pdfSizePoints('9_16')).toEqual([474, 842]);
   });
   it('the footer strip carries the words, escaped, at the chosen scale', () => {
-    const svg = footerSvg(800, 2, { left: 'A & B, 19 Dec 2026', middle: '', right: 'Made on Tatva' });
+    const svg = footerSvg(800, 2, {
+      left: 'A & B, 19 Dec 2026',
+      middle: '',
+      right: 'Made on Tatva',
+    });
     expect(svg).toContain('height="56"');
     expect(svg).toContain('A &amp; B, 19 Dec 2026');
     expect(svg).toContain('Made on Tatva');

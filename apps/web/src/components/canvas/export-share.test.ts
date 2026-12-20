@@ -13,7 +13,9 @@ describe('exportBody (MB-09)', () => {
     });
   });
   it('adds the shape, footer and list; the list is PDF only', () => {
-    expect(exportBody({ ...base, format: 'pdf', size: '9_16', footer: true, itemList: true })).toMatchObject({
+    expect(
+      exportBody({ ...base, format: 'pdf', size: '9_16', footer: true, itemList: true }),
+    ).toMatchObject({
       size: '9_16',
       footer: true,
       item_list: true,
