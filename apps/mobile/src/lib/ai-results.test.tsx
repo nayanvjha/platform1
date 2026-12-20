@@ -440,9 +440,10 @@ describe('AI-08 proposal before spend (was: plan before Run)', () => {
     // Nothing was confirmed: no paid step was asked for.
     expect(calls('POST', CONFIRM_PATH)).toHaveLength(0);
     // Blueprint 09: Make it is the only filled button; Send steps back to an outlined one.
-    expect(StyleSheet.flatten(screen.getByTestId('ws-chat-send').props.style)).toMatchObject({
-      borderWidth: expect.any(Number),
-    });
+    const sendStyle = StyleSheet.flatten(
+      screen.getByTestId('ws-chat-send').props.style as Parameters<typeof StyleSheet.flatten>[0],
+    );
+    expect(sendStyle.borderWidth ?? 0).toBeGreaterThan(0);
   });
 
   it('Make it confirms once, even on a double tap; Not now confirms nothing', async () => {
