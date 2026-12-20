@@ -17,3 +17,7 @@ CREATE TABLE canvas_assist_runs (
   CONSTRAINT canvas_assist_runs_applied_ck CHECK (applied_direction IS NULL OR applied_direction BETWEEN 0 AND 2)
 );
 CREATE INDEX canvas_assist_runs_doc_idx ON canvas_assist_runs (document_id, member_id, created_at DESC);
+-- The API reads, writes and marks the applied direction; staff read; the worker erases a member's rows.
+GRANT SELECT, INSERT, UPDATE ON canvas_assist_runs TO tatva_app;
+GRANT SELECT ON canvas_assist_runs TO tatva_admin;
+GRANT SELECT, DELETE ON canvas_assist_runs TO tatva_worker;

@@ -410,6 +410,9 @@ async function seedEverything(): Promise<void> {
             VALUES (${theirCanvas!.id}, ${'c'.repeat(64)}, 'viewer', ${erased}, now() + interval '1 day')`;
   await sql`INSERT INTO canvas_exports (document_id, requested_by, format, scope, doc_version)
             VALUES (${theirCanvas!.id}, ${erased}, 'png', '{"kind":"board"}'::jsonb, 1)`;
+  // MB-08 (0251): a Tatva AI assist run the person made on the other member's moodboard.
+  await sql`INSERT INTO canvas_assist_runs (document_id, member_id, brief)
+            VALUES (${theirCanvas!.id}, ${erased}, '{"room":"living"}'::jsonb)`;
   // EC-012 stage 1 = DS-037 (0048): a plan room opened in the room designer; the link goes too.
   await sql`INSERT INTO plan_room_links (owner_user_id, plan_id, plan_room_id, design_project_id,
               linked_plan_version, linked_design_version, reviewed_plan_version, reviewed_design_version, base)

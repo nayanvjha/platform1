@@ -2171,6 +2171,9 @@ export const HZ_03_CLAIMS_TABLES = ['professional_claims'] as const;
 /** Tables created by migration 0240 (UX-04, the Home next-step card). */
 export const UX_04_NEXT_STEP_TABLES = ['home_project_step_dismissals'] as const;
 
+/** Tables created by migration 0251 (MB-08, Suggest with Tatva AI on a moodboard). */
+export const MB_08_ASSIST_TABLES = ['canvas_assist_runs'] as const;
+
 /** DQ-2 quotation studio (0142): business details, numbering, rate library, fee options, shares. */
 export const DQ_QUOTATION_STUDIO_TABLES = [
   'pro_quote_profiles',
@@ -2270,6 +2273,7 @@ export const ALL_TABLES = [
   ...HZ_01_REGISTRATION_TABLES,
   ...HZ_03_CLAIMS_TABLES,
   ...UX_04_NEXT_STEP_TABLES,
+  ...MB_08_ASSIST_TABLES,
 ] as const;
 
 // ---------------------------------------------------------------------------------------------
@@ -4589,6 +4593,25 @@ export const canvasExports = pgTable('canvas_exports', {
   finishedAt: tstz('finished_at'),
   /** 0095 (W1.01): the output level printed on the file at issue time (1 to 5). */
   outputLevel: smallint('output_level'),
+});
+
+/** MB-08 (0251): the Tatva AI run that suggested directions for a moodboard, one owner per row. */
+export const canvasAssistRuns = pgTable('canvas_assist_runs', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  documentId: uuid('document_id')
+    .notNull()
+    .references(() => canvasDocuments.id, { onDelete: 'cascade' }),
+  memberId: uuid('member_id')
+    .notNull()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  aiRunId: uuid('ai_run_id').references(() => aiRuns.id, { onDelete: 'set null' }),
+  brief: jsonb('brief').notNull(),
+  saveItemIds: uuid('save_item_ids')
+    .array()
+    .notNull()
+    .default(sql`'{}'`),
+  appliedDirection: integer('applied_direction'),
+  createdAt: tstz('created_at').notNull().defaultNow(),
 });
 
 /** G-15 (0080): a view-only or comment-only link to a canvas (token stored as a hash). */
