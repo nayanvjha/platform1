@@ -184,7 +184,9 @@ describe('shortlist', () => {
 
   it('shows a hidden professional as not available, keeping the note, and drops the facts', async () => {
     await add(owner.token, 3, { note: 'Ask about timelines' }).expect(200);
-    await h.db.sql`UPDATE users SET status = 'suspended' WHERE id = ${pros[3]!.userId}`;
+    // users_suspended_ck: a suspension carries its time and reason.
+    await h.db.sql`UPDATE users SET status = 'suspended', suspended_at = now(),
+                          suspension_reason_code = 'other' WHERE id = ${pros[3]!.userId}`;
     const l = ShortlistList.parse((await list(owner.token).expect(200)).body);
     const e = l.entries.find((x) => x.professional_id === pros[3]!.proId)!;
     expect(e).toMatchObject({
@@ -200,7 +202,8 @@ describe('shortlist', () => {
       languages: [],
       note: 'Ask about timelines',
     });
-    await h.db.sql`UPDATE users SET status = 'active' WHERE id = ${pros[3]!.userId}`;
+    await h.db.sql`UPDATE users SET status = 'active', suspended_at = NULL,
+                          suspension_reason_code = NULL WHERE id = ${pros[3]!.userId}`;
   });
 
   it('removes an entry, and the professional has no route that reads the list', async () => {
