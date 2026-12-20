@@ -1,5 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
+  CLIENT_FEATURE,
+  ideaSourceLabel,
   RECENTLY_VIEWED_KEEP,
   RECENTLY_VIEWED_SHOW,
   type FeedScope,
@@ -13,6 +15,7 @@ import {
 } from '@tatva/contracts';
 import type { DbHandle, schema } from '@tatva/db';
 import type { Actor } from '../../common/access/access.guard';
+import { clientHasFeature } from '../../common/request-context';
 import {
   ServerEventsService,
   type ServerEventActor,
@@ -26,7 +29,7 @@ import { familyName, hexToLab } from '../boards/palette';
 import { publicImageVersion, servedVariant, type PublicVariant } from '../discovery/image-version';
 import { CanvasPreferencesService } from '../homeowner/canvas-preferences.service';
 import { InterestsService } from '../homeowner/interests.service';
-import { declaredAiField } from '../files/declared-ai';
+import { declaredAiField, declaredAiOf, declaredAiOn } from '../files/declared-ai';
 import { SETTING } from '../settings/keys';
 import { SettingsService } from '../settings/settings.service';
 import {
@@ -110,7 +113,7 @@ export class IdeasService {
   async list(actor: Actor | undefined, query: IdeasQuery): Promise<IdeaList> {
     const page = await this.feedPage(actor, query, { scope: 'ideas', studioCategory: null });
     return {
-      data: page.rows.map((r) => this.toIdea(r)),
+      data: await this.withSource(page.rows.map((r) => this.toIdea(r))),
       next_cursor: page.next,
       meta: page.meta,
     };
@@ -326,7 +329,7 @@ export class IdeasService {
       weight: c.weight,
       name: families.length > 0 ? familyName(hexToLab(c.hex), families) : null,
     }));
-    const idea = this.toIdea(row);
+    const idea = (await this.withSource([this.toIdea(row)]))[0]!;
     return {
       ...idea,
       colours,
@@ -357,7 +360,7 @@ export class IdeasService {
     const rows = (await this.db.db.execute(
       recentlyViewedQuery(viewer, RECENTLY_VIEWED_SHOW),
     )) as unknown as IdeaRow[];
-    return { data: rows.map((r) => this.toIdea(r)) };
+    return { data: await this.withSource(rows.map((r) => this.toIdea(r))) };
   }
 
   /** DELETE /ideas/recently-viewed (EC-007): the member clears their own history. */
@@ -373,7 +376,59 @@ export class IdeasService {
     const rows = (await this.db.db.execute(
       trendingQuery(viewer, t.window_days, t.min_people, t.limit),
     )) as unknown as IdeaRow[];
-    return { data: rows.map((r) => this.toIdea(r)), window_days: t.window_days };
+    return {
+      data: await this.withSource(rows.map((r) => this.toIdea(r))),
+      window_days: t.window_days,
+    };
+  }
+
+  /** PT-03: whether ideas in this answer carry `source`, `place` and `relaxed`. */
+  async sourceLabelsOn(): Promise<boolean> {
+    if (!clientHasFeature(CLIENT_FEATURE.ideaSource)) return false;
+    const s = SETTING.mvxIdeaSourceLabelsFeatures;
+    return (await this.settings.get(s.key, s.schema)).enabled;
+  }
+
+  /**
+   * PT-03 (FR-1, FR-2, FR-3): each idea's source label and its project's area, in one read for the
+   * whole page. Every idea here is a published portfolio photo (the `ideas` view), so its project
+   * has `rights_confirmed_at` (portfolio_publish_rights_ck); the label still comes from the shared
+   * `ideaSourceLabel` rule, never from here. Unchanged while off or for an older client.
+   */
+  async withSource<T extends Idea>(ideas: T[]): Promise<T[]> {
+    if (ideas.length === 0 || !(await this.sourceLabelsOn())) return ideas;
+    const facts = await this.db.sql<
+      { idea_id: string; ai_edited: boolean; rights: boolean; place: string | null }[]
+    >`
+      SELECT pi.id AS idea_id, pp.ai_edited,
+             (pp.status = 'published' AND pp.rights_confirmed_at IS NOT NULL) AS rights,
+             l.name AS place
+        FROM portfolio_images pi
+        JOIN portfolio_projects pp ON pp.id = pi.project_id
+        LEFT JOIN localities l ON l.id = pp.locality_id
+       WHERE pi.id = ANY(${ideas.map((i) => i.id)}::uuid[])`;
+    const byId = new Map(facts.map((f) => [f.idea_id, f]));
+    const [declared, provenanceLabelsOn] = await Promise.all([
+      declaredAiOf(
+        this.db,
+        ideas.map((i) => i.image.file_id),
+      ),
+      declaredAiOn(this.settings),
+    ]);
+    return ideas.map((idea) => {
+      const f = byId.get(idea.id);
+      return {
+        ...idea,
+        source: ideaSourceLabel({
+          declaredAi: declared.get(idea.image.file_id) ?? null,
+          provenanceLabelsOn,
+          aiEdited: f?.ai_edited === true,
+          licensed: false,
+          portfolioRightsConfirmed: f?.rights === true,
+        }),
+        place: f?.place ?? null,
+      };
+    });
   }
 
   toIdea(r: IdeaRow): Idea {

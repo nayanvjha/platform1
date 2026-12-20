@@ -228,6 +228,7 @@ describe('openapi', () => {
       '/boards/{id}/shares/{shareId}',
       '/canvas/comments/{id}',
       '/canvas/documents',
+      '/canvas/documents/from-board',
       '/canvas/documents/{id}',
       '/canvas/documents/{id}/brief/{runId}',
       '/canvas/documents/{id}/briefs',
