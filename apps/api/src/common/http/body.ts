@@ -39,9 +39,21 @@ export const PLAN_JSON_BODY_LIMIT_BYTES = 2_200_000;
  */
 export const CATALOGUE_IMPORT_BODY_LIMIT_BYTES = 4_500_000;
 
+/**
+ * PT-07: `POST /api/v1/ideas/visual-search` carries one photo as base64 (a third larger than the
+ * photo). The photo may be at most 1 MiB (`VISUAL_SEARCH_MAX_BYTES`; the phone sends at most 512 px
+ * on the long edge, far smaller); the route answers 413 itself above that.
+ */
+export const VISUAL_SEARCH_BODY_LIMIT_BYTES = 1_500_000;
+
+export function isVisualSearch(method: string, path: string): boolean {
+  return method === 'POST' && /^\/api\/v1\/ideas\/visual-search\/?$/.test(path);
+}
+
 const parseJson = express.json({ limit: JSON_BODY_LIMIT_BYTES, strict: true });
 const parsePlanJson = express.json({ limit: PLAN_JSON_BODY_LIMIT_BYTES, strict: true });
 const parseImportJson = express.json({ limit: CATALOGUE_IMPORT_BODY_LIMIT_BYTES, strict: true });
+const parseVisualJson = express.json({ limit: VISUAL_SEARCH_BODY_LIMIT_BYTES, strict: true });
 
 /**
  * `POST /api/v1/admin/studio/catalogue/import`, EC-005's sheet preview and sheet import, and EC-017's
@@ -70,7 +82,14 @@ export function isPlanWrite(method: string, path: string): boolean {
 export function jsonBodyParser(req: Request, res: Response, next: NextFunction): void {
   const plan = isPlanWrite(req.method, req.path);
   const importing = isCatalogueImport(req.method, req.path);
-  const parse = plan ? parsePlanJson : importing ? parseImportJson : parseJson;
+  const visual = isVisualSearch(req.method, req.path);
+  const parse = plan
+    ? parsePlanJson
+    : importing
+      ? parseImportJson
+      : visual
+        ? parseVisualJson
+        : parseJson;
   parse(req, res, (err?: unknown) => {
     if (!err) return next();
     const type = (err as { type?: string }).type;
@@ -81,7 +100,9 @@ export function jsonBodyParser(req: Request, res: Response, next: NextFunction):
             ? PLAN_JSON_BODY_LIMIT_BYTES
             : importing
               ? CATALOGUE_IMPORT_BODY_LIMIT_BYTES
-              : JSON_BODY_LIMIT_BYTES,
+              : visual
+                ? VISUAL_SEARCH_BODY_LIMIT_BYTES
+                : JSON_BODY_LIMIT_BYTES,
         },
       });
     } else if (type === 'entity.parse.failed') {
