@@ -237,6 +237,8 @@ describe('migrations', () => {
       // HZ-01: registration v2 (travel limit, remote, budget bands, languages, styles, pincodes).
       '0213',
       '0214',
+      // HZ-05: professional reviews, edits, requests, disputes and stats.
+      '0217',
       // UX-04: the Home next-step card's "Not now" (0240 to 0244 are reserved for the UX stream).
       '0240',
       // HZ-08: the project shortlist.

@@ -26,6 +26,7 @@ export * from './admin-collections';
 export * from './conversations';
 export * from './enquiry-project-share';
 export * from './portfolio-consent';
+export * from './reviews';
 export * from './shortlist';
 export * from './safety';
 export * from './boards';

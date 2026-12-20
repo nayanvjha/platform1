@@ -1015,6 +1015,14 @@
       "production": "off"
     },
     {
+      "id": "mvx_reviews",
+      "title": "Reviews from a real job",
+      "area": "People and projects",
+      "own_switch": true,
+      "staging": "off",
+      "production": "off"
+    },
+    {
       "id": "mvx_shortlist",
       "title": "Shortlist and compare professionals",
       "area": "People and projects",
