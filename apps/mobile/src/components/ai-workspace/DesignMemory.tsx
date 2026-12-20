@@ -260,7 +260,7 @@ const k = StyleSheet.create({
   thumb: {
     width: size.switchH - space[8],
     height: size.switchH - space[8],
-    borderRadius: radius.ctl,
+    borderRadius: radius.round,
     backgroundColor: c.surfaceCard,
   },
   thumbOn: { alignSelf: 'flex-end' },

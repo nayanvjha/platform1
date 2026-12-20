@@ -425,9 +425,9 @@
         "$description": "5.59:1 on bg.page, 6.04:1 on white"
       },
       "on-action": {
-        "$value": "{color.on-brand}",
+        "$value": "{color.chalk-1}",
         "$type": "color",
-        "$description": "6.04:1 on action.primary.bg"
+        "$description": "D-UX-01 (founder, 21 Dec 2026, TATVA-UX-BLUEPRINT/05): text on the ink action fill"
       },
       "on-inverse": {
         "$value": "{color.white}",
@@ -475,24 +475,24 @@
     "action": {
       "primary": {
         "bg": {
-          "$value": "{color.brand}",
+          "$value": "{color.ink-1}",
           "$type": "color",
-          "$description": "White text 6.04:1"
+          "$description": "D-UX-01 (founder, 21 Dec 2026, TATVA-UX-BLUEPRINT/05): one action colour, ink; bronze is an accent only"
         },
         "bg-hover": {
-          "$value": "{color.brand-hover}",
+          "$value": "{color.ink-2}",
           "$type": "color",
-          "$description": "White text 4.99:1 (computed; V6-RESEARCH states 4.44)"
+          "$description": "D-UX-01 (founder, 21 Dec 2026, TATVA-UX-BLUEPRINT/05): one action colour, ink; bronze is an accent only"
         },
         "bg-pressed": {
-          "$value": "{color.brand-pressed}",
+          "$value": "{color.ink-2}",
           "$type": "color",
-          "$description": "White text 7.24:1"
+          "$description": "D-UX-01 (founder, 21 Dec 2026, TATVA-UX-BLUEPRINT/05): one action colour, ink; bronze is an accent only"
         },
         "text": {
-          "$value": "{color.on-brand}",
+          "$value": "{color.chalk-1}",
           "$type": "color",
-          "$description": "[PROPOSED] role mapping"
+          "$description": "D-UX-01 (founder, 21 Dec 2026, TATVA-UX-BLUEPRINT/05): one action colour, ink; bronze is an accent only"
         }
       },
       "secondary": {
@@ -543,14 +543,14 @@
       },
       "selected": {
         "bg": {
-          "$value": "{color.brand}",
+          "$value": "{color.ink-1}",
           "$type": "color",
-          "$description": "website .chip-on / .cat-on"
+          "$description": "D-UX-01 (founder, 21 Dec 2026, TATVA-UX-BLUEPRINT/05): selected chips and segments use the action colour"
         },
         "text": {
-          "$value": "{color.on-brand}",
+          "$value": "{color.chalk-1}",
           "$type": "color",
-          "$description": "website .chip-on"
+          "$description": "D-UX-01 (founder, 21 Dec 2026, TATVA-UX-BLUEPRINT/05): selected chips and segments use the action colour"
         }
       },
       "forest": {
@@ -1862,29 +1862,29 @@
   },
   "radius": {
     "ctl": {
-      "$value": "9999px",
+      "$value": "8px",
       "$type": "dimension",
-      "$description": "tatva-website/src/styles/base.css (branch v6) @theme --radius-ctl (buttons, chips, search: pills)"
+      "$description": "D-UX-01 (founder, 21 Dec 2026, TATVA-UX-BLUEPRINT/05): buttons, chips, search: 8 (was pills 9999)"
     },
     "img": {
-      "$value": "16px",
+      "$value": "0px",
       "$type": "dimension",
-      "$description": "tatva-website/src/styles/base.css (branch v6) @theme --radius-img (photographs)"
+      "$description": "D-UX-01 (founder, 21 Dec 2026, TATVA-UX-BLUEPRINT/05): photographs square (was 16)"
     },
     "card": {
-      "$value": "20px",
+      "$value": "4px",
       "$type": "dimension",
-      "$description": "tatva-website/src/styles/base.css (branch v6) @theme --radius-card (cards and tiles)"
+      "$description": "D-UX-01 (founder, 21 Dec 2026, TATVA-UX-BLUEPRINT/05): cards (was 20)"
     },
     "tile": {
-      "$value": "12px",
+      "$value": "4px",
       "$type": "dimension",
-      "$description": "tatva-website/src/styles/base.css (branch v6) @theme --radius-tile (icon squares)"
+      "$description": "D-UX-01 (founder, 21 Dec 2026, TATVA-UX-BLUEPRINT/05): icon squares and thumbs (was 12)"
     },
     "field": {
-      "$value": "14px",
+      "$value": "8px",
       "$type": "dimension",
-      "$description": "ADDED: website base.css .field border-radius 14px (raw value there, tokenised here)"
+      "$description": "D-UX-01 (founder, 21 Dec 2026, TATVA-UX-BLUEPRINT/05): fields (was 14)"
     },
     "xs": {
       "$value": "4px",
@@ -1910,6 +1910,11 @@
       "$value": "9999px",
       "$type": "dimension",
       "$description": "G-01 (04_DESIGN_SYSTEM.md 8): circles: avatars, radio dots, switch, status dots"
+    },
+    "sheet": {
+      "$value": "16px",
+      "$type": "dimension",
+      "$description": "D-UX-01 (founder, 21 Dec 2026, TATVA-UX-BLUEPRINT/05): top corners of bottom sheets"
     }
   },
   "border": {

@@ -105,13 +105,24 @@ describe('design tokens', () => {
     expect(tokens.motion.easing.exit).toEqual([0.4, 0, 1, 1]);
   });
 
+  it('D-UX-01 (21 Dec 2026): one ink action colour and the Atelier radii', () => {
+    expect(tokens.semantic.action.primary.bg).toBe(tokens.color['ink-1']);
+    expect(tokens.semantic.action.primary.text).toBe(tokens.color['chalk-1']);
+    expect(tokens.semantic.text['on-action']).toBe(tokens.color['chalk-1']);
+    expect(tokens.radius.img).toBe(0);
+    expect(tokens.radius.card).toBe(4);
+    expect(tokens.radius.tile).toBe(4);
+    expect(tokens.radius.field).toBe(8);
+    expect(tokens.radius.sheet).toBe(16);
+    expect(tokens.radius.round).toBe(9999);
+  });
+
   it('D-G-11 and D-G-12 decided (section 8.1): kit roles switched, shipped names unchanged', () => {
-    expect(tokens.semantic.action.primary.bg).toBe(tokens.color.brand);
     expect(tokens.semantic.action.forest.bg).toBe(tokens.color.forest);
     expect(tokens.semantic.action.forest['bg-pressed']).toBe(tokens.color.forest);
     expect(tokens.radius.control).toBe(4);
     expect(tokens.radius.float).toBe(8);
-    expect(tokens.radius.ctl).toBe(9999);
+    expect(tokens.radius.ctl).toBe(8);
     expect(tokens.radius.none).toBe(0);
     expect(tokens.layout.gutter.compact).toBe(20);
   });
@@ -147,7 +158,7 @@ describe('design tokens', () => {
   });
 
   it('resolves semantic aliases to primitives', () => {
-    expect(tokens.semantic.action.primary.bg).toBe(tokens.color.brand);
+    expect(tokens.semantic.action.primary.bg).toBe(tokens.color['ink-1']);
     expect(tokens.semantic.text.primary).toBe(tokens.color['ink-1']);
     expect(tokens.type.mobile.body.fontSize).toBe(15);
   });

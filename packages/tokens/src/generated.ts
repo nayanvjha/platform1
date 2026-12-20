@@ -92,7 +92,7 @@ export const tokens = {
       "placeholder": "#6B675F",
       "disabled": "#A69C90",
       "link": "#7D5D2E",
-      "on-action": "#FFFFFF",
+      "on-action": "#F9F6EE",
       "on-inverse": "#FFFFFF",
       "on-image": "#FFFFFF"
     },
@@ -106,10 +106,10 @@ export const tokens = {
     },
     "action": {
       "primary": {
-        "bg": "#7D5D2E",
-        "bg-hover": "#8A6A3C",
-        "bg-pressed": "#6E5228",
-        "text": "#FFFFFF"
+        "bg": "#1E1D1A",
+        "bg-hover": "#4A453E",
+        "bg-pressed": "#4A453E",
+        "text": "#F9F6EE"
       },
       "secondary": {
         "text": "#1E1D1A",
@@ -126,8 +126,8 @@ export const tokens = {
         "bg-soft": "#F5DBD4"
       },
       "selected": {
-        "bg": "#7D5D2E",
-        "text": "#FFFFFF"
+        "bg": "#1E1D1A",
+        "text": "#F9F6EE"
       },
       "forest": {
         "bg": "#1A3830",
@@ -784,16 +784,17 @@ export const tokens = {
     "160": 160
   },
   "radius": {
-    "ctl": 9999,
-    "img": 16,
-    "card": 20,
-    "tile": 12,
-    "field": 14,
+    "ctl": 8,
+    "img": 0,
+    "card": 4,
+    "tile": 4,
+    "field": 8,
     "xs": 4,
     "none": 0,
     "control": 4,
     "float": 8,
-    "round": 9999
+    "round": 9999,
+    "sheet": 16
   },
   "border": {
     "width": {
