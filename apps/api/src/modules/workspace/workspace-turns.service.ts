@@ -5,7 +5,9 @@ import {
   AiProviderError,
   CHAT_CONTEXT_TURNS,
   ChatFigure,
+  ConfirmTurnRequest,
   CreateTurnRequest,
+  type EditRegionRequest,
   PROJECT_CHAT_MAX_MODEL_CALLS,
   PROJECT_CHAT_STEP_JSON_SCHEMA,
   ProjectChatStep,
@@ -15,11 +17,14 @@ import {
   TurnIntent,
   TurnPlanPreviewRequest,
   TurnStep,
+  TURN_PROPOSAL_DECLINED,
+  TURN_PROPOSAL_REPLACED,
   WorkspaceSettings,
   WorkspaceTurnListQuery,
   type CreateTurnResponse,
   type DesignSceneAny,
   type GenerateConceptsRequest,
+  type TurnDecisionResponse,
   type RedesignVersion,
   type StructuredRequest,
   type TurnControlsPatch,
@@ -171,6 +176,27 @@ export interface WorkspaceProjectContext {
   maxConcepts: number;
 }
 
+/**
+ * AI-08: what a proposal will run, stored on its assistant turn (`action.held`, never sent to a
+ * client). Confirm queues exactly this, with no model call.
+ */
+type HeldAction =
+  | {
+      kind: 'generation';
+      base_version_id: string | null;
+      request: GenerateConceptsRequest;
+      keep_list: string[] | null;
+    }
+  | { kind: 'edit'; base_version_id: string; request: EditRegionRequest; keep_list: string[] | null };
+
+/** AI-08: refusals after which the proposal stays, so the member can press Make it again. */
+const HOLD_AGAIN: readonly string[] = [
+  'AI_RUN_IN_PROGRESS',
+  'AI_LIMIT_REACHED',
+  'AI_CONSENT_REQUIRED',
+  'AI_DISABLED',
+];
+
 const apiFailure = (err: unknown): { code: ToolFailure; reset_at?: string } | null => {
   if (!(err instanceof ApiError)) return null;
   const details = (err as unknown as { details?: Record<string, unknown> }).details ?? {};
@@ -289,7 +315,15 @@ export class WorkspaceTurnsService {
       : [];
     // RR-5: `keep_list` is the conversation's keep list, stored for the next turn, not shown.
     // AI3-06: `figures` are the reply's cited engine figures, shown beside the reply.
-    const { keep: _k, keep_list: _kl, figures: rawFigures, ...actionRaw } = stored ?? {};
+    // AI-08: `held` and `confirm_nonce` are the proposal's stored-only keys.
+    const {
+      keep: _k,
+      keep_list: _kl,
+      figures: rawFigures,
+      held: _h,
+      confirm_nonce: _cn,
+      ...actionRaw
+    } = stored ?? {};
     const figures = Array.isArray(rawFigures)
       ? rawFigures.flatMap((f) => {
           const p = ChatFigure.safeParse(f);
@@ -809,6 +843,8 @@ export class WorkspaceTurnsService {
           .update(`${project.id}:${body.nonce}:${tag}`)
           .digest('hex')
           .slice(0, 40);
+      // AI-08: what a held turn will run when the member confirms (set by the two image tools).
+      const hold: { held: HeldAction | null } = { held: null };
       const tools = {
         apply_settings_patch: async (patch: TurnControlsPatch): Promise<ToolResult> => {
           try {
@@ -837,10 +873,18 @@ export class WorkspaceTurnsService {
               intent.concepts ?? project.settings.concepts ?? 3,
               project.maxConcepts,
             );
-            const { runId } = await hooks.generate(
-              { settings, concepts: n, regenerate: false },
-              t2 ? { keepList } : undefined,
-            );
+            const request: GenerateConceptsRequest = { settings, concepts: n, regenerate: false };
+            // AI-08: the member's app confirms first: store exactly this, queue nothing.
+            if (body.hold_spend) {
+              hold.held = {
+                kind: 'generation',
+                base_version_id: base?.id ?? null,
+                request,
+                keep_list: t2 ? keepList : null,
+              };
+              return { ok: true, held: true, action: { kind: 'none' } };
+            }
+            const { runId } = await hooks.generate(request, t2 ? { keepList } : undefined);
             return { ok: true, action: { kind: 'generation', run_id: runId } };
           } catch (err) {
             const f = apiFailure(err);
@@ -863,16 +907,27 @@ export class WorkspaceTurnsService {
                       label: target.label,
                     }
                   : undefined;
+            const request = {
+              base_version_id: base!.id,
+              kind: target.kind === 'whole' ? ('lighting' as const) : intent.edit_kind,
+              instruction: intent.change,
+              ...(selection ? { selection } : {}),
+              nonce: subNonce('edit'),
+            };
+            // AI-08: the member's app confirms first: store exactly this, queue nothing.
+            if (body.hold_spend) {
+              hold.held = {
+                kind: 'edit',
+                base_version_id: base!.id,
+                request: request as EditRegionRequest,
+                keep_list: t2 ? keepList : null,
+              };
+              return { ok: true, held: true, action: { kind: 'none' } };
+            }
             const out = await this.edits.start(
               actor,
               project.id,
-              {
-                base_version_id: base!.id,
-                kind: target.kind === 'whole' ? 'lighting' : intent.edit_kind,
-                instruction: intent.change,
-                ...(selection ? { selection } : {}),
-                nonce: subNonce('edit'),
-              },
+              request,
               t2 ? { keepList } : undefined,
             );
             return { ok: true, action: { kind: 'edit', run_id: out.run_id, edit_id: out.edit_id } };
@@ -946,6 +1001,13 @@ export class WorkspaceTurnsService {
       const hash = AiGatewayService.inputHash([], { project_id: project.id }, memberWords);
       const now = new Date();
       const written = await this.db.sql.begin(async (tx) => {
+        // AI-08: a new message replaces any proposal still waiting, so an old plan never runs late.
+        await tx`
+        UPDATE workspace_turns
+           SET status = 'blocked',
+               action = action || ${JSON.stringify({ failure_code: TURN_PROPOSAL_REPLACED })}::jsonb
+         WHERE project_id = ${project.id} AND role = 'assistant' AND status = 'planned'
+           AND action ? 'held'`;
         const [memberTurn] = await tx<{ id: string }[]>`
         INSERT INTO workspace_turns (project_id, user_id, role, text, status)
         VALUES (${project.id}, ${me}, 'member', ${body.text.slice(0, 2000)}, 'done')
@@ -988,6 +1050,7 @@ export class WorkspaceTurnsService {
                   keep: outcome.keep,
                   keep_list: keepList,
                   ...(outcome.figures.length ? { figures: outcome.figures } : {}),
+                  ...(hold.held && outcome.status === 'planned' ? { held: hold.held } : {}),
                 })}::jsonb, ${outcome.status},
                 ${runId}, clock_timestamp())
         RETURNING id`;
@@ -1036,5 +1099,122 @@ export class WorkspaceTurnsService {
     } finally {
       await run.settle();
     }
+  }
+  // ---- AI-08: confirm or decline a proposal -------------------------------------------------------
+
+  private async turnRow(projectId: string, turnId: string): Promise<TurnSqlRow | null> {
+    const [row] = await this.rows(projectId, { limit: 1, ids: [turnId] });
+    return row && row.role === 'assistant' ? row : null;
+  }
+
+  /**
+   * AI-08: `POST .../turns/:turnId/confirm` ("Make it"). Queues exactly what the proposal stored,
+   * once. The claim is one conditional update (`planned` to `queued`), so a double press, a retry
+   * or two devices can never queue twice: the loser answers the turn as it stands. A refusal that
+   * can pass (busy, limit, consent, paused) puts the proposal back and is thrown; any other failure
+   * is written on the turn as the inline path writes it.
+   */
+  async confirm(
+    actor: UserActor,
+    turnId: string,
+    rawBody: unknown,
+    hooks: TurnHooks,
+  ): Promise<{ response: TurnDecisionResponse; replayed: boolean }> {
+    await this.features.assertOn('ai_workspace_chat');
+    const body = new ZodPipe(ConfirmTurnRequest).transform(rawBody ?? {});
+    const project = hooks.project;
+    const [claimed] = await this.db.sql<{ action: unknown }[]>`
+      UPDATE workspace_turns
+         SET status = 'queued',
+             action = action || ${JSON.stringify({ confirm_nonce: body.nonce })}::jsonb
+       WHERE id = ${turnId} AND project_id = ${project.id} AND role = 'assistant'
+         AND status = 'planned' AND action ? 'held'
+       RETURNING action`;
+    if (!claimed) {
+      const row = await this.turnRow(project.id, turnId);
+      const stored = json<Record<string, unknown>>(row?.action);
+      if (!row || !stored || !('held' in stored)) throw new ApiError('NOT_FOUND');
+      // Already confirmed (by this press or another): the same turn, nothing queued again.
+      if (typeof stored.confirm_nonce === 'string')
+        return { response: { assistant_turn: this.toTurn(row) }, replayed: true };
+      throw new ApiError('INVALID_STATE', { state: row.status });
+    }
+    const stored = json<Record<string, unknown>>(claimed.action) ?? {};
+    const held = stored.held as HeldAction;
+    const putBack = () => this.db.sql`
+      UPDATE workspace_turns
+         SET status = 'planned', action = action - 'confirm_nonce'
+       WHERE id = ${turnId} AND status = 'queued' AND action->>'confirm_nonce' = ${body.nonce}
+         AND NOT action ? 'run_id'`;
+    const end = async (status: 'queued' | 'failed' | 'blocked', action: Record<string, unknown>) => {
+      await this.db.sql`
+        UPDATE workspace_turns
+           SET status = ${status}, action = action || ${JSON.stringify(action)}::jsonb
+         WHERE id = ${turnId}`;
+    };
+    const kind = held.kind;
+    try {
+      // The version it was planned on must still be there (a deleted version cannot be edited).
+      if (
+        held.base_version_id !== null &&
+        !project.versions.some((v) => v.id === held.base_version_id)
+      )
+        throw new ApiError('NOT_FOUND');
+      const keep = held.keep_list ? { keepList: held.keep_list } : undefined;
+      if (kind === 'generation') {
+        const { runId } = await hooks.generate(held.request, keep);
+        await end('queued', { kind: 'generation', run_id: runId });
+      } else {
+        const out = await this.edits.start(
+          actor,
+          project.id,
+          // One edit per proposal, whatever happens to the turn nonce (it fails open without Valkey).
+          {
+            ...held.request,
+            nonce: createHash('sha256')
+              .update(`${project.id}:${turnId}:confirm-edit`)
+              .digest('hex')
+              .slice(0, 40),
+          },
+          keep,
+        );
+        await end('queued', { kind: 'edit', run_id: out.run_id, edit_id: out.edit_id });
+      }
+    } catch (err) {
+      if (err instanceof ApiError && HOLD_AGAIN.includes(err.code)) {
+        await putBack();
+        throw err;
+      }
+      const f = apiFailure(err);
+      const code = f?.code ?? 'failed';
+      await end(code === 'invalid' || code === 'failed' ? 'failed' : 'blocked', {
+        kind,
+        failure_code: code,
+        use_returned: true,
+      });
+      if (!f) throw err;
+    }
+    this.logger.log(
+      JSON.stringify({ event: 'workspace.turn.confirm', project_id: project.id, turn_id: turnId, kind }),
+    );
+    const row = await this.turnRow(project.id, turnId);
+    return { response: { assistant_turn: this.toTurn(row!) }, replayed: false };
+  }
+
+  /** AI-08: `POST .../turns/:turnId/cancel` ("Not now"). Nothing runs and nothing is used. */
+  async cancel(projectId: string, turnId: string): Promise<TurnDecisionResponse> {
+    await this.features.assertOn('ai_workspace_chat');
+    await this.db.sql`
+      UPDATE workspace_turns
+         SET status = 'blocked',
+             action = action || ${JSON.stringify({ failure_code: TURN_PROPOSAL_DECLINED })}::jsonb
+       WHERE id = ${turnId} AND project_id = ${projectId} AND role = 'assistant'
+         AND status = 'planned' AND action ? 'held'`;
+    const row = await this.turnRow(projectId, turnId);
+    const stored = json<Record<string, unknown>>(row?.action);
+    if (!row || !stored || !('held' in stored)) throw new ApiError('NOT_FOUND');
+    // Declined (now or before) answers the turn; one already confirmed cannot be taken back here.
+    if (row.status !== 'blocked') throw new ApiError('INVALID_STATE', { state: row.status });
+    return { assistant_turn: this.toTurn(row) };
   }
 }
