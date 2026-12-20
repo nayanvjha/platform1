@@ -44,6 +44,8 @@ export const ROUTE_SCREENS: Readonly<Record<string, string | null>> = {
   'ai/history': 'AI-10',
   // The link for one AI design lands in AI-10 (A1, D-A1-26).
   'ai/designs/[id]': 'AI-10',
+  // AI-01 (MVX) Redesign my room: no analytics screen id yet (the ScreenId list is a contract).
+  'ai/designer': null,
   // TB2.4: the room photo and the reading of it.
   'ai/room-photo': 'AI-02',
   'ai/room/[id]': 'AI-03',

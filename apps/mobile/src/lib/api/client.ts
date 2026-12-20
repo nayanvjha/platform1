@@ -30,6 +30,7 @@ export const CLIENT_FEATURES = [
   CLIENT_FEATURE.openFlags,
   CLIENT_FEATURE.jobPhoto,
   CLIENT_FEATURE.personTrade,
+  CLIENT_FEATURE.ideaSource,
 ].join(',');
 
 /**

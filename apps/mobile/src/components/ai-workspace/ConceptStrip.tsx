@@ -64,16 +64,32 @@ export function stripItems(p: Pick<WorkspaceProject, 'runs'>): StripItem[] {
     );
 }
 
+/**
+ * AI-08 (`mvx_ai_results`): "Look A", "Look B" per run, with the concept's own name when it has
+ * one ("Look B, Warm Japandi"). Letters restart for each run, as the numbers do.
+ */
+export function lookLabel(index: number, name?: string | null): string {
+  const letter = String.fromCharCode(65 + Math.min(index, 25));
+  return name ? `Look ${letter}, ${name}` : `Look ${letter}`;
+}
+
 export function ConceptStrip({
   project,
   selectedOutputId,
   onSelect,
+  looks = false,
 }: {
   project: Pick<WorkspaceProject, 'runs'>;
   selectedOutputId: string | null;
   onSelect: (item: StripItem) => void;
+  /** AI-08: name the pictures Look A, B, C (switch `mvx_ai_results`). */
+  looks?: boolean;
 }) {
-  const items = stripItems(project);
+  const items = stripItems(project).map((item) =>
+    looks
+      ? { ...item, label: lookLabel(item.index, item.run.concepts[item.index]?.concept_label) }
+      : item,
+  );
   if (items.length === 0) return null;
   return (
     <ScrollView

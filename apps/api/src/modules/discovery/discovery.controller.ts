@@ -16,6 +16,7 @@ import {
   type CanonicalSlug,
   type ProfessionalCount,
   type ProfessionalExtras,
+  type PublicClaims,
   type ProfessionalList,
   type ProfessionalProfile,
   type ProfessionalPreview,
@@ -119,6 +120,23 @@ export class DiscoveryController {
     if ('canonicalSlug' in found) {
       res.status(301);
       res.setHeader('Location', `/api/v1/professionals/${found.canonicalSlug}`);
+      return { canonical_slug: found.canonicalSlug };
+    }
+    return found;
+  }
+
+  /** HZ-03 part 2: verified and self-declared claims, public exactly when the profile is. */
+  @Get(':slug/claims')
+  @Access({ realm: 'app', auth: 'optional' })
+  @RateLimit(L14)
+  async claims(
+    @Param('slug') slug: string,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<PublicClaims | CanonicalSlug> {
+    const found = await this.publicReads.claims(slug);
+    if ('canonicalSlug' in found) {
+      res.status(301);
+      res.setHeader('Location', `/api/v1/professionals/${found.canonicalSlug}/claims`);
       return { canonical_slug: found.canonicalSlug };
     }
     return found;
