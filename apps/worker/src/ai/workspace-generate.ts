@@ -26,8 +26,10 @@ import {
   DEFAULT_FRAGMENTS_V3,
   DEFAULT_FRAGMENTS_V4,
   DEFAULT_FRAGMENTS_V5,
+  FAKE_PEOPLE_CHECK,
   aspectRatioOf,
   fragmentsV4FromSchema,
+  peopleLeftFor,
   fragmentsV5FromSchema,
   fragmentsV6FromSchema,
   fragmentsV7FromSchema,
@@ -989,8 +991,19 @@ export async function runWorkspaceGeneration(ctx: WorkspaceRunContext) {
         checksSetting,
       );
       const copied = copiedReference(checked.phash, refHashes, copyHamming);
-      const checks: ConceptChecks =
-        refHashes.length > 0 ? { ...checked.checks, copied_reference: copied } : checked.checks;
+      // AI-PEOPLE (D-15): with "Remove people" asked, flag a picture that still shows people. Only
+      // the fake checker exists (no paid self-check is wired), so a real provider leaves it unset.
+      const peopleLeft = await peopleLeftFor(
+        spec.people,
+        provider.name === 'fake' ? FAKE_PEOPLE_CHECK : null,
+        concept.bytes,
+      );
+      const checks: ConceptChecks = {
+        ...(refHashes.length > 0
+          ? { ...checked.checks, copied_reference: copied }
+          : checked.checks),
+        ...(peopleLeft !== undefined ? { people_left: peopleLeft } : {}),
+      };
       const ok = checked.ok && !copied;
       await ctx.event(`check:${i + 1}`, checkAt, ok ? 'ok' : 'CHECK_FAILED', {
         detail: { checks },

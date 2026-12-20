@@ -1,4 +1,5 @@
 export * from './compile';
+export * from './people';
 export * from './fragments';
 export * from './sanitize';
 export * from './sections';

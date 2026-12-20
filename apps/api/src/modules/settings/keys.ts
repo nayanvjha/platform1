@@ -519,6 +519,8 @@ export const SETTING = {
   },
   /** PT-07: Find this look, search by photo (seed 375); gated on D-VD-02 and D-SMC-11. */
   mvxVisualSearchFeatures: { key: 'features.mvx_visual_search', schema: FeatureSwitchSetting },
+  // AI-PEOPLE (D-15): room photos with people, keep or remove (seed 376).
+  mvxAiPeopleFeatures: { key: 'features.mvx_ai_people', schema: FeatureSwitchSetting },
   /** PS-02: scale set only from a typed length (seed 230). */
   mvxPlanScaleGateFeatures: { key: 'features.mvx_plan_scale_gate', schema: FeatureSwitchSetting },
   /** PT-03: source labels on ideas (seed 240). */

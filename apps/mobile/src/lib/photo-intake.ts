@@ -27,7 +27,14 @@ export interface SavedRoom {
 
 export type IntakeOutcome =
   /** The server checked the photo (`good` or a warning) and the room is saved when it could be. */
-  | { kind: 'checked'; fileId: string; result: PhotoResult; room: SavedRoom | null }
+  | {
+      kind: 'checked';
+      fileId: string;
+      result: PhotoResult;
+      room: SavedRoom | null;
+      /** AI-PEOPLE (D-15): the check saw people (sent only while `mvx_ai_people` is on). */
+      people?: boolean;
+    }
   /** The photo check is not set up; the photo is kept in a saved room. */
   | { kind: 'saved'; fileId: string; room: SavedRoom }
   | { kind: 'refused'; reason: PhotoResult }
@@ -122,6 +129,7 @@ export async function intakePhoto(
         fileId,
         room,
         result: check.result === 'ok' ? 'good' : (check.reasons[0] ?? 'good'),
+        ...(check.people_present ? { people: true } : {}),
       };
     } catch (err) {
       if (signal?.aborted) return { kind: 'aborted' };

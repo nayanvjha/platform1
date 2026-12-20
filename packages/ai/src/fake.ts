@@ -37,7 +37,8 @@ import {
   planTemplateFromText,
 } from './fake-plan';
 import { fakeClientUpdate, fakeProBrief, fakeQuotation } from './fake-pro';
-import { intakeFixture } from './intake-fixtures';
+import { INTAKE_FIXTURES, intakeFixture } from './intake-fixtures';
+import { PEOPLE_READING_NOTE } from './people-check';
 import { decodePng, encodePng, solidPng } from './png';
 
 /**
@@ -385,7 +386,12 @@ function softened(v3: RoomReadingV3): RoomReadingV3 {
 
 /** Room analysis for an intake fixture photo: its refusal or warning, otherwise the fixed output. */
 function roomAnalysis(req: StructuredRequest): Record<string, unknown> {
-  const fixture = req.images[0] ? intakeFixture(req.images[0].sha256) : undefined;
+  const seen = req.images[0] ? intakeFixture(req.images[0].sha256) : undefined;
+  // AI-PEOPLE (D-15): a reading told people may be present reads the person photo as a room.
+  const fixture =
+    seen?.refusal === 'person' && req.system.includes(PEOPLE_READING_NOTE.trim())
+      ? INTAKE_FIXTURES.find((f) => f.name === 'ok')
+      : seen;
   // EC-008: the p2 schema (or no active prompt, as in tests) takes `details`; a p1 schema does not.
   // ARD 05: a p3 schema (with `v3` in its properties) also takes `v3`, and `details` derive from it.
   const props = (req.schema as { properties?: Record<string, unknown> }).properties;

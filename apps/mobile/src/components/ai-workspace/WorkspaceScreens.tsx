@@ -206,10 +206,14 @@ function useStartIntake(
   photoTools = false,
 ) {
   return usePhotoIntake(
-    async (setId) => {
+    async (setId, extra) => {
       const created = await workspaceApi.create({ source_photo_set_id: setId });
       if (!created.ok) return refusalOf(created).text;
-      const settings = draft?.current ?? {};
+      // AI-PEOPLE (D-15): the keep or remove choice joins the settings chosen before the project.
+      const settings = {
+        ...(draft?.current ?? {}),
+        ...(extra?.people ? { people: extra.people } : {}),
+      };
       if (Object.keys(settings).length > 0) await workspaceApi.patch(created.data.id, { settings });
       if (open === 'push') router.push(workspaceHref(created.data.id));
       else router.replace(workspaceHref(created.data.id));

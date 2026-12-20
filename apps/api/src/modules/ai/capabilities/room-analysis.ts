@@ -12,6 +12,7 @@ import { z } from 'zod';
 import type { UserActor } from '../../../common/access/current-user.decorator';
 import { ApiError } from '../../../common/errors/api-error';
 import { DB } from '../../../infra/infra.module';
+import { FeatureFlagsService } from '../../settings/feature-flags.service';
 import { AiGatewayService } from '../gateway.service';
 import { AiRunsService } from '../runs.service';
 import { pgArray } from '../sql-values';
@@ -20,6 +21,8 @@ import { pgArray } from '../sql-values';
 const IntakeOutput = z.object({
   refusal: z.null(),
   warnings: z.array(RoomPhotoWarning).default([]),
+  /** AI-PEOPLE (D-15): written only while `mvx_ai_people` was on and the check saw people. */
+  people_present: z.literal(true).optional(),
 });
 
 /**
@@ -52,6 +55,7 @@ export class RoomAnalysisService {
     @Inject(DB) private readonly db: DbHandle,
     private readonly gateway: AiGatewayService,
     private readonly runs: AiRunsService,
+    private readonly features: FeatureFlagsService,
   ) {}
 
   /**
@@ -99,6 +103,7 @@ export class RoomAnalysisService {
       if (reason) throw new ApiError('FILE_NOT_READY', { reason });
     }
     const warnings = new Set<RoomPhotoWarning>();
+    let people = false;
     for (const fileId of fileIds) {
       // The newest intake check that finished with an answer (a failed call has none).
       const [check] = await this.db.sql<{ status: string; output: unknown }[]>`
@@ -111,14 +116,21 @@ export class RoomAnalysisService {
       const passed = check.status === 'done' ? IntakeOutput.safeParse(check.output) : null;
       if (!passed?.success) throw new ApiError('FILE_NOT_READY', { reason: 'photo_refused' });
       for (const w of passed.data.warnings) warnings.add(w);
+      if (passed.data.people_present) people = true;
     }
     if (warnings.size > 0 && !acceptWarnings) {
       throw new ApiError('AI_PHOTO_UNCLEAR', { reason: 'warnings_not_accepted' });
     }
+    // AI-PEOPLE (D-15): the reading is told people may be present only while the switch is on and
+    // a check saw them; otherwise the params (and the run's input hash) are exactly as before.
+    const peopleAllowed = people && (await this.features.isOn('mvx_ai_people'));
     const { runId, replayed } = await this.gateway.createRun(actor, {
       capability: 'room_analysis',
       inputFileIds: [...fileIds],
-      params: warnings.size > 0 ? { accepted_warnings: [...warnings] } : {},
+      params: {
+        ...(warnings.size > 0 ? { accepted_warnings: [...warnings] } : {}),
+        ...(peopleAllowed ? { people_allowed: true } : {}),
+      },
       // ARD 05: the workspace "Read again" nonce joins the hashed params, so a retry is a new run
       // and a double press with the same nonce replays (backend audit 7.4).
       ...(opts.nonce ? { nonce: opts.nonce } : {}),

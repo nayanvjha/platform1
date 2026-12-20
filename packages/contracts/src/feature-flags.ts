@@ -233,6 +233,8 @@ export const FeatureFlagId = z.enum([
   'mvx_pro_gate',
   // PT-07 (TATVA-MVP-EXPERIENCE).
   'mvx_visual_search',
+  // AI-PEOPLE (TATVA-MVP-EXPERIENCE, D-15).
+  'mvx_ai_people',
 ]);
 export type FeatureFlagId = z.infer<typeof FeatureFlagId>;
 
@@ -1759,6 +1761,17 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     backing: [feature('mvx_visual_search')],
     testingDefault: false,
     note: 'PT-07: POST /ideas/visual-search takes one photo (JPEG, PNG or WebP, at most 1 MiB after the phone downsizes it) and an optional crop, reads it in memory only, and answers look-alike ideas by rank. Signed-in members only, 6 a minute and 40 a day. LEGAL AND DECISION GATES: no image model is wired until the founder records D-VD-02 (model and weights licence), no image is indexed until counsel records D-SMC-11 (Tatva AI reading portfolio or licensed library photos), and pgvector is not enabled (production unverified). Until then every environment answers 503 index_not_ready even with the switch on. Never on in production before those are recorded; the tracker marks it. Off everywhere (seed 375).',
+  },
+  {
+    id: 'mvx_ai_people',
+    title: 'Tatva AI room designer works on rooms with people in them',
+    area: 'Room photo and Tatva AI',
+    brief: false,
+    built: true,
+    backing: [feature('mvx_ai_people')],
+    requires: ['ai_workspace'],
+    testingDefault: false,
+    note: 'AI-PEOPLE (D-15, 20 Dec 2026): while on, a member room photo that shows people is no longer refused at the photo check; POST /ai/room-photos answers people_present: true, the room reading is told people may be in the photo, and the member chooses "Keep the people" or "Remove people from the design" (default remove), carried in the generation spec as people and stated by two fixed prompt sentences (people/v1). A post-check port flags a removal result that still shows people (fake only; no paid check is wired). Documents, not_a_room and the content-safety checks still refuse; reference pictures still refuse people; evaluation sets still exclude people (CQ-9). Off: identical to before. Installed apps older than this build read a people photo as a failed check while on. Paid like any room redesign. STAGING WALK FIRST. PRIVACY GATE: production needs founder or counsel review of the privacy-notice wording for people in photos (D-15, D-12) before it is on for customers. Off everywhere (seed 376).',
   },
 ];
 

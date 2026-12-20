@@ -138,6 +138,17 @@ export const WS = {
   'ws.photo.sending': 'Sending photo {percent}%',
   'ws.photo.reading': 'Reading the room',
   'ws.photo.paused': 'Upload paused. It starts again when you are back online.',
+  // AI-PEOPLE (D-15): a room photo with people in it (only while `mvx_ai_people` is on).
+  'ws.people.title': 'There are people in this photo',
+  'ws.people.body': 'Tatva AI can design the room without them, or try to keep them as they are.',
+  'ws.people.remove': 'Remove people from the design',
+  'ws.people.remove_hint':
+    'Parts of the room the people hid are estimated by Tatva AI, never measured.',
+  'ws.people.keep': 'Keep the people',
+  'ws.people.continue': 'Continue',
+  'ws.people.keep_hint': 'Tatva AI tries to keep them unchanged. They may still look different.',
+  'ws.people.consent':
+    'Only use photos of people who are happy for you to share them. Your photo stays private to you and is never used to train Tatva AI.',
   'ws.photo.new_design_help': 'A new photo starts a new design. This one stays in Your designs.',
   'ws.room.title': 'Room type',
   'ws.room.auto_help': 'We read the room type from your photo.',

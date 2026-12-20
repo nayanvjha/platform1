@@ -1428,6 +1428,11 @@ export const RoomPhotoCheck = z
     file_id: id,
     result: z.enum(['ok', 'warn']),
     reasons: z.array(RoomPhotoWarning).max(3),
+    /**
+     * AI-PEOPLE (D-15): sent only while `features.mvx_ai_people` is on and the check saw people, so
+     * the member can choose to keep or remove them. Absent otherwise (the answer is as before).
+     */
+    people_present: z.literal(true).optional(),
   })
   .strict()
   .refine((v) => (v.result === 'ok') === (v.reasons.length === 0), {

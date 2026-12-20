@@ -114,6 +114,14 @@ export const WorkspacePhotoFlow = z.enum([
 ]);
 export type WorkspacePhotoFlow = z.infer<typeof WorkspacePhotoFlow>;
 
+/**
+ * AI-PEOPLE (D-15): what the design does with the people in a room photo. `remove` (the default when
+ * the photo check saw people) leaves them out and estimates what they hid; `keep` asks for them
+ * unchanged. Behind `features.mvx_ai_people`; the API neither stores nor forwards it while off.
+ */
+export const PeopleChoice = z.enum(['keep', 'remove']);
+export type PeopleChoice = z.infer<typeof PeopleChoice>;
+
 /** AHS-P06.6: the flows that run as two passes (a first pass, the person's choice, the design). */
 export const TWO_PASS_PHOTO_FLOWS: readonly WorkspacePhotoFlow[] = [
   'room_renovation',
@@ -635,6 +643,8 @@ export const GenerationSpec = z
     photo_flow: WorkspacePhotoFlow.optional(),
     /** AHS-P06.6: the first pass of a two-pass flow (compiler v15); absent: the design pass. */
     photo_pass: WorkspacePhotoPass.optional(),
+    /** AI-PEOPLE: keep or remove the people in the photo (people/v1 sentence); absent when off. */
+    people: PeopleChoice.optional(),
   })
   .strict();
 export type GenerationSpec = z.infer<typeof GenerationSpec>;
@@ -655,6 +665,8 @@ export const WorkspaceSettings = z
     base_kind: WorkspaceBaseKind.optional(),
     /** AHS-P06.6: the guided photo flow (behind the same switch). */
     photo_flow: WorkspacePhotoFlow.optional(),
+    /** AI-PEOPLE: keep or remove the people in the photo (behind `features.mvx_ai_people`). */
+    people: PeopleChoice.optional(),
     style_id: id.nullable().optional(),
     prompt: PromptText.optional(),
     preservation: PreservationMode.optional(),
@@ -702,6 +714,7 @@ export type ResolvedWorkspaceSettings = Omit<
   | 'base_kind'
   | 'photo_flow'
   | 'photo_pass'
+  | 'people'
 >;
 
 export const WORKSPACE_DEFAULT_CONCEPTS = 3;
@@ -788,6 +801,11 @@ export const ConceptChecks = z
     unchanged: z.boolean(),
     /** ARD 08: set on a concept that was too close to a reference picture (discarded, CHECK_FAILED). */
     copied_reference: z.boolean().optional(),
+    /**
+     * AI-PEOPLE: set only when removal was asked and the post-check ran: true when the picture
+     * still shows people (the member sees "People may still show in this picture").
+     */
+    people_left: z.boolean().optional(),
   })
   .strict();
 export type ConceptChecks = z.infer<typeof ConceptChecks>;

@@ -355,6 +355,92 @@ describe('POST /ai/room-photos: rules around the check', () => {
   });
 });
 
+describe('AI-PEOPLE (D-15): people in a room photo with mvx_ai_people', () => {
+  const people = (on: boolean) => setting('features.mvx_ai_people', { enabled: on });
+  afterAll(() => people(false));
+
+  it('switch off: a photo with people is refused and deleted, exactly as before', async () => {
+    await switches(true, true);
+    await people(false);
+    const fileId = await photo(ho.token, bytesOf('person.png'));
+    const res = await check(ho.token, fileId).expect(422);
+    expect(code(res.body)).toMatchObject({
+      code: 'AI_PHOTO_REFUSED',
+      details: { reason: 'person' },
+    });
+    expect(await deleted(fileId)).toBe(true);
+    // A photo without people answers without the new key.
+    const ok = await photo(ho.token, bytesOf('ok.png'));
+    const res2 = await check(ho.token, ok).expect(200);
+    expect(res2.body).not.toHaveProperty('people_present');
+  });
+
+  it('switch on: people are a reported fact, the photo is kept, the run records it', async () => {
+    await switches(true, true);
+    await people(true);
+    const fileId = await photo(ho.token, bytesOf('person.png'));
+    const res = await check(ho.token, fileId).expect(200);
+    expect(RoomPhotoCheck.parse(res.body)).toEqual({
+      file_id: fileId,
+      result: 'ok',
+      reasons: [],
+      people_present: true,
+    });
+    expect(await deleted(fileId)).toBe(false);
+    expect(await storedObjects(fileId)).toBeGreaterThan(0);
+    const [run] = await h.db.sql<{ status: string; output: Record<string, unknown> }[]>`
+      SELECT status::text AS status, output FROM ai_runs
+       WHERE user_id = ${ho.userId} AND input_file_ids = ARRAY[${fileId}::uuid]`;
+    expect(run).toMatchObject({ status: 'done', output: { refusal: null, people_present: true } });
+  });
+
+  it('switch on: a photo without people answers as before (no people_present key)', async () => {
+    await switches(true, true);
+    await people(true);
+    const fileId = await photo(ho.token, bytesOf('ok.png'));
+    const res = await check(ho.token, fileId).expect(200);
+    expect(res.body).toEqual({ file_id: fileId, result: 'ok', reasons: [] });
+  });
+
+  it('switch on: documents and not-a-room photos still refuse and are deleted', async () => {
+    await switches(true, true);
+    await people(true);
+    for (const [file, reason] of [
+      ['document.png', 'document'],
+      ['not-a-room.png', 'not_a_room'],
+    ] as const) {
+      const fileId = await photo(ho.token, bytesOf(file));
+      const res = await check(ho.token, fileId).expect(422);
+      expect(code(res.body)).toMatchObject({ code: 'AI_PHOTO_REFUSED', details: { reason } });
+      expect(await deleted(fileId)).toBe(true);
+    }
+  });
+
+  it('switch on: people with a document in the same answer still refuse as a document', async () => {
+    await switches(true, true);
+    await people(true);
+    const registry = h.app.get<AiRegistry>(AI_REGISTRY);
+    const fake = (registry as unknown as { adapters: Map<string, AiProvider> }).adapters.get(
+      'fake',
+    )!;
+    const real = fake.analyseImage.bind(fake);
+    fake.analyseImage = async (req) => {
+      const r = await real(req);
+      return {
+        ...r,
+        output: { ...(r.output as object), refusal: 'person', contains_document: true },
+      };
+    };
+    try {
+      const fileId = await photo(ho.token, bytesOf('ok.png'));
+      const res = await check(ho.token, fileId).expect(422);
+      expect(code(res.body)).toMatchObject({ details: { reason: 'document' } });
+    } finally {
+      fake.analyseImage = real;
+    }
+  });
+});
+
 it('fixture files are the bytes the fake knows', () => {
   for (const f of INTAKE_FIXTURES) expect(sha(bytesOf(f.file))).toBe(f.sha256);
 });

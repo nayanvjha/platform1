@@ -12,6 +12,7 @@ import { z } from 'zod';
 import type { UserActor } from '../../common/access/current-user.decorator';
 import { ApiError } from '../../common/errors/api-error';
 import { DB, STORAGE } from '../../infra/infra.module';
+import { FeatureFlagsService } from '../settings/feature-flags.service';
 import { SETTING } from '../settings/keys';
 import { SettingsService } from '../settings/settings.service';
 import type { Sql } from 'postgres';
@@ -84,6 +85,7 @@ export class AiIntakeService {
     @Inject(AI_REGISTRY) private readonly registry: AiRegistry,
     private readonly settings: SettingsService,
     private readonly gateway: AiGatewayService,
+    private readonly features: FeatureFlagsService,
   ) {}
 
   async check(actor: UserActor, fileId: string): Promise<RoomPhotoCheck> {
@@ -173,8 +175,17 @@ export class AiIntakeService {
         throw new ApiError('AI_DISABLED', { reason: 'unavailable' });
       }
 
-      const refusal = verdict.refusal ?? (verdict.contains_document ? 'document' : null);
-      const output = { refusal, warnings: verdict.warnings };
+      // AI-PEOPLE (D-15): while `mvx_ai_people` is on, people in a room photo are a fact the member
+      // acts on (keep or remove), not a refusal. A document or no room still refuses; the prompt and
+      // schema are unchanged, so with the switch off the answer is exactly as before.
+      const peopleOn = verdict.refusal === 'person' && (await this.features.isOn('mvx_ai_people'));
+      const seen = peopleOn ? null : verdict.refusal;
+      const refusal = seen ?? (verdict.contains_document ? 'document' : null);
+      const output = {
+        refusal,
+        warnings: verdict.warnings,
+        ...(peopleOn ? { people_present: true } : {}),
+      };
       if (refusal) {
         await this.record(run, 'unclear_photo', output, started, usage, answered, answeredModel);
         return await this.refuse(file, refusal);
@@ -184,6 +195,7 @@ export class AiIntakeService {
         file_id: file.id,
         result: verdict.warnings.length ? 'warn' : 'ok',
         reasons: verdict.warnings,
+        ...(peopleOn ? { people_present: true as const } : {}),
       };
     } finally {
       await run.settle();

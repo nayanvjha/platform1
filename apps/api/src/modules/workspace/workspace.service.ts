@@ -648,6 +648,10 @@ export class WorkspaceService {
     await this.gateway.preflight(actor, 'room_redesign');
     // AHS-P06.1: the room state is neither stored nor sent while `ahs_photo_tools` is off.
     body.settings = await this.photoToolSettings(body.settings);
+    // AI-PEOPLE (D-15): a client that says nothing (the web, an older app) gets the default,
+    // "Remove people from the design", when the photo check saw people and the switch is on.
+    if (body.settings.people === undefined && (await this.peopleSeen(actor, project)))
+      body.settings = { ...body.settings, people: 'remove' };
     // AHS-P06.6: the pass and the chosen first-pass picture ride only with the switch on (the flow
     // itself went with the settings above). Checked before anything is written or spent.
     const photoFlowsOn =
@@ -734,6 +738,8 @@ export class WorkspaceService {
       // AHS-P06.6: the guided flow and its first pass, by the same rule.
       ...(body.settings.photo_flow ? { photo_flow: body.settings.photo_flow } : {}),
       ...(photoPass ? { photo_pass: photoPass } : {}),
+      // AI-PEOPLE: keep or remove the people, by the same rule (absent keeps the spec as before).
+      ...(body.settings.people ? { people: body.settings.people } : {}),
     };
     // RR-5: the chat keep list rides in the run params (not the spec); an empty list changes nothing.
     const keepList = cleanKeepList(opts.keepList);
@@ -1125,7 +1131,13 @@ export class WorkspaceService {
    * that sends it early changes nothing (turning the switch off is a clean rollback, and installed
    * phones that parse the project strictly never see the field while it is off).
    */
-  private async photoToolSettings(settings: WorkspaceSettings): Promise<WorkspaceSettings> {
+  private async photoToolSettings(given: WorkspaceSettings): Promise<WorkspaceSettings> {
+    // AI-PEOPLE (D-15): the people choice is neither stored nor sent while `mvx_ai_people` is off.
+    let settings = given;
+    if (settings.people !== undefined && !(await this.features.isOn('mvx_ai_people'))) {
+      const { people: _people, ...rest } = settings;
+      settings = rest;
+    }
     // AHS-P06.5 part 2: the redesign tool and the base kind follow the same rule.
     if (
       settings.room_state === undefined &&
@@ -1136,6 +1148,24 @@ export class WorkspaceService {
       return settings;
     if (await this.features.isOn('ahs_photo_tools')) return settings;
     return withoutPhotoTools(settings);
+  }
+
+  /**
+   * AI-PEOPLE (D-15): whether the newest finished photo check of the project's main photo saw
+   * people (written only while `mvx_ai_people` was on). False while the switch is off.
+   */
+  private async peopleSeen(actor: UserActor, project: ProjectRow): Promise<boolean> {
+    if (!project.source_photo_set_id) return false;
+    if (!(await this.features.isOn('mvx_ai_people'))) return false;
+    const [row] = await this.db.sql<{ people: boolean | null }[]>`
+      SELECT (r.output ->> 'people_present')::boolean AS people
+        FROM room_photo_set_files f
+        JOIN ai_runs r ON r.user_id = ${actor.userId} AND r.capability = 'room_analysis'
+         AND r.params @> '{"stage":"intake"}'::jsonb AND r.status = 'done' AND r.deleted_at IS NULL
+         AND r.input_file_ids = ARRAY[f.file_id]
+       WHERE f.set_id = ${project.source_photo_set_id} AND f.is_main
+       ORDER BY r.created_at DESC LIMIT 1`;
+    return row?.people === true;
   }
 
   /** Replaces the draft whole; the project's room type follows the draft's (nearest stored value). */

@@ -1069,6 +1069,14 @@
       "own_switch": true,
       "staging": "off",
       "production": "off"
+    },
+    {
+      "id": "mvx_ai_people",
+      "title": "Tatva AI room designer works on rooms with people in them",
+      "area": "Room photo and Tatva AI",
+      "own_switch": true,
+      "staging": "off",
+      "production": "off"
     }
   ]
 }

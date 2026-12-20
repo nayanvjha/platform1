@@ -155,9 +155,12 @@ function PhotoStep({ onReady }: { onReady: (projectId: string) => void }) {
   const features = useFeatures();
   const ai = useWorkspaceAi();
   const intake = usePhotoIntake(
-    async (setId) => {
+    async (setId, extra) => {
       const created = await workspaceApi.create({ source_photo_set_id: setId });
       if (!created.ok) return refusalOf(created).text;
+      // AI-PEOPLE (D-15): the keep or remove choice joins the project's draft.
+      if (extra?.people)
+        await workspaceApi.patch(created.data.id, { settings: { people: extra.people } });
       onReady(created.data.id);
     },
     { photoTools: photoToolsOn(features) },

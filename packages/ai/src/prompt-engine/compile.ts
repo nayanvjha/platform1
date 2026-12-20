@@ -40,6 +40,7 @@ import { compileV12, type SectionIdV12 } from './versions/v12';
 import { compileV13, type SectionIdV13 } from './versions/v13';
 import { compileV14, type SectionIdV14 } from './versions/v14';
 import { compileV15, type SectionIdV15 } from './versions/v15';
+import { withPeople } from './people';
 
 export type { CompileWarning } from './versions/v2';
 
@@ -97,7 +98,14 @@ export interface CompileResult {
   instruction: string;
   imageRoles: ImageRole[];
   sections: {
-    id: SectionId | SectionIdV3 | SectionIdV12 | SectionIdV13 | SectionIdV14 | SectionIdV15;
+    id:
+      | SectionId
+      | SectionIdV3
+      | SectionIdV12
+      | SectionIdV13
+      | SectionIdV14
+      | SectionIdV15
+      | 'people';
     text: string;
   }[];
   instruction_hash: string;
@@ -196,10 +204,7 @@ export function compile(
     promptMax: opts.promptMax,
     productCount: products,
   };
-  const {
-    sections,
-    warnings,
-  }: { sections: CompileResult['sections']; warnings: CompileWarning[] } =
+  const compiled: { sections: CompileResult['sections']; warnings: CompileWarning[] } =
     opts.compilerVersion === 15
       ? compileV15(spec, features, {
           ...common,
@@ -292,6 +297,11 @@ export function compile(
                                   fragments: opts.fragments as CompilerFragmentsV3,
                                 })
                               : compileV2(spec, features, { ...common, fragments: opts.fragments });
+  // AI-PEOPLE (D-15): the people sentence only when the spec carries a choice; absent, every
+  // compiler's output is exactly as before.
+  const { sections, warnings } = spec.people
+    ? withPeople(compiled.sections, compiled.warnings, spec.people)
+    : compiled;
   const instruction = sections
     .map((s) => s.text)
     .filter(Boolean)

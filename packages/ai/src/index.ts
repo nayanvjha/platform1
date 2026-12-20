@@ -8,6 +8,7 @@ export * from './hooks';
 export * from './http';
 export * from './injection';
 export * from './intake-fixtures';
+export * from './people-check';
 export * from './pii';
 export * from './png';
 export * from './redact';

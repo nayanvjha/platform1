@@ -505,6 +505,87 @@ describe('workspace generate (ARD 06, compiler 2)', () => {
     }
   });
 
+  it('AI-PEOPLE (D-15): people choice dropped while mvx_ai_people is off; on, carried and defaulted', async () => {
+    const p = await newProject(ho);
+    const controls = async (runId: string) => {
+      const [r] = await h.db.sql<
+        { params: unknown }[]
+      >`SELECT params FROM ai_runs WHERE id = ${runId}`;
+      const v = (typeof r!.params === 'string' ? JSON.parse(r!.params) : r!.params) as {
+        controls: Record<string, unknown>;
+      };
+      return v.controls;
+    };
+    const draft = async () => {
+      const [r] = await h.db.sql<{ s: Record<string, unknown> | string }[]>`
+        SELECT workspace_settings AS s FROM design_projects WHERE id = ${p.id}`;
+      return (typeof r!.s === 'string' ? JSON.parse(r!.s) : r!.s) as Record<string, unknown>;
+    };
+    const run = async (settings: Record<string, unknown>) => {
+      const r = WorkspaceRun.parse(
+        (
+          await generate(ho.token, p.id, {
+            settings: { preservation: 'strict', ...settings },
+            concepts: 1,
+            regenerate: true,
+          }).expect(202)
+        ).body,
+      );
+      const c = await controls(r.run_id);
+      await h.db.sql`UPDATE ai_runs SET status = 'cancelled' WHERE id = ${r.run_id}`;
+      return c;
+    };
+    // The project's main photo had a check that saw people (written only while the switch was on).
+    const [main] = await h.db.sql<{ file_id: string }[]>`
+      SELECT f.file_id FROM room_photo_set_files f JOIN design_projects d ON d.source_photo_set_id = f.set_id
+       WHERE d.id = ${p.id} AND f.is_main`;
+    await h.db.sql`
+      INSERT INTO ai_runs (user_id, capability, status, prompt_version, input_hash, consent_version,
+                           data_left_india, cost_paise, credits_charged, params, output, input_file_ids)
+      VALUES (${ho.userId}, 'room_analysis', 'done', 'p1', ${'c'.repeat(64)}, 'v1', false, 0, 0,
+              '{"stage":"intake"}'::jsonb, '{"refusal":null,"warnings":[],"people_present":true}'::jsonb,
+              ARRAY[${main!.file_id}::uuid])`;
+
+    // Off: neither saved by PATCH nor sent by generate, and no default is added.
+    await setting('features.mvx_ai_people', { enabled: false });
+    await api('patch', `/workspace/projects/${p.id}`, ho.token)
+      .send({ settings: { people: 'keep' } })
+      .expect(200);
+    expect(await draft()).not.toHaveProperty('people');
+    expect(await run({ people: 'keep' })).not.toHaveProperty('people');
+    expect(await run({})).not.toHaveProperty('people');
+    const bad = await api('patch', `/workspace/projects/${p.id}`, ho.token)
+      .send({ settings: { people: 'blur' } })
+      .expect(400);
+    expect(code(bad.body).code).toBe('VALIDATION_FAILED');
+
+    await setting('features.mvx_ai_people', { enabled: true });
+    try {
+      await api('patch', `/workspace/projects/${p.id}`, ho.token)
+        .send({ settings: { people: 'keep' } })
+        .expect(200);
+      expect(await draft()).toMatchObject({ people: 'keep' });
+      expect(await run({ people: 'keep' })).toMatchObject({ people: 'keep' });
+      expect(await run({ people: 'remove' })).toMatchObject({ people: 'remove' });
+      // A client that says nothing gets the default: remove (the check saw people).
+      expect(await run({})).toMatchObject({ people: 'remove' });
+      // A project whose photo check saw no people gets no people field at all.
+      const q = await newProject(ho);
+      const plain = WorkspaceRun.parse(
+        (
+          await generate(ho.token, q.id, {
+            settings: { preservation: 'strict' },
+            concepts: 1,
+          }).expect(202)
+        ).body,
+      );
+      expect(await controls(plain.run_id)).not.toHaveProperty('people');
+      await h.db.sql`UPDATE ai_runs SET status = 'cancelled' WHERE id = ${plain.run_id}`;
+    } finally {
+      await setting('features.mvx_ai_people', { enabled: false });
+    }
+  });
+
   it('AHS-P06.5 part 2: tool and base kind dropped while off; on, only c14 runs them', async () => {
     const p = await newProject(ho);
     const seeded = await h.db.sql<{ active: boolean }[]>`

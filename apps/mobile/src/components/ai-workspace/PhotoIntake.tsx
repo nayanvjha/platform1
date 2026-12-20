@@ -9,7 +9,7 @@
  */
 
 import NetInfo from '@react-native-community/netinfo';
-import type { WorkspacePhotoFlow } from '@tatva/contracts';
+import type { PeopleChoice, WorkspacePhotoFlow } from '@tatva/contracts';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { PHOTO, type PhotoResult } from '@/components/ai/room-copy';
@@ -32,7 +32,9 @@ export type IntakeState =
   | { k: 'queued'; picked: PickedImage; paused?: boolean }
   | { k: 'uploading'; percent: number }
   | { k: 'checking' }
-  | { k: 'warn'; room: SavedRoom; warning: PhotoResult }
+  | { k: 'warn'; room: SavedRoom; warning: PhotoResult; people?: boolean }
+  /** AI-PEOPLE (D-15): the photo shows people; the member chooses keep or remove (default remove). */
+  | { k: 'people'; room: SavedRoom; choice: PeopleChoice }
   | { k: 'saving' }
   | { k: 'refused'; text: string }
   | { k: 'denied'; source: 'camera' | 'library' }
@@ -63,8 +65,14 @@ async function offlineNow(): Promise<boolean> {
 
 /** The intake steps as state. `onReady` gets the saved room's id (the project's source). */
 export function usePhotoIntake(
-  /** Gets the saved room's id; answers an error line when the next step failed. */
-  onReady: (setId: string) => Promise<string | void> | string | void,
+  /**
+   * Gets the saved room's id; answers an error line when the next step failed. AI-PEOPLE: `people`
+   * is the member's choice when the photo check saw people (absent otherwise).
+   */
+  onReady: (
+    setId: string,
+    extra?: { people?: PeopleChoice },
+  ) => Promise<string | void> | string | void,
   /** RR-2: back to the start once `onReady` succeeded (the home screen stays mounted under the project). */
   opts: {
     idleAfterReady?: boolean;
@@ -88,8 +96,8 @@ export function usePhotoIntake(
   });
   useEffect(() => () => ctrl.current?.abort(), []);
   const handOn = useCallback(
-    async (setId: string) => {
-      const problem = await ready.current(setId);
+    async (setId: string, extra?: { people?: PeopleChoice }) => {
+      const problem = await ready.current(setId, extra);
       if (problem) setState({ k: 'error', text: problem });
       else if (idleAfterReady) setState({ k: 'idle' });
     },
@@ -153,7 +161,13 @@ export function usePhotoIntake(
         case 'checked':
           if (!out.room) return setState({ k: 'error', text: t('ws.err.unknown') });
           if (out.result !== 'good')
-            return setState({ k: 'warn', room: out.room, warning: out.result });
+            return setState({
+              k: 'warn',
+              room: out.room,
+              warning: out.result,
+              ...(out.people ? { people: true } : {}),
+            });
+          if (out.people) return setState({ k: 'people', room: out.room, choice: 'remove' });
           setState({ k: 'saving' });
           return handOn(out.room.setId);
       }
@@ -203,9 +217,28 @@ export function usePhotoIntake(
 
   const accept = useCallback(() => {
     if (state.k !== 'warn') return;
+    // AI-PEOPLE: a warning accepted on a photo with people goes on to the keep or remove choice.
+    if (state.people) return setState({ k: 'people', room: state.room, choice: 'remove' });
     const setId = state.room.setId;
     setState({ k: 'saving' });
     void handOn(setId);
+  }, [state, handOn]);
+
+  /** AI-PEOPLE: pick keep or remove (nothing is sent until Continue). */
+  const choosePeople = useCallback(
+    (choice: PeopleChoice) => {
+      if (state.k !== 'people') return;
+      setState({ ...state, choice });
+    },
+    [state],
+  );
+
+  /** AI-PEOPLE: carry the choice into the project and go on. */
+  const confirmPeople = useCallback(() => {
+    if (state.k !== 'people') return;
+    const { room, choice } = state;
+    setState({ k: 'saving' });
+    void handOn(room.setId, { people: choice });
   }, [state, handOn]);
 
   const cancel = useCallback(() => {
@@ -218,7 +251,18 @@ export function usePhotoIntake(
 
   const fail = useCallback((text: string) => setState({ k: 'error', text }), []);
 
-  return { state, start, pick, sample, accept, cancel, fail, photoTools };
+  return {
+    state,
+    start,
+    pick,
+    sample,
+    accept,
+    choosePeople,
+    confirmPeople,
+    cancel,
+    fail,
+    photoTools,
+  };
 }
 
 export type Intake = ReturnType<typeof usePhotoIntake>;
@@ -395,6 +439,8 @@ export function IntakeStatus({ intake }: { intake: Intake }) {
           </View>
         </View>
       );
+    case 'people':
+      return <PeopleChoiceCard intake={intake} choice={st.choice} />;
     case 'refused':
     case 'error':
       return <WsNote tone="danger" title={st.text} testID="ws-intake-refused" />;
@@ -409,6 +455,62 @@ export function IntakeStatus({ intake }: { intake: Intake }) {
     default:
       return null;
   }
+}
+
+/**
+ * AI-PEOPLE (D-15): "Keep the people" or "Remove people from the design" (default remove), as two
+ * radio rows with their honest hint (removed areas are estimated; kept people may still change), the
+ * consent line, then Continue or Choose another photo.
+ */
+function PeopleChoiceCard({ intake, choice }: { intake: Intake; choice: PeopleChoice }) {
+  const options: { value: PeopleChoice; label: WsKey; hint: WsKey }[] = [
+    { value: 'remove', label: 'ws.people.remove', hint: 'ws.people.remove_hint' },
+    { value: 'keep', label: 'ws.people.keep', hint: 'ws.people.keep_hint' },
+  ];
+  return (
+    <View style={s.status} testID="ws-intake-people">
+      <WsNote title={t('ws.people.title')} body={t('ws.people.body')} />
+      <View accessibilityRole="radiogroup" style={s.stack}>
+        {options.map((o) => {
+          const on = choice === o.value;
+          return (
+            <Pressable
+              key={o.value}
+              accessibilityRole="radio"
+              accessibilityState={{ checked: on }}
+              accessibilityLabel={t(o.label)}
+              accessibilityHint={t(o.hint)}
+              onPress={() => intake.choosePeople(o.value)}
+              style={[s.option, on ? s.optionOn : null]}
+              testID={`ws-people-${o.value}`}
+            >
+              <WsText variant="body">{t(o.label)}</WsText>
+              <WsText variant="small" tone="secondary">
+                {t(o.hint)}
+              </WsText>
+            </Pressable>
+          );
+        })}
+      </View>
+      <WsText variant="small" tone="secondary" testID="ws-people-consent">
+        {t('ws.people.consent')}
+      </WsText>
+      <View style={s.buttons}>
+        <WsButton
+          label={t('ws.people.continue')}
+          small
+          onPress={intake.confirmPeople}
+          testID="ws-people-continue"
+        />
+        <WsButton
+          label={t('ws.photo.warn_replace')}
+          variant="secondary"
+          small
+          onPress={intake.cancel}
+        />
+      </View>
+    </View>
+  );
 }
 
 const s = StyleSheet.create({
@@ -433,4 +535,13 @@ const s = StyleSheet.create({
     minWidth: size.target * 4,
   },
   fill: { height: '100%', backgroundColor: c.actionPrimary },
+  option: {
+    gap: space[4],
+    padding: space[12],
+    minHeight: size.target,
+    borderRadius: radius.ctl,
+    borderWidth: 1,
+    borderColor: c.borderSubtle,
+  },
+  optionOn: { borderColor: c.actionPrimary, borderWidth: 2 },
 });
