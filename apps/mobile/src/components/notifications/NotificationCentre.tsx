@@ -17,8 +17,10 @@ import { useAuth } from '@/lib/auth';
 import { formatTime, isTodayIst } from '@/lib/dates';
 import { bellRead, notificationsApi, refreshBell } from '@/lib/notifications';
 import { deviceState, minutesSince, offerPushPrompt, planTap, type TapPlan } from '@/lib/push';
+import { useNavV3 } from '@/lib/nav-v3';
 import { color, size, space } from '@/theme';
 import { AppBar } from '../AppBar';
+import { InboxSegments } from '../nav/InboxSegments';
 import { Button } from '../Button';
 import { EmptyState } from '../EmptyState';
 import { useToast } from '../Overlays';
@@ -235,6 +237,7 @@ export function NotificationCentre({ now }: { now?: Date } = {}) {
     }
   };
 
+  const v3 = useNavV3();
   const pro = me?.active_role === 'professional';
   const dual = (me?.roles.length ?? 0) > 1;
   const device = deviceState();
@@ -375,6 +378,11 @@ export function NotificationCentre({ now }: { now?: Date } = {}) {
             : undefined
         }
       />
+      {v3 ? (
+        <View style={styles.pad}>
+          <InboxSegments active="updates" />
+        </View>
+      ) : null}
       {content}
       {newPill ? (
         <View style={styles.pill} pointerEvents="box-none">
