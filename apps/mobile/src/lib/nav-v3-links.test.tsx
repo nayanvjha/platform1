@@ -49,20 +49,61 @@ describe('where links go', () => {
   });
 });
 
-describe('Create choices (3a.5)', () => {
-  const ids = (f: object, boards: boolean, role: 'homeowner' | 'professional') =>
-    createChoices(f, boards, role).map((c) => c.id);
-  it('shows only what works today, per role', () => {
+describe('Create choices (3a.5, UX-02 FR-3)', () => {
+  const ids = (
+    f: object,
+    boards: boolean,
+    role: 'homeowner' | 'professional',
+    ctx: Parameters<typeof createChoices>[3] = {},
+  ) => createChoices(f, boards, role, ctx).map((c) => c.id);
+  const ALL = {
+    ...V3,
+    room_upload: on,
+    inspiration_feed: on,
+    plan_generation: on,
+    plan_app_viewer: on,
+  };
+  const latest = { id: '11111111-1111-4111-8111-111111111111', name: 'Flat 4B' };
+
+  it('gives a homeowner the six intents in order', () => {
+    const rows = createChoices(ALL, true, 'homeowner', { latestProject: latest });
+    expect(rows.map((c) => c.title)).toEqual([
+      'Redesign my room with Tatva AI',
+      'Find inspiration',
+      'Create a moodboard',
+      'Find an architect or interior designer',
+      'Plan my home or upload a plan',
+      'Continue my project',
+    ]);
+  });
+  it('shows only what works today: a flow that is off is absent, never greyed', () => {
+    expect(ids(V3, false, 'homeowner')).toEqual(['professional']);
     expect(ids({ ...V3, room_upload: on }, true, 'homeowner')).toEqual([
-      'board',
       'redesign',
+      'moodboard',
       'professional',
     ]);
-    expect(ids(V3, false, 'homeowner')).toEqual(['professional']);
-    expect(ids(V3, true, 'professional')).toEqual(['board', 'portfolio']);
   });
-  it('"Find a professional" opens Community', () => {
-    expect(createChoices(V3, false, 'homeowner')[0]!.route).toBe(
+  it('"Continue my project" opens the latest hub; with none, "Start a project" takes its place', () => {
+    const cont = createChoices(ALL, true, 'homeowner', { latestProject: latest }).find(
+      (c) => c.id === 'continue',
+    );
+    expect(cont?.route).toEqual({
+      pathname: '/home-projects/[id]',
+      params: { id: latest.id },
+    });
+    expect(ids(ALL, true, 'homeowner', { latestProject: null, projectsOn: true }).at(-1)).toBe(
+      'start_project',
+    );
+    expect(ids(ALL, true, 'homeowner', { latestProject: null })).not.toContain('continue');
+    expect(ids(ALL, true, 'homeowner', { latestProject: null })).not.toContain('start_project');
+  });
+  it('gives a professional their own rows', () => {
+    expect(ids(ALL, true, 'professional')).toEqual(['portfolio', 'board', 'plan']);
+    expect(ids(V3, false, 'professional')).toEqual(['portfolio']);
+  });
+  it('"Find an architect or interior designer" opens Community', () => {
+    expect(createChoices(V3, false, 'homeowner').find((c) => c.id === 'professional')!.route).toBe(
       '/community?segment=professionals',
     );
   });

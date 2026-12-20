@@ -233,7 +233,7 @@ export function StudioDesignScreen({ id }: { id: string }) {
               />
             </View>
           ) : null}
-          <View style={styles.flex}>
+          <View style={styles.wide}>
             <Button
               label={STUDIO.seeProject}
               variant="secondary"
@@ -242,7 +242,8 @@ export function StudioDesignScreen({ id }: { id: string }) {
               }
             />
           </View>
-          <ShareSheet kind="idea" id={d.id} title={d.title} />
+          {/* Icon only: three labelled buttons wrapped "See the pr / oject" (RMX3782, 19 Dec). */}
+          <ShareSheet kind="idea" id={d.id} title={d.title} compact />
         </View>
       }
     >
@@ -405,6 +406,8 @@ export function StudioDesignScreen({ id }: { id: string }) {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
+  // "See the project" on one line beside Save and the Share icon (RMX3782, 19 Dec).
+  wide: { flex: 1.6 },
   body: { gap: space[20], paddingBottom: space[24] },
   photo: {
     alignSelf: 'center',
