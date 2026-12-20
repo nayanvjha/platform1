@@ -239,6 +239,10 @@ describe('migrations', () => {
       '0214',
       // HZ-08: the project shortlist.
       '0270',
+      // HZ-02 gate and the staff listing hide in the Ideas view.
+      '0280',
+      // HZ-08: the worker may erase a member's shortlist rows.
+      '0282',
     ]);
     expect((await status(temp.sql)).every((m) => m.applied)).toBe(true);
   });

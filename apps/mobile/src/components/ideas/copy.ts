@@ -57,6 +57,11 @@ export const IDEAS = {
   // C-02 related rail (MB-5; prompt 60 C-02, PROPOSED strings marked there)
   relatedTitle: 'Related ideas',
   relatedRule: 'Same room first, then the same style, trade and area.',
+  /** PT-03 (FR-5): fewer than 4 ideas share the room, so the rail widened. */
+  relatedRelaxed: (room: string) =>
+    `Only a few ${room.toLowerCase()} ideas so far, so these also share a style, trade or area.`,
+  /** PT-03: a detail read from the phone's copy while offline. */
+  savedCopy: 'Saved copy. Connect to see the latest.',
   relatedFailed: "Couldn't load related ideas.",
   relatedOffline: 'Connect to see related ideas.',
   relatedList: 'Related ideas',

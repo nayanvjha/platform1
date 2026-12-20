@@ -58,7 +58,7 @@ beforeAll(async () => {
   await setFlag('features.mvx_shortlist', true);
   for (let i = 0; i < 12; i += 1) {
     if (i % 4 === 3) await h.valkey.flushdb();
-    const p = await kit.professional(`TEST Shortlist Pro ${i}`);
+    const p = await kit.professional(`TEST Shortlist Pro ${String.fromCharCode(65 + i)}`);
     await h.db.sql`UPDATE professionals SET verification_status = 'verified', verified_at = now(),
                           languages = ARRAY['hi','en'], budget_bands = ARRAY['5_to_15l'], years_experience = ${i + 1}
                     WHERE id = ${p.proId}`;

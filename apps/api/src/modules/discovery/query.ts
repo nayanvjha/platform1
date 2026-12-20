@@ -1,4 +1,4 @@
-import { professionalPublicSql } from '@tatva/db';
+import { professionalCompleteSql, professionalPublicSql } from '@tatva/db';
 import type { PendingQuery, Row, Sql } from 'postgres';
 import type { CursorPosition } from '../../common/pagination/cursor';
 
@@ -36,6 +36,11 @@ export interface DiscoveryFilter {
    * D-P10-14). Null or absent for guests, the web and the sitemap.
    */
   viewerId?: string | null;
+  /**
+   * HZ-02 directory gate (`mvx_pro_gate`): only profiles meeting the published minimum
+   * (`professionalCompleteSql`). Absent or false keeps the old scope.
+   */
+  completeOnly?: boolean;
 }
 
 export interface Position extends CursorPosition {
@@ -116,6 +121,7 @@ function scoped(sql: Sql, f: DiscoveryFilter): Fragment {
     FROM professionals pr
     JOIN users u ON u.id = pr.user_id
     WHERE ${sql.unsafe(professionalPublicSql('pr', 'u'))}
+      ${f.completeOnly ? sql`AND ${sql.unsafe(professionalCompleteSql('pr'))}` : sql``}
       ${f.categoryId === null ? sql`` : sql`AND ${holds(sql`${f.categoryId}::uuid`)}`}
       ${
         f.localityIds.length === 0

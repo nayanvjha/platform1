@@ -78,10 +78,11 @@ export class DiscoveryService {
     const key = this.cursorKey;
     // Locally the key may be unset (D-P8-54); deployed environments refuse to boot without it.
     if (!key) throw new ApiError('SERVICE_UNAVAILABLE');
-    const [search, timeouts, launch] = await Promise.all([
+    const [search, timeouts, launch, gate] = await Promise.all([
       this.settings.get(SETTING.discoverySearch.key, SETTING.discoverySearch.schema),
       this.settings.get(SETTING.discoveryTimeouts.key, SETTING.discoveryTimeouts.schema),
       this.settings.get(SETTING.discoveryLaunch.key, SETTING.discoveryLaunch.schema),
+      this.settings.get(SETTING.mvxProGateFeatures.key, SETTING.mvxProGateFeatures.schema),
     ]);
     const limit = input.limit ?? DISCOVERY_PAGE.default;
     const hash = inputHash({
@@ -105,6 +106,7 @@ export class DiscoveryService {
             }
           : null,
         viewerId: actor?.kind === 'user' ? actor.userId : null,
+        completeOnly: gate.enabled,
       };
       if (filter.text) await setTextThresholds(sql, filter.text);
       if (input.count_only)
