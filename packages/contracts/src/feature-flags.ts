@@ -219,8 +219,6 @@ export const FeatureFlagId = z.enum([
   'mvx_pro_completeness',
   // HZ-03 (TATVA-MVP-EXPERIENCE).
   'mvx_pro_claims',
-  // MB-06 (TATVA-MVP-EXPERIENCE).
-  'mvx_moodboard_products',
   // PT-03 (TATVA-MVP-EXPERIENCE).
   'mvx_idea_source_labels',
   // PS-06 (TATVA-MVP-EXPERIENCE).
@@ -233,6 +231,8 @@ export const FeatureFlagId = z.enum([
   'mvx_ai_designer_entry',
   // HZ-02 part 3 (TATVA-MVP-EXPERIENCE).
   'mvx_pro_gate',
+  // MB-06 (TATVA-MVP-EXPERIENCE).
+  'mvx_moodboard_products',
 ]);
 export type FeatureFlagId = z.infer<typeof FeatureFlagId>;
 
