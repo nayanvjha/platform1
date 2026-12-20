@@ -1069,6 +1069,22 @@
       "own_switch": true,
       "staging": "off",
       "production": "off"
+    },
+    {
+      "id": "mvx_visual_search",
+      "title": "Find this look (search by photo)",
+      "area": "Ideas and boards",
+      "own_switch": true,
+      "staging": "off",
+      "production": "off"
+    },
+    {
+      "id": "mvx_home_next_step",
+      "title": "Home next step",
+      "area": "People and projects",
+      "own_switch": true,
+      "staging": "off",
+      "production": "off"
     }
   ]
 }

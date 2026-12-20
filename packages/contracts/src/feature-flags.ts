@@ -233,6 +233,10 @@ export const FeatureFlagId = z.enum([
   'mvx_pro_gate',
   // MB-07 (TATVA-MVP-EXPERIENCE).
   'mvx_moodboard_notes',
+  // PT-07 (TATVA-MVP-EXPERIENCE).
+  'mvx_visual_search',
+  // UX-04 (TATVA-MVP-EXPERIENCE).
+  'mvx_home_next_step',
 ]);
 export type FeatureFlagId = z.infer<typeof FeatureFlagId>;
 
@@ -1760,6 +1764,27 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     requires: ['canvas_comments'],
     testingDefault: false,
     note: 'MB-07: GET /canvas/documents/{id}/notes-summary lists the sticky notes and the open comment threads of a moodboard as one line each (item name, then the text), top to bottom then left to right, written by code from what people typed, never by Tatva AI; a reader of the moodboard may ask; nothing is written. Used later as the enquiry body draft. The phone callout and sheet are a later part. No legal gate. Off everywhere (seed 321) until the phone walk passes.',
+  },
+  {
+    id: 'mvx_visual_search',
+    title: 'Find this look (search by photo)',
+    area: 'Ideas and boards',
+    brief: false,
+    built: true,
+    backing: [feature('mvx_visual_search')],
+    testingDefault: false,
+    note: 'PT-07: POST /ideas/visual-search takes one photo (JPEG, PNG or WebP, at most 1 MiB after the phone downsizes it) and an optional crop, reads it in memory only, and answers look-alike ideas by rank. Signed-in members only, 6 a minute and 40 a day. LEGAL AND DECISION GATES: no image model is wired until the founder records D-VD-02 (model and weights licence), no image is indexed until counsel records D-SMC-11 (Tatva AI reading portfolio or licensed library photos), and pgvector is not enabled (production unverified). Until then every environment answers 503 index_not_ready even with the switch on. Never on in production before those are recorded; the tracker marks it. Off everywhere (seed 375).',
+  },
+  {
+    id: 'mvx_home_next_step',
+    title: 'Home next step',
+    area: 'People and projects',
+    brief: false,
+    built: true,
+    backing: [feature('mvx_home_next_step')],
+    requires: ['smc_nav_v3'],
+    testingDefault: false,
+    note: 'UX-04: Home shows one next step for the member\'s project, computed from records with no model call (GET /home-projects/{id}/next-step; POST .../next-step/dismiss hides a step for that member for 24 hours). Labelled "Suggested by your project". Gates only the card: the intent tiles and Home work without it. The phone card sits in the navigation V3 Home, so it shows only while smc_nav_v3 is also on (a founder gate in production); the server answer links to the V3 Community. No legal gate, no new spend. Off everywhere (seed 300) until the phone walk passes.',
   },
 ];
 
