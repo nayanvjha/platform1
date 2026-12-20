@@ -502,8 +502,6 @@ export const SETTING = {
   mvxProClaimsFeatures: { key: 'features.mvx_pro_claims', schema: FeatureSwitchSetting },
   /** HZ-05: reviews tied to a real job (seed 239). */
   mvxReviewsFeatures: { key: 'features.mvx_reviews', schema: FeatureSwitchSetting },
-    schema: FeatureSwitchSetting,
-  },
   /** PS-06: upload a plan into a home project (seed 233). */
   mvxPlanUploadInProjectFeatures: {
     key: 'features.mvx_plan_upload_in_project',
