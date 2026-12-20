@@ -542,7 +542,9 @@ describe('H-31 results and filters', () => {
   it('focused and empty with no listed trade: says nobody is verified yet, never a blank page', async () => {
     const base = mockRequest.getMockImplementation()!;
     mockRequest.mockImplementation((path, opts) =>
-      path === '/taxonomy/categories?listed=true' ? Promise.resolve({ data: [] }) : base(path, opts),
+      path === '/taxonomy/categories?listed=true'
+        ? Promise.resolve({ data: [] })
+        : base(path, opts),
     );
     show(<ResultsScreen />);
     await flush();
