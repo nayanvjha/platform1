@@ -26,7 +26,7 @@ let owner: Who;
 let viewer: Who;
 let stranger: Who;
 let projectId: string;
-let pros: { token: string; userId: string; proId: string }[] = [];
+const pros: { token: string; userId: string; proId: string }[] = [];
 const codeOf = (body: unknown) => ErrorEnvelope.parse(body).error.code;
 const setFlag = (key: string, enabled: boolean) =>
   h.db
