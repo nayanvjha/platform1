@@ -2017,6 +2017,31 @@
       }
     },
     "duration": {
+      "fast": {
+        "$value": "150ms",
+        "$type": "duration",
+        "$description": "UX-03 kit: micro changes (state swap, press feedback)"
+      },
+      "base": {
+        "$value": "200ms",
+        "$type": "duration",
+        "$description": "UX-03 kit: the default transition"
+      },
+      "slow": {
+        "$value": "300ms",
+        "$type": "duration",
+        "$description": "UX-03 kit: larger moves (panels, sheets entering)"
+      },
+      "skeleton-delay": {
+        "$value": "150ms",
+        "$type": "duration",
+        "$description": "UX-03 FR-6: a placeholder shows only after this long, so a fast load never flashes"
+      },
+      "shimmer": {
+        "$value": "1200ms",
+        "$type": "duration",
+        "$description": "UX-03 section 6: one shimmer sweep; static under reduced motion"
+      },
       "press": {
         "$value": "120ms",
         "$type": "duration",
