@@ -239,6 +239,33 @@ describe('output checks in the run', () => {
     expect(JSON.stringify(check2.detail)).toContain('"blank":false');
   });
 
+  it('AI-PEOPLE: remove asked: the post-check flags a picture with people and clears one without', async () => {
+    const { id } = await workspaceRun(
+      { test_output: { '2': 'person' } },
+      { people: 'remove', concepts: 2 },
+    );
+    await runAiJob(deps(), id);
+    const checks = async (step: string) =>
+      JSON.parse(JSON.stringify((await events(id)).find((e) => e.step === step)!.detail)) as {
+        checks: Record<string, unknown>;
+      };
+    expect((await checks('check:1')).checks.people_left).toBe(false);
+    expect((await checks('check:2')).checks.people_left).toBe(true);
+    const stored = await temp.sql<{ checks: Record<string, unknown> | string }[]>`
+      SELECT checks FROM ai_run_outputs WHERE run_id = ${id} AND variant_index = 0`;
+    const c = stored[0]!.checks;
+    expect((typeof c === 'string' ? JSON.parse(c) : c).people_left).toBe(false);
+  });
+
+  it('AI-PEOPLE: keep asked or no choice: the post-check sets nothing', async () => {
+    for (const ctl of [{ people: 'keep', concepts: 1 }, { concepts: 1 }]) {
+      const { id } = await workspaceRun({ test_output: { '1': 'person' } }, ctl);
+      await runAiJob(deps(), id);
+      const e = (await events(id)).find((x) => x.step === 'check:1')!;
+      expect(JSON.stringify(e.detail)).not.toContain('people_left');
+    }
+  });
+
   it('every concept failing returns the use once (acceptance 4)', async () => {
     const { id } = await workspaceRun({
       test_output: { '1': 'blank', '2': 'input', '3': 'square' },

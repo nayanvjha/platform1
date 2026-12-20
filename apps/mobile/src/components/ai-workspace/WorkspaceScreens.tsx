@@ -205,6 +205,8 @@ function useStartIntake(
   /** AHS-P08.5: the photo tools intake (2,048 px, stage words, pause and resume). */
   photoTools = false,
 ) {
+  // AI-PEOPLE (D-15): people are reported, not refused, only while the switch reads `on`.
+  const allowPeople = featureState(useFeatures(), 'mvx_ai_people') === 'on';
   return usePhotoIntake(
     async (setId, extra) => {
       const created = await workspaceApi.create({ source_photo_set_id: setId });
@@ -218,7 +220,7 @@ function useStartIntake(
       if (open === 'push') router.push(workspaceHref(created.data.id));
       else router.replace(workspaceHref(created.data.id));
     },
-    { idleAfterReady: open === 'push', photoTools },
+    { idleAfterReady: open === 'push', photoTools, allowPeople },
   );
 }
 

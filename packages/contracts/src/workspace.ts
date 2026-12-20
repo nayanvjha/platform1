@@ -803,7 +803,7 @@ export const ConceptChecks = z
     copied_reference: z.boolean().optional(),
     /**
      * AI-PEOPLE: set only when removal was asked and the post-check ran: true when the picture
-     * still shows people (the member sees "People may still show in this picture").
+     * still shows people. Recorded for staff and evaluation; no screen reads it yet.
      */
     people_left: z.boolean().optional(),
   })

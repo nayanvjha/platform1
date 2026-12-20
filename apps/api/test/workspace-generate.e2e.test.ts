@@ -565,9 +565,17 @@ describe('workspace generate (ARD 06, compiler 2)', () => {
         .send({ settings: { people: 'keep' } })
         .expect(200);
       expect(await draft()).toMatchObject({ people: 'keep' });
+      // A later whole-draft PATCH and a generate that leave the choice out keep "keep".
+      await api('patch', `/workspace/projects/${p.id}`, ho.token)
+        .send({ settings: { colour_mood: 'earthy' } })
+        .expect(200);
+      expect(await draft()).toMatchObject({ people: 'keep', colour_mood: 'earthy' });
+      expect(await run({})).toMatchObject({ people: 'keep' });
       expect(await run({ people: 'keep' })).toMatchObject({ people: 'keep' });
       expect(await run({ people: 'remove' })).toMatchObject({ people: 'remove' });
-      // A client that says nothing gets the default: remove (the check saw people).
+      // A client that never chose gets the default: remove (the check saw people).
+      await h.db.sql`UPDATE design_projects SET workspace_settings = workspace_settings - 'people'
+                      WHERE id = ${p.id}`;
       expect(await run({})).toMatchObject({ people: 'remove' });
       // A project whose photo check saw no people gets no people field at all.
       const q = await newProject(ho);

@@ -30,15 +30,13 @@ export const PEOPLE_SENTENCES: Readonly<Record<PeopleChoice, string>> = {
 
 type Section = { id: string; text: string };
 
-/** Sections that are never dropped to make room (the people sentence among them). */
-const ESSENTIAL = new Set([
-  'system_rules',
-  'preservation',
-  'people',
-  'user_instruction',
-  'negative',
-  'provider_format',
-]);
+/**
+ * The only sections that may give way to the people sentence, longest first: what the reading saw,
+ * the room logic and the learned preferences. Everything the member asked for (their words, the
+ * locks, the keep list and sacred rules inside preservation, the flow, the tool, the base, the room
+ * state, the reference guidance that pairs with the pictures sent) and the rules are never dropped.
+ */
+const DROPPABLE = new Set(['room_facts', 'room_logic', 'preferences']);
 
 const length = (x: readonly Section[]) =>
   x.filter((y) => y.text).reduce((n, y) => n + y.text.length + 1, -1);
@@ -46,7 +44,8 @@ const length = (x: readonly Section[]) =>
 /**
  * Places the people sentence before the negative list (else before the provider format, else last)
  * and keeps the instruction within `max`: first the style is cut to its core, then the longest
- * non-essential section is dropped, until it fits. The people sentence itself is never cut.
+ * droppable section (room facts, room logic, preferences) is dropped, until it fits. The people
+ * sentence itself is never cut.
  */
 export function withPeople<S extends Section>(
   sections: readonly S[],
@@ -68,7 +67,7 @@ export function withPeople<S extends Section>(
   while (length(out) > max) {
     const drop = out
       .map((s, i) => ({ i, s }))
-      .filter(({ s }) => s.text && !ESSENTIAL.has(s.id))
+      .filter(({ s }) => s.text && DROPPABLE.has(s.id))
       .sort((a, b) => b.s.text.length - a.s.text.length)[0];
     if (!drop) break;
     out = out.filter((_, i) => i !== drop.i);

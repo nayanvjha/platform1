@@ -75,15 +75,19 @@ describe('photo intake (04B)', () => {
     });
   });
 
-  it('AI-PEOPLE: people_present from the check comes back as people; absent, no key', async () => {
+  it('AI-PEOPLE: asks with allow_people only when told; people_present comes back as people', async () => {
+    mockCheck.mockResolvedValue({ result: 'ok', reasons: [] });
+    await intakePhoto(picked);
+    expect(mockCheck).toHaveBeenLastCalledWith(FILE, {});
     mockCheck.mockResolvedValue({ result: 'ok', reasons: [], people_present: true });
-    expect(await intakePhoto(picked)).toEqual({
+    expect(await intakePhoto(picked, { allowPeople: true })).toEqual({
       kind: 'checked',
       fileId: FILE,
       result: 'good',
       room: { setId: SET, lowResolution: false },
       people: true,
     });
+    expect(mockCheck).toHaveBeenLastCalledWith(FILE, { allowPeople: true });
     mockCheck.mockResolvedValue({ result: 'ok', reasons: [] });
     expect(await intakePhoto(picked)).not.toHaveProperty('people');
   });

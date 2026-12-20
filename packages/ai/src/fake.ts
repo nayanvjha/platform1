@@ -38,7 +38,7 @@ import {
 } from './fake-plan';
 import { fakeClientUpdate, fakeProBrief, fakeQuotation } from './fake-pro';
 import { INTAKE_FIXTURES, intakeFixture } from './intake-fixtures';
-import { PEOPLE_READING_NOTE } from './people-check';
+import { INTAKE_SYSTEM_PEOPLE, PEOPLE_READING_NOTE } from './people-check';
 import { decodePng, encodePng, solidPng } from './png';
 
 /**
@@ -387,9 +387,11 @@ function softened(v3: RoomReadingV3): RoomReadingV3 {
 /** Room analysis for an intake fixture photo: its refusal or warning, otherwise the fixed output. */
 function roomAnalysis(req: StructuredRequest): Record<string, unknown> {
   const seen = req.images[0] ? intakeFixture(req.images[0].sha256) : undefined;
-  // AI-PEOPLE (D-15): a reading told people may be present reads the person photo as a room.
+  // AI-PEOPLE (D-15): a reading told people may be present, or the photo check's people variant,
+  // reads the person photo as a room; the people variant also reports `people_present`.
+  const peopleIntake = req.system === INTAKE_SYSTEM_PEOPLE;
   const fixture =
-    seen?.refusal === 'person' && req.system.includes(PEOPLE_READING_NOTE.trim())
+    seen?.refusal === 'person' && (peopleIntake || req.system.includes(PEOPLE_READING_NOTE.trim()))
       ? INTAKE_FIXTURES.find((f) => f.name === 'ok')
       : seen;
   // EC-008: the p2 schema (or no active prompt, as in tests) takes `details`; a p1 schema does not.
@@ -422,6 +424,7 @@ function roomAnalysis(req: StructuredRequest): Record<string, unknown> {
     warnings: fixture.warnings,
     contains_document: fixture.refusal === 'document',
     contains_text: fixture.refusal === 'document',
+    ...(peopleIntake ? { people_present: seen?.refusal === 'person' } : {}),
   };
 }
 

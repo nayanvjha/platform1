@@ -82,10 +82,16 @@ export function usePhotoIntake(
      * lost connection pauses and starts again once the phone is back online.
      */
     photoTools?: boolean;
+    /**
+     * AI-PEOPLE (D-15, only while `mvx_ai_people` reads on): the check reports people instead of
+     * refusing them, and the member chooses to keep or remove them.
+     */
+    allowPeople?: boolean;
   } = {},
 ) {
   const idleAfterReady = opts.idleAfterReady ?? false;
   const photoTools = opts.photoTools ?? false;
+  const allowPeople = opts.allowPeople ?? false;
   const offline = useIsOffline();
   const [state, setState] = useState<IntakeState>({ k: 'idle' });
   const ctrl = useRef<AbortController | null>(null);
@@ -111,7 +117,10 @@ export function usePhotoIntake(
       ctrl.current = cc;
       created.current = null;
       setState({ k: 'uploading', percent: 0 });
-      const edge = photoTools ? { maxEdge: PHOTO_TOOLS_MAX_EDGE } : {};
+      const edge = {
+        ...(photoTools ? { maxEdge: PHOTO_TOOLS_MAX_EDGE } : {}),
+        ...(allowPeople ? { allowPeople: true } : {}),
+      };
       let out = await intakePhoto(picked, {
         ...edge,
         signal: cc.signal,
@@ -172,7 +181,7 @@ export function usePhotoIntake(
           return handOn(out.room.setId);
       }
     },
-    [handOn, photoTools],
+    [handOn, photoTools, allowPeople],
   );
 
   const start = useCallback(

@@ -15,7 +15,7 @@ import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { AIConsentSheet } from '@/components/ai/AIConsentSheet';
 import { useAiAllowance } from '@/lib/ai';
 import { useIsOffline } from '@/lib/connection';
-import { featureOn, useFeatures } from '@/lib/features';
+import { featureOn, featureState, useFeatures } from '@/lib/features';
 import { dropCache, readCache, writeCache } from '@/lib/offline-cache';
 import { useLooks, useWorkspaceData, useWorkspaceProject, workspaceApi } from '@/lib/workspace';
 import { useReadingControls } from '@/lib/workspace-reading';
@@ -163,7 +163,11 @@ function PhotoStep({ onReady }: { onReady: (projectId: string) => void }) {
         await workspaceApi.patch(created.data.id, { settings: { people: extra.people } });
       onReady(created.data.id);
     },
-    { photoTools: photoToolsOn(features) },
+    {
+      photoTools: photoToolsOn(features),
+      // AI-PEOPLE (D-15): strictly `on` (fail closed before the first answer).
+      allowPeople: featureState(features, 'mvx_ai_people') === 'on',
+    },
   );
   return (
     <>

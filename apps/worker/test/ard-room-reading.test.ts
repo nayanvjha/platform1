@@ -161,6 +161,41 @@ describe('J-30 v3 reading on the fake adapter (acceptance 3)', () => {
   });
 });
 
+describe('AI-PEOPLE (D-15): a reading told people may be present', () => {
+  const person = INTAKE_FIXTURES.find((f) => f.name === 'person')!;
+  const read = async (params: Record<string, unknown>) => {
+    const fileId = crypto.randomUUID();
+    await temp.sql`
+      INSERT INTO files (id, owner_user_id, purpose, visibility, storage_key, mime, size_bytes, width, height, sha256,
+                         variants, scan_status, moderation_status, exif_stripped, upload_completed_at, source_kind)
+      VALUES (${fileId}, ${owner}, 'ai_input', 'private', ${`files/${fileId}/display.png`}, 'image/png', 100, 16, 16,
+              ${person.sha256}, ${JSON.stringify({ display: `files/${fileId}/display.png` })}::jsonb, 'clean',
+              'pending', true, now(), 'user_upload')`;
+    const runId = await newRun(temp.sql, owner, 'room_analysis', { inputs: [fileId], params });
+    await temp.sql`UPDATE ai_runs SET prompt_version = 'p3' WHERE id = ${runId}`;
+    const deps: RunDeps = {
+      sql: temp.sql,
+      storage: new MemoryStorage().asStorage(),
+      registry: new AiRegistry([new FakeAdapter()]),
+      log,
+      sleep: () => Promise.resolve(),
+      allowTestHooks: true,
+    };
+    await runAiJob(deps, runId);
+    const [run] = await temp.sql<{ output: { refusal: unknown } }[]>`
+      SELECT output FROM ai_runs WHERE id = ${runId}`;
+    return run!.output;
+  };
+
+  it('without people_allowed the person photo is refused, as before', async () => {
+    expect((await read({})).refusal).toBe('person');
+  });
+
+  it('with people_allowed the stored text gets the note and the room is read', async () => {
+    expect((await read({ people_allowed: true })).refusal).toBeNull();
+  });
+});
+
 describe('AIA-1 (W1): a reading that counted wall vents as openings is stored, not blocked', () => {
   /** The model's v2 list counts two high wall vents the v3 lists do not hold. */
   class VentCountingFake extends FakeAdapter {

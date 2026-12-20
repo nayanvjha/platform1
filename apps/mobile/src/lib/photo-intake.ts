@@ -90,6 +90,8 @@ export interface IntakeOptions {
   retryMs?: number;
   /** AHS-P08.5: the long edge the photo is resized to before it is sent (default 3,000 px). */
   maxEdge?: number;
+  /** AI-PEOPLE (D-15): ask the check to report people instead of refusing (designer, switch on). */
+  allowPeople?: boolean;
 }
 
 /** Upload, check and save one photo. The steps and their order are AI-02's, unchanged. */
@@ -120,7 +122,7 @@ export async function intakePhoto(
   o.onChecking?.();
   for (let attempt = 0; attempt < 2; attempt += 1) {
     try {
-      const check = await aiApi.checkRoomPhoto(fileId);
+      const check = await aiApi.checkRoomPhoto(fileId, o.allowPeople ? { allowPeople: true } : {});
       if (signal?.aborted) return { kind: 'aborted' };
       const room = await saveRoom(fileId);
       if (signal?.aborted) return { kind: 'aborted' };

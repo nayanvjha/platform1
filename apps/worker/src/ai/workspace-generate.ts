@@ -27,6 +27,7 @@ import {
   DEFAULT_FRAGMENTS_V4,
   DEFAULT_FRAGMENTS_V5,
   FAKE_PEOPLE_CHECK,
+  INTAKE_FIXTURES,
   aspectRatioOf,
   fragmentsV4FromSchema,
   peopleLeftFor,
@@ -575,6 +576,11 @@ async function testBytes(
       width: meta.width ?? concept.width,
       height: meta.height ?? concept.height,
     };
+  }
+  // AI-PEOPLE: the concept comes back as the intake person fixture (the fake people check sees it).
+  if (kind === 'person') {
+    const person = INTAKE_FIXTURES.find((f) => f.name === 'person')!;
+    return { bytes: person.bytes, mime: 'image/png', width: 16, height: 16 };
   }
   if (kind === 'blank') {
     const bytes = await sharp({

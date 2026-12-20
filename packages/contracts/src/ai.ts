@@ -1419,7 +1419,17 @@ export const RoomPhotoWarning = z.enum(['too_dark', 'blurred', 'too_close']);
 export type RoomPhotoWarning = z.infer<typeof RoomPhotoWarning>;
 
 /** `POST /ai/room-photos` body: a file uploaded with purpose `ai_input`. */
-export const RoomPhotoCheckRequest = z.object({ file_id: id }).strict();
+export const RoomPhotoCheckRequest = z
+  .object({
+    file_id: id,
+    /**
+     * AI-PEOPLE (D-15): sent only by the room designer's intake, and only while the app's feature
+     * list has `mvx_ai_people` on. With it (and the switch on) people are reported, not refused;
+     * every other caller (older apps, the old room photo screen, the web) is refused as before.
+     */
+    allow_people: z.literal(true).optional(),
+  })
+  .strict();
 export type RoomPhotoCheckRequest = z.infer<typeof RoomPhotoCheckRequest>;
 
 /** `POST /ai/room-photos` 200 answer. A refusal answers 422 `AI_PHOTO_REFUSED` instead. */

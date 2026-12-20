@@ -31,6 +31,18 @@ const flush = async () => {
 afterEach(() => mockIntake.mockReset());
 
 describe('room photo with people (AI-PEOPLE)', () => {
+  it('asks the check to report people only when the caller says the switch is on', async () => {
+    mockIntake.mockResolvedValue({ kind: 'aborted' });
+    const off = renderHook(() => usePhotoIntake(jest.fn()));
+    act(() => off.result.current.start(PICKED));
+    await flush();
+    expect(mockIntake.mock.calls[0]![1]).not.toHaveProperty('allowPeople');
+    const on = renderHook(() => usePhotoIntake(jest.fn(), { allowPeople: true }));
+    act(() => on.result.current.start(PICKED));
+    await flush();
+    expect(mockIntake.mock.calls[1]![1]).toMatchObject({ allowPeople: true });
+  });
+
   it('no people (switch off or none seen): hands on at once with no choice', async () => {
     mockIntake.mockResolvedValue({ kind: 'checked', fileId: FILE, result: 'good', room: ROOM });
     const ready = jest.fn();

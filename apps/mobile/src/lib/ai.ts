@@ -101,10 +101,11 @@ export const aiApi = {
       schema: BoardSaved,
     }),
   /** AI-02: the photo check on an uploaded `ai_input` photo (200 ok or warn; 422 refusals). */
-  checkRoomPhoto: (fileId: string) =>
+  checkRoomPhoto: (fileId: string, o: { allowPeople?: boolean } = {}) =>
     api.request('/ai/room-photos', {
       method: 'POST',
-      body: { file_id: fileId },
+      // AI-PEOPLE (D-15): asked only by the room designer while `mvx_ai_people` reads on.
+      body: o.allowPeople ? { file_id: fileId, allow_people: true } : { file_id: fileId },
       schema: RoomPhotoCheck,
       idempotencyKey: roomKeys.keyFor(`room-photo:${fileId}`),
       screenId: 'AI-02',

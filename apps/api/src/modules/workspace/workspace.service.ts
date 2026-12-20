@@ -591,10 +591,12 @@ export class WorkspaceService {
 
   async update(actor: UserActor, projectId: string, rawBody: unknown): Promise<WorkspaceProject> {
     await this.assertWorkspaceOn();
-    await this.own(actor, projectId);
+    const row = await this.own(actor, projectId);
     const body = parseBody(UpdateWorkspaceSettings, rawBody);
     // AHS-P06.1: the room state is not stored while `ahs_photo_tools` is off.
     if (body.settings) body.settings = await this.photoToolSettings(body.settings);
+    // AI-PEOPLE: a draft without the people choice keeps the stored one (as the preferences do).
+    if (body.settings) body.settings = await this.withStoredPeople(row, body.settings);
     if (body.settings) await this.checkDraft(body.settings, body.settings.concepts);
     await this.db.sql.begin(async (tx) => {
       if (body.title !== undefined) {
@@ -648,8 +650,10 @@ export class WorkspaceService {
     await this.gateway.preflight(actor, 'room_redesign');
     // AHS-P06.1: the room state is neither stored nor sent while `ahs_photo_tools` is off.
     body.settings = await this.photoToolSettings(body.settings);
-    // AI-PEOPLE (D-15): a client that says nothing (the web, an older app) gets the default,
-    // "Remove people from the design", when the photo check saw people and the switch is on.
+    // AI-PEOPLE (D-15): a request without the choice keeps the stored one; a client that never
+    // chose (the web, an older app) gets the default, "Remove people from the design", when the
+    // photo check saw people and the switch is on.
+    body.settings = await this.withStoredPeople(project, body.settings);
     if (body.settings.people === undefined && (await this.peopleSeen(actor, project)))
       body.settings = { ...body.settings, people: 'remove' };
     // AHS-P06.6: the pass and the chosen first-pass picture ride only with the switch on (the flow
@@ -1148,6 +1152,17 @@ export class WorkspaceService {
       return settings;
     if (await this.features.isOn('ahs_photo_tools')) return settings;
     return withoutPhotoTools(settings);
+  }
+
+  /** AI-PEOPLE (D-15): the stored people choice when this draft has none (switch on only). */
+  private async withStoredPeople(
+    row: ProjectRow,
+    settings: WorkspaceSettings,
+  ): Promise<WorkspaceSettings> {
+    if (settings.people !== undefined) return settings;
+    const stored = this.draft(row).people;
+    if (!stored || !(await this.features.isOn('mvx_ai_people'))) return settings;
+    return { ...settings, people: stored };
   }
 
   /**

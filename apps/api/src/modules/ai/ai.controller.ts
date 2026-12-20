@@ -234,7 +234,7 @@ export class AiController {
     @CurrentUser() actor: UserActor,
     @Body(new ZodPipe(RoomPhotoCheckRequest)) body: RoomPhotoCheckRequest,
   ): Promise<RoomPhotoCheck> {
-    return this.intake.check(actor, body.file_id);
+    return this.intake.check(actor, body.file_id, { allowPeople: body.allow_people === true });
   }
 
   /**

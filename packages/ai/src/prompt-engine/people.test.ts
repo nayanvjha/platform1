@@ -106,7 +106,32 @@ describe('people sentences (people/v1)', () => {
     }
   });
 
-  it('withPeople drops non-essential sections, never the people sentence, and marks trimmed', () => {
+  it('withPeople never drops the locks or the member words to make room', () => {
+    const long = 'x'.repeat(1200);
+    const r = withPeople(
+      [
+        { id: 'system_rules', text: 'Rules.' },
+        { id: 'room_facts', text: long },
+        { id: 'user_instruction', text: long },
+        { id: 'locks', text: 'Keep exactly: the sofa, the walls.' },
+        { id: 'preferences', text: long },
+        { id: 'negative', text: 'Do not add people.' },
+      ],
+      [],
+      'keep',
+    );
+    const ids = r.sections.map((s) => s.id);
+    expect(ids).toEqual([
+      'system_rules',
+      'user_instruction',
+      'locks',
+      'preferences',
+      'people',
+      'negative',
+    ]);
+  });
+
+  it('withPeople drops droppable sections, never the people sentence, and marks trimmed', () => {
     const long = 'x'.repeat(1500);
     const r = withPeople(
       [
