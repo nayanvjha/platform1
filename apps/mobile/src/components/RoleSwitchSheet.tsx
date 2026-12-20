@@ -91,13 +91,17 @@ export function RoleSwitchSheet({
     }
   }
 
+  // The button names the other role, so pressing it switches to that role even when no row was
+  // tapped first (device-seen: it did nothing until a row was picked).
+  const target: UserRole = selected === active ? other : selected;
+
   function confirmSwitch() {
     const body = unsavedChanges();
     if (body) {
       setConfirmDiscard(body);
       return;
     }
-    void switchTo(selected);
+    void switchTo(target);
   }
 
   /** Adds the other role and moves into it: P-01 for a new professional, Home for a homeowner. */
@@ -196,10 +200,10 @@ export function RoleSwitchSheet({
 
   const footer = dual ? (
     <Button
-      label={`Switch to ${LABEL[other]}`}
+      label={`Switch to ${LABEL[target]}`}
       loading={busy}
       loadingLabel="Switching"
-      disabled={selected === active || offline}
+      disabled={offline}
       reason={offline ? 'Connect to switch.' : undefined}
       onPress={confirmSwitch}
     />
@@ -243,7 +247,7 @@ export function RoleSwitchSheet({
         }}
         onConfirm={() => {
           setConfirmDiscard(null);
-          void switchTo(selected);
+          void switchTo(target);
         }}
       />
     </>

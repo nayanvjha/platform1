@@ -12,6 +12,7 @@ import { useAuth } from '@/lib/auth';
 import { useIsOffline } from '@/lib/connection';
 import { space } from '@/theme';
 import { ContinueStart } from '@/components/part-proposals/ContinueStart';
+import { DESIGNER_COPY, designerOn } from '@/components/ai-workspace/designer-model';
 import { WaitingForYou } from '@/components/part-proposals/WaitingForYou';
 import { AIConsentSheet } from './AIConsentSheet';
 import { AIStatePanel } from './AIStatePanel';
@@ -164,6 +165,16 @@ export function AiHub() {
       {!suspended ? <WaitingForYou /> : null}
       {!suspended && !offlinePanelOnly ? <ContinueStart /> : null}
 
+      {showWorkspace && designerOn(features) ? (
+        // AI-01: the one door into the guided flow; the projects list stays under "My designs".
+        <RoomStartCard
+          onPress={() => router.push('/ai/designer')}
+          title={DESIGNER_COPY.entryTitle}
+          sub={DESIGNER_COPY.entryBody}
+          icon="ai"
+          testID="ai-start-designer"
+        />
+      ) : null}
       {showWorkspace ? (
         <RoomStartCard
           onPress={() => router.push('/ai/workspace')}

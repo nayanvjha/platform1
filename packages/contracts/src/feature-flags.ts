@@ -219,6 +219,18 @@ export const FeatureFlagId = z.enum([
   'mvx_pro_completeness',
   // HZ-03 (TATVA-MVP-EXPERIENCE).
   'mvx_pro_claims',
+  // PT-03 (TATVA-MVP-EXPERIENCE).
+  'mvx_idea_source_labels',
+  // PS-06 (TATVA-MVP-EXPERIENCE).
+  'mvx_plan_upload_in_project',
+  // MB-01 (TATVA-MVP-EXPERIENCE).
+  'mvx_moodboard_entry',
+  // AI-08 (TATVA-MVP-EXPERIENCE).
+  'mvx_ai_results',
+  // AI-01 (TATVA-MVP-EXPERIENCE).
+  'mvx_ai_designer_entry',
+  // HZ-02 part 3 (TATVA-MVP-EXPERIENCE).
+  'mvx_pro_gate',
   // MB-09 (TATVA-MVP-EXPERIENCE).
   'mvx_moodboard_share',
 ]);
@@ -1672,6 +1684,71 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     requires: ['mvx_pro_registration_v2'],
     testingDefault: false,
     note: 'HZ-03: a professional declares or submits claims (COA registration, GSTIN, qualification, years of experience, award) with evidence (GET and PUT /professionals/me/claims); staff decide each one in the console (POST /admin/verifications/{id}/claims/{claimId}/decision: verified, needs more, rejected with a reason). Verified only by staff (the worker cannot write the table; a verified row names the staff member). A changed verified value goes back to submitted. Off everywhere (seed 232) until the console and phone walks pass; D-MVX-04 (mandatory claims) not decided.',
+  },
+  {
+    id: 'mvx_idea_source_labels',
+    title: 'Source labels on ideas',
+    area: 'Ideas and boards',
+    brief: false,
+    built: true,
+    backing: [feature('mvx_idea_source_labels')],
+    requires: ['inspiration_feed'],
+    testingDefault: false,
+    note: 'PT-03: every idea tile and detail says where its picture came from (Real project, Licensed photograph, Made with Tatva AI, the SMC-07 other-tool words, Edited with AI, Source not stated), worked out by ideaSourceLabel from stored provenance only, with the project area in the caption; the related rail says when it widened past the same room. Only for clients listing idea_source. No legal gate of its own: the other-tool words still need smc_provenance_labels (counsel wording OD-15). Off everywhere (seed 240) until the phone walk passes.',
+  },
+  {
+    id: 'mvx_plan_upload_in_project',
+    title: 'Upload a plan into a home project',
+    area: 'House plans',
+    brief: false,
+    built: true,
+    backing: [feature('mvx_plan_upload_in_project')],
+    requires: ['plan_input'],
+    testingDefault: false,
+    note: 'PS-06: an uploaded plan (PNG, JPEG, PDF, DXF) is saved into the member\'s chosen home project or a new one; POST /plans takes an optional source "upload" (version 1 is an import); the web shows "Not scaled yet" until a typed length and lists the project\'s plans with an upload entry; the phone viewer shows a project chip, versions and "Open on a computer". No legal gate. Off everywhere (seed 233) until the web and phone walks pass.',
+  },
+  {
+    id: 'mvx_moodboard_entry',
+    title: 'One Moodboard entry',
+    area: 'Ideas and boards',
+    brief: false,
+    built: true,
+    backing: [feature('mvx_moodboard_entry')],
+    requires: ['canvas_web'],
+    testingDefault: false,
+    note: "MB-01: one Moodboard list and start sheet on phone and web. GET /canvas/documents?include=boards adds board_stubs (old boards not yet moodboards; the plain list is unchanged), POST /canvas/documents/from-board turns the caller's board into its board_a4 moodboard once (idempotent; the board is only read). Off: the separate Boards and Canvas entries as before; converted moodboards stay editable. No legal gate. Off everywhere (seed 271) until the phone walk passes.",
+  },
+  {
+    id: 'mvx_ai_results',
+    title: 'Tatva AI results: looks and the refine line',
+    area: 'Room photo and Tatva AI',
+    brief: false,
+    built: true,
+    backing: [feature('mvx_ai_results')],
+    requires: ['ai_workspace'],
+    testingDefault: false,
+    note: 'AI-08 part 1: the pictures of a run are named Look A, Look B, Look C (with the concept name when it has one), and a Refine with Tatva AI line sits under the picture where the chat is on (the same chat, consent, limits and turn route). With redesign_variations also on, Another look asks POST /workspace/projects/{id}/variations for two more takes on the version shown, and the server ties that run to the design project (room_redesigns) so its pictures join the strip; off, the route behaves as before. Paid like any room redesign (the existing allowance and ceiling apply). No legal gate. Off everywhere (seed 238) until the phone walk passes.',
+  },
+  {
+    id: 'mvx_ai_designer_entry',
+    title: 'Redesign my room, the guided Tatva AI flow',
+    area: 'Room photo and Tatva AI',
+    brief: false,
+    built: true,
+    backing: [feature('mvx_ai_designer_entry')],
+    requires: ['ai_workspace'],
+    testingDefault: false,
+    note: 'AI-01: one door "Redesign my room" (Tatva AI hub, Home, the old room photo and new redesign routes) into five steps on the phone: photo, room, job, look, go, with a draft kept on the phone for 24 hours ("Resume your redesign"). Entry and order only: generation, consent, limits and the per-picture ceiling are the existing ai_workspace path and are enforced by the server whether this is on or off. No legal gate (the consent sheet and its wording are unchanged). Off everywhere (seed 236) until the phone walk passes.',
+  },
+  {
+    id: 'mvx_pro_gate',
+    title: 'Directory lists only complete profiles',
+    area: 'People and projects',
+    brief: false,
+    built: true,
+    backing: [feature('mvx_pro_gate')],
+    testingDefault: false,
+    note: 'HZ-02 part 3: while on, GET /professionals, search, the counts, the home rail and a profile page (404) list only professionals who are verified and meet the published profile minimum (the same rule as the completeness checklist). Existing conversations, enquiries and project teams are unaffected. No legal gate. Hides live profiles: stays off in production until the count of listed profiles it would hide is reported to the founder (HZ-02 section 12; count query in EVIDENCE/HZ-02/hidden-count.sql). Off everywhere (seed 245).',
   },
   {
     id: 'mvx_moodboard_share',
