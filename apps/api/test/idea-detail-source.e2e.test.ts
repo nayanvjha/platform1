@@ -119,6 +119,35 @@ describe('idea source labels (PT-03)', () => {
     expect(await read()).toBe('real_project');
   });
 
+  it('a labelled sample from Tatva\'s own library reads "Licensed photograph", never "Real project"', async () => {
+    // Found on the RMX3782 (19 Dec): a sample said "Real project" above "Not a real client's home".
+    await on(true);
+    const idea = kitchens[0]!;
+    const original = await fileOf(idea);
+    const [owner] = await h.db.sql<{ pro: string }[]>`
+      SELECT pp.professional_id AS pro FROM portfolio_images pi
+        JOIN portfolio_projects pp ON pp.id = pi.project_id WHERE pi.id = ${idea}`;
+    const [lib] = await h.db.sql<{ id: string }[]>`
+      INSERT INTO files (owner_user_id, purpose, storage_key, mime, size_bytes, width, height,
+                         scan_status, moderation_status, exif_stripped, upload_completed_at,
+                         source_kind, rights, variants)
+      SELECT owner_user_id, purpose, storage_key || '-library', mime, size_bytes, width, height,
+             scan_status, moderation_status, exif_stripped, upload_completed_at,
+             'tatva_owned', '{"licence_id":"tatva-assignment"}'::jsonb, variants
+        FROM files WHERE id = ${original} RETURNING id`;
+    try {
+      await h.db.sql`UPDATE professionals SET is_sample = true WHERE id = ${owner!.pro}`;
+      await h.db.sql`UPDATE portfolio_images SET file_id = ${lib!.id} WHERE id = ${idea}`;
+      await h.valkey.flushdb();
+      const d = IdeaDetail.parse((await guest(`${IDEAS}/${idea}`).expect(200)).body);
+      expect(d.source).toEqual({ code: 'licensed_photo', label: 'Licensed photograph' });
+    } finally {
+      await h.db.sql`UPDATE portfolio_images SET file_id = ${original} WHERE id = ${idea}`;
+      await h.db.sql`UPDATE professionals SET is_sample = false WHERE id = ${owner!.pro}`;
+      await h.valkey.flushdb();
+    }
+  });
+
   it('the related rail says it widened when fewer than 4 share the room', async () => {
     await on(true);
     const rel = RelatedIdeas.parse((await guest(`${IDEAS}/${seed.id}/related`).expect(200)).body);
