@@ -376,6 +376,42 @@ describe('new design and samples (02-SCREEN-SPECS 3.1)', () => {
     expect(calls('POST', '/workspace/projects')).toHaveLength(0);
   });
 
+  it('Tatva AI cannot check photos: the true reason and the photo kept, never the connection line', async () => {
+    mockParams = { new: '1' };
+    serve();
+    mockSample.mockResolvedValue({ uri: 'file:///s.jpg', width: 10, height: 10 });
+    mockIntake.mockResolvedValue({
+      kind: 'saved',
+      fileId: wsId(3),
+      room: { setId: wsId(2), lowResolution: false },
+      checkUnavailable: true,
+    });
+    show(<WorkspaceIndexRoute />);
+    await flush();
+    await press(screen.getByRole('button', { name: 'Living room wall' }));
+    expect(
+      screen.getByText(
+        'Tatva AI cannot check photos right now. Your photo is saved; try again later.',
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByText(/could not reach Tatva/)).toBeNull();
+    expect(calls('POST', '/workspace/projects')).toHaveLength(0);
+  });
+
+  it('Tatva AI cannot check photos and nothing was saved: says so without claiming it was saved', async () => {
+    mockParams = { new: '1' };
+    serve();
+    mockSample.mockResolvedValue({ uri: 'file:///s.jpg', width: 10, height: 10 });
+    mockIntake.mockResolvedValue({ kind: 'unavailable' });
+    show(<WorkspaceIndexRoute />);
+    await flush();
+    await press(screen.getByRole('button', { name: 'Living room wall' }));
+    expect(
+      screen.getByText('Tatva AI cannot check photos right now. Try again later.'),
+    ).toBeTruthy();
+    expect(screen.queryByText(/could not reach Tatva/)).toBeNull();
+  });
+
   it('a photo with a warning asks "Use it anyway" before the project is made', async () => {
     mockParams = { new: '1' };
     serve({}, { 'POST /workspace/projects': () => Promise.resolve(wsProject()) });

@@ -8,6 +8,12 @@ import { createContext, type ReactNode } from 'react';
 export interface RootBarExtras {
   avatar?: ReactNode;
   trailing?: ReactNode;
+  /**
+   * UX-02 FR-2: the header carries one Inbox bell (messages and updates together), so the
+   * separate notifications bell is not drawn beside it. False on the tablet rail, where Messages
+   * is a rail item and the notifications bell stays.
+   */
+  inbox?: boolean;
 }
 
 export const RootBarContext = createContext<RootBarExtras | null>(null);

@@ -539,6 +539,21 @@ describe('H-31 results and filters', () => {
     expect(screen.getByRole('button', { name: 'Remove filter: Carpenter' })).toBeTruthy();
   });
 
+  it('focused and empty with no listed trade: says nobody is verified yet, never a blank page', async () => {
+    const base = mockRequest.getMockImplementation()!;
+    mockRequest.mockImplementation((path, opts) =>
+      path === '/taxonomy/categories?listed=true'
+        ? Promise.resolve({ data: [] })
+        : base(path, opts),
+    );
+    show(<ResultsScreen />);
+    await flush();
+    expect(screen.getByText("We're verifying professionals in Gurugram.")).toBeTruthy();
+    expect(screen.getByText('Nobody in this area has finished verification yet.')).toBeTruthy();
+    expect(screen.queryByText('Search by trade')).toBeNull();
+    expect(listCalls()).toEqual([]);
+  });
+
   it('field rules: 2 characters, no digit runs; the text goes only in the POST body', async () => {
     show(<ResultsScreen />);
     await flush();
