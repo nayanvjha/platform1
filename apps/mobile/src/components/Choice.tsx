@@ -394,7 +394,7 @@ const styles = StyleSheet.create({
   track: {
     width: size.switchW,
     height: size.switchH,
-    borderRadius: radius.ctl,
+    borderRadius: radius.round,
     justifyContent: 'center',
     paddingHorizontal: space[2],
   },

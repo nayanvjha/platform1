@@ -249,7 +249,7 @@ const k = StyleSheet.create({
   track: {
     width: size.switchW,
     height: size.switchH,
-    borderRadius: radius.ctl,
+    borderRadius: radius.round,
     padding: space[2],
     justifyContent: 'center',
     backgroundColor: c.bgSunken,
