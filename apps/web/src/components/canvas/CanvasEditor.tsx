@@ -2547,9 +2547,7 @@ export function CanvasEditor({
           onClose={closeDialog}
         />
       ) : null}
-      {dialog === 'list' ? (
-        <MoodboardListDialog docId={id} onClose={closeDialog} />
-      ) : null}
+      {dialog === 'list' ? <MoodboardListDialog docId={id} onClose={closeDialog} /> : null}
       {dialog === 'share' ? (
         <ShareDialog
           docId={id}
