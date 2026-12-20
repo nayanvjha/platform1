@@ -8,10 +8,10 @@
 import { ALLOWANCE } from '@/components/ai/copy';
 
 export const PROPOSAL_COPY = {
-  title: 'Tatva AI plan',
   make: 'Make it',
   notNow: 'Not now',
   making: 'Starting',
+  wait: 'A change is being made. Make it when it is finished.',
   declined: 'Not made. Nothing was used up.',
   replaced: 'Replaced by your newer message. Nothing was used up.',
   older: 'Replaced by your newer message.',

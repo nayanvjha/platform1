@@ -497,6 +497,24 @@ describe('AI-08 proposal before spend (was: plan before Run)', () => {
     );
   });
 
+  it('while a picture is being made, Make it waits (no confirm is sent); Not now still works', async () => {
+    turns = [memberTurn, proposal];
+    serve({
+      flags: ON,
+      project: () =>
+        wsProject({
+          chat_state: 'on',
+          runs: [done(), wsRun({ run_id: wsId(31), status: 'running', stage: 'generating' })],
+          turns,
+        }),
+    });
+    await open();
+    expect(screen.getByTestId('ws-chat-proposal-wait')).toBeTruthy();
+    await press(screen.getByTestId('ws-chat-make-it'));
+    expect(calls('POST', CONFIRM_PATH)).toHaveLength(0);
+    expect(screen.getByTestId('ws-chat-not-now')).toBeEnabled();
+  });
+
   it('a question gets its answer with no card and no confirm step', async () => {
     serve(
       { flags: ON, project },

@@ -57,6 +57,7 @@ import { CHAT_DIFF } from './chat-diff-copy';
 import { chatDiff, workingOnLine, type ChatDiff, type DiffState } from './chat-diff';
 import { editStageLine } from './edit-model';
 import { PROPOSAL_COPY, TURN_DECLINED, TURN_REPLACED } from './proposal';
+import { activeEditOf, isActiveRun } from './workspace-model';
 import { FigureList, MemoryList, type MemoryState } from './MemoryList';
 import { StageIndicator } from './StageIndicator';
 import { t } from './workspace-copy';
@@ -180,8 +181,8 @@ export function useChat({
   }
 
   /** AI-08: "Make it" (`yes`) or "Not now" on a proposal. Never two at once, never twice. */
-  async function decide(turnId: string, yes: boolean) {
-    if (deciding.current !== null || offline || notSetUp || paused) return;
+  async function decide(turnId: string, yes: boolean): Promise<boolean> {
+    if (deciding.current !== null || offline || notSetUp || paused) return false;
     deciding.current = turnId;
     setDecidingId(turnId);
     setRefusal(null);
@@ -193,10 +194,12 @@ export function useChat({
     const r = yes ? await confirm(turnId, n) : await decline(turnId);
     deciding.current = null;
     setDecidingId(null);
-    if (r.ok || r.aborted) return;
+    if (r.ok) return true;
+    if (r.aborted) return false;
     const why = chatRefusalOf(r);
     setRefusal(why);
     if (yes && why.kind === 'consent') askConsent(() => void decide(turnId, true));
+    return false;
   }
 
   async function showOlder() {
@@ -309,6 +312,7 @@ export function ChatThread({
   refine = false,
   memory,
   costLine,
+  onMade,
 }: {
   chat: ChatState;
   project: WorkspaceProject;
@@ -324,8 +328,12 @@ export function ChatThread({
   memory?: MemoryState;
   /** AI-08: the cost line on a proposal card, from the server's allowance. */
   costLine?: (kind: 'generate' | 'edit') => string;
+  /** AI-08: Make it started the change (the screen brings the picture into view). */
+  onMade?: () => void;
 }) {
   const { turns, pending, refusal, offline } = chat;
+  // AI-08: while a picture or an edit is being made, Make it waits (the server would say busy).
+  const imageBusy = p.runs.some(isActiveRun) || !!activeEditOf(p);
   const working = workingTurnId(turns, p);
   // P1.7 (054): what the running image step is about, from the turn's own intent.
   const workingOn = workingOnLine(turns, p);
@@ -386,8 +394,12 @@ export function ChatThread({
               proposal={{
                 deciding: chat.decidingId,
                 disabled: chat.offline || chat.notSetUp || chat.paused,
+                busy: imageBusy,
                 cost: (k) => (costLine ? costLine(k) : ''),
-                onDecide: (yes) => void chat.decide(turn.id, yes),
+                onDecide: (yes) =>
+                  void chat.decide(turn.id, yes).then((made) => {
+                    if (made && yes) onMade?.();
+                  }),
               }}
               onSeeVersion={onSeeVersion}
               onSeeDesigns={onSeeDesigns}
@@ -742,6 +754,8 @@ function AssistantReply({
   proposal: {
     deciding: string | null;
     disabled: boolean;
+    /** An image step is running: Make it waits for it (Not now still works). */
+    busy: boolean;
     cost: (kind: 'generate' | 'edit') => string;
     onDecide: (yes: boolean) => void;
   };
@@ -765,6 +779,11 @@ function AssistantReply({
       {diff ? <ChangeList diff={diff} /> : null}
       {proposed && latest ? (
         <View style={s.proposal} testID="ws-chat-proposal" accessibilityLiveRegion="polite">
+          {proposal.busy ? (
+            <WsText variant="small" tone="secondary" testID="ws-chat-proposal-wait">
+              {PROPOSAL_COPY.wait}
+            </WsText>
+          ) : null}
           {proposal.cost(proposedKind) ? (
             <WsText variant="small" testID="ws-chat-proposal-cost">
               {proposal.cost(proposedKind)}
@@ -776,7 +795,7 @@ function AssistantReply({
               label={proposal.deciding === turn.id ? PROPOSAL_COPY.making : PROPOSAL_COPY.make}
               small
               busy={proposal.deciding === turn.id}
-              disabled={proposal.disabled || proposal.deciding !== null}
+              disabled={proposal.disabled || proposal.busy || proposal.deciding !== null}
               onPress={() => proposal.onDecide(true)}
             />
             <WsButton

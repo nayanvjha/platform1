@@ -1541,6 +1541,8 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
                   refine={refineFirst}
                   memory={memory}
                   costLine={chatCost}
+                  // AI-08: after Make it the sheet comes down so the picture being made shows.
+                  onMade={rest}
                   onMarkPart={
                     markTarget && p.edits_state !== 'off'
                       ? (words) => {
