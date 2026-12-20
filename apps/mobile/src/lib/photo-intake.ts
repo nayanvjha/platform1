@@ -146,7 +146,10 @@ export async function intakePhoto(
         const notSetUp = err.details.reason === 'not_set_up' || err.details.reason === 'no_adapter';
         const room = await saveRoom(fileId);
         if (signal?.aborted) return { kind: 'aborted' };
-        if (room) return notSetUp ? { kind: 'saved', fileId, room } : { kind: 'saved', fileId, room, checkUnavailable: true };
+        if (room)
+          return notSetUp
+            ? { kind: 'saved', fileId, room }
+            : { kind: 'saved', fileId, room, checkUnavailable: true };
         return notSetUp ? { kind: 'failed', progress } : { kind: 'unavailable' };
       }
       if (

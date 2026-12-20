@@ -174,7 +174,9 @@ export class AiIntakeService {
         // or the key: a rejected key read as a bare PROVIDER_UNAVAILABLE before (20 Dec 2026).
         const e = err as { name?: unknown; kind?: unknown; message?: unknown };
         if (e?.name === 'AiProviderError')
-          this.log.warn(`room_analysis provider error kind=${String(e.kind)} code=${String(e.message)}`);
+          this.log.warn(
+            `room_analysis provider error kind=${String(e.kind)} code=${String(e.message)}`,
+          );
         if (err instanceof ApiError) throw err;
         throw new ApiError('AI_DISABLED', { reason: 'unavailable' });
       }

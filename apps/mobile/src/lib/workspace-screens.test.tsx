@@ -406,7 +406,9 @@ describe('new design and samples (02-SCREEN-SPECS 3.1)', () => {
     show(<WorkspaceIndexRoute />);
     await flush();
     await press(screen.getByRole('button', { name: 'Living room wall' }));
-    expect(screen.getByText('Tatva AI cannot check photos right now. Try again later.')).toBeTruthy();
+    expect(
+      screen.getByText('Tatva AI cannot check photos right now. Try again later.'),
+    ).toBeTruthy();
     expect(screen.queryByText(/could not reach Tatva/)).toBeNull();
   });
 
