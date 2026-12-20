@@ -118,8 +118,12 @@ describe('design tokens', () => {
   });
 
   it('D-G-11 and D-G-12 decided (section 8.1): kit roles switched, shipped names unchanged', () => {
-    expect(tokens.semantic.action.forest.bg).toBe(tokens.color.forest);
-    expect(tokens.semantic.action.forest['bg-pressed']).toBe(tokens.color.forest);
+    // D-UX-Q7 (21 Dec 2026): the kit fill keeps its role name but is the one ink action colour.
+    expect(tokens.semantic.action.forest.bg).toBe(tokens.semantic.action.primary.bg);
+    expect(tokens.semantic.action.forest['bg-pressed']).toBe(
+      tokens.semantic.action.primary['bg-pressed'],
+    );
+    expect(tokens.semantic.action.forest.bg).not.toBe(tokens.color.forest);
     expect(tokens.radius.control).toBe(4);
     expect(tokens.radius.float).toBe(8);
     expect(tokens.radius.ctl).toBe(8);

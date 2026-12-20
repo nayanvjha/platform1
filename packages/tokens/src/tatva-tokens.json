@@ -555,24 +555,24 @@
       },
       "forest": {
         "bg": {
-          "$value": "{color.forest}",
+          "$value": "{color.ink-1}",
           "$type": "color",
-          "$description": "D-G-11 decided (docs/00_MASTER_PLAN.md section 8.1, founder 24 Nov 2026): the kit action colour, used by @tatva/ui-web fills. Screens outside the kit keep action.primary (bronze) until they move onto the kit"
+          "$description": "Atelier Refined (D-UX-01b, D-UX-Q7, 21 Dec 2026): one action colour, dark ink. The kit fill keeps its role name; same as semantic.action.primary.bg"
         },
         "bg-hover": {
-          "$value": "{color.forest-hover}",
+          "$value": "{color.ink-2}",
           "$type": "color",
-          "$description": "D-G-11 decided (docs/00_MASTER_PLAN.md section 8.1, founder 24 Nov 2026): the kit action colour, used by @tatva/ui-web fills. Screens outside the kit keep action.primary (bronze) until they move onto the kit"
+          "$description": "Atelier Refined (D-UX-01b, D-UX-Q7, 21 Dec 2026): one action colour, dark ink. The kit fill keeps its role name; same as semantic.action.primary.bg-hover"
         },
         "bg-pressed": {
-          "$value": "{color.forest}",
+          "$value": "{color.ink-2}",
           "$type": "color",
-          "$description": "D-G-11 decided (docs/00_MASTER_PLAN.md section 8.1, founder 24 Nov 2026): kit action pressed (ivory text 11.77:1)"
+          "$description": "Atelier Refined (D-UX-01b, D-UX-Q7, 21 Dec 2026): one action colour, dark ink. The kit fill keeps its role name; same as semantic.action.primary.bg-pressed"
         },
         "text": {
           "$value": "{color.chalk-1}",
           "$type": "color",
-          "$description": "D-G-11 decided (docs/00_MASTER_PLAN.md section 8.1, founder 24 Nov 2026): the kit action colour, used by @tatva/ui-web fills. Screens outside the kit keep action.primary (bronze) until they move onto the kit"
+          "$description": "Atelier Refined (D-UX-01b, D-UX-Q7, 21 Dec 2026): one action colour, dark ink. The kit fill keeps its role name; same as semantic.action.primary.text"
         }
       }
     },
@@ -908,24 +908,24 @@
         },
         "forest": {
           "bg": {
-            "$value": "{color.forest}",
+            "$value": "{color.ink-1}",
             "$type": "color",
-            "$description": "Atelier Refined (D-UX-01b, 21 Dec 2026): forest workspace retired, same as semantic.action.forest.bg"
+            "$description": "Atelier Refined (D-UX-01b, D-UX-Q7, 21 Dec 2026): one action colour, dark ink. The kit fill keeps its role name; same as semantic.action.primary.bg"
           },
           "bg-hover": {
-            "$value": "{color.forest-hover}",
+            "$value": "{color.ink-2}",
             "$type": "color",
-            "$description": "Atelier Refined (D-UX-01b, 21 Dec 2026): forest workspace retired, same as semantic.action.forest.bg-hover"
+            "$description": "Atelier Refined (D-UX-01b, D-UX-Q7, 21 Dec 2026): one action colour, dark ink. The kit fill keeps its role name; same as semantic.action.primary.bg-hover"
           },
           "bg-pressed": {
-            "$value": "{color.forest}",
+            "$value": "{color.ink-2}",
             "$type": "color",
-            "$description": "Atelier Refined (D-UX-01b, 21 Dec 2026): forest workspace retired, same as semantic.action.forest.bg-pressed"
+            "$description": "Atelier Refined (D-UX-01b, D-UX-Q7, 21 Dec 2026): one action colour, dark ink. The kit fill keeps its role name; same as semantic.action.primary.bg-pressed"
           },
           "text": {
             "$value": "{color.chalk-1}",
             "$type": "color",
-            "$description": "Atelier Refined (D-UX-01b, 21 Dec 2026): forest workspace retired, same as semantic.action.forest.text"
+            "$description": "Atelier Refined (D-UX-01b, D-UX-Q7, 21 Dec 2026): one action colour, dark ink. The kit fill keeps its role name; same as semantic.action.primary.text"
           }
         }
       },

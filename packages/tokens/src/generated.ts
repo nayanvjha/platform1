@@ -130,9 +130,9 @@ export const tokens = {
         "text": "#F9F6EE"
       },
       "forest": {
-        "bg": "#1A3830",
-        "bg-hover": "#24463C",
-        "bg-pressed": "#1A3830",
+        "bg": "#1E1D1A",
+        "bg-hover": "#4A453E",
+        "bg-pressed": "#4A453E",
         "text": "#F9F6EE"
       }
     },
@@ -238,9 +238,9 @@ export const tokens = {
           "text": "#F9F6EE"
         },
         "forest": {
-          "bg": "#1A3830",
-          "bg-hover": "#24463C",
-          "bg-pressed": "#1A3830",
+          "bg": "#1E1D1A",
+          "bg-hover": "#4A453E",
+          "bg-pressed": "#4A453E",
           "text": "#F9F6EE"
         }
       },
