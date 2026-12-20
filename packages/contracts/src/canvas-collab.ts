@@ -155,6 +155,10 @@ export const CanvasExportCreate = z
      * Words are written as selectable text either way.
      */
     paper: z.enum(['A4-portrait', 'A4-landscape', 'A3-portrait', 'A3-landscape']).optional(),
+    /** MB-09 (`mvx_moodboard_share`): a PDF gets a footer band (title, date, Made on Tatva). */
+    footer: z.boolean().optional(),
+    /** MB-09: a PDF gets a last page "What is on this moodboard" (products, no price). */
+    item_list: z.boolean().optional(),
   })
   .strict();
 export type CanvasExportCreate = z.infer<typeof CanvasExportCreate>;

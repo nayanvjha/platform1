@@ -397,3 +397,35 @@ describe('crop, flip and opacity (SMC-04)', () => {
     await temp.sql`DELETE FROM canvas_elements WHERE id IN ${temp.sql([cut, turned, faint])}`;
   });
 });
+
+describe('footer and item list (MB-09)', () => {
+  it('a footer adds a band under the content and the item list adds a last page; off by default', async () => {
+    const frame = await insert(
+      el({
+        type: 'frame',
+        x: 4000,
+        y: 0,
+        w: 800,
+        h: 600,
+        props: { name: 'Footer', clip: true, fill: 'white' },
+      }),
+    );
+    const make = async (footer: boolean, itemList: boolean) => {
+      const [r] = await temp.sql<{ id: string }[]>`
+        INSERT INTO canvas_exports (document_id, requested_by, format, scope, scale, doc_version, footer, item_list)
+        VALUES (${doc}, ${owner}, 'pdf', ${JSON.stringify({ kind: 'frames', ids: [frame] })}::jsonb, 1, 1, ${footer}, ${itemList})
+        RETURNING id`;
+      expect(await runCanvasExport({ sql: temp.sql, storage }, r!.id)).toBe('ready');
+      const [f] = await temp.sql<{ key: string }[]>`
+        SELECT f.storage_key AS key FROM canvas_exports e JOIN files f ON f.id = e.file_id WHERE e.id = ${r!.id}`;
+      return PDFDocument.load(objects.get(f!.key)!);
+    };
+    const plain = await make(false, false);
+    expect(plain.getPageCount()).toBe(1);
+    expect(Math.round(plain.getPage(0).getSize().height)).toBe(600);
+    const footed = await make(true, false);
+    expect(Math.round(footed.getPage(0).getSize().height)).toBe(628);
+    const listed = await make(true, true);
+    expect(listed.getPageCount()).toBe(2);
+  });
+});

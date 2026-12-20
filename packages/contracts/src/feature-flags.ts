@@ -235,6 +235,8 @@ export const FeatureFlagId = z.enum([
   'mvx_ai_designer_entry',
   // HZ-02 part 3 (TATVA-MVP-EXPERIENCE).
   'mvx_pro_gate',
+  // MB-09 (TATVA-MVP-EXPERIENCE).
+  'mvx_moodboard_share',
   // MB-06 (TATVA-MVP-EXPERIENCE).
   'mvx_moodboard_products',
   // PT-07 (TATVA-MVP-EXPERIENCE).
@@ -1778,6 +1780,17 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     backing: [feature('mvx_pro_gate')],
     testingDefault: false,
     note: 'HZ-02 part 3: while on, GET /professionals, search, the counts, the home rail and a profile page (404) list only professionals who are verified and meet the published profile minimum (the same rule as the completeness checklist). Existing conversations, enquiries and project teams are unaffected. No legal gate. Hides live profiles: stays off in production until the count of listed profiles it would hide is reported to the founder (HZ-02 section 12; count query in EVIDENCE/HZ-02/hidden-count.sql). Off everywhere (seed 245).',
+  },
+  {
+    id: 'mvx_moodboard_share',
+    title: 'Moodboard export footer and item list',
+    area: 'Ideas and boards',
+    brief: false,
+    built: true,
+    backing: [feature('mvx_moodboard_share')],
+    requires: ['canvas_export'],
+    testingDefault: false,
+    note: 'MB-09: a PDF export may carry a footer band under the content (moodboard title, date as DD MMM YYYY, "Made on Tatva", and "Tatva AI concept, not measured" when the moodboard holds a Tatva AI item) and a last page "What is on this moodboard" listing the products with maker, material, colour and the size chip, never a price. Two optional request fields (footer, item_list) on POST /canvas/documents/{id}/exports; ignored while off. PNG and JPG footers, the 4:3 and 9:16 sizes, the phone Share sheet and present mode are later parts. No legal gate. Off everywhere (seed 322) until the walk passes.',
   },
   {
     id: 'mvx_moodboard_products',

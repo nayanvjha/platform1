@@ -500,6 +500,8 @@ export const SETTING = {
   mvxAiLooksFeatures: { key: 'features.mvx_ai_looks', schema: FeatureSwitchSetting },
   /** HZ-03: claims with evidence states and staff decisions (seed 232). */
   mvxProClaimsFeatures: { key: 'features.mvx_pro_claims', schema: FeatureSwitchSetting },
+  /** MB-09: export footer and item list page (seed 322). */
+  mvxMoodboardShareFeatures: { key: 'features.mvx_moodboard_share', schema: FeatureSwitchSetting },
   /** HZ-05: reviews tied to a real job (seed 239). */
   mvxReviewsFeatures: { key: 'features.mvx_reviews', schema: FeatureSwitchSetting },
   /** HZ-08: shortlist and compare professionals on a project (seed 360). */

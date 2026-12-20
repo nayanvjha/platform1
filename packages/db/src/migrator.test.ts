@@ -241,6 +241,8 @@ describe('migrations', () => {
       '0217',
       // UX-04: the Home next-step card's "Not now" (0240 to 0244 are reserved for the UX stream).
       '0240',
+      // MB-09: moodboard export footer.
+      '0250',
       // HZ-08: the project shortlist.
       '0270',
       // HZ-02 gate and the staff listing hide in the Ideas view.

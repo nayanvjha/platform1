@@ -4622,6 +4622,10 @@ export const canvasExports = pgTable('canvas_exports', {
   finishedAt: tstz('finished_at'),
   /** 0095 (W1.01): the output level printed on the file at issue time (1 to 5). */
   outputLevel: smallint('output_level'),
+  /** 0250 (MB-09): draw the footer band on the export. */
+  footer: boolean('footer').notNull().default(false),
+  /** 0250 (MB-09): a PDF gets a last page listing what is on the moodboard. */
+  itemList: boolean('item_list').notNull().default(false),
 });
 
 /** G-15 (0080): a view-only or comment-only link to a canvas (token stored as a hash). */
