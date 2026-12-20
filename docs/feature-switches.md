@@ -6,8 +6,8 @@ JSON, never this page.
 
 Production states read from /api/v1/app/features on 9 Dec 2026 (91 switches: 65 on, 14 off, 12 not set up), with the four switches outside MVP scope turned off and the registry rules applied (a switch whose requirement is off is off). Staging keeps the positions it had on 9 Dec 2026 (76 on, 12 off, 3 not set up): it is where work is tested, so the scope freeze does not turn anything off there. Not decided: the founder decides before any switch is changed.
 
-133 switches. Intended staging: 81 on, 52 off.
-Intended production: 65 on, 68 off.
+134 switches. Intended staging: 81 on, 53 off.
+Intended production: 65 on, 69 off.
 
 Compare a live environment with this matrix (read-only):
 
@@ -174,5 +174,6 @@ staff override in the console, with a reason and an audit row (registry rule 3).
 | `mvx_ai_results` | Tatva AI results: looks and the refine line | Room photo and Tatva AI | yes | off | off |
 | `mvx_ai_designer_entry` | Redesign my room, the guided Tatva AI flow | Room photo and Tatva AI | yes | off | off |
 | `mvx_pro_gate` | Directory lists only complete profiles | People and projects | yes | off | off |
+| `mvx_moodboard_notes` | Notes for the professional from a moodboard | Ideas and boards | yes | off | off |
 | `mvx_visual_search` | Find this look (search by photo) | Ideas and boards | yes | off | off |
 | `mvx_home_next_step` | Home next step | People and projects | yes | off | off |
