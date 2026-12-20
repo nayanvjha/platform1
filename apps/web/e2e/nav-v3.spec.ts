@@ -143,6 +143,51 @@ test.describe('SMC-16 navigation V3 (web)', () => {
     expect(labels.indexOf('Help')).toBeGreaterThan(labels.indexOf('Community'));
   });
 
+  // UX-02 FR-2 and FR-7: signed in, one Inbox bell in the header at every width; the count is in
+  // its name and capped at "9+"; it opens the Inbox. Signed out there is no bell and no request.
+  const unread = (page: Page, n: number) =>
+    page.route('**/api/v1/notifications?limit=1', (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ data: [], next_cursor: null, unread_count: n }),
+      }),
+    );
+
+  test('UX-02: signed out there is no Inbox bell', async ({ page }) => {
+    await page.goto(`${BASE}/`);
+    await expect(page.getByTestId('site-nav')).toBeVisible();
+    await expect(page.getByTestId('header-inbox')).toHaveCount(0);
+  });
+
+  for (const width of [1280, 768, 390]) {
+    test(`UX-02: signed in at ${width}, the bell names its count and opens the Inbox`, async ({
+      page,
+    }) => {
+      await signInMember(page);
+      await unread(page, 3);
+      await page.setViewportSize({ width, height: 844 });
+      await page.goto(`${BASE}/`);
+      const bell = page.getByRole('link', { name: 'Inbox, 3 unread' });
+      await expect(bell).toBeVisible();
+      await expect(bell).toHaveText('3');
+      await expect(bell).toHaveAttribute('href', '/notifications');
+      // The bell sits beside the other header actions; the header never scrolls sideways.
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      );
+      expect(overflow).toBeLessThanOrEqual(0);
+    });
+  }
+
+  test('UX-02: more than nine shows 9+ and says "more than 9"', async ({ page }) => {
+    await signInMember(page);
+    await unread(page, 12);
+    await page.goto(`${BASE}/`);
+    const bell = page.getByRole('link', { name: 'Inbox, more than 9 unread' });
+    await expect(bell).toHaveText('9+');
+  });
+
   for (const w of WIDTHS) {
     test(`Community passes axe and never scrolls sideways at ${w.width} (${w.name})`, async ({
       page,
