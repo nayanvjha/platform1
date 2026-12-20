@@ -34,7 +34,26 @@ export function ownerPublicSql(pro = 'pr', usr = 'u'): string {
                  WHERE vis_c.status = 'active' AND vis_c.id = ${p}.primary_category_id)
       OR EXISTS (SELECT 1 FROM professional_categories vis_pc
                  JOIN categories vis_c2 ON vis_c2.id = vis_pc.category_id
-                 WHERE vis_pc.professional_id = ${p}.id AND vis_c2.status = 'active')))`;
+                 WHERE vis_pc.professional_id = ${p}.id AND vis_c2.status = 'active'))
+    AND ${proGateSql(p)})`;
+}
+
+/**
+ * `features.mvx_pro_gate` (HZ-02 FR-3), read inside the query: an uncorrelated subquery, so
+ * Postgres reads the settings row once per statement. Same row the API's gate reads.
+ */
+export const PRO_GATE_ON_SQL = `coalesce((SELECT (vis_g.value->>'enabled')::boolean
+    FROM settings vis_g WHERE vis_g.key = 'features.mvx_pro_gate'), false)`;
+
+/**
+ * While the HZ-02 gate is on, a professional who misses the published minimum is not public
+ * anywhere: directory, profile, ideas, related ideas, matches, Home rails, boards (FR-3). Before
+ * 19 Dec only the directory and the profile page applied it, so ideas from a hidden profile
+ * stayed in the feed and their maker link led to "no longer available" (RMX3782 walk). CASE fixes
+ * the order: with the gate off the completeness subqueries never run.
+ */
+function proGateSql(pro: string): string {
+  return `(CASE WHEN ${PRO_GATE_ON_SQL} THEN ${professionalCompleteSql(pro)} ELSE true END)`;
 }
 
 /**
