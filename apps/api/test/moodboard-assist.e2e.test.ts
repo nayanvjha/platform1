@@ -57,8 +57,6 @@ const postJson = (path: string, token: string, body: object, key = randomUUID())
     .set(bearer(token))
     .set('Idempotency-Key', key)
     .send(body);
-const getRun = (token: string, runId: string) =>
-  request(server()).get(`/api/v1/ai/runs/${runId}`).set(bearer(token));
 
 /** What J-30 does for a text capability on the fake. */
 async function finishAsJ30(runId: string, modelOutput?: unknown): Promise<string> {
@@ -181,9 +179,10 @@ describe('Suggest with Tatva AI on a moodboard', () => {
     expect(dir.why).toContain('japandi');
     expect(dir.picks.saves).toEqual([saveId]);
     expect(JSON.stringify(done)).not.toMatch(/price|₹/);
-    const [{ v }] = await h.db.sql<
+    const [docRow] = await h.db.sql<
       { v: number }[]
     >`SELECT version AS v FROM canvas_documents WHERE id = ${doc}`;
+    const v = docRow!.v;
     const res = await postJson(`/canvas/documents/${doc}/assist/${id}/apply`, ho.token, {
       direction: 0,
       base_version: v,
