@@ -903,6 +903,8 @@ describe('route coverage', () => {
       'POST /api/v1/workspace/projects/:id/segments session',
       'POST /api/v1/workspace/projects/:id/spec/exports session',
       'POST /api/v1/workspace/projects/:id/turns session',
+      'POST /api/v1/workspace/projects/:id/turns/:turnId/cancel session',
+      'POST /api/v1/workspace/projects/:id/turns/:turnId/confirm session',
       'POST /api/v1/workspace/projects/:id/turns/preview session',
       'POST /api/v1/workspace/projects/:id/validate session',
       'POST /api/v1/workspace/projects/:id/variations session',
