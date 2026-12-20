@@ -32,10 +32,12 @@ const setting = (key: string, value: unknown) =>
   h.db
     .sql`INSERT INTO settings (key, value, description) VALUES (${key}, ${JSON.stringify(value)}::jsonb, 'test')
            ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`;
-const api = (method: 'get' | 'post', path: string, token: string) =>
+const api = (method: 'get' | 'post' | 'patch', path: string, token: string) =>
   (method === 'get'
     ? request(server()).get(`/api/v1${path}`)
-    : request(server()).post(`/api/v1${path}`)
+    : method === 'patch'
+      ? request(server()).patch(`/api/v1${path}`)
+      : request(server()).post(`/api/v1${path}`)
   )
     .set(bearer(token))
     .set('Idempotency-Key', randomUUID());
@@ -349,5 +351,45 @@ describe('AI-08: hold_spend makes a proposal, confirm queues it once', () => {
     const payload = (await api('get', `/workspace/projects/${p.id}`, ho.token).expect(200)).body;
     expect(JSON.stringify(payload)).not.toMatch(/"held"|confirm_nonce/);
     expect(WorkspaceProject.safeParse(payload).success).toBe(true);
+  });
+});
+
+describe('AI-08 follow-up: the style the member names beats the room saved style', () => {
+  /** A library style row (the seeds are not loaded here); the slug is the library slug. */
+  const style = async (slug: string, name: string) => {
+    const [row] = await h.db.sql<{ id: string }[]>`
+      INSERT INTO styles (slug, name, status, introduced_in)
+      VALUES (${slug}, ${name}, 'active', (SELECT max(version) FROM taxonomy_versions))
+      ON CONFLICT (slug) DO UPDATE SET status = 'active'
+      RETURNING id`;
+    return row!.id;
+  };
+
+  it('gen 5: a room saved as Modern Indian, then "make it Japandi", queues Japandi', async () => {
+    const modernIndian = await style('modern-indian', 'Modern Indian');
+    const japandi = await style('japandi', 'Japandi');
+    const p = await project(ho);
+    await api('patch', `/workspace/projects/${p.id}`, ho.token)
+      .send({ settings: { style_id: modernIndian } })
+      .expect(200);
+    const a = CreateTurnResponse.parse(
+      (await turn(ho, p.id, held(p.versionId, 'make it Japandi with more plants')).expect(200))
+        .body,
+    ).assistant_turn;
+    expect(isTurnProposal(a)).toBe(true);
+    // What Make it will queue: the held request carries the style the member named.
+    const [stored] = await h.db.sql<{ style_id: string | null }[]>`
+      SELECT action->'held'->'request'->'settings'->>'style_id' AS style_id
+        FROM workspace_turns WHERE id = ${a.id}`;
+    expect(stored!.style_id).toBe(japandi);
+
+    const done = TurnDecisionResponse.parse(
+      (await confirm(p.id, a.id).expect(200)).body,
+    ).assistant_turn;
+    // What reaches the worker: the run's controls name Japandi, not the saved Modern Indian.
+    const [run] = await h.db.sql<{ slug: string | null; style_name: string | null }[]>`
+      SELECT params->'controls'->>'style_slug' AS slug, params->>'style_name' AS style_name
+        FROM ai_runs WHERE id = ${done.action!.run_id!}`;
+    expect(run).toEqual({ slug: 'japandi', style_name: 'Japandi' });
   });
 });
