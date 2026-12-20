@@ -1,11 +1,6 @@
 'use client';
 
-import {
-  OUTPUT_LEVEL_HINTS,
-  OUTPUT_LEVEL_LABELS,
-  outputLevel,
-  type PlanScene,
-} from '@tatva/contracts';
+import { outputLevel, outputLevelHint, outputLevelLabel, type PlanScene } from '@tatva/contracts';
 import {
   addToSelection,
   toggleSelection,
@@ -88,6 +83,7 @@ import {
   withCamera,
   withoutCamera,
   calibrationFromReference,
+  scaleKnown,
 } from '@tatva/design';
 import { Icon, type IconName } from '@tatva/icons/web';
 import {
@@ -785,7 +781,13 @@ export function Editor({
     [activeLevel],
   );
   const status = currentStatus(ladder);
-  const planLevel = outputLevel({ planStatus: status }).output_level;
+  // PS-05 (FR-7): with the scale gate on (PS-02), a plan over an uncalibrated picture never reads
+  // "Measured layout"; off, the label is as before.
+  const planRead = outputLevel({
+    planStatus: status,
+    ...(spatial.scaleGate ? { scaleKnown: scaleKnown(history.present.plan) } : {}),
+  });
+  const planLevel = planRead.output_level;
   // The same array until the lines or the threshold change, so the canvas can skip work.
   const shownDetected = useMemo(
     () => detected?.filter((d) => d.confidence >= minConfidence) ?? null,
@@ -2817,9 +2819,9 @@ export function Editor({
         <span
           className={styles.badge}
           data-output-level={planLevel}
-          title={OUTPUT_LEVEL_HINTS[planLevel]}
+          title={outputLevelHint(planRead)}
         >
-          {OUTPUT_LEVEL_LABELS[planLevel]}
+          {outputLevelLabel(planRead)}
         </span>
         {account.projectId ? (
           // MVP-T18: the project's requirement list (Met, Open, Conflict), not the plan's brief.
