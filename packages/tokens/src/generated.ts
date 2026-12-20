@@ -860,6 +860,11 @@ export const tokens = {
       ]
     },
     "duration": {
+      "fast": 150,
+      "base": 200,
+      "slow": 300,
+      "skeleton-delay": 150,
+      "shimmer": 1200,
       "press": 120,
       "colour": 150,
       "hover": 180,

@@ -272,6 +272,11 @@
   --tv-motion-easing-enter: cubic-bezier(0.16, 1, 0.3, 1);
   --tv-motion-easing-micro: cubic-bezier(0.2, 0, 0, 1);
   --tv-motion-easing-exit: cubic-bezier(0.4, 0, 1, 1);
+  --tv-motion-duration-fast: 150ms;
+  --tv-motion-duration-base: 200ms;
+  --tv-motion-duration-slow: 300ms;
+  --tv-motion-duration-skeleton-delay: 150ms;
+  --tv-motion-duration-shimmer: 1200ms;
   --tv-motion-duration-press: 120ms;
   --tv-motion-duration-colour: 150ms;
   --tv-motion-duration-hover: 180ms;

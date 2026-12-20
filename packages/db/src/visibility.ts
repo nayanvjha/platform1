@@ -34,7 +34,26 @@ export function ownerPublicSql(pro = 'pr', usr = 'u'): string {
                  WHERE vis_c.status = 'active' AND vis_c.id = ${p}.primary_category_id)
       OR EXISTS (SELECT 1 FROM professional_categories vis_pc
                  JOIN categories vis_c2 ON vis_c2.id = vis_pc.category_id
-                 WHERE vis_pc.professional_id = ${p}.id AND vis_c2.status = 'active')))`;
+                 WHERE vis_pc.professional_id = ${p}.id AND vis_c2.status = 'active'))
+    AND ${proGateSql(p)})`;
+}
+
+/**
+ * `features.mvx_pro_gate` (HZ-02 FR-3), read inside the query: an uncorrelated subquery, so
+ * Postgres reads the settings row once per statement. Same row the API's gate reads.
+ */
+export const PRO_GATE_ON_SQL = `coalesce((SELECT (vis_g.value->>'enabled')::boolean
+    FROM settings vis_g WHERE vis_g.key = 'features.mvx_pro_gate'), false)`;
+
+/**
+ * While the HZ-02 gate is on, a professional who misses the published minimum is not public
+ * anywhere: directory, profile, ideas, related ideas, matches, Home rails, boards (FR-3). Before
+ * 19 Dec only the directory and the profile page applied it, so ideas from a hidden profile
+ * stayed in the feed and their maker link led to "no longer available" (RMX3782 walk). CASE fixes
+ * the order: with the gate off the completeness subqueries never run.
+ */
+function proGateSql(pro: string): string {
+  return `(CASE WHEN ${PRO_GATE_ON_SQL} THEN ${professionalCompleteSql(pro)} ELSE true END)`;
 }
 
 /**
@@ -86,6 +105,34 @@ export function imagePublicSql(
   usr = 'u',
 ): string {
   return `(${readyImageSql(image, file)} AND ${projectPublicSql(project, pro, usr)})`;
+}
+
+/**
+ * HZ-02 directory gate: the profile meets the published minimum, the SQL twin of contracts
+ * `profileMinimum` (headline 10 to 80 characters and about 80 to 400 after trimming, one service
+ * area by locality or pincode, one budget band, one language, a cover or logo, and one published
+ * project with at least 3 ready photos). A test in `apps/api/test/profile-gate.e2e.test.ts` runs
+ * both over the same fixtures so the two cannot drift. Applied only while `mvx_pro_gate` is on;
+ * `pro` aliases `professionals`.
+ */
+export function professionalCompleteSql(pro = 'pr'): string {
+  const p = alias(pro);
+  const len = (col: string) =>
+    `char_length(regexp_replace(coalesce(${p}.${col}, ''), '^\\s+|\\s+$', '', 'g'))`;
+  return `(${len('headline')} BETWEEN 10 AND 80
+    AND ${len('bio')} BETWEEN 80 AND 400
+    AND (EXISTS (SELECT 1 FROM professional_localities cmp_l WHERE cmp_l.professional_id = ${p}.id)
+      OR EXISTS (SELECT 1 FROM professional_pincodes cmp_pc WHERE cmp_pc.professional_id = ${p}.id))
+    AND cardinality(${p}.budget_bands) > 0
+    AND cardinality(${p}.languages) > 0
+    AND (${p}.cover_file_id IS NOT NULL OR ${p}.logo_file_id IS NOT NULL)
+    AND EXISTS (SELECT 1 FROM portfolio_projects cmp_pp
+                 WHERE cmp_pp.professional_id = ${p}.id AND cmp_pp.status = 'published'
+                   AND cmp_pp.deleted_at IS NULL
+                   AND (SELECT count(*) FROM portfolio_images cmp_pi
+                          JOIN files cmp_f ON cmp_f.id = cmp_pi.file_id
+                         WHERE cmp_pi.project_id = cmp_pp.id
+                           AND ${readyImageSql('cmp_pi', 'cmp_f')}) >= 3))`;
 }
 
 /**

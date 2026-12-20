@@ -50,6 +50,35 @@ describe('IdeaTile', () => {
     }
   });
 
+  it('PT-03: says the source first, shows it on the photo, and the maker with the place', () => {
+    const onProfessional = jest.fn();
+    wrap(
+      <IdeaTile
+        {...base}
+        source="Real project"
+        place="Sector 56"
+        onProfessional={onProfessional}
+      />,
+    );
+    const tile = screen.getByRole('button', {
+      name: 'Real project. Bedroom, by Kavya R., Sector 56, not saved',
+    });
+    expect(screen.getByTestId('idea-source-corner')).toBeTruthy();
+    expect(screen.getByText('Real project')).toBeTruthy();
+    // A tap on the maker opens the profile, not the idea.
+    fireEvent.press(screen.getByRole('link', { name: 'Kavya R.' }));
+    expect(onProfessional).toHaveBeenCalledTimes(1);
+    expect(base.onPress).not.toHaveBeenCalled();
+    fireEvent.press(tile);
+    expect(base.onPress).toHaveBeenCalledTimes(1);
+  });
+
+  it('PT-03: without a source the tile is exactly as before', () => {
+    wrap(<IdeaTile {...base} />);
+    expect(screen.queryByTestId('idea-source-corner')).toBeNull();
+    expect(screen.queryByRole('link')).toBeNull();
+  });
+
   it('reserves its exact height from the stored size before the image loads', () => {
     wrap(<IdeaTile {...base} />);
     const photo = styleOf(screen.getByTestId('idea-photo'));
