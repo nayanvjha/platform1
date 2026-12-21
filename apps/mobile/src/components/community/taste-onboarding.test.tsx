@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import type { TasteView } from '@tatva/contracts';
 import type * as ReactModule from 'react';
-import { StyleSheet } from 'react-native';
+import { ScrollView, StyleSheet } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ToastProvider } from '@/components/Overlays';
 import type * as ApiModule from '@/lib/api';
@@ -100,6 +100,25 @@ describe('PT-01 taste step', () => {
     fireEvent.press(screen.getByLabelText('Kitchen'));
     const label = screen.getByText('Kitchen');
     expect(StyleSheet.flatten(label.props.style)).toMatchObject({ color: color.selectedText });
+  });
+
+  it('Continue and Back bring the new page in from its top (RMX3782, 21 Dec 2026)', async () => {
+    const scrollTo = jest.spyOn(ScrollView.prototype, 'scrollTo');
+    try {
+      render(wrap(<TasteStep onDone={jest.fn()} />));
+      await flush();
+      for (const t of ['Living room', 'Kitchen', 'Japandi'])
+        fireEvent.press(screen.getByLabelText(t));
+      scrollTo.mockClear();
+      fireEvent.press(screen.getByRole('button', { name: 'Continue' }));
+      expect(scrollTo).toHaveBeenCalledWith(expect.objectContaining({ y: 0 }));
+      scrollTo.mockClear();
+      // The footer's Back (the app bar has a Back too).
+      fireEvent.press(screen.getAllByRole('button', { name: 'Back' }).at(-1)!);
+      expect(scrollTo).toHaveBeenCalledWith(expect.objectContaining({ y: 0 }));
+    } finally {
+      scrollTo.mockRestore();
+    }
   });
 
   it('Skip sends only the skipped state and no picks', async () => {
