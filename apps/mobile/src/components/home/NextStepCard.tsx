@@ -115,7 +115,13 @@ function StepBody({
         <View style={styles.actions}>
           <Button label={action.label} onPress={() => router.push(action.route)} />
           {onNotNow ? (
-            <Button label={SHELL.home.notNow} variant="tertiary" size="sm" onPress={onNotNow} />
+            <Button
+              label={SHELL.home.notNow}
+              accessibilityLabel={SHELL.home.notNowName}
+              variant="tertiary"
+              size="sm"
+              onPress={onNotNow}
+            />
           ) : null}
         </View>
       </Card>

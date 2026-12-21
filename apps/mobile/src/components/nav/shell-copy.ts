@@ -16,6 +16,7 @@ export const SHELL = localised({
     inbox: 'Inbox',
     inboxUnread: (n: number) => `Inbox, ${n} unread`,
     inboxMany: 'Inbox, more than 9 unread',
+    position: (n: number, of: number) => `${n} of ${of}`,
     messagesUnread: (n: number) => `Messages, ${n} unread`,
     choices: {
       portfolio: { title: 'Add a project', body: 'Show homeowners your finished work.' },
@@ -47,6 +48,7 @@ export const SHELL = localised({
     home: {
       reason: 'Suggested by your project',
       notNow: 'Not now',
+      notNowName: 'Not now, hide this step for 24 hours',
       firstTitle: 'Start your first project',
       failed: 'Could not load your next step',
       workSafe: 'Your work is safe.',
@@ -61,6 +63,7 @@ export const SHELL = localised({
     inbox: 'इनबॉक्स',
     inboxUnread: (n: number) => `इनबॉक्स, ${n} बिना पढ़े`,
     inboxMany: 'इनबॉक्स, 9 से ज़्यादा बिना पढ़े',
+    position: (n: number, of: number) => `${of} में से ${n}`,
     messagesUnread: (n: number) => `संदेश, ${n} बिना पढ़े`,
     choices: {
       portfolio: {
@@ -95,6 +98,7 @@ export const SHELL = localised({
     home: {
       reason: 'आपके प्रोजेक्ट के हिसाब से सुझाव',
       notNow: 'अभी नहीं',
+      notNowName: 'अभी नहीं, यह कदम 24 घंटे के लिए छिपाएँ',
       firstTitle: 'अपना पहला प्रोजेक्ट शुरू करें',
       failed: 'आपका अगला कदम लोड नहीं हो सका',
       workSafe: 'आपका काम सुरक्षित है।',
