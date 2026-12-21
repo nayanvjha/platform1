@@ -278,10 +278,10 @@ describe('ImageGrid', () => {
     expect(screen.getByText('Connect to the internet to upload.')).toBeTruthy();
   });
 
-  it('tiles are square with radius 12', () => {
+  it('tiles are square with radius 4 (D-UX-01)', () => {
     render(<ImageGrid title={TITLE} photos={photos} add={{ onPress: jest.fn() }} />);
     const s = flat(screen.getByRole('button', { name: 'Add photos' }).props.style);
-    expect(s).toMatchObject({ aspectRatio: 1, borderRadius: 12 });
+    expect(s).toMatchObject({ aspectRatio: 1, borderRadius: 4 });
   });
 
   it('loading: skeleton tiles, busy', () => {

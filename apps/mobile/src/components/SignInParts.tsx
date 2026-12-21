@@ -231,7 +231,7 @@ const styles = StyleSheet.create({
     right: space[12],
     width: size.iconLg,
     height: size.iconLg,
-    borderRadius: radius.ctl,
+    borderRadius: radius.round,
     backgroundColor: color.surfaceRaised,
     borderWidth: size.hairline,
     borderColor: color.borderControl,

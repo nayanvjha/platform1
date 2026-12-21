@@ -23,6 +23,7 @@ import {
   StudioStatus,
   StudioPreferences,
 } from '../studio';
+import { PutTaste, TasteView } from '../taste';
 import { z } from '../zod';
 
 interface Helpers {
@@ -347,6 +348,50 @@ export function registerStudio(registry: OpenAPIRegistry, { error, requestIdHead
       400: error('VALIDATION_FAILED'),
       401: error('Signed out'),
       404: error('NOT_FOUND'),
+    },
+  });
+  // PT-01 (TATVA-MVP-EXPERIENCE): the member's taste, beside the strict choices above.
+  const taste = registry.register('TasteView', TasteView);
+  const tasteOff = error('NOT_FOUND (mvx_taste_onboarding off)');
+  registry.registerPath({
+    method: 'get',
+    path: '/studio/preferences/taste',
+    operationId: 'getTaste',
+    summary:
+      "The member's picked rooms, styles, trades, city and budget feel, and what can be picked",
+    tags: ['Studio'],
+    security: session,
+    responses: { 200: ok('The taste', taste), 401: error('Signed out'), 404: tasteOff },
+  });
+  registry.registerPath({
+    method: 'put',
+    path: '/studio/preferences/taste',
+    operationId: 'putTaste',
+    summary:
+      'Change the taste; an absent field is kept, 3 to 8 rooms and styles together (or none)',
+    tags: ['Studio'],
+    security: session,
+    request: { body: { content: { 'application/json': { schema: PutTaste } } } },
+    responses: {
+      200: ok('The taste', taste),
+      400: error('VALIDATION_FAILED'),
+      401: error('Signed out'),
+      404: tasteOff,
+      429: error('RATE_LIMITED'),
+    },
+  });
+  registry.registerPath({
+    method: 'delete',
+    path: '/studio/preferences/taste',
+    operationId: 'resetTaste',
+    summary: 'Reset my taste: delete every pick and the discovery preferences',
+    tags: ['Studio'],
+    security: session,
+    responses: {
+      200: ok('The empty taste', taste),
+      401: error('Signed out'),
+      404: tasteOff,
+      429: error('RATE_LIMITED'),
     },
   });
 }

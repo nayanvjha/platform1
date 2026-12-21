@@ -276,6 +276,8 @@ export function RoomPhoto({ intent }: { intent?: 'redesign' } = {}) {
           return set({ k: 'refused', reason: out.reason });
         case 'failed':
           return set({ k: 'upload_failed', picked, progress: out.progress });
+        case 'unavailable':
+          return set({ k: 'upload_failed', picked, progress: 1 });
         case 'saved':
           setRoom(out.room);
           return set({ k: 'saved', picked, fileId: out.fileId });
@@ -754,7 +756,7 @@ const styles = StyleSheet.create({
   helpBox: {
     width: size.target,
     height: size.target,
-    borderRadius: radius.ctl,
+    borderRadius: radius.round,
     backgroundColor: color.bgSunken,
   },
 });

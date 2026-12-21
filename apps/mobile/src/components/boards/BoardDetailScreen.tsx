@@ -58,6 +58,7 @@ import { JOURNEY_BOARD } from './journey-copy';
 import { BOARDS } from './copy';
 import { useBoardToProject } from '../projects/SaveToProject';
 import { featureOn, useFeatures } from '@/lib/features';
+import { PUBLISH } from '../publications/publish-copy';
 import { useJourneyLink } from '@/lib/journey-links';
 import { SPINE_COPY, spineOn } from '@/lib/project-spine';
 import { DeleteBoardDialog } from './DeleteBoardDialog';
@@ -147,6 +148,9 @@ export function BoardDetailScreen({
   // SMC-26: the links from this board to a project, a comparison and its suppliers.
   const journey = featureOn(features, 'smc_journey');
   const catalogue = featureOn(features, 'catalogue');
+  // PT-08: both switches, off everywhere (LEGAL GATE CQ-05, CQ-07: never on in production yet).
+  const publishOn =
+    featureOn(features, 'mvx_publish_v2') && featureOn(features, 'mvx_member_publish');
   const toProject = useBoardToProject(id, journey && featureOn(features, 'plan_generation'));
   const [itemMenu, setItemMenu] = useState<{ title: string; items: MenuItem[] } | null>(null);
   const [moving, setMoving] = useState<BoardItem | null>(null);
@@ -872,6 +876,18 @@ export function BoardDetailScreen({
               router.push(`/boards/${id}/edit`);
             },
           },
+          ...(publishOn
+            ? [
+                {
+                  label: PUBLISH.menu,
+                  icon: 'upload' as const,
+                  onPress: () => {
+                    setBarMenu(false);
+                    router.push(`/boards/${id}/publish`);
+                  },
+                },
+              ]
+            : []),
           ...(spine
             ? [
                 {

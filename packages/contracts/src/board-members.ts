@@ -1,0 +1,203 @@
+import { z } from './zod';
+
+/**
+ * PT-05 collaborative boards (`mvx_board_collab`): the owner invites family members by phone number
+ * and a chosen professional, each as viewer, commenter or editor. Collaborators never invite
+ * others, never change privacy and never delete the board. A stranger reads 404, never 403; a member
+ * below the role a route needs reads 403. Everything here has its own path and shape: installed
+ * phones parse `BoardDetail` and `BoardCard` strictly.
+ */
+
+const id = z.uuid();
+
+export const BOARD_MEMBER_ROLES = ['viewer', 'commenter', 'editor'] as const;
+export const BoardMemberRole = z.enum(BOARD_MEMBER_ROLES);
+export type BoardMemberRole = z.infer<typeof BoardMemberRole>;
+
+/** The caller's place on a board: the owner, or a collaborator's role. */
+export const BoardViewerRole = z.enum(['owner', ...BOARD_MEMBER_ROLES]);
+export type BoardViewerRole = z.infer<typeof BoardViewerRole>;
+
+/** At most this many people on one board, the owner included (FR-10). */
+export const BOARD_MEMBERS_MAX = 8;
+
+/** Phone numbers as a person types them; the server normalises and never echoes them. */
+const PhoneText = z.string().trim().min(6).max(20);
+
+/**
+ * `POST /boards/{id}/members`: a family member by phone number (any role), or a professional by
+ * their professional id, picked from a conversation or their profile (commenter or editor only).
+ * The answer is the same whether or not the number has an account (FR-2, section 11).
+ */
+export const InviteBoardMember = z.union([
+  z.object({ phone: PhoneText, role: BoardMemberRole }).strict(),
+  z.object({ professional_id: id, role: z.enum(['commenter', 'editor']) }).strict(),
+]);
+export type InviteBoardMember = z.infer<typeof InviteBoardMember>;
+
+export const InvitationSent = z.object({ status: z.literal('sent') }).strict();
+export type InvitationSent = z.infer<typeof InvitationSent>;
+
+export const PatchBoardMember = z.object({ role: BoardMemberRole }).strict();
+export type PatchBoardMember = z.infer<typeof PatchBoardMember>;
+
+export const BoardMember = z
+  .object({
+    user_id: id,
+    /** As the members already see it; never a phone number. */
+    name: z.string().min(1).max(120),
+    role: BoardViewerRole,
+    status: z.enum(['invited', 'active']),
+    is_professional: z.boolean(),
+  })
+  .strict();
+export type BoardMember = z.infer<typeof BoardMember>;
+
+/** `GET /boards/{id}/members`: the owner first, then collaborators by when they were asked. */
+export const BoardMembers = z
+  .object({
+    board_id: id,
+    viewer_role: BoardViewerRole,
+    members: z.array(BoardMember).max(BOARD_MEMBERS_MAX),
+  })
+  .strict();
+export type BoardMembers = z.infer<typeof BoardMembers>;
+
+/** `GET /boards/invitations`: boards the caller was invited to and has not answered. */
+export const BoardInvitations = z
+  .object({
+    data: z.array(
+      z
+        .object({
+          board_id: id,
+          board_name: z.string(),
+          owner_name: z.string(),
+          role: BoardMemberRole,
+          invited_at: z.iso.datetime({ offset: false }),
+        })
+        .strict(),
+    ),
+  })
+  .strict();
+export type BoardInvitations = z.infer<typeof BoardInvitations>;
+
+/** `GET /boards/shared-with-me`: boards where the caller is an active collaborator. */
+export const SharedWithMe = z
+  .object({
+    data: z.array(
+      z
+        .object({
+          board_id: id,
+          name: z.string(),
+          owner_name: z.string(),
+          role: BoardMemberRole,
+          item_count: z.number().int().min(0),
+        })
+        .strict(),
+    ),
+  })
+  .strict();
+export type SharedWithMe = z.infer<typeof SharedWithMe>;
+
+export const BoardActivityKind = z.enum([
+  'member_invited',
+  'member_joined',
+  'member_role_changed',
+  'member_removed',
+  'member_left',
+  'items_added',
+]);
+export type BoardActivityKind = z.infer<typeof BoardActivityKind>;
+
+/** `GET /boards/{id}/activity`: the newest 50 lines members see under "Recent" (FR-8). */
+export const BoardActivity = z
+  .object({
+    board_id: id,
+    data: z.array(
+      z
+        .object({
+          id,
+          kind: BoardActivityKind,
+          /** The member who did it, as members see them; null once their account is gone. */
+          actor_name: z.string().nullable(),
+          /** The member it was about, for member lines; null otherwise. */
+          subject_name: z.string().nullable(),
+          role: BoardMemberRole.nullable(),
+          count: z.number().int().min(1).nullable(),
+          created_at: z.iso.datetime({ offset: false }),
+        })
+        .strict(),
+    ),
+  })
+  .strict();
+export type BoardActivity = z.infer<typeof BoardActivity>;
+
+/** The roles in order; a member may do what their role and every lower role allow. */
+export const BOARD_ROLE_RANK: Record<BoardViewerRole, number> = {
+  viewer: 0,
+  commenter: 1,
+  editor: 2,
+  owner: 3,
+};
+
+/** Whether `role` is at least `min` (the pure role table, PT-05 FR-1). */
+export function boardRoleAtLeast(role: BoardViewerRole, min: BoardViewerRole): boolean {
+  return BOARD_ROLE_RANK[role] >= BOARD_ROLE_RANK[min];
+}
+
+/** `GET /boards/{id}/added-by` (FR-5): who added each item not added by the owner. */
+export const BoardAddedBy = z
+  .object({
+    board_id: id,
+    items: z.array(
+      z
+        .object({
+          item_id: id,
+          name: z.string().min(1).max(120),
+          /** True when the caller added it: an editor may remove only these. */
+          mine: z.boolean(),
+        })
+        .strict(),
+    ),
+  })
+  .strict();
+export type BoardAddedBy = z.infer<typeof BoardAddedBy>;
+
+/** How long an invite link lets people join (FR-2). */
+export const BOARD_INVITE_LINK_DAYS = 7;
+
+/**
+ * `POST /boards/{id}/invite-link` (owner): a new view-only link; any earlier one stops working. The
+ * token is shown once, here, and never again (only its hash is kept).
+ */
+export const BoardInviteLink = z
+  .object({
+    token: z.string().min(32).max(128),
+    expires_at: z.iso.datetime({ offset: false }),
+  })
+  .strict();
+export type BoardInviteLink = z.infer<typeof BoardInviteLink>;
+
+/** `POST /boards/invite-links/join`: the token travels in the body, never in an address. */
+export const JoinBoardByLink = z.object({ token: z.string().min(32).max(128) }).strict();
+export type JoinBoardByLink = z.infer<typeof JoinBoardByLink>;
+
+export const JoinedBoard = z.object({ board_id: id, role: BoardMemberRole }).strict();
+export type JoinedBoard = z.infer<typeof JoinedBoard>;
+
+/** FR-6: privacy in words. `public` is refused (422 CANNOT_PUBLISH) until PT-08. */
+export const BoardPrivacy = z.enum(['private', 'collaborative', 'link', 'public']);
+export type BoardPrivacy = z.infer<typeof BoardPrivacy>;
+
+export const SetBoardPrivacy = z.object({ privacy: BoardPrivacy }).strict();
+export type SetBoardPrivacy = z.infer<typeof SetBoardPrivacy>;
+
+/** `GET/PUT /boards/{id}/privacy`: the board's privacy and whether a live invite link exists. */
+export const BoardPrivacyState = z
+  .object({
+    board_id: id,
+    privacy: BoardPrivacy,
+    link_expires_at: z.iso.datetime({ offset: false }).nullable(),
+  })
+  .strict();
+export type BoardPrivacyState = z.infer<typeof BoardPrivacyState>;

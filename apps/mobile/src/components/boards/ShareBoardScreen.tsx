@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { OwnsOfflineNotice } from '@/lib/screen-offline';
 import { useAuth } from '@/lib/auth';
+import { featureOn, useFeatures } from '@/lib/features';
 import {
   boardProblemOf,
   boardsApi,
@@ -26,6 +27,7 @@ import { PushedScreen } from '../PushedScreen';
 import { Banner, ErrorState, Skeleton, useOffline } from '../States';
 import { Text } from '../Text';
 import { TextField } from '../TextField';
+import { BoardPeople } from './BoardPeople';
 import { useSignedOutReturn } from './BoardNotices';
 import { BOARDS } from './copy';
 
@@ -73,6 +75,8 @@ export function ShareBoardScreen({ id }: { id: string }) {
   const me = state.kind === 'signed_in' ? state.me : null;
   const side = me?.active_role ?? null;
   const offline = useOffline();
+  // PT-05: the board's people above the conversation share, only with `mvx_board_collab` on.
+  const collab = featureOn(useFeatures(), 'mvx_board_collab');
   const toast = useToast();
   const signedOut = useSignedOutReturn();
   const keys = useRef(new IdempotencyKeys());
@@ -311,6 +315,18 @@ export function ShareBoardScreen({ id }: { id: string }) {
         <Text variant="small" tone="secondary">
           {status}
         </Text>
+        {collab ? (
+          <BoardPeople
+            boardId={id}
+            offline={offline}
+            boardName={board.name}
+            designers={(conversations ?? []).flatMap((c) =>
+              c.counterpart.kind === 'professional' && !c.counterpart.is_former_member
+                ? [{ professionalId: c.counterpart.professional_id, name: nameOf(c) }]
+                : [],
+            )}
+          />
+        ) : null}
         {offline ? (
           <>
             <OwnsOfflineNotice />
