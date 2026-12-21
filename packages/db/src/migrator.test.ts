@@ -237,6 +237,8 @@ describe('migrations', () => {
       // HZ-01: registration v2 (travel limit, remote, budget bands, languages, styles, pincodes).
       '0213',
       '0214',
+      // PT-01: member_discovery_prefs (0215 is reserved by a step built in parallel).
+      '0216',
       // HZ-05: professional reviews, edits, requests, disputes and stats.
       '0217',
       // UX-04: the Home next-step card's "Not now" (0240 to 0244 are reserved for the UX stream).

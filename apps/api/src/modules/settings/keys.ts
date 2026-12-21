@@ -500,6 +500,11 @@ export const SETTING = {
   mvxAiLooksFeatures: { key: 'features.mvx_ai_looks', schema: FeatureSwitchSetting },
   /** HZ-03: claims with evidence states and staff decisions (seed 232). */
   mvxProClaimsFeatures: { key: 'features.mvx_pro_claims', schema: FeatureSwitchSetting },
+  /** PT-01: the taste step and Your taste (seed 250). */
+  mvxTasteOnboardingFeatures: {
+    key: 'features.mvx_taste_onboarding',
+    schema: FeatureSwitchSetting,
+  },
   /** MB-08: Suggest with Tatva AI on a moodboard (seed 323). */
   mvxMoodboardAssistFeatures: {
     key: 'features.mvx_moodboard_assist',
@@ -539,6 +544,8 @@ export const SETTING = {
   mvxHomeNextStepFeatures: { key: 'features.mvx_home_next_step', schema: FeatureSwitchSetting },
   /** PS-02: scale set only from a typed length (seed 230). */
   mvxPlanScaleGateFeatures: { key: 'features.mvx_plan_scale_gate', schema: FeatureSwitchSetting },
+  /** PT-04: save into the room section (seed 241). */
+  mvxSaveV2Features: { key: 'features.mvx_save_v2', schema: FeatureSwitchSetting },
   /** PT-03: source labels on ideas (seed 240). */
   mvxIdeaSourceLabelsFeatures: {
     key: 'features.mvx_idea_source_labels',

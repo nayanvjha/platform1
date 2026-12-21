@@ -219,12 +219,16 @@ export const FeatureFlagId = z.enum([
   'mvx_pro_completeness',
   // HZ-03 (TATVA-MVP-EXPERIENCE).
   'mvx_pro_claims',
+  // PT-01 (TATVA-MVP-EXPERIENCE).
+  'mvx_taste_onboarding',
   // HZ-05 (TATVA-MVP-EXPERIENCE).
   'mvx_reviews',
   // HZ-08 (TATVA-MVP-EXPERIENCE).
   'mvx_shortlist',
   // PT-03 (TATVA-MVP-EXPERIENCE).
   'mvx_idea_source_labels',
+  // PT-04 (TATVA-MVP-EXPERIENCE).
+  'mvx_save_v2',
   // PS-06 (TATVA-MVP-EXPERIENCE).
   'mvx_plan_upload_in_project',
   // MB-01 (TATVA-MVP-EXPERIENCE).
@@ -1698,6 +1702,16 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     note: 'HZ-03: a professional declares or submits claims (COA registration, GSTIN, qualification, years of experience, award) with evidence (GET and PUT /professionals/me/claims); staff decide each one in the console (POST /admin/verifications/{id}/claims/{claimId}/decision: verified, needs more, rejected with a reason). Verified only by staff (the worker cannot write the table; a verified row names the staff member). A changed verified value goes back to submitted. Off everywhere (seed 232) until the console and phone walks pass; D-MVX-04 (mandatory claims) not decided.',
   },
   {
+    id: 'mvx_taste_onboarding',
+    title: 'Taste step and Your taste',
+    area: 'Ideas and boards',
+    brief: false,
+    built: true,
+    backing: [feature('mvx_taste_onboarding')],
+    testingDefault: false,
+    note: 'PT-01: a first-run step where a member picks 3 to 8 rooms and styles (or trades, as a professional), a city and a budget feel, and a Your taste screen to see, change or reset them (GET, PUT and DELETE /studio/preferences/taste). Picks are user_interests rows (source chosen); the rest is member_discovery_prefs (0216). Private to the member, never shown to others, never used to train anything; reset is a hard delete. No legal gate: explicit choices only (implicit signals wait on OD-07). Off everywhere (seed 250) until the phone step and its walk pass.',
+  },
+  {
     id: 'mvx_reviews',
     title: 'Reviews from a real job',
     area: 'People and projects',
@@ -1728,6 +1742,17 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     requires: ['inspiration_feed'],
     testingDefault: false,
     note: 'PT-03: every idea tile and detail says where its picture came from (Real project, Licensed photograph, Made with Tatva AI, the SMC-07 other-tool words, Edited with AI, Source not stated), worked out by ideaSourceLabel from stored provenance only, with the project area in the caption; the related rail says when it widened past the same room. Only for clients listing idea_source. No legal gate of its own: the other-tool words still need smc_provenance_labels (counsel wording OD-15). Off everywhere (seed 240) until the phone walk passes.',
+  },
+  {
+    id: 'mvx_save_v2',
+    title: 'Save into the room section',
+    area: 'Ideas and boards',
+    brief: false,
+    built: true,
+    backing: [feature('mvx_save_v2')],
+    requires: ['smc_board_sections'],
+    testingDefault: false,
+    note: "PT-04: the save sheet proposes the section for the idea's room on the chosen board (GET /boards/{id}/sections/suggest) and, when kept ticked, files the saved item there on close, making the room section first if the board has none (POST /boards/{id}/sections/file-item). The likes chips and note are the existing ones. Off: both routes 404 and the sheet is as before. Needs smc_board_sections. No legal gate. Off everywhere (seed 241) until the phone walk passes.",
   },
   {
     id: 'mvx_plan_upload_in_project',
