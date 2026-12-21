@@ -5819,6 +5819,8 @@ export const professionalReviewStats = pgTable('professional_review_stats', {
     .notNull(),
   answerCounts: jsonb('answer_counts').$type<Record<string, number>>().notNull().default({}),
   updatedAt: tstz('updated_at').notNull().defaultNow(),
+});
+
 /** PT-08 (0260): a published board; the page is the frozen `publication_items.content`. */
 export const publications = pgTable('publications', {
   id: uuid('id').primaryKey().defaultRandom(),
