@@ -247,7 +247,7 @@
 
   /* 5. Radius. control and float are D-G-12 roles, aliased to shipped values until recorded. */
   --tv-radius-ctl: 8px;
-  --tv-radius-img: 0px;
+  --tv-radius-img: 8px;
   --tv-radius-card: 4px;
   --tv-radius-tile: 4px;
   --tv-radius-field: 8px;

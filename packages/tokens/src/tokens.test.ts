@@ -109,7 +109,7 @@ describe('design tokens', () => {
     expect(tokens.semantic.action.primary.bg).toBe(tokens.color['ink-1']);
     expect(tokens.semantic.action.primary.text).toBe(tokens.color['chalk-1']);
     expect(tokens.semantic.text['on-action']).toBe(tokens.color['chalk-1']);
-    expect(tokens.radius.img).toBe(0);
+    expect(tokens.radius.img).toBe(8); // 05c, 21 Dec 2026: photos 8
     expect(tokens.radius.card).toBe(4);
     expect(tokens.radius.tile).toBe(4);
     expect(tokens.radius.field).toBe(8);

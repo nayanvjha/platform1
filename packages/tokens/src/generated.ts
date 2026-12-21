@@ -785,7 +785,7 @@ export const tokens = {
   },
   "radius": {
     "ctl": 8,
-    "img": 0,
+    "img": 8,
     "card": 4,
     "tile": 4,
     "field": 8,
