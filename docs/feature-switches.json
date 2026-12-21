@@ -1023,6 +1023,14 @@
       "production": "off"
     },
     {
+      "id": "mvx_feed_personalise",
+      "title": "Personalised Ideas order with Why and See fewer",
+      "area": "Ideas and boards",
+      "own_switch": true,
+      "staging": "off",
+      "production": "off"
+    },
+    {
       "id": "mvx_reviews",
       "title": "Reviews from a real job",
       "area": "People and projects",
@@ -1049,6 +1057,14 @@
     {
       "id": "mvx_save_v2",
       "title": "Save into the room section",
+      "area": "Ideas and boards",
+      "own_switch": true,
+      "staging": "off",
+      "production": "off"
+    },
+    {
+      "id": "mvx_board_collab",
+      "title": "Collaborative boards",
       "area": "Ideas and boards",
       "own_switch": true,
       "staging": "off",

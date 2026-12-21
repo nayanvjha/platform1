@@ -756,7 +756,7 @@ const styles = StyleSheet.create({
   helpBox: {
     width: size.target,
     height: size.target,
-    borderRadius: radius.ctl,
+    borderRadius: radius.round,
     backgroundColor: color.bgSunken,
   },
 });
