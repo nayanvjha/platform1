@@ -81,7 +81,7 @@
 }
 
 .railLink[aria-current='page'] {
-  box-shadow: inset var(--tv-border-width-indicator) 0 0 var(--tv-action-forest-bg);
+  box-shadow: inset var(--tv-border-width-indicator) 0 0 var(--tv-border-selected);
 }
 
 /* 768 to 1023: icons only; the label is the accessible name and appears on hover and focus. */

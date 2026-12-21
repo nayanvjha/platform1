@@ -1120,6 +1120,43 @@ export const professionalClaims = pgTable('professional_claims', {
   updatedAt: tstz('updated_at').notNull().defaultNow(),
 });
 
+/** 0270 (HZ-08): a project's shortlist of professionals, with a private note for project members. */
+export const projectShortlist = pgTable(
+  'project_shortlist',
+  {
+    homeProjectId: uuid('home_project_id')
+      .notNull()
+      .references(() => homeProjects.id, { onDelete: 'cascade' }),
+    professionalId: uuid('professional_id')
+      .notNull()
+      .references(() => professionals.id, { onDelete: 'cascade' }),
+    addedByUserId: uuid('added_by_user_id')
+      .notNull()
+      .references(() => users.id),
+    note: text('note'),
+    createdAt: tstz('created_at').notNull().defaultNow(),
+    updatedAt: tstz('updated_at').notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.homeProjectId, t.professionalId] })],
+);
+
+/** UX-04 (0240): "Not now" on the Home next-step card, hidden for one member until `until`. */
+export const homeProjectStepDismissals = pgTable(
+  'home_project_step_dismissals',
+  {
+    homeProjectId: uuid('home_project_id')
+      .notNull()
+      .references(() => homeProjects.id, { onDelete: 'cascade' }),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    stepId: text('step_id').notNull(),
+    until: tstz('until').notNull(),
+    createdAt: tstz('created_at').notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.homeProjectId, t.userId, t.stepId] })],
+);
+
 export const verificationEvents = pgTable('verification_events', {
   id: uuid('id').primaryKey().defaultRandom(),
   professionalId: uuid('professional_id')
@@ -1476,7 +1513,7 @@ export interface BoardItemSnapshot {
   h?: number | null;
 }
 
-export const boardPrivacy = pgEnum('board_privacy', ['private']);
+export const boardPrivacy = pgEnum('board_privacy', ['private', 'collaborative', 'link', 'public']);
 export const boardItemKind = pgEnum('board_item_kind', [
   'idea',
   'product',
@@ -1526,6 +1563,54 @@ export const boardSections = pgTable('board_sections', {
   roomType: roomType('room_type'),
   createdAt: tstz('created_at').notNull().defaultNow(),
   updatedAt: tstz('updated_at').notNull().defaultNow(),
+});
+
+/** PT-05 (0220): collaborators of a board and what members see under "Recent". */
+export const boardMemberRole = pgEnum('board_member_role', ['viewer', 'commenter', 'editor']);
+export const boardMemberStatus = pgEnum('board_member_status', ['invited', 'active']);
+export const boardMembers = pgTable(
+  'board_members',
+  {
+    boardId: uuid('board_id')
+      .notNull()
+      .references(() => boards.id, { onDelete: 'cascade' }),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    role: boardMemberRole('role').notNull(),
+    status: boardMemberStatus('status').notNull().default('invited'),
+    invitedBy: uuid('invited_by')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    isProfessional: boolean('is_professional').notNull().default(false),
+    createdAt: tstz('created_at').notNull().defaultNow(),
+    acceptedAt: tstz('accepted_at'),
+  },
+  (t) => [primaryKey({ columns: [t.boardId, t.userId] })],
+);
+/** PT-05 part 2 (0228): seven-day view-only invite links; the token's hash only. */
+export const boardInviteLinks = pgTable('board_invite_links', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  boardId: uuid('board_id')
+    .notNull()
+    .references(() => boards.id, { onDelete: 'cascade' }),
+  tokenHash: text('token_hash').notNull(),
+  createdBy: uuid('created_by')
+    .notNull()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+  expiresAt: tstz('expires_at').notNull(),
+  revokedAt: tstz('revoked_at'),
+});
+export const boardActivity = pgTable('board_activity', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  boardId: uuid('board_id')
+    .notNull()
+    .references(() => boards.id, { onDelete: 'cascade' }),
+  actorUserId: uuid('actor_user_id').references(() => users.id, { onDelete: 'set null' }),
+  kind: text('kind').notNull(),
+  detail: jsonb('detail').notNull().default({}),
+  createdAt: tstz('created_at').notNull().defaultNow(),
 });
 
 export const boardItems = pgTable('board_items', {
@@ -1708,6 +1793,11 @@ export const M10_BOARD_TABLES = [
   'board_items',
   'board_sections',
   'board_shares',
+  // PT-05 (0220): collaborators and the activity list.
+  'board_members',
+  'board_activity',
+  // PT-05 part 2 (0228): seven-day invite links.
+  'board_invite_links',
 ] as const;
 
 /** Tables created by migration 0017 (batch M10 ideas, MB-4). The `ideas` view is read with raw SQL. */
@@ -2154,7 +2244,15 @@ export const HZ_01_REGISTRATION_TABLES = ['professional_styles', 'professional_p
 
 /** Tables created by migration 0214 (HZ-03, verification v2 claims). */
 export const HZ_03_CLAIMS_TABLES = ['professional_claims'] as const;
+/** PT-08 (0260): publishing with rights. */
+export const PT_08_PUBLICATION_TABLES = [
+  'publications',
+  'publication_items',
+  'publication_events',
+] as const;
 
+/** Tables created by migration 0216 (PT-01, the taste step's discovery preferences). */
+export const PT_01_TASTE_TABLES = ['member_discovery_prefs'] as const;
 /** Tables created by migration 0217 (HZ-05, reviews tied to a real job). */
 export const HZ_05_REVIEWS_TABLES = [
   'professional_reviews',
@@ -2163,6 +2261,14 @@ export const HZ_05_REVIEWS_TABLES = [
   'review_disputes',
   'professional_review_stats',
 ] as const;
+/** Tables created by migration 0270 (HZ-08, project shortlist). */
+export const HZ_08_SHORTLIST_TABLES = ['project_shortlist'] as const;
+
+/** Tables created by migration 0240 (UX-04, the Home next-step card). */
+export const UX_04_NEXT_STEP_TABLES = ['home_project_step_dismissals'] as const;
+
+/** Tables created by migration 0251 (MB-08, Suggest with Tatva AI on a moodboard). */
+export const MB_08_ASSIST_TABLES = ['canvas_assist_runs'] as const;
 
 /** DQ-2 quotation studio (0142): business details, numbering, rate library, fee options, shares. */
 export const DQ_QUOTATION_STUDIO_TABLES = [
@@ -2262,7 +2368,12 @@ export const ALL_TABLES = [
   ...SMC_07_PROVENANCE_TABLES,
   ...HZ_01_REGISTRATION_TABLES,
   ...HZ_03_CLAIMS_TABLES,
+  ...PT_01_TASTE_TABLES,
   ...HZ_05_REVIEWS_TABLES,
+  ...HZ_08_SHORTLIST_TABLES,
+  ...UX_04_NEXT_STEP_TABLES,
+  ...MB_08_ASSIST_TABLES,
+  ...PT_08_PUBLICATION_TABLES,
 ] as const;
 
 // ---------------------------------------------------------------------------------------------
@@ -2706,6 +2817,22 @@ export const studioPreferences = pgTable('studio_preferences', {
     .primaryKey()
     .references(() => users.id, { onDelete: 'cascade' }),
   realProjectsOnly: boolean('real_projects_only').notNull().default(false),
+  updatedAt: tstz('updated_at').notNull().defaultNow(),
+});
+
+/** PT-01 (0216): the taste step beside the picks (rooms, styles, trades are `user_interests`). */
+export const memberDiscoveryPrefs = pgTable('member_discovery_prefs', {
+  userId: uuid('user_id')
+    .primaryKey()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  citySlug: text('city_slug'),
+  budgetBand: text('budget_band').$type<
+    'under_5l' | '5_to_15l' | '15_to_40l' | '40l_plus' | 'not_sure'
+  >(),
+  roleHint: text('role_hint').$type<'homeowner' | 'professional'>(),
+  onboarding: text('onboarding').$type<'done' | 'skipped'>(),
+  cardShownAt: tstz('card_shown_at'),
+  cardDismissedAt: tstz('card_dismissed_at'),
   updatedAt: tstz('updated_at').notNull().defaultNow(),
 });
 
@@ -4582,6 +4709,31 @@ export const canvasExports = pgTable('canvas_exports', {
   finishedAt: tstz('finished_at'),
   /** 0095 (W1.01): the output level printed on the file at issue time (1 to 5). */
   outputLevel: smallint('output_level'),
+  /** 0250 (MB-09): draw the footer band on the export. */
+  footer: boolean('footer').notNull().default(false),
+  /** 0250 (MB-09): a PDF gets a last page listing what is on the moodboard. */
+  itemList: boolean('item_list').notNull().default(false),
+  /** 0252 (MB-09): the export page shape (4_3, a4, 9_16); null: the content's own size. */
+  size: text('size'),
+});
+
+/** MB-08 (0251): the Tatva AI run that suggested directions for a moodboard, one owner per row. */
+export const canvasAssistRuns = pgTable('canvas_assist_runs', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  documentId: uuid('document_id')
+    .notNull()
+    .references(() => canvasDocuments.id, { onDelete: 'cascade' }),
+  memberId: uuid('member_id')
+    .notNull()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  aiRunId: uuid('ai_run_id').references(() => aiRuns.id, { onDelete: 'set null' }),
+  brief: jsonb('brief').notNull(),
+  saveItemIds: uuid('save_item_ids')
+    .array()
+    .notNull()
+    .default(sql`'{}'`),
+  appliedDirection: integer('applied_direction'),
+  createdAt: tstz('created_at').notNull().defaultNow(),
 });
 
 /** G-15 (0080): a view-only or comment-only link to a canvas (token stored as a hash). */
@@ -5743,4 +5895,44 @@ export const professionalReviewStats = pgTable('professional_review_stats', {
     .notNull(),
   answerCounts: jsonb('answer_counts').$type<Record<string, number>>().notNull().default({}),
   updatedAt: tstz('updated_at').notNull().defaultNow(),
+});
+
+/** PT-08 (0260): a published board; the page is the frozen `publication_items.content`. */
+export const publications = pgTable('publications', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  itemKind: text('item_kind').$type<'board'>().notNull(),
+  itemId: uuid('item_id').notNull(),
+  ownerUserId: uuid('owner_user_id')
+    .notNull()
+    .references(() => users.id, { onDelete: 'restrict' }),
+  title: text('title').notNull(),
+  displayName: text('display_name').notNull(),
+  statementVersion: text('statement_version').notNull(),
+  contentSha256: text('content_sha256').notNull(),
+  status: text('status').$type<'published' | 'held' | 'withdrawn'>().notNull().default('published'),
+  publishedAt: tstz('published_at').notNull().defaultNow(),
+  withdrawnAt: tstz('withdrawn_at'),
+});
+export const publicationItems = pgTable(
+  'publication_items',
+  {
+    publicationId: uuid('publication_id')
+      .notNull()
+      .references(() => publications.id, { onDelete: 'cascade' }),
+    itemRef: uuid('item_ref').notNull(),
+    sortOrder: integer('sort_order').notNull(),
+    content: jsonb('content').notNull(),
+    tickedAt: tstz('ticked_at').notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.publicationId, t.itemRef] })],
+);
+/** PT-08 (0260): append-only (a trigger refuses update and delete). */
+export const publicationEvents = pgTable('publication_events', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  publicationId: uuid('publication_id')
+    .notNull()
+    .references(() => publications.id, { onDelete: 'restrict' }),
+  kind: text('kind').$type<'published' | 'withdrawn' | 'held' | 'released'>().notNull(),
+  actorUserId: uuid('actor_user_id').references(() => users.id, { onDelete: 'restrict' }),
+  at: tstz('at').notNull().defaultNow(),
 });

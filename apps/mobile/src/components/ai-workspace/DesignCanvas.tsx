@@ -244,9 +244,15 @@ const s = StyleSheet.create({
   stage: { flex: 1, overflow: 'hidden' },
   image: { width: '100%', height: '100%', backgroundColor: c.bgSunken },
   empty: { flex: 1, justifyContent: 'center', padding: space[16], gap: space[12] },
-  level: { paddingHorizontal: space[8], paddingVertical: space[4] },
-  compare: { flexGrow: 1, justifyContent: 'center', padding: space[8] },
-  idea: { paddingHorizontal: space[8], paddingTop: space[4], gap: space[2] },
+  // 05c: the page gutter, as on every other screen.
+  level: { paddingHorizontal: size.gutter, paddingVertical: space[4] },
+  compare: {
+    flexGrow: 1,
+    justifyContent: 'center',
+    paddingVertical: space[8],
+    paddingHorizontal: size.gutter,
+  },
+  idea: { paddingHorizontal: size.gutter, paddingTop: space[4], gap: space[2] },
   chip: {
     position: 'absolute',
     top: space[8],

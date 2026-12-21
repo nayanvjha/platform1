@@ -70,6 +70,11 @@ const KEEP: Record<string, string> = {
   // "A homeowner" once the account is closed (FR-8); the row holds no name, phone or address.
   'professional_reviews.author_user_id':
     'a review of a real job, shown as "A homeowner" after erasure (HZ-05 FR-8); no name, phone or address in the row',
+  // PT-08 (0260): the proof of what was published under which statement is kept as ids, dates and a
+  // hash; the name, title and frozen items are erased and the page is withdrawn first.
+  'publications.owner_user_id':
+    'proof of a publication (hash, dates, statement version); name, title and items erased, page withdrawn (PT-08)',
+  'publication_events.actor_user_id': 'append-only proof of a publish or withdraw act (PT-08)',
 };
 
 async function userColumns(): Promise<string[]> {
@@ -179,6 +184,7 @@ async function seedEverything(): Promise<void> {
   await sql`INSERT INTO studio_hidden (user_id, item_kind, item_id) VALUES (${erased}, 'idea', gen_random_uuid())`;
   await sql`INSERT INTO user_interests (user_id, axis, key, source) VALUES (${erased}, 'room', 'kitchen', 'chosen')`;
   await sql`INSERT INTO studio_preferences (user_id, real_projects_only) VALUES (${erased}, true)`;
+  await sql`INSERT INTO member_discovery_prefs (user_id, city_slug, budget_band) VALUES (${erased}, 'pune', 'not_sure')`;
 
   const file = async (purpose: string) => {
     const [f] = await sql<{ id: string }[]>`
@@ -350,10 +356,32 @@ async function seedEverything(): Promise<void> {
     INSERT INTO boards (owner_user_id, name) VALUES (${erased}, 'Kitchen ideas') RETURNING id`;
   await sql`INSERT INTO board_items (board_id, kind, note_text, added_by_user_id)
             VALUES (${board!.id}, 'note', 'Brass handles', ${erased})`;
+  // PT-08: a published board and its publish event.
+  const [pub] = await sql<{ id: string }[]>`
+    INSERT INTO publications (item_kind, item_id, owner_user_id, title, display_name,
+                              statement_version, content_sha256)
+    VALUES ('board', ${board!.id}, ${erased}, 'Kitchen ideas', 'Asha R.', 'member-board-1',
+            ${hex64()})
+    RETURNING id`;
+  await sql`INSERT INTO publication_items (publication_id, item_ref, sort_order, content)
+            VALUES (${pub!.id}, ${randomUUID()}, 0, '{"kind":"note","text":"Brass handles"}'::jsonb)`;
+  await sql`INSERT INTO publication_events (publication_id, kind, actor_user_id)
+            VALUES (${pub!.id}, 'published', ${erased})`;
   await sql`INSERT INTO board_shares (board_id, kind, conversation_id, created_by)
             VALUES (${board!.id}, 'conversation', ${asHomeowner!.id}, ${erased})`;
   await sql`INSERT INTO board_canvases (board_id, updated_by_user_id) VALUES (${board!.id}, ${erased})`;
   await sql`INSERT INTO board_exports (board_id, requested_by_user_id) VALUES (${board!.id}, ${erased})`;
+  // PT-05: the person invited someone to their own board, and is a member of another's board.
+  await sql`INSERT INTO board_members (board_id, user_id, role, invited_by)
+            VALUES (${board!.id}, ${other}, 'viewer', ${erased})`;
+  await sql`INSERT INTO board_invite_links (board_id, token_hash, created_by, expires_at)
+            VALUES (${board!.id}, ${'a'.repeat(64)}, ${erased}, now() + interval '7 days')`;
+  const [othersBoard] = await sql<{ id: string }[]>`
+    INSERT INTO boards (owner_user_id, name) VALUES (${other}, 'Family flat') RETURNING id`;
+  await sql`INSERT INTO board_members (board_id, user_id, role, status, invited_by, accepted_at)
+            VALUES (${othersBoard!.id}, ${erased}, 'editor', 'active', ${other}, now())`;
+  await sql`INSERT INTO board_activity (board_id, actor_user_id, kind, detail)
+            VALUES (${othersBoard!.id}, ${erased}, 'member_joined', '{}'::jsonb)`;
 
   const [project] = await sql<{ id: string }[]>`
     INSERT INTO design_projects (owner_user_id, title, room_type) VALUES (${erased}, 'My kitchen', 'kitchen')
@@ -371,6 +399,9 @@ async function seedEverything(): Promise<void> {
   const [plan] = await sql<{ id: string }[]>`
     INSERT INTO home_plans (owner_user_id, project_id, title, current_version)
     VALUES (${erased}, ${homeProject!.id}, 'My flat', 1) RETURNING id`;
+  // UX-04 (0240): a Home next step the person chose "Not now" on.
+  await sql`INSERT INTO home_project_step_dismissals (home_project_id, user_id, step_id, until)
+            VALUES (${homeProject!.id}, ${erased}, 'add_brief', now() + interval '1 day')`;
   // P2.5 design parity (0140): a project the person shared into an enquiry.
   await sql`INSERT INTO enquiry_project_shares (conversation_id, project_id, shared_by, project_name)
             VALUES (${asHomeowner!.id}, ${homeProject!.id}, ${erased}, 'My flat')`;
@@ -390,6 +421,9 @@ async function seedEverything(): Promise<void> {
             VALUES (${spineProject!.id}, 'board', ${board!.id}, 'board', ${erased})`;
   await sql`INSERT INTO project_assets (project_id, kind, plan_id, source_kind, added_by)
             VALUES (${homeProject!.id}, 'plan_version', ${plan!.id}, 'plan', ${erased})`;
+  // HZ-08 (0270): the person put a professional on the other member's shortlist, with a note.
+  await sql`INSERT INTO project_shortlist (home_project_id, professional_id, added_by_user_id, note)
+            VALUES (${spineProject!.id}, ${otherPro}, ${erased}, 'Call back on Monday')`;
   // G-13 (0077): the person's own canvas (no project) with an element, and an element they made in
   // another member's canvas (it passes to that canvas's owner).
   const [myCanvas] = await sql<{ id: string }[]>`
@@ -414,6 +448,9 @@ async function seedEverything(): Promise<void> {
             VALUES (${theirCanvas!.id}, ${'c'.repeat(64)}, 'viewer', ${erased}, now() + interval '1 day')`;
   await sql`INSERT INTO canvas_exports (document_id, requested_by, format, scope, doc_version)
             VALUES (${theirCanvas!.id}, ${erased}, 'png', '{"kind":"board"}'::jsonb, 1)`;
+  // MB-08 (0251): a Tatva AI assist run the person made on the other member's moodboard.
+  await sql`INSERT INTO canvas_assist_runs (document_id, member_id, brief)
+            VALUES (${theirCanvas!.id}, ${erased}, '{"room":"living"}'::jsonb)`;
   // EC-012 stage 1 = DS-037 (0048): a plan room opened in the room designer; the link goes too.
   await sql`INSERT INTO plan_room_links (owner_user_id, plan_id, plan_room_id, design_project_id,
               linked_plan_version, linked_design_version, reviewed_plan_version, reviewed_design_version, base)

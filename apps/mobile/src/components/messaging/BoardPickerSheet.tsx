@@ -282,7 +282,7 @@ const styles = StyleSheet.create({
   check: {
     width: space[24],
     height: space[24],
-    borderRadius: radius.ctl,
+    borderRadius: radius.round,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: color.selectedBg,

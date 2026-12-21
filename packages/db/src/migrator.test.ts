@@ -237,10 +237,36 @@ describe('migrations', () => {
       // HZ-01: registration v2 (travel limit, remote, budget bands, languages, styles, pincodes).
       '0213',
       '0214',
+      // PT-01: member_discovery_prefs (0215 is reserved by a step built in parallel).
+      '0216',
       // HZ-05: professional reviews, edits, requests, disputes and stats.
       '0217',
+      // PT-05: board members and activity.
+      '0220',
+      '0227',
+      '0228',
+      // UX-04: the Home next-step card's "Not now" (0240 to 0244 are reserved for the UX stream).
+      '0240',
+      // MB-09: moodboard export footer.
+      '0250',
+      // MB-08: Suggest with Tatva AI runs on a moodboard.
+      '0251',
+      // MB-09 (B): moodboard page shapes for export.
+      '0252',
+      // PT-08: publications.
+      '0260',
+      // HZ-08: the project shortlist.
+      '0270',
       // HZ-05: a review can be reported (`review` on the report and moderation target enums).
       '0275',
+      // HZ-02 gate and the staff listing hide in the Ideas view.
+      '0280',
+      // PT-07 part 2: file_embeddings, created only where pgvector is installed.
+      '0281',
+      // HZ-08: the worker may erase a member's shortlist rows.
+      '0282',
+      // The worker's own login may charge a finished Tatva AI run (G-24 on staging, 20 Dec 2026).
+      '0283',
     ]);
     expect((await status(temp.sql)).every((m) => m.applied)).toBe(true);
   });
@@ -378,6 +404,16 @@ describe('seeds', () => {
     const live = await temp.sql<{ version: string }[]>`
       SELECT version FROM ai_prompts WHERE capability = 'room_redesign' AND active`;
     expect(live.map((r) => r.version)).not.toContain('c15');
+  });
+
+  it('seed 376: room_redesign c16 inactive, nothing activated', async () => {
+    await seed(temp.sql);
+    const [c16] = await temp.sql<{ active: boolean }[]>`
+      SELECT active FROM ai_prompts WHERE capability = 'room_redesign' AND version = 'c16'`;
+    expect(c16).toEqual({ active: false });
+    const live = await temp.sql<{ version: string }[]>`
+      SELECT version FROM ai_prompts WHERE capability = 'room_redesign' AND active`;
+    expect(live.map((r) => r.version)).not.toContain('c16');
   });
 
   it('AHS-P08.2 seed 165: features.phone_plan_edit stored off', async () => {

@@ -3,6 +3,7 @@ import { useCommunityStatus } from '@/lib/community';
 import { publicUrl, shareLink } from '@/lib/share';
 import { studioAppLink } from '@/lib/studio';
 import { Button } from '../Button';
+import { IconButton } from '../IconButton';
 import { useToast } from '../Overlays';
 import { STUDIO } from './copy';
 
@@ -17,10 +18,13 @@ export function ShareSheet({
   kind,
   id,
   title,
+  compact = false,
 }: {
   kind: 'idea' | 'library';
   id: string;
   title: string;
+  /** Icon only (same name "Share"), for a footer that also holds two labelled buttons. */
+  compact?: boolean;
 }) {
   const { web } = useCommunityStatus();
   const toast = useToast();
@@ -41,6 +45,9 @@ export function ShareSheet({
       () => toast(STUDIO.shareFailed),
     );
   };
+  if (compact) {
+    return <IconButton icon="share" label={STUDIO.share} variant="outline" onPress={onShare} />;
+  }
   return (
     <Button
       label={STUDIO.share}

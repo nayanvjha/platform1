@@ -425,9 +425,9 @@
         "$description": "5.59:1 on bg.page, 6.04:1 on white"
       },
       "on-action": {
-        "$value": "{color.on-brand}",
+        "$value": "{color.chalk-1}",
         "$type": "color",
-        "$description": "6.04:1 on action.primary.bg"
+        "$description": "D-UX-01 (founder, 21 Dec 2026, TATVA-UX-BLUEPRINT/05): text on the ink action fill"
       },
       "on-inverse": {
         "$value": "{color.white}",
@@ -475,24 +475,24 @@
     "action": {
       "primary": {
         "bg": {
-          "$value": "{color.brand}",
+          "$value": "{color.ink-1}",
           "$type": "color",
-          "$description": "White text 6.04:1"
+          "$description": "D-UX-01 (founder, 21 Dec 2026, TATVA-UX-BLUEPRINT/05): one action colour, ink; bronze is an accent only"
         },
         "bg-hover": {
-          "$value": "{color.brand-hover}",
+          "$value": "{color.ink-2}",
           "$type": "color",
-          "$description": "White text 4.99:1 (computed; V6-RESEARCH states 4.44)"
+          "$description": "D-UX-01 (founder, 21 Dec 2026, TATVA-UX-BLUEPRINT/05): one action colour, ink; bronze is an accent only"
         },
         "bg-pressed": {
-          "$value": "{color.brand-pressed}",
+          "$value": "{color.ink-2}",
           "$type": "color",
-          "$description": "White text 7.24:1"
+          "$description": "D-UX-01 (founder, 21 Dec 2026, TATVA-UX-BLUEPRINT/05): one action colour, ink; bronze is an accent only"
         },
         "text": {
-          "$value": "{color.on-brand}",
+          "$value": "{color.chalk-1}",
           "$type": "color",
-          "$description": "[PROPOSED] role mapping"
+          "$description": "D-UX-01 (founder, 21 Dec 2026, TATVA-UX-BLUEPRINT/05): one action colour, ink; bronze is an accent only"
         }
       },
       "secondary": {
@@ -543,36 +543,36 @@
       },
       "selected": {
         "bg": {
-          "$value": "{color.brand}",
+          "$value": "{color.ink-1}",
           "$type": "color",
-          "$description": "website .chip-on / .cat-on"
-        },
-        "text": {
-          "$value": "{color.on-brand}",
-          "$type": "color",
-          "$description": "website .chip-on"
-        }
-      },
-      "forest": {
-        "bg": {
-          "$value": "{color.forest}",
-          "$type": "color",
-          "$description": "D-G-11 decided (docs/00_MASTER_PLAN.md section 8.1, founder 24 Nov 2026): the kit action colour, used by @tatva/ui-web fills. Screens outside the kit keep action.primary (bronze) until they move onto the kit"
-        },
-        "bg-hover": {
-          "$value": "{color.forest-hover}",
-          "$type": "color",
-          "$description": "D-G-11 decided (docs/00_MASTER_PLAN.md section 8.1, founder 24 Nov 2026): the kit action colour, used by @tatva/ui-web fills. Screens outside the kit keep action.primary (bronze) until they move onto the kit"
-        },
-        "bg-pressed": {
-          "$value": "{color.forest}",
-          "$type": "color",
-          "$description": "D-G-11 decided (docs/00_MASTER_PLAN.md section 8.1, founder 24 Nov 2026): kit action pressed (ivory text 11.77:1)"
+          "$description": "D-UX-01 (founder, 21 Dec 2026, TATVA-UX-BLUEPRINT/05): selected chips and segments use the action colour"
         },
         "text": {
           "$value": "{color.chalk-1}",
           "$type": "color",
-          "$description": "D-G-11 decided (docs/00_MASTER_PLAN.md section 8.1, founder 24 Nov 2026): the kit action colour, used by @tatva/ui-web fills. Screens outside the kit keep action.primary (bronze) until they move onto the kit"
+          "$description": "D-UX-01 (founder, 21 Dec 2026, TATVA-UX-BLUEPRINT/05): selected chips and segments use the action colour"
+        }
+      },
+      "forest": {
+        "bg": {
+          "$value": "{color.ink-1}",
+          "$type": "color",
+          "$description": "Atelier Refined (D-UX-01b, D-UX-Q7, 21 Dec 2026): one action colour, dark ink. The kit fill keeps its role name; same as semantic.action.primary.bg"
+        },
+        "bg-hover": {
+          "$value": "{color.ink-2}",
+          "$type": "color",
+          "$description": "Atelier Refined (D-UX-01b, D-UX-Q7, 21 Dec 2026): one action colour, dark ink. The kit fill keeps its role name; same as semantic.action.primary.bg-hover"
+        },
+        "bg-pressed": {
+          "$value": "{color.ink-2}",
+          "$type": "color",
+          "$description": "Atelier Refined (D-UX-01b, D-UX-Q7, 21 Dec 2026): one action colour, dark ink. The kit fill keeps its role name; same as semantic.action.primary.bg-pressed"
+        },
+        "text": {
+          "$value": "{color.chalk-1}",
+          "$type": "color",
+          "$description": "Atelier Refined (D-UX-01b, D-UX-Q7, 21 Dec 2026): one action colour, dark ink. The kit fill keeps its role name; same as semantic.action.primary.text"
         }
       }
     },
@@ -709,236 +709,236 @@
     "workspace": {
       "bg": {
         "page": {
-          "$value": "{color.ws-ivory}",
-          "$type": "color",
-          "$description": "Workspace value for semantic.bg.page"
-        },
-        "subtle": {
           "$value": "{color.chalk-1}",
           "$type": "color",
-          "$description": "Workspace value for semantic.bg.subtle"
+          "$description": "Atelier Refined (D-UX-01b, 21 Dec 2026): forest workspace retired, same as semantic.bg.page"
+        },
+        "subtle": {
+          "$value": "{color.chalk-2}",
+          "$type": "color",
+          "$description": "Atelier Refined (D-UX-01b, 21 Dec 2026): forest workspace retired, same as semantic.bg.subtle"
         },
         "sunken": {
-          "$value": "{color.ws-ivory-2}",
+          "$value": "{color.chalk-3}",
           "$type": "color",
-          "$description": "Workspace value for semantic.bg.sunken"
+          "$description": "Atelier Refined (D-UX-01b, 21 Dec 2026): forest workspace retired, same as semantic.bg.sunken"
         }
       },
       "surface": {
         "card": {
           "$value": "{color.surface}",
           "$type": "color",
-          "$description": "Workspace value for semantic.surface.card"
+          "$description": "Atelier Refined (D-UX-01b, 21 Dec 2026): forest workspace retired, same as semantic.surface.card"
         },
         "raised": {
           "$value": "{color.white}",
           "$type": "color",
-          "$description": "Workspace value for semantic.surface.raised"
+          "$description": "Atelier Refined (D-UX-01b, 21 Dec 2026): forest workspace retired, same as semantic.surface.raised"
         },
         "selected": {
-          "$value": "{color.ws-ivory-2}",
+          "$value": "{color.brand-soft}",
           "$type": "color",
-          "$description": "Workspace value for semantic.surface.selected"
+          "$description": "Atelier Refined (D-UX-01b, 21 Dec 2026): forest workspace retired, same as semantic.surface.selected"
         },
         "inverse": {
-          "$value": "{color.ws-green}",
+          "$value": "{color.ink-1}",
           "$type": "color",
-          "$description": "Workspace value for semantic.surface.inverse"
+          "$description": "Atelier Refined (D-UX-01b, 21 Dec 2026): forest workspace retired, same as semantic.surface.inverse"
         }
       },
       "text": {
         "primary": {
-          "$value": "{color.ws-green}",
+          "$value": "{color.ink-1}",
           "$type": "color",
-          "$description": "Workspace value for semantic.text.primary"
+          "$description": "Atelier Refined (D-UX-01b, 21 Dec 2026): forest workspace retired, same as semantic.text.primary"
         },
         "secondary": {
-          "$value": "{color.ws-ink-2}",
+          "$value": "{color.ink-2}",
           "$type": "color",
-          "$description": "Workspace value for semantic.text.secondary"
+          "$description": "Atelier Refined (D-UX-01b, 21 Dec 2026): forest workspace retired, same as semantic.text.secondary"
         },
         "tertiary": {
           "$value": "{color.ink-3}",
           "$type": "color",
-          "$description": "Workspace value for semantic.text.tertiary"
+          "$description": "Atelier Refined (D-UX-01b, 21 Dec 2026): forest workspace retired, same as semantic.text.tertiary"
         },
         "placeholder": {
           "$value": "{color.ink-3}",
           "$type": "color",
-          "$description": "Workspace value for semantic.text.placeholder"
+          "$description": "Atelier Refined (D-UX-01b, 21 Dec 2026): forest workspace retired, same as semantic.text.placeholder"
         },
         "disabled": {
           "$value": "{color.n3}",
           "$type": "color",
-          "$description": "No workspace opinion: same as semantic.text.disabled"
+          "$description": "Atelier Refined (D-UX-01b, 21 Dec 2026): forest workspace retired, same as semantic.text.disabled"
         },
         "link": {
-          "$value": "{color.ws-green}",
+          "$value": "{color.brand}",
           "$type": "color",
-          "$description": "Workspace value for semantic.text.link"
+          "$description": "Atelier Refined (D-UX-01b, 21 Dec 2026): forest workspace retired, same as semantic.text.link"
         },
         "on-action": {
-          "$value": "{color.ws-ivory}",
+          "$value": "{color.chalk-1}",
           "$type": "color",
-          "$description": "Workspace value for semantic.text.on-action"
+          "$description": "Atelier Refined (D-UX-01b, 21 Dec 2026): forest workspace retired, same as semantic.text.on-action"
         },
         "on-inverse": {
-          "$value": "{color.ws-ivory}",
+          "$value": "{color.white}",
           "$type": "color",
-          "$description": "Workspace value for semantic.text.on-inverse"
+          "$description": "Atelier Refined (D-UX-01b, 21 Dec 2026): forest workspace retired, same as semantic.text.on-inverse"
         },
         "on-image": {
           "$value": "{color.white}",
           "$type": "color",
-          "$description": "No workspace opinion: same as semantic.text.on-image"
+          "$description": "Atelier Refined (D-UX-01b, 21 Dec 2026): forest workspace retired, same as semantic.text.on-image"
         }
       },
       "border": {
         "subtle": {
           "$value": "{color.n1}",
           "$type": "color",
-          "$description": "No workspace opinion: same as semantic.border.subtle"
+          "$description": "Atelier Refined (D-UX-01b, 21 Dec 2026): forest workspace retired, same as semantic.border.subtle"
         },
         "default": {
           "$value": "{color.n2}",
           "$type": "color",
-          "$description": "No workspace opinion: same as semantic.border.default"
+          "$description": "Atelier Refined (D-UX-01b, 21 Dec 2026): forest workspace retired, same as semantic.border.default"
         },
         "control": {
           "$value": "{color.n4}",
           "$type": "color",
-          "$description": "Workspace value for semantic.border.control"
+          "$description": "Atelier Refined (D-UX-01b, 21 Dec 2026): forest workspace retired, same as semantic.border.control"
         },
         "strong": {
-          "$value": "{color.ws-green}",
+          "$value": "{color.ink-1}",
           "$type": "color",
-          "$description": "Workspace value for semantic.border.strong"
+          "$description": "Atelier Refined (D-UX-01b, 21 Dec 2026): forest workspace retired, same as semantic.border.strong"
         },
         "selected": {
-          "$value": "{color.ws-gold-deep}",
+          "$value": "{color.brand}",
           "$type": "color",
-          "$description": "Workspace value for semantic.border.selected"
+          "$description": "Atelier Refined (D-UX-01b, 21 Dec 2026): forest workspace retired, same as semantic.border.selected"
         },
         "error": {
           "$value": "{color.err}",
           "$type": "color",
-          "$description": "No workspace opinion: same as semantic.border.error"
+          "$description": "Atelier Refined (D-UX-01b, 21 Dec 2026): forest workspace retired, same as semantic.border.error"
         }
       },
       "action": {
         "primary": {
           "bg": {
-            "$value": "{color.ws-green}",
+            "$value": "{color.ink-1}",
             "$type": "color",
-            "$description": "Workspace value for semantic.action.primary.bg"
+            "$description": "Atelier Refined (D-UX-01b, 21 Dec 2026): forest workspace retired, same as semantic.action.primary.bg"
           },
           "bg-hover": {
-            "$value": "{color.ws-green-hover}",
+            "$value": "{color.ink-2}",
             "$type": "color",
-            "$description": "Workspace value for semantic.action.primary.bg-hover"
+            "$description": "Atelier Refined (D-UX-01b, 21 Dec 2026): forest workspace retired, same as semantic.action.primary.bg-hover"
           },
           "bg-pressed": {
-            "$value": "{color.ws-green}",
+            "$value": "{color.ink-2}",
             "$type": "color",
-            "$description": "Workspace value for semantic.action.primary.bg-pressed"
+            "$description": "Atelier Refined (D-UX-01b, 21 Dec 2026): forest workspace retired, same as semantic.action.primary.bg-pressed"
           },
           "text": {
-            "$value": "{color.ws-ivory}",
+            "$value": "{color.chalk-1}",
             "$type": "color",
-            "$description": "Workspace value for semantic.action.primary.text"
+            "$description": "Atelier Refined (D-UX-01b, 21 Dec 2026): forest workspace retired, same as semantic.action.primary.text"
           }
         },
         "secondary": {
           "text": {
-            "$value": "{color.ws-green}",
+            "$value": "{color.ink-1}",
             "$type": "color",
-            "$description": "Workspace value for semantic.action.secondary.text"
+            "$description": "Atelier Refined (D-UX-01b, 21 Dec 2026): forest workspace retired, same as semantic.action.secondary.text"
           },
           "border": {
-            "$value": "{color.ws-gold-deep}",
+            "$value": "{color.n2}",
             "$type": "color",
-            "$description": "Workspace value for semantic.action.secondary.border"
+            "$description": "Atelier Refined (D-UX-01b, 21 Dec 2026): forest workspace retired, same as semantic.action.secondary.border"
           },
           "bg-hover": {
-            "$value": "{color.chalk-1}",
+            "$value": "{color.white}",
             "$type": "color",
-            "$description": "Workspace value for semantic.action.secondary.bg-hover"
+            "$description": "Atelier Refined (D-UX-01b, 21 Dec 2026): forest workspace retired, same as semantic.action.secondary.bg-hover"
           }
         },
         "tertiary": {
           "text": {
-            "$value": "{color.ws-green}",
+            "$value": "{color.brand}",
             "$type": "color",
-            "$description": "Workspace value for semantic.action.tertiary.text"
+            "$description": "Atelier Refined (D-UX-01b, 21 Dec 2026): forest workspace retired, same as semantic.action.tertiary.text"
           },
           "bg-hover": {
-            "$value": "{color.ws-ivory-2}",
+            "$value": "{color.brand-subtle}",
             "$type": "color",
-            "$description": "Workspace value for semantic.action.tertiary.bg-hover"
+            "$description": "Atelier Refined (D-UX-01b, 21 Dec 2026): forest workspace retired, same as semantic.action.tertiary.bg-hover"
           }
         },
         "destructive": {
           "text": {
             "$value": "{color.err}",
             "$type": "color",
-            "$description": "No workspace opinion: same as semantic.action.destructive.text"
+            "$description": "Atelier Refined (D-UX-01b, 21 Dec 2026): forest workspace retired, same as semantic.action.destructive.text"
           },
           "bg": {
             "$value": "{color.err}",
             "$type": "color",
-            "$description": "No workspace opinion: same as semantic.action.destructive.bg"
+            "$description": "Atelier Refined (D-UX-01b, 21 Dec 2026): forest workspace retired, same as semantic.action.destructive.bg"
           },
           "bg-soft": {
             "$value": "{color.err-soft}",
             "$type": "color",
-            "$description": "No workspace opinion: same as semantic.action.destructive.bg-soft"
+            "$description": "Atelier Refined (D-UX-01b, 21 Dec 2026): forest workspace retired, same as semantic.action.destructive.bg-soft"
           }
         },
         "selected": {
           "bg": {
-            "$value": "{color.ws-green}",
+            "$value": "{color.ink-1}",
             "$type": "color",
-            "$description": "Workspace value for semantic.action.selected.bg"
+            "$description": "Atelier Refined (D-UX-01b, 21 Dec 2026): forest workspace retired, same as semantic.action.selected.bg"
           },
           "text": {
-            "$value": "{color.ws-ivory}",
+            "$value": "{color.chalk-1}",
             "$type": "color",
-            "$description": "Workspace value for semantic.action.selected.text"
+            "$description": "Atelier Refined (D-UX-01b, 21 Dec 2026): forest workspace retired, same as semantic.action.selected.text"
           }
         },
         "forest": {
           "bg": {
-            "$value": "{color.forest}",
+            "$value": "{color.ink-1}",
             "$type": "color",
-            "$description": "Workspace value for semantic.action.forest.bg"
+            "$description": "Atelier Refined (D-UX-01b, D-UX-Q7, 21 Dec 2026): one action colour, dark ink. The kit fill keeps its role name; same as semantic.action.primary.bg"
           },
           "bg-hover": {
-            "$value": "{color.forest-hover}",
+            "$value": "{color.ink-2}",
             "$type": "color",
-            "$description": "Workspace value for semantic.action.forest.bg-hover"
+            "$description": "Atelier Refined (D-UX-01b, D-UX-Q7, 21 Dec 2026): one action colour, dark ink. The kit fill keeps its role name; same as semantic.action.primary.bg-hover"
           },
           "bg-pressed": {
-            "$value": "{color.forest}",
+            "$value": "{color.ink-2}",
             "$type": "color",
-            "$description": "Workspace value for semantic.action.forest.bg-pressed"
+            "$description": "Atelier Refined (D-UX-01b, D-UX-Q7, 21 Dec 2026): one action colour, dark ink. The kit fill keeps its role name; same as semantic.action.primary.bg-pressed"
           },
           "text": {
-            "$value": "{color.ivory-ws}",
+            "$value": "{color.chalk-1}",
             "$type": "color",
-            "$description": "Workspace value for semantic.action.forest.text"
+            "$description": "Atelier Refined (D-UX-01b, D-UX-Q7, 21 Dec 2026): one action colour, dark ink. The kit fill keeps its role name; same as semantic.action.primary.text"
           }
         }
       },
       "focus": {
         "ring": {
-          "$value": "{color.ws-gold-deep}",
+          "$value": "{color.brand}",
           "$type": "color",
-          "$description": "Workspace value for semantic.focus.ring"
+          "$description": "Atelier Refined (D-UX-01b, 21 Dec 2026): forest workspace retired, same as semantic.focus.ring"
         },
         "halo": {
-          "$value": "{color.ws-ivory-2}",
+          "$value": "{color.brand-soft}",
           "$type": "color",
-          "$description": "Workspace value for semantic.focus.halo"
+          "$description": "Atelier Refined (D-UX-01b, 21 Dec 2026): forest workspace retired, same as semantic.focus.halo"
         }
       },
       "status": {
@@ -946,114 +946,114 @@
           "text": {
             "$value": "{color.ok}",
             "$type": "color",
-            "$description": "No workspace opinion: same as semantic.status.success.text"
+            "$description": "Atelier Refined (D-UX-01b, 21 Dec 2026): forest workspace retired, same as semantic.status.success.text"
           },
           "bg": {
             "$value": "{color.ok-soft}",
             "$type": "color",
-            "$description": "No workspace opinion: same as semantic.status.success.bg"
+            "$description": "Atelier Refined (D-UX-01b, 21 Dec 2026): forest workspace retired, same as semantic.status.success.bg"
           }
         },
         "warning": {
           "text": {
             "$value": "{color.warn}",
             "$type": "color",
-            "$description": "No workspace opinion: same as semantic.status.warning.text"
+            "$description": "Atelier Refined (D-UX-01b, 21 Dec 2026): forest workspace retired, same as semantic.status.warning.text"
           },
           "bg": {
             "$value": "{color.warn-soft}",
             "$type": "color",
-            "$description": "No workspace opinion: same as semantic.status.warning.bg"
+            "$description": "Atelier Refined (D-UX-01b, 21 Dec 2026): forest workspace retired, same as semantic.status.warning.bg"
           }
         },
         "danger": {
           "text": {
             "$value": "{color.err}",
             "$type": "color",
-            "$description": "No workspace opinion: same as semantic.status.danger.text"
+            "$description": "Atelier Refined (D-UX-01b, 21 Dec 2026): forest workspace retired, same as semantic.status.danger.text"
           },
           "bg": {
             "$value": "{color.err-soft}",
             "$type": "color",
-            "$description": "No workspace opinion: same as semantic.status.danger.bg"
+            "$description": "Atelier Refined (D-UX-01b, 21 Dec 2026): forest workspace retired, same as semantic.status.danger.bg"
           }
         },
         "info": {
           "text": {
             "$value": "{color.info}",
             "$type": "color",
-            "$description": "No workspace opinion: same as semantic.status.info.text"
+            "$description": "Atelier Refined (D-UX-01b, 21 Dec 2026): forest workspace retired, same as semantic.status.info.text"
           },
           "bg": {
             "$value": "{color.info-soft}",
             "$type": "color",
-            "$description": "No workspace opinion: same as semantic.status.info.bg"
+            "$description": "Atelier Refined (D-UX-01b, 21 Dec 2026): forest workspace retired, same as semantic.status.info.bg"
           }
         },
         "neutral": {
           "text": {
-            "$value": "{color.ws-ink-2}",
+            "$value": "{color.ink-2}",
             "$type": "color",
-            "$description": "Workspace value for semantic.status.neutral.text"
+            "$description": "Atelier Refined (D-UX-01b, 21 Dec 2026): forest workspace retired, same as semantic.status.neutral.text"
           },
           "bg": {
-            "$value": "{color.ws-ivory-2}",
+            "$value": "{color.tag}",
             "$type": "color",
-            "$description": "Workspace value for semantic.status.neutral.bg"
+            "$description": "Atelier Refined (D-UX-01b, 21 Dec 2026): forest workspace retired, same as semantic.status.neutral.bg"
           }
         }
       },
       "verified": {
         "icon": {
-          "$value": "{color.ws-gold-deep}",
+          "$value": "{color.brand}",
           "$type": "color",
-          "$description": "Workspace value for semantic.verified.icon"
+          "$description": "Atelier Refined (D-UX-01b, 21 Dec 2026): forest workspace retired, same as semantic.verified.icon"
         },
         "text": {
-          "$value": "{color.ws-green}",
+          "$value": "{color.ink-1}",
           "$type": "color",
-          "$description": "Workspace value for semantic.verified.text"
+          "$description": "Atelier Refined (D-UX-01b, 21 Dec 2026): forest workspace retired, same as semantic.verified.text"
         },
         "bg": {
-          "$value": "{color.chalk-1}",
+          "$value": "{color.brand-soft}",
           "$type": "color",
-          "$description": "Workspace value for semantic.verified.bg. G-01: was ws-ivory-2, where the gold-deep icon measured 2.94:1 (below 3:1 non-text); chalk-1 gives 3.63:1"
+          "$description": "Atelier Refined (D-UX-01b, 21 Dec 2026): forest workspace retired, same as semantic.verified.bg"
         }
       },
       "viewer": {
         "bg": {
           "$value": "{color.ember-bg}",
           "$type": "color",
-          "$description": "No workspace opinion: same as semantic.viewer.bg"
+          "$description": "Atelier Refined (D-UX-01b, 21 Dec 2026): forest workspace retired, same as semantic.viewer.bg"
         },
         "text": {
           "$value": "{color.ember-text}",
           "$type": "color",
-          "$description": "No workspace opinion: same as semantic.viewer.text"
+          "$description": "Atelier Refined (D-UX-01b, 21 Dec 2026): forest workspace retired, same as semantic.viewer.text"
         },
         "text-secondary": {
           "$value": "{color.ember-text2}",
           "$type": "color",
-          "$description": "No workspace opinion: same as semantic.viewer.text-secondary"
+          "$description": "Atelier Refined (D-UX-01b, 21 Dec 2026): forest workspace retired, same as semantic.viewer.text-secondary"
         }
       },
       "selection": {
         "bg": {
-          "$value": "{color.ws-ivory-2}",
+          "$value": "{color.brand-soft}",
           "$type": "color",
-          "$description": "Workspace value for semantic.selection.bg"
+          "$description": "Atelier Refined (D-UX-01b, 21 Dec 2026): forest workspace retired, same as semantic.selection.bg"
         }
       },
       "overlay": {
         "scrim": {
-          "$value": "rgba(26, 56, 48, 0.55)",
+          "$value": "rgba(30, 29, 26, 0.55)",
           "$type": "color",
-          "$description": "Workspace value for semantic.overlay.scrim"
+          "$description": "Atelier Refined (D-UX-01b, 21 Dec 2026): forest workspace retired, same as semantic.overlay.scrim"
         },
         "image": {
           "$value": "linear-gradient(to top, rgba(30, 29, 26, 0.72) 0%, rgba(30, 29, 26, 0.35) 55%, rgba(30, 29, 26, 0) 100%)",
           "$type": "gradient",
-          "$description": "No workspace opinion: same as semantic.overlay.image"
+          "$description": "Atelier Refined (D-UX-01b, 21 Dec 2026): forest workspace retired, same as semantic.overlay.image"
         }
       }
     },
@@ -1862,29 +1862,29 @@
   },
   "radius": {
     "ctl": {
-      "$value": "9999px",
+      "$value": "8px",
       "$type": "dimension",
-      "$description": "tatva-website/src/styles/base.css (branch v6) @theme --radius-ctl (buttons, chips, search: pills)"
+      "$description": "D-UX-01 (founder, 21 Dec 2026, TATVA-UX-BLUEPRINT/05): buttons, chips, search: 8 (was pills 9999)"
     },
     "img": {
-      "$value": "16px",
+      "$value": "8px",
       "$type": "dimension",
-      "$description": "tatva-website/src/styles/base.css (branch v6) @theme --radius-img (photographs)"
+      "$description": "D-UX-01 as amended 21 Dec 2026 (founder approved the prototypes, TATVA-UX-BLUEPRINT/05c): photographs 8 (was square 0, before that 16)"
     },
     "card": {
-      "$value": "20px",
+      "$value": "4px",
       "$type": "dimension",
-      "$description": "tatva-website/src/styles/base.css (branch v6) @theme --radius-card (cards and tiles)"
+      "$description": "D-UX-01 (founder, 21 Dec 2026, TATVA-UX-BLUEPRINT/05): cards (was 20)"
     },
     "tile": {
-      "$value": "12px",
+      "$value": "4px",
       "$type": "dimension",
-      "$description": "tatva-website/src/styles/base.css (branch v6) @theme --radius-tile (icon squares)"
+      "$description": "D-UX-01 (founder, 21 Dec 2026, TATVA-UX-BLUEPRINT/05): icon squares and thumbs (was 12)"
     },
     "field": {
-      "$value": "14px",
+      "$value": "8px",
       "$type": "dimension",
-      "$description": "ADDED: website base.css .field border-radius 14px (raw value there, tokenised here)"
+      "$description": "D-UX-01 (founder, 21 Dec 2026, TATVA-UX-BLUEPRINT/05): fields (was 14)"
     },
     "xs": {
       "$value": "4px",
@@ -1910,6 +1910,11 @@
       "$value": "9999px",
       "$type": "dimension",
       "$description": "G-01 (04_DESIGN_SYSTEM.md 8): circles: avatars, radio dots, switch, status dots"
+    },
+    "sheet": {
+      "$value": "16px",
+      "$type": "dimension",
+      "$description": "D-UX-01 (founder, 21 Dec 2026, TATVA-UX-BLUEPRINT/05): top corners of bottom sheets"
     }
   },
   "border": {
@@ -2017,6 +2022,31 @@
       }
     },
     "duration": {
+      "fast": {
+        "$value": "150ms",
+        "$type": "duration",
+        "$description": "UX-03 kit: micro changes (state swap, press feedback)"
+      },
+      "base": {
+        "$value": "200ms",
+        "$type": "duration",
+        "$description": "UX-03 kit: the default transition"
+      },
+      "slow": {
+        "$value": "300ms",
+        "$type": "duration",
+        "$description": "UX-03 kit: larger moves (panels, sheets entering)"
+      },
+      "skeleton-delay": {
+        "$value": "150ms",
+        "$type": "duration",
+        "$description": "UX-03 FR-6: a placeholder shows only after this long, so a fast load never flashes"
+      },
+      "shimmer": {
+        "$value": "1200ms",
+        "$type": "duration",
+        "$description": "UX-03 section 6: one shimmer sweep; static under reduced motion"
+      },
       "press": {
         "$value": "120ms",
         "$type": "duration",
