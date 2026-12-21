@@ -6,8 +6,8 @@ describe('ProjectCover', () => {
   it('shows the cover at display size with the session token', () => {
     const { getByTestId } = render(<ProjectCover id="p1" hasCover token="t" />);
     const img = getByTestId('project-cover-wide');
-    const [src] = (img.props as { source: { uri: string; headers: Record<string, string> }[] })
-      .source;
+    type CoverSource = { uri: string; headers: Record<string, string> };
+    const [src] = (img.props as { source: [CoverSource] }).source;
     expect(src.uri).toContain('/home-projects/p1/cover/image?variant=display');
     expect(src.headers).toEqual({ Authorization: 'Bearer t' });
   });
