@@ -162,24 +162,24 @@ export function IdeaTile({
             // One quiet line, as in the prototype: "Licensed photograph · Sample".
             <View style={styles.sample} pointerEvents="none" testID="idea-source-corner">
               {source ? (
-                <Text variant="caption" tone="tertiary">
+                <Text variant="caption" tone="tertiary" numberOfLines={1}>
                   {source}
                 </Text>
               ) : null}
               {source && sample ? (
-                <Text variant="caption" tone="tertiary">
+                <Text variant="caption" tone="tertiary" numberOfLines={1}>
                   ·
                 </Text>
               ) : null}
               {sample ? (
-                <Text variant="caption" tone="tertiary">
+                <Text variant="caption" tone="tertiary" numberOfLines={1}>
                   Sample
                 </Text>
               ) : null}
             </View>
           ) : tag ? (
             <View style={styles.sample} pointerEvents="none">
-              <Text variant="caption" tone="tertiary">
+              <Text variant="caption" tone="tertiary" numberOfLines={1}>
                 {tag}
               </Text>
             </View>
