@@ -1,6 +1,6 @@
 import type { TasteRoom, TasteView } from '@tatva/contracts';
-import { router } from 'expo-router';
-import { useEffect, useState, type ReactNode } from 'react';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Icon } from '@tatva/icons/native';
 import { Button } from '@/components/Button';
@@ -28,6 +28,15 @@ export function YourTasteScreen() {
   const [attempt, setAttempt] = useState(0);
   const [busy, setBusy] = useState(false);
   const [confirm, setConfirm] = useState(false);
+
+  // Reload on every return to this screen (after "Change my picks" saves), not only on mount.
+  const focused = useRef(false);
+  useFocusEffect(
+    useCallback(() => {
+      if (focused.current) setAttempt((n) => n + 1);
+      focused.current = true;
+    }, []),
+  );
 
   useEffect(() => {
     let live = true;
