@@ -214,3 +214,31 @@
     justify-content: space-between;
   }
 }
+
+/* UX-02 FR-7: the signed-in Inbox bell; a 48 px target, the count as a neutral status badge. */
+.bell {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--tv-target-min);
+  min-height: var(--tv-target-min);
+  color: var(--tv-text-primary);
+}
+
+.bellBadge {
+  position: absolute;
+  top: var(--tv-space-4);
+  right: var(--tv-space-2);
+  display: inline-grid;
+  place-items: center;
+  min-width: var(--tv-badge-min-size);
+  min-height: var(--tv-badge-min-size);
+  padding: 0 var(--tv-space-4);
+  border-radius: var(--tv-radius-ctl);
+  background: var(--tv-status-neutral-bg);
+  color: var(--tv-status-neutral-text);
+  font-size: var(--tv-type-caption-size);
+  line-height: var(--tv-type-caption-line);
+  font-variant-numeric: var(--tv-type-numeric);
+}

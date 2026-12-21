@@ -6,6 +6,7 @@ import { AdminFeatureStatus, AppFeatures } from '../feature-flags';
 import { registerAdminOps } from './admin-ops';
 import { registerAdminProfessionals } from './admin-professionals';
 import { registerBoards } from './boards';
+import { registerPublications } from './publications';
 import { registerConversations } from './conversations';
 import { registerDesign } from './design';
 import { registerDiscovery } from './discovery';
@@ -48,6 +49,7 @@ import { registerImageEngine } from './image-engine';
 import { registerCanvasCollab } from './canvas-collab';
 import { registerCanvasDocuments } from './canvas-documents';
 import { registerCanvasTemplates } from './canvas-templates';
+import { registerVisualSearch } from './visual-search';
 
 /**
  * The OpenAPI 3.1 document is generated from the same zod schemas the API validates with
@@ -215,6 +217,7 @@ export function buildOpenApiDocument(version = '0.1.0') {
   registerSafety(registry, { error, requestIdHeader });
   registerNotifications(registry, { error, requestIdHeader });
   registerBoards(registry, { error, requestIdHeader });
+  registerPublications(registry, { error, requestIdHeader });
   registerIdeas(registry, { error, requestIdHeader });
   registerRooms(registry, { error, requestIdHeader });
   registerRoomRedesign(registry, { error, requestIdHeader });
@@ -251,6 +254,7 @@ export function buildOpenApiDocument(version = '0.1.0') {
   registerPlanPictures(registry, { error, requestIdHeader });
   registerRoomVisuals(registry, { error, requestIdHeader });
   registerPanels(registry, { error, requestIdHeader });
+  registerVisualSearch(registry, { error, requestIdHeader });
 
   return new OpenApiGeneratorV31(registry.definitions).generateDocument({
     openapi: '3.1.0',

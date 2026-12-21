@@ -136,7 +136,7 @@ const styles = StyleSheet.create({
   thumb: {
     width: space[48],
     height: space[48],
-    borderRadius: radius.ctl,
+    borderRadius: radius.round,
     backgroundColor: color.bgSunken,
   },
 });

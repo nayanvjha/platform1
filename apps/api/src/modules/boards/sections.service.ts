@@ -9,9 +9,18 @@ import {
   type BoardSectionCreate,
   type BoardSectionPatch,
   type BoardSections,
+  type FiledItem,
+  type FileItemInRoom,
   type RoomType,
+  type SectionSuggestion,
 } from '@tatva/contracts';
-import { deriveBoardFacets, screenText, type BoardFacet, type BoardFacetItem } from '@tatva/core';
+import {
+  ROOM_LABEL,
+  deriveBoardFacets,
+  screenText,
+  type BoardFacet,
+  type BoardFacetItem,
+} from '@tatva/core';
 import type { Storage } from '@tatva/storage';
 import { sql } from 'drizzle-orm';
 import type { UserActor } from '../../common/access/current-user.decorator';
@@ -251,28 +260,98 @@ export class BoardSectionsService {
       const to = body.section_id;
       if (to !== null && !(await this.sections(tx, boardId)).some((s) => s.id === to))
         throw new ApiError('NOT_FOUND');
-      const places = await this.places(tx, boardId);
-      const here = new Set(places.map((p) => p.id));
-      if (body.item_ids.some((i) => !here.has(i))) throw new ApiError('NOT_FOUND');
-      const moving = new Set(body.item_ids);
-      const rest = places.filter((p) => !moving.has(p.id));
-      let at: number;
-      if (body.before_item_id) {
-        at = rest.findIndex((p) => p.id === body.before_item_id && p.section_id === to);
-        if (at < 0) throw new ApiError('NOT_FOUND');
-      } else {
-        // After the section's last item; a section with none takes the end of the board.
-        const last = rest.findLastIndex((p) => p.section_id === to);
-        at = last < 0 ? rest.length : last + 1;
-      }
-      const ids = rest.map((p) => p.id);
-      ids.splice(at, 0, ...body.item_ids);
-      await tx.execute(sql`
-        UPDATE board_items SET section_id = ${to}
-         WHERE board_id = ${boardId}
-           AND id IN (SELECT jsonb_array_elements_text(${JSON.stringify(body.item_ids)}::jsonb)::uuid)`);
-      await this.number(tx, 'board_items', ids);
+      await this.place(tx, boardId, body);
     });
+  }
+
+  // ---------------------------------------------------------------------------------------------
+  // PT-04 save flow v2: the room's section for a saved idea
+
+  private async assertSaveV2(): Promise<void> {
+    await this.assertOn();
+    await this.flags.assertOn('mvx_save_v2');
+  }
+
+  /** The section made from that room, else one named as the room; null when there is none. */
+  private roomSection(now: readonly SectionRow[], room: RoomType): SectionRow | null {
+    const name = ROOM_LABEL[room].toLowerCase();
+    return (
+      now.find((s) => s.room_type === room) ??
+      now.find((s) => s.name.toLowerCase() === name) ??
+      null
+    );
+  }
+
+  /** GET /boards/{id}/sections/suggest (PT-04 FR-1, FR-4): owner only, 404 while off. */
+  async suggestFor(actor: UserActor, boardId: string, room: RoomType): Promise<SectionSuggestion> {
+    await this.assertSaveV2();
+    await this.access.owned(this.db, actor.userId, boardId);
+    const now = await this.sections(this.db, boardId);
+    const hit = this.roomSection(now, room);
+    if (hit) return { section: { id: hit.id, name: hit.name }, create_name: null };
+    return {
+      section: null,
+      create_name: now.length >= BOARD_SECTIONS_MAX ? null : ROOM_LABEL[room],
+    };
+  }
+
+  /**
+   * POST /boards/{id}/sections/file-item (PT-04 FR-4): the item goes to the end of the room's
+   * section, which is made first (named as the room, unique on the board) when there is none.
+   */
+  async fileInRoom(actor: UserActor, boardId: string, body: FileItemInRoom): Promise<FiledItem> {
+    await this.assertSaveV2();
+    return this.db.transaction(async (tx) => {
+      await this.access.owned(tx, actor.userId, boardId, true);
+      const now = await this.sections(tx, boardId);
+      let hit = this.roomSection(now, body.room_type);
+      let created = false;
+      if (!(await this.places(tx, boardId)).some((p) => p.id === body.item_id))
+        throw new ApiError('NOT_FOUND');
+      if (!hit) {
+        this.checkRoom(now.length + 1);
+        const name = ROOM_LABEL[body.room_type];
+        const [row] = (await tx.execute(sql`
+          INSERT INTO board_sections (board_id, name, room_type, sort_order)
+          VALUES (${boardId}, ${name}, ${body.room_type}, ${now.length})
+          RETURNING id, name, room_type`)) as unknown as SectionRow[];
+        hit = row!;
+        created = true;
+      }
+      await this.place(tx, boardId, { item_ids: [body.item_id], section_id: hit.id });
+      await this.access.touch(tx, boardId);
+      return { section: { id: hit.id, name: hit.name }, created };
+    });
+  }
+
+  /** Puts items in a section (or "Unsorted"), before an item or at the section's end. */
+  private async place(
+    tx: Tx,
+    boardId: string,
+    body: { item_ids: readonly string[]; section_id: string | null; before_item_id?: string },
+  ): Promise<void> {
+    const to = body.section_id;
+    const places = await this.places(tx, boardId);
+    const here = new Set(places.map((p) => p.id));
+    if (body.item_ids.some((i) => !here.has(i))) throw new ApiError('NOT_FOUND');
+    const moving = new Set(body.item_ids);
+    const rest = places.filter((p) => !moving.has(p.id));
+    let at: number;
+    if (body.before_item_id) {
+      at = rest.findIndex((p) => p.id === body.before_item_id && p.section_id === to);
+      if (at < 0) throw new ApiError('NOT_FOUND');
+    } else {
+      // After the section's last item; a section with none takes the end of the board.
+      const last = rest.findLastIndex((p) => p.section_id === to);
+      at = last < 0 ? rest.length : last + 1;
+    }
+    const ids = rest.map((p) => p.id);
+    ids.splice(at, 0, ...body.item_ids);
+    await tx.execute(sql`
+      UPDATE board_items SET section_id = ${to}
+       WHERE board_id = ${boardId}
+         AND id IN (SELECT jsonb_array_elements_text(${JSON.stringify(body.item_ids)}::jsonb)::uuid)`);
+    await this.number(tx, 'board_items', ids);
   }
 
   /** Numbers the rows 0, 1, 2 in this order; rows already in place are left alone. */

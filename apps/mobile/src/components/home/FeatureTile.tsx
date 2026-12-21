@@ -158,7 +158,7 @@ const styles = StyleSheet.create({
     right: space[12],
     width: ARROW,
     height: ARROW,
-    borderRadius: radius.ctl,
+    borderRadius: radius.round,
     backgroundColor: color.surfaceCard,
     alignItems: 'center',
     justifyContent: 'center',
