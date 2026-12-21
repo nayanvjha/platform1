@@ -243,6 +243,8 @@ describe('migrations', () => {
       '0217',
       // PT-05: board members and activity.
       '0220',
+      '0227',
+      '0228',
       // UX-04: the Home next-step card's "Not now" (0240 to 0244 are reserved for the UX stream).
       '0240',
       // MB-09: moodboard export footer.
@@ -261,10 +263,6 @@ describe('migrations', () => {
       '0282',
       // The worker's own login may charge a finished Tatva AI run (G-24 on staging, 20 Dec 2026).
       '0283',
-      '0221',
-      '0222',
-      '0227',
-      '0228',
     ]);
     expect((await status(temp.sql)).every((m) => m.applied)).toBe(true);
   });
