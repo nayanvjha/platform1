@@ -18,6 +18,7 @@ import { useAuth } from '@/lib/auth';
 import { useAppFlags } from '@/lib/boards';
 import { formatDay, formatTime } from '@/lib/dates';
 import { discoveryApi, usePublicRead } from '@/lib/discovery';
+import { DoneOnTatva } from './DoneOnTatva';
 import { discoverHref } from '@/lib/nav-v3';
 import { onSafetyChange } from '@/lib/safety';
 import { signInFlow } from '@/lib/sign-in-flow';
@@ -401,6 +402,7 @@ export function ProjectScreen({
                   </View>
                 ))}
               </View>
+              <DoneOnTatva projectId={p.id} />
               {p.ai_edited ? (
                 <View style={styles.ai}>
                   <Icon name="status-info" size={size.iconSm} color={color.infoText} />
