@@ -30,7 +30,7 @@ jest.mock('expo-router', () => {
   };
 });
 
-const view = (rooms: string[]): TasteView => ({
+const view = (rooms: TasteView['taste']['rooms']): TasteView => ({
   taste: {
     rooms,
     styles: [],
