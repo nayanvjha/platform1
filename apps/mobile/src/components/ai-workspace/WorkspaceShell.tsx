@@ -75,6 +75,7 @@ export function WorkspaceShell({
   generate,
   canvasShare = CANVAS_SHARE,
   footerAvoidsKeyboard = false,
+  sheetFollowsEnd = false,
 }: {
   topBar: ReactNode;
   canvas: ReactNode;
@@ -88,6 +89,8 @@ export function WorkspaceShell({
   canvasShare?: number;
   /** RR-5: the footer holds a text box (the chat composer), so it rises above the keyboard. */
   footerAvoidsKeyboard?: boolean;
+  /** AI-08 follow-up: the sheet holds the conversation, so it keeps the newest message in view. */
+  sheetFollowsEnd?: boolean;
 }) {
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
@@ -160,6 +163,7 @@ export function WorkspaceShell({
         onPeek={setPeek}
         footer={generateNode}
         footerAvoidsKeyboard={footerAvoidsKeyboard}
+        followEnd={sheetFollowsEnd}
       >
         {settings(controls)}
       </WorkspaceSheet>

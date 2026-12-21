@@ -1752,6 +1752,7 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
           )
         }
         footerAvoidsKeyboard={chatFooter && !editPieces.open}
+        sheetFollowsEnd={chatFooter}
       />
       {sharingOn ? (
         <RedesignShareSheet
