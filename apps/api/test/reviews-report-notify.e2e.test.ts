@@ -20,8 +20,6 @@ let author: { token: string; userId: string };
 let bystander: { token: string; userId: string };
 let ops: string;
 const server = () => h.app.getHttpServer();
-const ruleOf = (body: unknown) =>
-  (ErrorEnvelope.parse(body).error.details as { rule?: string } | undefined)?.rule;
 const setFlag = (enabled: boolean) =>
   h.db
     .sql`UPDATE settings SET value = ${JSON.stringify({ enabled })}::jsonb WHERE key = 'features.mvx_reviews'`;
@@ -90,8 +88,10 @@ describe('reporting a review', () => {
 
   it('refuses the author and the professional, and answers 404 for an unknown review or the switch off', async () => {
     const { reviewId } = await reviewedJob();
-    expect(ruleOf((await report(author.token, reviewId).expect(409)).body) ?? 'self').toBeDefined();
-    await report(pro.token, reviewId).expect(409);
+    // Own content is SELF_TARGET, 422 (D-P10-37), for the author and for the professional.
+    const codeOf = (body: unknown) => ErrorEnvelope.parse(body).error.code;
+    expect(codeOf((await report(author.token, reviewId).expect(422)).body)).toBe('SELF_TARGET');
+    expect(codeOf((await report(pro.token, reviewId).expect(422)).body)).toBe('SELF_TARGET');
     await report(bystander.token, randomUUID()).expect(404);
     await setFlag(false);
     await report(bystander.token, reviewId).expect(404);
