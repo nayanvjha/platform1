@@ -444,7 +444,8 @@ function LookStep({
       <WsButton
         label={COPY.surprise}
         hint={COPY.surpriseBody}
-        variant={auto ? 'primary' : 'secondary'}
+        // 05c: one ink action per step (Next); the Auto card already shows the choice.
+        variant="secondary"
         accessibilityLabel={auto ? `${COPY.surprise}, selected` : COPY.surprise}
         disabled={disabled}
         testID="designer-surprise"
