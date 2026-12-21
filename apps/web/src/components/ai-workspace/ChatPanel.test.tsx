@@ -4,6 +4,7 @@ import type {
   CreateTurnResponse,
   MaskSelection,
   RedesignVersion,
+  TurnDecisionResponse,
   WorkspaceEdit,
   WorkspaceReading,
   WorkspaceRun,
@@ -113,6 +114,8 @@ const project = (over: Partial<Project> = {}): Project => ({
   versions: [version(V1, 1), version(V2, 2)],
   runs: [],
   edits: [],
+  uses: { remaining: 19, limit: 20 },
+  edit_uses: { remaining: 9, limit: 10 },
   ...over,
 });
 
@@ -131,6 +134,11 @@ let root: Root;
 let send: ReturnType<
   typeof vi.fn<(b: CreateTurnRequest) => Promise<MemberResult<CreateTurnResponse>>>
 >;
+let decide: ReturnType<
+  typeof vi.fn<
+    (id: string, yes: boolean, nonce: string) => Promise<MemberResult<TurnDecisionResponse>>
+  >
+>;
 let earlier: ReturnType<
   typeof vi.fn<(before: string | null) => Promise<MemberResult<WorkspaceTurnList>>>
 >;
@@ -144,6 +152,19 @@ beforeEach(() => {
   root = createRoot(host);
   send = vi.fn((b: CreateTurnRequest) => Promise.resolve(answered(b.text)));
   earlier = vi.fn(() => Promise.resolve(ok<WorkspaceTurnList>({ items: [], next: null })));
+  decide = vi.fn((id: string, yes: boolean) =>
+    Promise.resolve(
+      ok<TurnDecisionResponse>({
+        assistant_turn: turn({
+          id,
+          status: yes ? 'queued' : 'blocked',
+          action: yes
+            ? { kind: 'generation', run_id: RUN }
+            : { kind: 'none', failure_code: 'not_now' },
+        }),
+      }),
+    ),
+  );
   onSeeVersion.mockReset();
   onSeeDesigns.mockReset();
   onConsentNeeded.mockReset();
@@ -165,6 +186,7 @@ function show(p: Project, over: Partial<ChatPanelProps> = {}) {
         online
         send={send}
         earlier={earlier}
+        decide={decide}
         withConsent={(go) => go()}
         onConsentNeeded={onConsentNeeded}
         onSeeVersion={onSeeVersion}
@@ -547,5 +569,139 @@ describe('ChatPanel', () => {
     );
     click(tab);
     expect(text()).toContain('TEST FIXTURE chat');
+  });
+});
+
+// AI-08 (founder, 21 Dec 2026): confirm before spend on the web chat. TEST FIXTURES.
+describe('AI-08: confirm before spend', () => {
+  const PROPOSAL = ID(77);
+  const proposal = (over: Partial<WorkspaceTurn> = {}) =>
+    turn({
+      id: PROPOSAL,
+      status: 'planned',
+      intent: { kind: 'generate', direction: 'Japandi look' },
+      planned_changes: ['Whole room: Japandi look'],
+      keep: ['Window'],
+      action: { kind: 'none' },
+      ...over,
+    });
+  const makeIt = () => host.querySelector<HTMLButtonElement>('button[data-chat-make-it]');
+  const notNow = () => host.querySelector<HTMLButtonElement>('button[data-chat-not-now]');
+
+  it('every send asks the server to hold the spend', async () => {
+    show(project());
+    type('Make it Japandi');
+    click(sendButton());
+    await flush();
+    expect(send.mock.calls[0]![0].hold_spend).toBe(true);
+  });
+
+  it('a proposal shows what changes, what stays, its cost and Make it / Not now', () => {
+    show(project({ turns: [proposal()] }));
+    expect(host.querySelector('[data-chat-proposal]')).not.toBeNull();
+    expect(text()).toContain('Whole room: Japandi look');
+    expect(text()).toContain('Window');
+    expect(host.querySelector('[data-chat-proposal-cost]')!.textContent).toBe(
+      'This uses 1 design. 19 of 20 designs left.',
+    );
+    expect(makeIt()!.textContent).toBe('Make it');
+    expect(notNow()!.textContent).toBe('Not now');
+  });
+
+  it('an edit proposal costs 1 edit from the edit uses', () => {
+    show(
+      project({
+        turns: [
+          proposal({
+            intent: {
+              kind: 'edit',
+              target: { label: 'floor' },
+              change: 'oak',
+              edit_kind: 'material',
+            },
+          }),
+        ],
+      }),
+    );
+    expect(host.querySelector('[data-chat-proposal-cost]')!.textContent).toBe(
+      'This uses 1 edit. 9 of 10 edits left.',
+    );
+  });
+
+  it('a question has no card and nothing to confirm', () => {
+    show(
+      project({
+        turns: [turn({ status: 'done', intent: { kind: 'explain', topic: 'design' } })],
+      }),
+    );
+    expect(host.querySelector('[data-chat-proposal]')).toBeNull();
+    expect(makeIt()).toBeNull();
+  });
+
+  it('Make it confirms once, even on a double press, and disables at once', async () => {
+    let finish: (v: MemberResult<TurnDecisionResponse>) => void = () => {};
+    decide.mockImplementationOnce(() => new Promise((r) => (finish = r)));
+    show(project({ turns: [proposal()] }));
+    act(() => {
+      makeIt()!.click();
+      makeIt()!.click();
+    });
+    expect(decide).toHaveBeenCalledTimes(1);
+    expect(decide.mock.calls[0]![0]).toBe(PROPOSAL);
+    expect(decide.mock.calls[0]![1]).toBe(true);
+    expect(decide.mock.calls[0]![2].length).toBeGreaterThanOrEqual(16);
+    expect(makeIt()!.getAttribute('aria-disabled')).toBe('true');
+    expect(notNow()!.disabled).toBe(true);
+    await act(async () => {
+      finish(
+        ok({ assistant_turn: proposal({ status: 'queued', action: { kind: 'generation' } }) }),
+      );
+      await Promise.resolve();
+    });
+  });
+
+  it('a retry after a lost answer reuses the same confirm nonce', async () => {
+    decide.mockResolvedValueOnce(no(0, 'NETWORK'));
+    show(project({ turns: [proposal()] }));
+    click(makeIt());
+    await flush();
+    click(makeIt());
+    await flush();
+    expect(decide).toHaveBeenCalledTimes(2);
+    expect(decide.mock.calls[1]![2]).toBe(decide.mock.calls[0]![2]);
+  });
+
+  it('Not now cancels and starts nothing', async () => {
+    show(project({ turns: [proposal()] }));
+    click(notNow());
+    await flush();
+    expect(decide).toHaveBeenCalledTimes(1);
+    expect(decide.mock.calls[0]![1]).toBe(false);
+  });
+
+  it('Make it waits while a picture is being made', () => {
+    show(project({ turns: [proposal()], edits: [edit({})] }));
+    expect(makeIt()!.getAttribute('aria-disabled')).toBe('true');
+    expect(text()).toContain('A change is being made. Make it when it is finished.');
+    expect(notNow()!.disabled).toBe(false);
+  });
+
+  it('a declined or replaced proposal says nothing was used; an older one says replaced', () => {
+    show(
+      project({
+        turns: [
+          proposal({
+            id: ID(80),
+            status: 'blocked',
+            action: { kind: 'none', failure_code: 'not_now' },
+          }),
+          proposal({ id: ID(81) }),
+          proposal({ id: ID(82), created_at: '2026-11-25T10:00:00.000Z' }),
+        ],
+      }),
+    );
+    expect(text()).toContain('Not made. Nothing was used up.');
+    expect(text()).toContain('Replaced by your newer message.');
+    expect(host.querySelectorAll('[data-chat-proposal]')).toHaveLength(1);
   });
 });
