@@ -94,22 +94,28 @@ const REASONS: { reason: SeeFewerReason; label: () => string }[] = [
   { reason: 'already_seen', label: () => FEED_WHY.alreadySeen },
 ];
 
-/** PT-02 FR-4: one question, four answers. The feed screen removes the tile and offers Undo. */
+/**
+ * PT-02 FR-4: one question, up to four answers. The feed screen removes the tile and offers Undo.
+ * `unavailable` leaves out an answer the photo cannot take (no style tag, no room), which the
+ * server refuses (phone walk, 21 Dec 2026).
+ */
 export function SeeFewerSheet({
   visible,
   onClose,
   onPick,
   disabled = false,
+  unavailable = [],
 }: {
   visible: boolean;
   onClose: () => void;
   onPick: (reason: SeeFewerReason) => void;
   disabled?: boolean;
+  unavailable?: readonly SeeFewerReason[];
 }) {
   return (
     <BottomSheet visible={visible} onClose={onClose} title={FEED_WHY.seeFewerTitle}>
       <View style={sheet.body}>
-        {REASONS.map((r) => (
+        {REASONS.filter((r) => !unavailable.includes(r.reason)).map((r) => (
           <Button
             key={r.reason}
             label={r.label()}

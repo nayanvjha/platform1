@@ -4,6 +4,7 @@ import type * as ReactModule from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ToastProvider } from '@/components/Overlays';
 import type * as ApiModule from '@/lib/api';
+import { restoreOrder } from '@/components/ideas/IdeasFeed';
 import { SeeFewerSheet, WhySheet, whyLine } from './FeedWhySheets';
 import { TileMenu } from './TileMenu';
 
@@ -88,5 +89,27 @@ describe('PT-02 tile menu, Why and See fewer', () => {
     }
     fireEvent.press(screen.getByRole('button', { name: 'Wrong room' }));
     expect(pick).toHaveBeenCalledWith('wrong_room');
+  });
+
+  it('leaves out an answer the photo cannot take (no style tag)', () => {
+    render(
+      wrap(
+        <SeeFewerSheet
+          visible
+          onClose={jest.fn()}
+          onPick={jest.fn()}
+          unavailable={['not_my_style']}
+        />,
+      ),
+    );
+    expect(screen.queryByRole('button', { name: 'Not my style' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Wrong room' })).toBeTruthy();
+  });
+
+  it('Undo puts the hidden tiles back where they were, with later pages after', () => {
+    const before = [{ id: 'a' }, { id: 'b' }, { id: 'c' }, { id: 'd' }];
+    const cur = [{ id: 'a' }, { id: 'd' }, { id: 'e' }];
+    const back = (i: { id: string }) => i.id === 'b' || i.id === 'c';
+    expect(restoreOrder(before, cur, back).map((i) => i.id)).toEqual(['a', 'b', 'c', 'd', 'e']);
   });
 });

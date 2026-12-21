@@ -1,10 +1,12 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import type { TasteView } from '@tatva/contracts';
 import type * as ReactModule from 'react';
+import { StyleSheet } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ToastProvider } from '@/components/Overlays';
 import type * as ApiModule from '@/lib/api';
 import { pendingTaste, resetTasteSession } from '@/lib/taste';
+import { color } from '@/theme';
 import { TasteStep } from './TasteStep';
 
 /**
@@ -86,6 +88,18 @@ describe('PT-01 taste step', () => {
     fireEvent.press(screen.getByLabelText('Kitchen'));
     expect(screen.getByTestId('taste-count')).toHaveTextContent('3 chosen');
     expect(screen.getByRole('button', { name: 'Continue' })).toBeEnabled();
+  });
+
+  it('a chosen tile shows its name on the selected colour; no Styles heading with no styles', async () => {
+    mockRequest.mockImplementation(() =>
+      Promise.resolve({ ...VIEW, options: { ...VIEW.options, styles: [] } }),
+    );
+    render(wrap(<TasteStep onDone={jest.fn()} />));
+    await flush();
+    expect(screen.queryByText('Styles')).toBeNull();
+    fireEvent.press(screen.getByLabelText('Kitchen'));
+    const label = screen.getByText('Kitchen');
+    expect(StyleSheet.flatten(label.props.style)).toMatchObject({ color: color.selectedText });
   });
 
   it('Skip sends only the skipped state and no picks', async () => {
