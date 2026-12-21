@@ -585,7 +585,7 @@ const styles = StyleSheet.create({
   createIcon: {
     width: space[40],
     height: space[40],
-    borderRadius: radius.ctl,
+    borderRadius: radius.round,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -593,7 +593,7 @@ const styles = StyleSheet.create({
   disc: {
     width: size.target,
     height: size.target,
-    borderRadius: radius.ctl,
+    borderRadius: radius.round,
     alignItems: 'center',
     justifyContent: 'center',
   },
