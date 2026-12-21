@@ -11,8 +11,7 @@ jest.mock('@/lib/features', () => {
   const actual = jest.requireActual<typeof FeaturesModule>('@/lib/features');
   return {
     ...actual,
-    useFeatures: () =>
-      mockFlags.on ? { mvx_moderation_v2: { state: 'on' } } : {},
+    useFeatures: () => (mockFlags.on ? { mvx_moderation_v2: { state: 'on' } } : {}),
   };
 });
 jest.mock('expo-router', () => ({
