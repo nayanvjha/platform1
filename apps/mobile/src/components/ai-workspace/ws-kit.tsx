@@ -53,7 +53,7 @@ export function WsText({
   );
 }
 
-/** Workspace button: primary (green), secondary (gold-deep outline on ivory) or tertiary. */
+/** Workspace button: primary (ink, 05c), secondary (outline on ivory) or tertiary. */
 export function WsButton({
   label,
   onPress,
