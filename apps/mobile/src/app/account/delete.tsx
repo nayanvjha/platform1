@@ -537,7 +537,7 @@ const styles = StyleSheet.create({
   circle: {
     width: space[64],
     height: space[64],
-    borderRadius: radius.ctl,
+    borderRadius: radius.round,
     backgroundColor: color.warningBg,
     alignItems: 'center',
     justifyContent: 'center',

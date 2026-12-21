@@ -321,7 +321,7 @@ const styles = StyleSheet.create({
   radio: {
     width: size.control,
     height: size.control,
-    borderRadius: radius.ctl,
+    borderRadius: radius.round,
     borderWidth: size.hairline,
     borderColor: color.borderControl,
     backgroundColor: color.surfaceRaised,
@@ -332,7 +332,7 @@ const styles = StyleSheet.create({
   dot: {
     width: space[8] + space[2],
     height: space[8] + space[2],
-    borderRadius: radius.ctl,
+    borderRadius: radius.round,
     backgroundColor: color.actionPrimary,
   },
   bone: { height: space[16], borderRadius: radius.xs, backgroundColor: color.bgSunken },

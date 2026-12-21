@@ -305,7 +305,7 @@ export class StudioController {
     if (req.actor?.kind !== 'user') {
       await this.guestBucket(req, 'L-STUDIO-SUG', 'studio_suggest_guest_per_ip_min');
     }
-    return this.aids.suggest(query.q);
+    return this.aids.suggest(query.q, query.scope);
   }
 
   /** Popular searches as chips (D-TC-66): precomputed by J-37, never counts. */

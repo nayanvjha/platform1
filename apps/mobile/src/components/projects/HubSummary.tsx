@@ -108,8 +108,9 @@ export function HubSummary({
   ];
   return (
     <View style={styles.wrap} testID="hub-summary">
+      {/* Prototype 10 (05c): the project's own photograph leads, full width. */}
+      {cover}
       <View style={styles.header}>
-        {cover}
         <View
           style={styles.headerWords}
           accessible

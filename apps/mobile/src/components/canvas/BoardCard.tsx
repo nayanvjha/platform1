@@ -404,7 +404,7 @@ const styles = StyleSheet.create({
   ring: {
     width: space[24],
     height: space[24],
-    borderRadius: radius.ctl,
+    borderRadius: radius.round,
     borderWidth: size.indicator,
     borderColor: color.borderControl,
     alignItems: 'center',
@@ -422,7 +422,7 @@ const styles = StyleSheet.create({
   check: {
     width: space[24],
     height: space[24],
-    borderRadius: radius.ctl,
+    borderRadius: radius.round,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: color.selectedBg,

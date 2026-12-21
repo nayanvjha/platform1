@@ -1773,6 +1773,20 @@ span.readingChip {
   padding-inline-start: var(--tv-space-20);
 }
 
+/* AI-08: the proposal card (semantic surface, border and radius only). */
+.chatProposal {
+  display: grid;
+  gap: var(--tv-space-8);
+  padding: var(--tv-space-8) var(--tv-space-12);
+  border: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
+  border-radius: var(--tv-radius-tile);
+  background: var(--tv-surface-card);
+}
+
+.chatProposal p {
+  margin: 0;
+}
+
 /* AI3-06: engine figures in a reply, and "What Tatva remembers". Existing tokens only. */
 .chatFigures {
   display: grid;
