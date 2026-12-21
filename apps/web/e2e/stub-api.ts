@@ -326,6 +326,31 @@ const READS: Record<string, unknown> = {
       locality(3, 'Sushant Lok Phase 1', { active: false }),
     ],
   },
+  // HZ-05: the review moderation queue (held and disputed reviews, oldest first). Test words only.
+  '/api/v1/admin/reviews': {
+    data: [
+      {
+        id: id(9501),
+        professional_id: id(9502),
+        project_id: id(9503),
+        project_title: 'Kitchen in Sector 56',
+        rating: 2,
+        title: 'TEST review title',
+        body: 'TEST review body written for the moderation check.',
+        status: 'published',
+        status_reason: null,
+        created_at: '2026-12-01T05:00:00.000Z',
+        edits: [],
+        dispute: {
+          id: id(9504),
+          reason_code: 'factually_wrong',
+          note: 'TEST dispute note',
+          status: 'open',
+          created_at: '2026-12-02T05:00:00.000Z',
+        },
+      },
+    ],
+  },
   '/api/v1/admin/files/review': {
     data: [
       {
