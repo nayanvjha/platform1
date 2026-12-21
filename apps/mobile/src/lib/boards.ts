@@ -11,6 +11,8 @@ import {
   BoardProducts,
   SavedIn,
   SaveSuggestion,
+  FiledItem,
+  SectionSuggestion,
   Share,
   ShareList,
   SharedBoardDetail,
@@ -88,6 +90,20 @@ export const boardsApi = {
   suggestion: (roomType: RoomType | null) =>
     api.request(roomType ? `/boards/suggestion?room_type=${enc(roomType)}` : '/boards/suggestion', {
       schema: SaveSuggestion,
+    }),
+  /** PT-04 (`mvx_save_v2`): the board's section for this room, or the name a new one takes. */
+  sectionSuggestion: (boardId: string, roomType: RoomType) =>
+    api.request(`/boards/${enc(boardId)}/sections/suggest?room_type=${enc(roomType)}`, {
+      schema: SectionSuggestion,
+      screenId: 'C-04',
+    }),
+  /** PT-04: files one item in the room's section, making it first when the board has none. */
+  fileInRoom: (boardId: string, itemId: string, roomType: RoomType) =>
+    api.request(`/boards/${enc(boardId)}/sections/file-item`, {
+      method: 'POST',
+      body: { item_id: itemId, room_type: roomType },
+      schema: FiledItem,
+      screenId: 'C-04',
     }),
   savedIn: (portfolioImageId: string) =>
     api.request(`/boards/saved-in?portfolio_image_id=${enc(portfolioImageId)}`, {

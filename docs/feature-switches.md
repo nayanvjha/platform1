@@ -172,6 +172,7 @@ staff override in the console, with a reason and an audit row (registry rule 3).
 | `mvx_reviews` | Reviews from a real job | People and projects | yes | off | off |
 | `mvx_shortlist` | Shortlist and compare professionals | People and projects | yes | off | off |
 | `mvx_idea_source_labels` | Source labels on ideas | Ideas and boards | yes | off | off |
+| `mvx_save_v2` | Save into the room section | Ideas and boards | yes | off | off |
 | `mvx_plan_upload_in_project` | Upload a plan into a home project | House plans | yes | off | off |
 | `mvx_moodboard_entry` | One Moodboard entry | Ideas and boards | yes | off | off |
 | `mvx_ai_results` | Tatva AI results: looks and the refine line | Room photo and Tatva AI | yes | off | off |
