@@ -4,6 +4,7 @@ import {
   type BoardMemberRole,
   type BoardMembers,
 } from '@tatva/contracts';
+import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { ApiError } from '@/lib/api';
@@ -16,6 +17,7 @@ import { useToast } from '../Overlays';
 import { Banner } from '../States';
 import { Text } from '../Text';
 import { TextField } from '../TextField';
+import { BoardPrivacyControl } from './BoardPrivacyControl';
 
 /** PT-05 copy (PROPOSED). Roles are said in words, never as icons alone. */
 export const PEOPLE = {
@@ -49,6 +51,8 @@ export const PEOPLE = {
   linkHint:
     'Anyone with the link can view this board for 7 days. Making a new link stops the old one.',
   linkTitle: 'A board',
+  seeAdded: 'See what the family added',
+  seeAddedHint: 'The board with who added each item, and what happened lately.',
 } as const;
 
 /** A professional from the owner's conversations, for "Add your designer" (FR-3). */
@@ -85,6 +89,7 @@ export function BoardPeople({
   const [designer, setDesigner] = useState<string | null>(null);
   const [designerRole, setDesignerRole] = useState<'commenter' | 'editor'>('commenter');
   const [linking, setLinking] = useState(false);
+  const [privacyTick, setPrivacyTick] = useState(0);
 
   // Each read is asked for by bumping `tick`; the effect only sets state once the read answers.
   const [tick, setTick] = useState(0);
@@ -153,6 +158,7 @@ export function BoardPeople({
     try {
       const link = await boardsApi.createInviteLink(boardId);
       await shareLink(boardName, `tatva://boards/join/${link.token}`).catch(() => false);
+      setPrivacyTick((t) => t + 1);
     } catch {
       toast(PEOPLE.failed);
     } finally {
@@ -254,8 +260,22 @@ export function BoardPeople({
           </View>
         );
       })}
+      {owner && data.members.length > 1 ? (
+        <ListRow
+          title={PEOPLE.seeAdded}
+          supporting={PEOPLE.seeAddedHint}
+          onPress={() => router.push({ pathname: '/boards/member/[id]', params: { id: boardId } })}
+          testID="board-people-see-added"
+        />
+      ) : null}
       {owner ? (
         <View style={styles.invite}>
+          <BoardPrivacyControl
+            boardId={boardId}
+            offline={offline}
+            onShareLink={shareViewLink}
+            refreshKey={privacyTick}
+          />
           <Text variant="label">{PEOPLE.inviteFamily}</Text>
           {offline ? <Banner tone="warning" title={PEOPLE.offline} /> : null}
           <TextField

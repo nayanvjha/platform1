@@ -1,0 +1,359 @@
+import type { BoardActivity, BoardAddedBy, BoardDetail, BoardViewerRole } from '@tatva/contracts';
+import { boardRoleAtLeast } from '@tatva/contracts';
+import { IdempotencyKeys, ROOM_LABEL } from '@tatva/core';
+import { router } from 'expo-router';
+import { useEffect, useRef, useState } from 'react';
+import { Alert, StyleSheet, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { ApiError } from '@/lib/api';
+import { useAuth } from '@/lib/auth';
+import { boardProblemOf, boardsApi } from '@/lib/boards';
+import { formatDay } from '@/lib/dates';
+import { color, size, space } from '@/theme';
+import { AppBar } from '../AppBar';
+import { Button } from '../Button';
+import { MasonryGrid, type MasonryItem } from '../canvas/MasonryGrid';
+import { PaletteStrip } from '../canvas/PaletteStrip';
+import { FilterChip, ListRow } from '../Display';
+import { useToast } from '../Overlays';
+import { Banner, ErrorState, Skeleton, useOffline } from '../States';
+import { StatusScreen } from '../StatusScreen';
+import { Text } from '../Text';
+import { TextField } from '../TextField';
+import { aspectOf, BoardItemTile } from './BoardItemTile';
+import { BoardPeople, PEOPLE } from './BoardPeople';
+import { MEMBER_BOARD, activityLine } from './member-board-copy';
+
+type Tab = 'board' | 'recent' | 'people';
+type Load =
+  | { kind: 'loading' }
+  | { kind: 'ready'; board: BoardDetail; role: BoardViewerRole; owner: string }
+  | { kind: 'gone' }
+  | { kind: 'failed' };
+
+/**
+ * PT-05 (`mvx_board_collab`): the contents of a board shared with me. The board's items in the
+ * masonry, each non-owner item with "Added by {name}"; an editor may add a note and remove only
+ * what they added; a viewer or commenter reads only. "Recent" lists the activity, "People" the
+ * members, and "Leave this board" is always there for a collaborator. A removed member reads a
+ * neutral "no longer shared with you" with no board name. Offline the board stays readable from
+ * the last answer and adding is paused. TODO(UX-03): the shared states kit.
+ */
+export function MemberBoardScreen({ boardId }: { boardId: string }) {
+  const { state } = useAuth();
+  const me = state.kind === 'signed_in' ? state.me : null;
+  const offline = useOffline();
+  const toast = useToast();
+  const [load, setLoad] = useState<Load>({ kind: 'loading' });
+  const [added, setAdded] = useState<BoardAddedBy['items']>([]);
+  const [tab, setTab] = useState<Tab>('board');
+  const [activity, setActivity] = useState<BoardActivity | null | 'failed'>(null);
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false);
+  const keys = useRef(new IdempotencyKeys());
+  const [tick, setTick] = useState(0);
+  const reload = () => setTick((t) => t + 1);
+
+  useEffect(() => {
+    let active = true;
+    Promise.all([
+      boardsApi.asMember(boardId),
+      boardsApi.members(boardId),
+      boardsApi.addedBy(boardId).catch(() => ({ board_id: boardId, items: [] })),
+    ]).then(
+      ([board, members, by]) => {
+        if (!active) return;
+        setAdded(by.items);
+        setLoad({
+          kind: 'ready',
+          board,
+          role: members.viewer_role,
+          owner: members.members.find((m) => m.role === 'owner')?.name ?? 'The owner',
+        });
+      },
+      (err: unknown) => {
+        if (!active) return;
+        setLoad(boardProblemOf(err).kind === 'not_found' ? { kind: 'gone' } : { kind: 'failed' });
+      },
+    );
+    return () => {
+      active = false;
+    };
+  }, [boardId, tick]);
+
+  useEffect(() => {
+    if (tab !== 'recent') return;
+    let active = true;
+    boardsApi.activity(boardId).then(
+      (a) => {
+        if (active) setActivity(a);
+      },
+      () => {
+        if (active) setActivity('failed');
+      },
+    );
+    return () => {
+      active = false;
+    };
+  }, [tab, boardId]);
+
+  if (load.kind === 'gone') {
+    return (
+      <StatusScreen
+        title={MEMBER_BOARD.gone}
+        body={MEMBER_BOARD.goneBody}
+        action={
+          <Button label={MEMBER_BOARD.back} onPress={() => router.replace('/boards/invitations')} />
+        }
+      />
+    );
+  }
+
+  const board = load.kind === 'ready' ? load.board : null;
+  const role: BoardViewerRole = load.kind === 'ready' ? load.role : 'viewer';
+  const canEdit = boardRoleAtLeast(role, 'editor');
+  const addedBy = new Map(added.map((a) => [a.item_id, a]));
+  const items = (board?.items ?? []).filter((i) => i.state === 'ok');
+  const notes = items.filter((i) => i.kind === 'note');
+  const tiles = items.filter((i) => i.kind !== 'note');
+
+  async function addNote() {
+    const text = note.trim();
+    if (!text || busy) return;
+    setBusy(true);
+    try {
+      await boardsApi.addMemberItem(
+        boardId,
+        { kind: 'note', note_text: text },
+        keys.current.keyFor(`note:${text}`),
+      );
+      keys.current.release(`note:${text}`);
+      setNote('');
+      toast(MEMBER_BOARD.noteAdded);
+      reload();
+    } catch (err) {
+      toast(
+        err instanceof ApiError && err.status === 403
+          ? MEMBER_BOARD.notAllowed
+          : MEMBER_BOARD.noteFailed,
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function removeMine(itemId: string) {
+    try {
+      await boardsApi.removeMemberItem(boardId, itemId);
+      toast(MEMBER_BOARD.itemRemoved);
+      reload();
+    } catch {
+      toast(MEMBER_BOARD.noteFailed);
+    }
+  }
+
+  function leave() {
+    if (!me) return;
+    Alert.alert(MEMBER_BOARD.leaveTitle, MEMBER_BOARD.leaveBody, [
+      { text: MEMBER_BOARD.cancel, style: 'cancel' },
+      {
+        text: MEMBER_BOARD.leaveConfirm,
+        style: 'destructive',
+        onPress: () => {
+          void boardsApi.leaveBoard(boardId, me.id).then(
+            () => {
+              toast(MEMBER_BOARD.left);
+              router.replace('/boards/invitations');
+            },
+            () => toast(MEMBER_BOARD.failedTitle),
+          );
+        },
+      },
+    ]);
+  }
+
+  const header = board ? (
+    <View style={styles.header}>
+      {offline ? <Banner tone="warning" title={MEMBER_BOARD.offline} /> : null}
+      <Text variant="eyebrow" tone="tertiary">
+        {MEMBER_BOARD.eyebrow}
+      </Text>
+      <Text variant="title1" accessibilityRole="header">
+        {board.name}
+      </Text>
+      <Text variant="small" tone="secondary" testID="member-board-role">
+        {role === 'owner'
+          ? ''
+          : MEMBER_BOARD.roleLine(load.kind === 'ready' ? load.owner : '', role)}
+      </Text>
+      <Text variant="caption" tone="tertiary">
+        {[
+          items.length === 1 ? '1 item' : `${items.length} items`,
+          board.room_type ? ROOM_LABEL[board.room_type] : null,
+          `Updated ${formatDay(board.last_edited_at)}`,
+        ]
+          .filter(Boolean)
+          .join(' · ')}
+      </Text>
+      <PaletteStrip
+        colours={board.palette.map((s, i) => ({
+          hex: s.hex,
+          name: s.name,
+          weight: board.palette.length - i,
+        }))}
+      />
+      <View style={styles.chips} accessibilityRole="radiogroup">
+        {(['board', 'recent', 'people'] as const).map((t) => (
+          <FilterChip
+            key={t}
+            label={MEMBER_BOARD.tabs[t]}
+            selected={tab === t}
+            onPress={() => setTab(t)}
+            testID={`member-board-tab-${t}`}
+          />
+        ))}
+      </View>
+      {tab === 'board' && canEdit ? (
+        <View style={styles.add}>
+          <TextField
+            label={MEMBER_BOARD.noteLabel}
+            value={note}
+            onChangeText={setNote}
+            maxLength={500}
+            editable={!busy && !offline}
+            testID="member-board-note"
+          />
+          <Button
+            label={MEMBER_BOARD.addNote}
+            variant="secondary"
+            loading={busy}
+            disabled={offline || note.trim().length === 0}
+            reason={offline ? PEOPLE.offline : undefined}
+            onPress={() => void addNote()}
+            testID="member-board-add-note"
+          />
+        </View>
+      ) : null}
+      {tab === 'board' && !canEdit ? (
+        <Text variant="small" tone="secondary">
+          {MEMBER_BOARD.viewOnly}
+        </Text>
+      ) : null}
+    </View>
+  ) : null;
+
+  const captionFor = (itemId: string) => {
+    const a = addedBy.get(itemId);
+    return a ? MEMBER_BOARD.addedBy(a.name) : null;
+  };
+
+  const masonry: MasonryItem[] = [...tiles, ...notes].map((item) => ({
+    id: item.id,
+    aspect: item.kind === 'note' ? 1 : aspectOf(item),
+    render: ({ width }) => {
+      const by = addedBy.get(item.id);
+      return (
+        <View>
+          <BoardItemTile
+            item={item}
+            width={width}
+            noteCaption={captionFor(item.id) ?? undefined}
+            onMenu={by?.mine && canEdit ? () => void removeMine(item.id) : undefined}
+          />
+          {by && item.kind !== 'note' ? (
+            <Text variant="caption" tone="tertiary" testID={`added-by-${item.id}`}>
+              {MEMBER_BOARD.addedBy(by.name)}
+            </Text>
+          ) : null}
+        </View>
+      );
+    },
+  }));
+
+  const footer = board ? (
+    <View style={styles.bar}>
+      <Button
+        label={MEMBER_BOARD.leave}
+        variant="tertiary"
+        disabled={offline || role === 'owner'}
+        onPress={leave}
+        testID="member-board-leave"
+      />
+    </View>
+  ) : null;
+
+  return (
+    <SafeAreaView style={styles.safe} edges={['top', 'bottom', 'left', 'right']}>
+      <AppBar variant="back" title={board?.name} />
+      {load.kind === 'loading' ? (
+        <View style={styles.pad} testID="member-board-loading">
+          <Skeleton preset="image" />
+          <Skeleton lines={3} />
+        </View>
+      ) : load.kind === 'failed' ? (
+        <View style={styles.pad}>
+          <ErrorState
+            title={MEMBER_BOARD.failedTitle}
+            message={MEMBER_BOARD.failedBody}
+            onRetry={reload}
+          />
+        </View>
+      ) : tab === 'board' ? (
+        masonry.length === 0 ? (
+          <View style={styles.pad}>
+            {header}
+            <Text variant="body">{MEMBER_BOARD.empty}</Text>
+          </View>
+        ) : (
+          <MasonryGrid
+            items={masonry}
+            status="loaded"
+            listLabel={board?.name ?? ''}
+            header={<View style={styles.pad}>{header}</View>}
+          />
+        )
+      ) : (
+        <View style={styles.pad}>
+          {header}
+          {tab === 'recent' ? (
+            activity === 'failed' ? (
+              <Banner tone="danger" title={MEMBER_BOARD.recentFailed} />
+            ) : activity === null ? (
+              <Skeleton lines={3} />
+            ) : activity.data.length === 0 ? (
+              <Text variant="body" tone="secondary">
+                {MEMBER_BOARD.noRecent}
+              </Text>
+            ) : (
+              activity.data.map((a) => (
+                <ListRow
+                  key={a.id}
+                  title={activityLine(a)}
+                  supporting={formatDay(a.created_at)}
+                  testID={`member-board-activity-${a.id}`}
+                />
+              ))
+            )
+          ) : (
+            <BoardPeople boardId={boardId} offline={offline} />
+          )}
+        </View>
+      )}
+      {footer}
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  safe: { flex: 1, backgroundColor: color.bgPage },
+  pad: { paddingHorizontal: size.gutter, gap: space[16], paddingBottom: space[16] },
+  header: { gap: space[12] },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space[8] },
+  add: { gap: space[8] },
+  bar: {
+    paddingHorizontal: size.gutter,
+    paddingVertical: space[8],
+    borderTopWidth: size.hairline,
+    borderTopColor: color.borderDefault,
+  },
+});
