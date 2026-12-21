@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { router } from 'expo-router';
 import type * as FeaturesModule from '@/lib/features';
-import { IntentTiles } from './IntentTiles';
+import { IntentTiles, intentCellWidth } from './IntentTiles';
 
 const on = { state: 'on' as const, missing: [] };
 const mock: { features: object; latest: { id: string; name: string } | null } = {
@@ -34,6 +34,18 @@ beforeEach(() => {
 });
 
 describe('Home intent tiles (UX-04 FR-1, FR-6)', () => {
+  it('large text: one column and no line cut short (UX-03 phone walk at font scale 1.3)', () => {
+    expect(intentCellWidth(1)).toBe('50%');
+    expect(intentCellWidth(1.15)).toBe('50%');
+    expect(intentCellWidth(1.3)).toBe('100%');
+    expect(intentCellWidth(2)).toBe('100%');
+    render(<IntentTiles boards role="homeowner" />);
+    const title = screen.getByText('Find an architect or interior designer');
+    expect(title.props.numberOfLines).toBeUndefined();
+    expect(
+      screen.getByText('Photos of real Indian homes, saved to boards.').props.numberOfLines,
+    ).toBeUndefined();
+  });
   it('are the Create sheet list: six, in order, from one function', () => {
     render(<IntentTiles boards role="homeowner" />);
     const names = screen.getAllByRole('button').map((b) => String(b.props.accessibilityLabel));
