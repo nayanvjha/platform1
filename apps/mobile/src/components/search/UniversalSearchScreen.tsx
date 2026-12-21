@@ -259,6 +259,6 @@ const s = StyleSheet.create({
     justifyContent: 'center',
     borderWidth: size.hairline,
     borderColor: color.borderSubtle,
-    borderRadius: radius.ctl,
+    borderRadius: radius.round,
   },
 });

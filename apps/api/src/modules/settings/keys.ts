@@ -542,6 +542,11 @@ export const SETTING = {
   mvxVisualSearchFeatures: { key: 'features.mvx_visual_search', schema: FeatureSwitchSetting },
   /** UX-04: the Home next-step card (seed 300). */
   mvxHomeNextStepFeatures: { key: 'features.mvx_home_next_step', schema: FeatureSwitchSetting },
+  /** PT-02: the personalised Ideas order, Why and See fewer (seed 251). */
+  mvxFeedPersonaliseFeatures: {
+    key: 'features.mvx_feed_personalise',
+    schema: FeatureSwitchSetting,
+  },
   /** PS-02: scale set only from a typed length (seed 230). */
   mvxPlanScaleGateFeatures: { key: 'features.mvx_plan_scale_gate', schema: FeatureSwitchSetting },
   /** PT-05: collaborative boards (seed 242). */
