@@ -29,19 +29,18 @@ const note = (n: number, text: string) =>
   }) as unknown as BoardItem;
 
 const items = [note(1, 'Warm lamp'), note(2, 'Brass taps'), note(3, 'Oak shelf'), note(4, 'Rug')];
-const sections = (s: { id: number; name: string; items: number[] }[]): BoardSections =>
-  ({
-    board_id: BOARD,
-    sections: s.map((x) => ({
-      id: uuid(200 + x.id),
-      name: x.name,
-      room_type: null,
-      item_ids: x.items.map((i) => uuid(100 + i)),
-    })),
-    unsorted_item_ids: [],
-    rooms_to_add: 0,
-    collage: [],
-  });
+const sections = (s: { id: number; name: string; items: number[] }[]): BoardSections => ({
+  board_id: BOARD,
+  sections: s.map((x) => ({
+    id: uuid(200 + x.id),
+    name: x.name,
+    room_type: null,
+    item_ids: x.items.map((i) => uuid(100 + i)),
+  })),
+  unsorted_item_ids: [],
+  rooms_to_add: 0,
+  collage: [],
+});
 
 describe('groupBySection', () => {
   it('puts items under their sections in section order, unsorted last, empty sections dropped', () => {
