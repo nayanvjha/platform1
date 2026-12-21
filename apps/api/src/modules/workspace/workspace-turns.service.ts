@@ -54,6 +54,7 @@ import type { ChatToolResult } from './chat-figures';
 import { resultsLine, runChatTool, sceneConfirmed } from './chat-engine-tools';
 import { createToolLoop, type ToolLoopState } from './chat-tools';
 import { keepFromMessages, mergeKeep } from './keep-list';
+import { turnGenerationSettings } from './turn-generation-settings';
 import { previewTurnPlan } from './turn-plan-preview';
 import {
   MEMORY_FULL_REPLY,
@@ -867,13 +868,8 @@ export class WorkspaceTurnsService {
           intent: Extract<TurnIntent, { kind: 'generate' }>,
         ): Promise<ToolResult> => {
           try {
-            const styleId = intent.style_id ? await hooks.styleId(intent.style_id) : undefined;
-            const settings = WorkspaceSettings.parse({
-              ...project.settings,
-              prompt: intent.direction,
-              ...(styleId ? { style_id: styleId } : {}),
-              ...(intent.preservation ? { preservation: intent.preservation } : {}),
-            });
+            // AI-08 follow-up: the style the member asks for now beats the room's saved style.
+            const settings = await turnGenerationSettings(project.settings, intent, hooks.styleId);
             const n = Math.min(
               intent.concepts ?? project.settings.concepts ?? 3,
               project.maxConcepts,
