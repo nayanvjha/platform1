@@ -1,6 +1,14 @@
-import { styleSpec, type GenerationSpec } from '@tatva/contracts';
+import { STYLE_SPECS, styleSpec, type GenerationSpec } from '@tatva/contracts';
 import { describe, expect, it } from 'vitest';
-import { candidateStyles, resolveAutoStylesV2, specFromControlsV3, wordMaterials } from './index';
+import {
+  candidateStyles,
+  colourWord,
+  resolveAutoStylesV2,
+  specFromControlsV3,
+  wordColours,
+  wordMaterials,
+  wordPalette,
+} from './index';
 
 // AI-08 follow-up (gen 7, staging run 4c838ac9): the card said "warm oak cabinets", Auto chose
 // Minimal (microcement, matte lacquer, grey), and the code-made direction beat the person's words.
@@ -73,5 +81,38 @@ describe('AI-08 follow-up: materials the person names beat the auto style', () =
     const shown = ['japandi', 'scandinavian', 'contemporary-classic'];
     const [next] = candidateStyles(base(), 1, { autoStyles: { key: KEY, avoid: shown } });
     expect(shown).not.toContain(next!.slug);
+  });
+});
+
+describe('AI-08 follow-up: colours the person names lead the palette', () => {
+  const base_ = (h: string) => colourWord(h).replace(/^(pale|deep) /, '');
+
+  it('gen 7: "soft neutral tones" puts a neutral first in the direction', () => {
+    const [d] = specFromControlsV3(base(), null, { autoStyles: { key: KEY, table: 'v3' } });
+    expect(['white', 'beige', 'grey']).toContain(base_(d!.palette[0]!));
+  });
+
+  it('a code-made direction leads with the colour the words ask for, not the style default', () => {
+    const words = 'Warm oak cabinets and sage green walls';
+    const o = { autoStyles: { key: KEY, table: 'v3' as const } };
+    const [d] = specFromControlsV3(base({ prompt_text: words }), null, o);
+    expect(base_(styleSpec(d!.style_slug)!.palette[0]!)).not.toMatch(/green|olive/);
+    expect(base_(d!.palette[0]!)).toMatch(/green|olive/);
+  });
+
+  it('a colour the style lacks comes from the library, never a new value', () => {
+    const minimal = styleSpec('minimal')!.palette;
+    const out = wordPalette('a navy blue sofa', minimal);
+    expect(base_(out[0]!)).toBe('blue');
+    expect(minimal).not.toContain(out[0]);
+    expect(STYLE_SPECS.some((st) => st.palette.includes(out[0]!))).toBe(true);
+    expect(out.slice(1).every((h) => minimal.includes(h))).toBe(true);
+    expect(out.length).toBeLessThanOrEqual(6);
+  });
+
+  it("no colour words: the palette is the style's own", () => {
+    const minimal = styleSpec('minimal')!.palette;
+    expect(wordColours('warm oak cabinets, clear counters')).toEqual([]);
+    expect(wordPalette('warm oak cabinets, clear counters', minimal)).toEqual(minimal.slice(0, 6));
   });
 });

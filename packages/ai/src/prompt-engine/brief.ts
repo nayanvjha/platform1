@@ -10,7 +10,7 @@ import {
 } from '@tatva/contracts';
 import { resolveAutoStyles, resolveAutoStylesV2 } from './auto-styles';
 import { groundExplanation } from './explain';
-import { choiceSentences } from './sections';
+import { choiceSentences, colourWord } from './sections';
 import { specRoomLogic } from './sections-v3';
 
 /** Code-owned directions for a style without a spec (ARD 06 fallback, unchanged). */
@@ -104,7 +104,8 @@ export function directionFromSpec(
   roomKeys: readonly RoomLogicKey[],
   base: GenerationSpec,
 ): ConceptDesign {
-  const palette = rotate(s.palette, variant).slice(0, 6);
+  // AI-08 follow-up (gen 7): colours the person names ("soft neutral tones") lead the palette.
+  const palette = wordPalette(base.prompt_text, rotate(s.palette, variant));
   // AI-08 follow-up (gen 7): a material the person names ("warm oak cabinets") leads the list, so
   // the direction does not ask for the style's own finish (matte lacquer) instead.
   const materials = [
@@ -227,6 +228,79 @@ export function wordMaterials(words: string | null | undefined): string[] {
     out.push(`${tone}${w}`);
   });
   return [...new Set(out)].slice(0, 3);
+}
+
+/** Colour words a person uses, as the colour names `colourWord` gives a hex (tone dropped). */
+const COLOUR_TERMS: Record<string, readonly string[]> = {
+  neutral: ['white', 'beige', 'grey'],
+  neutrals: ['white', 'beige', 'grey'],
+  white: ['white'],
+  cream: ['white', 'beige'],
+  ivory: ['white', 'beige'],
+  beige: ['beige'],
+  sand: ['beige'],
+  taupe: ['beige', 'brown'],
+  grey: ['grey'],
+  gray: ['grey'],
+  charcoal: ['grey', 'black'],
+  black: ['black'],
+  brown: ['brown'],
+  green: ['green', 'olive'],
+  sage: ['green', 'olive'],
+  olive: ['olive'],
+  blue: ['blue'],
+  navy: ['blue'],
+  indigo: ['blue'],
+  teal: ['teal'],
+  red: ['red'],
+  terracotta: ['red', 'orange', 'brown'],
+  rust: ['red', 'orange', 'brown'],
+  pink: ['pink'],
+  blush: ['pink'],
+  yellow: ['yellow'],
+  mustard: ['yellow', 'olive'],
+  ochre: ['yellow', 'orange'],
+  orange: ['orange'],
+  purple: ['purple'],
+};
+
+/** The colour names in the person's words, in order (each a `colourWord` name, tone dropped). */
+export function wordColours(words: string | null | undefined): string[][] {
+  const tokens = (words ?? '')
+    .toLowerCase()
+    .replace(/[^a-z]+/g, ' ')
+    .trim()
+    .split(' ');
+  const out: string[][] = [];
+  for (const w of tokens) {
+    const names = COLOUR_TERMS[w];
+    if (names && !out.some((x) => x.join() === names.join())) out.push([...names]);
+  }
+  return out.slice(0, 3);
+}
+
+const baseColour = (hex: string) => colourWord(hex).replace(/^(pale|deep) /, '');
+
+/**
+ * AI-08 follow-up (gen 7): the colours the person names lead the direction's palette. Each named
+ * colour takes the style's own matching shade, else the first matching shade in the style library
+ * (no new colour values); the style's other colours follow. No colour words: the palette as it was.
+ */
+export function wordPalette(
+  words: string | null | undefined,
+  palette: readonly string[],
+): string[] {
+  const wanted = wordColours(words);
+  if (!wanted.length) return palette.slice(0, 6);
+  const library = STYLE_SPECS.flatMap((st) => st.palette);
+  const lead: string[] = [];
+  for (const names of wanted) {
+    const pick = (from: readonly string[]) =>
+      from.find((h) => names.includes(baseColour(h)) && !lead.includes(h));
+    const hex = pick(palette) ?? pick(library);
+    if (hex) lead.push(hex);
+  }
+  return [...new Set([...lead, ...palette])].slice(0, 6);
 }
 
 /** The library styles that use a material the person's words name (library order). */
