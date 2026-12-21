@@ -1,0 +1,171 @@
+import { randomUUID } from 'node:crypto';
+import { CounterNoticeSent, ErrorEnvelope, RightsNoticeReceived } from '@tatva/contracts';
+import request from 'supertest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { createHarness, type Harness } from './harness';
+import { conversationKit } from './conversations';
+import { bearer } from './member';
+
+/**
+ * PT-10 part 2 (FR-5, FR-6, FR-10, section 11, AC-8): rights notices from the public and the
+ * publisher's counter-notice, behind `mvx_rights_notice`.
+ */
+
+const NOTICES = '/api/v1/public/rights-notices';
+const counter = (id: string) => `/api/v1/me/removals/${id}/counter-notice`;
+
+let h: Harness;
+let k: ReturnType<typeof conversationKit>;
+type Member = { token: string; userId: string };
+let pro: Member & { proId: string };
+let asha: Member;
+
+const overrides = (o: Record<string, boolean>) => h.db.sql`
+  INSERT INTO settings (key, value) VALUES ('features.flags', ${JSON.stringify({ overrides: o })}::jsonb)
+  ON CONFLICT (key) DO UPDATE SET value = excluded.value`;
+
+const notice = (content_ref: string, extra: object = {}) => ({
+  name: 'Kiran Rao',
+  email: 'kiran@example.com',
+  work: 'My photograph of a teak bedroom, taken in 2025.',
+  content_ref,
+  statement: true,
+  signature: 'Kiran Rao',
+  ...extra,
+});
+
+const send = (body: object) => request(k.server()).post(NOTICES).send(body);
+
+beforeAll(async () => {
+  h = await createHarness({ valkeyDb: 11 });
+  k = conversationKit(h, '9887');
+  await h.valkey.flushdb();
+  pro = await k.kit.professional('Meera Shah');
+  await h.db.sql`UPDATE professionals SET verification_status = 'verified', verified_at = now()
+                 WHERE id = ${pro.proId}`;
+  asha = await k.homeowner('Asha Verma', 'homeowner');
+  // AC-8: the clocks come from settings; odd values prove nothing is hardcoded.
+  await h.db.sql`UPDATE settings SET value = '7'::jsonb WHERE key = 'moderation.rights_ack_hours'`;
+  await h.db.sql`UPDATE settings SET value = '53'::jsonb WHERE key = 'moderation.rights_resolve_hours'`;
+});
+
+beforeEach(async () => {
+  await h.valkey.flushdb();
+});
+
+afterAll(async () => {
+  await h?.close();
+});
+
+async function publishedProject(title: string) {
+  await h.valkey.flushdb();
+  const p = await k.kit.published(pro.token, 1, title);
+  await h.valkey.flushdb();
+  return p;
+}
+
+const casesFor = (id: string) => h.db.sql<
+  {
+    id: string;
+    kind: string;
+    staff_id: string | null;
+    claimant_email: string | null;
+    received_at: Date;
+    due_at: Date;
+    acknowledge_due_at: Date;
+  }[]
+>`SELECT id, kind, staff_id, claimant_email, received_at, due_at, acknowledge_due_at
+    FROM removal_requests WHERE target_id = ${id}`;
+
+describe('rights notices from the public (PT-10 part 2)', () => {
+  it('answers 404 and stores nothing while mvx_rights_notice is off', async () => {
+    await overrides({ mvx_rights_notice: false });
+    const project = await publishedProject('Study in oak');
+    await send(notice(`https://tatva.example/pro/projects/${project.id}`)).expect(404);
+    expect(await casesFor(project.id)).toHaveLength(0);
+  });
+
+  it('opens a rights-holder case with clocks from settings and holds nothing on arrival', async () => {
+    await overrides({ mvx_rights_notice: true });
+    const project = await publishedProject('Bedroom in teak');
+    const res = await send(notice(`https://tatva.example/pro/projects/${project.id}`)).expect(202);
+    expect(RightsNoticeReceived.parse(res.body).message).toBe('We have received your notice.');
+    const [c] = await casesFor(project.id);
+    expect(c).toMatchObject({ kind: 'rights_holder', staff_id: null, claimant_email: 'kiran@example.com' });
+    const hours = (a: Date, b: Date) => (a.getTime() - b.getTime()) / 3_600_000;
+    expect(hours(c!.due_at, c!.received_at)).toBe(53);
+    expect(hours(c!.acknowledge_due_at, c!.received_at)).toBe(7);
+    const [stored] = await h.db.sql<{ ip_hash: string; ack_state: string; removal_request_id: string }[]>`
+      SELECT ip_hash, ack_state, removal_request_id FROM rights_notices_public
+       WHERE removal_request_id = ${c!.id}`;
+    expect(stored!.ip_hash).toMatch(/^[0-9a-f]{64}$/);
+    expect(stored!.ack_state).toBe('queued');
+    // P9: a form with no sign-in never takes content down by itself.
+    const [p] = await h.db.sql<{ status: string; moderation_hidden_at: Date | null }[]>`
+      SELECT status, moderation_hidden_at FROM portfolio_projects WHERE id = ${project.id}`;
+    expect(p).toMatchObject({ status: 'published', moderation_hidden_at: null });
+    // No personal values in the audit row.
+    const [audit] = await h.db.sql<{ after: unknown }[]>`
+      SELECT after FROM audit_log WHERE action = 'rights_notice.receive' ORDER BY created_at DESC LIMIT 1`;
+    expect(JSON.stringify(audit!.after)).not.toContain('kiran');
+  });
+
+  it('answers the same for unknown content, a repeat notice and a filled honeypot', async () => {
+    await overrides({ mvx_rights_notice: true });
+    const project = await publishedProject('Kitchen in walnut');
+    const link = `https://tatva.example/pro/projects/${project.id}`;
+    const first = await send(notice(link)).expect(202);
+    const repeat = await send(notice(link, { name: 'Other Sender' })).expect(202);
+    const unknown = await send(notice(`https://tatva.example/ideas/${randomUUID()}`)).expect(202);
+    const noId = await send(notice('the blue sofa photo on your site')).expect(202);
+    const bot = await send(notice(link, { website_url: 'http://spam.example' })).expect(202);
+    for (const r of [repeat, unknown, noId, bot]) expect(r.body).toEqual(first.body);
+    // The repeat joins the open case; the bot stored nothing.
+    const cases = await casesFor(project.id);
+    expect(cases).toHaveLength(1);
+    const [n] = await h.db.sql<{ n: number }[]>`
+      SELECT count(*)::int AS n FROM rights_notices_public WHERE removal_request_id = ${cases[0]!.id}`;
+    expect(n!.n).toBe(2);
+    const [orphans] = await h.db.sql<{ n: number }[]>`
+      SELECT count(*)::int AS n FROM rights_notices_public WHERE removal_request_id IS NULL`;
+    expect(orphans!.n).toBeGreaterThanOrEqual(2);
+  });
+
+  it('refuses a notice without the signed statement', async () => {
+    await overrides({ mvx_rights_notice: true });
+    const res = await send(notice(randomUUID(), { statement: false })).expect(400);
+    expect(ErrorEnvelope.parse(res.body).error.code).toBe('VALIDATION_FAILED');
+  });
+
+  it('allows 5 notices an hour from one IP, then 429', async () => {
+    await overrides({ mvx_rights_notice: true });
+    for (let i = 0; i < 5; i += 1) await send(notice(randomUUID())).expect(202);
+    await send(notice(randomUUID())).expect(429);
+  });
+});
+
+describe('counter-notice (PT-10 part 2)', () => {
+  it('lets only the publisher answer, once, and returns the case to staff', async () => {
+    await overrides({ mvx_rights_notice: true });
+    const project = await publishedProject('Hall in stone');
+    await send(notice(`https://tatva.example/pro/projects/${project.id}`)).expect(202);
+    const [c] = await casesFor(project.id);
+    const body = { text: 'I took this photograph myself at my client site.', statement: true };
+    // Someone else's case answers as an unknown one.
+    await request(k.server()).post(counter(c!.id)).set(bearer(asha.token)).send(body).expect(404);
+    await request(k.server()).post(counter(randomUUID())).set(bearer(pro.token)).send(body).expect(404);
+    const ok = await request(k.server()).post(counter(c!.id)).set(bearer(pro.token)).send(body).expect(200);
+    expect(CounterNoticeSent.parse(ok.body)).toMatchObject({ removal_id: c!.id, status: 'with_staff' });
+    const again = await request(k.server()).post(counter(c!.id)).set(bearer(pro.token)).send(body).expect(409);
+    expect(ErrorEnvelope.parse(again.body).error.code).toBe('COUNTER_NOTICE_EXISTS');
+  });
+
+  it('answers 404 while the switch is off', async () => {
+    await overrides({ mvx_rights_notice: false });
+    await request(k.server())
+      .post(counter(randomUUID()))
+      .set(bearer(pro.token))
+      .send({ text: 'Mine.', statement: true })
+      .expect(404);
+  });
+});

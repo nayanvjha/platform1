@@ -1896,6 +1896,51 @@ export const removalRequests = pgTable('removal_requests', {
   status: removalRequestStatus('status').notNull().default('open'),
   staffId: uuid('staff_id').references(() => staff.id, { onDelete: 'restrict' }),
   createdAt: tstz('created_at').notNull().defaultNow(),
+  // PT-10 part 2 (0285): a public notice's claimant, the counter-notice and the appeal state.
+  claimantName: text('claimant_name'),
+  claimantEmail: text('claimant_email'),
+  statementSignedAt: tstz('statement_signed_at'),
+  counterNoticeAt: tstz('counter_notice_at'),
+  counterNoticeText: text('counter_notice_text'),
+  counterNoticeBy: uuid('counter_notice_by').references(() => users.id, { onDelete: 'set null' }),
+  appealState: text('appeal_state'),
+});
+
+/** PT-10 (0285): a rights notice from the public as sent, kept as proof, with a hashed IP. */
+export const rightsNoticesPublic = pgTable('rights_notices_public', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  removalRequestId: uuid('removal_request_id').references(() => removalRequests.id, {
+    onDelete: 'restrict',
+  }),
+  ipHash: text('ip_hash').notNull(),
+  claimantName: text('claimant_name').notNull(),
+  claimantEmail: text('claimant_email').notNull(),
+  workDescription: text('work_description').notNull(),
+  contentRef: text('content_ref').notNull(),
+  signature: text('signature').notNull(),
+  statementSignedAt: tstz('statement_signed_at').notNull(),
+  ackState: text('ack_state').notNull().default('queued'),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+});
+
+/** PT-10 (0285): one appeal per removal or report decision, decided by a different staff member. */
+export const moderationAppeals = pgTable('moderation_appeals', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  removalRequestId: uuid('removal_request_id').references(() => removalRequests.id, {
+    onDelete: 'restrict',
+  }),
+  reportId: uuid('report_id').references(() => reports.id, { onDelete: 'restrict' }),
+  requestedBy: uuid('requested_by')
+    .notNull()
+    .references(() => users.id, { onDelete: 'restrict' }),
+  reason: text('reason').notNull(),
+  originalStaffId: uuid('original_staff_id').references(() => staff.id, { onDelete: 'restrict' }),
+  decidedByStaffId: uuid('decided_by_staff_id').references(() => staff.id, {
+    onDelete: 'restrict',
+  }),
+  outcome: text('outcome'),
+  decidedAt: tstz('decided_at'),
+  createdAt: tstz('created_at').notNull().defaultNow(),
 });
 
 /** Hashes of removed content; J-12 holds a re-upload that matches (MB-6). No bytes, no names. */
