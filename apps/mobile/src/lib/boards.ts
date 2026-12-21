@@ -6,6 +6,7 @@ import {
   BoardExtras,
   BoardItem,
   BoardLikes,
+  BoardSections,
   BoardLimits,
   BoardList,
   BoardProducts,
@@ -202,6 +203,9 @@ export const boardsApi = {
       schema: SectionSuggestion,
       screenId: 'C-04',
     }),
+  /** PT-04 (SCR-15): the board's sections in order and its unsorted items (B-02 headers). */
+  sections: (boardId: string) =>
+    api.request(`/boards/${enc(boardId)}/sections`, { schema: BoardSections, screenId: 'B-02' }),
   /** PT-04: files one item in the room's section, making it first when the board has none. */
   fileInRoom: (boardId: string, itemId: string, roomType: RoomType) =>
     api.request(`/boards/${enc(boardId)}/sections/file-item`, {
