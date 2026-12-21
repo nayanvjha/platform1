@@ -157,6 +157,25 @@ describe('compiler v16: the member words come back whole', () => {
     expect(b.instruction.length).toBeLessThanOrEqual(INSTRUCTION_MAX);
     for (const id of NEVER_CUT) expect(section(b, id), id).toBe(section(a, id));
   });
+
+  it('when the whole sentence does not fit, the room facts and negative list give way first', () => {
+    const words = `${KITCHEN_WORDS}. ${'Soft light on oak, linen blinds and a clear stone top. '.repeat(9)}`;
+    const s = kitchen({ prompt_text: words });
+    const a = run(15, s, KITCHEN_OPTS);
+    const b = run(16, s, KITCHEN_OPTS);
+    const full = `The person asks: "${words.trim()}"`;
+    // The precondition: v15's own room facts and negative list leave no room for the sentence.
+    expect(section(a, 'room_facts')).not.toBe('');
+    expect(section(a, 'negative')).not.toBe('');
+    expect(
+      a.instruction.length - section(a, 'user_instruction').length + full.length,
+    ).toBeGreaterThan(INSTRUCTION_MAX);
+    expect(section(b, 'user_instruction')).toBe(full);
+    expect(section(b, 'room_facts')).toBe('');
+    expect(b.instruction.length).toBeLessThanOrEqual(INSTRUCTION_MAX);
+    expect(b.warnings).toContain('trimmed');
+    for (const id of NEVER_CUT) expect(section(b, id), id).toBe(section(a, id));
+  });
 });
 
 describe('compiler v16: otherwise exactly v15', () => {
@@ -298,6 +317,6 @@ describe('seed 376: the inactive c16 row', () => {
     expect(fragmentsV16FromSchema(schema)).toEqual(DEFAULT_FRAGMENTS_V15);
     expect(sql).toContain('ON CONFLICT (capability, version) DO NOTHING;');
     expect(sql).not.toMatch(/active\s*=\s*true|UPDATE ai_prompts|\btrue\)|INSERT INTO settings/);
-    expect(sql).not.toMatch(/—/);
+    expect(sql).not.toMatch(/\u2014/);
   });
 });

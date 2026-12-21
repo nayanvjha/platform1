@@ -17,6 +17,6 @@ describe('seed 376: the inactive room_redesign c16 row', () => {
     expect(seed).not.toMatch(/UPDATE ai_prompts|active\s*=\s*true/);
     expect(seed).not.toMatch(/INSERT INTO settings/);
     expect(seed).not.toMatch(/'room_edit'/);
-    expect(seed).not.toMatch(/—/);
+    expect(seed).not.toMatch(/\u2014/);
   });
 });
