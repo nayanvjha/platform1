@@ -1,4 +1,4 @@
-import { act, fireEvent, screen } from '@testing-library/react-native';
+import { act, fireEvent, screen, within } from '@testing-library/react-native';
 import type { HomeProjectJob, Me } from '@tatva/contracts';
 import { BUDGET_CHOICE_LABEL } from '@tatva/design';
 import { inr } from '@/lib/project-record';
@@ -282,6 +282,33 @@ describe('HomeProjectScreen mode bar', () => {
     expect(screen.getByText('Starting something new needs a connection.')).toBeTruthy();
     act(() => net.__emit({ isConnected: true, isInternetReachable: true }));
     expect(screen.getByTestId('project-start-board')).toBeEnabled();
+  });
+
+  it('UX-03: a project this member cannot open shows the denied panel with Back, not a retry', async () => {
+    const { ApiError } = jest.requireActual<typeof ApiModule>('@/lib/api');
+    const gone = () => Promise.reject(new ApiError('NOT_FOUND', 404, 'r1'));
+    serve({
+      [`/home-projects/${HP}`]: gone,
+      [`/home-projects/${HP}/people`]: gone,
+      [`/home-projects/${HP}/steps`]: gone,
+      [`/home-projects/${HP}/jobs`]: gone,
+      [`/home-projects/${HP}/approvals`]: gone,
+    });
+    show(<HomeProjectScreen id={HP} />);
+    await flush();
+    expect(screen.getByTestId('denied-panel')).toBeTruthy();
+    expect(screen.getByText('You do not have access to this project')).toBeTruthy();
+    expect(screen.queryByText('People and checklist could not be loaded. Try again.')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+    await press(within(screen.getByTestId('denied-panel')).getByRole('button', { name: 'Back' }));
+    expect(mockBack).toHaveBeenCalled();
+  });
+
+  it('a failure that is not a 404 still offers Try again', async () => {
+    serve(routes({ [`/home-projects/${HP}`]: () => Promise.reject(new Error('TEST')) }));
+    show(<HomeProjectScreen id={HP} name="TEST Rao residence" />);
+    await flush();
+    expect(screen.queryByTestId('denied-panel')).toBeNull();
   });
 
   it('coming back from a plan made here, the overview offers that plan, not a new one', async () => {

@@ -53,6 +53,7 @@ import {
 import { DateField } from '../project-record/MilestoneParts';
 import { BottomSheet } from '../Overlays';
 import { PushedScreen } from '../PushedScreen';
+import { DeniedPanel } from '../states/StateKit';
 import { Banner, Skeleton, useOffline } from '../States';
 import { Text } from '../Text';
 import { TextField } from '../TextField';
@@ -566,6 +567,21 @@ export function HomeProjectScreen({
   // Invited to look, comment or edit. The professional has the job's own pages for this.
   const member = !!me && me.role !== 'owner' && me.role !== 'professional';
   const ownerName = people.data?.people.find((p) => p.role === 'owner')?.first_name ?? null;
+
+  // UX-03: an unknown project, or one this member is not in (the server answers 404 for both and
+  // 403 for a removed member), is never "try again": it is the kit's denied panel with Back.
+  const shut =
+    !detail.data &&
+    detail.error instanceof ApiError &&
+    (detail.error.status === 404 || detail.error.status === 403);
+  if (shut) {
+    const leave = () => (router.canGoBack() ? router.back() : router.replace('/'));
+    return (
+      <PushedScreen title={TEAM_APP.title} onBack={leave}>
+        <DeniedPanel onBack={leave} />
+      </PushedScreen>
+    );
+  }
 
   if (mode === 'rooms') {
     return (
