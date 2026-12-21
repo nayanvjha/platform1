@@ -1124,13 +1124,13 @@ export class WorkspaceTurnsService {
     await this.features.assertOn('ai_workspace_chat');
     const body = new ZodPipe(ConfirmTurnRequest).transform(rawBody ?? {});
     const project = hooks.project;
-    const [claimed] = await this.db.sql<{ action: unknown }[]>`
+    const [claimed] = await this.db.sql<{ action: unknown; intent: unknown }[]>`
       UPDATE workspace_turns
          SET status = 'queued',
              action = action || ${JSON.stringify({ confirm_nonce: body.nonce })}::jsonb
        WHERE id = ${turnId} AND project_id = ${project.id} AND role = 'assistant'
          AND status = 'planned' AND action ? 'held'
-       RETURNING action`;
+       RETURNING action, intent`;
     if (!claimed) {
       const row = await this.turnRow(project.id, turnId);
       const stored = json<Record<string, unknown>>(row?.action);
@@ -1166,7 +1166,21 @@ export class WorkspaceTurnsService {
         throw new ApiError('NOT_FOUND');
       const keep = held.keep_list ? { keepList: held.keep_list } : undefined;
       if (kind === 'generation') {
-        const { runId } = await hooks.generate(held.request, keep);
+        // Gen 9: the style rule runs again over the stored request, so a proposal stored before
+        // a fix (or with the saved style echoed) still makes the style its card names.
+        const said = TurnIntent.safeParse(json(claimed.intent));
+        const request =
+          said.success && said.data.kind === 'generate'
+            ? {
+                ...held.request,
+                settings: await turnGenerationSettings(
+                  held.request.settings,
+                  said.data,
+                  hooks.styleId,
+                ),
+              }
+            : held.request;
+        const { runId } = await hooks.generate(request, keep);
         await end('queued', { kind: 'generation', run_id: runId });
       } else {
         const out = await this.edits.start(

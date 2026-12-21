@@ -85,6 +85,36 @@ describe('AI-08 follow-up: the style the member asks for now wins over the saved
     expect(out.style_id).toBe(MODERN_INDIAN);
   });
 
+  // Gen 9 (staging run e4126e0c), the stored shape: saved Modern Indian, the direction names Japandi.
+  const GEN9 =
+    'Japandi bathroom restyle: calm warm-neutral palette, natural wood, soft matte textures, clean simple lines, minimal furnishing and few loose accessories';
+
+  it('gen 9: the style the card names wins even when the intent echoes the saved style', async () => {
+    const out = await turnGenerationSettings(
+      saved,
+      { kind: 'generate', direction: GEN9, style_id: 'modern-indian' },
+      lookup(),
+    );
+    expect(out.style_id).toBe(JAPANDI);
+    expect(briefStyles(out)).toEqual(['japandi']);
+  });
+
+  it('gen 9 without a style_id: Japandi, not the saved Modern Indian', async () => {
+    const out = await turnGenerationSettings(
+      saved,
+      { kind: 'generate', direction: GEN9 },
+      lookup(),
+    );
+    expect(out.style_id).toBe(JAPANDI);
+  });
+
+  it('running it again over a request stored before the fix gives the same answer', async () => {
+    const stored = { ...saved, prompt: GEN9 };
+    const intent = { kind: 'generate' as const, direction: GEN9, style_id: 'modern-indian' };
+    const once = await turnGenerationSettings(stored, intent, lookup());
+    expect(await turnGenerationSettings(once, intent, lookup())).toEqual(once);
+  });
+
   it('keeps the preservation the intent asks for', async () => {
     const out = await turnGenerationSettings(
       saved,
