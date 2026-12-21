@@ -1796,7 +1796,7 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     backing: [feature('mvx_save_v2')],
     requires: ['smc_board_sections'],
     testingDefault: false,
-    note: "PT-04: the save sheet proposes the section for the idea's room on the chosen board (GET /boards/{id}/sections/suggest) and, when kept ticked, files the saved item there on close, making the room section first if the board has none (POST /boards/{id}/sections/file-item). The likes chips and note are the existing ones. Off: both routes 404 and the sheet is as before. Needs smc_board_sections. No legal gate. Off everywhere (seed 241) until the phone walk passes.",
+    note: "PT-04: the save sheet proposes the section for the idea's room on the chosen board (GET /boards/{id}/sections/suggest) and, when kept ticked, files the saved item there on close, making the room section first if the board has none (POST /boards/{id}/sections/file-item). The likes chips and note are the existing ones. Board detail (SCR-15) then groups items under section headers with counts and shows the liked aspects on each item. Web (FR-8): 'Save to a board' on /ideas/{id} with the same fields, behind web sign-in. Off: both routes 404, the sheet and board are as before and the web has no save. Needs smc_board_sections. No legal gate. Off everywhere (seed 241) until the phone walk passes.",
   },
   {
     id: 'mvx_board_collab',

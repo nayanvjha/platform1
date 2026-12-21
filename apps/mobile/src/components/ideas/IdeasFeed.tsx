@@ -41,6 +41,7 @@ import { useToast } from '@/components/Overlays';
 import { BandFilters, bandCount, type Bands } from './BandFilters';
 import { InspirationRails } from './InspirationRails';
 import { MasonryGrid, type MasonryItem, type MasonryStatus } from '@/components/canvas/MasonryGrid';
+import { CAPTION_RESERVE, LABEL_RESERVE } from '@/components/canvas/masonry-layout';
 import { FeedScopeLine } from '@/components/canvas/FeedScopeLine';
 import { PreferencePicker } from '@/components/canvas/PreferencePicker';
 import { useSaveToBoard } from '@/components/canvas/SaveToBoard';
@@ -956,6 +957,12 @@ export function IdeasFeed({
       {/* The header stays in the list in every state, so the hero and chips never remount. */}
       <MasonryGrid
         items={grid}
+        // PT-03: tiles with a source or "Sample" label carry one more row under the photo.
+        captionReserve={
+          items.some((i) => i.source || i.is_sample)
+            ? CAPTION_RESERVE + LABEL_RESERVE
+            : CAPTION_RESERVE
+        }
         status={status}
         listLabel={room ? IDEAS.listFor(ROOM_LABEL[room]) : IDEAS.list}
         header={header}

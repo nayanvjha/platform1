@@ -184,8 +184,16 @@ describe('collaborative boards (PT-05)', () => {
       ['Asha Iyer', 'owner'],
       ['Ravi Iyer', 'editor'],
     ]);
-    // No phone number travels in any member answer.
-    expect(JSON.stringify(joined)).not.toMatch(/\+?91\d{10}|\d{10}/);
+    // No phone number travels in any member answer. Check the members' real
+    // numbers (a bare \d{10} also matches digit runs inside UUIDs, which made
+    // this test fail at random), plus any standalone ten-digit run.
+    const answer = JSON.stringify(joined);
+    for (const m of [owner, family]) {
+      const p = await phoneOf(m);
+      expect(answer).not.toContain(p);
+      expect(answer).not.toContain(p.replace(/^\+91/, ''));
+    }
+    expect(answer).not.toMatch(/(?<![0-9a-f-])\+?(?:91)?\d{10}(?![0-9a-f-])/i);
     BoardDetail.parse((await call('get', `/${b}/as-member`, family).expect(200)).body);
     const shared = SharedWithMe.parse(
       (await call('get', '/shared-with-me', family).expect(200)).body,
