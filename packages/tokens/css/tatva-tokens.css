@@ -99,7 +99,7 @@
   --tv-text-placeholder: var(--tv-color-ink-3);
   --tv-text-disabled: var(--tv-color-n3);
   --tv-text-link: var(--tv-color-brand);
-  --tv-text-on-action: var(--tv-color-on-brand);
+  --tv-text-on-action: var(--tv-color-chalk-1);
   --tv-text-on-inverse: var(--tv-color-white);
   --tv-text-on-image: var(--tv-color-white);
   --tv-border-subtle: var(--tv-color-n1);
@@ -108,10 +108,10 @@
   --tv-border-strong: var(--tv-color-ink-1);
   --tv-border-selected: var(--tv-color-brand);
   --tv-border-error: var(--tv-color-err);
-  --tv-action-primary-bg: var(--tv-color-brand);
-  --tv-action-primary-bg-hover: var(--tv-color-brand-hover);
-  --tv-action-primary-bg-pressed: var(--tv-color-brand-pressed);
-  --tv-action-primary-text: var(--tv-color-on-brand);
+  --tv-action-primary-bg: var(--tv-color-ink-1);
+  --tv-action-primary-bg-hover: var(--tv-color-ink-2);
+  --tv-action-primary-bg-pressed: var(--tv-color-ink-2);
+  --tv-action-primary-text: var(--tv-color-chalk-1);
   --tv-action-secondary-text: var(--tv-color-ink-1);
   --tv-action-secondary-border: var(--tv-color-n2);
   --tv-action-secondary-bg-hover: var(--tv-color-white);
@@ -120,11 +120,11 @@
   --tv-action-destructive-text: var(--tv-color-err);
   --tv-action-destructive-bg: var(--tv-color-err);
   --tv-action-destructive-bg-soft: var(--tv-color-err-soft);
-  --tv-action-selected-bg: var(--tv-color-brand);
-  --tv-action-selected-text: var(--tv-color-on-brand);
-  --tv-action-forest-bg: var(--tv-color-forest);
-  --tv-action-forest-bg-hover: var(--tv-color-forest-hover);
-  --tv-action-forest-bg-pressed: var(--tv-color-forest);
+  --tv-action-selected-bg: var(--tv-color-ink-1);
+  --tv-action-selected-text: var(--tv-color-chalk-1);
+  --tv-action-forest-bg: var(--tv-color-ink-1);
+  --tv-action-forest-bg-hover: var(--tv-color-ink-2);
+  --tv-action-forest-bg-pressed: var(--tv-color-ink-2);
   --tv-action-forest-text: var(--tv-color-chalk-1);
   --tv-focus-ring: var(--tv-color-brand);
   --tv-focus-halo: var(--tv-color-brand-soft);
@@ -246,16 +246,17 @@
   --tv-space-160: 160px;
 
   /* 5. Radius. control and float are D-G-12 roles, aliased to shipped values until recorded. */
-  --tv-radius-ctl: 9999px;
-  --tv-radius-img: 16px;
-  --tv-radius-card: 20px;
-  --tv-radius-tile: 12px;
-  --tv-radius-field: 14px;
+  --tv-radius-ctl: 8px;
+  --tv-radius-img: 8px;
+  --tv-radius-card: 4px;
+  --tv-radius-tile: 4px;
+  --tv-radius-field: 8px;
   --tv-radius-xs: 4px;
   --tv-radius-none: 0px;
   --tv-radius-control: 4px;
   --tv-radius-float: 8px;
   --tv-radius-round: 9999px;
+  --tv-radius-sheet: 16px;
 
   /* 6. Borders */
   --tv-border-width-hairline: 1px;

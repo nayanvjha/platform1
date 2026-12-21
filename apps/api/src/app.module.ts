@@ -19,6 +19,7 @@ import { HomeownerModule } from './modules/homeowner/homeowner.module';
 import { DeletionModule } from './modules/deletion/deletion.module';
 import { BoardDiscoveryModule } from './modules/board-discovery/board-discovery.module';
 import { BoardsModule } from './modules/boards/boards.module';
+import { PublicationsModule } from './modules/publications/publications.module';
 import { IdeasModule } from './modules/ideas/ideas.module';
 import { VisualSearchModule } from './modules/visual-search/visual-search.module';
 import { StudioModule } from './modules/studio/studio.module';
@@ -94,6 +95,7 @@ export const FEATURE_MODULES: Type[] = [
   ConversationsModule,
   SafetyModule,
   BoardsModule,
+  PublicationsModule,
   BoardDiscoveryModule,
   IdeasModule,
   VisualSearchModule,

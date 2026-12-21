@@ -149,7 +149,7 @@ export function Skeleton({
             <View
               style={[
                 styles.bone,
-                { width: size.avatar.md, height: size.avatar.md, borderRadius: radius.ctl },
+                { width: size.avatar.md, height: size.avatar.md, borderRadius: radius.round },
               ]}
             />
           ) : null}
@@ -458,7 +458,7 @@ const styles = StyleSheet.create({
   errorIcon: {
     width: size.emptyIconCircle,
     height: size.emptyIconCircle,
-    borderRadius: radius.ctl,
+    borderRadius: radius.round,
     backgroundColor: color.surfaceRaised,
     borderWidth: size.hairline,
     borderColor: color.borderSubtle,

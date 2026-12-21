@@ -253,6 +253,8 @@ describe('migrations', () => {
       '0251',
       // MB-09 (B): moodboard page shapes for export.
       '0252',
+      // PT-08: publications.
+      '0260',
       // HZ-08: the project shortlist.
       '0270',
       // HZ-02 gate and the staff listing hide in the Ideas view.
@@ -400,6 +402,16 @@ describe('seeds', () => {
     const live = await temp.sql<{ version: string }[]>`
       SELECT version FROM ai_prompts WHERE capability = 'room_redesign' AND active`;
     expect(live.map((r) => r.version)).not.toContain('c15');
+  });
+
+  it('seed 376: room_redesign c16 inactive, nothing activated', async () => {
+    await seed(temp.sql);
+    const [c16] = await temp.sql<{ active: boolean }[]>`
+      SELECT active FROM ai_prompts WHERE capability = 'room_redesign' AND version = 'c16'`;
+    expect(c16).toEqual({ active: false });
+    const live = await temp.sql<{ version: string }[]>`
+      SELECT version FROM ai_prompts WHERE capability = 'room_redesign' AND active`;
+    expect(live.map((r) => r.version)).not.toContain('c16');
   });
 
   it('AHS-P08.2 seed 165: features.phone_plan_edit stored off', async () => {
