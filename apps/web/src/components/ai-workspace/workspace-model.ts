@@ -4,6 +4,7 @@ import {
   PROVIDER_DOWN_TITLE,
   WORKSPACE_DEFAULT_CONCEPTS,
   WORKSPACE_SEED_MAX,
+  isTurnProposal,
   type AppFeatures,
   type ExplanationLine,
   type GenerateConceptsRequest,
@@ -680,7 +681,7 @@ export function pollSignature(p: WorkspaceProject): string {
     .join(',');
   const seg = p.segments ? `${p.segments.state}:${p.segments.run_id ?? ''}` : '';
   const turns = (p.turns ?? [])
-    .filter((x) => x.status === 'queued' || x.status === 'planned')
+    .filter((x) => (x.status === 'queued' || x.status === 'planned') && !isTurnProposal(x))
     .map((x) => `${x.id}:${x.status}`)
     .join(',');
   return `${runSignature(activeRunOf(p))}|${r ? `${r.run_id}|${r.status}` : ''}|${refs}|${edits}|${seg}|${turns}`;
@@ -704,7 +705,11 @@ export const pollBusy = (p: WorkspaceProject) =>
  */
 export const turnsActive = (p: Pick<WorkspaceProject, 'turns'>) =>
   (p.turns ?? []).some(
-    (x) => x.role === 'assistant' && (x.status === 'queued' || x.status === 'planned'),
+    (x) =>
+      x.role === 'assistant' &&
+      (x.status === 'queued' || x.status === 'planned') &&
+      // AI-08: a proposal made on the phone waits for Make it; nothing runs, so nothing to follow.
+      !isTurnProposal(x),
   );
 
 /** ARD 08: references the newest run used as words only (the generate bar says so). */

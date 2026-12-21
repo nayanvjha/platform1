@@ -36,3 +36,25 @@
   line-height: var(--tv-type-caption-line);
   font-variant-numeric: var(--tv-type-numeric);
 }
+
+/* UX-03: actions under a state (Request access, Back). Buttons keep the 48 px target. */
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--tv-space-8);
+  margin-top: var(--tv-space-8);
+}
+
+/* UX-03: HonestyLabel. Same surface, border and radius roles as OutputLevelBadge. */
+.honesty {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--tv-space-4);
+  padding: var(--tv-space-2) var(--tv-space-8);
+  border: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
+  border-radius: var(--tv-radius-ctl);
+  background: var(--tv-surface-card);
+  color: var(--tv-text-secondary);
+  font-size: var(--tv-type-caption-size);
+  line-height: var(--tv-type-caption-line);
+}

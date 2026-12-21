@@ -269,7 +269,7 @@ describe('in sign-up', () => {
   it('is still step 4 of 7, everything is optional, and Skip goes to the first project', async () => {
     serve(EMPTY);
     await show();
-    expect(screen.getByLabelText('Step 4 of 7: Services')).toBeTruthy();
+    expect(screen.getByLabelText('Step 4 of 7: Qualifications and prices')).toBeTruthy();
     expect(
       screen.getByText('All of this is optional. It helps homeowners know you better.'),
     ).toBeTruthy();

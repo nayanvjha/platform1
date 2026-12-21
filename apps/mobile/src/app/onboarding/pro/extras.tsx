@@ -199,7 +199,7 @@ export default function ExtrasStep() {
   }
 
   const frame = {
-    progress: edit ? undefined : { step: 4, label: 'Services' },
+    progress: edit ? undefined : { step: 4, label: 'Qualifications and prices' },
     appBarTitle: edit ? EXTRAS.barTitle : undefined,
   };
   const title = (

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  ConfirmTurnRequest,
   CreateTurnRequest,
   DuplicateRedesignVersion,
   TURN_STEP_JSON_SCHEMA,
@@ -8,6 +9,7 @@ import {
   UpdateRedesignVersion,
   WorkspaceTurn,
   chatSuggestions,
+  isTurnProposal,
 } from './index';
 
 const uuid = '11111111-1111-4111-8111-111111111111';
@@ -121,5 +123,43 @@ describe('ARD 10 turn contracts', () => {
       'floor',
       'warmer_light',
     ]);
+  });
+});
+
+describe('AI-08 confirm before spend', () => {
+  const base = { text: 'warmer', version_id: null, nonce: 'a'.repeat(16) };
+  const turn = {
+    id: uuid,
+    role: 'assistant',
+    text: 'Here is what Tatva AI plans.',
+    intent: { kind: 'generate', direction: 'warmer' },
+    planned_changes: ['Warmer colours'],
+    action: { kind: 'none' },
+    status: 'planned',
+    run_id: null,
+    created_at: '2026-12-21T10:00:00.000Z',
+  } as const;
+
+  it('hold_spend is optional and only ever true', () => {
+    expect(CreateTurnRequest.safeParse(base).success).toBe(true);
+    expect(CreateTurnRequest.safeParse({ ...base, hold_spend: true }).success).toBe(true);
+    expect(CreateTurnRequest.safeParse({ ...base, hold_spend: false }).success).toBe(false);
+  });
+
+  it('a confirm carries a nonce of 16 to 64 characters and nothing else', () => {
+    expect(ConfirmTurnRequest.safeParse({ nonce: 'b'.repeat(16) }).success).toBe(true);
+    expect(ConfirmTurnRequest.safeParse({ nonce: 'short' }).success).toBe(false);
+    expect(ConfirmTurnRequest.safeParse({ nonce: 'b'.repeat(16), extra: 1 }).success).toBe(false);
+  });
+
+  it('a proposal is a planned generate or edit step with nothing queued and no failure', () => {
+    expect(WorkspaceTurn.parse(turn)).toBeTruthy();
+    expect(isTurnProposal(turn)).toBe(true);
+    expect(isTurnProposal({ ...turn, status: 'queued' })).toBe(false);
+    expect(isTurnProposal({ ...turn, intent: { kind: 'ask', question: 'Which wall?' } })).toBe(
+      false,
+    );
+    expect(isTurnProposal({ ...turn, action: { kind: 'segments' } })).toBe(false);
+    expect(isTurnProposal({ ...turn, role: 'member' })).toBe(false);
   });
 });
