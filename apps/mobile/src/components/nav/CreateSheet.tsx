@@ -8,6 +8,7 @@ import { useLatestProject } from '@/lib/latest-project';
 import { createChoices } from '@/lib/nav-v3';
 import { spineOn } from '@/lib/project-spine';
 import { space } from '@/theme';
+import { SHELL } from './shell-copy';
 
 /**
  * SMC-16 (3a.5) and UX-02: the Create sheet, opened by the centre tab. It closes before a choice
@@ -29,7 +30,7 @@ export function CreateSheet({
   const projectsOn = spineOn(features);
   const latestProject = useLatestProject(visible && role === 'homeowner' && projectsOn);
   return (
-    <BottomSheet visible={visible} onClose={onClose} title="Create" tabletPanel>
+    <BottomSheet visible={visible} onClose={onClose} title={SHELL.create} tabletPanel>
       <View style={styles.list} testID="create-sheet">
         {createChoices(features, boards, role, { latestProject, projectsOn }).map((c) => (
           <CreateTile

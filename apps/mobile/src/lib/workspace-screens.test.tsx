@@ -1286,6 +1286,18 @@ describe('entry points and redirects (04B)', () => {
     expect(screen.queryByTestId('ai-start-wall')).toBeNull();
   });
 
+  it('05c: with the designer on, the hub leads with the sample room and one Redesign my room', async () => {
+    serve({ flags: { ai: 'on', ai_workspace: 'on', mvx_ai_designer_entry: 'on' } });
+    show(<AiHub />);
+    await flush();
+    expect(screen.getByTestId('before-after-frame')).toBeTruthy();
+    expect(screen.getByTestId('before-after-idea-label')).toBeTruthy();
+    const door = screen.getByTestId('ai-start-designer');
+    expect(screen.getByRole('button', { name: 'Redesign my room' })).toBeTruthy();
+    await press(door);
+    expect(mockPush).toHaveBeenCalledWith('/ai/designer');
+  });
+
   it('Tatva AI hub hides the card while ai_workspace is off', async () => {
     serve({ flags: { ai: 'on', ai_workspace: 'off' } });
     show(<AiHub />);

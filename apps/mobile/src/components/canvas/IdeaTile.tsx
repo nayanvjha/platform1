@@ -3,7 +3,6 @@ import { useMemo, useState } from 'react';
 import { Image, Pressable, StyleSheet, View } from 'react-native';
 import { useReducedMotion } from '@/lib/use-reduced-motion';
 import { color, radius, size, space } from '@/theme';
-import { SampleTag, Tag } from '../Display';
 import { IconButton } from '../IconButton';
 import { Text } from '../Text';
 import { AITagCorner } from './AITag';
@@ -68,11 +67,11 @@ export function IdeaTile({
   saved?: boolean;
   saving?: boolean;
   aiTag?: boolean;
-  /** A staging sample professional's work (D-FO): a "Sample" tag under the photo. */
+  /** A staging sample professional's work (D-FO): a "Sample" tag on the photo. */
   sample?: boolean;
   /**
    * A library design's kind tag ("Licensed", "Product photo", "Tatva editorial", D-TC-48), in the
-   * same row as "Sample" under the photo; "Sample" or the source label wins when either applies.
+   * same corner as "Sample"; "Sample" wins when both apply.
    */
   tag?: string;
   /**
@@ -87,7 +86,7 @@ export function IdeaTile({
   onMore?: () => void;
   /**
    * PT-03 (`mvx_idea_source_labels`): where the picture came from ("Real project", "Made with
-   * Tatva AI"), from the server's `source.label`; drawn under the photo before the caption and said
+   * Tatva AI"), from the server's `source.label`; drawn above the caption (05c) and said
    * first. Absent while the switch is off: the tile is as before.
    */
   source?: string;
@@ -158,12 +157,31 @@ export function IdeaTile({
           {aiTag ? <AITagCorner /> : null}
         </View>
         <View style={styles.caption}>
-          {/* PT-03 (21 Dec 2026 founder approval: no words over photographs): the source label,
-              "Sample" and a library kind tag sit under the photo, as on the idea and Studio pages. */}
-          {sample || source || tag ? (
-            <View style={styles.labels} testID="idea-source-corner">
-              {source ? <Tag label={source} /> : null}
-              {sample ? <SampleTag /> : !source && tag ? <Tag label={tag} /> : null}
+          {/* Prototype 8 (05c): no words over the photograph; where it came from sits here. */}
+          {sample || source ? (
+            // One quiet line, as in the prototype: "Licensed photograph · Sample".
+            <View style={styles.sample} pointerEvents="none" testID="idea-source-corner">
+              {source ? (
+                <Text variant="caption" tone="tertiary" numberOfLines={1}>
+                  {source}
+                </Text>
+              ) : null}
+              {source && sample ? (
+                <Text variant="caption" tone="tertiary" numberOfLines={1}>
+                  ·
+                </Text>
+              ) : null}
+              {sample ? (
+                <Text variant="caption" tone="tertiary" numberOfLines={1}>
+                  Sample
+                </Text>
+              ) : null}
+            </View>
+          ) : tag ? (
+            <View style={styles.sample} pointerEvents="none">
+              <Text variant="caption" tone="tertiary" numberOfLines={1}>
+                {tag}
+              </Text>
             </View>
           ) : null}
           <Text variant={title ? 'label' : 'caption'} numberOfLines={title ? 2 : 1}>
@@ -212,7 +230,7 @@ const styles = StyleSheet.create({
     backgroundColor: color.bgSunken,
   },
   fill: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 },
-  labels: { flexDirection: 'row', flexWrap: 'wrap', gap: space[4], paddingBottom: space[4] },
+  sample: { flexDirection: 'row', flexWrap: 'wrap', columnGap: space[4] },
   failed: {
     position: 'absolute',
     top: 0,
@@ -224,6 +242,6 @@ const styles = StyleSheet.create({
     gap: space[4],
     backgroundColor: color.bgSunken,
   },
-  caption: { paddingTop: space[4] },
+  caption: { paddingTop: space[8], gap: space[2] },
   save: { position: 'absolute', top: space[8], right: space[8] },
 });

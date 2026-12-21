@@ -278,7 +278,10 @@ export function PhotoIntake({
   withConsent,
   page = false,
   flow = null,
+  bare = false,
 }: {
+  /** 05c: inside the guided designer, whose step already has its own title and line. */
+  bare?: boolean;
   /** AHS-P06.6: the guided photo design being started: its name and what to photograph. */
   flow?: WorkspacePhotoFlow | null;
   intake: Intake;
@@ -292,12 +295,16 @@ export function PhotoIntake({
   if (busy || st.k === 'queued') return <IntakeStatus intake={intake} />;
   return (
     <View style={s.empty} testID="ws-intake">
-      <WsText variant={page ? 'display' : 'title2'} header>
-        {flow ? FLOW_WORDS[flow].name : t('ws.start.title')}
-      </WsText>
-      <WsText variant="body" tone="secondary">
-        {flow ? FLOW_WORDS[flow].body : t('ws.start.body')}
-      </WsText>
+      {bare ? null : (
+        <>
+          <WsText variant={page ? 'display' : 'title2'} header>
+            {flow ? FLOW_WORDS[flow].name : t('ws.start.title')}
+          </WsText>
+          <WsText variant="body" tone="secondary">
+            {flow ? FLOW_WORDS[flow].body : t('ws.start.body')}
+          </WsText>
+        </>
+      )}
       {flow === 'exterior_redesign' ? (
         <WsText variant="body" tone="secondary">
           {FLOW_COPY.exteriorPrivacy}
