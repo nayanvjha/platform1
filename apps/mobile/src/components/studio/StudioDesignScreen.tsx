@@ -22,7 +22,7 @@ import { useSaveToBoard } from '../canvas/SaveToBoard';
 import { FactsSheet } from '../discovery/FactsSheet';
 import { useMessageAction } from '../discovery/MessageAction';
 import { OrderingSheet } from '../discovery/OrderingSheet';
-import { SampleTag } from '../Display';
+import { SampleTag, Tag } from '../Display';
 import { useOffline } from '../States';
 import { MakerCard } from '../ideas/MakerCard';
 import { AdaptToRoom } from '../design/AdaptToRoom';
@@ -208,6 +208,7 @@ export function StudioDesignScreen({ id }: { id: string }) {
   // An AI concept is never credited to a person (D-TC-79): no maker card, no message, its own line.
   const ai = attr?.content_kind === 'ai_concept';
   const photoTag = ai ? 'ai_concept' : seed || attr?.tag === 'sample' ? 'sample' : null;
+  const source = d.idea.source;
   const lineTag = attr?.tag && attr.tag !== 'sample' && attr.tag !== 'ai_concept' ? attr.tag : null;
   // The maker never messages themself; anyone else (a guest signs in first) may.
   const own = prof?.viewer?.is_self === true || me?.professional?.id === d.idea.professional.id;
@@ -264,10 +265,6 @@ export function StudioDesignScreen({ id }: { id: string }) {
             <View style={styles.sample} pointerEvents="none">
               <KindTag tag="ai_concept" onImage />
             </View>
-          ) : photoTag === 'sample' ? (
-            <View style={styles.sample} pointerEvents="none">
-              <SampleTag />
-            </View>
           ) : null}
         </View>
         <ProjectPhotos
@@ -276,9 +273,17 @@ export function StudioDesignScreen({ id }: { id: string }) {
           projectTitle={d.idea.project_title}
         />
         <View style={styles.texts}>
-          {lineTag ? (
+          {/* PT-03: the same source label as the Ideas tile and the idea page (one server rule),
+              with "Sample" beside it, under the photo (21 Dec 2026: no words over photographs). */}
+          {source || photoTag === 'sample' || lineTag ? (
             <View style={styles.kindLine} testID="kind-line">
-              <KindTag tag={lineTag} />
+              {source ? (
+                <View testID="studio-source">
+                  <Tag label={source.label} />
+                </View>
+              ) : null}
+              {photoTag === 'sample' ? <SampleTag /> : null}
+              {lineTag && !source ? <KindTag tag={lineTag} /> : null}
             </View>
           ) : null}
           {attr ? <FactBadges badges={attr.badges} /> : null}
@@ -292,7 +297,8 @@ export function StudioDesignScreen({ id }: { id: string }) {
             <Text variant="body" tone="secondary">
               {STUDIO.aiLine}
             </Text>
-          ) : (
+          ) : source ? null : (
+            // The source label already says it while PT-03 is on, so not twice (as IdeaScreen).
             <DeclaredAiChip value={d.declared_ai} />
           )}
           {d.summary ? <Text variant="bodyLg">{d.summary}</Text> : null}
@@ -419,7 +425,7 @@ const styles = StyleSheet.create({
   sample: { position: 'absolute', top: space[8], left: space[8] },
   texts: { gap: space[8] },
   titleRow: { flexDirection: 'row', alignItems: 'flex-start', gap: space[8] },
-  kindLine: { flexDirection: 'row' },
+  kindLine: { flexDirection: 'row', flexWrap: 'wrap', gap: space[4] },
   section: { gap: space[8] },
   related: { gap: space[12] },
   footer: { flexDirection: 'row', gap: space[12] },

@@ -44,6 +44,10 @@ export interface SiteFeatures {
   canvasToPlan: boolean;
   /** PT-05: boards shared with family and a designer (`mvx_board_collab`, with web sign-in). Present only while on. */
   boardCollab?: true;
+  /** PT-04 FR-8: "Save to a board" on the web idea page (`mvx_save_v2`, with web sign-in). Present only while on. */
+  saveV2?: true;
+  /** PT-04: the web save files into the room's section (`smc_board_sections` too). */
+  saveSections?: true;
 }
 
 export const readAppFeatures = cache(async (): Promise<AppFeatures | null> => {
@@ -90,6 +94,14 @@ export function siteFeaturesFrom(
       ? { boardCollab: true as const }
       : {}),
     ...((flags?.flags.smc_nav_v3?.state ?? 'off') === 'on' ? { navV3: true as const } : {}),
+    ...(memberShell && (flags?.flags.mvx_save_v2?.state ?? 'off') === 'on'
+      ? {
+          saveV2: true as const,
+          ...((flags?.flags.smc_board_sections?.state ?? 'off') === 'on'
+            ? { saveSections: true as const }
+            : {}),
+        }
+      : {}),
   };
 }
 

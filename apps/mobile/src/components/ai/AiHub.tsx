@@ -16,6 +16,7 @@ import { DESIGNER_COPY, designerOn } from '@/components/ai-workspace/designer-mo
 import { WaitingForYou } from '@/components/part-proposals/WaitingForYou';
 import { AIConsentSheet } from './AIConsentSheet';
 import { AIStatePanel } from './AIStatePanel';
+import { BeforeAfter } from './BeforeAfter';
 import { RecentRuns } from './RecentRuns';
 import { WALL_START, WORKSPACE_START } from './redesign-copy';
 import { BRIEF_START } from './brief-copy';
@@ -24,6 +25,8 @@ import { START } from './room-copy';
 import { RoomStartCard } from './RoomStartCard';
 import { UsageMeter } from './UsageMeter';
 import { useAiConsent } from './useAiConsent';
+import aiAfterPhoto from '../../../assets/home/ai-after.jpg';
+import aiBeforePhoto from '../../../assets/home/ai-before.jpg';
 
 function leave() {
   if (router.canGoBack()) router.back();
@@ -161,20 +164,31 @@ export function AiHub() {
       ) : null}
       {panel ? <AIStatePanel state={panel} role={role} onAction={onAction} /> : null}
 
+      {showWorkspace && designerOn(features) ? (
+        // AI-01: the one door into the guided flow; the projects list stays under "My designs".
+        // 05c (approved prototype 2): right under the headline, a sample room to drag, then one ink
+        // "Redesign my room"; continuing work and the other starts follow.
+        <View style={styles.door}>
+          <BeforeAfter
+            sample={{ before: aiBeforePhoto, after: aiAfterPhoto }}
+            aspect={1}
+            afterLabel={HUB.sampleAfter}
+            ideaLabel={HUB.sampleLine}
+          />
+          <Button
+            label={DESIGNER_COPY.entryTitle}
+            onPress={() => router.push('/ai/designer')}
+            testID="ai-start-designer"
+          />
+          <Text variant="small" tone="secondary">
+            {DESIGNER_COPY.entryBody}
+          </Text>
+        </View>
+      ) : null}
       {/* AHS-P08.4: Tatva AI changes to a piece that wait for the person, first on the home. */}
       {!suspended ? <WaitingForYou /> : null}
       {!suspended && !offlinePanelOnly ? <ContinueStart /> : null}
 
-      {showWorkspace && designerOn(features) ? (
-        // AI-01: the one door into the guided flow; the projects list stays under "My designs".
-        <RoomStartCard
-          onPress={() => router.push('/ai/designer')}
-          title={DESIGNER_COPY.entryTitle}
-          sub={DESIGNER_COPY.entryBody}
-          icon="ai"
-          testID="ai-start-designer"
-        />
-      ) : null}
       {showWorkspace ? (
         <RoomStartCard
           onPress={() => router.push('/ai/workspace')}
@@ -229,4 +243,5 @@ export function AiHub() {
 
 const styles = StyleSheet.create({
   hero: { gap: space[8], paddingTop: space[8] },
+  door: { gap: space[12] },
 });

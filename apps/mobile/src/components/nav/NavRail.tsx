@@ -4,6 +4,7 @@ import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 're
 import { color, radius, size, space } from '@/theme';
 import { AccountButton } from '../AccountAvatar';
 import { isTabHidden, TabLabel } from '../TabBar';
+import { SHELL } from './shell-copy';
 
 type BarProps = Parameters<NonNullable<ComponentProps<typeof Tabs>['tabBar']>>[0];
 
@@ -41,7 +42,7 @@ export function NavRail({
       ]}
     >
       <ScrollView contentContainerStyle={styles.items}>
-        {ordered.map((route) => {
+        {ordered.map((route, i) => {
           const { options } = descriptors[route.key]!;
           const focused = state.routes[state.index]?.key === route.key;
           const title = typeof options.title === 'string' ? options.title : route.name;
@@ -50,7 +51,8 @@ export function NavRail({
               key={route.key}
               accessibilityRole={route.name === 'create' ? 'button' : 'tab'}
               accessibilityLabel={options.tabBarAccessibilityLabel ?? title}
-              accessibilityState={{ selected: focused }}
+              accessibilityState={route.name === 'create' ? {} : { selected: focused }}
+              accessibilityValue={{ text: SHELL.position(i + 1, ordered.length) }}
               onPress={() => {
                 const event = navigation.emit({
                   type: 'tabPress',

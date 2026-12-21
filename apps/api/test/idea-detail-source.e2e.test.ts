@@ -5,6 +5,9 @@ import {
   IdeaDetail,
   IdeaList,
   RelatedIdeas,
+  StudioDesignDetail,
+  StudioDesignList,
+  StudioFeedList,
 } from '@tatva/contracts';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -176,6 +179,42 @@ describe('idea source labels (PT-03)', () => {
         expect(idea.source?.label).toBeTruthy();
       }
     } finally {
+      await setting('features.studio', false);
+    }
+  });
+
+  it('the Studio design over an idea carries the same label as the idea (list, feed, detail)', async () => {
+    // Phone walk 21 Dec 2026: staging samples open the Studio detail, which showed only "Sample".
+    await on(true);
+    await setting('features.studio', true);
+    const [cat] = await h.db.sql<{ id: string }[]>`
+      SELECT id FROM studio_categories ORDER BY slug LIMIT 1`;
+    const [d] = await h.db.sql<{ id: string }[]>`
+      INSERT INTO studio_designs (source_kind, portfolio_image_id, category_id, title, summary,
+                                  is_seed, status, published_at)
+      VALUES ('idea', ${seed.id}, ${cat!.id}, 'Source label design', 'Teak and lime.', false,
+              'published', now()) RETURNING id`;
+    try {
+      const idea = IdeaDetail.parse((await guest(`${IDEAS}/${seed.id}`).expect(200)).body).source;
+      expect(idea?.code).toBe('real_project');
+      const detail = StudioDesignDetail.parse(
+        (await guest(`/api/v1/studio/designs/${d!.id}`).expect(200)).body,
+      );
+      expect(detail.idea.source).toEqual(idea);
+      const list = StudioDesignList.parse((await guest('/api/v1/studio/designs').expect(200)).body);
+      const mine = list.data.find((x) => x.id === d!.id);
+      expect(mine?.idea.source).toEqual(idea);
+      const feed = await guest('/api/v1/studio/feed');
+      if (feed.status === 200) {
+        for (const item of StudioFeedList.parse(feed.body).data) {
+          if (item.kind === 'idea_design') expect(item.design.idea.source?.label).toBeTruthy();
+        }
+      }
+      // An older client keeps the old shape on Studio too.
+      const older = await guest(`/api/v1/studio/designs/${d!.id}`, {}).expect(200);
+      expect(older.body.idea).not.toHaveProperty('source');
+    } finally {
+      await h.db.sql`DELETE FROM studio_designs WHERE id = ${d!.id}`;
       await setting('features.studio', false);
     }
   });

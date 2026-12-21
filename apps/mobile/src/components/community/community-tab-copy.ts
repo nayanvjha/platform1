@@ -16,4 +16,18 @@ export const COMMUNITY = localised({
     failedBody: 'Check your connection and try again.',
     by: (name: string) => `by ${name}`,
   },
+  // UX-09: Hindi draft; shows only after the person picks Hindi on the preview Language row.
+  hi: {
+    title: 'समुदाय',
+    line: 'Verified प्रोफ़ेशनल और उनके बनाए घर',
+    professionals: 'प्रोफ़ेशनल',
+    projects: 'प्रोजेक्ट',
+    projectsHeading: 'Verified प्रोफ़ेशनल के बनाए असली घर',
+    loading: 'प्रोजेक्ट लोड हो रहे हैं',
+    emptyTitle: 'अभी कोई प्रोजेक्ट पब्लिश नहीं हुआ',
+    emptyBody: 'जब कोई Verified प्रोफ़ेशनल अपना काम पब्लिश करेगा, तब प्रोजेक्ट यहाँ दिखेंगे।',
+    failedTitle: 'प्रोजेक्ट लोड नहीं हुए',
+    failedBody: 'अपना कनेक्शन जाँचें और फिर से कोशिश करें।',
+    by: (name: string) => `${name} द्वारा`,
+  },
 });

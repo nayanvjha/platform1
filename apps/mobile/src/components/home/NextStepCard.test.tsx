@@ -101,3 +101,14 @@ describe('NextStepCard (UX-04)', () => {
     expect(screen.queryByTestId('next-step-card')).toBeNull();
   });
 });
+
+describe('NextStepCard for TalkBack (UX-04 AC-8)', () => {
+  it('the title is a heading and "Not now" says what it does', () => {
+    render(<NextStepCard enabled />);
+    expect(screen.getByRole('header', { name: 'Create a Tatva AI concept' })).toBeTruthy();
+    expect(
+      screen.getByRole('button', { name: 'Not now, hide this step for 24 hours' }),
+    ).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Create a concept' })).toBeTruthy();
+  });
+});
