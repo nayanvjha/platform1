@@ -63,7 +63,6 @@ import {
   type CompilerFragmentsV13,
   type CompilerFragmentsV14,
   type CompilerFragmentsV15,
-  type CompilerFragmentsV16,
   type ControlsOptions,
   usableReferences,
   type CompilerFragmentsV4,
@@ -737,8 +736,7 @@ export async function runWorkspaceGeneration(ctx: WorkspaceRunContext) {
     | CompilerFragmentsV12
     | CompilerFragmentsV13
     | CompilerFragmentsV14
-    | CompilerFragmentsV15
-    | CompilerFragmentsV16 =
+    | CompilerFragmentsV15 =
     stored ??
     (compilerVersion === 16
       ? DEFAULT_FRAGMENTS_V16
