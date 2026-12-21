@@ -17,12 +17,13 @@ import { nextPollDelay, POLL_MAX_FAILURES, POLL_STALL_MS } from './workspace-mod
 /** G-12: the Studio mask tool, the shared job-status rules and the tools' flag gating. */
 vi.mock('@/lib/web-events', () => ({ webEvent: vi.fn() }));
 const startEdit = vi.fn<(...a: unknown[]) => Promise<unknown>>();
+const startVariations = vi.fn<(...a: unknown[]) => Promise<unknown>>();
 vi.mock('./studio-client', () => ({
   uploadMask: vi.fn(),
   startEdit: (...a: unknown[]) => startEdit(...a),
   readEdit: vi.fn(),
   readImageRun: vi.fn(),
-  startVariations: vi.fn(),
+  startVariations: (...a: unknown[]) => startVariations(...a),
   startOutpaint: vi.fn(),
   startEnhance: vi.fn(),
   startUpscale: vi.fn(),
@@ -190,6 +191,7 @@ describe('Studio tools', () => {
           projectId={v.project_id}
           version={v}
           image={{ src: '/x.png', alt: 'Bedroom' }}
+          uses={{ remaining: 4, limit: 5 }}
           onChanged={() => undefined}
         />,
       );
@@ -229,5 +231,33 @@ describe('Studio tools', () => {
     expect(host.querySelector('[data-testid="mask-layer"]')).not.toBeNull();
     expect(host.textContent).toContain('Brush');
     expect(host.textContent).toContain('Lasso');
+  });
+
+  // AI-08 (founder, 21 Dec 2026): a one-press paid tool asks first. TEST FIXTURES.
+  it('AI-08: Make variations asks first; only Make it starts the run, once', async () => {
+    startVariations.mockReset();
+    let finish: (v: unknown) => void = () => {};
+    startVariations.mockImplementation(() => new Promise((r) => (finish = r)));
+    render(['studio_workspace_v2', 'image_generate']);
+    act(() => (host.querySelector('[data-tool="variations"]') as HTMLButtonElement).click());
+    expect(startVariations).not.toHaveBeenCalled();
+    expect(host.querySelector('[data-tool-confirm-cost]')!.textContent).toBe(
+      'This uses 1 design. 4 of 5 designs left.',
+    );
+    act(() => (host.querySelector('[data-tool-not-now]') as HTMLButtonElement).click());
+    expect(host.querySelector('[data-tool-confirm]')).toBeNull();
+    expect(startVariations).not.toHaveBeenCalled();
+
+    act(() => (host.querySelector('[data-tool="variations"]') as HTMLButtonElement).click());
+    const make = host.querySelector('[data-tool-make-it]') as HTMLButtonElement;
+    act(() => {
+      make.click();
+      make.click();
+    });
+    expect(startVariations).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      finish({ ok: false, status: 500, code: 'INTERNAL', details: {} });
+      await Promise.resolve();
+    });
   });
 });

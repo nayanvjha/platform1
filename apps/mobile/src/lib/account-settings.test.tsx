@@ -468,13 +468,30 @@ describe('A-07 role switch sheet', () => {
     await screen.findByText('Viewing as');
   }
 
+  it('pressing the button with no row picked switches to the role it names', async () => {
+    await openSheet(dualHomeowner);
+    mockRequest.mockImplementation((path: string) =>
+      path === '/me/active-role'
+        ? Promise.resolve({ ...dualHomeowner, active_role: 'professional' })
+        : Promise.resolve(dualHomeowner),
+    );
+    await act(async () => {
+      fireEvent.press(screen.getByRole('button', { name: 'Switch to Professional' }));
+      await Promise.resolve();
+    });
+    expect(mockRequest).toHaveBeenCalledWith(
+      '/me/active-role',
+      expect.objectContaining({ body: { role: 'professional' } }),
+    );
+  });
+
   it('select, then confirm with a button that names the target', async () => {
     await openSheet(dualHomeowner);
     expect(screen.getByRole('radio', { name: 'Homeowner' })).toBeChecked();
     expect(screen.getByText('Current')).toBeTruthy();
     expect(screen.getByText('In review')).toBeTruthy();
     const go = screen.getByRole('button', { name: 'Switch to Professional' });
-    expect(go).toBeDisabled();
+    expect(go).toBeEnabled();
     mockRequest.mockImplementation((path: string) =>
       path === '/me/active-role'
         ? Promise.resolve({ ...dualHomeowner, active_role: 'professional' })
@@ -601,7 +618,7 @@ describe('A-07 role switch sheet', () => {
     expect(
       screen.getByText('Your professional profile stays public while you browse as a homeowner.'),
     ).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Switch to Homeowner' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Switch to Homeowner' })).toBeEnabled();
   });
 
   it('professional, single role: "Add homeowner role" goes to Home with a toast', async () => {

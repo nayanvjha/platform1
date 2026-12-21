@@ -4,6 +4,7 @@ import type { Actor } from '../../common/access/access.guard';
 import { ApiError } from '../../common/errors/api-error';
 import { IdeasService } from '../ideas/ideas.service';
 import { StudioService } from '../studio/studio.service';
+import { PersonalFeedService } from './personal-feed.service';
 
 /**
  * The one Canvas feed (Track C Part 2; D-TC-01, D-TC-09 to D-TC-11). The Ideas feed page runs
@@ -16,16 +17,20 @@ export class CanvasService {
   constructor(
     private readonly ideas: IdeasService,
     private readonly studio: StudioService,
+    private readonly personal: PersonalFeedService,
   ) {}
 
   async feed(actor: Actor | undefined, query: CanvasFeedQuery): Promise<CanvasFeedList> {
     if (!(await this.studio.status()).enabled) throw new ApiError('NOT_FOUND');
-    const { studio_category: studioCategory, ...ideasQuery } = query;
+    const { studio_category: studioCategory, personalise: _personalise, ...ideasQuery } = query;
     if (studioCategory) await this.studio.assertCategory(studioCategory, 'studio_category');
-    const page = await this.ideas.feedPage(actor, ideasQuery, {
-      scope: 'canvas',
-      studioCategory: studioCategory ?? null,
-    });
+    // PT-02: the member's own order when it applies (null otherwise); the default page is untouched.
+    const page =
+      (await this.personal.page(actor, query)) ??
+      (await this.ideas.feedPage(actor, ideasQuery, {
+        scope: 'canvas',
+        studioCategory: studioCategory ?? null,
+      }));
     const items = await this.studio.withDesigns(page.rows);
     // PT-03: one source read for the page, the ideas and the designs' own photos alike.
     const ideas = await this.ideas.withSource(

@@ -25,6 +25,13 @@ import {
   CanvasOpBatch,
   CanvasOpResult,
 } from '../canvas-documents';
+import {
+  MoodboardAssistApplyBody,
+  MoodboardAssistBody,
+  MoodboardAssistStarted,
+  MoodboardAssistState,
+} from '../moodboard-assist';
+import { MoodboardProductList, MoodboardVariantBody } from '../moodboard-products';
 import { CanvasFocus, CanvasPasteBody, CanvasPasteResult } from '../canvas-edit';
 import {
   MoodboardFromBoard,
@@ -59,6 +66,86 @@ export function registerCanvasDocuments(
   const result = registry.register('CanvasOpResult', CanvasOpResult);
   const missing = error('FEATURE_OFF, NOT_FOUND');
   const one = z.object({ id: z.uuid() });
+  const runParams = z.object({ id: z.uuid(), runId: z.uuid() });
+  registry.registerPath({
+    method: 'post',
+    path: '/canvas/documents/{id}/assist',
+    operationId: 'startCanvasAssist',
+    summary: 'Suggest with Tatva AI: start a run from a short brief and saves (MB-08)',
+    tags,
+    security,
+    request: {
+      params: one,
+      body: json(registry.register('MoodboardAssistBody', MoodboardAssistBody)),
+    },
+    responses: {
+      202: ok('The run', registry.register('MoodboardAssistStarted', MoodboardAssistStarted)),
+      404: missing,
+      409: error('AI_CONSENT_REQUIRED'),
+      429: error('RATE_LIMITED, AI_LIMIT_REACHED'),
+    },
+  });
+  registry.registerPath({
+    method: 'get',
+    path: '/canvas/documents/{id}/assist/{runId}',
+    operationId: 'getCanvasAssist',
+    summary: 'The state and the direction of a Suggest with Tatva AI run (MB-08)',
+    tags,
+    security,
+    request: { params: runParams },
+    responses: {
+      200: ok('The state', registry.register('MoodboardAssistState', MoodboardAssistState)),
+      404: missing,
+    },
+  });
+  registry.registerPath({
+    method: 'post',
+    path: '/canvas/documents/{id}/assist/{runId}/apply',
+    operationId: 'applyCanvasAssist',
+    summary: 'Apply one suggested direction as one change (MB-08)',
+    tags,
+    security,
+    request: {
+      params: runParams,
+      body: json(registry.register('MoodboardAssistApplyBody', MoodboardAssistApplyBody)),
+    },
+    responses: {
+      200: ok('The change', result),
+      400: error('VALIDATION_FAILED'),
+      404: missing,
+    },
+  });
+  registry.registerPath({
+    method: 'get',
+    path: '/canvas/documents/{id}/products',
+    operationId: 'listCanvasDocumentProducts',
+    summary: 'The real products on a moodboard, with honest size labels and no price (MB-06)',
+    tags,
+    security,
+    request: { params: one },
+    responses: {
+      200: ok('The products', registry.register('MoodboardProductList', MoodboardProductList)),
+      404: missing,
+    },
+  });
+  registry.registerPath({
+    method: 'post',
+    path: '/canvas/documents/{id}/elements/{elementId}/variant',
+    operationId: 'setCanvasProductVariant',
+    summary: 'Choose another size variant of a product on the moodboard (MB-06)',
+    tags,
+    security,
+    request: {
+      params: z.object({ id: z.uuid(), elementId: z.uuid() }),
+      body: json(registry.register('MoodboardVariantBody', MoodboardVariantBody)),
+    },
+    responses: {
+      200: ok('The change', result),
+      400: error('VALIDATION_FAILED (not an active variant of this product)'),
+      404: missing,
+      429: error('RATE_LIMITED'),
+    },
+  });
   registry.registerPath({
     method: 'get',
     path: '/canvas/documents',
