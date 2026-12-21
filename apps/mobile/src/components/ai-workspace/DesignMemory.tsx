@@ -249,7 +249,7 @@ const k = StyleSheet.create({
   track: {
     width: size.switchW,
     height: size.switchH,
-    borderRadius: radius.ctl,
+    borderRadius: radius.round,
     padding: space[2],
     justifyContent: 'center',
     backgroundColor: c.bgSunken,
@@ -260,7 +260,7 @@ const k = StyleSheet.create({
   thumb: {
     width: size.switchH - space[8],
     height: size.switchH - space[8],
-    borderRadius: radius.ctl,
+    borderRadius: radius.round,
     backgroundColor: c.surfaceCard,
   },
   thumbOn: { alignSelf: 'flex-end' },

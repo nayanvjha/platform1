@@ -341,7 +341,7 @@ const styles = StyleSheet.create({
   circle: {
     width: size.control,
     height: size.control,
-    borderRadius: radius.ctl,
+    borderRadius: radius.round,
     borderWidth: size.hairline,
     borderColor: color.borderControl,
     backgroundColor: color.surfaceRaised,
@@ -352,7 +352,7 @@ const styles = StyleSheet.create({
   dot: {
     width: size.control / 2,
     height: size.control / 2,
-    borderRadius: radius.ctl,
+    borderRadius: radius.round,
     backgroundColor: color.actionPrimary,
   },
   dotOff: { backgroundColor: color.textDisabled },
@@ -394,7 +394,7 @@ const styles = StyleSheet.create({
   track: {
     width: size.switchW,
     height: size.switchH,
-    borderRadius: radius.ctl,
+    borderRadius: radius.round,
     justifyContent: 'center',
     paddingHorizontal: space[2],
   },
@@ -413,7 +413,7 @@ const styles = StyleSheet.create({
   knob: {
     width: KNOB,
     height: KNOB,
-    borderRadius: radius.ctl,
+    borderRadius: radius.round,
     alignItems: 'center',
     justifyContent: 'center',
   },

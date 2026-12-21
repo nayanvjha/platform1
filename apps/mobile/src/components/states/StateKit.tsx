@@ -412,7 +412,7 @@ const styles = StyleSheet.create({
   icon: {
     width: size.emptyIconCircle,
     height: size.emptyIconCircle,
-    borderRadius: radius.ctl,
+    borderRadius: radius.round,
     backgroundColor: color.surfaceRaised,
     borderWidth: size.hairline,
     borderColor: color.borderSubtle,
@@ -436,7 +436,7 @@ const styles = StyleSheet.create({
     minHeight: size.row,
     paddingVertical: space[8],
   },
-  listLead: { width: size.row - space[8], height: size.row - space[8], borderRadius: radius.ctl },
+  listLead: { width: size.row - space[8], height: size.row - space[8], borderRadius: radius.round },
   listLines: { flex: 1, gap: space[8] },
   listLine: { height: space[12], borderRadius: radius.xs, width: '100%' },
   listLineShort: { width: '60%' },
