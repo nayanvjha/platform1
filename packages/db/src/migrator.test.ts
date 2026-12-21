@@ -243,6 +243,8 @@ describe('migrations', () => {
       '0217',
       // PT-05: board members and activity.
       '0220',
+      '0227',
+      '0228',
       // UX-04: the Home next-step card's "Not now" (0240 to 0244 are reserved for the UX stream).
       '0240',
       // MB-09: moodboard export footer.

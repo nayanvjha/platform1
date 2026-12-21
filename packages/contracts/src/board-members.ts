@@ -144,3 +144,51 @@ export const BOARD_ROLE_RANK: Record<BoardViewerRole, number> = {
 export function boardRoleAtLeast(role: BoardViewerRole, min: BoardViewerRole): boolean {
   return BOARD_ROLE_RANK[role] >= BOARD_ROLE_RANK[min];
 }
+
+/** `GET /boards/{id}/added-by` (FR-5): who added each item not added by the owner. */
+export const BoardAddedBy = z
+  .object({
+    board_id: id,
+    items: z.array(z.object({ item_id: id, name: z.string().min(1).max(120) }).strict()),
+  })
+  .strict();
+export type BoardAddedBy = z.infer<typeof BoardAddedBy>;
+
+/** How long an invite link lets people join (FR-2). */
+export const BOARD_INVITE_LINK_DAYS = 7;
+
+/**
+ * `POST /boards/{id}/invite-link` (owner): a new view-only link; any earlier one stops working. The
+ * token is shown once, here, and never again (only its hash is kept).
+ */
+export const BoardInviteLink = z
+  .object({
+    token: z.string().min(32).max(128),
+    expires_at: z.iso.datetime({ offset: false }),
+  })
+  .strict();
+export type BoardInviteLink = z.infer<typeof BoardInviteLink>;
+
+/** `POST /boards/invite-links/join`: the token travels in the body, never in an address. */
+export const JoinBoardByLink = z.object({ token: z.string().min(32).max(128) }).strict();
+export type JoinBoardByLink = z.infer<typeof JoinBoardByLink>;
+
+export const JoinedBoard = z.object({ board_id: id, role: BoardMemberRole }).strict();
+export type JoinedBoard = z.infer<typeof JoinedBoard>;
+
+/** FR-6: privacy in words. `public` is refused (422 CANNOT_PUBLISH) until PT-08. */
+export const BoardPrivacy = z.enum(['private', 'collaborative', 'link', 'public']);
+export type BoardPrivacy = z.infer<typeof BoardPrivacy>;
+
+export const SetBoardPrivacy = z.object({ privacy: BoardPrivacy }).strict();
+export type SetBoardPrivacy = z.infer<typeof SetBoardPrivacy>;
+
+/** `GET/PUT /boards/{id}/privacy`: the board's privacy and whether a live invite link exists. */
+export const BoardPrivacyState = z
+  .object({
+    board_id: id,
+    privacy: BoardPrivacy,
+    link_expires_at: z.iso.datetime({ offset: false }).nullable(),
+  })
+  .strict();
+export type BoardPrivacyState = z.infer<typeof BoardPrivacyState>;

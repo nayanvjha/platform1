@@ -15,6 +15,10 @@ import {
   SectionSuggestion,
   BoardMembers,
   InvitationSent,
+  BoardInvitations,
+  SharedWithMe,
+  BoardInviteLink,
+  JoinedBoard,
   type BoardMemberRole,
   type InviteBoardMember,
   Share,
@@ -94,6 +98,32 @@ export const boardsApi = {
   suggestion: (roomType: RoomType | null) =>
     api.request(roomType ? `/boards/suggestion?room_type=${enc(roomType)}` : '/boards/suggestion', {
       schema: SaveSuggestion,
+    }),
+  /** PT-05: the caller's unanswered invitations, and boards shared with them. */
+  invitations: () =>
+    api.request('/boards/invitations', { schema: BoardInvitations, screenId: 'B-08' }),
+  sharedWithMe: () =>
+    api.request('/boards/shared-with-me', { schema: SharedWithMe, screenId: 'B-08' }),
+  acceptInvitation: (boardId: string) =>
+    api.request(`/boards/invitations/${enc(boardId)}/accept`, {
+      method: 'POST',
+      schema: BoardMembers,
+      screenId: 'B-08',
+    }),
+  /** PT-05: a new 7-day view-only link; the token is shown once. */
+  createInviteLink: (boardId: string) =>
+    api.request(`/boards/${enc(boardId)}/invite-link`, {
+      method: 'POST',
+      schema: BoardInviteLink,
+      screenId: 'B-05',
+    }),
+  /** PT-05: the token travels in the body. */
+  joinByLink: (token: string) =>
+    api.request('/boards/invite-links/join', {
+      method: 'POST',
+      body: { token },
+      schema: JoinedBoard,
+      screenId: 'B-08',
     }),
   /** PT-05 (`mvx_board_collab`): the owner and collaborators of one board. */
   members: (boardId: string) =>

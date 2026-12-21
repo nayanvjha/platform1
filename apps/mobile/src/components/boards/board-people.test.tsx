@@ -83,3 +83,38 @@ describe('BoardPeople (PT-05)', () => {
     );
   });
 });
+
+describe('BoardPeople part 2 (PT-05)', () => {
+  it('adds a designer from the conversations as a commenter or editor', async () => {
+    mockRequest.mockImplementation((_path, opts) =>
+      Promise.resolve(opts?.method === 'POST' ? { status: 'sent' } : members('owner', [OWNER])),
+    );
+    wrap(
+      <ToastProvider>
+        <BoardPeople
+          boardId={BOARD}
+          offline={false}
+          designers={[{ professionalId: uuid(9), name: 'Studio Kiran' }]}
+        />
+      </ToastProvider>,
+    );
+    await flush();
+    fireEvent.press(screen.getByTestId(`board-people-designer-${uuid(9)}`));
+    fireEvent.press(screen.getByTestId('board-people-designer-role-editor'));
+    fireEvent.press(screen.getByTestId('board-people-add-designer'));
+    await flush();
+    expect(mockRequest).toHaveBeenCalledWith(
+      `/boards/${BOARD}/members`,
+      expect.objectContaining({ body: { professional_id: uuid(9), role: 'editor' } }),
+    );
+  });
+
+  it('with no conversations it says how to add a designer', async () => {
+    mockRequest.mockResolvedValue(members('owner', [OWNER]));
+    await show();
+    expect(
+      screen.getByText('Start a conversation with a professional first, then add them here.'),
+    ).toBeTruthy();
+    expect(screen.queryByTestId('board-people-add-designer')).toBeNull();
+  });
+});
