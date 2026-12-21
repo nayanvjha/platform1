@@ -136,13 +136,7 @@ describe('WorkspaceSheet (04B)', () => {
 });
 
 describe('AI-08 follow-up: the conversation sheet shows its newest message', () => {
-  function Chat({
-    follow,
-    initial = 'peek',
-  }: {
-    follow: boolean;
-    initial?: SheetSnap;
-  }) {
+  function Chat({ follow, initial = 'peek' }: { follow: boolean; initial?: SheetSnap }) {
     const [snap, setSnap] = useState<SheetSnap>(initial);
     return (
       <SafeAreaProvider initialMetrics={metrics}>

@@ -414,9 +414,9 @@ describe('AI-08 follow-up: the style the member names beats the room saved style
       (await confirm(p.id, a.id).expect(200)).body,
     ).assistant_turn;
     // What reaches the worker: the run's controls name Japandi, not the saved Modern Indian.
-    const [run] = await h.db.sql<{ slug: string | null; style_name: string | null }[]>`
-      SELECT params->'controls'->>'style_slug' AS slug, params->>'style_name' AS style_name
+    const [run] = await h.db.sql<{ style_id: string | null; style_name: string | null }[]>`
+      SELECT params->'controls'->>'style_id' AS style_id, params->>'style_name' AS style_name
         FROM ai_runs WHERE id = ${done.action!.run_id!}`;
-    expect(run).toEqual({ slug: 'japandi', style_name: 'Japandi' });
+    expect(run).toEqual({ style_id: japandi, style_name: 'Japandi' });
   });
 });
