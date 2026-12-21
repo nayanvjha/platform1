@@ -219,12 +219,20 @@ export const FeatureFlagId = z.enum([
   'mvx_pro_completeness',
   // HZ-03 (TATVA-MVP-EXPERIENCE).
   'mvx_pro_claims',
+  // PT-01 (TATVA-MVP-EXPERIENCE).
+  'mvx_taste_onboarding',
+  // PT-02 (TATVA-MVP-EXPERIENCE).
+  'mvx_feed_personalise',
   // HZ-05 (TATVA-MVP-EXPERIENCE).
   'mvx_reviews',
   // HZ-08 (TATVA-MVP-EXPERIENCE).
   'mvx_shortlist',
   // PT-03 (TATVA-MVP-EXPERIENCE).
   'mvx_idea_source_labels',
+  // PT-04 (TATVA-MVP-EXPERIENCE).
+  'mvx_save_v2',
+  // PT-05 (TATVA-MVP-EXPERIENCE).
+  'mvx_board_collab',
   // PS-06 (TATVA-MVP-EXPERIENCE).
   'mvx_plan_upload_in_project',
   // MB-01 (TATVA-MVP-EXPERIENCE).
@@ -1701,6 +1709,27 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     note: 'HZ-03: a professional declares or submits claims (COA registration, GSTIN, qualification, years of experience, award) with evidence (GET and PUT /professionals/me/claims); staff decide each one in the console (POST /admin/verifications/{id}/claims/{claimId}/decision: verified, needs more, rejected with a reason). Verified only by staff (the worker cannot write the table; a verified row names the staff member). A changed verified value goes back to submitted. Off everywhere (seed 232) until the console and phone walks pass; D-MVX-04 (mandatory claims) not decided.',
   },
   {
+    id: 'mvx_taste_onboarding',
+    title: 'Taste step and Your taste',
+    area: 'Ideas and boards',
+    brief: false,
+    built: true,
+    backing: [feature('mvx_taste_onboarding')],
+    testingDefault: false,
+    note: 'PT-01: a first-run step where a member picks 3 to 8 rooms and styles (or trades, as a professional), a city and a budget feel, and a Your taste screen to see, change or reset them (GET, PUT and DELETE /studio/preferences/taste). Picks are user_interests rows (source chosen); the rest is member_discovery_prefs (0216). Private to the member, never shown to others, never used to train anything; reset is a hard delete. No legal gate: explicit choices only (implicit signals wait on OD-07). Off everywhere (seed 250) until the phone step and its walk pass.',
+  },
+  {
+    id: 'mvx_feed_personalise',
+    title: 'Personalised Ideas order with Why and See fewer',
+    area: 'Ideas and boards',
+    brief: false,
+    built: true,
+    backing: [feature('mvx_feed_personalise')],
+    requires: ['mvx_taste_onboarding'],
+    testingDefault: false,
+    note: 'PT-02: for a signed-in member with picks (PT-01), the plain Canvas feed is ordered by deterministic rules over explicit choices only (room 3, style 2, city 1; follows inert until PT-09), with every 5th tile from outside the picks; a filtered feed, guests and members with no picks keep the published order. GET /canvas/feed/why/{ideaId} gives at most two reasons and the rule; POST and DELETE /ideas/{id}/see-fewer record or undo a See fewer (a style or room the member sees fewer of is left out of the feed; every answer hides the tile). No legal gate: saves, views and dwell time are never read (OD-07, counsel, stays open). Off everywhere (seed 251) until the phone menu and its walk pass.',
+  },
+  {
     id: 'mvx_reviews',
     title: 'Reviews from a real job',
     area: 'People and projects',
@@ -1731,6 +1760,28 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     requires: ['inspiration_feed'],
     testingDefault: false,
     note: 'PT-03: every idea tile and detail says where its picture came from (Real project, Licensed photograph, Made with Tatva AI, the SMC-07 other-tool words, Edited with AI, Source not stated), worked out by ideaSourceLabel from stored provenance only, with the project area in the caption; the related rail says when it widened past the same room. Only for clients listing idea_source. No legal gate of its own: the other-tool words still need smc_provenance_labels (counsel wording OD-15). Off everywhere (seed 240) until the phone walk passes.',
+  },
+  {
+    id: 'mvx_save_v2',
+    title: 'Save into the room section',
+    area: 'Ideas and boards',
+    brief: false,
+    built: true,
+    backing: [feature('mvx_save_v2')],
+    requires: ['smc_board_sections'],
+    testingDefault: false,
+    note: "PT-04: the save sheet proposes the section for the idea's room on the chosen board (GET /boards/{id}/sections/suggest) and, when kept ticked, files the saved item there on close, making the room section first if the board has none (POST /boards/{id}/sections/file-item). The likes chips and note are the existing ones. Off: both routes 404 and the sheet is as before. Needs smc_board_sections. No legal gate. Off everywhere (seed 241) until the phone walk passes.",
+  },
+  {
+    id: 'mvx_board_collab',
+    title: 'Collaborative boards',
+    area: 'Ideas and boards',
+    brief: false,
+    built: true,
+    backing: [feature('mvx_board_collab')],
+    requires: ['collections'],
+    testingDefault: false,
+    note: 'PT-05: the owner invites family by phone number and a chosen professional by id as viewer, commenter or editor (board_members, migration 0220); invited members accept, may leave, and see the board, its members and its activity (GET /boards/{id}/as-member, /members, /activity; /boards/invitations, /boards/shared-with-me). Collaborators never invite; at most 8 people; a stranger reads 404, a lower role 403; an invitation never says whether a number has an account. Collaborator writes to items and sections are a later part. Off: owner-only, member rows kept. No legal gate. Off everywhere (seed 242) until the phone walk passes.',
   },
   {
     id: 'mvx_plan_upload_in_project',

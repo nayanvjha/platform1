@@ -13,7 +13,7 @@ import { LoadingList } from './StateKit';
  * own rows and states (kit-spec: SaveShareSheet, ProductsSheet). It differs from the screen kit in
  * one way that matters: a sheet's heading is the first thing TalkBack and VoiceOver reach (UX-02,
  * the scrim is hidden from them), so nothing here moves focus; a status change is announced
- * politely instead. `workspace` draws the Tatva AI workspace look (forest and ivory, `ws-kit`),
+ * politely instead. `workspace` draws the Tatva AI workspace look (the semantic roles since D-UX-01b retired forest, `ws-kit`),
  * so a sheet keeps the colours of the screen it opens from.
  */
 

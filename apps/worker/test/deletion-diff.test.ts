@@ -184,6 +184,7 @@ async function seedEverything(): Promise<void> {
   await sql`INSERT INTO studio_hidden (user_id, item_kind, item_id) VALUES (${erased}, 'idea', gen_random_uuid())`;
   await sql`INSERT INTO user_interests (user_id, axis, key, source) VALUES (${erased}, 'room', 'kitchen', 'chosen')`;
   await sql`INSERT INTO studio_preferences (user_id, real_projects_only) VALUES (${erased}, true)`;
+  await sql`INSERT INTO member_discovery_prefs (user_id, city_slug, budget_band) VALUES (${erased}, 'pune', 'not_sure')`;
 
   const file = async (purpose: string) => {
     const [f] = await sql<{ id: string }[]>`
@@ -370,6 +371,15 @@ async function seedEverything(): Promise<void> {
             VALUES (${board!.id}, 'conversation', ${asHomeowner!.id}, ${erased})`;
   await sql`INSERT INTO board_canvases (board_id, updated_by_user_id) VALUES (${board!.id}, ${erased})`;
   await sql`INSERT INTO board_exports (board_id, requested_by_user_id) VALUES (${board!.id}, ${erased})`;
+  // PT-05: the person invited someone to their own board, and is a member of another's board.
+  await sql`INSERT INTO board_members (board_id, user_id, role, invited_by)
+            VALUES (${board!.id}, ${other}, 'viewer', ${erased})`;
+  const [othersBoard] = await sql<{ id: string }[]>`
+    INSERT INTO boards (owner_user_id, name) VALUES (${other}, 'Family flat') RETURNING id`;
+  await sql`INSERT INTO board_members (board_id, user_id, role, status, invited_by, accepted_at)
+            VALUES (${othersBoard!.id}, ${erased}, 'editor', 'active', ${other}, now())`;
+  await sql`INSERT INTO board_activity (board_id, actor_user_id, kind, detail)
+            VALUES (${othersBoard!.id}, ${erased}, 'member_joined', '{}'::jsonb)`;
 
   const [project] = await sql<{ id: string }[]>`
     INSERT INTO design_projects (owner_user_id, title, room_type) VALUES (${erased}, 'My kitchen', 'kitchen')

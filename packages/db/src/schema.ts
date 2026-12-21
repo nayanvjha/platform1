@@ -1561,6 +1561,40 @@ export const boardSections = pgTable('board_sections', {
   updatedAt: tstz('updated_at').notNull().defaultNow(),
 });
 
+/** PT-05 (0220): collaborators of a board and what members see under "Recent". */
+export const boardMemberRole = pgEnum('board_member_role', ['viewer', 'commenter', 'editor']);
+export const boardMemberStatus = pgEnum('board_member_status', ['invited', 'active']);
+export const boardMembers = pgTable(
+  'board_members',
+  {
+    boardId: uuid('board_id')
+      .notNull()
+      .references(() => boards.id, { onDelete: 'cascade' }),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    role: boardMemberRole('role').notNull(),
+    status: boardMemberStatus('status').notNull().default('invited'),
+    invitedBy: uuid('invited_by')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    isProfessional: boolean('is_professional').notNull().default(false),
+    createdAt: tstz('created_at').notNull().defaultNow(),
+    acceptedAt: tstz('accepted_at'),
+  },
+  (t) => [primaryKey({ columns: [t.boardId, t.userId] })],
+);
+export const boardActivity = pgTable('board_activity', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  boardId: uuid('board_id')
+    .notNull()
+    .references(() => boards.id, { onDelete: 'cascade' }),
+  actorUserId: uuid('actor_user_id').references(() => users.id, { onDelete: 'set null' }),
+  kind: text('kind').notNull(),
+  detail: jsonb('detail').notNull().default({}),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+});
+
 export const boardItems = pgTable('board_items', {
   id: uuid('id').primaryKey().defaultRandom(),
   boardId: uuid('board_id')
@@ -1741,6 +1775,9 @@ export const M10_BOARD_TABLES = [
   'board_items',
   'board_sections',
   'board_shares',
+  // PT-05 (0220): collaborators and the activity list.
+  'board_members',
+  'board_activity',
 ] as const;
 
 /** Tables created by migration 0017 (batch M10 ideas, MB-4). The `ideas` view is read with raw SQL. */
@@ -2194,6 +2231,8 @@ export const PT_08_PUBLICATION_TABLES = [
   'publication_events',
 ] as const;
 
+/** Tables created by migration 0216 (PT-01, the taste step's discovery preferences). */
+export const PT_01_TASTE_TABLES = ['member_discovery_prefs'] as const;
 /** Tables created by migration 0217 (HZ-05, reviews tied to a real job). */
 export const HZ_05_REVIEWS_TABLES = [
   'professional_reviews',
@@ -2309,6 +2348,7 @@ export const ALL_TABLES = [
   ...SMC_07_PROVENANCE_TABLES,
   ...HZ_01_REGISTRATION_TABLES,
   ...HZ_03_CLAIMS_TABLES,
+  ...PT_01_TASTE_TABLES,
   ...HZ_05_REVIEWS_TABLES,
   ...HZ_08_SHORTLIST_TABLES,
   ...UX_04_NEXT_STEP_TABLES,
@@ -2757,6 +2797,22 @@ export const studioPreferences = pgTable('studio_preferences', {
     .primaryKey()
     .references(() => users.id, { onDelete: 'cascade' }),
   realProjectsOnly: boolean('real_projects_only').notNull().default(false),
+  updatedAt: tstz('updated_at').notNull().defaultNow(),
+});
+
+/** PT-01 (0216): the taste step beside the picks (rooms, styles, trades are `user_interests`). */
+export const memberDiscoveryPrefs = pgTable('member_discovery_prefs', {
+  userId: uuid('user_id')
+    .primaryKey()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  citySlug: text('city_slug'),
+  budgetBand: text('budget_band').$type<
+    'under_5l' | '5_to_15l' | '15_to_40l' | '40l_plus' | 'not_sure'
+  >(),
+  roleHint: text('role_hint').$type<'homeowner' | 'professional'>(),
+  onboarding: text('onboarding').$type<'done' | 'skipped'>(),
+  cardShownAt: tstz('card_shown_at'),
+  cardDismissedAt: tstz('card_dismissed_at'),
   updatedAt: tstz('updated_at').notNull().defaultNow(),
 });
 
