@@ -39,7 +39,7 @@ import {
   HubItems,
   HubRooms,
 } from '../projects/HubSections';
-import { ProjectThumb, useToken } from '../projects/ProjectThumb';
+import { ProjectCover, useToken } from '../projects/ProjectThumb';
 import { useProjectBoards } from '../projects/project-boards';
 import { brainApi, ProjectBrainSheet } from '../projects/ProjectBrainSheet';
 import { ProjectModeBar } from '../projects/ProjectModeBar';
@@ -763,7 +763,7 @@ export function HomeProjectScreen({
           professional={job?.professional_name ?? proPerson?.first_name ?? null}
           role={me ? TEAM_APP.role[me.role] : null}
           activeAt={card.data?.last_activity_at ?? detail.data.updated_at}
-          cover={card.data?.cover_file_id ? <ProjectThumb id={id} hasCover token={token} /> : null}
+          cover={card.data?.cover_file_id ? <ProjectCover id={id} hasCover token={token} /> : null}
           onRooms={() => setMode('rooms')}
           onBudget={() => {
             setMode('brief');

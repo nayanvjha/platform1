@@ -27,6 +27,8 @@ import { stairSolids, stairsStartingOn } from './stairs';
  * - IfcSlab per room floor (150 mm, a drawing convention).
  * - IfcFurnishingElement boxes for furniture.
  * - Pset_TatvaProvenance on walls and openings: where the length came from and how sure it is.
+ * PS-04 (FR-4): every wall, opening, door, window, slab and stair carries its plan element id as
+ * its IFC Tag, so an independent reader can match each element to the plan.
  * Units are millimetres. The precision sentence is in the file header. No IDS validation is claimed.
  */
 export const IFC_SLAB_MM = 150;
@@ -288,7 +290,7 @@ export function planIfc(scene: PlanScene, o: PlanIfcOptions): string {
         : box(w.length_mm / 2, 0, w.length_mm, w.wall.thickness_mm, H);
       const join = pieces.some((f) => f.fallback) ? 'fallback' : 'resolved';
       const wall = add(
-        `IFCWALL('${ifcGuid(`wall:${level.id}:${w.wall.id}`)}',$,${stepString(`Wall ${w.wall.id}`)},$,$,${wPlace},${shape},$,${w.wall.kind === 'exterior' ? '.SOLIDWALL.' : '.PARTITIONING.'})`,
+        `IFCWALL('${ifcGuid(`wall:${level.id}:${w.wall.id}`)}',$,${stepString(`Wall ${w.wall.id}`)},$,$,${wPlace},${shape},${stepString(w.wall.id)},${w.wall.kind === 'exterior' ? '.SOLIDWALL.' : '.PARTITIONING.'})`,
       );
       contained.push(wall);
       wallIds.set(w.wall.id, wall);
@@ -304,7 +306,7 @@ export function planIfc(scene: PlanScene, o: PlanIfcOptions): string {
         const key = `${level.id}:${op.id}`;
         const oPlace = place(wPlace, op.offset_mm, 0, op.sill_mm);
         const hole = add(
-          `IFCOPENINGELEMENT('${ifcGuid(`open:${key}`)}',$,${stepString(`Opening ${op.id}`)},$,$,${oPlace},${box(0, 0, op.width_mm, w.wall.thickness_mm + 20, op.height_mm)},$,.OPENING.)`,
+          `IFCOPENINGELEMENT('${ifcGuid(`open:${key}`)}',$,${stepString(`Opening ${op.id}`)},$,$,${oPlace},${box(0, 0, op.width_mm, w.wall.thickness_mm + 20, op.height_mm)},${stepString(op.id)},.OPENING.)`,
         );
         add(`IFCRELVOIDSELEMENT('${ifcGuid(`void:${key}`)}',$,$,$,${wall},${hole})`);
         if (op.kind === 'opening') continue;
@@ -312,10 +314,10 @@ export function planIfc(scene: PlanScene, o: PlanIfcOptions): string {
         const fill =
           op.kind === 'door'
             ? add(
-                `IFCDOOR('${ifcGuid(`door:${key}`)}',$,${stepString(`Door ${op.id}`)},$,$,${fPlace},${box(0, 0, op.width_mm, 40, op.height_mm)},$,${real(op.height_mm)},${real(op.width_mm)},.DOOR.,$,$)`,
+                `IFCDOOR('${ifcGuid(`door:${key}`)}',$,${stepString(`Door ${op.id}`)},$,$,${fPlace},${box(0, 0, op.width_mm, 40, op.height_mm)},${stepString(op.id)},${real(op.height_mm)},${real(op.width_mm)},.DOOR.,$,$)`,
               )
             : add(
-                `IFCWINDOW('${ifcGuid(`window:${key}`)}',$,${stepString(`Window ${op.id}`)},$,$,${fPlace},${box(0, 0, op.width_mm, 60, op.height_mm)},$,${real(op.height_mm)},${real(op.width_mm)},.WINDOW.,$,$)`,
+                `IFCWINDOW('${ifcGuid(`window:${key}`)}',$,${stepString(`Window ${op.id}`)},$,$,${fPlace},${box(0, 0, op.width_mm, 60, op.height_mm)},${stepString(op.id)},${real(op.height_mm)},${real(op.width_mm)},.WINDOW.,$,$)`,
               );
         add(`IFCRELFILLSELEMENT('${ifcGuid(`fill:${key}`)}',$,$,$,${hole},${fill})`);
         contained.push(fill);
@@ -347,7 +349,7 @@ export function planIfc(scene: PlanScene, o: PlanIfcOptions): string {
       );
       contained.push(
         add(
-          `IFCSTAIR('${ifcGuid(`stair:${level.id}:${st.id}`)}',$,${stepString(`Stair ${st.id}`)},$,$,${place(sPlace)},${shape},$,.${STAIR_TYPE[st.kind]}.)`,
+          `IFCSTAIR('${ifcGuid(`stair:${level.id}:${st.id}`)}',$,${stepString(`Stair ${st.id}`)},$,$,${place(sPlace)},${shape},${stepString(st.id)},.${STAIR_TYPE[st.kind]}.)`,
         ),
       );
     }
@@ -368,7 +370,7 @@ export function planIfc(scene: PlanScene, o: PlanIfcOptions): string {
       );
       add(`IFCRELDEFINESBYPROPERTIES('${ifcGuid(`relq:${key}`)}',$,$,$,(${space}),${qset})`);
       const slab = add(
-        `IFCSLAB('${ifcGuid(`slab:${key}`)}',$,${stepString(`Floor of ${r.room.name}`)},$,$,${place(sPlace)},${prism(poly, IFC_SLAB_MM, -IFC_SLAB_MM)},$,.FLOOR.)`,
+        `IFCSLAB('${ifcGuid(`slab:${key}`)}',$,${stepString(`Floor of ${r.room.name}`)},$,$,${place(sPlace)},${prism(poly, IFC_SLAB_MM, -IFC_SLAB_MM)},${stepString(r.room.id)},.FLOOR.)`,
       );
       contained.push(slab);
     }

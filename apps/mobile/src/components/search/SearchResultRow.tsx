@@ -112,7 +112,7 @@ const styles = StyleSheet.create({
     paddingVertical: space[8],
   },
   pressed: { backgroundColor: color.bgSubtle },
-  thumb: { width: size.avatar.md, height: size.avatar.md, borderRadius: radius.ctl },
+  thumb: { width: size.avatar.md, height: size.avatar.md, borderRadius: radius.round },
   tile: {
     alignItems: 'center',
     justifyContent: 'center',
