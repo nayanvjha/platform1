@@ -1,4 +1,4 @@
-import { fireEvent, screen } from '@testing-library/react-native';
+import { fireEvent, screen, within } from '@testing-library/react-native';
 import { Image, StyleSheet, type TextStyle } from 'react-native';
 import { rgbaToThumbHash } from 'thumbhash';
 import { IdeaTile } from './IdeaTile';
@@ -50,7 +50,7 @@ describe('IdeaTile', () => {
     }
   });
 
-  it('PT-03: says the source first, shows it on the photo, and the maker with the place', () => {
+  it('PT-03: says the source first, shows it under the photo, and the maker with the place', () => {
     const onProfessional = jest.fn();
     wrap(
       <IdeaTile
@@ -71,6 +71,16 @@ describe('IdeaTile', () => {
     expect(base.onPress).not.toHaveBeenCalled();
     fireEvent.press(tile);
     expect(base.onPress).toHaveBeenCalledTimes(1);
+  });
+
+  it('PT-03: the source label and "Sample" sit under the photo, never on it (no words over photographs)', () => {
+    wrap(<IdeaTile {...base} source="Licensed photograph" sample />);
+    const photo = screen.getByTestId('idea-photo');
+    const labels = screen.getByTestId('idea-source-corner');
+    expect(within(labels).getByText('Licensed photograph')).toBeTruthy();
+    expect(within(labels).getByText('Sample')).toBeTruthy();
+    expect(within(photo).queryByText('Licensed photograph')).toBeNull();
+    expect(within(photo).queryByText('Sample')).toBeNull();
   });
 
   it('PT-03: without a source the tile is exactly as before', () => {
