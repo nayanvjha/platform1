@@ -246,7 +246,12 @@ const s = StyleSheet.create({
   empty: { flex: 1, justifyContent: 'center', padding: space[16], gap: space[12] },
   // 05c: the page gutter, as on every other screen.
   level: { paddingHorizontal: size.gutter, paddingVertical: space[4] },
-  compare: { flexGrow: 1, justifyContent: 'center', paddingVertical: space[8], paddingHorizontal: size.gutter },
+  compare: {
+    flexGrow: 1,
+    justifyContent: 'center',
+    paddingVertical: space[8],
+    paddingHorizontal: size.gutter,
+  },
   idea: { paddingHorizontal: size.gutter, paddingTop: space[4], gap: space[2] },
   chip: {
     position: 'absolute',
