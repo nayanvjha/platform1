@@ -31,6 +31,7 @@ import type {
   StartSegmentsResponse,
   WorkspaceStyleList,
   CreateTurnResponse,
+  TurnDecisionResponse,
   TurnPlanPreview,
   ProjectMemoryItem,
   ProjectMemoryList,
@@ -438,6 +439,44 @@ export class WorkspaceController {
     @Param('memoryId', uuid) memoryId: string,
   ): Promise<void> {
     await this.workspace.removeMemory(actor, id, memoryId);
+  }
+
+  /**
+   * AI-08: "Make it" on a proposal (a turn sent with `hold_spend`). 200 `{ assistant_turn }`, the
+   * turn now queued (`Idempotent-Replayed` when it was already confirmed: nothing queued twice). 404
+   * for a foreign project or turn, or one that is not a proposal; 409 `INVALID_STATE` once declined;
+   * 403 `AI_CONSENT_REQUIRED`, 429 `AI_LIMIT_REACHED`, 409 `AI_RUN_IN_PROGRESS`, 503 `AI_DISABLED`
+   * leave the proposal waiting.
+   */
+  @Post('projects/:id/turns/:turnId/confirm')
+  @Access(HOMEOWNER)
+  @WebSession()
+  @RateLimit(AI_WRITE)
+  @HttpCode(200)
+  async confirmTurn(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+    @Param('turnId', uuid) turnId: string,
+    @Body() body: unknown,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<TurnDecisionResponse> {
+    const { response, replayed } = await this.workspace.confirmTurn(actor, id, turnId, body);
+    if (replayed) res.setHeader('Idempotent-Replayed', 'true');
+    return response;
+  }
+
+  /** AI-08: "Not now" on a proposal. 200 `{ assistant_turn }`; 409 once it was confirmed. */
+  @Post('projects/:id/turns/:turnId/cancel')
+  @Access(HOMEOWNER)
+  @WebSession()
+  @RateLimit(AI_WRITE)
+  @HttpCode(200)
+  cancelTurn(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+    @Param('turnId', uuid) turnId: string,
+  ): Promise<TurnDecisionResponse> {
+    return this.workspace.cancelTurn(actor, id, turnId);
   }
 
   /**

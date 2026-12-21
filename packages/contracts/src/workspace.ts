@@ -1448,9 +1448,47 @@ export const CreateTurnRequest = z
     selection: MaskSelection.optional(),
     version_id: id.nullable(),
     nonce: z.string().min(16).max(64),
+    /**
+     * AI-08 (optional, request only): when true, a turn that plans a new picture or an edit queues
+     * nothing and spends nothing. The reply is a proposal (`isTurnProposal`) that runs only through
+     * `POST .../turns/:turnId/confirm`. Absent (older apps) keeps the earlier behaviour.
+     */
+    hold_spend: z.literal(true).optional(),
   })
   .strict();
 export type CreateTurnRequest = z.infer<typeof CreateTurnRequest>;
+
+/**
+ * AI-08: a proposal is an assistant turn that planned a new picture or an edit but queued nothing
+ * (it was sent with `hold_spend`). It reads as status `planned`, a `generate` or `edit` intent and
+ * an action of kind `none`, all existing values, so older apps parse it unchanged.
+ */
+export function isTurnProposal(
+  turn: Pick<WorkspaceTurn, 'role' | 'status' | 'intent' | 'action'>,
+): boolean {
+  return (
+    turn.role === 'assistant' &&
+    turn.status === 'planned' &&
+    (turn.intent?.kind === 'generate' || turn.intent?.kind === 'edit') &&
+    turn.action?.kind === 'none' &&
+    turn.action.failure_code === undefined
+  );
+}
+
+/** AI-08: why a proposal ended without running (`TurnAction.failure_code` on a `blocked` turn). */
+export const TURN_PROPOSAL_DECLINED = 'not_now';
+export const TURN_PROPOSAL_REPLACED = 'replaced';
+
+/**
+ * AI-08: `POST /workspace/projects/:id/turns/:turnId/confirm` ("Make it"). Queues exactly what the
+ * proposal stored, once: a second press or a retry answers the same turn and never charges twice.
+ */
+export const ConfirmTurnRequest = z.object({ nonce: z.string().min(16).max(64) }).strict();
+export type ConfirmTurnRequest = z.infer<typeof ConfirmTurnRequest>;
+
+/** AI-08: the 200 answer of `.../confirm` and `.../cancel`: the proposal turn as it now stands. */
+export const TurnDecisionResponse = z.object({ assistant_turn: WorkspaceTurn }).strict();
+export type TurnDecisionResponse = z.infer<typeof TurnDecisionResponse>;
 
 /** ARD 10: the 200 answer of `POST .../turns`. */
 export const CreateTurnResponse = z

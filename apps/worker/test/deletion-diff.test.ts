@@ -66,6 +66,10 @@ const KEEP: Record<string, string> = {
     'proof of a portfolio permission, withdrawn as account_closed and the project hidden (P2.6, 07 section 9.1 KEEP)',
   'portfolio_consent_events.actor_user_id':
     'append-only proof of a portfolio permission act (P2.6, 07 section 9.1 KEEP)',
+  // HZ-05 (0217): a review of a real job stays for the professional and other homeowners, shown as
+  // "A homeowner" once the account is closed (FR-8); the row holds no name, phone or address.
+  'professional_reviews.author_user_id':
+    'a review of a real job, shown as "A homeowner" after erasure (HZ-05 FR-8); no name, phone or address in the row',
 };
 
 async function userColumns(): Promise<string[]> {
@@ -248,6 +252,9 @@ async function seedEverything(): Promise<void> {
     RETURNING id`;
   await sql`INSERT INTO portfolio_consent_events (consent_id, action, actor_user_id, wording_version, content_sha256)
             VALUES (${portfolioConsent!.id}, 'given', ${erased}, 'draft-counsel-2026-12-13', ${'e'.repeat(64)})`;
+  // HZ-05 (0217): the person reviewed that job; the review stays, shown as "A homeowner".
+  await sql`INSERT INTO professional_reviews (professional_id, project_id, author_user_id, rating, body)
+            VALUES (${otherPro}, ${hoProject!.id}, ${erased}, 5, 'Neat work and the site was left clean.')`;
   // Scenario 2 W4.04 (0116): a milestone on that job with the person's photo and a date move by them.
   const [hoMilestone] = await sql<{ id: string }[]>`
     INSERT INTO project_milestones (project_id, milestone_key, seq, title, planned_date, due_date,
@@ -413,6 +420,9 @@ async function seedEverything(): Promise<void> {
             VALUES (${theirCanvas!.id}, ${'c'.repeat(64)}, 'viewer', ${erased}, now() + interval '1 day')`;
   await sql`INSERT INTO canvas_exports (document_id, requested_by, format, scope, doc_version)
             VALUES (${theirCanvas!.id}, ${erased}, 'png', '{"kind":"board"}'::jsonb, 1)`;
+  // MB-08 (0251): a Tatva AI assist run the person made on the other member's moodboard.
+  await sql`INSERT INTO canvas_assist_runs (document_id, member_id, brief)
+            VALUES (${theirCanvas!.id}, ${erased}, '{"room":"living"}'::jsonb)`;
   // EC-012 stage 1 = DS-037 (0048): a plan room opened in the room designer; the link goes too.
   await sql`INSERT INTO plan_room_links (owner_user_id, plan_id, plan_room_id, design_project_id,
               linked_plan_version, linked_design_version, reviewed_plan_version, reviewed_design_version, base)

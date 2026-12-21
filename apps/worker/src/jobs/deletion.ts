@@ -383,6 +383,9 @@ async function eraseUser(tx: TransactionSql, userId: string): Promise<void> {
     UPDATE files SET deleted_at = coalesce(deleted_at, now())
      WHERE id IN (SELECT file_id FROM canvas_exports WHERE requested_by = ${userId} AND file_id IS NOT NULL)`;
   await tx`DELETE FROM canvas_exports WHERE requested_by = ${userId}`;
+  // MB-08 (0251): the person's Tatva AI assist runs on any moodboard go (their brief and picked saves);
+  // the ai_runs row itself is erased with the other AI runs below.
+  await tx`DELETE FROM canvas_assist_runs WHERE member_id = ${userId}`;
   // MB-3 (prompt 04 section 10, D-MB3-10): the person's boards go whole, their items and shares
   // cascading. A `board` card they posted stays with the conversation (messages are KEEP) and reads
   // "No longer shared" without the board name, because its board no longer exists. Ideas on other

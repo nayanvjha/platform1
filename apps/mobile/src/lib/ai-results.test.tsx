@@ -1,3 +1,4 @@
+import { StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
 import type * as ReactModule from 'react';
 import { act, fireEvent, screen, within } from '@testing-library/react-native';
 import {
@@ -6,11 +7,11 @@ import {
   type AiStatus,
   type Me,
   type WorkspaceProject,
+  type WorkspaceTurn,
 } from '@tatva/contracts';
 import type * as Zod from 'zod';
 import WorkspaceProjectRoute from '@/app/ai/workspace/[projectId]';
 import { lookLabel } from '@/components/ai-workspace/ConceptStrip';
-import { RESULTS_COPY } from '@/components/ai-workspace/ResultsRefine';
 import type * as ApiModule from '@/lib/api';
 import { resetFeatures } from '@/lib/features';
 import { emitConnection, show } from '@/lib/testing/fixtures';
@@ -20,6 +21,7 @@ import {
   wsId,
   wsProject,
   wsRun,
+  wsTurn,
   wsVersion,
 } from '@/lib/testing/workspace-fixtures';
 
@@ -203,6 +205,22 @@ describe('AI-08 looks', () => {
     expect(screen.getAllByText('Look B').length).toBeGreaterThan(0);
   });
 
+  it('a second run (Another look) carries on the letters: no second Look A', async () => {
+    const second = wsRun({
+      run_id: wsId(21),
+      status: 'done',
+      stage: 'done',
+      concept: 2,
+      of: 2,
+      created_at: '2026-11-25T10:00:00.000Z',
+      concepts: [wsConcept(3), wsConcept(4)],
+    });
+    serve({ flags: ON, project: wsProject({ runs: [second, done()] }) });
+    await open();
+    for (const name of ['Look A, Warm Japandi', 'Look B', 'Look C', 'Look D'])
+      expect(screen.getAllByText(name)).toHaveLength(1);
+  });
+
   it('the strip keeps its old names with the switch off', async () => {
     serve({ flags: OFF, project: wsProject({ runs: [done()] }) });
     await open();
@@ -210,21 +228,24 @@ describe('AI-08 looks', () => {
   });
 });
 
-describe('AI-08 refine line', () => {
-  it('sits under the picture while on and chat is on, and is the chat composer', async () => {
+describe('AI-08 one chat box on the result screen (was: the refine line)', () => {
+  // Founder walk, 20 Dec 2026: a second box under the picture looked like the sheet's but sent by
+  // another path. Now the sheet's composer is the only one; Refine in the action row opens it.
+  it('has exactly one chat box while on and chat is on, and no second box under the picture', async () => {
     serve({ flags: ON, project: wsProject({ chat_state: 'on', runs: [done()] }) });
     await open();
-    expect(screen.getByTestId('ws-results-refine')).toBeTruthy();
-    expect(screen.getByText(RESULTS_COPY.refineNote)).toBeTruthy();
+    expect(screen.getAllByTestId('ws-chat-input')).toHaveLength(1);
+    expect(screen.queryByTestId('ws-results-refine-note')).toBeNull();
   });
 
-  it('is absent with the switch off or the chat off', async () => {
+  it('has one chat box with the switch off too', async () => {
     serve({ flags: OFF, project: wsProject({ chat_state: 'on', runs: [done()] }) });
     await open();
+    expect(screen.getAllByTestId('ws-chat-input')).toHaveLength(1);
     expect(screen.queryByTestId('ws-results-refine')).toBeNull();
   });
 
-  it('is absent while the chat is not set up', async () => {
+  it('has no Another look row while the chat is not set up and variations are off', async () => {
     serve({ flags: ON, project: wsProject({ chat_state: 'not_set_up', runs: [done()] }) });
     await open();
     expect(screen.queryByTestId('ws-results-refine')).toBeNull();
@@ -235,61 +256,164 @@ describe('AI-08 Another look', () => {
   const v = wsVersion(1, { is_current: true });
   const project = () => wsProject({ versions: [v], current_version_id: v.id });
   const VARIATIONS = { ...ON, redesign_variations: 'on' } as const;
+  const LOOK = {
+    [`POST /workspace/projects/${WS_PROJECT}/variations`]: () =>
+      Promise.resolve({
+        run_id: wsId(30),
+        capability: 'room_redesign',
+        status: 'queued',
+        outputs: [],
+      }),
+  };
 
-  it('asks for two more takes on the version shown, then reads the project again', async () => {
-    serve(
-      { flags: VARIATIONS, project },
-      {
-        [`POST /workspace/projects/${WS_PROJECT}/variations`]: () =>
-          Promise.resolve({
-            run_id: wsId(30),
-            capability: 'room_redesign',
-            status: 'queued',
-            outputs: [],
-          }),
-      },
-    );
+  it('asks first with the designs left, then asks for two more takes and reads the project again', async () => {
+    serve({ flags: VARIATIONS, project }, LOOK);
     await open();
     const before = calls('GET', `/workspace/projects/${WS_PROJECT}`).length;
     await press(screen.getByTestId('ws-another-look'));
+    // Nothing is spent on the first tap: the confirm shows what it uses.
+    expect(calls('POST', `/workspace/projects/${WS_PROJECT}/variations`)).toHaveLength(0);
+    expect(screen.getByTestId('ws-another-look-cost')).toHaveTextContent(
+      'This uses 1 design. 5 left.',
+    );
+    await press(screen.getByTestId('ws-another-look-make'));
     const sent = calls('POST', `/workspace/projects/${WS_PROJECT}/variations`);
     expect(sent).toHaveLength(1);
     expect(sent[0]![1]!.body).toEqual({ version_id: v.id, count: 2 });
     expect(calls('GET', `/workspace/projects/${WS_PROJECT}`).length).toBeGreaterThan(before);
   });
 
-  it('is absent without redesign_variations, and the refine line hides where chat is off', async () => {
+  it('Not now spends nothing; a double tap on Make another look is one run', async () => {
+    let answer: (x: unknown) => void = () => undefined;
+    serve(
+      { flags: VARIATIONS, project },
+      {
+        [`POST /workspace/projects/${WS_PROJECT}/variations`]: () =>
+          new Promise((r) => {
+            answer = r;
+          }),
+      },
+    );
+    await open();
+    await press(screen.getByTestId('ws-another-look'));
+    await press(screen.getByTestId('ws-another-look-cancel'));
+    expect(calls('POST', `/workspace/projects/${WS_PROJECT}/variations`)).toHaveLength(0);
+    await press(screen.getByTestId('ws-another-look'));
+    const make = screen.getByTestId('ws-another-look-make');
+    await act(async () => {
+      fireEvent.press(make);
+      fireEvent.press(make);
+      await Promise.resolve();
+    });
+    await flush();
+    expect(calls('POST', `/workspace/projects/${WS_PROJECT}/variations`)).toHaveLength(1);
+    answer({ run_id: wsId(30), capability: 'room_redesign', status: 'queued', outputs: [] });
+    await flush();
+  });
+
+  it('the designs left are read again once a run changes (no stuck "20 of 20")', async () => {
+    let runs: ReturnType<typeof wsRun>[] = [];
+    let left = 20;
+    const allowance = () =>
+      Promise.resolve({
+        capabilities: [
+          {
+            capability: 'room_redesign',
+            limit: 20,
+            used: 20 - left,
+            remaining: left,
+            warn_at: 2,
+            period_days: 30,
+            next_free_at: '2026-12-31T00:00:00.000Z',
+          },
+        ],
+        paused: false,
+        first_free_available: false,
+      });
+    serve(
+      {
+        flags: { ...VARIATIONS, mvx_ai_allowance: 'on' },
+        project: () => wsProject({ versions: [v], current_version_id: v.id, runs }),
+      },
+      {
+        'GET /ai/allowance': allowance,
+        [`POST /workspace/projects/${WS_PROJECT}/variations`]: () => {
+          runs = [wsRun({ run_id: wsId(30), status: 'running', stage: 'generating' })];
+          left = 19;
+          return Promise.resolve({
+            run_id: wsId(30),
+            capability: 'room_redesign',
+            status: 'queued',
+            outputs: [],
+          });
+        },
+      },
+    );
+    await open();
+    await press(screen.getByTestId('ws-another-look'));
+    expect(screen.getByTestId('ws-another-look-cost')).toHaveTextContent(
+      'This uses 1 design. 20 of 20 designs left.',
+    );
+    const reads = calls('GET', '/ai/allowance').length;
+    await press(screen.getByTestId('ws-another-look-make'));
+    await flush();
+    // The run started (the project read shows it), so the allowance is read again.
+    expect(calls('GET', '/ai/allowance').length).toBeGreaterThan(reads);
+  });
+
+  it('is absent without redesign_variations', async () => {
     serve({ flags: ON, project });
     await open();
     expect(screen.queryByTestId('ws-another-look')).toBeNull();
     expect(screen.queryByTestId('ws-results-refine')).toBeNull();
   });
 
-  it('shows Another look without the chat line when chat is off', async () => {
+  it('shows Another look without any second chat box when chat is off', async () => {
     serve({ flags: VARIATIONS, project });
     await open();
     expect(screen.getByTestId('ws-another-look')).toBeTruthy();
-    expect(screen.queryByTestId('ws-results-refine-note')).toBeNull();
+    expect(
+      within(screen.getByTestId('ws-results-refine')).queryByTestId('ws-chat-input'),
+    ).toBeNull();
   });
 });
 
-describe('AI-08 plan before Run', () => {
-  const PREVIEW = `POST /workspace/projects/${WS_PROJECT}/turns/preview`;
+describe('AI-08 proposal before spend (was: plan before Run)', () => {
   const TURN = `POST /workspace/projects/${WS_PROJECT}/turns`;
-  const plan = {
-    kind: 'plan',
-    keeps: ['Your room layout', 'Windows and doors'],
-    changes: ['Warmer colours', 'Less clutter'],
-    makes_picture: true,
-    uses: 1,
-    needs_version: false,
+  const CONFIRM_PATH = `/workspace/projects/${WS_PROJECT}/turns/${wsId(302)}/confirm`;
+  const CANCEL_PATH = `/workspace/projects/${WS_PROJECT}/turns/${wsId(302)}/cancel`;
+  const CONFIRM = `POST ${CONFIRM_PATH}`;
+  const CANCEL = `POST ${CANCEL_PATH}`;
+  const memberTurn = wsTurn(1, { role: 'member', text: 'Make it warmer, less clutter' });
+  const proposal = wsTurn(2, {
+    text: 'Here is what Tatva AI plans. Nothing is made and no design is used until you press Make it.',
+    intent: { kind: 'generate', direction: 'warmer, less clutter' },
+    planned_changes: ['Warmer colours', 'Less clutter'],
+    keep: ['Your room layout'],
+    action: { kind: 'none' },
+    status: 'planned',
+  });
+  const queued: WorkspaceTurn = {
+    ...proposal,
+    status: 'queued',
+    action: { kind: 'generation', run_id: wsId(40) },
   };
-  const project = () => wsProject({ chat_state: 'on', runs: [done()] });
-  // The sheet's footer has a composer too: the Refine line is the one inside ws-results-refine.
-  const inline = () => within(screen.getByTestId('ws-results-refine'));
-  const send = () => press(inline().getByTestId('ws-chat-send'));
+  // The server keeps the turns: a project read after a send or a press returns them.
+  let turns: WorkspaceTurn[] = [];
+  beforeEach(() => {
+    turns = [];
+  });
+  const project = () => wsProject({ chat_state: 'on', runs: [done()], turns });
+  const answer = (assistant: WorkspaceTurn) => {
+    turns = [memberTurn, assistant];
+    return { member_turn: memberTurn, assistant_turn: assistant };
+  };
+  const decided = (assistant: WorkspaceTurn) => {
+    turns = [memberTurn, assistant];
+    return { assistant_turn: assistant };
+  };
   const type = async (words: string) => {
-    fireEvent.changeText(inline().getByTestId('ws-chat-input'), words);
+    fireEvent.changeText(screen.getByTestId('ws-chat-input'), words);
     await flush();
   };
   const turnCalls = () =>
@@ -297,72 +421,127 @@ describe('AI-08 plan before Run', () => {
       ([path, o]) => o?.method === 'POST' && path === `/workspace/projects/${WS_PROJECT}/turns`,
     );
 
-  it('shows what changes, what stays and the cost before anything is sent', async () => {
-    serve({ flags: ON, project }, { [PREVIEW]: () => Promise.resolve(plan) });
+  it('every message asks the server to hold any spend; the reply is a card with what changes, what stays and the cost', async () => {
+    serve({ flags: ON, project }, { [TURN]: () => Promise.resolve(answer(proposal)) });
     await open();
     await type('Make it warmer, less clutter');
-    await send();
-    expect(screen.getByTestId('ws-plan-card')).toBeTruthy();
-    expect(screen.getByText(/Changes: Warmer colours, Less clutter/)).toBeTruthy();
-    expect(screen.getByText(/Stays as it is: Your room layout/)).toBeTruthy();
-    expect(screen.getByText(RESULTS_COPY.planCost)).toBeTruthy();
-    expect(turnCalls()).toHaveLength(0);
-  });
-
-  it('Run sends the words as the chat turn, Cancel sends nothing', async () => {
-    serve(
-      { flags: ON, project },
-      { [PREVIEW]: () => Promise.resolve(plan), [TURN]: () => Promise.reject(new Error('stop')) },
-    );
-    await open();
-    await type('Make it warmer');
-    await send();
-    await press(screen.getByTestId('ws-plan-cancel'));
-    expect(screen.queryByTestId('ws-plan-card')).toBeNull();
-    expect(turnCalls()).toHaveLength(0);
-    await send();
-    await press(screen.getByTestId('ws-plan-run'));
+    await press(screen.getByTestId('ws-chat-send'));
     expect(turnCalls()).toHaveLength(1);
-    expect((turnCalls()[0]![1]!.body as { text: string }).text).toBe('Make it warmer');
+    expect(turnCalls()[0]![1]!.body).toMatchObject({
+      text: 'Make it warmer, less clutter',
+      hold_spend: true,
+    });
+    expect(screen.getByTestId('ws-chat-proposal')).toBeTruthy();
+    expect(screen.getByText('Warmer colours')).toBeTruthy();
+    expect(screen.getByText('Your room layout')).toBeTruthy();
+    expect(screen.getByTestId('ws-chat-proposal-cost')).toHaveTextContent(
+      'This uses 1 design. 5 left.',
+    );
+    // Nothing was confirmed: no paid step was asked for.
+    expect(calls('POST', CONFIRM_PATH)).toHaveLength(0);
+    // Blueprint 09: Make it is the only filled button; Send steps back to an outlined one.
+    const sendStyle = StyleSheet.flatten<ViewStyle>(
+      screen.getByTestId('ws-chat-send').props.style as StyleProp<ViewStyle>,
+    );
+    expect(sendStyle.borderWidth ?? 0).toBeGreaterThan(0);
   });
 
-  it('sends the turn as before when the server has no preview', async () => {
+  it('Make it confirms once, even on a double tap; Not now confirms nothing', async () => {
+    let release: (x: unknown) => void = () => undefined;
     serve(
       { flags: ON, project },
       {
-        [PREVIEW]: () => Promise.reject(Object.assign(new Error('nf'), { status: 404 })),
-        [TURN]: () => Promise.reject(new Error('stop')),
+        // The longer paths first: the stub matches on a prefix.
+        [CONFIRM]: () =>
+          new Promise((r) => {
+            release = r;
+          }),
+        [TURN]: () => Promise.resolve(answer(proposal)),
       },
     );
     await open();
     await type('Make it warmer');
-    await send();
-    expect(screen.queryByTestId('ws-plan-card')).toBeNull();
-    expect(turnCalls()).toHaveLength(1);
+    await press(screen.getByTestId('ws-chat-send'));
+    const make = screen.getByTestId('ws-chat-make-it');
+    await act(async () => {
+      fireEvent.press(make);
+      fireEvent.press(make);
+      await Promise.resolve();
+    });
+    await flush();
+    expect(calls('POST', CONFIRM_PATH)).toHaveLength(1);
+    const body = calls('POST', CONFIRM_PATH)[0]![1]!.body as { nonce: string };
+    expect(body.nonce.length).toBeGreaterThanOrEqual(16);
+    release(decided(queued));
+    await flush();
+    expect(screen.queryByTestId('ws-chat-make-it')).toBeNull();
   });
 
-  it('a sentence the preview cannot read still shows a card that says Tatva AI will ask', async () => {
+  it('Not now declines it and spends nothing', async () => {
     serve(
       { flags: ON, project },
       {
-        [PREVIEW]: () =>
-          Promise.resolve({ ...plan, kind: 'ask', changes: [], makes_picture: false, uses: 0 }),
+        [CANCEL]: () =>
+          Promise.resolve(
+            decided({
+              ...proposal,
+              status: 'blocked',
+              action: { kind: 'none', failure_code: 'not_now' },
+            }),
+          ),
+        [TURN]: () => Promise.resolve(answer(proposal)),
       },
     );
     await open();
-    await type('Hmm, not sure');
-    await send();
-    expect(screen.getByText(RESULTS_COPY.planAsk)).toBeTruthy();
-    expect(screen.queryByTestId('ws-plan-cost')).toBeNull();
-    expect(turnCalls()).toHaveLength(0);
+    await type('Make it warmer');
+    await press(screen.getByTestId('ws-chat-send'));
+    await press(screen.getByTestId('ws-chat-not-now'));
+    expect(calls('POST', CANCEL_PATH)).toHaveLength(1);
+    expect(calls('POST', CONFIRM_PATH)).toHaveLength(0);
+    expect(screen.getByTestId('ws-chat-proposal-ended')).toHaveTextContent(
+      'Not made. Nothing was used up.',
+    );
   });
 
-  it('drops the plan when the words change', async () => {
-    serve({ flags: ON, project }, { [PREVIEW]: () => Promise.resolve(plan) });
+  it('while a picture is being made, Make it waits (no confirm is sent); Not now still works', async () => {
+    turns = [memberTurn, proposal];
+    serve({
+      flags: ON,
+      project: () =>
+        wsProject({
+          chat_state: 'on',
+          runs: [done(), wsRun({ run_id: wsId(31), status: 'running', stage: 'generating' })],
+          turns,
+        }),
+    });
     await open();
-    await type('Make it warmer');
-    await send();
-    await type('Make it cooler');
-    expect(screen.queryByTestId('ws-plan-card')).toBeNull();
+    expect(screen.getByTestId('ws-chat-proposal-wait')).toBeTruthy();
+    await press(screen.getByTestId('ws-chat-make-it'));
+    expect(calls('POST', CONFIRM_PATH)).toHaveLength(0);
+    expect(screen.getByTestId('ws-chat-not-now')).toBeEnabled();
+  });
+
+  it('a question gets its answer with no card and no confirm step', async () => {
+    serve(
+      { flags: ON, project },
+      {
+        [TURN]: () =>
+          Promise.resolve(
+            answer(
+              wsTurn(2, {
+                text: 'Here is what this design is based on.',
+                intent: { kind: 'explain', topic: 'design' },
+                action: { kind: 'none' },
+              }),
+            ),
+          ),
+      },
+    );
+    await open();
+    await type('Why this floor?');
+    await press(screen.getByTestId('ws-chat-send'));
+    expect(screen.getByText('Here is what this design is based on.')).toBeTruthy();
+    expect(screen.queryByTestId('ws-chat-proposal')).toBeNull();
+    expect(screen.queryByTestId('ws-chat-make-it')).toBeNull();
   });
 });

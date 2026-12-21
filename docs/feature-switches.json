@@ -1015,6 +1015,14 @@
       "production": "off"
     },
     {
+      "id": "mvx_reviews",
+      "title": "Reviews from a real job",
+      "area": "People and projects",
+      "own_switch": true,
+      "staging": "off",
+      "production": "off"
+    },
+    {
       "id": "mvx_shortlist",
       "title": "Shortlist and compare professionals",
       "area": "People and projects",
@@ -1066,6 +1074,22 @@
       "id": "mvx_pro_gate",
       "title": "Directory lists only complete profiles",
       "area": "People and projects",
+      "own_switch": true,
+      "staging": "off",
+      "production": "off"
+    },
+    {
+      "id": "mvx_moodboard_assist",
+      "title": "Suggest with Tatva AI on a moodboard",
+      "area": "Ideas and boards",
+      "own_switch": true,
+      "staging": "off",
+      "production": "off"
+    },
+    {
+      "id": "mvx_moodboard_share",
+      "title": "Moodboard export footer and item list",
+      "area": "Ideas and boards",
       "own_switch": true,
       "staging": "off",
       "production": "off"

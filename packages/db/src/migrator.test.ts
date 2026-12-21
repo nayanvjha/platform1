@@ -237,8 +237,16 @@ describe('migrations', () => {
       // HZ-01: registration v2 (travel limit, remote, budget bands, languages, styles, pincodes).
       '0213',
       '0214',
+      // HZ-05: professional reviews, edits, requests, disputes and stats.
+      '0217',
       // UX-04: the Home next-step card's "Not now" (0240 to 0244 are reserved for the UX stream).
       '0240',
+      // MB-09: moodboard export footer.
+      '0250',
+      // MB-08: Suggest with Tatva AI runs on a moodboard.
+      '0251',
+      // MB-09 (B): moodboard page shapes for export.
+      '0252',
       // HZ-08: the project shortlist.
       '0270',
       // HZ-02 gate and the staff listing hide in the Ideas view.

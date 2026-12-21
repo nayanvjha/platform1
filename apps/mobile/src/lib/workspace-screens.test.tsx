@@ -17,6 +17,7 @@ import WorkspaceIndexRoute from '@/app/ai/workspace/index';
 import WorkspaceProjectRoute from '@/app/ai/workspace/[projectId]';
 import { openHref } from '@/components/ai/RunRow';
 import { AiHub } from '@/components/ai/AiHub';
+import { WorkspaceSheet } from '@/components/ai-workspace/WorkspaceSheet';
 import { NOT_SET_UP } from '@/components/NotSetUp';
 import { RoomRedesign } from '@/components/ai/RoomRedesign';
 import { AI_REVIEW } from '@/components/ai/redesign-copy';
@@ -1060,11 +1061,14 @@ describe('RR-4: the result row', () => {
     serve({ project: wsProject({ chat_state: 'on', runs: [done()] }) });
     await openProject();
     await press(screen.getByTestId('ws-refine'));
-    expect(screen.getByTestId('ws-chat-input')).toBeTruthy();
+    // AI-08: the one chat box on the result screen (no second box under the picture).
+    expect(screen.getAllByTestId('ws-chat-input')).toHaveLength(1);
     expect(
       (screen.getByRole('radio', { name: 'Chat' }).props as { accessibilityState: object })
         .accessibilityState,
     ).toMatchObject({ checked: true });
+    // AI-08 follow-up: the sheet holds the conversation, so it keeps the newest reply in view.
+    expect(screen.UNSAFE_getByType(WorkspaceSheet).props.followEnd).toBe(true);
   });
 
   it('Refine with Tatva AI is hidden while chat is not set up or off', async () => {

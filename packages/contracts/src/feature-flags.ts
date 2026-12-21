@@ -219,6 +219,8 @@ export const FeatureFlagId = z.enum([
   'mvx_pro_completeness',
   // HZ-03 (TATVA-MVP-EXPERIENCE).
   'mvx_pro_claims',
+  // HZ-05 (TATVA-MVP-EXPERIENCE).
+  'mvx_reviews',
   // HZ-08 (TATVA-MVP-EXPERIENCE).
   'mvx_shortlist',
   // PT-03 (TATVA-MVP-EXPERIENCE).
@@ -233,6 +235,10 @@ export const FeatureFlagId = z.enum([
   'mvx_ai_designer_entry',
   // HZ-02 part 3 (TATVA-MVP-EXPERIENCE).
   'mvx_pro_gate',
+  // MB-08 (TATVA-MVP-EXPERIENCE).
+  'mvx_moodboard_assist',
+  // MB-09 (TATVA-MVP-EXPERIENCE).
+  'mvx_moodboard_share',
   // MB-06 (TATVA-MVP-EXPERIENCE).
   'mvx_moodboard_products',
   // PT-07 (TATVA-MVP-EXPERIENCE).
@@ -1692,6 +1698,16 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     note: 'HZ-03: a professional declares or submits claims (COA registration, GSTIN, qualification, years of experience, award) with evidence (GET and PUT /professionals/me/claims); staff decide each one in the console (POST /admin/verifications/{id}/claims/{claimId}/decision: verified, needs more, rejected with a reason). Verified only by staff (the worker cannot write the table; a verified row names the staff member). A changed verified value goes back to submitted. Off everywhere (seed 232) until the console and phone walks pass; D-MVX-04 (mandatory claims) not decided.',
   },
   {
+    id: 'mvx_reviews',
+    title: 'Reviews from a real job',
+    area: 'People and projects',
+    brief: false,
+    built: true,
+    backing: [feature('mvx_reviews')],
+    testingDefault: false,
+    note: 'HZ-05: only the homeowner of a handed-over or closed job writes a review, one per job (POST /projects/{id}/review; GET for the job state); the professional sends a one-time link (POST /projects/{id}/review-request, 30 days, hashed, single use; GET /review-requests/{token}), replies once and disputes (POST /reviews/{id}/reply and /dispute; private data or abuse holds it at once); the author edits for 30 days with every version kept (PATCH /reviews/{id}); public GET /professionals/{slug}/reviews with numbers computed from stored reviews and no average below 3 reviews ("New on Tatva", an estimate to confirm); staff decide (GET /admin/reviews, POST /admin/reviews/{id}/decision). A legal gate: the review wording and the dispute policy wait for counsel, so it stays off for customers in production. Off everywhere (seed 239).',
+  },
+  {
     id: 'mvx_shortlist',
     title: 'Shortlist and compare professionals',
     area: 'People and projects',
@@ -1766,6 +1782,28 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     backing: [feature('mvx_pro_gate')],
     testingDefault: false,
     note: 'HZ-02 part 3: while on, GET /professionals, search, the counts, the home rail and a profile page (404) list only professionals who are verified and meet the published profile minimum (the same rule as the completeness checklist). Existing conversations, enquiries and project teams are unaffected. No legal gate. Hides live profiles: stays off in production until the count of listed profiles it would hide is reported to the founder (HZ-02 section 12; count query in EVIDENCE/HZ-02/hidden-count.sql). Off everywhere (seed 245).',
+  },
+  {
+    id: 'mvx_moodboard_assist',
+    title: 'Suggest with Tatva AI on a moodboard',
+    area: 'Ideas and boards',
+    brief: false,
+    built: true,
+    backing: [feature('mvx_moodboard_assist')],
+    requires: ['moodboard', 'canvas_web'],
+    testingDefault: false,
+    note: "MB-08: POST /canvas/documents/{id}/assist starts one run of the existing moodboard capability (colours, material and furniture words only, from a short brief and up to 12 of the person's saves); GET returns the direction (name and why written by code, up to 6 of their saves nearest the palette, up to 4 catalogue products, no price) and POST .../apply lays it out in one change. Owner of the moodboard only; the usage limits, consent and refund are the gateway's. A live run spends model money (about Rs 1.34 a request, an estimate), so this stays OFF everywhere until the founder approves the spend (D-EC-03, D-MVX-01); the fake adapter covers tests. Off everywhere (seed 323).",
+  },
+  {
+    id: 'mvx_moodboard_share',
+    title: 'Moodboard export footer and item list',
+    area: 'Ideas and boards',
+    brief: false,
+    built: true,
+    backing: [feature('mvx_moodboard_share')],
+    requires: ['canvas_export'],
+    testingDefault: false,
+    note: 'MB-09: a PDF export may carry a footer band under the content (moodboard title, date as DD MMM YYYY, "Made on Tatva", and "Tatva AI concept, not measured" when the moodboard holds a Tatva AI item) and a last page "What is on this moodboard" listing the products with maker, material, colour and the size chip, never a price. Two optional request fields (footer, item_list) on POST /canvas/documents/{id}/exports; ignored while off. PNG and JPG footers, the 4:3 and 9:16 sizes, the phone Share sheet and present mode are later parts. No legal gate. Off everywhere (seed 322) until the walk passes.',
   },
   {
     id: 'mvx_moodboard_products',
