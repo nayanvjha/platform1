@@ -50,7 +50,7 @@ const styles = StyleSheet.create({
   icon: {
     width: size.emptyIconCircle,
     height: size.emptyIconCircle,
-    borderRadius: radius.ctl,
+    borderRadius: radius.round,
     backgroundColor: color.surfaceRaised,
     borderWidth: size.hairline,
     borderColor: color.borderSubtle,

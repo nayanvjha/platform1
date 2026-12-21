@@ -202,12 +202,26 @@ export const WORKSPACE_COMPILER_VERSION_V14 = 14;
  */
 export const WORKSPACE_PROMPT_VERSION_V15 = 'c15';
 export const WORKSPACE_COMPILER_VERSION_V15 = 15;
+/**
+ * Compiler 16 (the member's own words first): c15 with the same words, where a long instruction
+ * lets the room facts, the negative list, the style's detail, the preferences and the room logic
+ * give way before the member's sentence is cut. Used only while `room_redesign c16` is the active
+ * prompt row (seed 376 leaves it inactive; switching c15 back on is the undo). It counts as c15 for
+ * the guided photo flows and the redesign tools (their checks ask for at least that compiler).
+ */
+export const WORKSPACE_PROMPT_VERSION_V16 = 'c16';
+export const WORKSPACE_COMPILER_VERSION_V16 = 16;
 
 /** The prompt and compiler a new workspace generation records, from the active prompt row. */
 export function workspaceCompiler(activePrompt: string | null): {
   promptVersion: string;
-  compilerVersion: 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15;
+  compilerVersion: 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16;
 } {
+  if (activePrompt === WORKSPACE_PROMPT_VERSION_V16)
+    return {
+      promptVersion: WORKSPACE_PROMPT_VERSION_V16,
+      compilerVersion: WORKSPACE_COMPILER_VERSION_V16,
+    };
   if (activePrompt === WORKSPACE_PROMPT_VERSION_V15)
     return {
       promptVersion: WORKSPACE_PROMPT_VERSION_V15,

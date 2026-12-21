@@ -340,6 +340,8 @@ async function eraseUser(tx: TransactionSql, userId: string): Promise<void> {
   await tx`DELETE FROM user_interests WHERE user_id = ${userId}`;
   // TC-15 (D-EV-03): the person's "Real projects only" choice.
   await tx`DELETE FROM studio_preferences WHERE user_id = ${userId}`;
+  // PT-01 (0216): the taste step's city, budget feel and card state (picks are user_interests).
+  await tx`DELETE FROM member_discovery_prefs WHERE user_id = ${userId}`;
   // EC-007: the person's recently viewed Ideas (the tombstone user row keeps the cascade idle).
   await tx`DELETE FROM idea_views WHERE user_id = ${userId}`;
   // G-07 (0072): the member's design views for Trending.
@@ -397,6 +399,11 @@ async function eraseUser(tx: TransactionSql, userId: string): Promise<void> {
   // A4 (D-A4-20): canvases and export rows cascade with the boards; any export PDF still waiting
   // for the sweep is marked deleted below with the AI files.
   await tx`DELETE FROM boards WHERE owner_user_id = ${userId}`;
+  // PT-05 (0220): their places on other members' boards go; activity lines keep the change but no
+  // longer name them (the subject id in `detail` is dropped with it).
+  await tx`DELETE FROM board_members WHERE user_id = ${userId} OR invited_by = ${userId}`;
+  await tx`UPDATE board_activity SET actor_user_id = NULL WHERE actor_user_id = ${userId}`;
+  await tx`UPDATE board_activity SET detail = detail - 'user_id' WHERE detail->>'user_id' = ${userId}`;
   // EC-012 stage 1 = DS-037 (0052): plan room links go first (they would also cascade with either side).
   await tx`DELETE FROM plan_room_links WHERE owner_user_id = ${userId}`;
   // EC-018 (0065): links and conversation shares the person made, and any approval naming them, go
