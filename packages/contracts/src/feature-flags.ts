@@ -237,6 +237,7 @@ export const FeatureFlagId = z.enum([
   'mvx_pro_gate',
   // PT-08 (TATVA-MVP-EXPERIENCE).
   'mvx_publish_v2',
+  'mvx_member_publish',
   // MB-08 (TATVA-MVP-EXPERIENCE).
   'mvx_moodboard_assist',
   // MB-09 (TATVA-MVP-EXPERIENCE).
