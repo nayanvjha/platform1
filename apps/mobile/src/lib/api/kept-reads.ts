@@ -21,6 +21,9 @@ const ON_PHONE = [
   path(`/catalogue/items/${ID}`),
   path(`/projects/${ID}(/(milestones|estimates|estimates/\\d+|issues|handover|closure|evidence))?`),
   path('/me/portfolio-consents'),
+  // UX-03: the Projects tab's lists (HP-01), so the homes are there offline instead of an error.
+  path('/me/projects'),
+  path('/home-projects'),
 ];
 const IN_MEMORY = [path(`/conversations/${ID}(/messages)?`)];
 
