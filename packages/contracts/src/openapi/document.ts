@@ -6,6 +6,7 @@ import { AdminFeatureStatus, AppFeatures } from '../feature-flags';
 import { registerAdminOps } from './admin-ops';
 import { registerAdminProfessionals } from './admin-professionals';
 import { registerBoards } from './boards';
+import { registerPublications } from './publications';
 import { registerConversations } from './conversations';
 import { registerDesign } from './design';
 import { registerDiscovery } from './discovery';
@@ -216,6 +217,7 @@ export function buildOpenApiDocument(version = '0.1.0') {
   registerSafety(registry, { error, requestIdHeader });
   registerNotifications(registry, { error, requestIdHeader });
   registerBoards(registry, { error, requestIdHeader });
+  registerPublications(registry, { error, requestIdHeader });
   registerIdeas(registry, { error, requestIdHeader });
   registerRooms(registry, { error, requestIdHeader });
   registerRoomRedesign(registry, { error, requestIdHeader });

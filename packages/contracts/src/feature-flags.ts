@@ -219,6 +219,8 @@ export const FeatureFlagId = z.enum([
   'mvx_pro_completeness',
   // HZ-03 (TATVA-MVP-EXPERIENCE).
   'mvx_pro_claims',
+  // PT-06 (TATVA-MVP-EXPERIENCE).
+  'mvx_search_v2',
   // PT-01 (TATVA-MVP-EXPERIENCE).
   'mvx_taste_onboarding',
   // PT-02 (TATVA-MVP-EXPERIENCE).
@@ -243,6 +245,9 @@ export const FeatureFlagId = z.enum([
   'mvx_ai_designer_entry',
   // HZ-02 part 3 (TATVA-MVP-EXPERIENCE).
   'mvx_pro_gate',
+  // PT-08 (TATVA-MVP-EXPERIENCE).
+  'mvx_publish_v2',
+  'mvx_member_publish',
   // MB-08 (TATVA-MVP-EXPERIENCE).
   'mvx_moodboard_assist',
   // MB-09 (TATVA-MVP-EXPERIENCE).
@@ -1706,6 +1711,17 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     note: 'HZ-03: a professional declares or submits claims (COA registration, GSTIN, qualification, years of experience, award) with evidence (GET and PUT /professionals/me/claims); staff decide each one in the console (POST /admin/verifications/{id}/claims/{claimId}/decision: verified, needs more, rejected with a reason). Verified only by staff (the worker cannot write the table; a verified row names the staff member). A changed verified value goes back to submitted. Off everywhere (seed 232) until the console and phone walks pass; D-MVX-04 (mandatory claims) not decided.',
   },
   {
+    id: 'mvx_search_v2',
+    title: 'One search box with a scope',
+    area: 'Ideas and boards',
+    brief: false,
+    built: true,
+    backing: [feature('mvx_search_v2')],
+    requires: ['smc_nl_search'],
+    testingDefault: false,
+    note: "PT-06: POST /search/parse takes an optional scope (ideas, professionals, boards) and then also answers scope_chips in that scope's vocabulary (for professionals the HZ-06 keys trade, budget_band, language, city, style; a budget band keeps the words it came from, Hindi amount phrases included) and scope_not_used. Code over word lists only; Tatva AI never adds these; the sentence is never stored or logged. No legal gate. Off everywhere (seed 252) until the phone search screen and its walk pass.",
+  },
+  {
     id: 'mvx_taste_onboarding',
     title: 'Taste step and Your taste',
     area: 'Ideas and boards',
@@ -1833,6 +1849,28 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     backing: [feature('mvx_pro_gate')],
     testingDefault: false,
     note: 'HZ-02 part 3: while on, GET /professionals, search, the counts, the home rail and a profile page (404) list only professionals who are verified and meet the published profile minimum (the same rule as the completeness checklist). Existing conversations, enquiries and project teams are unaffected. No legal gate. Hides live profiles: stays off in production until the count of listed profiles it would hide is reported to the founder (HZ-02 section 12; count query in EVIDENCE/HZ-02/hidden-count.sql). Off everywhere (seed 245).',
+  },
+  {
+    id: 'mvx_publish_v2',
+    title: 'Publishing with rights',
+    area: 'Ideas and boards',
+    brief: false,
+    built: true,
+    backing: [feature('mvx_publish_v2')],
+    requires: ['collections'],
+    testingDefault: false,
+    note: "PT-08 (the master switch): publishing is an explicit act per item with a stored rights statement, a content hash and an append-only event list (publications, publication_items, publication_events, migration 0260); the public page GET /publications/{id}/public and the web page /p/{id} answer one 404 for anything private, held, withdrawn or off. Member boards publish only with mvx_member_publish too. Professional publishing keeps today's behaviour. LEGAL GATE: member publishing needs counsel to record the takedown clocks (CQ-05) and the moderation duty staffed (CQ-07), and counsel to confirm the statement wording (PROPOSED). Keep off in production until then. Off everywhere (seed 340).",
+  },
+  {
+    id: 'mvx_member_publish',
+    title: 'Members publish boards',
+    area: 'Ideas and boards',
+    brief: false,
+    built: true,
+    backing: [feature('mvx_member_publish')],
+    requires: ['mvx_publish_v2'],
+    testingDefault: false,
+    note: "PT-08: a member publishes a board by ticking items (none ticked by default; at least 3, at most 50), confirming the rights statement and choosing a display name; version 1 publishes notes, colours and labels only (photos, other professionals' ideas and products are refused item by item, a Tatva AI concept collection waits). Withdrawing hides the page within 60 seconds and keeps the proof; at most 10 publishes a day. LEGAL GATE: never on in production until counsel records the takedown clocks (CQ-05), the moderation duty is staffed (CQ-07) and the statement is confirmed; the tracker marks it. Search engines never list member pages (noindex). Off everywhere (seed 341).",
   },
   {
     id: 'mvx_moodboard_assist',
