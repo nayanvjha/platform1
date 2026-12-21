@@ -549,6 +549,10 @@ export const SETTING = {
   },
   /** PS-02: scale set only from a typed length (seed 230). */
   mvxPlanScaleGateFeatures: { key: 'features.mvx_plan_scale_gate', schema: FeatureSwitchSetting },
+  /** PT-05: collaborative boards (seed 242). */
+  mvxBoardCollabFeatures: { key: 'features.mvx_board_collab', schema: FeatureSwitchSetting },
+  /** PT-04: save into the room section (seed 241). */
+  mvxSaveV2Features: { key: 'features.mvx_save_v2', schema: FeatureSwitchSetting },
   /** PT-03: source labels on ideas (seed 240). */
   mvxIdeaSourceLabelsFeatures: {
     key: 'features.mvx_idea_source_labels',

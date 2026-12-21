@@ -740,7 +740,7 @@ const styles = StyleSheet.create({
     borderWidth: size.hairline,
     borderColor: color.borderSubtle,
   },
-  dot: { width: space[8], height: space[8], borderRadius: radius.ctl },
+  dot: { width: space[8], height: space[8], borderRadius: radius.round },
   dotOk: { backgroundColor: color.infoText },
   dotIdle: { backgroundColor: color.textDisabled },
 });
