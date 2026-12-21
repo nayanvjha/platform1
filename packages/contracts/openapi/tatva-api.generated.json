@@ -4512,6 +4512,34 @@
                   "missing"
                 ]
               },
+              "mvx_moderation_v2": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "on",
+                      "off",
+                      "not_set_up"
+                    ]
+                  },
+                  "missing": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "ai_key",
+                        "rate_source",
+                        "vastu_source"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "state",
+                  "missing"
+                ]
+              },
               "mvx_home_next_step": {
                 "type": "object",
                 "properties": {
@@ -4711,6 +4739,7 @@
                     "mvx_moodboard_share",
                     "mvx_moodboard_products",
                     "mvx_visual_search",
+                    "mvx_moderation_v2",
                     "mvx_home_next_step"
                   ]
                 },
@@ -4885,6 +4914,7 @@
                     "mvx_moodboard_share",
                     "mvx_moodboard_products",
                     "mvx_visual_search",
+                    "mvx_moderation_v2",
                     "mvx_home_next_step",
                     null
                   ]
@@ -5038,6 +5068,7 @@
                       "mvx_moodboard_share",
                       "mvx_moodboard_products",
                       "mvx_visual_search",
+                      "mvx_moderation_v2",
                       "mvx_home_next_step"
                     ]
                   }
@@ -28608,7 +28639,8 @@
                         "fake",
                         "copyright",
                         "inappropriate",
-                        "other"
+                        "other",
+                        "privacy"
                       ]
                     },
                     "status": {
@@ -28670,7 +28702,8 @@
                         "fake",
                         "copyright",
                         "inappropriate",
-                        "other"
+                        "other",
+                        "privacy"
                       ]
                     },
                     "status": {
@@ -28726,7 +28759,8 @@
                     "copyright_repeat",
                     "fraud_suspected",
                     "verification_revoked",
-                    "other"
+                    "other",
+                    "privacy"
                   ]
                 },
                 "target_type": {
@@ -29040,7 +29074,8 @@
                         "fake",
                         "copyright",
                         "inappropriate",
-                        "other"
+                        "other",
+                        "privacy"
                       ]
                     },
                     "severity": {
@@ -29286,7 +29321,8 @@
                   "fake",
                   "copyright",
                   "inappropriate",
-                  "other"
+                  "other",
+                  "privacy"
                 ]
               },
               "severity": {
@@ -29876,7 +29912,8 @@
                     "fake",
                     "copyright",
                     "inappropriate",
-                    "other"
+                    "other",
+                    "privacy"
                   ]
                 },
                 "created_at": {
@@ -29917,7 +29954,8 @@
                         "copyright_repeat",
                         "fraud_suspected",
                         "verification_revoked",
-                        "other"
+                        "other",
+                        "privacy"
                       ]
                     },
                     "created_at": {
@@ -29994,7 +30032,8 @@
                   "copyright_repeat",
                   "fraud_suspected",
                   "verification_revoked",
-                  "other"
+                  "other",
+                  "privacy"
                 ]
               },
               "decided_at": {
@@ -97837,7 +97876,8 @@
                       "fake",
                       "copyright",
                       "inappropriate",
-                      "other"
+                      "other",
+                      "privacy"
                     ]
                   },
                   "note": {
@@ -115418,7 +115458,8 @@
                 "fake",
                 "copyright",
                 "inappropriate",
-                "other"
+                "other",
+                "privacy"
               ]
             },
             "required": false,
@@ -115950,7 +115991,8 @@
                       "copyright_repeat",
                       "fraud_suspected",
                       "verification_revoked",
-                      "other"
+                      "other",
+                      "privacy"
                     ]
                   },
                   "note": {
@@ -116182,7 +116224,8 @@
                       "copyright_repeat",
                       "fraud_suspected",
                       "verification_revoked",
-                      "other"
+                      "other",
+                      "privacy"
                     ]
                   },
                   "note": {
@@ -116391,7 +116434,8 @@
                       "copyright_repeat",
                       "fraud_suspected",
                       "verification_revoked",
-                      "other"
+                      "other",
+                      "privacy"
                     ]
                   },
                   "note": {

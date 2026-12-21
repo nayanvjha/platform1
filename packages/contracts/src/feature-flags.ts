@@ -256,6 +256,7 @@ export const FeatureFlagId = z.enum([
   'mvx_moodboard_products',
   // PT-07 (TATVA-MVP-EXPERIENCE).
   'mvx_visual_search',
+  'mvx_moderation_v2',
   // UX-04 (TATVA-MVP-EXPERIENCE).
   'mvx_home_next_step',
 ]);
@@ -1914,6 +1915,16 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     backing: [feature('mvx_visual_search')],
     testingDefault: false,
     note: 'PT-07: POST /ideas/visual-search takes one photo (JPEG, PNG or WebP, at most 1 MiB after the phone downsizes it) and an optional crop, reads it in memory only, and answers look-alike ideas by rank. Signed-in members only, 6 a minute and 40 a day. LEGAL AND DECISION GATES: no image model is wired until the founder records D-VD-02 (model and weights licence), no image is indexed until counsel records D-SMC-11 (Tatva AI reading portfolio or licensed library photos), and pgvector is not enabled (production unverified). Until then every environment answers 503 index_not_ready even with the switch on. Never on in production before those are recorded; the tracker marks it. Off everywhere (seed 375).',
+  },
+  {
+    id: 'mvx_moderation_v2',
+    title: 'Moderation v2 (privacy reports)',
+    area: 'People and projects',
+    brief: false,
+    built: true,
+    backing: [feature('mvx_moderation_v2')],
+    testingDefault: false,
+    note: 'PT-10 part 1: POST /reports accepts the reason privacy ("Shows my home or my details", migration 0284), which holds a holdable item (message, portfolio project or photo, plan comment) for staff review at once instead of waiting for the distinct-reporter threshold; a person, board, Tatva AI output, library design or job only has its reports raised to high. While off the API refuses privacy with 400 and reporting is unchanged. Later parts (public rights notice form, counter-notice, appeals, unified console queue) build on this switch. LEGAL GATE: the public notice form, its wording, clock lengths, counter-notice process and any strike policy wait for counsel (CQ-05, CQ-07); never switch the notice form on in production before counsel signs. Off everywhere (seed 377) until the phone walk passes.',
   },
   {
     id: 'mvx_home_next_step',
