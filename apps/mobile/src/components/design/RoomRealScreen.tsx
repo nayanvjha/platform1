@@ -1036,7 +1036,7 @@ const s = StyleSheet.create({
   swatch: {
     width: size.iconLg,
     height: size.iconLg,
-    borderRadius: radius.ctl,
+    borderRadius: radius.round,
     borderWidth: size.hairline,
     borderColor: color.borderStrong,
   },

@@ -8,6 +8,9 @@ import {
   ProjectMemoryList,
   PromptAssistResponse,
   WorkspaceTurnList,
+  TurnDecisionResponse,
+  TurnPlanPreview,
+  type TurnPlanPreviewRequest,
   RedesignVersion,
   StartEditResponse,
   StartSegmentsResponse,
@@ -584,6 +587,40 @@ export const workspaceApi = {
         : `/workspace/from-design?design_project_id=${enc(by.design_project_id)}`,
       { schema: FromThisDesign, screenId: WS_SCREEN.project, signal: o.signal },
     ),
+  /**
+   * AI-08: the plan of a refinement before it runs (`POST .../turns/preview`). Worked out on the
+   * server in code: no model, nothing used up. A 404 (older server, chat off) is not an error to
+   * show: the caller sends the turn without a plan.
+   */
+  previewTurn: (id: string, body: TurnPlanPreviewRequest, o: Opts = {}) =>
+    call(`/workspace/projects/${enc(id)}/turns/preview`, {
+      method: 'POST',
+      body,
+      schema: TurnPlanPreview,
+      screenId: WS_SCREEN.project,
+      signal: o.signal,
+    }),
+  /**
+   * AI-08: "Make it" on a proposal (`POST .../turns/:turnId/confirm`). The nonce is kept for the
+   * proposal, so a resend after a lost answer is the same press; the server queues it once anyway.
+   */
+  confirmTurn: (id: string, turnId: string, nonce: string, o: Opts = {}) =>
+    call(`/workspace/projects/${enc(id)}/turns/${enc(turnId)}/confirm`, {
+      method: 'POST',
+      body: { nonce },
+      schema: TurnDecisionResponse,
+      screenId: WS_SCREEN.project,
+      signal: o.signal,
+    }),
+  /** AI-08: "Not now" on a proposal: nothing runs and nothing is used. */
+  cancelTurn: (id: string, turnId: string, o: Opts = {}) =>
+    call(`/workspace/projects/${enc(id)}/turns/${enc(turnId)}/cancel`, {
+      method: 'POST',
+      body: {},
+      schema: TurnDecisionResponse,
+      screenId: WS_SCREEN.project,
+      signal: o.signal,
+    }),
   /** ARD 10: older turns for "Show earlier messages" (newest first, `next` cursor). */
   turns: (id: string, q: { before?: string | null; limit?: number } = {}, o: Opts = {}) => {
     const params = [
@@ -851,6 +888,10 @@ export interface WorkspaceProjectHook {
    * the project again to follow what the turn started (no chat poller).
    */
   sendTurn: (body: CreateTurnRequest) => Promise<WsResult<CreateTurnResponse>>;
+  /** AI-08: "Make it" on a proposal; the turn joins the payload and the poller follows its run. */
+  confirmTurn: (turnId: string, nonce: string) => Promise<WsResult<TurnDecisionResponse>>;
+  /** AI-08: "Not now" on a proposal. */
+  cancelTurn: (turnId: string) => Promise<WsResult<TurnDecisionResponse>>;
   /** ARD 10: a page of older turns ("Show earlier messages"). */
   olderTurns: (before: string | null) => Promise<WsResult<WorkspaceTurnList>>;
   /** ARD 11: make an approximate room; the project is read again after a success (`scene_projects`). */
@@ -1478,6 +1519,30 @@ export function useWorkspaceProject(projectId: string): WorkspaceProjectHook {
     [projectId, write, apply, followNew],
   );
 
+  const decided = useCallback(
+    (r: WsResult<TurnDecisionResponse>) => {
+      if (r.ok && alive.current) {
+        const p = projectRef.current;
+        if (p) apply({ ...p, turns: withTurns(p.turns, [r.data.assistant_turn]) });
+        followNew();
+      }
+      return r;
+    },
+    [apply, followNew],
+  );
+  const confirmTurn = useCallback(
+    async (turnId: string, nonce: string) =>
+      decided(
+        await write((signal) => workspaceApi.confirmTurn(projectId, turnId, nonce, { signal })),
+      ),
+    [projectId, write, decided],
+  );
+  const cancelTurn = useCallback(
+    async (turnId: string) =>
+      decided(await write((signal) => workspaceApi.cancelTurn(projectId, turnId, { signal }))),
+    [projectId, write, decided],
+  );
+
   const olderTurns = useCallback(
     (before: string | null) =>
       write((signal) => workspaceApi.turns(projectId, { before, limit: 50 }, { signal })),
@@ -1495,6 +1560,8 @@ export function useWorkspaceProject(projectId: string): WorkspaceProjectHook {
 
   return {
     sendTurn,
+    confirmTurn,
+    cancelTurn,
     olderTurns,
     createScene,
     startEdit,

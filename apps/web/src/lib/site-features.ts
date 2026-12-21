@@ -42,6 +42,8 @@ export interface SiteFeatures {
   journey: boolean;
   /** SMC-26: "Convert to plan" on a project's canvas: every switch the canvas asks for is on. */
   canvasToPlan: boolean;
+  /** PT-05: boards shared with family and a designer (`mvx_board_collab`, with web sign-in). Present only while on. */
+  boardCollab?: true;
 }
 
 export const readAppFeatures = cache(async (): Promise<AppFeatures | null> => {
@@ -56,6 +58,7 @@ export function siteFeaturesFrom(
 ): SiteFeatures {
   const on = (id: keyof AppFeatures['flags']) => (flags?.flags[id]?.state ?? 'off') !== 'off';
   const signIn = memberSignInOn(env);
+  const memberShell = signIn && (flags?.flags.web_member_shell?.state ?? 'off') === 'on';
   return {
     ideas: on('inspiration_feed'),
     products: on('catalogue'),
@@ -63,7 +66,7 @@ export function siteFeaturesFrom(
     plan: webFlagOn('plan_generation', env),
     redesign: signIn && on('ai_workspace'),
     signIn,
-    memberShell: signIn && (flags?.flags.web_member_shell?.state ?? 'off') === 'on',
+    memberShell,
     editorial: (flags?.flags.site_editorial?.state ?? 'off') === 'on',
     flagsRead: flags !== null,
     collections:
@@ -83,6 +86,9 @@ export function siteFeaturesFrom(
     canvas:
       (flags?.flags as Record<string, { state: string } | undefined> | undefined)?.canvas_web
         ?.state === 'on',
+    ...(memberShell && (flags?.flags.mvx_board_collab?.state ?? 'off') === 'on'
+      ? { boardCollab: true as const }
+      : {}),
     ...((flags?.flags.smc_nav_v3?.state ?? 'off') === 'on' ? { navV3: true as const } : {}),
   };
 }

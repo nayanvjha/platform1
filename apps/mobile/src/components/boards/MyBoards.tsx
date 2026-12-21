@@ -20,6 +20,7 @@ import { COPY } from '../canvas/copy';
 import { OverflowButton, OverflowMenu } from '../safety/OverflowMenu';
 import { Banner, ErrorState, Skeleton, useOffline } from '../States';
 import { Text } from '../Text';
+import { SharedBoardsEntry } from './BoardInvitationsScreen';
 import { BOARDS } from './copy';
 import { SuspendedBoardsNotice } from './BoardNotices';
 import { openCanvasOn } from './CanvasSegments';
@@ -184,6 +185,7 @@ export function MyBoards({
     return (
       <View style={styles.hero}>
         {suspended}
+        <SharedBoardsEntry />
         <Text variant="eyebrow" tone="tertiary">
           {COPY['B01.empty.eyebrow']}
         </Text>
@@ -210,6 +212,7 @@ export function MyBoards({
   return (
     <View style={styles.block}>
       {suspended}
+      <SharedBoardsEntry />
       {refreshFailed ? (
         <Banner
           tone="warning"

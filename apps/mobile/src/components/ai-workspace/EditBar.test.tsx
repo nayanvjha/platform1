@@ -1,5 +1,9 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
-import type { EditRegionRequest, WorkspaceProject } from '@tatva/contracts';
+import {
+  INSUFFICIENT_CREDITS_WORDS,
+  type EditRegionRequest,
+  type WorkspaceProject,
+} from '@tatva/contracts';
 import { Pressable, View } from 'react-native';
 import { State } from 'react-native-gesture-handler';
 import { fireGestureHandler, getByGestureTestId } from 'react-native-gesture-handler/jest-utils';
@@ -118,6 +122,10 @@ describe('the ARD 09 error table', () => {
       text: 'You have used all your changes for now. More from 1 Dec.',
     });
     expect(r(409, 'AI_RUN_IN_PROGRESS').text).toBe(t('ws.edit.busy'));
+    expect(r(409, 'INSUFFICIENT_CREDITS', { price: 1, available: 0 })).toEqual({
+      kind: 'message',
+      text: INSUFFICIENT_CREDITS_WORDS,
+    });
     const rule = (name: string) =>
       r(400, 'VALIDATION_FAILED', { issues: [{ path: '$.selection', rule: name }] }).text;
     expect(rule('selection_required')).toBe(t('ws.edit.select_first'));
