@@ -129,6 +129,23 @@ const kindOf = (c: AppliedChip) => c.id.split(':')[1] ?? '';
  * without a number. Text left over reads "Showing 4 ideas for oak"; a search that is only one room
  * (and styles) reads "Showing 3 Living room ideas"; anything else "Showing 2 ideas".
  */
+/**
+ * PT-02 Undo of "See fewer": the tiles it took out go back where they were. Keeps the order of
+ * `before` for every tile still shown or being put back, then any tile loaded since.
+ */
+export function restoreOrder<T extends { id: string }>(
+  before: readonly T[],
+  cur: readonly T[],
+  back: (item: T) => boolean,
+): T[] {
+  const shown = new Set(cur.map((i) => i.id));
+  const known = new Set(before.map((i) => i.id));
+  return [
+    ...before.filter((i) => shown.has(i.id) || back(i)),
+    ...cur.filter((i) => !known.has(i.id)),
+  ];
+}
+
 export function summaryLine(
   search: IdeasSearchState,
   applied: readonly AppliedChip[],
@@ -759,10 +776,8 @@ export function IdeasFeed({
           {
             label: FEED_WHY.undo,
             onPress: () => {
-              setItems((cur) => {
-                const have = new Set(cur.map((i) => i.id));
-                return [...cur, ...before.filter((i) => gone(i) && !have.has(i.id))];
-              });
+              // Back where they were: the earlier order, then anything loaded since.
+              setItems((cur) => restoreOrder(before, cur, gone));
               void feedWhyApi.undo(photoId, reason).catch(() => undefined);
             },
           },
@@ -775,6 +790,14 @@ export function IdeasFeed({
       },
     );
   };
+  // Answers this photo cannot take: no style tag, no room (the server refuses them).
+  const fewerIdea = fewerFor ? items.find((i) => i.id === fewerFor) : undefined;
+  const fewerUnavailable: SeeFewerReason[] = fewerIdea
+    ? [
+        ...((fewerIdea.styles ?? []).length === 0 ? (['not_my_style'] as const) : []),
+        ...(fewerIdea.room_type ? [] : (['wrong_room'] as const)),
+      ]
+    : [];
   const prefLabels = [
     ...prefs.prefs.room_types.map((r) => ROOM_LABEL[r]),
     ...prefs.prefs.style_ids
@@ -1018,6 +1041,7 @@ export function IdeasFeed({
       <SeeFewerSheet
         visible={fewerFor !== null}
         disabled={off}
+        unavailable={fewerUnavailable}
         onClose={() => setFewerFor(null)}
         onPick={(reason) => {
           if (fewerFor) seeFewer(fewerFor, reason);
