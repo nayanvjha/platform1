@@ -76,6 +76,8 @@ const reply = (n: number, over: Partial<WorkspaceTurn> = {}) => wsTurn(n, over);
 function Harness({
   start,
   send,
+  confirm = jest.fn(),
+  decline = jest.fn(),
   ...rest
 }: Partial<ChatPanelProps> & {
   start: WorkspaceProject;
@@ -92,6 +94,8 @@ function Harness({
       onSeeVersion={jest.fn()}
       onSeeDesigns={jest.fn()}
       askConsent={jest.fn()}
+      confirm={confirm}
+      decline={decline}
       {...rest}
       send={async (b) => {
         const r = await send(b);
@@ -217,6 +221,8 @@ describe('ChatPanel', () => {
       text: 'change the floor to light oak',
       version_id: V1.id,
       nonce: expect.any(String) as unknown,
+      // AI-08: a change that would make a picture comes back as a proposal; only Make it spends.
+      hold_spend: true,
     });
     expect(body.nonce.length).toBeGreaterThanOrEqual(16);
     act(() =>
@@ -740,6 +746,8 @@ describe('P1.7 working on and change list (screen)', () => {
           offline={false}
           selection={null}
           send={jest.fn()}
+          confirm={jest.fn()}
+          decline={jest.fn()}
           loadEarlier={jest.fn()}
           onSeeVersion={jest.fn()}
           onSeeDesigns={jest.fn()}

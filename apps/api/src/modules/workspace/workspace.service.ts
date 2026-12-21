@@ -67,6 +67,8 @@ import {
   type WorkspaceStyleList,
   type WorkspaceVastu,
   type CreateTurnResponse,
+  type TurnDecisionResponse,
+  type TurnPlanPreview,
   type WorkspaceTurnList,
   type WorkspaceUses,
   CreateProjectMemoryRequest,
@@ -104,7 +106,7 @@ import { SettingsService } from '../settings/settings.service';
 import { TaxonomyService } from '../taxonomy/taxonomy.service';
 import { bridgeInstruction } from './bridge-instruction';
 import { PromptAssistService } from './prompt-assist';
-import { WorkspaceTurnsService } from './workspace-turns.service';
+import { WorkspaceTurnsService, type TurnHooks } from './workspace-turns.service';
 import { addMemory, cleanMemoryText, listMemory, removeMemory } from './project-memory';
 import { rememberKeep, storedPreferences, vastuPanel } from './preferences';
 import { ConceptProductsService } from './concept-products';
@@ -925,11 +927,43 @@ export class WorkspaceService {
   ): Promise<{ response: CreateTurnResponse; replayed: boolean }> {
     await this.assertWorkspaceOn();
     const row = await this.own(actor, projectId);
+    return this.turns.create(actor, body, await this.turnHooks(actor, row));
+  }
+
+  /**
+   * AI-08: `POST /workspace/projects/:id/turns/:turnId/confirm`. Flag and owner first (404), then
+   * the turn service queues the proposal through the same `generate` and edit paths as a button.
+   */
+  async confirmTurn(
+    actor: UserActor,
+    projectId: string,
+    turnId: string,
+    body: unknown,
+  ): Promise<{ response: TurnDecisionResponse; replayed: boolean }> {
+    await this.assertWorkspaceOn();
+    const row = await this.own(actor, projectId);
+    return this.turns.confirm(actor, turnId, body, await this.turnHooks(actor, row));
+  }
+
+  /** AI-08: `POST /workspace/projects/:id/turns/:turnId/cancel`. Flag and owner first (404). */
+  async cancelTurn(
+    actor: UserActor,
+    projectId: string,
+    turnId: string,
+  ): Promise<TurnDecisionResponse> {
+    await this.assertWorkspaceOn();
+    const row = await this.own(actor, projectId);
+    return this.turns.cancel(row.id, turnId);
+  }
+
+  /** The project and the paths a chat turn (or its confirm) runs through. */
+  private async turnHooks(actor: UserActor, row: ProjectRow) {
+    const projectId = row.id;
     const [timeline, limits] = await Promise.all([
       this.versions.listFor(actor.userId, row.id),
       this.limits(),
     ]);
-    return this.turns.create(actor, body, {
+    return {
       project: {
         id: row.id,
         currentVersionId: row.current_version_id,
@@ -954,7 +988,7 @@ export class WorkspaceService {
            LIMIT 1`;
         return s?.id ?? null;
       },
-    });
+    } satisfies TurnHooks;
   }
 
   /**
@@ -970,6 +1004,20 @@ export class WorkspaceService {
     await this.scenes.assertOn();
     const row = await this.own(actor, projectId);
     return this.scenes.create(actor, row.id, body, () => this.readingOf(actor, row));
+  }
+
+  /** AI-08: `POST /workspace/projects/:id/turns/preview`. 404 like the turns route; calls no model. */
+  async previewTurn(actor: UserActor, projectId: string, body: unknown): Promise<TurnPlanPreview> {
+    await this.assertWorkspaceOn();
+    await this.features.assertOn('ai_workspace_chat');
+    const row = await this.own(actor, projectId);
+    const timeline = await this.versions.listFor(actor.userId, row.id);
+    return this.turns.preview(
+      row.id,
+      row.current_version_id,
+      timeline.items.map((v) => v.id),
+      body,
+    );
   }
 
   /** ARD 10: `GET /workspace/projects/:id/turns`. */

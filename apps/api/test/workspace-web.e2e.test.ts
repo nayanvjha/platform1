@@ -276,6 +276,27 @@ describe('versions and exports with the web cookie (web parity)', () => {
       ).body,
     );
     expect(again.items).toHaveLength(4);
+    // AI-08: the branch route is the same copy under the results screen's name, and it never
+    // touches the version it came from.
+    const viaBranch = (
+      await write('post', `/api/v1/rooms/versions/${p.v1}/branch`).send({}).expect(201)
+    ).body as { version_id: string };
+    expect(viaBranch.version_id).toEqual(expect.any(String));
+    expect(viaBranch.version_id).not.toBe(p.v1);
+    // AI-08: the plan preview answers from code, names what changes and what stays, and writes no
+    // turn (a nonce-less POST that a real turn can still reuse later).
+    const preview = (
+      await write('post', `/api/v1/workspace/projects/${p.id}/turns/preview`)
+        .send({ text: 'Make it warmer, keep the sofa', version_id: p.v1 })
+        .expect(200)
+    ).body as { kind: string; keeps: string[]; changes: string[]; uses: number };
+    expect(preview.kind).toBe('plan');
+    expect(preview.changes).toContain('Warmer colours');
+    expect(preview.keeps).toContain('Sofa');
+    expect(preview.uses).toBe(1);
+    await write('post', `/api/v1/workspace/projects/${p.id}/turns/preview`)
+      .send({ text: 'hi', version_id: p.v1, extra: 1 })
+      .expect(400);
     const turns = `/api/v1/workspace/projects/${p.id}/turns`;
     expect(
       code(
