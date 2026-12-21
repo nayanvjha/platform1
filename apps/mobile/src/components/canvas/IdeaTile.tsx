@@ -87,7 +87,7 @@ export function IdeaTile({
   onMore?: () => void;
   /**
    * PT-03 (`mvx_idea_source_labels`): where the picture came from ("Real project", "Made with
-   * Tatva AI"), from the server's `source.label`; drawn at the photo's lower-start corner and said
+   * Tatva AI"), from the server's `source.label`; drawn above the caption (05c) and said
    * first. Absent while the switch is off: the tile is as before.
    */
   source?: string;
@@ -156,6 +156,9 @@ export function IdeaTile({
             />
           )}
           {aiTag ? <AITagCorner /> : null}
+        </View>
+        <View style={styles.caption}>
+          {/* Prototype 8 (05c): no words over the photograph; where it came from sits here. */}
           {sample || source ? (
             <View style={styles.sample} pointerEvents="none" testID="idea-source-corner">
               {source ? <Tag label={source} /> : null}
@@ -166,8 +169,6 @@ export function IdeaTile({
               <Tag label={tag} />
             </View>
           ) : null}
-        </View>
-        <View style={styles.caption}>
           <Text variant={title ? 'label' : 'caption'} numberOfLines={title ? 2 : 1}>
             {title || room}
           </Text>
@@ -214,15 +215,7 @@ const styles = StyleSheet.create({
     backgroundColor: color.bgSunken,
   },
   fill: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 },
-  sample: {
-    position: 'absolute',
-    left: space[8],
-    right: space[8],
-    bottom: space[8],
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: space[4],
-  },
+  sample: { flexDirection: 'row', flexWrap: 'wrap', gap: space[4], paddingBottom: space[4] },
   failed: {
     position: 'absolute',
     top: 0,
@@ -234,6 +227,6 @@ const styles = StyleSheet.create({
     gap: space[4],
     backgroundColor: color.bgSunken,
   },
-  caption: { paddingTop: space[4] },
+  caption: { paddingTop: space[8], gap: space[2] },
   save: { position: 'absolute', top: space[8], right: space[8] },
 });
