@@ -46,6 +46,7 @@ import { HomeProjectsSection } from '@/components/project-record/ProjectsList';
 import { DesignerHomeCard } from '@/components/ai-workspace/DesignerHomeCard';
 import { designerOn } from '@/components/ai-workspace/designer-model';
 import { ContinueList } from './ContinueList';
+import { DescribeRoomField } from './DescribeRoomField';
 import { IntentTiles } from './IntentTiles';
 import { NextStepCard } from './NextStepCard';
 import { FeatureTile } from './FeatureTile';
@@ -505,6 +506,7 @@ export function HomeownerHome() {
       {navV3 ? (
         <View style={styles.intentStack}>
           <NextStepCard enabled={featureOn(features, 'mvx_home_next_step') && spineOn(features)} />
+          <DescribeRoomField />
           <IntentTiles boards={flags.boards} role="homeowner" />
         </View>
       ) : null}
