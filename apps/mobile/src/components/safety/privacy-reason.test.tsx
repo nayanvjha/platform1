@@ -12,7 +12,7 @@ jest.mock('@/lib/features', () => {
   return {
     ...actual,
     useFeatures: () =>
-      mockFlags.on ? { mvx_moderation_v2: { state: 'on' } } : ({} as FeaturesModule.Features),
+      mockFlags.on ? { mvx_moderation_v2: { state: 'on' } } : {},
   };
 });
 jest.mock('expo-router', () => ({
