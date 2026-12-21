@@ -1557,6 +1557,39 @@ const saidIdea = () => ({
   declared_ai: 'other_tool',
 });
 
+// PT-03: one idea with a source label and an area, and a related rail that widened (TEST FIXTURES).
+const SOURCE_IDEA = '00000000-0000-4000-8000-0000000d0301';
+const sourceIdea = (id: string, title: string) => ({
+  ...saidIdea(),
+  id,
+  project_title: title,
+  declared_ai: undefined,
+  source: { code: 'real_project', label: 'Real project' },
+  place: 'Sector 56',
+});
+/** A list idea (no detail-only keys), as `GET /ideas/{id}/related` sends it. */
+const listIdea = (id: string, title: string, source: { code: string; label: string }) => {
+  const idea: Record<string, unknown> = { ...sourceIdea(id, title), source };
+  for (const key of ['colours', 'position', 'category', 'locality', 'declared_ai'])
+    delete idea[key];
+  return idea;
+};
+const sourceRelated = () => ({
+  data: [
+    listIdea('00000000-0000-4000-8000-0000000d0302', 'Teak dining nook', {
+      code: 'real_project',
+      label: 'Real project',
+    }),
+    listIdea('00000000-0000-4000-8000-0000000d0303', 'Generated kitchen concept', {
+      code: 'tatva_ai',
+      label: 'Made with Tatva AI',
+    }),
+  ],
+  seed_id: SOURCE_IDEA,
+  tiers_used: [0, 2],
+  relaxed: true,
+});
+
 /** Answers the EC guest reads; false when the path is not one of them. */
 export function ecPublicRoute(path: string, res: ServerResponse): boolean {
   const url = new URL(path, 'http://stub');
@@ -1575,6 +1608,11 @@ export function ecPublicRoute(path: string, res: ServerResponse): boolean {
     if (process.env.STUB_NAV_V3 === 'on') return (ecSend(res, 200, NAV_V3_PROS), true);
     return (ecSend(res, 200, { data: [], next_cursor: null, meta: null }), true);
   }
+  // PT-03: an idea with its source label, area and a widened related rail.
+  if (url.pathname === `/api/v1/ideas/${SOURCE_IDEA}/related`)
+    return (ecSend(res, 200, sourceRelated()), true);
+  if (url.pathname === `/api/v1/ideas/${SOURCE_IDEA}`)
+    return (ecSend(res, 200, sourceIdea(SOURCE_IDEA, 'Courtyard kitchen')), true);
   // SMC-07 C: one idea whose own picture file says AI was used.
   if (url.pathname === `/api/v1/ideas/${SAID_IDEA}/related`)
     return (ecSend(res, 200, { data: [], next_cursor: null }), true);
