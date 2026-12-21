@@ -197,7 +197,7 @@ export function ConceptStrip({
 }
 
 const s = StyleSheet.create({
-  row: { gap: space[8], paddingHorizontal: space[8], paddingVertical: space[8] },
+  row: { gap: space[8], paddingHorizontal: size.gutter, paddingVertical: space[8] },
   item: { borderRadius: radius.tile, borderWidth: 2, borderColor: c.bgSubtle },
   itemOn: { borderColor: c.borderSelected },
   thumb: {
