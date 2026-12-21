@@ -68,11 +68,11 @@ export function IdeaTile({
   saved?: boolean;
   saving?: boolean;
   aiTag?: boolean;
-  /** A staging sample professional's work (D-FO): a "Sample" tag on the photo. */
+  /** A staging sample professional's work (D-FO): a "Sample" tag under the photo. */
   sample?: boolean;
   /**
    * A library design's kind tag ("Licensed", "Product photo", "Tatva editorial", D-TC-48), in the
-   * same corner as "Sample"; "Sample" wins when both apply.
+   * same row as "Sample" under the photo; "Sample" or the source label wins when either applies.
    */
   tag?: string;
   /**
@@ -87,7 +87,7 @@ export function IdeaTile({
   onMore?: () => void;
   /**
    * PT-03 (`mvx_idea_source_labels`): where the picture came from ("Real project", "Made with
-   * Tatva AI"), from the server's `source.label`; drawn at the photo's lower-start corner and said
+   * Tatva AI"), from the server's `source.label`; drawn under the photo before the caption and said
    * first. Absent while the switch is off: the tile is as before.
    */
   source?: string;
@@ -156,18 +156,16 @@ export function IdeaTile({
             />
           )}
           {aiTag ? <AITagCorner /> : null}
-          {sample || source ? (
-            <View style={styles.sample} pointerEvents="none" testID="idea-source-corner">
-              {source ? <Tag label={source} /> : null}
-              {sample ? <SampleTag /> : null}
-            </View>
-          ) : tag ? (
-            <View style={styles.sample} pointerEvents="none">
-              <Tag label={tag} />
-            </View>
-          ) : null}
         </View>
         <View style={styles.caption}>
+          {/* PT-03 (21 Dec 2026 founder approval: no words over photographs): the source label,
+              "Sample" and a library kind tag sit under the photo, as on the idea and Studio pages. */}
+          {sample || source || tag ? (
+            <View style={styles.labels} testID="idea-source-corner">
+              {source ? <Tag label={source} /> : null}
+              {sample ? <SampleTag /> : !source && tag ? <Tag label={tag} /> : null}
+            </View>
+          ) : null}
           <Text variant={title ? 'label' : 'caption'} numberOfLines={title ? 2 : 1}>
             {title || room}
           </Text>
@@ -214,15 +212,7 @@ const styles = StyleSheet.create({
     backgroundColor: color.bgSunken,
   },
   fill: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 },
-  sample: {
-    position: 'absolute',
-    left: space[8],
-    right: space[8],
-    bottom: space[8],
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: space[4],
-  },
+  labels: { flexDirection: 'row', flexWrap: 'wrap', gap: space[4], paddingBottom: space[4] },
   failed: {
     position: 'absolute',
     top: 0,
