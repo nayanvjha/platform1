@@ -121,9 +121,7 @@ export function JourneyCard({
                 accessibilityLabel={`${s.title}: ${has ? JOURNEY_APP.has : JOURNEY_APP.none}`}
               >
                 <View style={[styles.mark, has && styles.markOn]}>
-                  {has ? (
-                    <Icon name="check" size={size.iconSm} color={color.textOnAction} />
-                  ) : null}
+                  {has ? <Icon name="check" size={size.iconSm} color={color.textOnAction} /> : null}
                 </View>
                 <Text variant="caption" tone={has ? 'primary' : 'tertiary'} numberOfLines={1}>
                   {s.title}
