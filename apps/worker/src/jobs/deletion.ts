@@ -398,6 +398,17 @@ async function eraseUser(tx: TransactionSql, userId: string): Promise<void> {
   // their brief runs are erased with the other AI runs below.
   // A4 (D-A4-20): canvases and export rows cascade with the boards; any export PDF still waiting
   // for the sweep is marked deleted below with the AI files.
+  // PT-08 (0260): published pages close first. The proof stays (hash, dates, statement version) but
+  // the person's name, the board's title and the frozen items go.
+  await tx`INSERT INTO publication_events (publication_id, kind, actor_user_id)
+           SELECT id, 'withdrawn', ${userId} FROM publications
+            WHERE owner_user_id = ${userId} AND status <> 'withdrawn'`;
+  await tx`UPDATE publications
+              SET status = 'withdrawn', withdrawn_at = coalesce(withdrawn_at, now()),
+                  display_name = 'Former member', title = 'Former board'
+            WHERE owner_user_id = ${userId}`;
+  await tx`DELETE FROM publication_items
+            WHERE publication_id IN (SELECT id FROM publications WHERE owner_user_id = ${userId})`;
   await tx`DELETE FROM boards WHERE owner_user_id = ${userId}`;
   // PT-05 (0220): their places on other members' boards go; activity lines keep the change but no
   // longer name them (the subject id in `detail` is dropped with it).

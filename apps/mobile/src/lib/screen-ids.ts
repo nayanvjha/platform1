@@ -77,6 +77,8 @@ export const ROUTE_SCREENS: Readonly<Record<string, string | null>> = {
   // SMC-26 "Request supplier quotes": no analytics screen id yet (the ScreenId list is a contract).
   'boards/[id]/quotes': null,
   'boards/[id]/share': 'B-05',
+  // PT-08 publish a board (SCR-17): no analytics screen id yet (the ScreenId list is a contract).
+  'boards/[id]/publish': null,
   'boards/[id]/preview': 'B-06',
   'boards/[id]/canvas': 'B-04',
   'boards/[id]/present': 'B-07',
