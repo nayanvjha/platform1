@@ -154,12 +154,18 @@ export function BeforeAfter({
               setPos((p) => clamp(p + (e.nativeEvent.actionName === 'increment' ? STEP : -STEP)))
             }
           />
-          <View style={[s.corner, s.left]} pointerEvents="none">
-            <Tag label={words.after} />
-          </View>
-          <View style={[s.corner, s.right]} pointerEvents="none">
-            <Tag label={labels ? words.before : VERSIONS.beforeTag} />
-          </View>
+          {/* AI-08 (found on the phone, 20 Dec): each tag shows only while its picture shows, so
+              "Show original" never leaves "After" over the original. */}
+          {pos > 0 ? (
+            <View style={[s.corner, s.left]} pointerEvents="none" testID="before-after-tag-after">
+              <Tag label={words.after} />
+            </View>
+          ) : null}
+          {pos < 100 ? (
+            <View style={[s.corner, s.right]} pointerEvents="none" testID="before-after-tag-before">
+              <Tag label={labels ? words.before : VERSIONS.beforeTag} />
+            </View>
+          ) : null}
         </View>
       </GestureDetector>
       {ideaLabel ? (

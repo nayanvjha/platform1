@@ -18,6 +18,7 @@ import {
   WorkspaceRun,
   WorkspaceStyleList,
   CreateTurnResponse,
+  TurnDecisionResponse,
   WorkspaceTurnList,
   WorkspaceDesignStatuses,
   ConceptSimilarProducts,
@@ -276,6 +277,27 @@ export const sendTurn = (id: string, body: CreateTurnRequest, o: Opts = {}) =>
     `/workspace/projects/${enc(id)}/turns`,
     CreateTurnResponse,
     { method: 'POST', body, signal: o.signal },
+    o.f,
+  );
+
+/**
+ * AI-08: "Make it" on a proposal (`POST .../turns/:turnId/confirm`). The nonce is kept per proposal,
+ * so a resend after a lost answer is the same press; the server queues it once anyway.
+ */
+export const confirmTurn = (id: string, turnId: string, nonce: string, o: Opts = {}) =>
+  memberFetch(
+    `/workspace/projects/${enc(id)}/turns/${enc(turnId)}/confirm`,
+    TurnDecisionResponse,
+    { method: 'POST', body: { nonce }, signal: o.signal },
+    o.f,
+  );
+
+/** AI-08: "Not now" on a proposal: nothing runs and nothing is used. */
+export const cancelTurn = (id: string, turnId: string, o: Opts = {}) =>
+  memberFetch(
+    `/workspace/projects/${enc(id)}/turns/${enc(turnId)}/cancel`,
+    TurnDecisionResponse,
+    { method: 'POST', body: {}, signal: o.signal },
     o.f,
   );
 

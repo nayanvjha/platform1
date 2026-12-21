@@ -27,11 +27,15 @@ export class CanvasService {
       studioCategory: studioCategory ?? null,
     });
     const items = await this.studio.withDesigns(page.rows);
+    // PT-03: one source read for the page, the ideas and the designs' own photos alike.
+    const ideas = await this.ideas.withSource(
+      items.map((i) => (i.kind === 'design' ? i.design.idea : this.ideas.toIdea(i.row))),
+    );
     return {
-      data: items.map((i) =>
+      data: items.map((i, n) =>
         i.kind === 'design'
-          ? { kind: 'design', design: i.design }
-          : { kind: 'idea', idea: this.ideas.toIdea(i.row) },
+          ? { kind: 'design', design: { ...i.design, idea: ideas[n]! } }
+          : { kind: 'idea', idea: ideas[n]! },
       ),
       next_cursor: page.next,
       meta: page.meta,

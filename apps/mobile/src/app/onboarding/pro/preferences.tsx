@@ -97,7 +97,7 @@ export default function PreferencesStep() {
   }
 
   const frame = {
-    progress: edit ? undefined : { step: 3, label: 'Your work' },
+    progress: edit ? undefined : { step: 3, label: 'Your projects' },
     appBarTitle: edit ? 'Your work' : undefined,
   };
   const head = (

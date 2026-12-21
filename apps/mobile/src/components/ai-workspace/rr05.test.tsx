@@ -159,6 +159,8 @@ describe('the thread (ChatPanel)', () => {
     offline: false,
     selection: null,
     send: jest.fn(),
+    confirm: jest.fn(),
+    decline: jest.fn(),
     loadEarlier: jest.fn(),
     onSeeVersion: jest.fn(),
     onSeeDesigns: jest.fn(),
@@ -192,6 +194,8 @@ describe('the thread (ChatPanel)', () => {
         offline: false,
         paused: true,
         send,
+        confirm: jest.fn(),
+        decline: jest.fn(),
         loadEarlier: jest.fn(),
         askConsent: jest.fn(),
       });

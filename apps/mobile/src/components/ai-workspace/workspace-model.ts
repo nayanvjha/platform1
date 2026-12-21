@@ -1,6 +1,7 @@
 import { ALLOWANCE } from '../ai/copy';
 import {
   AI_ACTIVE_STATUSES,
+  INSUFFICIENT_CREDITS_WORDS,
   PROVIDER_DOWN_TEXT,
   PROVIDER_DOWN_TITLE,
   READING_ROOM_LABELS,
@@ -222,6 +223,9 @@ export function refusalOf(r: { code: string; details: Record<string, unknown> })
       };
     case 'AI_RUN_IN_PROGRESS':
       return { kind: 'run_in_progress', text: t('ws.err.ai_run_in_progress') };
+    // G-24: a priced run is refused when the available credits are short; say so, not the generic line.
+    case 'INSUFFICIENT_CREDITS':
+      return { kind: 'message', text: INSUFFICIENT_CREDITS_WORDS };
     default:
       return { kind: 'message', text: t(API_ERROR_KEYS[r.code] ?? 'ws.err.unknown') };
   }
