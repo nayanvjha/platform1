@@ -65,6 +65,26 @@ describe('AI-08 follow-up: the style the member asks for now wins over the saved
     expect(warmer.room_type).toBe('kitchen_modular');
   });
 
+  it("the intent's own style missing from the library here still drops the saved style", async () => {
+    // As the fake planner and possibly gen 5: style_id 'japandi', but no styles row resolves it.
+    const out = await turnGenerationSettings(
+      saved,
+      { ...japandi, style_id: 'japandi' },
+      lookup(false),
+    );
+    expect(out.style_id).toBeUndefined();
+    expect(briefStyles(out)).toEqual(['japandi']);
+  });
+
+  it('an unknown style id that names no library style keeps the saved style', async () => {
+    const out = await turnGenerationSettings(
+      saved,
+      { kind: 'generate', direction: 'a fresh look', style_id: 'not-a-style' },
+      lookup(false),
+    );
+    expect(out.style_id).toBe(MODERN_INDIAN);
+  });
+
   it('keeps the preservation the intent asks for', async () => {
     const out = await turnGenerationSettings(
       saved,

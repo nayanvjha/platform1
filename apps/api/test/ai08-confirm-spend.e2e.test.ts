@@ -365,6 +365,33 @@ describe('AI-08 follow-up: the style the member names beats the room saved style
     return row!.id;
   };
 
+  it('gen 5: saved Modern Indian, "make it Japandi" with no Japandi row here: the saved style goes', async () => {
+    // The planner names style_id 'japandi'; with no row for it the old code kept Modern Indian.
+    await h.db.sql`UPDATE styles SET status = 'inactive', spec = NULL WHERE slug = 'japandi'`;
+    const modernIndian = await style('modern-indian', 'Modern Indian');
+    const p = await project(ho);
+    await api('patch', `/workspace/projects/${p.id}`, ho.token)
+      .send({ settings: { style_id: modernIndian } })
+      .expect(200);
+    const a = CreateTurnResponse.parse(
+      (await turn(ho, p.id, held(p.versionId, 'make it Japandi with more plants')).expect(200))
+        .body,
+    ).assistant_turn;
+    const [stored] = await h.db.sql<{ style_id: string | null }[]>`
+      SELECT action->'held'->'request'->'settings'->>'style_id' AS style_id
+        FROM workspace_turns WHERE id = ${a.id}`;
+    expect(stored!.style_id).toBeNull();
+    const done = TurnDecisionResponse.parse(
+      (await confirm(p.id, a.id).expect(200)).body,
+    ).assistant_turn;
+    // No saved style reaches the worker, so the style the words name decides (LIVE-02).
+    const [run] = await h.db.sql<{ slug: string | null; words: string | null }[]>`
+      SELECT params->'controls'->>'style_slug' AS slug, params->'controls'->>'prompt_text' AS words
+        FROM ai_runs WHERE id = ${done.action!.run_id!}`;
+    expect(run!.slug).toBeNull();
+    expect(run!.words).toMatch(/japandi/i);
+  });
+
   it('gen 5: a room saved as Modern Indian, then "make it Japandi", queues Japandi', async () => {
     const modernIndian = await style('modern-indian', 'Modern Indian');
     const japandi = await style('japandi', 'Japandi');
