@@ -13,6 +13,10 @@ import {
   SaveSuggestion,
   FiledItem,
   SectionSuggestion,
+  BoardMembers,
+  InvitationSent,
+  type BoardMemberRole,
+  type InviteBoardMember,
   Share,
   ShareList,
   SharedBoardDetail,
@@ -90,6 +94,30 @@ export const boardsApi = {
   suggestion: (roomType: RoomType | null) =>
     api.request(roomType ? `/boards/suggestion?room_type=${enc(roomType)}` : '/boards/suggestion', {
       schema: SaveSuggestion,
+    }),
+  /** PT-05 (`mvx_board_collab`): the owner and collaborators of one board. */
+  members: (boardId: string) =>
+    api.request(`/boards/${enc(boardId)}/members`, { schema: BoardMembers, screenId: 'B-05' }),
+  /** PT-05: the answer is "sent" whether or not the number has an account. */
+  inviteMember: (boardId: string, body: InviteBoardMember) =>
+    api.request(`/boards/${enc(boardId)}/members`, {
+      method: 'POST',
+      body,
+      schema: InvitationSent,
+      screenId: 'B-05',
+    }),
+  changeMemberRole: (boardId: string, userId: string, role: BoardMemberRole) =>
+    api.request(`/boards/${enc(boardId)}/members/${enc(userId)}`, {
+      method: 'PATCH',
+      body: { role },
+      schema: BoardMembers,
+      screenId: 'B-05',
+    }),
+  removeMember: (boardId: string, userId: string) =>
+    api.request(`/boards/${enc(boardId)}/members/${enc(userId)}`, {
+      method: 'DELETE',
+      schema: NoContent,
+      screenId: 'B-05',
     }),
   /** PT-04 (`mvx_save_v2`): the board's section for this room, or the name a new one takes. */
   sectionSuggestion: (boardId: string, roomType: RoomType) =>
