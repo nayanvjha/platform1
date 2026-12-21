@@ -37,6 +37,7 @@ describe('Home intent tiles (UX-04 FR-1, FR-6)', () => {
   it('large text: one column and no line cut short (UX-03 phone walk at font scale 1.3)', () => {
     expect(intentCellWidth(1)).toBe('50%');
     expect(intentCellWidth(1.15)).toBe('50%');
+    expect(intentCellWidth(1.2999)).toBe('100%');
     expect(intentCellWidth(1.3)).toBe('100%');
     expect(intentCellWidth(2)).toBe('100%');
     render(<IntentTiles boards role="homeowner" />);

@@ -15,7 +15,9 @@ import { Text } from '../Text';
  * whose flow is off is absent, not greyed. Large text (font scale 1.3 and up) stacks them into one
  * column, and no line is cut short: the tile grows with its words (UX-03 phone walk, 21 Dec).
  */
-export const INTENT_STACK_SCALE = 1.3;
+// Android's "1.3" text size reaches the app as a little under 1.3 (phone walk, 21 Dec), so the
+// line sits just below it.
+export const INTENT_STACK_SCALE = 1.25;
 
 /** Two columns at normal text, one at large text, so nothing is cut with "...". */
 export function intentCellWidth(fontScale: number): '50%' | '100%' {

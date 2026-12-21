@@ -298,6 +298,7 @@ describe('HomeProjectScreen mode bar', () => {
     await flush();
     expect(screen.getByTestId('denied-panel')).toBeTruthy();
     expect(screen.getByText('You do not have access to this project')).toBeTruthy();
+    expect(screen.queryByText('People and checklist')).toBeNull();
     expect(screen.queryByText('People and checklist could not be loaded. Try again.')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
     await press(within(screen.getByTestId('denied-panel')).getByRole('button', { name: 'Back' }));

@@ -109,6 +109,8 @@ export const homeProjectApi = {
 export const TEAM_APP = localised({
   en: {
     title: 'People and checklist',
+    /** UX-03: the title over the denied panel, which never names the page it could not open. */
+    projectTitle: 'Project',
     people: 'People on this project',
     you: 'You',
     role: {
@@ -186,6 +188,7 @@ export const TEAM_APP = localised({
   } as const,
   hi: {
     title: 'लोग और काम की सूची',
+    projectTitle: 'प्रोजेक्ट',
     people: 'इस प्रोजेक्ट के लोग',
     you: 'आप',
     role: {
@@ -577,7 +580,7 @@ export function HomeProjectScreen({
   if (shut) {
     const leave = () => (router.canGoBack() ? router.back() : router.replace('/'));
     return (
-      <PushedScreen title={TEAM_APP.title} onBack={leave}>
+      <PushedScreen title={TEAM_APP.projectTitle} onBack={leave}>
         <DeniedPanel onBack={leave} />
       </PushedScreen>
     );

@@ -306,11 +306,12 @@ function ContinueCard({
           <Icon name={GLYPH[item.kind]} size={size.iconLg} color={color.textSecondary} />
         )}
       </View>
-      <Text variant="body" numberOfLines={1}>
+      {/* UX-03: two lines each, so "Edited 21 minutes ago" is whole at font scale 1.3. */}
+      <Text variant="body" numberOfLines={2}>
         {item.title}
       </Text>
       {sub ? (
-        <Text variant="caption" tone="secondary" numberOfLines={1}>
+        <Text variant="caption" tone="secondary" numberOfLines={2}>
           {sub}
         </Text>
       ) : null}
