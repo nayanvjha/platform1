@@ -500,6 +500,11 @@ export const SETTING = {
   mvxAiLooksFeatures: { key: 'features.mvx_ai_looks', schema: FeatureSwitchSetting },
   /** HZ-03: claims with evidence states and staff decisions (seed 232). */
   mvxProClaimsFeatures: { key: 'features.mvx_pro_claims', schema: FeatureSwitchSetting },
+  /** PT-01: the taste step and Your taste (seed 250). */
+  mvxTasteOnboardingFeatures: {
+    key: 'features.mvx_taste_onboarding',
+    schema: FeatureSwitchSetting,
+  },
   /** MB-08: Suggest with Tatva AI on a moodboard (seed 323). */
   mvxMoodboardAssistFeatures: {
     key: 'features.mvx_moodboard_assist',
