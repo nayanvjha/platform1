@@ -19,6 +19,7 @@ export type NavKey =
   | 'projects'
   | 'library'
   | 'notifications'
+  | 'boards'
   | 'account'
   // G-04: editorial website pages (only while `site_editorial` is on).
   | 'studio_page'
@@ -181,6 +182,7 @@ export function memberModules(f: SiteFeatures): (NavItem & { icon: IconName })[]
       icon: 'ai',
     },
     f.plan && { key: 'plan_studio', label: 'Plans', href: '/studio/plan', icon: 'plan-view' },
+    f.boardCollab === true && { key: 'boards', label: 'Boards', href: '/boards', icon: 'saved' },
   ];
   return all.filter((x): x is NavItem & { icon: IconName } => Boolean(x));
 }

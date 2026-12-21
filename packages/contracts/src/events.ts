@@ -397,6 +397,8 @@ export const CLIENT_EVENT_PROPS = {
         // SMC-16: navigation V3 (`smc_nav_v3`).
         'community',
         'create',
+        // PT-05: the member Boards page (`mvx_board_collab`).
+        'boards',
       ]),
       placement: z.enum(['header', 'menu', 'footer', 'home', 'member_rail', 'member_bar']),
     })
