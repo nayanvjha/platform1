@@ -362,5 +362,5 @@ const styles = StyleSheet.create({
     paddingVertical: space[4],
   },
   thumbRow: { flexDirection: 'row', alignItems: 'center', gap: space[12] },
-  thumb: { width: 56, height: 56, borderRadius: radius.ctl },
+  thumb: { width: 56, height: 56, borderRadius: radius.round },
 });

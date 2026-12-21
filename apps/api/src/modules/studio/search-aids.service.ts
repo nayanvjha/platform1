@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { Chip, StudioChipList, StudioSuggestion, StudioSuggestList } from '@tatva/contracts';
-import { dictionaryChips, phraseForm, type SearchChip } from '@tatva/core';
+import { cityName, dictionaryChips, phraseForm, type SearchChip } from '@tatva/core';
 import type { DbHandle } from '@tatva/db';
 import { sql } from 'drizzle-orm';
 import { ApiError } from '../../common/errors/api-error';
@@ -54,7 +54,10 @@ export class SearchAidsService {
   }
 
   /** `GET /studio/search/suggest?q=`: dictionary phrases starting with `q`, or with a word that does. */
-  async suggest(q: string): Promise<StudioSuggestList> {
+  async suggest(
+    q: string,
+    scope?: 'ideas' | 'professionals' | 'boards',
+  ): Promise<StudioSuggestList> {
     await this.assertOn();
     const cfg = await this.settings.get(SETTING.studioSearch.key, SETTING.studioSearch.schema);
     const needle = phraseForm(q);
@@ -73,7 +76,22 @@ export class SearchAidsService {
         a.phrase.length - b.phrase.length ||
         a.entry.label.localeCompare(b.entry.label),
     );
-    return { data: ordered.slice(0, cfg.suggest_limit).map((p) => p.entry) };
+    const top = ordered.slice(0, cfg.suggest_limit).map((p) => p.entry);
+    // PT-06: with a scope (and `mvx_search_v2` on), the matching cities of the active localities
+    // come back as their own group (FR-2 Cities). Boards have no city.
+    if (!scope || scope === 'boards') return { data: top };
+    const v2 = SETTING.mvxSearchV2Features;
+    if (!(await this.settings.get(v2.key, v2.schema)).enabled) return { data: top };
+    const rows = await this.db.sql<{ slug: string }[]>`
+      SELECT DISTINCT city_slug AS slug FROM localities WHERE active ORDER BY city_slug`;
+    const cities = rows
+      .map((c) => ({ slug: c.slug, label: cityName(c.slug) }))
+      .filter((c) => {
+        const name = phraseForm(c.label);
+        return name.startsWith(needle) || name.includes(` ${needle}`);
+      })
+      .slice(0, 8);
+    return { data: top, cities };
   }
 
   /** `GET /studio/search/popular`: the chips J-37 stored, labelled now, inactive ones dropped. */

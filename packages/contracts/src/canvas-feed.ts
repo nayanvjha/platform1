@@ -20,6 +20,11 @@ const slug = z
 export const CanvasFeedQuery = IdeasQuery.extend({
   /** Only photos with a published design in this active Studio category. */
   studio_category: slug.optional(),
+  /**
+   * PT-02 (`mvx_feed_personalise`): `0` asks for the published order. Signed in with the switch on,
+   * the unfiltered feed is ordered by the member's picks unless this is `0`; ignored otherwise.
+   */
+  personalise: z.enum(['0', '1']).optional(),
 }).strict();
 export type CanvasFeedQuery = z.infer<typeof CanvasFeedQuery>;
 
@@ -39,3 +44,52 @@ export const CanvasFeedList = z
   })
   .strict();
 export type CanvasFeedList = z.infer<typeof CanvasFeedList>;
+
+/**
+ * PT-02 (TATVA-MVP-EXPERIENCE): "Why am I seeing this" for one tile, from the member's own picks
+ * only (`GET /canvas/feed/why/{ideaId}`). At most two reasons, or "Something different". 404 while
+ * `features.mvx_feed_personalise` is off.
+ */
+export const FeedWhyCode = z.enum(['style', 'room', 'followed', 'city', 'different']);
+export type FeedWhyCode = z.infer<typeof FeedWhyCode>;
+
+export const FeedWhy = z
+  .object({
+    idea_id: z.uuid(),
+    /** False for a member with no picks: the feed is in the published order. */
+    personalised: z.boolean(),
+    reasons: z
+      .array(
+        z.object({ code: FeedWhyCode, value: z.string().nullable(), label: z.string() }).strict(),
+      )
+      .max(2),
+    /** FR-9: the ordering rule in words. */
+    rule: z.string(),
+  })
+  .strict();
+export type FeedWhy = z.infer<typeof FeedWhy>;
+
+/** PT-02 FR-4: the four "See fewer like this" answers. */
+export const SeeFewerReason = z.enum([
+  'not_my_style',
+  'wrong_room',
+  'too_expensive',
+  'already_seen',
+]);
+export type SeeFewerReason = z.infer<typeof SeeFewerReason>;
+
+export const SeeFewerBody = z.object({ reason: SeeFewerReason }).strict();
+export type SeeFewerBody = z.infer<typeof SeeFewerBody>;
+
+/** What a "See fewer" recorded, so the app can name it and undo it. */
+export const SeeFewerResult = z
+  .object({
+    reason: SeeFewerReason,
+    /** The style slugs or the room now seen fewer of; empty for the two that hide one tile. */
+    styles: z.array(z.string()),
+    room: z.string().nullable(),
+    /** The tile itself is hidden from the feed (every answer hides it). */
+    hidden: z.literal(true),
+  })
+  .strict();
+export type SeeFewerResult = z.infer<typeof SeeFewerResult>;

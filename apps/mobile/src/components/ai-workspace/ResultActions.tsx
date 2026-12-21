@@ -140,6 +140,8 @@ export function ResultActionRow({
           <WsButton
             testID="ws-keep"
             label={saving ? t('ws.result.saving') : t('ws.result.save')}
+            // AI-08 (blueprint 09): Make it on a proposal is the only filled button on the screen.
+            variant="secondary"
             small
             disabled={readOnly}
             busy={saving}

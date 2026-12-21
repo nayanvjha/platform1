@@ -1,0 +1,290 @@
+import type { TasteRoom, TasteView } from '@tatva/contracts';
+import { router } from 'expo-router';
+import { useEffect, useState, type ReactNode } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { Icon } from '@tatva/icons/native';
+import { Button } from '@/components/Button';
+import { Dialog, useToast } from '@/components/Overlays';
+import { PushedScreen } from '@/components/PushedScreen';
+import { ErrorState, useOffline } from '@/components/States';
+import { Text } from '@/components/Text';
+import { pickState, tasteApi } from '@/lib/taste';
+import { color, radius, size, space } from '@/theme';
+import { TASTE, TASTE_BUDGET, TASTE_ROOM, styleLabel } from './taste-copy';
+
+/**
+ * PT-01 FR-4 "Your taste": every stored pick by group, each removable; the city and budget feel;
+ * the styles and rooms the member sees fewer of in Ideas (PT-02 FR-5), each undoable; "Change my
+ * picks" reopens the step prefilled; "Reset my taste" deletes everything after a confirmation.
+ * Removing a pick below 3 is refused by the server, so the screen says "Keep at least 3 picks, or
+ * reset your taste" instead of sending it. Offline turns every change off.
+ * TODO(UX-03): loading and error states move to the shared states kit.
+ */
+export function YourTasteScreen() {
+  const toast = useToast();
+  const offline = useOffline();
+  const [view, setView] = useState<TasteView | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const [confirm, setConfirm] = useState(false);
+
+  useEffect(() => {
+    let live = true;
+    void tasteApi.get().then(
+      (v) => {
+        if (live) setView(v);
+      },
+      () => {
+        if (live) setFailed(true);
+      },
+    );
+    return () => {
+      live = false;
+    };
+  }, [attempt]);
+
+  const run = (op: () => Promise<TasteView>, done?: string) => {
+    setBusy(true);
+    void op()
+      .then(
+        (v) => {
+          setView(v);
+          if (done) toast(done);
+        },
+        () => toast(TASTE.saveFailed),
+      )
+      .finally(() => setBusy(false));
+  };
+
+  if (failed && !view) {
+    return (
+      <PushedScreen title={TASTE.yourTaste}>
+        <ErrorState
+          title={TASTE.loadFailedTitle}
+          message={TASTE.loadFailedMessage}
+          onRetry={() => {
+            setFailed(false);
+            setAttempt((n) => n + 1);
+          }}
+        />
+      </PushedScreen>
+    );
+  }
+
+  const t = view?.taste;
+  const removePick = (room: TasteRoom | null, style: string | null) => {
+    if (!t) return;
+    const rooms = room ? t.rooms.filter((r) => r !== room) : t.rooms;
+    const styles = style ? t.styles.filter((s) => s !== style) : t.styles;
+    const left = pickState(rooms, styles).n;
+    if (left > 0 && left < 3) {
+      toast(TASTE.keepThree);
+      return;
+    }
+    run(() => tasteApi.put({ rooms, styles }));
+  };
+
+  return (
+    <PushedScreen
+      title={TASTE.yourTaste}
+      footer={
+        t ? (
+          <View style={sheet.footer}>
+            <Button
+              label={TASTE.change}
+              disabled={offline || busy}
+              onPress={() => router.push('/account/taste-step?mode=edit')}
+            />
+            <Button
+              label={TASTE.reset}
+              variant="destructive"
+              disabled={offline || busy}
+              onPress={() => setConfirm(true)}
+            />
+          </View>
+        ) : undefined
+      }
+    >
+      <View style={sheet.page}>
+        <Text variant="title1" accessibilityRole="header">
+          {TASTE.yourTaste}
+        </Text>
+        <Text variant="body" tone="secondary">
+          {TASTE.privacy}
+        </Text>
+        {!t ? (
+          <View accessibilityLabel={TASTE.loading} style={sheet.bones} testID="taste-loading">
+            <View style={sheet.bone} />
+            <View style={sheet.bone} />
+          </View>
+        ) : (
+          <>
+            <Section title={TASTE.rooms}>
+              {t.rooms.map((r) => (
+                <Removable
+                  key={r}
+                  label={TASTE_ROOM[r]}
+                  a11y={TASTE.remove(TASTE_ROOM[r])}
+                  disabled={offline || busy}
+                  onPress={() => removePick(r, null)}
+                />
+              ))}
+            </Section>
+            <Section title={TASTE.styles}>
+              {t.styles.map((s) => (
+                <Removable
+                  key={s}
+                  label={styleLabel(s)}
+                  a11y={TASTE.remove(styleLabel(s))}
+                  disabled={offline || busy}
+                  onPress={() => removePick(null, s)}
+                />
+              ))}
+            </Section>
+            {t.role === 'professional' ? (
+              <Section title={TASTE.trades}>
+                {t.trades.map((tr) => (
+                  <Removable
+                    key={tr}
+                    label={view.options.trades.find((o) => o.slug === tr)?.name ?? tr}
+                    a11y={TASTE.remove(tr)}
+                    disabled={offline || busy}
+                    onPress={() =>
+                      run(() => tasteApi.put({ trades: t.trades.filter((x) => x !== tr) }))
+                    }
+                  />
+                ))}
+              </Section>
+            ) : null}
+            <Section title={TASTE.cityGroup}>
+              {t.city_name ? (
+                <Removable
+                  label={t.city_name}
+                  a11y={TASTE.remove(t.city_name)}
+                  disabled={offline || busy}
+                  onPress={() => run(() => tasteApi.put({ city_slug: null }))}
+                />
+              ) : null}
+            </Section>
+            {t.role !== 'professional' ? (
+              <Section title={TASTE.budgetGroup}>
+                {t.budget_band ? (
+                  <Removable
+                    label={TASTE_BUDGET[t.budget_band]}
+                    a11y={TASTE.remove(TASTE_BUDGET[t.budget_band])}
+                    disabled={offline || busy}
+                    onPress={() => run(() => tasteApi.put({ budget_band: null }))}
+                  />
+                ) : null}
+              </Section>
+            ) : null}
+            {t.see_fewer.styles.length + t.see_fewer.rooms.length > 0 ? (
+              <Section title={TASTE.seeFewerGroup}>
+                {t.see_fewer.styles.map((s) => (
+                  <Removable
+                    key={`s-${s}`}
+                    label={styleLabel(s)}
+                    a11y={TASTE.stopSeeingFewer(styleLabel(s))}
+                    disabled={offline || busy}
+                    onPress={() => run(() => tasteApi.put({ undo_see_fewer: { styles: [s] } }))}
+                  />
+                ))}
+                {t.see_fewer.rooms.map((r) => (
+                  <Removable
+                    key={`r-${r}`}
+                    label={TASTE_ROOM[r as TasteRoom] ?? r}
+                    a11y={TASTE.stopSeeingFewer(TASTE_ROOM[r as TasteRoom] ?? r)}
+                    disabled={offline || busy}
+                    onPress={() =>
+                      run(() => tasteApi.put({ undo_see_fewer: { rooms: [r as TasteRoom] } }))
+                    }
+                  />
+                ))}
+              </Section>
+            ) : null}
+          </>
+        )}
+      </View>
+      <Dialog
+        visible={confirm}
+        title={TASTE.resetTitle}
+        body={TASTE.resetBody}
+        confirmLabel={TASTE.resetConfirm}
+        destructive
+        submitting={busy}
+        onCancel={() => setConfirm(false)}
+        onConfirm={() => {
+          setConfirm(false);
+          run(() => tasteApi.reset(), TASTE.resetDone);
+        }}
+      />
+    </PushedScreen>
+  );
+}
+
+function Section({ title, children }: { title: string; children: ReactNode }) {
+  const items = Array.isArray(children) ? children.filter(Boolean) : children ? [children] : [];
+  return (
+    <View style={sheet.group}>
+      <Text variant="label" accessibilityRole="header">
+        {title}
+      </Text>
+      {items.length === 0 ? (
+        <Text variant="small" tone="secondary">
+          {TASTE.none}
+        </Text>
+      ) : (
+        <View style={sheet.chips}>{children}</View>
+      )}
+    </View>
+  );
+}
+
+/** A removable pick: a 48 dp chip whose spoken name says what tapping does. */
+function Removable({
+  label,
+  a11y,
+  disabled,
+  onPress,
+}: {
+  label: string;
+  a11y: string;
+  disabled: boolean;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={a11y}
+      accessibilityState={{ disabled }}
+      disabled={disabled}
+      onPress={onPress}
+      style={[sheet.chip, disabled ? sheet.chipOff : null]}
+    >
+      <Text variant="label">{label}</Text>
+      <Icon name="close" size={size.iconMd} color={color.textSecondary} />
+    </Pressable>
+  );
+}
+
+const sheet = StyleSheet.create({
+  page: { gap: space[16], padding: space[16] },
+  group: { gap: space[8] },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space[8] },
+  chip: {
+    minHeight: size.target,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space[8],
+    paddingHorizontal: space[16],
+    borderRadius: radius.ctl,
+    borderWidth: 1,
+    borderColor: color.borderControl,
+    backgroundColor: color.surfaceCard,
+  },
+  chipOff: { opacity: 0.5 },
+  footer: { gap: space[8] },
+  bones: { gap: space[8] },
+  bone: { height: size.target, borderRadius: radius.ctl, backgroundColor: color.bgSunken },
+});

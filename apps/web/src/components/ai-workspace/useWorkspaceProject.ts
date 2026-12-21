@@ -4,6 +4,7 @@ import type {
   AddWorkspaceReference,
   CreateTurnRequest,
   CreateTurnResponse,
+  TurnDecisionResponse,
   WorkspaceTurnList,
   EditRegionRequest,
   StartEditResponse,
@@ -33,6 +34,8 @@ import {
   listTurns,
   renameVersion as patchVersionLabel,
   sendTurn as postTurn,
+  confirmTurn as postConfirm,
+  cancelTurn as postCancel,
   restoreVersion,
   startGeneration,
   startReading as postReading,
@@ -116,6 +119,12 @@ export interface WorkspaceProjectHook {
   rename: (versionId: string, label: string) => Promise<MemberResult<unknown>>;
   /** ARD 10: send a chat message; the two turns join the project and it is read again at once. */
   sendTurn: (body: CreateTurnRequest) => Promise<MemberResult<CreateTurnResponse>>;
+  /** AI-08: "Make it" (`yes`) or "Not now" on a proposal; the turn is replaced and read again. */
+  decideTurn: (
+    turnId: string,
+    yes: boolean,
+    nonce: string,
+  ) => Promise<MemberResult<TurnDecisionResponse>>;
   /** ARD 10: a page of older messages ("Show earlier messages"). */
   earlierTurns: (before: string | null) => Promise<MemberResult<WorkspaceTurnList>>;
   /** ARD 05: start the room reading, or read again (a new nonce). */
@@ -500,6 +509,25 @@ export function useWorkspaceProject(
     [projectId, f, write, apply, reload],
   );
 
+  const decideTurn = useCallback(
+    async (turnId: string, yes: boolean, nonce: string) => {
+      const r = await write((signal) =>
+        yes
+          ? postConfirm(projectId, turnId, nonce, { signal, f })
+          : postCancel(projectId, turnId, { signal, f }),
+      );
+      const p = projectRef.current;
+      if (r.ok && alive.current && p) {
+        // The turn as it now stands; the read that follows brings the run or edit Make it started.
+        const turn = r.data.assistant_turn;
+        apply({ ...p, turns: (p.turns ?? []).map((x) => (x.id === turn.id ? turn : x)) });
+        reload();
+      }
+      return r;
+    },
+    [projectId, f, write, apply, reload],
+  );
+
   const earlierTurns = useCallback(
     (before: string | null) =>
       write((signal) => listTurns(projectId, { before, limit: 50 }, { signal, f })),
@@ -642,6 +670,7 @@ export function useWorkspaceProject(
 
   return {
     sendTurn,
+    decideTurn,
     earlierTurns,
     startEdit,
     startSegments,

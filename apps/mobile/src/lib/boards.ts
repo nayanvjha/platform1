@@ -11,6 +11,20 @@ import {
   BoardProducts,
   SavedIn,
   SaveSuggestion,
+  FiledItem,
+  SectionSuggestion,
+  BoardMembers,
+  BoardActivity,
+  BoardAddedBy,
+  BoardPrivacyState,
+  type BoardPrivacy,
+  InvitationSent,
+  BoardInvitations,
+  SharedWithMe,
+  BoardInviteLink,
+  JoinedBoard,
+  type BoardMemberRole,
+  type InviteBoardMember,
   Share,
   ShareList,
   SharedBoardDetail,
@@ -88,6 +102,113 @@ export const boardsApi = {
   suggestion: (roomType: RoomType | null) =>
     api.request(roomType ? `/boards/suggestion?room_type=${enc(roomType)}` : '/boards/suggestion', {
       schema: SaveSuggestion,
+    }),
+  /** PT-05: the caller's unanswered invitations, and boards shared with them. */
+  invitations: () =>
+    api.request('/boards/invitations', { schema: BoardInvitations, screenId: 'B-08' }),
+  sharedWithMe: () =>
+    api.request('/boards/shared-with-me', { schema: SharedWithMe, screenId: 'B-08' }),
+  acceptInvitation: (boardId: string) =>
+    api.request(`/boards/invitations/${enc(boardId)}/accept`, {
+      method: 'POST',
+      schema: BoardMembers,
+      screenId: 'B-08',
+    }),
+  /** PT-05: a new 7-day view-only link; the token is shown once. */
+  createInviteLink: (boardId: string) =>
+    api.request(`/boards/${enc(boardId)}/invite-link`, {
+      method: 'POST',
+      schema: BoardInviteLink,
+      screenId: 'B-05',
+    }),
+  /** PT-05: the token travels in the body. */
+  joinByLink: (token: string) =>
+    api.request('/boards/invite-links/join', {
+      method: 'POST',
+      body: { token },
+      schema: JoinedBoard,
+      screenId: 'B-08',
+    }),
+  /** PT-05 (`mvx_board_collab`): the owner and collaborators of one board. */
+  members: (boardId: string) =>
+    api.request(`/boards/${enc(boardId)}/members`, { schema: BoardMembers, screenId: 'B-05' }),
+  /** PT-05: the answer is "sent" whether or not the number has an account. */
+  inviteMember: (boardId: string, body: InviteBoardMember) =>
+    api.request(`/boards/${enc(boardId)}/members`, {
+      method: 'POST',
+      body,
+      schema: InvitationSent,
+      screenId: 'B-05',
+    }),
+  changeMemberRole: (boardId: string, userId: string, role: BoardMemberRole) =>
+    api.request(`/boards/${enc(boardId)}/members/${enc(userId)}`, {
+      method: 'PATCH',
+      body: { role },
+      schema: BoardMembers,
+      screenId: 'B-05',
+    }),
+  removeMember: (boardId: string, userId: string) =>
+    api.request(`/boards/${enc(boardId)}/members/${enc(userId)}`, {
+      method: 'DELETE',
+      schema: NoContent,
+      screenId: 'B-05',
+    }),
+  /** PT-05: the board as a collaborator sees it (the owner may read it too). 404 once removed. */
+  asMember: (boardId: string) =>
+    api.request(`/boards/${enc(boardId)}/as-member`, { schema: BoardDetail, screenId: 'B-02' }),
+  /** PT-05: the newest lines under "Recent". */
+  activity: (boardId: string) =>
+    api.request(`/boards/${enc(boardId)}/activity`, { schema: BoardActivity, screenId: 'B-02' }),
+  /** PT-05: who added each item that is not the owner's, for "Added by". */
+  addedBy: (boardId: string) =>
+    api.request(`/boards/${enc(boardId)}/added-by`, { schema: BoardAddedBy, screenId: 'B-02' }),
+  /** PT-05: an editor adds an item to someone else's board. */
+  addMemberItem: (boardId: string, body: AddBoardItem, idempotencyKey: string) =>
+    api.request(`/boards/${enc(boardId)}/member-items`, {
+      method: 'POST',
+      body,
+      schema: AddBoardItemResult,
+      idempotencyKey,
+      screenId: 'B-02',
+    }),
+  /** PT-05: an editor removes an item they added. */
+  removeMemberItem: (boardId: string, itemId: string) =>
+    api.request(`/boards/${enc(boardId)}/member-items/${enc(itemId)}`, {
+      method: 'DELETE',
+      schema: NoContent,
+      screenId: 'B-02',
+    }),
+  /** PT-05: a member leaves (their own id); the owner removes anyone with `removeMember`. */
+  leaveBoard: (boardId: string, myUserId: string) =>
+    api.request(`/boards/${enc(boardId)}/members/${enc(myUserId)}`, {
+      method: 'DELETE',
+      schema: NoContent,
+      screenId: 'B-02',
+    }),
+  /** PT-05: the board's privacy and whether a live invite link exists. */
+  privacy: (boardId: string) =>
+    api.request(`/boards/${enc(boardId)}/privacy`, { schema: BoardPrivacyState, screenId: 'B-05' }),
+  /** PT-05 (owner): `public` answers 422 until publishing opens. */
+  setPrivacy: (boardId: string, privacy: BoardPrivacy) =>
+    api.request(`/boards/${enc(boardId)}/privacy`, {
+      method: 'PUT',
+      body: { privacy },
+      schema: BoardPrivacyState,
+      screenId: 'B-05',
+    }),
+  /** PT-04 (`mvx_save_v2`): the board's section for this room, or the name a new one takes. */
+  sectionSuggestion: (boardId: string, roomType: RoomType) =>
+    api.request(`/boards/${enc(boardId)}/sections/suggest?room_type=${enc(roomType)}`, {
+      schema: SectionSuggestion,
+      screenId: 'C-04',
+    }),
+  /** PT-04: files one item in the room's section, making it first when the board has none. */
+  fileInRoom: (boardId: string, itemId: string, roomType: RoomType) =>
+    api.request(`/boards/${enc(boardId)}/sections/file-item`, {
+      method: 'POST',
+      body: { item_id: itemId, room_type: roomType },
+      schema: FiledItem,
+      screenId: 'C-04',
     }),
   savedIn: (portfolioImageId: string) =>
     api.request(`/boards/saved-in?portfolio_image_id=${enc(portfolioImageId)}`, {
