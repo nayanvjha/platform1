@@ -119,6 +119,8 @@ describe('collaborative boards (PT-05)', () => {
     ]);
     // The push never names the board or the owner.
     expect(JSON.stringify(rows)).not.toMatch(/Push board|Asha/);
+    // Leave no open invitation behind for the later tests.
+    await call('delete', `/${b}/members/${family.userId}`).expect(204);
   });
 
   it('inviting again after a removal notifies again; Invite only stops a live link', async () => {
@@ -144,6 +146,7 @@ describe('collaborative boards (PT-05)', () => {
       .set(bearer(stranger.token))
       .send({ token: link.token })
       .expect(404);
+    await call('delete', `/${b}/members/${family.userId}`).expect(204);
   });
 
   it('invite by phone, accept, read as a member, see the activity', async () => {
