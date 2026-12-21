@@ -228,10 +228,11 @@ export const TRIM_STEPS_V14 = [
   'style_core',
 ] as const;
 
-function trimOne(
-  x: { id: SectionIdV14; text: string },
+/** One `TRIM_STEPS_V14` step applied to one section (compiler v16 reuses it). */
+export function trimOne<T extends { id: string; text: string }>(
+  x: T,
   step: (typeof TRIM_STEPS_V14)[number],
-): { id: SectionIdV14; text: string } {
+): T {
   if (!x.text) return x;
   if (step === x.id) return { ...x, text: '' };
   if (x.id !== 'style') return x;
