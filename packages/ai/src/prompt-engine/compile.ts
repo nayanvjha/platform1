@@ -66,8 +66,7 @@ export interface CompileOptions {
     | CompilerFragmentsV12
     | CompilerFragmentsV13
     | CompilerFragmentsV14
-    | CompilerFragmentsV15
-    | CompilerFragmentsV16;
+    | CompilerFragmentsV15; // v16 reuses the c15 map (CompilerFragmentsV16 is the same type)
   /** RR-5, compiler 6 to 12 only: what the member asked in the chat to keep unchanged. */
   keepList?: readonly string[] | null;
   /**
