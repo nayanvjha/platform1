@@ -188,4 +188,5 @@ staff override in the console, with a reason and an audit row (registry rule 3).
 | `mvx_moodboard_share` | Moodboard export footer and item list | Ideas and boards | yes | off | off |
 | `mvx_moodboard_products` | Real products inside a moodboard | Ideas and boards | yes | off | off |
 | `mvx_visual_search` | Find this look (search by photo) | Ideas and boards | yes | off | off |
+| `mvx_moderation_v2` | Moderation v2 (privacy reports) | People and projects | yes | off | off |
 | `mvx_home_next_step` | Home next step | People and projects | yes | off | off |

@@ -555,6 +555,8 @@ export const SETTING = {
   mvxPlanScaleGateFeatures: { key: 'features.mvx_plan_scale_gate', schema: FeatureSwitchSetting },
   /** PT-05: collaborative boards (seed 242). */
   mvxBoardCollabFeatures: { key: 'features.mvx_board_collab', schema: FeatureSwitchSetting },
+  /** PT-10: moderation v2, the privacy report reason (seed 377). */
+  mvxModerationV2Features: { key: 'features.mvx_moderation_v2', schema: FeatureSwitchSetting },
   /** PT-04: save into the room section (seed 241). */
   mvxSaveV2Features: { key: 'features.mvx_save_v2', schema: FeatureSwitchSetting },
   /** PT-03: source labels on ideas (seed 240). */

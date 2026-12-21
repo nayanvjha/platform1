@@ -1175,6 +1175,14 @@
       "production": "off"
     },
     {
+      "id": "mvx_moderation_v2",
+      "title": "Moderation v2 (privacy reports)",
+      "area": "People and projects",
+      "own_switch": true,
+      "staging": "off",
+      "production": "off"
+    },
+    {
       "id": "mvx_home_next_step",
       "title": "Home next step",
       "area": "People and projects",
