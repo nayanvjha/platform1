@@ -1,9 +1,12 @@
+import { offlineLine } from '@tatva/contracts';
 import { Icon, type IconName } from '@tatva/icons/native';
 import { useEffect, useState, type ReactNode } from 'react';
 import { StyleSheet, View, type DimensionValue } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useConnection } from '@/lib/connection';
 import { trackErrorShown } from '@/lib/error-events';
+import { activeLocale } from '@/lib/i18n';
+import { useLastSync } from '@/lib/last-sync';
 import { setOfflineStripHeight } from '@/lib/offline-strip';
 import { useRevealInSheet } from '@/lib/sheet-reveal';
 import { color, elevation, motion, radius, size, space, toneColor, type Tone } from '@/theme';
@@ -285,6 +288,8 @@ function useOfflineBannerClaimed(): boolean {
 export function OfflineBanner() {
   const connection = useConnection();
   const claimed = useOfflineBannerClaimed();
+  // UX-03: the kit's one offline line on every screen, with the time the server last answered.
+  const lastSync = useLastSync();
   const insets = useSafeAreaInsets();
   const [previous, setPrevious] = useState(connection);
   const [backOnline, setBackOnline] = useState(false);
@@ -316,8 +321,7 @@ export function OfflineBanner() {
           global
           tone="neutral"
           icon="offline"
-          title="You're offline"
-          message="You can read what is already loaded. Changes are not saved until you reconnect."
+          title={offlineLine(lastSync, 'phone', activeLocale())}
         />
       ) : connection === 'reconnecting' ? (
         <Banner global tone="neutral" icon="refresh" title="Reconnecting" />
