@@ -243,7 +243,7 @@ const styles = StyleSheet.create({
     height: size.target + space[16],
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: radius.ctl,
+    borderRadius: radius.round,
     backgroundColor: color.dangerBg,
   },
   markCalm: { backgroundColor: color.neutralBg },

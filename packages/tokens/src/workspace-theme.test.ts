@@ -69,7 +69,7 @@ describe('workspace theme', () => {
         execFileSync('node', [join(tmp, 'scripts/generate.mjs'), '--check'], { stdio: 'pipe' });
       expect(check).not.toThrow();
       const copy = join(tmp, 'css/tatva-workspace.css');
-      writeFileSync(copy, readFileSync(copy, 'utf8').replace('#F0EAD6', '#FFFFFF'));
+      writeFileSync(copy, readFileSync(copy, 'utf8').replace('#1E1D1A', '#FFFFFF'));
       expect(check).toThrow();
     } finally {
       rmSync(tmp, { recursive: true, force: true });
