@@ -219,6 +219,8 @@ export const FeatureFlagId = z.enum([
   'mvx_pro_completeness',
   // HZ-03 (TATVA-MVP-EXPERIENCE).
   'mvx_pro_claims',
+  // PT-06 (TATVA-MVP-EXPERIENCE).
+  'mvx_search_v2',
   // PT-01 (TATVA-MVP-EXPERIENCE).
   'mvx_taste_onboarding',
   // PT-02 (TATVA-MVP-EXPERIENCE).
@@ -1704,6 +1706,17 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     requires: ['mvx_pro_registration_v2'],
     testingDefault: false,
     note: 'HZ-03: a professional declares or submits claims (COA registration, GSTIN, qualification, years of experience, award) with evidence (GET and PUT /professionals/me/claims); staff decide each one in the console (POST /admin/verifications/{id}/claims/{claimId}/decision: verified, needs more, rejected with a reason). Verified only by staff (the worker cannot write the table; a verified row names the staff member). A changed verified value goes back to submitted. Off everywhere (seed 232) until the console and phone walks pass; D-MVX-04 (mandatory claims) not decided.',
+  },
+  {
+    id: 'mvx_search_v2',
+    title: 'One search box with a scope',
+    area: 'Ideas and boards',
+    brief: false,
+    built: true,
+    backing: [feature('mvx_search_v2')],
+    requires: ['smc_nl_search'],
+    testingDefault: false,
+    note: "PT-06: POST /search/parse takes an optional scope (ideas, professionals, boards) and then also answers scope_chips in that scope's vocabulary (for professionals the HZ-06 keys trade, budget_band, language, city, style; a budget band keeps the words it came from, Hindi amount phrases included) and scope_not_used. Code over word lists only; Tatva AI never adds these; the sentence is never stored or logged. No legal gate. Off everywhere (seed 252) until the phone search screen and its walk pass.",
   },
   {
     id: 'mvx_taste_onboarding',
