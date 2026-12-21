@@ -164,16 +164,14 @@ export function AiHub() {
       ) : null}
       {panel ? <AIStatePanel state={panel} role={role} onAction={onAction} /> : null}
 
-      {/* AHS-P08.4: Tatva AI changes to a piece that wait for the person, first on the home. */}
-      {!suspended ? <WaitingForYou /> : null}
-      {!suspended && !offlinePanelOnly ? <ContinueStart /> : null}
-
       {showWorkspace && designerOn(features) ? (
         // AI-01: the one door into the guided flow; the projects list stays under "My designs".
-        // 05c (approved prototype 2): a sample room to drag, then one ink "Redesign my room".
+        // 05c (approved prototype 2): right under the headline, a sample room to drag, then one ink
+        // "Redesign my room"; continuing work and the other starts follow.
         <View style={styles.door}>
           <BeforeAfter
             sample={{ before: aiBeforePhoto, after: aiAfterPhoto }}
+            aspect={1}
             afterLabel={HUB.sampleAfter}
             ideaLabel={HUB.sampleLine}
           />
@@ -187,6 +185,10 @@ export function AiHub() {
           </Text>
         </View>
       ) : null}
+      {/* AHS-P08.4: Tatva AI changes to a piece that wait for the person, first on the home. */}
+      {!suspended ? <WaitingForYou /> : null}
+      {!suspended && !offlinePanelOnly ? <ContinueStart /> : null}
+
       {showWorkspace ? (
         <RoomStartCard
           onPress={() => router.push('/ai/workspace')}

@@ -149,7 +149,8 @@ export function BeforeAfter({
           <Picture
             id={beforeId}
             source={sample?.before}
-            style={StyleSheet.absoluteFill}
+            // A bundled picture is sized like the after one, so the two line up under the divider.
+            style={sample ? [s.at0, s.full, { width }] : StyleSheet.absoluteFill}
             label={words.before}
           />
           <View
@@ -249,6 +250,7 @@ const s = StyleSheet.create({
   },
   clip: { position: 'absolute', top: 0, bottom: 0, left: 0, overflow: 'hidden' },
   full: { height: '100%' },
+  at0: { position: 'absolute', top: 0, left: 0 },
   divider: {
     position: 'absolute',
     top: 0,

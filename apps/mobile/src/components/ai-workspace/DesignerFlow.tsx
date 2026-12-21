@@ -201,7 +201,7 @@ function PhotoStep({ onReady }: { onReady: (projectId: string) => void }) {
         }
       >
         {offline ? <WsNote title={COPY.offline} testID="designer-offline" /> : null}
-        <PhotoIntake intake={intake} disabled={offline} withConsent={ai.withConsent} />
+        <PhotoIntake intake={intake} disabled={offline} withConsent={ai.withConsent} bare />
       </Frame>
       <AIConsentSheet {...ai.sheet} />
     </>

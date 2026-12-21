@@ -3,7 +3,6 @@ import { useMemo, useState } from 'react';
 import { Image, Pressable, StyleSheet, View } from 'react-native';
 import { useReducedMotion } from '@/lib/use-reduced-motion';
 import { color, radius, size, space } from '@/theme';
-import { SampleTag, Tag } from '../Display';
 import { IconButton } from '../IconButton';
 import { Text } from '../Text';
 import { AITagCorner } from './AITag';
@@ -160,13 +159,29 @@ export function IdeaTile({
         <View style={styles.caption}>
           {/* Prototype 8 (05c): no words over the photograph; where it came from sits here. */}
           {sample || source ? (
+            // One quiet line, as in the prototype: "Licensed photograph · Sample".
             <View style={styles.sample} pointerEvents="none" testID="idea-source-corner">
-              {source ? <Tag label={source} /> : null}
-              {sample ? <SampleTag /> : null}
+              {source ? (
+                <Text variant="caption" tone="tertiary">
+                  {source}
+                </Text>
+              ) : null}
+              {source && sample ? (
+                <Text variant="caption" tone="tertiary">
+                  ·
+                </Text>
+              ) : null}
+              {sample ? (
+                <Text variant="caption" tone="tertiary">
+                  Sample
+                </Text>
+              ) : null}
             </View>
           ) : tag ? (
             <View style={styles.sample} pointerEvents="none">
-              <Tag label={tag} />
+              <Text variant="caption" tone="tertiary">
+                {tag}
+              </Text>
             </View>
           ) : null}
           <Text variant={title ? 'label' : 'caption'} numberOfLines={title ? 2 : 1}>
@@ -215,7 +230,7 @@ const styles = StyleSheet.create({
     backgroundColor: color.bgSunken,
   },
   fill: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 },
-  sample: { flexDirection: 'row', flexWrap: 'wrap', gap: space[4], paddingBottom: space[4] },
+  sample: { flexDirection: 'row', flexWrap: 'wrap', columnGap: space[4] },
   failed: {
     position: 'absolute',
     top: 0,
