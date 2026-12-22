@@ -7,6 +7,8 @@ import { spineApi } from '@/lib/project-spine';
 import { MoodboardListScreen } from '../moodboards/MoodboardListScreen';
 import { NewPlanScreen } from '../plans/NewPlanScreen';
 import { BoardEditor } from '../boards/BoardEditor';
+import { CanvasListScreen } from '../canvas/CanvasListScreen';
+import { TemplatesScreen } from '../canvas/TemplatesScreen';
 import { wrap as render } from '../project-record/testing';
 import { chipName, ProjectChip } from './ProjectChip';
 
@@ -181,6 +183,8 @@ describe('the tools that name their project', () => {
     ['Moodboards', (id) => <MoodboardListScreen projectId={id} />],
     ['New plan', (id) => <NewPlanScreen projectId={id} />],
     ['New board', (id) => <BoardEditor projectId={id ?? undefined} />],
+    ['Canvases', (id) => <CanvasListScreen projectId={id ?? ''} />],
+    ['Canvas templates', (id) => <TemplatesScreen projectId={id} />],
   ];
   it.each(tools)('%s: names the project, and offers one when there is none', async (_, tool) => {
     const view = render(tool(ID));
