@@ -412,3 +412,48 @@ describe('useWorkspaceProject: ARD 08 inspiration pictures', () => {
     expect(seen.hook!.refresh).toBe('idle');
   });
 });
+
+// AI-08: Make it and Not now go to the turn's own routes, replace the turn and read the project
+// again (so the poller follows the run Make it started). TEST FIXTURES.
+describe('useWorkspaceProject: AI-08 decide', () => {
+  const TURN = ID(50);
+  const proposal = {
+    id: TURN,
+    role: 'assistant' as const,
+    text: 'TEST FIXTURE proposal',
+    intent: { kind: 'generate' as const, direction: 'Japandi look' },
+    planned_changes: ['Whole room'],
+    keep: [],
+    action: { kind: 'none' as const },
+    status: 'planned' as const,
+    run_id: null,
+    created_at: '2026-11-23T10:00:00.000Z',
+  };
+
+  it('Make it posts the nonce to .../confirm, Not now posts to .../cancel; each reads again', async () => {
+    const queued = { ...proposal, status: 'queued', action: { kind: 'generation', run_id: ID(2) } };
+    const fetcher = vi.fn((url: string, init?: RequestInit) => {
+      if (init?.method === 'POST') return json(200, { assistant_turn: queued });
+      return json(200, { ...project([]), turns: [proposal] });
+    });
+    act(() => root.render(createElement(Probe, { fetcher: fetcher as unknown as typeof fetch })));
+    await flush();
+    const before = reads(fetcher);
+    let r: Awaited<ReturnType<WorkspaceProjectHook['decideTurn']>> | undefined;
+    await act(async () => {
+      r = await seen.hook!.decideTurn(TURN, true, 'n'.repeat(20));
+    });
+    await flush();
+    expect(r!.ok).toBe(true);
+    const post = fetcher.mock.calls.find((c) => c[1]?.method === 'POST')!;
+    expect(String(post[0])).toContain(`/workspace/projects/${PROJECT}/turns/${TURN}/confirm`);
+    expect(JSON.parse(post[1]!.body as string)).toEqual({ nonce: 'n'.repeat(20) });
+    expect(reads(fetcher)).toBeGreaterThan(before);
+
+    await act(async () => {
+      await seen.hook!.decideTurn(TURN, false, 'n'.repeat(20));
+    });
+    const posts = fetcher.mock.calls.filter((c) => c[1]?.method === 'POST');
+    expect(String(posts[1]![0])).toContain(`/turns/${TURN}/cancel`);
+  });
+});
