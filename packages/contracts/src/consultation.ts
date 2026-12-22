@@ -1,4 +1,4 @@
-import { ConversationCreated } from './conversations';
+import { ConversationCreated, EnquiryLookInput } from './conversations';
 import { EnquiryProjectShareInput } from './enquiry-project-share';
 import { RoomType } from './portfolio';
 import { ProBudgetBand } from './professionals';
@@ -79,6 +79,8 @@ export const ConsultationCreate = z
       .max(CONSULTATION_CONCEPTS_MAX)
       .refine((ids) => new Set(ids).size === ids.length, { message: 'duplicate_id' })
       .optional(),
+    /** INT-03 FR-6: the look sent with the request. Behind `mvx_look_search`; refused while off. */
+    look: EnquiryLookInput.optional(),
     /** FR-2: "Update my project too". Only when true are the answers kept on `home_project_id`. */
     update_project: z.boolean().optional(),
   })

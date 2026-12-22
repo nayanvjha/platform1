@@ -287,6 +287,39 @@ describe('shortlist', () => {
     await setFlag('features.mvx_shortlist', true);
   });
 
+  it('moves saved professionals onto a new project, leaves a blocked one, and a copy takes none', async () => {
+    const saved = async () =>
+      ShortlistList.parse(
+        (await as(stranger.token).get('/me/saved-professionals').expect(200)).body,
+      ).entries.map((e) => e.professional_id);
+    const create = async (path: string, body: object) =>
+      HomeProjectDetail.parse((await as(stranger.token).post(path, body).expect(201)).body).id;
+    const listOf = async (id: string) =>
+      ShortlistList.parse(
+        (await as(stranger.token).get(`/home-projects/${id}/shortlist`).expect(200)).body,
+      ).entries.map((e) => e.professional_id);
+    for (const p of [pros[3]!, pros[4]!, pros[5]!])
+      await as(stranger.token).put(`/me/saved-professionals/${p.proId}`).expect(200);
+    await h.db.sql`INSERT INTO blocks (blocker_user_id, blocked_user_id)
+                   VALUES (${pros[4]!.userId}, ${stranger.userId})`;
+
+    // Switched off: a new project takes nobody and nothing is lost.
+    await setFlag('features.mvx_shortlist', false);
+    await create('/home-projects', { name: 'Before' });
+    await setFlag('features.mvx_shortlist', true);
+    expect(await saved()).toHaveLength(3);
+
+    const first = await create('/home-projects', { name: 'My first home' });
+    expect(await listOf(first)).toEqual([pros[3]!.proId, pros[5]!.proId]);
+    expect(await saved()).toEqual([pros[4]!.proId]);
+
+    await h.db.sql`DELETE FROM blocks WHERE blocked_user_id = ${stranger.userId}`;
+    const copy = await create(`/home-projects/${first}/duplicate`, {});
+    expect(await listOf(copy)).toEqual([]);
+    expect(await saved()).toEqual([pros[4]!.proId]);
+    await as(stranger.token).del(`/me/saved-professionals/${pros[4]!.proId}`).expect(204);
+  });
+
   it('shows rating, price and finished jobs only from records, and ratings only while reviews are on', async () => {
     await h.db.sql`INSERT INTO professional_review_stats (professional_id, review_count, rating_avg)
                    VALUES (${pros[1]!.proId}, 4, 4.25)`;

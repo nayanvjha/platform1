@@ -267,6 +267,33 @@ describe('INT-03 professionals for a look', () => {
     await setting('features.mvx_look_search', { enabled: true });
   });
 
+  it('sends the look with a consultation request, and replaces the earlier look', async () => {
+    await setting('features.mvx_consultation', { enabled: true });
+    const res = await request(server())
+      .post('/api/v1/conversations/consultation')
+      .set(bearer(viewer.token))
+      .set('Idempotency-Key', randomUUID())
+      .send({
+        professional_id: pros.styled.id,
+        room_type: 'kitchen',
+        budget_band: '5_to_15l',
+        timeline: 'exploring',
+        mode: 'message_first',
+        windows: [],
+        client_msg_id: randomUUID(),
+        look: { source: 'idea', portfolio_image_id: imageId },
+      })
+      // The same two people are already talking, so it joins that conversation.
+      .expect(200);
+    const id = (res.body as { conversation: { id: string } }).conversation.id;
+    const read = await request(server())
+      .get(`/api/v1/conversations/${id}/look`)
+      .set(bearer(viewer.token))
+      .expect(200);
+    expect(EnquiryLook.parse(read.body)).toMatchObject({ source: 'idea', styles: [] });
+    await setting('features.mvx_consultation', { enabled: false });
+  });
+
   it('a trade that needs a registration lists nobody before the check', async () => {
     const [arch] = await h.db.sql<{ id: string; slug: string }[]>`
       SELECT id, slug FROM categories WHERE requires_registration IS NOT NULL LIMIT 1`;
@@ -284,5 +311,73 @@ describe('INT-03 professionals for a look', () => {
     await look({ ...base, home_project_id: boardId }).expect(400);
     const photo = await read({ ...base, portfolio_image_id: imageId });
     expect(photo.applied.styles.map((s) => s.id)).toEqual([styleId]);
+  });
+
+  it("reads a concept's own style, through copies, only for its owner and their household", async () => {
+    const person = viewer.userId;
+    const file = async () => {
+      const [f] = await h.db.sql<{ id: string }[]>`
+        INSERT INTO files (owner_user_id, purpose, visibility, source_kind, storage_key, mime, size_bytes, variants,
+                           scan_status, moderation_status, exif_stripped)
+        VALUES (${person}, 'ai_output', 'private', 'ai_output', ${`incoming/int-03-${randomUUID()}`}, 'image/jpeg', 1000,
+                '{"display":"v/d","thumb":"v/t"}', 'clean', 'approved', true) RETURNING id`;
+      return f!.id;
+    };
+    const [home] = await h.db.sql<{ id: string }[]>`
+      INSERT INTO home_projects (owner_user_id, name) VALUES (${person}, 'Look home') RETURNING id`;
+    const [design] = await h.db.sql<{ id: string }[]>`
+      INSERT INTO design_projects (owner_user_id, title, room_type, home_project_id)
+      VALUES (${person}, 'Look study', 'study', ${home!.id}) RETURNING id`;
+    const photo = await file();
+    const [run] = await h.db.sql<{ id: string }[]>`
+      INSERT INTO ai_runs (user_id, capability, status, prompt_version, input_hash, consent_version,
+                           data_left_india)
+      VALUES (${person}, 'room_redesign', 'done', 'p1', ${'b'.repeat(64)}, 'v1', true) RETURNING id`;
+    await h.db.sql`
+      INSERT INTO room_redesigns (run_id, user_id, project_id, base_version, source_file_id, request)
+      VALUES (${run!.id}, ${person}, ${design!.id}, 0, ${photo}, ${JSON.stringify({ style_id: styleId })}::jsonb)`;
+    const version = async (number: number, runId: string | null, from: string | null) => {
+      const [v] = await h.db.sql<{ id: string }[]>`
+        INSERT INTO redesign_versions (project_id, user_id, number, kind, file_id, original_file_id,
+                                       made_with_ai, run_id, source_version_id)
+        VALUES (${design!.id}, ${person}, ${number}, ${from ? 'copy' : 'ai_redesign'}, ${await file()},
+                ${photo}, true, ${runId}, ${from}) RETURNING id`;
+      return v!.id;
+    };
+    const made = await version(1, run!.id, null);
+    const copy = await version(2, null, made);
+    const [again] = await h.db.sql<{ id: string }[]>`
+      INSERT INTO ai_runs (user_id, capability, status, prompt_version, input_hash, consent_version,
+                           data_left_india)
+      VALUES (${person}, 'room_redesign', 'done', 'p1', ${'c'.repeat(64)}, 'v1', true) RETURNING id`;
+    await h.db.sql`
+      INSERT INTO room_redesigns (run_id, user_id, project_id, base_version, source_file_id, request)
+      VALUES (${again!.id}, ${person}, ${design!.id}, 0, ${photo}, ${JSON.stringify({ variations_of: copy, count: 2 })}::jsonb)`;
+    const another = await version(3, again!.id, null);
+    for (const concept_id of [made, copy, another]) {
+      const mine = await read({ ...base, concept_id }, viewer.token);
+      expect(mine.applied.styles.map((s) => s.id)).toEqual([styleId]);
+      expect(order(mine)[0]).toBe(pros.styled.slug);
+      // The concept's picture is private: only its style is used.
+      expect(mine.look_image).toBeNull();
+    }
+    // A design with nothing approved names no concept; approved, its own id does.
+    await look({ ...base, concept_id: design!.id }, viewer.token).expect(404);
+    await h.db.sql`UPDATE design_projects SET approved_redesign_version_id = ${copy},
+                          approved_by_user_id = ${person}, approved_at = now() WHERE id = ${design!.id}`;
+    await look({ ...base, concept_id: design!.id }, viewer.token).expect(200);
+
+    await look({ ...base, concept_id: made }).expect(404);
+    await look({ ...base, concept_id: design!.id }, other.token).expect(404);
+    const join = (role: string) => h.db.sql`
+      INSERT INTO project_members (project_id, user_id, role, status, invited_by)
+      VALUES (${home!.id}, ${other.userId}, ${role}, 'active', ${person})`;
+    await join('professional');
+    await look({ ...base, concept_id: design!.id }, other.token).expect(404);
+    await h.db.sql`DELETE FROM project_members WHERE project_id = ${home!.id}`;
+    await join('viewer');
+    await look({ ...base, concept_id: design!.id }, other.token).expect(200);
+    // On the project but neither approved nor saved to it: still the owner's alone.
+    await look({ ...base, concept_id: made }, other.token).expect(404);
   });
 });

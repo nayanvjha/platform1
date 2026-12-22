@@ -5,7 +5,7 @@ import { z } from './zod';
 
 /**
  * INT-03 "Find professionals for this look": `POST /professionals/for-look`, behind
- * `mvx_look_search` (404 while off). A look is a board or a portfolio photo turned into plain
+ * `mvx_look_search` (404 while off). A look is a board, a portfolio photo or a Tatva AI concept turned into plain
  * filters. City and trade exclude; style and budget only order. Nothing is sent to anyone, and no
  * project, address or pincode is accepted here.
  */
@@ -24,6 +24,12 @@ export const LookQuery = z
     board_id: id.optional(),
     /** A public portfolio photo (an idea). */
     portfolio_image_id: id.optional(),
+    /**
+     * A Tatva AI concept: a kept room design version of the member's own, or one saved on a home
+     * project they are on. A room design's own id stands for the version its owner approved. The
+     * style is the one the concept was made with. Signed-in members only.
+     */
+    concept_id: id.optional(),
     trade: slug.optional(),
     city: slug.optional(),
     /** When present, replaces the styles read from the board or photo (chips the member kept). */
@@ -33,7 +39,9 @@ export const LookQuery = z
     limit: z.number().int().min(1).max(LOOK_PAGE_MAX).optional(),
   })
   .strict()
-  .refine((q) => !(q.board_id && q.portfolio_image_id), { message: 'one_source' });
+  .refine((q) => [q.board_id, q.portfolio_image_id, q.concept_id].filter((v) => v).length <= 1, {
+    message: 'one_source',
+  });
 export type LookQuery = z.infer<typeof LookQuery>;
 
 export const LookResult = z

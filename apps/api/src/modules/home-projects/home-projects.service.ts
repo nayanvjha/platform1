@@ -25,8 +25,10 @@ import { ApiError } from '../../common/errors/api-error';
 import { DB } from '../../infra/infra.module';
 import type { Runner } from '../conversations/conversation-views';
 import { projectAccess, type ProjectNeed } from '../projects/project-access';
+import { takeSavedProfessionals } from '../projects/shortlist.service';
 import { insertVersionRow, preparePlan, readStoredPlan } from '../plans/plan-store';
 import { SETTING } from '../settings/keys';
+import { FeatureFlagsService } from '../settings/feature-flags.service';
 import { SettingsService } from '../settings/settings.service';
 
 interface ProjectRow {
@@ -97,6 +99,7 @@ export class HomeProjectsService {
     @Inject(DB) private readonly handle: DbHandle,
     private readonly settings: SettingsService,
     private readonly audit: AuditService,
+    private readonly features: FeatureFlagsService,
   ) {}
 
   private get db() {
@@ -249,12 +252,14 @@ export class HomeProjectsService {
 
   /**
    * Inserts a project inside the caller's transaction (also used by `POST /plans` without a
-   * project, which makes one named after the plan).
+   * project, which makes one named after the plan). HZ-08: it takes the professionals its owner
+   * saved without a project; a copy of a project does not.
    */
   async insertProject(
     tx: Tx,
     me: string,
     input: Pick<CreateHomeProject, 'name' | 'brief' | 'requirements' | 'design'>,
+    { copy = false }: { copy?: boolean } = {},
   ): Promise<string> {
     await this.assertRoomForProjects(tx, me, 1);
     const [row] = (await tx.execute(sql`
@@ -264,7 +269,14 @@ export class HomeProjectsService {
               ${input.requirements ? JSON.stringify(input.requirements) : null}::jsonb,
               ${input.design ? JSON.stringify(redactDesign(input.design)) : null}::jsonb)
       RETURNING id`)) as unknown as { id: string }[];
-    return row!.id;
+    const id = row!.id;
+    if (
+      !copy &&
+      (await this.features.isOn('mvx_shortlist')) &&
+      (await this.features.isOn('project_spine'))
+    )
+      await takeSavedProfessionals(tx, me, id);
+    return id;
   }
 
   async create(actor: UserActor, body: CreateHomeProject): Promise<HomeProjectDetail> {
@@ -338,12 +350,17 @@ export class HomeProjectsService {
         scene: unknown;
       }[];
       const name = body.name ?? `Copy of ${src.name}`.slice(0, 80);
-      const newId = await this.insertProject(tx, me, {
-        name,
-        brief: readJson(PlanBrief, src.brief) ?? undefined,
-        requirements: readJson(HomeRequirements, src.requirements) ?? undefined,
-        design: readJson(HomeProjectDesign, designOnly(src.design)) ?? undefined,
-      });
+      const newId = await this.insertProject(
+        tx,
+        me,
+        {
+          name,
+          brief: readJson(PlanBrief, src.brief) ?? undefined,
+          requirements: readJson(HomeRequirements, src.requirements) ?? undefined,
+          design: readJson(HomeProjectDesign, designOnly(src.design)) ?? undefined,
+        },
+        { copy: true },
+      );
       const [count] = (await tx.execute(sql`
         SELECT count(*)::int AS n FROM home_plans WHERE owner_user_id = ${me} AND deleted_at IS NULL`)) as unknown as {
         n: number;
