@@ -309,14 +309,14 @@ const deferred = <T,>() => {
 const D = detail();
 
 describe('C-02 states (T-D01 to T-D03)', () => {
-  it('C-02 / Not available / 390: the title and "Back to Canvas", no reason and no maker', async () => {
+  it('C-02 / Not available / 390: the title and "Back to Ideas", no reason and no maker', async () => {
     routes[`GET /ideas/${D.id}`] = fail(new ApiError('IDEA_NOT_FOUND', 404, 'req'));
     await show(<IdeaScreen id={D.id} />);
     expect(screen.getByText('This idea is no longer available on Tatva.')).toBeTruthy();
     expect(screen.queryByText('It may have been removed by the professional.')).toBeNull();
     expect(screen.queryByText('Kavya Rao')).toBeNull();
     expect(screen.queryByText('Warm kitchen, Sector 56')).toBeNull();
-    fireEvent.press(screen.getByLabelText('Back to Canvas'));
+    fireEvent.press(screen.getByLabelText('Back to Ideas'));
     expect(mockNavigate).toHaveBeenCalledWith('/canvas');
   });
 
