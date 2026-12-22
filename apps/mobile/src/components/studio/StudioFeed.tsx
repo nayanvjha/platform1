@@ -304,7 +304,7 @@ export function StudioFeed() {
           </Text>
         </Pressable>
         {filterCount > 0 ? (
-          <Pressable accessibilityRole="button" onPress={clearFilters} hitSlop={space[12]}>
+          <Pressable accessibilityRole="button" onPress={clearFilters} style={s.clear}>
             <Text variant="label" tone="link">
               {STUDIO.clear}
             </Text>
@@ -424,5 +424,6 @@ const s = StyleSheet.create({
     backgroundColor: color.surfaceRaised,
   },
   pressed: { backgroundColor: color.bgSubtle },
+  clear: { minHeight: size.target, minWidth: size.target, justifyContent: 'center' },
   sheet: { gap: space[12] },
 });
