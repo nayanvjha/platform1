@@ -12,15 +12,24 @@ import {
   RoomType,
 } from '@tatva/contracts';
 import { useRouter } from 'next/navigation';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import styles from '../plan-studio/studio.module.css';
+import { signInHref } from '../sharing/return-path';
 import { BUDGET_BANDS } from '@/lib/pro-registration';
+import { readDraft, writeDraft } from './consultation-draft';
 import { consultationApi } from './consultation-client';
-import { CONSULT_COPY, PART_LABELS, ROOM_LABELS, sendRefusal } from './consultation-copy';
+import {
+  CONSULT_COPY,
+  PART_LABELS,
+  ROOM_LABELS,
+  sendRefusal,
+  todayInIndia,
+} from './consultation-copy';
 
 /**
  * HZ-09 (web): the structured consultation request to one professional. The answers are checked in
- * words before sending; one idempotency key per set of answers; on success the thread opens. Nothing
+ * words before sending; one idempotency key per set of answers; on success the thread opens. The
+ * answers stay in this tab until sent, so signing in or a reload does not lose them. Nothing
  * from the member's project is shared here (the share ticks stay behind `enquiry_project_share`).
  * Behind `mvx_consultation`. TODO(UX-03): replace the plain states with the shared states kit.
  */
@@ -28,10 +37,13 @@ export function ConsultationForm({
   professionalId,
   professionalName,
   slug,
+  replies,
 }: {
   professionalId: string;
   professionalName: string;
   slug: string;
+  /** The professional's usual reply time, in words; null when there is no figure yet. */
+  replies: string | null;
 }) {
   const router = useRouter();
   const [room, setRoom] = useState<RoomType | ''>('');
@@ -47,9 +59,32 @@ export function ConsultationForm({
   const [problem, setProblem] = useState<string | null>(null);
   const [off, setOff] = useState(false);
   const [signedOut, setSignedOut] = useState(false);
-  // One key and one client message id per opening of the form, so a retry never sends twice.
-  const key = useRef(crypto.randomUUID());
-  const msgId = useRef(crypto.randomUUID());
+  // One key and one client message id per set of answers: a retry never sends twice, and changed
+  // answers are a new request.
+  const attempt = useRef<{ answers: string; key: string; msgId: string } | null>(null);
+
+  const draftKey = `tatva-consultation-${slug}`;
+  const [restored, setRestored] = useState(false);
+  useEffect(() => {
+    const d = readDraft(draftKey);
+    if (d) {
+      // The kept answers live in the browser only, so they arrive after the first paint.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setRoom(d.room);
+      setArea(d.area);
+      setBand(d.band);
+      setTimeline(d.timeline);
+      setPincode(d.pincode);
+      setMode(d.mode);
+      setWindows(d.windows);
+      setMessage(d.message);
+    }
+    setRestored(true);
+  }, [draftKey]);
+  useEffect(() => {
+    if (!restored) return;
+    writeDraft(draftKey, { room, area, band, timeline, pincode, mode, windows, message });
+  }, [restored, draftKey, room, area, band, timeline, pincode, mode, windows, message]);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -62,33 +97,42 @@ export function ConsultationForm({
       next.area = CONSULT_COPY.badArea;
     if (pincode.trim() !== '' && !/^[1-9][0-9]{5}$/.test(pincode.trim()))
       next.pincode = CONSULT_COPY.badPincode;
+    const asked = windows.filter((w) => w.date);
+    if (asked.some((w) => w.date < todayInIndia())) next.windows = CONSULT_COPY.pastDay;
+    else if (new Set(asked.map((w) => `${w.date}:${w.part}`)).size !== asked.length)
+      next.windows = CONSULT_COPY.sameTime;
     setErrors(next);
     if (Object.keys(next).length > 0 || !room || !band || !timeline) return;
     setBusy(true);
     setProblem(null);
+    const body = {
+      professional_id: professionalId,
+      room_type: room,
+      ...(areaN !== null ? { area_sqft: areaN } : {}),
+      budget_band: band,
+      timeline,
+      ...(pincode.trim() ? { pincode: pincode.trim() } : {}),
+      mode,
+      windows: asked,
+      ...(message.trim() ? { message: message.trim() } : {}),
+    };
+    const answers = JSON.stringify(body);
+    if (attempt.current?.answers !== answers)
+      attempt.current = { answers, key: crypto.randomUUID(), msgId: crypto.randomUUID() };
     const r = await consultationApi.create(
-      {
-        professional_id: professionalId,
-        room_type: room,
-        ...(areaN !== null ? { area_sqft: areaN } : {}),
-        budget_band: band,
-        timeline,
-        ...(pincode.trim() ? { pincode: pincode.trim() } : {}),
-        mode,
-        windows: windows.filter((w) => w.date),
-        ...(message.trim() ? { message: message.trim() } : {}),
-        client_msg_id: msgId.current,
-      },
-      key.current,
+      { ...body, client_msg_id: attempt.current.msgId },
+      attempt.current.key,
     );
     setBusy(false);
     if (r.ok) {
+      setRestored(false);
+      writeDraft(draftKey, null);
       router.push(`/messages/${r.data.conversation.id}`);
       return;
     }
     if (r.status === 404) setOff(true);
     else if (r.status === 401) setSignedOut(true);
-    else setProblem(sendRefusal(r.status, r.code, r.details));
+    else setProblem(sendRefusal(r.status, r.code));
   }
 
   if (off)
@@ -104,15 +148,18 @@ export function ConsultationForm({
         <h1 className={styles.display}>{CONSULT_COPY.title}</h1>
         <p>
           {CONSULT_COPY.signIn}{' '}
-          <a href={`/sign-in?next=/professionals/${encodeURIComponent(slug)}/enquire`}>Sign in</a>
+          <a href={signInHref(`/professionals/${encodeURIComponent(slug)}/enquire`)}>
+            {CONSULT_COPY.signInLink}
+          </a>
         </p>
       </main>
     );
   return (
     <main className={styles.accountPage} data-testid="consult-form">
       <h1 className={styles.display}>{CONSULT_COPY.title}</h1>
-      <p className={styles.muted}>
-        {CONSULT_COPY.intro} ({professionalName})
+      <p className={styles.muted}>{CONSULT_COPY.intro(professionalName)}</p>
+      <p className={styles.muted} data-testid="consult-reply">
+        {replies ?? CONSULT_COPY.newToTatva}
       </p>
       <form
         onSubmit={(e) => void submit(e)}
@@ -166,7 +213,7 @@ export function ConsultationForm({
         <Select
           label={CONSULT_COPY.mode}
           value={mode}
-          onChange={(v) => setMode(v as ConsultationMode)}
+          onChange={(v) => setMode((v || 'message_first') as ConsultationMode)}
           options={ConsultationMode.options.map((m) => [m, CONSULTATION_MODE_LABELS[m]])}
         />
         <fieldset style={{ border: 0, padding: 0, margin: 0 }}>
@@ -177,6 +224,7 @@ export function ConsultationForm({
                 <span>{CONSULT_COPY.day}</span>
                 <input
                   type="date"
+                  min={todayInIndia()}
                   className={styles.input}
                   value={w.date}
                   onChange={(e) =>
@@ -215,6 +263,7 @@ export function ConsultationForm({
               </button>
             </div>
           ))}
+          {errors.windows ? <p className={styles.error}>{errors.windows}</p> : null}
           {windows.length < CONSULTATION_WINDOWS_MAX ? (
             <button
               type="button"

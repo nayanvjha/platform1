@@ -1,9 +1,19 @@
-import type { RoomType } from '@tatva/contracts';
+import {
+  CONSULTATION_MODE_LABELS,
+  CONSULTATION_TIMELINE_LABELS,
+  type ConsultationRequest,
+  type ConsultationWindow,
+  type ConversationDetail,
+  type Message,
+  type RoomType,
+} from '@tatva/contracts';
+import { BUDGET_BANDS } from '@/lib/pro-registration';
 
 /** HZ-09 on the web: the words of the consultation form and the thread (the phone's). */
 export const CONSULT_COPY = {
   title: 'Request a consultation',
-  intro: 'Tell the professional about the room once. They can answer in one reply.',
+  intro: (name: string) => `Tell ${name} about the room once. They can answer in one reply.`,
+  newToTatva: 'New to Tatva. No reply time yet.',
   room: 'Room',
   area: 'Area in square feet (optional)',
   budget: 'Budget',
@@ -17,7 +27,7 @@ export const CONSULT_COPY = {
   remove: 'Remove',
   message: 'Your message (optional, up to 500 characters)',
   messageHint: 'Do not put a phone number here.',
-  sharedNothing: 'Nothing from your project is shared unless you tick it.',
+  sharedNothing: 'Nothing from your project is shared. Only these answers are sent.',
   send: 'Send request',
   sending: 'Sending',
   choose: 'Choose',
@@ -30,14 +40,35 @@ export const CONSULT_COPY = {
   limit: 'You have sent the most new requests for today. Try again tomorrow.',
   closed: 'This professional declined recently. You can write to them again later.',
   blocked: "You can't message this professional.",
+  notAccepting: 'This professional is not taking new requests right now.',
+  self: 'This is your own profile.',
+  role: 'Switch to your homeowner profile in the Tatva app to send a request.',
+  pastDay: 'Choose a day from today.',
+  sameTime: 'Choose a different time for each.',
   notAvailable: 'Consultation requests are not open yet.',
-  signIn: 'Sign in to send a request.',
-  sent: 'Sent. Their reply appears in your messages.',
+  signIn: 'Sign in to send a request. Your answers are kept in this tab.',
+  signInLink: 'Sign in',
   threadTitle: 'Messages',
   threadEmpty: 'No messages yet.',
   reply: 'Your reply',
   sendReply: 'Send',
   other: 'Open Tatva to see this part of the conversation.',
+  replyFailed: 'Could not send. Your words are kept. Try again.',
+  replyRole: 'Switch to the profile this conversation belongs to in the Tatva app to reply.',
+  quickly: 'You are sending messages quickly. Wait a little and try again.',
+  readOnly: 'You can read this conversation but not write in it.',
+  threadGone: 'This conversation is not available.',
+  cardTitle: 'Consultation request',
+  answerHint: 'Accept a time or suggest another in the Tatva app, or reply below.',
+  loading: 'Loading',
+  tryAgain: 'Try again',
+  earlier: 'Show earlier messages',
+  them: 'Them',
+  hidden: 'This message is hidden.',
+  joinCall: (host: string) => `Join the video call on ${host}`,
+  linkReplaced: 'An earlier call link, replaced by a newer one.',
+  systemDeclined: 'This request was declined.',
+  systemOther: 'The conversation was updated.',
   threadFailed: "The conversation didn't load. Try again.",
 } as const;
 
@@ -63,15 +94,93 @@ export const PART_LABELS = {
   evening: 'Evening',
 } as const;
 
-/** The words for a refused send, by the server's error code or rule. */
-export function sendRefusal(
-  status: number,
-  code: string,
-  details: Record<string, unknown>,
-): string {
-  const rule = typeof details.rule === 'string' ? details.rule : '';
-  if (status === 429 || rule === 'consultation_daily_limit') return CONSULT_COPY.limit;
-  if (rule === 'enquiry_closed' || rule === 'declined_recently') return CONSULT_COPY.closed;
-  if (code === 'BLOCKED' || rule === 'blocked') return CONSULT_COPY.blocked;
-  return CONSULT_COPY.failed;
+/** The words for a refused send, by the server's error code. */
+export function sendRefusal(status: number, code: string): string {
+  switch (code) {
+    case 'CONVERSATION_CLOSED':
+      return CONSULT_COPY.closed;
+    case 'BLOCKED':
+      return CONSULT_COPY.blocked;
+    case 'PRO_NOT_ACCEPTING':
+      return CONSULT_COPY.notAccepting;
+    case 'SELF_TARGET':
+      return CONSULT_COPY.self;
+    case 'ROLE_REQUIRED':
+      return CONSULT_COPY.role;
+    default:
+      return status === 429 ? CONSULT_COPY.limit : CONSULT_COPY.failed;
+  }
+}
+
+/** The words for a refused reply in the thread. */
+export function replyRefusal(code: string): string {
+  if (code === 'RATE_LIMITED') return CONSULT_COPY.quickly;
+  if (code === 'ROLE_REQUIRED') return CONSULT_COPY.replyRole;
+  if (code === 'BLOCKED' || code === 'CONVERSATION_CLOSED' || code === 'ACCOUNT_SUSPENDED')
+    return CONSULT_COPY.readOnly;
+  return CONSULT_COPY.replyFailed;
+}
+
+/** Today in India, as the server reads a day. */
+export const todayInIndia = (now: Date = new Date()) =>
+  new Date(now.getTime() + 5.5 * 3_600_000).toISOString().slice(0, 10);
+
+/** "Usually replies in 3 hours", only when the server sends a median. */
+export function replyTime(seconds: number | null): string | null {
+  if (seconds === null) return null;
+  const say = (n: number, unit: string) => `Usually replies in ${n} ${unit}${n === 1 ? '' : 's'}`;
+  const minutes = Math.max(1, Math.round(seconds / 60));
+  if (minutes < 60) return say(minutes, 'minute');
+  const hours = Math.round(minutes / 60);
+  return hours < 24 ? say(hours, 'hour') : say(Math.round(hours / 24), 'day');
+}
+
+export const windowWords = (w: ConsultationWindow) =>
+  `${new Date(`${w.date}T00:00:00Z`).toLocaleDateString('en-IN', {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+    timeZone: 'UTC',
+  })}, ${w.part}`;
+
+/** The request's facts, one to a line. The member's own words are in the first message. */
+export function requestFacts(r: ConsultationRequest): string[] {
+  const band = BUDGET_BANDS.find((b) => b.id === r.budget_band)?.label;
+  return [
+    `${ROOM_LABELS[r.room_type]}${r.area_sqft ? `, about ${r.area_sqft} sq ft` : ''}`,
+    ...(band ? [`Budget: ${band}`] : []),
+    `Start: ${CONSULTATION_TIMELINE_LABELS[r.timeline]}`,
+    ...(r.pincode ? [`Pincode: ${r.pincode}`] : []),
+    `Meet: ${CONSULTATION_MODE_LABELS[r.mode]}`,
+    ...(r.windows.length > 0 ? [`Times: ${r.windows.map(windowWords).join('; ')}`] : []),
+  ];
+}
+
+/** Where the request stands, for the side that reads it. */
+export function requestStatus(r: ConsultationRequest, pro: boolean): string {
+  switch (r.status) {
+    case 'requested':
+      return pro ? 'Waiting for your answer' : 'Waiting for their answer';
+    case 'accepted':
+      return r.accepted_window ? `Accepted: ${windowWords(r.accepted_window)}` : 'Accepted';
+    case 'proposed':
+      return pro ? 'You suggested another time' : 'They suggested another time. Reply below.';
+    case 'declined':
+      return 'Declined';
+  }
+}
+
+export function counterpartName(d: ConversationDetail): string {
+  const c = d.counterpart;
+  if (c.is_former_member) return 'Former member';
+  return (c.kind === 'professional' ? c.display_name : c.name) ?? 'Former member';
+}
+
+/** Messages in server order with no repeats; a newer read of the same message wins. */
+export function mergeMessages(current: Message[], incoming: Message[]): Message[] {
+  const byId = new Map(current.map((m) => [m.id, m]));
+  for (const m of incoming) byId.set(m.id, m);
+  return [...byId.values()].sort(
+    (a, b) => a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id),
+  );
 }

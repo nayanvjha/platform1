@@ -1,6 +1,8 @@
 import {
   type ConsultationCreate,
   ConsultationCreated,
+  ConsultationRequest,
+  ConversationDetail,
   MessageList,
   type SendMessage,
   Message,
@@ -22,8 +24,21 @@ export const consultationApi = {
     }),
 };
 export const threadApi = {
-  messages: (conversationId: string) =>
-    memberFetch(`/conversations/${enc(conversationId)}/messages`, MessageList),
+  messages: (conversationId: string, cursor?: string) =>
+    memberFetch(
+      `/conversations/${enc(conversationId)}/messages${cursor ? `?cursor=${enc(cursor)}` : ''}`,
+      MessageList,
+    ),
+  detail: (conversationId: string) =>
+    memberFetch(`/conversations/${enc(conversationId)}`, ConversationDetail),
+  /** The request on the conversation; 404 when there is none. */
+  request: (conversationId: string) =>
+    memberFetch(`/conversations/${enc(conversationId)}/consultation`, ConsultationRequest),
+  markRead: (conversationId: string, messageId: string) =>
+    memberFetch(`/conversations/${enc(conversationId)}/read`, null, {
+      method: 'POST',
+      body: { last_read_message_id: messageId },
+    }),
   send: (conversationId: string, body: SendMessage) =>
     memberFetch(`/conversations/${enc(conversationId)}/messages`, Message, {
       method: 'POST',

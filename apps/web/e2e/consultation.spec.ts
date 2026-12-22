@@ -78,3 +78,34 @@ test('the thread shows a reply and lets the homeowner answer', async ({ page }) 
   await expect(page.getByText('Thank you')).toBeVisible();
   expect(sent[0]).toMatchObject({ body: 'Thank you' });
 });
+
+test('the request keeps the answers after a refusal and opens the conversation once sent', async ({
+  page,
+}) => {
+  const keys: (string | undefined)[] = [];
+  await page.route('**/api/v1/conversations/consultation', async (r) => {
+    keys.push(r.request().headers()['idempotency-key']);
+    await json(r, 409, {
+      error: {
+        code: 'CONVERSATION_CLOSED',
+        message: 'closed',
+        details: { reason: 'declined', reenquiry_after: null },
+        request_id: 'r',
+      },
+    });
+  });
+  await page.goto('http://localhost:3000/professionals/rohit-bansal/enquire');
+  await page.getByTestId('consult-send').click();
+  await expect(page.getByText('Choose a room.')).toBeVisible();
+  await page.getByLabel('Room').selectOption('kitchen');
+  await page.getByLabel('Budget').selectOption('5_to_15l');
+  await page.getByLabel('When do you want to start').selectOption('exploring');
+  await page.getByTestId('consult-send').click();
+  await expect(page.getByText(/declined recently/)).toBeVisible();
+  await page.getByTestId('consult-send').click();
+  await expect.poll(() => keys.length).toBe(2);
+  // The same answers are the same request.
+  expect(keys[1]).toBe(keys[0]);
+  await page.reload();
+  await expect(page.getByLabel('Room')).toHaveValue('kitchen');
+});

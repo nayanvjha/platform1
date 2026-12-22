@@ -145,4 +145,12 @@ describe('editorial website links (G-04)', () => {
     expect(siteFeaturesFrom(flags(FEATURE_FLAGS.map((f) => f.id)), {}).canvas).toBe(true);
     expect(siteFeaturesFrom(flags(['site_editorial']), {}).canvas).toBe(false);
   });
+  it('HZ-09: the consultation pages need their switch, the member shell and web sign-in', () => {
+    const on = flags(['mvx_consultation', 'web_member_shell']);
+    expect(siteFeaturesFrom(on, { WEB_MEMBER_SIGNIN: 'on' }).consultation).toBe(true);
+    expect(siteFeaturesFrom(on, {}).consultation).toBeUndefined();
+    expect(
+      siteFeaturesFrom(flags(['web_member_shell']), { WEB_MEMBER_SIGNIN: 'on' }).consultation,
+    ).toBeUndefined();
+  });
 });
