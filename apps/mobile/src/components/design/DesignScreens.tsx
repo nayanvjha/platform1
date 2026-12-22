@@ -5,7 +5,7 @@ import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Button } from '@/components/Button';
-import { Card, Disclosure, Divider, FilterChip, ListRow } from '@/components/Display';
+import { Disclosure, Divider, FilterChip, ListRow } from '@/components/Display';
 import { Dialog } from '@/components/Overlays';
 import { PushedScreen } from '@/components/PushedScreen';
 import { ApproximateBanner } from './ApproximateBanner';
@@ -13,7 +13,7 @@ import { PlanLinkBanner } from './PlanLinkBanner';
 import { Banner, ErrorState, Skeleton } from '@/components/States';
 import { TextField } from '@/components/TextField';
 import { Text } from '@/components/Text';
-import { ApiError } from '@/lib/api';
+import { ApiError, NetworkError } from '@/lib/api';
 import { useCopyLink } from '@/lib/copy-link';
 import { designApi, shareLink, useLoad } from '@/lib/design';
 import { featureOn, useFeatures } from '@/lib/features';
@@ -21,7 +21,7 @@ import { editedAgo } from '@/lib/me-home';
 import { openRoomReal } from '@/lib/room-visual';
 import { shareLink as openShareSheet } from '@/lib/share';
 import { workspaceApi } from '@/lib/workspace';
-import { space } from '@/theme';
+import { color, size, space } from '@/theme';
 import { CORNER_LABEL, DS, READINESS_LABEL, STATE_LABEL, saveErrorText } from './copy';
 import { Arrives } from './Arrives';
 import { Findings } from './Findings';
@@ -90,7 +90,9 @@ export function DesignProjectsScreen() {
       {error ? (
         <ErrorState
           title="Couldn't load your designs"
-          message="Check your connection and try again."
+          message={
+            error instanceof NetworkError ? DS.offlineList : 'Check your connection and try again.'
+          }
           onRetry={reload}
         />
       ) : null}
@@ -100,26 +102,34 @@ export function DesignProjectsScreen() {
           {DS.empty}
         </Text>
       ) : null}
-      {sized.map((p) => (
-        <ListRow
-          key={p.id}
-          title={p.title}
-          supporting={`${ROOM_LABEL[p.room_type]} · ${p.readiness ? READINESS_LABEL[p.readiness] : DS.sizeNeeded}${p.errors ? ` · ${p.errors} to fix` : ''}`}
-          onPress={() => router.push(`/design/${p.id}`)}
-        />
-      ))}
+      {sized.length > 0 ? (
+        <View>
+          {sized.map((p) => (
+            <View key={p.id}>
+              <ListRow
+                title={p.title}
+                supporting={`${ROOM_LABEL[p.room_type]} · ${p.readiness ? READINESS_LABEL[p.readiness] : DS.sizeNeeded}${p.errors ? ` · ${p.errors} to fix` : ''}`}
+                onPress={() => router.push(`/design/${p.id}`)}
+              />
+              <Divider />
+            </View>
+          ))}
+        </View>
+      ) : null}
       {unsized.length > 0 ? (
-        <View style={styles.group} testID="designs-unsized">
-          <Text variant="title3" accessibilityRole="header">
+        <View testID="designs-unsized">
+          <Text variant="title2" accessibilityRole="header">
             {DS.unsizedTitle}
           </Text>
           {unsized.map((p) => (
-            <ListRow
-              key={p.id}
-              title={p.title}
-              supporting={`${DS.sizeNeeded} · ${editedAgo(p.updated_at)}`}
-              onPress={() => router.push(`/design/${p.id}`)}
-            />
+            <View key={p.id}>
+              <ListRow
+                title={p.title}
+                supporting={`${DS.sizeNeeded} · ${editedAgo(p.updated_at)}`}
+                onPress={() => router.push(`/design/${p.id}`)}
+              />
+              <Divider />
+            </View>
           ))}
         </View>
       ) : null}
@@ -220,7 +230,7 @@ export function DesignProjectScreen({ id }: { id: string }) {
       <PushedScreen title={DS.listTitle}>
         <ErrorState
           title="Couldn't open this design"
-          message="It may have been deleted."
+          message={error instanceof NetworkError ? DS.offlineOne : 'It may have been deleted.'}
           onRetry={reload}
         />
       </PushedScreen>
@@ -273,6 +283,16 @@ export function DesignProjectScreen({ id }: { id: string }) {
 
   const scene = project.scene;
   const room = scene?.room;
+  // Atelier Refined: one filled button. The room form's Save while it is open, else the next step.
+  const lead = !scene
+    ? null
+    : editingRoom
+      ? 'form'
+      : canReal && scene.objects.length
+        ? 'picture'
+        : scene.objects.length || !canLayOut(scene.room.room_type)
+          ? 'editor'
+          : 'adapt';
   return (
     <PushedScreen title={project.title}>
       {notice ? <Banner tone="warning" title={notice} onDismiss={() => setNotice(null)} /> : null}
@@ -289,9 +309,11 @@ export function DesignProjectScreen({ id }: { id: string }) {
       ) : null}
 
       <View style={styles.group}>
-        <Text variant="title3">{DS.room}</Text>
+        <Text variant="title2" accessibilityRole="header">
+          {DS.room}
+        </Text>
         {room && !editingRoom ? (
-          <Card>
+          <View style={styles.facts}>
             <Text variant="body" testID="room-summary">
               {formatMm(room.width.value_mm)} × {formatMm(room.depth.value_mm)}, ceiling{' '}
               {formatMm(room.ceiling_height.value_mm)}
@@ -318,7 +340,7 @@ export function DesignProjectScreen({ id }: { id: string }) {
               fullWidth={false}
               onPress={() => setEditingRoom(true)}
             />
-          </Card>
+          </View>
         ) : (
           <>
             {!room ? (
@@ -346,6 +368,7 @@ export function DesignProjectScreen({ id }: { id: string }) {
             <>
               <Button
                 label={REAL.visualise}
+                variant={lead === 'picture' ? 'primary' : 'secondary'}
                 onPress={() => openRoomReal(project.id, project.version, 'picture')}
                 testID="design-real"
               />
@@ -360,7 +383,7 @@ export function DesignProjectScreen({ id }: { id: string }) {
           {canLayOut(scene.room.room_type) ? (
             <Button
               label={DS.adapt}
-              variant={scene.objects.length ? 'secondary' : 'primary'}
+              variant={lead === 'adapt' ? 'primary' : 'secondary'}
               loading={adapting}
               loadingLabel={DS.adapting}
               onPress={() => void runAdapt()}
@@ -372,9 +395,7 @@ export function DesignProjectScreen({ id }: { id: string }) {
           )}
           <Button
             label={DS.openEditor}
-            variant={
-              scene.objects.length || !canLayOut(scene.room.room_type) ? 'primary' : 'secondary'
-            }
+            variant={lead === 'editor' ? 'primary' : 'secondary'}
             onPress={() => router.push(`/design/${project.id}/edit`)}
           />
           {adapt?.candidates.length ? (
@@ -426,6 +447,7 @@ export function DesignProjectScreen({ id }: { id: string }) {
                   <Button
                     label={DS.sendLink}
                     icon="share"
+                    variant="secondary"
                     onPress={() =>
                       void openShareSheet(project.title, shareLink(token)).catch(() => undefined)
                     }
@@ -483,7 +505,9 @@ export function SharedDesignScreen({ token }: { token: string }) {
       {error ? (
         <ErrorState
           title="This link doesn't work"
-          message="The owner may have stopped sharing it."
+          message={
+            error instanceof NetworkError ? DS.offlineOne : 'The owner may have stopped sharing it.'
+          }
           onRetry={reload}
         />
       ) : null}
@@ -509,5 +533,12 @@ export function SharedDesignScreen({ token }: { token: string }) {
 
 const styles = StyleSheet.create({
   group: { gap: space[12] },
+  facts: {
+    gap: space[4],
+    paddingVertical: space[12],
+    borderTopWidth: size.hairline,
+    borderBottomWidth: size.hairline,
+    borderColor: color.borderSubtle,
+  },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space[8] },
 });

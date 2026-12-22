@@ -35,6 +35,9 @@ export const BASIS_LABEL: Record<RuleBasis, string> = {
 
 export const DS = {
   listTitle: 'Room designs',
+  offlineAssistant: "You're offline. Connect to talk about this room.",
+  offlineList: "You're offline. Connect to see your room designs.",
+  offlineOne: "You're offline. Connect to see this design.",
   listLead:
     'Measure a room, adapt an idea to it, and move real furniture sizes around. Every change is checked for fit and clearance.',
   preview: 'Preview',

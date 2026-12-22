@@ -20,6 +20,7 @@ import {
   DEMO_LIBRARY,
 } from '@tatva/design';
 import type { ReactNode } from 'react';
+import { StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import type * as Zod from 'zod';
 import { AI_TAG } from '@/components/ai/copy';
@@ -28,6 +29,7 @@ import { DS } from '@/components/design/copy';
 import { DesignEditor } from '@/components/design/DesignEditor';
 import { ToastProvider } from '@/components/Overlays';
 import type * as ApiModule from '@/lib/api';
+import { color } from '@/theme';
 import { resetAiReported } from './ai';
 
 /**
@@ -618,5 +620,23 @@ describe('the assistant screen', () => {
     wrap(<AssistantScreen id={ID} />);
     await flush();
     expect(screen.getByText(DS.unavailable)).toBeTruthy();
+  });
+});
+
+describe('U2: one filled button on the assistant (Atelier Refined)', () => {
+  it('leaves the ink to "Show layouts" once the brief is ready, not to Send', async () => {
+    base({ [`GET ${A}`]: () => session({ state: 'ready', turns: [turn()], version: 1 }) });
+    wrap(<AssistantScreen id={ID} />);
+    await flush();
+    fireEvent.changeText(screen.getByTestId('assistant-input'), 'One more thing');
+    const filled = screen
+      .getAllByRole('button')
+      .filter(
+        (n) =>
+          StyleSheet.flatten(n.props.style as StyleProp<ViewStyle>)?.backgroundColor ===
+          color.actionPrimary,
+      )
+      .map((n) => n.props.accessibilityLabel as string);
+    expect(filled).toEqual([DS.showLayouts]);
   });
 });

@@ -270,7 +270,9 @@ function ColumnFields({ c, big, onCommand, onRemoved }: FieldsProps & { c: Struc
     onCommand({ type: 'update_structure', id: c.id, patch: p });
   return (
     <View style={styles.wrap} testID="structure-inspector">
-      <Text variant="title3">{DS.column}</Text>
+      <Text variant="title2" accessibilityRole="header">
+        {DS.column}
+      </Text>
       <View style={styles.row}>
         <View style={styles.flex}>
           <LengthField
@@ -334,7 +336,9 @@ function BeamFields({ b, big, onCommand, onRemoved }: FieldsProps & { b: Structu
     onCommand({ type: 'update_structure', id: b.id, patch: p });
   return (
     <View style={styles.wrap} testID="structure-inspector">
-      <Text variant="title3">{DS.beam}</Text>
+      <Text variant="title2" accessibilityRole="header">
+        {DS.beam}
+      </Text>
       <View style={styles.chips}>
         <FilterChip
           single
@@ -397,7 +401,9 @@ function ServiceFields({ sp, big, onCommand, onRemoved }: FieldsProps & { sp: Se
     onCommand({ type: 'update_service', id: sp.id, patch: p });
   return (
     <View style={styles.wrap} testID="structure-inspector">
-      <Text variant="title3">{SERVICE_LABEL[sp.kind]}</Text>
+      <Text variant="title2" accessibilityRole="header">
+        {SERVICE_LABEL[sp.kind]}
+      </Text>
       <View style={styles.chips}>
         {KINDS.map((k) => (
           <FilterChip

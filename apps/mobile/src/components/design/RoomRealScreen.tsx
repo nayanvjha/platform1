@@ -41,7 +41,7 @@ import { Banner, ErrorState, Skeleton } from '@/components/States';
 import { Text } from '@/components/Text';
 import { TextField } from '@/components/TextField';
 import { aiApi } from '@/lib/ai';
-import { ApiError } from '@/lib/api';
+import { ApiError, NetworkError } from '@/lib/api';
 import { useIsOffline } from '@/lib/connection';
 import { designApi, useLoad } from '@/lib/design';
 import { fetchPrivateLink } from '@/lib/private-link-fetch';
@@ -56,7 +56,7 @@ import {
   type DraftLayout,
 } from '@/lib/room-visual';
 import { color, radius, size, space } from '@/theme';
-import { saveErrorText } from './copy';
+import { DS, saveErrorText } from './copy';
 import { CompareSlider } from './CompareSlider';
 import { PART_STATE, REAL } from './real-copy';
 import { Room3D } from './Room3D';
@@ -100,7 +100,11 @@ export function RoomRealScreen({
       <PushedScreen title={REAL.title}>
         <ErrorState
           title={REAL.loadFailed}
-          message="Check your connection and try again."
+          message={
+            project.error instanceof NetworkError || list.error instanceof NetworkError
+              ? DS.offlineOne
+              : 'Check your connection and try again.'
+          }
           onRetry={() => {
             project.reload();
             list.reload();
@@ -515,6 +519,7 @@ function RoomReal({
             <Button
               label={REAL.send}
               size="md"
+              variant="secondary"
               fullWidth={false}
               loading={changing}
               disabled={words.trim().length < 2 || offline || busy}
@@ -721,7 +726,7 @@ function RoomReal({
 
       <Divider />
       <View style={s.group}>
-        <Text variant="title3" accessibilityRole="header">
+        <Text variant="title2" accessibilityRole="header">
           {REAL.angles}
         </Text>
         <View style={s.chips}>
@@ -742,7 +747,7 @@ function RoomReal({
       </View>
 
       <View style={s.group}>
-        <Text variant="title3" accessibilityRole="header">
+        <Text variant="title2" accessibilityRole="header">
           {REAL.light}
         </Text>
         <View style={s.chips}>
@@ -773,7 +778,7 @@ function RoomReal({
       </View>
 
       <View style={s.group}>
-        <Text variant="title3" accessibilityRole="header">
+        <Text variant="title2" accessibilityRole="header">
           {REAL.materials}
         </Text>
         <Text variant="small" tone="secondary">
@@ -902,7 +907,7 @@ function RoomReal({
       {list.items.some(hasPicture) ? (
         <View style={s.group}>
           <Divider />
-          <Text variant="title3" accessibilityRole="header">
+          <Text variant="title2" accessibilityRole="header">
             {REAL.earlier}
           </Text>
           <ScrollView

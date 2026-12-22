@@ -2,7 +2,6 @@ import { BRIEF_WEIGHT_KEYS, type AssistantBrief, type SceneObject } from '@tatva
 import { ROOM_LABEL } from '@tatva/core';
 import { StyleSheet, View } from 'react-native';
 import { Button } from '@/components/Button';
-import { Card } from '@/components/Display';
 import { Text } from '@/components/Text';
 import { color, size, space } from '@/theme';
 import { BED_SIZE_LABEL, DS, WEIGHT_LABEL } from '../copy';
@@ -40,8 +39,8 @@ export function BriefPanel({
   const keep = brief.must_keep.map((id) => objects.find((o) => o.id === id)?.label ?? id);
   const wants = wantsList(brief);
   return (
-    <Card testID="brief-panel">
-      <Text variant="title3" accessibilityRole="header">
+    <View style={styles.panel} testID="brief-panel">
+      <Text variant="title2" accessibilityRole="header">
         {DS.heard}
       </Text>
       <Row label={DS.heardUse} value={brief.room_use ? ROOM_LABEL[brief.room_use] : DS.notSaid} />
@@ -87,7 +86,7 @@ export function BriefPanel({
           testID="start-over"
         />
       ) : null}
-    </Card>
+    </View>
   );
 }
 
@@ -103,6 +102,13 @@ function Row({ label, value }: { label: string; value: string }) {
 }
 
 const styles = StyleSheet.create({
+  panel: {
+    gap: space[8],
+    paddingVertical: space[12],
+    borderTopWidth: size.hairline,
+    borderBottomWidth: size.hairline,
+    borderColor: color.borderSubtle,
+  },
   row: { gap: space[2] },
   weights: { gap: space[4] },
   weight: { flexDirection: 'row', alignItems: 'center', gap: space[8] },

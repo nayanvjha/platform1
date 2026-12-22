@@ -246,7 +246,7 @@ export function AssistantScreen({ id }: { id: string }) {
         ) : (
           <ErrorState
             title={DS.loadFailed}
-            message="Check your connection and try again."
+            message={offline ? DS.offlineAssistant : 'Check your connection and try again.'}
             onRetry={sessionLoad.reload}
           />
         )}
@@ -288,6 +288,7 @@ export function AssistantScreen({ id }: { id: string }) {
           <Button
             label={DS.send}
             size="md"
+            variant="secondary"
             fullWidth={false}
             loading={sending}
             loadingLabel={DS.sending}
@@ -370,7 +371,7 @@ export function AssistantScreen({ id }: { id: string }) {
       {open ? (
         <View style={styles.group} testID="clashes">
           <Divider />
-          <Text variant="title3" accessibilityRole="header">
+          <Text variant="title2" accessibilityRole="header">
             {DS.clashesTitle}
           </Text>
           <Text variant="small" tone="secondary">
@@ -403,7 +404,7 @@ export function AssistantScreen({ id }: { id: string }) {
 
       {layouts ? (
         <Arrives key="layouts">
-          <Text variant="title3" accessibilityRole="header">
+          <Text variant="title2" accessibilityRole="header">
             {DS.layoutsTitle}
           </Text>
           <LayoutCandidates

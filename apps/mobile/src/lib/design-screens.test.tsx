@@ -2,16 +2,19 @@ import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import type { DesignProject, DesignScene } from '@tatva/contracts';
 import { adaptRoom, createBlankScene, measurement, validateScene } from '@tatva/design';
 import type { ReactNode } from 'react';
+import { StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AdaptToRoom } from '@/components/design/AdaptToRoom';
 import { DesignEditor } from '@/components/design/DesignEditor';
 import {
   DesignProjectScreen,
+  DesignProjectsScreen,
   NewDesignProject,
   SharedDesignScreen,
 } from '@/components/design/DesignScreens';
 import { ToastProvider } from '@/components/Overlays';
 import type * as ApiModule from '@/lib/api';
+import { color } from '@/theme';
 import { resetDesignStatus } from './design';
 
 /**
@@ -26,7 +29,7 @@ jest.mock('@/lib/api', () => {
   const actual = jest.requireActual<typeof ApiModule>('@/lib/api');
   return { ...actual, api: { request: (path: string, opts?: Opts) => mockRequest(path, opts) } };
 });
-const { ApiError } = jest.requireActual<typeof ApiModule>('@/lib/api');
+const { ApiError, NetworkError } = jest.requireActual<typeof ApiModule>('@/lib/api');
 
 const mockPush = jest.fn<void, unknown[]>();
 const mockReplace = jest.fn<void, unknown[]>();
@@ -427,5 +430,61 @@ describe('shared view', () => {
       screen.getByText('View only. Sizes and checks are as the owner saved them.'),
     ).toBeTruthy();
     expect(screen.getByTestId('plan-view')).toBeTruthy();
+  });
+});
+
+/** The ink-filled buttons on screen: Atelier Refined allows one. */
+const filled = () =>
+  screen
+    .getAllByRole('button')
+    .filter(
+      (n) =>
+        StyleSheet.flatten(n.props.style as StyleProp<ViewStyle>)?.backgroundColor ===
+        color.actionPrimary,
+    )
+    .map((n) => n.props.accessibilityLabel as string);
+
+describe('U2: Room designs in Atelier Refined', () => {
+  it('offline, the list and a design say why instead of guessing', async () => {
+    mockRequest.mockRejectedValue(new NetworkError('r', false));
+    const list = wrap(<DesignProjectsScreen />);
+    await flush();
+    expect(screen.getByText("You're offline. Connect to see your room designs.")).toBeTruthy();
+    expect(screen.getByText('Try again')).toBeTruthy();
+    list.unmount();
+
+    wrap(<DesignProjectScreen id={ID} />);
+    await flush();
+    expect(screen.getByText("You're offline. Connect to see this design.")).toBeTruthy();
+    expect(screen.queryByText('It may have been deleted.')).toBeNull();
+  });
+
+  it('a furnished room has one filled button, also while its size is edited and after adapting', async () => {
+    const scene = adaptRoom(room())[0]!.scene;
+    mockRequest.mockImplementation((path) => {
+      if (path === '/app/features')
+        return Promise.resolve({ flags: { room_visualise: { state: 'on', missing: [] } } });
+      if (path === `/design/projects/${ID}/adapt`)
+        return Promise.resolve({
+          method: 'rule_based_layout_v1',
+          dna: null,
+          candidates: adaptRoom(room()),
+        });
+      if (path === `/design/projects/${ID}`) return Promise.resolve(project(scene, 2));
+      return Promise.reject(new Error(`unexpected ${path}`));
+    });
+    wrap(<DesignProjectScreen id={ID} />);
+    await flush();
+    expect(screen.getByTestId('design-real')).toBeTruthy();
+    expect(filled()).toHaveLength(1);
+
+    fireEvent.press(screen.getByText('Adapt to my room'));
+    await flush();
+    expect(screen.getByTestId('candidates')).toBeTruthy();
+    expect(filled()).toHaveLength(1);
+
+    fireEvent.press(screen.getByText('Edit room'));
+    await flush();
+    expect(filled()).toEqual(['Save room']);
   });
 });
