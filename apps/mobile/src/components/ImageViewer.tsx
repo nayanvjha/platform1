@@ -39,6 +39,8 @@ export const VIEWER_OFFLINE = "You're offline"; // PROPOSED
 export const VIEWER_OFFLINE_LINE = 'Connect to load this photo.';
 /** C-6, D-P10-18. */
 export const REPORT_PHOTO = 'Report this photo';
+/** INT-03 FR-7. */
+export const ASK_PHOTO = 'Ask about this photo';
 export const SAVE_PHOTO = 'Save to a board';
 export const SAVED_PHOTO = 'Saved. Change board';
 
@@ -85,6 +87,7 @@ export function ImageViewer({
   returnFocusTo,
   offline = false,
   onReport,
+  onAsk,
   onSave,
   isSaved,
 }: {
@@ -102,6 +105,8 @@ export function ImageViewer({
    * for the owner. The host closes the viewer and opens the sheet.
    */
   onReport?: (index: number) => void;
+  /** "Ask about this photo" (INT-03): never for the owner. The host closes the viewer. */
+  onAsk?: (index: number) => void;
   /** "Save to a board" (MB-3, C-04): one Save button per photo while boards are on. */
   onSave?: (index: number) => void;
   isSaved?: (index: number) => boolean;
@@ -294,6 +299,17 @@ export function ImageViewer({
             <Text variant="small" style={styles.viewerText}>
               {image.caption}
             </Text>
+          ) : null}
+          {onAsk ? (
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => onAsk(current)}
+              style={({ pressed }) => [styles.ghost, pressed && styles.ghostPressed]}
+            >
+              <Text variant="label" style={styles.viewerText}>
+                {ASK_PHOTO}
+              </Text>
+            </Pressable>
           ) : null}
         </View>
       </View>

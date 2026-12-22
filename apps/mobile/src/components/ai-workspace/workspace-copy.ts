@@ -716,6 +716,7 @@ export const WS = {
   'ws.versions.strip_label': 'Versions, newest first',
   'ws.versions.all': 'All versions',
   'ws.result.add_to_project': 'Add to a home project',
+  'ws.result.find_pros': 'Find professionals for this look',
   'ws.result.problem': 'What is wrong?',
   'ws.result.problem_sent': 'Feedback sent. Change it',
   'ws.versions.version_n': 'Version {number}',

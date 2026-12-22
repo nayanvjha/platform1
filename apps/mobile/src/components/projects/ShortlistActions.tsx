@@ -1,3 +1,4 @@
+import type { Approval } from '@tatva/contracts';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -90,9 +91,7 @@ export function AddToShortlist({ professionalId, own }: { professionalId: string
  * switch is off.
  */
 export function HubShortlist({ projectId }: { projectId: string }) {
-  const features = useFeatures();
-  const on = shortlistOn(features);
-  const lookOn = featureOn(features, 'mvx_look_search');
+  const on = shortlistOn(useFeatures());
   // undefined while reading, null when this member has no shortlist to open (or it cannot be read).
   const [count, setCount] = useState<number | null | undefined>(undefined);
   useEffect(() => {
@@ -120,16 +119,52 @@ export function HubShortlist({ projectId }: { projectId: string }) {
           router.push({ pathname: '/home-projects/shortlist', params: { project: projectId } })
         }
       />
-      {lookOn ? (
-        <ListRow
-          icon="search"
-          title="Find professionals for this project"
-          onPress={() =>
-            router.push({ pathname: '/discover/look', params: { project: projectId } })
-          }
-        />
-      ) : null}
     </View>
+  );
+}
+
+/**
+ * The room design approved last on the project, still approved. Rows come newest first; approving
+ * another version also writes a `superseded` row, which says nothing about the design itself.
+ */
+export function selectedConcept(approvals: readonly Approval[]): string | undefined {
+  const seen = new Set<string>();
+  for (const a of approvals) {
+    if (a.subject_kind !== 'redesign' || a.decision === 'superseded') continue;
+    if (seen.has(a.subject_id)) continue;
+    if (a.decision === 'approved') return a.subject_id;
+    seen.add(a.subject_id);
+  }
+  return undefined;
+}
+
+/**
+ * INT-03: professionals for this project, behind `mvx_look_search` alone. It starts from the
+ * concept the household approved; with none, from the project's city and budget only.
+ */
+export function HubFindPros({
+  projectId,
+  approvals,
+}: {
+  projectId: string;
+  approvals: readonly Approval[];
+}) {
+  const on = featureOn(useFeatures(), 'mvx_look_search');
+  if (!on) return null;
+  const concept = selectedConcept(approvals);
+  return (
+    <ListRow
+      icon="search"
+      title="Find professionals for this project"
+      supporting={concept ? 'For the design you approved' : undefined}
+      onPress={() =>
+        router.push({
+          pathname: '/discover/look',
+          params: { project: projectId, ...(concept ? { concept } : {}) },
+        })
+      }
+      testID="project-find-pros"
+    />
   );
 }
 
