@@ -4709,6 +4709,34 @@
                   "state",
                   "missing"
                 ]
+              },
+              "mvx_onboarding_intent": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "on",
+                      "off",
+                      "not_set_up"
+                    ]
+                  },
+                  "missing": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "ai_key",
+                        "rate_source",
+                        "vastu_source"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "state",
+                  "missing"
+                ]
               }
             }
           }
@@ -4887,7 +4915,8 @@
                     "mvx_rights_notice",
                     "mvx_home_next_step",
                     "mvx_project_words",
-                    "mvx_consultation"
+                    "mvx_consultation",
+                    "mvx_onboarding_intent"
                   ]
                 },
                 "title": {
@@ -5068,6 +5097,7 @@
                     "mvx_home_next_step",
                     "mvx_project_words",
                     "mvx_consultation",
+                    "mvx_onboarding_intent",
                     null
                   ]
                 },
@@ -5226,7 +5256,8 @@
                       "mvx_rights_notice",
                       "mvx_home_next_step",
                       "mvx_project_words",
-                      "mvx_consultation"
+                      "mvx_consultation",
+                      "mvx_onboarding_intent"
                     ]
                   }
                 },
@@ -73257,6 +73288,122 @@
           "rooms"
         ],
         "additionalProperties": false
+      },
+      "OnboardingHomeownerState": {
+        "type": "object",
+        "properties": {
+          "needed": {
+            "type": "boolean"
+          },
+          "completed": {
+            "type": "boolean"
+          },
+          "project_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "intent": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "redesign",
+              "inspiration",
+              "moodboard",
+              "professional",
+              "plan",
+              "start_project",
+              "just_looking",
+              null
+            ]
+          },
+          "answers": {
+            "type": "object",
+            "properties": {
+              "city": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "pincode": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "room": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "enum": [
+                  "living",
+                  "bedroom",
+                  "kitchen",
+                  "bathroom",
+                  "whole_home",
+                  null
+                ]
+              },
+              "budget_band": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "enum": [
+                  "under_5l",
+                  "5_to_15l",
+                  "15_to_40l",
+                  "40l_plus",
+                  null
+                ]
+              }
+            },
+            "required": [
+              "city",
+              "pincode",
+              "room",
+              "budget_band"
+            ]
+          }
+        },
+        "required": [
+          "needed",
+          "completed",
+          "project_id",
+          "intent",
+          "answers"
+        ]
+      },
+      "OnboardingHomeownerResult": {
+        "type": "object",
+        "properties": {
+          "project_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "landing": {
+            "type": "string",
+            "enum": [
+              "redesign",
+              "inspiration",
+              "moodboard",
+              "professional",
+              "plan",
+              "start_project",
+              "just_looking"
+            ]
+          }
+        },
+        "required": [
+          "project_id",
+          "landing"
+        ]
       },
       "ProjectContext": {
         "type": "object",
@@ -165596,6 +165743,268 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProjectBrain"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/me/onboarding/homeowner": {
+      "get": {
+        "operationId": "readHomeownerOnboarding",
+        "summary": "UX-05: whether to ask this homeowner what they want to do, and the answers kept. 404 while mvx_onboarding_intent is off",
+        "tags": [
+          "Projects"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Onboarding state",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OnboardingHomeownerState"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ROLE_NOT_HELD",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "finishHomeownerOnboarding",
+        "summary": "UX-05: keep the intent and answers and make the first project. Sending again keeps one project; a field left out is unchanged, null clears it. 404 while mvx_onboarding_intent is off",
+        "tags": [
+          "Projects"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "intent": {
+                    "type": "string",
+                    "enum": [
+                      "redesign",
+                      "inspiration",
+                      "moodboard",
+                      "professional",
+                      "plan",
+                      "start_project",
+                      "just_looking"
+                    ]
+                  },
+                  "city": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "minLength": 1,
+                    "maxLength": 80
+                  },
+                  "pincode": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "pattern": "^[1-9][0-9]{5}$"
+                  },
+                  "room": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "enum": [
+                      "living",
+                      "bedroom",
+                      "kitchen",
+                      "bathroom",
+                      "whole_home",
+                      null
+                    ]
+                  },
+                  "budget_band": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "enum": [
+                      "under_5l",
+                      "5_to_15l",
+                      "15_to_40l",
+                      "40l_plus",
+                      null
+                    ]
+                  }
+                },
+                "required": [
+                  "intent"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The project and the screen to open",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OnboardingHomeownerResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ROLE_NOT_HELD",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
                 }
               }
             }
