@@ -62,7 +62,8 @@ import { FillSheet } from './FillSheet';
 import { CANVAS_WORDS } from './phone-boards-copy';
 import { POLISH_WORDS } from './phone-polish-copy';
 import { AddSheet } from './AddSheet';
-import { EDITING_WORDS, IMPORT_WORDS } from './editing-copy';
+import { EDITING_WORDS, IMPORT_WORDS, PALETTE_WORDS } from './editing-copy';
+import { paletteApi, swatchRowOps } from '@/lib/canvas/palette-extract';
 import { PlanThisSheet } from './PlanThisSheet';
 import { SceneView } from './SceneView';
 import { guideOnScreen, smartSnap, type SmartGuide } from '@/lib/canvas/smart-guides';
@@ -130,6 +131,8 @@ export function CanvasScreen({
   // MB-03: one Add sheet (saved ideas, products, my photos, the project, camera).
   const importsOn = featureOn(features, 'mvx_moodboard_imports');
   const interior = featureOn(features, 'canvas_interior_tools');
+  // MB-05: "Colours from this photo" adds the photo's measured colours as swatches under it.
+  const paletteOn = featureOn(features, 'mvx_moodboard_palette');
   const [guides, setGuides] = useState<SmartGuide[]>([]);
   const c = useCanvasDoc(id, phoneBoards);
   const offline = useIsOffline();
@@ -568,6 +571,25 @@ export function CanvasScreen({
     ...(unlocked && words !== null ? [item('Edit words', 'edit', () => setSheet('words'))] : []),
     ...(canStyle && unlocked && scene.hasPicture(unlocked)
       ? [item(CANVAS_EDIT.crop, 'crop', () => setCropping(unlocked.id), offline)]
+      : []),
+    ...(paletteOn && one && (one.type === 'image' || one.type === 'product') && one.props.file_id
+      ? [
+          item(
+            PALETTE_WORDS.extract,
+            'palette',
+            () => {
+              setNotice(PALETTE_WORDS.measuring);
+              void paletteApi.extract(id, one.id).then(
+                (p) => {
+                  c.apply(swatchRowOps(one, p.colours, () => Crypto.randomUUID(), top()));
+                  setNotice(PALETTE_WORDS.added(p.colours.length));
+                },
+                () => setNotice(PALETTE_WORDS.failed),
+              );
+            },
+            offline,
+          ),
+        ]
       : []),
     item('Duplicate', 'duplicate', () =>
       c.apply(

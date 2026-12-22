@@ -4737,6 +4737,34 @@
                   "state",
                   "missing"
                 ]
+              },
+              "mvx_moodboard_palette": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "on",
+                      "off",
+                      "not_set_up"
+                    ]
+                  },
+                  "missing": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "ai_key",
+                        "rate_source",
+                        "vastu_source"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "state",
+                  "missing"
+                ]
               }
             }
           }
@@ -4916,7 +4944,8 @@
                     "mvx_project_words",
                     "mvx_moodboard_brief",
                     "mvx_moodboard_editing",
-                    "mvx_moodboard_imports"
+                    "mvx_moodboard_imports",
+                    "mvx_moodboard_palette"
                   ]
                 },
                 "title": {
@@ -5098,6 +5127,7 @@
                     "mvx_moodboard_brief",
                     "mvx_moodboard_editing",
                     "mvx_moodboard_imports",
+                    "mvx_moodboard_palette",
                     null
                   ]
                 },
@@ -5257,7 +5287,8 @@
                       "mvx_project_words",
                       "mvx_moodboard_brief",
                       "mvx_moodboard_editing",
-                      "mvx_moodboard_imports"
+                      "mvx_moodboard_imports",
+                      "mvx_moodboard_palette"
                     ]
                   }
                 },
@@ -74847,6 +74878,50 @@
         },
         "required": [
           "data"
+        ],
+        "additionalProperties": false
+      },
+      "MoodboardPalette": {
+        "type": "object",
+        "properties": {
+          "colours": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "hex": {
+                  "type": "string",
+                  "pattern": "^#[0-9a-f]{6}$"
+                },
+                "weight": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                },
+                "family": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "hex",
+                "weight",
+                "family"
+              ],
+              "additionalProperties": false
+            },
+            "maxItems": 5
+          },
+          "from": {
+            "type": "string",
+            "enum": [
+              "stored",
+              "measured"
+            ]
+          }
+        },
+        "required": [
+          "colours",
+          "from"
         ],
         "additionalProperties": false
       },
@@ -168006,6 +168081,114 @@
           },
           "404": {
             "description": "FEATURE_OFF, PROJECT_NOT_FOUND",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/canvas/documents/{id}/elements/{elementId}/palette": {
+      "post": {
+        "operationId": "canvasElementPalette",
+        "summary": "Up to five colours of one picture on the moodboard, measured by code (MB-05)",
+        "tags": [
+          "Canvas"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "elementId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The colours",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MoodboardPalette"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED (the picture could not be read)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "FEATURE_OFF, NOT_FOUND (not a picture, or not readable by the caller)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
             "headers": {
               "X-Request-Id": {
                 "schema": {

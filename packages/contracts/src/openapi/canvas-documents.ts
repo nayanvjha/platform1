@@ -38,6 +38,7 @@ import {
   MoodboardFromBoardResult,
   MoodboardList,
   MoodboardListInclude,
+  MoodboardPalette,
 } from '../moodboards';
 import { z } from '../zod';
 
@@ -162,6 +163,21 @@ export function registerCanvasDocuments(
     },
   });
   registry.register('MoodboardList', MoodboardList);
+  registry.registerPath({
+    method: 'post',
+    path: '/canvas/documents/{id}/elements/{elementId}/palette',
+    operationId: 'canvasElementPalette',
+    summary: 'Up to five colours of one picture on the moodboard, measured by code (MB-05)',
+    tags,
+    security,
+    request: { params: z.object({ id: z.uuid(), elementId: z.uuid() }) },
+    responses: {
+      200: ok('The colours', registry.register('MoodboardPalette', MoodboardPalette)),
+      404: error('FEATURE_OFF, NOT_FOUND (not a picture, or not readable by the caller)'),
+      400: error('VALIDATION_FAILED (the picture could not be read)'),
+      429: error('RATE_LIMITED'),
+    },
+  });
   registry.registerPath({
     method: 'post',
     path: '/canvas/documents/from-board',

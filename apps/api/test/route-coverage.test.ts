@@ -732,6 +732,7 @@ describe('route coverage', () => {
       'POST /api/v1/canvas/documents/:id/assist session',
       'POST /api/v1/canvas/documents/:id/assist/:runId/apply session',
       'POST /api/v1/canvas/documents/:id/check session',
+      'POST /api/v1/canvas/documents/:id/elements/:elementId/palette session',
       'POST /api/v1/canvas/documents/:id/elements/:elementId/variant session',
       'POST /api/v1/canvas/documents/:id/exports session',
       'POST /api/v1/canvas/documents/:id/fill-from-board session',

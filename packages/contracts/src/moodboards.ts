@@ -66,3 +66,27 @@ export const MoodboardFromBoardResult = z
   })
   .strict();
 export type MoodboardFromBoardResult = z.infer<typeof MoodboardFromBoardResult>;
+
+/**
+ * MB-05 (`mvx_moodboard_palette`): `POST /canvas/documents/{id}/elements/{elementId}/palette`. Up to
+ * five colours of one picture on the moodboard, heaviest first, near colours merged (delta E 8),
+ * each named after its nearest colour family. Measured by code, never by Tatva AI.
+ */
+export const MoodboardPalette = z
+  .object({
+    colours: z
+      .array(
+        z
+          .object({
+            hex: z.string().regex(/^#[0-9a-f]{6}$/),
+            weight: z.number().min(0).max(1),
+            family: z.string(),
+          })
+          .strict(),
+      )
+      .max(5),
+    /** `stored`: from the picture's measured colours; `measured`: read from a small copy now. */
+    from: z.enum(['stored', 'measured']),
+  })
+  .strict();
+export type MoodboardPalette = z.infer<typeof MoodboardPalette>;
