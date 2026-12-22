@@ -502,6 +502,8 @@ export const SETTING = {
   mvxAiLooksFeatures: { key: 'features.mvx_ai_looks', schema: FeatureSwitchSetting },
   /** HZ-03: claims with evidence states and staff decisions (seed 232). */
   mvxProClaimsFeatures: { key: 'features.mvx_pro_claims', schema: FeatureSwitchSetting },
+  /** HZ-07: the profile page v2 facts route (seed 260). */
+  mvxProfileV2Features: { key: 'features.mvx_profile_v2', schema: FeatureSwitchSetting },
   /** PT-01: the taste step and Your taste (seed 250). */
   mvxTasteOnboardingFeatures: {
     key: 'features.mvx_taste_onboarding',

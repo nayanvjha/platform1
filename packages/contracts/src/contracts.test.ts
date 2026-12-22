@@ -444,6 +444,7 @@ describe('openapi', () => {
       '/professionals/search',
       '/professionals/{slug}',
       '/professionals/{slug}/extras',
+      '/professionals/{slug}/page',
       '/projects',
       '/projects/{id}',
       '/projects/{id}/cancel',

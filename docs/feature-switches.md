@@ -168,6 +168,7 @@ staff override in the console, with a reason and an audit row (registry rule 3).
 | `mvx_plan_scale_gate` | Plan scale only from a typed length | House plans | yes | off | off |
 | `mvx_pro_completeness` | Profile completeness checklist | People and projects | yes | off | off |
 | `mvx_pro_claims` | Professional claims with evidence states | People and projects | yes | off | off |
+| `mvx_profile_v2` | Professional profile page v2 | People and projects | yes | off | off |
 | `mvx_search_v2` | One search box with a scope | Ideas and boards | yes | off | off |
 | `mvx_taste_onboarding` | Taste step and Your taste | Ideas and boards | yes | off | off |
 | `mvx_feed_personalise` | Personalised Ideas order with Why and See fewer | Ideas and boards | yes | off | off |

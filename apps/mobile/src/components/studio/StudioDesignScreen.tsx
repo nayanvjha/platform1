@@ -1,14 +1,15 @@
-import { ProfessionalProfile, type StudioDesign, type StudioDesignDetail } from '@tatva/contracts';
+import { ProfessionalProfile, type StudioDesign, StudioDesignDetail } from '@tatva/contracts';
 import { istMonth, ROOM_LABEL } from '@tatva/core';
 import { router } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Image, Linking, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { track } from '@/lib/analytics';
-import { ApiError } from '@/lib/api';
+import { ApiError, NetworkError } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { useAppFlags } from '@/lib/boards';
 import { discoveryApi, lastOrderingText, usePublicRead } from '@/lib/discovery';
 import { siteUrl } from '@/lib/links';
+import { dropCache, readCache, writeCache } from '@/lib/offline-cache';
 import { makerVerifiedNow, tileUri } from '@/lib/ideas';
 import { studioApi, useStudioPart } from '@/lib/studio';
 import { color, radius, size, space } from '@/theme';
@@ -22,8 +23,9 @@ import { useSaveToBoard } from '../canvas/SaveToBoard';
 import { FactsSheet } from '../discovery/FactsSheet';
 import { useMessageAction } from '../discovery/MessageAction';
 import { OrderingSheet } from '../discovery/OrderingSheet';
-import { SampleTag } from '../Display';
-import { useOffline } from '../States';
+import { SampleTag, Tag } from '../Display';
+import { Banner, useOffline } from '../States';
+import { IDEAS } from '../ideas/copy';
 import { MakerCard } from '../ideas/MakerCard';
 import { AdaptToRoom } from '../design/AdaptToRoom';
 import { PushedScreen } from '../PushedScreen';
@@ -40,9 +42,9 @@ import { ShareSheet } from './ShareSheet';
 
 type Load =
   | { kind: 'loading' }
-  | { kind: 'ready'; design: StudioDesignDetail }
+  | { kind: 'ready'; design: StudioDesignDetail; cached?: boolean }
   | { kind: 'gone' }
-  | { kind: 'error' };
+  | { kind: 'error'; offline: boolean };
 
 /**
  * ST-02 Design detail (28-DESIGN-STUDIO doc 08): the photo at its own aspect on stone ground with
@@ -73,14 +75,24 @@ export function StudioDesignScreen({ id }: { id: string }) {
     const mine = ++seq.current;
     studioApi.detail(id).then(
       (design) => {
+        writeCache(`studio-design:${id}`, design);
         if (mine === seq.current) setLoad({ kind: 'ready', design });
       },
-      (err: unknown) => {
-        if (mine !== seq.current) return;
+      async (err: unknown) => {
         const gone =
           err instanceof ApiError &&
           (err.code === 'STUDIO_DESIGN_NOT_FOUND' || err.code === 'NOT_FOUND');
-        setLoad({ kind: gone ? 'gone' : 'error' });
+        // PT-03 FR-7 (phone walk, 21 Dec 2026): with no connection, a design opened in the last
+        // day is still readable, as an idea is. One that is gone loses its copy at once.
+        if (gone) dropCache(`studio-design:${id}`);
+        const noConnection = err instanceof NetworkError;
+        const copy = noConnection
+          ? await readCache(`studio-design:${id}`, StudioDesignDetail)
+          : null;
+        if (mine !== seq.current) return;
+        if (gone) setLoad({ kind: 'gone' });
+        else if (copy) setLoad({ kind: 'ready', design: copy.value, cached: true });
+        else setLoad({ kind: 'error', offline: noConnection });
       },
     );
   }, [id, attempt]);
@@ -176,7 +188,7 @@ export function StudioDesignScreen({ id }: { id: string }) {
       <PushedScreen title={STUDIO.title} center>
         <View style={styles.state}>
           <Text variant="title2" style={styles.centre}>
-            {gone ? STUDIO.gone : STUDIO.loadError}
+            {gone ? STUDIO.gone : load.offline ? STUDIO.offline : STUDIO.loadError}
           </Text>
           {gone ? (
             <Text variant="body" tone="secondary" style={styles.centre}>
@@ -208,6 +220,7 @@ export function StudioDesignScreen({ id }: { id: string }) {
   // An AI concept is never credited to a person (D-TC-79): no maker card, no message, its own line.
   const ai = attr?.content_kind === 'ai_concept';
   const photoTag = ai ? 'ai_concept' : seed || attr?.tag === 'sample' ? 'sample' : null;
+  const source = d.idea.source;
   const lineTag = attr?.tag && attr.tag !== 'sample' && attr.tag !== 'ai_concept' ? attr.tag : null;
   // The maker never messages themself; anyone else (a guest signs in first) may.
   const own = prof?.viewer?.is_self === true || me?.professional?.id === d.idea.professional.id;
@@ -264,10 +277,6 @@ export function StudioDesignScreen({ id }: { id: string }) {
             <View style={styles.sample} pointerEvents="none">
               <KindTag tag="ai_concept" onImage />
             </View>
-          ) : photoTag === 'sample' ? (
-            <View style={styles.sample} pointerEvents="none">
-              <SampleTag />
-            </View>
           ) : null}
         </View>
         <ProjectPhotos
@@ -276,9 +285,18 @@ export function StudioDesignScreen({ id }: { id: string }) {
           projectTitle={d.idea.project_title}
         />
         <View style={styles.texts}>
-          {lineTag ? (
+          {load.cached ? <Banner tone="info" title={IDEAS.savedCopy} /> : null}
+          {/* PT-03: the same source label as the Ideas tile and the idea page (one server rule),
+              with "Sample" beside it, under the photo (21 Dec 2026: no words over photographs). */}
+          {source || photoTag === 'sample' || lineTag ? (
             <View style={styles.kindLine} testID="kind-line">
-              <KindTag tag={lineTag} />
+              {source ? (
+                <View testID="studio-source">
+                  <Tag label={source.label} />
+                </View>
+              ) : null}
+              {photoTag === 'sample' ? <SampleTag /> : null}
+              {lineTag && !source ? <KindTag tag={lineTag} /> : null}
             </View>
           ) : null}
           {attr ? <FactBadges badges={attr.badges} /> : null}
@@ -292,7 +310,8 @@ export function StudioDesignScreen({ id }: { id: string }) {
             <Text variant="body" tone="secondary">
               {STUDIO.aiLine}
             </Text>
-          ) : (
+          ) : source ? null : (
+            // The source label already says it while PT-03 is on, so not twice (as IdeaScreen).
             <DeclaredAiChip value={d.declared_ai} />
           )}
           {d.summary ? <Text variant="bodyLg">{d.summary}</Text> : null}
@@ -419,7 +438,7 @@ const styles = StyleSheet.create({
   sample: { position: 'absolute', top: space[8], left: space[8] },
   texts: { gap: space[8] },
   titleRow: { flexDirection: 'row', alignItems: 'flex-start', gap: space[8] },
-  kindLine: { flexDirection: 'row' },
+  kindLine: { flexDirection: 'row', flexWrap: 'wrap', gap: space[4] },
   section: { gap: space[8] },
   related: { gap: space[12] },
   footer: { flexDirection: 'row', gap: space[12] },

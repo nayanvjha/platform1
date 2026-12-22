@@ -41,6 +41,7 @@ import { useToast } from '@/components/Overlays';
 import { BandFilters, bandCount, type Bands } from './BandFilters';
 import { InspirationRails } from './InspirationRails';
 import { MasonryGrid, type MasonryItem, type MasonryStatus } from '@/components/canvas/MasonryGrid';
+import { CAPTION_RESERVE, LABEL_RESERVE } from '@/components/canvas/masonry-layout';
 import { FeedScopeLine } from '@/components/canvas/FeedScopeLine';
 import { PreferencePicker } from '@/components/canvas/PreferencePicker';
 import { useSaveToBoard } from '@/components/canvas/SaveToBoard';
@@ -129,6 +130,23 @@ const kindOf = (c: AppliedChip) => c.id.split(':')[1] ?? '';
  * without a number. Text left over reads "Showing 4 ideas for oak"; a search that is only one room
  * (and styles) reads "Showing 3 Living room ideas"; anything else "Showing 2 ideas".
  */
+/**
+ * PT-02 Undo of "See fewer": the tiles it took out go back where they were. Keeps the order of
+ * `before` for every tile still shown or being put back, then any tile loaded since.
+ */
+export function restoreOrder<T extends { id: string }>(
+  before: readonly T[],
+  cur: readonly T[],
+  back: (item: T) => boolean,
+): T[] {
+  const shown = new Set(cur.map((i) => i.id));
+  const known = new Set(before.map((i) => i.id));
+  return [
+    ...before.filter((i) => shown.has(i.id) || back(i)),
+    ...cur.filter((i) => !known.has(i.id)),
+  ];
+}
+
 export function summaryLine(
   search: IdeasSearchState,
   applied: readonly AppliedChip[],
@@ -759,10 +777,8 @@ export function IdeasFeed({
           {
             label: FEED_WHY.undo,
             onPress: () => {
-              setItems((cur) => {
-                const have = new Set(cur.map((i) => i.id));
-                return [...cur, ...before.filter((i) => gone(i) && !have.has(i.id))];
-              });
+              // Back where they were: the earlier order, then anything loaded since.
+              setItems((cur) => restoreOrder(before, cur, gone));
               void feedWhyApi.undo(photoId, reason).catch(() => undefined);
             },
           },
@@ -775,6 +791,14 @@ export function IdeasFeed({
       },
     );
   };
+  // Answers this photo cannot take: no style tag, no room (the server refuses them).
+  const fewerIdea = fewerFor ? items.find((i) => i.id === fewerFor) : undefined;
+  const fewerUnavailable: SeeFewerReason[] = fewerIdea
+    ? [
+        ...((fewerIdea.styles ?? []).length === 0 ? (['not_my_style'] as const) : []),
+        ...(fewerIdea.room_type ? [] : (['wrong_room'] as const)),
+      ]
+    : [];
   const prefLabels = [
     ...prefs.prefs.room_types.map((r) => ROOM_LABEL[r]),
     ...prefs.prefs.style_ids
@@ -956,6 +980,12 @@ export function IdeasFeed({
       {/* The header stays in the list in every state, so the hero and chips never remount. */}
       <MasonryGrid
         items={grid}
+        // PT-03: tiles with a source or "Sample" label carry one more row under the photo.
+        captionReserve={
+          items.some((i) => i.source || i.is_sample)
+            ? CAPTION_RESERVE + LABEL_RESERVE
+            : CAPTION_RESERVE
+        }
         status={status}
         listLabel={room ? IDEAS.listFor(ROOM_LABEL[room]) : IDEAS.list}
         header={header}
@@ -1018,6 +1048,7 @@ export function IdeasFeed({
       <SeeFewerSheet
         visible={fewerFor !== null}
         disabled={off}
+        unavailable={fewerUnavailable}
         onClose={() => setFewerFor(null)}
         onPick={(reason) => {
           if (fewerFor) seeFewer(fewerFor, reason);
