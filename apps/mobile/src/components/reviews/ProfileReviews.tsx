@@ -1,5 +1,5 @@
-import type { PublicReview } from '@tatva/contracts';
-import { useState } from 'react';
+import type { PublicReview, ReviewSummary } from '@tatva/contracts';
+import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { Button } from '@/components/Button';
 import { Stack } from '@/components/Layout';
@@ -16,12 +16,23 @@ import { ReviewCard, ReviewSummaryBlock } from './ReviewParts';
  * first 3 reviews and "See all". Its own error and retry, so a failure never blanks the profile. Draws
  * nothing while `mvx_reviews` is off.
  */
-export function ProfileReviews({ slug }: { slug: string }) {
+export function ProfileReviews({
+  slug,
+  onSummary,
+}: {
+  slug: string;
+  /** HZ-07 FR-2: the header repeats the rating with its count from this one read. */
+  onSummary?: (summary: ReviewSummary) => void;
+}) {
   const on = reviewsOn(useFeatures());
   const first = useLoad(
     async () => (on ? await reviewsApi.page(slug) : null),
     `reviews:${on}:${slug}`,
   );
+  const summary = first.data?.summary;
+  useEffect(() => {
+    if (summary) onSummary?.(summary);
+  }, [summary, onSummary]);
   const [more, setMore] = useState<{ items: PublicReview[]; cursor: string | null } | null>(null);
   const [loading, setLoading] = useState(false);
   const [expanded, setExpanded] = useState(false);
