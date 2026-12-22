@@ -145,4 +145,5 @@ export * from './taste';
 export * from './labels';
 export * from './visual-search';
 export * from './next-step';
+export * from './project-words';
 export * from './publications';

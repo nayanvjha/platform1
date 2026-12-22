@@ -4595,6 +4595,34 @@
                   "state",
                   "missing"
                 ]
+              },
+              "mvx_project_words": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "on",
+                      "off",
+                      "not_set_up"
+                    ]
+                  },
+                  "missing": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "ai_key",
+                        "rate_source",
+                        "vastu_source"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "state",
+                  "missing"
+                ]
               }
             }
           }
@@ -4769,7 +4797,8 @@
                     "mvx_moodboard_products",
                     "mvx_visual_search",
                     "mvx_moderation_v2",
-                    "mvx_home_next_step"
+                    "mvx_home_next_step",
+                    "mvx_project_words"
                   ]
                 },
                 "title": {
@@ -4946,6 +4975,7 @@
                     "mvx_visual_search",
                     "mvx_moderation_v2",
                     "mvx_home_next_step",
+                    "mvx_project_words",
                     null
                   ]
                 },
@@ -5100,7 +5130,8 @@
                       "mvx_moodboard_products",
                       "mvx_visual_search",
                       "mvx_moderation_v2",
-                      "mvx_home_next_step"
+                      "mvx_home_next_step",
+                      "mvx_project_words"
                     ]
                   }
                 },
@@ -73378,6 +73409,43 @@
         },
         "required": [
           "data"
+        ],
+        "additionalProperties": false
+      },
+      "ResolvedProject": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "project",
+              "job",
+              "portfolio_work"
+            ]
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "project_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "href_hint": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "kind",
+          "id",
+          "project_id",
+          "href_hint"
         ],
         "additionalProperties": false
       },
@@ -164670,6 +164738,87 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/HomeProjectJobList"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "FEATURE_OFF, PROJECT_NOT_FOUND",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/resolve/project/{id}": {
+      "get": {
+        "operationId": "resolveProject",
+        "summary": "Which record a project id is for this member: project, job or portfolio work; 404 for anything they may not open (UX-07)",
+        "tags": [
+          "Projects"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The kind and its web path",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResolvedProject"
                 }
               }
             }
