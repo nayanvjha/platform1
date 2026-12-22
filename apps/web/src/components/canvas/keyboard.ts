@@ -38,6 +38,8 @@ export type CanvasCommand =
   // G-14: menu only (no key of their own).
   | { kind: 'preset'; preset: 'grid' | 'hero_four' | 'triptych' }
   | { kind: 'title_block' }
+  /** MB-07: a note with a line to the item. */
+  | { kind: 'note' }
   | { kind: 'edit_in_studio' }
   | { kind: 'palette' }
   // SMC-04: menu and selection bar only.

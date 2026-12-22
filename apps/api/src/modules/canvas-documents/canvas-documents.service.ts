@@ -12,6 +12,7 @@ import {
   type CanvasDocumentList,
   type CanvasElement,
   type CanvasImport,
+  type CanvasCandidateSource,
   type CanvasImportCandidate,
   type CanvasImportList,
   type CanvasImportTab,
@@ -32,7 +33,7 @@ import { ApiError } from '../../common/errors/api-error';
 import { IdempotencyService } from '../../common/idempotency/idempotency.service';
 import { DB, STORAGE } from '../../infra/infra.module';
 import type { Storage } from '@tatva/storage';
-import type { Runner } from '../conversations/conversation-views';
+import { blockedBetween, type Runner } from '../conversations/conversation-views';
 import {
   projectAccess,
   projectRoleCan,
@@ -48,6 +49,8 @@ import { briefElements, insertSceneElements } from './canvas-brief';
 import { MEMBER_DOCUMENT } from './canvas-template-sql';
 
 const iso = (v: string | Date) => new Date(v).toISOString().replace(/\.\d{3}Z$/, '.000Z');
+/** MB-04: the fields that say where an item is; a locked item keeps them. */
+const PLACE_FIELDS = ['x', 'y', 'w', 'h', 'rotation', 'parent_id'] as const;
 /** W2.03: the parent of an imported picture is the frame imported with it (the first element). */
 const IMPORT_FRAME = 'import:frame';
 const json = <T>(v: unknown): T => (typeof v === 'string' ? (JSON.parse(v) as T) : (v as T));
@@ -116,14 +119,19 @@ export class CanvasDocumentsService {
     return this.settings.get(SETTING.canvasLimits.key, SETTING.canvasLimits.schema);
   }
 
-  /** The document and the caller's role, or NOT_FOUND (deleted, a stranger, a role below `need`). */
+  /**
+   * The document and the caller's role, or NOT_FOUND (deleted, a stranger, a role below `need`).
+   * `invited` (MB-07) also lets in a professional asked to this one moodboard. Only what they were asked
+   * for passes it: the page, its pictures and its comments, never the project around it.
+   */
   async access(
     runner: Runner,
     me: string,
     id: string,
     need: ProjectNeed,
     lock = false,
-  ): Promise<{ doc: DocRow; role: ProjectRole }> {
+    invited = false,
+  ): Promise<{ doc: DocRow; role: ProjectRole; guest?: true }> {
     const [doc] = (await runner.execute(sql`
       SELECT d.id, d.project_id, d.owner_user_id, d.title, d.kind, d.source_board_id, d.version, d.updated_at,
              (SELECT count(*)::int FROM canvas_elements e WHERE e.document_id = d.id AND e.deleted_at IS NULL) AS element_count
@@ -137,11 +145,30 @@ export class CanvasDocumentsService {
         });
         return { doc, role: head.role };
       } catch {
+        const role = invited ? await this.invitedRole(runner, me, doc) : null;
+        if (role && projectRoleCan(role, need)) return { doc, role, guest: true };
         throw new ApiError('NOT_FOUND');
       }
     }
     if (doc.owner_user_id !== me || !projectRoleCan('owner', need)) throw new ApiError('NOT_FOUND');
     return { doc, role: 'owner' };
+  }
+
+  /** MB-07: the role of an open invitation. Taken back, run out or blocked either way: none, at once. */
+  private async invitedRole(runner: Runner, me: string, doc: DocRow): Promise<ProjectRole | null> {
+    if (!(await this.features.isOn('mvx_moodboard_notes'))) return null;
+    if (!(await this.features.isOn('canvas_sharing'))) return null;
+    const [s] = (await runner.execute(sql`
+      SELECT s.role, s.created_by FROM canvas_shares s
+        JOIN users u ON u.id = s.invitee_user_id AND u.deleted_at IS NULL
+        JOIN home_projects hp ON hp.id = ${doc.project_id} AND hp.deleted_at IS NULL
+       WHERE s.document_id = ${doc.id} AND s.invitee_user_id = ${me}
+         AND s.revoked_at IS NULL AND s.expires_at > now()`)) as unknown as {
+      role: 'viewer' | 'commenter';
+      created_by: string;
+    }[];
+    if (!s || (await blockedBetween(runner, me, s.created_by))) return null;
+    return s.role;
   }
 
   private view(d: DocRow, role: ProjectRole): CanvasDocument {
@@ -314,9 +341,16 @@ export class CanvasDocumentsService {
 
   async get(actor: UserActor, id: string): Promise<CanvasDocumentFull> {
     await this.assertOn();
-    const { doc, role } = await this.access(this.db, actor.userId, id, 'view');
-    const rows = (await this.db.execute(sql`
+    const { doc, role, guest } = await this.access(this.db, actor.userId, id, 'view', false, true);
+    const all = (await this.db.execute(sql`
       SELECT ${ELEMENT_COLUMNS} FROM canvas_elements WHERE document_id = ${id} AND deleted_at IS NULL ORDER BY z, id`)) as unknown as ElRow[];
+    if (guest) {
+      const elements = shownToGuest(all).map((r) => forGuest(this.element(r)));
+      return {
+        document: this.view({ ...doc, project_id: null, element_count: elements.length }, role),
+        elements,
+      };
+    }
     const notices = (await this.db.execute(sql`
       SELECT e.id AS element_id,
              CASE WHEN p.status = 'retired' THEN 'product_retired' ELSE 'picture_withdrawn' END AS reason
@@ -332,13 +366,31 @@ export class CanvasDocumentsService {
                        AND sp.allow_display AND sp.revoked_at IS NULL
                        AND (sp.expires_on IS NULL OR sp.expires_on >= current_date))))
        ORDER BY e.id`)) as unknown as CanvasElementNotice[];
-    const elements = rows.map((r) => this.element(r));
+    const elements = all.map((r) => this.element(r));
+    notices.push(...(await this.sourcesGone(id)));
     return {
       document: this.view(doc, role),
       elements,
       ...(notices.length ? { notices } : {}),
       ...(await this.declared(elements)),
     };
+  }
+
+  /** MB-03 FR-8: items whose saved idea or project picture is gone. The items themselves stay. */
+  private async sourcesGone(id: string): Promise<CanvasElementNotice[]> {
+    if (!clientHasFeature(CLIENT_FEATURE.sourceRemoved)) return [];
+    if (!(await this.features.isOn('mvx_moodboard_imports'))) return [];
+    return (await this.db.execute(sql`
+      SELECT e.id AS element_id, 'source_removed' AS reason
+        FROM canvas_elements e
+       WHERE e.document_id = ${id} AND e.deleted_at IS NULL
+         AND ((e.props->'source'->>'kind' = 'board_item' AND NOT EXISTS (
+                SELECT 1 FROM board_items i JOIN boards b ON b.id = i.board_id AND b.deleted_at IS NULL
+                 WHERE i.id::text = e.props->'source'->>'id'))
+           OR (e.props->'source'->>'kind' = 'project_asset' AND NOT EXISTS (
+                SELECT 1 FROM project_assets a
+                 WHERE a.id::text = e.props->'source'->>'id' AND a.deleted_at IS NULL)))
+       ORDER BY e.id`)) as unknown as CanvasElementNotice[];
   }
 
   /** SMC-07 C: which of this canvas's pictures say in their own file that AI was used. */
@@ -467,6 +519,8 @@ export class CanvasDocumentsService {
     id: string,
     batch: CanvasOpBatch,
     trusted?: ReadonlySet<string>,
+    /** `locks: false` for the live service only: its ops are a difference, not what each person did. */
+    options: { locks?: boolean } = {},
   ): Promise<CanvasOpResult> {
     await this.assertOn();
     const limits = await this.limits();
@@ -476,6 +530,7 @@ export class CanvasDocumentsService {
         what: 'ops_per_batch',
       });
     const pages = await this.features.isOn('smc_templates');
+    const locks = options.locks !== false && (await this.features.isOn('mvx_moodboard_editing'));
     return this.db.transaction(async (tx) => {
       const { doc, role } = await this.access(tx, actor.userId, id, 'edit', true);
       if (batch.base_version > doc.version)
@@ -517,7 +572,8 @@ export class CanvasDocumentsService {
           what: 'elements_per_document',
         });
       let deletedByEditor = 0;
-      for (const o of batch.ops)
+      for (const o of batch.ops) {
+        if (locks) this.checkUnlocked(o, byId, doc.version);
         await this.applyOne(
           tx,
           actor.userId,
@@ -529,6 +585,7 @@ export class CanvasDocumentsService {
           () => (deletedByEditor += 1),
           trusted,
         );
+      }
       await tx.execute(sql`UPDATE canvas_documents SET version = ${next} WHERE id = ${id}`);
       if (deletedByEditor && role !== 'owner') {
         await this.audit.write(tx, {
@@ -548,6 +605,43 @@ export class CanvasDocumentsService {
         merged: batch.base_version < doc.version,
         elements: after.map((r) => this.element(r)),
       };
+    });
+  }
+
+  /**
+   * MB-04 (`mvx_moodboard_editing`): a locked item stays where it is for everyone. An op that would
+   * move, resize, turn or re-parent it is refused; unlocking it, alone or earlier in the same batch,
+   * is always allowed. The answer is the ordinary version conflict, naming the fields and carrying the
+   * item as it is, because every installed app already knows how to take that back; `reason: 'locked'`
+   * lets a newer one say why.
+   */
+  private checkUnlocked(o: CanvasOp, byId: Map<string, ElRow>, version: number): void {
+    if (o.op !== 'update') return;
+    const row = byId.get(o.id);
+    if (!row || row.deleted_at) return;
+    const moved = PLACE_FIELDS.filter((f) => {
+      const next = o.fields[f];
+      return next !== undefined && next !== row[f];
+    });
+    if (row.locked && o.fields.locked !== false && moved.length)
+      throw new ApiError('CANVAS_VERSION_CONFLICT', {
+        version,
+        conflicts: moved.map((field) => ({ id: o.id, field })),
+        elements: [this.element(row)],
+        reason: 'locked',
+        element_id: o.id,
+      });
+    // The rows were read once, before the batch: what this op changes counts for the next one.
+    const { x, y, w, h, rotation, parent_id, locked } = o.fields;
+    byId.set(o.id, {
+      ...row,
+      x: x ?? row.x,
+      y: y ?? row.y,
+      w: w ?? row.w,
+      h: h ?? row.h,
+      rotation: rotation ?? row.rotation,
+      parent_id: parent_id === undefined ? row.parent_id : parent_id,
+      locked: locked ?? row.locked,
     });
   }
 
@@ -1172,6 +1266,78 @@ export class CanvasDocumentsService {
     }
   }
 
+  /**
+   * MB-03 FR-5: every imported item says where it came from and what it was called there, for the
+   * layers list. Whose it is stays in the credit, as before.
+   */
+  private async withSource<T extends { type: string; props: Record<string, unknown> }>(
+    elements: T[],
+    body: CanvasImport,
+  ): Promise<T[]> {
+    const from = await this.sourceOf(body);
+    if (!from) return elements;
+    return elements.map((e) => {
+      if (!['image', 'product', 'swatch', 'sticky'].includes(e.type)) return e;
+      const was = (e.props.source as Record<string, unknown> | undefined) ?? {
+        kind: from.kind,
+        id: from.id,
+      };
+      const title = from.title?.replace(/\s+/g, ' ').trim().slice(0, 120);
+      return { ...e, props: { ...e.props, source: { ...was, ...(title ? { title } : {}) } } };
+    });
+  }
+
+  private async sourceOf(
+    body: CanvasImport,
+  ): Promise<{ kind: string; id: string; title: string | null } | null> {
+    const named = async (kind: string, itemId: string, query: ReturnType<typeof sql>) => {
+      const [r] = (await this.db.execute(query)) as unknown as { title: string | null }[];
+      return { kind, id: itemId, title: r?.title ?? null };
+    };
+    switch (body.source) {
+      case 'file':
+        return { kind: 'upload', id: body.file_id, title: null };
+      case 'project_asset':
+        return named(
+          'project_asset',
+          body.asset_id,
+          sql`SELECT title FROM project_assets WHERE id = ${body.asset_id}`,
+        );
+      case 'collection_item':
+        return named(
+          'collection_item',
+          body.item_id,
+          sql`SELECT c.title FROM collection_items ci JOIN collections c ON c.id = ci.collection_id WHERE ci.id = ${body.item_id}`,
+        );
+      case 'redesign_version':
+        return named(
+          'redesign_version',
+          body.version_id,
+          sql`SELECT 'Version ' || number AS title FROM redesign_versions WHERE id = ${body.version_id}`,
+        );
+      case 'board_item':
+        return named(
+          'board_item',
+          body.item_id,
+          sql`SELECT coalesce(nullif(snapshot->>'title', ''), label_text) AS title FROM board_items WHERE id = ${body.item_id}`,
+        );
+      case 'catalogue_product':
+        return named(
+          'catalogue_product',
+          body.product_id,
+          sql`SELECT name AS title FROM catalogue_products WHERE id = ${body.product_id}`,
+        );
+      case 'catalogue_finish':
+        return named(
+          'catalogue_finish',
+          body.finish_id,
+          sql`SELECT label AS title FROM catalogue_finishes WHERE id = ${body.finish_id}`,
+        );
+      default:
+        return null;
+    }
+  }
+
   /** Places an import as one undoable batch on top of its parent's children. */
   async importInto(
     actor: UserActor,
@@ -1201,7 +1367,10 @@ export class CanvasDocumentsService {
         return { version: doc.version, merged: false, elements: all.map((r) => this.element(r)) };
       }
     }
-    const { elements, trusted } = await this.resolveImport(actor, doc, body);
+    const { elements: found, trusted } = await this.resolveImport(actor, doc, body);
+    const elements = (await this.features.isOn('mvx_moodboard_imports'))
+      ? await this.withSource(found, body)
+      : found;
     const [top] = (await this.db.execute(sql`
       SELECT coalesce(max(z), 0)::float AS z FROM canvas_elements WHERE document_id = ${id} AND deleted_at IS NULL
          AND parent_id IS NOT DISTINCT FROM ${body.parent_id ?? null}`)) as unknown as {
@@ -1281,10 +1450,13 @@ export class CanvasDocumentsService {
     actor: UserActor,
     id: string,
     tab: CanvasImportTab,
+    words = '',
   ): Promise<CanvasImportList> {
     await this.assertOn();
     const { doc } = await this.access(this.db, actor.userId, id, 'view');
     const me = actor.userId;
+    // MB-03: what was typed, matched anywhere in a name; `%` and `_` stand for themselves.
+    const q = words ? `%${words.replace(/[\\%_]/g, '\\$&')}%` : null;
     if (tab !== 'uploads' && tab !== 'project_assets') await this.assertInteriorOn();
     type Row = {
       id: string;
@@ -1348,6 +1520,7 @@ export class CanvasDocumentsService {
           LEFT JOIN ai_run_outputs o ON o.id = i.ai_run_output_id
           LEFT JOIN library_designs_eligible lde ON lde.design_id = i.studio_design_id
          WHERE b.owner_user_id = ${me} AND b.deleted_at IS NULL
+           ${q ? sql`AND concat_ws(' ', i.label_text, i.note_text, i.snapshot->>'title', i.snapshot->>'professional_name', i.swatch->>'name', b.name) ILIKE ${q}` : sql``}
          ORDER BY b.last_edited_at DESC, i.sort_order LIMIT 60`)) as unknown as Row[];
     } else if (tab === 'catalogue') {
       const products = (await this.db.execute(sql`
@@ -1356,10 +1529,10 @@ export class CanvasDocumentsService {
                  WHERE pi.product_id = p.id AND sp.allow_display AND sp.revoked_at IS NULL AND (sp.expires_on IS NULL OR sp.expires_on >= current_date)
                  ORDER BY pi.position LIMIT 1) AS file_id,
                NULL AS hex, NULL AS credit, false AS made_with_ai
-          FROM catalogue_products p WHERE p.status = 'active' ORDER BY p.name LIMIT 40`)) as unknown as Row[];
+          FROM catalogue_products p WHERE p.status = 'active' ${q ? sql`AND p.name ILIKE ${q}` : sql``} ORDER BY p.name LIMIT 40`)) as unknown as Row[];
       const finishes = (await this.db.execute(sql`
         SELECT id, label AS title, NULL AS file_id, swatch_hex AS hex, family AS credit, false AS made_with_ai
-          FROM catalogue_finishes WHERE swatch_hex IS NOT NULL ORDER BY family NULLS LAST, label LIMIT 40`)) as unknown as Row[];
+          FROM catalogue_finishes WHERE swatch_hex IS NOT NULL ${q ? sql`AND concat_ws(' ', label, family) ILIKE ${q}` : sql``} ORDER BY family NULLS LAST, label LIMIT 40`)) as unknown as Row[];
       const map = (r: Row, s: CanvasImportCandidate['source']): CanvasImportCandidate => ({
         source: s,
         id: r.id,
@@ -1411,8 +1584,41 @@ export class CanvasDocumentsService {
     variant: 'display' | 'thumb',
   ): Promise<string> {
     await this.assertOn();
-    await this.access(this.db, actor.userId, id, 'view');
+    const { guest } = await this.access(this.db, actor.userId, id, 'view', false, true);
+    if (guest) {
+      const rows = (await this.db.execute(sql`
+        SELECT ${ELEMENT_COLUMNS} FROM canvas_elements WHERE document_id = ${id} AND deleted_at IS NULL`)) as unknown as ElRow[];
+      if (!shownToGuest(rows).some((r) => r.file_id === fileId)) throw new ApiError('NOT_FOUND');
+    }
     return this.signedFile(id, fileId, variant);
+  }
+
+  /**
+   * MB-03: the small picture of something that could be added, so a saved idea is chosen by sight. The
+   * import's own rights table decides, so nothing shows here that could not be placed.
+   */
+  async candidateThumb(
+    actor: UserActor,
+    id: string,
+    source: CanvasCandidateSource,
+    itemId: string,
+  ): Promise<string> {
+    await this.assertOn();
+    if (!(await this.features.isOn('mvx_moodboard_imports'))) throw new ApiError('FEATURE_OFF');
+    const { doc } = await this.access(this.db, actor.userId, id, 'edit');
+    const at = { x: 0, y: 0 };
+    const body: Record<CanvasCandidateSource, CanvasImport> = {
+      upload: { source: 'file', file_id: itemId, ...at },
+      project_asset: { source: 'project_asset', asset_id: itemId, ...at },
+      collection_item: { source: 'collection_item', item_id: itemId, ...at },
+      redesign_version: { source: 'redesign_version', version_id: itemId, ...at },
+      board_item: { source: 'board_item', item_id: itemId, ...at },
+      catalogue_product: { source: 'catalogue_product', product_id: itemId, ...at },
+    };
+    const { elements } = await this.resolveImport(actor, doc, body[source]);
+    const fileId = elements[0]?.props.file_id;
+    if (typeof fileId !== 'string') throw new ApiError('NOT_FOUND');
+    return this.signedVariant(fileId, 'thumb');
   }
 
   /** The signed link for a picture on a live element of the document, rights re-checked (G-14, G-15 links). */
@@ -1445,6 +1651,11 @@ export class CanvasDocumentsService {
            AND sp.allow_display AND sp.revoked_at IS NULL AND (sp.expires_on IS NULL OR sp.expires_on >= current_date)`)) as unknown as unknown[];
       if (!ok) throw new ApiError('NOT_FOUND');
     }
+    return this.signedVariant(fileId, variant);
+  }
+
+  /** A checked, cleaned picture's copy. The caller has decided that this person may see it. */
+  private async signedVariant(fileId: string, variant: 'display' | 'thumb'): Promise<string> {
     const [f] = (await this.db.execute(sql`
       SELECT purpose::text AS purpose, scan_status::text AS scan, exif_stripped, variants FROM files WHERE id = ${fileId} AND deleted_at IS NULL`)) as unknown as {
       purpose: string;
@@ -1461,9 +1672,26 @@ export class CanvasDocumentsService {
     if (f.scan !== 'clean' || !f.exif_stripped) throw new ApiError('NOT_FOUND');
     const key = (json<Record<string, string>>(f.variants) ?? {})[variant];
     if (!key) throw new ApiError('NOT_FOUND');
-    return (await this.storage.signedRead(key, 'image/jpeg')).url;
+    // A cut out picture (MB-03) keeps its see-through background, so it is a PNG.
+    return (await this.storage.signedRead(key, pictureMime(key))).url;
   }
 }
+
+/** MB-07: what a professional asked to one moodboard sees: no hidden layer, nor what is inside one. */
+export function shownToGuest(rows: readonly ElRow[]): ElRow[] {
+  const byId = new Map(rows.map((r) => [r.id, r]));
+  const hidden = (r: ElRow | undefined, guard = 0): boolean =>
+    !!r && (r.hidden || (guard < 50 && hidden(byId.get(r.parent_id ?? ''), guard + 1)));
+  return rows.filter((r) => !hidden(r));
+}
+/** The ids of the owner's other records, and the private brief, stay with the owner (as on a link). */
+function forGuest(e: CanvasElement): CanvasElement {
+  const { source: _source, board_item_id: _item, brief: _brief, ...props } = e.props;
+  return { ...e, props };
+}
+
+/** Every prepared copy is a JPEG, but for a cut out picture (MB-03), which is a PNG. */
+export const pictureMime = (key: string) => (key.endsWith('.png') ? 'image/png' : 'image/jpeg');
 
 /**
  * SMC-02: while `smc_templates` is off a write cannot give a frame a page size or a slot. One the

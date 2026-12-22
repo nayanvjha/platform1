@@ -12,17 +12,18 @@ import styles from './canvas.module.css';
  */
 export function NotesDialog({ docId, onClose }: { docId: string; onClose: () => void }) {
   const [data, setData] = useState<MoodboardNotesSummary | 'error' | null>(null);
-  const [copied, setCopied] = useState(false);
+  const [copied, setCopied] = useState<boolean | 'failed'>(false);
+  const [tick, setTick] = useState(0);
   useEffect(() => {
     void readNotesSummary(docId).then((r) => setData(r.ok ? r.data : 'error'));
-  }, [docId]);
+  }, [docId, tick]);
   const copy = async () => {
     if (!data || data === 'error') return;
     try {
       await navigator.clipboard.writeText(data.lines.map((l) => l.line).join('\n'));
       setCopied(true);
     } catch {
-      setCopied(false);
+      setCopied('failed');
     }
   };
   return (
@@ -38,7 +39,17 @@ export function NotesDialog({ docId, onClose }: { docId: string; onClose: () => 
       {data === null ? <p className={styles.muted}>Loading notes.</p> : null}
       {data === 'error' ? (
         <p className={styles.muted} role="status">
-          Notes could not load. Try again.
+          Notes could not load.{' '}
+          <button
+            type="button"
+            className={styles.textButton}
+            onClick={() => {
+              setData(null);
+              setTick((n) => n + 1);
+            }}
+          >
+            Try again
+          </button>
         </p>
       ) : null}
       {data && data !== 'error' ? (
@@ -50,8 +61,11 @@ export function NotesDialog({ docId, onClose }: { docId: string; onClose: () => 
               ))}
             </ul>
             <button type="button" className={styles.textButton} onClick={() => void copy()}>
-              {copied ? 'Copied' : 'Copy the notes'}
+              {copied === true ? 'Copied' : 'Copy the notes'}
             </button>
+            {copied === 'failed' ? (
+              <p role="alert">The browser did not allow copying. Select the notes and copy them.</p>
+            ) : null}
           </>
         ) : (
           <p className={styles.muted}>No open notes or comments.</p>

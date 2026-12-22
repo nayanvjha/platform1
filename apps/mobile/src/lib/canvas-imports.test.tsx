@@ -10,6 +10,7 @@ import { addTabs, clusterPositions, importBody, importsApi, MULTI_MAX } from './
  * how to allow it.
  */
 jest.mock('@/lib/session/store', () => ({ sessionStore: { get: () => Promise.resolve('token') } }));
+const placed = { version: 2, merged: false, elements: [] };
 const DOC = '11111111-1111-4111-8111-111111111111';
 const cand = (n: number, o: object = {}) => ({
   source: 'board_item' as const,
@@ -58,7 +59,7 @@ describe('AddSheet', () => {
       tab: 'boards',
       data: [cand(1), cand(2), cand(3, { made_with_ai: true })],
     });
-    add.mockReset().mockResolvedValue({ version: 2, applied: [], conflicts: [] } as never);
+    add.mockReset().mockResolvedValue(placed);
   });
   const show = (props: Partial<Parameters<typeof AddSheet>[0]> = {}) => {
     const onAdded = jest.fn();
@@ -88,7 +89,7 @@ describe('AddSheet', () => {
   it('a tap adds one at the middle of the view', async () => {
     const onAdded = show();
     fireEvent.press(await screen.findByTestId(`canvas-add-${cand(1).id}`));
-    await waitFor(() => expect(onAdded).toHaveBeenCalledWith(1));
+    await waitFor(() => expect(onAdded).toHaveBeenCalledWith([placed], 1));
     expect(add.mock.calls[0]!.slice(0, 2)).toEqual([
       DOC,
       { source: 'board_item', item_id: cand(1).id, x: 390, y: 390 },
@@ -100,7 +101,7 @@ describe('AddSheet', () => {
     fireEvent(await screen.findByTestId(`canvas-add-${cand(1).id}`), 'longPress');
     fireEvent.press(screen.getByTestId(`canvas-add-${cand(2).id}`));
     fireEvent.press(screen.getByText(W.addMany(2)));
-    await waitFor(() => expect(onAdded).toHaveBeenCalledWith(2));
+    await waitFor(() => expect(onAdded).toHaveBeenCalledWith([placed, placed], 2));
     const [a, b] = add.mock.calls.map((c) => c[1] as { x: number; y: number });
     expect(a!.y).toBe(b!.y);
     expect(b!.x).toBeGreaterThan(a!.x);

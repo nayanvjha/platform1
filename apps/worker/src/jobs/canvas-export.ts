@@ -198,11 +198,11 @@ async function loadImages(
           const { data, info } = await pic.toBuffer({ resolveWithObject: true });
           pic = sharp(data).extract(scene.cropPixels({ w: info.width, h: info.height }, crop));
         }
-        const jpg = await pic
-          .resize({ width: long, height: long, fit: 'inside', withoutEnlargement: true })
-          .jpeg({ quality: 82 })
-          .toBuffer();
-        out.set(name, `data:image/jpeg;base64,${jpg.toString('base64')}`);
+        pic = pic.resize({ width: long, height: long, fit: 'inside', withoutEnlargement: true });
+        // MB-03: a cut out picture keeps what is behind it in view.
+        const clear = (await sharp(bytes).metadata()).hasAlpha;
+        const small = await (clear ? pic.png() : pic.jpeg({ quality: 82 })).toBuffer();
+        out.set(name, `data:image/${clear ? 'png' : 'jpeg'};base64,${small.toString('base64')}`);
       } catch {
         out.set(name, null);
       }

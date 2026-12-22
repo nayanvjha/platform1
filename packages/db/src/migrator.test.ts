@@ -301,6 +301,8 @@ describe('migrations', () => {
       '0335',
       // UX-05: the homeowner's intent and when onboarding finished.
       '0350',
+      '0360',
+      '0361',
     ]);
     expect((await status(temp.sql)).every((m) => m.applied)).toBe(true);
   });

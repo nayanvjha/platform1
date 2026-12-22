@@ -34,6 +34,8 @@ export const MoodboardPreview = z
     file_ids: z.array(id).max(4),
     /** Up to five swatch colours on it, for a card with no picture. */
     swatches: z.array(z.string().regex(/^#[0-9a-f]{6}$/i)).max(5),
+    /** A picture on it was made with Tatva AI. Only for a client that names `moodboard_cards`. */
+    tatva_ai: z.boolean().optional(),
   })
   .strict();
 export type MoodboardPreview = z.infer<typeof MoodboardPreview>;
@@ -61,7 +63,14 @@ export const MoodboardFromBoardResult = z
      * source may not be shown any more (taken down, licence ended). Empty on a repeat.
      */
     skipped: z.array(
-      z.object({ placement_id: z.string(), reason: z.enum(['item_gone', 'unavailable']) }).strict(),
+      z
+        .object({
+          placement_id: z.string(),
+          reason: z.enum(['item_gone', 'unavailable']),
+          /** The name the board shows for it, if any. Only for a client that names `moodboard_cards`. */
+          title: z.string().max(200).optional(),
+        })
+        .strict(),
     ),
   })
   .strict();

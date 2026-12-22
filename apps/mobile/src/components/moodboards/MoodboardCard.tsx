@@ -23,17 +23,25 @@ export function MoodboardCard({
 }) {
   const room = card.kind === 'board' && card.room ? ROOM_LABEL[card.room] : null;
   const chip = card.kind === 'document' && card.shared ? MOODBOARD.sharedTag : room;
+  const ai = card.kind === 'document' && card.preview?.tatva_ai === true;
   const edited = editedAgo(card.updatedAt, now);
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={MOODBOARD.cardLabel(card.title, room, edited)}
+      accessibilityLabel={MOODBOARD.cardLabel(card.title, room, edited, ai)}
       onPress={onPress}
       style={({ pressed }) => [styles.card, pressed && styles.pressed]}
       testID={`moodboard-card-${card.key}`}
     >
       <View style={styles.cover}>
         <Cover card={card} />
+        {ai ? (
+          <View style={styles.ai}>
+            <Text variant="caption" numberOfLines={1}>
+              {MOODBOARD.madeWithAi}
+            </Text>
+          </View>
+        ) : null}
       </View>
       <Text variant="label" numberOfLines={1}>
         {card.title}
@@ -121,6 +129,16 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: space[4],
+  },
+  ai: {
+    position: 'absolute',
+    left: space[8],
+    bottom: space[8],
+    maxWidth: '90%',
+    paddingHorizontal: space[8],
+    paddingVertical: space[2],
+    borderRadius: radius.ctl,
+    backgroundColor: color.surfaceCard,
   },
   meta: { flexDirection: 'row', alignItems: 'center', gap: space[8] },
   chip: {

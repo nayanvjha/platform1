@@ -70,6 +70,13 @@ export const CLIENT_FEATURE = {
    * `confidence_label`. Installed builds parse a project, a run and a reading strictly.
    */
   aiJobs: 'ai_jobs',
+  /** MB-03: a canvas's `notices` may say `source_removed`. Older builds parse the reasons closed. */
+  sourceRemoved: 'source_removed',
+  /**
+   * MB-01: a Moodboards card may say `tatva_ai`, and an item that was not carried over may have a
+   * `title`. Older builds parse both strictly.
+   */
+  moodboardCards: 'moodboard_cards',
 } as const;
 
 export const API_PREFIX = '/api/v1';

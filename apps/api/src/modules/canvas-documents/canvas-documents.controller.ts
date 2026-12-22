@@ -13,10 +13,12 @@ import {
   Res,
 } from '@nestjs/common';
 import {
+  CanvasCandidateSource,
   CanvasDocumentCreate,
   CanvasDocumentPatch,
   CanvasImport,
   CanvasFileVariant,
+  CanvasImportSearch,
   CanvasImportTab,
   CanvasOpBatch,
   CanvasPasteBody,
@@ -248,8 +250,25 @@ export class CanvasDocumentsController {
     @CurrentUser() actor: UserActor,
     @Param('id', uuid) id: string,
     @Query('tab', new ZodPipe(CanvasImportTab)) tab: CanvasImportTab,
+    @Query('q', new ZodPipe(CanvasImportSearch)) q: string | undefined,
   ): Promise<CanvasImportList> {
-    return this.docs.importCandidates(actor, id, tab);
+    return this.docs.importCandidates(actor, id, tab, q);
+  }
+
+  /** MB-03: the small picture of one candidate, under the rights an import of it would need. */
+  @Get(':id/import-candidates/:source/:itemId/thumb')
+  @Access(MEMBER_READ)
+  @RateLimit(L_FILE)
+  async candidateThumb(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+    @Param('source', new ZodPipe(CanvasCandidateSource)) source: CanvasCandidateSource,
+    @Param('itemId', uuid) itemId: string,
+    @Res() res: Response,
+  ): Promise<void> {
+    const url = await this.docs.candidateThumb(actor, id, source, itemId);
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.redirect(302, url);
   }
 
   /** G-14: a picture on the document, for any viewer; rights re-checked on every read (302 to a short link). */

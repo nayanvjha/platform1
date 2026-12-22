@@ -5,7 +5,7 @@ import { CanvasEditor } from '@/components/canvas/CanvasEditor';
 import { readAppFeatures } from '@/lib/site-features';
 import { webFlagOn } from '@/lib/web-features';
 
-export const metadata: Metadata = { title: { absolute: 'Canvas | Tatva' } };
+export const metadata: Metadata = { title: { absolute: 'Moodboard | Tatva' } };
 
 /** G-13: one Creative Canvas, full screen. */
 export default async function CanvasPage({

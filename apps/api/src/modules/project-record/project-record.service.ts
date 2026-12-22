@@ -186,7 +186,6 @@ export class ProjectRecordService {
     private readonly notifications: NotificationService,
     private readonly audit: AuditService,
     private readonly approvals: ApprovalsService,
-    private readonly flags: FeatureFlagsService,
   ) {
     this.cursorKey = env.DISCOVERY_CURSOR_KEY
       ? Buffer.from(env.DISCOVERY_CURSOR_KEY, 'base64')

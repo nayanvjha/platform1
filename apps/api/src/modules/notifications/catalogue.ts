@@ -374,12 +374,29 @@ export const NTF = {
     priority: 'normal',
     title:
       kind === 'mention'
-        ? `${authorFirstName} mentioned you in a comment on a canvas`
+        ? `${authorFirstName} mentioned you in a comment on a moodboard`
         : kind === 'reply'
-          ? `${authorFirstName} replied to a comment on a canvas`
-          : `${authorFirstName} commented on your canvas`,
+          ? `${authorFirstName} replied to a comment on a moodboard`
+          : `${authorFirstName} commented on your moodboard`,
     body: null,
     deepLink: `/canvas/${documentId}?thread=${threadId}`,
+  }),
+  /** NTF-42 (MB-07): a homeowner asked the professional to look at one moodboard. */
+  canvasInvite: (
+    ownerFirstName: string,
+    title: string,
+    role: 'viewer' | 'commenter',
+    documentId: string,
+  ): InAppCopy => ({
+    code: 'NTF-42',
+    group: 'messages',
+    priority: 'normal',
+    title: `${ownerFirstName} shared a moodboard with you`,
+    body:
+      role === 'commenter'
+        ? `${title}. You can read it and comment.`
+        : `${title}. You can read it.`,
+    deepLink: `/canvas/${documentId}`,
   }),
   /**
    * W0.02 (I16, register 5): the owner tried to accept a quote made for an older plan version. In-app

@@ -553,11 +553,20 @@ async function seedEverything(): Promise<void> {
             VALUES (${theirCanvas!.id}, 1, '[]'::jsonb, 0, 1, ${erased})`;
   await sql`INSERT INTO canvas_shares (document_id, token_hash, role, created_by, expires_at)
             VALUES (${theirCanvas!.id}, ${'c'.repeat(64)}, 'viewer', ${erased}, now() + interval '1 day')`;
+  // MB-07 (0361): the other member asked them to look at that moodboard.
+  await sql`INSERT INTO canvas_shares (document_id, token_hash, role, created_by, expires_at, invitee_user_id)
+            VALUES (${theirCanvas!.id}, ${'d'.repeat(64)}, 'commenter', ${other}, now() + interval '1 day', ${erased})`;
   await sql`INSERT INTO canvas_exports (document_id, requested_by, format, scope, doc_version)
             VALUES (${theirCanvas!.id}, ${erased}, 'png', '{"kind":"board"}'::jsonb, 1)`;
   // MB-08 (0251): a Tatva AI assist run the person made on the other member's moodboard.
   await sql`INSERT INTO canvas_assist_runs (document_id, member_id, brief)
             VALUES (${theirCanvas!.id}, ${erased}, '{"room":"living"}'::jsonb)`;
+  // MB-03 (0360): a picture they asked to have cut out on the other member's moodboard.
+  const [cutFrom] = await sql<{ id: string }[]>`
+    INSERT INTO files (owner_user_id, purpose, storage_key, mime, size_bytes)
+    VALUES (${other}, 'canvas_asset', 'files/cut-from/x.jpg', 'image/jpeg', 10) RETURNING id`;
+  await sql`INSERT INTO canvas_cutout_jobs (document_id, element_id, member_id, source_file_id)
+            VALUES (${theirCanvas!.id}, gen_random_uuid(), ${erased}, ${cutFrom!.id})`;
   // EC-012 stage 1 = DS-037 (0048): a plan room opened in the room designer; the link goes too.
   await sql`INSERT INTO plan_room_links (owner_user_id, plan_id, plan_room_id, design_project_id,
               linked_plan_version, linked_design_version, reviewed_plan_version, reviewed_design_version, base)

@@ -105,7 +105,8 @@ export class CanvasCollabService {
   }
 
   private async open(runner: Runner, me: string, id: string, need: ProjectNeed, lock = false) {
-    return this.docs.access(runner, me, id, need, lock);
+    // MB-07: a professional asked to this moodboard reads it and comments; anything more is the project's.
+    return this.docs.access(runner, me, id, need, lock, need === 'view' || need === 'comment');
   }
 
   // ---------------------------------------------------------------------------------------------
@@ -159,7 +160,7 @@ export class CanvasCollabService {
 
   async listVersions(actor: UserActor, id: string): Promise<CanvasVersionList> {
     await this.on('canvas_sharing');
-    await this.open(this.db, actor.userId, id, 'view');
+    await this.docs.access(this.db, actor.userId, id, 'view');
     const rows = (await this.db.execute(sql`
       SELECT v.number, v.label, v.element_count, v.restored_from, v.created_at, u.name AS made_by_name
         FROM canvas_versions v LEFT JOIN users u ON u.id = v.made_by
@@ -265,7 +266,8 @@ export class CanvasCollabService {
        WHERE u.deleted_at IS NULL AND (u.id = ${doc.owner_user_id}
           OR (${doc.project_id}::uuid IS NOT NULL AND (
                 u.id = (SELECT owner_user_id FROM home_projects WHERE id = ${doc.project_id})
-             OR u.id IN (SELECT user_id FROM project_members WHERE project_id = ${doc.project_id} AND status = 'active'))))
+             OR u.id IN (SELECT user_id FROM project_members WHERE project_id = ${doc.project_id} AND status = 'active')
+             OR u.id IN (SELECT invitee_user_id FROM canvas_shares WHERE document_id = ${doc.id} AND revoked_at IS NULL AND expires_at > now()))))
        ORDER BY u.name`)) as unknown as { id: string; name: string | null }[];
   }
 
@@ -631,7 +633,7 @@ export class CanvasCollabService {
     await this.open(this.db, actor.userId, id, 'owner');
     const rows = (await this.db.execute(sql`
       SELECT id, role, created_at, expires_at, revoked_at, last_used_at FROM canvas_shares
-       WHERE document_id = ${id} ORDER BY created_at DESC LIMIT 50`)) as unknown as Parameters<
+       WHERE document_id = ${id} AND invitee_user_id IS NULL ORDER BY created_at DESC LIMIT 50`)) as unknown as Parameters<
       CanvasCollabService['share']
     >[0][];
     return { data: rows.map((r) => this.share(r)) };

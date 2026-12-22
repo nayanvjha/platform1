@@ -37,6 +37,7 @@ import pino from 'pino';
 import { loadWorkerEnv, type WorkerEnv } from './env';
 import { DELETION_JOB, runDeletion } from './jobs/deletion';
 import { BOARD_EXPORT_SWEEP_JOB, runBoardExport, runBoardExportSweep } from './jobs/board-export';
+import { cutoutAdapterFor, markCutoutFailed, runCanvasCutout } from './jobs/canvas-cutout';
 import {
   markFailed as markCanvasExportFailed,
   runCanvasExport,
@@ -163,9 +164,11 @@ import {
   GEOM_EVAL_JOB,
   GEOM_REAPER_JOB,
   type GeomEvalData,
+  CANVAS_CUTOUT_JOB,
   CANVAS_EXPORT_JOB,
   CANVAS_EXPORT_QUEUE,
   CANVAS_EXPORT_SWEEP_JOB,
+  type CanvasCutoutData,
   type CanvasExportData,
   EXPORT_QUEUE,
   GEOM_EXPORT_JOB,
@@ -1076,10 +1079,20 @@ async function main(): Promise<void> {
   });
 
   // G-15: canvas exports on their own queue, one at a time (memory stays flat for large pages).
-  const canvasExports = new Worker<CanvasExportData>(
+  // MB-03: cutting a picture out waits its turn here too; it also holds a whole picture in memory.
+  const canvasExports = new Worker<CanvasExportData | CanvasCutoutData>(
     CANVAS_EXPORT_QUEUE,
     async (job) => {
-      if (job.name !== CANVAS_EXPORT_JOB) throw new Error(`unknown job ${job.name}`);
+      if (job.name === CANVAS_CUTOUT_JOB && 'cutout_id' in job.data) {
+        const outcome = await runCanvasCutout(
+          { sql: db.sql, storage, adapter: cutoutAdapterFor(env.APP_ENV), log },
+          job.data.cutout_id,
+        );
+        log.info({ job: job.name, cutoutId: job.data.cutout_id, outcome }, 'canvas cutout');
+        return { outcome };
+      }
+      if (job.name !== CANVAS_EXPORT_JOB || !('export_id' in job.data))
+        throw new Error(`unknown job ${job.name}`);
       const [cfg] = await db.sql<{ max: number }[]>`
         SELECT coalesce((value->>'export_max_pixels')::int, 40000000) AS max FROM settings WHERE key = 'canvas.collab'`;
       const outcome = await runCanvasExport(
@@ -1096,8 +1109,13 @@ async function main(): Promise<void> {
   // ends with its row marked failed, and Sentry hears of it (TD-13 does not repeat here).
   canvasExports.on('failed', (job, err) => {
     void onFinalFailure(failDeps, CANVAS_EXPORT_QUEUE, job, err);
-    if (job && job.attemptsMade >= (job.opts.attempts ?? 1))
-      void markCanvasExportFailed(db.sql, job.data.export_id, 'crashed').catch(() => undefined);
+    if (!job || job.attemptsMade < (job.opts.attempts ?? 1)) return;
+    const { data } = job;
+    void (
+      'cutout_id' in data
+        ? markCutoutFailed(db.sql, data.cutout_id, 'crashed')
+        : markCanvasExportFailed(db.sql, data.export_id, 'crashed')
+    ).catch(() => undefined);
   });
 
   log.info(

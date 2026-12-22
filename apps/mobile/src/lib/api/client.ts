@@ -33,6 +33,8 @@ export const CLIENT_FEATURES = [
   CLIENT_FEATURE.ideaSource,
   CLIENT_FEATURE.consentFacts,
   CLIENT_FEATURE.aiJobs,
+  CLIENT_FEATURE.sourceRemoved,
+  CLIENT_FEATURE.moodboardCards,
 ].join(',');
 
 /**

@@ -56,9 +56,13 @@ export const CanvasSourceRef = z
       'board_item',
       'catalogue_product',
       'plan',
+      // MB-03: a colour of the catalogue.
+      'catalogue_finish',
     ]),
     id,
     project_id: id.optional(),
+    /** MB-03 (`mvx_moodboard_imports`): what it was called where it came from. */
+    title: text(120).optional(),
   })
   .strict();
 export type CanvasSourceRef = z.infer<typeof CanvasSourceRef>;
@@ -189,14 +193,22 @@ export const CANVAS_PROPS = {
       slot: CanvasSlot.optional(),
     })
     .strict(),
-  group: z.object({ name: text(120).optional() }).strict(),
-  sticky: z.object({ text: text(2000), colour: CanvasColour.optional() }).strict(),
+  /** `callout_for` (MB-07): this group is a note with a line to that item. */
+  group: z.object({ name: text(120).optional(), callout_for: id.optional() }).strict(),
+  sticky: z
+    .object({
+      text: text(2000),
+      colour: CanvasColour.optional(),
+      source: CanvasSourceRef.optional(),
+    })
+    .strict(),
   swatch: z
     .object({
       name: text(120),
       hex: z.string().regex(/^#[0-9a-f]{6}$/i),
       family: text(60).optional(),
       finish_id: id.optional(),
+      source: CanvasSourceRef.optional(),
       ...fading,
     })
     .strict(),
@@ -220,6 +232,7 @@ export const CANVAS_PROPS = {
       room: text(60).optional(),
       match: CanvasMatchLabel.optional(),
       from: z.enum(['design', 'catalogue']).optional(),
+      source: CanvasSourceRef.optional(),
     })
     .strict(),
   plan_snapshot: z
@@ -279,7 +292,11 @@ export type CanvasDocument = z.infer<typeof CanvasDocument>;
  * picture's permission ("Picture no longer available"). Worked out on every read; never stored.
  */
 export const CanvasElementNotice = z
-  .object({ element_id: id, reason: z.enum(['product_retired', 'picture_withdrawn']) })
+  .object({
+    element_id: id,
+    /** `source_removed` (MB-03) goes only to a client that sends `source_removed`; the item stays. */
+    reason: z.enum(['product_retired', 'picture_withdrawn', 'source_removed']),
+  })
   .strict();
 export type CanvasElementNotice = z.infer<typeof CanvasElementNotice>;
 
@@ -514,9 +531,21 @@ export const CanvasImportCandidate = z
   })
   .strict();
 export type CanvasImportCandidate = z.infer<typeof CanvasImportCandidate>;
+/** MB-03: `GET /canvas/documents/{id}/import-candidates/{source}/{itemId}/thumb`: what has a picture. */
+export const CanvasCandidateSource = z.enum([
+  'collection_item',
+  'redesign_version',
+  'board_item',
+  'catalogue_product',
+  'project_asset',
+  'upload',
+]);
+export type CanvasCandidateSource = z.infer<typeof CanvasCandidateSource>;
 /** G-14: `GET /canvas/documents/{id}/files/{fileId}?variant=`. */
 export const CanvasFileVariant = z.enum(['display', 'thumb']).default('display');
 export type CanvasFileVariant = z.infer<typeof CanvasFileVariant>;
+/** MB-03: words to look for on the saved and product tabs; other tabs ignore them. */
+export const CanvasImportSearch = z.string().trim().max(80).optional();
 export const CanvasImportTab = z.enum([
   'collections',
   'studio',

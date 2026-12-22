@@ -307,7 +307,7 @@ describe('with the switch on', () => {
   it('shows the shape of a page while it loads', async () => {
     client.readDocument.mockReturnValue(new Promise(() => undefined));
     act(() => root.render(<CanvasEditor id={ID} features={{ ...ALL, polish: true }} />));
-    expect(byId('canvas-skeleton')!.textContent).toContain('Loading the canvas');
+    expect(byId('canvas-skeleton')!.textContent).toContain('Loading the moodboard');
     expect(byId('canvas-first')).toBeNull();
     await open(true, [TEXT]);
     act(() => root.render(<CanvasEditor key="2" id={ID} features={{ ...ALL, polish: true }} />));
@@ -375,7 +375,7 @@ describe('with the switch on', () => {
     expect(side.querySelector('aside')!.getAttribute('aria-label')).toBe('Layers');
     // Add has its own heading, so the tabs step back until it closes.
     click(byId('canvas-add')!);
-    expect(side.querySelector('[role="tablist"][aria-label="Canvas panels"]')).toBeNull();
+    expect(side.querySelector('[role="tablist"][aria-label="Moodboard panels"]')).toBeNull();
     click(named(byId('import-panel')!, 'Close'));
     expect(tab('Layers')).toBeDefined();
     expect(document.activeElement).toBe(stage());
