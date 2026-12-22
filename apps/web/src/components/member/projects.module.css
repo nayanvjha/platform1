@@ -1,0 +1,235 @@
+/* Projects (prototype 10, 05c): the person's own photo first, serif names, hairline rows. */
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tv-space-32);
+  min-width: 0;
+}
+
+.muted {
+  margin: 0;
+  color: var(--tv-text-secondary);
+}
+
+.cover > div {
+  border-radius: var(--tv-radius-img);
+}
+
+.blank {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  aspect-ratio: var(--tv-ratio-landscape);
+  border-radius: var(--tv-radius-img);
+  background: var(--tv-bg-subtle);
+}
+
+.letter {
+  color: var(--tv-text-secondary);
+  font-family: var(--tv-font-family-display);
+  font-size: var(--tv-type-display-size);
+  line-height: var(--tv-type-display-line);
+}
+
+.link {
+  color: inherit;
+  text-decoration: none;
+}
+
+.link:hover .name {
+  text-decoration: underline;
+  text-underline-offset: var(--tv-space-4);
+}
+
+.link:focus-visible {
+  border-radius: var(--tv-radius-img);
+  outline: var(--tv-border-width-focus) solid var(--tv-focus-ring);
+  outline-offset: var(--tv-border-focus-offset);
+}
+
+.name {
+  overflow-wrap: anywhere;
+}
+
+.lead {
+  display: grid;
+  gap: var(--tv-space-16);
+}
+
+.words {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tv-space-8);
+  min-width: 0;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--tv-space-24) var(--tv-space-16);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.small {
+  display: grid;
+  gap: var(--tv-space-12);
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tv-space-16);
+}
+
+.invites {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.invite {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--tv-space-16);
+  padding: var(--tv-space-16) 0;
+  border-top: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
+  border-bottom: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
+}
+
+.answers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--tv-space-8);
+}
+
+.back {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  min-height: var(--tv-target-min);
+}
+
+.head {
+  display: grid;
+  gap: var(--tv-space-24);
+}
+
+.next {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tv-space-8);
+  padding-top: var(--tv-space-16);
+  border-top: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
+}
+
+.eyebrow {
+  margin: 0;
+  color: var(--tv-text-link);
+}
+
+.nextActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--tv-space-12);
+  margin-top: var(--tv-space-8);
+}
+
+.nextActions p {
+  margin: 0;
+}
+
+.stages {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.stage {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--tv-space-4) var(--tv-space-16);
+  padding: var(--tv-space-12) 0;
+  border-top: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
+}
+
+.stage[data-begun='true'] {
+  border-top-color: var(--tv-border-selected);
+}
+
+.stageName {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--tv-space-4);
+  font-weight: var(--tv-font-weight-medium);
+}
+
+.stageCount {
+  color: var(--tv-text-secondary);
+  font-size: var(--tv-type-small-size);
+  line-height: var(--tv-type-small-line);
+}
+
+.columns {
+  display: grid;
+  gap: var(--tv-space-48);
+}
+
+.column {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tv-space-40);
+  min-width: 0;
+}
+
+.bone {
+  display: block;
+  border-radius: var(--tv-radius-img);
+  background: var(--tv-bg-subtle);
+}
+
+.bonePhoto {
+  aspect-ratio: var(--tv-ratio-landscape);
+}
+
+.boneLine {
+  width: 60%;
+  height: var(--tv-space-24);
+}
+
+@media (min-width: 768px) {
+  .lead,
+  .head {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    align-items: center;
+    gap: var(--tv-space-32);
+  }
+
+  .grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .stages {
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    gap: var(--tv-space-16);
+  }
+
+  .stage {
+    flex-flow: column nowrap;
+    justify-content: flex-start;
+  }
+}
+
+@media (min-width: 1280px) {
+  .columns {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+    align-items: start;
+  }
+}

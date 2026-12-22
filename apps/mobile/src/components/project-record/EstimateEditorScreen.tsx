@@ -42,6 +42,7 @@ import {
 } from '@/lib/project-record';
 import { color, radius, size, space } from '@/theme';
 import { EDITOR, ESTIMATE, HEAD, HOME_SCREEN } from './copy';
+import { useRecordCopy } from './job-words-copy';
 import { LineSheet } from './LineSheet';
 import { asMilestoneInput, byDate, todayIst } from './milestone-api';
 import { MILESTONE } from './milestone-copy';
@@ -124,6 +125,7 @@ const SAVE_AFTER_MS = 800;
  * under the field it came from.
  */
 export function EstimateEditorScreen({ id }: { id: string }) {
+  const copy = useRecordCopy();
   const offline = useIsOffline();
   const toast = useToast();
   const [load, setLoad] = useState<Load>({ kind: 'loading' });
@@ -297,12 +299,12 @@ export function EstimateEditorScreen({ id }: { id: string }) {
             load.problem.kind === 'not_found' ? (
               <ErrorState
                 variant="not-available"
-                title={HOME_SCREEN.notFoundTitle}
+                title={copy.HOME_SCREEN.notFoundTitle}
                 message={HOME_SCREEN.notFoundBody}
               />
             ) : (
               <ErrorState
-                title={HOME_SCREEN.failedTitle}
+                title={copy.HOME_SCREEN.failedTitle}
                 message={HOME_SCREEN.failedBody}
                 onRetry={() => setAttempt((a) => a + 1)}
               />
@@ -331,7 +333,7 @@ export function EstimateEditorScreen({ id }: { id: string }) {
       <SafeAreaView style={styles.safe}>
         <AppBar variant="back" title={EDITOR.title} onBack={back} />
         <View style={styles.pad}>
-          <Banner tone="neutral" title={EDITOR.readOnlyTitle} message={EDITOR.readOnlyBody} />
+          <Banner tone="neutral" title={EDITOR.readOnlyTitle} message={copy.EDITOR.readOnlyBody} />
         </View>
       </SafeAreaView>
     );
@@ -892,7 +894,7 @@ export function EstimateEditorScreen({ id }: { id: string }) {
         visible={menu}
         title={EDITOR.more}
         onClose={() => setMenu(false)}
-        items={[{ label: EDITOR.openProject, onPress: () => router.push(jobHref(id)) }]}
+        items={[{ label: copy.EDITOR.openProject, onPress: () => router.push(jobHref(id)) }]}
       />
       <BottomSheet
         visible={sheet?.kind === 'remove-unpriced'}
@@ -948,11 +950,9 @@ const styles = StyleSheet.create({
   form: { gap: space[16], marginTop: space[20] },
   milestones: { gap: space[8], marginTop: space[20] },
   milestoneCard: {
-    backgroundColor: color.surfaceCard,
-    borderWidth: size.hairline,
+    borderTopWidth: size.hairline,
+    borderBottomWidth: size.hairline,
     borderColor: color.borderSubtle,
-    borderRadius: radius.card,
-    overflow: 'hidden',
   },
   footer: {
     gap: space[8],

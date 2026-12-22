@@ -34,6 +34,7 @@ import { color, size, space } from '@/theme';
 import { ACTIVITY } from './activity-copy';
 import { APPROVALS } from './approvals-copy';
 import { EDITOR, HEAD, HOME_SCREEN, START } from './copy';
+import { useRecordCopy } from './job-words-copy';
 import { HANDOVER } from './handover-copy';
 import { issueApi } from './issue-api';
 import { rememberJobHeader } from './job-header-cache';
@@ -88,6 +89,7 @@ export function ProjectHomeScreen({
   /** The job tab strip's Files tab opens the overview on Files (R-01). */
   initialTab?: 'estimate' | 'files';
 }) {
+  const copy = useRecordCopy();
   const offline = useIsOffline();
   const toast = useToast();
   const [load, setLoad] = useState<Load>({ kind: 'loading' });
@@ -221,7 +223,7 @@ export function ProjectHomeScreen({
           {notFound ? (
             <ErrorState
               variant="not-available"
-              title={HOME_SCREEN.notFoundTitle}
+              title={copy.HOME_SCREEN.notFoundTitle}
               message={HOME_SCREEN.notFoundBody}
               action={
                 <Button
@@ -234,7 +236,7 @@ export function ProjectHomeScreen({
             />
           ) : (
             <ErrorState
-              title={HOME_SCREEN.failedTitle}
+              title={copy.HOME_SCREEN.failedTitle}
               message={HOME_SCREEN.failedBody}
               onRetry={reload}
             />
@@ -305,7 +307,7 @@ export function ProjectHomeScreen({
 
   const needs = needsStrip(p, first, current, go);
   const menuItems = writable
-    ? [{ label: HOME_SCREEN.cancelMenu, destructive: true, onPress: () => setSheet('cancel') }]
+    ? [{ label: copy.HOME_SCREEN.cancelMenu, destructive: true, onPress: () => setSheet('cancel') }]
     : [];
   const linkedDesign = p.design
     ? (designs?.find((d) => d.id === p.design!.design_project_id) ?? null)
@@ -320,20 +322,22 @@ export function ProjectHomeScreen({
           body={HOME_SCREEN.noEstimateBody(first)}
         />
       ) : (
-        lead.map((e) => (
-          <LinesCard key={e.version}>
+        <LinesCard>
+          {lead.map((e, i) => (
             <VersionRow
+              key={e.version}
+              first={i === 0}
               label={HOME_SCREEN.estimateVersion(e.version)}
               total={e.total_paise}
               caption={captionOf(e)}
               onPress={() => openVersion(e)}
             />
-          </LinesCard>
-        ))
+          ))}
+        </LinesCard>
       )}
       {earlier.length > 0 ? (
         <View style={styles.earlier}>
-          <Text variant="eyebrow" tone="tertiary" accessibilityRole="header">
+          <Text variant="title3" accessibilityRole="header">
             {HOME_SCREEN.earlier}
           </Text>
           <LinesCard>
@@ -388,7 +392,7 @@ export function ProjectHomeScreen({
         <ListRow
           icon="history"
           title={ACTIVITY.open}
-          supporting={ACTIVITY.openSub}
+          supporting={copy.ACTIVITY.openSub}
           onPress={() => go(jobHref(p.id, ['activity']))}
           testID="activity-row"
         />
@@ -471,7 +475,11 @@ export function ProjectHomeScreen({
         />
         {p.frozen ? (
           <View style={styles.block}>
-            <Banner tone="neutral" title={HOME_SCREEN.frozen} message={HOME_SCREEN.frozenBody} />
+            <Banner
+              tone="neutral"
+              title={HOME_SCREEN.frozen}
+              message={copy.HOME_SCREEN.frozenBody}
+            />
           </View>
         ) : null}
         {p.status === 'closed' ? (
@@ -499,7 +507,7 @@ export function ProjectHomeScreen({
           <View style={styles.block}>
             <Banner
               tone="neutral"
-              title={HOME_SCREEN.cancelledTitle}
+              title={copy.HOME_SCREEN.cancelledTitle}
               message={
                 p.cancel_code === 'account_closed' || p.cancel_code === null
                   ? HOME_SCREEN.cancelledReason(HOME_SCREEN.cancelledAccountClosed)
@@ -749,6 +757,7 @@ function CancelSheet({
   onClose: () => void;
   onDone: (p: Project) => void;
 }) {
+  const copy = useRecordCopy();
   const [reason, setReason] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -777,12 +786,12 @@ function CancelSheet({
     <BottomSheet
       visible={visible}
       onClose={onClose}
-      title={HOME_SCREEN.cancelTitle}
+      title={copy.HOME_SCREEN.cancelTitle}
       dismissible={!busy}
       footer={
         <View style={styles.sheetFoot}>
           <Button
-            label={HOME_SCREEN.cancelConfirm}
+            label={copy.HOME_SCREEN.cancelConfirm}
             variant="destructive-confirm"
             loading={busy}
             disabled={offline}
@@ -790,7 +799,7 @@ function CancelSheet({
             testID="cancel-confirm"
           />
           <Button
-            label={HOME_SCREEN.cancelKeep}
+            label={copy.HOME_SCREEN.cancelKeep}
             variant="secondary"
             disabled={busy}
             onPress={onClose}
@@ -799,7 +808,7 @@ function CancelSheet({
       }
     >
       <View style={styles.sheetBody}>
-        <Text variant="body">{HOME_SCREEN.cancelBodyHome(first)}</Text>
+        <Text variant="body">{copy.HOME_SCREEN.cancelBodyHome(first)}</Text>
         <TextField
           label={HOME_SCREEN.cancelReason}
           value={reason}
@@ -808,7 +817,9 @@ function CancelSheet({
             setError(null);
           }}
           placeholder={HOME_SCREEN.cancelReasonHint}
-          helper={needReason ? HOME_SCREEN.cancelReasonHelp : HOME_SCREEN.cancelReasonOptional}
+          helper={
+            needReason ? copy.HOME_SCREEN.cancelReasonHelp : copy.HOME_SCREEN.cancelReasonOptional
+          }
           optional={!needReason}
           error={error}
           multiline

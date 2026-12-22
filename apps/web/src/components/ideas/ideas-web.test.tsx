@@ -35,6 +35,8 @@ describe('EC-I-10 web Ideas (EC-007)', () => {
     expect(out).toContain('href="/ideas/00000000-0000-4000-8000-000000000001"');
     expect(out).toContain('alt="Living room by Meera Shah"');
     expect(out).toContain('By Meera Shah');
+    // As on the phone, the card names the room under the photo.
+    expect(out).toContain('>Warm living<');
     expect(out).toContain(WEB_IDEAS_COPY.sample);
     expect(out).not.toMatch(/₹|\bRs\b|price|buy/i);
   });

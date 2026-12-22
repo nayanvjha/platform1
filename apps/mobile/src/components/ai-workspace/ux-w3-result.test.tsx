@@ -69,6 +69,12 @@ describe('the photo', () => {
     const line = within(screen.getByTestId('ws-canvas-line'));
     expect(line.getByText('Tatva AI edit')).toBeTruthy();
     expect(line.getByText('Close compare')).toBeTruthy();
+    // UX-03: Before and After are the buttons under the photo, never words on it.
+    const photo = within(screen.getByTestId('before-after-frame'));
+    expect(photo.queryByText('Before')).toBeNull();
+    expect(photo.queryByText('After')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Before' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'After' })).toBeTruthy();
   });
 
   it('the original photo claims nothing about Tatva AI', () => {

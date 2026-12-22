@@ -340,6 +340,17 @@ describe('PR-01 project home (professional)', () => {
 });
 
 describe('UX-07: a Job is never taken for its Project', () => {
+  it('says job in the activity row and in the cancel sheet', async () => {
+    mockWords = true;
+    await show();
+    expect(screen.getByText('Everything that has happened on this job')).toBeTruthy();
+    expect(screen.queryByText('Everything that has happened on this project')).toBeNull();
+    fireEvent.press(screen.getByRole('button', { name: 'More options' }));
+    fireEvent.press(screen.getByText('Cancel job'));
+    expect(screen.getByText('Cancel this job?')).toBeTruthy();
+    expect(screen.queryByText('Cancel this project?')).toBeNull();
+  });
+
   it('names the Project and the Job, and the Project opens', async () => {
     mockWords = true;
     serve({ ...project(), home_project_name: 'Rao residence' });

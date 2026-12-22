@@ -1,12 +1,12 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import type { TasteView } from '@tatva/contracts';
 import type * as ReactModule from 'react';
-import { ScrollView, StyleSheet } from 'react-native';
+import { ScrollView, StyleSheet, type TextStyle } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ToastProvider } from '@/components/Overlays';
 import type * as ApiModule from '@/lib/api';
 import { pendingTaste, resetTasteSession } from '@/lib/taste';
-import { color } from '@/theme';
+import { color, typography } from '@/theme';
 import { TasteStep } from './TasteStep';
 
 /**
@@ -90,6 +90,15 @@ describe('PT-01 taste step', () => {
     expect(screen.getByRole('button', { name: 'Continue' })).toBeEnabled();
   });
 
+  it('sets its group headings in the display style, as Interests does', async () => {
+    render(wrap(<TasteStep onDone={jest.fn()} />));
+    await flush();
+    const styleOf = (name: string) =>
+      StyleSheet.flatten(screen.getByRole('header', { name }).props.style as TextStyle);
+    expect(styleOf('Rooms').fontFamily).toBe(typography.title2.fontFamily);
+    expect(styleOf('Rooms').fontSize).toBe(typography.title2.fontSize);
+  });
+
   it('a chosen tile shows its name on the selected colour; no Styles heading with no styles', async () => {
     mockRequest.mockImplementation(() =>
       Promise.resolve({ ...VIEW, options: { ...VIEW.options, styles: [] } }),
@@ -169,5 +178,60 @@ describe('PT-01 taste step', () => {
       onboarding: 'done',
     });
     expect(screen.getByText('Saved when you are online')).toBeTruthy();
+  });
+});
+
+describe('UX-05: the step hosted in onboarding', () => {
+  const open = async () => {
+    const done = jest.fn();
+    render(wrap(<TasteStep mode="onboarding" onDone={done} />));
+    await flush();
+    return done;
+  };
+  const tap = async (name: string) => {
+    fireEvent.press(screen.getByRole('button', { name }));
+    await flush();
+  };
+
+  it('is one page and asks no city or budget again', async () => {
+    const done = await open();
+    expect(screen.getByRole('button', { name: 'Finish' })).toBeDisabled();
+    expect(screen.queryByRole('button', { name: 'Continue' })).toBeNull();
+    for (const label of ['Living room', 'Kitchen', 'Japandi'])
+      fireEvent.press(screen.getByRole('checkbox', { name: label }));
+    await tap('Finish');
+    expect(screen.queryByText('Where is your home?')).toBeNull();
+    expect(writes()[0]![1]!.body).toEqual({
+      rooms: ['living', 'kitchen'],
+      styles: ['japandi'],
+      role: 'homeowner',
+      onboarding: 'done',
+    });
+    expect(done).toHaveBeenCalled();
+  });
+
+  it('sends on the city and budget the intent step already has', async () => {
+    render(
+      wrap(
+        <TasteStep
+          mode="onboarding"
+          onDone={jest.fn()}
+          answers={() => Promise.resolve({ city: ' pune ', budget_band: '5_to_15l' })}
+        />,
+      ),
+    );
+    await flush();
+    for (const label of ['Living room', 'Kitchen', 'Japandi'])
+      fireEvent.press(screen.getByRole('checkbox', { name: label }));
+    await tap('Finish');
+    expect(writes()[0]![1]!.body).toMatchObject({ city_slug: 'pune', budget_band: '5_to_15l' });
+  });
+
+  it('keeps Skip when the choices cannot load, and Skip moves on even unsaved', async () => {
+    mockRequest.mockRejectedValue(new Error('no'));
+    const done = await open();
+    await tap('Skip');
+    expect(writes()[0]![1]!.body).toEqual({ onboarding: 'skipped' });
+    expect(done).toHaveBeenCalled();
   });
 });

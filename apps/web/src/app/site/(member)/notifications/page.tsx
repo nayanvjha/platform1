@@ -1,9 +1,9 @@
-import type { Metadata } from 'next';
-import { NotificationsList } from '@/components/member/NotificationsList';
+import { notFound, redirect } from 'next/navigation';
+import { siteFeatures } from '@/lib/site-features';
 
-export const metadata: Metadata = { title: { absolute: 'Notifications | Tatva' } };
-
-/** G-03: in-app notifications (`GET /notifications`). */
-export default function MemberNotifications() {
-  return <NotificationsList />;
+/** UX-08 FR-2: notices live in the Inbox; old links and the header bell land on Updates. */
+export default async function MemberNotifications() {
+  // The layout's own check runs beside the page, so the redirect needs it too.
+  if (!(await siteFeatures()).memberShell) notFound();
+  redirect('/inbox?segment=updates');
 }

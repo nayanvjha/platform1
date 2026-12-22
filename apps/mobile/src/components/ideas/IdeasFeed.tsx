@@ -982,6 +982,7 @@ export function IdeasFeed({
     <View style={styles_.feed}>
       {/* The header stays in the list in every state, so the hero and chips never remount. */}
       <MasonryGrid
+        thin
         items={grid}
         // PT-03: tiles with a source or "Sample" label carry one more row under the photo.
         captionReserve={

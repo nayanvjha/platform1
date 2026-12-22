@@ -1,26 +1,46 @@
 'use client';
 
 import { ProjectMember, SpineProjectList, type SpineProject } from '@tatva/contracts';
-import { Icon } from '@tatva/icons/web';
-import { buttonClass, ImageFrame } from '@tatva/ui-web';
+import { buttonClass } from '@tatva/ui-web';
 import { EmptyState } from '@tatva/ui-web/states/EmptyState';
+import { ErrorPanel } from '@tatva/ui-web/states/ErrorPanel';
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { memberFetch } from '@/lib/member-api';
 import { signInFor } from '@/lib/member-shell';
-import { activityLabel, coverImageSrc, ROLE_LABEL } from '@/lib/project-spine';
-import styles from './spine.module.css';
+import { activityLabel, ROLE_LABEL } from '@/lib/project-spine';
+import { ProjectCover } from './ProjectCover';
+import { ProjectSkeleton } from './ProjectSkeleton';
+import styles from './projects.module.css';
 
 type State = { kind: 'loading' } | { kind: 'ready'; data: SpineProject[] } | { kind: 'failed' };
 
+/** "Active today · 6 items", and the person's part in a project that is not theirs. */
+const line = (p: SpineProject) =>
+  `${activityLabel(p.last_activity_at)} · ${p.asset_count} ${p.asset_count === 1 ? 'item' : 'items'}${
+    p.role === 'owner' ? '' : ` · ${ROLE_LABEL[p.role]}`
+  }`;
+
 /**
- * G-10: `/projects` with the project spine on. The member's own projects and the ones they are on,
- * newest activity first, each with its cover (or the project icon), name and last activity; an open
- * invitation shows Accept and Decline and no project name until accepted.
+ * G-10, prototype 10: `/projects` with the project spine on. Open invitations first (Accept and
+ * Decline, and no project name until accepted), then the project with the newest activity led by
+ * its photo, then the others in the server's order.
  */
-export function SpineProjects() {
+export function SpineProjects({
+  start = { collections: false, plan: false },
+}: {
+  /** The tools this site has on, for the one way to begin when there is no project yet. */
+  start?: { collections: boolean; plan: boolean };
+}) {
   const [state, setState] = useState<State>({ kind: 'loading' });
   const [tick, setTick] = useState(0);
+  const title = useRef<HTMLHeadingElement>(null);
+  /** The pressed button goes away with what it answered, so focus moves to the page heading. */
+  const again = () => {
+    title.current?.focus();
+    setTick((n) => n + 1);
+  };
+  const [notice, setNotice] = useState<string | null>(null);
   useEffect(() => {
     let live = true;
     void memberFetch('/me/projects', SpineProjectList).then((r) => {
@@ -43,99 +63,99 @@ export function SpineProjects() {
         body: {},
       },
     );
-    if (r.ok) setTick((n) => n + 1);
+    setNotice(r.ok ? null : 'That did not go through. Try again.');
+    if (r.ok) again();
   };
 
-  if (state.kind === 'loading')
-    return (
-      <p role="status" className={styles.muted}>
-        Loading
-      </p>
-    );
-  if (state.kind === 'failed')
-    return (
-      <div role="alert" className={styles.page}>
-        <p>Something went wrong on our side.</p>
-        <button
-          type="button"
-          className={buttonClass('secondary', 'md')}
-          onClick={() => setTick((n) => n + 1)}
-        >
-          Try again
-        </button>
-      </div>
-    );
+  const [first, ...more] = state.kind === 'ready' ? state.data.filter((p) => !p.invite_id) : [];
+  const invites = state.kind === 'ready' ? state.data.filter((p) => p.invite_id) : [];
   return (
     <section className={styles.page} aria-labelledby="projects-title">
-      <div className={styles.head}>
-        <h1 id="projects-title" className="t-title-1">
-          Projects
-        </h1>
-      </div>
-      {state.data.length === 0 ? (
-        <EmptyState icon="project" title="No projects yet" headingLevel={2}>
-          Save a design from Collections or start a plan, and it will have a home here.
-        </EmptyState>
-      ) : (
-        <ul className={styles.grid} aria-label="Your projects" data-testid="project-list">
-          {state.data.map((p) => (
-            <li key={p.id}>
-              <article className={styles.card} data-testid="project-card">
-                {p.invite_id ? (
-                  <>
-                    <span className={styles.tile} aria-hidden="true">
-                      <Icon name="people" size={32} />
-                    </span>
-                    <span className={styles.title}>
-                      {p.owner_first_name ?? 'Someone'} invited you to a home project
-                    </span>
-                    <span className={styles.muted}>{ROLE_LABEL[p.role]}</span>
-                    <span className={styles.chips}>
-                      <button
-                        type="button"
-                        className={buttonClass('primary', 'md')}
-                        onClick={() => void answer(p.invite_id!, true)}
-                      >
-                        Accept
-                      </button>
-                      <button
-                        type="button"
-                        className={buttonClass('secondary', 'md')}
-                        onClick={() => void answer(p.invite_id!, false)}
-                      >
-                        Decline
-                      </button>
-                    </span>
-                  </>
-                ) : (
-                  <Link href={`/projects/${p.id}`} className={styles.cardLink}>
-                    {p.cover_file_id ? (
-                      <ImageFrame
-                        src={coverImageSrc(p.id, 'display')}
-                        srcSet={`${coverImageSrc(p.id, 'thumb')} 640w, ${coverImageSrc(p.id, 'display')} 2048w`}
-                        sizes="(min-width: 768px) 33vw, 50vw"
-                        alt=""
-                        ratio="landscape"
-                        missingIcon={<Icon name="project" size={24} />}
-                      />
-                    ) : (
-                      <span className={styles.tile} aria-hidden="true">
-                        <Icon name="project" size={32} />
-                      </span>
-                    )}
-                    <span className={styles.title}>{p.name}</span>
-                    <span className={styles.muted}>
-                      {activityLabel(p.last_activity_at)} · {p.asset_count}{' '}
-                      {p.asset_count === 1 ? 'item' : 'items'}
-                      {p.role === 'owner' ? '' : ` · ${ROLE_LABEL[p.role]}`}
-                    </span>
-                  </Link>
-                )}
-              </article>
+      <h1 id="projects-title" ref={title} tabIndex={-1} className="t-title-1">
+        Projects
+      </h1>
+      {state.kind === 'loading' ? <ProjectSkeleton label="Loading your projects" /> : null}
+      {state.kind === 'failed' ? <ErrorPanel onRetry={again} /> : null}
+      {notice ? <p role="alert">{notice}</p> : null}
+      {invites.length ? (
+        <ul className={styles.invites} aria-label="Invitations">
+          {invites.map((p, i) => (
+            <li key={p.id} className={styles.invite} data-testid="project-invite">
+              <div className={styles.words}>
+                <span>{p.owner_first_name ?? 'Someone'} invited you to a home project</span>
+                <span className={styles.muted}>{ROLE_LABEL[p.role]}</span>
+              </div>
+              <div className={styles.answers}>
+                <button
+                  type="button"
+                  className={buttonClass(i === 0 ? 'primary' : 'secondary', 'md')}
+                  onClick={() => void answer(p.invite_id!, true)}
+                >
+                  Accept
+                </button>
+                <button
+                  type="button"
+                  className={buttonClass('secondary', 'md')}
+                  onClick={() => void answer(p.invite_id!, false)}
+                >
+                  Decline
+                </button>
+              </div>
             </li>
           ))}
         </ul>
-      )}
+      ) : null}
+      {state.kind === 'ready' && state.data.length === 0 ? (
+        <EmptyState
+          icon="project"
+          title="No projects yet"
+          headingLevel={2}
+          action={
+            start.collections ? (
+              <Link href="/collections" className={buttonClass('primary', 'md')}>
+                Browse Collections
+              </Link>
+            ) : start.plan ? (
+              <Link href="/studio/plan" className={buttonClass('primary', 'md')}>
+                Start a plan
+              </Link>
+            ) : undefined
+          }
+        >
+          Save a design from Collections or start a plan, and it will have a home here.
+        </EmptyState>
+      ) : null}
+      {first ? (
+        <article data-testid="project-lead">
+          <Link href={`/projects/${first.id}`} className={`${styles.link} ${styles.lead}`}>
+            <ProjectCover project={first} sizes="(min-width: 768px) 60vw, 100vw" priority />
+            <span className={styles.words}>
+              <span className={`t-title-1 ${styles.name}`}>{first.name}</span>
+              <span className={styles.muted}>{line(first)}</span>
+            </span>
+          </Link>
+        </article>
+      ) : null}
+      {more.length ? (
+        <section className={styles.section} aria-labelledby="more-title">
+          <h2 id="more-title" className="t-title-2">
+            More projects
+          </h2>
+          <ul className={styles.grid} data-testid="project-list">
+            {more.map((p) => (
+              <li key={p.id} data-testid="project-card">
+                <Link href={`/projects/${p.id}`} className={`${styles.link} ${styles.small}`}>
+                  <ProjectCover project={p} sizes="(min-width: 768px) 33vw, 50vw" />
+                  <span className={styles.words}>
+                    <span className={`t-title-3 ${styles.name}`}>{p.name}</span>
+                    <span className={styles.muted}>{line(p)}</span>
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
     </section>
   );
 }

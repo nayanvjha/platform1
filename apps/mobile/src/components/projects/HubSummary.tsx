@@ -58,6 +58,9 @@ export function HubSummary({
   role,
   activeAt,
   cover,
+  name,
+  stages,
+  next,
   onRooms,
   onBudget,
   onProfessional,
@@ -72,6 +75,10 @@ export function HubSummary({
   activeAt: string;
   /** The project's cover picture; null while the project has none. */
   cover: ReactNode;
+  name: string;
+  /** The stages with something in them, and the one next step; null where there is none to show. */
+  stages: ReactNode;
+  next: ReactNode;
   onRooms: () => void;
   onBudget: () => void;
   /** Only where the job opens for this person. */
@@ -110,6 +117,9 @@ export function HubSummary({
     <View style={styles.wrap} testID="hub-summary">
       {/* Prototype 10 (05c): the project's own photograph leads, full width. */}
       {cover}
+      <Text variant="title1" accessibilityRole="header" testID="hub-name">
+        {name}
+      </Text>
       <View style={styles.header}>
         <View
           style={styles.headerWords}
@@ -130,6 +140,8 @@ export function HubSummary({
           </Text>
         </View>
       </View>
+      {stages}
+      {next}
       <View style={[styles.strip, stacked && styles.stacked]}>
         {cells.map((c, i) => {
           const cell = [

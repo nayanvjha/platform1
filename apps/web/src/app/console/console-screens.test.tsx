@@ -11,6 +11,7 @@ vi.mock('next/navigation', () => ({
 
 const { AdminShell, badgeName, isCurrent, MAINTENANCE_COPY } =
   await import('@/components/admin/AdminShell');
+const { ConversationProjectLinks } = await import('@/components/admin/ConversationProjects');
 const { navFor } = await import('@/components/admin/nav');
 const { DataTable, loadFailed, noResults } = await import('@/components/ui/DataTable');
 const { ReasonDialog, reasonProblem, REASON_MISSING, REASON_SHORT } =
@@ -91,6 +92,23 @@ describe('Console shell', () => {
       </AdminShell>,
     );
     expect(out).toContain('Maintenance mode is on. App users see the maintenance screen.');
+  });
+
+  it('UX-07: the shell passes the words switch to the pages inside it', () => {
+    const inside = (on?: boolean) =>
+      html(
+        <AdminShell me={me('ops')} projectWordsOn={on}>
+          <ConversationProjectLinks
+            projects={
+              [
+                { id: 'p', title: 'Kitchen', status: 'active', created_at: '2026-11-06T05:00:00Z' },
+              ] as never
+            }
+          />
+        </AdminShell>,
+      );
+    expect(inside(true)).toContain('Jobs in this conversation');
+    expect(inside()).toContain('Projects in this conversation');
   });
 
   it('role-filtered rail: Support sees the queues, People, Categories, Styles, Studio, Library and Feature status', () => {

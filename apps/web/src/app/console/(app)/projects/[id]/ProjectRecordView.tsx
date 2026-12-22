@@ -9,6 +9,7 @@ import {
   MiniTable,
   Panel,
 } from '@/components/admin/Operations';
+import { useJobWords } from '@/components/admin/job-words';
 import styles from '@/components/admin/operations.module.css';
 import { Banner, StatusPill } from '@/components/ui/Status';
 import { Tabs, tabId, tabPanelId } from '@/components/ui/Tabs';
@@ -32,7 +33,7 @@ import {
   linesCheckedText,
   outstandingText,
   overdueText,
-  PROJECT_ADMIN_COPY as COPY,
+  recordCopy,
   PROJECT_STATUS_LABEL,
   quantityText,
   sideLabel,
@@ -164,6 +165,7 @@ const MILESTONE_COLUMNS = [
 
 /** The agreed timeline with each date history, read only. Photos stay with the two people. */
 export function MilestonesSection({ milestones }: { milestones: AdminMilestone[] }) {
+  const COPY = recordCopy(useJobWords());
   const list = [...milestones].sort((a, b) => a.seq - b.seq);
   const moved = list.filter((m) => m.date_changes.length > 0);
   return (
@@ -174,7 +176,7 @@ export function MilestonesSection({ milestones }: { milestones: AdminMilestone[]
       </div>
       <div className={styles.regionBody}>
         {list.length === 0 ? (
-          <p className={styles.small}>No milestones on this project.</p>
+          <p className={styles.small}>{COPY.noMilestones}</p>
         ) : (
           <div className={styles.stack}>
             <Panel title={`Timeline (${list.length})`} table>
@@ -259,6 +261,7 @@ const ISSUE_COLUMNS = [
 
 /** Every snag and issue with its status history, read only. Photos are not shown to staff. */
 export function IssuesSection({ issues }: { issues: AdminIssue[] }) {
+  const COPY = recordCopy(useJobWords());
   return (
     <section className={styles.region} aria-label="Snags and issues" data-section="issues">
       <div className={styles.regionHead}>
@@ -267,12 +270,12 @@ export function IssuesSection({ issues }: { issues: AdminIssue[] }) {
       </div>
       <div className={styles.regionBody}>
         {issues.length === 0 ? (
-          <p className={styles.small}>No snags or issues on this project.</p>
+          <p className={styles.small}>{COPY.noIssues}</p>
         ) : (
           <div className={styles.stack}>
             <Panel title={`Snags and issues (${issues.length})`} table>
               <MiniTable
-                caption="Snags and issues on this project"
+                caption={COPY.issuesCaption}
                 columns={ISSUE_COLUMNS}
                 rows={issues}
                 rowKey={(i) => i.id}
@@ -334,6 +337,7 @@ const HANDOVER_COLUMNS = [
 
 /** When handover was asked for, the line checks, what is outstanding and the latest pack status. */
 export function HandoverSection({ handover }: { handover: AdminProjectRecord['handover'] }) {
+  const COPY = recordCopy(useJobWords());
   return (
     <section className={styles.region} aria-label="Handover" data-section="handover">
       <div className={styles.regionHead}>
@@ -344,7 +348,7 @@ export function HandoverSection({ handover }: { handover: AdminProjectRecord['ha
       </div>
       <div className={styles.regionBody}>
         {handover === null ? (
-          <p className={styles.small}>Handover has not been asked for on this project.</p>
+          <p className={styles.small}>{COPY.noHandover}</p>
         ) : (
           <div className={styles.stack}>
             <KeyValues
@@ -450,6 +454,7 @@ export function ClosureSection({
 
 /** One version, read only: status, dates, change reason, lines, totals with GST, payment terms. */
 export function EstimateVersion({ estimate: e }: { estimate: Estimate }) {
+  const COPY = recordCopy(useJobWords());
   const facts: [string, string][] = [
     ['Status', ESTIMATE_STATUS_LABEL[e.status]],
     ['Sent', e.sent_at ? dateTime(e.sent_at) : 'Not sent'],
@@ -507,6 +512,8 @@ export function ProjectRecordView({
   onVersion: (v: number) => void;
   reason: string | null;
 }) {
+  const jobs = useJobWords();
+  const COPY = recordCopy(jobs);
   const shown = r.estimates.find((e) => e.version === version) ?? r.estimates.at(-1) ?? null;
   const header: [string, ReactNode][] = [
     ['Homeowner', personLink(r.homeowner)],
@@ -542,7 +549,9 @@ export function ProjectRecordView({
               icon={STATUS_ICON[r.status]}
               label={PROJECT_STATUS_LABEL[r.status]}
             />
-            <span className={styles.small}>project ID {shortId(r.id)}</span>
+            <span className={styles.small}>
+              {COPY.idLabel} {shortId(r.id)}
+            </span>
             <Tag>
               <Icon name="locked" px={12} /> Read only
             </Tag>
@@ -556,7 +565,7 @@ export function ProjectRecordView({
         <p className={styles.caption}>
           {COPY.readOnly} {COPY.noMoney}
         </p>
-        <Panel title="Project">
+        <Panel title={COPY.panel}>
           <KeyValues rows={header} />
         </Panel>
 
@@ -603,7 +612,7 @@ export function ProjectRecordView({
         <HistoryPanel
           title={COPY.history}
           caption={COPY.historyCaption}
-          rows={r.events.map(eventLine)}
+          rows={r.events.map((e) => eventLine(e, jobs))}
           empty={COPY.noHistory}
         />
       </div>

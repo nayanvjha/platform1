@@ -102,13 +102,8 @@ export function HomeActivityScreen({ id, name }: { id: string; name?: string }) 
           ) : (
             byDay(page.data).map((day) => (
               <View key={day.label}>
-                <Text
-                  variant="eyebrow"
-                  tone="secondary"
-                  accessibilityRole="header"
-                  style={styles.day}
-                >
-                  {day.label.toUpperCase()}
+                <Text variant="title2" accessibilityRole="header" style={styles.day}>
+                  {day.label}
                 </Text>
                 {day.items.map((item, i) => (
                   <ActivityRow key={item.id} item={item} first={i === 0} />

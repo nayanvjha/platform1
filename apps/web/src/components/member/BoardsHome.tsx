@@ -7,14 +7,14 @@ import {
   SharedWithMe,
   type BoardCard,
 } from '@tatva/contracts';
-import { buttonClass } from '@tatva/ui-web';
+import { buttonClass, ImageFrame } from '@tatva/ui-web';
 import { EmptyState } from '@tatva/ui-web/states/EmptyState';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { memberFetch } from '@/lib/member-api';
 import { signInFor } from '@/lib/member-shell';
 import { ROLE_WORDS } from '@/lib/board-collab';
-import extra from './board-collab.module.css';
+import cards from './projects.module.css';
 import styles from './spine.module.css';
 
 type Data = { mine: BoardCard[]; inv: BoardInvitations['data']; shared: SharedWithMe['data'] };
@@ -23,7 +23,7 @@ type Data = { mine: BoardCard[]; inv: BoardInvitations['data']; shared: SharedWi
  * PT-05 (`mvx_board_collab`): `/boards` on the web. My boards, the invitations waiting with
  * Accept, and the boards shared with me. Opening a board goes to `/boards/{id}`. TODO(UX-03).
  */
-export function BoardsHome() {
+export function BoardsHome({ embedded = false }: { embedded?: boolean } = {}) {
   const [data, setData] = useState<Data | null>(null);
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
@@ -64,7 +64,7 @@ export function BoardsHome() {
 
   if (failed) {
     return (
-      <EmptyState icon="saved" title="We couldn't load your boards" headingLevel={1}>
+      <EmptyState icon="saved" title="We couldn't load your boards" headingLevel={embedded ? 2 : 1}>
         <button type="button" className={buttonClass('secondary')} onClick={load}>
           Try again
         </button>
@@ -72,11 +72,9 @@ export function BoardsHome() {
     );
   }
   return (
-    <section className={styles.page} aria-labelledby="boards-title">
-      <h1 id="boards-title" className="t-title-1">
-        Boards
-      </h1>
-      <p role="status" className={styles.muted}>
+    <section className={styles.page} aria-label="Boards">
+      {embedded ? null : <h1 className="t-title-1">Boards</h1>}
+      <p role="status" className={said ? styles.muted : 'visually-hidden'}>
         {said}
       </p>
       {!data ? (
@@ -85,7 +83,7 @@ export function BoardsHome() {
         <>
           {data.inv.length > 0 ? (
             <div className={styles.section}>
-              <h2 className="t-title-3">Invitations</h2>
+              <h2 className="t-title-2">Invitations</h2>
               <ul className={styles.people}>
                 {data.inv.map((i) => (
                   <li key={i.board_id} className={styles.person}>
@@ -109,44 +107,81 @@ export function BoardsHome() {
               </ul>
             </div>
           ) : null}
+          {data.shared.length > 0 ? <SharedBoards shared={data.shared} /> : null}
           <div className={styles.section}>
-            <h2 className="t-title-3">Shared with you</h2>
-            {data.shared.length === 0 ? (
-              <p className={styles.muted}>
-                When family or a designer invites you to a board, it shows here.
-              </p>
-            ) : (
-              <ul className={styles.people}>
-                {data.shared.map((b) => (
-                  <li key={b.board_id} className={styles.person}>
-                    <Link href={`/boards/${b.board_id}`}>{b.name}</Link>
-                    <span className={styles.muted}>
-                      {b.owner_name}, {ROLE_WORDS[b.role]}, {b.item_count}{' '}
-                      {b.item_count === 1 ? 'item' : 'items'}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-          <div className={styles.section}>
-            <h2 className="t-title-3">Your boards</h2>
+            <h2 className="t-title-2">Your boards</h2>
             {data.mine.length === 0 ? (
               <p className={styles.muted}>Save ideas in the Tatva app to start a board.</p>
             ) : (
-              <ul className={extra.row} style={{ listStyle: 'none', padding: 0 }}>
+              <ul className={cards.grid} data-testid="board-tiles">
                 {data.mine.map((b) => (
-                  <li key={b.id}>
-                    <Link href={`/boards/${b.id}`} className={styles.chip}>
-                      {b.name} ({b.item_count})
-                    </Link>
-                  </li>
+                  <BoardTile key={b.id} board={b} />
                 ))}
               </ul>
             )}
           </div>
+          {data.shared.length === 0 ? <SharedBoards shared={data.shared} /> : null}
         </>
       )}
     </section>
+  );
+}
+
+/** A board's cover photo with its name and count underneath; its first letter while it has none. */
+function BoardTile({ board }: { board: BoardCard }) {
+  const image = board.cover ?? board.thumbs[0];
+  const letter = (
+    <span className={cards.letter}>{[...board.name.trim()][0]?.toLocaleUpperCase() ?? ''}</span>
+  );
+  return (
+    <li>
+      <Link href={`/boards/${board.id}`} className={`${cards.link} ${cards.small}`}>
+        {image ? (
+          <ImageFrame
+            className={cards.cover}
+            src={image.url}
+            alt=""
+            ratio="landscape"
+            sizes="(min-width: 768px) 33vw, 50vw"
+            missingIcon={letter}
+          />
+        ) : (
+          <span className={cards.blank} aria-hidden="true">
+            {letter}
+          </span>
+        )}
+        <span className={cards.words}>
+          <span className={`t-title-3 ${cards.name}`}>{board.name}</span>
+          <span className={cards.muted}>
+            {board.item_count} {board.item_count === 1 ? 'item' : 'items'}
+          </span>
+        </span>
+      </Link>
+    </li>
+  );
+}
+
+function SharedBoards({ shared }: { shared: SharedWithMe['data'] }) {
+  return (
+    <div className={styles.section}>
+      <h2 className="t-title-2">Shared with you</h2>
+      {shared.length === 0 ? (
+        <p className={styles.muted}>
+          When family or a designer invites you to a board, it shows here.
+        </p>
+      ) : (
+        <ul className={styles.people}>
+          {shared.map((b) => (
+            <li key={b.board_id} className={styles.person}>
+              <Link href={`/boards/${b.board_id}`}>{b.name}</Link>
+              <span className={styles.muted}>
+                {b.owner_name}, {ROLE_WORDS[b.role]}, {b.item_count}{' '}
+                {b.item_count === 1 ? 'item' : 'items'}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
   );
 }

@@ -32,6 +32,7 @@ import type { EmailVerifyData } from '@tatva/storage';
 import { UnrecoverableError, type Queue } from 'bullmq';
 import type { Sql, TransactionSql } from 'postgres';
 import { runnerOf } from '../media/portfolio-hook';
+import { switchOn } from '../switch-on';
 import { safeCode, type EmailSender } from '../notify/email/email-sender';
 
 export const EMAIL_JOB = 'ntf-email';
@@ -185,7 +186,15 @@ export async function runEmailDelivery(
       await end('suppressed', 'provider_disabled');
       return { ...base, outcome: 'suppressed', reason: 'provider_disabled' };
     }
-    const copy = emailNoticeCopy({ code: d.event_code, title: d.title, deepLink: d.deep_link });
+    // UX-07, as the API decides it: the words are on and so is the spine they need.
+    const jobWords =
+      (await switchOn(tx, 'mvx_project_words')) && (await switchOn(tx, 'project_spine'));
+    const copy = emailNoticeCopy({
+      code: d.event_code,
+      title: d.title,
+      deepLink: d.deep_link,
+      jobWords,
+    });
     if (!copy) {
       await end('suppressed', 'not_on_channel');
       return { ...base, outcome: 'suppressed', reason: 'not_on_channel' };

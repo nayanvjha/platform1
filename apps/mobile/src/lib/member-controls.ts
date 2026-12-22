@@ -94,6 +94,10 @@ export const NO_INTERESTS: PutInterests = {
 export const interestCount = (i: PutInterests) =>
   i.room_types.length + i.style_ids.length + i.material_ids.length + i.colour_family_ids.length;
 
+/** The Interests screen's own axes while Your taste is on (rooms and styles are picked there). */
+export const interestCountBesideTaste = (i: PutInterests) =>
+  i.material_ids.length + i.colour_family_ids.length;
+
 type State = { status: 'idle' | 'loading' | 'failed' } | { status: 'ready'; value: Interests };
 let state: State = { status: 'idle' };
 const listeners = new Set<() => void>();

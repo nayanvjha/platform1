@@ -121,7 +121,7 @@ export function JobEstimate({
         </p>
         {e.status === 'declined' ? <p className={spine.muted}>{C.declinedBody(first)}</p> : null}
         {e.change_reason ? (
-          <div className={styles.note}>
+          <div className={styles.reason}>
             <p className={styles.caption}>{C.changeReason(first)}</p>
             <p>{e.change_reason}</p>
           </div>
@@ -210,7 +210,7 @@ export function JobEstimate({
 
   return (
     <section id="estimate" className={spine.section} aria-labelledby="estimate-title">
-      <h2 id="estimate-title" className="t-title-3">
+      <h2 id="estimate-title" className="t-title-2">
         {C.heading}
       </h2>
       {body}

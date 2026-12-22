@@ -2,6 +2,7 @@ import type { OpenAPIRegistry, ResponseConfig } from '@asteasolutions/zod-to-ope
 import { AccessibilityPrefs } from '../accessibility';
 import {
   Badges,
+  InboxSummary,
   Device,
   DeviceList,
   MarkNotificationsRead,
@@ -35,6 +36,7 @@ export function registerNotifications(
   const device = registry.register('Device', Device);
   const prefs = registry.register('NotificationPreferences', NotificationPreferences);
   const badges = registry.register('Badges', Badges);
+  const inboxSummary = registry.register('InboxSummary', InboxSummary);
   const noticeEmail = registry.register('NoticeEmail', NoticeEmail);
   const tags = ['Notifications'];
   const session = [{ session: [] }];
@@ -238,5 +240,18 @@ export function registerNotifications(
     tags,
     security: session,
     responses: { 200: ok('The counts', badges), 401: error('Signed out') },
+  });
+  registry.registerPath({
+    method: 'get',
+    path: '/me/inbox-summary',
+    operationId: 'getInboxSummary',
+    summary: 'Unread messages and unread updates for the web header bell (UX-08); cached 15 s',
+    tags,
+    security: session,
+    responses: {
+      200: ok('The counts', inboxSummary),
+      401: error('Signed out'),
+      404: error('The web member shell is off'),
+    },
   });
 }

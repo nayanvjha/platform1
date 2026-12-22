@@ -133,7 +133,7 @@ export async function CollectionListing({
       {items.length === 0 ? (
         <div data-testid="no-results">
           <p>No designs match these filters.</p>
-          <Link href={path} prefetch={false}>
+          <Link href={path} prefetch={false} className={styles.link}>
             Clear filters
           </Link>
         </div>

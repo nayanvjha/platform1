@@ -28,6 +28,20 @@
   font-size: var(--tv-type-small-size);
 }
 
+.crumbs a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--tv-target-min);
+  min-height: var(--tv-target-min);
+}
+
+.crumbs li {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tv-target-min);
+}
+
 .crumbs li + li::before {
   content: '/';
   margin-right: var(--tv-space-8);
@@ -36,14 +50,13 @@
 .grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--tv-space-16);
+  gap: var(--tv-space-24) var(--tv-space-4);
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
 .card {
-  position: relative;
   display: flex;
   flex-direction: column;
   gap: var(--tv-space-4);
@@ -67,27 +80,46 @@
   overflow: hidden;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
+  padding-right: var(--tv-space-8);
   font-weight: var(--tv-font-weight-medium);
 }
 
+.cardLink:hover .title {
+  text-decoration: underline;
+}
+
+/* Under the photo: the words, and the one Save beside them. The end padding keeps two captions
+   apart across the thin gutter. */
+.foot {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--tv-space-4);
+}
+
+.words {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tv-space-2);
+  min-width: 0;
+  padding-right: var(--tv-space-8);
+}
+
+/* Details read as one quiet line, not as tags. */
 .chips {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--tv-space-4);
+  column-gap: var(--tv-space-4);
   margin: 0;
   padding: 0;
   list-style: none;
-}
-
-.chip {
-  display: inline-flex;
-  align-items: center;
-  min-height: var(--tv-tag-height);
-  padding: 0 var(--tv-tag-padding-x);
-  border-radius: var(--tv-radius-xs);
-  background: var(--tv-bg-subtle);
   color: var(--tv-text-secondary);
   font-size: var(--tv-type-caption-size);
+}
+
+.chips li:not(:last-child)::after {
+  content: '·';
+  margin-left: var(--tv-space-4);
 }
 
 .credit {
@@ -103,16 +135,17 @@
   font-size: var(--tv-type-caption-size);
 }
 
+/* Lifted so the bookmark sits level with the first line beside it. */
 .save {
-  position: absolute;
-  top: var(--tv-space-8);
-  right: var(--tv-space-8);
+  flex: none;
+  margin-top: calc(var(--tv-space-8) * -1);
 }
 
+/* Browse entries are hairline rows, not boxes. */
 .tiles {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--tv-space-12);
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0 var(--tv-space-24);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -121,13 +154,18 @@
 .tile {
   display: flex;
   flex-direction: column;
+  justify-content: center;
   gap: var(--tv-space-4);
-  min-height: var(--tv-space-80);
-  padding: var(--tv-space-16);
-  border: var(--tv-border-width-hairline) solid var(--tv-border-default);
-  border-radius: var(--tv-radius-card);
+  height: 100%;
+  min-height: var(--tv-space-56);
+  padding: var(--tv-space-12) 0;
+  border-bottom: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
   color: var(--tv-text-primary);
   text-decoration: none;
+}
+
+.tile:hover > span:first-child {
+  text-decoration: underline;
 }
 
 .filters {
@@ -149,6 +187,46 @@
 
 .field select {
   min-height: var(--tv-field-height);
+  padding: 0 var(--tv-space-8);
+  border: var(--tv-border-width-hairline) solid var(--tv-border-control);
+  border-radius: var(--tv-radius-field);
+  background: var(--tv-surface-card);
+  color: var(--tv-text-primary);
+  font: inherit;
+}
+
+fieldset.field {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.field legend {
+  padding: 0;
+}
+
+.check input {
+  accent-color: var(--tv-action-primary-bg);
+}
+
+/* A listing's own links (show more, clear filters): quiet, and large enough to tap. */
+.link {
+  display: inline-flex;
+  align-self: flex-start;
+  align-items: center;
+  min-height: var(--tv-target-min);
+}
+
+/* A section heading that is also a link stays ink. */
+.page h2 {
+  margin: 0;
+}
+
+.page h2 a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tv-target-min);
+  color: inherit;
 }
 
 .check {

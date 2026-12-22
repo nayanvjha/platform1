@@ -64,7 +64,8 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     alignItems: 'center',
     columnGap: space[4],
-    paddingHorizontal: size.gutter,
+    // The page's own padding gives the left edge; a second gutter here indented the line.
+    marginBottom: space[8],
   },
   link: { minHeight: size.target, justifyContent: 'center', flexShrink: 1 },
   linkText: { textDecorationLine: 'underline' },

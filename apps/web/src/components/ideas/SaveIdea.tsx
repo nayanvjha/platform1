@@ -243,7 +243,7 @@ export function SaveIdea({
           {C.openBoard}
         </Link>
       ) : null}
-      <p role="status" className="t-small">
+      <p role="status" className={`t-small ${styles.said}`}>
         {said}
       </p>
       <Sheet open={open !== null} title={C.sheetTitle} onClose={() => setOpen(null)}>

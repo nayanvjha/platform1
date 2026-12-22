@@ -5,11 +5,13 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { adminRead } from '@/lib/admin-client';
 import { longDate } from '@/lib/admin-list';
-import { PROJECT_ADMIN_COPY as COPY, PROJECT_STATUS_LABEL } from '@/lib/project-record-admin';
+import { PROJECT_STATUS_LABEL, recordCopy } from '@/lib/project-record-admin';
+import { useJobWords } from './job-words';
 import styles from './operations.module.css';
 
 /** The list part, drawn from data (tested on its own). Nothing shows while the conversation has none. */
 export function ConversationProjectLinks({ projects }: { projects: AdminProjectList['data'] }) {
+  const COPY = recordCopy(useJobWords());
   if (projects.length === 0) return null;
   return (
     <div>
@@ -40,6 +42,7 @@ export function ConversationProjects({
   conversationId: string;
   reason: string;
 }) {
+  const COPY = recordCopy(useJobWords());
   const [projects, setProjects] = useState<AdminProjectList['data'] | null | 'failed'>(null);
   useEffect(() => {
     let live = true;

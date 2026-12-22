@@ -300,7 +300,7 @@ function CaptionButton({
       onPress={onPress}
       style={({ pressed }) => [s.caption, end && s.captionEnd, pressed && s.pressed]}
     >
-      <Text variant="small" tone="secondary">
+      <Text variant="small" tone="secondary" style={end && s.captionEndText}>
         {label}
       </Text>
     </Pressable>
@@ -365,9 +365,21 @@ const s = StyleSheet.create({
     justifyContent: 'center',
     backgroundColor: color.surfaceCard,
   },
-  captions: { flexDirection: 'row', justifyContent: 'space-between', marginTop: -space[8] },
-  caption: { minHeight: size.target, minWidth: size.target, justifyContent: 'center' },
+  captions: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    gap: space[16],
+    marginTop: -space[8],
+  },
+  // Version names run to 60 characters: each side wraps in its own half instead of colliding.
+  caption: {
+    flexShrink: 1,
+    minHeight: size.target,
+    minWidth: size.target,
+    justifyContent: 'center',
+  },
   captionEnd: { alignItems: 'flex-end' },
+  captionEndText: { textAlign: 'right' },
   pressed: { opacity: 0.6 },
   corner: { position: 'absolute', top: space[8] },
   left: { left: space[8] },

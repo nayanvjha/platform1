@@ -239,7 +239,7 @@ export function RequirementsList({
   const version = data?.version ?? null;
   return (
     <View style={styles.block} testID="project-requirements">
-      <Text variant="title3" accessibilityRole="header">
+      <Text variant="title2" accessibilityRole="header">
         {REQUIREMENTS_APP.title}
       </Text>
       {list.error && !data ? (
