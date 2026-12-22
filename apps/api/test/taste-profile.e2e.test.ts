@@ -64,6 +64,8 @@ describe('PT-01 taste profile', () => {
     expect(v.options.rooms).toHaveLength(12);
     expect(v.options.rooms).not.toContain('other');
     expect(v.options.styles.map((s) => s.slug)).toEqual(expect.arrayContaining(['japandi']));
+    // D-MVX-STYLES: a style without a library spec (Contemporary) still has its colour strip.
+    for (const s of v.options.styles) expect(s.swatch.length, s.slug).toBeGreaterThanOrEqual(3);
     expect(v.options.cities.map((c) => c.slug)).toContain(city);
   });
 
