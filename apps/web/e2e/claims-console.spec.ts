@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import type { ClaimReasonCode } from '@tatva/contracts';
 import { CASE_ID, caseFixture } from '../src/lib/verification-case.fixture';
 import { signInStaff } from './session';
 import { apiError, routeCase, routeQueue } from './verification-routes';
@@ -13,6 +14,7 @@ import { apiError, routeCase, routeQueue } from './verification-routes';
 const CASE = `http://admin.localhost:3000/verifications/${CASE_ID}`;
 const COA = '00000000-0000-4000-8000-0000000d0001';
 const GSTIN = '00000000-0000-4000-8000-0000000d0002';
+const REASON: ClaimReasonCode = 'not_in_register';
 
 test.skip(({ isMobile }) => isMobile, 'The console is used on a computer');
 
@@ -76,7 +78,7 @@ test('staff verify a COA claim and reject a GSTIN with a reason', async ({ conte
   await gst.getByRole('radio', { name: 'Reject' }).check();
   // Without a reason it cannot be sent.
   await expect(gst.getByRole('button', { name: 'Record decision' })).toBeDisabled();
-  await gst.getByRole('combobox', { name: 'Reason' }).selectOption('gstin_not_active');
+  await gst.getByRole('combobox', { name: 'Reason' }).selectOption(REASON);
   await gst.getByRole('button', { name: 'Record decision' }).click();
   await expect(gst.getByText('Rejected', { exact: true })).toBeVisible();
 
@@ -85,7 +87,7 @@ test('staff verify a COA claim and reject a GSTIN with a reason', async ({ conte
     { decision: 'verified', reason_code: null, note: null, value_seen: 'CA/2019/12345' },
     {
       decision: 'rejected',
-      reason_code: 'gstin_not_active',
+      reason_code: REASON,
       note: null,
       value_seen: '27AAPFU0939F1ZV',
     },
