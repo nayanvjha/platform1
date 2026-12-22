@@ -1,4 +1,5 @@
 import {
+  PublicClaims,
   isReservedSlug,
   PortfolioProjectPublic,
   PortfolioProof,
@@ -36,6 +37,15 @@ export async function loadExtras(slug: string): Promise<ProfessionalExtras | nul
  */
 export async function loadProfilePage(slug: string): Promise<ProfessionalPage | null> {
   const read = await publicRead(`/professionals/${slug}/page`, ProfessionalPage);
+  return read.kind === 'ok' ? read.data : null;
+}
+
+/**
+ * HZ-03 part 2: the claims a homeowner reads ("Checked by Tatva"). Null while `mvx_pro_claims` is
+ * off (the route answers 404), on an older API, or on failure: the page stands without them.
+ */
+export async function loadClaims(slug: string): Promise<PublicClaims | null> {
+  const read = await publicRead(`/professionals/${slug}/claims`, PublicClaims);
   return read.kind === 'ok' ? read.data : null;
 }
 

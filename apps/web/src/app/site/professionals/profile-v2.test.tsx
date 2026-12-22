@@ -4,6 +4,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import {
   BandsSection,
+  ClaimsSection,
   HeaderFacts,
   ratingLine,
   ReportAndHelp,
@@ -102,5 +103,33 @@ describe('HZ-07 structured data (FR-6 against D-P8-43)', () => {
     const g = profileGraph('https://app.tatva.example', SAMPLE_PROFILE);
     expect(jsonLdProblems(g)).toEqual([]);
     expect(JSON.stringify(g)).not.toContain('aggregateRating');
+  });
+});
+
+describe('HZ-07 Checked by Tatva claims (HZ-03 seam)', () => {
+  it('names the check day for verified claims and labels declared ones', () => {
+    const out = html(
+      <ClaimsSection
+        claims={{
+          verified: [
+            {
+              kind: 'coa',
+              label: 'Council of Architecture registration',
+              decided_on: '2026-08-12T05:00:00.000Z',
+            },
+          ],
+          self_declared: [
+            { kind: 'experience_years', label: '8 years of experience', decided_on: null },
+          ],
+        }}
+      />,
+    );
+    expect(out).toContain('Checked by Tatva staff on Wed 12 Aug 2026');
+    expect(out).toContain('8 years of experience');
+    expect(out).toContain('Self-declared by the professional');
+  });
+  it('draws nothing when empty or unread', () => {
+    expect(html(<ClaimsSection claims={null} />)).toBe('');
+    expect(html(<ClaimsSection claims={{ verified: [], self_declared: [] }} />)).toBe('');
   });
 });
