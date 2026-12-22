@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { DirectoryService } from './directory.service';
 import { DiscoveryController } from './discovery.controller';
 import { DiscoveryService } from './discovery.service';
 import {
@@ -19,7 +20,7 @@ import { DiscoveryRevisionService } from './revision.service';
     HomeController,
     PublicImagesController,
   ],
-  providers: [DiscoveryService, DiscoveryRevisionService, PublicService],
+  providers: [DiscoveryService, DiscoveryRevisionService, PublicService, DirectoryService],
   exports: [DiscoveryService, PublicService],
 })
 export class DiscoveryModule {}

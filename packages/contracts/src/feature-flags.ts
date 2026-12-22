@@ -266,6 +266,8 @@ export const FeatureFlagId = z.enum([
   'mvx_home_next_step',
   // UX-07 (TATVA-MVP-EXPERIENCE).
   'mvx_project_words',
+  // HZ-06 (TATVA-MVP-EXPERIENCE).
+  'mvx_directory_v2',
 ]);
 export type FeatureFlagId = z.infer<typeof FeatureFlagId>;
 
@@ -1986,6 +1988,16 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     requires: ['project_spine'],
     testingDefault: false,
     note: "UX-07: Project is the home, Job is work with a professional, Room design is one room, Portfolio work is a professional's past work. Part A is the server only: GET /resolve/project/{id} says which one an id is for the member asking, and answers 404 for anything they may not open. Parts B and C add the phone, web and console words. Copy only: no legal gate, no new spend. The founder confirmed the four words on 22 Dec 2026. Part C adds the web and console words. Off by default (seed 379); goes on in production only after the staging phone walk passes.",
+  },
+  {
+    id: 'mvx_directory_v2',
+    title: 'Directory filters and explained results',
+    area: 'People and projects',
+    brief: false,
+    built: true,
+    backing: [feature('mvx_directory_v2')],
+    testingDefault: false,
+    note: 'HZ-06: POST /professionals/directory (a new route; GET /professionals and search are unchanged) adds hard filters for budget band, working languages, styles, measured reply time (10 or more replies) and pincode, and each card says why it is shown, its lowest typical price, its reply time and the claims Tatva staff checked. Filters exclude, never rank; the published ordering text is unchanged and nobody pays to rank. Public read, no personal data, no legal gate. Off everywhere (seed 246) until the phone and web walks pass.',
   },
 ];
 

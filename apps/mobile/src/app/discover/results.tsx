@@ -1,4 +1,9 @@
-import { normaliseSearchText, type CategoryRef } from '@tatva/contracts';
+import {
+  DIRECTORY_BUDGET_LABEL,
+  DIRECTORY_LANGUAGE_LABEL,
+  normaliseSearchText,
+  type CategoryRef,
+} from '@tatva/contracts';
 import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
@@ -162,6 +167,32 @@ export default function ResultsScreen() {
       key: 'years',
       label: RESULTS.years(filters.minYears),
       remove: () => changeFilters({ ...filters, minYears: null }),
+    });
+  // HZ-06 directory v2 filters, each removable on its own.
+  if (filters.budgetBand)
+    chips.push({
+      key: 'budget',
+      label: DIRECTORY_BUDGET_LABEL[filters.budgetBand],
+      remove: () => changeFilters({ ...filters, budgetBand: null }),
+    });
+  for (const l of filters.languages ?? [])
+    chips.push({
+      key: `lang-${l}`,
+      label: DIRECTORY_LANGUAGE_LABEL[l],
+      remove: () =>
+        changeFilters({ ...filters, languages: (filters.languages ?? []).filter((x) => x !== l) }),
+    });
+  if (filters.respondsWithin)
+    chips.push({
+      key: 'replies',
+      label: `Replies within ${filters.respondsWithin} hours`,
+      remove: () => changeFilters({ ...filters, respondsWithin: null }),
+    });
+  if (filters.pincode)
+    chips.push({
+      key: 'pincode',
+      label: `Pincode ${filters.pincode}`,
+      remove: () => changeFilters({ ...filters, pincode: null }),
     });
 
   const caption =

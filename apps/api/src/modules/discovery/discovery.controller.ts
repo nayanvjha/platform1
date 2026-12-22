@@ -11,6 +11,8 @@ import {
   Res,
 } from '@nestjs/common';
 import {
+  DirectoryQuery,
+  type DirectoryList,
   ListProfessionalsQuery,
   SearchProfessionalsBody,
   type CanonicalSlug,
@@ -30,6 +32,7 @@ import { ApiError } from '../../common/errors/api-error';
 import { RateLimit } from '../../common/rate-limit/rate-limit.decorator';
 import { ZodPipe } from '../../common/validation/zod.pipe';
 import { ENV, type Env } from '../../config/env';
+import { DirectoryService } from './directory.service';
 import { DiscoveryService } from './discovery.service';
 import { PublicService } from './public.service';
 
@@ -60,6 +63,7 @@ export class DiscoveryController {
   constructor(
     private readonly discovery: DiscoveryService,
     private readonly publicReads: PublicService,
+    private readonly directoryReads: DirectoryService,
     @Inject(ENV) private readonly env: Env,
   ) {}
 
@@ -89,6 +93,24 @@ export class DiscoveryController {
     const origin = req.get('origin');
     if (origin && !this.env.ADMIN_ORIGINS.includes(origin)) throw new ApiError('CSRF_REJECTED');
     return this.discovery.search(req.actor, body);
+  }
+
+  /**
+   * HZ-06 directory v2: the v2 hard filters and a reason list per card, on a new route so the
+   * strict list and search shapes are unchanged (404 while `mvx_directory_v2` is off). Same rate
+   * limit and origin rule as search, because the text may travel here.
+   */
+  @Post('directory')
+  @HttpCode(200)
+  @Access({ realm: 'app', auth: 'optional' })
+  @RateLimit(L13)
+  directory(
+    @Body(new ZodPipe(DirectoryQuery)) body: DirectoryQuery,
+    @Req() req: ActorRequest,
+  ): Promise<DirectoryList | ProfessionalCount> {
+    const origin = req.get('origin');
+    if (origin && !this.env.ADMIN_ORIGINS.includes(origin)) throw new ApiError('CSRF_REJECTED');
+    return this.directoryReads.directory(req.actor, body);
   }
 
   /** HZ-02: the owner's profile as clients would see it, listed or not (404 while off). */
