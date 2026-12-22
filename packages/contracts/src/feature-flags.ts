@@ -293,6 +293,8 @@ export const FeatureFlagId = z.enum([
   'mvx_ai_modes',
   // AI-06 (TATVA-MVP-EXPERIENCE).
   'mvx_ai_surfaces',
+  // AI-09 (TATVA-MVP-EXPERIENCE).
+  'mvx_ai_shop_look',
 ]);
 export type FeatureFlagId = z.infer<typeof FeatureFlagId>;
 
@@ -2171,6 +2173,17 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     requires: ['mvx_ai_designer_entry'],
     testingDefault: false,
     note: 'AI-06 part 1: the Look step of "Redesign my room" offers walls, floor, colour palette, time of day and lamp warmth (light marked Early), stored as the existing generation settings and named on the summary. No new route or paid call; surface edits on a finished picture and the colour check are later parts. No legal gate. Off everywhere (seed 239) until the phone walk passes.',
+  },
+  {
+    id: 'mvx_ai_shop_look',
+    title: 'Tatva AI: Shop the look',
+    area: 'Room photo and Tatva AI',
+    brief: false,
+    built: true,
+    backing: [feature('mvx_ai_shop_look')],
+    requires: ['ai_workspace'],
+    testingDefault: false,
+    note: 'AI-09: GET /workspace/projects/{id}/concepts/{outputId}/shop-the-look lists the items a concept names (from its own furniture words, in code) each with up to 3 similar listed catalogue products (same style or material; never a price, never the demo templates). A new route, so the older products route and older apps are unchanged. Matching needs catalogue and product_matching on, else an empty list. No model call and no spend. No legal gate. Off everywhere (seed 310) until the phone walk passes.',
   },
 ];
 

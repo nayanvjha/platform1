@@ -694,4 +694,6 @@ export const SETTING = {
   mvxAiModesFeatures: { key: 'features.mvx_ai_modes', schema: FeatureSwitchSetting },
   /** AI-06: walls, floor and light in the room designer (seed 239). */
   mvxAiSurfacesFeatures: { key: 'features.mvx_ai_surfaces', schema: FeatureSwitchSetting },
+  /** AI-09: Shop the look, similar products per item (seed 310). */
+  mvxAiShopLookFeatures: { key: 'features.mvx_ai_shop_look', schema: FeatureSwitchSetting },
 } as const;
