@@ -369,24 +369,39 @@ describe('job facts are part of what the client agrees to', () => {
     PortfolioProof.parse(
       (await request(server()).get(`/api/v1/portfolio-projects/${id}/proof`).expect(200)).body,
     );
-  const detailFor = async (consentId: string) =>
+  // A job of its own for each case: one job is imported once.
+  async function freshImport(name: string) {
+    const owner = await k.homeowner(name, 'homeowner');
+    const jobId = await job('active', pro, `${name} kitchen`, owner);
+    const picture = await evidence(jobId, pro.userId);
+    await finish(jobId, 'handover');
+    const id = await imported(jobId, [picture]);
+    await k.kit.patch(pro.token, id, { rights_confirmed: true }).expect(200);
+    const asked = async () => PortfolioConsentOwn.parse((await ask(id, jobId).expect(201)).body);
+    const answer = (consentId: string, decision: 'grant' | 'withdraw') =>
+      request(server())
+        .post(`/api/v1/me/portfolio-consents/${consentId}/decision`)
+        .set(bearer(owner.token))
+        .send({ decision, wording_version: PORTFOLIO_CONSENT_WORDING_VERSION });
+    return { owner, id, asked, answer };
+  }
+  const detailFor = async (token: string, consentId: string) =>
     (
       await request(server())
         .get(`/api/v1/me/portfolio-consents/${consentId}`)
-        .set(bearer(ho.token))
+        .set(bearer(token))
         .expect(200)
     ).body as { content: Record<string, unknown> | null };
 
   it('shows them to the client, asks again after a change and keeps them back until agreed', async () => {
-    const id = await imported();
-    await k.kit.patch(pro.token, id, { rights_confirmed: true }).expect(200);
+    const { owner, id, asked: askNow, answer } = await freshImport('Meera Iyer');
     await patchFacts(id, {
       area_sqft: 1200,
       budget_band: '5_to_15l',
       scope: ['renovation'],
     }).expect(200);
-    const asked = PortfolioConsentOwn.parse((await ask(id, closedJob).expect(201)).body);
-    expect((await detailFor(asked.id)).content).toMatchObject({
+    const asked = await askNow();
+    expect((await detailFor(owner.token, asked.id)).content).toMatchObject({
       area_sqft: 1200,
       budget_band: '5_to_15l',
       scope: ['renovation'],
@@ -394,7 +409,7 @@ describe('job facts are part of what the client agrees to', () => {
     await patchFacts(id, { area_sqft: 1500 }).expect(200);
     expect((await facts(id)).consent_stage).toBe('stale');
     await patchFacts(id, { area_sqft: 1200 }).expect(200);
-    await decide(asked.id, 'grant').expect(200);
+    await answer(asked.id, 'grant').expect(200);
     await k.kit.patch(pro.token, id, { status: 'published' }).expect(200);
     expect(await proofOf(id)).toMatchObject({ area_sqft: 1200, scope: ['renovation'] });
     // A published project keeps to what was agreed.
@@ -404,14 +419,13 @@ describe('job facts are part of what the client agrees to', () => {
     // Facts that differ from the agreement (an agreement older than this rule) stay unsaid.
     await h.db.sql`UPDATE portfolio_projects SET area_sqft = 1500 WHERE id = ${id}`;
     expect(await proofOf(id)).toMatchObject({ area_sqft: null, budget_band: null, scope: [] });
-    await decide(asked.id, 'withdraw').expect(200);
+    await answer(asked.id, 'withdraw').expect(200);
   });
 
   it('a withdrawal that lands while a publish is committing still hides the project', async () => {
-    const id = await imported();
-    await k.kit.patch(pro.token, id, { rights_confirmed: true }).expect(200);
-    const asked = PortfolioConsentOwn.parse((await ask(id, closedJob).expect(201)).body);
-    await decide(asked.id, 'grant').expect(200);
+    const { id, asked: askNow, answer } = await freshImport('Kabir Sen');
+    const asked = await askNow();
+    await answer(asked.id, 'grant').expect(200);
 
     let release!: () => void;
     let locked!: () => void;
@@ -426,7 +440,7 @@ describe('job facts are part of what the client agrees to', () => {
       await held;
     });
     await ready;
-    const withdrawal = decide(asked.id, 'withdraw')
+    const withdrawal = answer(asked.id, 'withdraw')
       .expect(200)
       .then((r) => r);
     await new Promise((r) => setTimeout(r, 750));
