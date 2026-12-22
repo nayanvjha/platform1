@@ -1,9 +1,6 @@
-import type { Metadata } from 'next';
-import { NotificationsList } from '@/components/member/NotificationsList';
+import { redirect } from 'next/navigation';
 
-export const metadata: Metadata = { title: { absolute: 'Notifications | Tatva' } };
-
-/** G-03: in-app notifications (`GET /notifications`). */
+/** UX-08 FR-2: notices live in the Inbox; old links and the header bell land on Updates. */
 export default function MemberNotifications() {
-  return <NotificationsList />;
+  redirect('/inbox?segment=updates');
 }
