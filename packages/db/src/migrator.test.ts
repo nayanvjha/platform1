@@ -267,6 +267,8 @@ describe('migrations', () => {
       '0282',
       // The worker's own login may charge a finished Tatva AI run (G-24 on staging, 20 Dec 2026).
       '0283',
+      // PT-10: the privacy report reason.
+      '0284',
     ]);
     expect((await status(temp.sql)).every((m) => m.applied)).toBe(true);
   });
@@ -3804,6 +3806,11 @@ describe('0038 trust and organisation (TC-15, D-EV-01 to D-EV-04)', () => {
       await temp.sql<{ v: string }[]>`
         SELECT unnest(enum_range(NULL::${temp.sql.unsafe(type)}))::text AS v`
     ).map((r) => r.v);
+
+  it('PT-10 (0284): appends privacy to the report reason and moderation reason enums', async () => {
+    expect((await values('report_reason')).at(-1)).toBe('privacy');
+    expect((await values('moderation_reason_code')).at(-1)).toBe('privacy');
+  });
 
   it('appends library_design to the report, moderation and board item enums', async () => {
     // BF-140 (0053) appends `plan_comment` after it, W4.01 (0118) `project`, HZ-05 (0275) `review`.

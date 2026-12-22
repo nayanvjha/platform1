@@ -1015,6 +1015,14 @@
       "production": "off"
     },
     {
+      "id": "mvx_profile_v2",
+      "title": "Professional profile page v2",
+      "area": "People and projects",
+      "own_switch": true,
+      "staging": "off",
+      "production": "off"
+    },
+    {
       "id": "mvx_search_v2",
       "title": "One search box with a scope",
       "area": "Ideas and boards",
@@ -1162,6 +1170,14 @@
       "id": "mvx_visual_search",
       "title": "Find this look (search by photo)",
       "area": "Ideas and boards",
+      "own_switch": true,
+      "staging": "off",
+      "production": "off"
+    },
+    {
+      "id": "mvx_moderation_v2",
+      "title": "Moderation v2 (privacy reports)",
+      "area": "People and projects",
       "own_switch": true,
       "staging": "off",
       "production": "off"

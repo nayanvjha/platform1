@@ -502,6 +502,8 @@ export const SETTING = {
   mvxAiLooksFeatures: { key: 'features.mvx_ai_looks', schema: FeatureSwitchSetting },
   /** HZ-03: claims with evidence states and staff decisions (seed 232). */
   mvxProClaimsFeatures: { key: 'features.mvx_pro_claims', schema: FeatureSwitchSetting },
+  /** HZ-07: the profile page v2 facts route (seed 260). */
+  mvxProfileV2Features: { key: 'features.mvx_profile_v2', schema: FeatureSwitchSetting },
   /** PT-01: the taste step and Your taste (seed 250). */
   mvxTasteOnboardingFeatures: {
     key: 'features.mvx_taste_onboarding',
@@ -553,6 +555,8 @@ export const SETTING = {
   mvxPlanScaleGateFeatures: { key: 'features.mvx_plan_scale_gate', schema: FeatureSwitchSetting },
   /** PT-05: collaborative boards (seed 242). */
   mvxBoardCollabFeatures: { key: 'features.mvx_board_collab', schema: FeatureSwitchSetting },
+  /** PT-10: moderation v2, the privacy report reason (seed 377). */
+  mvxModerationV2Features: { key: 'features.mvx_moderation_v2', schema: FeatureSwitchSetting },
   /** PT-04: save into the room section (seed 241). */
   mvxSaveV2Features: { key: 'features.mvx_save_v2', schema: FeatureSwitchSetting },
   /** PT-03: source labels on ideas (seed 240). */

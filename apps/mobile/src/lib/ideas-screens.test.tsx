@@ -494,7 +494,7 @@ describe('C-02 Idea detail (MB-4)', () => {
     await show(<IdeaScreen id={D.id} />);
     expect(screen.getByText('This idea is no longer available on Tatva.')).toBeTruthy();
     expect(screen.queryByText('Kavya Rao')).toBeNull();
-    fireEvent.press(screen.getByLabelText('Back to Canvas'));
+    fireEvent.press(screen.getByLabelText('Back to Ideas'));
     expect(mockNavigate).toHaveBeenCalledWith('/canvas');
   });
 

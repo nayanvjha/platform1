@@ -60,6 +60,9 @@ export const moderationReasonCode = pgEnum('moderation_reason_code', [
   'fraud_suspected',
   'verification_revoked',
   'other',
+  // The database also has `privacy` (PT-10, 0284), written by raw SQL for an automated privacy
+  // hold only. It is left out here so the user and verification columns typed by this enum keep
+  // the twelve values the phone reads.
 ]);
 export const actorType = pgEnum('actor_type', ['user', 'staff', 'system']);
 export const analyticsSource = pgEnum('analytics_source', ['server', 'client']);
@@ -1284,6 +1287,8 @@ export const reportReason = pgEnum('report_reason', [
   'copyright',
   'inappropriate',
   'other',
+  // PT-10 (0284).
+  'privacy',
 ]);
 export const reportStatus = pgEnum('report_status', ['open', 'in_review', 'actioned', 'dismissed']);
 export const reportSeverity = pgEnum('report_severity', ['low', 'normal', 'high']);

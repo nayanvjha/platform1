@@ -44,7 +44,14 @@ export function TasteStep({
   const [view, setView] = useState<TasteView | null>(null);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
-  const [page, setPage] = useState<1 | 2>(1);
+  const [page, setPageState] = useState<1 | 2>(1);
+  // Each page turn brings the new page in from its top: page 2 opened scrolled half way down,
+  // its heading cut off, after picking styles low on page 1 (RMX3782 walk, 21 Dec 2026).
+  const [turns, setTurns] = useState(0);
+  const setPage = (next: 1 | 2) => {
+    setPageState(next);
+    setTurns((t) => t + 1);
+  };
   const [rooms, setRooms] = useState<TasteRoom[]>([]);
   const [styles, setStyles] = useState<string[]>([]);
   const [trades, setTrades] = useState<string[]>([]);
@@ -159,18 +166,21 @@ export function TasteStep({
             />
           ))}
         </Group>
-        <Group title={TASTE.styles}>
-          {view.options.styles.map((s) => (
-            <Tile
-              key={s.slug}
-              label={styleLabel(s.slug, s.name)}
-              swatch={s.swatch}
-              selected={styles.includes(s.slug)}
-              disabled={picks.full && !styles.includes(s.slug)}
-              onPress={() => toggle(styles, setStyles, s.slug, true)}
-            />
-          ))}
-        </Group>
+        {/* No published styles yet (staff publish the list): no empty heading. */}
+        {view.options.styles.length > 0 ? (
+          <Group title={TASTE.styles}>
+            {view.options.styles.map((s) => (
+              <Tile
+                key={s.slug}
+                label={styleLabel(s.slug, s.name)}
+                swatch={s.swatch}
+                selected={styles.includes(s.slug)}
+                disabled={picks.full && !styles.includes(s.slug)}
+                onPress={() => toggle(styles, setStyles, s.slug, true)}
+              />
+            ))}
+          </Group>
+        ) : null}
         <Button
           label={role === 'professional' ? TASTE.roleHomeowner : TASTE.roleProfessional}
           variant="tertiary"
@@ -270,7 +280,7 @@ export function TasteStep({
   ) : undefined;
 
   return (
-    <PushedScreen title={TASTE.yourTaste} footer={footer}>
+    <PushedScreen title={TASTE.yourTaste} footer={footer} topOn={turns}>
       <View style={sheet.page}>
         <View style={sheet.dots} accessibilityLabel={`Step ${page} of 2`}>
           <View style={[sheet.dot, sheet.dotOn]} />
@@ -337,7 +347,7 @@ function Tile({
         </View>
       ) : null}
       <View style={sheet.tileRow}>
-        <Text variant="label" style={sheet.tileLabel}>
+        <Text variant="label" style={[sheet.tileLabel, selected ? sheet.chipTextOn : null]}>
           {label}
         </Text>
         {selected ? <Icon name="check" size={size.iconMd} color={color.selectedText} /> : null}

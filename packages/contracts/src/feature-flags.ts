@@ -219,6 +219,8 @@ export const FeatureFlagId = z.enum([
   'mvx_pro_completeness',
   // HZ-03 (TATVA-MVP-EXPERIENCE).
   'mvx_pro_claims',
+  // HZ-07 (TATVA-MVP-EXPERIENCE).
+  'mvx_profile_v2',
   // PT-06 (TATVA-MVP-EXPERIENCE).
   'mvx_search_v2',
   // PT-01 (TATVA-MVP-EXPERIENCE).
@@ -256,6 +258,7 @@ export const FeatureFlagId = z.enum([
   'mvx_moodboard_products',
   // PT-07 (TATVA-MVP-EXPERIENCE).
   'mvx_visual_search',
+  'mvx_moderation_v2',
   // UX-04 (TATVA-MVP-EXPERIENCE).
   'mvx_home_next_step',
 ]);
@@ -1711,6 +1714,17 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     note: 'HZ-03: a professional declares or submits claims (COA registration, GSTIN, qualification, years of experience, award) with evidence (GET and PUT /professionals/me/claims); staff decide each one in the console (POST /admin/verifications/{id}/claims/{claimId}/decision: verified, needs more, rejected with a reason). Verified only by staff (the worker cannot write the table; a verified row names the staff member). A changed verified value goes back to submitted. Off everywhere (seed 232) until the console and phone walks pass; D-MVX-04 (mandatory claims) not decided.',
   },
   {
+    id: 'mvx_profile_v2',
+    title: 'Professional profile page v2',
+    area: 'People and projects',
+    brief: false,
+    built: true,
+    backing: [feature('mvx_profile_v2')],
+    requires: ['mvx_pro_registration_v2'],
+    testingDefault: false,
+    note: 'HZ-07: GET /professionals/{slug}/page adds the self-declared registration facts (budget bands, languages, styles, pincodes, travel limit, remote consultation) to the public profile, on its own route so the strict profile is unchanged for installed apps; the phone and web draw one ordered page from it plus the profile, extras, HZ-03 claims and HZ-05 reviews routes (each section hidden when its route answers 404). 404 while off, so both surfaces fall back to the old page. No legal gate of its own: reviews keep the mvx_reviews gate and claims the mvx_pro_claims switch. Off everywhere (seed 260) until the phone and web walks pass.',
+  },
+  {
     id: 'mvx_search_v2',
     title: 'One search box with a scope',
     area: 'Ideas and boards',
@@ -1914,6 +1928,16 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     backing: [feature('mvx_visual_search')],
     testingDefault: false,
     note: 'PT-07: POST /ideas/visual-search takes one photo (JPEG, PNG or WebP, at most 1 MiB after the phone downsizes it) and an optional crop, reads it in memory only, and answers look-alike ideas by rank. Signed-in members only, 6 a minute and 40 a day. LEGAL AND DECISION GATES: no image model is wired until the founder records D-VD-02 (model and weights licence), no image is indexed until counsel records D-SMC-11 (Tatva AI reading portfolio or licensed library photos), and pgvector is not enabled (production unverified). Until then every environment answers 503 index_not_ready even with the switch on. Never on in production before those are recorded; the tracker marks it. Off everywhere (seed 375).',
+  },
+  {
+    id: 'mvx_moderation_v2',
+    title: 'Moderation v2 (privacy reports)',
+    area: 'People and projects',
+    brief: false,
+    built: true,
+    backing: [feature('mvx_moderation_v2')],
+    testingDefault: false,
+    note: 'PT-10 part 1: POST /reports accepts the reason privacy ("Shows my home or my details", migration 0284), which holds a holdable item (message, portfolio project or photo, plan comment) for staff review at once instead of waiting for the distinct-reporter threshold; a person, board, Tatva AI output, library design or job only has its reports raised to high. While off the API refuses privacy with 400 and reporting is unchanged. Later parts (public rights notice form, counter-notice, appeals, unified console queue) build on this switch. LEGAL GATE: the public notice form, its wording, clock lengths, counter-notice process and any strike policy wait for counsel (CQ-05, CQ-07); never switch the notice form on in production before counsel signs. Off everywhere (seed 377) until the phone walk passes.',
   },
   {
     id: 'mvx_home_next_step',

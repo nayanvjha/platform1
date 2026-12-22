@@ -851,7 +851,7 @@ export const SERVER_EVENT_PROPS = {
         // HZ-05: an added value (a review).
         'review',
       ]),
-      reason: z.enum(['spam', 'abuse', 'fake', 'copyright', 'inappropriate', 'other']),
+      reason: z.enum(['spam', 'abuse', 'fake', 'copyright', 'inappropriate', 'other', 'privacy']),
       has_note: z.boolean(),
       source_screen_id: screenOrNull,
     })
@@ -1011,7 +1011,7 @@ export const SERVER_EVENT_PROPS = {
         // HZ-05: an added value (a review is decided in Reviews, never hidden from a report).
         'review',
       ]),
-      reason: z.enum(['spam', 'abuse', 'fake', 'copyright', 'inappropriate', 'other']),
+      reason: z.enum(['spam', 'abuse', 'fake', 'copyright', 'inappropriate', 'other', 'privacy']),
       action: z.enum(['dismiss', 'hide', 'warn', 'suspend']),
       hours_since_created: count,
     })
