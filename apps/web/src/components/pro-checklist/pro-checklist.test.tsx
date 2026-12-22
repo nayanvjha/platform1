@@ -235,7 +235,7 @@ describe('ProChecklist', () => {
     type('  Calm homes in small flats ');
     await submit();
     expect(sent[0]!.url).toMatch(/\/professionals\/me$/);
-    expect(JSON.parse(String(sent[0]!.init.body))).toEqual({
+    expect(JSON.parse(sent[0]!.init.body as string)).toEqual({
       headline: 'Calm homes in small flats',
     });
     // A failed save says so and keeps the words.

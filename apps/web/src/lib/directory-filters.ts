@@ -24,7 +24,7 @@ export function rawFrom(source: {
 }): Record<string, string[]> {
   return Object.fromEntries(
     [...source.keys()].map((k) => [k, source.getAll(k).filter((v) => typeof v === 'string')]),
-  ) as Record<string, string[]>;
+  );
 }
 export interface DirectoryParams {
   budget: ProBudgetBand | null;

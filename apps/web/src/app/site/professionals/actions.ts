@@ -7,7 +7,8 @@ import { directoryParams, directoryQuery, PINCODE_COOKIE, rawFrom } from '@/lib/
 /** HZ-06: the filters go to the URL; the pincode never does, it is held for this session only. */
 export async function applyFilters(form: FormData): Promise<void> {
   const raw = rawFrom(form);
-  const { pincode } = directoryParams({}, String(form.get('pincode') ?? ''));
+  const typed = form.get('pincode');
+  const { pincode } = directoryParams({}, typeof typed === 'string' ? typed : '');
   const jar = await cookies();
   if (pincode)
     jar.set(PINCODE_COOKIE, pincode, {
