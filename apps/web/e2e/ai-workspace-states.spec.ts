@@ -30,7 +30,7 @@ test('consent needed: the consent dialog comes first, then the photo goes in and
   await useWorkspaceStub(page, 'consent');
   await page.goto(`${WORKSPACE}?new=1`);
   await page.locator('#ws-canvas').getByRole('button', { name: 'Living room wall' }).click();
-  const consent = page.getByRole('dialog', { name: 'Before we use AI' });
+  const consent = page.getByRole('dialog', { name: 'Before we use Tatva AI' });
   await expect(consent).toBeVisible();
   await consent.getByRole('button', { name: CONSENT_AGREE }).click();
   await page.waitForURL(/\/studio\/ai\/workspace\/[0-9a-f-]{36}$/);
