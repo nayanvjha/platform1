@@ -18,6 +18,7 @@ import { sql } from 'drizzle-orm';
 import type { UserActor } from '../../common/access/current-user.decorator';
 import { ApiError } from '../../common/errors/api-error';
 import { DB } from '../../infra/infra.module';
+import { contextFacts } from '../me/onboarding-homeowner.rules';
 import { FeatureFlagsService } from '../settings/feature-flags.service';
 import { buildBrain, ProjectBrainService, type BrainInput } from './project-brain.service';
 
@@ -32,6 +33,8 @@ export interface ContextInput {
   brain: BrainInput;
   role: ProjectRole;
   requestBrief: ProjectRequestBrief | null;
+  /** UX-05: the city typed at onboarding, when the plan requirements name none. */
+  statedCity?: string | null;
   /** Null: not read, because the reader is not the owner. */
   styles: string[] | null;
   linked: Linked;
@@ -101,7 +104,8 @@ export function buildContext(
   );
 
   const kept = mayEdit(input.role) ? input.requestBrief : null;
-  const city = input.brain.requirements?.city ?? null;
+  const city =
+    input.brain.requirements?.city ?? (mayEdit(input.role) ? (input.statedCity ?? null) : null);
   const cityOk = city !== null && (!ai || !carriesContact(city));
   const place = {
     ...(cityOk ? { city: city.slice(0, 120) } : {}),
@@ -162,11 +166,31 @@ export class ProjectContextService {
   ): Promise<ProjectContext> {
     const { input, role } = await this.brain.gather(actor, id);
     if (audience === 'tatva_ai' && !mayEdit(role)) throw new ApiError('NOT_FOUND');
-    const [linked, styles] = await Promise.all([
+    const [linked, styles, kept] = await Promise.all([
       this.linked(id),
       role === 'owner' ? this.styles(actor.userId) : null,
+      this.kept(id),
     ]);
-    return buildContext({ brain: input, role, requestBrief: null, styles, linked }, audience);
+    return buildContext(
+      {
+        brain: input,
+        role,
+        requestBrief: kept.requestBrief,
+        statedCity: kept.city,
+        styles,
+        linked,
+      },
+      audience,
+    );
+  }
+
+  /** `home_projects.request_brief` (HZ-09 and UX-05); `buildContext` decides who sees it. */
+  private async kept(id: string) {
+    const [row] = (await this.handle.db.execute(sql`
+      SELECT request_brief FROM home_projects WHERE id = ${id}`)) as unknown as {
+      request_brief: unknown;
+    }[];
+    return contextFacts(row?.request_brief);
   }
 
   /** The project's live links, newest first, as `GET /home-projects/:id/assets` lists them. */
