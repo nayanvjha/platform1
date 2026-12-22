@@ -195,6 +195,9 @@ export const PLAN_ROUTE_NEEDS: Record<
   'POST /plans/generate': 'none',
   'GET /plans': 'none',
   'POST /plans': 'none',
+  // PS-06 (FR-8): the owner's own deleted plans; restore reads owner_user_id itself, so a member gets 404.
+  'GET /plans/trash': 'none',
+  'POST /plans/:id/restore': 'owner',
   'GET /plans/shared-with-me': 'none',
   'GET /plans/shared/:token': 'token',
   'GET /plans/by-conversation/:conversationId/:planId': 'participant',
