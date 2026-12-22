@@ -493,9 +493,10 @@ test.describe('UX-08 with the member shell off', () => {
     context,
   }) => {
     await signIn(context);
-    for (const path of ['/inbox', '/home', '/library', '/account']) {
-      const res = await page.goto(`${BASE}${path}`);
-      expect(res?.status(), path).toBe(404);
+    // Asked without following redirects: a switched-off page must not even redirect.
+    for (const path of ['/inbox', '/home', '/library', '/account', '/notifications']) {
+      const res = await page.request.get(`${BASE}${path}`, { maxRedirects: 0 });
+      expect(res.status(), path).toBe(404);
     }
     await page.goto(`${BASE}/`);
     await expect(page.getByTestId('member-shell')).toHaveCount(0);
