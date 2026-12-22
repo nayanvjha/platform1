@@ -89,6 +89,7 @@ export default function TabsLayout() {
       : {
           avatar: rail ? undefined : <AccountButton name={account} />,
           trailing: <HeaderActions messages={!rail} />,
+          inbox: !rail,
         };
   return (
     <RootBarContext.Provider value={rootBar}>

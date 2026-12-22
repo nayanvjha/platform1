@@ -1,4 +1,4 @@
-import type { BoardItem } from '@tatva/contracts';
+import type { BoardItem, BoardLikedAspect } from '@tatva/contracts';
 import { useMemo, type ReactNode } from 'react';
 import { Image, Pressable, StyleSheet, View } from 'react-native';
 import { color, radius, space } from '@/theme';
@@ -7,7 +7,7 @@ import { decodeThumbhashToDataUri } from '../canvas/placeholder';
 import { NoteCard } from '../canvas/NoteCard';
 import { SwatchChip } from '../canvas/SwatchChip';
 import { AITag } from '../ai/AITag';
-import { Avatar, SampleTag } from '../Display';
+import { Avatar, SampleTag, Tag } from '../Display';
 import { OverflowButton } from '../safety/OverflowMenu';
 import { MaterialSample } from '../materials/MaterialSample';
 import { materialSampleForNote } from '../materials/material-samples';
@@ -41,8 +41,11 @@ export function BoardItemTile({
   noteCaption = BOARDS.yourNote,
   goneCaption = BOARDS.savedIdea,
   note = null,
+  liked = [],
   madeWithAi = false,
 }: {
+  /** PT-04 (SCR-15): what the member liked about it when saving, as tags under the caption. */
+  liked?: readonly BoardLikedAspect[];
   /** T2 materials: the board was made with AI, so a material note shows its shared sample. */
   madeWithAi?: boolean;
   item: BoardItem;
@@ -72,10 +75,24 @@ export function BoardItemTile({
       {note}
     </Text>
   ) : null;
+  const likedLine =
+    liked.length > 0 ? (
+      <View
+        style={styles.liked}
+        accessible
+        accessibilityLabel={BOARDS.likedA11y(liked.map((a) => COPY[`C04.like.${a}`]))}
+        testID="item-liked"
+      >
+        {liked.map((a) => (
+          <Tag key={a} label={COPY[`C04.like.${a}`]} />
+        ))}
+      </View>
+    ) : null;
   const caption = (lines: ReactNode) => (
     <View style={styles.caption}>
       <View style={styles.captionText}>
         {lines}
+        {likedLine}
         {noteLine}
       </View>
       {menu}
@@ -216,5 +233,6 @@ const styles = StyleSheet.create({
   captionText: { flex: 1, gap: space[4], minWidth: 0 },
   source: { flexDirection: 'row', alignItems: 'center', gap: space[8] },
   start: { alignItems: 'flex-start' },
+  liked: { flexDirection: 'row', flexWrap: 'wrap', gap: space[4] },
   swatchMenu: { alignItems: 'flex-end', marginTop: -space[8] },
 });

@@ -6,12 +6,22 @@ import { ProjectAssetsService } from './project-assets.service';
 import { ProjectJobsService } from './project-jobs.service';
 import { ProjectMembersService } from './project-members.service';
 import { ProjectsController } from './projects.controller';
+import { ResolveProjectController } from './resolve-project.controller';
+import { ResolveProjectService } from './resolve-project.service';
+import { ShortlistController } from './shortlist.controller';
+import { ShortlistService } from './shortlist.service';
 
 /** G-10: the project spine (members, assets, library). `CollectionsModule` imports it for save to project. */
 @Module({
   imports: [AuthModule, FilesModule, NotificationsModule],
-  controllers: [ProjectsController],
-  providers: [ProjectAssetsService, ProjectMembersService, ProjectJobsService],
+  controllers: [ProjectsController, ShortlistController, ResolveProjectController],
+  providers: [
+    ProjectAssetsService,
+    ProjectMembersService,
+    ProjectJobsService,
+    ShortlistService,
+    ResolveProjectService,
+  ],
   exports: [ProjectAssetsService, ProjectJobsService],
 })
 export class ProjectsModule {}

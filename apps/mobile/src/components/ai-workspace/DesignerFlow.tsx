@@ -28,6 +28,7 @@ import { StylePicker } from './StylePicker';
 import {
   DESIGNER_COPY as COPY,
   DESIGNER_DRAFT_KEY,
+  DESIGNER_STEPS,
   MAIN_JOBS,
   DESIGNER_SENTENCE_MAX,
   DesignerDraft,
@@ -44,6 +45,7 @@ import {
   previousStep,
   stepNumber,
   surprise,
+  withBrief,
   withSentence,
   type DesignerJob,
   type DesignerStep,
@@ -67,7 +69,14 @@ export async function readDesignerDraft(): Promise<DesignerDraft | null> {
   return r?.value ?? null;
 }
 
-export function DesignerFlow({ resume = false }: { resume?: boolean }) {
+export function DesignerFlow({
+  resume = false,
+  brief = null,
+}: {
+  resume?: boolean;
+  /** UX-04 FR-4: the Home sentence (`?brief=`), already cleaned by `briefFromParam`. */
+  brief?: string | null;
+}) {
   const [projectId, setProjectId] = useState<string | null>(null);
   const [start, setStart] = useState<{ step: DesignerStep; job: DesignerJob } | null>(null);
   const [checked, setChecked] = useState(!resume);
@@ -103,6 +112,7 @@ export function DesignerFlow({ resume = false }: { resume?: boolean }) {
     <ProjectSteps
       key={projectId}
       projectId={projectId}
+      brief={brief}
       initial={start ?? { step: 'room', job: 'redesign' }}
       onNewPhoto={() => {
         dropCache(DESIGNER_DRAFT_KEY);
@@ -140,8 +150,19 @@ function Frame({
           {COPY.stepOf(n)}
         </WsText>
       </View>
+      {/* The approved prototype's step bar (05c): where you are, in words, never a percentage. */}
+      <View style={st.steps} accessible={false} importantForAccessibility="no-hide-descendants">
+        {DESIGNER_STEPS.map((k, i) => (
+          <View key={k} style={st.stepItem}>
+            <View style={[st.stepBar, i < n && st.stepBarOn]} />
+            <WsText variant="caption" tone={i + 1 === n ? 'primary' : 'tertiary'}>
+              {COPY.stepNames[k]}
+            </WsText>
+          </View>
+        ))}
+      </View>
       <ScrollView contentContainerStyle={st.body} keyboardShouldPersistTaps="handled">
-        <WsText variant="title2" header>
+        <WsText variant="title1" header>
           {COPY.titles[step]}
         </WsText>
         <WsText variant="body" tone="secondary">
@@ -186,7 +207,7 @@ function PhotoStep({ onReady }: { onReady: (projectId: string) => void }) {
         }
       >
         {offline ? <WsNote title={COPY.offline} testID="designer-offline" /> : null}
-        <PhotoIntake intake={intake} disabled={offline} withConsent={ai.withConsent} />
+        <PhotoIntake intake={intake} disabled={offline} withConsent={ai.withConsent} bare />
       </Frame>
       <AIConsentSheet {...ai.sheet} />
     </>
@@ -197,10 +218,12 @@ function PhotoStep({ onReady }: { onReady: (projectId: string) => void }) {
 
 function ProjectSteps({
   projectId,
+  brief,
   initial,
   onNewPhoto,
 }: {
   projectId: string;
+  brief: string | null;
   initial: { step: DesignerStep; job: DesignerJob };
   onNewPhoto: () => void;
 }) {
@@ -234,14 +257,34 @@ function ProjectSteps({
   // Once per guess, and never for a guess that maps to Auto (no save loop).
   const roomTouched = useRef(false);
   const applied = useRef<string | null>(null);
+  const roomSaved = useRef(false);
+  const briefDone = useRef(false);
   const guess = p?.reading?.v3?.room_type_guess ?? null;
   useEffect(() => {
     if (roomTouched.current || !guess || applied.current === guess) return;
     applied.current = guess;
     const room = fromRoomType(guess);
     if (room === 'auto' || (draft.room_type && draft.room_type !== 'auto')) return;
+    roomSaved.current = true;
     ws.saveDraft({ ...draft, room_type: room });
   }, [guess, draft, ws]);
+
+  // UX-04 FR-4: the Home sentence fills step 4's sentence once the design has loaded, unless the
+  // person already wrote one. When the room guess saved in this same pass, wait for the next
+  // draft so neither save drops the other's change. Nothing runs until the person presses Go.
+  useEffect(() => {
+    if (briefDone.current || !brief || !p) return;
+    if (roomSaved.current) {
+      roomSaved.current = false;
+      return;
+    }
+    briefDone.current = true;
+    // Resumed at the Look step or later: the sentence box is already drawn, so a brief laid in now
+    // would be sent without being seen. Only fill it before the person reaches step 4.
+    if (step === 'look' || step === 'go') return;
+    const next = withBrief(draft, brief);
+    if (next) ws.saveDraft(next);
+  }, [brief, p, draft, ws, step]);
 
   // A kept draft whose design is gone (deleted elsewhere): drop it and start from the photo.
   const gone = ws.status === 'not_found';
@@ -398,6 +441,9 @@ function ProjectSteps({
         ) : null}
         {step === 'look' ? (
           <LookStep
+            // Remount once the design has loaded: the box reads the kept sentence when it first
+            // draws, and on a resume it first draws before the design arrives (RMX3782, 19 Dec).
+            key={p ? 'loaded' : 'loading'}
             draft={draft}
             styleLoad={styleLoad}
             tested={looks?.tested}
@@ -449,7 +495,8 @@ function LookStep({
       <WsButton
         label={COPY.surprise}
         hint={COPY.surpriseBody}
-        variant={auto ? 'primary' : 'secondary'}
+        // 05c: one ink action per step (Next); the Auto card already shows the choice.
+        variant="secondary"
         accessibilityLabel={auto ? `${COPY.surprise}, selected` : COPY.surprise}
         disabled={disabled}
         testID="designer-surprise"
@@ -516,10 +563,25 @@ const st = StyleSheet.create({
     paddingHorizontal: space[12],
     minHeight: size.target,
   },
-  body: { gap: space[12], padding: space[16], paddingBottom: space[24] },
+  steps: {
+    flexDirection: 'row',
+    gap: space[8],
+    paddingHorizontal: size.gutter,
+    paddingBottom: space[8],
+  },
+  stepItem: { flex: 1, gap: space[4] },
+  stepBar: { height: space[2], backgroundColor: c.borderSubtle },
+  stepBarOn: { backgroundColor: c.textPrimary },
+  body: {
+    gap: space[12],
+    paddingHorizontal: size.gutter,
+    paddingTop: space[8],
+    paddingBottom: space[24],
+  },
   footer: {
     gap: space[8],
-    padding: space[12],
+    paddingHorizontal: size.gutter,
+    paddingVertical: space[12],
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: c.borderSubtle,
     backgroundColor: c.surfaceCard,

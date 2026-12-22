@@ -14,6 +14,8 @@ import canvasStyles from '@/components/canvas/canvas.module.css';
 import { SHARE_TOKEN } from '@/components/sharing/share-check';
 import styles from '@/components/sharing/design-share.module.css';
 import { publicRead } from '@/lib/public-api';
+import { readAppFeatures } from '@/lib/site-features';
+import { presentMode } from '@/components/canvas/shared-canvas';
 
 /**
  * G-15: a canvas shared as a view-only or comment-only link. Read on the server with no sign-in; never
@@ -32,10 +34,17 @@ export const dynamic = 'force-dynamic';
 
 export default async function SharedCanvasRoute({
   params,
+  searchParams,
 }: {
   params: Promise<{ token: string }>;
+  searchParams?: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { token } = await params;
+  // MB-09: "Present" is a view of the same link (`?present=1`), only while `mvx_moodboard_share` is on.
+  const flags = (await readAppFeatures())?.flags as
+    Record<string, { state: string } | undefined> | undefined;
+  const shareOn = flags?.mvx_moodboard_share?.state === 'on';
+  const present = presentMode(shareOn, (await searchParams)?.present);
   if (!SHARE_TOKEN.test(token)) notFound();
   const res = await publicRead(`/shared/canvas/${encodeURIComponent(token)}`, SharedCanvas);
   if (res.kind === 'gone' || (res.kind === 'failed' && res.status >= 400 && res.status < 500))
@@ -56,12 +65,18 @@ export default async function SharedCanvasRoute({
   const svg = c.elements.length ? draw(SHARED_CANVAS_PALETTE) : null;
   const svgDark = c.elements.length ? draw(SHARED_CANVAS_PALETTE_DARK) : null;
   return (
-    <article className={styles.page} data-testid="canvas-share-view">
-      <p className={styles.banner} role="note">
-        {c.role === 'commenter'
-          ? 'Shared with you to look at and comment on. You cannot change it.'
-          : 'Shared with you to look at. You cannot change it.'}
-      </p>
+    <article
+      className={styles.page}
+      data-testid="canvas-share-view"
+      data-present={present ? 'on' : undefined}
+    >
+      {present ? null : (
+        <p className={styles.banner} role="note">
+          {c.role === 'commenter'
+            ? 'Shared with you to look at and comment on. You cannot change it.'
+            : 'Shared with you to look at. You cannot change it.'}
+        </p>
+      )}
       <h1 className="t-title-1">{c.title}</h1>
       {c.elements.some((e) => e.props.made_with_ai === true) ? (
         // W1.01: every Tatva AI picture here is level 1; the renderer prints it on each picture too.
@@ -84,12 +99,20 @@ export default async function SharedCanvasRoute({
       ) : (
         <p className={styles.meta}>This canvas is empty.</p>
       )}
-      {c.threads ? <SharedCanvasComments token={token} threads={c.threads} /> : null}
+      {c.threads && !present ? <SharedCanvasComments token={token} threads={c.threads} /> : null}
       <p className={styles.note}>
         Pictures marked Made with Tatva AI were made with Tatva AI and are Level 1: Visual idea
         only. Product cards show how close a product is to the design; prices are not shown.
       </p>
-      <Link href="/">Make your own on Tatva</Link>
+      {shareOn ? (
+        <Link
+          href={present ? `/shared/canvas/${token}` : `/shared/canvas/${token}?present=1`}
+          data-testid="canvas-present-toggle"
+        >
+          {present ? 'Exit presentation' : 'Present'}
+        </Link>
+      ) : null}
+      {present ? null : <Link href="/">Make your own on Tatva</Link>}
     </article>
   );
 }

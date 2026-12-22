@@ -810,6 +810,9 @@ export const WS = {
   'ws.err.ai_disabled_capability_paused':
     'Making new designs is paused for now. Please try again later.',
   'ws.err.ai_disabled_unavailable': 'Photo checks are not available right now.',
+  'ws.err.photo_check_down_saved':
+    'Tatva AI cannot check photos right now. Your photo is saved; try again later.',
+  'ws.err.photo_check_down': 'Tatva AI cannot check photos right now. Try again later.',
   'ws.err.ai_consent_required': 'Allow Tatva AI to use your photo to make a design.',
   'ws.err.ai_limit_reached': 'No uses left until {date}.',
   'ws.err.ai_limit_reached_no_date': 'No uses left for now.',

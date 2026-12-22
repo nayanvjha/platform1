@@ -92,6 +92,11 @@ export const PROJECT_ROUTE_NEEDS: Record<
   'POST /home-projects/:id/assets/:assetId/cover': 'edit',
   'GET /home-projects/:id/cover/image': 'view',
   'GET /home-projects/:id/members': 'view',
+  // HZ-08: the shortlist and the facts-only compare (a member reads; edit rights write).
+  'GET /home-projects/:id/shortlist': 'view',
+  'GET /home-projects/:id/shortlist/compare': 'view',
+  'PUT /home-projects/:id/shortlist/:professionalId': 'edit',
+  'DELETE /home-projects/:id/shortlist/:professionalId': 'edit',
   // W0.03: the jobs linked to the project, the one People list and the checklist (GET
   // /home-projects/:id, the brief, is `view` too; its writes stay `owner`).
   'GET /home-projects/:id/jobs': 'view',
