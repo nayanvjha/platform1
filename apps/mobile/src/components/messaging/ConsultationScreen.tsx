@@ -93,8 +93,8 @@ export function ConsultationScreen({ slug, projectId }: { slug: string; projectI
     shareOn &&
     featureState(features, 'ai_redesign') === 'on' &&
     featureState(features, 'sharing') === 'on';
-  // FR-2: never on by itself, and not kept with the answers.
-  const [updateProject, setUpdateProject] = useState(false);
+  // FR-2: never on by itself, and not kept with the answers. The tick is for one project, by id.
+  const [updateFor, setUpdateFor] = useState<string | null>(null);
   const [shareSheet, setShareSheet] = useState<null | 'project' | 'items'>(null);
 
   // The unsent answers for this professional, unless something was already typed here.
@@ -162,6 +162,9 @@ export function ConsultationScreen({ slug, projectId }: { slug: string; projectI
   /** The project the request is linked to: the one things are shared from, else the member's own. */
   const project =
     sharing && shared ? { id: shared.options.projectId, name: shared.options.projectName } : linked;
+  // Another project behind the request starts unticked, and coming back does not tick it again.
+  if (updateFor !== null && updateFor !== project?.id) setUpdateFor(null);
+  const updateProject = project !== null && updateFor === project.id;
 
   const send = async (skipNotice = false) => {
     setTried(true);
@@ -304,7 +307,7 @@ export function ConsultationScreen({ slug, projectId }: { slug: string; projectI
               label={C.updateProject}
               description={C.updateProjectHelper(project.name)}
               checked={updateProject}
-              onChange={setUpdateProject}
+              onChange={(on) => setUpdateFor(on ? project.id : null)}
             />
           ) : null}
           <Select
