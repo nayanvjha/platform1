@@ -14,14 +14,24 @@ import { ProjectHomeLinksAdminService } from './project-home-links-admin.service
 import { ProjectRecordAdminService } from './project-record-admin.service';
 import { ProjectRecordController } from './project-record.controller';
 import { ProjectRecordService } from './project-record.service';
+import { QuoteLibraryService } from '../quotation-studio/library.service';
+import { QuoteService } from '../quotation-studio/quote.service';
+import { QuotationStudioController } from '../quotation-studio/quotation-studio.controller';
 
 /** Project record, Part 1 (Track A PR-1, PR1.2): projects and their versioned estimates (D-PR1-17);
  * the staff read-only view ADM-PR-01 joined in PR1.4 (D-PR1-52). */
 @Module({
   imports: [NotificationsModule, ApprovalsModule, FilesModule],
-  controllers: [ProjectRecordController, ProjectRecordAdminController, ApprovalInboxController],
+  controllers: [
+    ProjectRecordController,
+    ProjectRecordAdminController,
+    ApprovalInboxController,
+    QuotationStudioController,
+  ],
   providers: [
     ProjectRecordService,
+    QuoteLibraryService,
+    QuoteService,
     ProjectMilestonesService,
     ProjectIssuesService,
     ProjectHandoverService,

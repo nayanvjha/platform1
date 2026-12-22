@@ -306,6 +306,37 @@ describe('pipeline: privacy, blocks and newer facts', () => {
     ).toBe(200);
   });
 
+  it('counts no review request for a blocked or erased client', async () => {
+    const flag = (on: boolean) =>
+      h.db.sql`UPDATE settings SET value = ${JSON.stringify({
+        overrides: on ? { mvx_reviews: true } : {},
+      })}::jsonb WHERE key = 'features.flags'`;
+    await flag(true);
+    const other = await k.homeowner('Review Client', 'homeowner');
+    const chat = (await k.enquire(other.token, pro.proId)).conversation.id;
+    const before = (await list()).review_requests_due;
+    await h.db.sql`
+      INSERT INTO projects (conversation_id, homeowner_user_id, professional_id, title, status,
+                            accepted_estimate_version, accepted_at, handover_requested_at,
+                            created_by_user_id)
+      VALUES (${chat}, ${other.userId}, ${pro.proId}, 'Kitchen', 'handover', 1, now(), now(),
+              ${pro.userId})`;
+    const due = async () => (await list()).review_requests_due;
+    expect(await due()).toBe(before + 1);
+    for (const [a, b] of [
+      [other.userId, pro.userId],
+      [pro.userId, other.userId],
+    ] as const) {
+      await h.db.sql`INSERT INTO blocks (blocker_user_id, blocked_user_id) VALUES (${a}, ${b})`;
+      expect(await due()).toBe(before);
+      await h.db.sql`DELETE FROM blocks WHERE blocker_user_id = ${a}`;
+    }
+    await h.db.sql`UPDATE users SET status = 'deleted', deleted_at = now(), phone = NULL,
+                          name = NULL, email = NULL WHERE id = ${other.userId}`;
+    expect(await due()).toBe(before);
+    await flag(false);
+  });
+
   it('drops a blocked pair from the list and every write, in either direction', async () => {
     for (const [a, b] of [
       [client.userId, pro.userId],

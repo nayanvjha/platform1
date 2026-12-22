@@ -14,10 +14,13 @@ export function VerificationRow({
   checks,
   verifiedAt,
   onPress,
+  mark = true,
 }: {
   checks: readonly PublicCheck[];
   verifiedAt: string;
   onPress: () => void;
+  /** Off when the verified mark already shows among the badges; the check line stays. */
+  mark?: boolean;
 }) {
   const line = verifiedLine(checks, verifiedAt);
   return (
@@ -29,7 +32,8 @@ export function VerificationRow({
       style={({ pressed }) => [styles.row, pressed && styles.pressed]}
     >
       <View style={styles.texts}>
-        <VerifiedBadge />
+        {mark ? <VerifiedBadge /> : null}
+        {!mark && !line ? <Text variant="small">{FACTS.rowLabel}</Text> : null}
         {line ? (
           <Text variant="small" tone="secondary">
             {line}

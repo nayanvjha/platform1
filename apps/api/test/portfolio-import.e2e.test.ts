@@ -364,6 +364,79 @@ describe('import, consent and publish (FR-2 to FR-5)', () => {
   });
 });
 
+describe('job facts are part of what the client agrees to', () => {
+  const proofOf = async (id: string) =>
+    PortfolioProof.parse(
+      (await request(server()).get(`/api/v1/portfolio-projects/${id}/proof`).expect(200)).body,
+    );
+  const detailFor = async (consentId: string) =>
+    (
+      await request(server())
+        .get(`/api/v1/me/portfolio-consents/${consentId}`)
+        .set(bearer(ho.token))
+        .expect(200)
+    ).body as { content: Record<string, unknown> | null };
+
+  it('shows them to the client, asks again after a change and keeps them back until agreed', async () => {
+    const id = await imported();
+    await k.kit.patch(pro.token, id, { rights_confirmed: true }).expect(200);
+    await patchFacts(id, {
+      area_sqft: 1200,
+      budget_band: '5_to_15l',
+      scope: ['renovation'],
+    }).expect(200);
+    const asked = PortfolioConsentOwn.parse((await ask(id, closedJob).expect(201)).body);
+    expect((await detailFor(asked.id)).content).toMatchObject({
+      area_sqft: 1200,
+      budget_band: '5_to_15l',
+      scope: ['renovation'],
+    });
+    await patchFacts(id, { area_sqft: 1500 }).expect(200);
+    expect((await facts(id)).consent_stage).toBe('stale');
+    await patchFacts(id, { area_sqft: 1200 }).expect(200);
+    await decide(asked.id, 'grant').expect(200);
+    await k.kit.patch(pro.token, id, { status: 'published' }).expect(200);
+    expect(await proofOf(id)).toMatchObject({ area_sqft: 1200, scope: ['renovation'] });
+    // A published project keeps to what was agreed.
+    expect(ruleOf((await patchFacts(id, { area_sqft: 1500 }).expect(409)).body)).toBe(
+      'portfolio_consent_changed',
+    );
+    // Facts that differ from the agreement (an agreement older than this rule) stay unsaid.
+    await h.db.sql`UPDATE portfolio_projects SET area_sqft = 1500 WHERE id = ${id}`;
+    expect(await proofOf(id)).toMatchObject({ area_sqft: null, budget_band: null, scope: [] });
+    await decide(asked.id, 'withdraw').expect(200);
+  });
+
+  it('a withdrawal that lands while a publish is committing still hides the project', async () => {
+    const id = await imported();
+    await k.kit.patch(pro.token, id, { rights_confirmed: true }).expect(200);
+    const asked = PortfolioConsentOwn.parse((await ask(id, closedJob).expect(201)).body);
+    await decide(asked.id, 'grant').expect(200);
+
+    let release!: () => void;
+    let locked!: () => void;
+    const held = new Promise<void>((r) => (release = r));
+    const ready = new Promise<void>((r) => (locked = r));
+    // The publisher's transaction: row locked and set to published, not yet committed.
+    const publisher = h.db.sql.begin(async (tx) => {
+      await tx`SELECT 1 FROM portfolio_projects WHERE id = ${id} FOR UPDATE`;
+      await tx`UPDATE portfolio_projects SET status = 'published', published_at = now()
+                WHERE id = ${id}`;
+      locked();
+      await held;
+    });
+    await ready;
+    const withdrawal = decide(asked.id, 'withdraw')
+      .expect(200)
+      .then((r) => r);
+    await new Promise((r) => setTimeout(r, 750));
+    release();
+    await publisher;
+    await withdrawal;
+    expect((await k.kit.detail(pro.token, id)).status).toBe('hidden');
+  });
+});
+
 describe('job facts (FR-1, AC-7)', () => {
   it('validates area, band and scope at the edges', async () => {
     const p = await k.kit.project(pro.token, { title: 'Facts room' });

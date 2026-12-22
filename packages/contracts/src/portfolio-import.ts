@@ -184,3 +184,17 @@ export const PortfolioProof = z
   })
   .strict();
 export type PortfolioProof = z.infer<typeof PortfolioProof>;
+
+/** The job facts in words, as the client reads them before agreeing; null when there are none. */
+export function portfolioJobFactsLine(f: {
+  area_sqft?: number | null;
+  budget_band?: keyof typeof PORTFOLIO_BUDGET_LABELS | null;
+  scope?: readonly PortfolioScope[];
+}): string | null {
+  const facts = [
+    f.area_sqft != null ? `${f.area_sqft.toLocaleString('en-IN')} sq ft` : null,
+    f.budget_band ? PORTFOLIO_BUDGET_LABELS[f.budget_band] : null,
+    ...(f.scope ?? []).map((s) => PORTFOLIO_SCOPE_LABELS[s]),
+  ].filter((x): x is string => x !== null);
+  return facts.length > 0 ? facts.join(' · ') : null;
+}

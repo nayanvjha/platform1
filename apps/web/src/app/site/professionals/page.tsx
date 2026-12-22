@@ -5,7 +5,7 @@ import {
   ProfessionalList,
   StyleList,
   MEMBER_SESSION_COOKIE,
-  type DirectoryCard,
+  type DirectoryCard as DirectoryResult,
 } from '@tatva/contracts';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
@@ -78,7 +78,7 @@ export default async function ProfessionalsPage({
     siteFeatures(),
   ]);
   if (res.kind === 'failed') throw new Error(`professionals list ${res.status}`);
-  const list: (ProfessionalList['data'][number] & Partial<DirectoryCard>)[] =
+  const list: (ProfessionalList['data'][number] & Partial<DirectoryResult>)[] =
     res.kind === 'ok' ? res.data.data : [];
   const next = res.kind === 'ok' ? res.data.next_cursor : null;
   const relax = v2 && res.kind === 'ok' ? ((res.data as DirectoryList).meta?.relax ?? []) : [];

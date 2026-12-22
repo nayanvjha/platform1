@@ -550,3 +550,71 @@ describe('staging clean-up and the copyright rule (D-P10-29, D-P10-30)', () => {
     ).toBe(true);
   });
 });
+
+describe('a staff restore keeps to the client consent', () => {
+  // A project whose client agreed and then withdrew, held while that happened.
+  async function withdrawnAndHeld(title: string) {
+    const project = await publishedProject(title);
+    await h.db.sql`
+      INSERT INTO portfolio_consents (portfolio_project_id, professional_id, homeowner_user_id, status,
+                                      wording_version, image_ids, content_sha256, granted_at,
+                                      revoked_at, revoke_reason)
+      SELECT id, professional_id, (SELECT id FROM users WHERE id <> ${pro.userId} LIMIT 1), 'revoked',
+             'test', ARRAY[${project.images[0]!.id}]::uuid[], repeat('a', 64), now(), now(), 'homeowner'
+        FROM portfolio_projects WHERE id = ${project.id}`;
+    return project;
+  }
+  const hold = async (type: 'portfolio_project' | 'portfolio_image', id: string) => {
+    for (const m of homeowners.slice(0, 3)) {
+      await h.valkey.flushdb();
+      await report(m.token, { target_type: type, target_id: id, reason: 'spam' }).expect(201);
+    }
+  };
+  const statusOf = async (id: string) =>
+    (
+      await h.db.sql<{ status: string }[]>`
+        SELECT status FROM portfolio_projects WHERE id = ${id}`
+    )[0]!.status;
+
+  it('the clean-up command leaves a withdrawn project or photo hidden and says why', async () => {
+    await staffSession(h, 'consent-restore-ops@tatva.test', 'ops');
+    const by = { by: 'consent-restore-ops@tatva.test', reason: 'Checked, no violation' };
+
+    const whole = await withdrawnAndHeld('Withdrawn whole');
+    await hold('portfolio_project', whole.id);
+    const a = await restoreHold(h.db, { target: 'portfolio_project', id: whole.id, ...by });
+    expect(a).toMatchObject({ ok: true });
+    expect(JSON.stringify(a)).toContain('consent does not allow it');
+    expect(await statusOf(whole.id)).toBe('hidden');
+
+    const photo = await withdrawnAndHeld('Withdrawn photo');
+    await hold('portfolio_image', photo.images[0]!.id);
+    const b = await restoreHold(h.db, {
+      target: 'portfolio_image',
+      id: photo.images[0]!.id,
+      ...by,
+    });
+    expect(b).toMatchObject({ ok: true });
+    expect(await statusOf(photo.id)).not.toBe('published');
+  });
+
+  it('the console restore does the same', async () => {
+    const cookie = await staffSession(h, 'consent-console-ops@tatva.test', 'ops');
+    const project = await withdrawnAndHeld('Withdrawn console');
+    await hold('portfolio_project', project.id);
+    const res = await s()
+      .post('/api/v1/admin/moderation/restore')
+      .set('Cookie', cookie)
+      .set('Origin', ADMIN_ORIGIN)
+      .set('X-Action-Reason', 'Checked, no violation')
+      .send({
+        target_type: 'portfolio_project',
+        target_id: project.id,
+        reason_code: 'no_violation',
+        note: 'Checked',
+      })
+      .expect(200);
+    expect((res.body as { status: string }).status).toBe('hidden');
+    expect(await statusOf(project.id)).toBe('hidden');
+  });
+});

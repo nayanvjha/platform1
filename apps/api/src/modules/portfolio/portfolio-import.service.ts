@@ -1,4 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto';
+import { runnerOf } from '../../common/database/transaction';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import type {
   ImportableJob,
@@ -20,6 +21,7 @@ import {
   professionalPublicSql,
   projectPublicSql,
   schema,
+  consentAllowsPublic,
 } from '@tatva/db';
 import { keys, PROCESS_FILE_JOB, type Storage } from '@tatva/storage';
 import type { Queue } from 'bullmq';
@@ -298,8 +300,8 @@ export class PortfolioImportService {
         entityId: lp.project.id,
         after: { fields: Object.keys(body).sort() },
       });
-      // These facts are not part of what a homeowner agreed to (the consent hash); still checked
-      // so a later change to that hash cannot slip past here.
+      // Area, budget band and scope are part of what the client agreed to: a published project
+      // moves to draft and asks again before they change.
       await refuseDriftFromAgreement(tx, await this.views.load(pro, lp.project.id, tx));
       return this.factsOf(pro, lp.project.id, tx);
     });
@@ -353,9 +355,11 @@ export class PortfolioImportService {
         job_budget_band: string | null;
         scope: string[];
         done: boolean;
+        imported: boolean;
       }[]
     >`
       SELECT pp.year, pp.area_sqft, pp.job_budget_band, pp.scope,
+             pp.source_job_id IS NOT NULL AS imported,
              (pp.source_job_id IS NOT NULL
               AND EXISTS (SELECT 1 FROM projects j WHERE j.id = pp.source_job_id
                            AND j.professional_id = pp.professional_id
@@ -368,12 +372,16 @@ export class PortfolioImportService {
          AND ${s.unsafe(professionalPublicSql('pr', 'u'))}
          AND ${s.unsafe(complete)} AND ${notBlockedSql(s, viewer, 'pr.user_id')}`;
     if (!p) throw new ApiError('NOT_FOUND');
+    // An imported project's job facts are the client's too: none until they agreed to them.
+    const agreed =
+      !p.imported ||
+      (await this.db.db.transaction((tx) => consentAllowsPublic(runnerOf(tx), portfolioProjectId)));
     return {
       done_on_tatva: p.done,
       year: p.year,
-      area_sqft: p.area_sqft,
-      budget_band: p.job_budget_band as ProBudgetBand | null,
-      scope: p.scope as PortfolioScope[],
+      area_sqft: agreed ? p.area_sqft : null,
+      budget_band: agreed ? (p.job_budget_band as ProBudgetBand | null) : null,
+      scope: agreed ? (p.scope as PortfolioScope[]) : [],
     };
   }
 

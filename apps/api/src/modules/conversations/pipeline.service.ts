@@ -173,7 +173,10 @@ export class PipelineService {
     if (!(await this.flags.isOn('mvx_reviews'))) return 0;
     const [r] = (await this.handle.db.execute(sql`
       SELECT count(*)::int AS n FROM projects p
+        JOIN professionals pr ON pr.id = p.professional_id
+        JOIN users u ON u.id = p.homeowner_user_id AND u.deleted_at IS NULL AND u.status <> 'deleted'
        WHERE p.professional_id = ${proId} AND p.status IN ('handover', 'closed')
+         AND NOT ${sql.raw(blockedBetweenSql('p.homeowner_user_id', 'pr.user_id'))}
          AND NOT EXISTS (SELECT 1 FROM professional_reviews v WHERE v.project_id = p.id)
          AND NOT EXISTS (SELECT 1 FROM review_requests q
                           WHERE q.project_id = p.id AND q.expires_at > now())`)) as unknown as {

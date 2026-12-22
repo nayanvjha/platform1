@@ -113,6 +113,18 @@ export const PROJECT_ROUTE_NEEDS: Record<
   // SMC-26: the counts behind the journey card, for every member.
   'GET /home-projects/:id/progress': 'view',
   'GET /home-projects/:id/people': 'view',
+  // UX-06: the caller's own notes on the boards linked to the project.
+  'GET /home-projects/:id/saved-notes': 'view',
+  // The next step, and the requirements with their confirmations: every member; the service
+  // narrows who may confirm or remove.
+  'GET /home-projects/:id/next-step': 'view',
+  'POST /home-projects/:id/next-step/dismiss': 'view',
+  'GET /home-projects/:id/requirements': 'view',
+  'POST /home-projects/:id/requirements/confirmations': 'view',
+  'DELETE /home-projects/:id/requirements/confirmations/:key': 'view',
+  'POST /home-projects/:id/duplicate': 'owner',
+  'POST /home-projects/:id/archive': 'owner',
+  'POST /home-projects/:id/restore': 'owner',
   'GET /home-projects/:id/steps': 'view',
   'POST /home-projects/:id/steps': 'job',
   'PATCH /home-projects/:id/steps/:stepId': 'job',

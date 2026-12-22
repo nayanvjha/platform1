@@ -233,6 +233,8 @@ export async function closePortfolioConsents(tx: TransactionSql, userId: string)
      RETURNING id, portfolio_project_id`;
   const hide = revoked.map((r) => r.portfolio_project_id).filter((id): id is string => id !== null);
   if (hide.length > 0) {
+    // As in the API: wait for a publish in flight before hiding.
+    await tx`SELECT 1 FROM portfolio_projects WHERE id IN ${tx(hide)} ORDER BY id FOR UPDATE`;
     await tx`UPDATE portfolio_projects SET status = 'hidden' WHERE id IN ${tx(hide)} AND status = 'published'`;
   }
   const cancelled = await tx<{ id: string }[]>`
@@ -338,6 +340,23 @@ async function eraseUser(tx: TransactionSql, userId: string): Promise<void> {
   await tx`
     DELETE FROM pro_quote_profiles WHERE professional_id IN
       (SELECT id FROM professionals WHERE user_id = ${userId})`;
+  // INT-04: the same details as printed on sent quotes, which stay with the client's project.
+  await tx`
+    UPDATE project_estimates SET business_snapshot = NULL
+     WHERE business_snapshot IS NOT NULL AND project_id IN
+       (SELECT p.id FROM projects p JOIN professionals pr ON pr.id = p.professional_id
+         WHERE pr.user_id = ${userId})`;
+  // And every PDF drawn from their quotes, whoever asked for it: it prints the same details.
+  await tx`
+    UPDATE files SET deleted_at = coalesce(deleted_at, now()) WHERE id IN
+      (SELECT x.file_id FROM project_estimate_exports x
+         JOIN projects p ON p.id = x.project_id
+         JOIN professionals pr ON pr.id = p.professional_id
+        WHERE pr.user_id = ${userId})`;
+  await tx`
+    DELETE FROM project_estimate_exports WHERE requested_by_user_id = ${userId} OR project_id IN
+      (SELECT p.id FROM projects p JOIN professionals pr ON pr.id = p.professional_id
+        WHERE pr.user_id = ${userId})`;
   await tx`
     DELETE FROM pro_quote_counters WHERE professional_id IN
       (SELECT id FROM professionals WHERE user_id = ${userId})`;
