@@ -207,6 +207,8 @@
 
   .railLabel {
     position: static;
+    /* A flex item keeps a z-index even when static: it painted over the Create menu. */
+    z-index: auto;
     padding: 0;
     background: none;
     border: 0;
