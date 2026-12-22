@@ -66,8 +66,11 @@ export async function readDesignerDraft(): Promise<DesignerDraft | null> {
 export function DesignerFlow({
   resume = false,
   brief = null,
+  homeProject = null,
 }: {
   resume?: boolean;
+  /** UX-05 FR-5: the project a new design belongs to. */
+  homeProject?: string | null;
   /** UX-04 FR-4: the Home sentence (`?brief=`), already cleaned by `briefFromParam`. */
   brief?: string | null;
 }) {
@@ -95,6 +98,7 @@ export function DesignerFlow({
   if (!projectId)
     return (
       <PhotoStep
+        homeProject={homeProject}
         onReady={(id) => {
           keepDraft(id, 'room', 'redesign');
           setStart({ step: 'room', job: 'redesign' });
@@ -171,13 +175,25 @@ function Frame({
 
 // ---- step 1: the photo ---------------------------------------------------------------------------
 
-function PhotoStep({ onReady }: { onReady: (projectId: string) => void }) {
+function PhotoStep({
+  homeProject,
+  onReady,
+}: {
+  homeProject: string | null;
+  onReady: (projectId: string) => void;
+}) {
   const offline = useIsOffline();
   const features = useFeatures();
   const ai = useWorkspaceAi();
   const intake = usePhotoIntake(
     async (setId) => {
-      const created = await workspaceApi.create({ source_photo_set_id: setId });
+      const created = await workspaceApi.create({
+        source_photo_set_id: setId,
+        // The server refuses the key while the Studio switch is off.
+        ...(homeProject && featureOn(features, 'studio_workspace_v2')
+          ? { home_project_id: homeProject }
+          : {}),
+      });
       if (!created.ok) return refusalOf(created).text;
       onReady(created.data.id);
     },
