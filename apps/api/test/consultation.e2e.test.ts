@@ -422,9 +422,29 @@ describe('the project behind the request', () => {
                    VALUES (${m.project}, ${viewer.userId}, 'viewer', 'active', ${m.userId})`;
     const update = { home_project_id: m.project, update_project: true };
     expect((await send(viewer.token, body(pro.proId, update))).status).toBe(404);
+    await send(viewer.token, body(pro.proId, { home_project_id: m.project })).expect(201);
     const stranger = await k.homeowner('Dev Nair', 'homeowner');
     expect((await send(stranger.token, body(pro.proId, update))).status).toBe(404);
     expect(await brief(m.project)).toBeNull();
+  });
+
+  it('lets an editor change the project, but not share a concept from it, even their own', async () => {
+    const m = await member('Hari Menon');
+    const editor = await k.homeowner('Indu Menon', 'homeowner');
+    await h.db.sql`INSERT INTO project_members (project_id, user_id, role, status, invited_by)
+                   VALUES (${m.project}, ${editor.userId}, 'editor', 'active', ${m.userId})`;
+    const own = await concept(editor.userId, m.project, 'By the editor');
+    const link = { home_project_id: m.project };
+    const share = await send(
+      editor.token,
+      body(pro.proId, { ...link, concept_version_ids: [own.made] }),
+    );
+    expect(share.status).toBe(404);
+    const [n] = await h.db.sql<{ n: number }[]>`
+      SELECT count(*)::int AS n FROM redesign_shares WHERE version_id = ${own.made}`;
+    expect(n!.n).toBe(0);
+    await send(editor.token, body(pro.proId, { ...link, update_project: true })).expect(201);
+    expect(await brief(m.project)).toMatchObject({ room_focus: 'kitchen' });
   });
 
   it('shares the ticked concept only, and the professional opens that one version', async () => {
