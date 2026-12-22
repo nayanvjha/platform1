@@ -50,6 +50,8 @@ export interface SiteFeatures {
   saveSections?: true;
   /** PT-10 FR-5: the public `/rights/notice` page (`mvx_rights_notice`). Present only while on. */
   rightsNotice?: true;
+  /** HZ-10 FR-7: the professional's `/pro` page (`mvx_pro_pipeline`). Present only while on. */
+  proPipeline?: true;
 }
 
 export const readAppFeatures = cache(async (): Promise<AppFeatures | null> => {
@@ -106,6 +108,9 @@ export function siteFeaturesFrom(
       : {}),
     ...((flags?.flags.mvx_rights_notice?.state ?? 'off') === 'on'
       ? { rightsNotice: true as const }
+      : {}),
+    ...(memberShell && (flags?.flags.mvx_pro_pipeline?.state ?? 'off') === 'on'
+      ? { proPipeline: true as const }
       : {}),
   };
 }
