@@ -675,6 +675,6 @@ describe('/library', () => {
   it('an empty library', async () => {
     memberFetch.mockResolvedValueOnce(ok(list([], {})));
     await render(<SpineLibrary initial={{}} />);
-    expect(host.textContent).toContain('Your library is empty');
+    expect(host.textContent).toContain('Nothing saved yet');
   });
 });
