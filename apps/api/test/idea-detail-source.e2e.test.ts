@@ -5,6 +5,9 @@ import {
   IdeaDetail,
   IdeaList,
   RelatedIdeas,
+  StudioDesignDetail,
+  StudioDesignList,
+  StudioFeedList,
 } from '@tatva/contracts';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -119,6 +122,35 @@ describe('idea source labels (PT-03)', () => {
     expect(await read()).toBe('real_project');
   });
 
+  it('a labelled sample from Tatva\'s own library reads "Licensed photograph", never "Real project"', async () => {
+    // Found on the RMX3782 (19 Dec): a sample said "Real project" above "Not a real client's home".
+    await on(true);
+    const idea = kitchens[0]!;
+    const original = await fileOf(idea);
+    const [owner] = await h.db.sql<{ pro: string }[]>`
+      SELECT pp.professional_id AS pro FROM portfolio_images pi
+        JOIN portfolio_projects pp ON pp.id = pi.project_id WHERE pi.id = ${idea}`;
+    const [lib] = await h.db.sql<{ id: string }[]>`
+      INSERT INTO files (owner_user_id, purpose, storage_key, mime, size_bytes, width, height,
+                         scan_status, moderation_status, exif_stripped, upload_completed_at,
+                         source_kind, rights, variants)
+      SELECT owner_user_id, purpose, storage_key || '-library', mime, size_bytes, width, height,
+             scan_status, moderation_status, exif_stripped, upload_completed_at,
+             'tatva_owned', '{"licence_id":"tatva-assignment"}'::jsonb, variants
+        FROM files WHERE id = ${original} RETURNING id`;
+    try {
+      await h.db.sql`UPDATE professionals SET is_sample = true WHERE id = ${owner!.pro}`;
+      await h.db.sql`UPDATE portfolio_images SET file_id = ${lib!.id} WHERE id = ${idea}`;
+      await h.valkey.flushdb();
+      const d = IdeaDetail.parse((await guest(`${IDEAS}/${idea}`).expect(200)).body);
+      expect(d.source).toEqual({ code: 'licensed_photo', label: 'Licensed photograph' });
+    } finally {
+      await h.db.sql`UPDATE portfolio_images SET file_id = ${original} WHERE id = ${idea}`;
+      await h.db.sql`UPDATE professionals SET is_sample = false WHERE id = ${owner!.pro}`;
+      await h.valkey.flushdb();
+    }
+  });
+
   it('the related rail says it widened when fewer than 4 share the room', async () => {
     await on(true);
     const rel = RelatedIdeas.parse((await guest(`${IDEAS}/${seed.id}/related`).expect(200)).body);
@@ -147,6 +179,42 @@ describe('idea source labels (PT-03)', () => {
         expect(idea.source?.label).toBeTruthy();
       }
     } finally {
+      await setting('features.studio', false);
+    }
+  });
+
+  it('the Studio design over an idea carries the same label as the idea (list, feed, detail)', async () => {
+    // Phone walk 21 Dec 2026: staging samples open the Studio detail, which showed only "Sample".
+    await on(true);
+    await setting('features.studio', true);
+    const [cat] = await h.db.sql<{ id: string }[]>`
+      SELECT id FROM studio_categories ORDER BY slug LIMIT 1`;
+    const [d] = await h.db.sql<{ id: string }[]>`
+      INSERT INTO studio_designs (source_kind, portfolio_image_id, category_id, title, summary,
+                                  is_seed, status, published_at)
+      VALUES ('idea', ${seed.id}, ${cat!.id}, 'Source label design', 'Teak and lime.', false,
+              'published', now()) RETURNING id`;
+    try {
+      const idea = IdeaDetail.parse((await guest(`${IDEAS}/${seed.id}`).expect(200)).body).source;
+      expect(idea?.code).toBe('real_project');
+      const detail = StudioDesignDetail.parse(
+        (await guest(`/api/v1/studio/designs/${d!.id}`).expect(200)).body,
+      );
+      expect(detail.idea.source).toEqual(idea);
+      const list = StudioDesignList.parse((await guest('/api/v1/studio/designs').expect(200)).body);
+      const mine = list.data.find((x) => x.id === d!.id);
+      expect(mine?.idea.source).toEqual(idea);
+      const feed = await guest('/api/v1/studio/feed');
+      if (feed.status === 200) {
+        for (const item of StudioFeedList.parse(feed.body).data) {
+          if (item.kind === 'idea_design') expect(item.design.idea.source?.label).toBeTruthy();
+        }
+      }
+      // An older client keeps the old shape on Studio too.
+      const older = await guest(`/api/v1/studio/designs/${d!.id}`, {}).expect(200);
+      expect(older.body.idea).not.toHaveProperty('source');
+    } finally {
+      await h.db.sql`DELETE FROM studio_designs WHERE id = ${d!.id}`;
       await setting('features.studio', false);
     }
   });

@@ -29,6 +29,14 @@ export const DESIGNER_COPY = {
   resumeTitle: 'Resume your redesign',
   resumeBody: (step: number) => `You stopped at step ${step} of 5. Your choices are kept.`,
   stepOf: (n: number) => `Step ${n} of 5`,
+  /** The step bar's short names (prototype step bar, 05c). */
+  stepNames: {
+    photo: 'Photo',
+    room: 'Room',
+    job: 'Job',
+    look: 'Look',
+    go: 'Go',
+  } satisfies Record<DesignerStep, string>,
   titles: {
     photo: 'Start with a photo of your room',
     room: 'Which room is this?',
@@ -134,6 +142,29 @@ export function withSentence(s: WorkspaceSettings, text: string): WorkspaceSetti
   const clean = text.slice(0, DESIGNER_SENTENCE_MAX);
   const { prompt: _was, ...rest } = s;
   return clean.trim() ? { ...rest, prompt: clean } : rest;
+}
+
+/**
+ * UX-04 FR-4: the sentence typed on Home ("Describe the room you want") arrives as `?brief=`. It
+ * is cleaned (control characters become spaces, runs of space collapse) and cut to the Look
+ * step's limit. Nothing is sent to Tatva AI here: it only fills the step 4 sentence, and the
+ * person still chooses Go.
+ */
+export function briefFromParam(raw: string | string[] | undefined): string | null {
+  const v = Array.isArray(raw) ? raw[0] : raw;
+  if (!v) return null;
+  const spaced = Array.from(v, (ch) => {
+    const code = ch.charCodeAt(0);
+    return code < 32 || code === 127 ? ' ' : ch;
+  }).join('');
+  const clean = spaced.replace(/\s+/g, ' ').trim().slice(0, DESIGNER_SENTENCE_MAX).trim();
+  return clean || null;
+}
+
+/** The brief fills the sentence only when the person has not written one already. */
+export function withBrief(s: WorkspaceSettings, brief: string | null): WorkspaceSettings | null {
+  if (!brief || s.prompt?.trim()) return null;
+  return withSentence(s, brief);
 }
 
 /** "Surprise me": the style goes back to Auto. */

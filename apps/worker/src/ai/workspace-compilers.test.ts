@@ -1,8 +1,10 @@
 import {
   DEFAULT_FRAGMENTS_V14,
   DEFAULT_FRAGMENTS_V15,
+  DEFAULT_FRAGMENTS_V16,
   fragmentsV14FromSchema,
   fragmentsV15FromSchema,
+  fragmentsV16FromSchema,
 } from '@tatva/ai';
 import { describe, expect, it } from 'vitest';
 import { WORKSPACE_COMPILER_VERSIONS } from './run';
@@ -26,6 +28,19 @@ describe('workspace compilers the worker runs (AHS-P06.5 part 2)', () => {
     expect(fragmentsV15FromSchema(c15)).toEqual(DEFAULT_FRAGMENTS_V15);
     expect(
       fragmentsV15FromSchema({ kind: 'compiler_fragments', fragments: DEFAULT_FRAGMENTS_V14 }),
+    ).toBeNull();
+  });
+
+  it('compiler 16: runs through the workspace generation and reads the c15 words from the c16 row', () => {
+    expect(WORKSPACE_COMPILER_VERSIONS.has(16)).toBe(true);
+    const c16 = {
+      kind: 'compiler_fragments',
+      compiler_version: 16,
+      fragments: DEFAULT_FRAGMENTS_V16,
+    };
+    expect(fragmentsV16FromSchema(c16)).toEqual(DEFAULT_FRAGMENTS_V15);
+    expect(
+      fragmentsV16FromSchema({ kind: 'compiler_fragments', fragments: DEFAULT_FRAGMENTS_V14 }),
     ).toBeNull();
   });
 });

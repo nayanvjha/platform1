@@ -235,7 +235,7 @@ const styles = StyleSheet.create({
   dot: {
     width: space[4] + space[2],
     height: space[4] + space[2],
-    borderRadius: radius.ctl,
+    borderRadius: radius.round,
     backgroundColor: color.textSecondary,
     marginTop: space[8],
     marginLeft: space[8],

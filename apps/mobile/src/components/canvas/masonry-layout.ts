@@ -1,4 +1,4 @@
-import { breakpoint, space, typography } from '@/theme';
+import { breakpoint, size, space, typography } from '@/theme';
 
 /**
  * Pure layout maths for the Canvas masonry (prompt 60 §60.5, resolution R8): two columns under
@@ -14,6 +14,9 @@ export const MAX_ASPECT = 4 / 3;
 
 /** Two caption lines in Plex 13 plus the 4 gap under a tile: the height the layout reserves. */
 export const CAPTION_RESERVE = space[4] + typography.caption.lineHeight * 2;
+
+/** PT-03: the label row under a photo (one tag plus its 4 gap), for grids whose tiles carry one. */
+export const LABEL_RESERVE = size.badge + space[4];
 
 export function columnsFor(windowWidth: number): 2 | 3 {
   return windowWidth >= breakpoint.md ? 3 : 2;

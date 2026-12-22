@@ -8,6 +8,7 @@ import { AiNavLink } from '../ai-helpers/AiNavLink';
 import { Wordmark } from '../Wordmark';
 import { SiteNavSheet } from './SiteNavSheet';
 import { SiteNavLink } from './SiteNavLink';
+import { HeaderInboxBell } from './HeaderInboxBell';
 import styles from './site-nav.module.css';
 
 /**
@@ -86,6 +87,7 @@ export function SiteHeader({ features }: { features: SiteFeatures }) {
               </SiteNavLink>
             </span>
           ) : null}
+          {v3 ? <HeaderInboxBell /> : null}
           <span className={styles.wide}>
             {v3 ? <HeaderCreate items={createItems(features)} signedOut={start} /> : start}
           </span>

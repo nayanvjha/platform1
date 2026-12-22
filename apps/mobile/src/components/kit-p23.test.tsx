@@ -259,7 +259,7 @@ describe('Stepper', () => {
 });
 
 describe('OtpField', () => {
-  it('six boxed cells, radius 14, gap 8, flexing from 48 down to 44 (fits a 360 phone)', () => {
+  it('six boxed cells, radius 8 (D-UX-01), gap 8, flexing from 48 down to 44 (fits a 360 phone)', () => {
     render(<OtpField value="48" onChangeText={jest.fn()} />);
     const cell = flat(
       screen.getByTestId('otp-cell-0', { includeHiddenElements: true }).props.style,
@@ -269,7 +269,7 @@ describe('OtpField', () => {
       minWidth: 44,
       maxWidth: 48,
       minHeight: 52,
-      borderRadius: 14,
+      borderRadius: 8,
       borderWidth: 1,
     });
     const narrowest = OTP_CELL.minWidth * 6 + OTP_CELL.gap * 5;
