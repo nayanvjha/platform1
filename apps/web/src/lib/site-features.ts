@@ -44,6 +44,12 @@ export interface SiteFeatures {
   canvasToPlan: boolean;
   /** PS-06: "Upload a plan" and the plan list on a project (`mvx_plan_upload_in_project`). */
   uploadPlan?: boolean;
+  /** PT-05: boards shared with family and a designer (`mvx_board_collab`, with web sign-in). Present only while on. */
+  boardCollab?: true;
+  /** PT-04 FR-8: "Save to a board" on the web idea page (`mvx_save_v2`, with web sign-in). Present only while on. */
+  saveV2?: true;
+  /** PT-04: the web save files into the room's section (`smc_board_sections` too). */
+  saveSections?: true;
 }
 
 export const readAppFeatures = cache(async (): Promise<AppFeatures | null> => {
@@ -58,6 +64,7 @@ export function siteFeaturesFrom(
 ): SiteFeatures {
   const on = (id: keyof AppFeatures['flags']) => (flags?.flags[id]?.state ?? 'off') !== 'off';
   const signIn = memberSignInOn(env);
+  const memberShell = signIn && (flags?.flags.web_member_shell?.state ?? 'off') === 'on';
   return {
     ideas: on('inspiration_feed'),
     products: on('catalogue'),
@@ -65,7 +72,7 @@ export function siteFeaturesFrom(
     plan: webFlagOn('plan_generation', env),
     redesign: signIn && on('ai_workspace'),
     signIn,
-    memberShell: signIn && (flags?.flags.web_member_shell?.state ?? 'off') === 'on',
+    memberShell,
     editorial: (flags?.flags.site_editorial?.state ?? 'off') === 'on',
     flagsRead: flags !== null,
     collections:
@@ -91,7 +98,18 @@ export function siteFeaturesFrom(
     flags?.flags.mvx_plan_upload_in_project?.state === 'on'
       ? { uploadPlan: true as const }
       : {}),
+    ...(memberShell && (flags?.flags.mvx_board_collab?.state ?? 'off') === 'on'
+      ? { boardCollab: true as const }
+      : {}),
     ...((flags?.flags.smc_nav_v3?.state ?? 'off') === 'on' ? { navV3: true as const } : {}),
+    ...(memberShell && (flags?.flags.mvx_save_v2?.state ?? 'off') === 'on'
+      ? {
+          saveV2: true as const,
+          ...((flags?.flags.smc_board_sections?.state ?? 'off') === 'on'
+            ? { saveSections: true as const }
+            : {}),
+        }
+      : {}),
   };
 }
 

@@ -298,8 +298,8 @@ const styles = StyleSheet.create({
   sheet: {
     flex: 1,
     backgroundColor: color.bgPage,
-    borderTopLeftRadius: radius.card,
-    borderTopRightRadius: radius.card,
+    borderTopLeftRadius: radius.sheet,
+    borderTopRightRadius: radius.sheet,
     paddingHorizontal: space[16],
     paddingTop: space[12],
   },

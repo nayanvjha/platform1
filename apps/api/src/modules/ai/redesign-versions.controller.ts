@@ -107,6 +107,24 @@ export class RedesignVersionsController {
   }
 
   /**
+   * AI-08: "Branch from this version". A copy of the version in the same project, its parent the
+   * version, made current; the timeline only grows and no kept version is touched. 201 with the
+   * new version's id. The same as `duplicate` with `same_project`, under the name the results
+   * screen uses.
+   */
+  @Post('versions/:versionId/branch')
+  @Access(HOMEOWNER)
+  @RateLimit(AI_WRITE)
+  @HttpCode(201)
+  async branch(
+    @CurrentUser() actor: UserActor,
+    @Param('versionId', uuid) versionId: string,
+  ): Promise<{ version_id: string }> {
+    const list = await this.versions.duplicate(actor, versionId, { same_project: true });
+    return { version_id: list.current_version_id! };
+  }
+
+  /**
    * EC-011a (spec EC-R-11): a PNG of a version made with AI with the "Made with Tatva AI" mark, drawn by
    * J-41. 201 for a new export, 200 for the one of this kind already being made.
    */

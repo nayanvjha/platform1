@@ -161,6 +161,22 @@ export function shouldPrefetch(
  * The tile address for the device (21/04 section 3): `w400` serves 1x and 2x tiles, `w800` serves
  * 3x and tablets; `display` when a rung has not been made yet.
  */
+/**
+ * PT-03: the label and place an idea tile shows while `mvx_idea_source_labels` is on (the server
+ * sends them only then), and the tap on the maker's name. Spread into `IdeaTile`.
+ */
+export function ideaSourceProps(
+  idea: Pick<Idea, 'source' | 'place' | 'professional'>,
+  onProfessional: (slug: string) => void,
+): { source?: string; place?: string | null; onProfessional?: () => void } {
+  if (!idea.source) return {};
+  return {
+    source: idea.source.label,
+    place: idea.place ?? null,
+    onProfessional: () => onProfessional(idea.professional.slug),
+  };
+}
+
 export function tileUri(
   image: Idea['image'],
   opts: { scale?: number; tablet?: boolean } = {},

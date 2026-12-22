@@ -443,3 +443,55 @@ export const ClaimDecision = z
   })
   .strict();
 export type ClaimDecision = z.infer<typeof ClaimDecision>;
+
+/**
+ * HZ-03 part 2, the staff checklist (`GET /admin/verifications/{id}/claims`, audited): every claim
+ * of the case's professional with its value, state and the staff note, the case document holding
+ * its evidence when there is one (opened through the existing document view), and the kinds the
+ * trade requires first.
+ */
+export const StaffClaim = ProfessionalClaim.extend({
+  note: z.string().nullable(),
+  evidence_document_id: z.uuid().nullable(),
+}).strict();
+export type StaffClaim = z.infer<typeof StaffClaim>;
+export const StaffClaimList = z
+  .object({ claims: z.array(StaffClaim), required: z.array(ClaimKind) })
+  .strict();
+export type StaffClaimList = z.infer<typeof StaffClaimList>;
+
+/**
+ * HZ-03 part 2, what homeowners see (`GET /professionals/{slug}/claims`, a new route so the strict
+ * public profile gains no field installed apps would refuse). Verified claims carry the day staff
+ * checked them; self-declared ones (declared or waiting for a check) are shown in smaller type as
+ * "Self-declared by the professional". Rejected claims never appear, and no value of a COA number
+ * or GSTIN, no file and no staff identity is ever returned.
+ */
+export const PublicClaim = z
+  .object({ kind: ClaimKind, label: z.string(), decided_on: z.string().nullable() })
+  .strict();
+export type PublicClaim = z.infer<typeof PublicClaim>;
+export const PublicClaims = z
+  .object({ verified: z.array(PublicClaim), self_declared: z.array(PublicClaim) })
+  .strict();
+export type PublicClaims = z.infer<typeof PublicClaims>;
+
+/** The words a homeowner reads for a claim (FR-6). COA and GSTIN never show their number. */
+export function claimPublicLabel(kind: ClaimKind, value: string): string {
+  switch (kind) {
+    case 'coa':
+      return 'Council of Architecture registration';
+    case 'gstin':
+      return 'GST registration';
+    case 'experience_years': {
+      const n = Number(value);
+      return `${n} ${n === 1 ? 'year' : 'years'} of experience`;
+    }
+    default:
+      return value.trim();
+  }
+}
+
+/** The line under a verified claim: what was checked, by whom and when (P8, FR-6). */
+export const CLAIM_VERIFIED_PREFIX = 'Checked by Tatva staff on';
+export const CLAIM_SELF_DECLARED = 'Self-declared by the professional';

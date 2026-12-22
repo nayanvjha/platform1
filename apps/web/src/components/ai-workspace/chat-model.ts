@@ -5,6 +5,7 @@ import {
   type WorkspaceProject,
   type WorkspaceRun,
   type WorkspaceTurn,
+  type WorkspaceUses,
 } from '@tatva/contracts';
 import { isActiveRun, refusalOf, runView, shortDate } from './workspace-model';
 import { t } from './workspace-copy';
@@ -156,4 +157,27 @@ export function chatRefusalOf(r: {
     };
   }
   return { kind: 'send_failed', network: r.status === 0 };
+}
+
+/**
+ * AI-08: the cost line on a proposal or confirm card, from the server's own uses (never an invented
+ * number): a new picture uses 1 design (`uses`, room design), an edit uses 1 edit (`edit_uses`). With
+ * no limit in force the line names only the use.
+ */
+export function proposalCost(
+  kind: 'generate' | 'edit',
+  uses: Pick<WorkspaceUses, 'remaining' | 'limit'> | null | undefined,
+): string {
+  const head = t(kind === 'edit' ? 'ws.cost.edit' : 'ws.cost.design');
+  if (uses?.remaining === undefined || uses.limit === undefined) return head;
+  const one = uses.limit === 1;
+  const key =
+    kind === 'edit'
+      ? one
+        ? 'ws.cost.edit_left'
+        : 'ws.cost.edits_left'
+      : one
+        ? 'ws.cost.design_left'
+        : 'ws.cost.designs_left';
+  return `${head} ${t(key, { remaining: uses.remaining, limit: uses.limit })}`;
 }

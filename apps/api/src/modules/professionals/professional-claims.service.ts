@@ -63,14 +63,18 @@ export class ProfessionalClaimsService {
       .from(schema.professionalClaims)
       .where(eq(schema.professionalClaims.professionalId, row.id))
       .orderBy(asc(schema.professionalClaims.kind), asc(schema.professionalClaims.createdAt));
-    // D-MVX-04 as proposed (not decided): a COA number for trades that require registration.
+    return { claims: claims.map(claimView), required: await this.required(row) };
+  }
+
+  /** D-MVX-04 as proposed (not decided): a COA number for trades that require registration. */
+  async required(row: NonNullable<Awaited<ReturnType<ProfessionalsService['row']>>>) {
     const held = await this.professionals.heldCategories(row, this.db.db);
     const required: ClaimKind[] = held.some(
       (c) => c.id === row.primaryCategoryId && c.requiresRegistration === 'coa',
     )
       ? ['coa']
       : [];
-    return { claims: claims.map(claimView), required };
+    return required;
   }
 
   async put(userId: string, body: PutClaim): Promise<ProfessionalClaimList> {
