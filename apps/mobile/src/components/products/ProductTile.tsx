@@ -60,13 +60,13 @@ export const ProductTile = memo(function ProductTile({
         <Text variant="label" numberOfLines={2}>
           {card.name}
         </Text>
-        <Text variant="caption" tone="secondary" numberOfLines={1}>
+        <Text variant="caption" tone="secondary" numberOfLines={2}>
           {card.brand}
         </Text>
-        <Text variant="caption" tone="tertiary" numberOfLines={1}>
+        <Text variant="caption" tone="tertiary" numberOfLines={2}>
           {`${PRODUCTS_APP.sizes(card.size_count)} · ${CATALOGUE_DATA_STATE_LABEL[card.data_state]}`}
         </Text>
-        <Text variant="caption" tone="tertiary" numberOfLines={1}>
+        <Text variant="caption" tone="tertiary" numberOfLines={2}>
           {PRODUCTS_APP.price}
         </Text>
       </View>
