@@ -52,6 +52,8 @@ beforeAll(async () => {
   pro = await k.verifiedPro('Meera Shah');
   pro2 = await k.verifiedPro('Nikhil Rao');
   ho = await k.homeowner('Asha Rao', 'homeowner');
+  // Home projects sit behind the plan studio switch (home-projects.e2e.test.ts).
+  await setFlag('features.plan_studio', true);
   await setFlag('features.mvx_consultation', true);
   projectId = (
     await request(k.server())

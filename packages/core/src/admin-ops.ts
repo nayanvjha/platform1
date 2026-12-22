@@ -529,7 +529,9 @@ export type ReportTargetType =
   /** BF-140 / DS-060: a plan comment; staff decisions on it are DS-066 (not hideable here yet). */
   | 'plan_comment'
   /** Scenario 2 W4.01: a job; never hidden (D-PR-18), the other person may be warned or suspended. */
-  | 'project';
+  | 'project'
+  /** HZ-05: a review; never hidden from here, staff decide it in Reviews (SCR-82). */
+  | 'review';
 export type DecisionAction = 'dismiss' | 'hide' | 'warn' | 'suspend';
 
 /** The reason level each decision needs (08 §4.6.4). */

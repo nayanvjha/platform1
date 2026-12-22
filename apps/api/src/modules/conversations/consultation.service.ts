@@ -158,7 +158,7 @@ export class ConsultationService {
                 file_ids: [],
               },
               ...(body.project_share ? { project_share: body.project_share } : {}),
-            } as never,
+            },
             limits,
             gates,
           );
