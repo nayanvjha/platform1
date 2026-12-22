@@ -4,6 +4,7 @@ import type { Href } from 'expo-router';
 import { currentFeatures, featureOn, useFeatureSnapshot, type Features } from './features';
 import { startChoices, type StartChoiceId } from './start-choices';
 import { SHELL } from '@/components/nav/shell-copy';
+import { projectHref } from '@/lib/project-routes';
 
 /**
  * SMC-16 (TATVA-DOCS/50 doc 19 section 3a): navigation V3 on the phone, behind `smc_nav_v3`. With
@@ -162,7 +163,7 @@ export function createChoices(
       icon: 'project',
       title: SHELL.choices.continue.title,
       body: ctx.latestProject.name,
-      route: { pathname: '/home-projects/[id]', params: { id: ctx.latestProject.id } },
+      route: projectHref(ctx.latestProject.id),
     });
   else if (ctx.projectsOn)
     add({

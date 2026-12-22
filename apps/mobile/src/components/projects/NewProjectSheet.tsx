@@ -9,6 +9,7 @@ import { Button } from '../Button';
 import { BottomSheet } from '../Overlays';
 import { Banner } from '../States';
 import { TextField } from '../TextField';
+import { projectHref } from '@/lib/project-routes';
 
 /**
  * G-10 screen 020: "New project", the sheet behind the Projects/Spine screen's "+". Name only
@@ -60,7 +61,7 @@ export function useNewProject(
       // SMC-26: a caller with more to say about the new project keeps the member where they are.
       const next = onCreated?.(project);
       if (next && !(await next)) return;
-      router.push(`/home-projects/${project.id}` as never);
+      router.push(projectHref(project.id));
     } catch (e) {
       setCreating(false);
       // DESIGN_LIMIT_REACHED (`limits.home_projects.projects_per_user`): retrying cannot help,

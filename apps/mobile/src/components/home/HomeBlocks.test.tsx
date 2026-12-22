@@ -162,14 +162,11 @@ describe('015 online', () => {
   it('opens the job from Review, the plan from its card, the project from its row', () => {
     render(<HomeBlocks home={home()} offline={false} loadedAt={null} />);
     fireEvent.press(screen.getByLabelText('Review: Estimate to review'));
-    expect(mockPush).toHaveBeenLastCalledWith({ pathname: '/record/[id]', params: { id: J1 } });
+    expect(mockPush).toHaveBeenLastCalledWith(`/record/${J1}`);
     fireEvent.press(screen.getByLabelText('Kitchen plan, Edited 2 hours ago'));
     expect(mockPush).toHaveBeenLastCalledWith({ pathname: '/plans/[id]', params: { id: PLAN } });
     fireEvent.press(screen.getByLabelText('Kasauli cottage, Owner, active last month'));
-    expect(mockPush).toHaveBeenLastCalledWith({
-      pathname: '/home-projects/[id]',
-      params: { id: P2 },
-    });
+    expect(mockPush).toHaveBeenLastCalledWith(`/home-projects/${P2}`);
   });
 });
 
@@ -286,15 +283,9 @@ describe('wording', () => {
     expect(waitingTitle(invite)).toBe('Priya invited you to a project');
     expect(waitingSub(invite)).toBeNull();
     expect(waitingHref(invite)).toBe('/home-projects');
-    expect(waitingHref({ ...estimate, kind: 'check_snags' })).toEqual({
-      pathname: '/record/[id]/issues',
-      params: { id: J1 },
-    });
+    expect(waitingHref({ ...estimate, kind: 'check_snags' })).toEqual(`/record/${J1}/issues`);
     const handover: MeHomeWaitingItem = { ...estimate, kind: 'accept_handover' };
     expect(waitingTitle(handover)).toBe('Handover to accept');
-    expect(waitingHref(handover)).toEqual({
-      pathname: '/record/[id]/handover',
-      params: { id: J1 },
-    });
+    expect(waitingHref(handover)).toEqual(`/record/${J1}/handover`);
   });
 });

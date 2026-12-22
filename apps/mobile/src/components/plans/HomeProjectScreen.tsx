@@ -58,6 +58,7 @@ import { Text } from '../Text';
 import { TextField } from '../TextField';
 import { PLAN_APP } from './copy';
 import { RequirementsList } from './RequirementsList';
+import { jobHref, projectActivityHref, projectHref } from '@/lib/project-routes';
 
 const enc = encodeURIComponent;
 
@@ -675,9 +676,7 @@ export function HomeProjectScreen({
         <Button
           label={TEAM_APP.invitePeople}
           variant="secondary"
-          onPress={() =>
-            router.push({ pathname: '/home-projects/[id]', params: { id, view: 'files' } })
-          }
+          onPress={() => router.push(projectHref(id, { view: 'files' }))}
         />
       ) : null}
     </View>
@@ -722,10 +721,7 @@ export function HomeProjectScreen({
           title={SPINE_COPY.memberActivity}
           onPress={() => {
             setMemberMenu(false);
-            router.push({
-              pathname: '/home-projects/activity/[id]',
-              params: { id, ...(projectName ? { name: projectName } : {}) },
-            });
+            router.push(projectActivityHref(id, { name: projectName || undefined }));
           }}
           testID="member-activity"
         />
@@ -736,7 +732,7 @@ export function HomeProjectScreen({
             supporting={SPINE_COPY.memberFilesSub}
             onPress={() => {
               setMemberMenu(false);
-              router.push({ pathname: '/home-projects/[id]', params: { id, view: 'files' } });
+              router.push(projectHref(id, { view: 'files' }));
             }}
             testID="member-files"
           />
@@ -769,11 +765,7 @@ export function HomeProjectScreen({
             setMode('brief');
             setBriefTab('budget');
           }}
-          onProfessional={
-            owner && job
-              ? () => router.push({ pathname: '/record/[id]', params: { id: job.id } })
-              : undefined
-          }
+          onProfessional={owner && job ? () => router.push(jobHref(job.id)) : undefined}
         />
       ) : null}
       {owner && detail.data ? (
@@ -826,7 +818,7 @@ export function HomeProjectScreen({
                 key={j.id}
                 title={j.title}
                 supporting={jobLine(j)}
-                onPress={() => router.push({ pathname: '/record/[id]', params: { id: j.id } })}
+                onPress={() => router.push(jobHref(j.id))}
                 testID={`project-job-${j.id}`}
               />
             ) : (
