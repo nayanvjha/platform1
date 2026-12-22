@@ -1,3 +1,4 @@
+import type { ProfessionalSelf } from '@tatva/contracts';
 import { expect, type Page, type Route, test } from '@playwright/test';
 import { expectNoSeriousAxe } from './ai-workspace-helpers';
 
@@ -31,16 +32,24 @@ const json = (route: Route, status: number, body: unknown) =>
   route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
 
 const CARPENTER = { id: id(2), slug: 'carpenters', name: 'Carpenter' };
+/** The trade as the owner's own record carries it (fuller than the public card's). */
+const TRADE = {
+  ...CARPENTER,
+  description: 'TEST trade',
+  sort_order: 1,
+  requires_registration: null,
+  version: 1,
+};
 /** The owner's record, as `PATCH /professionals/me` answers it. */
-const self = (headline: string) => ({
+const self = (headline: string): ProfessionalSelf => ({
   id: id(1),
   slug: 'test-studio',
   display_name: 'TEST Studio',
   business_name: null,
   headline,
   bio: null,
-  primary_category: CARPENTER,
-  categories: [CARPENTER],
+  primary_category: TRADE,
+  categories: [TRADE],
   services: [],
   localities: [],
   years_experience: null,
