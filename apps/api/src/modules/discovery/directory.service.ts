@@ -239,10 +239,7 @@ export class DirectoryService {
     const why: string[] = [];
     const rated = (facts?.review_count ?? 0) >= DIRECTORY_RATING_MIN_REVIEWS;
     if (facts) {
-      if (facts.saves_matched)
-        why.push(
-          `Matches ${facts.saves_matched} of your saves`,
-        );
+      if (facts.saves_matched) why.push(`Matches ${facts.saves_matched} of your saves`);
       if (v.pincode && facts.pincode_hit) why.push(`Serves ${v.pincode}`);
       if (category)
         why.push(
@@ -300,7 +297,11 @@ export class DirectoryService {
       ['languages', v.languages.length > 0, { ...f, v2: { ...v, languages: [] } }],
       ['style_ids', v.styleIds.length > 0, { ...f, v2: { ...v, styleIds: [] } }],
       ['min_rating', v.minRating !== null, { ...f, v2: { ...v, minRating: null } }],
-      ['responds_within', v.respondsWithinS !== null, { ...f, v2: { ...v, respondsWithinS: null } }],
+      [
+        'responds_within',
+        v.respondsWithinS !== null,
+        { ...f, v2: { ...v, respondsWithinS: null } },
+      ],
       ['pincode', v.pincode !== null, { ...f, v2: { ...v, pincode: null } }],
     ];
     const out: { filter: DirectoryFilterKey; count: number }[] = [];

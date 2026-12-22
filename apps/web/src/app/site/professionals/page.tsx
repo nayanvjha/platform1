@@ -75,8 +75,7 @@ export default async function ProfessionalsPage({
   const list: (ProfessionalList['data'][number] & Partial<DirectoryCard>)[] =
     res.kind === 'ok' ? res.data.data : [];
   const next = res.kind === 'ok' ? res.data.next_cursor : null;
-  const relax =
-    v2 && res.kind === 'ok' ? ((res.data as DirectoryList).meta?.relax ?? []) : [];
+  const relax = v2 && res.kind === 'ok' ? ((res.data as DirectoryList).meta?.relax ?? []) : [];
   const dirMeta =
     v2 && res.kind === 'ok' && 'filter_lines' in (res.data.meta ?? {})
       ? (res.data as DirectoryList).meta
@@ -187,12 +186,7 @@ export default async function ProfessionalsPage({
                   <option value="4.5">Rated 4.5 or more</option>
                 </select>
                 <span>
-                  <input
-                    type="checkbox"
-                    name="new"
-                    value="1"
-                    defaultChecked={filters.includeNew}
-                  />{' '}
+                  <input type="checkbox" name="new" value="1" defaultChecked={filters.includeNew} />{' '}
                   Include new professionals
                 </span>
               </label>

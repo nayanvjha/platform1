@@ -25,7 +25,15 @@ import { DiscoveryRevisionService } from './revision.service';
     PublicImagesController,
     SavedSearchesController,
   ],
-  providers: [DiscoveryService, DiscoveryRevisionService, PublicService, DirectoryService, SavedSearchesService, ForLookService, BoardAccess],
+  providers: [
+    DiscoveryService,
+    DiscoveryRevisionService,
+    PublicService,
+    DirectoryService,
+    SavedSearchesService,
+    ForLookService,
+    BoardAccess,
+  ],
   exports: [DiscoveryService, PublicService],
 })
 export class DiscoveryModule {}

@@ -144,8 +144,9 @@ describe('HZ-06 directory v2', () => {
 
   const members: Record<string, { token: string; userId: string }> = {};
   const userOf = async (proId: string) =>
-    (await h.db.sql<{ user_id: string }[]>`SELECT user_id FROM professionals WHERE id = ${proId}`)[0]!
-      .user_id;
+    (
+      await h.db.sql<{ user_id: string }[]>`SELECT user_id FROM professionals WHERE id = ${proId}`
+    )[0]!.user_id;
   const as = (token: string, body: object) => dir(body).set(bearer(token));
   const base = { category: 'carpenters', limit: 50 };
   const card = (body: unknown, k: 'a' | 'b' | 'c') =>
@@ -209,7 +210,8 @@ describe('HZ-06 directory v2', () => {
         count_only: true,
       }).expect(200);
       expect(count.body.count).toBe(0);
-      await h.db.sql`DELETE FROM blocks WHERE blocker_user_id = ${from} AND blocked_user_id = ${to}`;
+      await h.db
+        .sql`DELETE FROM blocks WHERE blocker_user_id = ${from} AND blocked_user_id = ${to}`;
     }
     await h.db.sql`UPDATE users SET status = 'suspended', suspended_at = now(),
                           suspension_reason_code = 'other' WHERE id = ${aUser}`;
@@ -279,4 +281,3 @@ describe('HZ-06 directory v2', () => {
     expect(paged).toEqual(matched.data.map((c) => c.slug));
   });
 });
-

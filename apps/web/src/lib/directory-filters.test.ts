@@ -1,3 +1,4 @@
+import { DirectoryQuery } from '@tatva/contracts';
 import { describe, expect, it } from 'vitest';
 import {
   activeFilterCount,
@@ -63,6 +64,7 @@ describe('directory filters in the URL', () => {
       min_rating: 4.5,
       include_new: true,
     });
+    expect(DirectoryQuery.safeParse(directoryRequest(p, 24)).success).toBe(true);
     expect(withoutQuery(p, 'min_rating')).toBe(
       `trade=interior-designers&area=sector-56&style=${style}`,
     );

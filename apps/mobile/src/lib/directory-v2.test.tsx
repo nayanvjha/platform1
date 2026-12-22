@@ -143,7 +143,10 @@ describe('directory v2 reads', () => {
       include_new: true,
       match_saved: true,
     });
-    expect(withoutFilter(rated, 'min_rating')).toMatchObject({ minRating: null, includeNew: false });
+    expect(withoutFilter(rated, 'min_rating')).toMatchObject({
+      minRating: null,
+      includeNew: false,
+    });
     expect(directoryBody(null, fromSavedQuery(directoryBody(null, f) as never))).toEqual(
       directoryBody(null, f),
     );

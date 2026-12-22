@@ -85,9 +85,7 @@ export default function ResultsScreen() {
   const [text, setText] = useState('');
   const [submitted, setSubmitted] = useState<string | null>(null);
   const signedIn = useAuth().state.kind === 'signed_in';
-  const [filters, setFilters] = useState<Filters>(
-    () => takeHandedFilters() ?? filtersFrom(params),
-  );
+  const [filters, setFilters] = useState<Filters>(() => takeHandedFilters() ?? filtersFrom(params));
   // Style names for the chips, read only once a style filter is in use.
   const [styleNames, setStyleNames] = useState<Record<string, string>>({});
   const styled = (filters.styleIds?.length ?? 0) > 0;
@@ -347,7 +345,7 @@ export default function ResultsScreen() {
           />
         ) : null}
         <CardList
-            shortlist={signedIn}
+          shortlist={signedIn}
           items={items}
           more={r.more}
           hasMore={!!r.nextCursor}

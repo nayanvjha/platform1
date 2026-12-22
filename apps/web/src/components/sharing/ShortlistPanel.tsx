@@ -264,9 +264,7 @@ export function ShortlistPanel({ projectId }: { projectId: string }) {
                       aria-label="Your note"
                       maxLength={200}
                       value={noting.text}
-                      onChange={(ev) =>
-                        setNoting({ id: e.professional_id, text: ev.target.value })
-                      }
+                      onChange={(ev) => setNoting({ id: e.professional_id, text: ev.target.value })}
                     />
                     <button type="button" className={studio.btn} onClick={() => void saveNote()}>
                       Save note

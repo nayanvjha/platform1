@@ -53,9 +53,9 @@ export function ProfessionalCard({
     Partial<
       Pick<
         DirectoryCard,
-      'why' | 'price_from_paise' | 'price_basis' | 'badges' | 'rating_avg' | 'review_count'
-    >
-  >;
+        'why' | 'price_from_paise' | 'price_basis' | 'badges' | 'rating_avg' | 'review_count'
+      >
+    >;
   const rating =
     extra.rating_avg != null && extra.review_count
       ? `Rated ${extra.rating_avg.toFixed(1)} from ${extra.review_count} ${extra.review_count === 1 ? 'review' : 'reviews'}`

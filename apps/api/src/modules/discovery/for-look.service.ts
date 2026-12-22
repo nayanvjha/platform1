@@ -11,12 +11,7 @@ import {
   type LookUnmatched,
   type ProBudgetBand,
 } from '@tatva/contracts';
-import {
-  type DbHandle,
-  imagePublicSql,
-  notBlockedSql,
-  projectPublicSql,
-} from '@tatva/db';
+import { type DbHandle, imagePublicSql, notBlockedSql, projectPublicSql } from '@tatva/db';
 import type { Storage } from '@tatva/storage';
 import type { Sql } from 'postgres';
 import type { Actor } from '../../common/access/access.guard';
@@ -184,9 +179,7 @@ export class ForLookService {
           `Takes ${DIRECTORY_BUDGET_LABEL[band as ProBudgetBand].toLowerCase()} projects`,
         );
       reasons.push(
-        r.is_primary
-          ? `${tradeRow!.name} is their main trade`
-          : `Also works as ${tradeRow!.name}`,
+        r.is_primary ? `${tradeRow!.name} is their main trade` : `Also works as ${tradeRow!.name}`,
       );
       results.push({
         card,
