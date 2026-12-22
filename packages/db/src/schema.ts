@@ -1128,6 +1128,9 @@ export const professionalClaims = pgTable('professional_claims', {
   decidedAt: tstz('decided_at'),
   reasonCode: text('reason_code'),
   note: text('note'),
+  /** 0311: resubmissions of a rejected claim in the current 30 day window. */
+  resubmitCount: integer('resubmit_count').notNull().default(0),
+  resubmitSince: tstz('resubmit_since'),
   createdAt: tstz('created_at').notNull().defaultNow(),
   updatedAt: tstz('updated_at').notNull().defaultNow(),
 });

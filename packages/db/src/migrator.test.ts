@@ -273,6 +273,8 @@ describe('migrations', () => {
       '0285',
       // HZ-04: portfolio job facts, the source job and its consent guard.
       '0310',
+      // HZ-03 and HZ-05: account deletion reaches claims and reviews; claim resubmission count.
+      '0311',
     ]);
     expect((await status(temp.sql)).every((m) => m.applied)).toBe(true);
   });
