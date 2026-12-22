@@ -456,7 +456,7 @@ jobs:
       - name: Install Chromium for Playwright, retried because apt mirrors fail now and then
         run: for i in 1 2 3; do pnpm --filter @tatva/web exec playwright install --with-deps chromium && exit 0; sleep $((i * 15)); done; exit 1
       - name: Beginner suite (Plan Studio)
-        run: pnpm --filter @tatva/web exec playwright test --project=plan-beginner-desktop --project=plan-beginner-tablet --project=plan-beginner-phone
+        run: pnpm --filter @tatva/web exec playwright test --project=plan-beginner-desktop --project=plan-beginner-tablet --project=plan-beginner-phone --project=plan-upload-to-project
         env:
           CI: 'true'
           PLAN_STUDIO_E2E: 'on'

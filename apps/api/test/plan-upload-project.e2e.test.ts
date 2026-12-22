@@ -1,4 +1,4 @@
-import { HomeProjectDetail, PlanDetail, PlanVersionList } from '@tatva/contracts';
+import { HomeProjectDetail, PlanDetail, PlanTrashList, PlanVersionList } from '@tatva/contracts';
 import { applyPlanCommand, createBlankPlan } from '@tatva/design';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -125,5 +125,37 @@ describe('PS-06 upload a plan into a home project', () => {
     await flags(true);
     const res = await create(owner, { scene: uploaded(), source: 'scan' });
     expect(res.status).toBe(400);
+  });
+
+  it('trash: a deleted plan is listed for 30 days and the owner restores it (FR-8)', async () => {
+    await flags(true);
+    const pid = await project(owner, 'TEST Flat 4E');
+    const made = await create(owner, { scene: uploaded(), project_id: pid, source: 'upload' });
+    const id = made.body.id as string;
+    await request(server()).delete(`/api/v1/plans/${id}`).set(bearer(owner)).expect(204);
+    const trash = await request(server())
+      .get(`/api/v1/plans/trash?project_id=${pid}`)
+      .set(bearer(owner));
+    expect(trash.status, JSON.stringify(trash.body)).toBe(200);
+    const items = PlanTrashList.parse(trash.body).items;
+    expect(items.map((p) => p.id)).toEqual([id]);
+    expect(Date.parse(items[0]!.restore_until) - Date.parse(items[0]!.deleted_at)).toBe(
+      30 * 86_400_000,
+    );
+    // Someone else cannot restore it.
+    await request(server()).post(`/api/v1/plans/${id}/restore`).set(bearer(stranger)).expect(404);
+    const back = await request(server()).post(`/api/v1/plans/${id}/restore`).set(bearer(owner));
+    expect(back.status, JSON.stringify(back.body)).toBe(200);
+    expect(PlanDetail.parse(back.body).project_id).toBe(pid);
+    await request(server()).get(`/api/v1/plans/${id}`).set(bearer(owner)).expect(200);
+    const after = await request(server())
+      .get(`/api/v1/plans/trash?project_id=${pid}`)
+      .set(bearer(owner));
+    expect(PlanTrashList.parse(after.body).items).toEqual([]);
+  });
+
+  it('trash: switch off, the routes answer 404', async () => {
+    await flags(false);
+    await request(server()).get('/api/v1/plans/trash').set(bearer(owner)).expect(404);
   });
 });
