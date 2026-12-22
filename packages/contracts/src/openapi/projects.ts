@@ -24,6 +24,11 @@ import { HomeProjectJobList } from '../project-record';
 import { Approval, ApprovalCreate, ApprovalList } from '../approvals';
 import { ApprovalInbox } from '../approval-inbox';
 import { MeHomeMore } from '../home';
+import {
+  OnboardingHomeownerRequest,
+  OnboardingHomeownerResult,
+  OnboardingHomeownerState,
+} from '../onboarding-homeowner';
 import { HomeProjectActivity, HomeProjectActivityQuery } from '../home-project-activity';
 import { ProjectBrain } from '../project-brain';
 import { ProjectContext, ProjectContextQuery } from '../project-context';
@@ -294,6 +299,49 @@ export function registerProjects(registry: OpenAPIRegistry, { error, requestIdHe
     request: { params: project },
     responses: {
       200: ok('Project Brain', registry.register('ProjectBrain', ProjectBrain)),
+      404: error('NOT_FOUND'),
+      429: limited,
+    },
+  });
+  registry.registerPath({
+    method: 'get',
+    path: '/me/onboarding/homeowner',
+    operationId: 'readHomeownerOnboarding',
+    summary:
+      'UX-05: whether to ask this homeowner what they want to do, and the answers kept. 404 while mvx_onboarding_intent is off',
+    tags,
+    security,
+    responses: {
+      200: ok(
+        'Onboarding state',
+        registry.register('OnboardingHomeownerState', OnboardingHomeownerState),
+      ),
+      403: error('ROLE_NOT_HELD'),
+      404: error('NOT_FOUND'),
+      429: limited,
+    },
+  });
+  registry.registerPath({
+    method: 'post',
+    path: '/me/onboarding/homeowner',
+    operationId: 'finishHomeownerOnboarding',
+    summary:
+      'UX-05: keep the intent and answers and make the first project. Sending again keeps one project; a field left out is unchanged, null clears it. 404 while mvx_onboarding_intent is off',
+    tags,
+    security,
+    request: {
+      body: {
+        required: true,
+        content: { 'application/json': { schema: OnboardingHomeownerRequest } },
+      },
+    },
+    responses: {
+      200: ok(
+        'The project and the screen to open',
+        registry.register('OnboardingHomeownerResult', OnboardingHomeownerResult),
+      ),
+      400: error('VALIDATION_FAILED'),
+      403: error('ROLE_NOT_HELD'),
       404: error('NOT_FOUND'),
       429: limited,
     },

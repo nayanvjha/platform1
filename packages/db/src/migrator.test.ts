@@ -273,6 +273,8 @@ describe('migrations', () => {
       '0284',
       // PT-10 part 2: rights notices from the public, counter-notices and appeals.
       '0285',
+      // UX-05: the homeowner's intent and when onboarding finished.
+      '0350',
     ]);
     expect((await status(temp.sql)).every((m) => m.applied)).toBe(true);
   });
