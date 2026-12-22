@@ -15,6 +15,7 @@ import {
   ProBudgetBand,
   type ProfileViewer,
   type PublicCheck,
+  type PublicClaims,
   type PublicProjectImage,
   type PublicProjectSummary,
   type ServiceRef,
@@ -24,6 +25,7 @@ import {
 import {
   categoryListedSql,
   imagePublicSql,
+  professionalCompleteSql,
   professionalPublicSql,
   projectPublicSql,
   readyImageSql,
@@ -48,6 +50,7 @@ import {
 } from './image-version';
 import { publicImage, type PublicFile } from './images';
 import { pagePositions } from './query';
+import { publicClaimsOf } from '../professionals/claims-store';
 import {
   CONVERSATION_JOINS,
   conversationColumns,
@@ -127,7 +130,7 @@ export class PublicService {
     if (!PublicSlug.safeParse(slug).success || isReservedSlug(slug)) throw notFound();
     const sql = this.db.sql;
     const row = await this.profileRow(
-      sql`pr.slug = ${slug} AND ${sql.unsafe(professionalPublicSql('pr', 'u'))}`,
+      sql`pr.slug = ${slug} AND ${sql.unsafe(await this.listedSql())}`,
     );
     if (!row) return this.moved(slug);
     return this.toProfile(actor, row);
@@ -150,6 +153,18 @@ export class PublicService {
       banner: PROFILE_PREVIEW_BANNER,
       profile: await this.toProfile(actor, row),
     };
+  }
+
+  /** HZ-02 part 3: `mvx_pro_gate` lists only profiles meeting the published minimum. */
+  private async gateOn(): Promise<boolean> {
+    const g = SETTING.mvxProGateFeatures;
+    return (await this.settings.get(g.key, g.schema)).enabled;
+  }
+
+  /** The profile is listed: public (verified, active) and, while the gate is on, complete. */
+  private async listedSql(): Promise<string> {
+    const pub = professionalPublicSql('pr', 'u');
+    return (await this.gateOn()) ? `(${pub} AND ${professionalCompleteSql('pr')})` : pub;
   }
 
   private async profileRow(where: PendingQuery<Row[]>): Promise<ProfileRow | undefined> {
@@ -230,12 +245,33 @@ export class PublicService {
     };
   }
 
+  /**
+   * `GET /professionals/{slug}/claims` (HZ-03 part 2, FR-6): what Tatva staff checked and what the
+   * professional only declared, available exactly when the profile is (same 404, same move from a
+   * previous slug). A new route, so the strict public profile is unchanged for installed apps.
+   * 404 while `mvx_pro_claims` is off.
+   */
+  async claims(slug: string): Promise<PublicClaims | Moved> {
+    const s = SETTING.mvxProClaimsFeatures;
+    if (!(await this.settings.get(s.key, s.schema)).enabled) throw notFound();
+    if (!PublicSlug.safeParse(slug).success || isReservedSlug(slug)) throw notFound();
+    const sql = this.db.sql;
+    const [row] = await sql<{ id: string; shown: boolean }[]>`
+      SELECT pr.id, EXISTS (SELECT 1 FROM categories c WHERE ${sql.unsafe(SHOWN_CATEGORY)}) AS shown
+        FROM professionals pr
+        JOIN users u ON u.id = pr.user_id
+       WHERE pr.slug = ${slug} AND ${sql.unsafe(professionalPublicSql('pr', 'u'))}`;
+    if (!row) return this.moved(slug);
+    if (!row.shown) throw notFound();
+    return publicClaimsOf(this.db.db, row.id);
+  }
+
   /** The current slug behind a previous one, else the 404 every unavailable cause answers. */
   private async moved(slug: string): Promise<Moved> {
     const sql = this.db.sql;
     const [row] = await sql<{ slug: string }[]>`
       SELECT pr.slug FROM professionals pr JOIN users u ON u.id = pr.user_id
-       WHERE ${slug} = ANY(pr.previous_slugs) AND ${sql.unsafe(professionalPublicSql('pr', 'u'))}`;
+       WHERE ${slug} = ANY(pr.previous_slugs) AND ${sql.unsafe(await this.listedSql())}`;
     if (!row) throw notFound();
     return { canonicalSlug: row.slug };
   }
@@ -271,7 +307,7 @@ export class PublicService {
                 FROM professional_rates r WHERE r.professional_id = pr.id) AS rates
         FROM professionals pr
         JOIN users u ON u.id = pr.user_id
-       WHERE pr.slug = ${slug} AND ${sql.unsafe(professionalPublicSql('pr', 'u'))}`;
+       WHERE pr.slug = ${slug} AND ${sql.unsafe(await this.listedSql())}`;
     if (!row) return this.moved(slug);
     if (!row.shown) throw notFound();
     return {
@@ -599,6 +635,7 @@ export class PublicService {
         yearsMin: null,
         text: null,
         viewerId: userId,
+        completeOnly: await this.gateOn(),
       },
       null,
       10,

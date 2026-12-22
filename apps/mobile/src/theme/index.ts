@@ -165,6 +165,13 @@ export const motion = {
   page: tokens.motion.duration.page,
   sheet: tokens.motion.duration.sheet,
   toast: tokens.motion.duration.toast,
+  /** UX-03 kit durations (ms). Reduced motion sets all three to 0 (see `useReducedMotion`). */
+  fast: tokens.motion.duration.fast,
+  base: tokens.motion.duration.base,
+  slow: tokens.motion.duration.slow,
+  /** A placeholder shows only after this long (UX-03 FR-6). */
+  skeletonDelay: tokens.motion.duration['skeleton-delay'],
+  shimmer: tokens.motion.duration.shimmer,
 } as const;
 
 type Role = keyof typeof tokens.type.mobile;
