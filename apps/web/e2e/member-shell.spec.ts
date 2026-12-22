@@ -259,6 +259,22 @@ async function stubApi(page: Page, opts: { pro?: boolean; failSends?: number } =
           },
         ],
       });
+    if (path === '/me/notification-preferences')
+      return ok({
+        groups: [
+          { group: 'messages', channel: 'push', enabled: true, locked: false },
+          { group: 'security', channel: 'push', enabled: true, locked: true },
+          { group: 'account', channel: 'push', enabled: true, locked: true },
+        ],
+        push_available: true,
+        device: null,
+        email_available: false,
+        email: null,
+        sms_available: false,
+        sms: null,
+      });
+    if (path === '/me/credits')
+      return ok({ balance: 14, held: 2, available: 12, enabled: true, prices: {} });
     if (path === '/events') return route.fulfill({ status: 204 });
     return ok({ error: { code: 'NOT_FOUND', message: 'x', details: {}, request_id: 'e2e' } }, 404);
   });
@@ -353,10 +369,69 @@ test.describe('UX-08 member pages', () => {
           () => document.documentElement.scrollWidth - window.innerWidth,
         );
         expect(over, `${p.name} at ${width}`).toBeLessThanOrEqual(0);
-        if (SHOTS) {
-          mkdirSync(SHOTS, { recursive: true });
-          await page.screenshot({ path: `${SHOTS}/${p.name}-${width}.png` });
-        }
+      }
+    });
+  }
+
+  /** Evidence pictures, only when UX08_SHOTS names a folder. */
+  const PICTURES = [
+    { name: 'home', path: '/home', ready: 'Waiting on you' },
+    { name: 'inbox-list', path: '/inbox', ready: 'Rohit Bansal Interiors' },
+    { name: 'inbox-thread', path: `/inbox?c=${THREAD}`, ready: 'Attachments and voice notes' },
+    { name: 'updates', path: '/inbox?segment=updates', ready: 'Studio Aangan replied' },
+    { name: 'saved', path: '/library', ready: 'Warm kitchens' },
+    { name: 'account', path: '/account', ready: 'Chrome on Mac' },
+  ];
+  const shot = async (page: Page, name: string, fullPage = false) => {
+    mkdirSync(SHOTS!, { recursive: true });
+    await page.screenshot({ path: `${SHOTS}/${name}.png`, fullPage, animations: 'disabled' });
+  };
+  const sideways = (page: Page) =>
+    page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+
+  for (const width of WIDTHS) {
+    test(`pictures at ${width}`, async ({ page, context }) => {
+      test.skip(!SHOTS, 'UX08_SHOTS only');
+      await signIn(context);
+      await stubApi(page);
+      await page.setViewportSize({ width, height: 900 });
+      for (const p of PICTURES) {
+        await page.goto(`${BASE}${p.path}`);
+        await expect(page.getByText(p.ready).first()).toBeVisible();
+        await shot(page, `${p.name}-${width}`, p.name === 'account' && width > 390);
+      }
+      await page.goto(`${BASE}/home`);
+      await expect(page.getByText('Waiting on you')).toBeVisible();
+      const places = page.getByTestId(width < 768 ? 'member-bar' : 'member-rail');
+      await places.getByRole('button', { name: 'Create' }).click();
+      await expect(page.getByRole('menu')).toBeVisible();
+      await shot(page, `create-menu-${width}`);
+      await page.keyboard.press('Escape');
+      await page.getByRole('button', { name: 'Account menu' }).click();
+      await expect(page.getByRole('menu')).toBeVisible();
+      await shot(page, `account-menu-${width}`);
+    });
+
+    test(`Home and Inbox at ${width}: text at 200%, reduced motion`, async ({ page, context }) => {
+      await signIn(context);
+      await stubApi(page);
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await page.setViewportSize({ width, height: 900 });
+      for (const p of PICTURES.filter((x) => /home|inbox/.test(x.name))) {
+        await page.goto(`${BASE}${p.path}`);
+        await expect(page.getByText(p.ready).first()).toBeVisible();
+        if (SHOTS) await shot(page, `${p.name}-${width}-reduced-motion`);
+        // Text only, as a reader's larger text setting does: every drawn size doubled.
+        await page.evaluate(() => {
+          const all = [...document.querySelectorAll<HTMLElement>('body *')];
+          const sizes = all.map((e) => parseFloat(getComputedStyle(e).fontSize));
+          all.forEach((e, i) => {
+            e.style.fontSize = `${sizes[i]! * 2}px`;
+            e.style.lineHeight = '1.4';
+          });
+        });
+        expect.soft(await sideways(page), `${p.name} at ${width}, 200%`).toBeLessThanOrEqual(0);
+        if (SHOTS) await shot(page, `${p.name}-${width}-text-200`);
       }
     });
   }
@@ -386,7 +461,6 @@ test.describe('UX-08 member pages', () => {
     for (const h of ['Waiting for your reply', 'Your profile', 'Next milestones'])
       await expect(page.getByRole('heading', { name: h })).toBeVisible();
     await noSerious(page, 'professional home');
-    if (SHOTS) await page.screenshot({ path: `${SHOTS}/home-pro-1440.png` });
   });
 
   test('keyboard: skip link, rail, Create menu and Escape', async ({ page, context }) => {
@@ -406,7 +480,6 @@ test.describe('UX-08 member pages', () => {
     expect((await page.getByRole('menuitem').allInnerTexts()).map((t) => t.trim())).toEqual(
       expect.arrayContaining(['Find ideas', 'Find products', 'Find a professional']),
     );
-    if (SHOTS) await page.screenshot({ path: `${SHOTS}/create-menu-1440.png` });
     await page.keyboard.press('Escape');
     await expect(page.getByRole('menu')).toHaveCount(0);
     await expect(create).toBeFocused();
@@ -428,7 +501,6 @@ test.describe('UX-08 member pages', () => {
     expect(box.x).toBeGreaterThanOrEqual(0);
     expect(box.x + box.width).toBeLessThanOrEqual(390);
     expect(box.y + box.height).toBeLessThanOrEqual(844);
-    if (SHOTS) await page.screenshot({ path: `${SHOTS}/create-menu-390.png` });
   });
 
   test('reply: a failure keeps the words and the id, then Enter sends', async ({
