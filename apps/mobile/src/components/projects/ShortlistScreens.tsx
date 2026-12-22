@@ -12,6 +12,7 @@ import { Banner, ErrorState, Skeleton, useOffline } from '@/components/States';
 import { Text } from '@/components/Text';
 import { TextField } from '@/components/TextField';
 import { ApiError } from '@/lib/api';
+import { consultationOn } from '@/lib/consultation';
 import { useFeatures } from '@/lib/features';
 import {
   canCompare,
@@ -30,9 +31,15 @@ import { SavedProfessionals } from './SavedProfessionals';
  * professional who is no longer available shows "No longer available" and keeps the note. A viewer
  * reads but does not edit. Behind `mvx_shortlist`; the server answers 404 while it is off.
  */
+/** HZ-09: the request to one professional on the list, with the list's project behind it. */
+const requestConsultation = (slug: string, project: string) =>
+  router.push({ pathname: '/messages/consultation/[slug]', params: { slug, project } });
+
 // TODO(UX-03): replace the local loading, empty and error states with the shared states kit.
 export function ShortlistScreen({ projectId }: { projectId: string }) {
-  const on = shortlistOn(useFeatures());
+  const features = useFeatures();
+  const on = shortlistOn(features);
+  const consult = consultationOn(features);
   const offline = useOffline();
   const toast = useToast();
   const [data, setData] = useState<ShortlistList | null>(null);
@@ -180,6 +187,18 @@ export function ShortlistScreen({ projectId }: { projectId: string }) {
                   {e.note}
                 </Text>
               ) : null}
+              {consult && e.available && e.slug ? (
+                <View style={styles.row}>
+                  <Button
+                    label={C.consult}
+                    variant="secondary"
+                    size="sm"
+                    fullWidth={false}
+                    accessibilityLabel={`${C.consult} with ${e.business_name ?? e.display_name ?? 'this professional'}`}
+                    onPress={() => requestConsultation(e.slug!, projectId)}
+                  />
+                </View>
+              ) : null}
               <View style={styles.actions}>
                 {e.available ? (
                   <Checkbox
@@ -249,7 +268,9 @@ const COL_W = 168;
  * column says the same fold under "Same for all". There is no score and no winner (P3, P8).
  */
 export function CompareScreen({ projectId, ids }: { projectId: string; ids: string[] }) {
-  const on = shortlistOn(useFeatures());
+  const features = useFeatures();
+  const on = shortlistOn(features);
+  const consult = consultationOn(features);
   const offline = useOffline();
   const [columns, setColumns] = useState<ShortlistCompareColumn[] | null>(null);
   const [failed, setFailed] = useState<unknown>(null);
@@ -370,15 +391,16 @@ export function CompareScreen({ projectId, ids }: { projectId: string; ids: stri
                   <View style={styles.foot}>
                     {c.available && c.slug ? (
                       <Button
-                        label={C.consult}
+                        label={consult ? C.consult : C.openProfile}
                         size="sm"
                         variant="secondary"
-                        // TODO(HZ-09): open the consultation sheet with the project prefilled.
                         onPress={() =>
-                          router.push({
-                            pathname: '/professionals/[slug]',
-                            params: { slug: c.slug! },
-                          })
+                          consult
+                            ? requestConsultation(c.slug!, projectId)
+                            : router.push({
+                                pathname: '/professionals/[slug]',
+                                params: { slug: c.slug! },
+                              })
                         }
                       />
                     ) : null}

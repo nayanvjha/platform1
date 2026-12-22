@@ -205,6 +205,10 @@ test('filters, a saved search, the shortlist with undo, and compare', async ({ p
   await expect(table.getByRole('columnheader', { name: 'TEST Asha' })).toBeVisible();
   await expect(table).toContainText('8 years');
   await expect(table).toContainText('9 years');
+  // HZ-09: an entry starts the consultation request, with its project named by id only.
+  await expect(
+    page.getByRole('link', { name: 'Request a consultation with TEST Asha' }).first(),
+  ).toHaveAttribute('href', /\/enquire\?project=[0-9a-f-]{36}$/);
 
   expect(api.addresses.filter((a) => a.includes(PINCODE))).toEqual([]);
 });

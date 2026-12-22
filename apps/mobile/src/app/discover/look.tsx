@@ -62,7 +62,8 @@ export default function LookScreen() {
   }>();
   const board = uuid(params.board);
   const image = board ? undefined : uuid(params.image);
-  const concept = board || image ? undefined : uuid(params.concept);
+  const [conceptGone, setConceptGone] = useState(false);
+  const concept = board || image || conceptGone ? undefined : uuid(params.concept);
   // A concept that is not kept yet names the style it was made with.
   const style = board || image || concept ? undefined : uuid(params.style);
   const offline = useOffline();
@@ -107,10 +108,13 @@ export default function LookScreen() {
         setCities(data.cities);
         setSettled({ key, data, gone: false });
       })
-      .catch(
-        (e) =>
-          live && setSettled({ key, data: null, gone: e instanceof ApiError && e.status === 404 }),
-      );
+      .catch((e) => {
+        if (!live) return;
+        const gone = e instanceof ApiError && e.status === 404;
+        // From a project, an approved design that is gone still leaves its city and budget to go on.
+        if (gone && concept && uuid(params.project)) setConceptGone(true);
+        else setSettled({ key, data: null, gone });
+      });
     return () => {
       live = false;
     };

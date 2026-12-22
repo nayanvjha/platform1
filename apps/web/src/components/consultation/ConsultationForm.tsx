@@ -65,6 +65,7 @@ export function ConsultationForm({
   share = false,
   concepts = false,
   look = null,
+  projectId: startWith = null,
   prefill = false,
 }: {
   professionalId: string;
@@ -78,6 +79,8 @@ export function ConsultationForm({
   concepts?: boolean;
   /** INT-03: the look the member came from: the ids to send and what they stand for. */
   look?: { send: EnquiryLookInput; shown: ShownLook } | null;
+  /** The home project the member came from (a shortlist entry). */
+  projectId?: string | null;
   /** `mvx_project_context` is on: the project's own answers are filled in. */
   prefill?: boolean;
 }) {
@@ -236,7 +239,9 @@ export function ConsultationForm({
         <h1 className={styles.display}>{CONSULT_COPY.title}</h1>
         <p>
           {CONSULT_COPY.signIn}{' '}
-          <a href={signInHref(enquireHref(slug, sentLook?.send))}>{CONSULT_COPY.signInLink}</a>
+          <a href={signInHref(enquireHref(slug, sentLook?.send, startWith))}>
+            {CONSULT_COPY.signInLink}
+          </a>
         </p>
       </main>
     );
@@ -391,7 +396,12 @@ export function ConsultationForm({
           />
           <span className={styles.caption}>{CONSULT_COPY.messageHint}</span>
         </label>
-        <ProjectPart share={share} concepts={concepts} onChange={setProject} />
+        <ProjectPart
+          share={share}
+          concepts={concepts}
+          startWith={startWith}
+          onChange={setProject}
+        />
         <p className={styles.muted} data-testid="consult-shared">
           {project.project_share || project.concept_version_ids
             ? CONSULT_COPY.sharedTicked

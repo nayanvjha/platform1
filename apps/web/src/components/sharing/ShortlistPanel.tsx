@@ -14,6 +14,7 @@ import {
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import { priceLine } from '@/lib/directory-filters';
+import { enquireHref } from '@/lib/enquiry-look';
 import { memberFetch } from '@/lib/member-api';
 import { profilePath } from '@/lib/seo';
 import studio from '../plan-studio/studio.module.css';
@@ -72,9 +73,12 @@ export function compareRows(cols: ShortlistCompareColumn[]) {
 function CompareTable({
   cols,
   canEdit,
+  consultFor,
   onRemove,
 }: {
   cols: ShortlistCompareColumn[];
+  /** The project a request starts from; null while consultations are off. */
+  consultFor: string | null;
   canEdit: boolean;
   onRemove: (e: { professional_id: string }) => Promise<void>;
 }) {
@@ -112,8 +116,12 @@ function CompareTable({
             {cols.map((c) => (
               <td key={c.professional_id}>
                 {c.available && c.slug ? (
-                  <Link className={studio.btn} href={profilePath(c.slug)}>
-                    Request a consultation
+                  <Link
+                    className={studio.btn}
+                    href={consultFor ? enquireHref(c.slug, null, consultFor) : profilePath(c.slug)}
+                    aria-label={`${consultFor ? 'Request a consultation with' : 'Open the profile of'} ${nameOf(c)}`}
+                  >
+                    {consultFor ? 'Request a consultation' : 'Open profile'}
                   </Link>
                 ) : null}
                 {canEdit ? (
@@ -152,9 +160,16 @@ function CompareTable({
  * HZ-08: the people a homeowner is considering for one home project, behind `mvx_shortlist`. The
  * panel draws nothing while the switch is off (the API answers 404). Up to three can be compared
  * side by side; the table lists facts and never picks a winner. A view-only member sees the list
- * and the comparison but no notes, note button or remove button.
+ * and the comparison but no notes, note button or remove button. With `consultation`
+ * (`mvx_consultation`) each entry starts a request with this project behind it (HZ-09).
  */
-export function ShortlistPanel({ projectId }: { projectId: string }) {
+export function ShortlistPanel({
+  projectId,
+  consultation = false,
+}: {
+  projectId: string;
+  consultation?: boolean;
+}) {
   const [list, setList] = useState<ShortlistList | null>(null);
   const [off, setOff] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -309,6 +324,15 @@ export function ShortlistPanel({ projectId }: { projectId: string }) {
                 {e.available && e.trade ? <span className={studio.muted}> {e.trade}</span> : null}
                 {e.note ? <span className={studio.muted}>. {e.note}</span> : null}
               </span>
+              {consultation && e.available && e.slug ? (
+                <Link
+                  className={studio.btn}
+                  href={enquireHref(e.slug, null, projectId)}
+                  aria-label={`Request a consultation with ${nameOf(e)}`}
+                >
+                  Request a consultation
+                </Link>
+              ) : null}
               {list.can_edit ? (
                 noting?.id === e.professional_id ? (
                   <span>
@@ -367,7 +391,14 @@ export function ShortlistPanel({ projectId }: { projectId: string }) {
           </p>
         </>
       ) : null}
-      {cols ? <CompareTable cols={cols} canEdit={list.can_edit} onRemove={remove} /> : null}
+      {cols ? (
+        <CompareTable
+          cols={cols}
+          canEdit={list.can_edit}
+          consultFor={consultation ? projectId : null}
+          onRemove={remove}
+        />
+      ) : null}
     </section>
   );
 }

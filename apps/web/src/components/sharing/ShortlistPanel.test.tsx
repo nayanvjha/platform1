@@ -94,10 +94,37 @@ describe('ShortlistPanel', () => {
     expect(box.querySelector('[data-testid="shortlist-compare"]')).toBeTruthy();
     // What is the same for all folds away from the table.
     expect(box.querySelector('details')!.textContent).toContain('Interior designer');
-    expect(box.textContent).toContain('Request a consultation');
+    // Consultations off: the column opens the profile and says so.
+    expect(box.textContent).not.toContain('Request a consultation');
+    expect(box.querySelector('table a')!.getAttribute('href')).toBe('/professionals/p1');
     expect(box.textContent).toContain('Not enough replies yet');
     expect(box.querySelector('table')!.textContent).not.toMatch(/best|winner|recommended/i);
     expect(mockFetch.mock.calls.at(-1)![0]).toContain(`ids=${id(1)},${id(2)}`);
+  });
+
+  it('starts a consultation with this project from an entry and from a column (HZ-09)', async () => {
+    const gone = entry(3, { available: false, slug: null, display_name: null });
+    mockFetch.mockImplementation((path: string) =>
+      Promise.resolve(
+        path.includes('compare')
+          ? { ok: true, data: { columns: [col(1), col(2)], can_edit: true } }
+          : path.startsWith('/me/')
+            ? { ok: true, data: { entries: [], limit: 10, can_edit: true } }
+            : {
+                ok: true,
+                data: { entries: [entry(1), entry(2), gone], limit: 10, can_edit: true },
+              },
+      ),
+    );
+    await show(<ShortlistPanel projectId={id(9)} consultation />);
+    const hrefs = (within: string) =>
+      [...box.querySelectorAll(`${within} a`)].map((a) => a.getAttribute('href'));
+    const both = [1, 2].map((n) => `/professionals/p${n}/enquire?project=${id(9)}`);
+    expect(hrefs('ul')).toEqual(both);
+    await click(boxes()[0]!);
+    await click(boxes()[1]!);
+    await click(button(/Compare 2 selected/)!);
+    expect(hrefs('table')).toEqual(both);
   });
 
   it('hides Remove for a view-only member', async () => {

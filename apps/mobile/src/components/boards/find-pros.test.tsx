@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import LookScreen from '@/app/discover/look';
+import { ApiError } from '@/lib/api';
 import type * as ApiModule from '@/lib/api';
 
 // INT-03: the look screen sends only the board, shows the recorded reasons, and removing a style
@@ -141,4 +142,29 @@ it('names a kept concept by its id, and a fresh one by its style', async () => {
     expect(mockRequest.mock.calls[0]![1]!.body).toEqual(body);
     view.unmount();
   }
+});
+
+it('goes on with the project alone when its approved design is gone, and says so for any other', async () => {
+  const open = async (params: Record<string, string>) => {
+    mockParams = params;
+    mockRequest.mockReset();
+    mockRequest
+      .mockRejectedValueOnce(new ApiError('NOT_FOUND', 404, 'req'))
+      .mockResolvedValue(look([], [result]));
+    const view = render(
+      <SafeAreaProvider initialMetrics={metrics}>
+        <LookScreen />
+      </SafeAreaProvider>,
+    );
+    await settle();
+    await settle();
+    return view;
+  };
+  const view = await open({ project: id(30), concept: id(20) });
+  expect(mockRequest.mock.calls.map(([, o]) => o!.body)).toEqual([{ concept_id: id(20) }, {}]);
+  expect(screen.getByText('TEST Pro')).toBeTruthy();
+  view.unmount();
+  await open({ concept: id(20) });
+  expect(mockRequest).toHaveBeenCalledTimes(1);
+  expect(screen.queryByText('TEST Pro')).toBeNull();
 });

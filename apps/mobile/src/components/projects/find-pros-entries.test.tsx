@@ -10,7 +10,7 @@ import { AddToShortlist, HubFindPros, selectedConcept } from './ShortlistActions
 let mockFlags: Record<string, { state: string }> = {};
 const mockRequest = jest.fn<Promise<unknown>, [string, { method?: string }?]>();
 const mockToast = jest.fn();
-const mockStartGated = jest.fn();
+const mockStartGated = jest.fn<void, unknown[]>();
 let mockMe: object | null = null;
 jest.mock('@/lib/api', () => ({
   ...jest.requireActual<object>('@/lib/api'),

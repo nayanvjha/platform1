@@ -363,7 +363,9 @@ describe('INT-03 professionals for a look', () => {
     }
     // Made with no recorded style: the trade and city still answer; every style taken off does not.
     const plain = await version(4, null, null);
-    expect((await read({ ...base, concept_id: plain }, viewer.token)).results).not.toEqual([]);
+    const everyone = await read(base, viewer.token);
+    expect(everyone.total).toBeGreaterThan(0);
+    expect((await read({ ...base, concept_id: plain }, viewer.token)).total).toBe(everyone.total);
     expect(
       (await read({ ...base, concept_id: plain, style_ids: [] }, viewer.token)).results,
     ).toEqual([]);
