@@ -2,11 +2,14 @@ import { Module } from '@nestjs/common';
 import { CatalogueModule } from '../catalogue/catalogue.module';
 import { ConversationsModule } from '../conversations/conversations.module';
 import { LibraryModule } from '../library/library.module';
+import { NotificationsModule } from '../notifications/notifications.module';
 import { BoardAccess } from './board-access';
 import { BoardsController, SharedBoardsController } from './boards.controller';
 import { BoardsService } from './boards.service';
 import { CanvasService } from './canvas.service';
 import { ExportsService } from './exports.service';
+import { BoardMembersController } from './members.controller';
+import { BoardMembersService } from './members.service';
 import { BoardSectionsController } from './sections.controller';
 import { BoardSectionsService } from './sections.service';
 import { SharesService } from './shares.service';
@@ -16,10 +19,17 @@ import { SharesService } from './shares.service';
  * conversation. Depends on conversations, never the reverse (prompt 04 section 7).
  */
 @Module({
-  imports: [ConversationsModule, LibraryModule, CatalogueModule],
-  controllers: [BoardSectionsController, BoardsController, SharedBoardsController],
+  imports: [ConversationsModule, LibraryModule, CatalogueModule, NotificationsModule],
+  // PT-05: members first, so `boards/invitations` and `boards/shared-with-me` beat `boards/:id`.
+  controllers: [
+    BoardMembersController,
+    BoardSectionsController,
+    BoardsController,
+    SharedBoardsController,
+  ],
   providers: [
     BoardAccess,
+    BoardMembersService,
     BoardSectionsService,
     BoardsService,
     SharesService,

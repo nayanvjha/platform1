@@ -54,11 +54,17 @@ afterAll(async () => {
   await h?.close();
 });
 
+/** One 404 body for every hidden cause; only the per-request id differs. */
+const same404 = (body: { error: Record<string, unknown> }) => ({
+  ...body,
+  error: { ...body.error, request_id: expect.any(String) as unknown },
+});
+
 describe('HZ-07 profile page facts', () => {
   it('is the same 404 while the profile is not public (unverified)', async () => {
     await setting('features.mvx_profile_v2', { enabled: true });
     const res = await page().expect(404);
-    expect(res.body).toEqual((await page('no-such-professional-xyz').expect(404)).body);
+    expect(res.body).toEqual(same404((await page('no-such-professional-xyz').expect(404)).body));
   });
 
   it('is 404 while the switch is off, even for a public profile', async () => {
@@ -100,13 +106,13 @@ describe('HZ-07 profile page facts', () => {
     await h.db
       .sql`UPDATE users SET status = 'suspended', suspended_at = now(), suspension_reason_code = 'other'
                    WHERE id = ${pro.userId}`;
-    expect((await page().expect(404)).body).toEqual(unknown);
+    expect((await page().expect(404)).body).toEqual(same404(unknown));
     await h.db
       .sql`UPDATE users SET status = 'active', suspended_at = NULL, suspension_reason_code = NULL
                    WHERE id = ${pro.userId}`;
     await h.db.sql`UPDATE professionals SET verification_status = 'pending', verified_at = NULL
                     WHERE id = ${proId}`;
-    expect((await page().expect(404)).body).toEqual(unknown);
+    expect((await page().expect(404)).body).toEqual(same404(unknown));
     await h.db.sql`UPDATE professionals SET verification_status = 'verified', verified_at = now()
                     WHERE id = ${proId}`;
     await page().expect(200);

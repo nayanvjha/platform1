@@ -59,7 +59,12 @@ export async function publicRead<T>(
         accept: 'application/json',
         // SMC-07 C: these pages read `declared_ai`; installed apps that do not are never sent it.
         // `open_flags`: the feature list may name switches these pages do not know yet.
-        [HEADER.clientFeatures]: [CLIENT_FEATURE.declaredAi, CLIENT_FEATURE.openFlags].join(','),
+        // PT-03 `idea_source`: ideas may carry `source` and `place`, related ideas `relaxed`.
+        [HEADER.clientFeatures]: [
+          CLIENT_FEATURE.declaredAi,
+          CLIENT_FEATURE.openFlags,
+          CLIENT_FEATURE.ideaSource,
+        ].join(','),
         ...accepts,
         ...(await forwardHeaders()),
       },

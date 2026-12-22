@@ -815,3 +815,69 @@ describe('C-02 Use in project (SMC-26)', () => {
     expect(screen.getByText('Report this photo')).toBeTruthy();
   });
 });
+
+describe('PT-04 save flow v2: the room section', () => {
+  const SECTION_ON = {
+    flags: {
+      mvx_save_v2: { state: 'on', missing: [] },
+      smc_board_sections: { state: 'on', missing: [] },
+    },
+  };
+  const filed = jest.fn((opts?: RequestOpts) => ({
+    section: { id: uuid(90), name: 'Bedroom' },
+    created: opts !== undefined,
+  }));
+  const go = async (features: unknown = SECTION_ON) => {
+    filed.mockClear();
+    routes['GET /app/features'] = () => features;
+    await refreshFeatures();
+    saveRoutes([card()]);
+    routes[`POST /boards/${B1}/items`] = added(B1, 1);
+    routes[`GET /boards/${B1}/sections/suggest`] = () => ({
+      section: null,
+      create_name: 'Bedroom',
+    });
+    routes[`POST /boards/${B1}/sections/file-item`] = filed;
+    await show(<SaveHarness />);
+    fireEvent.press(screen.getByText('open'));
+    await flush();
+  };
+  const done = async () => {
+    fireEvent.press(screen.getByRole('button', { name: 'Done' }));
+    await flush();
+  };
+  afterEach(() => {
+    resetFeatures();
+  });
+
+  it('proposes making the room section and files the saved item there on close', async () => {
+    await go();
+    expect(screen.getByText('In section')).toBeTruthy();
+    expect(screen.getByText('New section: Bedroom')).toBeTruthy();
+    await done();
+    expect(filed).toHaveBeenCalledTimes(1);
+    const sent = filed.mock.calls[0]![0] as {
+      method?: string;
+      body?: { item_id?: unknown; room_type?: unknown };
+    };
+    expect(sent.method).toBe('POST');
+    expect(sent.body?.room_type).toBe('bedroom');
+    expect(typeof sent.body?.item_id).toBe('string');
+  });
+
+  it('unticked, the item stays unsorted', async () => {
+    await go();
+    fireEvent.press(screen.getByTestId('save-sheet-section-chip'));
+    expect(screen.getByText('Untick to keep it unsorted.')).toBeTruthy();
+    await done();
+    expect(filed).not.toHaveBeenCalled();
+  });
+
+  it('switched off: no section row and no section request', async () => {
+    await go({ flags: {} });
+    expect(screen.queryByTestId('save-sheet-section')).toBeNull();
+    await done();
+    expect(filed).not.toHaveBeenCalled();
+    expect(mockRequest.mock.calls.some(([p]) => p.includes('/sections/'))).toBe(false);
+  });
+});
