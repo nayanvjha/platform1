@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { ApprovalsModule } from '../projects/approvals.module';
 import { ProjectsModule } from '../projects/projects.module';
+import { FromBoardsService } from './from-boards.service';
 import { HomeProjectsController } from './home-projects.controller';
 import { HomeProjectTeamService } from './home-project-team.service';
 import { ProjectRequirementsController } from './requirements.controller';
@@ -18,6 +19,7 @@ import { ProjectProgressService } from './project-progress.service';
   controllers: [HomeProjectsController, NextStepController, ProjectRequirementsController],
   providers: [
     HomeProjectsService,
+    FromBoardsService,
     HomeProjectTeamService,
     RequirementsService,
     ProjectBrainService,

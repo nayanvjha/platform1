@@ -335,6 +335,7 @@ describe('openapi', () => {
       '/health',
       '/health/ready',
       '/home',
+      '/home-projects/from-boards',
       '/home-projects/{id}/activity',
       '/home-projects/{id}/approvals',
       '/home-projects/{id}/assets',
