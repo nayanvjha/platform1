@@ -1,6 +1,6 @@
 import type { ProjectActivityGroup, ProjectActivityItem } from '@tatva/contracts';
 import { Icon } from '@tatva/icons/native';
-import { router, type Href } from 'expo-router';
+import { router } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -23,6 +23,7 @@ import { OwnsOfflineNotice } from '@/lib/screen-offline';
 import { color, size, space } from '@/theme';
 import { ACTIVITY, ACTIVITY_ICON, activityText } from './activity-copy';
 import { HOME_SCREEN } from './copy';
+import { jobHref } from '@/lib/project-routes';
 
 type Filter = 'all' | ProjectActivityGroup;
 const FILTERS: Filter[] = ['all', 'estimate', 'milestone', 'issue', 'handover', 'project'];
@@ -57,7 +58,7 @@ export function ActivityScreen({ id }: { id: string }) {
   );
   const [filter, setFilter] = useState<Filter>('all');
   const [more, setMore] = useState<'idle' | 'loading' | 'failed'>('idle');
-  const back = () => (router.canGoBack() ? router.back() : router.replace(`/record/${id}` as Href));
+  const back = () => (router.canGoBack() ? router.back() : router.replace(jobHref(id)));
 
   const cursor = data?.value.page.next_cursor ?? null;
   const loadMore = useCallback(async () => {

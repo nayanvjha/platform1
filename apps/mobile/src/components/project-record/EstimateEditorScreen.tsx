@@ -12,7 +12,7 @@ import {
   type Project,
 } from '@tatva/contracts';
 import { screenText } from '@tatva/core';
-import { router, type Href } from 'expo-router';
+import { router } from 'expo-router';
 import { Icon } from '@tatva/icons/native';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
@@ -47,6 +47,7 @@ import { asMilestoneInput, byDate, todayIst } from './milestone-api';
 import { MILESTONE } from './milestone-copy';
 import { MilestoneSheet, MilestoneTermRow } from './MilestoneParts';
 import { dayOf, ProjectHead, RoomGroups, TotalsBand } from './parts';
+import { jobHref } from '@/lib/project-routes';
 
 /** The draft as the editor holds it. `saved` is whether the server already has this draft version. */
 export interface WorkingDraft {
@@ -285,7 +286,7 @@ export function EstimateEditorScreen({ id }: { id: string }) {
     timer.current = setTimeout(() => void saveNow(), SAVE_AFTER_MS);
   };
 
-  const back = () => (router.canGoBack() ? router.back() : router.replace(`/record/${id}` as Href));
+  const back = () => (router.canGoBack() ? router.back() : router.replace(jobHref(id)));
 
   if (load.kind !== 'ready' || !draft) {
     return (
@@ -408,7 +409,7 @@ export function EstimateEditorScreen({ id }: { id: string }) {
       await projectRecordApi.send(id, change ? r : undefined);
       setSheet(null);
       toast(EDITOR.sentToast(first));
-      router.replace(`/record/${id}` as Href);
+      router.replace(jobHref(id));
     } catch (err) {
       const prob = recordProblemOf(err);
       if (prob.kind === 'incomplete' && prob.reason === 'unpriced') {
@@ -891,7 +892,7 @@ export function EstimateEditorScreen({ id }: { id: string }) {
         visible={menu}
         title={EDITOR.more}
         onClose={() => setMenu(false)}
-        items={[{ label: EDITOR.openProject, onPress: () => router.push(`/record/${id}` as Href) }]}
+        items={[{ label: EDITOR.openProject, onPress: () => router.push(jobHref(id)) }]}
       />
       <BottomSheet
         visible={sheet?.kind === 'remove-unpriced'}
