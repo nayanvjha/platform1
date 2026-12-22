@@ -314,10 +314,7 @@ describe('A-13 Notification centre', () => {
     expect(mockPush).toHaveBeenLastCalledWith(`/messages/${id(901)}`);
     await pressNamed('More actions: Notice 1');
     await pressNamed('Go to Rao residence');
-    expect(mockPush).toHaveBeenLastCalledWith({
-      pathname: '/home-projects/[id]',
-      params: { id: RAO.id },
-    });
+    expect(mockPush).toHaveBeenLastCalledWith(`/home-projects/${RAO.id}`);
     await pressNamed('More actions: Notice 1');
     await pressNamed('Notification settings');
     expect(mockPush).toHaveBeenLastCalledWith('/account/notifications');

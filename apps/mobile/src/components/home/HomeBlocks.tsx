@@ -19,6 +19,7 @@ import { localised } from '@/lib/i18n';
 import { activeWhen, editedAgo, lastLoaded, roleWord, shortDate } from '@/lib/me-home';
 import { inr } from '@/lib/project-record';
 import { color, radius, size, space } from '@/theme';
+import { jobHref, projectHref } from '@/lib/project-routes';
 
 /**
  * R-05-home (design parity 015 and 017): the signed-in homeowner Home's own blocks, from
@@ -157,13 +158,13 @@ export function waitingHref(w: MeHomeWaitingItem): Href {
     case 'review_estimate':
     case 'review_change':
     case 'send_estimate':
-      return { pathname: '/record/[id]', params: { id: w.subject_id } };
+      return jobHref(w.subject_id);
     case 'confirm_milestones':
-      return { pathname: '/record/[id]/milestones', params: { id: w.subject_id } };
+      return jobHref(w.subject_id, ['milestones']);
     case 'check_snags':
-      return { pathname: '/record/[id]/issues', params: { id: w.subject_id } };
+      return jobHref(w.subject_id, ['issues']);
     case 'accept_handover':
-      return { pathname: '/record/[id]/handover', params: { id: w.subject_id } };
+      return jobHref(w.subject_id, ['handover']);
     case 'invite':
       return '/home-projects';
     case 'plan_review':
@@ -329,7 +330,7 @@ function JobRow({ job, offline }: { job: MeHomeJob; offline: boolean }) {
       style={styles.row}
       accessibilityRole="button"
       accessibilityLabel={[who, status, job.title, next].join(', ')}
-      onPress={() => router.push({ pathname: '/record/[id]', params: { id: job.id } })}
+      onPress={() => router.push(jobHref(job.id))}
     >
       {/* 088: the job's newest progress photo; absent from a server that does not send one. */}
       {job.image === undefined ? null : (
@@ -366,9 +367,7 @@ function SavedCard({ item }: { item: MeHomeSaved }) {
       style={styles.card}
       accessibilityRole="button"
       accessibilityLabel={`${title}, ${item.home_project.name}`}
-      onPress={() =>
-        router.push({ pathname: '/home-projects/[id]', params: { id: item.home_project.id } })
-      }
+      onPress={() => router.push(projectHref(item.home_project.id))}
     >
       <View style={styles.cardImage}>
         <Icon name="saved" size={size.iconLg} color={color.textSecondary} />
@@ -488,9 +487,7 @@ export function HomeBlocks({
                     style={styles.row}
                     accessibilityRole="button"
                     accessibilityLabel={`${p.name}, ${sub}${pill ? `, ${HOME_BLOCKS_COPY.waitingPill(p.waiting_count)}` : ''}`}
-                    onPress={() =>
-                      router.push({ pathname: '/home-projects/[id]', params: { id: p.id } })
-                    }
+                    onPress={() => router.push(projectHref(p.id))}
                   >
                     <ProjectThumb id={p.id} hasCover={p.has_cover} token={token} />
                     <View style={styles.flex}>
