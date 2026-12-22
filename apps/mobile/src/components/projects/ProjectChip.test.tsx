@@ -1,10 +1,4 @@
-import {
-  act,
-  fireEvent,
-  render as renderBare,
-  screen,
-  waitFor,
-} from '@testing-library/react-native';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { router } from 'expo-router';
 import type * as React from 'react';
 import { ApiError, NetworkError } from '@/lib/api';
