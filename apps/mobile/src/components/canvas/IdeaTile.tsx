@@ -160,10 +160,9 @@ export function IdeaTile({
           {aiTag ? <AITag /> : null}
           {/* Prototype 8 (05c): no words over the photograph; where it came from sits here. */}
           {sample || source ? (
-            // One quiet line. "Sample" leads and nothing is cut: both words are honest labels, so a
-            // narrow tile wraps them.
+            // "Sample" leads so it is never the part cut; two lines hold both labels at normal text.
             <View pointerEvents="none" testID="idea-source-corner">
-              <Text variant="caption" tone="tertiary">
+              <Text variant="caption" tone="tertiary" numberOfLines={2}>
                 {[sample ? 'Sample' : null, source].filter(Boolean).join(' · ')}
               </Text>
             </View>

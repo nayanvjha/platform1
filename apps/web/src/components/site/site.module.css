@@ -220,6 +220,9 @@
 }
 
 .textLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tv-target-min);
   color: var(--tv-text-link);
 }
 
@@ -372,6 +375,11 @@
   .choices,
   .pros {
     grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  /* Four choices share one row, so none is left alone on a second line. */
+  .choices:has(> :nth-child(4):last-child) {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 
   .steps {

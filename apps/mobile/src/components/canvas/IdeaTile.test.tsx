@@ -77,10 +77,8 @@ describe('IdeaTile', () => {
     wrap(<IdeaTile {...base} source="Licensed photograph" sample />);
     const photo = screen.getByTestId('idea-photo');
     const labels = screen.getByTestId('idea-source-corner');
-    // One text that wraps, so the source is never cut on a narrow tile (phone walk, 23 Dec 2026).
-    expect(within(labels).getByText('Sample · Licensed photograph').props.numberOfLines).toBe(
-      undefined,
-    );
+    // "Sample" leads and the line wraps once, so it is never the part cut (phone walk, 23 Dec 2026).
+    expect(within(labels).getByText('Sample · Licensed photograph').props.numberOfLines).toBe(2);
     expect(within(photo).queryByText(/Licensed photograph/)).toBeNull();
     expect(within(photo).queryByText(/Sample/)).toBeNull();
   });
