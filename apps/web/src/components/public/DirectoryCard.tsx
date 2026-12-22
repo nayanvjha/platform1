@@ -1,12 +1,13 @@
-import type { ProfessionalCard } from '@tatva/contracts';
+import type { DirectoryCard as DirectoryResult, ProfessionalCard } from '@tatva/contracts';
 import Link from 'next/link';
 import { SiteImage } from '@/components/images/SiteImage';
 import { SIZES } from '@/components/images/site-image';
+import { priceLine, ratingLine } from '@/lib/directory-filters';
 import styles from '@/app/site/professionals/professionals.module.css';
 
 /**
  * One professional as the public directory lists them. Without `href` it is the same card drawn for
- * the owner's preview.
+ * the owner's preview. The rating, price and reason lines show when the directory answer has them.
  */
 export function DirectoryCard({
   card,
@@ -17,11 +18,25 @@ export function DirectoryCard({
   card: Pick<
     ProfessionalCard,
     'display_name' | 'primary_category' | 'localities' | 'cover' | 'is_sample'
-  >;
+  > &
+    Partial<
+      Pick<
+        DirectoryResult,
+        'rating_avg' | 'review_count' | 'price_from_paise' | 'price_basis' | 'why'
+      >
+    >;
   href?: string;
   badgeLine?: string;
   priority?: boolean;
 }) {
+  const rating = ratingLine(card);
+  const price =
+    card.price_from_paise === undefined
+      ? null
+      : priceLine({
+          price_from_paise: card.price_from_paise,
+          price_basis: card.price_basis ?? null,
+        });
   const body = (
     <>
       {card.cover ? (
@@ -42,6 +57,11 @@ export function DirectoryCard({
         {card.is_sample ? ' · Sample' : ''}
       </span>
       {badgeLine ? <span className={styles.meta}>{badgeLine}</span> : null}
+      {rating ? <span className={styles.meta}>{rating}</span> : null}
+      {price ? <span className={styles.meta}>{price}</span> : null}
+      {card.why?.length ? (
+        <span className={styles.why}>Why you see this: {card.why.join(', ')}</span>
+      ) : null}
     </>
   );
   return href ? (

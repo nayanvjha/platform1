@@ -507,6 +507,16 @@ describe('the project behind the request', () => {
     expect(await brief(m.project)).toBeNull();
   });
 
+  it('does not let a project member in the professional role change the project', async () => {
+    const m = await member('Farah Ali');
+    const helper = await k.homeowner('Gopal Das', 'homeowner');
+    await h.db.sql`INSERT INTO project_members (project_id, user_id, role, status, invited_by)
+                   VALUES (${m.project}, ${helper.userId}, 'professional', 'active', ${m.userId})`;
+    const update = { home_project_id: m.project, update_project: true };
+    expect((await send(helper.token, body(pro.proId, update))).status).toBe(404);
+    expect(await brief(m.project)).toBeNull();
+  });
+
   it('lets an editor change the project, but not share a concept from it, even their own', async () => {
     const m = await member('Hari Menon');
     const editor = await k.homeowner('Indu Menon', 'homeowner');

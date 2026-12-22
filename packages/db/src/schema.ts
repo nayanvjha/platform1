@@ -2440,6 +2440,19 @@ export const DQ_QUOTATION_STUDIO_TABLES = [
 /** PT-10 part 2 (0285). */
 export const PT_10_RIGHTS_TABLES = ['rights_notices_public', 'moderation_appeals'] as const;
 
+export const INT_04_EXPORT_TABLES = ['project_estimate_exports'] as const;
+/** Tables created by migration 0331 (HZ-06, saved directory searches). */
+export const HZ_06_SAVED_SEARCH_TABLES = ['saved_directory_searches'] as const;
+
+/** 0331 (HZ-06): a member's own saved directory filters. */
+export const savedDirectorySearches = pgTable('saved_directory_searches', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  userId: uuid('user_id').notNull(),
+  name: text('name').notNull(),
+  query: jsonb('query').notNull(),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+});
+
 export const ALL_TABLES = [
   ...PT_10_RIGHTS_TABLES,
   ...M1_TABLES,
@@ -2533,9 +2546,11 @@ export const ALL_TABLES = [
   ...UX_04_NEXT_STEP_TABLES,
   ...MB_08_ASSIST_TABLES,
   ...PT_08_PUBLICATION_TABLES,
+  ...HZ_06_SAVED_SEARCH_TABLES,
   ...HZ_09_CONSULTATION_TABLES,
   ...HZ_10_PIPELINE_TABLES,
   ...HZ_11_BADGE_TABLES,
+  ...INT_04_EXPORT_TABLES,
 ] as const;
 
 // ---------------------------------------------------------------------------------------------
@@ -5636,6 +5651,25 @@ export const projectExports = pgTable('project_exports', {
   updatedAt: tstz('updated_at').notNull().defaultNow(),
 });
 
+/** INT-04 (0306): one estimate PDF request; `document` is emptied once drawn. */
+export const projectEstimateExports = pgTable('project_estimate_exports', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  projectId: uuid('project_id').notNull(),
+  version: integer('version').notNull(),
+  requestedByUserId: uuid('requested_by_user_id').references(() => users.id, {
+    onDelete: 'set null',
+  }),
+  status: text('status').notNull().default('queued'),
+  document: jsonb('document'),
+  pageCount: integer('page_count'),
+  byteSize: integer('byte_size'),
+  fileId: uuid('file_id').references(() => files.id, { onDelete: 'set null' }),
+  contentHash: text('content_hash'),
+  errorCode: text('error_code'),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+  updatedAt: tstz('updated_at').notNull().defaultNow(),
+});
+
 /** W4.04 (0116), W4.01 (0119): a photo on exactly one milestone, issue or estimate line of a job. */
 export const projectEvidence = pgTable('project_evidence', {
   id: uuid('id').primaryKey().defaultRandom(),
@@ -5739,6 +5773,7 @@ export const proQuoteProfiles = pgTable('pro_quote_profiles', {
   businessName: text('business_name').notNull(),
   address: text('address').notNull().default(''),
   stateCode: text('state_code'),
+  gstin: text('gstin'),
   phone: text('phone'),
   email: text('email'),
   logoFileId: uuid('logo_file_id').references(() => files.id, { onDelete: 'set null' }),

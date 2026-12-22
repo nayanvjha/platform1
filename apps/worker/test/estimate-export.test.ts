@@ -1,0 +1,120 @@
+import { randomUUID } from 'node:crypto';
+import { QuoteDocument } from '@tatva/contracts';
+import { connectAs, createTempDatabase } from '@tatva/db/testing';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { runEstimateExport } from '../src/jobs/estimate-export';
+import { MemoryStorage } from './ard-helpers';
+
+/** INT-04 FR-10: the estimate PDF job. TEST FIXTURES only. */
+let temp: Awaited<ReturnType<typeof createTempDatabase>>;
+const storage = new MemoryStorage();
+/** The job runs with the worker's own rights. */
+let worker: ReturnType<typeof connectAs>;
+let projectId: string;
+let userId: string;
+
+const money = (paise: number, display: string) => ({ paise, display });
+const nil = money(0, '₹0.00');
+const total = money(236_000, '₹2,360.00');
+const doc = QuoteDocument.parse({
+  title: 'Estimate',
+  version: 1,
+  status: 'sent',
+  quote_number: 'QT/2026-27/0001',
+  sent_on: '2026-12-22',
+  valid_until: '2027-01-21',
+  expired: false,
+  business: null,
+  business_note: 'Business details removed',
+  rooms: [],
+  totals: {
+    subtotal: money(200_000, '₹2,000.00'),
+    discount: nil,
+    tax: money(36_000, '₹360.00'),
+    round_off: nil,
+    total,
+  },
+  tax_rows: [],
+  fee_options: [],
+  milestones: [],
+  amount_in_words: 'Rupees two thousand three hundred and sixty only',
+  payment_terms: '',
+  terms: '',
+  payment_instructions: '',
+  notes: [
+    'Estimate prepared by Former member. Tatva records this document; it does not handle payments.',
+  ],
+  issues: [],
+});
+
+async function request(document: unknown): Promise<string> {
+  const [row] = await temp.sql<{ id: string }[]>`
+    INSERT INTO project_estimate_exports (project_id, version, requested_by_user_id, document)
+    VALUES (${projectId}, 1, ${userId}, ${JSON.stringify(document)}::jsonb) RETURNING id`;
+  return row!.id;
+}
+
+beforeAll(async () => {
+  temp = await createTempDatabase();
+  worker = connectAs(temp.url, 'tatva_worker');
+  const user = async (phone: string) =>
+    (
+      await temp.sql<{ id: string }[]>`
+        INSERT INTO users (phone, name, status) VALUES (${phone}, 'Neha Jain', 'active') RETURNING id`
+    )[0]!.id;
+  userId = await user('+919042100001');
+  const proUser = await user('+919042100002');
+  const [pro] = await temp.sql<{ id: string }[]>`
+    INSERT INTO professionals (user_id, slug, display_name, primary_category_id)
+    SELECT ${proUser}, ${randomUUID()}, 'Ankit Sharma', id FROM categories WHERE slug = 'painters'
+    RETURNING id`;
+  const [c] = await temp.sql<{ id: string }[]>`
+    INSERT INTO conversations (homeowner_user_id, professional_id, status, first_reply_at)
+    VALUES (${userId}, ${pro!.id}, 'active', now()) RETURNING id`;
+  const [p] = await temp.sql<{ id: string }[]>`
+    INSERT INTO projects (conversation_id, homeowner_user_id, professional_id, title, created_by_user_id)
+    VALUES (${c!.id}, ${userId}, ${pro!.id}, 'Flat', ${proUser}) RETURNING id`;
+  projectId = p!.id;
+  await temp.sql`INSERT INTO project_estimates (project_id, version) VALUES (${projectId}, 1)`;
+});
+afterAll(async () => {
+  await worker?.end();
+  await temp?.drop();
+});
+
+describe('estimate-export', () => {
+  it('draws the estimate, stores a private file and empties the stored document', async () => {
+    const id = await request(doc);
+    let texts: string[] = [];
+    const deps = {
+      sql: worker,
+      storage,
+      onRendered: (r: { texts: string[] }) => (texts = r.texts),
+    };
+    expect(await runEstimateExport(deps, id)).toBe('ready');
+    expect(texts[0]).toBe('Estimate');
+    expect(texts).toContain('Total ₹2,360.00');
+    expect(texts).toContain('Business details removed');
+    const [row] = await temp.sql<
+      { status: string; document: unknown; purpose: string; owner: string }[]
+    >`
+      SELECT x.status, x.document, f.purpose, f.owner_user_id AS owner
+        FROM project_estimate_exports x JOIN files f ON f.id = x.file_id WHERE x.id = ${id}`;
+    expect(row).toEqual({
+      status: 'ready',
+      document: null,
+      purpose: 'project_export',
+      owner: userId,
+    });
+    expect(storage.objects.get(`exports/estimates/${id}.pdf`)).toBeDefined();
+    expect(await runEstimateExport(deps, id)).toBe('skipped');
+  });
+
+  it('marks a request it cannot draw as failed and keeps no document', async () => {
+    const id = await request({ title: 'x' });
+    await expect(runEstimateExport({ sql: worker, storage }, id)).rejects.toThrow();
+    const [row] = await temp.sql<{ status: string; error_code: string; document: unknown }[]>`
+      SELECT status, error_code, document FROM project_estimate_exports WHERE id = ${id}`;
+    expect(row).toEqual({ status: 'failed', error_code: 'render', document: null });
+  });
+});

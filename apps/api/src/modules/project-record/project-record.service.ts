@@ -32,6 +32,7 @@ import {
   type ProjectListQuery,
   type ProjectSide,
   type SendEstimateBody,
+  type AcceptEstimateBody,
 } from '@tatva/contracts';
 import {
   ESTIMATE_APPROVAL_WORDING_VERSION,
@@ -60,6 +61,7 @@ import {
 } from '../conversations/conversation-views';
 import { NTF, type InAppCopy } from '../notifications/catalogue';
 import { NotificationService } from '../notifications/notification.service';
+import { FeatureFlagsService } from '../settings/feature-flags.service';
 import { SETTING } from '../settings/keys';
 import { SettingsService } from '../settings/settings.service';
 import {
@@ -83,6 +85,12 @@ import {
   type ProjectRow,
   type SummaryRow,
 } from './project-record.views';
+import {
+  assertNotExpired,
+  copyPricing,
+  recordAcceptedFee,
+  stampPricedSend,
+} from '../quotation-studio/priced';
 import {
   applyAcceptedMilestones,
   assertSendable,
@@ -175,6 +183,7 @@ export class ProjectRecordService {
     private readonly settings: SettingsService,
     private readonly events: ServerEventsService,
     private readonly notifications: NotificationService,
+    private readonly flags: FeatureFlagsService,
     private readonly audit: AuditService,
     private readonly approvals: ApprovalsService,
   ) {
@@ -770,7 +779,7 @@ export class ProjectRecordService {
    * The draft, made when there is none: the next version, copying the lines (with their `line_key`s),
    * terms and GST of the newest sent, accepted or declined version so the diff matches (D-PR1-33).
    */
-  private async ensureDraft(tx: Tx, projectId: string): Promise<number> {
+  async ensureDraft(tx: Tx, projectId: string): Promise<number> {
     const draft = await this.draftOf(tx, projectId);
     if (draft) return draft.version;
     const [base] = (await tx.execute(sql`
@@ -796,6 +805,7 @@ export class ProjectRecordService {
                amount_paise, spec, source
           FROM project_estimate_lines WHERE project_id = ${projectId} AND version = ${base.version}`);
       await copyMilestones(tx, projectId, base.version, version);
+      await copyPricing(tx, projectId, base.version, version);
     } else {
       await tx.execute(sql`
         INSERT INTO project_estimates (project_id, version) VALUES (${projectId}, ${version})`);
@@ -804,7 +814,7 @@ export class ProjectRecordService {
   }
 
   /** Replaces the draft's lines and recomputes its totals with `computeTotals` (never a float round). */
-  private async writeLines(
+  async writeLines(
     tx: Tx,
     projectId: string,
     version: number,
@@ -856,7 +866,12 @@ export class ProjectRecordService {
       UPDATE project_estimates
          SET payment_terms = ${terms.payment_terms}, gst_mode = ${terms.gst_mode},
              gst_rate_percent = ${terms.gst_rate_percent}, subtotal_paise = ${totals.subtotal_paise},
-             gst_paise = ${totals.gst_paise}, total_paise = ${totals.total_paise}
+             gst_paise = ${totals.gst_paise}, total_paise = ${totals.total_paise},
+             -- A plain save replaces the lines, so any studio pricing on the draft is gone.
+             pricing_version = NULL, supplier_state_code = NULL, place_of_supply_state_code = NULL,
+             document_discount = NULL, discount_paise = 0, round_to_rupee = false,
+             round_off_paise = 0, cgst_paise = NULL, sgst_paise = NULL, igst_paise = NULL,
+             valid_until = NULL
        WHERE project_id = ${projectId} AND version = ${version} AND status = 'draft'`);
     await this.touch(tx, projectId);
   }
@@ -1398,6 +1413,10 @@ export class ProjectRecordService {
   async send(actor: UserActor, id: string, body: SendEstimateBody): Promise<Estimate> {
     await this.assertOn();
     const me = actor.userId;
+    // Read before the transaction: a settings read takes a second pool connection, and sends that
+    // each hold one while waiting for another can stall the whole pool.
+    const limit = await this.limit('estimate_send_per_hour');
+    const studio = await this.flags.isOn('quotation_studio');
     return this.db.db.transaction(async (tx) => {
       const { row } = await this.project(tx, actor, id, { seat: 'professional', lock: true });
       this.assertWritable(row);
@@ -1418,7 +1437,6 @@ export class ProjectRecordService {
       screen(reason);
       // W4.04: the milestones keep their rules against the final total and the send date.
       await assertSendable(tx, row.id, draft.version, Number(draft.total_paise));
-      const limit = await this.limit('estimate_send_per_hour');
       const [sent] = (await tx.execute(sql`
         SELECT count(*)::int AS n, ${sql.raw('to_char(min(sent_at) AT TIME ZONE \'UTC\', \'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"\')')} AS oldest
           FROM project_estimates WHERE project_id = ${row.id} AND sent_at > now() - interval '1 hour'`)) as unknown as {
@@ -1426,6 +1444,9 @@ export class ProjectRecordService {
         oldest: string | null;
       }[];
       if (Number(sent?.n ?? 0) >= limit) throw this.rateLimited(sent?.oldest ?? null, HOUR_S);
+
+      // INT-04: a priced quote gets its number, validity and business details as it is sent.
+      if (studio) await stampPricedSend(tx, row.professional_id, row.id, draft.version);
 
       // An older version still waiting on the homeowner is withdrawn: only the newest can be answered.
       await tx.execute(sql`
@@ -1563,12 +1584,14 @@ export class ProjectRecordService {
     actor: UserActor,
     id: string,
     version: number,
-    body: { version: number; total_paise: number },
+    body: AcceptEstimateBody,
   ): Promise<Project> {
     await this.assertOn();
     const me = actor.userId;
+    const studio = await this.flags.isOn('quotation_studio');
     return this.db.db.transaction(async (tx) => {
       const { row, e } = await this.answerable(tx, actor, id, version, body, true);
+      await assertNotExpired(tx, row.id, version);
       const change = row.accepted_estimate_version !== null;
       if (!change) await assertProfessionalVerified(tx, row.professional_id);
       await tx.execute(sql`
@@ -1581,6 +1604,10 @@ export class ProjectRecordService {
         UPDATE projects SET status = 'active', accepted_estimate_version = ${version}, accepted_at = now()
          WHERE id = ${row.id}`);
       if (!change) await this.linkSharedHome(tx, row.id, me);
+      if (body.fee_option_id !== undefined) {
+        if (!studio) throw new ApiError('NOT_FOUND');
+        await recordAcceptedFee(tx, row.id, version, body.fee_option_id, me);
+      }
       await this.recordEstimate(tx, row, me, version, Number(e.total_paise), 'approved');
       // W4.04: the accepted version's milestones become the agreed timeline, in this transaction.
       await applyAcceptedMilestones(

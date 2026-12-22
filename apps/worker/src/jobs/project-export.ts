@@ -160,5 +160,11 @@ export async function runProjectExportSweep(
      WHERE status IN ('queued', 'rendering')
        AND updated_at < now() - make_interval(mins => ${minutes})
     RETURNING id`;
-  return { stuck: rows.length };
+  const estimates = await deps.sql<{ id: string }[]>`
+    UPDATE project_estimate_exports
+       SET status = 'failed', error_code = 'stuck', document = NULL, updated_at = now()
+     WHERE status IN ('queued', 'rendering')
+       AND updated_at < now() - make_interval(mins => ${minutes})
+    RETURNING id`;
+  return { stuck: rows.length + estimates.length };
 }

@@ -49,6 +49,7 @@ import { PIPELINE_SYNC_MS, syncPipelineSchedulers } from './jobs/pipeline-schedu
 import { runTrustBadges, TRUST_BADGES_JOB } from './jobs/trust-badges';
 import { REPLY_METRICS_JOB, runReplyMetrics } from './jobs/reply-metrics';
 import { PLAN_SHEETS_SWEEP_JOB, runPlanSheets, runPlanSheetsSweep } from './jobs/plan-sheets';
+import { runEstimateExport } from './jobs/estimate-export';
 import { runProjectExport, runProjectExportSweep } from './jobs/project-export';
 import { runSpatialSnapshot } from './jobs/spatial-snapshot';
 import {
@@ -189,6 +190,7 @@ import {
   type AiRunData,
   type AiTagSuggestData,
 } from '@tatva/storage';
+import { ESTIMATE_EXPORT_JOB, type EstimateExportData } from '@tatva/contracts';
 import { AI_REAPER_JOB, AI_REAPER_PATTERN, runAiReaper } from './ai/reaper';
 import { qualityCheckTargets, runQualityCheck } from './ai/quality-checks';
 import { runAiJob } from './ai/run';
@@ -1002,6 +1004,15 @@ async function main(): Promise<void> {
           { final },
         );
         log.info({ job: job.name, exportId: export_id, outcome }, 'handover pack');
+        return { outcome };
+      }
+      if (job.name === ESTIMATE_EXPORT_JOB) {
+        const { export_id } = job.data as EstimateExportData;
+        const final = job.attemptsMade + 1 >= (job.opts.attempts ?? 1);
+        const outcome = await runEstimateExport({ sql: db.sql, storage, log }, export_id, {
+          final,
+        });
+        log.info({ job: job.name, exportId: export_id, outcome }, 'estimate pdf');
         return { outcome };
       }
       if (job.name === DRAWING_ISSUE_JOB) {

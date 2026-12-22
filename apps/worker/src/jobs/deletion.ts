@@ -340,6 +340,23 @@ async function eraseUser(tx: TransactionSql, userId: string): Promise<void> {
   await tx`
     DELETE FROM pro_quote_profiles WHERE professional_id IN
       (SELECT id FROM professionals WHERE user_id = ${userId})`;
+  // INT-04: the same details as printed on sent quotes, which stay with the client's project.
+  await tx`
+    UPDATE project_estimates SET business_snapshot = NULL
+     WHERE business_snapshot IS NOT NULL AND project_id IN
+       (SELECT p.id FROM projects p JOIN professionals pr ON pr.id = p.professional_id
+         WHERE pr.user_id = ${userId})`;
+  // And every PDF drawn from their quotes, whoever asked for it: it prints the same details.
+  await tx`
+    UPDATE files SET deleted_at = coalesce(deleted_at, now()) WHERE id IN
+      (SELECT x.file_id FROM project_estimate_exports x
+         JOIN projects p ON p.id = x.project_id
+         JOIN professionals pr ON pr.id = p.professional_id
+        WHERE pr.user_id = ${userId})`;
+  await tx`
+    DELETE FROM project_estimate_exports WHERE requested_by_user_id = ${userId} OR project_id IN
+      (SELECT p.id FROM projects p JOIN professionals pr ON pr.id = p.professional_id
+        WHERE pr.user_id = ${userId})`;
   await tx`
     DELETE FROM pro_quote_counters WHERE professional_id IN
       (SELECT id FROM professionals WHERE user_id = ${userId})`;
@@ -381,6 +398,9 @@ async function eraseUser(tx: TransactionSql, userId: string): Promise<void> {
   // HZ-08 (0270): a professional the person put on another member's shortlist, with the private note they
   // wrote. The person's own projects' lists cascade with the projects below.
   await tx`DELETE FROM project_shortlist WHERE added_by_user_id = ${userId}`;
+  // HZ-06 (0331): the person's saved directory searches (their filters, pincode included). The user
+  // row is kept and anonymised, so the foreign key never cascades.
+  await tx`DELETE FROM saved_directory_searches WHERE user_id = ${userId}`;
   // HZ-09 (0271): the structured facts of the consultation requests the person sent (area, budget,
   // pincode, note). The first message stays with the conversation as any message does (KEEP).
   await tx`DELETE FROM consultation_requests WHERE requested_by_user_id = ${userId}`;
