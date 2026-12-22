@@ -20,8 +20,8 @@ vi.mock('./review-write-client', () => ({
 }));
 const { ReviewWritePage } = await import('./ReviewWritePage');
 
-// Not a secret: only its shape matters (capitals, `_` and `-`, 32 characters).
-const TOKEN = `Test_${'A-'.repeat(13)}z`;
+// Not a secret. The capitals and `_` prove the path keeps its case.
+const TOKEN = 'test-only-review-link-token-PAD_Ab';
 const PROJECT = '00000000-0000-4000-8000-000000000001';
 const job = { project_id: PROJECT, project_title: 'Kitchen', professional_name: 'Asha' };
 
