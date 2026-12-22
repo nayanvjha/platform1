@@ -10,6 +10,7 @@ import {
   type ConsultationTimeline,
   ConsultationWindow as ConsultationWindowSchema,
   type ConsultationWindow,
+  type ErrorCode,
 } from '@tatva/contracts';
 import { api, ApiError } from '@/lib/api';
 import { featureOn, type Features } from '@/lib/features';
@@ -275,11 +276,16 @@ export function consultationProblem(p: EnquiryProblem): string {
   }
 }
 
+const PROJECT_WORDS: Partial<Record<ErrorCode, string>> = {
+  AI_OUTPUT_UNDER_REVIEW: CONSULT_COPY.conceptChecking,
+  PROJECT_ARCHIVED: CONSULT_COPY.archived,
+};
+
 /** The refusals about the project itself; null for any other failure. */
 export function projectProblem(err: unknown): string | null {
   if (!(err instanceof ApiError)) return null;
-  if (err.code === 'AI_OUTPUT_UNDER_REVIEW') return CONSULT_COPY.conceptChecking;
-  if (err.code === 'PROJECT_ARCHIVED') return CONSULT_COPY.archived;
+  const words = PROJECT_WORDS[err.code as ErrorCode];
+  if (words) return words;
   if (err.code === 'VALIDATION_FAILED' && JSON.stringify(err.details).includes('not_on_project'))
     return CONSULT_COPY.notOnProject;
   return null;
