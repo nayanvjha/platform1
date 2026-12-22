@@ -669,10 +669,12 @@ export class CanvasCollabService {
           include_photos: boolean;
         }[])
       : [];
+    // As on the document itself: a professional on the project works on a moodboard like an editor.
+    const as = role === 'professional' ? 'editor' : role;
     return {
-      role,
+      role: as,
       can_link: mine,
-      can_export: exportOn && (role === 'owner' || role === 'editor'),
+      can_export: exportOn && (as === 'owner' || as === 'editor'),
       links: rows.map((r) => ({
         id: r.id,
         role: r.role,

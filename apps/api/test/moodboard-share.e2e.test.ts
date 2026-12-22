@@ -69,7 +69,7 @@ async function place(type: string, props: Record<string, unknown>, parent: strin
 
 beforeAll(async () => {
   h = await createHarness({ valkeyDb: 12 });
-  const make = memberFactory(h, '+9198000178');
+  const make = memberFactory(h, '97896');
   owner = await make('Asha Rao', 'homeowner');
   stranger = await make('Neha Jain', 'homeowner');
   await h.valkey.flushdb();

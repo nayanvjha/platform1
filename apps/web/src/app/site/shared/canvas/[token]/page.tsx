@@ -21,11 +21,11 @@ import { presentMode } from '@/components/canvas/shared-canvas';
  * G-15: a canvas shared as a view-only or comment-only link. Read on the server with no sign-in; never
  * indexed; the token keeps its case and never leaves as a referrer. The canvas is drawn with the same
  * renderer as exports, so "Made with Tatva AI" marks, match labels and credits show here too; comment pins
- * are not drawn. A missing, revoked or expired link is a 404 with "This link is private or has
- * expired." (`../../not-found.tsx`). A comment link lists the threads; a signed-in member may comment.
+ * are not drawn. A missing, stopped or expired link is a 404 with "This moodboard is no longer
+ * shared" (`./not-found.tsx`). A comment link lists the threads; a signed-in member may comment.
  */
 export const metadata: Metadata = {
-  title: { absolute: 'A canvas shared with you | Tatva' },
+  title: { absolute: 'A moodboard shared with you | Tatva' },
   robots: { index: false, follow: false },
   referrer: 'no-referrer',
 };
@@ -78,12 +78,19 @@ export default async function SharedCanvasRoute({
         </p>
       )}
       <h1 className="t-title-1">{c.title}</h1>
-      {c.elements.some((e) => e.props.made_with_ai === true) ? (
+      {scene.hasTatvaAiItem(c.elements) ? (
         // W1.01: every Tatva AI picture here is level 1; the renderer prints it on each picture too.
-        <OutputLevelBadge level={1} reason={AI_PICTURE_LEVEL.output_level_reason} />
+        <>
+          <OutputLevelBadge level={1} reason={AI_PICTURE_LEVEL.output_level_reason} />
+          {shareOn ? (
+            <p className={styles.note} data-testid="shared-ai-label">
+              {scene.TATVA_AI_LABEL}
+            </p>
+          ) : null}
+        </>
       ) : null}
       {svg && svgDark ? (
-        <div role="img" aria-label={`The canvas ${c.title}`}>
+        <div role="img" aria-label={`The moodboard ${c.title}`}>
           {/* The SVG is built from escaped text by the shared renderer (no markup from the canvas passes through). */}
           <div
             className={`${styles.canvasView} ${canvasStyles.sharedLight}`}
@@ -97,7 +104,7 @@ export default async function SharedCanvasRoute({
           />
         </div>
       ) : (
-        <p className={styles.meta}>This canvas is empty.</p>
+        <p className={styles.meta}>This moodboard is empty.</p>
       )}
       {c.threads && !present ? <SharedCanvasComments token={token} threads={c.threads} /> : null}
       <p className={styles.note}>
