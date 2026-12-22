@@ -10,13 +10,18 @@ import {
 import type { DbHandle } from '@tatva/db';
 import { sql } from 'drizzle-orm';
 import type { UserActor } from '../../common/access/current-user.decorator';
+import { AuditService } from '../../common/audit/audit.service';
+import type { Tx } from '../../common/database/transaction';
 import { ApiError } from '../../common/errors/api-error';
 import { IdempotencyService } from '../../common/idempotency/idempotency.service';
+import { ENV, type Env } from '../../config/env';
 import { DB } from '../../infra/infra.module';
+import { assertAiOutputReleasable } from '../ai/output-review';
+import { ownedVersion, shareVersionInConversation } from '../ai/redesign-card';
 import { projectAccess } from '../projects/project-access';
 import { FeatureFlagsService } from '../settings/feature-flags.service';
 import { requestText, responseText, windowsIssue } from './consultation-rules';
-import type { Runner } from './conversation-views';
+import { firstName, type Runner } from './conversation-views';
 import { ConversationsService } from './conversations.service';
 
 interface Row {
@@ -93,7 +98,9 @@ async function latest(runner: Runner, conversationId: string): Promise<Row | und
  * message is plain text built from the facts (so every app shows it), and a `consultation_requests`
  * row keeps the same facts for the professional's brief and the pipeline. 404 while
  * `mvx_consultation` is off. Idempotent by the `Idempotency-Key` header (sending twice returns the
- * same request). Sharing a board or plan stays the existing `enquiry_project_share` grants.
+ * same request). Sharing a board or plan stays the existing `enquiry_project_share` grants, and a
+ * Tatva AI concept the existing conversation share of that one version. The project itself changes
+ * only when the member asked for it (`update_project`).
  */
 @Injectable()
 export class ConsultationService {
@@ -102,6 +109,8 @@ export class ConsultationService {
     private readonly conversations: ConversationsService,
     private readonly idempotency: IdempotencyService,
     private readonly flags: FeatureFlagsService,
+    private readonly audit: AuditService,
+    @Inject(ENV) private readonly env: Env,
   ) {}
 
   private async assertOn() {
@@ -116,6 +125,11 @@ export class ConsultationService {
     await this.assertOn();
     const limits = await this.conversations.limits();
     const gates = body.project_share ? await this.conversations.projectShareGates() : null;
+    if (body.concept_version_ids) {
+      await this.flags.assertOn('enquiry_project_share');
+      await this.flags.assertOn('ai_redesign');
+      await this.flags.assertOn('sharing');
+    }
     const me = actor.userId;
     return this.handle.db.transaction(async (tx) => {
       const result = await this.idempotency.run(
@@ -163,6 +177,14 @@ export class ConsultationService {
             gates,
           );
           const conversationId = started.body.conversation.id;
+          if (body.concept_version_ids)
+            await this.shareConcepts(
+              tx,
+              me,
+              conversationId,
+              body.home_project_id!,
+              body.concept_version_ids,
+            );
           const [row] = (await tx.execute(sql`
             INSERT INTO consultation_requests
               (conversation_id, message_id, requested_by_user_id, home_project_id, room_type, area_sqft,
@@ -193,6 +215,56 @@ export class ConsultationService {
       );
       return result;
     });
+  }
+
+  /**
+   * FR-3: the ticked concepts, each as its own `redesign` message with the existing conversation
+   * share of that one version. Only the project's owner, only their own Tatva AI versions that are
+   * on that project, and only pictures that passed review; one refusal refuses the whole request.
+   */
+  private async shareConcepts(
+    tx: Tx,
+    me: string,
+    conversationId: string,
+    projectId: string,
+    versionIds: string[],
+  ): Promise<void> {
+    const head = await projectAccess(tx, me, projectId, 'owner', { missing: 'NOT_FOUND' });
+    if (head.archived) throw new ApiError('PROJECT_ARCHIVED');
+    const [who] = (await tx.execute(sql`SELECT name FROM users WHERE id = ${me}`)) as unknown as {
+      name: string | null;
+    }[];
+    let last: string | null = null;
+    for (const versionId of versionIds) {
+      const [onProject] = (await tx.execute(sql`
+        SELECT pa.id FROM project_assets pa
+          JOIN redesign_versions v ON v.id = pa.redesign_version_id AND v.made_with_ai
+          JOIN design_projects p ON p.id = v.project_id
+                                AND p.owner_user_id = ${me} AND p.deleted_at IS NULL
+         WHERE pa.project_id = ${projectId} AND pa.kind = 'redesign_version'
+           AND pa.redesign_version_id = ${versionId} AND pa.deleted_at IS NULL`)) as unknown as {
+        id: string;
+      }[];
+      if (!onProject) throw refuse('concept_version_ids', 'not_on_project');
+      const version = await ownedVersion(tx, me, versionId, true);
+      assertAiOutputReleasable(version.file_purpose, version.file_moderation);
+      const { card, fallback } = await shareVersionInConversation(tx, this.audit, {
+        me,
+        version,
+        conversationId,
+        senderFirstName: firstName(who?.name ?? null),
+        webUrl: this.env.PUBLIC_WEB_URL ?? '',
+      });
+      const [msg] = (await tx.execute(sql`
+        INSERT INTO messages (conversation_id, sender_user_id, kind, body, card, client_msg_id, created_at)
+        VALUES (${conversationId}, ${me}, 'redesign'::message_kind, ${fallback},
+                ${JSON.stringify(card)}::jsonb, ${randomUUID()}, clock_timestamp())
+        RETURNING id`)) as unknown as { id: string }[];
+      last = msg!.id;
+    }
+    await tx.execute(sql`
+      UPDATE conversations SET last_message_at = now(), homeowner_last_read_message_id = ${last}
+       WHERE id = ${conversationId}`);
   }
 
   /** The latest request on a conversation, for either participant. */

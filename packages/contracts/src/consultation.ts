@@ -15,6 +15,8 @@ const isoInstant = z.iso.datetime({ offset: false });
  */
 export const CONSULTATION_MESSAGE_MAX = 500;
 export const CONSULTATION_WINDOWS_MAX = 3;
+/** Tatva AI concepts one request may share. */
+export const CONSULTATION_CONCEPTS_MAX = 5;
 /** New consultation requests per member per day (spam control). */
 export const CONSULTATION_PER_DAY = 5;
 
@@ -66,8 +68,23 @@ export const ConsultationCreate = z
     client_msg_id: id,
     /** Items ticked to share (existing grants; behind `enquiry_project_share`). Nothing by default. */
     project_share: EnquiryProjectShareInput.optional(),
+    /**
+     * FR-3: Tatva AI concepts ticked to share: versions of the homeowner's own room designs that are
+     * on `home_project_id`. Each gets the existing conversation share of that one version. Behind
+     * `enquiry_project_share`, `ai_redesign` and `sharing`.
+     */
+    concept_version_ids: z
+      .array(id)
+      .min(1)
+      .max(CONSULTATION_CONCEPTS_MAX)
+      .refine((ids) => new Set(ids).size === ids.length, { message: 'duplicate_id' })
+      .optional(),
   })
-  .strict();
+  .strict()
+  .refine((v) => v.home_project_id || !v.concept_version_ids, {
+    message: 'project_required',
+    path: ['home_project_id'],
+  });
 export type ConsultationCreate = z.infer<typeof ConsultationCreate>;
 
 export const ConsultationStatus = z.enum(['requested', 'accepted', 'proposed', 'declined']);
