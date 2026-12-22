@@ -4,6 +4,7 @@ import { IntentStep } from '@/components/onboarding/IntentStep';
 import { SettingUp } from '@/components/onboarding/SettingUp';
 import { OnboardingResume } from '@/components/onboarding/OnboardingResume';
 import RoleScreen from '@/app/onboarding/role';
+import { OnboardingGoalsRow } from '@/components/onboarding/OnboardingGoalsRow';
 import type * as ReactModule from 'react';
 import type * as ApiModule from '@/lib/api';
 import type * as CacheModule from '@/lib/offline-cache';
@@ -149,11 +150,23 @@ describe('setting up', () => {
     on = ['mvx_onboarding_intent', 'room_upload'];
     await refreshFeatures();
     show(<SettingUp />);
-    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/home'));
+    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/home?welcome=1'));
     expect(posts()).toHaveLength(1);
     expect(posts()[0]![1]!.body).toEqual({ intent: 'redesign', city: 'Pune' });
     expect(mockPush).toHaveBeenCalledWith('/ai');
     expect(mockStore.has(KEY)).toBe(false);
+  });
+
+  it('opens Redesign my room with the new project attached', async () => {
+    mockStore.set(KEY, JSON.stringify({ ...held, intent: 'redesign' }));
+    on = ['mvx_onboarding_intent', 'room_upload', 'ai', 'ai_workspace', 'mvx_ai_designer_entry'];
+    await refreshFeatures();
+    show(<SettingUp />);
+    await waitFor(() => expect(mockPush).toHaveBeenCalled());
+    expect(mockPush).toHaveBeenCalledWith({
+      pathname: '/ai/designer',
+      params: { home_project: PROJECT },
+    });
   });
 
   it('keeps the answers after a failure and sends them again on Retry', async () => {
@@ -167,7 +180,7 @@ describe('setting up', () => {
       fireEvent.press(retry);
       return Promise.resolve();
     });
-    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/home'));
+    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/home?welcome=1'));
     expect(posts()).toHaveLength(2);
   });
 });
@@ -198,6 +211,20 @@ describe('resume', () => {
     answer = state(false);
     show(<OnboardingResume />);
     await waitFor(() => expect(mockStore.has(KEY)).toBe(false));
+    expect(mockReplace).not.toHaveBeenCalled();
+  });
+});
+
+describe('an existing homeowner while the switch is off', () => {
+  it('sees no Account row, is never sent back and nothing is asked', async () => {
+    on = [];
+    await refreshFeatures();
+    mockStore.set(KEY, JSON.stringify(held));
+    show(<OnboardingGoalsRow role="homeowner" />);
+    expect(screen.queryByText('Change my interests and goals')).toBeNull();
+    show(<OnboardingResume />);
+    await act(() => Promise.resolve());
+    expect(mockRequest.mock.calls.map(([p]) => p)).toEqual(['/app/features', '/app/features']);
     expect(mockReplace).not.toHaveBeenCalled();
   });
 });

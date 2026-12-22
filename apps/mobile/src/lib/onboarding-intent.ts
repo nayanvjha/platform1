@@ -8,6 +8,7 @@ import {
 } from '@tatva/contracts';
 import type { Href } from 'expo-router';
 import { z } from 'zod';
+import { designerOn } from '@/components/ai-workspace/designer-model';
 import { api } from './api';
 import { featureOn, type Features } from './features';
 import { createChoices, type CreateChoiceId } from './nav-v3';
@@ -109,5 +110,10 @@ export function landingRoute(
     latestProject: null,
     projectsOn: spineOn(f),
   }).find((c) => c.id === id);
-  return choice?.route ?? null;
+  if (!choice) return null;
+  // FR-5: Redesign my room opens with the first project attached (the designer keeps it only
+  // while the Studio switch lets the server take it).
+  if (id === 'redesign' && designerOn(f))
+    return { pathname: '/ai/designer', params: { home_project: projectId } };
+  return choice.route;
 }

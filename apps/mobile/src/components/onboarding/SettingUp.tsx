@@ -41,7 +41,8 @@ export function SettingUp() {
       if (!body) return router.replace('/onboarding/homeowner/intent');
       const done = await onboardingApi.finish(body);
       await dropAnswers();
-      router.replace('/home');
+      // FR-5: the first arrival still gets Home's welcome, under the screen for the intent.
+      router.replace('/home?welcome=1');
       const to = landingRoute(done.landing, done.project_id, features);
       if (to) router.push(to);
     } catch {
@@ -64,7 +65,7 @@ export function SettingUp() {
       title={INTENT_COPY.setting}
       lead={<ProgressSteps step={5} total={5} />}
       onBack={back}
-      banner={offline ? <ScreenOfflineBanner message="Your answers are kept." /> : null}
+      banner={offline ? <ScreenOfflineBanner message={INTENT_COPY.kept} /> : null}
       footer={
         offline ? (
           <Button
