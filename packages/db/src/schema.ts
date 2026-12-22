@@ -1173,7 +1173,9 @@ export const consultationRequests = pgTable('consultation_requests', {
   localityId: uuid('locality_id'),
   pincode: text('pincode'),
   mode: text('mode').notNull(),
-  windows: jsonb('windows').notNull().default(sql`'[]'::jsonb`),
+  windows: jsonb('windows')
+    .notNull()
+    .default(sql`'[]'::jsonb`),
   note: text('note'),
   status: text('status').notNull().default('requested'),
   acceptedWindow: jsonb('accepted_window'),
