@@ -317,3 +317,170 @@ describe('answering a consultation request', () => {
     }
   });
 });
+
+/** FR-2 and FR-3: what the member ticked for their project, and nothing else. */
+describe('the project behind the request', () => {
+  const setting = (key: string, value: object) =>
+    h.db
+      .sql`INSERT INTO settings (key, value, description) VALUES (${key}, ${JSON.stringify(value)}::jsonb, 'test')
+             ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`;
+  const member = async (name: string) => {
+    const own = await k.homeowner(name, 'homeowner');
+    const project = await request(k.server())
+      .post('/api/v1/home-projects')
+      .set(bearer(own.token))
+      .send({ name: 'Our flat' })
+      .expect(201);
+    return { ...own, project: (project.body as { id: string }).id };
+  };
+  const file = async (owner: string, purpose: 'ai_input' | 'ai_output', status: string) => {
+    const key = `files/${randomUUID()}`;
+    const variants = { original: `${key}/o.jpg`, display: `${key}/d.jpg`, thumb: `${key}/t.jpg` };
+    const [row] = await h.db.sql<{ id: string }[]>`
+      INSERT INTO files (owner_user_id, purpose, visibility, storage_key, mime, size_bytes, scan_status,
+                         exif_stripped, moderation_status, variants, source_kind)
+      VALUES (${owner}, ${purpose}, 'private', ${key}, 'image/jpeg', 10, 'clean', true,
+              ${status}::moderation_status, ${JSON.stringify(variants)}::jsonb,
+              ${purpose === 'ai_output' ? 'ai_output' : 'user_upload'})
+      RETURNING id`;
+    return row!.id;
+  };
+  /** A room design with the photo (v1) and a Tatva AI version (v2), both on the home project. */
+  const concept = async (userId: string, project: string, title: string, status = 'approved') => {
+    const [p] = await h.db.sql<{ id: string }[]>`
+      INSERT INTO design_projects (owner_user_id, title, room_type)
+      VALUES (${userId}, ${title}, 'study') RETURNING id`;
+    const photo = await file(userId, 'ai_input', 'pending');
+    const made = await file(userId, 'ai_output', status);
+    const version = async (number: number, ai: boolean) => {
+      const [v] = await h.db.sql<{ id: string }[]>`
+        INSERT INTO redesign_versions (project_id, user_id, number, kind, file_id, original_file_id, made_with_ai)
+        VALUES (${p!.id}, ${userId}, ${number}, ${ai ? 'ai_redesign' : 'original'}, ${ai ? made : photo},
+                ${photo}, ${ai}) RETURNING id`;
+      await h.db.sql`
+        INSERT INTO project_assets (project_id, kind, redesign_version_id, title, source_kind, made_with_ai, added_by)
+        VALUES (${project}, 'redesign_version', ${v!.id}, ${title}, 'studio', ${ai}, ${userId})`;
+      return v!.id;
+    };
+    return { photo: await version(1, false), made: await version(2, true) };
+  };
+  const brief = async (project: string) => {
+    const [row] = await h.db.sql<{ request_brief: unknown }[]>`
+      SELECT request_brief FROM home_projects WHERE id = ${project}`;
+    return row!.request_brief;
+  };
+
+  beforeAll(async () => {
+    await setFlag('features.enquiry_project_share', true);
+    await setting('features.ai', { enabled: true });
+    await setting('features.flags', { overrides: {} });
+    await setting('ai.capabilities', {
+      room_analysis: true,
+      design_brief: false,
+      room_redesign: true,
+      moodboard: false,
+    });
+  });
+
+  it('changes the project only with "Update my project too", and keeps what was left empty', async () => {
+    const m = await member('Anil Mehta');
+    await send(m.token, body(pro.proId, { home_project_id: m.project })).expect(201);
+    expect(await brief(m.project)).toBeNull();
+    const update = { home_project_id: m.project, update_project: true };
+    await send(m.token, body(pro.proId, update)).expect(200);
+    expect(await brief(m.project)).toEqual({
+      room_focus: 'kitchen',
+      budget_band: '5_to_15l',
+      timeline: 'within_1_month',
+      area_sqft: 120,
+      pincode: '122011',
+    });
+    await send(
+      m.token,
+      body(pro.proId, {
+        ...update,
+        budget_band: '15_to_40l',
+        area_sqft: undefined,
+        pincode: undefined,
+      }),
+    ).expect(200);
+    expect(await brief(m.project)).toMatchObject({ budget_band: '15_to_40l', area_sqft: 120 });
+    // The project read keeps its shape: installed apps parse it strictly.
+    const read = await request(k.server())
+      .get(`/api/v1/home-projects/${m.project}`)
+      .set(bearer(m.token))
+      .expect(200);
+    expect(read.body).not.toHaveProperty('request_brief');
+  });
+
+  it('lets a viewer of the project link it but not change it, and a stranger neither', async () => {
+    const m = await member('Bina Shah');
+    const viewer = await k.homeowner('Chetan Shah', 'homeowner');
+    await h.db.sql`INSERT INTO project_members (project_id, user_id, role, status, invited_by)
+                   VALUES (${m.project}, ${viewer.userId}, 'viewer', 'active', ${m.userId})`;
+    const update = { home_project_id: m.project, update_project: true };
+    expect((await send(viewer.token, body(pro.proId, update))).status).toBe(404);
+    const stranger = await k.homeowner('Dev Nair', 'homeowner');
+    expect((await send(stranger.token, body(pro.proId, update))).status).toBe(404);
+    expect(await brief(m.project)).toBeNull();
+  });
+
+  it('shares the ticked concept only, and the professional opens that one version', async () => {
+    const m = await member('Esha Rao');
+    const a = await concept(m.userId, m.project, 'Warm study');
+    const b = await concept(m.userId, m.project, 'Secret study');
+    const c = ConsultationCreated.parse(
+      (
+        await send(
+          m.token,
+          body(pro.proId, { home_project_id: m.project, concept_version_ids: [a.made] }),
+        ).expect(201)
+      ).body,
+    );
+    const shares = await h.db.sql<{ id: string; version_id: string }[]>`
+      SELECT id, version_id FROM redesign_shares WHERE conversation_id = ${c.conversation.id}`;
+    expect(shares.map((s) => s.version_id)).toEqual([a.made]);
+    const thread = MessageList.parse(
+      (
+        await request(k.server())
+          .get(`${CONV}/${c.conversation.id}/messages`)
+          .set(bearer(pro.token))
+          .expect(200)
+      ).body,
+    );
+    // Older apps read both as plain text.
+    expect(thread.data.map((x) => x.kind)).toEqual(['text', 'text']);
+    expect(thread.data[1]!.body).toContain('sent a room design: Warm study, version 2');
+    expect(JSON.stringify(thread)).not.toContain('Secret study');
+    const open = (token: string) =>
+      request(k.server())
+        .get(`/api/v1/rooms/received/${c.conversation.id}/${shares[0]!.id}`)
+        .set(bearer(token));
+    expect((await open(pro.token)).status).toBe(200);
+    expect((await open(pro2.token)).status).toBe(404);
+    expect(b.made).not.toBe(a.made);
+  });
+
+  it('refuses a photo, another member concept, one under review, and all of it with sharing off', async () => {
+    const m = await member('Farah Khan');
+    const other = await member('Gita Das');
+    const mine = await concept(m.userId, m.project, 'Mine');
+    const checking = await concept(m.userId, m.project, 'Checking', 'pending');
+    // Someone else's design, even when it sits on this member's project.
+    const theirs = await concept(other.userId, m.project, 'Theirs');
+    const ask = (id: string) =>
+      send(m.token, body(pro.proId, { home_project_id: m.project, concept_version_ids: [id] }));
+    expect((await ask(mine.photo)).status).toBe(400);
+    expect((await ask(theirs.made)).status).toBe(400);
+    const held = await ask(checking.made);
+    expect(held.status).toBe(409);
+    expect(errorOf(held.body).code).toBe('AI_OUTPUT_UNDER_REVIEW');
+    await setFlag('features.enquiry_project_share', false);
+    expect((await ask(mine.made)).status).toBe(404);
+    await setFlag('features.enquiry_project_share', true);
+    // A refusal leaves nothing behind: no conversation, no request, no share.
+    const [n] = await h.db.sql<{ n: number }[]>`
+      SELECT count(*)::int AS n FROM conversations WHERE homeowner_user_id = ${m.userId}`;
+    expect(n!.n).toBe(0);
+  });
+});

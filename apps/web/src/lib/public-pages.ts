@@ -2,7 +2,9 @@ import {
   isReservedSlug,
   PortfolioProjectPublic,
   ProfessionalExtras,
+  ProfessionalPage,
   ProfessionalProfile,
+  ProfessionalReviewPage,
   PublicSlug,
 } from '@tatva/contracts';
 import { headers } from 'next/headers';
@@ -24,6 +26,21 @@ export const loadProfile = cache(async (slug: string): Promise<PublicRead<Profes
  */
 export async function loadExtras(slug: string): Promise<ProfessionalExtras | null> {
   const read = await publicRead(`/professionals/${slug}/extras`, ProfessionalExtras);
+  return read.kind === 'ok' ? read.data : null;
+}
+
+/**
+ * HZ-07: the profile page v2 facts. Null while `mvx_profile_v2` is off (the route answers 404),
+ * on an older API, or when the read failed: the page then renders exactly as before.
+ */
+export async function loadProfilePage(slug: string): Promise<ProfessionalPage | null> {
+  const read = await publicRead(`/professionals/${slug}/page`, ProfessionalPage);
+  return read.kind === 'ok' ? read.data : null;
+}
+
+/** HZ-05: the first page of reviews with the summary. Null while `mvx_reviews` is off or on failure. */
+export async function loadReviews(slug: string): Promise<ProfessionalReviewPage | null> {
+  const read = await publicRead(`/professionals/${slug}/reviews`, ProfessionalReviewPage);
   return read.kind === 'ok' ? read.data : null;
 }
 
