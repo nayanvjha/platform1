@@ -302,6 +302,7 @@ describe('route coverage', () => {
       'GET /api/v1/home-projects/:id/people session',
       'GET /api/v1/home-projects/:id/progress session',
       'GET /api/v1/home-projects/:id/requirements session',
+      'GET /api/v1/home-projects/:id/saved-notes session',
       'GET /api/v1/home-projects/:id/shortlist session',
       'GET /api/v1/home-projects/:id/shortlist/compare session',
       'GET /api/v1/home-projects/:id/steps session',

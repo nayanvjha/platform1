@@ -37,5 +37,8 @@ export const SAVED = {
       ? `In project: ${links[0]!.projectName}`
       : `In project: ${links[0]!.projectName} and ${links.length - 1} more`,
   unlink: (project: string) => `Unlink from ${project}`,
+  notesTitle: 'From your saves',
+  likedBecause: (note: string) => `Liked because: ${note}`,
+  notesLine: 'Only you see these.',
   unlinkFailed: 'That did not work. Try again.',
 } as const;

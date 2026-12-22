@@ -31,6 +31,7 @@ import { OfflineLine } from '../OfflineLine';
 import { BriefBoards, BriefFacts, BriefTabStrip, type BriefTab } from '../projects/BriefTabs';
 import { HUB, HubSummary } from '../projects/HubSummary';
 import { useProjectActions } from '../projects/ProjectActions';
+import { LikedBecause } from '../saved/LikedBecause';
 import {
   HubActivity,
   HubBrain,
@@ -626,7 +627,10 @@ export function HomeProjectScreen({
       >
         <View testID="mode-body-brief" style={styles.briefBody}>
           {tab === 'board' && saved ? (
-            <BriefBoards boards={saved} />
+            <>
+              <BriefBoards boards={saved} />
+              <LikedBecause projectId={id} />
+            </>
           ) : tab === 'rooms' || tab === 'budget' || tab === 'decisions' ? (
             <BriefFacts
               projectId={id}

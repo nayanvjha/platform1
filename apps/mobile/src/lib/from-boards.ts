@@ -1,6 +1,7 @@
 import {
   type HomeProjectFromBoards,
   HomeProjectFromBoardsResult,
+  ProjectSavedNotes,
   type SpineProject,
 } from '@tatva/contracts';
 import { api } from './api';
@@ -17,6 +18,13 @@ export const makeProjectFromBoards = (body: HomeProjectFromBoards, idempotencyKe
     idempotencyKey,
     schema: HomeProjectFromBoardsResult,
     screenId: 'B-01',
+  });
+
+/** FR-7: the member's own notes on the saves linked to a project. */
+export const readSavedNotes = (projectId: string) =>
+  api.request(`/home-projects/${encodeURIComponent(projectId)}/saved-notes`, {
+    schema: ProjectSavedNotes,
+    screenId: 'HP-02',
   });
 
 /** One project a board is in. `canUnlink`: the member may change that project (owner or editor). */
