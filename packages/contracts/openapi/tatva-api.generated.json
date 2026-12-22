@@ -54272,6 +54272,23 @@
         ],
         "additionalProperties": false
       },
+      "SupplierEnquiryPicture": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "url",
+          "expires_at"
+        ],
+        "additionalProperties": false
+      },
       "CatalogueSupplierPage": {
         "type": "object",
         "properties": {
@@ -70613,6 +70630,18 @@
           "matching",
           "items",
           "price_display"
+        ],
+        "additionalProperties": false
+      },
+      "ShopPreferences": {
+        "type": "object",
+        "properties": {
+          "notify_when_listed": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "notify_when_listed"
         ],
         "additionalProperties": false
       },
@@ -146892,6 +146921,141 @@
         }
       }
     },
+    "/supplier/enquiries/{id}/picture": {
+      "get": {
+        "operationId": "getSupplierEnquiryPicture",
+        "summary": "The one Tatva AI picture the member shared with this enquiry, as a short link; 404 when none or after 7 days (AI-09)",
+        "tags": [
+          "Supplier"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The one Tatva AI picture the member shared with this enquiry, as a short link; 404 when none or after 7 days (AI-09)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupplierEnquiryPicture"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Signed out",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "SUPPLIER_NOT_MEMBER or CSRF_REJECTED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND (switched off, or not this organisation)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/supplier/enquiries/{id}/replies": {
       "post": {
         "operationId": "replySupplierEnquiry",
@@ -147254,6 +147418,40 @@
                     "enum": [
                       "ec017-1"
                     ]
+                  },
+                  "context": {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "concept_match"
+                        ]
+                      },
+                      "output_id": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "share_picture": {
+                        "type": "boolean",
+                        "enum": [
+                          true
+                        ]
+                      },
+                      "consent_version": {
+                        "type": "string",
+                        "enum": [
+                          "ai09-picture-1"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "output_id",
+                      "share_picture",
+                      "consent_version"
+                    ],
+                    "additionalProperties": false
                   }
                 },
                 "required": [
@@ -162680,6 +162878,226 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ShopTheLook"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Signed out",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (not a homeowner), or CSRF_REJECTED on a cookie write",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND (not yours, or the workspace is off)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspace/shop-preferences": {
+      "get": {
+        "operationId": "getWorkspaceShopPreferences",
+        "summary": "Whether the member asked to be told when makers list more (AI-09); nothing is sent yet",
+        "tags": [
+          "Workspace"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The choice, off until made",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShopPreferences"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Signed out",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (not a homeowner), or CSRF_REJECTED on a cookie write",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND (not yours, or the workspace is off)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "putWorkspaceShopPreferences",
+        "summary": "Keep that choice (AI-09)",
+        "tags": [
+          "Workspace"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShopPreferences"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The choice as kept",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShopPreferences"
                 }
               }
             }

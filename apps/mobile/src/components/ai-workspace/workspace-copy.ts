@@ -1074,16 +1074,10 @@ export const WS = {
   // TODO(UX-03): the shared kit owns sheet copy keys.
   'ws.shop.open': 'Shop the look',
   'ws.shop.open_hint': 'Similar products for the items in this picture. Free.',
-  'ws.shop.title': 'Shop the look',
-  'ws.shop.note':
-    'Similar products. The picture was made by Tatva AI and does not show these exact items. No prices are shown here.',
   'ws.shop.loading': 'Finding similar products',
   'ws.shop.failed': 'Similar products could not be loaded. Try again.',
   'ws.shop.off': 'Matching products is switched off for now.',
   'ws.shop.none_item': 'No similar listed products yet.',
-  'ws.shop.none_all':
-    'No similar listed products yet. Save the picture and look again when makers list more.',
-  'ws.shop.size_unknown': 'Size not confirmed',
   'ws.shop.all_items': 'All items',
   'ws.shop.item_count': 'Choose an item',
   // RR-8: the budget band (words only) and the wall's direction for Vastu.

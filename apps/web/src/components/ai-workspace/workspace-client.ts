@@ -13,6 +13,8 @@ import {
   StartEditResponse,
   StartSegmentsResponse,
   SurfaceEditsResponse,
+  ShopPreferences,
+  ShopTheLook,
   CatalogueFinishList,
   type SurfaceEditsRequest,
   WorkspaceProject,
@@ -426,6 +428,19 @@ export const readConceptProducts = (id: string, outputId: string, o: Opts = {}) 
     { signal: o.signal },
     o.f,
   );
+
+/** AI-09: the items the concept names, each with similar listed products. */
+export const readShopTheLook = (id: string, outputId: string, o: Opts = {}) =>
+  memberFetch(
+    `/workspace/projects/${enc(id)}/concepts/${enc(outputId)}/shop-the-look`,
+    ShopTheLook,
+    { signal: o.signal },
+    o.f,
+  );
+export const readShopPreferences = (o: Opts = {}) =>
+  memberFetch('/workspace/shop-preferences', ShopPreferences, { signal: o.signal }, o.f);
+export const saveShopPreferences = (body: ShopPreferences, o: Opts = {}) =>
+  memberFetch('/workspace/shop-preferences', ShopPreferences, { method: 'PUT', body }, o.f);
 
 // ---- AI3-08: the design specification ------------------------------------------------------------
 

@@ -2077,3 +2077,22 @@ span.readingChip {
 .surfacePair .surfaceSwatch {
   cursor: default;
 }
+
+/* ---------- AI-09: Shop the look ---------- */
+.shopPicture {
+  display: block;
+  width: 100%;
+  border-radius: var(--tv-radius-img);
+  cursor: pointer;
+}
+
+.shopProduct {
+  display: grid;
+  gap: var(--tv-space-8);
+}
+
+.shopActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--tv-space-8);
+}

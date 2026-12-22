@@ -533,6 +533,10 @@ async function eraseUser(tx: TransactionSql, userId: string): Promise<void> {
   // AI3-12 (0108): the person's revision reasons and preference pairs (ids and codes only).
   await tx`DELETE FROM design_revisions WHERE actor_id = ${userId}`;
   await tx`DELETE FROM ai_preference_pairs WHERE owner_id = ${userId}`;
+  // AI-09 (0370): the pictures the person sent to makers and their shop choice. The products they
+  // were shown go with their projects just below (ON DELETE CASCADE).
+  await tx`DELETE FROM supplier_enquiry_pictures WHERE shared_by = ${userId}`;
+  await tx`DELETE FROM shop_preferences WHERE user_id = ${userId}`;
   await tx`DELETE FROM workspace_turns WHERE user_id = ${userId}`;
   await tx`DELETE FROM workspace_edits WHERE user_id = ${userId}`;
   await tx`DELETE FROM workspace_references WHERE user_id = ${userId}`;

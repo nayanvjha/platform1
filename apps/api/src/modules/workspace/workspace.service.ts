@@ -72,6 +72,7 @@ import {
   type CreateTurnResponse,
   type TurnDecisionResponse,
   type TurnPlanPreview,
+  ShopPreferences,
   type ShopTheLook,
   type WorkspaceTurnList,
   type WorkspaceUses,
@@ -118,6 +119,7 @@ import { WorkspaceSurfaceEditsService } from './workspace-surface-edits.service'
 import { WorkspaceTurnsService, type TurnHooks } from './workspace-turns.service';
 import { addMemory, cleanMemoryText, listMemory, removeMemory } from './project-memory';
 import { rememberKeep, storedPreferences, vastuPanel } from './preferences';
+import { ShopLookService } from './shop-look.service';
 import { ConceptProductsService } from './concept-products';
 import { ROOM_OPTION_KEYS, storedRoomOptions, wallGuidance, withBudgetWords } from './room-options';
 import { LOCKS_KEY, dedupeLocks, storedLocks } from './element-locks';
@@ -415,6 +417,7 @@ export class WorkspaceService {
     private readonly conceptProducts: ConceptProductsService,
     private readonly signals: DatasetSignalsService,
     private readonly surfaceEdits: WorkspaceSurfaceEditsService,
+    private readonly shop: ShopLookService,
   ) {}
 
   /** 404 unless `ai_workspace` is on; every route calls it first. */
@@ -1777,7 +1780,18 @@ export class WorkspaceService {
       input,
       category ? category.data : null,
     );
+    await this.shop.logShown(projectId, outputId, items);
     return { output_id: outputId, matching, items, price_display: 'not_shown' };
+  }
+
+  /** AI-09: the "tell me when makers list more" choice; 404 while the switch is off. */
+  async shopPreferences(actor: UserActor, rawBody?: unknown): Promise<ShopPreferences> {
+    await this.assertWorkspaceOn();
+    await this.features.assertOn('mvx_ai_shop_look');
+    if (rawBody === undefined) return this.shop.preferences(actor.userId);
+    const body = ShopPreferences.safeParse(rawBody);
+    if (!body.success) throw new ApiError('VALIDATION_FAILED');
+    return this.shop.savePreferences(actor.userId, body.data);
   }
 
   /** The concept's room, direction and style, read from what the run stored (404 for another's). */

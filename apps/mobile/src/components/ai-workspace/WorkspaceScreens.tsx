@@ -601,6 +601,15 @@ export function WorkspaceProjectRoute({ projectId }: { projectId: string | undef
   return <WorkspaceProjectScreen key={projectId} projectId={projectId} />;
 }
 
+/** AI-09: the concept's picture for the shop sheet, with the objects found in it when there are any. */
+function shopPicture(p: WorkspaceProject, outputId: string) {
+  const c = p.runs.flatMap((r) => r.concepts).find((x) => x.output_id === outputId);
+  if (!c?.file_id) return null;
+  const s = p.segments;
+  const found = s?.state === 'ready' && c.version_id && s.version_id === c.version_id;
+  return { outputId, fileId: c.file_id, segments: found ? s.items : [] };
+}
+
 export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
   const offline = useIsOffline();
   const features = useFeatures();
@@ -1846,6 +1855,8 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
         <ShopTheLookSheet
           key={shopFor}
           load={loadShop}
+          cacheKey={`shop:${projectId}:${shopFor}`}
+          picture={shopPicture(p, shopFor)}
           onClose={() => setShopFor(null)}
           onOpenProduct={(id) => {
             // Close the sheet first so the product page never opens under a modal.

@@ -8,6 +8,7 @@ import { TaxonomyModule } from '../taxonomy/taxonomy.module';
 import { ConceptProductsService } from './concept-products';
 import { WorkspaceController } from './workspace.controller';
 import { PromptAssistService } from './prompt-assist';
+import { ShopLookService } from './shop-look.service';
 import { WorkspaceService } from './workspace.service';
 import { WorkspaceStylesService } from './workspace-styles.service';
 import { WorkspaceReferencesService } from './workspace-references.service';
@@ -59,6 +60,7 @@ import { DatasetSignalsService } from './dataset-signals.service';
     WorkspaceSceneService,
     WorkspaceMoodboardService,
     ConceptProductsService,
+    ShopLookService,
     WorkspaceSpecService,
     FurnitureSpecService,
     EngineeringChecksService,

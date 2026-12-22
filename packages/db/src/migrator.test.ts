@@ -301,6 +301,8 @@ describe('migrations', () => {
       '0335',
       // UX-05: the homeowner's intent and when onboarding finished.
       '0350',
+      // AI-09: products shown for a concept, a picture sent to a maker, the notify choice.
+      '0370',
     ]);
     expect((await status(temp.sql)).every((m) => m.applied)).toBe(true);
   });

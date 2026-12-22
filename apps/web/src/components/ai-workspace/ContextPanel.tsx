@@ -91,7 +91,7 @@ export function ContextPanel({
   layout?: 'classic' | 'studio';
   /** AI3-14: the Checks tab's body (null: no Checks tab, as while its switch is off). */
   checks?: ReactNode;
-  /** AI3-14: more of the Inspector for the selection (similar products). */
+  /** AI3-14, AI-09: more about the selection (similar products), under its details. */
   inspector?: ReactNode;
   /** AI3-14: the page can open a tab (a project step or a result action); otherwise internal. */
   tab?: ContextTab;
@@ -218,18 +218,23 @@ export function ContextPanel({
             keptOf={keptOf}
             history={history}
           />
-        ) : details ? (
-          <div className={styles.dialogFields}>
-            <p className={styles.label}>{details.name}</p>
-            <p className={styles.meta}>{details.kind}</p>
-            {details.ai ? (
-              <p className={styles.help}>
-                {details.edit ? t('ws.level.ai_edit_help') : t('ws.level.ai_image_help')}
-              </p>
-            ) : null}
-          </div>
         ) : (
-          <p className={styles.help}>{t('ws.versions.empty')}</p>
+          <>
+            {details ? (
+              <div className={styles.dialogFields}>
+                <p className={styles.label}>{details.name}</p>
+                <p className={styles.meta}>{details.kind}</p>
+                {details.ai ? (
+                  <p className={styles.help}>
+                    {details.edit ? t('ws.level.ai_edit_help') : t('ws.level.ai_image_help')}
+                  </p>
+                ) : null}
+              </div>
+            ) : (
+              <p className={styles.help}>{t('ws.versions.empty')}</p>
+            )}
+            {inspector}
+          </>
         )}
       </div>
     </div>

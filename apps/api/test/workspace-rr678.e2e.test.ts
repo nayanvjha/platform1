@@ -33,7 +33,7 @@ const setting = (key: string, value: unknown) =>
   h.db
     .sql`INSERT INTO settings (key, value, description) VALUES (${key}, ${JSON.stringify(value)}::jsonb, 'test')
            ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`;
-const api = (method: 'get' | 'post' | 'patch', path: string, token: string) => {
+const api = (method: 'get' | 'post' | 'put' | 'patch', path: string, token: string) => {
   const agent = request(server());
   return agent[method](`/api/v1${path}`).set(bearer(token)).set('Idempotency-Key', randomUUID());
 };
@@ -526,6 +526,34 @@ describe('RR-7 similar products', () => {
     expect(ShopTheLook.parse((await api('get', path, ho.token).expect(200)).body)).toMatchObject({
       matching: 'off',
       items: [],
+    });
+    await setting('features.flags', { overrides: {} });
+  });
+
+  it('AI-09 keeps which products were shown, once each, and the notify choice per member', async () => {
+    const c = await concept({ style_slug: 'japandi', materials: ['teak', 'linen'] });
+    const path = `/workspace/projects/${c.projectId}/concepts/${c.outputId}/shop-the-look`;
+    await api('get', '/workspace/shop-preferences', ho.token).expect(404);
+    await setting('features.flags', { overrides: { mvx_ai_shop_look: true } });
+    const res = ShopTheLook.parse((await api('get', path, ho.token).expect(200)).body);
+    await api('get', path, ho.token).expect(200);
+    const shown = res.items.flatMap((i) => i.products.map((p) => p.product.id));
+    const rows = await h.db.sql<{ product_id: string; reasons: string[]; project_id: string }[]>`
+      SELECT product_id, reasons, project_id FROM concept_shop_views WHERE output_id = ${c.outputId}`;
+    expect(rows.map((r) => r.product_id).sort()).toEqual([...new Set(shown)].sort());
+    expect(rows.every((r) => r.reasons.length > 0 && r.project_id === c.projectId)).toBe(true);
+
+    const prefs = '/workspace/shop-preferences';
+    expect((await api('get', prefs, ho.token).expect(200)).body).toEqual({
+      notify_when_listed: false,
+    });
+    await api('put', prefs, ho.token).send({ notify_when_listed: 'yes' }).expect(400);
+    await api('put', prefs, ho.token).send({ notify_when_listed: true }).expect(200);
+    expect((await api('get', prefs, ho.token).expect(200)).body).toEqual({
+      notify_when_listed: true,
+    });
+    expect((await api('get', prefs, other.token).expect(200)).body).toEqual({
+      notify_when_listed: false,
     });
     await setting('features.flags', { overrides: {} });
   });

@@ -2,6 +2,7 @@ import { CatalogueCard } from './catalogue-browse';
 import { CatalogueReviewState } from './catalogue';
 import { CatalogueSupplierStatus } from './catalogue-supply';
 import { CatalogueIngestMapping } from './catalogue-ingest';
+import { SHOP_PICTURE_CONSENT_VERSION } from './workspace-rr';
 import { z } from './zod';
 
 /**
@@ -244,9 +245,32 @@ export const AskSupplier = z
     client_msg_id: z.uuid(),
     consent: z.literal(true),
     consent_version: z.literal(SUPPLIER_ENQUIRY_CONSENT_VERSION),
+    /**
+     * AI-09: one Tatva AI picture of the member's own, sent only after they ticked "Share this
+     * picture". The supplier can open it for `SHOP_PICTURE_DAYS` days. Left out: no picture goes.
+     */
+    context: z
+      .object({
+        kind: z.literal('concept_match'),
+        output_id: z.uuid(),
+        share_picture: z.literal(true),
+        consent_version: z.literal(SHOP_PICTURE_CONSENT_VERSION),
+      })
+      .strict()
+      .optional(),
   })
   .strict();
 export type AskSupplier = z.infer<typeof AskSupplier>;
+
+/**
+ * AI-09: `GET /supplier/enquiries/{id}/picture`. The picture the member shared, as a short link. 404
+ * when none was shared, it expired, or it was taken away. A route of its own, so the thread's shape
+ * is unchanged. Never the project, the photo it was made from or another design.
+ */
+export const SupplierEnquiryPicture = z
+  .object({ url: z.string(), expires_at: z.iso.datetime({ offset: false }) })
+  .strict();
+export type SupplierEnquiryPicture = z.infer<typeof SupplierEnquiryPicture>;
 
 /** EC-SU-08: the organisation's members as the supplier sees them (masked phone numbers). */
 export const SupplierTeamMember = z

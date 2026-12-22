@@ -11,6 +11,7 @@ import {
   TurnDecisionResponse,
   TurnPlanPreview,
   type TurnPlanPreviewRequest,
+  ShopPreferences,
   ShopTheLook,
   RedesignVersion,
   StartEditResponse,
@@ -437,6 +438,20 @@ export const workspaceApi = {
       schema: ShopTheLook,
       screenId: WS_SCREEN.project,
       signal: o.signal,
+    }),
+  /** AI-09: "Tell me when makers list more": the choice kept for this member. */
+  shopPreferences: (o: Opts = {}) =>
+    call('/workspace/shop-preferences', {
+      schema: ShopPreferences,
+      screenId: WS_SCREEN.project,
+      signal: o.signal,
+    }),
+  saveShopPreferences: (body: ShopPreferences) =>
+    call('/workspace/shop-preferences', {
+      method: 'PUT',
+      body,
+      schema: ShopPreferences,
+      screenId: WS_SCREEN.project,
     }),
   /** RR-8: the budget band, the wall's direction and the Vastu guidance for that wall. */
   roomOptions: (id: string, o: Opts = {}) =>

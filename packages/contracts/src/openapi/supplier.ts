@@ -19,6 +19,7 @@ import {
   SendBackSupplierProfile,
   StartSupplierImport,
   SupplierEnquiryList,
+  SupplierEnquiryPicture,
   SupplierEnquiryThread,
   SupplierHome,
   SupplierMe,
@@ -196,6 +197,16 @@ export function registerSupplier(registry: OpenAPIRegistry, { error, requestIdHe
       params: id,
       status: 200,
       out: thread,
+    },
+    {
+      method: 'get',
+      path: '/enquiries/{id}/picture',
+      operationId: 'getSupplierEnquiryPicture',
+      summary:
+        'The one Tatva AI picture the member shared with this enquiry, as a short link; 404 when none or after 7 days (AI-09)',
+      params: id,
+      status: 200,
+      out: registry.register('SupplierEnquiryPicture', SupplierEnquiryPicture),
     },
     {
       method: 'post',

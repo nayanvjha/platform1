@@ -55,6 +55,7 @@ import { FurniturePanel } from './FurniturePanel';
 import { ApproximateRoomPanel } from './ApproximateRoomSheet';
 import { ContextPanel, type ContextTab, type SelectionDetails } from './ContextPanel';
 import { ProjectSteps, SpineSection } from './ProjectSpine';
+import { ShopTheLook, shopPicture } from './ShopTheLook';
 import { SimilarProducts } from './SimilarProducts';
 import { StudioStart } from './StudioStart';
 import {
@@ -1805,7 +1806,16 @@ export function ProjectWorkspace({
             tab={studioUx ? ctxTab : undefined}
             onTab={studioUx ? setCtxTab : undefined}
             inspector={
-              studioUx && conceptSelected && switchOn(features, 'product_matching') ? (
+              conceptSelected && switchOn(features, 'mvx_ai_shop_look') ? (
+                <ShopTheLook
+                  key={conceptSelected.outputId}
+                  projectId={p.id}
+                  outputId={conceptSelected.outputId}
+                  online={online}
+                  spine={switchOn(features, 'project_spine')}
+                  picture={shopPicture(p, conceptSelected.outputId)}
+                />
+              ) : studioUx && conceptSelected && switchOn(features, 'product_matching') ? (
                 <SimilarProducts projectId={p.id} outputId={conceptSelected.outputId} />
               ) : null
             }

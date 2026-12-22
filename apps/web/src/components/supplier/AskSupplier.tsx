@@ -1,12 +1,14 @@
 'use client';
 
 import {
+  SHOP_COPY,
+  SHOP_PICTURE_CONSENT_VERSION,
   SUPPLIER_ENQUIRY_CONSENT_TEXT,
   SUPPLIER_ENQUIRY_CONSENT_VERSION,
   WebSignInStatus,
 } from '@tatva/contracts';
 import Link from 'next/link';
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Button } from '@/components/ui/Button';
 import { CheckboxField, TextAreaField } from '@/components/ui/Field';
 import { memberFetch } from '@/lib/member-api';
@@ -26,13 +28,23 @@ type Who = 'loading' | 'off' | 'signed_out' | 'signed_in';
 export function AskSupplier({
   productId,
   supplierName,
+  initialText = '',
+  startOpen = false,
+  picture,
 }: {
   productId: string;
   supplierName: string;
+  initialText?: string;
+  startOpen?: boolean;
+  /** AI-09: one Tatva AI picture the member may send along. Off until they tick it. */
+  picture?: { outputId: string; src: string };
 }) {
   const [who, setWho] = useState<Who>('loading');
-  const [open, setOpen] = useState(false);
-  const [text, setText] = useState('');
+  const [open, setOpen] = useState(startOpen);
+  const [text, setText] = useState(initialText);
+  const [sharePicture, setSharePicture] = useState(false);
+  // Kept across retries of one question, so a lost answer never sends it twice.
+  const messageId = useRef<string | null>(null);
   const [consent, setConsent] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -87,12 +99,27 @@ export function AskSupplier({
     setError(null);
     const r = await askSupplier(productId, {
       body: text.trim(),
-      client_msg_id: crypto.randomUUID(),
+      client_msg_id: (messageId.current ??= crypto.randomUUID()),
       consent: true,
       consent_version: SUPPLIER_ENQUIRY_CONSENT_VERSION,
+      ...(picture && sharePicture
+        ? {
+            context: {
+              kind: 'concept_match' as const,
+              output_id: picture.outputId,
+              share_picture: true as const,
+              consent_version: SHOP_PICTURE_CONSENT_VERSION,
+            },
+          }
+        : {}),
     });
     setBusy(false);
+    if (!r.ok && r.code === 'AI_OUTPUT_UNDER_REVIEW') {
+      setSharePicture(false);
+      return setError(SHOP_COPY.pictureHeld);
+    }
     if (!r.ok) return setError(supplierError(r));
+    messageId.current = null;
     setSentId(r.data.enquiry.id);
   };
 
@@ -112,6 +139,19 @@ export function AskSupplier({
         rows={4}
         onChange={(e) => setText(e.target.value)}
       />
+      {picture ? (
+        <>
+          {/* The member's own private picture by its API link; never next/image. */}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img className={styles.sharedThumb} src={picture.src} alt={SHOP_COPY.sharePicture} />
+          <CheckboxField
+            label={SHOP_COPY.sharePicture}
+            helper={SHOP_COPY.sharePictureHelp}
+            checked={sharePicture}
+            onChange={(e) => setSharePicture(e.target.checked)}
+          />
+        </>
+      ) : null}
       <CheckboxField
         label={SUPPLIER_ENQUIRY_CONSENT_TEXT(supplierName)}
         checked={consent}

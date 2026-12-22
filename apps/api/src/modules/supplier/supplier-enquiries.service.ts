@@ -1,10 +1,12 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type {
-  AskSupplier,
-  ReplySupplierEnquiry,
-  SupplierEnquiryList,
-  SupplierEnquirySummary,
-  SupplierEnquiryThread,
+import {
+  SHOP_PICTURE_DAYS,
+  type AskSupplier,
+  type ReplySupplierEnquiry,
+  type SupplierEnquiryList,
+  type SupplierEnquiryPicture,
+  type SupplierEnquirySummary,
+  type SupplierEnquiryThread,
 } from '@tatva/contracts';
 import type { DbHandle } from '@tatva/db';
 import { sql, type SQL } from 'drizzle-orm';
@@ -14,6 +16,9 @@ import type { Tx } from '../../common/database/transaction';
 import { ApiError } from '../../common/errors/api-error';
 import { DB } from '../../infra/infra.module';
 import { memberVisible, takesEnquiriesSql } from '../catalogue/catalogue-rules';
+import { assertAiOutputReleasable } from '../ai/output-review';
+import { FilesService } from '../files/files.service';
+import { FeatureFlagsService } from '../settings/feature-flags.service';
 import { SupplierAccessService, type SupplierContext } from './supplier-access.service';
 
 type Instant = string | Date;
@@ -47,6 +52,8 @@ export class SupplierEnquiriesService {
     @Inject(DB) private readonly handle: DbHandle,
     private readonly access: SupplierAccessService,
     private readonly audit: AuditService,
+    private readonly files: FilesService,
+    private readonly features: FeatureFlagsService,
   ) {}
 
   private get db() {
@@ -164,6 +171,7 @@ export class SupplierEnquiriesService {
     }[];
     if (!p) throw new ApiError('NOT_FOUND');
     if (!p.supplier_id || !p.takes) throw new ApiError('SUPPLIER_NOT_ENQUIRABLE');
+    const picture = body.context ? await this.ownPicture(actor, body.context.output_id) : null;
     const id = await this.db.transaction(async (tx) => {
       const [e] = (await tx.execute(sql`
         INSERT INTO catalogue_supplier_enquiries (supplier_id, product_id, product_name_snapshot,
@@ -174,9 +182,42 @@ export class SupplierEnquiriesService {
         DO UPDATE SET consent_at = now(), consent_version = EXCLUDED.consent_version
         RETURNING id`)) as unknown as { id: string }[];
       await this.addMessage(tx, e!.id, 'member', actor.userId, body);
+      if (picture && body.context)
+        await tx.execute(sql`
+          INSERT INTO supplier_enquiry_pictures (enquiry_id, output_id, file_id, shared_by,
+                                                 consent_version, expires_at)
+          VALUES (${e!.id}, ${body.context.output_id}, ${picture}, ${actor.userId},
+                  ${body.context.consent_version},
+                  now() + make_interval(days => ${SHOP_PICTURE_DAYS}))
+          ON CONFLICT (enquiry_id) DO UPDATE
+            SET output_id = EXCLUDED.output_id, file_id = EXCLUDED.file_id,
+                consent_version = EXCLUDED.consent_version, shared_at = now(),
+                expires_at = EXCLUDED.expires_at`);
       return e!.id;
     });
     return this.memberThread(actor, id);
+  }
+
+  /**
+   * AI-09: the picture file of one of the member's own Tatva AI concepts. 404 for another person's or
+   * while Shop the look is off; a picture still being checked stays private, as on a shared board.
+   */
+  private async ownPicture(actor: UserActor, outputId: string): Promise<string> {
+    await this.features.assertOn('mvx_ai_shop_look');
+    const [o] = (await this.db.execute(sql`
+      SELECT o.file_id, f.purpose::text AS purpose, f.moderation_status::text AS moderation
+        FROM ai_run_outputs o
+        JOIN ai_runs a ON a.id = o.run_id AND a.user_id = ${actor.userId} AND a.deleted_at IS NULL
+        JOIN room_redesigns r ON r.run_id = o.run_id
+        JOIN files f ON f.id = o.file_id AND f.deleted_at IS NULL
+       WHERE o.id = ${outputId}`)) as unknown as {
+      file_id: string;
+      purpose: string;
+      moderation: string | null;
+    }[];
+    if (!o) throw new ApiError('NOT_FOUND');
+    assertAiOutputReleasable(o.purpose, o.moderation);
+    return o.file_id;
   }
 
   async memberList(actor: UserActor): Promise<SupplierEnquiryList> {
@@ -207,6 +248,22 @@ export class SupplierEnquiriesService {
 
   async supplierThread(ctx: SupplierContext, id: string): Promise<SupplierEnquiryThread> {
     return this.thread('supplier', sql`e.supplier_id = ${ctx.supplierId}`, id);
+  }
+
+  /** AI-09: the picture the member shared with this enquiry, until it expires. */
+  async supplierPicture(ctx: SupplierContext, id: string): Promise<SupplierEnquiryPicture> {
+    await this.features.assertOn('mvx_ai_shop_look');
+    const [p] = (await this.db.execute(sql`
+      SELECT p.file_id, p.expires_at
+        FROM supplier_enquiry_pictures p
+        JOIN catalogue_supplier_enquiries e ON e.id = p.enquiry_id
+       WHERE e.id = ${id} AND e.supplier_id = ${ctx.supplierId}
+         AND p.expires_at > now()`)) as unknown as { file_id: string; expires_at: Instant }[];
+    if (!p) throw new ApiError('NOT_FOUND');
+    return {
+      url: await this.files.signedUrlForReader(ctx.userId, p.file_id, 'display', 300),
+      expires_at: iso(p.expires_at),
+    };
   }
 
   async supplierReply(

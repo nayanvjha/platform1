@@ -34,6 +34,7 @@ import type {
   CreateTurnResponse,
   TurnDecisionResponse,
   TurnPlanPreview,
+  ShopPreferences,
   ShopTheLook,
   ProjectMemoryItem,
   ProjectMemoryList,
@@ -376,6 +377,26 @@ export class WorkspaceController {
     @Query('category') category?: string,
   ): Promise<ShopTheLook> {
     return this.workspace.shopTheLook(actor, id, outputId, category);
+  }
+
+  /** AI-09: "Tell me when makers list more" (kept only; nothing is sent today). */
+  @Get('shop-preferences')
+  @Access(HOMEOWNER)
+  @WebSession()
+  @RateLimit(AI_READ)
+  shopPreferences(@CurrentUser() actor: UserActor): Promise<ShopPreferences> {
+    return this.workspace.shopPreferences(actor);
+  }
+
+  @Put('shop-preferences')
+  @Access(HOMEOWNER)
+  @WebSession()
+  @RateLimit(AI_WRITE)
+  saveShopPreferences(
+    @CurrentUser() actor: UserActor,
+    @Body() body: unknown,
+  ): Promise<ShopPreferences> {
+    return this.workspace.shopPreferences(actor, body ?? null);
   }
 
   /** RR-8: the budget band, the wall direction the member gave, and Vastu guidance for that wall. */

@@ -18,6 +18,7 @@ import {
 import { PatchWorkspaceReading } from '../room-photos';
 import {
   ConceptSimilarProducts,
+  ShopPreferences,
   ShopTheLook,
   UpdateWorkspaceLocks,
   UpdateWorkspaceRoomOptions,
@@ -266,6 +267,29 @@ export function registerWorkspace(registry: OpenAPIRegistry, { error, requestIdH
       ),
       ...common,
     },
+  });
+  const shopPreferences = registry.register('ShopPreferences', ShopPreferences);
+  registry.registerPath({
+    method: 'get',
+    path: '/workspace/shop-preferences',
+    operationId: 'getWorkspaceShopPreferences',
+    summary:
+      'Whether the member asked to be told when makers list more (AI-09); nothing is sent yet',
+    tags: ['Workspace'],
+    security: member,
+    responses: { 200: ok('The choice, off until made', shopPreferences), ...common },
+  });
+  registry.registerPath({
+    method: 'put',
+    path: '/workspace/shop-preferences',
+    operationId: 'putWorkspaceShopPreferences',
+    summary: 'Keep that choice (AI-09)',
+    tags: ['Workspace'],
+    security: member,
+    request: {
+      body: { required: true, content: { 'application/json': { schema: shopPreferences } } },
+    },
+    responses: { 200: ok('The choice as kept', shopPreferences), ...common },
   });
   const roomOptions = registry.register('WorkspaceRoomOptions', WorkspaceRoomOptions);
   registry.registerPath({

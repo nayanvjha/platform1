@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { CatalogueModule } from '../catalogue/catalogue.module';
+import { FilesModule } from '../files/files.module';
 import { SupplierAccessService } from './supplier-access.service';
 import { SupplierAdminController } from './supplier-admin.controller';
 import { SupplierAdminService } from './supplier-admin.service';
@@ -15,7 +16,7 @@ import { SupplierPortalService } from './supplier-portal.service';
  * public supplier page lives in the catalogue module beside the product pages.
  */
 @Module({
-  imports: [CatalogueModule],
+  imports: [CatalogueModule, FilesModule],
   controllers: [SupplierPortalController, SupplierMemberController, SupplierAdminController],
   providers: [
     SupplierAccessService,
