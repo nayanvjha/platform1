@@ -28,6 +28,7 @@ import { ErrorState, Skeleton, useOffline } from '../States';
 import { Text } from '../Text';
 import { A13, ROLE_PROMPT } from './copy';
 import { NoticeActions, NotificationRow, PushOffBanner, RolePromptDialog } from './NotificationKit';
+import { projectHref } from '@/lib/project-routes';
 
 /**
  * The last loaded page per member, in memory only (D-P11-44): the offline face shows it with
@@ -411,7 +412,7 @@ export function NotificationCentre({ now }: { now?: Date } = {}) {
         }}
         onProject={(id) => {
           setActions(null);
-          router.push({ pathname: '/home-projects/[id]', params: { id } });
+          router.push(projectHref(id));
         }}
         onSettings={() => {
           setActions(null);

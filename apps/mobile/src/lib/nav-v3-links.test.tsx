@@ -88,10 +88,7 @@ describe('Create choices (3a.5, UX-02 FR-3)', () => {
     const cont = createChoices(ALL, true, 'homeowner', { latestProject: latest }).find(
       (c) => c.id === 'continue',
     );
-    expect(cont?.route).toEqual({
-      pathname: '/home-projects/[id]',
-      params: { id: latest.id },
-    });
+    expect(cont?.route).toEqual(`/home-projects/${latest.id}`);
     expect(ids(ALL, true, 'homeowner', { latestProject: null, projectsOn: true }).at(-1)).toBe(
       'start_project',
     );

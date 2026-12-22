@@ -52,6 +52,12 @@ export const ReportTarget = z.enum([
    * is the subject; a job is never held.
    */
   'project',
+  /**
+   * HZ-05 (0275): a published review of a professional, by its id. The review's author is the
+   * subject; a review is never auto-held by reports (it has its own held and dispute path), so
+   * reports only raise severity and staff decide in Reviews.
+   */
+  'review',
 ]);
 export type ReportTarget = z.infer<typeof ReportTarget>;
 
@@ -179,3 +185,50 @@ export type ReportCreated = z.infer<typeof ReportCreated>;
 /** `details` of 409 `REPORT_EXISTS` (08 line 229). */
 export const ReportExistsDetails = z.object({ report_id: id }).strict();
 export type ReportExistsDetails = z.infer<typeof ReportExistsDetails>;
+
+// ---------------------------------------------------------------------------------------------
+// PT-10 part 2: rights notices from the public and the publisher's counter-notice (FR-5, FR-6).
+// Both answer 404 while `features.mvx_moderation_v2` is off.
+// ---------------------------------------------------------------------------------------------
+
+/** `POST /public/rights-notices`: no sign-in. 5 an hour per IP (FR-10). */
+export const PublicRightsNotice = z
+  .object({
+    name: z.string().trim().min(1).max(120),
+    email: z.email().max(254),
+    /** The work the sender owns, in their words. */
+    work: z.string().trim().min(1).max(1000),
+    /** A Tatva link or id of the content. Never confirmed or denied in the reply. */
+    content_ref: z.string().trim().min(1).max(500),
+    /** The good-faith and accuracy statement; must be true. */
+    statement: z.literal(true),
+    /** The sender's name typed as a signature. */
+    signature: z.string().trim().min(1).max(120),
+    /** Honeypot: left empty by people. A filled value stores nothing and answers the same. */
+    website_url: z.string().max(500).optional(),
+  })
+  .strict();
+export type PublicRightsNotice = z.infer<typeof PublicRightsNotice>;
+
+/** 202 for `POST /public/rights-notices`: the same body for every accepted shape (section 11). */
+export const RightsNoticeReceived = z
+  .object({ status: z.literal('received'), message: z.string() })
+  .strict();
+export type RightsNoticeReceived = z.infer<typeof RightsNoticeReceived>;
+
+export const RIGHTS_NOTICE_RECEIVED_MESSAGE = 'We have received your notice.';
+
+/** `POST /me/removals/{id}/counter-notice`: the publisher answers a rights notice once. */
+export const CounterNotice = z
+  .object({
+    text: z.string().trim().min(1).max(2000),
+    statement: z.literal(true),
+  })
+  .strict();
+export type CounterNotice = z.infer<typeof CounterNotice>;
+
+/** 200 for the counter-notice: the case goes back to staff. */
+export const CounterNoticeSent = z
+  .object({ removal_id: id, counter_notice_at: isoInstant, status: z.literal('with_staff') })
+  .strict();
+export type CounterNoticeSent = z.infer<typeof CounterNoticeSent>;

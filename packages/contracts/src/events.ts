@@ -848,6 +848,8 @@ export const SERVER_EVENT_PROPS = {
         'plan_comment',
         // Scenario 2 W4.01: an added value.
         'project',
+        // HZ-05: an added value (a review).
+        'review',
       ]),
       reason: z.enum(['spam', 'abuse', 'fake', 'copyright', 'inappropriate', 'other', 'privacy']),
       has_note: z.boolean(),
@@ -1006,6 +1008,8 @@ export const SERVER_EVENT_PROPS = {
         'plan_comment',
         // Scenario 2 W4.01: an added value (a job is never hidden).
         'project',
+        // HZ-05: an added value (a review is decided in Reviews, never hidden from a report).
+        'review',
       ]),
       reason: z.enum(['spam', 'abuse', 'fake', 'copyright', 'inappropriate', 'other', 'privacy']),
       action: z.enum(['dismiss', 'hide', 'warn', 'suspend']),
