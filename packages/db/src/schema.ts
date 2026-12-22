@@ -1213,6 +1213,18 @@ export const leadNotes = pgTable(
   (t) => [primaryKey({ columns: [t.conversationId, t.professionalId] })],
 );
 
+/** 0302 (HZ-10): the response figures the nightly job last worked out. */
+export const professionalMetrics = pgTable('professional_metrics', {
+  professionalId: uuid('professional_id').primaryKey(),
+  computedAt: tstz('computed_at').notNull().defaultNow(),
+  replySample: integer('reply_sample').notNull(),
+  medianFirstReplyS: integer('median_first_reply_s'),
+  rateSample: integer('rate_sample').notNull(),
+  replyRatePercent: smallint('reply_rate_percent'),
+  requestsReceived30d: integer('requests_received_30d').notNull(),
+  jobsWon90d: integer('jobs_won_90d').notNull(),
+});
+
 export const verificationEvents = pgTable('verification_events', {
   id: uuid('id').primaryKey().defaultRandom(),
   professionalId: uuid('professional_id')
@@ -2376,8 +2388,13 @@ export const MB_08_ASSIST_TABLES = ['canvas_assist_runs'] as const;
 /** Tables created by migration 0271 (HZ-09, consultation requests). */
 export const HZ_09_CONSULTATION_TABLES = ['consultation_requests'] as const;
 
-/** Tables created by migration 0272 (HZ-10, leads pipeline). */
-export const HZ_10_PIPELINE_TABLES = ['lead_pipeline', 'lead_stage_events', 'lead_notes'] as const;
+/** Tables created by migrations 0272 and 0302 (HZ-10, leads pipeline). */
+export const HZ_10_PIPELINE_TABLES = [
+  'lead_pipeline',
+  'lead_stage_events',
+  'lead_notes',
+  'professional_metrics',
+] as const;
 
 /** DQ-2 quotation studio (0142): business details, numbering, rate library, fee options, shares. */
 export const DQ_QUOTATION_STUDIO_TABLES = [

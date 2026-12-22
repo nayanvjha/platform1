@@ -275,6 +275,8 @@ describe('migrations', () => {
       '0284',
       // PT-10 part 2: rights notices from the public, counter-notices and appeals.
       '0285',
+      // HZ-10 part 2: stored response figures, and the worker's grants for erasure.
+      '0302',
     ]);
     expect((await status(temp.sql)).every((m) => m.applied)).toBe(true);
   });
