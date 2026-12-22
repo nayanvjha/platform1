@@ -862,8 +862,7 @@ function Section({
   return (
     <View style={styles.section} testID={testID}>
       <Text
-        variant="eyebrow"
-        tone="tertiary"
+        variant="title3"
         accessibilityRole="header"
         accessibilityLabel={sub ? `${title}. ${sub}` : title}
       >
@@ -943,11 +942,8 @@ const styles = StyleSheet.create({
     gap: space[8],
     minHeight: size.target,
     paddingVertical: space[8],
-    paddingHorizontal: space[12],
-    borderRadius: radius.card,
-    borderWidth: size.hairline,
-    borderColor: color.borderSubtle,
-    backgroundColor: color.surfaceCard,
+    borderBottomWidth: size.hairline,
+    borderBottomColor: color.borderSubtle,
   },
   pressed: { backgroundColor: color.bgSunken },
   sheet: { gap: space[16] },

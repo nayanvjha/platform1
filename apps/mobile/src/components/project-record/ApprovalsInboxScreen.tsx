@@ -174,6 +174,7 @@ export function ApprovalsInboxScreen() {
                     item={i}
                     mine={false}
                     first={n === 0}
+                    lead={n === waiting.findIndex((w) => w.kind !== 'milestone')}
                   />
                 ))}
               </Section>
@@ -254,10 +255,13 @@ function ItemRow({
   item,
   mine,
   first,
+  lead = false,
 }: {
   item: ApprovalInboxItem;
   mine: boolean;
   first: boolean;
+  /** The one filled button of the page: the first thing that waits for a review. */
+  lead?: boolean;
 }) {
   const title = itemTitle(item);
   const day = shortDay(item.at);
@@ -293,7 +297,7 @@ function ItemRow({
           <StatusPill tone="warning" icon="status-pending" label={pill} />
           <Button
             label={action}
-            variant={action === APPROVALS.review ? 'primary' : 'secondary'}
+            variant={lead ? 'primary' : 'secondary'}
             size="sm"
             fullWidth={false}
             accessibilityLabel={`${action}: ${title}`}
@@ -375,7 +379,6 @@ const styles = StyleSheet.create({
     paddingBottom: space[8],
   },
   group: {
-    backgroundColor: color.surfaceCard,
     borderTopWidth: size.hairline,
     borderBottomWidth: size.hairline,
     borderColor: color.borderSubtle,
@@ -399,11 +402,9 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
   },
   iconBox: {
-    width: size.target,
-    height: size.target,
+    width: size.iconMd,
     alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: color.bgSunken,
+    paddingTop: space[2],
   },
   note: { paddingHorizontal: size.gutter },
   pressed: { backgroundColor: color.bgSunken },

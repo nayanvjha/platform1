@@ -1,5 +1,6 @@
 import type * as ReactModule from 'react';
 import { fireEvent, screen, within } from '@testing-library/react-native';
+import { StyleSheet } from 'react-native';
 import type { EstimateDraftBody, Milestone, Project } from '@tatva/contracts';
 import { router } from 'expo-router';
 import type * as ApiModule from '@/lib/api';
@@ -23,6 +24,7 @@ import {
   V1_LINES,
 } from './fixtures';
 import { forgetJobHeaders, rememberPartialJobHeader } from './job-header-cache';
+import { color } from '@/theme';
 import { flush, isDisabled, wait, wrap } from './testing';
 
 /**
@@ -124,6 +126,19 @@ describe('PR-04 milestones timeline', () => {
     expect(screen.getByTestId('milestones-foot')).toHaveTextContent(
       /Tatva does not collect, hold or release money\.$/,
     );
+  });
+
+  it('fills Confirm on the first waiting milestone only', async () => {
+    list = [{ ...list[1]!, id: PID, seq: 1 }, list[1]!];
+    await show();
+    const fill = (id: string) =>
+      (
+        StyleSheet.flatten(screen.getByTestId(id).props.style as object) as {
+          backgroundColor?: string;
+        }
+      ).backgroundColor;
+    expect(fill('milestone-confirm-1')).toBe(color.actionPrimary);
+    expect(fill('milestone-confirm-2')).not.toBe(color.actionPrimary);
   });
 
   it('opens a milestone from its card, and Confirm or Raise an issue opens it with the action', async () => {

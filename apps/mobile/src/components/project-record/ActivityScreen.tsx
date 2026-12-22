@@ -272,7 +272,6 @@ const styles = StyleSheet.create({
   scroll: { paddingBottom: space[32] },
   day: { paddingHorizontal: size.gutter, paddingTop: space[24], paddingBottom: space[8] },
   group: {
-    backgroundColor: color.surfaceCard,
     borderTopWidth: size.hairline,
     borderBottomWidth: size.hairline,
     borderColor: color.borderSubtle,

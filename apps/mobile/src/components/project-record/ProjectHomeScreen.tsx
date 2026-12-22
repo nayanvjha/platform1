@@ -322,20 +322,22 @@ export function ProjectHomeScreen({
           body={HOME_SCREEN.noEstimateBody(first)}
         />
       ) : (
-        lead.map((e) => (
-          <LinesCard key={e.version}>
+        <LinesCard>
+          {lead.map((e, i) => (
             <VersionRow
+              key={e.version}
+              first={i === 0}
               label={HOME_SCREEN.estimateVersion(e.version)}
               total={e.total_paise}
               caption={captionOf(e)}
               onPress={() => openVersion(e)}
             />
-          </LinesCard>
-        ))
+          ))}
+        </LinesCard>
       )}
       {earlier.length > 0 ? (
         <View style={styles.earlier}>
-          <Text variant="eyebrow" tone="tertiary" accessibilityRole="header">
+          <Text variant="title3" accessibilityRole="header">
             {HOME_SCREEN.earlier}
           </Text>
           <LinesCard>
