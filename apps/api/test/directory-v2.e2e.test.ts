@@ -135,6 +135,24 @@ describe('HZ-06 directory v2', () => {
     for (const c of body.data) expect(c.why.length).toBeGreaterThan(0);
   });
 
+  it('HZ-10: the reply filter, figure and reason follow `mvx_pro_pipeline`', async () => {
+    await setting('features.mvx_directory_v2', { enabled: true });
+    await h.db.sql`INSERT INTO professional_metrics
+        (professional_id, reply_sample, median_first_reply_s, rate_sample, requests_received_30d, jobs_won_90d)
+      VALUES (${pros.a.id}, 11, 100000, 0, 0, 0)`;
+    const within = async () =>
+      slugs(
+        (await dir({ category: 'carpenters', limit: 50, responds_within: 24 }).expect(200)).body,
+      );
+    // Off: the all-time figure (5 hours). On: the 90 day figure, which is over a day.
+    await setting('features.mvx_pro_pipeline', { enabled: false });
+    expect(await within()).toEqual([pros.a.slug]);
+    await setting('features.mvx_pro_pipeline', { enabled: true });
+    expect(await within()).toEqual([]);
+    await setting('features.mvx_pro_pipeline', { enabled: false });
+    await h.db.sql`DELETE FROM professional_metrics WHERE professional_id = ${pros.a.id}`;
+  });
+
   it('refuses a bad pincode or an unknown key (400)', async () => {
     await setting('features.mvx_directory_v2', { enabled: true });
     await dir({ pincode: '012345' }).expect(400);
