@@ -79,9 +79,7 @@ test('the thread shows a reply and lets the homeowner answer', async ({ page }) 
   expect(sent[0]).toMatchObject({ body: 'Thank you' });
 });
 
-test('the request keeps the answers after a refusal and opens the conversation once sent', async ({
-  page,
-}) => {
+test('the request keeps its answers and its key after a refusal', async ({ page }) => {
   const keys: (string | undefined)[] = [];
   await page.route('**/api/v1/conversations/consultation', async (r) => {
     keys.push(r.request().headers()['idempotency-key']);
@@ -108,4 +106,81 @@ test('the request keeps the answers after a refusal and opens the conversation o
   expect(keys[1]).toBe(keys[0]);
   await page.reload();
   await expect(page.getByLabel('Room')).toHaveValue('kitchen');
+});
+
+test('a reply sent again after a lost answer keeps one id, and a closed thread is read only', async ({
+  page,
+}) => {
+  const ids: string[] = [];
+  let canSend = true;
+  await page.route(`**/api/v1/conversations/${CONV}**`, async (r) => {
+    const path = new URL(r.request().url()).pathname;
+    if (path.endsWith('/messages') && r.request().method() === 'POST') {
+      ids.push((r.request().postDataJSON() as { client_msg_id: string }).client_msg_id);
+      await r.abort();
+    } else if (path.endsWith('/messages'))
+      await json(r, 200, { data: [], next_cursor: null, server_time: '2026-12-10T07:00:00.000Z' });
+    else if (path.endsWith('/consultation'))
+      await json(r, 200, {
+        id: '00000000-0000-4000-8000-0000000d0009',
+        conversation_id: CONV,
+        room_type: 'kitchen',
+        area_sqft: 120,
+        budget_band: '5_to_15l',
+        timeline: 'exploring',
+        locality_id: null,
+        pincode: null,
+        mode: 'video_call',
+        windows: [],
+        message: null,
+        status: 'requested',
+        accepted_window: null,
+        created_at: '2026-12-10T05:00:00.000Z',
+        home_project_id: null,
+      });
+    else
+      await json(r, 200, {
+        id: CONV,
+        status: 'active',
+        origin: 'enquiry',
+        counterpart: {
+          kind: 'professional',
+          professional_id: '00000000-0000-4000-8000-0000000d0008',
+          slug: 'rohit-bansal',
+          display_name: 'Rohit Bansal',
+          cover: null,
+          is_former_member: false,
+          available: true,
+        },
+        category: null,
+        locality: null,
+        last_message: null,
+        last_message_at: null,
+        unread_count: 0,
+        can_send: canSend,
+        read_only_reason: canSend ? null : 'blocked',
+        has_open_consultation: false,
+        created_at: '2026-12-10T05:00:00.000Z',
+        enquiry_at: '2026-12-10T05:00:00.000Z',
+        declined: null,
+        reenquiry_after: null,
+        can_decline: false,
+        counterpart_last_read_at: null,
+        consultations: [],
+      });
+  });
+  await page.goto(`http://localhost:3000/messages/${CONV}`);
+  await expect(page.getByRole('heading', { name: 'Rohit Bansal' })).toBeVisible();
+  await expect(page.getByTestId('consult-status')).toHaveText('Waiting for their answer');
+  await page.getByRole('textbox', { name: 'Your reply' }).fill('Thank you');
+  for (const n of [1, 2]) {
+    await page.getByRole('button', { name: 'Send' }).click();
+    await expect.poll(() => ids.length).toBe(n);
+  }
+  expect(ids[1]).toBe(ids[0]);
+  await expect(page.getByRole('textbox', { name: 'Your reply' })).toHaveValue('Thank you');
+  canSend = false;
+  await page.reload();
+  await expect(page.getByTestId('read-only')).toBeVisible();
+  await expect(page.getByRole('textbox', { name: 'Your reply' })).toHaveCount(0);
 });
