@@ -309,6 +309,23 @@ describe('import, consent and publish (FR-2 to FR-5)', () => {
     expect(text).not.toContain('Ritu');
     expect(text).not.toContain(ho.userId);
 
+    // A block hides the proof from both sides of it, and from nobody else.
+    const proofAs = (token: string, status: number) =>
+      request(server())
+        .get(`/api/v1/portfolio-projects/${id}/proof`)
+        .set(bearer(token))
+        .expect(status);
+    for (const [from, to] of [
+      [ho.userId, pro.userId],
+      [pro.userId, ho.userId],
+    ]) {
+      await h.db.sql`INSERT INTO blocks (blocker_user_id, blocked_user_id) VALUES (${from!}, ${to!})`;
+      await proofAs(ho.token, 404);
+      await proofAs(otherPro.token, 200);
+      await h.db.sql`DELETE FROM blocks`;
+    }
+    await proofAs(ho.token, 200);
+
     // Withdrawal hides it at once (FR-5) and the professional sees why.
     await decide(asked.id, 'withdraw').expect(200);
     expect((await k.kit.detail(pro.token, id)).status).toBe('hidden');
