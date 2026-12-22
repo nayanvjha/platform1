@@ -17785,6 +17785,24 @@
         ],
         "additionalProperties": false
       },
+      "InboxSummary": {
+        "type": "object",
+        "properties": {
+          "unread_messages": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "unread_updates": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "unread_messages",
+          "unread_updates"
+        ],
+        "additionalProperties": false
+      },
       "NoticeEmail": {
         "type": "object",
         "properties": {
@@ -72779,6 +72797,41 @@
         ],
         "additionalProperties": false
       },
+      "ProjectSavedNotes": {
+        "type": "object",
+        "properties": {
+          "notes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "item_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "board_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "note": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 280
+                }
+              },
+              "required": [
+                "item_id",
+                "board_id",
+                "note"
+              ]
+            },
+            "maxItems": 20
+          }
+        },
+        "required": [
+          "notes"
+        ]
+      },
       "ProjectBrain": {
         "type": "object",
         "properties": {
@@ -100598,6 +100651,76 @@
           },
           "401": {
             "description": "Signed out",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/me/inbox-summary": {
+      "get": {
+        "operationId": "getInboxSummary",
+        "summary": "Unread messages and unread updates for the web header bell (UX-08); cached 15 s",
+        "tags": [
+          "Notifications"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The counts",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InboxSummary"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Signed out",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The web member shell is off",
             "headers": {
               "X-Request-Id": {
                 "schema": {
@@ -165662,6 +165785,87 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProjectProgress"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "FEATURE_OFF, PROJECT_NOT_FOUND",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/home-projects/{id}/saved-notes": {
+      "get": {
+        "operationId": "readProjectSavedNotes",
+        "summary": "UX-06: the caller’s own notes on the saves of their boards linked to this project, newest first, at most 20; read from the boards, never copied; other people’s notes are left out",
+        "tags": [
+          "Projects"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Saved notes",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectSavedNotes"
                 }
               }
             }

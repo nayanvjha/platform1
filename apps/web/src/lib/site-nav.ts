@@ -161,32 +161,6 @@ export function homeChoices(f: SiteFeatures): HomeChoice[] {
   return all.filter((x): x is HomeChoice => Boolean(x));
 }
 
-/** The member shell's own places (06_APPLICATION section 3.1). */
-export const MEMBER_ITEMS: readonly (NavItem & { icon: IconName })[] = [
-  { key: 'home', label: 'Home', href: '/home', icon: 'home' },
-  { key: 'projects', label: 'Projects', href: '/projects', icon: 'project' },
-  { key: 'library', label: 'Library', href: '/library', icon: 'library' },
-  { key: 'notifications', label: 'Notifications', href: '/notifications', icon: 'notifications' },
-  { key: 'account', label: 'Account', href: '/account', icon: 'account' },
-];
-
-/** Module launchers in the member rail: only live ones. */
-export function memberModules(f: SiteFeatures): (NavItem & { icon: IconName })[] {
-  const all: ((NavItem & { icon: IconName }) | false)[] = [
-    f.ideas && { key: 'ideas', label: 'Ideas', href: '/ideas', icon: 'gallery' },
-    f.products && { key: 'products', label: 'Products', href: '/products', icon: 'shop' },
-    f.redesign && {
-      key: 'redesign',
-      label: 'Tatva AI Redesign',
-      href: '/studio/ai/workspace',
-      icon: 'ai',
-    },
-    f.plan && { key: 'plan_studio', label: 'Plans', href: '/studio/plan', icon: 'plan-view' },
-    f.boardCollab === true && { key: 'boards', label: 'Boards', href: '/boards', icon: 'saved' },
-  ];
-  return all.filter((x): x is NavItem & { icon: IconName } => Boolean(x));
-}
-
 /**
  * SMC-16 (doc 19 section 3a.5): the web Create menu for signed-in members, built from the home
  * choices. An item whose flow is off, or has no web page yet (boards, templates, design questions,
@@ -203,34 +177,87 @@ export function createItems(f: SiteFeatures): HomeChoice[] {
   return all.filter((x): x is HomeChoice => Boolean(x));
 }
 
-/**
- * SMC-16 (doc 19 section 3a.8): the V3 member rail, only while `smc_nav_v3` is on. Home, Projects,
- * Ideas, Community, Products, Plans, then Library; Notifications and Account live in the header.
- * Studio joins when the member studio hub exists (UXP-17).
- */
-export function memberRailV3(f: SiteFeatures): (NavItem & { icon: IconName })[] {
-  const place = (k: NavKey) => MEMBER_ITEMS.find((i) => i.key === k)!;
-  const all: ((NavItem & { icon: IconName }) | false)[] = [
-    place('home'),
-    place('projects'),
-    f.ideas && { key: 'ideas', label: 'Ideas', href: '/ideas', icon: 'gallery' },
-    { key: 'community', label: 'Community', href: COMMUNITY_PATH, icon: 'people' },
-    f.products && { key: 'products', label: 'Products', href: '/products', icon: 'shop' },
-    f.plan && { key: 'plan_studio', label: 'Plans', href: '/studio/plan', icon: 'plan-view' },
-    place('library'),
-  ];
-  return all.filter((x): x is NavItem & { icon: IconName } => Boolean(x));
+export type MemberRole = 'homeowner' | 'professional';
+
+/** UX-08: the inbox a professional's Leads entry opens: the enquiries waiting on them. */
+export const LEADS_HREF = '/inbox?filter=needs_reply';
+
+export interface ShellItem {
+  /** `create` is a menu button, not a link. */
+  key: 'home' | 'ideas' | 'leads' | 'create' | 'projects' | 'community';
+  label: string;
+  /** The `site_nav_clicked` item (events.ts has no `leads`; Leads opens the inbox). */
+  event: NavKey;
+  href: string;
+  icon: IconName;
 }
 
-/** SMC-16: the V3 compact member bar (below 768), mirroring the phone: Home, Ideas, Create, Projects, Community. */
-export function memberBarV3(f: SiteFeatures): (NavItem & { icon: IconName })[] {
-  const place = (k: NavKey) => MEMBER_ITEMS.find((i) => i.key === k)!;
-  const all: ((NavItem & { icon: IconName }) | false)[] = [
-    place('home'),
-    f.ideas && { key: 'ideas', label: 'Ideas', href: '/ideas', icon: 'gallery' },
-    { key: 'create', label: 'Create', href: START_DESIGNING.href, icon: 'add' },
-    place('projects'),
-    { key: 'community', label: 'Community', href: COMMUNITY_PATH, icon: 'people' },
-  ];
-  return all.filter((x): x is NavItem & { icon: IconName } => Boolean(x));
+/**
+ * UX-08 FR-1: the member rail (and, below 768 px, the bottom bar) in the V3 order. Homeowner: Home,
+ * Ideas, Create, Projects, Community. Professional: Home, Leads, Create, Portfolio, Community.
+ * Portfolio has no web page yet, so it is absent; an item whose flow is off is absent too.
+ */
+export function shellItems(f: SiteFeatures, role: MemberRole): ShellItem[] {
+  const home: ShellItem = {
+    key: 'home',
+    label: 'Home',
+    event: 'home',
+    href: '/home',
+    icon: 'home',
+  };
+  const create: ShellItem = {
+    key: 'create',
+    label: 'Create',
+    event: 'create',
+    href: '/home',
+    icon: 'add',
+  };
+  const community: ShellItem | false = f.navV3 === true && {
+    key: 'community',
+    label: 'Community',
+    event: 'community',
+    href: COMMUNITY_PATH,
+    icon: 'people',
+  };
+  const all: (ShellItem | false)[] =
+    role === 'professional'
+      ? [
+          home,
+          { key: 'leads', label: 'Leads', event: 'notifications', href: LEADS_HREF, icon: 'inbox' },
+          create,
+          community,
+        ]
+      : [
+          home,
+          f.ideas && {
+            key: 'ideas',
+            label: 'Ideas',
+            event: 'ideas',
+            href: '/ideas',
+            icon: 'gallery',
+          },
+          create,
+          {
+            key: 'projects',
+            label: 'Projects',
+            event: 'projects',
+            href: '/projects',
+            icon: 'project',
+          },
+          community,
+        ];
+  return all.filter((x): x is ShellItem => Boolean(x));
+}
+
+/**
+ * UX-08 FR-1: the Create menu, the six intents in the phone's order (UX-02). "Design a room from
+ * scratch" has no web page, and a switched-off one is absent. Professionals are a Community segment
+ * while that page exists, else the public directory.
+ */
+export function createIntents(f: SiteFeatures): HomeChoice[] {
+  return homeChoices(f).map((c) =>
+    c.key === 'professionals' && f.navV3 === true
+      ? { ...c, href: `${COMMUNITY_PATH}?segment=professionals` }
+      : c,
+  );
 }

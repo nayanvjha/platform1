@@ -110,7 +110,7 @@ export function JourneyCard({
 
   return (
     <section className={styles.card} aria-labelledby="journey-title" data-testid="journey">
-      <h2 id="journey-title" className="t-title-3">
+      <h2 id="journey-title" className="t-title-2">
         {JOURNEY_WEB.title}
       </h2>
       <ol className={styles.steps}>

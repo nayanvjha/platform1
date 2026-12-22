@@ -10,7 +10,8 @@ import { readFileSync } from 'node:fs';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import type * as StubTemplates from './stub-templates';
 
-export const STUB_PORT = 4100;
+/** 4100 for the specs; `STUB_PORT` lets a local look at a page run beside another run's stub. */
+export const STUB_PORT = Number(process.env.STUB_PORT ?? 4100);
 export const E2E_SESSION = 'e2e-staff-session';
 
 const ROLES: Record<string, 'super_admin' | 'ops' | 'support'> = {
@@ -1317,6 +1318,34 @@ const ecSend = (res: ServerResponse, status: number, body: unknown) => {
   res.end(JSON.stringify(body));
 };
 
+/** UX-08: the stub's signed-in member (TEST FIXTURES only). */
+export const memberMe = (role: 'homeowner' | 'professional') => ({
+  id: id(900),
+  name: role === 'professional' ? 'Meera Nair' : 'Asha Rao',
+  phone_last2: '01',
+  email: null,
+  email_verified: false,
+  email_pending: false,
+  locale: 'en-IN',
+  roles: [role],
+  active_role: role,
+  status: 'active',
+  push_quiet_hours: false,
+  contact_warning_seen: false,
+  consent: { required: false, reason: null, notice_ids: [] },
+  onboarding: {
+    name_done: true,
+    role_done: true,
+    homeowner_done: true,
+    professional_step: null,
+    professional_done: null,
+  },
+  suspension: null,
+  deletion: null,
+  professional: null,
+  created_at: '2026-11-01T06:00:00.000Z',
+});
+
 /** `GET /app/features` as the web reads it: catalogue and text search on, photo search not. */
 export const EC_FEATURES = {
   flags: {
@@ -1708,8 +1737,33 @@ export function ecPublicRoute(path: string, res: ServerResponse): boolean {
         }),
         true
       );
+    // A project's cover: a bundled sample photo, so the lead is checked with a real picture.
+    if (url.pathname === `/api/v1/home-projects/${SPINE_PID}/cover/image`) {
+      res.writeHead(200, { 'content-type': 'image/jpeg' });
+      res.end(readFileSync('public/wall-samples/living-arch-serene.jpg'));
+      return true;
+    }
     const r = spineStub(url);
     if (r) return (ecSend(res, r.status, r.body), true);
+  }
+  // UX-08: with STUB_MEMBER=on (member-shell.spec.ts only), the member shell and its server-side
+  // reads are on (TEST FIXTURES only). The member cookie picks the role; the spec answers the rest.
+  if (process.env.STUB_MEMBER === 'on') {
+    if (url.pathname === '/api/v1/app/features')
+      return (
+        ecSend(res, 200, {
+          flags: {
+            ...EC_FEATURES.flags,
+            ...Object.fromEntries(
+              ['web_member_shell', 'project_spine', 'mvx_board_collab', 'smc_nav_v3'].map((k) => [
+                k,
+                { state: 'on', missing: [] },
+              ]),
+            ),
+          },
+        }),
+        true
+      );
   }
   // SMC-16: with STUB_NAV_V3=on, navigation V3 and the member shell are on (TEST FIXTURES only).
   if (process.env.STUB_NAV_V3 === 'on' && url.pathname === '/api/v1/app/features')
@@ -3507,6 +3561,11 @@ const SIGNED_IMAGE = readFileSync(new URL('../public/brand/tatva-share.png', imp
 
 createServer((req, res) => {
   if (req.url === '/healthz') return res.writeHead(200).end('ok');
+  // UX-08: the member shell reads the signed-in role on the server; the cookie picks it.
+  if (process.env.STUB_MEMBER === 'on' && req.url === '/api/v1/me') {
+    const pro = (req.headers.cookie ?? '').includes('e2e-pro');
+    return json(res, 200, memberMe(pro ? 'professional' : 'homeowner'));
+  }
   // AHS-P05.2: the 3D editor test server (port 3011) reads this API under `/e3d`, where the stored
   // `editor_3d` switch answers on (so the web's stored-switch path is what turns the editor on);
   // every other route answers as it does at the root.
@@ -3796,7 +3855,7 @@ function spineStub(url: URL): { status: number; body: unknown } | null {
             name: 'Our flat in Whitefield',
             role: 'owner',
             invite_id: null,
-            cover_file_id: null,
+            cover_file_id: '00000000-0000-4000-8000-00000000f010',
             asset_count: SPINE_ASSETS.length,
             last_activity_at: SPINE_T,
             owner_first_name: 'Asha',
@@ -3836,6 +3895,23 @@ function spineStub(url: URL): { status: number; body: unknown } | null {
       },
     };
   }
+  // UX-04: the next step, in the server's own words (TEST FIXTURE).
+  if (p === `/home-projects/${SPINE_PID}/next-step`)
+    return {
+      status: 200,
+      body: {
+        step: {
+          id: 'find_professionals',
+          title: 'Find professionals for this look',
+          line: 'Your concept is ready. Ask a verified designer to make it real.',
+          action: {
+            label: 'Find professionals',
+            route: `/community?segment=professionals&project=${SPINE_PID}`,
+          },
+          reason: 'Suggested by your project',
+        },
+      },
+    };
   if (p === `/home-projects/${SPINE_PID}/progress`)
     return {
       status: 200,
@@ -3882,6 +3958,24 @@ function spineStub(url: URL): { status: number; body: unknown } | null {
         max_members: 8,
       },
     };
+  // The project itself: its brief and plans, so every stage can be read.
+  if (p === `/home-projects/${SPINE_PID}`)
+    return {
+      status: 200,
+      body: {
+        id: SPINE_PID,
+        name: 'Our flat in Whitefield',
+        archived: false,
+        plan_count: 0,
+        updated_at: SPINE_T,
+        cover: null,
+        brief: null,
+        requirements: null,
+        design: null,
+        plans: [],
+      },
+    };
+  if (p === `/home-projects/${SPINE_PID}/approvals`) return { status: 200, body: { data: [] } };
   // W0.03: the jobs linked to the project.
   if (p === `/home-projects/${SPINE_PID}/jobs`)
     return {

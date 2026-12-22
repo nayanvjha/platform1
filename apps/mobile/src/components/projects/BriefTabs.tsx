@@ -111,7 +111,7 @@ export function BriefTabStrip({
 
 function Heading({ children }: { children: string }) {
   return (
-    <Text variant="title3" accessibilityRole="header">
+    <Text variant="title2" accessibilityRole="header">
       {children}
     </Text>
   );

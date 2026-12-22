@@ -191,10 +191,24 @@ export function JobDecisions({
   if (state.kind !== 'ready')
     return (
       <div role="alert" className={styles.page}>
-        <p>{state.kind === 'gone' ? C.gone : C.failed}</p>
-        <Link href={back} className={buttonClass('secondary')}>
-          {C.back}
-        </Link>
+        <h1 className="t-title-2">{state.kind === 'gone' ? C.gone : C.failed}</h1>
+        <div className={styles.chips}>
+          {state.kind === 'failed' ? (
+            <button
+              type="button"
+              className={buttonClass('primary')}
+              onClick={() => {
+                setState({ kind: 'loading' });
+                void load();
+              }}
+            >
+              Retry
+            </button>
+          ) : null}
+          <Link href={back} className={buttonClass('secondary')}>
+            {C.back}
+          </Link>
+        </div>
       </div>
     );
 
@@ -204,7 +218,9 @@ export function JobDecisions({
   const approver = project.homeowner.display_name;
   const planStale = state.planStale?.stale ? state.planStale : null;
 
-  const row = (d: Decision) => {
+  const row = (d: Decision, n: number) => {
+    // One filled action on the page: the first decision that waits.
+    const lead = buttonClass(n === 0 ? 'primary' : 'secondary');
     if (d.kind === 'estimate')
       return (
         <li key="estimate" className={styles.person} data-testid="decision-estimate">
@@ -217,7 +233,7 @@ export function JobDecisions({
             </a>
             <button
               type="button"
-              className={buttonClass('primary')}
+              className={lead}
               disabled={!!planStale}
               aria-disabled={planStale ? true : undefined}
               aria-describedby={planStale ? 'plan-stale-reason' : undefined}
@@ -249,7 +265,7 @@ export function JobDecisions({
           <span className={styles.muted}>{d.milestone.agreed_condition}</span>
           <button
             type="button"
-            className={buttonClass('primary')}
+            className={lead}
             onClick={() => setSheet({ kind: 'milestone', milestone: d.milestone })}
           >
             {C.milestone.confirm}
@@ -265,7 +281,7 @@ export function JobDecisions({
         <span className={styles.chips}>
           <button
             type="button"
-            className={buttonClass('primary')}
+            className={lead}
             onClick={() => setSheet({ kind: 'issue-accept', issue: d.issue })}
           >
             {C.issue.accept}
@@ -290,10 +306,12 @@ export function JobDecisions({
         <JobBreadcrumb projectHref={back} professionalName={project.professional_name} />
       ) : null}
       <div className={styles.head}>
-        <h1 id="job-title" className="t-title-1">
-          {project.title}
-        </h1>
-        <p className={styles.muted}>{project.professional_name ?? first}</p>
+        <div>
+          <h1 id="job-title" className="t-title-1">
+            {project.title}
+          </h1>
+          <p className={styles.muted}>{project.professional_name ?? first}</p>
+        </div>
         <Link href={back} className={buttonClass('secondary')}>
           {C.back}
         </Link>
@@ -304,7 +322,7 @@ export function JobDecisions({
         </p>
       ) : null}
       <section className={styles.section} aria-labelledby="decisions-title">
-        <h2 id="decisions-title" className="t-title-3">
+        <h2 id="decisions-title" className="t-title-2">
           {C.heading}
         </h2>
         {project.frozen ? (

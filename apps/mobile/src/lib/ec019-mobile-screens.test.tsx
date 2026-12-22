@@ -746,6 +746,7 @@ describe('EC-J-06 a home project on the phone', () => {
       screen.getByText('Sharma Interiors. In progress. Estimate version 2 accepted'),
     ).toBeTruthy();
     expect(screen.getByLabelText(/^You\. Professional/)).toBeTruthy();
+    await press(screen.getByTestId('step-open'));
     expect(screen.getByTestId('step-add')).toBeTruthy();
     await press(screen.getByRole('checkbox', { name: 'TEST Ask for quotes' }));
     expect(mockRequest.mock.calls.some(([, o]) => o?.method === 'PATCH')).toBe(true);
@@ -824,6 +825,7 @@ describe('EC-J-06 a home project on the phone', () => {
     await flush();
     const box = screen.getByRole('checkbox', { name: 'TEST Ask for quotes' });
     expect(box.props.accessibilityState).toMatchObject({ disabled: true });
+    expect(screen.queryByTestId('step-open')).toBeNull();
     expect(screen.queryByTestId('step-add')).toBeNull();
     // 014: a project shared to view says so first, and by whom.
     expect(

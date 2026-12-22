@@ -950,11 +950,9 @@ const styles = StyleSheet.create({
   form: { gap: space[16], marginTop: space[20] },
   milestones: { gap: space[8], marginTop: space[20] },
   milestoneCard: {
-    backgroundColor: color.surfaceCard,
-    borderWidth: size.hairline,
+    borderTopWidth: size.hairline,
+    borderBottomWidth: size.hairline,
     borderColor: color.borderSubtle,
-    borderRadius: radius.card,
-    overflow: 'hidden',
   },
   footer: {
     gap: space[8],

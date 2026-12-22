@@ -115,6 +115,30 @@ async function run(fake: FakeEmailSender | DisabledEmailSender, deliveryId: stri
 }
 
 describe('ntf-email', () => {
+  it('UX-07: the fixed line says job only while mvx_project_words is on', async () => {
+    const words = async (on: boolean) => {
+      for (const key of ['features.mvx_project_words', 'features.project_spine'])
+        await temp.sql`
+          INSERT INTO settings (key, value, description)
+          VALUES (${key}, ${JSON.stringify({ enabled: on })}::jsonb, 'test')
+          ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`;
+    };
+    const textWith = async (on: boolean) => {
+      await words(on);
+      const fake = new FakeEmailSender();
+      const u = await member();
+      const { deliveryId } = await queued(u.id, await project(u.id), 'NTF-73');
+      expect(await runEmailDelivery(temp.sql, fake, deliveryId)).toMatchObject({ outcome: 'sent' });
+      return fake.sent[0]!.text;
+    };
+    try {
+      expect(await textWith(true)).toContain('Open Tatva to see the job.');
+      expect(await textWith(false)).toContain('Open Tatva to see the project.');
+    } finally {
+      await words(false);
+    }
+  });
+
   it('sends through the adapter with the rendered copy, records the ref, and never sends twice', async () => {
     const fake = new FakeEmailSender();
     const u = await member();
