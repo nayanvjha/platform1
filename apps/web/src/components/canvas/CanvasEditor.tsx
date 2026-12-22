@@ -41,6 +41,7 @@ import { CanvasSkeleton, FirstSteps, keyWords, SidePanel, type RightTab } from '
 import { CropOverlay, type CropPlace } from './CropOverlay';
 import { ExportDialog } from './ExportDialog';
 import { MoodboardListDialog } from './MoodboardListDialog';
+import { NotesDialog } from './NotesDialog';
 import { ImportPanel, importFailureWords, type PlaceFailure } from './ImportPanel';
 import { avatarRow, STATUS_WORDS, useRealtimeCanvas } from './realtime';
 import {
@@ -229,6 +230,8 @@ export interface CanvasFeatures {
   share?: boolean;
   /** MB-06 (`features.mvx_moodboard_products`): the list of real products on the moodboard. */
   products?: boolean;
+  /** MB-07 (`features.mvx_moodboard_notes`): notes for the professional. */
+  notes?: boolean;
 }
 
 export function CanvasEditor({
@@ -288,7 +291,7 @@ export function CanvasEditor({
   const [byLink, setByLink] = useState(openBrief);
   /** SMC-02: the history as the last fill left it; the panel's Undo is offered only while it is. */
   const [filledAt, setFilledAt] = useState<scene.History | null>(null);
-  const [dialog, setDialog] = useState<'export' | 'share' | 'list' | null>(null);
+  const [dialog, setDialog] = useState<'export' | 'share' | 'list' | 'notes' | null>(null);
   const [threads, setThreads] = useState<CanvasThread[]>([]);
   const [unread, setUnread] = useState(0);
   const [pending, setPending] = useState<Anchor | null>(null);
@@ -2145,6 +2148,17 @@ export function CanvasEditor({
           Products
         </button>
       ) : null}
+      {features.notes ? (
+        <button
+          type="button"
+          className={styles.textButton}
+          aria-haspopup="dialog"
+          onClick={() => setDialog('notes')}
+          data-testid="canvas-notes"
+        >
+          Notes
+        </button>
+      ) : null}
       {features.sharing && meta?.role === 'owner' ? (
         <button
           type="button"
@@ -2551,6 +2565,7 @@ export function CanvasEditor({
         />
       ) : null}
       {dialog === 'list' ? <MoodboardListDialog docId={id} onClose={closeDialog} /> : null}
+      {dialog === 'notes' ? <NotesDialog docId={id} onClose={closeDialog} /> : null}
       {dialog === 'share' ? (
         <ShareDialog
           docId={id}
