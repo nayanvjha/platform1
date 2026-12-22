@@ -91,6 +91,7 @@ export class ConversationsController {
 
   @Get(':id')
   @Access(READ)
+  @WebSession()
   get(@CurrentUser() actor: UserActor, @Param('id', uuid) id: string): Promise<ConversationDetail> {
     return this.conversations.get(actor, id);
   }
@@ -111,6 +112,7 @@ export class ConversationsController {
 
   @Get(':id/messages')
   @Access(READ)
+  @WebSession()
   @RateLimit(L19)
   messages(
     @CurrentUser() actor: UserActor,
@@ -123,6 +125,7 @@ export class ConversationsController {
   @Post(':id/read')
   @HttpCode(204)
   @Access(READ)
+  @WebSession()
   markRead(
     @CurrentUser() actor: UserActor,
     @Param('id', uuid) id: string,
@@ -134,6 +137,7 @@ export class ConversationsController {
   @Post(':id/messages')
   @HttpCode(201)
   @Access(WRITE)
+  @WebSession()
   async send(
     @CurrentUser() actor: UserActor,
     @Param('id', uuid) id: string,
