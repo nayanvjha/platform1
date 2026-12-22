@@ -38,7 +38,7 @@ test.beforeEach(async ({ context, page }) => {
 const PAGES = [
   { name: 'projects', path: '/projects', heading: 'Projects' },
   { name: 'project', path: `/projects/${PID}`, heading: 'Our flat in Whitefield' },
-  { name: 'library', path: '/library', heading: 'Library' },
+  { name: 'library', path: '/library', heading: 'Saved' },
 ];
 
 for (const p of PAGES) {
