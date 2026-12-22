@@ -13,8 +13,10 @@ import {
 import { BoardCheckBody, BoardCheckResult } from '../board-check';
 import type { OpenAPIRegistry, ResponseConfig } from '@asteasolutions/zod-to-openapi';
 import {
+  CanvasCandidateSource,
   CanvasFileVariant,
   CanvasImportList,
+  CanvasImportSearch,
   CanvasImportTab,
   CanvasDocument,
   CanvasDocumentCreate,
@@ -314,8 +316,25 @@ export function registerCanvasDocuments(
     summary: 'One tab of the import panel (G-14)',
     tags,
     security,
-    request: { params: one, query: z.object({ tab: CanvasImportTab }) },
+    request: { params: one, query: z.object({ tab: CanvasImportTab, q: CanvasImportSearch }) },
     responses: { 200: ok('Candidates', CanvasImportList), 404: missing },
+  });
+  registry.registerPath({
+    method: 'get',
+    path: '/canvas/documents/{id}/import-candidates/{source}/{itemId}/thumb',
+    operationId: 'canvasImportCandidateThumb',
+    summary:
+      'The small picture of something that could be added, under the rights an add needs (MB-03)',
+    tags,
+    security,
+    request: {
+      params: z.object({
+        id: z.string().uuid(),
+        source: CanvasCandidateSource,
+        itemId: z.string().uuid(),
+      }),
+    },
+    responses: { 302: { description: 'Redirect to a short-lived link' }, 404: missing },
   });
   registry.registerPath({
     method: 'get',

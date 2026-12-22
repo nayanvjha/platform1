@@ -473,7 +473,8 @@ async function eraseUser(tx: TransactionSql, userId: string): Promise<void> {
   await tx`UPDATE canvas_threads SET resolved_by = NULL WHERE resolved_by = ${userId}`;
   await tx`UPDATE canvas_versions SET made_by = NULL WHERE made_by = ${userId}`;
   await tx`DELETE FROM canvas_comment_reads WHERE user_id = ${userId}`;
-  await tx`DELETE FROM canvas_shares WHERE created_by = ${userId}`;
+  // MB-07 (0361): and what they were asked to look at on other people's moodboards.
+  await tx`DELETE FROM canvas_shares WHERE created_by = ${userId} OR invitee_user_id = ${userId}`;
   await tx`
     UPDATE files SET deleted_at = coalesce(deleted_at, now())
      WHERE id IN (SELECT file_id FROM canvas_exports WHERE requested_by = ${userId} AND file_id IS NOT NULL)`;
@@ -481,6 +482,9 @@ async function eraseUser(tx: TransactionSql, userId: string): Promise<void> {
   // MB-08 (0251): the person's Tatva AI assist runs on any moodboard go (their brief and picked saves);
   // the ai_runs row itself is erased with the other AI runs below.
   await tx`DELETE FROM canvas_assist_runs WHERE member_id = ${userId}`;
+  // MB-03 (0360): what they asked to have cut out goes; the pictures made are their own files, which go
+  // with the rest of their files, and an item on someone else's moodboard keeps its place.
+  await tx`DELETE FROM canvas_cutout_jobs WHERE member_id = ${userId}`;
   // MB-3 (prompt 04 section 10, D-MB3-10): the person's boards go whole, their items and shares
   // cascading. A `board` card they posted stays with the conversation (messages are KEEP) and reads
   // "No longer shared" without the board name, because its board no longer exists. Ideas on other

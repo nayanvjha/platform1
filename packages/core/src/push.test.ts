@@ -194,6 +194,9 @@ describe('push deep links (D-P11-14)', () => {
     // BF-151: a home plan opens the read-only viewer; the sheet flag is not a push link.
     expect(m.routeForLink(`/plans/${id}`)).toBe('/plans/[id]');
     expect(m.routeForLink(`/plans/${id}/edit`)).toBeNull();
+    // MB-07: a moodboard, and a comment on it.
+    expect(m.routeForLink(`/canvas/${id}`)).toBe('/canvas/[id]');
+    expect(m.routeForLink(`/canvas/${id}?thread=${id}`)).toBe('/canvas/[id]');
     expect(m.routeForLink(null)).toBeNull();
   });
 });

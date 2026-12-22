@@ -58,6 +58,8 @@ export * from './part-profiles';
 export * from './home-projects';
 export * from './project-spine';
 export * from './image-engine';
+export * from './canvas-access';
+export * from './canvas-cutout';
 export * from './canvas-documents';
 export * from './canvas-edit';
 export * from './moodboard-notes';

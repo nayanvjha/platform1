@@ -696,4 +696,9 @@ export const SETTING = {
   mvxAiSurfacesFeatures: { key: 'features.mvx_ai_surfaces', schema: FeatureSwitchSetting },
   /** AI-09: Shop the look, similar products per item (seed 310). */
   mvxAiShopLookFeatures: { key: 'features.mvx_ai_shop_look', schema: FeatureSwitchSetting },
+  /** MB-03: cut a picture out of its background (seed 450). */
+  mvxMoodboardCutoutFeatures: {
+    key: 'features.mvx_moodboard_cutout',
+    schema: FeatureSwitchSetting,
+  },
 } as const;

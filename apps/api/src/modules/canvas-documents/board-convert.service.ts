@@ -1,11 +1,17 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { PAGE, PAGE_MARGIN, scene } from '@tatva/core';
-import type { MoodboardBoardStub, MoodboardFromBoardResult, MoodboardList } from '@tatva/contracts';
+import {
+  CLIENT_FEATURE,
+  type MoodboardBoardStub,
+  type MoodboardFromBoardResult,
+  type MoodboardList,
+} from '@tatva/contracts';
 import type { DbHandle } from '@tatva/db';
 import { sql } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 import type { UserActor } from '../../common/access/current-user.decorator';
 import { ApiError } from '../../common/errors/api-error';
+import { clientHasFeature } from '../../common/request-context';
 import { DB } from '../../infra/infra.module';
 import { FeatureFlagsService } from '../settings/feature-flags.service';
 import { SETTING } from '../settings/keys';
@@ -139,19 +145,30 @@ export class BoardConvertService {
                     SELECT lower(e.props ->> 'hex') AS hex FROM canvas_elements e
                      WHERE e.document_id = d.id AND e.deleted_at IS NULL AND NOT e.hidden
                        AND e.type = 'swatch' AND e.props ->> 'hex' ~* '^#[0-9a-f]{6}$'
-                     ORDER BY e.z, e.id LIMIT 5) s), '{}') AS swatches
+                     ORDER BY e.z, e.id LIMIT 5) s), '{}') AS swatches,
+                 EXISTS (SELECT 1 FROM canvas_elements e
+                          WHERE e.document_id = d.id AND e.deleted_at IS NULL AND NOT e.hidden
+                            AND e.props ->> 'made_with_ai' = 'true') AS tatva_ai
             FROM canvas_documents d
            WHERE d.id IN (SELECT jsonb_array_elements_text(${JSON.stringify(ids)}::jsonb)::uuid)`)) as unknown as {
           document_id: string;
           file_ids: string[];
           swatches: string[];
+          tatva_ai: boolean;
         }[])
       : [];
     return {
       ...list,
       previews: looks
         .filter((l) => l.file_ids.length || l.swatches.length)
-        .map((l) => ({ document_id: l.document_id, file_ids: l.file_ids, swatches: l.swatches })),
+        .map((l) => ({
+          document_id: l.document_id,
+          file_ids: l.file_ids,
+          swatches: l.swatches,
+          ...(l.tatva_ai && clientHasFeature(CLIENT_FEATURE.moodboardCards)
+            ? { tatva_ai: true }
+            : {}),
+        })),
       board_stubs: rows.map((r) => ({
         kind: 'board_stub',
         board_id: r.id,
@@ -179,11 +196,19 @@ export class BoardConvertService {
         FROM boards b LEFT JOIN board_canvases c ON c.board_id = b.id
        WHERE b.id = ${boardId} AND b.owner_user_id = ${me} AND b.deleted_at IS NULL`)) as unknown as BoardHead[];
     if (!board) throw new ApiError('BOARD_NOT_FOUND');
-    const itemIds = (
-      (await this.db.execute(sql`
-        SELECT id FROM board_items WHERE board_id = ${boardId}
-         ORDER BY sort_order, created_at`)) as unknown as { id: string }[]
-    ).map((r) => r.id);
+    const items = (await this.db.execute(sql`
+        SELECT id, coalesce(nullif(snapshot ->> 'title', ''), label_text) AS title FROM board_items WHERE board_id = ${boardId}
+         ORDER BY sort_order, created_at`)) as unknown as {
+      id: string;
+      title: string | null;
+    }[];
+    const itemIds = items.map((r) => r.id);
+    const kept = new Map(items.map((r) => [r.id, r.title]));
+    // The name the member's board already shows for it, as an import keeps it (`withSource`).
+    const named = (p: scene.BoardPlacementLike) => {
+      const title = ((p.item_id && kept.get(p.item_id)) || '').trim().slice(0, 200);
+      return title && clientHasFeature(CLIENT_FEATURE.moodboardCards) ? { title } : {};
+    };
     const present = new Set(itemIds);
     const saved = json<scene.BoardPlacementLike[] | null>(board.placements);
     const arranged = board.orientation !== null && saved !== null;
@@ -242,7 +267,7 @@ export class BoardConvertService {
         continue;
       }
       if (p.kind !== 'item' || !p.item_id || !present.has(p.item_id)) {
-        skipped.push({ placement_id: p.id, reason: 'item_gone' });
+        skipped.push({ placement_id: p.id, reason: 'item_gone', ...named(p) });
         continue;
       }
       // The same rules as importing the item by hand: eligible sources only, credits locked,
@@ -253,7 +278,7 @@ export class BoardConvertService {
           : await this.plainItem(me, p.item_id);
         const el = got.elements[0];
         if (!el) {
-          skipped.push({ placement_id: p.id, reason: 'unavailable' });
+          skipped.push({ placement_id: p.id, reason: 'unavailable', ...named(p) });
           continue;
         }
         const picture = el.type === 'image' || el.type === 'product';
@@ -267,7 +292,7 @@ export class BoardConvertService {
         });
       } catch (e) {
         if (!(e instanceof ApiError)) throw e;
-        skipped.push({ placement_id: p.id, reason: 'unavailable' });
+        skipped.push({ placement_id: p.id, reason: 'unavailable', ...named(p) });
       }
     }
 

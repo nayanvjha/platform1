@@ -328,6 +328,8 @@ export const PUSH_LINK_ROUTES = [
   '/pro/profile',
   // PT-05: NTF-65 opens the invitations and shared boards screen.
   '/boards/invitations',
+  // MB-07: NTF-42 opens the moodboard; NTF-89 opens it at the comment (`?thread=`).
+  '/canvas/[id]',
 ] as const;
 
 const routeRegex = (route: string) =>
@@ -336,5 +338,6 @@ const routeRegex = (route: string) =>
 /** The route pattern a stored deep link opens, or null when no route takes it. */
 export function routeForLink(link: string | null): (typeof PUSH_LINK_ROUTES)[number] | null {
   if (!link) return null;
-  return PUSH_LINK_ROUTES.find((r) => routeRegex(r).test(link)) ?? null;
+  const path = link.split('?')[0]!;
+  return PUSH_LINK_ROUTES.find((r) => routeRegex(r).test(path)) ?? null;
 }

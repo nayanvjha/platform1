@@ -295,6 +295,8 @@ export const FeatureFlagId = z.enum([
   'mvx_ai_surfaces',
   // AI-09 (TATVA-MVP-EXPERIENCE).
   'mvx_ai_shop_look',
+  // MB-03 cut out (TATVA-MVP-EXPERIENCE).
+  'mvx_moodboard_cutout',
 ]);
 export type FeatureFlagId = z.infer<typeof FeatureFlagId>;
 
@@ -1874,7 +1876,7 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     backing: [feature('mvx_moodboard_entry')],
     requires: ['canvas_web'],
     testingDefault: false,
-    note: "MB-01: one Moodboard list and start sheet on phone and web. GET /canvas/documents?include=boards adds board_stubs (old boards not yet moodboards; the plain list is unchanged), POST /canvas/documents/from-board turns the caller's board into its board_a4 moodboard once (idempotent; the board is only read). Off: the separate Boards and Canvas entries as before; converted moodboards stay editable. No legal gate. Off everywhere (seed 271) until the phone walk passes.",
+    note: "MB-01: one Moodboard list and start sheet on phone and web. GET /canvas/documents?include=boards adds board_stubs (old boards not yet moodboards; the plain list is unchanged), POST /canvas/documents/from-board turns the caller's board into its board_a4 moodboard once (idempotent; the board is only read) and names what could not be carried over. A member with no home project names one in the start sheet. An old link to a board's page says it is now a moodboard and opens it. Off: the separate Boards and Canvas entries as before; converted moodboards stay editable. No legal gate. Off everywhere (seed 271) until the phone walk passes.",
   },
   {
     id: 'mvx_ai_results',
@@ -1972,7 +1974,7 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     backing: [feature('mvx_moodboard_notes')],
     requires: ['canvas_comments'],
     testingDefault: false,
-    note: 'MB-07: GET /canvas/documents/{id}/notes-summary lists the sticky notes and the open comment threads of a moodboard as one line each (item name, then the text), top to bottom then left to right, written by code from what people typed, never by Tatva AI; a reader of the moodboard may ask; nothing is written. Used later as the enquiry body draft. The phone callout and sheet are a later part. No legal gate. Off everywhere (seed 321) until the phone walk passes.',
+    note: 'MB-07: GET /canvas/documents/{id}/notes-summary lists the sticky notes and the open comment threads of a moodboard as one line each (item name, then the text), top to bottom then left to right, written by code from what people typed, never by Tatva AI; a reader of the moodboard may ask; nothing is written. Used later as the enquiry body draft. On the phone and the web: a note of up to 140 letters with a line to an item, made and undone as one step; on the phone also comment pins, their panel with unread and resolved, and who can open the moodboard (GET /canvas/documents/{id}/access), where the owner changes or removes a person with five seconds to take it back, makes a family link of up to 30 days, or asks a professional from the shortlist of the project to this one moodboard (POST /canvas/documents/{id}/invites, 10 a day; a notice inside Tatva, no SMS or email). A professional asked this way sees no other moodboard, project fact or hidden layer. No legal gate. Off everywhere (seed 321) until the phone walk passes.',
   },
   {
     id: 'mvx_visual_search',
@@ -2128,7 +2130,7 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     backing: [feature('mvx_moodboard_editing')],
     requires: ['canvas_phone'],
     testingDefault: false,
-    note: 'MB-04: on the phone editor, items being moved snap to the edges and centres of the items beside them and of their page within 6 screen points, with thin guide lines (Snap on or off in the item menu); two fingers tapped together fit everything to the screen; a tap on a locked item says how to unlock it. Phone only, no server change. No legal gate. Off everywhere (seed 273) until the phone walk passes.',
+    note: 'MB-04: on the phone editor, items being moved snap to the edges and centres of the items beside them and of their page within 6 screen points, with thin guide lines (Snap on or off in the item menu); two fingers tapped together fit everything to the screen; a tap on a locked item says how to unlock it. Add, Arrange, Layers and Colour are sheets the page stays visible above; Undo names what it takes back; edits made without a connection are kept on the phone and sent later. With it on, the server refuses to move or delete a locked item. Phone only, no server change. No legal gate. Off everywhere (seed 273) until the phone walk passes.',
   },
   {
     id: 'mvx_moodboard_imports',
@@ -2139,7 +2141,7 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     backing: [feature('mvx_moodboard_imports')],
     requires: ['canvas_phone'],
     testingDefault: false,
-    note: 'MB-03: one Add sheet in the phone editor over the existing import routes (GET /canvas/documents/{id}/import-candidates, POST /canvas/documents/{id}/import): Saved and Products (with canvas_interior_tools), My photos, Project, and Camera through the existing canvas photo upload. Tap adds one at the middle of the view; press and hold picks up to 12, added as a three-column cluster. Rights re-checked by the server on each import. Phone only. Background removal (cut out) is not built: it needs a paid image model call, a founder spend gate. No legal gate. Off everywhere (seed 274) until the phone walk passes.',
+    note: 'MB-03: one Add sheet in the phone editor over the existing import routes (GET /canvas/documents/{id}/import-candidates, POST /canvas/documents/{id}/import): Saved and Products (with canvas_interior_tools), My photos, Project, and Camera through the existing canvas photo upload. Tap adds one at the middle of the view; press and hold picks up to 12, added as a three-column cluster. Rights re-checked by the server on each import. Search on Saved and Products. What was added is chosen, is one undo step and has an Undo in its message; every item keeps where it came from and its title, and Layers says "Source removed" when that is deleted. Phone only. Cut out has its own switch (mvx_moodboard_cutout). No legal gate. Off everywhere (seed 274) until the phone walk passes.',
   },
   {
     id: 'mvx_moodboard_palette',
@@ -2184,6 +2186,17 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     requires: ['ai_workspace'],
     testingDefault: false,
     note: 'AI-09: GET /workspace/projects/{id}/concepts/{outputId}/shop-the-look lists the items a concept names (from its own furniture words, in code) each with up to 3 similar listed catalogue products (same style or material; never a price, never the demo templates). A new route, so the older products route and older apps are unchanged. Matching needs catalogue and product_matching on, else an empty list. No model call and no spend. No legal gate. Off everywhere (seed 310) until the phone walk passes.',
+  },
+  {
+    id: 'mvx_moodboard_cutout',
+    title: 'Cut a picture out of its background',
+    area: 'Ideas and boards',
+    brief: false,
+    built: true,
+    backing: [feature('mvx_moodboard_cutout')],
+    requires: ['mvx_moodboard_editing', 'mvx_moodboard_imports'],
+    testingDefault: false,
+    note: 'MB-03: Cut out on one chosen picture in the phone moodboard editor: a copy without its background is placed above the original, which stays. Only the member\'s own pictures, or a catalogue picture whose permission allows changes; 8 MB and 4096 px at most; 20 an hour. The only background remover built is the test one, loaded only in local and test, so on a real server every ask ends "could not cut this one out" at no cost. Stays off until D-EC-03 and D-MVX-01 are recorded and a remover is chosen (it would spend money). Migration 0360, seed 450 (off).',
   },
 ];
 
