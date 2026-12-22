@@ -1,6 +1,6 @@
 import { ProBudgetBand } from './professionals';
 import { RoomType } from './portfolio';
-import { ConsultationMode } from './consultation';
+import { ConsultationMode, ConsultationWindow } from './consultation';
 import { z } from './zod';
 
 const id = z.uuid();
@@ -61,6 +61,14 @@ export const PipelineLead = z
       .strict()
       .nullable(),
     note: z.string().max(LEAD_NOTE_MAX).nullable(),
+    /** Since when the client has been waiting for the professional; null when they are not. */
+    waiting_since: isoInstant.nullable(),
+    /** Why the lead is Lost when a decline or a cancelled job says so; null otherwise. */
+    lost_reason: z.string().max(120).nullable(),
+    /** The accepted job of this lead. */
+    project_id: id.nullable(),
+    /** The accepted consultation time, when it is today or later. */
+    consultation: ConsultationWindow.nullable(),
   })
   .strict();
 export type PipelineLead = z.infer<typeof PipelineLead>;
@@ -72,6 +80,8 @@ export const Pipeline = z
     /** Oldest waiting first. */
     leads: z.array(PipelineLead),
     reply_due: z.number().int().min(0),
+    /** Handed over or closed jobs with no review and no review link still in date. */
+    review_requests_due: z.number().int().min(0),
   })
   .strict();
 export type Pipeline = z.infer<typeof Pipeline>;
@@ -91,8 +101,12 @@ export const ProMetrics = z
     median_first_reply_s: z.number().int().min(0).nullable(),
     reply_sample: z.number().int().min(0),
     reply_window_days: z.literal(90),
-    /** Requests answered within 48 hours over requests received (30 days); null below the minimum. */
+    /**
+     * Requests answered within 48 hours, over the requests of the last 30 days that are answered or
+     * already older than 48 hours (`reply_rate_sample`); null below the minimum.
+     */
     reply_rate_percent: z.number().int().min(0).max(100).nullable(),
+    reply_rate_sample: z.number().int().min(0),
     rate_window_days: z.literal(30),
     requests_received_30d: z.number().int().min(0),
     jobs_won_90d: z.number().int().min(0),
