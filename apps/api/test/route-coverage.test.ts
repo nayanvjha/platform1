@@ -786,6 +786,7 @@ describe('route coverage', () => {
       'POST /api/v1/home-projects/:id/requirements/confirmations session',
       'POST /api/v1/home-projects/:id/restore session',
       'POST /api/v1/home-projects/:id/steps session',
+      'POST /api/v1/home-projects/from-boards session',
       'POST /api/v1/ideas/:id/hide session',
       'POST /api/v1/ideas/:id/see-fewer session',
       'POST /api/v1/ideas/search optional',
