@@ -3,6 +3,6 @@
 - Additive. New file `project-context.ts`: `ProjectContext` (`context_version: 1`), `ProjectContextAudience`, `ProjectContextQuery`, `ProjectRequestBrief`. New route `GET /home-projects/{id}/context?for=self|tatva_ai` (session, 60 a minute, ETag and 304). No switch of its own (it follows `plan_studio`, as the project read does), no migration, no model call. No installed app calls it.
 - These objects are deliberately not strict: clients ignore a field added later.
 - Deviation 1: no `professional` audience. A professional never learns the home project's id, so they could not call this route. They keep reading `GET /conversations/{id}/project-shares/{shareId}`, which follows the share and its revocation.
-- Deviation 2: `request_brief` (room, size, budget band, timeline, place kept by the homeowner) is in the contract but not returned yet. Its column arrives with HZ-09 (migration 0271). It is never derived from the plan brief's budget or plot.
+- Deviation 2: `request_brief` (room, size, budget band, timeline, place kept by the homeowner) is read from the column HZ-09 adds (migration 0271), key by key, for the owner and editors only. It is never derived from the plan brief's budget or plot.
 - Deviation 3: for `tatva_ai` the project's name, room names and all ids are left out too, because homes and rooms are often named after people. A line carrying a phone number, email, pincode or address words is dropped whole.
 - Deviation 4: `style_hints` come from the owner's picked interests only. Boards store no style to read.
