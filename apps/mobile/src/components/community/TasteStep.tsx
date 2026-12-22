@@ -324,6 +324,8 @@ function Tile({
   onPress: () => void;
 }) {
   const reduced = useReducedMotion();
+  const hasSwatch = !!swatch && swatch.length > 0;
+  const tick = <Icon name="check" size={size.iconMd} color={color.selectedText} />;
   return (
     <Pressable
       accessibilityRole="checkbox"
@@ -339,18 +341,25 @@ function Tile({
         pressed && !reduced ? sheet.tilePressed : null,
       ]}
     >
-      {swatch && swatch.length > 0 ? (
+      {hasSwatch ? (
         <View style={sheet.swatch} importantForAccessibility="no-hide-descendants">
           {swatch.map((c, i) => (
             <View key={`${c}-${i}`} style={[sheet.swatchPart, { backgroundColor: c }]} />
           ))}
+          {/* On the strip, not beside the name: there it left too little room and split
+              "Contemporary" in the middle of the word. */}
+          {selected ? (
+            <View style={sheet.swatchTick} testID={`taste-tick-${label}`}>
+              {tick}
+            </View>
+          ) : null}
         </View>
       ) : null}
-      <View style={sheet.tileRow}>
+      <View style={sheet.tileRow} testID={`taste-name-${label}`}>
         <Text variant="label" style={[sheet.tileLabel, selected ? sheet.chipTextOn : null]}>
           {label}
         </Text>
-        {selected ? <Icon name="check" size={size.iconMd} color={color.selectedText} /> : null}
+        {selected && !hasSwatch ? tick : null}
       </View>
     </Pressable>
   );
@@ -401,6 +410,13 @@ const sheet = StyleSheet.create({
   bone: { height: size.target * 2, backgroundColor: color.bgSunken, borderWidth: 0 },
   swatch: { flexDirection: 'row', height: space[32] },
   swatchPart: { flex: 1 },
+  swatchTick: {
+    position: 'absolute',
+    right: space[4],
+    top: space[4],
+    borderRadius: radius.round,
+    backgroundColor: color.selectedBg,
+  },
   tileRow: {
     flexDirection: 'row',
     alignItems: 'center',

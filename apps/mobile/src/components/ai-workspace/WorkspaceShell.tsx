@@ -12,7 +12,7 @@ import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 're
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { OfflineStripRoom } from '../OfflineStripRoom';
-import { breakpoint, size, space } from '@/theme';
+import { breakpoint, radius, size, space } from '@/theme';
 import { workspaceColor as c } from '@/theme/workspace';
 import { PageScroll } from './page-scroll';
 import { SHEET_PEEK, WorkspaceSheet, snapHeights, type SheetSnap } from './WorkspaceSheet';
@@ -104,6 +104,7 @@ export function WorkspaceShell({
   );
   const tablet = width >= breakpoint.md;
   const canvasHeight = Math.round((height - insets.top - insets.bottom) * canvasShare);
+  const restingEdge = Math.max(0, peek - radius.sheet);
   const stripNode = typeof strip === 'function' ? strip(controls) : strip;
   const generateNode = typeof generate === 'function' ? generate(controls) : generate;
 
@@ -142,12 +143,14 @@ export function WorkspaceShell({
         <GestureDetector gesture={page.gesture}>
           <ScrollView
             testID="ws-shell-scroll"
-            style={s.flex}
+            // The page stops at the resting sheet (less its round corners). Running on behind it, a
+            // screen reader put its focus on Save design while the sheet covered the button.
+            style={[s.flex, { marginBottom: restingEdge }]}
             scrollEnabled={!locked}
             // AI-08 (found on the phone, 20 Dec): the page ends above the sheet at its current
             // height, not only at peek, so the result's buttons can scroll into view at half too.
             contentContainerStyle={{
-              paddingBottom: snapHeights(height, insets.top, peek)[snap] + space[16],
+              paddingBottom: snapHeights(height, insets.top, peek)[snap] - restingEdge + space[16],
             }}
             keyboardShouldPersistTaps="handled"
           >
@@ -185,8 +188,9 @@ const s = StyleSheet.create({
   },
   back: { width: size.target, height: size.target, alignItems: 'center', justifyContent: 'center' },
   titleBox: { flex: 1 },
-  strip: { paddingHorizontal: space[16], paddingVertical: space[8] },
-  notes: { gap: space[8], paddingHorizontal: space[16] },
+  // The page gutter, so the actions line up with the words under the picture.
+  strip: { paddingHorizontal: size.gutter, paddingVertical: space[8] },
+  notes: { gap: space[8], paddingHorizontal: size.gutter },
   columns: { flex: 1, flexDirection: 'row' },
   side: {
     width: SIDE_COLUMN,

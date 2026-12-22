@@ -13,25 +13,14 @@ import {
 } from 'react-native';
 import type { EdgeInsets } from 'react-native-safe-area-context';
 import { useReducedMotion } from '@/lib/use-reduced-motion';
-import {
-  color,
-  elevation,
-  FONT,
-  motion,
-  radius,
-  size,
-  space,
-  TAB_LABEL_MAX_SCALE,
-  typography,
-} from '@/theme';
+import { color, FONT, motion, radius, size, space, TAB_LABEL_MAX_SCALE, typography } from '@/theme';
 import { Badge } from './Display';
 import { SHELL } from './nav/shell-copy';
 
 type BarProps = Parameters<NonNullable<ComponentProps<typeof Tabs>['tabBar']>>[0];
 
 /**
- * Tab icon inside the floating bar. The selected capsule behind the item marks the active tab,
- * so the icon darkens (D-TB-03) and, for a name with a filled drawing, fills (G-02, icon spec
+ * Tab icon. The bronze mark over the item shows the active tab, the icon darkens and, for a name with a filled drawing, fills (G-02, icon spec
  * section 6: never colour alone).
  */
 export function TabIcon({
@@ -69,11 +58,14 @@ export function TabIcon({
   );
 }
 
-/** SMC-16 (3a.4): the centre Create, the one bronze disc in the bar, plus on the action role. */
+/**
+ * SMC-16 (3a.4): the centre Create. Outlined (Atelier Refined): the filled button belongs to the
+ * screen above the bar, one per view.
+ */
 export function CreateTabIcon() {
   return (
     <View style={styles.create} testID="create-disc">
-      <Icon name="add" size={size.iconMd} color={color.textOnAction} />
+      <Icon name="add" size={size.iconMd} color={color.textPrimary} />
     </View>
   );
 }
@@ -103,9 +95,9 @@ export function isTabHidden(style: unknown): boolean {
 }
 
 /**
- * Floating bottom bar (D-TB-01): a white pill inset from the screen edges on the page ground,
- * above the home indicator, with a soft brand capsule that slides to the selected tab (D-TB-03).
- * The bar takes its own space at the bottom of the layout, so no screen content sits behind it.
+ * Bottom bar (05c, approved prototypes; replaces the floating pill of D-TB-01): on the page ground
+ * under one hairline, edge to edge, with a short bronze mark that slides to the selected tab. The
+ * bar takes its own space at the bottom of the layout, so no screen content sits behind it.
  * Routes, badges and hidden tabs come from the Tabs screens; this only draws them.
  */
 export function FloatingTabBar({ state, descriptors, navigation, insets }: BarProps) {
@@ -139,55 +131,54 @@ export function FloatingTabBar({ state, descriptors, navigation, insets }: BarPr
   const onLayout = (e: LayoutChangeEvent) => setWidth(e.nativeEvent.layout.width);
 
   return (
-    <View style={[styles.host, { paddingBottom: Math.max(insets.bottom - space[8], space[12]) }]}>
-      <View style={styles.pill}>
-        <View style={styles.row} onLayout={onLayout}>
-          {slot > 0 && active >= 0 ? (
-            <Animated.View
-              pointerEvents="none"
-              testID="tab-capsule"
-              style={[styles.capsule, { width: slot, transform: [{ translateX: x }] }]}
-            />
-          ) : null}
-          {routes.map((route, i) => {
-            const { options } = descriptors[route.key]!;
-            // UX-02 FR-6: Create opens a sheet, so it is a button, never a selected tab. Every item
-            // says where it sits ("1 of 5") without changing its name.
-            const create = route.name === 'create';
-            const focused = state.routes[state.index]?.key === route.key;
-            const title = typeof options.title === 'string' ? options.title : route.name;
-            const onPress = () => {
-              const event = navigation.emit({
-                type: 'tabPress',
-                target: route.key,
-                canPreventDefault: true,
-              });
-              if (!focused && !event.defaultPrevented)
-                navigation.navigate(route.name, route.params);
-            };
-            const onLongPress = () => navigation.emit({ type: 'tabLongPress', target: route.key });
-            return (
-              <Pressable
-                key={route.key}
-                accessibilityRole={create ? 'button' : 'tab'}
-                accessibilityLabel={options.tabBarAccessibilityLabel ?? title}
-                accessibilityState={create ? {} : { selected: focused }}
-                accessibilityValue={{ text: SHELL.position(i + 1, routes.length) }}
-                testID={options.tabBarButtonTestID}
-                onPress={onPress}
-                onLongPress={onLongPress}
-                style={({ pressed }) => [styles.item, pressed && styles.pressed]}
-              >
-                {options.tabBarIcon?.({
-                  focused,
-                  color: focused ? color.textPrimary : color.textSecondary,
-                  size: size.iconLg,
-                })}
-                <TabLabel focused={focused}>{title}</TabLabel>
-              </Pressable>
-            );
-          })}
-        </View>
+    <View style={[styles.host, { paddingBottom: barInset(insets) }]}>
+      <View style={styles.row} onLayout={onLayout}>
+        {slot > 0 && active >= 0 ? (
+          <Animated.View
+            pointerEvents="none"
+            testID="tab-mark"
+            style={[styles.markSlot, { width: slot, transform: [{ translateX: x }] }]}
+          >
+            <View style={styles.mark} />
+          </Animated.View>
+        ) : null}
+        {routes.map((route, i) => {
+          const { options } = descriptors[route.key]!;
+          // UX-02 FR-6: Create opens a sheet, so it is a button, never a selected tab. Every item
+          // says where it sits ("1 of 5") without changing its name.
+          const create = route.name === 'create';
+          const focused = state.routes[state.index]?.key === route.key;
+          const title = typeof options.title === 'string' ? options.title : route.name;
+          const onPress = () => {
+            const event = navigation.emit({
+              type: 'tabPress',
+              target: route.key,
+              canPreventDefault: true,
+            });
+            if (!focused && !event.defaultPrevented) navigation.navigate(route.name, route.params);
+          };
+          const onLongPress = () => navigation.emit({ type: 'tabLongPress', target: route.key });
+          return (
+            <Pressable
+              key={route.key}
+              accessibilityRole={create ? 'button' : 'tab'}
+              accessibilityLabel={options.tabBarAccessibilityLabel ?? title}
+              accessibilityState={create ? {} : { selected: focused }}
+              accessibilityValue={{ text: SHELL.position(i + 1, routes.length) }}
+              testID={options.tabBarButtonTestID}
+              onPress={onPress}
+              onLongPress={onLongPress}
+              style={({ pressed }) => [styles.item, pressed && styles.pressed]}
+            >
+              {options.tabBarIcon?.({
+                focused,
+                color: focused ? color.textPrimary : color.textSecondary,
+                size: size.iconLg,
+              })}
+              <TabLabel focused={focused}>{title}</TabLabel>
+            </Pressable>
+          );
+        })}
       </View>
     </View>
   );
@@ -200,35 +191,27 @@ export function tabBarOptions() {
   } as const;
 }
 
+/** Under the items: the phone's own inset, with a floor on phones without one. */
+function barInset(insets: EdgeInsets): number {
+  return Math.max(insets.bottom, space[8]);
+}
+
 /** For callers that place things above the bar: the bar's full height at these insets. */
 export function tabBarHeight(insets: EdgeInsets): number {
-  return space[8] + size.bottomNav + Math.max(insets.bottom - space[8], space[12]);
+  return size.bottomNav + barInset(insets);
 }
 
 const styles = StyleSheet.create({
   host: {
     backgroundColor: color.bgPage,
-    paddingHorizontal: space[16],
-    paddingTop: space[8],
+    borderTopWidth: size.hairline,
+    borderTopColor: color.borderSubtle,
+    paddingHorizontal: space[8],
   },
-  pill: {
-    height: size.bottomNav,
-    borderRadius: radius.ctl,
-    backgroundColor: color.surfaceRaised,
-    borderWidth: size.hairline,
-    borderColor: color.borderSubtle,
-    padding: space[4],
-    ...elevation.soft,
-  },
-  row: { flex: 1, flexDirection: 'row' },
-  capsule: {
-    position: 'absolute',
-    top: 0,
-    bottom: 0,
-    left: 0,
-    borderRadius: radius.ctl,
-    backgroundColor: color.surfaceSelected,
-  },
+  row: { height: size.bottomNav, flexDirection: 'row' },
+  // The mark sits on the hairline itself, centred over the selected item.
+  markSlot: { position: 'absolute', top: -size.hairline, left: 0, alignItems: 'center' },
+  mark: { width: space[24], height: size.indicator, backgroundColor: color.borderSelected },
   item: {
     flex: 1,
     minHeight: size.target,
@@ -248,7 +231,8 @@ const styles = StyleSheet.create({
     borderRadius: radius.ctl,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: color.actionPrimary,
+    borderWidth: size.hairline,
+    borderColor: color.textPrimary,
   },
   badge: { position: 'absolute', top: -space[4], left: '50%', marginLeft: space[8] },
 });

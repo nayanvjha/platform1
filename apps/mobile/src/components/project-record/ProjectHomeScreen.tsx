@@ -41,7 +41,9 @@ import { ISSUE } from './issue-copy';
 import { milestoneApi } from './milestone-api';
 import { MILESTONE } from './milestone-copy';
 import { dayOf, LinesCard, ProjectHead, projectPill, VersionRow } from './parts';
-import { jobHref } from '@/lib/project-routes';
+import { jobHref, projectHref } from '@/lib/project-routes';
+import { jobWords, useJobProject, useProjectWords } from '@/lib/project-words';
+import { JobBreadcrumb } from './JobBreadcrumb';
 
 type Load =
   | { kind: 'loading' }
@@ -193,12 +195,17 @@ export function ProjectHomeScreen({
     };
   }, [id, confirms, attempt]);
 
-  const back = () => (router.canGoBack() ? router.back() : router.replace('/messages'));
+  const words = useProjectWords();
+  const homeId = useJobProject(id, words && load.kind === 'ready');
+  const barTitle = words ? jobWords().title : HOME_SCREEN.title;
+  // UX-07: a Job opened from a push goes back to its Project, then to the Projects tab.
+  const back = () =>
+    router.canGoBack() ? router.back() : router.replace(homeId ? projectHref(homeId) : '/messages');
 
   if (load.kind === 'loading') {
     return (
       <SafeAreaView style={styles.safe}>
-        <AppBar variant="back" title={HOME_SCREEN.title} onBack={back} />
+        <AppBar variant="back" title={barTitle} onBack={back} />
         <View style={styles.pad}>
           <Skeleton preset="lines" lines={6} />
         </View>
@@ -209,7 +216,7 @@ export function ProjectHomeScreen({
     const notFound = load.problem.kind === 'not_found';
     return (
       <SafeAreaView style={styles.safe}>
-        <AppBar variant="back" title={HOME_SCREEN.title} onBack={back} />
+        <AppBar variant="back" title={barTitle} onBack={back} />
         <View style={styles.center}>
           {notFound ? (
             <ErrorState
@@ -436,7 +443,7 @@ export function ProjectHomeScreen({
     <SafeAreaView style={styles.safe} edges={['top', 'bottom', 'left', 'right']}>
       <AppBar
         variant="back"
-        title={HOME_SCREEN.title}
+        title={barTitle}
         onBack={back}
         actions={
           menuItems.length > 0
@@ -445,10 +452,19 @@ export function ProjectHomeScreen({
         }
       />
       <ScrollView contentContainerStyle={styles.scroll}>
+        {words ? (
+          <JobBreadcrumb
+            owner={!pro}
+            projectName={p.home_project_name}
+            projectId={homeId}
+            counterpart={name}
+          />
+        ) : null}
         <ProjectHead
           title={p.title}
           seat={seat}
           name={name}
+          showName={!words}
           first={first}
           pill={projectPill(p)}
           meta={headMeta(p)}

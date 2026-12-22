@@ -177,10 +177,16 @@ const done = () =>
   });
 const ON = { ai: 'on', ai_workspace: 'on', ai_redesign: 'on', mvx_ai_results: 'on' } as const;
 const OFF = { ai: 'on', ai_workspace: 'on', ai_redesign: 'on' } as const;
+/** The sheet rests closed and keeps its contents from a screen reader: open it, as a person would. */
+const openSettings = async () => {
+  const handle = screen.queryByTestId('ws-sheet-handle');
+  if (handle) await press(handle);
+};
 const open = async () => {
   mockParams = { projectId: WS_PROJECT };
   show(<WorkspaceProjectRoute />);
   await flush();
+  await openSettings();
 };
 
 beforeEach(() => {
@@ -201,7 +207,9 @@ describe('AI-08 looks', () => {
   it('the strip says Look A and Look B while on, and the old names while off', async () => {
     serve({ flags: ON, project: wsProject({ runs: [done()] }) });
     await open();
-    expect(screen.getAllByText('Look A, Warm Japandi').length).toBeGreaterThan(0);
+    expect(screen.getByRole('button', { name: /^Look A, Warm Japandi/ })).toBeTruthy();
+    expect(screen.getAllByText('Look A').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Warm Japandi').length).toBeGreaterThan(0);
     expect(screen.getAllByText('Look B').length).toBeGreaterThan(0);
   });
 
@@ -217,7 +225,7 @@ describe('AI-08 looks', () => {
     });
     serve({ flags: ON, project: wsProject({ runs: [second, done()] }) });
     await open();
-    for (const name of ['Look A, Warm Japandi', 'Look B', 'Look C', 'Look D'])
+    for (const name of ['Look A', 'Look B', 'Look C', 'Look D'])
       expect(screen.getAllByText(name)).toHaveLength(1);
   });
 

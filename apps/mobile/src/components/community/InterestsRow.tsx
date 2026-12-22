@@ -1,4 +1,5 @@
 import { router } from 'expo-router';
+import { ValueChevron } from '@/components/AccountParts';
 import { ListRow } from '@/components/Display';
 import { interestCount, useInterests } from '@/lib/member-controls';
 import { MEMBER } from './copy';
@@ -15,7 +16,7 @@ export function InterestsRow({ role }: { role: 'homeowner' | 'professional' | nu
   return (
     <ListRow
       title={MEMBER.interestsRow}
-      supporting={caption}
+      trailing={<ValueChevron value={caption} />}
       accessibilityLabel={`${MEMBER.interestsRow}, ${caption}`}
       onPress={() => router.push('/account/interests')}
     />

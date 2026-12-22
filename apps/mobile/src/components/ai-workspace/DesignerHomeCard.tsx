@@ -12,7 +12,8 @@ import { color, radius, size, space } from '@/theme';
 import { readDesignerDraft } from './DesignerFlow';
 import { DESIGNER_COPY as COPY, stepNumber, type DesignerDraft } from './designer-model';
 
-export function DesignerHomeCard() {
+/** `resumeOnly`: Home's photo lead is already the entry, so only a kept draft is offered. */
+export function DesignerHomeCard({ resumeOnly = false }: { resumeOnly?: boolean }) {
   const [draft, setDraft] = useState<DesignerDraft | null>(null);
   useFocusEffect(
     useCallback(() => {
@@ -25,32 +26,39 @@ export function DesignerHomeCard() {
       };
     }, []),
   );
+  if (resumeOnly && !draft) return null;
   return (
     <View style={s.wrap} testID="designer-home">
       {draft ? (
         <Row
           testID="designer-resume"
+          quiet={resumeOnly}
           title={COPY.resumeTitle}
           body={COPY.resumeBody(stepNumber(draft.step))}
           onPress={() => router.push({ pathname: '/ai/designer', params: { resume: '1' } })}
         />
       ) : null}
-      <Row
-        testID="designer-entry"
-        title={COPY.entryTitle}
-        body={COPY.entryBody}
-        onPress={() => router.push('/ai/designer')}
-      />
+      {resumeOnly ? null : (
+        <Row
+          testID="designer-entry"
+          title={COPY.entryTitle}
+          body={COPY.entryBody}
+          onPress={() => router.push('/ai/designer')}
+        />
+      )}
     </View>
   );
 }
 
 function Row({
+  quiet = false,
   title,
   body,
   onPress,
   testID,
 }: {
+  /** A hairline row instead of a box, under Home's photo lead. */
+  quiet?: boolean;
   title: string;
   body: string;
   onPress: () => void;
@@ -62,7 +70,7 @@ function Row({
       accessibilityRole="button"
       accessibilityLabel={`${title}. ${body}`}
       onPress={onPress}
-      style={({ pressed }) => [s.row, pressed ? s.pressed : null]}
+      style={({ pressed }) => [s.row, quiet && s.quiet, pressed ? s.pressed : null]}
     >
       <Text variant="title3">{title}</Text>
       <Text variant="small" tone="secondary">
@@ -82,6 +90,13 @@ const s = StyleSheet.create({
     borderColor: color.borderSubtle,
     borderRadius: radius.card,
     backgroundColor: color.surfaceCard,
+  },
+  quiet: {
+    paddingHorizontal: 0,
+    borderLeftWidth: 0,
+    borderRightWidth: 0,
+    borderRadius: 0,
+    backgroundColor: 'transparent',
   },
   pressed: { opacity: 0.85 },
 });

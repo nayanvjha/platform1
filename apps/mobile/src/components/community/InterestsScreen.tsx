@@ -151,7 +151,7 @@ export function InterestsScreen() {
           g.chips.length === 0 ? null : (
             <View key={g.axis} style={sheet.group}>
               <View style={sheet.groupHead}>
-                <Text variant="label" accessibilityRole="header">
+                <Text variant="title2" accessibilityRole="header" style={sheet.groupName}>
                   {g.title}
                 </Text>
                 <Text variant="caption" tone="secondary" accessibilityLiveRegion="polite">
@@ -202,9 +202,6 @@ export function InterestsScreen() {
       }
     >
       <View style={sheet.page}>
-        <Text variant="title1" accessibilityRole="header">
-          {MEMBER.interestsTitle}
-        </Text>
         <Text variant="body" tone="secondary">
           {MEMBER.interestsExplainer}
         </Text>
@@ -215,10 +212,11 @@ export function InterestsScreen() {
 }
 
 const sheet = StyleSheet.create({
-  page: { gap: space[16], padding: space[16] },
-  body: { gap: space[24] },
-  group: { gap: space[8] },
-  groupHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  page: { gap: space[24] },
+  body: { gap: space[32] },
+  group: { gap: space[12] },
+  groupHead: { flexDirection: 'row', gap: space[12], alignItems: 'center' },
+  groupName: { flex: 1 },
   footer: { gap: space[8] },
   bones: { flexDirection: 'row', flexWrap: 'wrap', gap: space[8] },
   bone: {

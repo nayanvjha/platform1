@@ -1327,14 +1327,15 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
     sel.image?.ai && p.source_file_id ? (
       <WsButton
         testID="ws-compare"
-        label={
+        label={compare ? t('ws.compare.close') : t('ws.canvas.compare')}
+        accessibilityLabel={
           compare
             ? t('ws.compare.close')
             : parentVersion
               ? t('ws.edit.compare_previous')
               : t('ws.canvas.compare_original')
         }
-        variant="secondary"
+        variant="tertiary"
         small
         onPress={() => setCompare((v) => !v)}
       />

@@ -226,4 +226,15 @@ describe('AI-01 doors', () => {
     expect(await screen.findByTestId('designer-resume')).toBeTruthy();
     expect(screen.getByText(DESIGNER_COPY.resumeBody(4))).toBeTruthy();
   });
+
+  it('under the photo lead only a kept draft shows', async () => {
+    mockDraft = null;
+    const view = render(<DesignerHomeCard resumeOnly />);
+    expect(screen.queryByTestId('designer-home')).toBeNull();
+    view.unmount();
+    mockDraft = { project_id: PROJECT, step: 'look', job: 'redesign' };
+    render(<DesignerHomeCard resumeOnly />);
+    expect(await screen.findByTestId('designer-resume')).toBeTruthy();
+    expect(screen.queryByTestId('designer-entry')).toBeNull();
+  });
 });

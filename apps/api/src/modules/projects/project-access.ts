@@ -106,6 +106,8 @@ export const PROJECT_ROUTE_NEEDS: Record<
   'POST /home-projects/:id/approvals': 'view',
   // P2.3: the Project Brain, a read-only synthesis for every member (the brief's need).
   'GET /home-projects/:id/brain': 'view',
+  // INT-01: the project context for a member's tools (`for=tatva_ai` needs the owner or an editor).
+  'GET /home-projects/:id/context': 'view',
   // 026: what happened on the project, for every member.
   'GET /home-projects/:id/activity': 'view',
   // SMC-26: the counts behind the journey card, for every member.

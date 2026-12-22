@@ -690,7 +690,7 @@ export const WS = {
   'ws.chat.picture_design': 'Design {number}',
   'ws.chat.picture_hint': 'Shows it on the picture above',
   'ws.chat.working': 'Starting your change',
-  'ws.chat.refine_placeholder': 'Say what to change next, for example: make the sofa beige',
+  'ws.chat.refine_placeholder': 'Ask or describe a change',
   'ws.chat.refine_empty':
     'Keep improving this design by chatting. Each message makes a new version from the one on screen.',
   'ws.refpanel.title': 'References',

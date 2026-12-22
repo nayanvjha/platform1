@@ -467,7 +467,10 @@ export function ExpertAnswerCard({
   );
 }
 
-/** One item of the Create sheet (doc 19 section 3a.5; SMC-16 owns the sheet). */
+/**
+ * One item of the Create sheet (doc 19 section 3a.5; SMC-16 owns the sheet). Atelier Refined: a
+ * hairline row with a bare icon, no box and no tinted circle.
+ */
 export function CreateTile({
   icon,
   label,
@@ -487,11 +490,13 @@ export function CreateTile({
       accessibilityRole="button"
       accessibilityLabel={`${label}. ${line}`}
       onPress={onPress}
-      style={[styles.createTile, { backgroundColor: p.surfaceCard, borderColor: p.borderSubtle }]}
+      style={({ pressed }) => [
+        styles.createTile,
+        { borderColor: p.borderSubtle },
+        pressed && { backgroundColor: p.bgSubtle },
+      ]}
     >
-      <View style={[styles.createIcon, { backgroundColor: p.bgSubtle }]}>
-        <Icon name={icon} size={size.iconMd} color={p.textPrimary} />
-      </View>
+      <Icon name={icon} size={size.iconLg} color={p.textPrimary} />
       <View style={styles.flex}>
         <Text variant="label" style={{ color: p.textPrimary }}>
           {label}
@@ -576,18 +581,10 @@ const styles = StyleSheet.create({
   createTile: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: space[12],
+    gap: space[16],
     minHeight: size.target,
-    padding: space[12],
-    borderWidth: StyleSheet.hairlineWidth,
-    borderRadius: radius.ctl,
-  },
-  createIcon: {
-    width: space[40],
-    height: space[40],
-    borderRadius: radius.round,
-    alignItems: 'center',
-    justifyContent: 'center',
+    paddingVertical: space[16],
+    borderBottomWidth: StyleSheet.hairlineWidth,
   },
   flex: { flex: 1 },
   disc: {

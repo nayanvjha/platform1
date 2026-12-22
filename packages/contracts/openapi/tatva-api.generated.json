@@ -4514,6 +4514,34 @@
                   "missing"
                 ]
               },
+              "mvx_moodboard_notes": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "on",
+                      "off",
+                      "not_set_up"
+                    ]
+                  },
+                  "missing": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "ai_key",
+                        "rate_source",
+                        "vastu_source"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "state",
+                  "missing"
+                ]
+              },
               "mvx_visual_search": {
                 "type": "object",
                 "properties": {
@@ -4853,6 +4881,7 @@
                     "mvx_moodboard_assist",
                     "mvx_moodboard_share",
                     "mvx_moodboard_products",
+                    "mvx_moodboard_notes",
                     "mvx_visual_search",
                     "mvx_moderation_v2",
                     "mvx_rights_notice",
@@ -5032,6 +5061,7 @@
                     "mvx_moodboard_assist",
                     "mvx_moodboard_share",
                     "mvx_moodboard_products",
+                    "mvx_moodboard_notes",
                     "mvx_visual_search",
                     "mvx_moderation_v2",
                     "mvx_rights_notice",
@@ -5190,6 +5220,7 @@
                       "mvx_moodboard_assist",
                       "mvx_moodboard_share",
                       "mvx_moodboard_products",
+                      "mvx_moodboard_notes",
                       "mvx_visual_search",
                       "mvx_moderation_v2",
                       "mvx_rights_notice",
@@ -71743,6 +71774,29 @@
         ],
         "additionalProperties": false
       },
+      "HomeProjectFromBoardsResult": {
+        "type": "object",
+        "properties": {
+          "project_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "linked": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "skipped": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "project_id",
+          "linked",
+          "skipped"
+        ],
+        "additionalProperties": false
+      },
       "ProjectCoverResult": {
         "type": "object",
         "properties": {
@@ -73204,6 +73258,363 @@
         ],
         "additionalProperties": false
       },
+      "ProjectContext": {
+        "type": "object",
+        "properties": {
+          "context_version": {
+            "type": "number",
+            "enum": [
+              1
+            ]
+          },
+          "project": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "project"
+                ]
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "place": {
+            "type": "object",
+            "properties": {
+              "city": {
+                "type": "string",
+                "maxLength": 120
+              },
+              "pincode_area": {
+                "type": "string",
+                "pattern": "^[1-9][0-9]{2}$"
+              }
+            }
+          },
+          "request_brief": {
+            "type": "object",
+            "properties": {
+              "room_focus": {
+                "type": "string",
+                "enum": [
+                  "living",
+                  "bedroom",
+                  "master_bedroom",
+                  "kids_bedroom",
+                  "kitchen",
+                  "dining",
+                  "bathroom",
+                  "balcony",
+                  "study",
+                  "pooja",
+                  "foyer",
+                  "utility",
+                  "other"
+                ]
+              },
+              "area_sqft": {
+                "type": "integer",
+                "minimum": 20,
+                "maximum": 100000
+              },
+              "budget_band": {
+                "type": "string",
+                "enum": [
+                  "under_5l",
+                  "5_to_15l",
+                  "15_to_40l",
+                  "40l_plus"
+                ]
+              },
+              "timeline": {
+                "type": "string",
+                "enum": [
+                  "within_1_month",
+                  "1_to_3_months",
+                  "3_to_6_months",
+                  "exploring"
+                ]
+              },
+              "locality_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "pincode": {
+                "type": "string",
+                "pattern": "^[1-9][0-9]{5}$"
+              }
+            }
+          },
+          "rooms": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "maxLength": 80
+                },
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 120
+                },
+                "type": {
+                  "type": "string",
+                  "enum": [
+                    "living",
+                    "bedroom",
+                    "master_bedroom",
+                    "kids_bedroom",
+                    "kitchen",
+                    "dining",
+                    "bathroom",
+                    "balcony",
+                    "study",
+                    "pooja",
+                    "foyer",
+                    "utility",
+                    "other"
+                  ]
+                },
+                "size_label": {
+                  "type": "string",
+                  "maxLength": 80
+                },
+                "area_sqft": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "evidence": {
+                  "type": "string",
+                  "enum": [
+                    "verified_source",
+                    "project_provided",
+                    "calculated",
+                    "inferred",
+                    "generated"
+                  ]
+                }
+              },
+              "required": [
+                "name",
+                "type",
+                "evidence"
+              ]
+            },
+            "maxItems": 300
+          },
+          "style_hints": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 80
+            },
+            "maxItems": 20
+          },
+          "linked": {
+            "type": "object",
+            "properties": {
+              "boards": {
+                "type": "object",
+                "properties": {
+                  "count": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "ids": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "maxItems": 50
+                  }
+                },
+                "required": [
+                  "count",
+                  "ids"
+                ]
+              },
+              "concepts": {
+                "type": "object",
+                "properties": {
+                  "count": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "ids": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "maxItems": 50
+                  }
+                },
+                "required": [
+                  "count",
+                  "ids"
+                ]
+              },
+              "plans": {
+                "type": "object",
+                "properties": {
+                  "count": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "ids": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "maxItems": 50
+                  }
+                },
+                "required": [
+                  "count",
+                  "ids"
+                ]
+              },
+              "products": {
+                "type": "object",
+                "properties": {
+                  "count": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "ids": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "maxItems": 50
+                  }
+                },
+                "required": [
+                  "count",
+                  "ids"
+                ]
+              }
+            },
+            "required": [
+              "boards",
+              "concepts",
+              "plans",
+              "products"
+            ]
+          },
+          "decisions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "text": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 300
+                },
+                "evidence": {
+                  "type": "string",
+                  "enum": [
+                    "verified_source",
+                    "project_provided",
+                    "calculated",
+                    "inferred",
+                    "generated"
+                  ]
+                }
+              },
+              "required": [
+                "text",
+                "evidence"
+              ]
+            },
+            "maxItems": 60
+          },
+          "open_questions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "text": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 300
+                },
+                "evidence": {
+                  "type": "string",
+                  "enum": [
+                    "verified_source",
+                    "project_provided",
+                    "calculated",
+                    "inferred",
+                    "generated"
+                  ]
+                }
+              },
+              "required": [
+                "text",
+                "evidence"
+              ]
+            },
+            "maxItems": 60
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "brief",
+                    "requirements",
+                    "decisions",
+                    "approvals",
+                    "plan",
+                    "rooms",
+                    "finishes",
+                    "estimates",
+                    "remembered"
+                  ]
+                },
+                {
+                  "type": "string",
+                  "enum": [
+                    "request_brief",
+                    "interests",
+                    "links"
+                  ]
+                }
+              ]
+            },
+            "maxItems": 20
+          },
+          "generated_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "context_version",
+          "project"
+        ]
+      },
       "HomeProjectActivity": {
         "type": "object",
         "properties": {
@@ -74535,6 +74946,63 @@
         "required": [
           "variant_id",
           "base_version"
+        ],
+        "additionalProperties": false
+      },
+      "MoodboardNotesSummary": {
+        "type": "object",
+        "properties": {
+          "lines": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "note",
+                    "comment"
+                  ]
+                },
+                "element_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "uuid"
+                },
+                "thread_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "uuid"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "text": {
+                  "type": "string"
+                },
+                "line": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "kind",
+                "element_id",
+                "thread_id",
+                "name",
+                "text",
+                "line"
+              ],
+              "additionalProperties": false
+            },
+            "maxItems": 200
+          }
+        },
+        "required": [
+          "lines"
         ],
         "additionalProperties": false
       },
@@ -163825,6 +164293,199 @@
         }
       }
     },
+    "/home-projects/from-boards": {
+      "post": {
+        "operationId": "createHomeProjectFromBoards",
+        "summary": "Link the member’s own boards to a new project, or to one they can edit; nothing is copied; idempotent; behind smc_journey (UX-06)",
+        "tags": [
+          "Projects"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "board_ids": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "minItems": 1,
+                    "maxItems": 20
+                  },
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 80
+                  },
+                  "project_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                },
+                "required": [
+                  "board_ids"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Every board was already in the project",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HomeProjectFromBoardsResult"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Linked",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HomeProjectFromBoardsResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "IDEMPOTENCY_KEY_REQUIRED, VALIDATION_FAILED (no board, more than 20, a repeat)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (a board is not the caller’s own live board)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "FEATURE_OFF, PROJECT_NOT_FOUND",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "PROJECT_ARCHIVED, IDEMPOTENCY_IN_PROGRESS",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "DESIGN_LIMIT_REACHED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/home-projects/{id}/assets/{assetId}": {
       "patch": {
         "operationId": "updateProjectAsset",
@@ -164938,6 +165599,103 @@
                 }
               }
             }
+          },
+          "404": {
+            "description": "NOT_FOUND",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/home-projects/{id}/context": {
+      "get": {
+        "operationId": "readProjectContext",
+        "summary": "INT-01: what the project already knows, for the tools that would otherwise ask again. `for=self` (default): any member (view). `for=tatva_ai`: the owner or an editor, with no names, contact details, address, pincode or ids. Unknown fields must be ignored; an absent field means not known. Carries an ETag; If-None-Match answers 304. A stranger, or a role that may not read that audience, gets 404 NOT_FOUND",
+        "tags": [
+          "Projects"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "self",
+                "tatva_ai"
+              ],
+              "default": "self"
+            },
+            "required": false,
+            "name": "for",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Project context",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectContext"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not changed since the ETag sent in If-None-Match"
           },
           "404": {
             "description": "NOT_FOUND",
@@ -167733,6 +168491,69 @@
           },
           "429": {
             "description": "RATE_LIMITED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/canvas/documents/{id}/notes-summary": {
+      "get": {
+        "operationId": "canvasNotesSummary",
+        "summary": "Sticky notes and open comments in reading order, for the professional (MB-07)",
+        "tags": [
+          "Canvas"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The lines",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MoodboardNotesSummary"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "FEATURE_OFF, NOT_FOUND",
             "headers": {
               "X-Request-Id": {
                 "schema": {

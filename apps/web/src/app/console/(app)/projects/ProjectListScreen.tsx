@@ -41,7 +41,14 @@ async function readPage(why: string, f: ProjectFilters, cursor: string | null) {
  * goes back. The reason is reused for 30 minutes and every page read is audited with it and the
  * filters. A filter change reads the first page again; Load more follows the cursor.
  */
-export function ProjectListScreen({ areas }: { areas: Pick<Locality, 'id' | 'name'>[] }) {
+export function ProjectListScreen({
+  areas,
+  jobWords = false,
+}: {
+  areas: Pick<Locality, 'id' | 'name'>[];
+  /** UX-07 FR-5: `mvx_project_words` is on, so the list is called Jobs. */
+  jobWords?: boolean;
+}) {
   const router = useRouter();
   const [reason, setReason] = useState<string | null>(() => reasonFor(REASON_KEY));
   const [phase, setPhase] = useState<Phase>(() => (reason ? { at: 'loading' } : { at: 'reason' }));
@@ -140,6 +147,7 @@ export function ProjectListScreen({ areas }: { areas: Pick<Locality, 'id' | 'nam
 
   return (
     <ProjectListView
+      jobWords={jobWords}
       rows={phase.rows}
       areas={areas}
       filters={filters}

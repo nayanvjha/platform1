@@ -32,7 +32,7 @@ function setup(index = 0) {
   return { emit, navigate };
 }
 
-describe('floating tab bar (D-TB-01)', () => {
+describe('bottom tab bar (05c)', () => {
   it('draws only visible tabs, marks the selected one and navigates on press', () => {
     const { emit, navigate } = setup(0);
     const tabs = screen.getAllByRole('tab');
@@ -59,8 +59,8 @@ describe('floating tab bar (D-TB-01)', () => {
   });
 
   it('sits above the home indicator and keeps a floor on phones without one', () => {
-    expect(tabBarHeight({ top: 0, left: 0, right: 0, bottom: 34 })).toBe(8 + 64 + 26);
-    expect(tabBarHeight({ top: 0, left: 0, right: 0, bottom: 0 })).toBe(8 + 64 + 12);
+    expect(tabBarHeight({ top: 0, left: 0, right: 0, bottom: 34 })).toBe(64 + 34);
+    expect(tabBarHeight({ top: 0, left: 0, right: 0, bottom: 0 })).toBe(64 + 8);
   });
 });
 

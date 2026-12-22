@@ -1,7 +1,8 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { router } from 'expo-router';
 import type * as FeaturesModule from '@/lib/features';
-import { IntentTiles, intentCellWidth } from './IntentTiles';
+import { StyleSheet } from 'react-native';
+import { IntentTiles, intentsStack } from './IntentTiles';
 
 const on = { state: 'on' as const, missing: [] };
 const mock: { features: object; latest: { id: string; name: string } | null } = {
@@ -17,6 +18,11 @@ jest.mock('@/lib/latest-project', () => ({
   useLatestProjectLoad: () => ({ latest: mock.latest, loaded: true }),
 }));
 jest.mock('expo-router', () => ({ router: { push: jest.fn() } }));
+
+jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
+  __esModule: true,
+  default: jest.fn(() => ({ width: 390, height: 844, scale: 3, fontScale: 1 })),
+}));
 
 const ALL = {
   smc_nav_v3: on,
@@ -34,30 +40,40 @@ beforeEach(() => {
 });
 
 describe('Home intent tiles (UX-04 FR-1, FR-6)', () => {
-  it('large text: one column and no line cut short (UX-03 phone walk at font scale 1.3)', () => {
-    expect(intentCellWidth(1)).toBe('50%');
-    expect(intentCellWidth(1.15)).toBe('50%');
-    expect(intentCellWidth(1.2999)).toBe('100%');
-    expect(intentCellWidth(1.3)).toBe('100%');
-    expect(intentCellWidth(2)).toBe('100%');
+  it('large text: the photos stack and no line is cut short (UX-03 phone walk at 1.3)', () => {
+    expect([1, 1.15, 1.2999, 1.3, 2].map(intentsStack)).toEqual([false, false, true, true, true]);
     render(<IntentTiles boards role="homeowner" />);
     const title = screen.getByText('Find an architect or interior designer');
     expect(title.props.numberOfLines).toBeUndefined();
     expect(
-      screen.getByText('Photos of real Indian homes, saved to boards.').props.numberOfLines,
+      screen.getByText('Rooms, floors and a layout for your plot.').props.numberOfLines,
     ).toBeUndefined();
   });
-  it('are the Create sheet list: six, in order, from one function', () => {
+  it('are the Create sheet list from one function: the two photographs first, then the rows', () => {
     render(<IntentTiles boards role="homeowner" />);
     const names = screen.getAllByRole('button').map((b) => String(b.props.accessibilityLabel));
     expect(names).toEqual([
-      'Redesign my room with Tatva AI',
       'Find inspiration',
-      'Create a moodboard',
       'Find an architect or interior designer',
+      'Redesign my room with Tatva AI',
+      'Create a moodboard',
       'Plan my home or upload a plan',
       'Continue my project',
     ]);
+  });
+
+  it('with the photo lead above, only the redesign intent is left out', () => {
+    render(<IntentTiles boards role="homeowner" lead />);
+    const names = screen.getAllByRole('button').map((b) => String(b.props.accessibilityLabel));
+    expect(names).toHaveLength(5);
+    expect(names).not.toContain('Redesign my room with Tatva AI');
+  });
+
+  it('keeps what each one opens as the hint, and the two photographs are equal halves', () => {
+    render(<IntentTiles boards role="homeowner" lead />);
+    const ideas = screen.getByLabelText('Find inspiration');
+    expect(ideas.props.accessibilityHint).toBe('Photos of real Indian homes, saved to boards.');
+    expect(StyleSheet.flatten(ideas.props.style as object)).toMatchObject({ flex: 1 });
   });
 
   it('a tile whose flow is off is absent, and the whole tile opens its flow', () => {
