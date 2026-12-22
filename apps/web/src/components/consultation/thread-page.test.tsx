@@ -16,6 +16,7 @@ vi.mock('./consultation-client', () => ({
     markRead: vi.fn(),
     send: vi.fn(),
     respond: vi.fn(),
+    decline: vi.fn(),
   },
 }));
 const api = vi.mocked(threadApi);
@@ -33,7 +34,7 @@ const reads = () => api.messages.mock.calls.length;
 const pass = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
 const open = async () => {
   await act(async () => {
-    root.render(<ThreadPage conversationId="c1" />);
+    root.render(<ThreadPage conversationId="c1" plans />);
     await vi.advanceTimersByTimeAsync(0);
   });
 };
@@ -65,7 +66,13 @@ beforeEach(() => {
     status: 'requested',
     accepted_window: null,
   };
-  detail = { counterpart: { kind: 'homeowner', name: 'Asha' }, can_send: true };
+  detail = {
+    id: 'c1',
+    counterpart: { kind: 'homeowner', name: 'Asha' },
+    can_send: true,
+    can_decline: true,
+    declined: null,
+  };
   api.messages.mockImplementation(() => ok({ data: [...list], next_cursor: null }));
   api.detail.mockImplementation(() => ok(detail));
   api.request.mockImplementation(() => ok(request));
@@ -194,5 +201,119 @@ describe('the professional answers', () => {
     detail = { counterpart: { kind: 'homeowner', name: 'Asha' }, can_send: false };
     await open();
     expect(host.querySelector('[data-testid=consult-answer]')).toBeNull();
+  });
+});
+
+const type = (el: Element | null, value: string) =>
+  act(async () => {
+    const proto = Object.getPrototypeOf(el) as object;
+    Object.getOwnPropertyDescriptor(proto, 'value')!.set!.call(el, value);
+    el!.dispatchEvent(new Event(el!.tagName === 'SELECT' ? 'change' : 'input', { bubbles: true }));
+    await vi.advanceTimersByTimeAsync(0);
+  });
+
+describe('a call link and a decline from the web', () => {
+  it('sends the link as a call link, with one id for a second try', async () => {
+    await open();
+    await click(button(CONSULT_COPY.linkOpen)!);
+    await type(host.querySelector('input[type=url]'), 'https://example.com/x');
+    api.send.mockImplementationOnce(() => refused(400, 'CALL_LINK_INVALID'));
+    await click(button(CONSULT_COPY.linkSend)!);
+    expect(host.textContent).toContain(CONSULT_COPY.linkInvalid);
+    api.send.mockImplementation(() => ok({}));
+    await click(button(CONSULT_COPY.linkSend)!);
+    const bodies = api.send.mock.calls.map(([, b]) => b);
+    expect(bodies[0]).toMatchObject({ kind: 'call_link', url: 'https://example.com/x' });
+    expect(bodies[1]).toEqual(bodies[0]);
+    expect(host.querySelector('input[type=url]')).toBeNull();
+  });
+
+  it('needs a reason, and a note for another reason, then closes the conversation', async () => {
+    await open();
+    await click(button(CONSULT_COPY.declineOpen)!);
+    await click(button(CONSULT_COPY.declineSend)!);
+    expect(host.querySelector('[role=alert]')?.textContent).toBe(CONSULT_COPY.needReason);
+    const reason = [...host.querySelectorAll('select')].find((s) =>
+      [...s.options].some((o) => o.value === 'other'),
+    )!;
+    await type(reason, 'other');
+    await click(button(CONSULT_COPY.declineSend)!);
+    expect(host.querySelector('[role=alert]')?.textContent).toBe(CONSULT_COPY.needNote);
+    expect(api.decline).not.toHaveBeenCalled();
+    await type(reason, 'fully_booked');
+    detail = { ...detail, can_send: false, can_decline: false };
+    api.decline.mockImplementation(() => ok(detail));
+    await click(button(CONSULT_COPY.declineSend)!);
+    expect(api.decline).toHaveBeenCalledWith('c1', { reason_code: 'fully_booked' });
+    expect(host.querySelector('[data-testid=read-only]')).not.toBeNull();
+    expect(button(CONSULT_COPY.linkOpen)).toBeUndefined();
+  });
+
+  it('offers no decline once answered, and neither to the homeowner', async () => {
+    detail = { ...detail, can_decline: false };
+    await open();
+    expect(button(CONSULT_COPY.linkOpen)).toBeDefined();
+    expect(button(CONSULT_COPY.declineOpen)).toBeUndefined();
+    act(() => root.unmount());
+    root = createRoot(host);
+    detail = { ...detail, counterpart: { kind: 'professional', display_name: 'Rohit' } };
+    await open();
+    expect(host.querySelector('[data-testid=pro-tools]')).toBeNull();
+  });
+});
+
+describe('what the thread draws', () => {
+  const card = (id: string, extra: object) => ({
+    id,
+    sender: 'counterpart',
+    body: null as unknown as string,
+    created_at: id,
+    kind: 'text',
+    ...extra,
+  });
+  it('names a shared plan and board, and opens the plan only while it is shared', async () => {
+    const plan = { plan_id: 'pl1', title: 'Ground floor', version: 2, shared: true };
+    list = [
+      card('1', { kind: 'plan', plan }),
+      card('2', { kind: 'plan', plan: { ...plan, plan_id: 'pl2', shared: false } }),
+      card('3', { kind: 'board', card: { title: 'Warm neutrals', state: 'active' } }),
+      card('4', { kind: 'board', card: { title: '', state: 'revoked' } }),
+      card('5', {
+        kind: 'project_share',
+        project_share: {
+          project_name: 'Rao home',
+          items: [
+            { kind: 'brief' },
+            { kind: 'plan', plan_id: 'pl3', title: 'First floor', version: 1 },
+          ],
+        },
+      }),
+    ];
+    await open();
+    const links = [...host.querySelectorAll('a')].map((a) => a.getAttribute('href'));
+    expect(links).toEqual(['/studio/plan/received/c1/pl1', '/studio/plan/received/c1/pl3']);
+    expect(host.textContent).toContain('Plan: Ground floor, version 2');
+    expect(host.textContent).toContain('Board: Warm neutrals');
+    expect(host.textContent).toContain('Shared from Rao home');
+    expect(host.textContent.split(CONSULT_COPY.noLongerShared)).toHaveLength(3);
+  });
+
+  it('says why a request was declined and offers other professionals', async () => {
+    list = [
+      card('1', {
+        kind: 'system',
+        sender: 'system',
+        system_event: { type: 'enquiry_declined', reason_code: 'fully_booked' },
+      }),
+    ];
+    detail = {
+      ...detail,
+      counterpart: { kind: 'professional', display_name: 'Rohit' },
+      can_send: false,
+      declined: { reason_code: 'fully_booked', note: null, declined_at: '1' },
+    };
+    await open();
+    expect(host.textContent).toContain('Reason: Fully booked right now.');
+    expect(host.querySelector('a[href="/professionals"]')).not.toBeNull();
   });
 });

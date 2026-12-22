@@ -18,7 +18,11 @@ export const CONSULT_COPY = {
   area: 'Area in square feet (optional)',
   budget: 'Budget',
   timeline: 'When do you want to start',
+  locality: 'Where is the work? (optional)',
+  noLocality: 'Not chosen',
   pincode: 'Pincode (optional)',
+  fromProject: 'From your project',
+  prefilled: 'What your project already knows is filled in. Change anything you like.',
   mode: 'How would you like to meet',
   times: 'Times that suit you (up to three, optional)',
   day: 'Day',
@@ -52,6 +56,7 @@ export const CONSULT_COPY = {
   needTimeline: 'Choose a timeline.',
   badPincode: 'A pincode is six digits and does not start with 0.',
   badArea: 'Area is a number from 20 to 100000.',
+  offline: 'You are offline. Your answers are kept in this tab. Connect and send again.',
   failed: 'Could not send. Your answers are kept. Try again.',
   limit: 'You have sent the most new requests for today. Try again tomorrow.',
   closed: 'This professional declined recently. You can write to them again later.',
@@ -91,6 +96,31 @@ export const CONSULT_COPY = {
   joinCall: (host: string) => `Join the video call on ${host}`,
   linkReplaced: 'An earlier call link, replaced by a newer one.',
   systemDeclined: 'This request was declined.',
+  declinedWhy: (reason: string) => `This request was declined. Reason: ${reason}.`,
+  findOthers: 'Find other professionals',
+  linkOpen: 'Send a call link',
+  linkField: 'Call link',
+  linkHint: 'A Google Meet or Zoom link that starts with https://. The call happens outside Tatva.',
+  linkSend: 'Send link',
+  linkInvalid: 'Use a Google Meet or Zoom link that starts with https://.',
+  declineOpen: 'Decline this request',
+  declineReason: 'Reason',
+  declineNote: 'Add a note (optional)',
+  declineNoteNeeded: 'Add a note',
+  declineHint: 'They are told politely and this conversation closes. They can ask again later.',
+  declineSend: 'Decline request',
+  declineGone: "You have already replied, so this can't be declined.",
+  declineFailed: 'Could not decline. Try again.',
+  needReason: 'Choose a reason.',
+  needNote: 'Write a short note.',
+  cancel: 'Cancel',
+  planCard: (title: string, version: number) => `Plan: ${title}, version ${version}`,
+  boardCard: (title: string) => `Board: ${title}`,
+  briefCard: 'The brief',
+  sharedFrom: (project: string) => `Shared from ${project}`,
+  openPlan: 'Open the plan',
+  openInApp: 'Open the Tatva app to see it.',
+  noLongerShared: 'No longer shared.',
   systemOther: 'The conversation was updated.',
   threadFailed: "The conversation didn't load. Try again.",
 } as const;
@@ -130,6 +160,8 @@ export function sendRefusal(status: number, code: string): string {
       return CONSULT_COPY.self;
     case 'ROLE_REQUIRED':
       return CONSULT_COPY.role;
+    case 'NETWORK':
+      return CONSULT_COPY.offline;
     default:
       return status === 429 ? CONSULT_COPY.limit : CONSULT_COPY.failed;
   }

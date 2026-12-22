@@ -161,5 +161,10 @@ describe('editorial website links (G-04)', () => {
     expect(share.consultationConcepts).toBeUndefined();
     const all = flags([...base, 'enquiry_project_share', 'sharing', 'ai_redesign']);
     expect(siteFeaturesFrom(all, env).consultationConcepts).toBe(true);
+    // FR-2: the answers are filled only with the project context switch.
+    expect(siteFeaturesFrom(on, env).consultationPrefill).toBeUndefined();
+    expect(siteFeaturesFrom(flags([...base, 'mvx_project_context']), env).consultationPrefill).toBe(
+      true,
+    );
   });
 });
