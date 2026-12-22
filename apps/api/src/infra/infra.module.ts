@@ -21,6 +21,9 @@ export const DB = Symbol('DB');
  * finish.
  */
 export const SETTINGS_DB = Symbol('SETTINGS_DB');
+/** The pool every request shares: DATABASE_POOL_MAX counts the settings connection as well. */
+export const mainPoolSize = (env: Pick<Env, 'DATABASE_POOL_MAX'>): number =>
+  Math.max(1, env.DATABASE_POOL_MAX - 1);
 export const VALKEY = Symbol('VALKEY');
 export const STORAGE = Symbol('STORAGE');
 export const MEDIA_JOBS = Symbol('MEDIA_JOBS');
@@ -83,7 +86,7 @@ class InfraShutdown implements OnApplicationShutdown {
       useFactory: (env: Env): DbHandle =>
         createDb({
           url: env.DATABASE_URL,
-          max: env.DATABASE_POOL_MAX,
+          max: mainPoolSize(env),
           applicationName: 'tatva-api',
         }),
     },
