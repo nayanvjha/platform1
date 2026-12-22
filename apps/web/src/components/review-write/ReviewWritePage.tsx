@@ -9,7 +9,7 @@ import {
   type ReviewAnswers,
   type ReviewRequestView,
 } from '@tatva/contracts';
-import { useCallback, useEffect, useState } from 'react';
+import { type FormEvent, useCallback, useEffect, useState } from 'react';
 import { useOnline } from '@/components/ui/useOnline';
 import styles from '../plan-studio/studio.module.css';
 import { signInHref } from '../sharing/return-path';
@@ -36,8 +36,7 @@ export function ReviewWritePage({ token, signInOn }: { token: string; signInOn: 
   const load = useCallback(async () => {
     setState({ kind: 'loading' });
     const r = await reviewWriteApi.open(token);
-    if (r.ok)
-      setState(r.data.already_reviewed ? { kind: 'sent' } : { kind: 'ready', job: r.data });
+    if (r.ok) setState(r.data.already_reviewed ? { kind: 'sent' } : { kind: 'ready', job: r.data });
     else if (r.status === 401) setState({ kind: 'signedout' });
     else if (r.status === 403) setState({ kind: 'wrong' });
     else if (r.status === 404) setState({ kind: 'unavailable' });
@@ -101,7 +100,7 @@ function Form({ token, job }: { token: string; job: ReviewRequestView }) {
   const length = body.trim().length;
   const ready = rating !== null && length >= REVIEW_BODY_MIN && online && !busy;
 
-  async function send(e: React.FormEvent) {
+  async function send(e: FormEvent) {
     e.preventDefault();
     if (!ready || rating === null) return;
     setBusy(true);

@@ -86,7 +86,9 @@ describe('ClaimsChecklist', () => {
     await flush();
     expect(read.mock.calls[1]![0]).toBe(`/files/${id(9)}`);
     expect(read.mock.calls[1]![2]).toEqual({ accessReason: 'Checking the case' });
-    expect(host.querySelector('img')?.getAttribute('src')).toBe('https://files.example.test/signed');
+    expect(host.querySelector('img')?.getAttribute('src')).toBe(
+      'https://files.example.test/signed',
+    );
   });
 
   it('lists claims with their state in words and verifies one with the value staff saw', async () => {

@@ -4,3 +4,5 @@ bc66ad23aaf68d90946ae359761be3bfa8a0e27b:apps/api/test/workspace-rr678.e2e.test.
 a12a46c4441444541ade490c56cd7e4a1755a99d:packages/ai/src/prompt-engine/fragments.ts:generic-api-key:336
 # Reviewed 4 Dec 2026 (Scenario 2 W4.05): the public alphabet for typed email codes, not a secret.
 b2cf8229b84753e6127f6f6b4d45af2f30d8a9ca:packages/core/src/notification-channels.ts:generic-api-key:230
+# Reviewed 22 Dec 2026 (Batch 1 lane B): a made-up review link token in a web test, not a secret.
+7cb5d6c040bffaf2dde8dda5dabd391c8ed71195:apps/web/src/components/review-write/review-write.test.tsx:generic-api-key:23

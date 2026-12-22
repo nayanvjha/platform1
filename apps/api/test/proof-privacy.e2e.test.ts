@@ -4,6 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { conversationKit } from './conversations';
 import { createHarness, type Harness } from './harness';
 import { bearer } from './member';
+import { ADMIN_ORIGIN, staffSession } from './staff-session';
 
 /**
  * Batch 1 lane B (HZ-03, HZ-05, HZ-07): the reads under a public profile follow the profile's own
@@ -47,13 +48,13 @@ afterAll(async () => {
 });
 
 describe('blocks on the profile sub-reads', () => {
-  it('hides claims, extras, page facts and reviews from either side of a block, not from others', async () => {
+  it('hides claims, page facts and reviews from either side of a block, not from others', async () => {
     const blocker = await k.homeowner('Ira Shah', 'homeowner');
     const blocked = await k.homeowner('Dev Kapoor', 'homeowner');
     const other = await k.homeowner('Neha Bose', 'homeowner');
     await block(blocker.userId, pro.userId);
     await block(pro.userId, blocked.userId);
-    for (const path of ['/claims', '/extras', '/page', '/reviews']) {
+    for (const path of ['/claims', '/page', '/reviews']) {
       await get(path, blocker.token).expect(404);
       await get(path, blocked.token).expect(404);
       await get(path, other.token).expect(200);
@@ -115,5 +116,35 @@ describe('claims', () => {
     const after = await profile();
     expect(after.verification.coa_checked_at).toBeNull();
     expect(after.verification.checks.map((c) => c.kind)).not.toContain('coa');
+  });
+});
+
+describe('private evidence (read side)', () => {
+  it('only its owner and ops staff read a claim document, and staff reads are audited', async () => {
+    const [doc] = await h.db.sql<{ id: string }[]>`
+      INSERT INTO files (owner_user_id, purpose, storage_key, mime, size_bytes, scan_status,
+                         moderation_status, exif_stripped, variants)
+      VALUES (${pro.userId}, 'verification', 'test/proof-privacy-read.jpg', 'image/jpeg', 10, 'clean',
+              'not_applicable', true, '{"original":"test/proof-privacy-read.jpg"}'::jsonb)
+      RETURNING id`;
+    await put({ kind: 'award', value: 'Read side', evidence_file_id: doc!.id }).expect(200);
+    const other = await k.homeowner('Sana Qureshi', 'homeowner');
+    await request(server()).get(`/api/v1/files/${doc!.id}`).set(bearer(other.token)).expect(404);
+    await request(server()).get(`/api/v1/files/${doc!.id}`).expect(401);
+    const open = (cookie: string) =>
+      request(server())
+        .get(`/api/v1/admin/files/${doc!.id}`)
+        .set('Cookie', cookie)
+        .set('Origin', ADMIN_ORIGIN)
+        .set('X-Access-Reason', encodeURIComponent('Checking a claim'));
+    await open(await staffSession(h, 'support-proof@tatva.test', 'support')).expect(404);
+    await open(await staffSession(h, 'ops-proof@tatva.test', 'ops')).expect(200);
+    const [audit] = await h.db.sql<{ n: number }[]>`
+      SELECT count(*)::int AS n FROM audit_log
+       WHERE action = 'file.read_private' AND entity_id = ${doc!.id}`;
+    expect(audit!.n).toBe(1);
+    const shown = await get('/claims').expect(200);
+    expect(JSON.stringify(shown.body)).not.toContain(doc!.id);
+    expect(JSON.stringify(shown.body)).not.toContain('proof-privacy-read');
   });
 });

@@ -20,7 +20,8 @@ vi.mock('./review-write-client', () => ({
 }));
 const { ReviewWritePage } = await import('./ReviewWritePage');
 
-const TOKEN = 'AbC_def-GHIjklMNOpqrSTUvwxYZ0123';
+// Not a secret: only its shape matters (capitals, `_` and `-`, 32 characters).
+const TOKEN = `Test_${'A-'.repeat(13)}z`;
 const PROJECT = '00000000-0000-4000-8000-000000000001';
 const job = { project_id: PROJECT, project_title: 'Kitchen', professional_name: 'Asha' };
 

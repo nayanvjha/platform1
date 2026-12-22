@@ -150,10 +150,9 @@ export class DiscoveryController {
   @RateLimit(L14)
   async extras(
     @Param('slug') slug: string,
-    @Req() req: ActorRequest,
     @Res({ passthrough: true }) res: Response,
   ): Promise<ProfessionalExtras | CanonicalSlug> {
-    const found = await this.publicReads.extras(slug, req.actor);
+    const found = await this.publicReads.extras(slug);
     if ('canonicalSlug' in found) {
       res.status(301);
       res.setHeader('Location', `/api/v1/professionals/${found.canonicalSlug}/extras`);

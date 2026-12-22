@@ -305,9 +305,11 @@ export class PublicService {
    * 404 and the same move from a previous slug. A logo shows only while it is clean and approved, as
    * the cover. A qualification says whether Tatva checked it, never who or when.
    */
-  async extras(slug: string, actor?: Actor): Promise<ProfessionalExtras | Moved> {
+  async extras(slug: string): Promise<ProfessionalExtras | Moved> {
     if (!PublicSlug.safeParse(slug).success || isReservedSlug(slug)) throw notFound();
     const sql = this.db.sql;
+    const k = SETTING.mvxProClaimsFeatures;
+    const claimsOn = (await this.settings.get(k.key, k.schema)).enabled;
     const [row] = await sql<
       (Omit<ProfessionalExtras, 'logo'> & {
         display_name: string;
@@ -322,7 +324,11 @@ export class PublicService {
                WHERE lf.id = pr.logo_file_id AND lf.scan_status = 'clean' AND lf.exif_stripped
                  AND lf.moderation_status = 'approved' AND lf.deleted_at IS NULL) AS logo,
              (SELECT coalesce(json_agg(json_build_object('kind', q.kind, 'title', q.title,
-                       'institution', q.institution, 'year', q.year, 'checked', q.checked_at IS NOT NULL)
+                       'institution', q.institution, 'year', q.year, 'checked', q.checked_at IS NOT NULL
+                       AND NOT (${claimsOn}::boolean AND EXISTS (
+                             SELECT 1 FROM professional_claims pc
+                              WHERE pc.professional_id = pr.id AND pc.kind = 'qualification'
+                                AND pc.value = left(q.title, 200) AND pc.state <> 'verified')))
                        ORDER BY q.sort_order, q.created_at, q.id), '[]'::json)
                 FROM professional_qualifications q WHERE q.professional_id = pr.id) AS qualifications,
              (SELECT coalesce(json_agg(json_build_object('basis', r.basis,
@@ -331,8 +337,7 @@ export class PublicService {
                 FROM professional_rates r WHERE r.professional_id = pr.id) AS rates
         FROM professionals pr
         JOIN users u ON u.id = pr.user_id
-       WHERE pr.slug = ${slug} AND ${sql.unsafe(await this.listedSql())}
-         AND ${notBlockedSql(sql, actor, 'pr.user_id')}`;
+       WHERE pr.slug = ${slug} AND ${sql.unsafe(await this.listedSql())}`;
     if (!row) return this.moved(slug);
     if (!row.shown) throw notFound();
     return {

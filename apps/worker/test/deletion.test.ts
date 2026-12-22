@@ -475,7 +475,9 @@ describe('J-10 deletion and the project record (PR-1, D-PR1-14)', () => {
   it('deletes claims, clears the words on reviews, and a review never blocks a job erased whole', async () => {
     const sql = temp.sql;
     const due = await memberInGrace('+919810000147', "now() - interval '1 hour'");
-    const [mine] = await sql<{ id: string }[]>`SELECT id FROM professionals WHERE user_id = ${due.id}`;
+    const [mine] = await sql<
+      { id: string }[]
+    >`SELECT id FROM professionals WHERE user_id = ${due.id}`;
     await sql`INSERT INTO professional_claims (professional_id, kind, value)
               VALUES (${mine!.id}, 'gstin', '06ABCDE1234F1Z5')`;
     // A review the person received from someone who stays.
@@ -507,7 +509,9 @@ describe('J-10 deletion and the project record (PR-1, D-PR1-14)', () => {
 
     expect(await runDeletion(worker)).toEqual({ erased: 1 });
 
-    const [left] = await sql<{ claims: number; erased: number; reply: string | null; note: string | null; body: string }[]>`
+    const [left] = await sql<
+      { claims: number; erased: number; reply: string | null; note: string | null; body: string }[]
+    >`
       SELECT (SELECT count(*)::int FROM professional_claims WHERE professional_id = ${mine!.id}) AS claims,
              (SELECT count(*)::int FROM professional_reviews WHERE project_id = ${erased!.id}) AS erased,
              r.reply_body AS reply, d.note, r.body
