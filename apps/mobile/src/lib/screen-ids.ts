@@ -111,6 +111,9 @@ export const ROUTE_SCREENS: Readonly<Record<string, string | null>> = {
   'home-projects/[id]': 'HP-02',
   'home-projects/activity/[id]': null,
   'home-projects/item/[id]': null,
+  // HZ-08: the shortlist and the side-by-side compare have no design sheet id yet (no analytics screen id).
+  'home-projects/shortlist': null,
+  'home-projects/compare': null,
   library: 'HP-03',
   // TC3.3 (D-TC-46): ST-02 for a library design, on its own route.
   'studio/library/[id]': 'ST-02',
@@ -157,6 +160,8 @@ export const ROUTE_SCREENS: Readonly<Record<string, string | null>> = {
   'onboarding/pro/verification': 'P-06',
   'onboarding/role': 'A-06',
   'pro/portfolio/[projectId]': 'P-14',
+  // HZ-04: import a finished Tatva job into the portfolio, part of the portfolio list (P-13).
+  'pro/portfolio/import': 'P-13',
   'pro/portfolio': null,
   // HZ-10: the leads pipeline is a screen of its own.
   'pro/pipeline': null,
@@ -166,6 +171,8 @@ export const ROUTE_SCREENS: Readonly<Record<string, string | null>> = {
   'pro/preview-as-client': 'P-07',
   'pro/verification/documents': 'P-06',
   'pro/verification': 'P-11',
+  // HZ-03: the claims list belongs to Verification.
+  'pro/claims': 'P-11',
   'professionals/[slug]': 'H-32',
   // HZ-05: the one-time review link screen; no screen id yet (the ScreenId list is a contract).
   'review/[token]': null,

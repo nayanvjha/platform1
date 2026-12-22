@@ -31,6 +31,7 @@ import { OfflineLine } from '../OfflineLine';
 import { BriefBoards, BriefFacts, BriefTabStrip, type BriefTab } from '../projects/BriefTabs';
 import { HUB, HubSummary } from '../projects/HubSummary';
 import { useProjectActions } from '../projects/ProjectActions';
+import { LikedBecause } from '../saved/LikedBecause';
 import {
   HubActivity,
   HubBrain,
@@ -39,6 +40,7 @@ import {
   HubItems,
   HubRooms,
 } from '../projects/HubSections';
+import { HubShortlist } from '../projects/ShortlistActions';
 import { ProjectCover, useToken } from '../projects/ProjectThumb';
 import { useProjectBoards } from '../projects/project-boards';
 import { brainApi, ProjectBrainSheet } from '../projects/ProjectBrainSheet';
@@ -627,7 +629,10 @@ export function HomeProjectScreen({
       >
         <View testID="mode-body-brief" style={styles.briefBody}>
           {tab === 'board' && saved ? (
-            <BriefBoards boards={saved} />
+            <>
+              <BriefBoards boards={saved} />
+              <LikedBecause projectId={id} />
+            </>
           ) : tab === 'rooms' || tab === 'budget' || tab === 'decisions' ? (
             <BriefFacts
               projectId={id}
@@ -887,6 +892,7 @@ export function HomeProjectScreen({
       {feed.data ? <HubActivity feed={feed.data} projectId={id} name={projectName} /> : null}
       {drawings.data ? <HubDrawings feed={drawings.data} canOpen={phoneEdit} /> : null}
       {items.data ? <HubItems items={items.data} projectId={id} /> : null}
+      <HubShortlist projectId={id} />
       {viewOnly ? null : peopleBlock}
       {steps.data ? (
         <View style={styles.block} testID="project-checklist">

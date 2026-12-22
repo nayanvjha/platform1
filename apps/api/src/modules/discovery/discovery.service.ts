@@ -191,7 +191,7 @@ export class DiscoveryService {
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 /** An active category by id or slug; anything else is 400 (08 §2.5 "unknown slug"). */
-async function categoryId(sql: Sql, value: string): Promise<string> {
+export async function categoryId(sql: Sql, value: string): Promise<string> {
   const [row] = UUID.test(value)
     ? await sql<
         { id: string }[]
@@ -204,7 +204,7 @@ async function categoryId(sql: Sql, value: string): Promise<string> {
 }
 
 /** Active Gurugram localities by id or slug, de-duplicated; any unknown one is 400. */
-async function localityIds(sql: Sql, values: readonly string[]): Promise<string[]> {
+export async function localityIds(sql: Sql, values: readonly string[]): Promise<string[]> {
   const ids = values.filter((v) => UUID.test(v));
   const slugs = values.filter((v) => !UUID.test(v));
   const rows = await sql<{ id: string; slug: string }[]>`

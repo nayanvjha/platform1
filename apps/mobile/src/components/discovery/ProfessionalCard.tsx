@@ -1,6 +1,8 @@
-import type { ProfessionalCard as Card } from '@tatva/contracts';
+import type { DirectoryCard, ProfessionalCard as Card } from '@tatva/contracts';
+import { PROFESSIONAL_RATE_BASIS_LABEL } from '@tatva/core';
 import { useState } from 'react';
 import { Image, Pressable, StyleSheet, View } from 'react-native';
+import { inr } from '@/lib/project-record';
 import { color, radius, size, space } from '@/theme';
 import { Avatar, SampleTag, VerifiedBadge } from '../Display';
 import { Bone } from '../pro/parts';
@@ -21,8 +23,8 @@ type Variant = 'list' | 'lead' | 'compact';
  * 21 Dec 2026, TATVA-UX-BLUEPRINT/05c): a wide portfolio photo leads, then the name beside the
  * initials, and one quiet block of facts. Cover, name, business, trades, the compact
  * Verified mark, area and years, and "Usually replies in" when known. The whole card is one
- * target named "{name}, {trade}, verified"; the badge is not a separate button. No rating,
- * price, phone or "featured" label exists. A cover that fails, or none, shows the trade monogram
+ * target named "{name}, {trade}, verified"; the badge is not a separate button. No phone or
+ * "featured" label exists; a price, checked claims and the reasons show on directory v2 cards. A cover that fails, or none, shows the trade monogram
  * on the subtle ground (H-30 "Long names, failed cover").
  */
 export function ProfessionalCard({
@@ -48,6 +50,27 @@ export function ProfessionalCard({
   const years = n === null ? null : `${n} ${n === 1 ? 'year' : 'years'}`;
   const replies = repliesIn(card.first_reply_median_s);
   const compact = variant === 'compact';
+  // HZ-06 directory v2 cards carry why they are shown and a starting price.
+  const extra = card as Card &
+    Partial<
+      Pick<
+        DirectoryCard,
+        'why' | 'price_from_paise' | 'price_basis' | 'rating_avg' | 'review_count'
+      >
+    >;
+  const rating =
+    extra.rating_avg != null && extra.review_count
+      ? `Rated ${extra.rating_avg.toFixed(1)} from ${extra.review_count} ${extra.review_count === 1 ? 'review' : 'reviews'}`
+      : null;
+  const why = extra.why?.length ? extra.why.join(', ') : null;
+  const price =
+    extra.price_from_paise != null
+      ? `From ${inr(extra.price_from_paise)}${
+          extra.price_basis && extra.price_basis in PROFESSIONAL_RATE_BASIS_LABEL
+            ? ` ${PROFESSIONAL_RATE_BASIS_LABEL[extra.price_basis as keyof typeof PROFESSIONAL_RATE_BASIS_LABEL].toLowerCase()}`
+            : ''
+        }`
+      : null;
   const uri = !failed ? card.cover?.url : undefined;
   const list = !compact;
   const body = (
@@ -115,6 +138,21 @@ export function ProfessionalCard({
           {replies && !compact ? (
             <Text variant="caption" tone="tertiary">
               {replies}
+            </Text>
+          ) : null}
+          {rating && !compact ? (
+            <Text variant="small" tone="secondary">
+              {rating}
+            </Text>
+          ) : null}
+          {price && !compact ? (
+            <Text variant="small" tone="secondary">
+              {price}
+            </Text>
+          ) : null}
+          {why && !compact ? (
+            <Text variant="caption" tone="secondary" numberOfLines={2}>
+              {`Why you see this: ${why}`}
             </Text>
           ) : null}
         </View>
@@ -199,5 +237,6 @@ const styles = StyleSheet.create({
   meta: { flexDirection: 'row', alignItems: 'center', gap: space[4] },
   marks: { flexDirection: 'row', alignItems: 'center', gap: space[8], paddingTop: space[4] },
   shrink: { flexShrink: 1 },
+  badge: { flexDirection: 'row', alignItems: 'center', gap: space[4] },
   tabular: { fontVariant: ['tabular-nums'] },
 });

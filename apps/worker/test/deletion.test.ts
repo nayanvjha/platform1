@@ -471,6 +471,60 @@ describe('J-10 deletion and the project record (PR-1, D-PR1-14)', () => {
              (SELECT count(*)::int FROM conversations WHERE id = ${conv}) AS c`;
     expect(left).toEqual({ p: 0, e: 0, l: 0, v: 0, c: 0 });
   });
+
+  it('deletes claims, clears the words on reviews, and a review never blocks a job erased whole', async () => {
+    const sql = temp.sql;
+    const due = await memberInGrace('+919810000147', "now() - interval '1 hour'");
+    const [mine] = await sql<
+      { id: string }[]
+    >`SELECT id FROM professionals WHERE user_id = ${due.id}`;
+    await sql`INSERT INTO professional_claims (professional_id, kind, value)
+              VALUES (${mine!.id}, 'gstin', '06ABCDE1234F1Z5')`;
+    // A review the person received from someone who stays.
+    const stays = await activeUser('+919810000148', 'Meera Das');
+    const keptConv = await conversation(stays, mine!.id);
+    const [kept] = await sql<{ id: string }[]>`
+      INSERT INTO projects (conversation_id, homeowner_user_id, professional_id, title, status,
+                            cancelled_at, cancel_code, created_by_user_id)
+      VALUES (${keptConv}, ${stays}, ${mine!.id}, 'Hall', 'cancelled', now(), 'account_closed', ${due.id})
+      RETURNING id`;
+    const [received] = await sql<{ id: string }[]>`
+      INSERT INTO professional_reviews (professional_id, project_id, author_user_id, rating, body,
+                                        reply_body, replied_at)
+      VALUES (${mine!.id}, ${kept!.id}, ${stays}, 4, 'Neat work and the site was left clean.',
+              'Thank you Meera, call me on my number.', now())
+      RETURNING id`;
+    await sql`INSERT INTO review_disputes (review_id, reason_code, note)
+              VALUES (${received!.id}, 'factually_wrong', 'I am Asha and this is not right')`;
+    // A review the person wrote of a professional who is already gone: the job is erased whole.
+    const goneUser = await activeUser('+919810000149', 'Ravi Kumar');
+    const gonePro = await pro(goneUser, 'ravi-kumar-hz5', true);
+    const goneConv = await conversation(due.id, gonePro);
+    const [erased] = await sql<{ id: string }[]>`
+      INSERT INTO projects (conversation_id, homeowner_user_id, professional_id, title, created_by_user_id)
+      VALUES (${goneConv}, ${due.id}, ${gonePro}, 'Bedroom', ${goneUser}) RETURNING id`;
+    await sql`
+      INSERT INTO professional_reviews (professional_id, project_id, author_user_id, rating, body)
+      VALUES (${gonePro}, ${erased!.id}, ${due.id}, 5, 'Good work from start to finish, thanks.')`;
+
+    expect(await runDeletion(worker)).toEqual({ erased: 1 });
+
+    const [left] = await sql<
+      { claims: number; erased: number; reply: string | null; note: string | null; body: string }[]
+    >`
+      SELECT (SELECT count(*)::int FROM professional_claims WHERE professional_id = ${mine!.id}) AS claims,
+             (SELECT count(*)::int FROM professional_reviews WHERE project_id = ${erased!.id}) AS erased,
+             r.reply_body AS reply, d.note, r.body
+        FROM professional_reviews r JOIN review_disputes d ON d.review_id = r.id
+       WHERE r.id = ${received!.id}`;
+    expect(left).toEqual({
+      claims: 0,
+      erased: 0,
+      reply: null,
+      note: null,
+      body: 'Neat work and the site was left clean.',
+    });
+  });
 });
 
 describe('J-10 deletion and drawing sheets (DS-063, D-DS-252)', () => {

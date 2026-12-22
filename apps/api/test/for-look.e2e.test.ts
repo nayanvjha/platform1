@@ -1,0 +1,179 @@
+import { LookResults } from '@tatva/contracts';
+import request from 'supertest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { createHarness, type Harness } from './harness';
+import { bearer, memberFactory } from './member';
+
+/**
+ * INT-03 `POST /professionals/for-look`: city and trade filter, style and budget only order, every
+ * reason is a recorded fact, blocked and hidden professionals never appear, and a board is read
+ * only by the people on it. TEST FIXTURES only, in a city no other test uses.
+ */
+let h: Harness;
+let styleId: string;
+let styleName: string;
+let imageId: string;
+let boardId: string;
+type Key = 'styled' | 'plain' | 'budget' | 'elsewhere';
+const pros = {} as Record<Key, { id: string; slug: string; userId: string }>;
+let viewer: { token: string; userId: string };
+let other: { token: string; userId: string };
+const server = () => h.app.getHttpServer();
+const setting = (key: string, value: unknown) =>
+  h.db
+    .sql`INSERT INTO settings (key, value, description) VALUES (${key}, ${JSON.stringify(value)}::jsonb, 'test')
+           ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`;
+const look = (body: object, token?: string) => {
+  const req = request(server()).post('/api/v1/professionals/for-look');
+  if (token) req.set(bearer(token));
+  return req.send(body);
+};
+const base = { trade: 'carpenters', city: 'testlook-city' };
+const read = async (body: object, token?: string) =>
+  LookResults.parse((await look(body, token).expect(200)).body);
+const order = (r: LookResults) => r.results.map((x) => x.card.slug);
+
+beforeAll(async () => {
+  h = await createHarness({ valkeyDb: 14 });
+  const member = memberFactory(h, '92361');
+  const [cat] = await h.db.sql<
+    { id: string }[]
+  >`SELECT id FROM categories WHERE slug = 'carpenters'`;
+  const [style] = await h.db.sql<
+    { id: string; name: string }[]
+  >`SELECT id, name FROM styles ORDER BY slug LIMIT 1`;
+  styleId = style!.id;
+  styleName = style!.name;
+  const [area] = await h.db.sql<{ id: string }[]>`
+    INSERT INTO localities (city_slug, slug, name) VALUES ('testlook-city', 'testlook-area', 'TEST Area')
+    ON CONFLICT (city_slug, slug) DO UPDATE SET name = EXCLUDED.name RETURNING id`;
+  for (const k of ['styled', 'plain', 'budget', 'elsewhere'] as const) {
+    const m = await member(`TEST Look Pro ${k}`);
+    await request(server())
+      .post('/api/v1/professionals/me')
+      .set(bearer(m.token))
+      .send({ primary_category_id: cat!.id })
+      .expect(201);
+    const [row] = await h.db.sql<{ id: string; slug: string }[]>`
+      SELECT id, slug FROM professionals WHERE user_id = ${m.userId}`;
+    pros[k] = { ...row!, userId: m.userId };
+    await h.db.sql`UPDATE professionals SET verification_status = 'verified', verified_at = now()
+                    WHERE id = ${row!.id}`;
+    if (k !== 'elsewhere')
+      await h.db.sql`INSERT INTO professional_localities (professional_id, locality_id)
+                     VALUES (${row!.id}, ${area!.id})`;
+  }
+  await h.db.sql`UPDATE professionals SET budget_bands = '{5_to_15l}' WHERE id = ${pros.budget.id}`;
+  const [work] = await h.db.sql<{ id: string }[]>`
+    INSERT INTO portfolio_projects (professional_id, title, category_id, status,
+                                    rights_confirmed_at, published_at)
+    VALUES (${pros.styled.id}, 'Look work', ${cat!.id}, 'published', now(), now()) RETURNING id`;
+  const [file] = await h.db.sql<{ id: string }[]>`
+    INSERT INTO files (owner_user_id, purpose, storage_key, mime, size_bytes, variants,
+                       scan_status, moderation_status, exif_stripped)
+    VALUES (${pros.styled.userId}, 'portfolio', 'incoming/int-03', 'image/jpeg', 1000,
+            '{"display":"v/int-03-d","thumb":"v/int-03-t"}', 'clean', 'approved', true)
+    RETURNING id`;
+  const [image] = await h.db.sql<{ id: string }[]>`
+    INSERT INTO portfolio_images (project_id, file_id, sort_order)
+    VALUES (${work!.id}, ${file!.id}, 1) RETURNING id`;
+  imageId = image!.id;
+  await h.db.sql`INSERT INTO portfolio_project_styles (project_id, style_id)
+                 VALUES (${work!.id}, ${styleId})`;
+  viewer = await member('TEST Look Viewer', 'homeowner');
+  other = await member('TEST Look Other', 'homeowner');
+  const [board] = await h.db.sql<{ id: string }[]>`
+    INSERT INTO boards (owner_user_id, name) VALUES (${viewer.userId}, 'Look') RETURNING id`;
+  boardId = board!.id;
+  await h.db.sql`INSERT INTO board_items (board_id, kind, portfolio_image_id, added_by_user_id)
+                 VALUES (${boardId}, 'idea', ${imageId}, ${viewer.userId})`;
+  await setting('features.boards', { enabled: true });
+  await setting('features.mvx_look_search', { enabled: true });
+});
+
+afterAll(async () => {
+  if (h) await setting('features.mvx_look_search', { enabled: false });
+  await h?.close();
+});
+
+describe('INT-03 professionals for a look', () => {
+  it('is 404 while the switch is off', async () => {
+    await setting('features.mvx_look_search', { enabled: false });
+    await look(base).expect(404);
+    await setting('features.mvx_look_search', { enabled: true });
+  });
+
+  it('reads the board styles, filters by city and trade, and orders without excluding', async () => {
+    const res = await read({ ...base, board_id: boardId, budget_band: '5_to_15l' }, viewer.token);
+    expect(res.applied.styles.map((s) => s.id)).toEqual([styleId]);
+    expect(order(res)).toEqual([pros.styled.slug, pros.budget.slug, pros.plain.slug]);
+    expect(res.total).toBe(3);
+    expect(res.unmatched).toEqual([]);
+    expect(res.results[0]!.photos).toHaveLength(1);
+    expect(res.results[0]!.reasons).toEqual([
+      `Portfolio has 1 project tagged ${styleName}`,
+      'Works in Testlook City',
+      'Carpenter is their main trade',
+    ]);
+    // Only what is recorded: no style or budget claim for someone who has neither.
+    expect(res.results[2]!.reasons).toEqual([
+      'Works in Testlook City',
+      'Carpenter is their main trade',
+    ]);
+    expect(res.results[1]!.reasons).toContain('Takes 5 to 15 lakh rupees projects');
+    expect(res.sorted_by).toContain('No one pays to appear higher.');
+  });
+
+  it('says what nobody matched, and shows nobody when city and trade fit no one', async () => {
+    const [unused] = await h.db.sql<{ id: string }[]>`
+      SELECT id FROM styles WHERE id <> ${styleId} ORDER BY slug LIMIT 1`;
+    const loose = await read({ ...base, style_ids: [unused!.id], budget_band: '40l_plus' });
+    expect(loose.results).toHaveLength(3);
+    expect(loose.unmatched).toEqual(['style', 'budget_band']);
+    const none = await read({ ...base, city: 'testlook-nowhere' });
+    expect(none).toMatchObject({ results: [], total: 0, unmatched: [] });
+  });
+
+  it('suggests nobody for a look with no style left to fit', async () => {
+    for (const body of [{ style_ids: [] }, { board_id: boardId, style_ids: [] }]) {
+      const res = await read({ ...base, ...body }, viewer.token);
+      expect(res).toMatchObject({ results: [], total: 0, unmatched: [] });
+    }
+  });
+
+  it('never shows a blocked pair, a suspended or a deleted professional', async () => {
+    await h.db.sql`INSERT INTO blocks (blocker_user_id, blocked_user_id)
+                   VALUES (${viewer.userId}, ${pros.plain.userId}),
+                          (${pros.budget.userId}, ${viewer.userId})`;
+    const mine = await read({ ...base, board_id: boardId }, viewer.token);
+    expect(order(mine)).toEqual([pros.styled.slug]);
+    expect(mine.total).toBe(1);
+    // A block on the photo's professional also hides the photo as a source.
+    await h.db.sql`INSERT INTO blocks (blocker_user_id, blocked_user_id)
+                   VALUES (${other.userId}, ${pros.styled.userId})`;
+    await look({ ...base, portfolio_image_id: imageId }, other.token).expect(404);
+    await h.db.sql`UPDATE users SET status = 'suspended', suspended_at = now(),
+                    suspension_reason_code = 'spam' WHERE id = ${pros.plain.userId}`;
+    await h.db.sql`UPDATE professionals SET deleted_at = now() WHERE id = ${pros.budget.id}`;
+    expect(order(await read(base))).toEqual([pros.styled.slug]);
+  });
+
+  it('a trade that needs a registration lists nobody before the check', async () => {
+    const [arch] = await h.db.sql<{ id: string; slug: string }[]>`
+      SELECT id, slug FROM categories WHERE requires_registration IS NOT NULL LIMIT 1`;
+    await h.db.sql`INSERT INTO professional_categories (professional_id, category_id)
+                   VALUES (${pros.styled.id}, ${arch!.id}) ON CONFLICT DO NOTHING`;
+    expect((await read({ ...base, trade: arch!.slug })).results).toEqual([]);
+    await h.db.sql`UPDATE professionals SET coa_checked_at = now() WHERE id = ${pros.styled.id}`;
+    expect(order(await read({ ...base, trade: arch!.slug }))).toEqual([pros.styled.slug]);
+  });
+
+  it('reads a board only for the people on it, and takes no address or project', async () => {
+    await look({ ...base, board_id: boardId }).expect(404);
+    await look({ ...base, board_id: boardId }, other.token).expect(404);
+    await look({ ...base, pincode: '560034' }).expect(400);
+    await look({ ...base, home_project_id: boardId }).expect(400);
+    const photo = await read({ ...base, portfolio_image_id: imageId });
+    expect(photo.applied.styles.map((s) => s.id)).toEqual([styleId]);
+  });
+});

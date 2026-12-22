@@ -108,6 +108,11 @@ describe('HZ-03 professional claims', () => {
       SELECT count(*)::int AS n FROM verification_events
        WHERE case_id = ${caseId} AND reason_code LIKE 'claim\\_%'`;
     expect(events!.n).toBe(2);
+    const [audits] = await h.db.sql<{ n: number }[]>`
+      SELECT count(*)::int AS n FROM audit_log
+       WHERE action = 'professional.claim_decision' AND actor_type = 'staff'
+         AND entity_id IN (${coa.id}, ${gst.id})`;
+    expect(audits!.n).toBe(2);
   });
 
   it('a changed verified value goes back to submitted (FR-7); resubmitting a rejected one too', async () => {

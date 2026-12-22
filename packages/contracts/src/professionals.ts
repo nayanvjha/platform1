@@ -495,3 +495,20 @@ export function claimPublicLabel(kind: ClaimKind, value: string): string {
 /** The line under a verified claim: what was checked, by whom and when (P8, FR-6). */
 export const CLAIM_VERIFIED_PREFIX = 'Checked by Tatva staff on';
 export const CLAIM_SELF_DECLARED = 'Self-declared by the professional';
+
+/**
+ * HZ-03 part 3: the reasons staff pick for "Needs more" or "Reject", with the plain words the
+ * professional reads (FR-5). Staff may send another code; the phone then shows `other`.
+ */
+export const CLAIM_REASONS = {
+  document_unreadable: 'The document could not be read. Upload a clearer copy.',
+  number_mismatch: 'The number does not match the document.',
+  name_mismatch: 'The name on the document does not match your profile.',
+  not_in_register: 'Tatva could not find this number in the official register.',
+  expired: 'The document has expired. Upload a current one.',
+  evidence_missing: 'Tatva needs a document that shows this. Upload one in Verification.',
+  other: 'Tatva could not confirm this. Check the details and send it again.',
+} as const;
+export type ClaimReasonCode = keyof typeof CLAIM_REASONS;
+export const claimReasonText = (code: string | null): string =>
+  (code && (CLAIM_REASONS as Record<string, string>)[code]) || CLAIM_REASONS.other;

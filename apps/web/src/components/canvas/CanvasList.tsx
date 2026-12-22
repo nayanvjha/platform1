@@ -8,6 +8,7 @@ import { useEffect, useState } from 'react';
 import { signInFor } from '@/lib/member-shell';
 import { createDocument, listDocuments, listMoodboards, moodboardFromBoard } from './canvas-client';
 import { CanvasProjectSelect, useCanvasProjects } from './CanvasProjectSelect';
+import { ProjectContextChip } from '../member/ProjectContextChip';
 import styles from './canvas.module.css';
 
 /** MB-01 (`mvx_moodboard_entry`): member-visible words say "moodboard", never "canvas". */
@@ -39,9 +40,12 @@ const WORDS = {
 export function CanvasList({
   templates = false,
   moodboard = false,
+  projectContext = false,
 }: {
   templates?: boolean;
   moodboard?: boolean;
+  /** INT-01: `mvx_project_context` is on. */
+  projectContext?: boolean;
 }) {
   const w = moodboard ? WORDS.moodboard : WORDS.canvas;
   const router = useRouter();
@@ -105,6 +109,7 @@ export function CanvasList({
           </Link>
         ) : null}
       </div>
+      {projectContext ? <ProjectContextChip projectId={chosen} /> : null}
       {failed ? <p role="alert">Something went wrong on our side.</p> : null}
       {docs === null && !failed ? (
         <p role="status" className={styles.muted}>

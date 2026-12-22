@@ -7,6 +7,7 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { applyTemplate, createDocument, sendOps } from '../canvas-client';
 import { CanvasProjectSelect, useCanvasProjects } from '../CanvasProjectSelect';
+import { ProjectContextChip } from '../../member/ProjectContextChip';
 import { PageSizeTiles } from './PageSizeTiles';
 import { TemplateGallery } from './TemplateGallery';
 import { blankPage } from './template-model';
@@ -15,7 +16,7 @@ import canvas from '../canvas.module.css';
 import styles from './templates.module.css';
 
 /** SMC-02 (S-11): `/canvas/templates`, a new canvas from a template or from a blank page of a size. */
-export function TemplatesPage() {
+export function TemplatesPage({ projectContext = false }: { projectContext?: boolean }) {
   const router = useRouter();
   const [current] = useState<string | null>(() =>
     typeof window === 'undefined'
@@ -57,6 +58,7 @@ export function TemplatesPage() {
       </Link>
       <h1 className="t-title-1">Start a canvas</h1>
       <CanvasProjectSelect projects={projects} chosen={chosen} onChange={setChosen} />
+      {projectContext ? <ProjectContextChip projectId={chosen} /> : null}
       <section aria-labelledby="from-template">
         <h2 id="from-template" className="t-title-2">
           Start from a template

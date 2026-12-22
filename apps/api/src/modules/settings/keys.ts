@@ -522,6 +522,11 @@ export const SETTING = {
   mvxShortlistFeatures: { key: 'features.mvx_shortlist', schema: FeatureSwitchSetting },
   /** MB-07: notes for the professional (seed 321). */
   mvxMoodboardNotesFeatures: { key: 'features.mvx_moodboard_notes', schema: FeatureSwitchSetting },
+  /** HZ-04: portfolio job facts and import from a Tatva job (seed 400). */
+  mvxPortfolioImportFeatures: {
+    key: 'features.mvx_portfolio_import',
+    schema: FeatureSwitchSetting,
+  },
   /** PS-06: upload a plan into a home project (seed 233). */
   mvxPlanUploadInProjectFeatures: {
     key: 'features.mvx_plan_upload_in_project',
@@ -550,6 +555,8 @@ export const SETTING = {
   mvxHomeNextStepFeatures: { key: 'features.mvx_home_next_step', schema: FeatureSwitchSetting },
   /** UX-07: Project, Job, Room design, Portfolio work, and the link resolver (seed 379). */
   mvxProjectWordsFeatures: { key: 'features.mvx_project_words', schema: FeatureSwitchSetting },
+  /** INT-01: the project chip and prefill in the tools (seed 381). */
+  mvxProjectContextFeatures: { key: 'features.mvx_project_context', schema: FeatureSwitchSetting },
   /** PT-02: the personalised Ideas order, Why and See fewer (seed 251). */
   mvxFeedPersonaliseFeatures: {
     key: 'features.mvx_feed_personalise',
@@ -586,6 +593,11 @@ export const SETTING = {
   /** PT-08: publishing with rights, the master switch (seed 340) and member boards (seed 341). */
   mvxPublishV2Features: { key: 'features.mvx_publish_v2', schema: FeatureSwitchSetting },
   mvxMemberPublishFeatures: { key: 'features.mvx_member_publish', schema: FeatureSwitchSetting },
+  /** HZ-06: directory v2 filters and explained results (seed 420). */
+  mvxDirectoryV2Features: { key: 'features.mvx_directory_v2', schema: FeatureSwitchSetting },
+  /** HZ-06: saved directory searches (seed 421). */
+  mvxSavedSearchesFeatures: { key: 'features.mvx_saved_searches', schema: FeatureSwitchSetting },
+  mvxLookSearchFeatures: { key: 'features.mvx_look_search', schema: FeatureSwitchSetting },
   /** SMC-10 (D-SMC-12): no row until the founder picks the windows; read with `getOptional`. */
   searchBudgetAmountBands: {
     key: 'search.budget_amount_bands',

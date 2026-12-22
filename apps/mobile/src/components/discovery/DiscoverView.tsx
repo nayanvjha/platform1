@@ -32,6 +32,7 @@ import {
   useLocalities,
   useLiveCount,
   useResults,
+  handOffFilters,
   NO_FILTERS,
   type Filters,
 } from '@/lib/discovery';
@@ -165,6 +166,8 @@ export function DiscoverView({
   };
   const applyFilters = () => {
     setSheet(null);
+    // The directory v2 filters are handed over in memory: a pincode never goes into a route.
+    handOffFilters(draft);
     router.push({
       pathname: '/discover/results',
       params: {
@@ -369,6 +372,7 @@ export function DiscoverView({
         noSavedArea={homeowner && saved !== null && saved.area === null}
       />
       <FilterSheet
+        signedIn={state.kind === 'signed_in'}
         visible={sheet === 'filters'}
         onClose={() => setSheet(null)}
         trades={trades.value ?? []}

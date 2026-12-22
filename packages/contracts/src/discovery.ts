@@ -1,6 +1,7 @@
 import { ImageCrop, ImagePair, RoomType } from './portfolio';
 import { ConversationStatus, ConversationSummary } from './conversations';
 import { CategoryRef, LocalityRef, PublicImage, ServiceRef } from './refs';
+import { ProBudgetBand, WorkLanguage } from './professionals';
 import { VerificationDocType } from './verification';
 import { z } from './zod';
 
@@ -516,3 +517,160 @@ export type CategoriesQuery = z.infer<typeof CategoriesQuery>;
  */
 export const DiscoveryRevision = z.object({ revision: z.string().min(1).max(64) }).strict();
 export type DiscoveryRevision = z.infer<typeof DiscoveryRevision>;
+
+// ---------------------------------------------------------------------------------------------
+// HZ-06 directory v2: the filter vocabulary and explained results
+
+/** Reply-time filter: only professionals with at least 10 measured first replies qualify. */
+export const DirectoryRespondsWithin = z.union([z.literal(24), z.literal(48)]);
+export type DirectoryRespondsWithin = z.infer<typeof DirectoryRespondsWithin>;
+
+/** Six-digit Indian pincode, first digit 1 to 9 (India Post). */
+export const DirectoryPincode = z.string().regex(/^[1-9][0-9]{5}$/);
+
+/** Rating filter: the average of published reviews, only for profiles with enough of them. */
+export const DirectoryMinRating = z.union([z.literal(3), z.literal(4), z.literal(4.5)]);
+export type DirectoryMinRating = z.infer<typeof DirectoryMinRating>;
+/** A rating counts in the filter from this many published reviews. */
+export const DIRECTORY_RATING_MIN_REVIEWS = 3;
+
+/**
+ * `POST /professionals/directory` (HZ-06, behind `mvx_directory_v2`; 404 while off). A new route,
+ * so `GET /professionals` and `POST /professionals/search` keep their strict shapes for installed
+ * apps. Hard filters exclude; they never rank. The order stays the four published keys then id.
+ * This is the vocabulary a describe-it search (PT-06) must emit.
+ */
+export const DirectoryQuery = z
+  .object({
+    q: SearchText.optional(),
+    category: SlugOrId.optional(),
+    locality: z.array(SlugOrId).max(DISCOVERY_PAGE.max_localities).optional(),
+    years_min: YearsMin.optional(),
+    budget_band: ProBudgetBand.optional(),
+    languages: z.array(WorkLanguage).min(1).max(10).optional(),
+    style_ids: z.array(id).min(1).max(3).optional(),
+    responds_within: DirectoryRespondsWithin.optional(),
+    pincode: DirectoryPincode.optional(),
+    /** Ignored while reviews are off. */
+    min_rating: DirectoryMinRating.optional(),
+    /** With `min_rating`: keep profiles that have fewer than 3 reviews too. */
+    include_new: z.boolean().optional(),
+    /** "Match my saved ideas": signed-in members only; guests are answered without it. */
+    match_saved: z.boolean().optional(),
+    count_only: z.boolean().optional(),
+    cursor: z.string().min(1).max(1024).optional(),
+    limit: z.number().int().min(1).max(DISCOVERY_PAGE.max).optional(),
+  })
+  .strict();
+export type DirectoryQuery = z.infer<typeof DirectoryQuery>;
+
+/**
+ * A directory card: the public card plus why it is shown (at most 3 facts from the filters used),
+ * the lowest published typical price, the measured reply time in hours (a sample of 10 or more)
+ * and the claims Tatva staff checked. Never a score, a rating that does not exist or paid placement.
+ */
+export const DirectoryCard = ProfessionalCard.extend({
+  why: z.array(z.string()).max(3),
+  price_from_paise: z.number().int().min(0).nullable(),
+  price_basis: z.string().nullable(),
+  reply_hours: z.number().int().min(1).nullable(),
+  /** Both null while reviews are off; the average is null with no published review. */
+  rating_avg: z.number().min(1).max(5).nullable(),
+  review_count: z.number().int().min(0).nullable(),
+}).strict();
+export type DirectoryCard = z.infer<typeof DirectoryCard>;
+
+export const DirectoryFilterKey = z.enum([
+  'category',
+  'locality',
+  'years_min',
+  'budget_band',
+  'languages',
+  'style_ids',
+  'min_rating',
+  'responds_within',
+  'pincode',
+]);
+export type DirectoryFilterKey = z.infer<typeof DirectoryFilterKey>;
+
+export const DirectoryMeta = z
+  .object({
+    /** The published ordering lines, unchanged (`ORDERING_EXPLAINED`). */
+    ordering_explained: z.string(),
+    /** One plain line per active filter ("Budget: 5 to 15 lakh rupees"). */
+    filter_lines: z.array(z.string()),
+    result_count: z.number().int().min(0),
+    /** Only when nothing matches: how many would show with that one filter removed. */
+    relax: z.array(
+      z.object({ filter: DirectoryFilterKey, count: z.number().int().min(1) }).strict(),
+    ),
+    /** Whether a rating filter can be offered: reviews are on and someone listed has 3 or more. */
+    rating_filter: z.boolean(),
+    /** Whether this order used the member's saved ideas. */
+    match_saved: z.boolean(),
+  })
+  .strict();
+export type DirectoryMeta = z.infer<typeof DirectoryMeta>;
+
+export const DirectoryList = z
+  .object({
+    data: z.array(DirectoryCard),
+    next_cursor: z.string().nullable(),
+    meta: DirectoryMeta.nullable(),
+  })
+  .strict();
+export type DirectoryList = z.infer<typeof DirectoryList>;
+
+/** Words for the filter vocabulary, one source for the API's reasons and the app's chips. */
+export const DIRECTORY_BUDGET_LABEL: Readonly<Record<ProBudgetBand, string>> = {
+  under_5l: 'Up to 5 lakh rupees',
+  '5_to_15l': '5 to 15 lakh rupees',
+  '15_to_40l': '15 to 40 lakh rupees',
+  '40l_plus': 'Above 40 lakh rupees',
+};
+export const DIRECTORY_LANGUAGE_LABEL: Readonly<Record<WorkLanguage, string>> = {
+  en: 'English',
+  hi: 'Hindi',
+  mr: 'Marathi',
+  gu: 'Gujarati',
+  ta: 'Tamil',
+  te: 'Telugu',
+  kn: 'Kannada',
+  ml: 'Malayalam',
+  bn: 'Bengali',
+  pa: 'Punjabi',
+};
+
+// ---------------------------------------------------------------------------------------------
+// HZ-06 saved searches (behind `mvx_saved_searches`, 404 while off)
+
+export const SAVED_SEARCH_LIMIT = 10;
+export const SAVED_SEARCH_NAME_MAX = 60;
+
+/** The filters a saved search keeps: the directory vocabulary without paging or the count flag. */
+export const SavedSearchQuery = DirectoryQuery.omit({
+  cursor: true,
+  limit: true,
+  count_only: true,
+});
+export type SavedSearchQuery = z.infer<typeof SavedSearchQuery>;
+
+export const SavedSearchCreate = z
+  .object({ name: z.string().trim().min(1).max(SAVED_SEARCH_NAME_MAX), query: SavedSearchQuery })
+  .strict();
+export type SavedSearchCreate = z.infer<typeof SavedSearchCreate>;
+
+export const SavedSearch = z
+  .object({
+    id: z.uuid(),
+    name: z.string(),
+    query: SavedSearchQuery,
+    created_at: z.iso.datetime({ offset: false }),
+  })
+  .strict();
+export type SavedSearch = z.infer<typeof SavedSearch>;
+
+export const SavedSearchList = z
+  .object({ searches: z.array(SavedSearch), limit: z.literal(SAVED_SEARCH_LIMIT) })
+  .strict();
+export type SavedSearchList = z.infer<typeof SavedSearchList>;

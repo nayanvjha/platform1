@@ -19,6 +19,7 @@ import {
   HomeProjectActivityQuery,
   HomeProjectFromBoards,
   type HomeProjectFromBoardsResult,
+  type ProjectSavedNotes,
   HomeProjectListQuery,
   UpdateHomeProject,
   UpdateHomeProjectStep,
@@ -37,6 +38,7 @@ import { RateLimit } from '../../common/rate-limit/rate-limit.decorator';
 import { ZodPipe } from '../../common/validation/zod.pipe';
 import type { Response } from 'express';
 import { FromBoardsService } from './from-boards.service';
+import { SavedNotesService } from './saved-notes.service';
 import { HomeProjectTeamService } from './home-project-team.service';
 import { HomeProjectsService } from './home-projects.service';
 import { HomeProjectActivityService } from './home-project-activity.service';
@@ -82,6 +84,7 @@ export class HomeProjectsController {
     private readonly activity: HomeProjectActivityService,
     private readonly progress: ProjectProgressService,
     private readonly fromBoards: FromBoardsService,
+    private readonly savedNotes: SavedNotesService,
   ) {}
 
   /**
@@ -201,6 +204,16 @@ export class HomeProjectsController {
     @Query(new ZodPipe(HomeProjectActivityQuery)) query: HomeProjectActivityQuery,
   ): Promise<HomeProjectActivity> {
     return this.activity.read(actor, id, query);
+  }
+
+  /** UX-06 FR-7: the caller's own "Liked because" notes on the boards linked to this project. */
+  @Get(':id/saved-notes')
+  @Access(READ)
+  readSavedNotes(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+  ): Promise<ProjectSavedNotes> {
+    return this.savedNotes.read(actor, id);
   }
 
   /** SMC-26: the counts behind the journey card. Any member reads them; a stranger gets 404. */

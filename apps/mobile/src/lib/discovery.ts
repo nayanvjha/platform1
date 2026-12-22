@@ -1,6 +1,8 @@
 import {
   CategoryList,
   CityList,
+  DirectoryCard,
+  DirectoryList,
   DISCOVERY_PAGE,
   hasDigitRun,
   HomeContinue,
@@ -14,12 +16,20 @@ import {
   ProfessionalProfile,
   type Category,
   type DiscoveryMeta,
+  type DirectoryFilterKey,
+  type DirectoryMeta,
+  type DirectoryMinRating,
+  type DirectoryRespondsWithin,
   type Locality,
+  type ProBudgetBand,
   type ProfessionalCard,
+  type SavedSearchQuery,
+  type WorkLanguage,
 } from '@tatva/contracts';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { ZodType } from 'zod';
+import { z, type ZodType } from 'zod';
 import { api, ApiError, NetworkError } from './api';
+import { currentFeatures, featureOn } from './features';
 import { revisionNow, useLiveReread } from './live-marketplace';
 import { dropCache, readCache, writeCache } from './offline-cache';
 
@@ -35,23 +45,206 @@ export interface Filters {
   categoryId: string | null;
   localityIds: string[];
   minYears: Experience;
+  /** HZ-06 directory v2 (only sent while `mvx_directory_v2` is on): hard filters that exclude. */
+  budgetBand?: ProBudgetBand | null;
+  languages?: WorkLanguage[];
+  respondsWithin?: DirectoryRespondsWithin | null;
+  pincode?: string | null;
+  styleIds?: string[];
+  minRating?: DirectoryMinRating | null;
+  /** With `minRating`: keep professionals with fewer than 3 reviews too. */
+  includeNew?: boolean;
+  matchSaved?: boolean;
 }
 
 export const NO_FILTERS: Filters = { categoryId: null, localityIds: [], minYears: null };
 
+/** HZ-06: the directory v2 route answers while its switch is on; the older routes otherwise. */
+export const directoryOn = () => featureOn(currentFeatures(), 'mvx_directory_v2');
+
 /** The number of filter groups in use: trade, area, experience ("Filters, 3 active"). */
 export function filterGroups(f: Filters): number {
-  return (f.categoryId ? 1 : 0) + (f.localityIds.length > 0 ? 1 : 0) + (f.minYears ? 1 : 0);
+  return (
+    (f.categoryId ? 1 : 0) +
+    (f.localityIds.length > 0 ? 1 : 0) +
+    (f.minYears ? 1 : 0) +
+    (f.budgetBand ? 1 : 0) +
+    ((f.languages?.length ?? 0) > 0 ? 1 : 0) +
+    (f.respondsWithin ? 1 : 0) +
+    (f.pincode ? 1 : 0) +
+    ((f.styleIds?.length ?? 0) > 0 ? 1 : 0) +
+    (f.minRating ? 1 : 0)
+  );
 }
 
 export function sameFilters(a: Filters, b: Filters): boolean {
+  const langs = (f: Filters) => (f.languages ?? []).join(',');
   return (
     a.categoryId === b.categoryId &&
     a.minYears === b.minYears &&
     a.localityIds.length === b.localityIds.length &&
-    a.localityIds.every((id, i) => id === b.localityIds[i])
+    a.localityIds.every((id, i) => id === b.localityIds[i]) &&
+    (a.budgetBand ?? null) === (b.budgetBand ?? null) &&
+    langs(a) === langs(b) &&
+    (a.respondsWithin ?? null) === (b.respondsWithin ?? null) &&
+    (a.pincode ?? null) === (b.pincode ?? null) &&
+    (a.styleIds ?? []).join(',') === (b.styleIds ?? []).join(',') &&
+    (a.minRating ?? null) === (b.minRating ?? null) &&
+    !!a.includeNew === !!b.includeNew &&
+    !!a.matchSaved === !!b.matchSaved
   );
 }
+
+/** `POST /professionals/directory` (HZ-06). The text travels only in this body, as with search. */
+export function directoryBody(
+  text: string | null,
+  f: Filters,
+  opts: { cursor?: string; countOnly?: boolean; limit?: number } = {},
+): Record<string, unknown> {
+  return {
+    ...(text ? { q: text } : {}),
+    ...(f.categoryId ? { category: f.categoryId } : {}),
+    ...(f.localityIds.length ? { locality: f.localityIds } : {}),
+    ...(f.minYears ? { years_min: f.minYears } : {}),
+    ...(f.budgetBand ? { budget_band: f.budgetBand } : {}),
+    ...(f.languages?.length ? { languages: f.languages } : {}),
+    ...(f.respondsWithin ? { responds_within: f.respondsWithin } : {}),
+    ...(f.pincode ? { pincode: f.pincode } : {}),
+    ...(f.styleIds?.length ? { style_ids: f.styleIds } : {}),
+    ...(f.minRating ? { min_rating: f.minRating } : {}),
+    ...(f.minRating && f.includeNew ? { include_new: true } : {}),
+    ...(f.matchSaved ? { match_saved: true } : {}),
+    ...(opts.countOnly ? { count_only: true } : {}),
+    ...(opts.cursor ? { cursor: opts.cursor } : {}),
+    ...(opts.limit ? { limit: opts.limit } : {}),
+  };
+}
+
+/**
+ * A directory page in the list shape the screens already draw. The cards keep their extra facts
+ * (why, price, reply time, badges); the published ordering text gains one line per filter.
+ */
+/** A saved search (the directory vocabulary) as the screen's filters. */
+export function fromSavedQuery(q: SavedSearchQuery): Filters {
+  return {
+    ...NO_FILTERS,
+    categoryId: q.category ?? null,
+    localityIds: q.locality ?? [],
+    minYears: (q.years_min ?? null) as Experience,
+    budgetBand: q.budget_band ?? null,
+    languages: q.languages ?? [],
+    styleIds: q.style_ids ?? [],
+    minRating: q.min_rating ?? null,
+    includeNew: q.include_new ?? false,
+    matchSaved: q.match_saved ?? false,
+    respondsWithin: q.responds_within ?? null,
+    pincode: q.pincode ?? null,
+  };
+}
+
+export type DirectoryExtras = Pick<DirectoryMeta, 'relax' | 'rating_filter' | 'match_saved'>;
+const extras = new WeakMap<object, DirectoryExtras>();
+/** What only the directory says about a first page (removal counts, whether to offer rating). */
+export const directoryExtras = (meta: DiscoveryMeta | null): DirectoryExtras | null =>
+  (meta && extras.get(meta)) ?? null;
+
+export const FILTER_WORDS: Record<DirectoryFilterKey, string> = {
+  category: 'Trade',
+  locality: 'Area',
+  years_min: 'Experience',
+  budget_band: 'Budget',
+  languages: 'Language',
+  style_ids: 'Style',
+  min_rating: 'Rating',
+  responds_within: 'Replies',
+  pincode: 'Pincode',
+};
+
+/** The filters with one directory filter removed (the empty state's offer). */
+export function withoutFilter(f: Filters, key: DirectoryFilterKey): Filters {
+  const gone: Record<DirectoryFilterKey, Partial<Filters>> = {
+    category: { categoryId: null },
+    locality: { localityIds: [] },
+    years_min: { minYears: null },
+    budget_band: { budgetBand: null },
+    languages: { languages: [] },
+    style_ids: { styleIds: [] },
+    min_rating: { minRating: null, includeNew: false },
+    responds_within: { respondsWithin: null },
+    pincode: { pincode: null },
+  };
+  return { ...f, ...gone[key] };
+}
+
+/** An offline copy may be a directory page, whose cards carry more than the list's. */
+const CachedList = z.union([
+  ProfessionalList,
+  z
+    .object({
+      data: z.array(DirectoryCard),
+      next_cursor: z.string().nullable(),
+      meta: ProfessionalList.shape.meta,
+    })
+    .strict(),
+]) as unknown as ZodType<ProfessionalList>;
+
+// Filters chosen on the home sheet, handed to the results screen without a route parameter (a
+// pincode never goes into a route).
+let handed: Filters | null = null;
+export const handOffFilters = (f: Filters) => {
+  handed = f;
+};
+export const takeHandedFilters = (): Filters | null => {
+  const f = handed;
+  handed = null;
+  return f;
+};
+
+function fromDirectory(d: DirectoryList): ProfessionalList {
+  const list: ProfessionalList = {
+    data: d.data,
+    next_cursor: d.next_cursor,
+    meta: d.meta
+      ? {
+          // The no-payment line stays last, where the sheet emphasises it.
+          ordering_explained: [...d.meta.filter_lines, d.meta.ordering_explained].join('\n'),
+          result_count: d.meta.result_count,
+          match: {
+            matched_kind: 'none',
+            matched_category_id: null,
+            matched_service_id: null,
+            matched_locality_id: null,
+          },
+          suggestions: null,
+        }
+      : null,
+  };
+  if (d.meta && list.meta)
+    extras.set(list.meta, {
+      relax: d.meta.relax,
+      rating_filter: d.meta.rating_filter,
+      match_saved: d.meta.match_saved,
+    });
+  return list;
+}
+
+const directoryRead = (
+  text: string | null,
+  f: Filters,
+  cursor?: string,
+  screenId?: string,
+  background?: boolean,
+  limit?: number,
+) =>
+  api
+    .request('/professionals/directory', {
+      method: 'POST',
+      body: directoryBody(text, f, { cursor, limit }),
+      schema: DirectoryList,
+      screenId,
+      background,
+    })
+    .then(fromDirectory);
 
 /** `GET /professionals` with structured filters only (ids are not personal and may be in a URL). */
 export function listPath(
@@ -93,11 +286,13 @@ export const discoveryApi = {
     background?: boolean,
     limit?: number,
   ) =>
-    api.request(listPath(f, { cursor, limit }), {
-      schema: ProfessionalList,
-      screenId,
-      background,
-    }),
+    directoryOn()
+      ? directoryRead(null, f, cursor, screenId, background, limit)
+      : api.request(listPath(f, { cursor, limit }), {
+          schema: ProfessionalList,
+          screenId,
+          background,
+        }),
   search: async (
     text: string,
     f: Filters,
@@ -106,21 +301,29 @@ export const discoveryApi = {
     background?: boolean,
     limit?: number,
   ) =>
-    api.request('/professionals/search', {
-      method: 'POST',
-      body: searchBody(text, f, { cursor, limit }),
-      schema: ProfessionalList,
-      screenId,
-      background,
-    }),
-  count: async (f: Filters, text: string | null) =>
-    text
-      ? api.request('/professionals/search', {
+    directoryOn()
+      ? directoryRead(text, f, cursor, screenId, background, limit)
+      : api.request('/professionals/search', {
           method: 'POST',
-          body: searchBody(text, f, { countOnly: true }),
+          body: searchBody(text, f, { cursor, limit }),
+          schema: ProfessionalList,
+          screenId,
+          background,
+        }),
+  count: async (f: Filters, text: string | null) =>
+    directoryOn()
+      ? api.request('/professionals/directory', {
+          method: 'POST',
+          body: directoryBody(text, f, { countOnly: true }),
           schema: ProfessionalCount,
         })
-      : api.request(listPath(f, { countOnly: true }), { schema: ProfessionalCount }),
+      : text
+        ? api.request('/professionals/search', {
+            method: 'POST',
+            body: searchBody(text, f, { countOnly: true }),
+            schema: ProfessionalCount,
+          })
+        : api.request(listPath(f, { countOnly: true }), { schema: ProfessionalCount }),
   /** Only trades with somebody visible (D-P8-07): a trade is never drawn disabled. */
   trades: async () =>
     api.request('/taxonomy/categories?listed=true', { schema: CategoryList }).then((r) => r.data),
@@ -217,21 +420,13 @@ export interface Source {
   filters: Filters;
 }
 
-const sourceKey = (s: Source | null) =>
-  s
-    ? JSON.stringify([s.text, s.filters.categoryId, s.filters.localityIds, s.filters.minYears])
-    : '';
+const sourceKey = (s: Source | null) => (s ? JSON.stringify([s.text, s.filters]) : '');
 
 /** The source back from its key, so effects depend on one string and never read stale props. */
 function sourceOf(key: string): Source | null {
   if (!key) return null;
-  const [text, categoryId, localityIds, minYears] = JSON.parse(key) as [
-    string | null,
-    string | null,
-    string[],
-    Experience,
-  ];
-  return { text, filters: { categoryId, localityIds, minYears } };
+  const [text, filters] = JSON.parse(key) as [string | null, Filters];
+  return { text, filters };
 }
 
 const cacheKey = (f: Filters) => `list:${JSON.stringify(f)}`;
@@ -376,7 +571,7 @@ export function useResults(
         const p = problemOf(err);
         limited(p);
         if (p.kind === 'offline' && cache && !s.text) {
-          const copy = await readCache(cacheKey(s.filters), ProfessionalList);
+          const copy = await readCache(cacheKey(s.filters), CachedList);
           if (my !== seq.current) return;
           if (copy)
             setPage(

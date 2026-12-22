@@ -7,6 +7,7 @@ import { space } from '@/theme';
 import { Button } from '../Button';
 import { FilterChip } from '../Display';
 import { Bones } from '../pro/parts';
+import { AddToShortlist } from '../projects/ShortlistActions';
 import { Text } from '../Text';
 import { DISCOVER } from './copy';
 import { ProfessionalCard, ProfessionalCardSkeleton } from './ProfessionalCard';
@@ -46,8 +47,11 @@ export function CardList({
   onLoadMore,
   disabled = false,
   from,
+  shortlist = false,
 }: {
   items: readonly Card[];
+  /** HZ-08: "Add to shortlist" under each card, for a signed-in member. */
+  shortlist?: boolean;
   /** The screen the cards are on (H-30, H-31). */
   from?: string;
   more: 'idle' | 'loading' | 'failed';
@@ -59,12 +63,10 @@ export function CardList({
   return (
     <View style={styles.list}>
       {items.map((c) => (
-        <ProfessionalCard
-          key={c.id}
-          card={c}
-          badges={badges[c.id]}
-          onPress={() => openProfile(c, from)}
-        />
+        <View key={c.id}>
+          <ProfessionalCard card={c} badges={badges[c.id]} onPress={() => openProfile(c, from)} />
+          {shortlist ? <AddToShortlist professionalId={c.id} own={false} /> : null}
+        </View>
       ))}
       {more === 'loading' ? <CardSkeletons label={DISCOVER.loadingMore} /> : null}
       {hasMore ? (

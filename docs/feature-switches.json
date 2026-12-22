@@ -1063,6 +1063,14 @@
       "production": "off"
     },
     {
+      "id": "mvx_portfolio_import",
+      "title": "Portfolio import from a Tatva job",
+      "area": "People and projects",
+      "own_switch": true,
+      "staging": "off",
+      "production": "off"
+    },
+    {
       "id": "mvx_idea_source_labels",
       "title": "Source labels on ideas",
       "area": "Ideas and boards",
@@ -1209,6 +1217,38 @@
     {
       "id": "mvx_project_words",
       "title": "One word for each project",
+      "area": "People and projects",
+      "own_switch": true,
+      "staging": "off",
+      "production": "off"
+    },
+    {
+      "id": "mvx_directory_v2",
+      "title": "Directory filters and explained results",
+      "area": "People and projects",
+      "own_switch": true,
+      "staging": "off",
+      "production": "off"
+    },
+    {
+      "id": "mvx_saved_searches",
+      "title": "Saved directory searches",
+      "area": "People and projects",
+      "own_switch": true,
+      "staging": "off",
+      "production": "off"
+    },
+    {
+      "id": "mvx_look_search",
+      "title": "Find professionals for this look",
+      "area": "People and projects",
+      "own_switch": true,
+      "staging": "off",
+      "production": "off"
+    },
+    {
+      "id": "mvx_project_context",
+      "title": "Tools know the project",
       "area": "People and projects",
       "own_switch": true,
       "staging": "off",

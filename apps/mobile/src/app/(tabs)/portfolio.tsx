@@ -27,6 +27,8 @@ import {
   projectMeta,
   useProjects,
 } from '@/lib/portfolio';
+import { useFeatures } from '@/lib/features';
+import { IMPORT_COPY, portfolioImportOn } from '@/lib/portfolio-import';
 import { useProfessionalRole } from '@/lib/pro-onboarding';
 import { useProfessional } from '@/lib/professional';
 import { chipState, useVerificationDashboard } from '@/lib/verification';
@@ -270,6 +272,10 @@ function PortfolioManager({
   }
 
   const [namingHere, setNaming] = useState(false);
+  // HZ-04: with import on, "Add project" first asks how: a new project or a finished Tatva job.
+  const importOn = portfolioImportOn(useFeatures());
+  const [addSheet, setAddSheet] = useState(false);
+  const startAdd = () => (importOn ? setAddSheet(true) : setNaming(true));
   const naming = namingHere || adding;
   const closeNaming = () => {
     setNaming(false);
@@ -293,7 +299,7 @@ function PortfolioManager({
       size="sm"
       fullWidth={false}
       disabled={offline}
-      onPress={() => setNaming(true)}
+      onPress={startAdd}
     />
   );
   const header = (withAdd: boolean) => (
@@ -348,7 +354,7 @@ function PortfolioManager({
             {P13_COPY.emptyTitle}
           </Text>
           <Text variant="body" tone="secondary">
-            {P13_COPY.emptyBody}
+            {importOn ? 'Import a finished job or add one.' : P13_COPY.emptyBody}
           </Text>
           <View style={styles.start}>
             <Button
@@ -356,7 +362,7 @@ function PortfolioManager({
               fullWidth={false}
               disabled={offline}
               reason={offline ? P13_COPY.offline : undefined}
-              onPress={() => setNaming(true)}
+              onPress={startAdd}
             />
           </View>
         </Stack>
@@ -491,6 +497,33 @@ function PortfolioManager({
           {body}
         </View>
       </ScrollView>
+
+      <BottomSheet
+        visible={addSheet}
+        onClose={() => setAddSheet(false)}
+        title={IMPORT_COPY.addTitle}
+      >
+        <ListRow
+          icon="add"
+          title={IMPORT_COPY.addNew}
+          supporting={IMPORT_COPY.addNewBody}
+          onPress={() => {
+            setAddSheet(false);
+            setNaming(true);
+          }}
+          testID="add-new-project"
+        />
+        <ListRow
+          icon="project"
+          title={IMPORT_COPY.importRow}
+          supporting={IMPORT_COPY.importRowBody}
+          onPress={() => {
+            setAddSheet(false);
+            router.push('/pro/portfolio/import');
+          }}
+          testID="add-import-project"
+        />
+      </BottomSheet>
 
       <BottomSheet visible={menu !== null} onClose={() => setMenu(null)} title={menu?.title ?? ''}>
         {menu
