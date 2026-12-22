@@ -384,6 +384,8 @@ test.describe('UX-08 member pages', () => {
   ];
   const shot = async (page: Page, name: string, fullPage = false) => {
     mkdirSync(SHOTS!, { recursive: true });
+    // The dev server's own overlay button; a production build has none.
+    await page.evaluate(() => document.querySelector('nextjs-portal')?.remove());
     await page.screenshot({ path: `${SHOTS}/${name}.png`, fullPage, animations: 'disabled' });
   };
   const sideways = (page: Page) =>

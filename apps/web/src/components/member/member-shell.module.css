@@ -163,6 +163,10 @@
 
 .barLink {
   width: 100%;
+  /* Larger text wraps inside its place; it never runs into the next one. */
+  min-width: 0;
+  overflow-wrap: anywhere;
+  text-align: center;
   font-family: inherit;
   background: none;
   border: 0;

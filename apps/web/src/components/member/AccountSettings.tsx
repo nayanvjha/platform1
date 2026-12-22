@@ -121,7 +121,7 @@ export function NotificationChoices({ professional }: { professional: boolean })
         <p className={styles.muted}>Add an email in the Tatva app to get notices by email.</p>
       ) : null}
       {!online ? <p className={styles.muted}>Connect to make changes.</p> : null}
-      <p role="status" className={styles.muted}>
+      <p role="status" className={said ? styles.muted : 'visually-hidden'}>
         {said}
       </p>
     </>

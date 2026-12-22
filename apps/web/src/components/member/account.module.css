@@ -46,6 +46,10 @@
   gap: var(--tv-space-8);
 }
 
+.content {
+  align-self: stretch;
+}
+
 .content[hidden],
 .anchors[hidden] {
   display: none;
