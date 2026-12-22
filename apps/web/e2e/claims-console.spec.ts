@@ -67,15 +67,15 @@ test('staff verify a COA claim and reject a GSTIN with a reason', async ({ conte
   await expect(coa.getByText('COA registration (required)')).toBeVisible();
   await expect(coa.getByText('Submitted, waiting')).toBeVisible();
   await coa.getByRole('button', { name: /COA registration/ }).click();
-  await coa.getByRole('radio', { name: 'Verify' }).check({ force: true });
+  await coa.getByRole('radio', { name: 'Verify' }).check();
   await coa.getByRole('button', { name: 'Record decision' }).click();
   await expect(coa.getByText('Verified by Tatva')).toBeVisible();
 
   const gst = list.getByRole('listitem').filter({ hasText: '27AAPFU0939F1ZV' });
   await gst.getByRole('button', { name: /GSTIN/ }).click();
-  await gst.getByRole('radio', { name: 'Reject' }).check({ force: true });
-  // Without a reason nothing is sent.
-  await gst.getByRole('button', { name: 'Record decision' }).click({ force: true });
+  await gst.getByRole('radio', { name: 'Reject' }).check();
+  // Without a reason it cannot be sent.
+  await expect(gst.getByRole('button', { name: 'Record decision' })).toBeDisabled();
   await gst.getByRole('combobox', { name: 'Reason' }).selectOption('gstin_not_active');
   await gst.getByRole('button', { name: 'Record decision' }).click();
   await expect(gst.getByText('Rejected', { exact: true })).toBeVisible();

@@ -227,14 +227,22 @@ export async function keepProjects(
  * person wrote, only ids, dates, a wording version and a content hash.
  */
 export async function closePortfolioConsents(tx: TransactionSql, userId: string): Promise<void> {
+  // One lock order everywhere, as in the API: the projects first (by id), then their consents. This
+  // also waits for a publish in flight before hiding.
+  await tx`
+    SELECT 1 FROM portfolio_projects
+     WHERE id IN (
+       SELECT portfolio_project_id FROM portfolio_consents
+        WHERE (homeowner_user_id = ${userId} AND status IN ('pending', 'granted'))
+           OR (status = 'pending'
+               AND professional_id IN (SELECT id FROM professionals WHERE user_id = ${userId})))
+     ORDER BY id FOR UPDATE`;
   const revoked = await tx<{ id: string; portfolio_project_id: string | null }[]>`
     UPDATE portfolio_consents SET status = 'revoked', revoked_at = now(), revoke_reason = 'account_closed'
      WHERE homeowner_user_id = ${userId} AND status = 'granted'
      RETURNING id, portfolio_project_id`;
   const hide = revoked.map((r) => r.portfolio_project_id).filter((id): id is string => id !== null);
   if (hide.length > 0) {
-    // As in the API: wait for a publish in flight before hiding.
-    await tx`SELECT 1 FROM portfolio_projects WHERE id IN ${tx(hide)} ORDER BY id FOR UPDATE`;
     await tx`UPDATE portfolio_projects SET status = 'hidden' WHERE id IN ${tx(hide)} AND status = 'published'`;
   }
   const cancelled = await tx<{ id: string }[]>`

@@ -303,6 +303,14 @@ export class PortfolioConsentService {
     const on = await this.isOn();
     let hidden = false;
     const result = await this.db.db.transaction(async (tx) => {
+      // One lock order everywhere, as asking and taking back do: the project, then the consent. The
+      // first read only finds the project; the answer is checked on the locked row.
+      const { portfolioProjectId } = await this.mine(tx, actor.userId, id);
+      if (portfolioProjectId) {
+        await tx.execute(
+          sql`SELECT 1 FROM portfolio_projects WHERE id = ${portfolioProjectId} FOR UPDATE`,
+        );
+      }
       const row = await this.mine(tx, actor.userId, id, true);
       const now = new Date();
       let updated: ConsentRow;
