@@ -347,6 +347,7 @@ export default function ResultsScreen() {
           />
         ) : null}
         <CardList
+            shortlist={signedIn}
           items={items}
           more={r.more}
           hasMore={!!r.nextCursor}
