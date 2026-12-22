@@ -48,6 +48,8 @@ export interface SiteFeatures {
   saveV2?: true;
   /** PT-04: the web save files into the room's section (`smc_board_sections` too). */
   saveSections?: true;
+  /** PT-10 FR-5: the public `/rights/notice` page (`mvx_rights_notice`). Present only while on. */
+  rightsNotice?: true;
 }
 
 export const readAppFeatures = cache(async (): Promise<AppFeatures | null> => {
@@ -101,6 +103,9 @@ export function siteFeaturesFrom(
             ? { saveSections: true as const }
             : {}),
         }
+      : {}),
+    ...((flags?.flags.mvx_rights_notice?.state ?? 'off') === 'on'
+      ? { rightsNotice: true as const }
       : {}),
   };
 }

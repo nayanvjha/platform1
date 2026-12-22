@@ -71,6 +71,7 @@ import { useCanvasSummary } from '@/lib/editor/canvas-summary';
 import { BoardCanvas } from '../editor/BoardCanvas';
 import { IconButton } from '../IconButton';
 import { FromThisDesignLinks } from '../ai-workspace/Plan3d';
+import { portfolioWorkHref } from '@/lib/project-routes';
 
 type Filter = 'all' | 'ideas' | 'notes' | 'swatches';
 const KIND_OF: Record<Exclude<Filter, 'all'>, BoardItem['kind']> = {
@@ -474,10 +475,7 @@ export function BoardDetailScreen({
       router.push(`/studio/library/${idea.portfolio_image_id}`);
       return;
     }
-    router.push({
-      pathname: '/projects/[id]',
-      params: { id: idea.project_id, image: idea.portfolio_image_id },
-    });
+    router.push(portfolioWorkHref(idea.project_id, { image: idea.portfolio_image_id }));
   };
 
   const saveItemNote = () => {
