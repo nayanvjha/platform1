@@ -8,6 +8,7 @@ import { useEffect, useState } from 'react';
 import { signInFor } from '@/lib/member-shell';
 import { createDocument, listDocuments, listMoodboards, moodboardFromBoard } from './canvas-client';
 import { CanvasProjectSelect, useCanvasProjects } from './CanvasProjectSelect';
+import { ProjectContextChip } from '../member/ProjectContextChip';
 import styles from './canvas.module.css';
 
 /** MB-01 (`mvx_moodboard_entry`): member-visible words say "moodboard", never "canvas". */
@@ -39,9 +40,12 @@ const WORDS = {
 export function CanvasList({
   templates = false,
   moodboard = false,
+  projectContext = false,
 }: {
   templates?: boolean;
   moodboard?: boolean;
+  /** INT-01: `mvx_project_context` is on. */
+  projectContext?: boolean;
 }) {
   const w = moodboard ? WORDS.moodboard : WORDS.canvas;
   const router = useRouter();
@@ -87,6 +91,7 @@ export function CanvasList({
       <h1 className="t-title-1">{w.title}</h1>
       <div>
         <CanvasProjectSelect projects={projects} chosen={chosen} onChange={setChosen} />
+        {projectContext ? <ProjectContextChip projectId={chosen} /> : null}
         <button
           type="button"
           className={styles.primary}

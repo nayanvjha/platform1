@@ -10,4 +10,4 @@
 ### Part 2, the phone (22 December 2026)
 
 - New switch `mvx_project_context` (seed 381, off, requires `project_spine` and `plan_generation`). It gates only the project chip and prefill. Builds older than 17 December are never sent the name (`FLAGS_OLD_BUILDS_READ`); later ones skip a name they do not know.
-- Screens with the chip, each of which saves into the project it names: Moodboards, New plan, New board, Canvases, Canvas templates. Test: `ProjectChip.test.tsx`. Not yet: Tatva AI start (its flow takes no project), the professionals directory, the enquiry form (HZ-09 owns it) and the web.
+- Screens with the chip, each of which saves into the project it names: Moodboards, New plan, New board, Canvases, Canvas templates. Test: `ProjectChip.test.tsx`. On the web, under the picker each page already has: Canvas, Canvas templates and the Tatva AI start page (`ProjectContextChip.test.tsx`, `studio-history.test.tsx`). Not yet: Tatva AI start on the phone (its flow takes no project), the professionals directory and the enquiry form (HZ-09 owns it).
