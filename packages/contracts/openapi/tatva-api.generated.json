@@ -148,6 +148,8 @@
                   "STYLE_IN_USE",
                   "RIGHTS_INCOMPLETE",
                   "REMOVAL_REQUEST_EXISTS",
+                  "COUNTER_NOTICE_EXISTS",
+                  "REMOVAL_RESOLVED",
                   "TAG_NOT_FOUND",
                   "AI_LIMIT_REACHED",
                   "AI_POLICY_BLOCKED",
@@ -4568,6 +4570,34 @@
                   "missing"
                 ]
               },
+              "mvx_rights_notice": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "on",
+                      "off",
+                      "not_set_up"
+                    ]
+                  },
+                  "missing": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "ai_key",
+                        "rate_source",
+                        "vastu_source"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "state",
+                  "missing"
+                ]
+              },
               "mvx_home_next_step": {
                 "type": "object",
                 "properties": {
@@ -4853,6 +4883,7 @@
                     "mvx_moodboard_products",
                     "mvx_visual_search",
                     "mvx_moderation_v2",
+                    "mvx_rights_notice",
                     "mvx_home_next_step",
                     "mvx_project_words",
                     "mvx_moodboard_brief",
@@ -5032,6 +5063,7 @@
                     "mvx_moodboard_products",
                     "mvx_visual_search",
                     "mvx_moderation_v2",
+                    "mvx_rights_notice",
                     "mvx_home_next_step",
                     "mvx_project_words",
                     "mvx_moodboard_brief",
@@ -5190,6 +5222,7 @@
                       "mvx_moodboard_products",
                       "mvx_visual_search",
                       "mvx_moderation_v2",
+                      "mvx_rights_notice",
                       "mvx_home_next_step",
                       "mvx_project_words",
                       "mvx_moodboard_brief",
@@ -17348,6 +17381,50 @@
         },
         "required": [
           "report_id",
+          "status"
+        ],
+        "additionalProperties": false
+      },
+      "RightsNoticeReceived": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "received"
+            ]
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "message"
+        ],
+        "additionalProperties": false
+      },
+      "CounterNoticeSent": {
+        "type": "object",
+        "properties": {
+          "removal_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "counter_notice_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "with_staff"
+            ]
+          }
+        },
+        "required": [
+          "removal_id",
+          "counter_notice_at",
           "status"
         ],
         "additionalProperties": false
@@ -98336,6 +98413,289 @@
           },
           "429": {
             "description": "RATE_LIMITED (L-24, reports_per_day)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/public/rights-notices": {
+      "post": {
+        "operationId": "createPublicRightsNotice",
+        "summary": "A rights holder who is not a member sends a takedown notice (PT-10 FR-5)",
+        "tags": [
+          "Safety"
+        ],
+        "security": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120
+                  },
+                  "email": {
+                    "type": "string",
+                    "maxLength": 254,
+                    "format": "email"
+                  },
+                  "work": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 1000
+                  },
+                  "content_ref": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500
+                  },
+                  "statement": {
+                    "type": "boolean",
+                    "enum": [
+                      true
+                    ]
+                  },
+                  "signature": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120
+                  },
+                  "website_url": {
+                    "type": "string",
+                    "maxLength": 500
+                  }
+                },
+                "required": [
+                  "name",
+                  "email",
+                  "work",
+                  "content_ref",
+                  "statement",
+                  "signature"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Received. The same body whether or not the content exists, is already reported, or the honeypot was filled",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RightsNoticeReceived"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Switched off",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED (rights_notices_per_ip_hour)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/me/removals/{id}/counter-notice": {
+      "post": {
+        "operationId": "sendCounterNotice",
+        "summary": "The publisher answers a rights notice; the case returns to staff (PT-10 FR-6)",
+        "tags": [
+          "Safety"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "text": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 2000
+                  },
+                  "statement": {
+                    "type": "boolean",
+                    "enum": [
+                      true
+                    ]
+                  }
+                },
+                "required": [
+                  "text",
+                  "statement"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Sent; staff decide next",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CounterNoticeSent"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Signed out",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown, not a rights notice on your content, or switched off",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "COUNTER_NOTICE_EXISTS or REMOVAL_RESOLVED",
             "headers": {
               "X-Request-Id": {
                 "schema": {
