@@ -28,6 +28,33 @@
   color: var(--tv-text-primary);
 }
 
+.headerIcon {
+  position: relative;
+  padding: 0;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.badge {
+  position: absolute;
+  top: var(--tv-space-4);
+  right: 0;
+  min-width: var(--tv-space-16);
+  padding: 0 var(--tv-space-4);
+  font-size: var(--tv-type-caption-size);
+  line-height: var(--tv-space-16);
+  text-align: center;
+  color: var(--tv-action-primary-text);
+  background: var(--tv-action-primary-bg);
+  border-radius: var(--tv-radius-round);
+}
+
+.signOutFailed {
+  align-self: center;
+  color: var(--tv-text-secondary);
+}
+
 .headerActions {
   display: flex;
   gap: var(--tv-space-4);
@@ -64,6 +91,12 @@
 
 .railLink {
   position: relative;
+  width: 100%;
+  font: inherit;
+  text-align: start;
+  background: none;
+  border: 0;
+  cursor: pointer;
   display: flex;
   align-items: center;
   gap: var(--tv-space-12);
@@ -75,9 +108,14 @@
 
 .railLink:hover,
 .railLink:focus-visible,
-.railLink[aria-current='page'] {
+.railLink[aria-current='page'],
+.railLink[aria-expanded='true'] {
   color: var(--tv-text-primary);
   background: var(--tv-bg-subtle);
+}
+
+.railLink[aria-current='page'] {
+  font-weight: var(--tv-font-weight-medium);
 }
 
 .railLink[aria-current='page'] {
@@ -115,7 +153,8 @@
 
 .barList {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
   min-height: var(--tv-layout-bottom-nav-height);
   margin: 0;
   padding: 0;
@@ -123,6 +162,11 @@
 }
 
 .barLink {
+  width: 100%;
+  font-family: inherit;
+  background: none;
+  border: 0;
+  cursor: pointer;
   display: flex;
   flex-direction: column;
   align-items: center;

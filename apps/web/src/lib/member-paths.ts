@@ -3,6 +3,7 @@ export const MEMBER_SHELL_PATHS = [
   '/home',
   '/projects',
   '/library',
+  '/inbox',
   '/notifications',
   '/account',
   '/boards',
