@@ -566,6 +566,8 @@ export const SETTING = {
   mvxConsultationFeatures: { key: 'features.mvx_consultation', schema: FeatureSwitchSetting },
   /** HZ-10: the professional's leads pipeline and metrics (seed 362). */
   mvxProPipelineFeatures: { key: 'features.mvx_pro_pipeline', schema: FeatureSwitchSetting },
+  /** HZ-11: system-granted trust badges (seed 392). */
+  mvxTrustBadgesFeatures: { key: 'features.mvx_trust_badges', schema: FeatureSwitchSetting },
   /** PS-02: scale set only from a typed length (seed 230). */
   mvxPlanScaleGateFeatures: { key: 'features.mvx_plan_scale_gate', schema: FeatureSwitchSetting },
   /** PT-05: collaborative boards (seed 242). */

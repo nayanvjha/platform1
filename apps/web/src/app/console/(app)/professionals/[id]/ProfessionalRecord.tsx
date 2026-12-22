@@ -35,6 +35,7 @@ import {
 } from '@/lib/professionals-register';
 import { reasonFor, rememberReason } from '@/lib/verification-session';
 import { StagePill } from '../ProfessionalsView';
+import { BadgesPanel } from './BadgesPanel';
 import { ExtrasPanels, type Qualification } from './ExtrasPanels';
 import { ProfessionalDialogs, type ProfessionalAction } from './ProfessionalDialogs';
 import { QualificationCheck } from './QualificationCheck';
@@ -317,6 +318,8 @@ export function ProfessionalRecord({ id }: { id: string }) {
         </div>
 
         <ExtrasPanels record={r} reason={reason} disabled={off} onCheck={setChecking} />
+
+        <BadgesPanel professionalId={id} disabled={off} />
 
         <Panel title="Verification cases" table={r.cases.length > 0}>
           {r.cases.length > 0 ? (

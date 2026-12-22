@@ -49,6 +49,7 @@ import { CreditsModule } from './modules/credits/credits.module';
 import { AdminConsoleModule } from './modules/admin-console/admin-console.module';
 import { EventsModule } from './modules/events/events.module';
 import { NotificationsModule } from './modules/notifications/notifications.module';
+import { TrustBadgesModule } from './modules/trust-badges/trust-badges.module';
 import { ProfessionalsModule } from './modules/professionals/professionals.module';
 import { TaxonomyModule } from './modules/taxonomy/taxonomy.module';
 import { MeModule } from './modules/me/me.module';
@@ -70,6 +71,7 @@ export const FEATURE_MODULES: Type[] = [
   NotificationsModule,
   EventsModule,
   TaxonomyModule,
+  TrustBadgesModule,
   ProfessionalsModule,
   PortfolioModule,
   ReviewsModule,

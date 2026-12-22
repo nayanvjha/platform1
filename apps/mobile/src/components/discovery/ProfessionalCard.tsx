@@ -30,12 +30,15 @@ export function ProfessionalCard({
   variant = 'list',
   onPress,
   unverified = false,
+  badges,
 }: {
   card: Card;
   variant?: Variant;
   onPress?: () => void;
   /** HZ-02 preview of a profile Tatva has not verified yet: no Verified mark. */
   unverified?: boolean;
+  /** HZ-11: up to three badge names, when the card list read them. */
+  badges?: string;
 }) {
   const [failed, setFailed] = useState(false);
   const trades = card.categories.map((c) => c.name);
@@ -104,6 +107,11 @@ export function ProfessionalCard({
             {unverified ? null : <VerifiedBadge compact />}
             {card.is_sample ? <SampleTag /> : null}
           </View>
+          {badges ? (
+            <Text variant="caption" tone="secondary" numberOfLines={2}>
+              {badges}
+            </Text>
+          ) : null}
           {replies && !compact ? (
             <Text variant="caption" tone="tertiary">
               {replies}
@@ -113,7 +121,7 @@ export function ProfessionalCard({
       </View>
     </>
   );
-  const label = `${card.display_name}, ${primary}${unverified ? '' : ', verified'}${card.is_sample ? ', sample' : ''}`;
+  const label = `${card.display_name}, ${primary}${unverified ? '' : ', verified'}${card.is_sample ? ', sample' : ''}${badges ? `, ${badges}` : ''}`;
   const style = [styles.card, compact && styles.compact];
   if (!onPress) {
     return (

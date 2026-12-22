@@ -33,6 +33,7 @@ import { ProfileClaims } from '@/components/discovery/ProfileClaims';
 import { ProfilePageFacts, ReportAndHelp } from '@/components/discovery/ProfilePageFacts';
 import { ProfileReviews } from '@/components/reviews/ProfileReviews';
 import { ProjectCard } from '@/components/discovery/ProjectCard';
+import { ProfileBadges } from '@/components/discovery/TrustBadges';
 import { VerificationRow } from '@/components/discovery/VerificationRow';
 import { Avatar, SampleTag, Tag, VerifiedBadge } from '@/components/Display';
 import { BottomSheet } from '@/components/Overlays';
@@ -431,6 +432,7 @@ export default function ProfileScreen() {
                   setSheet('facts');
                 }}
               />
+              <ProfileBadges slug={p.slug} />
               {claimsOn ? <ProfileClaims claims={claimsRead.data} /> : null}
               <View style={styles.facts}>
                 {v2 && ratingLine ? (

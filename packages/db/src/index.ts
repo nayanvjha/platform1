@@ -21,3 +21,4 @@ export * from './notice-channels';
 export * from './handover';
 export * from './spine-integrity';
 export * from './workflow-context';
+export * from './trust-badges';

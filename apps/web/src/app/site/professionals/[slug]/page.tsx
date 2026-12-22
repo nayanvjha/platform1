@@ -4,6 +4,7 @@ import { preload } from 'react-dom';
 import { firstName, monogram } from '@/components/public/copy';
 import { ActionBar, ActionCard } from '@/components/public/OpenInApp';
 import { ProfessionalExtras } from '@/components/public/ProfessionalExtras';
+import { TrustBadges } from '@/components/public/TrustBadges';
 import { ProfileHeader } from '@/components/public/ProfileHeader';
 import {
   BandsSection,
@@ -20,6 +21,7 @@ import {
   cspNonce,
   isDesktop,
   loadClaims,
+  loadBadges,
   loadExtras,
   loadProfile,
   loadProfilePage,
@@ -91,11 +93,12 @@ export default async function ProfilePage({ params }: Params) {
   if (read.kind === 'failed') throw new Error('profile_unavailable');
   const p = read.data;
   // HZ-07: the page v2 reads run side by side; any one failing hides only its own section.
-  const [extras, page, reviews, claims] = await Promise.all([
+  const [extras, page, reviews, claims, badges] = await Promise.all([
     loadExtras(p.slug),
     loadProfilePage(p.slug),
     loadReviews(p.slug),
     loadClaims(p.slug),
+    loadBadges(p.slug),
   ]);
   // The page v2 is on exactly when its facts route answers (404 while `mvx_profile_v2` is off).
   const v2 = page !== null;
@@ -162,6 +165,7 @@ export default async function ProfilePage({ params }: Params) {
       <div className={styles.layout}>
         <div className={styles.side}>
           <ProfileHeader profile={p} />
+          <TrustBadges badges={badges} />
           {v2 ? <HeaderFacts summary={reviews?.summary ?? null} page={page} /> : null}
           <div className={styles.sideCard}>
             {consultation ? (

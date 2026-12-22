@@ -21,6 +21,9 @@ import {
   type ProfessionalPage,
   type ProfessionalProfile,
   type ProfessionalPreview,
+  CardBadgesQuery,
+  type CardBadges,
+  type PublicBadges,
 } from '@tatva/contracts';
 import type { Response } from 'express';
 import { Access, WebSession } from '../../common/access/access.decorator';
@@ -32,6 +35,7 @@ import { ZodPipe } from '../../common/validation/zod.pipe';
 import { ENV, type Env } from '../../config/env';
 import { DiscoveryService } from './discovery.service';
 import { PublicService } from './public.service';
+import { TrustBadgesService } from '../trust-badges/trust-badges.service';
 
 /**
  * L-13 (08 §1.13, DISCOVERY-018): 60 per minute per IP, one bucket shared by the list (including
@@ -60,6 +64,7 @@ export class DiscoveryController {
   constructor(
     private readonly discovery: DiscoveryService,
     private readonly publicReads: PublicService,
+    private readonly badges: TrustBadgesService,
     @Inject(ENV) private readonly env: Env,
   ) {}
 
@@ -89,6 +94,23 @@ export class DiscoveryController {
     const origin = req.get('origin');
     if (origin && !this.env.ADMIN_ORIGINS.includes(origin)) throw new ApiError('CSRF_REJECTED');
     return this.discovery.search(req.actor, body);
+  }
+
+  /** HZ-11 FR-6: at most three badges for each card on a page. Their own route: the strict cards
+   * that installed apps parse do not change. */
+  @Get('badges/cards')
+  @Access({ realm: 'app', auth: 'optional' })
+  @RateLimit(L13)
+  cardBadges(@Query(new ZodPipe(CardBadgesQuery)) query: CardBadgesQuery): Promise<CardBadges> {
+    return this.badges.cards(query.ids);
+  }
+
+  /** HZ-11 FR-3: every badge of a listed profile, each with its basis. */
+  @Get(':slug/badges')
+  @Access({ realm: 'app', auth: 'optional' })
+  @RateLimit(L14)
+  publicBadges(@Param('slug') slug: string): Promise<PublicBadges> {
+    return this.badges.publicBadges(slug);
   }
 
   /** HZ-02: the owner's profile as clients would see it, listed or not (404 while off). */

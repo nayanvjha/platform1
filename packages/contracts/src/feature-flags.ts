@@ -274,6 +274,7 @@ export const FeatureFlagId = z.enum([
   'mvx_consultation',
   // HZ-10 (TATVA-MVP-EXPERIENCE).
   'mvx_pro_pipeline',
+  'mvx_trust_badges',
 ]);
 export type FeatureFlagId = z.infer<typeof FeatureFlagId>;
 
@@ -2035,6 +2036,16 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     backing: [feature('mvx_pro_pipeline')],
     testingDefault: false,
     note: 'HZ-10: a professional sees their enquiries and consultation requests in seven stages (New, Contacted, Site visit, Quote sent, Negotiating, Won, Lost) with Reply due after 24 hours (GET /professionals/me/pipeline), moves a lead by hand (PATCH /professionals/me/conversations/{id}/stage), keeps a private note of up to 500 characters (PUT .../note), and reads their own response numbers (GET /professionals/me/metrics): median first reply and reply rate in 90 and 30 day windows, hidden below 10 requests. The stage follows the facts (a reply, a sent estimate, an accepted job, a decline) unless moved by hand, and a newer fact moves it on; an accepted job is always Won. While on, the public card median covers 90 days, recomputed nightly (off restores the all-time figure at once), and the professional gets one reminder (NTF-28, copy PROPOSED) for a client waiting 48 hours. Only the owner reads it; the homeowner never sees notes. Off everywhere (seed 362) until the phone walk passes. No legal gate. Whether the reply time shows to homeowners before 10 requests exist is a founder question (default hidden, as the directory card already does).',
+  },
+  {
+    id: 'mvx_trust_badges',
+    title: 'System-granted trust badges',
+    area: 'People and projects',
+    brief: false,
+    built: true,
+    backing: [feature('mvx_trust_badges')],
+    testingDefault: false,
+    note: 'HZ-11: badges granted and removed by the system from recorded facts (verified, COA checked, rating, reply time, accepted jobs, complete profile), each with its basis; staff may only revoke, with a 30 day hold. Off everywhere (seed 392): the thresholds (4 hours, 4.5, 10 reviews, 90 days) are estimates, not measured on Tatva data, and need the founder to confirm them.',
   },
 ];
 

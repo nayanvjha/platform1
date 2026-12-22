@@ -4793,6 +4793,34 @@
                   "state",
                   "missing"
                 ]
+              },
+              "mvx_trust_badges": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "on",
+                      "off",
+                      "not_set_up"
+                    ]
+                  },
+                  "missing": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "ai_key",
+                        "rate_source",
+                        "vastu_source"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "state",
+                  "missing"
+                ]
               }
             }
           }
@@ -4974,7 +5002,8 @@
                     "mvx_project_words",
                     "mvx_project_context",
                     "mvx_consultation",
-                    "mvx_pro_pipeline"
+                    "mvx_pro_pipeline",
+                    "mvx_trust_badges"
                   ]
                 },
                 "title": {
@@ -5158,6 +5187,7 @@
                     "mvx_project_context",
                     "mvx_consultation",
                     "mvx_pro_pipeline",
+                    "mvx_trust_badges",
                     null
                   ]
                 },
@@ -5319,7 +5349,8 @@
                       "mvx_project_words",
                       "mvx_project_context",
                       "mvx_consultation",
-                      "mvx_pro_pipeline"
+                      "mvx_pro_pipeline",
+                      "mvx_trust_badges"
                     ]
                   }
                 },
