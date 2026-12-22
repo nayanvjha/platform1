@@ -459,7 +459,8 @@ export class CanvasCollabService {
       await this.notify(tx, { doc, threadId: t!.id, commentId: c!.id, me, mentions, reply: false });
       return t!.id;
     });
-    return this.thread(id, threadId, me);
+    const made = await this.thread(id, threadId, me);
+    return viaToken ? linkThread(made, true) : made;
   }
 
   private async threadDoc(
@@ -506,7 +507,8 @@ export class CanvasCollabService {
       await this.notify(tx, { doc, threadId, commentId: c!.id, me, mentions, reply: true });
       return t.document_id;
     });
-    return this.thread(docId, threadId, me);
+    const answered = await this.thread(docId, threadId, me);
+    return viaToken ? linkThread(answered, true) : answered;
   }
 
   private async commentRow(tx: Tx, commentId: string) {

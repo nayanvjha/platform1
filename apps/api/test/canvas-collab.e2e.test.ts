@@ -464,6 +464,13 @@ describe('share links', () => {
     expect(guest.some((m) => m.author_name === 'Someone')).toBe(true);
     expect(guest.every((m) => m.author_name === 'Someone' || m.author_name === null)).toBe(true);
     expect(JSON.stringify(guest)).not.toContain(editor.userId);
+    const thread = SharedCanvas.parse(
+      (await anon.get(`/shared/canvas/${c.token}`).expect(200)).body,
+    ).threads!.find((t) => t.comments.some((m) => m.body !== null))!;
+    const answered = await as(stranger.token)
+      .post(`/shared/canvas/${c.token}/threads/${thread.id}/comments`, { body: 'Thank you' })
+      .expect(201);
+    expect(JSON.stringify(answered.body)).not.toContain(editor.userId);
     const member = await read(as(stranger.token) as typeof anon);
     expect(member.some((m) => m.author_name && m.author_name !== 'Someone')).toBe(true);
     expect(member.every((m) => m.mentions.length === 0)).toBe(true);
