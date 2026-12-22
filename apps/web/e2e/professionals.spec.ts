@@ -78,6 +78,9 @@ async function routes(
     if (c.path.startsWith('/files/') && !c.path.startsWith('/files/review')) return file();
     if (!c.path.startsWith('/professionals')) return null;
     if (c.path === '/professionals/summary') return { status: 200, body: SUMMARY };
+    // The badges panel reads beside the record (HZ-11): switched off here, and never counted as a
+    // read of the record itself.
+    if (c.path.endsWith('/badges')) return { status: 404, body: apiError('NOT_FOUND') };
     return reply(c);
   });
 }
