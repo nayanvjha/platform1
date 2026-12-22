@@ -190,5 +190,6 @@ staff override in the console, with a reason and an audit row (registry rule 3).
 | `mvx_moodboard_notes` | Notes for the professional from a moodboard | Ideas and boards | yes | off | off |
 | `mvx_visual_search` | Find this look (search by photo) | Ideas and boards | yes | off | off |
 | `mvx_moderation_v2` | Moderation v2 (privacy reports) | People and projects | yes | off | off |
+| `mvx_rights_notice` | Rights notices from the public | People and projects | yes | off | off |
 | `mvx_home_next_step` | Home next step | People and projects | yes | off | off |
 | `mvx_project_words` | One word for each project | People and projects | yes | off | off |
