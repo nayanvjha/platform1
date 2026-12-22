@@ -28,6 +28,7 @@ import { StylePicker } from './StylePicker';
 import {
   DESIGNER_COPY as COPY,
   DESIGNER_DRAFT_KEY,
+  DESIGNER_STEPS,
   DESIGNER_JOBS,
   DESIGNER_SENTENCE_MAX,
   DesignerDraft,
@@ -143,8 +144,19 @@ function Frame({
           {COPY.stepOf(n)}
         </WsText>
       </View>
+      {/* The approved prototype's step bar (05c): where you are, in words, never a percentage. */}
+      <View style={st.steps} accessible={false} importantForAccessibility="no-hide-descendants">
+        {DESIGNER_STEPS.map((k, i) => (
+          <View key={k} style={st.stepItem}>
+            <View style={[st.stepBar, i < n && st.stepBarOn]} />
+            <WsText variant="caption" tone={i + 1 === n ? 'primary' : 'tertiary'}>
+              {COPY.stepNames[k]}
+            </WsText>
+          </View>
+        ))}
+      </View>
       <ScrollView contentContainerStyle={st.body} keyboardShouldPersistTaps="handled">
-        <WsText variant="title2" header>
+        <WsText variant="title1" header>
           {COPY.titles[step]}
         </WsText>
         <WsText variant="body" tone="secondary">
@@ -189,7 +201,7 @@ function PhotoStep({ onReady }: { onReady: (projectId: string) => void }) {
         }
       >
         {offline ? <WsNote title={COPY.offline} testID="designer-offline" /> : null}
-        <PhotoIntake intake={intake} disabled={offline} withConsent={ai.withConsent} />
+        <PhotoIntake intake={intake} disabled={offline} withConsent={ai.withConsent} bare />
       </Frame>
       <AIConsentSheet {...ai.sheet} />
     </>
@@ -432,7 +444,8 @@ function LookStep({
       <WsButton
         label={COPY.surprise}
         hint={COPY.surpriseBody}
-        variant={auto ? 'primary' : 'secondary'}
+        // 05c: one ink action per step (Next); the Auto card already shows the choice.
+        variant="secondary"
         accessibilityLabel={auto ? `${COPY.surprise}, selected` : COPY.surprise}
         disabled={disabled}
         testID="designer-surprise"
@@ -499,10 +512,25 @@ const st = StyleSheet.create({
     paddingHorizontal: space[12],
     minHeight: size.target,
   },
-  body: { gap: space[12], padding: space[16], paddingBottom: space[24] },
+  steps: {
+    flexDirection: 'row',
+    gap: space[8],
+    paddingHorizontal: size.gutter,
+    paddingBottom: space[8],
+  },
+  stepItem: { flex: 1, gap: space[4] },
+  stepBar: { height: space[2], backgroundColor: c.borderSubtle },
+  stepBarOn: { backgroundColor: c.textPrimary },
+  body: {
+    gap: space[12],
+    paddingHorizontal: size.gutter,
+    paddingTop: space[8],
+    paddingBottom: space[24],
+  },
   footer: {
     gap: space[8],
-    padding: space[12],
+    paddingHorizontal: size.gutter,
+    paddingVertical: space[12],
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: c.borderSubtle,
     backgroundColor: c.surfaceCard,

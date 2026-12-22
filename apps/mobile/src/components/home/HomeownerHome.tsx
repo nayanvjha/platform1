@@ -46,6 +46,9 @@ import { HomeProjectsSection } from '@/components/project-record/ProjectsList';
 import { DesignerHomeCard } from '@/components/ai-workspace/DesignerHomeCard';
 import { designerOn } from '@/components/ai-workspace/designer-model';
 import { ContinueList } from './ContinueList';
+import { DescribeRoomField } from './DescribeRoomField';
+import { IntentTiles } from './IntentTiles';
+import { NextStepCard } from './NextStepCard';
 import { FeatureTile } from './FeatureTile';
 import { START_COPY, StartChooser } from './StartChooser';
 import aiAfterPhoto from '../../../assets/home/ai-after.jpg';
@@ -498,8 +501,17 @@ export function HomeownerHome() {
           {heroLine}
         </Text>
       ) : null}
+      {/* UX-04: with navigation V3 the intents are on Home itself, from the Create sheet's list, and
+          one next step leads while `mvx_home_next_step` is on. The "Start" button stays without V3. */}
+      {navV3 ? (
+        <View style={styles.intentStack}>
+          <NextStepCard enabled={featureOn(features, 'mvx_home_next_step') && spineOn(features)} />
+          <DescribeRoomField />
+          <IntentTiles boards={flags.boards} role="homeowner" />
+        </View>
+      ) : null}
       {/* 015 V3: "Start" at full width; EC-S-06's sheet holds the choices. */}
-      {choices.length > 0 ? (
+      {!navV3 && choices.length > 0 ? (
         <View style={styles.startFull}>
           <Button
             label={START_COPY.button}
@@ -509,7 +521,7 @@ export function HomeownerHome() {
           />
         </View>
       ) : null}
-      <StartChooser visible={chooser} onClose={() => setChooser(false)} />
+      {!navV3 ? <StartChooser visible={chooser} onClose={() => setChooser(false)} /> : null}
       {/* G-10: Projects and Library rows, behind `features.project_spine`. */}
       {spineOn(features) && !projectsDrawn ? (
         <View testID="home-spine-rows">
@@ -621,6 +633,7 @@ const styles = StyleSheet.create({
   areaCard: { gap: space[8], backgroundColor: color.surfaceSelected, borderWidth: 0 },
   start: { alignSelf: 'flex-start', marginTop: space[4] },
   startFull: { marginTop: space[8] },
+  intentStack: { gap: space[16], marginTop: space[8] },
   section: { gap: space[16], paddingTop: space[16] },
   conversations: {
     marginHorizontal: -size.gutter,

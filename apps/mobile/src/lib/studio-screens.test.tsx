@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
 import {
   CLIENT_EVENT_PROPS,
   type BoardCard,
@@ -409,6 +409,23 @@ describe('ST-02 Design detail', () => {
     expect(
       screen.getByText("Sample design for staging, from Tatva's own photo library."),
     ).toBeTruthy();
+  });
+
+  it('PT-03: shows the same source label as Ideas, beside "Sample", under the photo', async () => {
+    // Phone walk 21 Dec 2026: a staging sample opened here showed only "Sample".
+    const base = detailOf({ is_seed: true, related: [] });
+    const seed = {
+      ...base,
+      idea: { ...base.idea, source: { code: 'licensed_photo', label: 'Licensed photograph' } },
+    } as typeof base;
+    routes[`GET /studio/designs/${seed.id}`] = () => seed;
+    await show(<StudioDesignScreen id={seed.id} />);
+    const line = screen.getByTestId('kind-line');
+    expect(within(line).getByText('Licensed photograph')).toBeTruthy();
+    expect(within(line).getByText('Sample')).toBeTruthy();
+    const photo = screen.getByTestId('studio-design-photo');
+    expect(within(photo).queryByText('Sample')).toBeNull();
+    expect(within(photo).queryByText('Licensed photograph')).toBeNull();
   });
 
   it('opens the project from "See the project"', async () => {

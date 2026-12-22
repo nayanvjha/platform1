@@ -11,6 +11,7 @@ import {
   allowedFilters,
   PROPOSABLE_KINDS,
   readSentence,
+  scopeChips,
   withAmountBand,
   wordsOnly,
   type ParseResult,
@@ -72,11 +73,35 @@ export class SearchParseService {
       const { chips, leftOut } = withAmountBand(read, bands);
       return { chips, not_understood: leftOut, mode, ...(reason ? { reason } : {}) };
     };
-    if (reading.unread.length === 0) return answer(wordsOnly(reading), 'words_only');
-    const read = await this.ask(actor, body.q, reading, dictionary);
-    return typeof read === 'string'
-      ? answer(wordsOnly(reading), 'words_only', read)
-      : answer(read, 'tatva_ai');
+    const result =
+      reading.unread.length === 0
+        ? answer(wordsOnly(reading), 'words_only')
+        : await this.ask(actor, body.q, reading, dictionary).then((read) =>
+            typeof read === 'string'
+              ? answer(wordsOnly(reading), 'words_only', read)
+              : answer(read, 'tatva_ai'),
+          );
+    return this.withScope(body, result);
+  }
+
+  /**
+   * PT-06 (`mvx_search_v2`): the chips in the asked scope's own vocabulary, by code over word lists
+   * (Tatva AI never adds a trade, band or language). Only when the body named a scope, so
+   * an older client's answer is unchanged; the sentence is read here and never kept.
+   */
+  private async withScope(
+    body: SearchParseBody,
+    result: SearchParseResult,
+  ): Promise<SearchParseResult> {
+    if (!body.scope) return result;
+    const v2 = SETTING.mvxSearchV2Features;
+    if (!(await this.settings.get(v2.key, v2.schema)).enabled) return result;
+    const trades =
+      body.scope === 'professionals'
+        ? (await this.taxonomy.activeCategories()).map((c) => ({ slug: c.slug, name: c.name }))
+        : [];
+    const scoped = scopeChips(body.scope, result.chips, body.q, { trades });
+    return { ...result, scope_chips: scoped.chips, scope_not_used: scoped.not_used_here };
   }
 
   private async assertOn(surface: SearchParseBody['surface']): Promise<void> {

@@ -21,6 +21,7 @@ import {
   CanvasDocumentFull,
   CanvasDocumentList,
   CanvasExport,
+  MoodboardProductList,
   CanvasFocus,
   CanvasImportList,
   CanvasPasteResult,
@@ -255,3 +256,7 @@ export const planFromBoard = (id: string, body: BoardPlanStartBody) =>
     method: 'POST',
     body,
   });
+
+/** MB-06: the real products on a moodboard (`features.mvx_moodboard_products`). */
+export const readMoodboardProducts = (id: string) =>
+  memberFetch(`/canvas/documents/${enc(id)}/products`, MoodboardProductList);

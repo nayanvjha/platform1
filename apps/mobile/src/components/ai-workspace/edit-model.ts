@@ -2,6 +2,7 @@ import {
   hitTest,
   coverageEstimate,
   decodeHitGrid,
+  INSUFFICIENT_CREDITS_WORDS,
   type EditKind,
   type MaskPart,
   type MaskSelection,
@@ -326,6 +327,9 @@ export function editRefusalOf(r: {
     }
     case 'AI_RUN_IN_PROGRESS':
       return { kind: 'busy', text: t('ws.edit.busy') };
+    // G-24: a priced change is refused when the available credits are short.
+    case 'INSUFFICIENT_CREDITS':
+      return { kind: 'message', text: INSUFFICIENT_CREDITS_WORDS };
     case 'VALIDATION_FAILED': {
       const rule = ruleOf(r.details);
       if (rule === 'selection_required' || rule === 'mask_empty')

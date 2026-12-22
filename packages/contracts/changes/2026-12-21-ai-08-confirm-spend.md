@@ -1,0 +1,7 @@
+## 21 December 2026, AI-08: confirm before spend on the chat (version bump at merge)
+
+- Additive, no new switch, no migration. `CreateTurnRequest.hold_spend` (optional, `true`): a turn that plans a new picture or an edit queues nothing and spends nothing. Its assistant turn is a proposal: status `planned`, intent `generate` or `edit`, action `{ kind: 'none' }` (`isTurnProposal`), with the planned changes and what stays. The reply is fixed copy that says nothing is made until Make it.
+- `POST /workspace/projects/{id}/turns/{turnId}/confirm` (body `ConfirmTurnRequest { nonce }`, answer `TurnDecisionResponse { assistant_turn }`): queues exactly the stored request, once. A second press, a retry or two devices answer the same turn (`Idempotent-Replayed: true`) and never queue again. 403 consent, 429 limit, 409 busy and 503 paused leave the proposal waiting; 409 `INVALID_STATE` once declined or replaced; 404 for a turn that is not a proposal.
+- `POST /workspace/projects/{id}/turns/{turnId}/cancel` ("Not now"): status `blocked`, `action.failure_code` `not_now`. A new message marks a waiting proposal `blocked` with `replaced`.
+- `WorkspaceTurn` and `TurnAction` are unchanged (strict, read by installed apps): the stored request lives on the server only. Older apps omit `hold_spend` and keep the earlier behaviour. Deploy order: API before any app that sends `hold_spend` (an older strict server answers it 400).
+- Legal gate: none.

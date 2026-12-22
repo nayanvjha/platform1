@@ -219,8 +219,24 @@ export const FeatureFlagId = z.enum([
   'mvx_pro_completeness',
   // HZ-03 (TATVA-MVP-EXPERIENCE).
   'mvx_pro_claims',
+  // HZ-07 (TATVA-MVP-EXPERIENCE).
+  'mvx_profile_v2',
+  // PT-06 (TATVA-MVP-EXPERIENCE).
+  'mvx_search_v2',
+  // PT-01 (TATVA-MVP-EXPERIENCE).
+  'mvx_taste_onboarding',
+  // PT-02 (TATVA-MVP-EXPERIENCE).
+  'mvx_feed_personalise',
+  // HZ-05 (TATVA-MVP-EXPERIENCE).
+  'mvx_reviews',
+  // HZ-08 (TATVA-MVP-EXPERIENCE).
+  'mvx_shortlist',
   // PT-03 (TATVA-MVP-EXPERIENCE).
   'mvx_idea_source_labels',
+  // PT-04 (TATVA-MVP-EXPERIENCE).
+  'mvx_save_v2',
+  // PT-05 (TATVA-MVP-EXPERIENCE).
+  'mvx_board_collab',
   // PS-06 (TATVA-MVP-EXPERIENCE).
   'mvx_plan_upload_in_project',
   // MB-01 (TATVA-MVP-EXPERIENCE).
@@ -231,10 +247,20 @@ export const FeatureFlagId = z.enum([
   'mvx_ai_designer_entry',
   // HZ-02 part 3 (TATVA-MVP-EXPERIENCE).
   'mvx_pro_gate',
+  // PT-08 (TATVA-MVP-EXPERIENCE).
+  'mvx_publish_v2',
+  'mvx_member_publish',
+  // MB-08 (TATVA-MVP-EXPERIENCE).
+  'mvx_moodboard_assist',
+  // MB-09 (TATVA-MVP-EXPERIENCE).
+  'mvx_moodboard_share',
+  // MB-06 (TATVA-MVP-EXPERIENCE).
+  'mvx_moodboard_products',
   // MB-07 (TATVA-MVP-EXPERIENCE).
   'mvx_moodboard_notes',
   // PT-07 (TATVA-MVP-EXPERIENCE).
   'mvx_visual_search',
+  'mvx_moderation_v2',
   // UX-04 (TATVA-MVP-EXPERIENCE).
   'mvx_home_next_step',
 ]);
@@ -1690,6 +1716,70 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     note: 'HZ-03: a professional declares or submits claims (COA registration, GSTIN, qualification, years of experience, award) with evidence (GET and PUT /professionals/me/claims); staff decide each one in the console (POST /admin/verifications/{id}/claims/{claimId}/decision: verified, needs more, rejected with a reason). Verified only by staff (the worker cannot write the table; a verified row names the staff member). A changed verified value goes back to submitted. Off everywhere (seed 232) until the console and phone walks pass; D-MVX-04 (mandatory claims) not decided.',
   },
   {
+    id: 'mvx_profile_v2',
+    title: 'Professional profile page v2',
+    area: 'People and projects',
+    brief: false,
+    built: true,
+    backing: [feature('mvx_profile_v2')],
+    requires: ['mvx_pro_registration_v2'],
+    testingDefault: false,
+    note: 'HZ-07: GET /professionals/{slug}/page adds the self-declared registration facts (budget bands, languages, styles, pincodes, travel limit, remote consultation) to the public profile, on its own route so the strict profile is unchanged for installed apps; the phone and web draw one ordered page from it plus the profile, extras, HZ-03 claims and HZ-05 reviews routes (each section hidden when its route answers 404). 404 while off, so both surfaces fall back to the old page. No legal gate of its own: reviews keep the mvx_reviews gate and claims the mvx_pro_claims switch. Off everywhere (seed 260) until the phone and web walks pass.',
+  },
+  {
+    id: 'mvx_search_v2',
+    title: 'One search box with a scope',
+    area: 'Ideas and boards',
+    brief: false,
+    built: true,
+    backing: [feature('mvx_search_v2')],
+    requires: ['smc_nl_search'],
+    testingDefault: false,
+    note: "PT-06: POST /search/parse takes an optional scope (ideas, professionals, boards) and then also answers scope_chips in that scope's vocabulary (for professionals the HZ-06 keys trade, budget_band, language, city, style; a budget band keeps the words it came from, Hindi amount phrases included) and scope_not_used. Code over word lists only; Tatva AI never adds these; the sentence is never stored or logged. No legal gate. Off everywhere (seed 252) until the phone search screen and its walk pass.",
+  },
+  {
+    id: 'mvx_taste_onboarding',
+    title: 'Taste step and Your taste',
+    area: 'Ideas and boards',
+    brief: false,
+    built: true,
+    backing: [feature('mvx_taste_onboarding')],
+    testingDefault: false,
+    note: 'PT-01: a first-run step where a member picks 3 to 8 rooms and styles (or trades, as a professional), a city and a budget feel, and a Your taste screen to see, change or reset them (GET, PUT and DELETE /studio/preferences/taste). Picks are user_interests rows (source chosen); the rest is member_discovery_prefs (0216). Private to the member, never shown to others, never used to train anything; reset is a hard delete. No legal gate: explicit choices only (implicit signals wait on OD-07). Off everywhere (seed 250) until the phone step and its walk pass.',
+  },
+  {
+    id: 'mvx_feed_personalise',
+    title: 'Personalised Ideas order with Why and See fewer',
+    area: 'Ideas and boards',
+    brief: false,
+    built: true,
+    backing: [feature('mvx_feed_personalise')],
+    requires: ['mvx_taste_onboarding'],
+    testingDefault: false,
+    note: 'PT-02: for a signed-in member with picks (PT-01), the plain Canvas feed is ordered by deterministic rules over explicit choices only (room 3, style 2, city 1; follows inert until PT-09), with every 5th tile from outside the picks; a filtered feed, guests and members with no picks keep the published order. GET /canvas/feed/why/{ideaId} gives at most two reasons and the rule; POST and DELETE /ideas/{id}/see-fewer record or undo a See fewer (a style or room the member sees fewer of is left out of the feed; every answer hides the tile). No legal gate: saves, views and dwell time are never read (OD-07, counsel, stays open). Off everywhere (seed 251) until the phone menu and its walk pass.',
+  },
+  {
+    id: 'mvx_reviews',
+    title: 'Reviews from a real job',
+    area: 'People and projects',
+    brief: false,
+    built: true,
+    backing: [feature('mvx_reviews')],
+    testingDefault: false,
+    note: 'HZ-05: only the homeowner of a handed-over or closed job writes a review, one per job (POST /projects/{id}/review; GET for the job state); the professional sends a one-time link (POST /projects/{id}/review-request, 30 days, hashed, single use; GET /review-requests/{token}), replies once and disputes (POST /reviews/{id}/reply and /dispute; private data or abuse holds it at once); the author edits for 30 days with every version kept (PATCH /reviews/{id}); public GET /professionals/{slug}/reviews with numbers computed from stored reviews and no average below 3 reviews ("New on Tatva", an estimate to confirm); staff decide (GET /admin/reviews, POST /admin/reviews/{id}/decision). A legal gate: the review wording and the dispute policy wait for counsel, so it stays off for customers in production. Off everywhere (seed 239).',
+  },
+  {
+    id: 'mvx_shortlist',
+    title: 'Shortlist and compare professionals',
+    area: 'People and projects',
+    brief: false,
+    built: true,
+    backing: [feature('mvx_shortlist')],
+    requires: ['project_spine'],
+    testingDefault: false,
+    note: 'HZ-08: a project keeps up to 10 professionals on a shortlist with a private note for project members (GET /home-projects/{id}/shortlist, PUT and DELETE .../{professionalId}), and compares 2 or 3 side by side on stored facts only (GET .../shortlist/compare?ids=): trade, areas, budget bands, languages, experience, reply time, what Tatva staff checked, published projects, the note. No score and no winner. The professional is never told who shortlisted them; nothing here is returned to a professional. Off everywhere (seed 360) until the phone walk passes. No legal gate.',
+  },
+  {
     id: 'mvx_idea_source_labels',
     title: 'Source labels on ideas',
     area: 'Ideas and boards',
@@ -1699,6 +1789,28 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     requires: ['inspiration_feed'],
     testingDefault: false,
     note: 'PT-03: every idea tile and detail says where its picture came from (Real project, Licensed photograph, Made with Tatva AI, the SMC-07 other-tool words, Edited with AI, Source not stated), worked out by ideaSourceLabel from stored provenance only, with the project area in the caption; the related rail says when it widened past the same room. Only for clients listing idea_source. No legal gate of its own: the other-tool words still need smc_provenance_labels (counsel wording OD-15). Off everywhere (seed 240) until the phone walk passes.',
+  },
+  {
+    id: 'mvx_save_v2',
+    title: 'Save into the room section',
+    area: 'Ideas and boards',
+    brief: false,
+    built: true,
+    backing: [feature('mvx_save_v2')],
+    requires: ['smc_board_sections'],
+    testingDefault: false,
+    note: "PT-04: the save sheet proposes the section for the idea's room on the chosen board (GET /boards/{id}/sections/suggest) and, when kept ticked, files the saved item there on close, making the room section first if the board has none (POST /boards/{id}/sections/file-item). The likes chips and note are the existing ones. Board detail (SCR-15) then groups items under section headers with counts and shows the liked aspects on each item. Web (FR-8): 'Save to a board' on /ideas/{id} with the same fields, behind web sign-in. Off: both routes 404, the sheet and board are as before and the web has no save. Needs smc_board_sections. No legal gate. Off everywhere (seed 241) until the phone walk passes.",
+  },
+  {
+    id: 'mvx_board_collab',
+    title: 'Collaborative boards',
+    area: 'Ideas and boards',
+    brief: false,
+    built: true,
+    backing: [feature('mvx_board_collab')],
+    requires: ['collections'],
+    testingDefault: false,
+    note: 'PT-05: the owner invites family by phone number and a chosen professional by id as viewer, commenter or editor (board_members, migration 0220); invited members accept, may leave, and see the board, its members and its activity (GET /boards/{id}/as-member, /members, /activity; /boards/invitations, /boards/shared-with-me). Collaborators never invite; at most 8 people; a stranger reads 404, a lower role 403; an invitation never says whether a number has an account. Part 2: editors add and remove their own items (POST /boards/{id}/member-items, Added by), 7-day view-only invite links (migration 0228), privacy in words with public refused until PT-08 (migration 0227), the invitations screen and Add your designer on the phone. Part 3: an invitation pushes NTF-65 to every ready Android and iPhone device (fixed text, no names), the contents screen of a shared board with Recent and People, Added by, editor notes and Leave, and the privacy control on the Share screen. Off: owner-only, member rows kept. No legal gate. Off everywhere (seed 242) until the phone walk passes.',
   },
   {
     id: 'mvx_plan_upload_in_project',
@@ -1755,6 +1867,61 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     note: 'HZ-02 part 3: while on, GET /professionals, search, the counts, the home rail and a profile page (404) list only professionals who are verified and meet the published profile minimum (the same rule as the completeness checklist). Existing conversations, enquiries and project teams are unaffected. No legal gate. Hides live profiles: stays off in production until the count of listed profiles it would hide is reported to the founder (HZ-02 section 12; count query in EVIDENCE/HZ-02/hidden-count.sql). Off everywhere (seed 245).',
   },
   {
+    id: 'mvx_publish_v2',
+    title: 'Publishing with rights',
+    area: 'Ideas and boards',
+    brief: false,
+    built: true,
+    backing: [feature('mvx_publish_v2')],
+    requires: ['collections'],
+    testingDefault: false,
+    note: "PT-08 (the master switch): publishing is an explicit act per item with a stored rights statement, a content hash and an append-only event list (publications, publication_items, publication_events, migration 0260); the public page GET /publications/{id}/public and the web page /p/{id} answer one 404 for anything private, held, withdrawn or off. Member boards publish only with mvx_member_publish too. Professional publishing keeps today's behaviour. LEGAL GATE: member publishing needs counsel to record the takedown clocks (CQ-05) and the moderation duty staffed (CQ-07), and counsel to confirm the statement wording (PROPOSED). Keep off in production until then. Off everywhere (seed 340).",
+  },
+  {
+    id: 'mvx_member_publish',
+    title: 'Members publish boards',
+    area: 'Ideas and boards',
+    brief: false,
+    built: true,
+    backing: [feature('mvx_member_publish')],
+    requires: ['mvx_publish_v2'],
+    testingDefault: false,
+    note: "PT-08: a member publishes a board by ticking items (none ticked by default; at least 3, at most 50), confirming the rights statement and choosing a display name; version 1 publishes notes, colours and labels only (photos, other professionals' ideas and products are refused item by item, a Tatva AI concept collection waits). Withdrawing hides the page within 60 seconds and keeps the proof; at most 10 publishes a day. LEGAL GATE: never on in production until counsel records the takedown clocks (CQ-05), the moderation duty is staffed (CQ-07) and the statement is confirmed; the tracker marks it. Search engines never list member pages (noindex). Off everywhere (seed 341).",
+  },
+  {
+    id: 'mvx_moodboard_assist',
+    title: 'Suggest with Tatva AI on a moodboard',
+    area: 'Ideas and boards',
+    brief: false,
+    built: true,
+    backing: [feature('mvx_moodboard_assist')],
+    requires: ['moodboard', 'canvas_web'],
+    testingDefault: false,
+    note: "MB-08: POST /canvas/documents/{id}/assist starts one run of the existing moodboard capability (colours, material and furniture words only, from a short brief and up to 12 of the person's saves); GET returns the direction (name and why written by code, up to 6 of their saves nearest the palette, up to 4 catalogue products, no price) and POST .../apply lays it out in one change. Owner of the moodboard only; the usage limits, consent and refund are the gateway's. A live run spends model money (about Rs 1.34 a request, an estimate), so this stays OFF everywhere until the founder approves the spend (D-EC-03, D-MVX-01); the fake adapter covers tests. Off everywhere (seed 323).",
+  },
+  {
+    id: 'mvx_moodboard_share',
+    title: 'Moodboard export footer and item list',
+    area: 'Ideas and boards',
+    brief: false,
+    built: true,
+    backing: [feature('mvx_moodboard_share')],
+    requires: ['canvas_export'],
+    testingDefault: false,
+    note: 'MB-09: a PDF export may carry a footer band under the content (moodboard title, date as DD MMM YYYY, "Made on Tatva", and "Tatva AI concept, not measured" when the moodboard holds a Tatva AI item) and a last page "What is on this moodboard" listing the products with maker, material, colour and the size chip, never a price. Two optional request fields (footer, item_list) on POST /canvas/documents/{id}/exports; ignored while off. PNG and JPG footers, the 4:3 and 9:16 sizes, the phone Share sheet and present mode are later parts. No legal gate. Off everywhere (seed 322) until the walk passes.',
+  },
+  {
+    id: 'mvx_moodboard_products',
+    title: 'Real products inside a moodboard',
+    area: 'Ideas and boards',
+    brief: false,
+    built: true,
+    backing: [feature('mvx_moodboard_products')],
+    requires: ['canvas_web'],
+    testingDefault: false,
+    note: 'MB-06: GET /canvas/documents/{id}/products lists every product on a moodboard against the catalogue (maker, materials, colours, size variants, a status of active, retired or removed) with the words "Sample size, not confirmed by the maker" or "Size confirmed by the maker" by the size provenance, and the fixed note "Price not shown on Tatva yet"; no price is ever sent. POST /canvas/documents/{id}/elements/{elementId}/variant picks another size variant of the product as one undoable change. A retired product keeps its picture. Nothing is ordered. No legal gate. Off everywhere (seed 320) until the phone walk passes.',
+  },
+  {
     id: 'mvx_moodboard_notes',
     title: 'Notes for the professional from a moodboard',
     area: 'Ideas and boards',
@@ -1774,6 +1941,16 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     backing: [feature('mvx_visual_search')],
     testingDefault: false,
     note: 'PT-07: POST /ideas/visual-search takes one photo (JPEG, PNG or WebP, at most 1 MiB after the phone downsizes it) and an optional crop, reads it in memory only, and answers look-alike ideas by rank. Signed-in members only, 6 a minute and 40 a day. LEGAL AND DECISION GATES: no image model is wired until the founder records D-VD-02 (model and weights licence), no image is indexed until counsel records D-SMC-11 (Tatva AI reading portfolio or licensed library photos), and pgvector is not enabled (production unverified). Until then every environment answers 503 index_not_ready even with the switch on. Never on in production before those are recorded; the tracker marks it. Off everywhere (seed 375).',
+  },
+  {
+    id: 'mvx_moderation_v2',
+    title: 'Moderation v2 (privacy reports)',
+    area: 'People and projects',
+    brief: false,
+    built: true,
+    backing: [feature('mvx_moderation_v2')],
+    testingDefault: false,
+    note: 'PT-10 part 1: POST /reports accepts the reason privacy ("Shows my home or my details", migration 0284), which holds a holdable item (message, portfolio project or photo, plan comment) for staff review at once instead of waiting for the distinct-reporter threshold; a person, board, Tatva AI output, library design or job only has its reports raised to high. While off the API refuses privacy with 400 and reporting is unchanged. Later parts (public rights notice form, counter-notice, appeals, unified console queue) build on this switch. LEGAL GATE: the public notice form, its wording, clock lengths, counter-notice process and any strike policy wait for counsel (CQ-05, CQ-07); never switch the notice form on in production before counsel signs. Off everywhere (seed 377) until the phone walk passes.',
   },
   {
     id: 'mvx_home_next_step',

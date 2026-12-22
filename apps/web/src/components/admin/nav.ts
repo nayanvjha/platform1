@@ -83,6 +83,15 @@ export const ADMIN_NAV: AdminNavGroup[] = [
         roles: ['ops', 'support'],
       },
       {
+        // HZ-05 (SCR-82): held and disputed reviews. Ops and Super admin only, as the API.
+        href: '/reviews',
+        label: 'Reviews',
+        icon: 'report',
+        screen: 'ADM-21',
+        phase: 'HZ-05',
+        roles: ['ops'],
+      },
+      {
         href: '/reports',
         label: 'Reports',
         icon: 'report',

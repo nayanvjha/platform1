@@ -42,6 +42,7 @@ export const STUDIO = {
   goneBody: 'It may have been removed by its professional. Browse the Studio for more.',
   backToStudio: 'Back to Design Studio',
   loadError: 'Could not load this design.',
+  offline: "You're offline. Connect to see this design.",
   tryAgain: 'Try again',
   colours: 'Colours in this design',
   message: (first: string) => `Message ${first}`,

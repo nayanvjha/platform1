@@ -8,9 +8,11 @@ import {
   type LocalityRef,
   type PortfolioProjectPublic,
   type ProfessionalExtras,
+  type ProfessionalPage,
   type ProfessionalProfile,
   type ProfessionalPreview,
   PROFILE_PREVIEW_BANNER,
+  ProBudgetBand,
   type ProfileViewer,
   type PublicCheck,
   type PublicClaims,
@@ -18,6 +20,7 @@ import {
   type PublicProjectSummary,
   type ServiceRef,
   type VerificationDocType,
+  WorkLanguage,
 } from '@tatva/contracts';
 import {
   categoryListedSql,
@@ -766,6 +769,50 @@ export class PublicService {
     const contentType = contentTypeOf(variant);
     if (etagOnly) return { etag, contentType, bytes: null };
     return { etag, contentType, bytes: await this.storage.read(key, PUBLIC_IMAGE_MAX_BYTES) };
+  }
+
+  /**
+   * `GET /professionals/{slug}/page` (HZ-07, FR-2 and FR-1): the self-declared registration facts
+   * the profile page v2 shows, available exactly when the profile is (same 404, same move from a
+   * previous slug). A new route, so the strict public profile is unchanged for installed apps.
+   * 404 while `mvx_profile_v2` is off, which sends both surfaces back to the old page.
+   */
+  async page(slug: string): Promise<ProfessionalPage | Moved> {
+    const s = SETTING.mvxProfileV2Features;
+    if (!(await this.settings.get(s.key, s.schema)).enabled) throw notFound();
+    if (!PublicSlug.safeParse(slug).success || isReservedSlug(slug)) throw notFound();
+    const sql = this.db.sql;
+    const [row] = await sql<
+      (Omit<ProfessionalPage, 'styles' | 'pincodes'> & {
+        shown: boolean;
+        styles: ProfessionalPage['styles'] | null;
+        pincodes: string[] | null;
+      })[]
+    >`
+      SELECT EXISTS (SELECT 1 FROM categories c WHERE ${sql.unsafe(SHOWN_CATEGORY)}) AS shown,
+             pr.budget_bands, pr.languages, pr.travel_limit_km, pr.remote_ok,
+             (SELECT json_agg(json_build_object('slug', st.slug, 'name', st.name)
+                              ORDER BY st.sort_order, st.name)
+                FROM professional_styles ps JOIN styles st ON st.id = ps.style_id
+               WHERE ps.professional_id = pr.id AND st.status = 'active') AS styles,
+             (SELECT array_agg(pp.pincode::text ORDER BY pp.pincode)
+                FROM professional_pincodes pp WHERE pp.professional_id = pr.id) AS pincodes
+        FROM professionals pr
+        JOIN users u ON u.id = pr.user_id
+       WHERE pr.slug = ${slug} AND ${sql.unsafe(professionalPublicSql('pr', 'u'))}`;
+    if (!row) return this.moved(slug);
+    if (!row.shown) throw notFound();
+    // Stored arrays keep the order the professional ticked; the page reads them in a fixed order.
+    const bands = ProBudgetBand.options.filter((b) => row.budget_bands.includes(b));
+    const languages = WorkLanguage.options.filter((l) => row.languages.includes(l));
+    return {
+      budget_bands: bands,
+      languages,
+      styles: (row.styles ?? []).slice(0, 5),
+      pincodes: (row.pincodes ?? []).slice(0, 30),
+      travel_limit_km: row.travel_limit_km,
+      remote_ok: row.remote_ok,
+    };
   }
 
   private publicUrl(path: string): string {
