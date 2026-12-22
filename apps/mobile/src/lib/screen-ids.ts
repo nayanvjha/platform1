@@ -167,6 +167,7 @@ export const ROUTE_SCREENS: Readonly<Record<string, string | null>> = {
   'review/[token]': null,
   'professionals/[slug]/work/[projectId]': 'H-34',
   'projects/[id]': 'H-34',
+  'portfolio-projects/[id]': 'H-34',
   // dp-search: universal search over Projects, Ideas, People and Collections (038-040).
   search: 'C-05',
   'sign-in': 'A-03',

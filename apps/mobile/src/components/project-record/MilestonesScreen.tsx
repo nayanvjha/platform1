@@ -28,6 +28,7 @@ import { JOB } from './job-copy';
 import { MilestonePill } from './MilestoneParts';
 import { counterpartOf } from './ProjectHomeScreen';
 import { jobHref } from '@/lib/project-routes';
+import { useProjectWords } from '@/lib/project-words';
 
 type Load =
   | { kind: 'loading' }
@@ -79,6 +80,7 @@ export function MilestonesScreen({ id }: { id: string }) {
   // 104 D1: the header this session already saw, so the bar and tabs are not empty while loading.
   const cached = jobHeader(id);
 
+  const words = useProjectWords();
   const back = () => (router.canGoBack() ? router.back() : router.replace(jobHref(id)));
 
   if (load.kind !== 'ready') {
@@ -86,7 +88,7 @@ export function MilestonesScreen({ id }: { id: string }) {
       <SafeAreaView style={styles.safe}>
         <JobAppBar
           title={cached?.title ?? MILESTONE.title}
-          subtitle={cached ? jobSubtitle(cached.counterpart, cached.homeProject) : null}
+          subtitle={cached ? jobSubtitle(cached.counterpart, cached.homeProject, words) : null}
           projectId={cached ? id : null}
           onBack={back}
         />
@@ -147,7 +149,7 @@ export function MilestonesScreen({ id }: { id: string }) {
     <SafeAreaView style={styles.safe} edges={['top', 'bottom', 'left', 'right']}>
       <JobAppBar
         title={p.title}
-        subtitle={jobSubtitle(name, p.home_project_name)}
+        subtitle={jobSubtitle(name, p.home_project_name, words)}
         projectId={p.id}
         onBack={back}
       />
