@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   CONSULT_COPY,
   mergeMessages,
+  receivedDesignPath,
   replyTime,
   requestStatus,
   ROOM_LABELS,
@@ -54,6 +55,16 @@ describe('consultation words', () => {
     expect(d).toMatchObject({ room: 'kitchen', band: '' });
     expect(d!.windows).toEqual([{ date: '2999-01-01', part: 'evening' }]);
     expect(parseDraft('not json')).toBeNull();
+  });
+  it('opens a shared room design on this site only', () => {
+    const id = '11111111-1111-4111-8111-111111111111';
+    const path = `/rooms/received/${id}/${id}`;
+    expect(
+      receivedDesignPath(`Asha sent a room design. Open it on the web: https://x.test${path}`),
+    ).toBe(path);
+    expect(receivedDesignPath(`https://x.test${path}?next=//evil.test`)).toBeNull();
+    expect(receivedDesignPath('https://x.test/rooms/other')).toBeNull();
+    expect(receivedDesignPath(null)).toBeNull();
   });
   it('keeps earlier pages when a refresh brings the newest one', () => {
     const m = (id: string, created_at: string) => ({ id, created_at }) as Message;

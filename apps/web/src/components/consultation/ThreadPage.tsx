@@ -9,6 +9,7 @@ import {
   CONSULT_COPY,
   counterpartName,
   mergeMessages,
+  receivedDesignPath,
   refreshDelay,
   replyRefusal,
   requestFacts,
@@ -218,5 +219,13 @@ function MessageLine({ message: m }: { message: Message }) {
       </p>
     );
   // The words keep their line breaks: a request is written one fact to a line.
-  return <p style={{ whiteSpace: 'pre-line' }}>{m.body ?? CONSULT_COPY.other}</p>;
+  const design = receivedDesignPath(m.body);
+  return (
+    <>
+      <p style={{ whiteSpace: 'pre-line', overflowWrap: 'anywhere' }}>
+        {m.body ?? CONSULT_COPY.other}
+      </p>
+      {design ? <a href={design}>{CONSULT_COPY.openDesign}</a> : null}
+    </>
+  );
 }

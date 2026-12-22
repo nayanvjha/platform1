@@ -32,6 +32,7 @@ export const CONSULT_COPY = {
   project: 'Your project',
   noProject: 'No project',
   projectHint: 'Linked for you only. The professional does not see the project.',
+  projectHintShare: 'Linked for you only. The professional sees only what you tick to share.',
   updateProject: 'Update my project too',
   updateProjectHint: (name: string) =>
     `Keeps the room, area, budget, start and pincode on ${name}.`,
@@ -84,6 +85,7 @@ export const CONSULT_COPY = {
   earlier: 'Show earlier messages',
   them: 'Them',
   hidden: 'This message is hidden.',
+  openDesign: 'Open the room design',
   joinCall: (host: string) => `Join the video call on ${host}`,
   linkReplaced: 'An earlier call link, replaced by a newer one.',
   systemDeclined: 'This request was declined.',
@@ -216,6 +218,13 @@ export function counterpartName(d: ConversationDetail): string {
 
 /** FR-6: 15 seconds between refreshes, 60 seconds after five in a row that brought nothing. */
 export const refreshDelay = (empties: number) => (empties >= 5 ? 60_000 : 15_000);
+
+/**
+ * A room design sent into the conversation arrives as words with its address. Only Tatva's own
+ * received-design path is taken from it, never the host, so the link always stays on this site.
+ */
+export const receivedDesignPath = (body: string | null): string | null =>
+  /\/rooms\/received\/[0-9a-f-]{36}\/[0-9a-f-]{36}$/.exec(body ?? '')?.[0] ?? null;
 
 /** Messages in server order with no repeats; a newer read of the same message wins. */
 export function mergeMessages(current: Message[], incoming: Message[]): Message[] {
