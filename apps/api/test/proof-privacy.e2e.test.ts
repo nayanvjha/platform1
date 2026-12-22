@@ -147,7 +147,7 @@ describe('private evidence (read side)', () => {
       INSERT INTO files (owner_user_id, purpose, storage_key, mime, size_bytes, scan_status,
                          moderation_status, exif_stripped, variants)
       VALUES (${pro.userId}, 'verification', 'test/proof-privacy-read.jpg', 'image/jpeg', 10, 'clean',
-              'not_applicable', true, '{"original":"test/proof-privacy-read.jpg"}'::jsonb)
+              'not_applicable', true, '{"original":"test/proof-privacy-read.jpg","display":"test/proof-privacy-read.jpg"}'::jsonb)
       RETURNING id`;
     await put({ kind: 'award', value: 'Read side', evidence_file_id: doc!.id }).expect(200);
     // The route exists and its owner gets the signed link, so the refusals below mean something.
