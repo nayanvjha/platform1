@@ -46,7 +46,9 @@ const styles = StyleSheet.create({
   // Design parity R-01b (019 V2): an empty state is centred. Every checklist that names its
   // alignment asks for centred, and nothing asks for left.
   root: { gap: space[12], maxWidth: size.readingMax, width: '100%', alignItems: 'center' },
-  text: { textAlign: 'center' },
+  // Full width, never shrunk to the words: Android measures the serif title a little narrower than
+  // it draws it, and "Your library is empty" lost its last word.
+  text: { textAlign: 'center', alignSelf: 'stretch' },
   icon: {
     width: size.emptyIconCircle,
     height: size.emptyIconCircle,
