@@ -8,7 +8,8 @@ export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
   title: 'Send a rights notice | Tatva',
-  description: 'If your photograph, drawing or text appears on Tatva without your permission, tell us.',
+  description:
+    'If your photograph, drawing or text appears on Tatva without your permission, tell us.',
   robots: { index: false },
 };
 
@@ -23,9 +24,9 @@ export default async function RightsNoticePage() {
       <header className={styles.head}>
         <h1 className="t-display">Send a rights notice</h1>
         <p>
-          If your photograph, drawing or text appears on Tatva without your permission, tell us here.
-          You do not need an account. A person on our team reviews every notice, and the publisher
-          can answer it.
+          If your photograph, drawing or text appears on Tatva without your permission, tell us
+          here. You do not need an account. A person on our team reviews every notice, and the
+          publisher can answer it.
         </p>
       </header>
       <RightsNoticeForm />

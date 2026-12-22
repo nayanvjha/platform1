@@ -46,7 +46,8 @@ beforeAll(async () => {
   asha = await k.homeowner('Asha Verma', 'homeowner');
   // AC-8: the clocks come from settings; odd values prove nothing is hardcoded.
   await h.db.sql`UPDATE settings SET value = '7'::jsonb WHERE key = 'moderation.rights_ack_hours'`;
-  await h.db.sql`UPDATE settings SET value = '53'::jsonb WHERE key = 'moderation.rights_resolve_hours'`;
+  await h.db
+    .sql`UPDATE settings SET value = '53'::jsonb WHERE key = 'moderation.rights_resolve_hours'`;
 });
 
 beforeEach(async () => {
@@ -91,11 +92,17 @@ describe('rights notices from the public (PT-10 part 2)', () => {
     const res = await send(notice(`https://tatva.example/pro/projects/${project.id}`)).expect(202);
     expect(RightsNoticeReceived.parse(res.body).message).toBe('We have received your notice.');
     const [c] = await casesFor(project.id);
-    expect(c).toMatchObject({ kind: 'rights_holder', staff_id: null, claimant_email: 'kiran@example.com' });
+    expect(c).toMatchObject({
+      kind: 'rights_holder',
+      staff_id: null,
+      claimant_email: 'kiran@example.com',
+    });
     const hours = (a: Date, b: Date) => (a.getTime() - b.getTime()) / 3_600_000;
     expect(hours(c!.due_at, c!.received_at)).toBe(53);
     expect(hours(c!.acknowledge_due_at, c!.received_at)).toBe(7);
-    const [stored] = await h.db.sql<{ ip_hash: string; ack_state: string; removal_request_id: string }[]>`
+    const [stored] = await h.db.sql<
+      { ip_hash: string; ack_state: string; removal_request_id: string }[]
+    >`
       SELECT ip_hash, ack_state, removal_request_id FROM rights_notices_public
        WHERE removal_request_id = ${c!.id}`;
     expect(stored!.ip_hash).toMatch(/^[0-9a-f]{64}$/);
@@ -153,10 +160,25 @@ describe('counter-notice (PT-10 part 2)', () => {
     const body = { text: 'I took this photograph myself at my client site.', statement: true };
     // Someone else's case answers as an unknown one.
     await request(k.server()).post(counter(c!.id)).set(bearer(asha.token)).send(body).expect(404);
-    await request(k.server()).post(counter(randomUUID())).set(bearer(pro.token)).send(body).expect(404);
-    const ok = await request(k.server()).post(counter(c!.id)).set(bearer(pro.token)).send(body).expect(200);
-    expect(CounterNoticeSent.parse(ok.body)).toMatchObject({ removal_id: c!.id, status: 'with_staff' });
-    const again = await request(k.server()).post(counter(c!.id)).set(bearer(pro.token)).send(body).expect(409);
+    await request(k.server())
+      .post(counter(randomUUID()))
+      .set(bearer(pro.token))
+      .send(body)
+      .expect(404);
+    const ok = await request(k.server())
+      .post(counter(c!.id))
+      .set(bearer(pro.token))
+      .send(body)
+      .expect(200);
+    expect(CounterNoticeSent.parse(ok.body)).toMatchObject({
+      removal_id: c!.id,
+      status: 'with_staff',
+    });
+    const again = await request(k.server())
+      .post(counter(c!.id))
+      .set(bearer(pro.token))
+      .send(body)
+      .expect(409);
     expect(ErrorEnvelope.parse(again.body).error.code).toBe('COUNTER_NOTICE_EXISTS');
   });
 

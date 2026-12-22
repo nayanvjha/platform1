@@ -137,7 +137,9 @@ export class RightsNoticesService {
           const [open] = (await tx.execute(sql`
             SELECT id FROM removal_requests
              WHERE target_kind = ${target.kind}::removal_target_kind AND target_id = ${target.id}
-               AND kind = 'rights_holder' AND status <> 'resolved'`)) as unknown as { id: string }[];
+               AND kind = 'rights_holder' AND status <> 'resolved'`)) as unknown as {
+            id: string;
+          }[];
           removalId = open?.id ?? null;
           reused = true;
         }
