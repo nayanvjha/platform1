@@ -1,3 +1,9 @@
+import {
+  type PortfolioConsentContent,
+  portfolioJobFactsLine,
+  type PortfolioScope,
+  type ProBudgetBand,
+} from '@tatva/contracts';
 import { type ConsentContentFacts, consentContentSha256 } from '@tatva/db';
 import { sql } from 'drizzle-orm';
 import { ApiError } from '../../common/errors/api-error';
@@ -26,6 +32,41 @@ export function contentFactsOf(lp: LoadedProject): ConsentContentFacts {
     budgetBand: lp.project.jobBudgetBand,
     scope: lp.project.scope,
   };
+}
+
+/** The longest description an app built before the job facts reads (its schema is strict). */
+const OLD_DESCRIPTION_MAX = 600;
+
+type JobFactFields = Pick<PortfolioConsentContent, 'area_sqft' | 'budget_band' | 'scope'>;
+
+/**
+ * The job facts a request shows, in the shape this client reads. A client that lists
+ * `consent_facts` gets the fields. An installed app from before them parses the answer strictly, so
+ * it gets the same facts in words as the last line of the description: the homeowner always reads
+ * everything they are asked to agree to. `complete` is false when that line does not fit, and then
+ * this client may not be used to agree.
+ */
+export function consentFactsFor(
+  readsFields: boolean,
+  p: {
+    description: string | null;
+    areaSqft: number | null;
+    jobBudgetBand: string | null;
+    scope: readonly string[];
+  },
+): { description: string | null; fields: JobFactFields; complete: boolean } {
+  const fields: JobFactFields = {
+    ...(p.areaSqft !== null ? { area_sqft: p.areaSqft } : {}),
+    ...(p.jobBudgetBand !== null ? { budget_band: p.jobBudgetBand as ProBudgetBand } : {}),
+    ...(p.scope.length > 0 ? { scope: p.scope as PortfolioScope[] } : {}),
+  };
+  if (readsFields) return { description: p.description, fields, complete: true };
+  const line = portfolioJobFactsLine(fields);
+  if (line === null) return { description: p.description, fields: {}, complete: true };
+  const words = p.description ? `${p.description}\n\n${line}` : line;
+  return words.length <= OLD_DESCRIPTION_MAX
+    ? { description: words, fields: {}, complete: true }
+    : { description: p.description, fields: {}, complete: false };
 }
 
 /** Why a publish is refused because of a consent request, or null when nothing stands in the way. */
@@ -84,15 +125,21 @@ export async function latestConsent(
   portfolioProjectId: string,
 ): Promise<LatestConsent | null> {
   const [row] = (await runner.execute(sql`
-    SELECT status, project_id, content_sha256 FROM portfolio_consents
+    SELECT status, project_id, content_sha256, declined_at FROM portfolio_consents
      WHERE portfolio_project_id = ${portfolioProjectId} AND status <> 'cancelled'
      ORDER BY requested_at DESC, id DESC
      LIMIT 1`)) as unknown as {
     status: LatestConsent['status'];
     project_id: string | null;
     content_sha256: string;
+    declined_at: string | Date | null;
   }[];
   return row
-    ? { status: row.status, projectId: row.project_id, contentSha256: row.content_sha256 }
+    ? {
+        status: row.status,
+        projectId: row.project_id,
+        contentSha256: row.content_sha256,
+        declinedAt: row.declined_at ? new Date(row.declined_at) : null,
+      }
     : null;
 }

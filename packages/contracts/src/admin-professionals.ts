@@ -1,6 +1,7 @@
 import { AdminPhoneMasked } from './admin-ops';
 import { UserStatus } from './auth';
 import { AdminQualification, ProfessionalRate } from './professional-extras';
+import { ProfileMinimumCode } from './professionals';
 import {
   ProfessionalVerificationStatus,
   RevocationReasonCode,
@@ -62,6 +63,8 @@ export const AdminProfessionalSearch = z
     stage: AdminProfessionalStage.optional(),
     category_id: id.optional(),
     locality_id: id.optional(),
+    /** HZ-02: only profiles that miss this item of the published minimum, worked out live. */
+    missing: ProfileMinimumCode.optional(),
     cursor: z.string().min(1).max(512).optional(),
     limit: z.number().int().min(1).max(50).optional(),
   })
@@ -140,6 +143,11 @@ export const AdminProfessionalRecord = z
     registered_at: isoInstant,
     onboarding_completed_at: isoInstant.nullable(),
     missing_items: z.array(z.string()),
+    /**
+     * HZ-02: what the profile misses from the published minimum, worked out live. Sent only to a
+     * client that lists `profile_minimum`.
+     */
+    minimum_missing: z.array(ProfileMinimumCode).optional(),
     stage: AdminProfessionalStage,
     verification_status: ProfessionalVerificationStatus,
     verified_at: isoInstant.nullable(),

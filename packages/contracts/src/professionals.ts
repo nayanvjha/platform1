@@ -382,6 +382,22 @@ export type ProfileCompleteness = z.infer<typeof ProfileCompleteness>;
  */
 export const ClaimKind = z.enum(['coa', 'gstin', 'qualification', 'experience_years', 'award']);
 export type ClaimKind = z.infer<typeof ClaimKind>;
+
+/**
+ * Setting `verification.mandatory_claims` (HZ-03, D-MVX-04 not decided): the claims shown as required,
+ * for trades that need a registration and for every trade. While the row is absent the proposal stands.
+ */
+export const MandatoryClaimsSetting = z
+  .object({
+    registration_trades: z.array(ClaimKind).max(5),
+    all_trades: z.array(ClaimKind).max(5),
+  })
+  .strict();
+export type MandatoryClaimsSetting = z.infer<typeof MandatoryClaimsSetting>;
+export const MANDATORY_CLAIMS_PROPOSED: MandatoryClaimsSetting = {
+  registration_trades: ['coa'],
+  all_trades: [],
+};
 export const ClaimState = z.enum(['self_declared', 'submitted', 'verified', 'rejected']);
 export type ClaimState = z.infer<typeof ClaimState>;
 /** One value per professional for these kinds; qualifications and awards can be several. */

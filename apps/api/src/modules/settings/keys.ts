@@ -75,6 +75,7 @@ import {
   IdeasRelatedSetting,
   IdeasSearchSetting,
   LegacyVerificationRequirementsSetting,
+  MandatoryClaimsSetting,
   MaintenanceSetting,
   MediaFeaturesSetting,
   MessagingLimitsSetting,
@@ -500,6 +501,8 @@ export const SETTING = {
   mvxAiAllowanceFeatures: { key: 'features.mvx_ai_allowance', schema: FeatureSwitchSetting },
   /** AI-03: room presets and tested looks on the phone (seed 229). */
   mvxAiLooksFeatures: { key: 'features.mvx_ai_looks', schema: FeatureSwitchSetting },
+  /** HZ-03: which claims are shown as required (seed 401; D-MVX-04 not decided). */
+  mandatoryClaims: { key: 'verification.mandatory_claims', schema: MandatoryClaimsSetting },
   /** HZ-03: claims with evidence states and staff decisions (seed 232). */
   mvxProClaimsFeatures: { key: 'features.mvx_pro_claims', schema: FeatureSwitchSetting },
   /** HZ-07: the profile page v2 facts route (seed 260). */

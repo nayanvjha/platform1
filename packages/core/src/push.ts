@@ -160,7 +160,7 @@ const FIXED: Readonly<Record<string, PushCopy>> = {
   'NTF-41': { title: 'Handover was accepted', body: 'Open Tatva to see the closed job.' },
   // HZ-05: fixed lines; never the reviewer's name, the rating or any of the words.
   'NTF-60': { title: 'You have a new review', body: 'Open Tatva to read it and reply.' },
-  'NTF-61': { title: 'A review of yours was removed', body: 'See why in Tatva.' },
+  'NTF-61': { title: 'An update on your review', body: 'See what changed in Tatva.' },
   'NTF-62': { title: 'A review dispute was decided', body: 'Open Tatva to see the result.' },
   // PT-05: fixed line; never a name or a board title.
   'NTF-65': { title: 'You were invited to a board', body: 'Open Tatva to accept or decline.' },

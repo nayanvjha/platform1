@@ -35,7 +35,18 @@ export const IMPORT_COPY = {
   asked: 'Asked. Waiting for the client.',
   importedTitle: 'Imported as a draft',
   importedBody:
-    'Your draft is in your portfolio. Add the facts below, then ask your client for permission. You publish from the Tatva app once they agree.',
+    'Your draft is in your portfolio. Add the facts below, then ask your client for permission. You can publish once they agree.',
+  mineTitle: 'Projects you imported',
+  publish: 'Publish',
+  publishing: 'Publishing',
+  published: 'Published. Clients see it once your profile is listed.',
+  publishWait: 'You can publish once your client agrees.',
+  statusWord: {
+    draft: 'Draft',
+    published: 'Published',
+    hidden: 'Hidden',
+    held_for_review: 'Being checked by Tatva',
+  },
   back: 'Back',
   counter: (n: number, of: number) => `${n} of ${of} chosen`,
   importButton: (n: number) => (n === 1 ? 'Import 1 photo' : `Import ${n} photos`),
@@ -67,6 +78,12 @@ export const REFUSED: Record<string, string> = {
   project_not_started: 'Ask once the job is agreed.',
   too_many_requests: 'You have asked enough for today. Try again tomorrow.',
   already_answered: 'Your client has already answered.',
+  declined_recently: 'Your client said no. You can ask again 30 days after that.',
+  portfolio_consent_required: STAGE_LINE.not_asked,
+  portfolio_consent_pending: STAGE_LINE.waiting,
+  portfolio_consent_declined: STAGE_LINE.declined,
+  portfolio_consent_revoked: STAGE_LINE.withdrawn,
+  portfolio_consent_changed: STAGE_LINE.stale,
 };
 
 /** The words for a refused call: its rule if we know it, else a plain failure line. */
@@ -102,6 +119,7 @@ export const REQUESTS_COPY = {
   cannotAnswer: 'This project changed after it was asked about, so it cannot be agreed to now.',
   agreementTitle: 'What you are agreeing to',
   photoLabel: (n: number, of: number) => `Project photo ${n} of ${of}`,
+  digital: 'The professional says these photos were digitally edited or generated.',
   status: {
     pending: 'Waiting for you',
     granted: 'You agreed',

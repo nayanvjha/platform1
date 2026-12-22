@@ -1,6 +1,6 @@
 'use client';
 
-import { AdminProfessionalRecord } from '@tatva/contracts';
+import { AdminProfessionalRecord, CLIENT_FEATURE } from '@tatva/contracts';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
@@ -28,6 +28,7 @@ import {
   BLOCKER_LINE,
   CASE_STATUS_WORD,
   historyRow,
+  MINIMUM_WORD,
   missingWord,
   PROJECT_WORD,
   reasonLabel,
@@ -52,6 +53,7 @@ async function read(id: string, why: string): Promise<Phase | null> {
   try {
     const record = await adminRead(`/professionals/${id}`, AdminProfessionalRecord, {
       accessReason: why,
+      features: CLIENT_FEATURE.profileMinimum,
     });
     return { at: 'ready', record };
   } catch (err) {
@@ -311,6 +313,16 @@ export function ProfessionalRecord({ id }: { id: string }) {
                       string,
                       string,
                     ][])
+                  : []),
+                ...(r.minimum_missing
+                  ? ([
+                      [
+                        'Published minimum',
+                        r.minimum_missing.length > 0
+                          ? `Missing: ${r.minimum_missing.map((m) => MINIMUM_WORD[m]).join(', ')}`
+                          : 'Met',
+                      ],
+                    ] as [string, string][])
                   : []),
               ]}
             />

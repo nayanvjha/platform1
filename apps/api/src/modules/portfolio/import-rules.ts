@@ -11,7 +11,11 @@ export interface LatestConsent {
   /** The job the request was made for. */
   projectId: string | null;
   contentSha256: string;
+  declinedAt?: Date | null;
 }
+
+/** HZ-04 section 6: a client who said no is not asked about that job again for this long. */
+export const ASK_AGAIN_DAYS = 30;
 
 export type ImportPublishBlock =
   | 'portfolio_consent_required'
@@ -45,6 +49,7 @@ export function consentStage(
   sourceJobId: string | null,
   latest: LatestConsent | null,
   currentSha256: string,
+  now: Date = new Date(),
 ): PortfolioConsentStage {
   if (sourceJobId === null) return 'not_needed';
   if (!latest || latest.projectId !== sourceJobId) return 'not_asked';
@@ -52,7 +57,10 @@ export function consentStage(
     case 'pending':
       return 'waiting';
     case 'declined':
-      return 'declined';
+      return latest.declinedAt &&
+        now.getTime() - latest.declinedAt.getTime() >= ASK_AGAIN_DAYS * 86_400_000
+        ? 'not_asked'
+        : 'declined';
     case 'revoked':
       return 'withdrawn';
     case 'granted':

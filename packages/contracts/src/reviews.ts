@@ -250,6 +250,30 @@ export const AdminJobReview = z
       })
       .strict()
       .nullable(),
+    /**
+     * The job behind the review, so staff can weigh a dispute (FR-5). No amounts, no notes. Sent only
+     * to a client that lists `review_job`.
+     */
+    job: z
+      .object({
+        status: z.string().max(20),
+        accepted_at: isoInstant.nullable(),
+        closed_at: isoInstant.nullable(),
+        milestones: z
+          .array(
+            z
+              .object({
+                title: z.string().max(80),
+                status: z.string().max(20),
+                due_date: z.iso.date(),
+                confirmed_at: isoInstant.nullable(),
+              })
+              .strict(),
+          )
+          .max(50),
+      })
+      .strict()
+      .optional(),
   })
   .strict();
 export type AdminJobReview = z.infer<typeof AdminJobReview>;

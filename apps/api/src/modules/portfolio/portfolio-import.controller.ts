@@ -19,7 +19,7 @@ import {
   type PortfolioProof,
 } from '@tatva/contracts';
 import type { ActorRequest } from '../../common/access/access.guard';
-import { Access } from '../../common/access/access.decorator';
+import { Access, WebSession } from '../../common/access/access.decorator';
 import { CurrentUser, type UserActor } from '../../common/access/current-user.decorator';
 import { ApiError } from '../../common/errors/api-error';
 import { RateLimit } from '../../common/rate-limit/rate-limit.decorator';
@@ -36,7 +36,11 @@ const READ = {
 } as const;
 const WRITE = { realm: 'app', auth: 'session', states: ['active'], role: 'professional' } as const;
 
-/** HZ-04: the professional's finished jobs and their photos, for import. 404 while the switch is off. */
+/**
+ * HZ-04: the professional's finished jobs and their photos, for import. 404 while the switch is off.
+ * The web import page (`/account/portfolio-import`) calls these with the web session cookie.
+ */
+@WebSession()
 @Controller('professionals/me/importable-jobs')
 export class ImportableJobsController {
   constructor(private readonly imports: PortfolioImportService) {}
@@ -57,7 +61,8 @@ export class ImportableJobsController {
   }
 }
 
-/** HZ-04: import a job as a draft, and the job facts of any own project. 404 while off. */
+/** HZ-04: import a job as a draft, and the job facts of any own project (phone and web). 404 while off. */
+@WebSession()
 @Controller('professionals/me/portfolio-projects')
 export class PortfolioImportController {
   constructor(private readonly imports: PortfolioImportService) {}

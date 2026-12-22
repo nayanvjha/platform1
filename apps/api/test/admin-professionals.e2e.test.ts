@@ -6,7 +6,9 @@ import {
   AdminProfessionalRecord,
   AdminProfessionalSummary,
   AdminVerificationCase,
+  CLIENT_FEATURE,
   DiscoveryRevision,
+  HEADER,
   ProfessionalList,
   ProfessionalStandingResult,
 } from '@tatva/contracts';
@@ -372,6 +374,40 @@ describe('the staff register', () => {
       } while (cursor);
       expect(ids.size, stage).toBe(counts[stage]);
     }
+  });
+
+  it('filters by an item the published minimum misses, read live (HZ-02)', async () => {
+    const p = await live('Minimum Filter Studio');
+    const has = async (missing: string) =>
+      (await search({ name: 'Minimum Filter', missing })).data.some((r) => r.id === p.proId);
+    await h.db.sql`UPDATE professionals SET headline = 'too short', budget_bands = '{}',
+                     languages = '{}' WHERE id = ${p.proId}`;
+    const before = await h.db
+      .sql`SELECT profile_missing_items FROM professionals WHERE id = ${p.proId}`;
+    expect(await has('headline')).toBe(true);
+    expect(await has('language')).toBe(true);
+    await h.db.sql`UPDATE professionals SET headline = 'Calm homes in small flats',
+                     languages = '{hi}' WHERE id = ${p.proId}`;
+    expect(await has('headline')).toBe(false);
+    expect(await has('language')).toBe(false);
+    expect(await has('budget_band')).toBe(true);
+    // The stored onboarding codes, which installed apps read strictly, are untouched.
+    expect(
+      await h.db.sql`SELECT profile_missing_items FROM professionals WHERE id = ${p.proId}`,
+    ).toEqual(before);
+    await act('ops', '/professionals/search', { missing: 'score' }, null).expect(400);
+
+    // The record names the same items, only to a console that reads the field.
+    expect(await recordOf(p.proId)).not.toHaveProperty('minimum_missing');
+    const record = AdminProfessionalRecord.parse(
+      (
+        await look('ops', `/professionals/${p.proId}`)
+          .set(HEADER.clientFeatures, CLIENT_FEATURE.profileMinimum)
+          .expect(200)
+      ).body,
+    );
+    expect(record.minimum_missing).toContain('budget_band');
+    expect(record.minimum_missing).not.toContain('headline');
   });
 
   it('pages over rows made in the same millisecond', async () => {

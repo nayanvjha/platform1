@@ -74,6 +74,8 @@ export class ProfessionalsController {
   }
 
   @Patch()
+  // HZ-02: the web checklist saves the headline and the about text.
+  @WebSession()
   @Access(WRITE)
   update(
     @CurrentUser() actor: UserActor,
@@ -202,12 +204,15 @@ export class ProfessionalsController {
 
   /** Pictures still being checked, and the ones to use as soon as they are approved (0202). */
   @Get('photo-checks')
+  // HZ-02: the web checklist sends a profile picture and says while it is being checked.
+  @WebSession()
   @Access(READ)
   getPhotoChecks(@CurrentUser() actor: UserActor): Promise<ProfessionalPhotoChecks> {
     return this.photoChecks.get(actor.userId);
   }
 
   @Put('photo-checks/:kind')
+  @WebSession()
   @Access(WRITE)
   setWaitingPhoto(
     @CurrentUser() actor: UserActor,

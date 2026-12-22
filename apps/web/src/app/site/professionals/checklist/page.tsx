@@ -16,7 +16,8 @@ export const metadata: Metadata = {
 export const dynamic = 'force-dynamic';
 
 export default async function Page() {
-  const state = (await readAppFeatures())?.flags.mvx_pro_completeness?.state ?? null;
+  const flags = (await readAppFeatures())?.flags;
+  const state = flags?.mvx_pro_completeness?.state ?? null;
   if (!memberSignInOn(process.env) || state !== 'on') notFound();
-  return <ProChecklist />;
+  return <ProChecklist importOn={flags?.mvx_portfolio_import?.state === 'on'} />;
 }

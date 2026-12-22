@@ -1,6 +1,8 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
   type ClaimKind,
+  MANDATORY_CLAIMS_PROPOSED,
+  type MandatoryClaimsSetting,
   type ProfessionalClaim,
   type ProfessionalClaimList,
   type PutClaim,
@@ -34,6 +36,21 @@ export function nextResubmit(
     return { resubmitCount: 1, resubmitSince: now };
   if (count >= RESUBMITS_MAX) return null;
   return { resubmitCount: count + 1, resubmitSince: since };
+}
+
+/** The claims a trade must give, in the setting's order, each once. */
+export function requiredClaims(s: MandatoryClaimsSetting, needsRegistration: boolean): ClaimKind[] {
+  return [...new Set([...(needsRegistration ? s.registration_trades : []), ...s.all_trades])];
+}
+
+/** The state after a professional saves a claim: never `verified` (FR-2); a changed verified value waits again (FR-7). */
+export function claimStateAfterSave(
+  cur: { state: ProfessionalClaim['state']; value: string } | null,
+  value: string,
+  submit: boolean,
+): 'self_declared' | 'submitted' {
+  if (cur?.state === 'verified' && cur.value !== value) return 'submitted';
+  return submit ? 'submitted' : 'self_declared';
 }
 
 /** The member's view of a claim (no staff identity, the decision day only). */
@@ -85,15 +102,19 @@ export class ProfessionalClaimsService {
     return { claims: claims.map(claimView), required: await this.required(row) };
   }
 
-  /** D-MVX-04 as proposed (not decided): a COA number for trades that require registration. */
+  /** Which claims are required: the setting `verification.mandatory_claims` (D-MVX-04 not decided). */
   async required(row: NonNullable<Awaited<ReturnType<ProfessionalsService['row']>>>) {
     const held = await this.professionals.heldCategories(row, this.db.db);
-    const required: ClaimKind[] = held.some(
-      (c) => c.id === row.primaryCategoryId && c.requiresRegistration === 'coa',
-    )
-      ? ['coa']
-      : [];
-    return required;
+    return this.requiredFor(
+      held.some((c) => c.id === row.primaryCategoryId && c.requiresRegistration === 'coa'),
+    );
+  }
+
+  /** The same answer for the member's list and the staff checklist. */
+  async requiredFor(needsRegistration: boolean): Promise<ClaimKind[]> {
+    const s = SETTING.mandatoryClaims;
+    const set = (await this.settings.getOptional(s.key, s.schema)) ?? MANDATORY_CLAIMS_PROPOSED;
+    return requiredClaims(set, needsRegistration);
   }
 
   async put(userId: string, body: PutClaim): Promise<ProfessionalClaimList> {
@@ -119,7 +140,6 @@ export class ProfessionalClaimsService {
         );
       if (!owned) throw new ApiError('NOT_FOUND');
     }
-    const state = body.submit ? ('submitted' as const) : ('self_declared' as const);
     const t = schema.professionalClaims;
     await this.db.db.transaction(async (tx) => {
       const existing = SINGLE_VALUE_CLAIMS.includes(body.kind)
@@ -139,7 +159,7 @@ export class ProfessionalClaimsService {
           professionalId: row.id,
           kind: body.kind,
           value,
-          state,
+          state: claimStateAfterSave(null, value, body.submit === true),
           evidenceFileId: body.evidence_file_id ?? null,
         });
         return;
@@ -158,7 +178,7 @@ export class ProfessionalClaimsService {
           value,
           // FR-7: a changed value waits for a staff check again, and the old decision is cleared,
           // so no stale staff decision can stand behind a later `verified`.
-          state: changed && cur.state === 'verified' ? 'submitted' : state,
+          state: claimStateAfterSave(cur, value, body.submit === true),
           ...(changed ? { decidedByStaffId: null, decidedAt: null, reasonCode: null } : {}),
           evidenceFileId: body.evidence_file_id ?? cur.evidenceFileId,
           ...resubmit,

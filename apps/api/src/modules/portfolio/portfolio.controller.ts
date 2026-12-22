@@ -27,7 +27,7 @@ import {
   type UpdatePortfolioImageResult,
 } from '@tatva/contracts';
 import type { Response } from 'express';
-import { Access } from '../../common/access/access.decorator';
+import { Access, WebSession } from '../../common/access/access.decorator';
 import { CurrentUser, type UserActor } from '../../common/access/current-user.decorator';
 import { ApiError } from '../../common/errors/api-error';
 import { ZodPipe } from '../../common/validation/zod.pipe';
@@ -58,6 +58,8 @@ export class PortfolioController {
   ) {}
 
   @Get()
+  // HZ-04: the web import page lists the imported drafts and publishes one the client agreed to.
+  @WebSession()
   @Access(READ)
   list(@CurrentUser() actor: UserActor): Promise<PortfolioProjectList> {
     return this.portfolio.list(actor);
@@ -109,6 +111,7 @@ export class PortfolioController {
   }
 
   @Patch(':id')
+  @WebSession()
   @Access(WRITE)
   update(
     @CurrentUser() actor: UserActor,

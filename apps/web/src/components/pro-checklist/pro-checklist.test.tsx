@@ -93,7 +93,6 @@ describe('ProChecklist', () => {
     expect(host.textContent).toContain('Hidden from clients, 2 things missing');
     expect(host.textContent).toContain('About you');
     expect(host.querySelector('a[href="/professionals/register?step=areas"]')).not.toBeNull();
-    expect(host.textContent).toContain('Add it in the Tatva app');
     expect(host.textContent).toContain(RULE);
     const open = [...host.querySelectorAll('button')].find((b) =>
       /Preview as client/.test(b.textContent ?? ''),
@@ -119,8 +118,62 @@ describe('ProChecklist', () => {
     expect(host.textContent).toContain('Sign in');
   });
 
-  it('maps fixes to the registration steps only', () => {
-    expect(fixFor('registration.preferences')?.href).toBe('/professionals/register?step=work');
-    expect(fixFor('portfolio')).toBeNull();
+  it('has a web fix for every item the server can name', () => {
+    expect(fixFor('registration.areas')).toMatchObject({
+      href: '/professionals/register?step=areas',
+    });
+    expect(fixFor('registration.preferences')).toMatchObject({
+      href: '/professionals/register?step=work',
+    });
+    for (const f of ['headline', 'bio', 'cover'])
+      expect(fixFor(`profile.${f}`)).toEqual({ kind: 'form', form: f });
+    expect(fixFor('portfolio', true)).toMatchObject({ href: '/account/portfolio-import' });
+    // While the import is off, the page says in words where a project is added.
+    expect(fixFor('portfolio', false)).toBeNull();
+  });
+
+  it('saves a headline here: a short one is refused in words, a good one is sent', async () => {
+    const sent: { url: string; init: RequestInit }[] = [];
+    const read = globalThis.fetch as unknown as (url: string) => Promise<Response>;
+    vi.stubGlobal('fetch', (url: string, init?: RequestInit) => {
+      if (init?.method !== 'PATCH') return read(url);
+      sent.push({ url, init });
+      return Promise.resolve(json(500, {}));
+    });
+    act(() => root.render(<ProChecklist />));
+    await flush();
+    const button = (label: RegExp) =>
+      [...host.querySelectorAll('button')].find((b) =>
+        label.test(b.getAttribute('aria-label') ?? b.textContent ?? ''),
+      )!;
+    act(() => button(/^Add: A headline/).click());
+    const input = host.querySelector('input')!;
+    const type = (value: string) =>
+      act(() => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(
+          input,
+          value,
+        );
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+      });
+    const submit = async () => {
+      act(() => {
+        input.form!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+      });
+      await flush();
+    };
+    type('Short');
+    await submit();
+    expect(sent).toHaveLength(0);
+    expect(host.textContent).toContain('Write 10 to 80 characters. You have 5.');
+    type('  Calm homes in small flats ');
+    await submit();
+    expect(sent[0]!.url).toMatch(/\/professionals\/me$/);
+    expect(JSON.parse(String(sent[0]!.init.body))).toEqual({
+      headline: 'Calm homes in small flats',
+    });
+    // A failed save says so and keeps the words.
+    expect(host.textContent).toContain("That didn't save. Try again.");
+    expect(input.value).toBe('  Calm homes in small flats ');
   });
 });

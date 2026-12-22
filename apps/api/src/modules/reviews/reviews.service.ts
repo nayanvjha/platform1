@@ -1,6 +1,7 @@
-import { createHash, randomBytes } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
 import {
+  CLIENT_FEATURE,
   REVIEW_EDIT_DAYS,
   REVIEW_LINK_DAYS,
   REVIEWS_PAGE_SIZE,
@@ -29,6 +30,7 @@ import { NTF } from '../notifications/catalogue';
 import { AuditService } from '../../common/audit/audit.service';
 import type { Tx } from '../../common/database/transaction';
 import { ApiError } from '../../common/errors/api-error';
+import { clientHasFeature } from '../../common/request-context';
 import { notBlockedSql } from '../discovery/blocked-sql';
 import { DB } from '../../infra/infra.module';
 import { SETTING } from '../settings/keys';
@@ -402,7 +404,8 @@ export class ReviewsService {
   // ------------------------------------------------------------------------------------------
 
   /**
-   * NTF-61 to the author when staff newly remove their review; NTF-62 to the professional when a
+   * NTF-61 to the author when staff change where their review stands (FR-7): removed, hidden, or shown
+   * again. A decision that changes nothing says nothing. NTF-62 to the professional when a
    * dispute they raised is decided. Fixed lines: no words of the review, no staff note.
    */
   private async notifyDecision(
@@ -416,12 +419,14 @@ export class ReviewsService {
         FROM projects p JOIN professionals pr ON pr.id = p.professional_id
        WHERE p.id = ${r.project_id}`)) as unknown as { title: string; pro_user_id: string }[];
     if (!job) return;
-    if (decision === 'remove' && r.status !== 'removed') {
+    const next = { publish: 'published', hold: 'held', remove: 'removed' }[decision];
+    if (next !== r.status) {
       await this.notifications.emit(tx, {
         userId: r.author_user_id,
-        copy: NTF.reviewRemoved(job.title, r.project_id),
+        copy: NTF.reviewDecided(decision, job.title, r.project_id),
         entity: { type: 'project', id: r.project_id },
-        dedupeKey: `ntf61:${r.id}`,
+        // The review row is locked, so one change is one notice.
+        dedupeKey: `ntf61:${r.id}:${randomUUID()}`,
       });
     }
     if (disputeId) {
@@ -569,6 +574,35 @@ export class ReviewsService {
       created_at: r.created_at,
       edits,
       dispute: d ?? null,
+      ...(clientHasFeature(CLIENT_FEATURE.reviewJob)
+        ? { job: await this.jobRecord(r.project_id, runner) }
+        : {}),
+    };
+  }
+
+  /** FR-5: the job's dates and milestones, never an amount or a note. */
+  private async jobRecord(
+    projectId: string,
+    runner: Runner,
+  ): Promise<NonNullable<AdminJobReview['job']>> {
+    const [job] = (await runner.execute(sql`
+      SELECT status::text AS status, ${sql.raw(iso('accepted_at'))} AS accepted_at,
+             ${sql.raw(iso('closed_at'))} AS closed_at
+        FROM projects WHERE id = ${projectId}`)) as unknown as {
+      status: string;
+      accepted_at: string | null;
+      closed_at: string | null;
+    }[];
+    const milestones = (await runner.execute(sql`
+      SELECT title, status, to_char(due_date, 'YYYY-MM-DD') AS due_date,
+             ${sql.raw(iso('confirmed_at'))} AS confirmed_at
+        FROM project_milestones WHERE project_id = ${projectId} AND status <> 'withdrawn'
+       ORDER BY seq LIMIT 50`)) as unknown as NonNullable<AdminJobReview['job']>['milestones'];
+    return {
+      status: job?.status ?? 'closed',
+      accepted_at: job?.accepted_at ?? null,
+      closed_at: job?.closed_at ?? null,
+      milestones: [...milestones],
     };
   }
 }
