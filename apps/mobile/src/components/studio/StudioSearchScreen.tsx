@@ -33,6 +33,7 @@ import { MasonryGrid, type MasonryItem, type MasonryStatus } from '../canvas/Mas
 import { Tabs } from '../Display';
 import { FieldMessage } from '../FieldMessage';
 import { IDEAS } from '../ideas/copy';
+import { IconButton } from '../IconButton';
 import { SearchField } from '../SearchField';
 import { Banner, useOffline } from '../States';
 import { Text } from '../Text';
@@ -766,6 +767,7 @@ export function StudioSearchScreen() {
       <View style={s.top}>
         <ChipRow chips={chips} onRemove={removeChip} onClearAll={clearAll} disabled={offline} />
         <View style={s.head}>
+          <IconButton icon="back" label="Back" onPress={() => router.back()} />
           <View style={s.field}>
             <SearchField
               value={q}
@@ -788,12 +790,6 @@ export function StudioSearchScreen() {
               </View>
             ) : null}
           </View>
-          <Button
-            label={STUDIO.cancel}
-            variant="tertiary"
-            fullWidth={false}
-            onPress={() => router.back()}
-          />
         </View>
       </View>
       {body}
@@ -817,7 +813,9 @@ const s = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: space[4],
-    paddingHorizontal: size.gutter,
+    // The arrow's own 44 target supplies the rest of the margin, as in the page bar.
+    paddingLeft: space[8],
+    paddingRight: size.gutter,
   },
   field: { flex: 1 },
   error: { marginTop: space[8] },

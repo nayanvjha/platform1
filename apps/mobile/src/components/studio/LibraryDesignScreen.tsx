@@ -266,13 +266,15 @@ export function LibraryDesignScreen({ id }: { id: string }) {
         {related.length > 0 ? (
           <View style={styles.related}>
             <MoreInHeader name={d.category.name} slug={d.category.slug} />
-            <MasonryGrid
-              items={related}
-              status="end"
-              nested
-              width={width - size.gutter * 2}
-              listLabel={STUDIO.moreIn(d.category.name)}
-            />
+            <View style={styles.bleed}>
+              <MasonryGrid
+                items={related}
+                status="end"
+                nested
+                width={width}
+                listLabel={STUDIO.moreIn(d.category.name)}
+              />
+            </View>
           </View>
         ) : null}
       </View>
@@ -283,6 +285,8 @@ export function LibraryDesignScreen({ id }: { id: string }) {
 }
 
 const styles = StyleSheet.create({
+  /** The grid brings its own page gutter. */
+  bleed: { marginHorizontal: -size.gutter },
   flex: { flex: 1 },
   body: { gap: space[20], paddingBottom: space[24] },
   photo: {

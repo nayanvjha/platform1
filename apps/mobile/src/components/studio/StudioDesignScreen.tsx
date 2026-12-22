@@ -419,13 +419,15 @@ export function StudioDesignScreen({ id }: { id: string }) {
         {related.length > 0 ? (
           <View style={styles.related}>
             <MoreInHeader name={d.category.name} slug={d.category.slug} />
-            <MasonryGrid
-              items={related}
-              status="end"
-              nested
-              width={width - size.gutter * 2}
-              listLabel={STUDIO.moreIn(d.category.name)}
-            />
+            <View style={styles.bleed}>
+              <MasonryGrid
+                items={related}
+                status="end"
+                nested
+                width={width}
+                listLabel={STUDIO.moreIn(d.category.name)}
+              />
+            </View>
           </View>
         ) : null}
         {!ai && fromMaker.length > 0 ? (
@@ -433,13 +435,15 @@ export function StudioDesignScreen({ id }: { id: string }) {
             <Text variant="title2" accessibilityRole="header">
               {STUDIO.fromMaker(first)}
             </Text>
-            <MasonryGrid
-              items={fromMaker}
-              status="end"
-              nested
-              width={width - size.gutter * 2}
-              listLabel={STUDIO.fromMaker(first)}
-            />
+            <View style={styles.bleed}>
+              <MasonryGrid
+                items={fromMaker}
+                status="end"
+                nested
+                width={width}
+                listLabel={STUDIO.fromMaker(first)}
+              />
+            </View>
           </View>
         ) : null}
       </View>
@@ -471,6 +475,8 @@ export function StudioDesignScreen({ id }: { id: string }) {
 }
 
 const styles = StyleSheet.create({
+  /** The grid brings its own page gutter. */
+  bleed: { marginHorizontal: -size.gutter },
   flex: { flex: 1 },
   // "See the project" on one line beside Save and the Share icon (RMX3782, 19 Dec).
   wide: { flex: 1.6 },

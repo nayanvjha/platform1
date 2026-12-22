@@ -356,6 +356,12 @@ describe('room project', () => {
       screen.getAllByText('Enter a length like 3600, 360 cm or 11 ft 10 in').length,
     ).toBeGreaterThan(0);
     expect(mockRequest.mock.calls.some(([p]) => p.endsWith('/scene'))).toBe(false);
+    // Said beside Save too, and each size leaves the note once it is changed.
+    expect(
+      screen.getByText(/^Not saved\. Check these sizes: width, depth, ceiling height/),
+    ).toBeTruthy();
+    fireEvent.changeText(screen.getByTestId('room-width'), '3600');
+    expect(screen.getByText(/^Not saved\. Check these sizes: depth, ceiling height/)).toBeTruthy();
   });
 });
 
