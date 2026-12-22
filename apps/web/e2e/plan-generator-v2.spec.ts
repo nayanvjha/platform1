@@ -31,6 +31,8 @@ async function openWizard(page: Page) {
     .getByRole('button', { name: /Generate/ })
     .first()
     .click();
+  // DS-044: the wizard opens on "Describe your home".
+  await next(page);
 }
 
 test.describe('Generator v2 walk (DS-019)', () => {

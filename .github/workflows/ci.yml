@@ -666,17 +666,18 @@ jobs:
       fail-fast: false
       matrix:
         # Which switches each file needs comes from its header and playwright.config.ts.
+        # Generator v2 is on in production, and APP_ENV=test does not turn it on by itself.
         include:
           - name: walks
             simple: ''
-            v2: ''
+            v2: 'on'
             shard: 1/1
             extra: ''
             projects: >-
               --project=plan-a11y --project=plan-behaviour --project=plan-boq --project=plan-floors --project=plan-generator-v2 --project=plan-multi-floor --project=plan-site --project=plan-touch --project=plan-furniture --project=plan-furniture-tablet --project=plan-furniture-phone --project=plan-furniture-catalogue --project=plan-phone-3d
           - name: simple
             simple: 'on'
-            v2: ''
+            v2: 'on'
             shard: 1/1
             extra: ''
             projects: >-

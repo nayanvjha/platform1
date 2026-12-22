@@ -29,6 +29,8 @@ async function openWizard(page: Page, width: string, depth: string) {
     .getByRole('button', { name: /Generate/ })
     .first()
     .click();
+  // DS-044: the wizard opens on "Describe your home".
+  await next(page);
   await page.getByRole('button', { name: 'Independent house' }).click();
   await page.getByLabel(/width/).fill(width);
   await page.getByLabel(/depth/).fill(depth);
