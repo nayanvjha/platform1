@@ -357,7 +357,7 @@ function AccountSettings({ me }: { me: Me }) {
             Viewing as Professional{lastUpdated ? `. Last updated ${lastUpdated}` : ''}
           </Text>
         </View>
-        <Avatar name={name} uri={profile?.cover_image_url} size="lg" />
+        <Picture name={name} uri={profile?.cover_image_url} size="lg" />
       </View>
     ) : (
       <View style={styles.idRow}>
@@ -375,7 +375,7 @@ function AccountSettings({ me }: { me: Me }) {
             </Text>
           ) : null}
         </View>
-        <Avatar name={name} size="lg" />
+        <Picture name={name} size="lg" />
       </View>
     );
 
@@ -707,6 +707,19 @@ function AccountSettings({ me }: { me: Me }) {
         <SupportContact />
       </BottomSheet>
     </SafeAreaView>
+  );
+}
+
+/** The name is read out beside it, so a screen reader skips the picture instead of repeating it. */
+function Picture(props: { name: string; uri?: string | null; size: 'lg' }) {
+  return (
+    <View
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+      testID="account-picture"
+    >
+      <Avatar {...props} />
+    </View>
   );
 }
 
