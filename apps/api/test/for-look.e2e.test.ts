@@ -145,9 +145,20 @@ describe('INT-03 professionals for a look', () => {
     await h.db.sql`INSERT INTO blocks (blocker_user_id, blocked_user_id)
                    VALUES (${other.userId}, ${pros.styled.userId})`;
     await look({ ...base, portfolio_image_id: imageId }, other.token).expect(404);
-    await h.db.sql`UPDATE users SET status = 'suspended' WHERE id = ${pros.plain.userId}`;
+    await h.db.sql`UPDATE users SET status = 'suspended', suspended_at = now(),
+                    suspension_reason_code = 'spam' WHERE id = ${pros.plain.userId}`;
     await h.db.sql`UPDATE professionals SET deleted_at = now() WHERE id = ${pros.budget.id}`;
     expect(order(await read(base))).toEqual([pros.styled.slug]);
+  });
+
+  it('a trade that needs a registration lists nobody before the check', async () => {
+    const [arch] = await h.db.sql<{ id: string; slug: string }[]>`
+      SELECT id, slug FROM categories WHERE requires_registration IS NOT NULL LIMIT 1`;
+    await h.db.sql`INSERT INTO professional_categories (professional_id, category_id)
+                   VALUES (${pros.styled.id}, ${arch!.id}) ON CONFLICT DO NOTHING`;
+    expect((await read({ ...base, trade: arch!.slug })).results).toEqual([]);
+    await h.db.sql`UPDATE professionals SET coa_checked_at = now() WHERE id = ${pros.styled.id}`;
+    expect(order(await read({ ...base, trade: arch!.slug }))).toEqual([pros.styled.slug]);
   });
 
   it('reads a board only for the people on it, and takes no address or project', async () => {
