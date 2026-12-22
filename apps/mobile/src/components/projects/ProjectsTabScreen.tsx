@@ -6,6 +6,7 @@ import { BOARDS } from '@/components/boards/copy';
 import { Button } from '@/components/Button';
 import { Screen } from '@/components/Screen';
 import { SegmentTabs } from '@/components/SegmentTabs';
+import { useOffline } from '@/components/States';
 import { StudioEntry } from '@/components/studio/StudioEntry';
 import { useScreenViewed } from '@/lib/analytics';
 import { useAuth } from '@/lib/auth';
@@ -28,6 +29,8 @@ export function ProjectsTabScreen() {
   const flags = useAppFlags();
   const asked = useLocalSearchParams<{ segment?: string }>().segment;
   const rootBar = useRootBar();
+  // UX-03: making a project needs the server; offline the button says why it is off.
+  const offline = useOffline();
   const on: Segment[] = [
     ...(spineOn(features) ? (['homes'] as const) : []),
     ...(flags.boards ? (['boards'] as const) : []),
@@ -61,6 +64,8 @@ export function ProjectsTabScreen() {
                 size="md"
                 fullWidth={false}
                 onPress={onNew}
+                disabled={offline}
+                reason={offline ? SPINE_COPY.newProjectOffline : undefined}
               />
             ) : null}
             {body}

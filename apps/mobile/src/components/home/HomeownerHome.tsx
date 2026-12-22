@@ -23,7 +23,8 @@ import { Bones } from '@/components/pro/parts';
 import { useBellAction } from '@/components/notifications/useBellAction';
 import { RootBarContext } from '@/components/nav/RootBarContext';
 import { Screen } from '@/components/Screen';
-import { Banner, claimOfflineBanner, ErrorState, useOffline } from '@/components/States';
+import { claimOfflineBanner, ErrorState, useOffline } from '@/components/States';
+import { OfflinePanel } from '@/components/states/StateKit';
 import { HomeBlocks, HOME_BLOCKS_COPY, homeBlockDrawn } from '@/components/home/HomeBlocks';
 import { Text } from '@/components/Text';
 import { aiApi } from '@/lib/ai';
@@ -35,6 +36,7 @@ import { startChoices } from '@/lib/start-choices';
 import { SPINE_COPY, spineOn } from '@/lib/project-spine';
 import { P10_COPY } from '@/lib/dashboard';
 import { formatDay, formatTime } from '@/lib/dates';
+import { useLastSync } from '@/lib/last-sync';
 import { useMeHome, waitingLine } from '@/lib/me-home';
 import { discoveryApi, usePublicRead } from '@/lib/discovery';
 import { siteUrl } from '@/lib/links';
@@ -152,6 +154,8 @@ export function HomeownerHome() {
   // R-05-home (015, 017): the signed-in Home's own blocks, one read with an offline copy.
   // Refreshed by `retry` (pull to refresh, and coming back to Home).
   const home = useMeHome(state.kind === 'signed_in');
+  const lastSync = useLastSync();
+  const synced = lastSync ?? (home.loadedAt ? new Date(home.loadedAt) : null);
   // 017 V2: Home says what offline means here, in place of the shell's general strip.
   useFocusEffect(useCallback(() => claimOfflineBanner(), []));
   const retryHome = read.retry;
@@ -484,13 +488,8 @@ export function HomeownerHome() {
       }}
       banner={
         offline ? (
-          <Banner
-            global
-            tone="neutral"
-            icon="offline"
-            title={HOME_BLOCKS_COPY.offlineTitle}
-            message={HOME_BLOCKS_COPY.offlineBody}
-          />
+          // UX-03: the kit's one offline line, timed from the last answer (or the saved copy).
+          <OfflinePanel lastSync={synced} testID="home-offline" />
         ) : undefined
       }
       refreshing={read.status === 'loading' && !!feed}
