@@ -553,6 +553,8 @@ export const SETTING = {
     key: 'features.mvx_feed_personalise',
     schema: FeatureSwitchSetting,
   },
+  /** HZ-09: the structured consultation request (seed 361). */
+  mvxConsultationFeatures: { key: 'features.mvx_consultation', schema: FeatureSwitchSetting },
   /** PS-02: scale set only from a typed length (seed 230). */
   mvxPlanScaleGateFeatures: { key: 'features.mvx_plan_scale_gate', schema: FeatureSwitchSetting },
   /** PT-05: collaborative boards (seed 242). */
