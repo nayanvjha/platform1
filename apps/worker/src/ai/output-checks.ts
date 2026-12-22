@@ -38,6 +38,19 @@ export async function pixelChange(a: Uint8Array, b: Uint8Array): Promise<number>
   return sum / x.length;
 }
 
+/**
+ * The picture an output must differ from in pixels, not only in its hash. A locked run: the design
+ * it started from. AI-04: a furnish run: the photo of the empty room, so an empty room sent back
+ * (slightly re-lit or re-encoded) fails its check and the design is given back. Otherwise none.
+ */
+export function pixelBaseOf(
+  lockedBase: Buffer | null,
+  job: unknown,
+  photo: Buffer | null,
+): Buffer | null {
+  return lockedBase ?? (job === 'furnish' ? photo : null);
+}
+
 export interface OutputCheckResult {
   checks: ConceptChecks;
   ok: boolean;
@@ -75,7 +88,8 @@ export async function checkOutput(
     /**
      * T2 lock elements: the chosen design a locked run started from. When set, `phash` is the
      * original photo's hash and the output must also differ from this picture by
-     * `LOCKED_MIN_PIXEL_CHANGE` (see there). Unset for every other run.
+     * `LOCKED_MIN_PIXEL_CHANGE` (see there). A furnish run passes its own photo here
+     * (`pixelBaseOf`). Unset for every other run.
      */
     lockedBase?: Uint8Array | null;
   },
