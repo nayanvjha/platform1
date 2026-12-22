@@ -186,10 +186,16 @@ const press = async (el: Parameters<typeof fireEvent.press>[0]) => {
   });
   await flush();
 };
+/** The sheet rests closed and keeps its contents from a screen reader: open it, as a person would. */
+const openSettings = async () => {
+  const handle = screen.queryByTestId('ws-sheet-handle');
+  if (handle) await press(handle);
+};
 const openProject = async () => {
   mockParams = { projectId: WS_PROJECT };
   show(<WorkspaceProjectRoute />);
   await flush();
+  await openSettings();
 };
 // RR-3: room type and style open from the assumption line, the rest from "More options".
 const openChange = () => press(screen.getByTestId('ws-assume'));
@@ -1600,7 +1606,9 @@ describe('ARD 07 design intelligence on the phone', () => {
     };
     expect(gen.settings.style_id).toBe(japandi.id);
     expect('preferences' in gen.settings).toBe(false);
-    // The kept preferences still show after Generate (the server kept them).
+    // The kept preferences still show after Generate (the server kept them), once the sheet, which
+    // Generate rests, is opened again.
+    await openSettings();
     await openMore();
     await press(screen.getByTestId('ws-fine-toggle'));
     expect(screen.getByRole('button', { name: 'Remove Japandi' })).toBeTruthy();
@@ -2309,6 +2317,7 @@ describe('AHS-P06.6 guided photo designs on the phone', () => {
     mockParams = { new: '1', flow: 'exterior_redesign' };
     const a = show(<WorkspaceIndexRoute />);
     await flush();
+    await openSettings();
     expect(screen.getByText(/no people, vehicles or house numbers/)).toBeTruthy();
     expect(screen.getByText('What is this building now?')).toBeTruthy();
     expect(screen.queryByText(/this room/)).toBeNull();
@@ -2351,6 +2360,7 @@ describe('AHS-P06.6 guided photo designs on the phone', () => {
     mockParams = { projectId: WS_PROJECT };
     const opened = show(<WorkspaceProjectRoute />);
     await flush();
+    await openSettings();
     expect(screen.getByText('This makes 6 pictures. 3 in each of 2 steps.')).toBeTruthy();
     expect(screen.queryByTestId('ws-pass-bar')).toBeNull();
     await press(screen.getByTestId('ws-generate'));
@@ -2375,6 +2385,7 @@ describe('AHS-P06.6 guided photo designs on the phone', () => {
     mockParams = { projectId: WS_PROJECT };
     const a = show(<WorkspaceProjectRoute />);
     await flush();
+    await openSettings();
     await press(screen.getByRole('checkbox', { name: 'Clean up the room first' }));
     expect(screen.getByText('This makes 3 pictures.')).toBeTruthy();
     await press(screen.getByTestId('ws-generate'));
