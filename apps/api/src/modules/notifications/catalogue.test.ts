@@ -110,6 +110,21 @@ describe('NTF-41 job closed (Scenario 2 W4.03)', () => {
   });
 });
 
+describe('UX-07 job words', () => {
+  const p = '7f1c2b8e-6c1a-4c55-9a4b-0d7a1a2b3c4d';
+
+  it('says Job only when asked', () => {
+    expect(NTF.projectProposed('Ankit', 'Kitchen', p).title).toBe(
+      'Ankit proposed a project: Kitchen',
+    );
+    expect(NTF.projectProposed('Ankit', 'Kitchen', p, true).title).toBe(
+      'Ankit proposed a job: Kitchen',
+    );
+    expect(NTF.projectCancelled('Kitchen', p).title).toBe('Project cancelled: Kitchen');
+    expect(NTF.projectCancelled('Kitchen', p, true).title).toBe('Job cancelled: Kitchen');
+  });
+});
+
 describe('email copy over the catalogue (Scenario 2 W4.05)', () => {
   const p = '7f1c2b8e-6c1a-4c55-9a4b-0d7a1a2b3c4d';
   const m = '0d7a1a2b-6c1a-4c55-9a4b-7f1c2b8e3c4d';

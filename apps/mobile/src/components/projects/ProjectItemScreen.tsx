@@ -154,11 +154,11 @@ export function ProjectItemScreen({ projectId, itemId }: { projectId: string; it
               states={{ failed: SPINE_COPY.pictureFailed, retry: SPINE_COPY.pictureRetry }}
             />
           )}
-          {/* 024 V2: said on the picture itself. */}
+          {/* 024 V2: said with the picture, in its caption line (nothing is written over a photo). */}
           {a.made_with_ai ? (
-            <View style={styles.note} pointerEvents="none">
-              <Text variant="caption">{SPINE_COPY.conceptNote}</Text>
-            </View>
+            <Text variant="caption" tone="secondary" testID="item-concept-note">
+              {SPINE_COPY.conceptNote}
+            </Text>
           ) : null}
         </View>
       ) : null}
@@ -230,16 +230,5 @@ const styles = StyleSheet.create({
     borderRadius: radius.img,
     backgroundColor: color.bgSunken,
     marginBottom: space[8],
-  },
-  // The picture keeps `space[8]` under it, so the strip sits that much higher. It wraps, never cuts.
-  note: {
-    position: 'absolute',
-    left: space[8],
-    right: space[8],
-    bottom: space[16],
-    paddingHorizontal: space[8],
-    paddingVertical: space[4],
-    borderRadius: radius.img,
-    backgroundColor: color.surfaceRaised,
   },
 });

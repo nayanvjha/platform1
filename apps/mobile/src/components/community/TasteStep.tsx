@@ -191,7 +191,7 @@ export function TasteStep({
   } else {
     body = (
       <View style={sheet.body}>
-        <Text variant="label" accessibilityRole="header">
+        <Text variant="title2" accessibilityRole="header">
           {TASTE.cityTitle}
         </Text>
         <SearchField value={cityQuery} onChangeText={setCityQuery} label={TASTE.cityLabel} />
@@ -213,7 +213,7 @@ export function TasteStep({
         </View>
         {role === 'professional' ? (
           <>
-            <Text variant="label" accessibilityRole="header">
+            <Text variant="title2" accessibilityRole="header">
               {TASTE.trades}
             </Text>
             <View style={sheet.chips}>
@@ -229,7 +229,7 @@ export function TasteStep({
           </>
         ) : (
           <>
-            <Text variant="label" accessibilityRole="header">
+            <Text variant="title2" accessibilityRole="header">
               {TASTE.budgetTitle}
             </Text>
             <View style={sheet.chips}>
@@ -301,7 +301,7 @@ export function TasteStep({
 function Group({ title, children }: { title: string; children: ReactNode }) {
   return (
     <View style={sheet.group}>
-      <Text variant="label" accessibilityRole="header">
+      <Text variant="title2" accessibilityRole="header">
         {title}
       </Text>
       <View style={sheet.grid}>{children}</View>

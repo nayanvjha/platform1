@@ -283,6 +283,7 @@ export function IssueDetailScreen({ id, issueId }: { id: string; issueId: string
             {can.fix ? (
               <Button
                 label={ISSUE.markFixed}
+                variant={can.start ? 'secondary' : 'primary'}
                 disabled={idle}
                 onPress={() => openSheet('fix')}
                 testID="issue-fix"
@@ -418,7 +419,7 @@ export function IssueDetailScreen({ id, issueId }: { id: string; issueId: string
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <View style={styles.section}>
-      <Text variant="eyebrow" tone="tertiary" accessibilityRole="header">
+      <Text variant="title3" accessibilityRole="header">
         {title}
       </Text>
       {children}

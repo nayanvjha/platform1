@@ -18,6 +18,12 @@ jest.mock('expo-router', () => ({
   router: { push: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: () => true },
 }));
 
+let mockWords = false;
+jest.mock('@/lib/features', () => ({
+  ...jest.requireActual<Record<string, unknown>>('@/lib/features'),
+  useFeatures: () => (mockWords ? { mvx_project_words: { state: 'on', missing: [] } } : {}),
+}));
+
 const id = (n: number) => `00000000-0000-4000-8000-0000000001${String(n).padStart(2, '0')}`;
 const pro = { my_side: 'professional' as const };
 const ROWS = [
@@ -65,7 +71,24 @@ const ROWS = [
   }),
 ];
 
-beforeEach(() => jest.clearAllMocks());
+beforeEach(() => {
+  jest.clearAllMocks();
+  mockWords = false;
+});
+
+describe('UX-07: the list of jobs', () => {
+  it('says jobs with the words on', async () => {
+    mockWords = true;
+    mockRequest.mockResolvedValue({ data: [], next_cursor: null });
+    wrap(<ProjectsListScreen seat="professional" />);
+    await flush();
+    expect(screen.getByText('No jobs yet')).toBeTruthy();
+    expect(
+      screen.getByText('Start one from a conversation: open Tools and choose Start a job.'),
+    ).toBeTruthy();
+    expect(screen.queryByText('Projects')).toBeNull();
+  });
+});
 
 describe('PR-13 projects list', () => {
   it('By status: groups in order, empty groups left out, a row per project', async () => {

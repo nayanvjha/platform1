@@ -1,12 +1,12 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import type { TasteView } from '@tatva/contracts';
 import type * as ReactModule from 'react';
-import { ScrollView, StyleSheet } from 'react-native';
+import { ScrollView, StyleSheet, type TextStyle } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ToastProvider } from '@/components/Overlays';
 import type * as ApiModule from '@/lib/api';
 import { pendingTaste, resetTasteSession } from '@/lib/taste';
-import { color } from '@/theme';
+import { color, typography } from '@/theme';
 import { TasteStep } from './TasteStep';
 
 /**
@@ -88,6 +88,15 @@ describe('PT-01 taste step', () => {
     fireEvent.press(screen.getByLabelText('Kitchen'));
     expect(screen.getByTestId('taste-count')).toHaveTextContent('3 chosen');
     expect(screen.getByRole('button', { name: 'Continue' })).toBeEnabled();
+  });
+
+  it('sets its group headings in the display style, as Interests does', async () => {
+    render(wrap(<TasteStep onDone={jest.fn()} />));
+    await flush();
+    const styleOf = (name: string) =>
+      StyleSheet.flatten(screen.getByRole('header', { name }).props.style as TextStyle);
+    expect(styleOf('Rooms').fontFamily).toBe(typography.title2.fontFamily);
+    expect(styleOf('Rooms').fontSize).toBe(typography.title2.fontSize);
   });
 
   it('a chosen tile shows its name on the selected colour; no Styles heading with no styles', async () => {

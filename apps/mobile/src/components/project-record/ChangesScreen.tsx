@@ -22,6 +22,7 @@ import {
 } from '@/lib/project-record';
 import { color, size, space } from '@/theme';
 import { CHANGES, ESTIMATE, HEAD, HOME_SCREEN } from './copy';
+import { useRecordCopy } from './job-words-copy';
 import { askForChanges } from './EstimateScreen';
 import { counterpartOf } from './ProjectHomeScreen';
 import {
@@ -71,6 +72,7 @@ const gstLine = (e: Estimate, by: string) =>
  * new when they changed. Accept changes uses the same sheet and fixed line as the first accept.
  */
 export function ChangesScreen({ id, version }: { id: string; version: number }) {
+  const copy = useRecordCopy();
   const offline = useIsOffline();
   const toast = useToast();
   const [load, setLoad] = useState<Load>({ kind: 'loading' });
@@ -121,7 +123,7 @@ export function ChangesScreen({ id, version }: { id: string; version: number }) 
             />
           ) : (
             <ErrorState
-              title={HOME_SCREEN.failedTitle}
+              title={copy.HOME_SCREEN.failedTitle}
               message={HOME_SCREEN.failedBody}
               onRetry={reload}
             />

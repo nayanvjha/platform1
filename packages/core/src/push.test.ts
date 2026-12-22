@@ -197,3 +197,17 @@ describe('push deep links (D-P11-14)', () => {
     expect(m.routeForLink(null)).toBeNull();
   });
 });
+
+describe('UX-07 job words', () => {
+  it('says job on the record pushes only while the switch is on', () => {
+    for (const code of ['NTF-71', 'NTF-73', 'NTF-74', 'NTF-75']) {
+      const off = pushCopy({ code })!;
+      const on = pushCopy({ code, jobWords: true })!;
+      expect(`${off.title} ${off.body}`).toMatch(/project/);
+      expect(`${on.title} ${on.body}`).toMatch(/job/);
+      expect(`${on.title} ${on.body}`).not.toMatch(/project/);
+      expect(pushCopyProblems(on)).toEqual([]);
+    }
+    expect(pushCopy({ code: 'NTF-41', jobWords: true })).toEqual(pushCopy({ code: 'NTF-41' }));
+  });
+});

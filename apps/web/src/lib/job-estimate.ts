@@ -53,8 +53,9 @@ export const ESTIMATE_COPY = {
     `${label}: ${from ?? 'none'} ${unit} before, ${to ?? 'none'} ${unit} now`,
   planCodeChange: (label: string, from: string | null, to: string | null) =>
     `${label}: code ${from ?? 'none'} before, ${to ?? 'none'} now`,
-  notVerified: (first: string) =>
-    `${first} isn't taking new projects right now, so this estimate cannot be accepted. You can still decline it or keep talking in the chat.`,
+  /** `jobs`: UX-07, `mvx_project_words` is on. */
+  notVerified: (first: string, jobs = false) =>
+    `${first} isn't taking new ${jobs ? 'jobs' : 'projects'} right now, so this estimate cannot be accepted. You can still decline it or keep talking in the chat.`,
 } as const;
 
 /** "8 Dec 2026", as the phone writes a day. */

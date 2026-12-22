@@ -4,7 +4,8 @@ import { useEffect, useState } from 'react';
 import { Image, StyleSheet, View } from 'react-native';
 import { API_BASE_URL } from '@/lib/config';
 import { sessionStore } from '@/lib/session/store';
-import { color, radius, size } from '@/theme';
+import { color, radius, size, space } from '@/theme';
+import { Text } from '../Text';
 
 /** The member's key, for a picture only they may read; null until it is read. */
 export function useToken(): string | null {
@@ -79,6 +80,54 @@ export function ProjectThumb({
 }
 
 /**
+ * A row's square photo in the Projects list. With no cover, or one that does not load, the first
+ * letter of the project's name stands in: it is not a picture and does not pretend to be one.
+ */
+export function ProjectPhoto({
+  id,
+  name,
+  hasCover,
+  token,
+}: {
+  id: string;
+  name: string;
+  hasCover: boolean;
+  token: string | null;
+}) {
+  const [failed, setFailed] = useState(false);
+  return (
+    <View style={styles.photo}>
+      {hasCover && token && !failed ? (
+        <Image
+          source={[
+            {
+              uri: `${API_BASE_URL}/home-projects/${encodeURIComponent(id)}/cover/image?variant=thumb`,
+              headers: { Authorization: `Bearer ${token}` },
+            },
+          ]}
+          style={StyleSheet.absoluteFill}
+          resizeMode="cover"
+          accessible={false}
+          accessibilityIgnoresInvertColors
+          onError={() => setFailed(true)}
+          testID="project-photo"
+        />
+      ) : (
+        <Text
+          variant="title1"
+          tone="secondary"
+          accessible={false}
+          importantForAccessibility="no"
+          testID="project-letter"
+        >
+          {Array.from(name.trim())[0]?.toUpperCase() ?? ''}
+        </Text>
+      )}
+    </View>
+  );
+}
+
+/**
  * The project's cover across the page (prototype 10, founder approved 21 Dec 2026, 05c): the
  * place, not a folder. Nothing is drawn while there is no cover or it does not load.
  */
@@ -121,6 +170,15 @@ const styles = StyleSheet.create({
     borderRadius: radius.img,
     backgroundColor: color.bgSunken,
     overflow: 'hidden',
+  },
+  photo: {
+    width: space[64],
+    height: space[64],
+    borderRadius: radius.img,
+    backgroundColor: color.bgSunken,
+    overflow: 'hidden',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   thumb: {
     width: 48,

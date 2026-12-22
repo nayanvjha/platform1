@@ -246,7 +246,7 @@ export function LineRow({
   );
 }
 
-/** x-lines: a card of rows. */
+/** x-lines: rows on the page between two hairlines. */
 export function LinesCard({ children }: { children: ReactNode }) {
   return <View style={styles.lines}>{children}</View>;
 }
@@ -291,7 +291,7 @@ export function RoomGroups<T extends AnyLine>({
 
 const gstRate = (r: number) => String(Number(r.toFixed(2)));
 
-/** x-totals: subtotal, GST (only when set) and the total in a brand-subtle band. */
+/** x-totals: subtotal, GST (only when set) and the total in display figures under a rule. */
 export function TotalsBand({
   totals,
   gst,
@@ -343,7 +343,7 @@ export function TotalsRow({
         {label}
       </Text>
       <Text
-        variant={total ? 'bodyLg' : 'small'}
+        variant={total ? 'title2' : 'small'}
         tone={total ? 'primary' : 'secondary'}
         style={styles.tabular}
         numberOfLines={1}
@@ -704,19 +704,21 @@ const styles = StyleSheet.create({
     marginBottom: space[4],
   },
   lines: {
-    backgroundColor: color.surfaceCard,
-    borderWidth: size.hairline,
+    borderTopWidth: size.hairline,
+    borderBottomWidth: size.hairline,
     borderColor: color.borderSubtle,
-    borderRadius: radius.card,
-    overflow: 'hidden',
   },
   line: {
     gap: space[4],
     paddingVertical: space[12],
-    paddingHorizontal: space[16],
   },
   lineEdge: { borderTopWidth: size.hairline, borderTopColor: color.borderSubtle },
-  lineError: { backgroundColor: color.dangerBg },
+  // The tint reaches past the text so the words do not touch its edge.
+  lineError: {
+    backgroundColor: color.dangerBg,
+    marginHorizontal: -space[8],
+    paddingHorizontal: space[8],
+  },
   lineTop: { flexDirection: 'row', alignItems: 'flex-start', gap: space[12] },
   lineLabel: { flex: 1, minWidth: 0 },
   amount: { alignItems: 'flex-end', flexShrink: 0 },
@@ -725,28 +727,22 @@ const styles = StyleSheet.create({
   pressed: { backgroundColor: color.bgSunken },
   totals: {
     gap: space[4],
-    padding: space[16],
-    borderRadius: radius.card,
-    backgroundColor: color.surfaceSelected,
-    borderWidth: size.hairline,
-    borderColor: color.borderSelected,
-    marginTop: space[16],
+    marginTop: space[20],
   },
   totalsRow: { flexDirection: 'row', justifyContent: 'space-between', gap: space[12] },
   totalsRowTotal: {
-    paddingTop: space[8],
-    marginTop: space[4],
+    alignItems: 'baseline',
+    paddingTop: space[12],
+    marginTop: space[8],
     borderTopWidth: size.hairline,
-    borderTopColor: color.borderSelected,
+    borderTopColor: color.borderDefault,
   },
   terms: {
     gap: space[4],
-    marginTop: space[16],
-    padding: space[16],
-    borderRadius: radius.card,
-    backgroundColor: color.surfaceCard,
-    borderWidth: size.hairline,
-    borderColor: color.borderSubtle,
+    marginTop: space[20],
+    paddingTop: space[16],
+    borderTopWidth: size.hairline,
+    borderTopColor: color.borderSubtle,
   },
   stamp: {
     marginTop: space[16],
@@ -781,13 +777,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: space[12],
-    paddingVertical: space[12],
-    paddingHorizontal: space[16],
-    backgroundColor: color.surfaceCard,
-    borderWidth: size.hairline,
-    borderColor: color.borderSubtle,
-    borderRadius: radius.card,
-    marginTop: space[8],
+    minHeight: size.target,
+    paddingVertical: space[16],
+    borderBottomWidth: size.hairline,
+    borderBottomColor: color.borderSubtle,
   },
   projText: { flex: 1, gap: space[2] },
   projPill: { alignSelf: 'flex-start', marginTop: space[4] },

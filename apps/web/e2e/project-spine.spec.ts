@@ -5,7 +5,7 @@ import { expect, test } from '@playwright/test';
 
 /**
  * G-10: the member shell's Projects, project overview and Library with the project spine on (the
- * stub's STUB_SPINE fixtures). Runs only with SPINE_E2E=on; screenshots at 375, 768 and 1280 px go
+ * stub's STUB_SPINE fixtures). Runs only with SPINE_E2E=on; screenshots at 390, 820 and 1440 px go
  * to G10_SHOTS. Axe on each page.
  */
 const on = process.env.SPINE_E2E === 'on';
@@ -61,7 +61,7 @@ for (const p of PAGES) {
         .map((x) => x.id);
     });
     expect(serious).toEqual([]);
-    for (const width of [375, 768, 1280]) {
+    for (const width of [390, 820, 1440]) {
       await page.setViewportSize({ width, height: 900 });
       await page.waitForTimeout(150);
       const scroll = await page.evaluate(
@@ -75,6 +75,28 @@ for (const p of PAGES) {
     }
   });
 }
+
+test('Projects leads with the project photo, invitations first, and opens by keyboard', async ({
+  page,
+}, info) => {
+  test.skip(info.project.name !== 'desktop', 'one run');
+  await page.goto('http://localhost:3000/projects');
+  const lead = page.getByTestId('project-lead');
+  await expect(lead).toContainText('Our flat in Whitefield');
+  await expect
+    .poll(() => lead.locator('img').evaluate((i: HTMLImageElement) => i.naturalWidth))
+    .toBeGreaterThan(0);
+  await expect(page.getByTestId('project-invite')).toContainText('Ravi invited you');
+  await lead.getByRole('link').focus();
+  await page.keyboard.press('Enter');
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Our flat in Whitefield' }),
+  ).toBeVisible();
+  await expect(page.getByTestId('project-stages')).toContainText('Discover');
+  await expect(
+    page.getByTestId('project-next').getByRole('link', { name: 'Find professionals' }),
+  ).toHaveAttribute('href', '/professionals');
+});
 
 test('the project shows kinds, people with roles and steps; no placeholder actions', async ({
   page,

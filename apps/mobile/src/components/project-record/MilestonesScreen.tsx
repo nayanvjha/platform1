@@ -198,6 +198,7 @@ export function MilestonesScreen({ id }: { id: string }) {
                 last={i === list.length - 1}
                 status={statusText(m, p.my_side, first)}
                 act={home && !readOnly && m.status === 'submitted'}
+                lead={i === list.findIndex((x) => x.status === 'submitted')}
                 offline={offline}
                 open={(act) =>
                   router.push(jobHref(p.id, ['milestones', m.id], { act: act || undefined }))
@@ -226,13 +227,14 @@ export function MilestonesScreen({ id }: { id: string }) {
   );
 }
 
-/** One stage of the timeline: a dot on the rail, then a card with the facts and, when it waits on
+/** One stage of the timeline: a dot on the rail, then the facts on the page and, when it waits on
  * the homeowner, Raise an issue and Confirm. */
 function MilestoneRow({
   m,
   status,
   last,
   act,
+  lead,
   offline,
   open,
 }: {
@@ -240,6 +242,8 @@ function MilestoneRow({
   status: string;
   last: boolean;
   act: boolean;
+  /** Only the first milestone that waits has the filled Confirm. */
+  lead: boolean;
   offline: boolean;
   open: (act?: 'confirm' | 'issue') => void;
 }) {
@@ -273,7 +277,7 @@ function MilestoneRow({
         </View>
         {last ? null : <View style={styles.line} />}
       </View>
-      <View style={styles.cardWrap}>
+      <View style={[styles.cardWrap, last && styles.cardLast]}>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={`${m.title}. ${facts.join('. ')}`}
@@ -325,6 +329,7 @@ function MilestoneRow({
               <View style={styles.flex}>
                 <Button
                   label={JOB.confirm}
+                  variant={lead ? 'primary' : 'secondary'}
                   size="md"
                   disabled={offline}
                   onPress={() => open('confirm')}
@@ -344,7 +349,7 @@ function MilestoneRow({
   );
 }
 
-/** Loading (104): blocks shaped like the total, the counts and three milestone cards. */
+/** Loading (104): blocks shaped like the total, the counts and three milestones. */
 function MilestonesSkeleton() {
   const bone = (w: `${number}%`, h: number) => (
     <View style={[styles.bone, { width: w, height: h }]} />
@@ -371,7 +376,7 @@ function MilestonesSkeleton() {
               <View style={styles.dot} />
               {i < 2 ? <View style={styles.line} /> : null}
             </View>
-            <View style={styles.cardWrap}>
+            <View style={[styles.cardWrap, i === 2 && styles.cardLast]}>
               <View style={styles.card}>
                 <View style={styles.rowTop}>
                   {bone('55%', space[16])}
@@ -441,14 +446,17 @@ const styles = StyleSheet.create({
     backgroundColor: color.borderSubtle,
     marginVertical: space[4],
   },
-  cardWrap: { flex: 1, minWidth: 0, marginBottom: space[16] },
+  cardWrap: {
+    flex: 1,
+    minWidth: 0,
+    paddingBottom: space[16],
+    borderBottomWidth: size.hairline,
+    borderBottomColor: color.borderSubtle,
+  },
+  cardLast: { borderBottomWidth: 0 },
   card: {
     gap: space[4],
-    padding: space[16],
-    borderRadius: radius.card,
-    borderWidth: size.hairline,
-    borderColor: color.borderSubtle,
-    backgroundColor: color.surfaceCard,
+    paddingTop: space[16],
   },
   pressed: { backgroundColor: color.bgSunken },
   rowTop: { flexDirection: 'row', alignItems: 'flex-start', gap: space[8] },
