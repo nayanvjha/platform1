@@ -36,7 +36,7 @@ export function ProductsSheet({
     let live = true;
     setList(null);
     void productsApi.list(docId).then(
-      (r) => live && setList(r.data),
+      (r) => live && setList(r),
       () => live && setList('failed'),
     );
     return () => {
@@ -86,7 +86,7 @@ export function ProductsSheet({
 }
 
 const styles = StyleSheet.create({
-  body: { gap: space[3] },
-  group: { gap: space[2] },
-  row: { minHeight: 48, paddingVertical: space[2] },
+  body: { gap: space[12] },
+  group: { gap: space[8] },
+  row: { minHeight: 48, paddingVertical: space[8] },
 });
