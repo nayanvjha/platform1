@@ -7,6 +7,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AdaptToRoom } from '@/components/design/AdaptToRoom';
 import { BenchSizer } from '@/components/design/BenchSizer';
 import { DesignEditor } from '@/components/design/DesignEditor';
+import { DesignEditorRoute } from '@/components/design/DesignEditorRoute';
 import {
   DesignProjectScreen,
   DesignProjectsScreen,
@@ -509,6 +510,13 @@ describe('U2: every other room design screen says when it is offline', () => {
     await flush();
     expect(screen.getByText("You're offline. Connect to see this design.")).toBeTruthy();
     expect(screen.getByText('Try again')).toBeTruthy();
+  });
+
+  it('the editor that cannot load', async () => {
+    offline();
+    wrap(<DesignEditorRoute id={ID} />);
+    await flush();
+    expect(screen.getByText("You're offline. Connect to see this design.")).toBeTruthy();
   });
 
   it('creating a room design', async () => {
