@@ -259,6 +259,7 @@ export const FeatureFlagId = z.enum([
   // PT-07 (TATVA-MVP-EXPERIENCE).
   'mvx_visual_search',
   'mvx_moderation_v2',
+  'mvx_rights_notice',
   // UX-04 (TATVA-MVP-EXPERIENCE).
   'mvx_home_next_step',
   // UX-07 (TATVA-MVP-EXPERIENCE).
@@ -1947,7 +1948,17 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     built: true,
     backing: [feature('mvx_moderation_v2')],
     testingDefault: false,
-    note: 'PT-10 part 1: POST /reports accepts the reason privacy ("Shows my home or my details", migration 0284), which holds a holdable item (message, portfolio project or photo, plan comment) for staff review at once instead of waiting for the distinct-reporter threshold; a person, board, Tatva AI output, library design or job only has its reports raised to high. While off the API refuses privacy with 400 and reporting is unchanged. Later parts (public rights notice form, counter-notice, appeals, unified console queue) build on this switch. LEGAL GATE: the public notice form, its wording, clock lengths, counter-notice process and any strike policy wait for counsel (CQ-05, CQ-07); never switch the notice form on in production before counsel signs. Off everywhere (seed 377) until the phone walk passes.',
+    note: 'PT-10 part 1: POST /reports accepts the reason privacy ("Shows my home or my details", migration 0284), which holds a holdable item (message, portfolio project or photo, plan comment) for staff review at once instead of waiting for the distinct-reporter threshold; a person, board, Tatva AI output, library design or job only has its reports raised to high. While off the API refuses privacy with 400 and reporting is unchanged. Appeals and the unified console queue build on this switch; the public notice form has its own switch, mvx_rights_notice. Off everywhere (seed 377) until the phone walk passes.',
+  },
+  {
+    id: 'mvx_rights_notice',
+    title: 'Rights notices from the public',
+    area: 'People and projects',
+    brief: false,
+    built: true,
+    backing: [feature('mvx_rights_notice')],
+    testingDefault: false,
+    note: 'PT-10 part 2: the public page /rights/notice and POST /public/rights-notices (no sign-in, 5 an hour per IP, hashed IP, honeypot) record a rights-holder case with its clocks from settings (moderation.rights_ack_hours, moderation.rights_resolve_hours, migration 0285). The reply is the same whether or not the content exists. A notice never holds content on arrival; staff validate it first. The acknowledgement email is a queued row only while the email channel is cut (MVP-D-119, D-RM-10). POST /me/removals/{id}/counter-notice lets the publisher answer once; the case returns to staff. While off both routes answer 404. LEGAL GATE: the form wording, clock lengths, counter-notice process and any strike policy wait for counsel (CQ-05, CQ-07); never on in production before counsel signs. Off everywhere (seed 378).',
   },
   {
     id: 'mvx_home_next_step',

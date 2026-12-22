@@ -18,6 +18,7 @@ import { Text } from '../Text';
 import { ActivityRow } from './HomeActivityScreen';
 import { ACTIVITY_COPY, activityActor } from './home-activity-copy';
 import { BRAIN_COPY, DecisionFact, RoomFact } from './ProjectBrainSheet';
+import { projectActivityHref, projectHref } from '@/lib/project-routes';
 
 /** 023: the overview's own words for the parts it shows a little of. */
 export const SECTIONS = localised({
@@ -198,12 +199,7 @@ export function HubActivity({
         label={ACTIVITY_COPY.seeAll}
         accessibilityLabel={ACTIVITY_COPY.seeAllLabel}
         variant="tertiary"
-        onPress={() =>
-          router.push({
-            pathname: '/home-projects/activity/[id]',
-            params: { id: projectId, ...(name ? { name } : {}) },
-          })
-        }
+        onPress={() => router.push(projectActivityHref(projectId, { name: name || undefined }))}
         testID="project-activity-more"
       />
     </View>
@@ -263,11 +259,7 @@ export function HubItems({ items, projectId }: { items: ProjectAssetList; projec
         total > SHOWN
           ? {
               label: SECTIONS.allItems(total),
-              onPress: () =>
-                router.push({
-                  pathname: '/home-projects/[id]',
-                  params: { id: projectId, view: 'files' },
-                }),
+              onPress: () => router.push(projectHref(projectId, { view: 'files' })),
             }
           : undefined
       }

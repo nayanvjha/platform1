@@ -579,6 +579,8 @@ export const SETTING = {
   mvxBoardCollabFeatures: { key: 'features.mvx_board_collab', schema: FeatureSwitchSetting },
   /** PT-10: moderation v2, the privacy report reason (seed 377). */
   mvxModerationV2Features: { key: 'features.mvx_moderation_v2', schema: FeatureSwitchSetting },
+  /** PT-10 part 2: public rights notices and counter-notices (seed 378). */
+  mvxRightsNoticeFeatures: { key: 'features.mvx_rights_notice', schema: FeatureSwitchSetting },
   /** PT-04: save into the room section (seed 241). */
   mvxSaveV2Features: { key: 'features.mvx_save_v2', schema: FeatureSwitchSetting },
   /** PT-03: source labels on ideas (seed 240). */

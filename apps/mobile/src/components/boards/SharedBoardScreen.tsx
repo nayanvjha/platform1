@@ -46,6 +46,7 @@ import { useReadOnlyBoards } from './MyBoards';
 import { ListRow } from '../Display';
 import { useSharedCanvasSummary } from '@/lib/editor/canvas-summary';
 import { boardDetailsApi, useBoardDescription } from '@/lib/member-controls';
+import { portfolioWorkHref } from '@/lib/project-routes';
 
 const cacheKey = (conversationId: string, boardId: string) =>
   `boards:shared:${conversationId}:${boardId}`;
@@ -370,10 +371,11 @@ export function SharedBoardScreen({
             ? () =>
                 item.kind === 'library_design'
                   ? router.push(`/studio/library/${item.idea!.portfolio_image_id}`)
-                  : router.push({
-                      pathname: '/projects/[id]',
-                      params: { id: item.idea!.project_id, image: item.idea!.portfolio_image_id },
-                    })
+                  : router.push(
+                      portfolioWorkHref(item.idea!.project_id, {
+                        image: item.idea!.portfolio_image_id,
+                      }),
+                    )
             : undefined
         }
       />

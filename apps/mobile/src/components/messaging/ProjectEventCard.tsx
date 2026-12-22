@@ -6,6 +6,7 @@ import { CARD } from '@/components/project-record/copy';
 import { Text } from '@/components/Text';
 import { inr } from '@/lib/project-record';
 import { color, radius, size, space } from '@/theme';
+import { jobHref } from '@/lib/project-routes';
 
 /** Where a card opens, from the viewer's seat. */
 export type ProjectCardTarget =
@@ -246,17 +247,17 @@ export function projectCardView(
 export function projectCardHref(target: ProjectCardTarget): string {
   switch (target.kind) {
     case 'changes':
-      return `/record/${target.projectId}/changes/${target.version}`;
+      return jobHref(target.projectId, ['changes', target.version]);
     case 'editor':
-      return `/record/${target.projectId}/edit`;
+      return jobHref(target.projectId, ['edit']);
     case 'milestone':
-      return `/record/${target.projectId}/milestones/${target.milestoneId}`;
+      return jobHref(target.projectId, ['milestones', target.milestoneId]);
     case 'issue':
-      return `/record/${target.projectId}/issues/${target.issueId}`;
+      return jobHref(target.projectId, ['issues', target.issueId]);
     case 'handover':
-      return `/record/${target.projectId}/handover`;
+      return jobHref(target.projectId, ['handover']);
     default:
-      return `/record/${target.projectId}`;
+      return jobHref(target.projectId);
   }
 }
 
