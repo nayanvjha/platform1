@@ -22,7 +22,14 @@ type Status = 'loading' | 'ready' | 'failed';
  * filtered by kind (chips from the counts), source and "Made with Tatva AI". The filters live in the
  * address so Back restores them.
  */
-export function SpineLibrary({ initial }: { initial: AssetFilters }) {
+export function SpineLibrary({
+  initial,
+  embedded = false,
+}: {
+  initial: AssetFilters;
+  /** UX-08: inside Saved, which has the page heading and the Boards segment. */
+  embedded?: boolean;
+}) {
   const [f, setF] = useState<AssetFilters>(initial);
   const [assets, setAssets] = useState<ProjectAsset[]>([]);
   const [counts, setCounts] = useState<Partial<Record<ProjectAssetKind, number>>>({});
@@ -49,15 +56,14 @@ export function SpineLibrary({ initial }: { initial: AssetFilters }) {
     setF(next);
     const q = new URLSearchParams(assetQuery(next, null));
     q.delete('limit');
+    if (embedded) q.set('segment', 'files');
     window.history.replaceState(null, '', q.size ? `/library?${q}` : '/library');
   };
 
   const filtered = Boolean(f.kind || f.source || f.made_with_ai);
   return (
-    <section className={styles.page} aria-labelledby="library-title">
-      <h1 id="library-title" className="t-title-1">
-        Library
-      </h1>
+    <section className={styles.page} aria-label="Project files">
+      {embedded ? null : <h1 className="t-title-1">Saved</h1>}
       <KindChips counts={counts} current={f.kind} onPick={(kind) => apply({ ...f, kind })} />
       <div className={styles.form}>
         <label>
@@ -115,7 +121,7 @@ export function SpineLibrary({ initial }: { initial: AssetFilters }) {
             </button>
           </EmptyState>
         ) : (
-          <EmptyState icon="library" title="Your library is empty" headingLevel={2}>
+          <EmptyState icon="library" title="Nothing saved yet" headingLevel={2}>
             Pictures, plans and files from your projects will collect here.
           </EmptyState>
         )

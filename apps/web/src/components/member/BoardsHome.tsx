@@ -23,7 +23,7 @@ type Data = { mine: BoardCard[]; inv: BoardInvitations['data']; shared: SharedWi
  * PT-05 (`mvx_board_collab`): `/boards` on the web. My boards, the invitations waiting with
  * Accept, and the boards shared with me. Opening a board goes to `/boards/{id}`. TODO(UX-03).
  */
-export function BoardsHome() {
+export function BoardsHome({ embedded = false }: { embedded?: boolean } = {}) {
   const [data, setData] = useState<Data | null>(null);
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
@@ -64,7 +64,7 @@ export function BoardsHome() {
 
   if (failed) {
     return (
-      <EmptyState icon="saved" title="We couldn't load your boards" headingLevel={1}>
+      <EmptyState icon="saved" title="We couldn't load your boards" headingLevel={embedded ? 2 : 1}>
         <button type="button" className={buttonClass('secondary')} onClick={load}>
           Try again
         </button>
@@ -72,10 +72,8 @@ export function BoardsHome() {
     );
   }
   return (
-    <section className={styles.page} aria-labelledby="boards-title">
-      <h1 id="boards-title" className="t-title-1">
-        Boards
-      </h1>
+    <section className={styles.page} aria-label="Boards">
+      {embedded ? null : <h1 className="t-title-1">Boards</h1>}
       <p role="status" className={styles.muted}>
         {said}
       </p>
