@@ -1,5 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { router } from 'expo-router';
+import { StyleSheet } from 'react-native';
+import { color } from '@/theme';
 import type * as StatesModule from '../States';
 import { NextStepCard } from './NextStepCard';
 
@@ -59,6 +61,17 @@ describe('NextStepCard (UX-04)', () => {
     expect(screen.getByText('Create a Tatva AI concept')).toBeTruthy();
     fireEvent.press(screen.getByText('Create a concept'));
     expect(router.push).toHaveBeenCalledWith('/ai?project=p1');
+  });
+
+  it('under the photo lead its button is outlined, so Home has one filled button', () => {
+    const fill = () =>
+      StyleSheet.flatten(
+        screen.getByRole('button', { name: 'Create a concept' }).props.style as object,
+      ) as { backgroundColor?: string };
+    const view = render(<NextStepCard enabled />);
+    expect(fill().backgroundColor).toBe(color.actionPrimary);
+    view.rerender(<NextStepCard enabled quiet />);
+    expect(fill().backgroundColor).toBe('transparent');
   });
 
   it('"Not now" hides the step through the server', () => {
