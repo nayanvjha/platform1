@@ -105,6 +105,7 @@ export function AdminShell({
   const [open, setOpen] = useState(false);
   const menuButton = useRef<HTMLButtonElement>(null);
   const firstLink = useRef<HTMLAnchorElement>(null);
+  const rail = useRef<HTMLElement>(null);
   const returnFocus = useRef(false);
 
   const close = useCallback(() => {
@@ -126,6 +127,13 @@ export function AdminShell({
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
   }, [open, close]);
+
+  // The rail is longer than the window: the page's own item starts in view.
+  useEffect(() => {
+    rail.current
+      ?.querySelector('[aria-current="page"]')
+      ?.scrollIntoView?.({ block: 'nearest', behavior: 'auto' });
+  }, [pathname]);
 
   // 8 hours absolute (08 §4.1.2): no extension, no countdown dialog; ADM-01 says why.
   useEffect(() => {
@@ -170,7 +178,7 @@ export function AdminShell({
           <Wordmark width={112} />
           <span className="t-eyebrow t-tertiary">Operations</span>
         </div>
-        <nav className={styles.nav} aria-label="Admin">
+        <nav ref={rail} className={styles.nav} aria-label="Admin">
           {nav.map((group) => (
             <div key={group.label} className={styles.group}>
               <h2 className={`${styles.groupLabel} t-eyebrow`}>{group.label}</h2>

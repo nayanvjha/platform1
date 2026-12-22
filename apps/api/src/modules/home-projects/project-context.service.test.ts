@@ -171,3 +171,15 @@ describe('buildContext', () => {
     (words) => expect(carriesContact(words)).toBe(false),
   );
 });
+
+describe('UX-05: the answers an installed app receives', () => {
+  it('reads back unchanged through the contract, for both audiences', () => {
+    const input = base({ requestBrief: { budget_band: '5_to_15l' }, statedCity: 'Pune' });
+    for (const audience of ['self', 'tatva_ai'] as const) {
+      const sent = buildContext(input, audience);
+      expect(sent.place).toEqual({ city: 'Pune' });
+      expect(sent.request_brief).toEqual({ budget_band: '5_to_15l' });
+      expect(ProjectContext.parse(sent)).toEqual(sent);
+    }
+  });
+});

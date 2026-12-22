@@ -464,7 +464,7 @@ jobs:
       # The tests in these two files that need web sign-in skip in the smoke job.
       - name: Signed-in checks of the collections and editorial pages
         if: ${{ !cancelled() }}
-        run: pnpm --filter @tatva/web exec playwright test e2e/collections.spec.ts e2e/site-editorial.spec.ts --project=desktop
+        run: pnpm --filter @tatva/web exec playwright test e2e/collections.spec.ts e2e/site-editorial.spec.ts e2e/onboarding-intent.spec.ts --project=desktop
         env:
           CI: 'true'
           AI_WORKSPACE_E2E: 'on'

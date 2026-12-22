@@ -185,7 +185,9 @@ async function seedEverything(): Promise<void> {
             VALUES (${other}, ${erased}, 'NTF-10', 'messages', 'A new message')`;
   await sql`INSERT INTO analytics_events (event_id, name, schema_version, source, actor_type, user_id, occurred_at)
             VALUES (gen_random_uuid(), 'otp_verified', 1, 'server', 'user', ${erased}, now())`;
-  await sql`INSERT INTO homeowner_profiles (user_id, locality_id) VALUES (${erased}, ${locality!.id})`;
+  // UX-05 (0350): with what they came to do.
+  await sql`INSERT INTO homeowner_profiles (user_id, locality_id, primary_intent, onboarding_completed_at)
+            VALUES (${erased}, ${locality!.id}, 'redesign', now())`;
   await sql`INSERT INTO studio_hidden (user_id, item_kind, item_id) VALUES (${erased}, 'idea', gen_random_uuid())`;
   await sql`INSERT INTO user_interests (user_id, axis, key, source) VALUES (${erased}, 'room', 'kitchen', 'chosen')`;
   await sql`INSERT INTO studio_preferences (user_id, real_projects_only) VALUES (${erased}, true)`;
@@ -418,6 +420,10 @@ async function seedEverything(): Promise<void> {
   // P2.5 design parity (0140): a project the person shared into an enquiry.
   await sql`INSERT INTO enquiry_project_shares (conversation_id, project_id, shared_by, project_name)
             VALUES (${asHomeowner!.id}, ${homeProject!.id}, ${erased}, 'My flat')`;
+  // UX-05: the onboarding answers kept on that project.
+  await sql`UPDATE home_projects
+               SET request_brief = '{"city":"Gurugram","pincode":"122011","budget_band":"under_5l"}'::jsonb
+             WHERE id = ${homeProject!.id}`;
   // HZ-09 (0271): a consultation request the person sent on that conversation.
   await sql`WITH m AS (
               INSERT INTO messages (conversation_id, sender_user_id, kind, body, client_msg_id)
@@ -823,6 +829,15 @@ describe('the deletion diff (D-TC-111)', () => {
     expect((await countsFor(other, ['reports.reporter_user_id']))['reports.reporter_user_id']).toBe(
       1,
     );
+  });
+
+  it('UX-05 AC-7: removes the stored city, pincode and budget band', async () => {
+    const sql = temp.sql;
+    expect(
+      await sql`SELECT 1 FROM home_projects
+                 WHERE owner_user_id = ${erased} AND request_brief IS NOT NULL`,
+    ).toHaveLength(0);
+    expect(await sql`SELECT 1 FROM homeowner_profiles WHERE user_id = ${erased}`).toHaveLength(0);
   });
 
   it('keeps the kept rows free of what the person wrote or who they are', async () => {

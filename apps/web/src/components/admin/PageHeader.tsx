@@ -5,8 +5,8 @@ import styles from './page-header.module.css';
  * Console page header (kit PageHeader, admin shell 31.2): the eyebrow names the rail group
  * ("Waiting on us", "Platform"; on a case, "Group / Parent" with the parent as a link), then the
  * page's single h1 in title-1, an optional description or meta row, and at most one primary in
- * the actions slot at size sm 40. List pages have no rule; a case page draws the rule under the
- * header (`ruled`) because a sticky bar follows.
+ * the actions slot at size sm 40. The header draws no rule: the sections
+ * below open with their own. `ruled` (a case page, with a sticky bar) only changes the spacing.
  */
 export function PageHeader({
   eyebrow,

@@ -72,8 +72,7 @@
 .main {
   flex: 1;
   min-width: 0;
-  padding: var(--tv-space-24) var(--tv-layout-gutter)
-    calc(var(--tv-layout-bottom-nav-height) + var(--tv-space-24));
+  padding: var(--tv-space-24) var(--tv-layout-gutter);
 }
 
 .railList {
@@ -142,27 +141,32 @@
 }
 
 .bar {
-  position: fixed;
-  right: 0;
+  /* Sticky, not fixed: it keeps its own room however tall larger text makes it. */
+  position: sticky;
   bottom: 0;
-  left: 0;
   z-index: var(--tv-z-nav);
   background: var(--tv-bg-page);
   border-top: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
 }
 
 .barList {
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(0, 1fr);
+  /* Five even places; larger text takes a second row rather than splitting a word. */
+  display: flex;
+  flex-wrap: wrap;
   min-height: var(--tv-layout-bottom-nav-height);
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
+.barList li {
+  flex: 1 1 20%;
+  min-width: max-content;
+}
+
 .barLink {
   width: 100%;
+  white-space: nowrap;
   font-family: inherit;
   background: none;
   border: 0;

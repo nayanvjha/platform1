@@ -140,7 +140,7 @@ export default async function CataloguePage({ searchParams }: { searchParams: Pr
           })),
         ]}
       />
-      <form method="get" action={CATALOGUE_PATH} role="search" className={styles.actions}>
+      <form method="get" action={CATALOGUE_PATH} role="search" className={styles.filters}>
         {filters.review ? <input type="hidden" name="review" value={filters.review} /> : null}
         <Field
           label="Search by product, brand or supplier"
