@@ -11,12 +11,16 @@ import {
   Res,
 } from '@nestjs/common';
 import {
+  ConsultationCreate,
+  ConsultationRespond,
   ConversationsQuery,
   CreateConversation,
   DeclineEnquiry,
   MarkRead,
   MessagesQuery,
   SendMessage,
+  type ConsultationCreated,
+  type ConsultationRequest,
   type ConversationCreated,
   type ConversationDetail,
   type ConversationList,
@@ -30,6 +34,7 @@ import { CurrentUser, type UserActor } from '../../common/access/current-user.de
 import { ApiError } from '../../common/errors/api-error';
 import { RateLimit } from '../../common/rate-limit/rate-limit.decorator';
 import { ZodPipe } from '../../common/validation/zod.pipe';
+import { ConsultationService } from './consultation.service';
 import { ConversationsService } from './conversations.service';
 
 /** A malformed id answers 404 like another member's conversation (10 §3, D-P9-24). */
@@ -58,11 +63,53 @@ const WRITE = { realm: 'app', auth: 'session', states: ['active'], role: 'any' }
 /**
  * A11 Conversations (08 §2.11, P9-PLAN §5): start an enquiry, read, send (text or a P12 call
  * link) and decline. L-20 is counted from the messages table in the service; other routes keep
- * the default bucket (L-29).
+ * the default bucket (L-29). The routes the web's consultation form and thread call also read the
+ * web session cookie (a cookie write needs the CSRF header); the others stay bearer only.
  */
 @Controller('conversations')
 export class ConversationsController {
-  constructor(private readonly conversations: ConversationsService) {}
+  constructor(
+    private readonly conversations: ConversationsService,
+    private readonly consultations: ConsultationService,
+  ) {}
+
+  /** HZ-09: a structured consultation request on the first message. 404 while `mvx_consultation` is off. */
+  @Post('consultation')
+  @Access({ realm: 'app', auth: 'session', states: ['active'], role: 'homeowner' })
+  @WebSession()
+  async createConsultation(
+    @CurrentUser() actor: UserActor,
+    @Body(new ZodPipe(ConsultationCreate)) body: ConsultationCreate,
+    @Headers('idempotency-key') idempotencyKey: string | undefined,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<ConsultationCreated> {
+    const result = await this.consultations.create(actor, body, idempotencyKey);
+    res.status(result.status);
+    if (result.replayed) res.setHeader('Idempotent-Replayed', 'true');
+    return result.body;
+  }
+
+  @Get(':id/consultation')
+  @Access(READ)
+  @WebSession()
+  consultation(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+  ): Promise<ConsultationRequest> {
+    return this.consultations.get(actor, id);
+  }
+
+  @Post(':id/consultation/respond')
+  @HttpCode(200)
+  @Access({ realm: 'app', auth: 'session', states: ['active'], role: 'professional' })
+  @WebSession()
+  respondConsultation(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+    @Body(new ZodPipe(ConsultationRespond)) body: ConsultationRespond,
+  ): Promise<ConsultationRequest> {
+    return this.consultations.respond(actor, id, body);
+  }
 
   @Post()
   @Access({ realm: 'app', auth: 'session', states: ['active'], role: 'homeowner' })
@@ -91,6 +138,7 @@ export class ConversationsController {
 
   @Get(':id')
   @Access(READ)
+  @WebSession()
   get(@CurrentUser() actor: UserActor, @Param('id', uuid) id: string): Promise<ConversationDetail> {
     return this.conversations.get(actor, id);
   }
@@ -112,6 +160,7 @@ export class ConversationsController {
   @Get(':id/messages')
   @Access(READ)
   @RateLimit(L19)
+  @WebSession()
   messages(
     @CurrentUser() actor: UserActor,
     @Param('id', uuid) id: string,
@@ -123,6 +172,7 @@ export class ConversationsController {
   @Post(':id/read')
   @HttpCode(204)
   @Access(READ)
+  @WebSession()
   markRead(
     @CurrentUser() actor: UserActor,
     @Param('id', uuid) id: string,
@@ -134,6 +184,7 @@ export class ConversationsController {
   @Post(':id/messages')
   @HttpCode(201)
   @Access(WRITE)
+  @WebSession()
   async send(
     @CurrentUser() actor: UserActor,
     @Param('id', uuid) id: string,

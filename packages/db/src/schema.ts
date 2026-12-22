@@ -1159,6 +1159,30 @@ export const homeProjectStepDismissals = pgTable(
   },
   (t) => [primaryKey({ columns: [t.homeProjectId, t.userId, t.stepId] })],
 );
+/** 0271 (HZ-09): the structured facts of a consultation request on a conversation. */
+export const consultationRequests = pgTable('consultation_requests', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  conversationId: uuid('conversation_id').notNull(),
+  messageId: uuid('message_id').notNull(),
+  requestedByUserId: uuid('requested_by_user_id').notNull(),
+  homeProjectId: uuid('home_project_id'),
+  roomType: text('room_type').notNull(),
+  areaSqft: integer('area_sqft'),
+  budgetBand: text('budget_band').notNull(),
+  timeline: text('timeline').notNull(),
+  localityId: uuid('locality_id'),
+  pincode: text('pincode'),
+  mode: text('mode').notNull(),
+  windows: jsonb('windows')
+    .notNull()
+    .default(sql`'[]'::jsonb`),
+  note: text('note'),
+  status: text('status').notNull().default('requested'),
+  acceptedWindow: jsonb('accepted_window'),
+  proposedWindow: jsonb('proposed_window'),
+  respondedAt: tstz('responded_at'),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+});
 
 export const verificationEvents = pgTable('verification_events', {
   id: uuid('id').primaryKey().defaultRandom(),
@@ -2320,6 +2344,9 @@ export const UX_04_NEXT_STEP_TABLES = ['home_project_step_dismissals'] as const;
 /** Tables created by migration 0251 (MB-08, Suggest with Tatva AI on a moodboard). */
 export const MB_08_ASSIST_TABLES = ['canvas_assist_runs'] as const;
 
+/** Tables created by migration 0271 (HZ-09, consultation requests). */
+export const HZ_09_CONSULTATION_TABLES = ['consultation_requests'] as const;
+
 /** DQ-2 quotation studio (0142): business details, numbering, rate library, fee options, shares. */
 export const DQ_QUOTATION_STUDIO_TABLES = [
   'pro_quote_profiles',
@@ -2428,6 +2455,7 @@ export const ALL_TABLES = [
   ...UX_04_NEXT_STEP_TABLES,
   ...MB_08_ASSIST_TABLES,
   ...PT_08_PUBLICATION_TABLES,
+  ...HZ_09_CONSULTATION_TABLES,
 ] as const;
 
 // ---------------------------------------------------------------------------------------------
@@ -2931,6 +2959,8 @@ export const homeProjects = pgTable('home_projects', {
   brief: jsonb('brief'),
   requirements: jsonb('requirements'),
   design: jsonb('design'),
+  /** HZ-09 (0271): answers the owner chose to keep from a consultation request. */
+  requestBrief: jsonb('request_brief'),
   archivedAt: tstz('archived_at'),
   /** G-10 (0073): the cover and the list order. */
   coverFileId: uuid('cover_file_id').references(() => files.id, { onDelete: 'set null' }),
