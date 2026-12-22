@@ -6,4 +6,6 @@ export const MEMBER_SHELL_PATHS = [
   '/notifications',
   '/account',
   '/boards',
+  // HZ-10: the professional's leads page.
+  '/pro',
 ];

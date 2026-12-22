@@ -117,3 +117,37 @@ export const ProMetrics = z
 export type ProMetrics = z.infer<typeof ProMetrics>;
 export const PRO_METRICS_NOTE =
   'These numbers help clients choose. You can change them by replying sooner.';
+
+/** The words the phone and the web `/pro` page share. */
+
+/** "About 3 hours" or "About 2 days"; never a precise-looking figure. */
+export function proReplyWords(s: number | null): string {
+  if (s === null) return 'Not enough requests yet';
+  const h = Math.max(1, Math.round(s / 3600));
+  if (h < 24) return `About ${h} ${h === 1 ? 'hour' : 'hours'}`;
+  const d = Math.round(h / 24);
+  return `About ${d} ${d === 1 ? 'day' : 'days'}`;
+}
+
+/** Each response number with its window and sample size (AC-8). */
+export function proMetricLines(m: ProMetrics): string[] {
+  const few = `Not enough requests yet (needs ${m.min_sample})`;
+  return [
+    m.median_first_reply_s === null
+      ? `Typical first reply, last ${m.reply_window_days} days: ${few}, ${m.reply_sample} so far`
+      : `Typical first reply, last ${m.reply_window_days} days: ${proReplyWords(m.median_first_reply_s)}, from ${m.reply_sample} replies`,
+    m.reply_rate_percent === null
+      ? `Replied within 48 hours, last ${m.rate_window_days} days: ${few}, ${m.reply_rate_sample} so far`
+      : `Replied within 48 hours, last ${m.rate_window_days} days: ${m.reply_rate_percent}% of ${m.reply_rate_sample} requests`,
+    `Requests in the last ${m.rate_window_days} days: ${m.requests_received_30d}`,
+    `Jobs won in the last ${m.reply_window_days} days: ${m.jobs_won_90d}`,
+  ];
+}
+
+/** An accepted consultation time, as "30 Dec, evening". */
+export const consultationTimeWords = (w: ConsultationWindow): string =>
+  `${new Date(`${w.date}T00:00:00Z`).toLocaleDateString('en-IN', {
+    day: 'numeric',
+    month: 'short',
+    timeZone: 'UTC',
+  })}, ${w.part}`;
