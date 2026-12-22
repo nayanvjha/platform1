@@ -2396,6 +2396,23 @@ export const HZ_10_PIPELINE_TABLES = [
   'professional_metrics',
 ] as const;
 
+/** HZ-11 (0304): grants of trust badges, and since when a profile has been complete. */
+export const professionalBadges = pgTable('professional_badges', {
+  professionalId: uuid('professional_id').notNull(),
+  badge: text('badge').notNull(),
+  grantedAt: timestamp('granted_at', { withTimezone: true }).notNull().defaultNow(),
+  revokedAt: timestamp('revoked_at', { withTimezone: true }),
+  revokeReason: text('revoke_reason'),
+  revokedByStaffId: uuid('revoked_by_staff_id'),
+  heldUntil: timestamp('held_until', { withTimezone: true }),
+  basis: jsonb('basis').notNull(),
+});
+export const professionalCompleteSince = pgTable('professional_complete_since', {
+  professionalId: uuid('professional_id').primaryKey(),
+  since: timestamp('since', { withTimezone: true }).notNull().defaultNow(),
+});
+export const HZ_11_BADGE_TABLES = ['professional_badges', 'professional_complete_since'] as const;
+
 /** DQ-2 quotation studio (0142): business details, numbering, rate library, fee options, shares. */
 export const DQ_QUOTATION_STUDIO_TABLES = [
   'pro_quote_profiles',
@@ -2506,6 +2523,7 @@ export const ALL_TABLES = [
   ...PT_08_PUBLICATION_TABLES,
   ...HZ_09_CONSULTATION_TABLES,
   ...HZ_10_PIPELINE_TABLES,
+  ...HZ_11_BADGE_TABLES,
 ] as const;
 
 // ---------------------------------------------------------------------------------------------

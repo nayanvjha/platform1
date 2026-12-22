@@ -20,6 +20,8 @@ import {
   type AdminProfessionalSummary,
   type AdminQualification,
   type ProfessionalStandingResult,
+  type RevokeBadgeResult,
+  type StaffBadges,
 } from '@tatva/contracts';
 import { rolesFor } from '@tatva/core';
 import { Access } from '../../common/access/access.decorator';
@@ -28,6 +30,7 @@ import { ApiError } from '../../common/errors/api-error';
 import { AccessReason, ActionReason } from '../../common/http/action-reason';
 import { ZodPipe } from '../../common/validation/zod.pipe';
 import { AdminProfessionalActions } from './admin-professional-actions.service';
+import { TrustBadgesService } from '../trust-badges/trust-badges.service';
 import { AdminProfessionalReads } from './admin-professional-reads.service';
 
 const uuid = new ParseUUIDPipe({ exceptionFactory: () => new ApiError('NOT_FOUND') });
@@ -44,6 +47,7 @@ export class AdminProfessionalsController {
   constructor(
     private readonly reads: AdminProfessionalReads,
     private readonly actions: AdminProfessionalActions,
+    private readonly badges: TrustBadgesService,
   ) {}
 
   @Get('summary')
@@ -109,6 +113,25 @@ export class AdminProfessionalsController {
     @Body(new ZodPipe(CheckQualification)) body: CheckQualification,
   ): Promise<AdminQualification> {
     return this.actions.checkQualification(actor, id, qualificationId, body, reason);
+  }
+
+  @Get(':id/badges')
+  @staff('GET', '/admin/professionals/{id}/badges')
+  badgeHistory(@Param('id', uuid) id: string): Promise<StaffBadges> {
+    return this.badges.history(id);
+  }
+
+  /** HZ-11 FR-5: take a badge away with a reason; there is no route that grants one. */
+  @Post(':id/badges/:badge/revoke')
+  @HttpCode(200)
+  @staff('POST', '/admin/professionals/{id}/badges/{badge}/revoke')
+  revokeBadge(
+    @CurrentStaff() actor: StaffActor,
+    @Param('id', uuid) id: string,
+    @Param('badge') badge: string,
+    @ActionReason('C1') reason: string,
+  ): Promise<RevokeBadgeResult> {
+    return this.badges.revoke(actor, id, badge, reason);
   }
 
   /** C2 both ways: the shared rule (`standing.ts`) asks at least 10 characters. */

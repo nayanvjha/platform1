@@ -2,6 +2,7 @@ import type { CategoryRef, ProfessionalCard as Card } from '@tatva/contracts';
 import { router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 import { peekCard } from '@/lib/discovery';
+import { useCardBadges } from '@/lib/trust-badges';
 import { space } from '@/theme';
 import { Button } from '../Button';
 import { FilterChip } from '../Display';
@@ -54,10 +55,16 @@ export function CardList({
   onLoadMore: () => void;
   disabled?: boolean;
 }) {
+  const badges = useCardBadges(items.map((c) => c.id));
   return (
     <View style={styles.list}>
       {items.map((c) => (
-        <ProfessionalCard key={c.id} card={c} onPress={() => openProfile(c, from)} />
+        <ProfessionalCard
+          key={c.id}
+          card={c}
+          badges={badges[c.id]}
+          onPress={() => openProfile(c, from)}
+        />
       ))}
       {more === 'loading' ? <CardSkeletons label={DISCOVER.loadingMore} /> : null}
       {hasMore ? (

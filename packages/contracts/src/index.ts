@@ -30,6 +30,7 @@ export * from './reviews';
 export * from './shortlist';
 export * from './consultation';
 export * from './pro-pipeline';
+export * from './trust-badges';
 export * from './safety';
 export * from './boards';
 export * from './board-extras';

@@ -22,6 +22,7 @@ import {
   type ProfessionalUpdateResult,
   type RegistrationState,
   type ServicesResult,
+  type MyBadges,
 } from '@tatva/contracts';
 import { Access, WebSession } from '../../common/access/access.decorator';
 import { RateLimit } from '../../common/rate-limit/rate-limit.decorator';
@@ -32,6 +33,7 @@ import { ProfessionalExtrasService } from './professional-extras.service';
 import { ProfessionalRegistrationService } from './professional-registration.service';
 import { ProfessionalClaimsService } from './professional-claims.service';
 import { ProfessionalsService } from './professionals.service';
+import { TrustBadgesService } from '../trust-badges/trust-badges.service';
 
 const READ = {
   realm: 'app',
@@ -50,6 +52,7 @@ export class ProfessionalsController {
     private readonly photoChecks: PhotoChecksService,
     private readonly registration: ProfessionalRegistrationService,
     private readonly claims: ProfessionalClaimsService,
+    private readonly badges: TrustBadgesService,
   ) {}
 
   @Get()
@@ -115,6 +118,14 @@ export class ProfessionalsController {
   @Access(READ)
   getCompleteness(@CurrentUser() actor: UserActor): Promise<ProfileCompleteness> {
     return this.registration.completeness(actor.userId);
+  }
+
+  /** HZ-11: the badges held and how to earn the rest (404 while off). */
+  @Get('badges')
+  @WebSession()
+  @Access(READ)
+  getBadges(@CurrentUser() actor: UserActor): Promise<MyBadges> {
+    return this.badges.mine(actor);
   }
 
   /** HZ-03: the professional's claims with their evidence state (404 while off). */

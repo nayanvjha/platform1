@@ -363,6 +363,11 @@ async function eraseUser(tx: TransactionSql, userId: string): Promise<void> {
   // HZ-09 (0271): the structured facts of the consultation requests the person sent (area, budget,
   // pincode, note). The first message stays with the conversation as any message does (KEEP).
   await tx`DELETE FROM consultation_requests WHERE requested_by_user_id = ${userId}`;
+  // HZ-11: the erased professional's badge grants, staff reasons and dates.
+  await tx`DELETE FROM professional_badges WHERE professional_id IN
+             (SELECT id FROM professionals WHERE user_id = ${userId})`;
+  await tx`DELETE FROM professional_complete_since WHERE professional_id IN
+             (SELECT id FROM professionals WHERE user_id = ${userId})`;
   // HZ-10 (0272, 0302): a lead's private note, hand moves and stored figures. Both ways: what the
   // erased professional wrote, and what a professional wrote about the erased homeowner. The
   // conversation and the professional row stay, so no cascade fires.

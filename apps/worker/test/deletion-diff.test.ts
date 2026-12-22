@@ -442,6 +442,10 @@ async function seedEverything(): Promise<void> {
             VALUES (${own!.conversation_id}, ${own!.id}, 'My own note')`;
   await sql`INSERT INTO professional_metrics (professional_id, reply_sample, rate_sample,
               requests_received_30d, jobs_won_90d) VALUES (${own!.id}, 1, 1, 1, 0)`;
+  // HZ-11 (0304): their badge grants and since when their profile was complete.
+  await sql`INSERT INTO professional_badges (professional_id, badge, basis)
+            VALUES (${own!.id}, 'verified', '[]'::jsonb)`;
+  await sql`INSERT INTO professional_complete_since (professional_id) VALUES (${own!.id})`;
   await sql`INSERT INTO home_plan_versions (plan_id, version, scene, findings, errors, warnings, status, created_by)
             VALUES (${plan!.id}, 1, '{}'::jsonb, '[]'::jsonb, 0, 0, 'user_edited', ${erased})`;
   // G-10 (0073): the person is an editor on another member's project and added an upload and a
@@ -846,6 +850,8 @@ describe('the deletion diff (D-TC-111)', () => {
       'lead_stage_events',
       'lead_notes',
       'professional_metrics',
+      'professional_badges',
+      'professional_complete_since',
     ]) {
       const [n] = await temp.sql<
         { n: number }[]
