@@ -3,6 +3,7 @@ import {
   type Pipeline,
   type PipelineLead,
   type PipelineStage,
+  proNextStep,
   type ProMetrics,
 } from '@tatva/contracts';
 import { router, useFocusEffect } from 'expo-router';
@@ -241,6 +242,7 @@ export function PipelineScreen() {
                 open.consultation ? `Consultation: ${consultationWords(open.consultation)}` : null,
                 open.lost_reason,
                 open.reply_due ? 'Reply due' : null,
+                proNextStep(open),
               ]
                 .filter((line): line is string => line !== null)
                 .map((line) => (

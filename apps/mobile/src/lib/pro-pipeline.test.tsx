@@ -135,6 +135,7 @@ describe('Leads pipeline', () => {
     serve([lead(1)]);
     await show();
     await press(/Client1/);
+    expect(screen.getByText('Next: reply to the client')).toBeTruthy();
     mockRequest.mockImplementation((path: string) =>
       Promise.resolve(
         path.endsWith('/metrics')
