@@ -558,6 +558,11 @@ export const SETTING = {
     key: 'features.mvx_moodboard_brief',
     schema: FeatureSwitchSetting,
   },
+  /** MB-04: phone editing aids (seed 273). */
+  mvxMoodboardEditingFeatures: {
+    key: 'features.mvx_moodboard_editing',
+    schema: FeatureSwitchSetting,
+  },
   /** PS-02: scale set only from a typed length (seed 230). */
   mvxPlanScaleGateFeatures: { key: 'features.mvx_plan_scale_gate', schema: FeatureSwitchSetting },
   /** PT-05: collaborative boards (seed 242). */
