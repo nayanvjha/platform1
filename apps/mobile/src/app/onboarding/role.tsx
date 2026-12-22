@@ -10,6 +10,15 @@ import { TaskScreen } from '@/components/TaskScreen';
 import { Text } from '@/components/Text';
 import { api, ApiError } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
+import { currentFeatures, useFeatureSnapshot } from '@/lib/features';
+import {
+  dropAnswers,
+  EMPTY_ANSWERS,
+  heldAnswers,
+  holdAnswers,
+  onboardingApi,
+  onboardingOn,
+} from '@/lib/onboarding-intent';
 import { routeFor } from '@/lib/routing';
 import { useScreenOffline } from '@/lib/screen-offline';
 import { space } from '@/theme';
@@ -30,11 +39,30 @@ export default function RoleScreen() {
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [photosFailed, setPhotosFailed] = useState(false);
+  const intentOn = onboardingOn(useFeatureSnapshot());
 
-  function next(chosen: Role) {
-    // A professional continues to the profile set-up (P-01); a homeowner goes home.
+  /** UX-05: only the server says who is asked; a member with a project never is. */
+  async function askIntent(userId: string): Promise<boolean> {
+    if (!onboardingOn(currentFeatures())) return false;
+    // Held before asking: if the server cannot be reached now, Home asks again (OnboardingResume).
+    // Back from the step and on again: what was chosen there stays.
+    await holdAnswers(userId, (await heldAnswers(userId)) ?? EMPTY_ANSWERS);
+    const server = await onboardingApi.state().catch(() => null);
+    if (!server) return false;
+    if (!server.needed) {
+      await dropAnswers();
+      return false;
+    }
+    router.replace('/onboarding/homeowner/intent');
+    return true;
+  }
+
+  async function next(chosen: Role, userId: string) {
+    // A professional continues to the profile set-up (P-01); a homeowner goes home, by way of
+    // the intent step while it is on.
     if (chosen === 'professional') router.replace('/onboarding/pro');
     else {
+      if (await askIntent(userId)) return;
       // H-10 "First arrival after sign-up": the welcome greeting, once (unless a gated action
       // returns the person to the screen it came from).
       const to = routeFor('home');
@@ -58,12 +86,13 @@ export default function RoleScreen() {
       });
       // Adding a role rotates the session: keep the new token.
       await signIn(result.session.token, result.user);
-      next(role);
+      await next(role, result.user.id);
     } catch (err) {
       if (err instanceof ApiError && err.code === 'ROLE_ALREADY_HELD') {
         try {
-          setMe(await api.request('/me', { schema: Me }));
-          next(role);
+          const me = await api.request('/me', { schema: Me });
+          setMe(me);
+          await next(role, me.id);
           return;
         } catch {
           // Fall through to the save failed line.
@@ -83,7 +112,7 @@ export default function RoleScreen() {
   return (
     <TaskScreen
       title="How will you use Tatva?"
-      lead={<ProgressSteps step={3} total={3} />}
+      lead={<ProgressSteps step={3} total={intentOn ? 5 : 3} />}
       onBack={() => router.replace('/onboarding/name')}
       fill
       banner={offline ? <ScreenOfflineBanner message="Your choice is kept." /> : null}

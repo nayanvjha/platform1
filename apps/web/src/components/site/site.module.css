@@ -393,3 +393,36 @@
   gap: var(--tv-space-4);
   color: var(--tv-text-primary);
 }
+
+/* UX-05 web welcome: a field in a column (not the search row), and choices as hairline rows. */
+.stacked {
+  flex: none;
+}
+
+.group {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+/* A legend is not a flex item, so the column's gap does not reach it. */
+.group > legend {
+  margin-bottom: var(--tv-space-12);
+}
+
+.pickRow input {
+  accent-color: var(--tv-action-primary-bg);
+}
+
+.pickMore > summary {
+  padding-block: var(--tv-space-12);
+  cursor: pointer;
+}
+
+.pickRow {
+  display: flex;
+  align-items: center;
+  gap: var(--tv-space-12);
+  min-height: var(--tv-space-48);
+  border-bottom: var(--tv-border-width-hairline) solid var(--tv-border-default);
+}

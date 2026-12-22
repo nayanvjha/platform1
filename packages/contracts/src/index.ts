@@ -29,6 +29,7 @@ export * from './portfolio-consent';
 export * from './reviews';
 export * from './shortlist';
 export * from './consultation';
+export * from './onboarding-homeowner';
 export * from './safety';
 export * from './boards';
 export * from './board-extras';

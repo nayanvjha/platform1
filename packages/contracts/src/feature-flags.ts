@@ -268,6 +268,7 @@ export const FeatureFlagId = z.enum([
   'mvx_project_words',
   // HZ-09 (TATVA-MVP-EXPERIENCE).
   'mvx_consultation',
+  'mvx_onboarding_intent',
 ]);
 export type FeatureFlagId = z.infer<typeof FeatureFlagId>;
 
@@ -1998,6 +1999,17 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     backing: [feature('mvx_consultation')],
     testingDefault: false,
     note: "HZ-09: a homeowner sends a structured consultation request (room, size, budget band, timeline, area, mode, up to three time windows, a message of up to 500 characters) as the first message of the one conversation with a professional (POST /conversations/consultation, Idempotency-Key required; GET /conversations/{id}/consultation; POST /conversations/{id}/consultation/respond for the professional: accept a window or propose another). The message is plain text for older apps; the professional never sees the homeowner's project id. Sharing a board, plan or concept stays the existing enquiry_project_share grants (its own legal gate). Five new requests per member per day. Off everywhere (seed 361) until the phone walk passes. No legal gate of its own. In the MVP by founder decision of 22 Dec 2026, which updates MVP-D-119: the free structured enquiry only, no payment, no calendar and no meeting link made by Tatva.",
+  },
+  {
+    id: 'mvx_onboarding_intent',
+    title: 'Ask a new homeowner what they want to do',
+    area: 'People and projects',
+    brief: false,
+    built: true,
+    backing: [feature('mvx_onboarding_intent')],
+    requires: ['plan_generation'],
+    testingDefault: false,
+    note: 'UX-05: after sign-up a homeowner picks what they want to do (one tap; room, city, pincode and budget band optional), picks interests in the existing taste step, and gets a first project "My home" holding the answers in home_projects.request_brief (GET and POST /me/onboarding/homeowner; sending twice makes one project). Phone and web; Account can change the answers on the same project. A member with a project is never asked. While off the routes answer 404 and sign-up is unchanged. LEGAL FLAG: the wording of the interests step wants counsel review. Off everywhere (seed 440) until the phone walk passes.',
   },
 ];
 
