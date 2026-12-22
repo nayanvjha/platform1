@@ -291,6 +291,8 @@ export const FeatureFlagId = z.enum([
   'mvx_moodboard_palette',
   // AI-04 (TATVA-MVP-EXPERIENCE).
   'mvx_ai_modes',
+  // AI-06 (TATVA-MVP-EXPERIENCE).
+  'mvx_ai_surfaces',
 ]);
 export type FeatureFlagId = z.infer<typeof FeatureFlagId>;
 
@@ -2158,6 +2160,17 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     requires: ['mvx_ai_designer_entry'],
     testingDefault: false,
     note: 'AI-04 part 1: the job step of "Redesign my room" as two cards (Furnish an empty room, Redesign what is there) with the suggestion from the room reading and a furnished-room warning, a furnishing choice for Furnish, and "More ways" (renovate a bare room, renew an old room, soft furnishings only) while ahs_photo_tools is on. Existing settings only; generation, consent and limits are the existing ai_workspace path. No legal gate. Off everywhere (seed 237) until the phone walk passes.',
+  },
+  {
+    id: 'mvx_ai_surfaces',
+    title: 'Walls, floor and light in Redesign my room',
+    area: 'Room photo and Tatva AI',
+    brief: false,
+    built: true,
+    backing: [feature('mvx_ai_surfaces')],
+    requires: ['mvx_ai_designer_entry'],
+    testingDefault: false,
+    note: 'AI-06 part 1: the Look step of "Redesign my room" offers walls, floor, colour palette, time of day and lamp warmth (light marked Early), stored as the existing generation settings and named on the summary. No new route or paid call; surface edits on a finished picture and the colour check are later parts. No legal gate. Off everywhere (seed 239) until the phone walk passes.',
   },
 ];
 

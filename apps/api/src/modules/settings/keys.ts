@@ -692,4 +692,6 @@ export const SETTING = {
   },
   /** AI-04: the job cards of the room designer (seed 237). */
   mvxAiModesFeatures: { key: 'features.mvx_ai_modes', schema: FeatureSwitchSetting },
+  /** AI-06: walls, floor and light in the room designer (seed 239). */
+  mvxAiSurfacesFeatures: { key: 'features.mvx_ai_surfaces', schema: FeatureSwitchSetting },
 } as const;

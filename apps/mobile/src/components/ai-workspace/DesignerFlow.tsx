@@ -51,6 +51,7 @@ import {
   type DesignerStep,
 } from './designer-model';
 import { JobCards } from './JobCards';
+import { SurfacesPanel, surfaceRows } from './SurfacesPanel';
 import { useFirstPassRun } from './FlowEntry';
 import { flowRequest, generateStep, pictureCountLine } from './PhotoFlows';
 import { WsScreen, leave, useWorkspaceAi, workspaceHref } from './WorkspaceScreens';
@@ -247,6 +248,7 @@ function ProjectSteps({
   const features = useFeatures();
   const photoTools = photoToolsOn(features);
   const modes = featureOn(features, 'mvx_ai_modes');
+  const surfaces = featureOn(features, 'mvx_ai_surfaces');
   const ai = useWorkspaceAi();
   const ws = useWorkspaceProject(projectId);
   const [, setFirstPassRun] = useFirstPassRun(projectId);
@@ -315,7 +317,7 @@ function ProjectSteps({
     () => styleLoad.items.find((i) => i.id === draft.style_id)?.display_name ?? null,
     [styleLoad.items, draft.style_id],
   );
-  const rows = assumptions(draft, { styleName, job });
+  const rows = [...assumptions(draft, { styleName, job }), ...(surfaces ? surfaceRows(draft) : [])];
   const room =
     allowanceLoad?.kind === 'ready'
       ? (allowanceLoad.allowance.capabilities.find((x) => x.capability === 'room_redesign') ?? null)
@@ -476,6 +478,7 @@ function ProjectSteps({
             draft={draft}
             styleLoad={styleLoad}
             tested={looks?.tested}
+            surfaces={surfaces}
             onChange={save}
             disabled={!p}
           />
@@ -508,10 +511,13 @@ function LookStep({
   draft,
   styleLoad,
   tested,
+  surfaces = false,
   onChange,
   disabled,
 }: {
   tested?: readonly StyleSlug[];
+  /** AI-06 (`mvx_ai_surfaces`): walls, floor, palette and light under the sentence. */
+  surfaces?: boolean;
   draft: WorkspaceSettings;
   styleLoad: ReturnType<typeof useWorkspaceData>['styleLoad'];
   onChange: (next: WorkspaceSettings) => void;
@@ -558,6 +564,7 @@ function LookStep({
       <WsText variant="caption" tone="secondary">
         {`${text.length} of ${DESIGNER_SENTENCE_MAX}`}
       </WsText>
+      {surfaces ? <SurfacesPanel draft={draft} onChange={onChange} disabled={disabled} /> : null}
     </View>
   );
 }
