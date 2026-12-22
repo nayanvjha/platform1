@@ -403,12 +403,18 @@ export interface MessageRow {
   plan_live_version?: number | null;
 }
 
+/** The share read rule for a card: the same pair check as the read the card opens. */
+const PAIR_OPEN = sql`NOT EXISTS (
+    SELECT 1 FROM conversations pc JOIN professionals pp ON pp.id = pc.professional_id
+     WHERE pc.id = m.conversation_id
+       AND ${sql.raw(blockedBetweenSql('pc.homeowner_user_id', 'pp.user_id'))})`;
+
 /**
  * MB-3: a board card still opens while its share is not revoked, the board is not deleted and the
  * owner's account is active (a suspended owner's shares stop resolving, prompt 04 section 10).
  */
 const BOARD_CARD_ACTIVE = sql`CASE WHEN m.kind = 'board' THEN coalesce((
-    SELECT bs.revoked_at IS NULL AND b.deleted_at IS NULL AND ou.status = 'active'
+    SELECT bs.revoked_at IS NULL AND b.deleted_at IS NULL AND ou.status = 'active' AND ${PAIR_OPEN}
       FROM board_shares bs JOIN boards b ON b.id = bs.board_id JOIN users ou ON ou.id = b.owner_user_id
      WHERE bs.id = (m.card->>'share_id')::uuid), false) END`;
 
@@ -443,7 +449,8 @@ export const MESSAGE_COLUMNS = sql`
     AS brief_run_gone,
   CASE WHEN m.kind = 'plan' THEN (
     SELECT hp.current_version FROM plan_shares ps JOIN home_plans hp ON hp.id = ps.plan_id
-     WHERE ps.id = (m.card->>'share_id')::uuid AND ps.revoked_at IS NULL AND hp.deleted_at IS NULL) END
+     WHERE ps.id = (m.card->>'share_id')::uuid AND ps.revoked_at IS NULL AND hp.deleted_at IS NULL
+       AND ${PAIR_OPEN}) END
     AS plan_live_version`;
 
 /** The viewer's open report on each message, for the "You reported this message." line. */
