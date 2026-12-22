@@ -1,4 +1,4 @@
-import type { ConsultationCreate } from '@tatva/contracts';
+import type { ConsultationCreate, ErrorCode } from '@tatva/contracts';
 import { CONSULT_COPY } from './consultation-copy';
 
 /** HZ-09 FR-2, FR-3 (web): the pure rules behind the project part of the request. */
@@ -46,6 +46,11 @@ export function projectBody(
   };
 }
 
+const PROJECT_WORDS: Partial<Record<ErrorCode, string>> = {
+  AI_OUTPUT_UNDER_REVIEW: CONSULT_COPY.conceptChecking,
+  PROJECT_ARCHIVED: CONSULT_COPY.archived,
+};
+
 /**
  * The words for a refusal about the project part, or null when the refusal is about something else.
  * A 404 with a project may be the project (removed, or no longer the member's), so it says so.
@@ -54,8 +59,8 @@ export function projectRefusal(
   r: { status: number; code: string; details: Record<string, unknown> },
   project: ProjectBody,
 ): string | null {
-  if (r.code === 'AI_OUTPUT_UNDER_REVIEW') return CONSULT_COPY.conceptChecking;
-  if (r.code === 'PROJECT_ARCHIVED') return CONSULT_COPY.archived;
+  const words = PROJECT_WORDS[r.code as ErrorCode];
+  if (words) return words;
   if (r.code === 'VALIDATION_FAILED' && JSON.stringify(r.details).includes('not_on_project'))
     return CONSULT_COPY.notOnProject;
   return r.status === 404 && project.home_project_id ? CONSULT_COPY.projectGone : null;
