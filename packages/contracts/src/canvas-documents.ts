@@ -1,5 +1,7 @@
 import { CropInsets } from './canvas';
 import { DeclaredAi } from './provenance';
+import { RoomType } from './portfolio';
+import { StyleSlug } from './style-specs';
 import { z } from './zod';
 
 const isoInstant = z.iso.datetime({ offset: false });
@@ -295,9 +297,31 @@ export type CanvasDocumentFull = z.infer<typeof CanvasDocumentFull>;
 export const CanvasDocumentList = z.object({ data: z.array(CanvasDocument) }).strict();
 export type CanvasDocumentList = z.infer<typeof CanvasDocumentList>;
 
+/**
+ * MB-02 (`mvx_moodboard_brief`): a starting brief for a new moodboard. The server writes a removable
+ * label ("Living room, Japandi") and a row of swatches from the colour story, so web and phone agree.
+ * Ignored while the switch is off. Room values are the board rooms; styles are the 15 style slugs.
+ */
+export const CanvasStartBrief = z
+  .object({
+    room: RoomType.optional(),
+    style: StyleSlug.optional(),
+    /** The colour story, up to 6 colours; absent with a style, the style's swatch colours. */
+    palette: z
+      .array(z.string().regex(/^#[0-9a-f]{6}$/i))
+      .max(6)
+      .optional(),
+  })
+  .strict();
+export type CanvasStartBrief = z.infer<typeof CanvasStartBrief>;
+
 /** W0.03: every new canvas belongs to a home project (the client defaults to the current one). */
 export const CanvasDocumentCreate = z
-  .object({ title: z.string().trim().min(1).max(120), home_project_id: id })
+  .object({
+    title: z.string().trim().min(1).max(120),
+    home_project_id: id,
+    brief: CanvasStartBrief.optional(),
+  })
   .strict();
 export type CanvasDocumentCreate = z.infer<typeof CanvasDocumentCreate>;
 

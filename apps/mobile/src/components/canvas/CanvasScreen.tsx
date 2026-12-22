@@ -61,8 +61,13 @@ import { OpacitySheet } from './OpacitySheet';
 import { FillSheet } from './FillSheet';
 import { CANVAS_WORDS } from './phone-boards-copy';
 import { POLISH_WORDS } from './phone-polish-copy';
+import { AddSheet } from './AddSheet';
+import { ProductsSheet } from './ProductsSheet';
+import { EDITING_WORDS, IMPORT_WORDS, PALETTE_WORDS } from './editing-copy';
+import { paletteApi, swatchRowOps } from '@/lib/canvas/palette-extract';
 import { PlanThisSheet } from './PlanThisSheet';
 import { SceneView } from './SceneView';
+import { guideOnScreen, smartSnap, type SmartGuide } from '@/lib/canvas/smart-guides';
 
 /** The sheets drawn with `CanvasSheet`: on a tablet they stand beside the canvas. */
 const BESIDE: ReadonlySet<string> = new Set([
@@ -121,6 +126,17 @@ export function CanvasScreen({
     phoneBoards && featureOn(features, 'board_brief') && featureOn(features, 'plan_generation');
   // SMC-15: large tools, a small toolbar by the selection and the tablet layout. Off: none of it.
   const polish = featureOn(features, 'smc_canvas_polish');
+  // MB-04: smart guides while moving, two-finger tap to fit, a word on locked items.
+  const ergonomics = featureOn(features, 'mvx_moodboard_editing');
+  const [snapOn, setSnapOn] = useState(true);
+  // MB-03: one Add sheet (saved ideas, products, my photos, the project, camera).
+  const importsOn = featureOn(features, 'mvx_moodboard_imports');
+  const interior = featureOn(features, 'canvas_interior_tools');
+  // MB-05: "Colours from this photo" adds the photo's measured colours as swatches under it.
+  const paletteOn = featureOn(features, 'mvx_moodboard_palette');
+  // MB-06: "What is on this moodboard" lists the real products, with the size in words and no price.
+  const productsOn = featureOn(features, 'mvx_moodboard_products');
+  const [guides, setGuides] = useState<SmartGuide[]>([]);
   const c = useCanvasDoc(id, phoneBoards);
   const offline = useIsOffline();
   /** SMC-26: the link's "Plan this" has been answered. */
@@ -155,6 +171,8 @@ export function CanvasScreen({
     | 'elements'
     | 'item'
     | 'move'
+    | 'add'
+    | 'products'
     | null
   >(null);
   const [deleting, setDeleting] = useState<'ask' | 'busy' | 'failed' | null>(null);
@@ -342,7 +360,18 @@ export function CanvasScreen({
       if (tool !== 'select' && edit) return create(p, tool);
       if (handleUnder(e.x, e.y)) return;
       const hit = hitTest(sc, p);
+      if (ergonomics && edit && hit && sc.get(hit)?.locked) setNotice(EDITING_WORDS.locked);
       setSelected(hit ? [hit] : []);
+    });
+  // MB-04 FR-9: two fingers tapped together fit everything on the page to the screen.
+  const fit = Gesture.Tap()
+    .runOnJS(true)
+    .minPointers(2)
+    .maxDistance(TAP_SLOP * 4)
+    .onEnd(() => {
+      if (!ergonomics || present !== null) return;
+      setView(null);
+      AccessibilityInfo.announceForAccessibility(EDITING_WORDS.fitted);
     });
   const long = Gesture.LongPress()
     .runOnJS(true)
@@ -381,17 +410,24 @@ export function CanvasScreen({
         const el = d.start.get(one.id)!;
         return setLive([{ ...el, ...draggedBy(d.kind, el, box, d.v, d.from, e) }]);
       }
-      const dx = Math.round(e.translationX / v.scale);
-      const dy = Math.round(e.translationY / v.scale);
-      setLive(
-        selected
-          .map((s) => d.start.get(s))
-          .filter((s) => s !== undefined)
-          .filter((s) => !s.locked)
-          .map((s) => ({ ...s, x: s.x + dx, y: s.y + dy })),
+      const movers = selected.filter((s) => d.start.get(s) && !d.start.get(s)!.locked);
+      const snapped = smartSnap(
+        d.start,
+        movers,
+        e.translationX / v.scale,
+        e.translationY / v.scale,
+        v.scale,
+        ergonomics && snapOn,
       );
+      const dx = Math.round(snapped.dx);
+      const dy = Math.round(snapped.dy);
+      setGuides(snapped.guides);
+      setLive(movers.map((s) => d.start.get(s)!).map((s) => ({ ...s, x: s.x + dx, y: s.y + dy })));
     })
-    .onFinalize(() => setLive([]))
+    .onFinalize(() => {
+      setLive([]);
+      setGuides([]);
+    })
     .onEnd((e) => {
       const d = drag.current;
       drag.current = null;
@@ -407,8 +443,16 @@ export function CanvasScreen({
         return void c.apply([{ op: 'update', id: one.id, fields }]);
       }
       if (!d || d.kind !== 'move') return;
-      const dx = Math.round(e.translationX / v.scale);
-      const dy = Math.round(e.translationY / v.scale);
+      const end = smartSnap(
+        d.start,
+        selected.filter((s) => d.start.get(s) && !d.start.get(s)!.locked),
+        e.translationX / v.scale,
+        e.translationY / v.scale,
+        v.scale,
+        ergonomics && snapOn,
+      );
+      const dx = Math.round(end.dx);
+      const dy = Math.round(end.dy);
       c.apply(
         selected
           .filter((s) => !sc.get(s)?.locked)
@@ -458,15 +502,20 @@ export function CanvasScreen({
       }
     });
   /* eslint-enable react-hooks/refs */
-  const gestures = Gesture.Race(Gesture.Simultaneous(pan, zoom), Gesture.Exclusive(long, tap));
+  // MB-04: the two-finger fit joins only with its switch on, so off is exactly the old arbitration.
+  const gestures = Gesture.Race(
+    Gesture.Simultaneous(pan, zoom),
+    ergonomics ? Gesture.Exclusive(fit, long, tap) : Gesture.Exclusive(long, tap),
+  );
 
   // The two handles of the one selected item, drawn small inside a 44 pt touch area.
   const abs = one ? scene.absoluteRect(shown, one.id) : null;
   const spots = abs && edit && !one?.locked ? handleSpots(v, abs, ROTATE_GAP) : null;
 
-  const addPhoto = async () => {
-    const picked = await pickImage('library');
-    if (!picked || picked === 'denied') return;
+  const addPhoto = async (from: 'library' | 'camera' = 'library'): Promise<'denied' | void> => {
+    const picked = await pickImage(from);
+    if (picked === 'denied') return 'denied';
+    if (!picked) return;
     if (phoneBoards)
       return void uploads
         .add(picked, toCanvas(v, area.w / 2, area.h / 2))
@@ -527,6 +576,25 @@ export function CanvasScreen({
     ...(canStyle && unlocked && scene.hasPicture(unlocked)
       ? [item(CANVAS_EDIT.crop, 'crop', () => setCropping(unlocked.id), offline)]
       : []),
+    ...(paletteOn && one && (one.type === 'image' || one.type === 'product') && one.props.file_id
+      ? [
+          item(
+            PALETTE_WORDS.extract,
+            'palette',
+            () => {
+              setNotice(PALETTE_WORDS.measuring);
+              void paletteApi.extract(id, one.id).then(
+                (p) => {
+                  c.apply(swatchRowOps(one, p.colours, () => Crypto.randomUUID(), top()));
+                  setNotice(PALETTE_WORDS.added(p.colours.length));
+                },
+                () => setNotice(PALETTE_WORDS.failed),
+              );
+            },
+            offline,
+          ),
+        ]
+      : []),
     item('Duplicate', 'duplicate', () =>
       c.apply(
         scene.pasteOps(scene.copyToClipboard(sc, selected), () => Crypto.randomUUID(), 16, top()),
@@ -554,6 +622,13 @@ export function CanvasScreen({
         selected.map((s) => ({ op: 'update', id: s, fields: { locked: !sc.get(s)!.locked } })),
       ),
     ),
+    ...(ergonomics
+      ? [
+          item(snapOn ? EDITING_WORDS.snapOff : EDITING_WORDS.snapOn, 'align-centre-vertical', () =>
+            setSnapOn((on) => !on),
+          ),
+        ]
+      : []),
     ...(selected.length > 1
       ? [
           item('Align left', 'align-start-horizontal', () =>
@@ -580,6 +655,7 @@ export function CanvasScreen({
       active: tool === t.tool,
       onPress: () => setTool(t.tool),
     })),
+    ...(importsOn ? [item(IMPORT_WORDS.add, 'add', () => setSheet('add'), offline)] : []),
     item('Photo', 'image-add', () => void addPhoto(), offline),
     ...(templates
       ? [item(CANVAS_WORDS.templates, 'view-grid', () => setSheet('templates'), offline)]
@@ -786,6 +862,14 @@ export function CanvasScreen({
               />
             ))
           : null}
+        {guides.map((g) => (
+          <View
+            key={`${g.axis}:${g.at}`}
+            pointerEvents="none"
+            testID={`canvas-guide-${g.axis}`}
+            style={[styles.guide, guideOnScreen(g, v)]}
+          />
+        ))}
         {scene.childrenOf(sc, null).length === 0 && !(polish && edit) ? (
           <Text variant="body" tone="secondary" style={styles.empty}>
             {edit
@@ -939,6 +1023,13 @@ export function CanvasScreen({
               <ListRow title="Versions" onPress={() => setSheet('versions')} />
             </>
           )}
+          {productsOn ? (
+            <ListRow
+              title="What is on this moodboard"
+              onPress={() => setSheet('products')}
+              testID="canvas-products"
+            />
+          ) : null}
           {polish && planThis && edit ? (
             <ListRow title={CANVAS_WORDS.planThis} onPress={() => setSheet('plan')} />
           ) : null}
@@ -1051,6 +1142,30 @@ export function CanvasScreen({
             docId={id}
             offline={offline}
             onSelect={selectFound}
+          />
+        ) : null}
+        {productsOn ? (
+          <ProductsSheet
+            visible={sheet === 'products'}
+            onClose={() => setSheet(null)}
+            docId={id}
+            offline={offline}
+          />
+        ) : null}
+        {importsOn && edit ? (
+          <AddSheet
+            visible={sheet === 'add'}
+            onClose={() => setSheet(null)}
+            docId={id}
+            interior={interior}
+            inProject={!!c.meta?.project_id}
+            centre={toCanvas(v, area.w / 2, area.h / 2)}
+            offline={offline}
+            onAdded={(n) => {
+              setNotice(n ? IMPORT_WORDS.added(n) : IMPORT_WORDS.noneAdded);
+              if (n) void c.reload();
+            }}
+            onCamera={() => addPhoto('camera')}
           />
         ) : null}
         {canStyle && edit && one && scene.canFade(one) ? (
@@ -1242,6 +1357,8 @@ const styles = StyleSheet.create({
     borderRadius: radius.float,
   },
   dim: { opacity: 0.4 },
+  // MB-04: a smart guide, one hairline in the selection colour.
+  guide: { position: 'absolute', backgroundColor: color.borderSelected },
   handle: {
     position: 'absolute',
     width: KNOB,

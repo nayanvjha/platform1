@@ -670,4 +670,24 @@ export const SETTING = {
   /** SI-008 (seed 057): architect calibration state and founder sign-off for the index. */
   spatialAiFeatures: { key: 'features.spatial_ai', schema: FeatureSwitchSetting },
   spatialCalibration: { key: 'spatial.calibration', schema: SpatialCalibrationSetting },
+  /** MB-02: moodboard starting brief (seed 272). */
+  mvxMoodboardBriefFeatures: {
+    key: 'features.mvx_moodboard_brief',
+    schema: FeatureSwitchSetting,
+  },
+  /** MB-04: phone editing aids (seed 273). */
+  mvxMoodboardEditingFeatures: {
+    key: 'features.mvx_moodboard_editing',
+    schema: FeatureSwitchSetting,
+  },
+  /** MB-03: phone Add sheet (seed 274). */
+  mvxMoodboardImportsFeatures: {
+    key: 'features.mvx_moodboard_imports',
+    schema: FeatureSwitchSetting,
+  },
+  /** MB-05: palette from a photo (seed 275). */
+  mvxMoodboardPaletteFeatures: {
+    key: 'features.mvx_moodboard_palette',
+    schema: FeatureSwitchSetting,
+  },
 } as const;

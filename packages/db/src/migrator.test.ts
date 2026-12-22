@@ -3001,8 +3001,16 @@ describe('0030 and 0031 content library (TC3.1, D-TC-37 to D-TC-41, D-TC-47, D-T
     expect(refs.length).toBeGreaterThan(0);
     for (const r of refs) {
       if (r.tbl === 'files') continue; // library files made by the tests below are the holder's
+      // MB-02 seed 272: starter templates belong to the library author by rule (0210
+      // canvas_documents_template_ck); any other canvas row pointing at the holder still counts.
+      const notTemplate =
+        r.tbl === 'canvas_documents'
+          ? ` AND kind <> 'template'`
+          : r.tbl === 'canvas_elements'
+            ? ` AND document_id NOT IN (SELECT id FROM canvas_documents WHERE kind = 'template')`
+            : '';
       const [row] = await temp.sql.unsafe<{ n: number }[]>(
-        `SELECT count(*)::int AS n FROM ${r.tbl} WHERE "${r.col}" = $1`,
+        `SELECT count(*)::int AS n FROM ${r.tbl} WHERE "${r.col}" = $1${notTemplate}`,
         [HOLDER],
       );
       expect({ ref: `${r.tbl}.${r.col}`, n: row!.n }).toEqual({ ref: `${r.tbl}.${r.col}`, n: 0 });

@@ -19,6 +19,7 @@ import {
   type BoardPlanStartBody,
   type BoardCheckBody,
   type CanvasOp,
+  type CanvasStartBrief,
   type CanvasPasteBody,
 } from '@tatva/contracts';
 import { z } from 'zod';
@@ -33,12 +34,12 @@ const S = 'B-04' as const;
 
 export const canvasDocsApi = {
   list: () => api.request('/canvas/documents', { schema: CanvasDocumentList, screenId: S }),
-  /** A new canvas in a home project the member may edit. */
-  create: (title: string, homeProjectId: string, key: string) =>
+  /** A new canvas in a home project the member may edit. MB-02: `brief` only with its switch on. */
+  create: (title: string, homeProjectId: string, key: string, brief?: CanvasStartBrief) =>
     api.request('/canvas/documents', {
       method: 'POST',
       idempotencyKey: key,
-      body: { title, home_project_id: homeProjectId },
+      body: { title, home_project_id: homeProjectId, ...(brief ? { brief } : {}) },
       schema: CanvasDocument,
       screenId: S,
     }),
