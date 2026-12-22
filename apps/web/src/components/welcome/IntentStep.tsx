@@ -8,6 +8,12 @@ import {
   OnboardingRoom,
   ProBudgetBand,
   type OnboardingHomeownerRequest,
+  READING_ROOM_LABELS,
+  TASTE_MAX_PICKS,
+  TASTE_MIN_PICKS,
+  TasteView,
+  type PutTaste,
+  type TasteRoom,
 } from '@tatva/contracts';
 import { buttonClass } from '@tatva/ui-web';
 import { useState } from 'react';
@@ -44,33 +50,76 @@ export function landingHref(
   }
 }
 
+const sentence = (words: string) => words.charAt(0).toUpperCase() + words.slice(1);
+
+/** What the two screens hold, kept by the caller so Back loses nothing. */
+export interface IntentDraft {
+  intent: OnboardingIntent | null;
+  city: string;
+  pincode: string;
+  room: string;
+  budget: string;
+  rooms: TasteRoom[];
+  styles: string[];
+}
+export const EMPTY_DRAFT: IntentDraft = {
+  intent: null,
+  city: '',
+  pincode: '',
+  room: '',
+  budget: '',
+  rooms: [],
+  styles: [],
+};
+
 /**
- * The web twin of the phone's intent step. One choice; room, city, pincode and budget are optional.
- * A failure or a lost connection keeps the answers on the page, and sending again keeps one project.
- * The interests step is the app's: the web has no taste picker.
+ * The web twin of the phone's intent and interests steps. One choice; room, city, pincode and
+ * budget are optional. Nothing is sent until the last screen, so Back changes nothing on the
+ * server. Interests are PT-01's taste (`/studio/preferences/taste`), asked on one screen with Skip
+ * always there; while taste is off (404) the screen is left out. A failure or a lost connection
+ * keeps the answers on the page, and sending again keeps one project.
  */
-export function IntentStep({ doneHref }: { doneHref: string }) {
-  const [intent, setIntent] = useState<OnboardingIntent | null>(null);
-  const [city, setCity] = useState('');
-  const [pincode, setPincode] = useState('');
-  const [room, setRoom] = useState('');
-  const [budget, setBudget] = useState('');
+export function IntentStep({
+  doneHref,
+  initial = EMPTY_DRAFT,
+  onDraft,
+  onBack,
+  onScreen,
+}: {
+  doneHref: string;
+  initial?: IntentDraft;
+  onDraft?: (d: IntentDraft) => void;
+  onBack?: () => void;
+  onScreen?: (s: 'intent' | 'interests') => void;
+}) {
+  const [draft, setDraft] = useState(initial);
+  const [screen, setScreenState] = useState<'intent' | 'interests'>('intent');
+  const [view, setView] = useState<TasteView | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  async function send() {
-    if (busy || !intent) return;
-    const pin = pincode.trim();
-    if (pin && !ONBOARDING_PINCODE.test(pin)) return setError(C.pincodeBad);
-    const body: OnboardingHomeownerRequest = {
-      intent,
-      ...(city.trim() ? { city: city.trim() } : {}),
-      ...(pin ? { pincode: pin } : {}),
-      ...(room ? { room: OnboardingRoom.parse(room) } : {}),
-      ...(budget ? { budget_band: ProBudgetBand.parse(budget) } : {}),
-    };
-    setBusy(true);
+  const change = (patch: Partial<IntentDraft>) => {
+    const next = { ...draft, ...patch };
+    setDraft(next);
+    onDraft?.(next);
+  };
+  const setScreen = (s: 'intent' | 'interests') => {
     setError(null);
+    setScreenState(s);
+    onScreen?.(s);
+  };
+
+  async function finish() {
+    const pin = draft.pincode.trim();
+    const city = draft.city.trim();
+    const body: OnboardingHomeownerRequest = {
+      intent: draft.intent!,
+      ...(city ? { city } : {}),
+      ...(pin ? { pincode: pin } : {}),
+      ...(draft.room ? { room: OnboardingRoom.parse(draft.room) } : {}),
+      ...(draft.budget ? { budget_band: ProBudgetBand.parse(draft.budget) } : {}),
+    };
     const r = await memberFetch('/me/onboarding/homeowner', OnboardingHomeownerResult, {
       method: 'POST',
       body,
@@ -81,12 +130,157 @@ export function IntentStep({ doneHref }: { doneHref: string }) {
     setBusy(false);
   }
 
+  const putTaste = (body: PutTaste) =>
+    memberFetch('/studio/preferences/taste', TasteView, { method: 'PUT', body });
+
+  async function loadInterests() {
+    setBusy(true);
+    setLoadFailed(false);
+    const r = await memberFetch('/studio/preferences/taste', TasteView);
+    // Off: there is no interests screen, so this was the last one.
+    if (!r.ok && r.status === 404) return finish();
+    if (r.ok) {
+      setView(r.data);
+      if (draft.rooms.length + draft.styles.length === 0)
+        change({ rooms: r.data.taste.rooms, styles: r.data.taste.styles });
+    } else setLoadFailed(true);
+    setScreen('interests');
+    setBusy(false);
+  }
+
+  function next() {
+    if (busy || !draft.intent) return;
+    const pin = draft.pincode.trim();
+    if (pin && !ONBOARDING_PINCODE.test(pin)) return setError(C.pincodeBad);
+    setError(null);
+    void loadInterests();
+  }
+
+  async function save() {
+    if (busy) return;
+    setBusy(true);
+    setError(null);
+    const r = await putTaste({
+      rooms: draft.rooms,
+      styles: draft.styles,
+      role: 'homeowner',
+      onboarding: 'done',
+    });
+    if (r.ok) return finish();
+    setError(C.interests.saveFailed);
+    setBusy(false);
+  }
+
+  /** Skip moves on whether or not the skip could be noted. */
+  async function skip() {
+    if (busy) return;
+    setBusy(true);
+    setError(null);
+    await putTaste({ onboarding: 'skipped' });
+    return finish();
+  }
+
+  const alert = error ? (
+    <p role="alert" className={styles.notice}>
+      {error}
+    </p>
+  ) : null;
+  const status = busy ? <p role="status">{C.setting}</p> : null;
+  const back = (to: () => void) => (
+    <button type="button" className={buttonClass('tertiary', 'lg')} onClick={to} disabled={busy}>
+      {C.back}
+    </button>
+  );
+
+  if (screen === 'interests') {
+    const picks = draft.rooms.length + draft.styles.length;
+    const full = picks >= TASTE_MAX_PICKS;
+    const toggle = <T extends string>(list: T[], v: T) =>
+      list.includes(v) ? list.filter((x) => x !== v) : [...list, v];
+    const row = (value: string, label: string, on: boolean, flip: () => void) => (
+      <label key={value} className={styles.choice}>
+        <span>
+          <input type="checkbox" name={value} checked={on} disabled={!on && full} onChange={flip} />{' '}
+          <span className="t-title-3">{label}</span>
+        </span>
+      </label>
+    );
+    return (
+      <div className={styles.hero} data-screen="interests">
+        <h1 className={styles.headline}>{C.interests.title}</h1>
+        <p className={styles.lede}>{C.interests.lede}</p>
+        {loadFailed ? (
+          <>
+            <p role="alert" className={styles.notice}>
+              {C.interests.loadFailed}
+            </p>
+            <button
+              type="button"
+              className={buttonClass('secondary', 'lg')}
+              onClick={() => void loadInterests()}
+              disabled={busy}
+            >
+              {C.retry}
+            </button>
+          </>
+        ) : null}
+        {view ? (
+          <>
+            <fieldset className={styles.hero}>
+              <legend className="t-title-3">{C.interests.rooms}</legend>
+              {view.options.rooms.map((r) =>
+                row(r, sentence(READING_ROOM_LABELS[r]), draft.rooms.includes(r), () =>
+                  change({ rooms: toggle(draft.rooms, r) }),
+                ),
+              )}
+            </fieldset>
+            {view.options.styles.length > 0 ? (
+              <fieldset className={styles.hero}>
+                <legend className="t-title-3">{C.interests.styles}</legend>
+                {view.options.styles.map((s) =>
+                  row(s.slug, s.name, draft.styles.includes(s.slug), () =>
+                    change({ styles: toggle(draft.styles, s.slug) }),
+                  ),
+                )}
+              </fieldset>
+            ) : null}
+            <p aria-live="polite">{C.interests.count(picks, TASTE_MIN_PICKS)}</p>
+          </>
+        ) : null}
+        {alert}
+        {status}
+        <div className={styles.actions}>
+          {view ? (
+            <button
+              type="button"
+              className={buttonClass('primary', 'lg')}
+              onClick={() => void save()}
+              disabled={busy || picks < TASTE_MIN_PICKS}
+            >
+              {C.interests.finish}
+            </button>
+          ) : null}
+          <button
+            type="button"
+            className={buttonClass('tertiary', 'lg')}
+            onClick={() => void skip()}
+            disabled={busy}
+          >
+            {C.interests.skip}
+          </button>
+          {back(() => setScreen('intent'))}
+        </div>
+      </div>
+    );
+  }
+
   return (
     <form
       className={styles.hero}
+      data-screen="intent"
       onSubmit={(e) => {
         e.preventDefault();
-        void send();
+        next();
       }}
     >
       <fieldset className={styles.hero}>
@@ -98,8 +292,8 @@ export function IntentStep({ doneHref }: { doneHref: string }) {
                 type="radio"
                 name="intent"
                 value={i}
-                checked={intent === i}
-                onChange={() => setIntent(i)}
+                checked={draft.intent === i}
+                onChange={() => change({ intent: i })}
               />{' '}
               <span className="t-title-3">{C.choices[i]}</span>
             </span>
@@ -113,8 +307,8 @@ export function IntentStep({ doneHref }: { doneHref: string }) {
           <select
             id="welcome-room"
             className={styles.searchInput}
-            value={room}
-            onChange={(e) => setRoom(e.target.value)}
+            value={draft.room}
+            onChange={(e) => change({ room: e.target.value })}
           >
             <option value="">{C.notSure}</option>
             {OnboardingRoom.options.map((r) => (
@@ -127,27 +321,27 @@ export function IntentStep({ doneHref }: { doneHref: string }) {
           <input
             id="welcome-city"
             className={styles.searchInput}
-            value={city}
+            value={draft.city}
             maxLength={ONBOARDING_CITY_MAX}
             autoComplete="address-level2"
-            onChange={(e) => setCity(e.target.value)}
+            onChange={(e) => change({ city: e.target.value })}
           />
           <label htmlFor="welcome-pincode">{C.pincode}</label>
           <input
             id="welcome-pincode"
             className={styles.searchInput}
-            value={pincode}
+            value={draft.pincode}
             maxLength={6}
             inputMode="numeric"
             autoComplete="postal-code"
-            onChange={(e) => setPincode(e.target.value)}
+            onChange={(e) => change({ pincode: e.target.value })}
           />
           <label htmlFor="welcome-budget">{C.budget}</label>
           <select
             id="welcome-budget"
             className={styles.searchInput}
-            value={budget}
-            onChange={(e) => setBudget(e.target.value)}
+            value={draft.budget}
+            onChange={(e) => change({ budget: e.target.value })}
           >
             <option value="">{C.notSure}</option>
             {ProBudgetBand.options.map((b) => (
@@ -158,15 +352,18 @@ export function IntentStep({ doneHref }: { doneHref: string }) {
           </select>
         </div>
       </details>
-      {error ? (
-        <p role="alert" className={styles.notice}>
-          {error}
-        </p>
-      ) : null}
-      {busy ? <p role="status">{C.setting}</p> : null}
-      <button type="submit" className={buttonClass('primary', 'lg')} disabled={busy || !intent}>
-        {error && !busy ? C.retry : WELCOME_COPY.continue}
-      </button>
+      {alert}
+      {status}
+      <div className={styles.actions}>
+        <button
+          type="submit"
+          className={buttonClass('primary', 'lg')}
+          disabled={busy || !draft.intent}
+        >
+          {error && !busy ? C.retry : WELCOME_COPY.continue}
+        </button>
+        {onBack ? back(onBack) : null}
+      </div>
     </form>
   );
 }
