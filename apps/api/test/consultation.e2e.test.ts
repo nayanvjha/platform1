@@ -478,6 +478,22 @@ describe('the project behind the request', () => {
     expect(read.body).not.toHaveProperty('request_brief');
   });
 
+  it('keeps every other key of the project request brief', async () => {
+    const m = await member('Leela Bose');
+    await h.db
+      .sql`UPDATE home_projects SET request_brief = '{"intent":"renovate","pincode":"560001"}'::jsonb
+                    WHERE id = ${m.project}`;
+    await send(
+      m.token,
+      body(pro.proId, { home_project_id: m.project, update_project: true }),
+    ).expect(201);
+    expect(await brief(m.project)).toMatchObject({
+      intent: 'renovate',
+      room_focus: 'kitchen',
+      pincode: '122011',
+    });
+  });
+
   it('lets a viewer of the project link it but not change it, and a stranger neither', async () => {
     const m = await member('Bina Shah');
     const viewer = await k.homeowner('Chetan Shah', 'homeowner');
