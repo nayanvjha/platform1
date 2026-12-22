@@ -1,0 +1,91 @@
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import LookScreen from '@/app/discover/look';
+import type * as ApiModule from '@/lib/api';
+
+// INT-03: the look screen sends only the board, shows the recorded reasons, and removing a style
+// chip asks again with the styles that are left.
+type RequestOpts = { method?: string; body?: unknown };
+const mockRequest = jest.fn<Promise<unknown>, [string, RequestOpts?]>();
+jest.mock('@/lib/api', () => {
+  const actual = jest.requireActual<typeof ApiModule>('@/lib/api');
+  return {
+    ...actual,
+    api: { request: (path: string, opts?: RequestOpts) => mockRequest(path, opts) },
+  };
+});
+const mockBoard = '00000000-0000-4000-8000-000000000009';
+jest.mock('expo-router', () => ({
+  router: { push: jest.fn(), back: jest.fn(), canGoBack: () => true, replace: jest.fn() },
+  useLocalSearchParams: () => ({ board: mockBoard }),
+}));
+jest.mock('@/components/discovery/MessageAction', () => ({
+  useMessageAction: () => ({ onMessage: jest.fn(), dialogs: null }),
+}));
+jest.mock('@/lib/features', () => ({
+  useFeatures: () => ({}),
+  currentFeatures: () => ({}),
+  featureOn: () => true,
+}));
+
+const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+const look = (styles: { id: string; name: string }[], results: unknown[]) => ({
+  results,
+  total: results.length,
+  applied: {
+    trade: { slug: 'interior-designers', name: 'Interior designer' },
+    city: null,
+    styles,
+    budget_band: null,
+  },
+  unmatched: [],
+  sorted_by: 'Sorted by: style match.',
+  ranking_version: 1,
+});
+const result = {
+  card: {
+    id: id(1),
+    slug: 'test-pro',
+    display_name: 'TEST Pro',
+    business_name: null,
+    primary_category: { id: id(2), slug: 'interior-designers', name: 'Interior designer' },
+    categories: [{ id: id(2), slug: 'interior-designers', name: 'Interior designer' }],
+    localities: [],
+    years_experience: null,
+    cover: null,
+    verified_at: '2026-12-01T00:00:00Z',
+    first_reply_median_s: null,
+    is_sample: false,
+  },
+  reasons: ['Portfolio has 1 project tagged TEST Modern'],
+  photos: [],
+};
+const metrics = {
+  frame: { x: 0, y: 0, width: 390, height: 844 },
+  insets: { top: 0, left: 0, right: 0, bottom: 0 },
+};
+const settle = () =>
+  act(async () => {
+    await new Promise((r) => setTimeout(r, 0));
+  });
+
+it('shows the reasons, refetches without a removed style, and says when nobody fits', async () => {
+  mockRequest
+    .mockResolvedValueOnce(look([{ id: id(7), name: 'TEST Modern' }], [result]))
+    .mockResolvedValueOnce(look([], []));
+  render(
+    <SafeAreaProvider initialMetrics={metrics}>
+      <LookScreen />
+    </SafeAreaProvider>,
+  );
+  await settle();
+  expect(mockRequest.mock.calls[0]).toEqual([
+    '/professionals/for-look',
+    expect.objectContaining({ method: 'POST', body: { board_id: mockBoard } }),
+  ]);
+  expect(screen.getByText(/Portfolio has 1 project tagged TEST Modern/)).toBeTruthy();
+  fireEvent.press(screen.getByLabelText('Remove filter: TEST Modern'));
+  await settle();
+  expect(mockRequest.mock.calls[1]![1]!.body).toEqual({ board_id: mockBoard, style_ids: [] });
+  expect(screen.getByText('No one fits this look yet')).toBeTruthy();
+});
