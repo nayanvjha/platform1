@@ -2,6 +2,7 @@ import {
   ProfessionalPage,
   ProfessionalProfile,
   PublicClaims,
+  type PublicReview,
   type ReviewSummary,
 } from '@tatva/contracts';
 import { istMonth, profilePhotoOf } from '@tatva/core';
@@ -193,6 +194,22 @@ export default function ProfileScreen() {
       report: { target_type: 'user', professional_id: p.id },
       block: { professional_id: p.id },
       onDone: retry,
+    });
+  };
+
+  // HZ-05: report one review; a guest signs in first and comes back here.
+  const reportReview = (r: PublicReview) => {
+    if (!p) return;
+    if (!me) {
+      signInFlow.startGated(AFTER.signIn, `/professionals/${p.slug}`);
+      router.push('/sign-in');
+      return;
+    }
+    safety.open({
+      target: { kind: 'review', first, quote: r.body },
+      report: { target_type: 'review', target_id: r.id },
+      promise: null,
+      thanks: REVIEW_COPY.reportThanks,
     });
   };
 
@@ -503,7 +520,11 @@ export default function ProfileScreen() {
               ) : null}
               <ProfessionalExtras pro={p} />
               {v2 ? work : null}
-              <ProfileReviews slug={p.slug} onSummary={onSummary} />
+              <ProfileReviews
+                slug={p.slug}
+                onSummary={onSummary}
+                onReport={own ? undefined : reportReview}
+              />
               {v2 ? (
                 <ReportAndHelp
                   onReport={own ? undefined : openSafety}

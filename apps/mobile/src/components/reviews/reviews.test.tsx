@@ -246,3 +246,19 @@ describe('HZ-05 reviews on the profile', () => {
     expect(screen.getByLabelText('4 stars, 2')).toBeTruthy();
   });
 });
+
+describe('HZ-05 report a review', () => {
+  it('offers Report this review only when the host passes a handler, and hands it the review', async () => {
+    routes({ page: { summary: summary(3, 4.3), data: [publicReview()], next_cursor: null } });
+    await features();
+    const onReport = jest.fn();
+    const { unmount } = wrap(<ProfileReviews slug="kavya" />);
+    await flush();
+    expect(screen.queryByText(REVIEW_COPY.report)).toBeNull();
+    unmount();
+    wrap(<ProfileReviews slug="kavya" onReport={onReport} />);
+    await flush();
+    fireEvent.press(screen.getByText(REVIEW_COPY.report));
+    expect(onReport).toHaveBeenCalledWith(expect.objectContaining({ id: publicReview().id }));
+  });
+});
