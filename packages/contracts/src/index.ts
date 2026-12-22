@@ -130,6 +130,7 @@ export * from './plan-locks';
 export * from './drawing-issues';
 export * from './requirement-status';
 export * from './project-brain';
+export * from './project-context';
 export * from './home-project-activity';
 export * from './project-progress';
 export * from './board-brief';

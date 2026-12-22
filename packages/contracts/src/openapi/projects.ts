@@ -24,6 +24,7 @@ import { ApprovalInbox } from '../approval-inbox';
 import { MeHomeMore } from '../home';
 import { HomeProjectActivity, HomeProjectActivityQuery } from '../home-project-activity';
 import { ProjectBrain } from '../project-brain';
+import { ProjectContext, ProjectContextQuery } from '../project-context';
 import { ProjectProgress } from '../project-progress';
 import { ResolvedProject } from '../project-words';
 import { z } from '../zod';
@@ -265,6 +266,22 @@ export function registerProjects(registry: OpenAPIRegistry, { error, requestIdHe
     request: { params: project },
     responses: {
       200: ok('Project Brain', registry.register('ProjectBrain', ProjectBrain)),
+      404: error('NOT_FOUND'),
+      429: limited,
+    },
+  });
+  registry.registerPath({
+    method: 'get',
+    path: '/home-projects/{id}/context',
+    operationId: 'readProjectContext',
+    summary:
+      'INT-01: what the project already knows, for the tools that would otherwise ask again. `for=self` (default): any member (view). `for=tatva_ai`: the owner or an editor, with no names, contact details, address, pincode or ids. Unknown fields must be ignored; an absent field means not known. Carries an ETag; If-None-Match answers 304. A stranger, or a role that may not read that audience, gets 404 NOT_FOUND',
+    tags,
+    security,
+    request: { params: project, query: ProjectContextQuery },
+    responses: {
+      200: ok('Project context', registry.register('ProjectContext', ProjectContext)),
+      304: { description: 'Not changed since the ETag sent in If-None-Match' },
       404: error('NOT_FOUND'),
       429: limited,
     },

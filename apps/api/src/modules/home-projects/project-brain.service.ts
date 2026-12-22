@@ -14,6 +14,7 @@ import {
   type MeasurementState,
   type PlanScene,
   type ProjectBrain,
+  type ProjectRole,
   type RequirementConfirmation,
   type RequirementField,
   type RequirementRow,
@@ -317,6 +318,11 @@ export class ProjectBrainService {
   ) {}
 
   async read(actor: UserActor, id: string): Promise<ProjectBrain> {
+    return buildBrain((await this.gather(actor, id)).input);
+  }
+
+  /** The access check and every record a Brain read uses. The project context (INT-01) reads it too. */
+  async gather(actor: UserActor, id: string): Promise<{ input: BrainInput; role: ProjectRole }> {
     await this.projects.assertOn();
     const base = await this.handle.db.transaction(async (tx) => {
       const head = await projectAccess(tx, actor.userId, id, 'view', { missing: 'NOT_FOUND' });
@@ -361,7 +367,7 @@ export class ProjectBrainService {
     const [approvals, jobs] = spine
       ? await Promise.all([this.approvals.list(actor, id), this.jobs.list(actor, id)])
       : [null, null];
-    return buildBrain({
+    const input: BrainInput = {
       project: { id, name: base.head.name },
       brief: base.brief,
       requirements: base.state.req,
@@ -372,6 +378,7 @@ export class ProjectBrainService {
       jobs: jobs?.data ?? null,
       remembered: base.remembered,
       generatedAt: iso(),
-    });
+    };
+    return { input, role: base.head.role };
   }
 }

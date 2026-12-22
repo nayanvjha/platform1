@@ -8,6 +8,8 @@ import { RequirementsService } from './requirements.service';
 import { HomeProjectsService } from './home-projects.service';
 import { HomeProjectActivityService } from './home-project-activity.service';
 import { ProjectBrainService } from './project-brain.service';
+import { ProjectContextController } from './project-context.controller';
+import { ProjectContextService } from './project-context.service';
 import { NextStepController } from './next-step.controller';
 import { NextStepService } from './next-step.service';
 import { ProjectProgressService } from './project-progress.service';
@@ -15,12 +17,18 @@ import { ProjectProgressService } from './project-progress.service';
 /** BF-081 running DS-009: home projects, the list above plans (`PlansModule` imports it). */
 @Module({
   imports: [ApprovalsModule, ProjectsModule],
-  controllers: [HomeProjectsController, NextStepController, ProjectRequirementsController],
+  controllers: [
+    HomeProjectsController,
+    NextStepController,
+    ProjectContextController,
+    ProjectRequirementsController,
+  ],
   providers: [
     HomeProjectsService,
     HomeProjectTeamService,
     RequirementsService,
     ProjectBrainService,
+    ProjectContextService,
     HomeProjectActivityService,
     ProjectProgressService,
     NextStepService,
