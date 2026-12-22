@@ -2,6 +2,8 @@ import { Inject, Injectable } from '@nestjs/common';
 import {
   HomeProjectDesign,
   HomeRequirements,
+  outputLevel,
+  outputLevelLabel,
   PlanBrief,
   type CreateHomeProject,
   type DuplicateHomeProject,
@@ -13,7 +15,7 @@ import {
   type PlanStatusStep,
   type UpdateHomeProject,
 } from '@tatva/contracts';
-import { redactPersonal } from '@tatva/design';
+import { redactPersonal, scaleKnown } from '@tatva/design';
 import type { DbHandle } from '@tatva/db';
 import { sql } from 'drizzle-orm';
 import { z } from 'zod';
@@ -21,6 +23,7 @@ import type { UserActor } from '../../common/access/current-user.decorator';
 import { AuditService } from '../../common/audit/audit.service';
 import type { Tx } from '../../common/database/transaction';
 import { escapeLike } from '../../common/database/like';
+import { FeatureFlagsService } from '../settings/feature-flags.service';
 import { ApiError } from '../../common/errors/api-error';
 import { DB } from '../../infra/infra.module';
 import type { Runner } from '../conversations/conversation-views';
@@ -52,6 +55,22 @@ function decode(token: string): z.infer<typeof Cursor> {
     return Cursor.parse(JSON.parse(Buffer.from(token, 'base64url').toString('utf8')));
   } catch {
     throw new ApiError('INVALID_CURSOR');
+  }
+}
+
+/**
+ * PS-05's words for a plan: never "Measured layout" over a picture whose scale was not set, with or
+ * without PS-02's gate (PS-06 FR-2 and FR-7). Approval is not read, as in the editor, so the words
+ * can only understate. A stored scene that no longer parses has no label: the hub still opens.
+ */
+function planLabel(id: string, status: PlanStatusStep, scene: unknown): { plan_label?: string } {
+  try {
+    const known = scaleKnown(readStoredPlan(id, scene));
+    return {
+      plan_label: outputLevelLabel(outputLevel({ planStatus: status, scaleKnown: known })),
+    };
+  } catch {
+    return {};
   }
 }
 
@@ -97,6 +116,7 @@ export class HomeProjectsService {
     @Inject(DB) private readonly handle: DbHandle,
     private readonly settings: SettingsService,
     private readonly audit: AuditService,
+    private readonly flags: FeatureFlagsService,
   ) {}
 
   private get db() {
@@ -149,11 +169,16 @@ export class HomeProjectsService {
     };
   }
 
-  private async plans(runner: Runner, me: string, projectId: string): Promise<HomeProjectPlan[]> {
+  private async plans(
+    runner: Runner,
+    me: string,
+    projectId: string,
+    labels = false,
+  ): Promise<HomeProjectPlan[]> {
     const rows = (await runner.execute(sql`
       SELECT p.id, p.title, p.current_version, p.updated_at, p.project_id,
              p.based_on_plan_id,
-             v.errors, v.warnings, v.status
+             v.errors, v.warnings, v.status${labels ? sql`, v.scene` : sql``}
         FROM home_plans p
         JOIN home_plan_versions v ON v.plan_id = p.id AND v.version = p.current_version
        WHERE p.project_id = ${projectId} AND p.owner_user_id = ${me} AND p.deleted_at IS NULL
@@ -167,6 +192,7 @@ export class HomeProjectsService {
       errors: number;
       warnings: number;
       status: PlanStatusStep;
+      scene?: unknown;
     }[];
     return rows.map((r) => ({
       id: r.id,
@@ -178,6 +204,7 @@ export class HomeProjectsService {
       updated_at: iso(r.updated_at),
       project_id: r.project_id,
       based_on_plan_id: r.based_on_plan_id ?? null,
+      ...(labels ? planLabel(r.id, r.status, r.scene) : {}),
     }));
   }
 
@@ -190,6 +217,7 @@ export class HomeProjectsService {
     me: string,
     id: string,
     need: ProjectNeed = 'owner',
+    labels = false,
   ): Promise<HomeProjectDetail> {
     const r = await this.row(runner, me, id, false, need);
     return {
@@ -197,7 +225,7 @@ export class HomeProjectsService {
       brief: readJson(PlanBrief, r.brief),
       requirements: readJson(HomeRequirements, r.requirements),
       design: readJson(HomeProjectDesign, designOnly(r.design)),
-      plans: await this.plans(runner, r.owner_user_id, id),
+      plans: await this.plans(runner, r.owner_user_id, id, labels),
     };
   }
 
@@ -231,9 +259,10 @@ export class HomeProjectsService {
     };
   }
 
-  async get(actor: UserActor, id: string): Promise<HomeProjectDetail> {
+  async get(actor: UserActor, id: string, labels = false): Promise<HomeProjectDetail> {
     await this.assertOn();
-    return this.detail(this.db, actor.userId, id, 'view');
+    const on = labels && (await this.flags.isOn('mvx_plan_upload_in_project'));
+    return this.detail(this.db, actor.userId, id, 'view', on);
   }
 
   /** Counts the member's projects (archived included) under a lock on the user row. */

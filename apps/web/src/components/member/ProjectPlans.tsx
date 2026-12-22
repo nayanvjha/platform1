@@ -113,6 +113,11 @@ export function ProjectPlans({
               <span className={styles.muted}>
                 {PROJECT_PLANS_COPY.version(plan.current_version)} · {day(plan.updated_at)}
               </span>
+              {plan.plan_label ? (
+                <span className={styles.muted} data-testid="project-plan-label">
+                  {plan.plan_label}
+                </span>
+              ) : null}
             </li>
           ))}
         </ul>

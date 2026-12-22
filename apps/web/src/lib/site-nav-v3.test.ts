@@ -93,6 +93,17 @@ describe('smc_nav_v3 on', () => {
     for (const i of createItems(V3)) expect(i.body.length).toBeGreaterThan(0);
   });
 
+  it('Upload a plan is in the Create menu only while its switch and the Studio are on', () => {
+    expect(createItems(V3).map((i) => i.key)).not.toContain('upload_plan');
+    expect(createItems({ ...V3, uploadPlan: true }).map((i) => [i.key, i.href])).toContainEqual([
+      'upload_plan',
+      '/studio/plan?upload=1',
+    ]);
+    expect(createItems({ ...V3, uploadPlan: true, plan: false }).map((i) => i.key)).not.toContain(
+      'upload_plan',
+    );
+  });
+
   it('member rail: Home, Projects, Ideas, Community, Products, Plans, Library', () => {
     expect(memberRailV3(V3).map((i) => i.key)).toEqual([
       'home',

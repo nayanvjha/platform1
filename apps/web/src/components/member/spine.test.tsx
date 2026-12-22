@@ -251,7 +251,7 @@ describe('/projects/[id]', () => {
       if (path.endsWith('/members')) return Promise.resolve(ok(o.members ?? people()));
       if (path.endsWith('/jobs')) return Promise.resolve(ok({ data: o.jobs ?? [] }));
       if (path.endsWith('/approvals')) return Promise.resolve(ok({ data: o.approvals ?? [] }));
-      if (path === `/home-projects/${PID}`)
+      if (path === `/home-projects/${PID}` || path === `/home-projects/${PID}?include=plan_label`)
         return Promise.resolve(
           ok({
             id: PID,
@@ -304,6 +304,21 @@ describe('/projects/[id]', () => {
         );
       return Promise.resolve({ ok: false, status: 404 });
     });
+
+  it('asks for plan labels only while the plan card is shown (PS-06)', async () => {
+    const asked = () =>
+      memberFetch.mock.calls
+        .map((c) => String(c[0]))
+        .filter((p) => p.split('?')[0] === `/home-projects/${PID}`);
+    routes();
+    await render(<SpineProject id={PID} />);
+    expect(asked()).toEqual([`/home-projects/${PID}`]);
+    act(() => root.unmount());
+    root = createRoot(host);
+    memberFetch.mockClear();
+    await render(<SpineProject id={PID} uploadPlan />);
+    expect(asked()).toEqual([`/home-projects/${PID}?include=plan_label`]);
+  });
 
   it('owner: assets with kind chips, people with roles and the invite form, and steps', async () => {
     routes();

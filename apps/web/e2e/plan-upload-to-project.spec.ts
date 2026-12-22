@@ -1,12 +1,13 @@
 import { deflateSync } from 'node:zlib';
 import { expect, type Page, type Route, test } from '@playwright/test';
 
-// PS-06 (section 14): a signed-in homeowner opens "Upload a plan" from a project, uploads a PNG
-// drawn by Tatva for this test, sees "Not scaled yet" and no size, and saves the plan into that
-// project (`source: "upload"`), then sees "Project: <name>". Port 3011's API answers the stored
-// switch `mvx_plan_upload_in_project` on; the account API is answered in the browser.
-//   PLAN_STUDIO_E2E=on pnpm --filter @tatva/web exec playwright test --project=plan-upload-to-project
-const ON = 'http://localhost:3011';
+// PS-06 (section 14): a signed-in homeowner uploads a PNG drawn by Tatva for this test, sees "Not
+// scaled yet", sets the scale with a typed length, draws a wall, saves the plan into their project,
+// opens it again from the project hub, and switches 2D to 3D and back with the wall still selected.
+// Port 3012's API answers the switches on; the account API is answered in the browser.
+//   PLAN_STUDIO_E2E=on PLAN_UPLOAD_E2E=on pnpm --filter @tatva/web exec playwright test \
+//     --project=plan-upload-to-project
+const ON = 'http://localhost:3012';
 const USER = '22222222-2222-4222-8222-222222222222';
 const PROJECT = '33333333-3333-4333-8333-333333333333';
 const PLAN = '44444444-4444-4444-8444-444444444444';
@@ -92,6 +93,17 @@ async function stubAccount(page: Page) {
   const json = (route: Route, status: number, body: unknown) =>
     route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
   let scene: unknown = null;
+  const summary = () => ({
+    id: PLAN,
+    title: 'TEST plan',
+    current_version: 1,
+    status: 'user_edited',
+    errors: 0,
+    warnings: 0,
+    updated_at: NOW,
+    project_id: PROJECT,
+  });
+  const detail = () => ({ ...summary(), scene, findings: [], ladder: [], my_role: 'owner' });
   await page.route('**/api/v1/**', async (route) => {
     const req = route.request();
     const path = new URL(req.url()).pathname.replace('/api/v1', '');
@@ -123,44 +135,36 @@ async function stubAccount(page: Page) {
         brief: null,
         requirements: null,
         design: null,
-        plans: [],
+        plans: scene
+          ? [{ ...summary(), based_on_plan_id: null, plan_label: 'Level 3: Measured layout' }]
+          : [],
+      });
+    if (path === '/me/projects')
+      return json(route, 200, {
+        data: [
+          {
+            id: PROJECT,
+            name: 'Flat 4B, Gurugram',
+            role: 'owner',
+            invite_id: null,
+            cover_file_id: null,
+            asset_count: 0,
+            last_activity_at: NOW,
+            owner_first_name: 'Test',
+          },
+        ],
       });
     if (path === '/plans' && method === 'POST') {
       const body = req.postDataJSON() as Record<string, unknown>;
       posts.push(body);
       scene = body.scene;
-      return json(route, 201, {
-        id: PLAN,
-        title: 'TEST plan',
-        current_version: 1,
-        status: 'user_edited',
-        errors: 0,
-        warnings: 0,
-        updated_at: NOW,
-        project_id: PROJECT,
-        scene,
-        findings: [],
-        ladder: [],
-        my_role: 'owner',
-      });
+      return json(route, 201, detail());
     }
     if (path === `/plans/${PLAN}` && method === 'PUT') {
       scene = (req.postDataJSON() as { scene: unknown }).scene;
-      return json(route, 200, {
-        id: PLAN,
-        title: 'TEST plan',
-        current_version: 2,
-        status: 'user_edited',
-        errors: 0,
-        warnings: 0,
-        updated_at: NOW,
-        project_id: PROJECT,
-        scene,
-        findings: [],
-        ladder: [],
-        my_role: 'owner',
-      });
+      return json(route, 200, detail());
     }
+    if (path === `/plans/${PLAN}` && method === 'GET') return json(route, 200, detail());
     if (path.startsWith(`/plans/${PLAN}/locks`)) return json(route, 200, { items: [] });
     if (path.startsWith('/app/features')) return route.continue();
     return json(route, 404, {
@@ -171,8 +175,22 @@ async function stubAccount(page: Page) {
 }
 
 test.describe('Upload a plan into a project (PS-06)', () => {
-  test('upload, "Not scaled yet", save to the hub project, "Project: <name>"', async ({ page }) => {
-    test.setTimeout(120_000);
+  test('upload, set the scale, save, open from the hub, 2D to 3D keeps the selection', async ({
+    page,
+    context,
+  }) => {
+    test.setTimeout(180_000);
+    await context.addCookies([
+      {
+        name: '__Host-tatva_member',
+        value: 'e2e-ps06',
+        domain: 'localhost',
+        path: '/',
+        secure: true,
+        httpOnly: true,
+        sameSite: 'Lax',
+      },
+    ]);
     const posts = await stubAccount(page);
     await page.goto(`${ON}/studio/plan?upload=1&project=${PROJECT}`, { waitUntil: 'load' });
     const dialog = page.getByRole('dialog', { name: 'Upload a floor plan' });
@@ -184,19 +202,66 @@ test.describe('Upload a plan into a project (PS-06)', () => {
     });
     const panel = page.getByTestId('upload-to-project');
     await expect(panel).toBeVisible({ timeout: 30_000 });
-    await expect(page.getByTestId('upload-scale-line')).toHaveText(
-      'Not scaled yet. Set the scale to see sizes.',
-    );
-    await expect(panel.getByRole('button', { name: 'Set the scale' })).toBeVisible();
+    const scaleLine = page.getByTestId('upload-scale-line');
+    await expect(scaleLine).toHaveText('Not scaled yet. Set the scale to see sizes.');
     // The hub's project is the default choice.
     await expect(page.getByTestId('upload-project-select')).toHaveValue(PROJECT);
     await expect(panel).toContainText('Only people in your project can see this plan.');
+
+    // Calibrate: two points on the canvas and the length between them, as typed.
+    await panel.getByRole('button', { name: 'Set the scale' }).click();
+    const canvas = page.locator('svg[role="application"]');
+    const point = async (dx: number, dy: number) => {
+      await canvas.scrollIntoViewIfNeeded();
+      const box = (await canvas.boundingBox())!;
+      return { x: box.x + box.width / 2 + dx, y: box.y + box.height / 2 + dy };
+    };
+    const tap = async (dx: number, dy: number) => {
+      const p = await point(dx, dy);
+      await page.mouse.click(p.x, p.y);
+    };
+    await tap(-120, -60);
+    await tap(120, -60);
+    const scale = page.getByRole('dialog', { name: 'Set the scale' });
+    await scale.getByLabel('Real length').fill('3 m');
+    await scale.getByRole('button', { name: 'Set scale' }).click();
+    await expect(scaleLine).toHaveText('Scale set from a length you typed.');
+
+    // One wall (calibrating hands over to the Wall tool), so there is something to select.
+    await tap(-120, 40);
+    await tap(120, 40);
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('Escape');
+
     await page.getByTestId('upload-save-to-project').click();
     await expect.poll(() => posts.length, { timeout: 20_000 }).toBe(1);
     expect(posts[0]).toMatchObject({ project_id: PROJECT, source: 'upload' });
+    expect((posts[0]!.scene as { walls: unknown[] }).walls).toHaveLength(1);
     await expect(panel).toHaveCount(0);
+
+    // Back to the project, and open the plan from its card.
     const link = page.getByTestId('plan-project-link');
     await expect(link).toHaveText('Project: Flat 4B, Gurugram');
-    await expect(link).toHaveAttribute('href', `/projects/${PROJECT}`);
+    await link.click();
+    const card = page.getByTestId('project-plans');
+    await expect(card).toContainText('Level 3: Measured layout', { timeout: 30_000 });
+    await card.getByRole('link', { name: 'Open plan: TEST plan' }).click();
+    await expect(canvas).toBeVisible({ timeout: 60_000 });
+
+    // Select the wall, then 2D to 3D and back: the same thing is still selected.
+    const inspector = page.getByRole('complementary', { name: 'Inspector' });
+    const wall = inspector.getByRole('heading', { name: 'Wall', exact: true });
+    await expect(wall).toHaveCount(0);
+    await tap(0, 40);
+    await expect(wall).toBeVisible();
+    await page
+      .getByRole('group', { name: 'View' })
+      .getByRole('button', { name: '3D', exact: true })
+      .click();
+    const shell = page.getByTestId('editor3d-shell');
+    await expect(shell).toBeVisible({ timeout: 30_000 });
+    await shell.getByRole('button', { name: 'Back to plan' }).first().click();
+    await expect(shell).toBeHidden();
+    await expect(wall).toBeVisible();
   });
 });

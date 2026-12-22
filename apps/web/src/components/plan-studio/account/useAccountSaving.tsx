@@ -78,7 +78,7 @@ export function useAccountSaving(input: {
    * PS-06 (`mvx_plan_upload_in_project`): an uploaded plan offers "Save to my project" (with the
    * scale line) instead of the account offer, and a saved plan links back to its project.
    */
-  upload?: { on: boolean; onSetScale: () => void };
+  upload?: { on: boolean; onSetScale: () => void; keepsPicture?: boolean };
 }): {
   active: boolean;
   saveText: string | null;
@@ -345,6 +345,7 @@ export function useAccountSaving(input: {
           userId={me?.id ?? null}
           onSignIn={() => setSignInOpen(true)}
           onSetScale={input.upload.onSetScale}
+          keepsPicture={input.upload.keepsPicture}
           onSaved={(next, name) => {
             writeLink(planId, next);
             setProjectName(name);

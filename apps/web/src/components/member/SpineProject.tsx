@@ -101,7 +101,9 @@ export function SpineProject({
     void memberFetch(`/home-projects/${id}/steps`, HomeProjectSteps).then(
       (r) => live && setSteps(r.ok ? r.data : null),
     );
-    void memberFetch(`/home-projects/${id}`, HomeProjectDetail).then(
+    // PS-06: the plan card's labels are asked for only while the card is shown.
+    const labels = uploadPlan ? '?include=plan_label' : '';
+    void memberFetch(`/home-projects/${id}${labels}`, HomeProjectDetail).then(
       (r) => live && setDetail(r.ok ? r.data : null),
     );
     void memberFetch(`/home-projects/${id}/jobs`, HomeProjectJobList).then(
