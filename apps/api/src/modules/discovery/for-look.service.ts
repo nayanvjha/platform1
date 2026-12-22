@@ -114,8 +114,13 @@ export class ForLookService {
     const ids = styles.map((s) => s.id);
     const band = body.budget_band ?? null;
     const limit = body.limit ?? LOOK_PAGE_MAX;
+    // A look with no style left has nothing to fit: suggest nobody rather than the whole trade.
+    const nothingToFit =
+      !ids.length && !!(body.board_id || body.portfolio_image_id || body.style_ids);
     const publicProject = sql.unsafe(projectPublicSql('mp', 'pr', 'u'));
-    const rows = await sql<Row[]>`
+    const rows = nothingToFit
+      ? []
+      : await sql<Row[]>`
       SELECT t.*, count(*) OVER ()::int AS total, bool_or(t.budget_ok) OVER () AS budget_any
         FROM (
           SELECT pr.id, pr.last_portfolio_published_at AS recent,

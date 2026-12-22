@@ -29,6 +29,8 @@ const COPY = {
   budget: 'Nobody listed here has said they take this budget.',
   emptyTitle: 'No one fits this look yet',
   emptyBody: 'No listed professional matches this trade and place.',
+  noStyle: 'There is no style here to match.',
+  shown: (n: number, total: number) => `Showing ${n} of ${total} professionals`,
   browse: 'Browse all professionals',
   offline: 'You are offline. Connect to find professionals.',
   failed: 'Could not load professionals.',
@@ -109,7 +111,7 @@ export default function LookScreen() {
               <EmptyState
                 icon="people"
                 title={COPY.emptyTitle}
-                body={COPY.emptyBody}
+                body={data.applied.styles.length ? COPY.emptyBody : COPY.noStyle}
                 action={
                   <Button
                     label={COPY.browse}
@@ -121,7 +123,9 @@ export default function LookScreen() {
             ) : (
               <>
                 <Text variant="label" accessibilityLiveRegion="polite">
-                  {COPY.count(data.total)}
+                  {data.total > data.results.length
+                    ? COPY.shown(data.results.length, data.total)
+                    : COPY.count(data.total)}
                 </Text>
                 {data.results.map((r) => (
                   <LookCard key={r.card.id} result={r} />

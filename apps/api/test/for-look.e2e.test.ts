@@ -134,6 +134,13 @@ describe('INT-03 professionals for a look', () => {
     expect(none).toMatchObject({ results: [], total: 0, unmatched: [] });
   });
 
+  it('suggests nobody for a look with no style left to fit', async () => {
+    for (const body of [{ style_ids: [] }, { board_id: boardId, style_ids: [] }]) {
+      const res = await read({ ...base, ...body }, viewer.token);
+      expect(res).toMatchObject({ results: [], total: 0, unmatched: [] });
+    }
+  });
+
   it('never shows a blocked pair, a suspended or a deleted professional', async () => {
     await h.db.sql`INSERT INTO blocks (blocker_user_id, blocked_user_id)
                    VALUES (${viewer.userId}, ${pros.plain.userId}),
