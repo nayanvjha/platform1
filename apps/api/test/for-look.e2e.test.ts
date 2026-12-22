@@ -182,8 +182,9 @@ describe('INT-03 professionals for a look', () => {
       .send(base)
       .expect(200);
     expect(order(LookResults.parse(res.body))).not.toContain(pros.plain.slug);
-    const list = await webWrite(h, web, 'post', '/api/v1/professionals/directory')
-      .send({ category: 'carpenters' });
+    const list = await webWrite(h, web, 'post', '/api/v1/professionals/directory').send({
+      category: 'carpenters',
+    });
     if (list.status === 200)
       expect((list.body as { data: { slug: string }[] }).data.map((x) => x.slug)).not.toContain(
         pros.plain.slug,
@@ -215,7 +216,9 @@ describe('INT-03 professionals for a look', () => {
     await enquiry(send).expect(404);
     await setting('features.mvx_look_search', { enabled: true });
     const made = await enquiry(send).expect(201);
-    const id = (made.body as { conversation?: { id: string }; id?: string }).conversation?.id ?? (made.body as { id: string }).id;
+    const id =
+      (made.body as { conversation?: { id: string }; id?: string }).conversation?.id ??
+      (made.body as { id: string }).id;
     const path = `/api/v1/conversations/${id}/look`;
     const mine = await request(server()).get(path).set(bearer(viewer.token)).expect(200);
     expect(EnquiryLook.parse(mine.body)).toMatchObject({ source: 'board', styles: [styleName] });

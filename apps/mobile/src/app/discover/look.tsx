@@ -265,15 +265,7 @@ export default function LookScreen() {
   );
 }
 
-function LookCard({
-  result,
-  badges,
-  look,
-}: {
-  result: LookResult;
-  badges?: string;
-  look: string;
-}) {
+function LookCard({ result, badges, look }: { result: LookResult; badges?: string; look: string }) {
   const { card, reasons, photos } = result;
   const first = firstName(card.display_name);
   const contact = useMessageAction(first, `/professionals/${card.slug}`, {

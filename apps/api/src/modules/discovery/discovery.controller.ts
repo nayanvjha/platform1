@@ -123,7 +123,8 @@ export class DiscoveryController {
   ): Promise<DirectoryList | ProfessionalCount> {
     const origin = req.get('origin');
     // A web session request has already passed the CSRF origin and double-submit check.
-    if (origin && !req.viaWebCookie && !this.env.ADMIN_ORIGINS.includes(origin)) throw new ApiError('CSRF_REJECTED');
+    if (origin && !req.viaWebCookie && !this.env.ADMIN_ORIGINS.includes(origin))
+      throw new ApiError('CSRF_REJECTED');
     return this.directoryReads.directory(req.actor, body);
   }
 
@@ -139,7 +140,8 @@ export class DiscoveryController {
   ): Promise<LookResults> {
     const origin = req.get('origin');
     // A web session request has already passed the CSRF origin and double-submit check.
-    if (origin && !req.viaWebCookie && !this.env.ADMIN_ORIGINS.includes(origin)) throw new ApiError('CSRF_REJECTED');
+    if (origin && !req.viaWebCookie && !this.env.ADMIN_ORIGINS.includes(origin))
+      throw new ApiError('CSRF_REJECTED');
     return this.lookReads.forLook(req.actor, body);
   }
 

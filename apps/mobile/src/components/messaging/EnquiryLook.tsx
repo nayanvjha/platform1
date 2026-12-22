@@ -77,9 +77,7 @@ export function LookAttachment({
       if (!live) return;
       setShown({
         image: idea?.image ?? null,
-        styles: ids
-          .split(',')
-          .flatMap((id) => list?.data.find((s) => s.id === id)?.name ?? []),
+        styles: ids.split(',').flatMap((id) => list?.data.find((s) => s.id === id)?.name ?? []),
         credit: idea ? `Photo: ${idea.professional.display_name}, ${idea.project_title}` : null,
       });
     })();

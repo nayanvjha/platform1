@@ -31,9 +31,7 @@ export async function attachLook(
   look: EnquiryLookInput,
 ): Promise<void> {
   if (look.portfolio_image_id) {
-    const found = (await tx.execute(
-      photo(me, look.portfolio_image_id),
-    )) as unknown as PublicFile[];
+    const found = (await tx.execute(photo(me, look.portfolio_image_id))) as unknown as PublicFile[];
     if (!found[0]) throw new ApiError('NOT_FOUND');
   }
   const styles = sql`ARRAY(SELECT id FROM styles WHERE id = ANY(ARRAY[${sql.join(

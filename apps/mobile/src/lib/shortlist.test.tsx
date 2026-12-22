@@ -163,17 +163,21 @@ describe('ShortlistScreen', () => {
 
   it('lists entries, keeps a note on one that is gone, and offers Compare after two ticks', async () => {
     mockRequest.mockImplementation((path: string) =>
-      Promise.resolve(path.startsWith('/me/saved-professionals') ? list([]) : list([
-        entry(P1, 'Asha Rao', { note: 'Good with kitchens' }),
-        entry(P2, 'Ravi Kumar'),
-        entry(P3, 'Gone', {
-          available: false,
-          slug: null,
-          display_name: null,
-          trade: null,
-          note: 'Ask later',
-        }),
-      ])),
+      Promise.resolve(
+        path.startsWith('/me/saved-professionals')
+          ? list([])
+          : list([
+              entry(P1, 'Asha Rao', { note: 'Good with kitchens' }),
+              entry(P2, 'Ravi Kumar'),
+              entry(P3, 'Gone', {
+                available: false,
+                slug: null,
+                display_name: null,
+                trade: null,
+                note: 'Ask later',
+              }),
+            ]),
+      ),
     );
     await mount(<ShortlistScreen projectId="p-1" />);
     expect(screen.getByText('Good with kitchens')).toBeTruthy();
