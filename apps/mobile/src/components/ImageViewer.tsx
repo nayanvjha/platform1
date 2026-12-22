@@ -314,7 +314,7 @@ const styles = StyleSheet.create({
   round: {
     width: size.target,
     height: size.target,
-    borderRadius: radius.ctl,
+    borderRadius: radius.round,
     backgroundColor: color.surfaceRaised,
     alignItems: 'center',
     justifyContent: 'center',

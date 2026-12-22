@@ -50,7 +50,7 @@
 }
 
 .door {
-  stroke: var(--tv-action-forest-bg);
+  stroke: var(--tv-text-primary);
   stroke-width: var(--tv-border-width-focus);
 }
 

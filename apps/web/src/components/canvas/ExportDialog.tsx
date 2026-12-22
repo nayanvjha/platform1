@@ -42,6 +42,10 @@ export function exportBody(o: {
   format: CanvasExportFormat;
   scale: 1 | 2;
   save: boolean;
+  /** MB-09: set only while the switch is on. */
+  size?: '4_3' | 'a4' | '9_16' | null;
+  footer?: boolean;
+  itemList?: boolean;
 }): CanvasExportCreate | null {
   const scope =
     o.scope === 'board'
@@ -53,7 +57,16 @@ export function exportBody(o: {
         : o.selection.length
           ? { kind: 'selection' as const, ids: o.selection }
           : null;
-  return scope ? { format: o.format, scope, scale: o.scale, save_to_project: o.save } : null;
+  if (!scope) return null;
+  return {
+    format: o.format,
+    scope,
+    scale: o.scale,
+    save_to_project: o.save,
+    ...(o.size ? { size: o.size } : {}),
+    ...(o.footer ? { footer: true } : {}),
+    ...(o.itemList && o.format === 'pdf' ? { item_list: true } : {}),
+  };
 }
 
 /** Reads of the progress that may fail one after the other: about half a minute. */
@@ -67,6 +80,7 @@ export function ExportDialog({
   selection,
   inProject,
   polish = false,
+  share = false,
   onClose,
 }: {
   docId: string;
@@ -75,6 +89,8 @@ export function ExportDialog({
   inProject: boolean;
   /** SMC-15: the progress in figures beside the bar, and the focus on opening. */
   polish?: boolean;
+  /** MB-09: page shape, footer and product list (`features.mvx_moodboard_share`). */
+  share?: boolean;
   onClose: () => void;
 }) {
   const [scope, setScope] = useState<'selection' | 'frames' | 'board'>(
@@ -84,6 +100,9 @@ export function ExportDialog({
   const [format, setFormat] = useState<CanvasExportFormat>('pdf');
   const [scale, setScale] = useState<1 | 2>(1);
   const [save, setSave] = useState(false);
+  const [size, setSize] = useState<'' | '4_3' | 'a4' | '9_16'>('');
+  const [footer, setFooter] = useState(false);
+  const [itemList, setItemList] = useState(false);
   const [job, setJob] = useState<CanvasExport | null>(null);
   const [note, setNote] = useState('');
 
@@ -105,7 +124,15 @@ export function ExportDialog({
   }, [job, busy, lost, misses]);
 
   const go = async () => {
-    const body = exportBody({ scope, selection, frames: chosen, format, scale, save });
+    const body = exportBody({
+      scope,
+      selection,
+      frames: chosen,
+      format,
+      scale,
+      save,
+      ...(share ? { size: size || null, footer, itemList } : {}),
+    });
     if (!body) return setNote('Choose what to export.');
     const r = await startExport(docId, body);
     if (!r.ok)
@@ -211,6 +238,38 @@ export function ExportDialog({
           </label>
         ) : null}
       </fieldset>
+      {share ? (
+        <fieldset className={styles.fields} data-testid="export-share-options">
+          <legend>Page</legend>
+          {(
+            [
+              ['', 'As drawn'],
+              ['4_3', '4:3'],
+              ['a4', 'A4'],
+              ['9_16', '9:16 (phone)'],
+            ] as const
+          ).map(([v, label]) => (
+            <label key={v}>
+              <input type="radio" name="size" checked={size === v} onChange={() => setSize(v)} />{' '}
+              {label}
+            </label>
+          ))}
+          <label>
+            <input type="checkbox" checked={footer} onChange={(e) => setFooter(e.target.checked)} />{' '}
+            Footer with the title and date
+          </label>
+          {format === 'pdf' ? (
+            <label>
+              <input
+                type="checkbox"
+                checked={itemList}
+                onChange={(e) => setItemList(e.target.checked)}
+              />{' '}
+              Last page: what is on this moodboard
+            </label>
+          ) : null}
+        </fieldset>
+      ) : null}
       <p className={styles.muted}>
         Made with Tatva AI marks, match labels and credits stay on every page.
       </p>
