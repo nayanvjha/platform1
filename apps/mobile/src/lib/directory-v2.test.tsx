@@ -205,13 +205,13 @@ describe('directory v2 screens', () => {
         await new Promise((r) => setTimeout(r, 20));
       });
     await settle();
-    fireEvent.press(screen.getByRole('button', { name: 'Remove pincode to see 2 more' }));
+    fireEvent.press(screen.getByRole('button', { name: /remove pincode to see 2 more/i }));
     await settle();
     const bodies = mockRequest.mock.calls
       .filter(([p]) => p === '/professionals/directory')
       .map(([, o]) => o!.body as { pincode?: string });
     expect(bodies.at(-1)).not.toHaveProperty('pincode');
-    expect(screen.queryByRole('button', { name: /Remove pincode/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /remove pincode/i })).toBeNull();
   });
 
   it('a card says why it is shown and its starting price', () => {

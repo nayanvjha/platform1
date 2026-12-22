@@ -469,6 +469,8 @@ async function seedEverything(): Promise<void> {
   await sql`INSERT INTO saved_directory_searches (user_id, name, query)
             VALUES (${erased}, 'My area', '{"pincode":"560034"}'::jsonb),
                    (${other}, 'Theirs', '{}'::jsonb)`;
+  // HZ-08 (0334): professionals the person saved outside a project.
+  await sql`INSERT INTO saved_professionals (user_id, professional_id) VALUES (${erased}, ${otherPro})`;
   // G-13 (0077): the person's own canvas (no project) with an element, and an element they made in
   // another member's canvas (it passes to that canvas's owner).
   const [myCanvas] = await sql<{ id: string }[]>`

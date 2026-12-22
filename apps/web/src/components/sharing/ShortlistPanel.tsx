@@ -176,6 +176,12 @@ export function ShortlistPanel({ projectId }: { projectId: string }) {
     void load();
   }, [load]);
 
+  const loadSaved = useCallback(async () => {
+    const r = await memberFetch('/me/saved-professionals', ShortlistList);
+    if (r.ok) setSaved(r.data.entries);
+  }, []);
+  useEffect(() => void loadSaved(), [loadSaved]);
+
   if (off) return null;
   if (!list)
     return (
@@ -194,11 +200,6 @@ export function ShortlistPanel({ projectId }: { projectId: string }) {
           : p,
     );
   };
-  const loadSaved = useCallback(async () => {
-    const r = await memberFetch('/me/saved-professionals', ShortlistList);
-    if (r.ok) setSaved(r.data.entries);
-  }, []);
-  useEffect(() => void loadSaved(), [loadSaved]);
   const addSaved = async (id: string) => {
     const r = await memberFetch(`/home-projects/${projectId}/shortlist/${id}`, null, {
       method: 'PUT',
