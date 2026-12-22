@@ -1,4 +1,9 @@
-import { OUTPUT_LEVEL_LABELS, PlanSceneAny, type PlanStatusStep } from '@tatva/contracts';
+import {
+  outputLevelHint,
+  outputLevelLabel,
+  PlanSceneAny,
+  type PlanStatusStep,
+} from '@tatva/contracts';
 import { upgradePlan } from '@tatva/design';
 import type { Storage } from '@tatva/storage';
 import type { Sql } from 'postgres';
@@ -104,14 +109,16 @@ export async function runPlanSheets(
     if (!(await stillPreparing())) return 'skipped';
 
     await sql`UPDATE plan_exports SET stage = 'drawing_sheets', updated_at = now() WHERE id = ${row.id}`;
-    const level = await planVersionLevel(sql, row.plan_id, Number(row.version), plan.status);
+    const level = await planVersionLevel(sql, row.plan_id, Number(row.version), plan.status, scene);
     const o = row.options;
     const result = await renderPlanSheets(
       {
         scene,
+        version: Number(row.version),
         planName: plan.title,
         statusLabel: PLAN_STATUS_LABEL[plan.status] ?? plan.status,
-        outputLevelLabel: OUTPUT_LEVEL_LABELS[level.output_level],
+        outputLevelLabel: outputLevelLabel(level),
+        outputLevelHint: outputLevelHint(level),
         date: pdfDate((deps.now ?? (() => new Date()))()),
         paper: o.paper === 'A3' ? 'A3' : 'A4',
         levelIds: o.levels ?? null,

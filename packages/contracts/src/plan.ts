@@ -18,6 +18,7 @@ import {
 } from './part-profiles';
 import { RoomType } from './portfolio';
 import { z } from './zod';
+import { PLAN_NOT_CHECKED } from './output-level';
 
 /**
  * Plan Studio (PS-1, TATVA-DOCS/32-AI-DESIGN-STUDIO/03 §6, D-PS-03). A whole-home floor plan as
@@ -2002,7 +2003,7 @@ export const PLAN_GATE_COPY = {
   intro: (v: number) => `Version ${v} has an error, so it cannot move forward yet.`,
   more: (n: number) => `And ${n} more.`,
   next: 'Open Checks in the Plan Studio, fix it, save, then try again.',
-  scope: 'Tatva checks do not cover structure, plumbing or electrical.',
+  scope: PLAN_NOT_CHECKED,
 } as const;
 
 export const PlanList = z.object({ items: z.array(PlanSummary) }).strict();

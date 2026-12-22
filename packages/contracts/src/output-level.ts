@@ -72,6 +72,9 @@ export function outputLevelHint(r: OutputLevelResult): string {
     : OUTPUT_LEVEL_HINTS[r.output_level];
 }
 
+/** PS-05 (FR-8): what no Tatva check looks at, said beside every plan label. */
+export const PLAN_NOT_CHECKED = 'Tatva checks do not cover structure, plumbing or electrical.';
+
 /** `home_plan_versions.status` (0039_home_plans.sql). */
 export const PlanVersionStatus = z.enum([
   'ai_generated',
@@ -177,3 +180,41 @@ export const OutputLevelFields = {
 
 /** "Made with Tatva AI. Level 1: Visual idea only": the footer words of exports. */
 export const AI_PICTURE_FOOTER = `Made with Tatva AI. ${OUTPUT_LEVEL_LABELS[1]}`;
+
+export interface PlanLabel extends OutputLevelResult {
+  label: string;
+  hint: string;
+  /** Said above level 2, where the level's own words do not mention an unset scale. */
+  sizes: string | null;
+  /** "Plan version 7." when the plan is a saved version. */
+  version: string | null;
+  notChecked: string;
+}
+
+/**
+ * PS-05 (FR-7, FR-8): the words every plan surface prints for one version, from stored facts only.
+ * `scaleKnown` is PS-02's reading of the scene, whatever the scale gate switch says.
+ */
+export function planLabel(input: {
+  planStatus: string;
+  scaleKnown: boolean;
+  version?: number | null;
+  hasApproval?: boolean;
+}): PlanLabel {
+  const read = outputLevel(input);
+  return {
+    ...read,
+    label: outputLevelLabel(read),
+    hint: outputLevelHint(read),
+    sizes: !input.scaleKnown && read.output_level !== 2 ? OUTPUT_LEVEL_REASONS.notScaled : null,
+    version: input.version ? `Plan version ${input.version}.` : null,
+    notChecked: PLAN_NOT_CHECKED,
+  };
+}
+
+/** The same words as lines, for drawings and files. */
+export function planLabelLines(l: PlanLabel): string[] {
+  return [`${l.label}.`, l.hint, l.sizes && `${l.sizes}.`, l.version, l.notChecked].filter(
+    (x): x is string => Boolean(x),
+  );
+}

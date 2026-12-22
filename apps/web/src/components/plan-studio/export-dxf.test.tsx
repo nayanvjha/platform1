@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import type { PlanScene } from '@tatva/contracts';
+import { PLAN_NOT_CHECKED, type PlanScene } from '@tatva/contracts';
 import { applyPlanCommand, createBlankPlan } from '@tatva/design';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
@@ -112,6 +112,9 @@ describe('Export dialog DXF (DS-062)', () => {
     expect(downloads[0]!.data).toContain('AC1015');
     expect(downloads[0]!.data).toContain('$INSUNITS\n70\n4');
     expect(downloads[0]!.data).toContain('Status: User edited');
+    // PS-05 (FR-8): the title block carries the label and what was not checked.
+    expect(downloads[0]!.data).toContain('Level 2: Measured layout.');
+    expect(downloads[0]!.data).toContain(PLAN_NOT_CHECKED);
     expect(status()).toBe('DXF downloaded.');
   });
 

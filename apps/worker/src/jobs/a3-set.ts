@@ -1,6 +1,7 @@
 import {
   DRAWING_ISSUE_PURPOSE_LABELS,
-  OUTPUT_LEVEL_LABELS,
+  outputLevelHint,
+  outputLevelLabel,
   PlanSceneAny,
   type DrawingIssuePurpose,
   type PlanStatusStep,
@@ -158,7 +159,7 @@ export async function runA3Set(
     if (!(await stillPreparing())) return 'skipped';
 
     await sql`UPDATE plan_exports SET stage = 'drawing_sheets', updated_at = now() WHERE id = ${row.id}`;
-    const level = await planVersionLevel(sql, row.plan_id, Number(row.version), plan.status);
+    const level = await planVersionLevel(sql, row.plan_id, Number(row.version), plan.status, scene);
     const inc = row.options.include ?? {};
     const approvalLine = approvalLineOf(issue);
     const result = await renderA3Set(
@@ -169,7 +170,8 @@ export async function runA3Set(
         projectName: plan.project,
         version: Number(row.version),
         statusLabel: PLAN_STATUS_LABEL[plan.status] ?? plan.status,
-        outputLevelLabel: OUTPUT_LEVEL_LABELS[level.output_level],
+        outputLevelLabel: outputLevelLabel(level),
+        outputLevelHint: outputLevelHint(level),
         revision: issue?.revision ?? null,
         purposeLabel: issue ? DRAWING_ISSUE_PURPOSE_LABELS[issue.purpose] : null,
         approvalLine,

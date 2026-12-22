@@ -6,10 +6,14 @@ import {
   type ExecutionApprovalState as ApprovalState,
   planGateRefusalOf,
   type PlanGateRefusal,
+  PlanReviewDetail,
+  PlanVersionDetailWithLocks,
+  type PlanScene,
 } from '@tatva/contracts';
 import { REVIEW_COPY, reviewDate } from '@tatva/design';
 import { useCallback, useEffect, useId, useState } from 'react';
 import { memberFetch } from '@/lib/member-api';
+import { PlanLabel } from '../PlanLabel';
 import styles from '../studio.module.css';
 import { GateRefusal } from './GateRefusal';
 
@@ -42,6 +46,30 @@ export function ApprovalScreen({ party }: { party: ApprovalParty }) {
     });
   }, [party]);
   useEffect(load, [load]);
+  // PS-05 (FR-8): the label of the very version being approved, from its own stored scene.
+  const [plan, setPlan] = useState<{ scene: PlanScene; status: string } | null>(null);
+  const version = state?.version;
+  useEffect(() => {
+    if (!version) return;
+    let live = true;
+    const read =
+      party.kind === 'owner'
+        ? memberFetch(
+            `/plans/${party.planId}/versions/${version}`,
+            PlanVersionDetailWithLocks,
+          ).then((r) => (r.ok ? { scene: r.data.scene, status: r.data.status } : null))
+        : memberFetch(`/plan-reviews/${party.reviewId}`, PlanReviewDetail).then((r) =>
+            r.ok && r.data.review.version === version
+              ? { scene: r.data.scene, status: r.data.report.status }
+              : null,
+          );
+    void read.then((found) => {
+      if (live) setPlan(found);
+    });
+    return () => {
+      live = false;
+    };
+  }, [party, version]);
 
   if (failed)
     return (
@@ -84,6 +112,7 @@ export function ApprovalScreen({ party }: { party: ApprovalParty }) {
         Approve version {state.version} for execution
       </h1>
       <p className={styles.muted}>{REVIEW_COPY.whatItIs}</p>
+      {plan ? <PlanLabel scene={plan.scene} status={plan.status} version={state.version} /> : null}
       <ul>
         <li>{line('Homeowner', state.owner)}</li>
         <li>

@@ -1,5 +1,6 @@
 import fontkit from '@pdf-lib/fontkit';
 import type { PlanLevel, PlanScene, PlanSource } from '@tatva/contracts';
+import { PLAN_NOT_CHECKED } from '@tatva/contracts';
 import {
   analysePlan,
   columnPolygon,
@@ -62,6 +63,9 @@ export interface PlanSheetsSpec {
   statusLabel: string;
   /** W1.01: the output level words, e.g. "Level 2: Measured layout". Absent: not printed. */
   outputLevelLabel?: string;
+  /** PS-05 (FR-8): the level's one line, and the saved version the sheets draw. */
+  outputLevelHint?: string;
+  version?: number;
   /**
    * Scenario 2 W1.09: a formal drawing issue. Its line goes in the Notes strip of every sheet, the
    * revision table is a schedule, and an approval stamp line is added on a stamped copy only.
@@ -694,6 +698,8 @@ function frame(sheet: Sheet, spec: PlanSheetsSpec, head: SheetHead, replaced: bo
     spec.outputLevelLabel
       ? `Status ladder step: ${spec.statusLabel}. Output level: ${spec.outputLevelLabel}.`
       : `Status ladder step: ${spec.statusLabel}.`,
+    ...(spec.outputLevelHint ? [spec.outputLevelHint] : []),
+    spec.version ? `Plan version ${spec.version}. ${PLAN_NOT_CHECKED}` : PLAN_NOT_CHECKED,
     SHEET_NOT_PRICES,
     ...(spec.issue ? [spec.issue.line] : []),
     ...(spec.issue?.stamp ? [spec.issue.stamp] : []),

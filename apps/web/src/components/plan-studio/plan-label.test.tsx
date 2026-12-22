@@ -1,0 +1,91 @@
+// @vitest-environment jsdom
+import {
+  EXECUTION_APPROVAL_WORDING,
+  OUTPUT_LEVEL_NOT_SCALED_HINT,
+  OUTPUT_LEVEL_NOT_SCALED_LABEL,
+  PLAN_NOT_CHECKED,
+} from '@tatva/contracts';
+import { applyPlanCommand, createBlankPlan } from '@tatva/design';
+import { act } from 'react';
+import { createRoot, type Root } from 'react-dom/client';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+/** PS-05 (FR-8, AC-7): the share page and the approval screen label an unscaled plan honestly. */
+
+const scene = applyPlanCommand(createBlankPlan('Uploaded'), {
+  type: 'set_underlay',
+  underlay: {
+    file_id: '6f1c2f9e-6c5b-4e8a-9a51-3a1d1b2c4d5e',
+    mm_per_px: 10,
+    offset_x_mm: 0,
+    offset_y_mm: 0,
+    opacity: 0.6,
+    locked: true,
+  },
+});
+
+const answers: Record<string, unknown> = {
+  '/plans/shared/t': {
+    title: 'Uploaded',
+    version: 4,
+    status: 'user_edited',
+    scene,
+    findings: [],
+    ladder: [],
+    updated_at: '2026-11-10T05:00:00.000Z',
+  },
+  '/plans/p/execution-approval': {
+    enabled: true,
+    ready: true,
+    version: 3,
+    wording: EXECUTION_APPROVAL_WORDING,
+    owner: { name: 'Asha', approved_at: null },
+    reviewer: null,
+    completed_at: null,
+  },
+  '/plans/p/versions/3': { scene, status: 'user_edited' },
+};
+
+vi.mock('@/lib/member-api', () => ({
+  memberFetch: async (path: string) =>
+    path in answers ? { ok: true, data: answers[path] } : { ok: false, status: 404 },
+}));
+
+const { SharedPlanView } = await import('./share/SharedPlanView');
+const { ApprovalScreen } = await import('./review/ApprovalScreen');
+
+let root: Root | null = null;
+let host: HTMLElement | null = null;
+afterEach(() => {
+  act(() => root?.unmount());
+  host?.remove();
+});
+async function label(node: React.ReactNode): Promise<string> {
+  host = document.createElement('div');
+  document.body.append(host);
+  root = createRoot(host);
+  await act(async () => root!.render(node));
+  await act(async () => new Promise((r) => setTimeout(r, 0)));
+  return host.querySelector('[data-testid="plan-label"]')?.textContent ?? '';
+}
+
+function expectHonest(text: string, version: number) {
+  expect(text).toContain(OUTPUT_LEVEL_NOT_SCALED_LABEL);
+  expect(text).toContain(OUTPUT_LEVEL_NOT_SCALED_HINT);
+  expect(text).toContain(`Plan version ${version}.`);
+  expect(text).toContain(PLAN_NOT_CHECKED);
+  expect(text).not.toContain('Measured layout');
+}
+
+describe('PS-05 plan labels on the web', () => {
+  const source = { kind: 'token', token: 't' } as const;
+  const party = { kind: 'owner', planId: 'p' } as const;
+
+  it('the share page', async () => {
+    expectHonest(await label(<SharedPlanView source={source} />), 4);
+  });
+
+  it('the approval screen', async () => {
+    expectHonest(await label(<ApprovalScreen party={party} />), 3);
+  });
+});

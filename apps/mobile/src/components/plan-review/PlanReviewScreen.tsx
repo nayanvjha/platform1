@@ -9,6 +9,7 @@ import { Dialog } from '@/components/Overlays';
 import { PushedScreen } from '@/components/PushedScreen';
 import { Banner, Skeleton } from '@/components/States';
 import { Text } from '@/components/Text';
+import { PlanLabel } from '@/components/plans/PlanLabel';
 import { PlanView2D } from '@/components/plans/PlanView2D';
 import { ApiError, NetworkError } from '@/lib/api';
 import { useLoad } from '@/lib/design';
@@ -277,6 +278,7 @@ function Review({ detail, reloadPlan }: { detail: PlanDetail; reloadPlan: () => 
       <Text variant="title1" accessibilityRole="header">
         {PLAN_REVIEW.heading(version)}
       </Text>
+      <PlanLabel detail={detail} />
       {summary ? (
         summary.note ? (
           <View style={styles.quote} testID="review-note">

@@ -72,6 +72,8 @@ export interface PlanDxfOptions {
   /** The status step label the caller shows (`STEP_LABEL[status]`); the engine never works out
    * status itself here. Written in the notes. */
   status?: string;
+  /** PS-05 (FR-8): the honest label lines (`planLabelLines`), written under the status. */
+  label?: readonly string[];
   /** G-23: also write the running dimensions (every wall's length, the overall width and depth)
    * on their own DIMENSIONS layer, as the G-22 "Wall lengths" switch draws them on screen. Off by
    * default, and the file is then byte for byte what it was before. */
@@ -218,6 +220,7 @@ function document(
     `Units: millimetres. Tatva Plan Studio, rules ${PLAN_RULES_VERSION}. Sizes marked est. are estimates.`,
     `${scene.name}: ${levelName}`,
     `Status: ${options.status ?? 'not given'}`,
+    ...(options.label ?? []),
     PLAN_DXF_DISCLAIMER,
     // G-23: the precision sentence in the title block notes.
     PLAN_PRECISION_SENTENCE,

@@ -1,4 +1,5 @@
 import type { PlanLevel, PlanScene } from '@tatva/contracts';
+import { PLAN_NOT_CHECKED } from '@tatva/contracts';
 import {
   analysePlan,
   elevationOf,
@@ -90,6 +91,8 @@ export interface A3SetSpec {
   statusLabel: string;
   /** "Level 2: Measured layout". */
   outputLevelLabel: string;
+  /** PS-05 (FR-8): the level's one line, in the notes of every sheet. */
+  outputLevelHint?: string;
   /** The W1.09 revision letter, or null when the set is not tied to an issue. */
   revision: string | null;
   /** "For client approval", or null without an issue. */
@@ -422,6 +425,8 @@ function setFrame(
   ny += lh + 2;
   const notes = [
     SHEET_DISCLAIMER,
+    ...(spec.outputLevelHint ? [spec.outputLevelHint] : []),
+    PLAN_NOT_CHECKED,
     SHEET_PROVENANCE_KEY,
     SHEET_NOT_PRICES,
     ...(head.notes ?? []),

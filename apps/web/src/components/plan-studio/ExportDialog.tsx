@@ -1,6 +1,12 @@
 'use client';
 
-import { PLAN_PRECISION_SENTENCE, type PlanScene, type PlanStatusStep } from '@tatva/contracts';
+import {
+  PLAN_PRECISION_SENTENCE,
+  planLabel,
+  planLabelLines,
+  type PlanScene,
+  type PlanStatusStep,
+} from '@tatva/contracts';
 import {
   boqCsv,
   boqXlsx,
@@ -13,6 +19,7 @@ import {
   planDxfByLevel,
   planLevel,
   planSvg,
+  scaleKnown,
 } from '@tatva/design';
 import { useState } from 'react';
 import { printBoq } from './boq-print';
@@ -164,6 +171,13 @@ export function ExportDialog({
     try {
       const files = planDxfByLevel(plan, {
         status: STEP_LABEL[status],
+        label: planLabelLines(
+          planLabel({
+            planStatus: status,
+            scaleKnown: scaleKnown(plan),
+            version: sheets?.savedVersion,
+          }),
+        ),
         version: dxfVersion,
         ...(pro.runningDims ? { runningDims: true } : {}),
       }).filter((f) => !only || f.level_id === only);

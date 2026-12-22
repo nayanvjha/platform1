@@ -38,6 +38,7 @@ import { PlanChecks } from './PlanChecks';
 import { SpatialPanel } from './SpatialPanel';
 import { PlanEstimate, type EstimateGroup } from './PlanEstimate';
 import { PlanIso } from './PlanIso';
+import { PlanLabel } from './PlanLabel';
 import { Plan3DViewer } from './Plan3DViewer';
 import { PlanView2D } from './PlanView2D';
 import { RoomList } from './RoomList';
@@ -340,6 +341,7 @@ function PlanViewer({
       >
         {STEP_WORDS[detail.status]}.{mayEdit || paused ? '' : ` ${PLAN_APP.viewOnly}.`}
       </Text>
+      <PlanLabel detail={detail} />
       {paused ? (
         <>
           <OwnsOfflineNotice />

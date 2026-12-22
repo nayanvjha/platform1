@@ -5,6 +5,9 @@ import {
   OUTPUT_LEVEL_LABELS,
   OutputLevel,
   PlanVersionStatus,
+  PLAN_NOT_CHECKED,
+  planLabel,
+  planLabelLines,
   outputLevel,
   outputLevelHint,
   outputLevelLabel,
@@ -111,5 +114,22 @@ describe('PS-05 FR-7: sizes not measured', () => {
       expect(outputLevel({ planStatus, scaleKnown: false }).output_level).toBe(
         outputLevel({ planStatus }).output_level,
       );
+  });
+});
+
+describe('PS-05 FR-8: the words every plan surface prints', () => {
+  it('says the sizes were not measured at every level, and what was not checked', () => {
+    const two = planLabel({ planStatus: 'user_edited', scaleKnown: false, version: 7 });
+    expect(planLabelLines(two)).toEqual([
+      'Level 2: Sizes not measured.',
+      two.hint,
+      'Plan version 7.',
+      PLAN_NOT_CHECKED,
+    ]);
+    const three = planLabel({ planStatus: 'geometry_validated', scaleKnown: false });
+    expect(planLabelLines(three)).toContain('Sizes not measured: scale not set.');
+    expect(planLabel({ planStatus: 'user_edited', scaleKnown: true }).label).toBe(
+      OUTPUT_LEVEL_LABELS[2],
+    );
   });
 });
