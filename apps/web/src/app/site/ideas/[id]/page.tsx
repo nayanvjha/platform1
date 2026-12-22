@@ -1,10 +1,12 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { SaveIdea } from '@/components/ideas/SaveIdea';
 import { DeclaredAiLabel } from '@/components/site/DeclaredAiLabel';
 import { IdeasGrid, WEB_IDEAS_COPY as C } from '@/components/ideas/IdeasGrid';
 import styles from '@/components/ideas/ideas.module.css';
 import { NotAvailable } from '@/components/states/NotAvailable';
+import { siteFeatures } from '@/lib/site-features';
 import { NOT_AVAILABLE_COPY } from '@/lib/web-features';
 import { ideasOn, readIdea, readRelated } from '@/lib/web-ideas';
 
@@ -29,7 +31,11 @@ export default async function IdeaPage({ params }: { params: Promise<{ id: strin
   }
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
-  const [res, related] = await Promise.all([readIdea(id), readRelated(id)]);
+  const [res, related, features] = await Promise.all([
+    readIdea(id),
+    readRelated(id),
+    siteFeatures(),
+  ]);
   if (res.kind !== 'ok') notFound();
   const idea = res.data;
   return (
@@ -45,10 +51,26 @@ export default async function IdeaPage({ params }: { params: Promise<{ id: strin
           className={styles.detailImage}
         />
         <h1 className="t-title-1">{idea.project_title}</h1>
-        <DeclaredAiLabel value={idea.declared_ai} />
+        {features.saveV2 ? (
+          <SaveIdea
+            ideaId={idea.id}
+            title={idea.project_title}
+            roomType={idea.room_type}
+            sections={features.saveSections === true}
+            boardsPage={features.boardCollab === true}
+          />
+        ) : null}
+        {/* PT-03: the source label says it once; the SMC-07 line only when it is absent. */}
+        {idea.source ? (
+          <p className={styles.sample} data-testid="idea-source">
+            {idea.source.label}
+          </p>
+        ) : (
+          <DeclaredAiLabel value={idea.declared_ai} />
+        )}
         {idea.caption ? <p>{idea.caption}</p> : null}
         <p>
-          {C.by(idea.professional.display_name)}.{' '}
+          {C.byAt(idea.professional.display_name, idea.place)}.{' '}
           <Link href={`/professionals/${idea.professional.slug}`}>{C.professional}</Link>
         </p>
         {idea.is_sample ? <p className="t-small">{C.sample}</p> : null}
@@ -58,6 +80,7 @@ export default async function IdeaPage({ params }: { params: Promise<{ id: strin
           <h2 id="related" className="t-title-2">
             {C.related}
           </h2>
+          {related.data.relaxed ? <p className="t-small">{C.relatedRelaxed}</p> : null}
           <IdeasGrid ideas={related.data.data} />
         </section>
       ) : null}

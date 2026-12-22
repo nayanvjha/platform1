@@ -39,7 +39,7 @@ import {
   HubItems,
   HubRooms,
 } from '../projects/HubSections';
-import { ProjectThumb, useToken } from '../projects/ProjectThumb';
+import { ProjectCover, useToken } from '../projects/ProjectThumb';
 import { useProjectBoards } from '../projects/project-boards';
 import { brainApi, ProjectBrainSheet } from '../projects/ProjectBrainSheet';
 import { ProjectModeBar } from '../projects/ProjectModeBar';
@@ -53,6 +53,7 @@ import {
 import { DateField } from '../project-record/MilestoneParts';
 import { BottomSheet } from '../Overlays';
 import { PushedScreen } from '../PushedScreen';
+import { DeniedPanel } from '../states/StateKit';
 import { Banner, Skeleton, useOffline } from '../States';
 import { Text } from '../Text';
 import { TextField } from '../TextField';
@@ -108,6 +109,8 @@ export const homeProjectApi = {
 export const TEAM_APP = localised({
   en: {
     title: 'People and checklist',
+    /** UX-03: the title over the denied panel, which never names the page it could not open. */
+    projectTitle: 'Project',
     people: 'People on this project',
     you: 'You',
     role: {
@@ -185,6 +188,7 @@ export const TEAM_APP = localised({
   } as const,
   hi: {
     title: 'लोग और काम की सूची',
+    projectTitle: 'प्रोजेक्ट',
     people: 'इस प्रोजेक्ट के लोग',
     you: 'आप',
     role: {
@@ -567,6 +571,21 @@ export function HomeProjectScreen({
   const member = !!me && me.role !== 'owner' && me.role !== 'professional';
   const ownerName = people.data?.people.find((p) => p.role === 'owner')?.first_name ?? null;
 
+  // UX-03: an unknown project, or one this member is not in (the server answers 404 for both and
+  // 403 for a removed member), is never "try again": it is the kit's denied panel with Back.
+  const shut =
+    !detail.data &&
+    detail.error instanceof ApiError &&
+    (detail.error.status === 404 || detail.error.status === 403);
+  if (shut) {
+    const leave = () => (router.canGoBack() ? router.back() : router.replace('/'));
+    return (
+      <PushedScreen title={TEAM_APP.projectTitle} onBack={leave}>
+        <DeniedPanel onBack={leave} />
+      </PushedScreen>
+    );
+  }
+
   if (mode === 'rooms') {
     return (
       <PushedScreen
@@ -763,7 +782,7 @@ export function HomeProjectScreen({
           professional={job?.professional_name ?? proPerson?.first_name ?? null}
           role={me ? TEAM_APP.role[me.role] : null}
           activeAt={card.data?.last_activity_at ?? detail.data.updated_at}
-          cover={card.data?.cover_file_id ? <ProjectThumb id={id} hasCover token={token} /> : null}
+          cover={card.data?.cover_file_id ? <ProjectCover id={id} hasCover token={token} /> : null}
           onRooms={() => setMode('rooms')}
           onBudget={() => {
             setMode('brief');

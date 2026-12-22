@@ -2,7 +2,6 @@ import { randomUUID } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
 import {
   CONSULTATION_PER_DAY,
-  ConsultationWindow,
   type ConsultationCreate,
   type ConsultationCreated,
   type ConsultationRequest,
@@ -17,7 +16,7 @@ import { DB } from '../../infra/infra.module';
 import { projectAccess } from '../projects/project-access';
 import { FeatureFlagsService } from '../settings/feature-flags.service';
 import { requestText, responseText, windowsIssue } from './consultation-rules';
-import { loadConversation, sideOf } from './conversation-views';
+import type { Runner } from './conversation-views';
 import { ConversationsService } from './conversations.service';
 
 interface Row {
@@ -36,11 +35,15 @@ interface Row {
   status: ConsultationRequest['status'];
   accepted_window: ConsultationRequest['accepted_window'];
   created_at: string | Date;
+  hidden: boolean;
 }
 
 const iso = (v: string | Date) => new Date(v).toISOString().replace(/\.\d{3}Z$/, '.000Z');
 
-/** The request as one side sees it: the professional never gets the homeowner's project id. */
+/**
+ * The request as one side sees it: the professional never gets the homeowner's project id, and the
+ * member's words are left out while the message that carried them is held or removed by staff.
+ */
 export function consultationView(r: Row, side: 'homeowner' | 'professional'): ConsultationRequest {
   return {
     id: r.id,
@@ -53,7 +56,7 @@ export function consultationView(r: Row, side: 'homeowner' | 'professional'): Co
     pincode: r.pincode,
     mode: r.mode,
     windows: r.windows,
-    message: r.note,
+    message: r.hidden ? null : r.note,
     status: r.status,
     accepted_window: r.accepted_window,
     created_at: iso(r.created_at),
@@ -63,7 +66,27 @@ export function consultationView(r: Row, side: 'homeowner' | 'professional'): Co
 
 const COLUMNS = sql`cr.id, cr.conversation_id, cr.home_project_id, cr.room_type, cr.area_sqft,
   cr.budget_band, cr.timeline, cr.locality_id, cr.pincode, cr.mode, cr.windows, cr.note, cr.status,
-  cr.accepted_window, cr.created_at`;
+  cr.accepted_window, cr.created_at,
+  (m.moderation_hidden_at IS NOT NULL) AS hidden`;
+
+const refuse = (path: string, rule: string) =>
+  new ApiError('VALIDATION_FAILED', { fields: [{ path, rule }] });
+
+async function today(runner: Runner): Promise<string> {
+  const [d] = (await runner.execute(
+    sql`SELECT (now() AT TIME ZONE 'Asia/Kolkata')::date::text AS today`,
+  )) as unknown as { today: string }[];
+  return d!.today;
+}
+
+/** The latest request on a conversation. */
+async function latest(runner: Runner, conversationId: string): Promise<Row | undefined> {
+  const [row] = (await runner.execute(sql`
+    SELECT ${COLUMNS} FROM consultation_requests cr JOIN messages m ON m.id = cr.message_id
+     WHERE cr.conversation_id = ${conversationId}
+     ORDER BY cr.created_at DESC, cr.id DESC LIMIT 1`)) as unknown as Row[];
+  return row;
+}
 
 /**
  * HZ-09: the structured consultation request. It rides on the one conversation per pair: the first
@@ -95,16 +118,15 @@ export class ConsultationService {
     const gates = body.project_share ? await this.conversations.projectShareGates() : null;
     const me = actor.userId;
     return this.handle.db.transaction(async (tx) => {
-      const [d] = (await tx.execute(
-        sql`SELECT (now() AT TIME ZONE 'Asia/Kolkata')::date::text AS today`,
-      )) as unknown as { today: string }[];
-      const issue = windowsIssue(body.windows, d!.today);
-      if (issue)
-        throw new ApiError('VALIDATION_FAILED', { fields: [{ path: 'windows', rule: issue }] });
       const result = await this.idempotency.run(
         tx,
         { userId: me, scope: 'POST /conversations/consultation', key, body },
         async () => {
+          // Checked only for a new request: a retry after midnight still returns the first one.
+          const issue = windowsIssue(body.windows, await today(tx));
+          if (issue) throw refuse('windows', issue);
+          // One new request per member at a time, so requests sent together cannot pass the limit.
+          await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`consultation:${me}`}))`);
           const [c] = (await tx.execute(sql`
             SELECT count(*)::int AS n FROM consultation_requests
              WHERE requested_by_user_id = ${me} AND created_at > now() - interval '24 hours'`)) as unknown as {
@@ -121,10 +143,7 @@ export class ConsultationService {
             const [l] = (await tx.execute(
               sql`SELECT name FROM localities WHERE id = ${body.locality_id} AND active`,
             )) as unknown as { name: string }[];
-            if (!l)
-              throw new ApiError('VALIDATION_FAILED', {
-                fields: [{ path: 'locality_id', rule: 'unknown_locality' }],
-              });
+            if (!l) throw refuse('locality_id', 'unknown_locality');
             locality = l.name;
           }
           const started = await this.conversations.startEnquiry(
@@ -153,7 +172,8 @@ export class ConsultationService {
                     ${body.locality_id ?? null}, ${body.pincode ?? null}, ${body.mode},
                     ${JSON.stringify(body.windows)}::jsonb, ${body.message ?? null})
             RETURNING id, conversation_id, home_project_id, room_type, area_sqft, budget_band, timeline,
-                      locality_id, pincode, mode, windows, note, status, accepted_window, created_at`)) as unknown as Row[];
+                      locality_id, pincode, mode, windows, note, status, accepted_window, created_at,
+                      false AS hidden`)) as unknown as Row[];
           return {
             status: started.status,
             resourceType: 'message',
@@ -164,7 +184,8 @@ export class ConsultationService {
         async (_type, messageId) => {
           const created = await this.conversations.createdOf(tx, actor, messageId);
           const [row] = (await tx.execute(
-            sql`SELECT ${COLUMNS} FROM consultation_requests cr WHERE cr.message_id = ${messageId}`,
+            sql`SELECT ${COLUMNS} FROM consultation_requests cr JOIN messages m ON m.id = cr.message_id
+                 WHERE cr.message_id = ${messageId}`,
           )) as unknown as Row[];
           if (!row) throw new ApiError('NOT_FOUND');
           return { ...created, consultation: consultationView(row, 'homeowner') };
@@ -177,14 +198,10 @@ export class ConsultationService {
   /** The latest request on a conversation, for either participant. */
   async get(actor: UserActor, conversationId: string): Promise<ConsultationRequest> {
     await this.assertOn();
-    const conv = await loadConversation(this.handle.db, conversationId, actor.userId);
-    if (!conv) throw new ApiError('NOT_FOUND');
-    const side = sideOf(conv, actor.userId);
-    const [row] = (await this.handle.db.execute(sql`
-      SELECT ${COLUMNS} FROM consultation_requests cr
-       WHERE cr.conversation_id = ${conversationId} ORDER BY cr.created_at DESC LIMIT 1`)) as unknown as Row[];
+    const { viewer } = await this.conversations.participant(this.handle.db, actor, conversationId);
+    const row = await latest(this.handle.db, conversationId);
     if (!row) throw new ApiError('NOT_FOUND');
-    return consultationView(row, side);
+    return consultationView(row, viewer.side);
   }
 
   /**
@@ -198,41 +215,37 @@ export class ConsultationService {
     body: ConsultationRespond,
   ): Promise<ConsultationRequest> {
     await this.assertOn();
-    const conv = await loadConversation(this.handle.db, conversationId, actor.userId);
-    if (!conv) throw new ApiError('NOT_FOUND');
-    if (sideOf(conv, actor.userId) !== 'professional')
-      throw new ApiError('ROLE_REQUIRED', { required_role: 'professional' });
-    const [row] = (await this.handle.db.execute(sql`
-      SELECT ${COLUMNS} FROM consultation_requests cr
-       WHERE cr.conversation_id = ${conversationId} ORDER BY cr.created_at DESC LIMIT 1`)) as unknown as Row[];
-    if (!row) throw new ApiError('NOT_FOUND');
-    if (row.status === 'declined' || row.status === 'accepted')
-      throw new ApiError('VALIDATION_FAILED', {
-        fields: [{ path: 'action', rule: 'already_answered' }],
-      });
-    let window: ConsultationWindow;
-    if (body.action === 'accept') {
-      const w = row.windows[body.window_index];
-      if (!w)
-        throw new ApiError('VALIDATION_FAILED', {
-          fields: [{ path: 'window_index', rule: 'no_such_window' }],
-        });
-      window = w;
-    } else {
-      window = body.window;
-    }
-    await this.conversations.send(actor, conversationId, {
-      body: responseText(body.action, window),
-      client_msg_id: randomUUID(),
-    } as never);
-    const status = body.action === 'accept' ? 'accepted' : 'proposed';
-    const [updated] = (await this.handle.db.execute(sql`
-      UPDATE consultation_requests
-         SET status = ${status}, responded_at = now(),
-             accepted_window = ${body.action === 'accept' ? JSON.stringify(window) : null}::jsonb
-       WHERE id = ${row.id}
-       RETURNING id, conversation_id, home_project_id, room_type, area_sqft, budget_band, timeline,
-                 locality_id, pincode, mode, windows, note, status, accepted_window, created_at`)) as unknown as Row[];
-    return consultationView(updated!, 'professional');
+    const limits = await this.conversations.limits();
+    const done = await this.handle.db.transaction(async (tx) => {
+      // Locks the conversation, so two answers at once cannot both post a message.
+      const { viewer } = await this.conversations.participant(tx, actor, conversationId, true);
+      if (viewer.side !== 'professional')
+        throw new ApiError('ROLE_REQUIRED', { required_role: 'professional' });
+      const row = await latest(tx, conversationId);
+      if (!row) throw new ApiError('NOT_FOUND');
+      if (row.status === 'declined' || row.status === 'accepted')
+        throw refuse('action', 'already_answered');
+      const window = body.action === 'accept' ? row.windows[body.window_index] : body.window;
+      if (!window) throw refuse('window_index', 'no_such_window');
+      // A day that has gone by since the request was sent cannot be accepted, or proposed.
+      const issue = windowsIssue([window], await today(tx));
+      if (issue) throw refuse(body.action === 'accept' ? 'window_index' : 'window', issue);
+      const sent = await this.conversations.sendIn(
+        tx,
+        actor,
+        conversationId,
+        { body: responseText(body.action, window), client_msg_id: randomUUID() },
+        limits,
+      );
+      await tx.execute(sql`
+        UPDATE consultation_requests
+           SET status = ${body.action === 'accept' ? 'accepted' : 'proposed'}, responded_at = now(),
+               accepted_window = ${body.action === 'accept' ? JSON.stringify(window) : null}::jsonb
+         WHERE id = ${row.id}`);
+      const updated = await latest(tx, conversationId);
+      return { view: consultationView(updated!, 'professional'), firstReplyOf: sent.firstReplyOf };
+    });
+    if (done.firstReplyOf) await this.conversations.enqueueFirstReplyStats(done.firstReplyOf);
+    return done.view;
   }
 }

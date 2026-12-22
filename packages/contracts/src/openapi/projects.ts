@@ -25,6 +25,7 @@ import { MeHomeMore } from '../home';
 import { HomeProjectActivity, HomeProjectActivityQuery } from '../home-project-activity';
 import { ProjectBrain } from '../project-brain';
 import { ProjectProgress } from '../project-progress';
+import { ResolvedProject } from '../project-words';
 import { z } from '../zod';
 
 interface Helpers {
@@ -317,6 +318,21 @@ export function registerProjects(registry: OpenAPIRegistry, { error, requestIdHe
     request: { params: project },
     responses: {
       200: ok('Jobs', registry.register('HomeProjectJobList', HomeProjectJobList)),
+      404: missing,
+      429: limited,
+    },
+  });
+  registry.registerPath({
+    method: 'get',
+    path: '/resolve/project/{id}',
+    operationId: 'resolveProject',
+    summary:
+      'Which record a project id is for this member: project, job or portfolio work; 404 for anything they may not open (UX-07)',
+    tags,
+    security,
+    request: { params: project },
+    responses: {
+      200: ok('The kind and its web path', registry.register('ResolvedProject', ResolvedProject)),
       404: missing,
       429: limited,
     },

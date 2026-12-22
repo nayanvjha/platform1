@@ -16,6 +16,7 @@ const mock = {
 const mockSetParams = jest.fn<void, unknown[]>();
 const mockPush = jest.fn<void, unknown[]>();
 const mockRedirect = jest.fn();
+const mockNew = jest.fn();
 jest.mock('expo-router', () => ({
   router: {
     setParams: (...a: unknown[]) => mockSetParams(...a),
@@ -79,9 +80,13 @@ jest.mock('@/components/boards/MyBoards', () => ({
 }));
 jest.mock('@/components/studio/StudioEntry', () => ({ StudioEntry: () => null }));
 jest.mock('@/components/projects/SpineScreens', () => ({
-  SpineProjectsScreen: ({ frame }: { frame: (p: { body: ReactNode }) => ReactNode }) => {
+  SpineProjectsScreen: ({
+    frame,
+  }: {
+    frame: (p: { body: ReactNode; onNew?: () => void }) => ReactNode;
+  }) => {
     const T = mockText;
-    return frame({ body: <T>Homes list</T> });
+    return frame({ body: <T>Homes list</T>, onNew: mockNew });
   },
 }));
 
@@ -176,6 +181,19 @@ describe('Projects tab', () => {
     await show(<ProjectsTabScreen />);
     expect(screen.getByText('My boards list')).toBeTruthy();
     expect(screen.queryByRole('tab')).toBeNull();
+  });
+  it('offline, New project is off with the reason beside it (UX-03, never silently)', async () => {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const netinfo = require('@react-native-community/netinfo') as { __emit: (s: object) => void };
+    await show(<ProjectsTabScreen />);
+    act(() => netinfo.__emit({ isConnected: false, isInternetReachable: false }));
+    const button = screen.getByRole('button', { name: 'New project' });
+    expect(button.props.accessibilityState).toMatchObject({ disabled: true });
+    expect(screen.getByText("You're offline. Connect to start a project.")).toBeTruthy();
+    fireEvent.press(button);
+    expect(mockNew).not.toHaveBeenCalled();
+    act(() => netinfo.__emit({ isConnected: true, isInternetReachable: true }));
+    expect(screen.queryByText("You're offline. Connect to start a project.")).toBeNull();
   });
   it('a guest, or nothing switched on, goes back to the first tab', async () => {
     mock.signedIn = false;

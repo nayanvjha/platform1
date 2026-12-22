@@ -46,4 +46,6 @@ CREATE INDEX consultation_requests_conversation_idx ON consultation_requests (co
 CREATE INDEX consultation_requests_requester_idx ON consultation_requests (requested_by_user_id, created_at);
 
 GRANT SELECT, INSERT, UPDATE ON consultation_requests TO tatva_app;
-GRANT SELECT ON consultation_requests TO tatva_admin, tatva_worker;
+GRANT SELECT ON consultation_requests TO tatva_admin;
+-- The account-deletion job (J-10) runs as tatva_worker and removes an erased member's requests.
+GRANT SELECT, DELETE ON consultation_requests TO tatva_worker;

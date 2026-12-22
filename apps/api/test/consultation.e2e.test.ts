@@ -187,4 +187,131 @@ describe('consultation request', () => {
     expect(res.status).toBe(429);
     expect(errorOf(res.body).code).toBe('RATE_LIMITED');
   });
+
+  it('counts requests sent together: the limit holds when several arrive at once', async () => {
+    await h.db.sql`DELETE FROM consultation_requests WHERE requested_by_user_id = ${ho.userId}`;
+    const [conv] = await h.db.sql<{ id: string }[]>`
+      SELECT id FROM conversations WHERE homeowner_user_id = ${ho.userId} LIMIT 1`;
+    for (let i = 0; i < 4; i += 1) {
+      const messageId = await k.insertMessage(conv!.id, ho.userId, `Earlier request ${i}`);
+      await h.db.sql`INSERT INTO consultation_requests
+          (conversation_id, message_id, requested_by_user_id, room_type, budget_band, timeline, mode)
+        VALUES (${conv!.id}, ${messageId}, ${ho.userId}, 'kitchen', 'under_5l', 'exploring', 'message_first')`;
+    }
+    const all = await Promise.all([
+      send(ho.token, body(pro.proId)),
+      send(ho.token, body(pro2.proId)),
+      send(ho.token, body(pro.proId)),
+    ]);
+    expect(all.map((r) => r.status).filter((s) => s === 429)).toHaveLength(2);
+  });
+});
+
+/** The professional's answer, the decline and staff moderation. A fresh pair for each case. */
+describe('answering a consultation request', () => {
+  const fresh = async (over: object = {}) => {
+    const member = await k.homeowner('Ira Sen', 'homeowner');
+    const res = await send(member.token, body(pro.proId, over)).expect(201);
+    const c = ConsultationCreated.parse(res.body);
+    return { member, id: c.conversation.id, messageId: c.message.id };
+  };
+  const respond = (token: string, id: string, b: object) =>
+    request(k.server()).post(`${CONV}/${id}/consultation/respond`).set(bearer(token)).send(b);
+  const read = (token: string, id: string) =>
+    request(k.server()).get(`${CONV}/${id}/consultation`).set(bearer(token));
+
+  it('is 404 to everyone outside the conversation, for reading and for answering', async () => {
+    const { id } = await fresh();
+    const stranger = await k.homeowner('Stranger Two', 'homeowner');
+    expect((await read(stranger.token, id)).status).toBe(404);
+    expect((await read(pro2.token, id)).status).toBe(404);
+    const other = await respond(pro2.token, id, { action: 'accept', window_index: 0 });
+    expect(other.status).toBe(404);
+  });
+
+  it('answers once when Accept is tapped twice at the same moment', async () => {
+    const { member, id } = await fresh();
+    const [a, b] = await Promise.all([
+      respond(pro.token, id, { action: 'accept', window_index: 0 }),
+      respond(pro.token, id, { action: 'accept', window_index: 0 }),
+    ]);
+    expect([a.status, b.status].sort()).toEqual([200, 400]);
+    const msgs = MessageList.parse(
+      (
+        await request(k.server())
+          .get(`${CONV}/${id}/messages`)
+          .set(bearer(member.token))
+          .expect(200)
+      ).body,
+    );
+    expect(msgs.data.filter((m) => m.body?.startsWith('I can do'))).toHaveLength(1);
+  });
+
+  it('refuses a day that has gone by, asked for or proposed, and posts nothing', async () => {
+    const { id } = await fresh();
+    const past = await respond(pro.token, id, {
+      action: 'propose',
+      window: { date: '2020-01-01', part: 'morning' },
+    });
+    expect(past.status).toBe(400);
+    await h.db.sql`UPDATE consultation_requests
+                      SET windows = '[{"date":"2020-01-01","part":"morning"}]'::jsonb
+                    WHERE conversation_id = ${id}`;
+    const stale = await respond(pro.token, id, { action: 'accept', window_index: 0 });
+    expect(stale.status).toBe(400);
+    const [n] = await h.db.sql<{ n: number }[]>`
+      SELECT count(*)::int AS n FROM messages WHERE conversation_id = ${id}`;
+    expect(n!.n).toBe(1);
+  });
+
+  it('marks the request declined when the professional declines the enquiry', async () => {
+    const { member, id } = await fresh();
+    await request(k.server())
+      .post(`${CONV}/${id}/decline`)
+      .set(bearer(pro.token))
+      .send({ reason_code: 'fully_booked' })
+      .expect(200);
+    const seen = ConsultationRequest.parse((await read(member.token, id).expect(200)).body);
+    expect(seen.status).toBe('declined');
+  });
+
+  it('does not repeat the words of a message staff have hidden', async () => {
+    const { id, messageId } = await fresh();
+    await h.db.sql`UPDATE messages SET moderation_hidden_at = now() WHERE id = ${messageId}`;
+    const seen = ConsultationRequest.parse((await read(pro.token, id).expect(200)).body);
+    expect(seen.message).toBeNull();
+    expect(seen.room_type).toBe('kitchen');
+  });
+
+  it('shares nothing from the project unless it was ticked, and no contact detail', async () => {
+    const own = await k.homeowner('Tara Iyer', 'homeowner');
+    const project = await request(k.server())
+      .post('/api/v1/home-projects')
+      .set(bearer(own.token))
+      .send({ name: 'Secret project name' })
+      .expect(201);
+    const c = ConsultationCreated.parse(
+      (await send(own.token, body(pro.proId, { home_project_id: project.body.id })).expect(201))
+        .body,
+    );
+    const [n] = await h.db.sql<{ n: number }[]>`
+      SELECT count(*)::int AS n FROM enquiry_project_shares WHERE conversation_id = ${c.conversation.id}`;
+    expect(n!.n).toBe(0);
+    const facts = JSON.stringify((await read(pro.token, c.conversation.id).expect(200)).body);
+    const thread = JSON.stringify(
+      (
+        await request(k.server())
+          .get(`${CONV}/${c.conversation.id}/messages`)
+          .set(bearer(pro.token))
+          .expect(200)
+      ).body,
+    );
+    const [u] = await h.db.sql<{ phone: string }[]>`
+      SELECT phone FROM users WHERE id = ${own.userId}`;
+    for (const seen of [facts, thread]) {
+      expect(seen).not.toContain(project.body.id);
+      expect(seen).not.toContain('Secret project name');
+      expect(seen).not.toContain(u!.phone);
+    }
+  });
 });
