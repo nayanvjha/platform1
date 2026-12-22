@@ -84,7 +84,7 @@ interface AssetRow {
 }
 
 /** What a new asset points at, once the caller has been shown to be able to read it. */
-interface Target {
+export interface Target {
   kind: ProjectAssetKind;
   column: SQL;
   value: string;

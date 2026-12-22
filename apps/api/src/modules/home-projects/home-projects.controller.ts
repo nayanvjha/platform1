@@ -3,18 +3,22 @@ import {
   Controller,
   Delete,
   Get,
+  Headers,
   HttpCode,
   Param,
   ParseUUIDPipe,
   Patch,
   Post,
   Query,
+  Res,
 } from '@nestjs/common';
 import {
   CreateHomeProject,
   CreateHomeProjectStep,
   DuplicateHomeProject,
   HomeProjectActivityQuery,
+  HomeProjectFromBoards,
+  type HomeProjectFromBoardsResult,
   HomeProjectListQuery,
   UpdateHomeProject,
   UpdateHomeProjectStep,
@@ -31,6 +35,8 @@ import { CurrentUser, type UserActor } from '../../common/access/current-user.de
 import { ApiError } from '../../common/errors/api-error';
 import { RateLimit } from '../../common/rate-limit/rate-limit.decorator';
 import { ZodPipe } from '../../common/validation/zod.pipe';
+import type { Response } from 'express';
+import { FromBoardsService } from './from-boards.service';
 import { HomeProjectTeamService } from './home-project-team.service';
 import { HomeProjectsService } from './home-projects.service';
 import { HomeProjectActivityService } from './home-project-activity.service';
@@ -54,6 +60,14 @@ const L_PLAN = {
   limitSetting: 'design_write_per_min',
 } as const;
 
+/** UX-06: "Make this a project" from saved boards, 20 a minute per member. */
+const L_FROM_BOARDS = {
+  id: 'home-projects.from-boards',
+  limit: 20,
+  windowS: 60,
+  key: 'user',
+} as const;
+
 /**
  * BF-081 running DS-009: home projects, the list above plans. Owner only, behind
  * `features.plan_studio` (404 when off), and reachable with the web session (DS-008).
@@ -67,7 +81,28 @@ export class HomeProjectsController {
     private readonly brain: ProjectBrainService,
     private readonly activity: HomeProjectActivityService,
     private readonly progress: ProjectProgressService,
+    private readonly fromBoards: FromBoardsService,
   ) {}
+
+  /**
+   * UX-06: link the member's own boards to a new project or to one they can edit (behind
+   * `smc_journey` and `project_spine`, not `plan_studio`). 201 when a board was linked, 200 when
+   * every board was already there.
+   */
+  @Post('from-boards')
+  @Access(WRITE)
+  @RateLimit(L_FROM_BOARDS)
+  async createFromBoards(
+    @CurrentUser() actor: UserActor,
+    @Body(new ZodPipe(HomeProjectFromBoards)) body: HomeProjectFromBoards,
+    @Headers('idempotency-key') key: string | undefined,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<HomeProjectFromBoardsResult> {
+    const result = await this.fromBoards.run(actor, body, key);
+    res.status(result.status);
+    if (result.replayed) res.setHeader('Idempotent-Replayed', 'true');
+    return result.body;
+  }
 
   @Get()
   @Access(READ)

@@ -5,6 +5,8 @@ import {
   LibrarySearchQuery,
   ProjectAsset,
   ProjectAssetCreate,
+  HomeProjectFromBoards,
+  HomeProjectFromBoardsResult,
   ProjectAssetList,
   ProjectAssetListQuery,
   ProjectAssetPatch,
@@ -121,6 +123,32 @@ export function registerProjects(registry: OpenAPIRegistry, { error, requestIdHe
       404: missing,
       409: error('PROJECT_ARCHIVED, IDEMPOTENCY_IN_PROGRESS'),
       422: error('ASSET_KIND_MISMATCH'),
+      429: limited,
+    },
+  });
+  registry.registerPath({
+    method: 'post',
+    path: '/home-projects/from-boards',
+    operationId: 'createHomeProjectFromBoards',
+    summary:
+      'Link the member’s own boards to a new project, or to one they can edit; nothing is copied; idempotent; behind smc_journey (UX-06)',
+    tags,
+    security,
+    request: { body: json(HomeProjectFromBoards) },
+    responses: {
+      200: ok(
+        'Every board was already in the project',
+        registry.register('HomeProjectFromBoardsResult', HomeProjectFromBoardsResult),
+      ),
+      201: ok(
+        'Linked',
+        registry.register('HomeProjectFromBoardsResult', HomeProjectFromBoardsResult),
+      ),
+      400: error('IDEMPOTENCY_KEY_REQUIRED, VALIDATION_FAILED (no board, more than 20, a repeat)'),
+      403: error('FORBIDDEN (a board is not the caller’s own live board)'),
+      404: missing,
+      409: error('PROJECT_ARCHIVED, IDEMPOTENCY_IN_PROGRESS'),
+      422: error('DESIGN_LIMIT_REACHED'),
       429: limited,
     },
   });
