@@ -162,6 +162,8 @@ export const ROUTE_SCREENS: Readonly<Record<string, string | null>> = {
   'pro/preview-as-client': 'P-07',
   'pro/verification/documents': 'P-06',
   'pro/verification': 'P-11',
+  // HZ-03: the claims list belongs to Verification.
+  'pro/claims': 'P-11',
   'professionals/[slug]': 'H-32',
   // HZ-05: the one-time review link screen; no screen id yet (the ScreenId list is a contract).
   'review/[token]': null,

@@ -21,6 +21,7 @@ import { Banner } from '@/components/ui/Status';
 import { useToast } from '@/components/ui/Toast';
 import { useOnline } from '@/components/ui/useOnline';
 import { AccessReasonDialog, RevealControl } from '@/components/verification/AccessReason';
+import { ClaimsChecklist } from '@/components/verification/ClaimsChecklist';
 import { CoaCheckGroup } from '@/components/verification/CoaCheckGroup';
 import { numberLine, STAFF_DOC_TITLE, type ReasonChoice } from '@/components/verification/copy';
 import {
@@ -571,6 +572,17 @@ export function CaseWorkspace({ caseId }: { caseId: string }) {
                 />
               </>
             ) : null}
+            {/* HZ-03: each claim with its evidence state; nothing while mvx_pro_claims is off. */}
+            <ClaimsChecklist
+              key={reasonsGiven}
+              caseId={caseId}
+              accessReason={reasonFor(caseId)}
+              offline={!online || frozen}
+              onOpenDocument={(documentId) => {
+                const i = c.documents.findIndex((d) => d.id === documentId);
+                if (i >= 0) select(i);
+              }}
+            />
           </Region>
         </div>
         <StatedFacts
