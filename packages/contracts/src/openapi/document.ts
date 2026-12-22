@@ -23,6 +23,7 @@ import { registerNotifications } from './notifications';
 import { registerPortfolio } from './portfolio';
 import { registerPortfolioConsent } from './portfolio-consent';
 import { registerSiteCapture } from './site-capture';
+import { registerModerationAppeals } from './moderation-appeals';
 import { registerSafety } from './safety';
 import { registerVerification } from './verification';
 import { registerCommunity } from './community';
@@ -215,6 +216,7 @@ export function buildOpenApiDocument(version = '0.1.0') {
   registerDiscovery(registry, { error, requestIdHeader });
   registerConversations(registry, { error, requestIdHeader });
   registerSafety(registry, { error, requestIdHeader });
+  registerModerationAppeals(registry, { error, requestIdHeader });
   registerNotifications(registry, { error, requestIdHeader });
   registerBoards(registry, { error, requestIdHeader });
   registerPublications(registry, { error, requestIdHeader });

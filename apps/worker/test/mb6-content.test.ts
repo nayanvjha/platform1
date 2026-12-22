@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { runLicenceReview } from '../src/content/licence-review';
 import { runRemovalPurge } from '../src/content/removal-purge';
+import { runRemovalRestore, runRemovalRestoreSweep } from '../src/content/removal-restore';
 import { runRemovalSlaSweep } from '../src/content/removal-sla';
 import type { ImageModerator } from '../src/media/moderation';
 import { processFile } from '../src/media/process-file';
@@ -162,6 +163,75 @@ describe('removal purge (AC-5)', () => {
     expect(
       await runRemovalPurge(temp.sql, storage, { removalRequestId: withdrawn, fileId: f.id }),
     ).toEqual({ purged: 0, skipped: 'missing' });
+  });
+});
+
+describe('removal restore (PT-10 part 3, AC-6)', () => {
+  const restoreDeps = () => ({ sql: temp.sql, storage, log });
+  /** A processed photo that a removal took down and purged, with the state it had before. */
+  async function takenDown() {
+    const f = await uploaded(await scene('living', 1400, 1050));
+    await processFile(deps(), f.id);
+    const before = await status(f.id);
+    const req = await removalFor(f.id, 'removed');
+    await temp.sql`UPDATE files SET moderation_status = 'removed' WHERE id = ${f.id}`;
+    await temp.sql`UPDATE removal_requests
+      SET restore_snapshot = ${JSON.stringify({ files: { [f.id]: 'approved' }, projects: {} })}::jsonb
+      WHERE id = ${req}`;
+    await runRemovalPurge(temp.sql, storage, { removalRequestId: req, fileId: f.id });
+    return { fileId: f.id, req, before };
+  }
+  const overturn = (req: string) =>
+    temp.sql`UPDATE removal_requests SET appeal_state = 'overturned' WHERE id = ${req}`;
+
+  it('does nothing until the appeal is overturned, then makes every public copy again', async () => {
+    const { fileId, req, before } = await takenDown();
+    expect(await runRemovalRestore(restoreDeps(), { removalRequestId: req })).toEqual({
+      skipped: 'not_overturned',
+    });
+    await overturn(req);
+    expect(await runRemovalRestore(restoreDeps(), { removalRequestId: req })).toEqual({
+      restored: 1,
+    });
+    const after = await status(fileId);
+    expect(after).toEqual({ moderation_status: 'approved', variants: before.variants });
+    for (const v of ['original', 'display', 'thumb', 'w400', 'w800'] as const) {
+      expect(await storage.head(keys.variant(fileId, v)), v).not.toBeNull();
+    }
+    // A purge that comes late, and a second restore, change nothing.
+    expect(await runRemovalPurge(temp.sql, storage, { removalRequestId: req, fileId })).toEqual({
+      purged: 0,
+      skipped: 'missing',
+    });
+    expect(await runRemovalRestore(restoreDeps(), { removalRequestId: req })).toEqual({
+      skipped: 'already_restored',
+    });
+    expect((await status(fileId)).moderation_status).toBe('approved');
+  });
+
+  it('leaves the photo down when a later removal stands, and the sweep runs a lost job', async () => {
+    const a = await takenDown();
+    const b = await takenDown();
+    await overturn(a.req);
+    await overturn(b.req);
+    await temp.sql`
+      INSERT INTO removal_requests (target_kind, target_id, kind, received_at, due_at, status,
+                                    acknowledged_at, resolved_at, resolution)
+      VALUES ('file', ${b.fileId}, 'ncii', now(), now() + interval '1 hour', 'resolved', now(), now(),
+              'removed')`;
+    expect(await runRemovalRestoreSweep(restoreDeps())).toEqual({ restored: 2, failed: 0 });
+    expect((await status(a.fileId)).moderation_status).toBe('approved');
+    expect((await status(b.fileId)).moderation_status).toBe('removed');
+    expect(await runRemovalRestoreSweep(restoreDeps())).toEqual({ restored: 0, failed: 0 });
+  });
+
+  it('a missing original fails loudly and keeps the photo down', async () => {
+    const { fileId, req } = await takenDown();
+    await overturn(req);
+    await storage.remove(keys.variant(fileId, 'original'));
+    expect(await runRemovalRestoreSweep(restoreDeps())).toEqual({ restored: 0, failed: 1 });
+    expect((await status(fileId)).moderation_status).toBe('removed');
+    await temp.sql`UPDATE removal_requests SET restored_at = now() WHERE id = ${req}`;
   });
 });
 

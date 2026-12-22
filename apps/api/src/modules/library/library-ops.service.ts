@@ -189,9 +189,10 @@ export class LibraryOpsService {
             ON ((lib.sha256 IS NOT NULL AND rf.sha256 = lib.sha256)
                 OR (lib.phash IS NOT NULL AND rf.phash IS NOT NULL
                     AND bit_count((rf.phash # lib.phash)::bit(64)) <= (SELECT max FROM t)))
-          JOIN removal_requests rr ON rr.id = rf.removal_request_id
+          -- PT-10 part 3 (0290): a fingerprint kept after a report hide has no removal request.
+          LEFT JOIN removal_requests rr ON rr.id = rf.removal_request_id
          -- A file's own takedown is not a duplicate of itself.
-         WHERE NOT (rr.target_kind = 'file' AND rr.target_id = lib.file_id)
+         WHERE rr.id IS NULL OR NOT (rr.target_kind = 'file' AND rr.target_id = lib.file_id)
       )
       SELECT asset_id, asset_status, asset_title, file_id, other_kind, other_id, other_asset_id,
              match, distance, marked, count(*) OVER ()::int AS total

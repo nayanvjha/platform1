@@ -1191,6 +1191,14 @@
       "production": "off"
     },
     {
+      "id": "mvx_moderation_appeals",
+      "title": "Moderation appeals and one staff queue",
+      "area": "People and projects",
+      "own_switch": true,
+      "staging": "off",
+      "production": "off"
+    },
+    {
       "id": "mvx_home_next_step",
       "title": "Home next step",
       "area": "People and projects",

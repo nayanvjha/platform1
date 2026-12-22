@@ -79,6 +79,8 @@ describe('openapi', () => {
     const doc = buildOpenApiDocument();
     expect(doc.openapi).toBe('3.1.0');
     expect(Object.keys(doc.paths ?? {}).sort()).toEqual([
+      '/admin/appeals',
+      '/admin/appeals/{id}/decision',
       '/admin/canvas/templates',
       '/admin/canvas/templates/import',
       '/admin/canvas/templates/{id}',
@@ -90,6 +92,7 @@ describe('openapi', () => {
       '/admin/design-assets/files',
       '/admin/design-assets/{id}',
       '/admin/features',
+      '/admin/moderation-queue',
       '/admin/moderation/hide',
       '/admin/moderation/restore',
       '/admin/ops/geometry',
@@ -376,6 +379,8 @@ describe('openapi', () => {
       '/me/project-invites/{id}/accept',
       '/me/project-invites/{id}/decline',
       '/me/projects',
+      '/me/removals',
+      '/me/removals/{id}/appeal',
       '/me/removals/{id}/counter-notice',
       '/me/supplier-enquiries',
       '/me/supplier-enquiries/{id}',

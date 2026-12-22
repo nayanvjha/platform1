@@ -17,6 +17,7 @@ import { ENV, type Env } from '../../config/env';
 import { DB } from '../../infra/infra.module';
 import { SETTING } from '../settings/keys';
 import { SettingsService } from '../settings/settings.service';
+import { removalOwnerSql } from './removal-sql';
 
 type Tx = Parameters<Parameters<DbHandle['db']['transaction']>[0]>[0];
 
@@ -179,14 +180,7 @@ export class RightsNoticesService {
     return this.db.db.transaction(async (tx) => {
       const [row] = (await tx.execute(sql`
         SELECT rr.id, rr.status, rr.counter_notice_at,
-               CASE rr.target_kind
-                 WHEN 'file' THEN (SELECT owner_user_id FROM files WHERE id = rr.target_id)
-                 WHEN 'board' THEN (SELECT owner_user_id FROM boards WHERE id = rr.target_id)
-                 WHEN 'portfolio_project' THEN (
-                   SELECT pr.user_id FROM portfolio_projects pp
-                     JOIN professionals pr ON pr.id = pp.professional_id
-                    WHERE pp.id = rr.target_id)
-               END AS owner
+               ${removalOwnerSql('rr')} AS owner
           FROM removal_requests rr
          WHERE rr.id = ${removalId} AND rr.kind = 'rights_holder'
          FOR UPDATE OF rr`)) as unknown as {

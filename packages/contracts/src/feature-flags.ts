@@ -260,6 +260,7 @@ export const FeatureFlagId = z.enum([
   'mvx_visual_search',
   'mvx_moderation_v2',
   'mvx_rights_notice',
+  'mvx_moderation_appeals',
   // UX-04 (TATVA-MVP-EXPERIENCE).
   'mvx_home_next_step',
 ]);
@@ -1949,6 +1950,16 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     backing: [feature('mvx_rights_notice')],
     testingDefault: false,
     note: 'PT-10 part 2: the public page /rights/notice and POST /public/rights-notices (no sign-in, 5 an hour per IP, hashed IP, honeypot) record a rights-holder case with its clocks from settings (moderation.rights_ack_hours, moderation.rights_resolve_hours, migration 0285). The reply is the same whether or not the content exists. A notice never holds content on arrival; staff validate it first. The acknowledgement email is a queued row only while the email channel is cut (MVP-D-119, D-RM-10). POST /me/removals/{id}/counter-notice lets the publisher answer once; the case returns to staff. While off both routes answer 404. LEGAL GATE: the form wording, clock lengths, counter-notice process and any strike policy wait for counsel (CQ-05, CQ-07); never on in production before counsel signs. Off everywhere (seed 378).',
+  },
+  {
+    id: 'mvx_moderation_appeals',
+    title: 'Moderation appeals and one staff queue',
+    area: 'People and projects',
+    brief: false,
+    built: true,
+    backing: [feature('mvx_moderation_appeals')],
+    testingDefault: false,
+    note: "PT-10 part 3, server only: GET /me/removals lists decisions against the member's own content in plain words (never who reported or claimed), POST /me/removals/{id}/appeal asks once for a second look, GET /admin/appeals and POST /admin/appeals/{id}/decision let a different staff member uphold or overturn, and GET /admin/moderation-queue lists reports and removal requests together on their stored or settings clocks, with a count of earlier rights notices. While on, a removal records what it changes so an overturned appeal can put it back (the worker makes the public copies again), and a staff hide on a report keeps fingerprints so a re-upload is held. A removal made while the switch was off cannot be overturned. While off every route answers 404 and nothing is recorded. LEGAL GATE: the appeal process, its wording and the clocks wait for counsel (CQ-05, CQ-07); never on in production before counsel signs. Off everywhere (seed 380).",
   },
   {
     id: 'mvx_home_next_step',

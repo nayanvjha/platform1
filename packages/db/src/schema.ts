@@ -1904,6 +1904,9 @@ export const removalRequests = pgTable('removal_requests', {
   counterNoticeText: text('counter_notice_text'),
   counterNoticeBy: uuid('counter_notice_by').references(() => users.id, { onDelete: 'set null' }),
   appealState: text('appeal_state'),
+  // PT-10 part 3 (0290): what the removal changed, and when an overturned one was put back.
+  restoreSnapshot: jsonb('restore_snapshot'),
+  restoredAt: tstz('restored_at'),
 });
 
 /** PT-10 (0285): a rights notice from the public as sent, kept as proof, with a hashed IP. */
@@ -1948,9 +1951,11 @@ export const removedFingerprints = pgTable('removed_fingerprints', {
   id: uuid('id').primaryKey().defaultRandom(),
   sha256: text('sha256').notNull(),
   phash: bigint('phash', { mode: 'bigint' }),
-  removalRequestId: uuid('removal_request_id')
-    .notNull()
-    .references(() => removalRequests.id, { onDelete: 'restrict' }),
+  /** Exactly one of the two sources is set (0290): a removal request, or a staff hide on a report. */
+  removalRequestId: uuid('removal_request_id').references(() => removalRequests.id, {
+    onDelete: 'restrict',
+  }),
+  reportId: uuid('report_id').references(() => reports.id, { onDelete: 'restrict' }),
   createdAt: tstz('created_at').notNull().defaultNow(),
 });
 

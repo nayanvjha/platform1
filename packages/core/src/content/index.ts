@@ -5,3 +5,4 @@ export * from './notifications';
 export * from './library-graph';
 export * from './content-kind';
 export * from './badges';
+export * from './appeals';
