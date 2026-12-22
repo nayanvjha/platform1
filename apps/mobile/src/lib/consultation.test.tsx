@@ -4,6 +4,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ConsultationCard } from '@/components/messaging/ConsultationCard';
 import { ConsultationScreen } from '@/components/messaging/ConsultationScreen';
 import { ToastProvider } from '@/components/Overlays';
+import { ApiError } from '@/lib/api';
 import type * as ApiModule from '@/lib/api';
 import {
   consultationDrafts,
@@ -42,11 +43,12 @@ jest.mock('expo-router', () => ({
   },
 }));
 let mockShareOn = false;
+const MOCK_SHARE_FLAGS = ['enquiry_project_share', 'project_spine', 'ai_redesign', 'sharing'];
 jest.mock('@/lib/features', () => ({
   useFeatures: () => ({}),
   featureOn: (_f: unknown, id: string) => id === 'mvx_consultation',
   featureState: (_f: unknown, id: string) =>
-    mockShareOn && (id === 'enquiry_project_share' || id === 'project_spine') ? 'on' : 'off',
+    mockShareOn && MOCK_SHARE_FLAGS.includes(id) ? 'on' : 'off',
 }));
 const mockHomeowner = { id: 'u1', roles: ['homeowner'], active_role: 'homeowner' };
 let mockAuth: { state: { kind: string; me?: unknown } };
@@ -279,6 +281,52 @@ describe('before sending', () => {
     expect(sent()[0]![1]!.body).toMatchObject({
       project_share: { project_id: 'p-1', brief: false, board_ids: ['b-0'], plan_ids: [] },
     });
+  });
+});
+
+describe('the project behind the request', () => {
+  const project = { id: 'p-1', name: 'Rao home', role: 'owner', invite_id: null };
+  const answer = (create: () => Promise<unknown>) =>
+    mockRequest.mockImplementation((path) => {
+      if (path.startsWith('/me/projects')) return Promise.resolve({ data: [project] });
+      if (path.includes('kind=redesign_version'))
+        return Promise.resolve({
+          data: ['Warm study', 'Blue study'].map((title, i) => ({
+            kind: 'redesign_version',
+            made_with_ai: true,
+            available: true,
+            ref_id: `v-${i}`,
+            title,
+          })),
+        });
+      if (path.includes('/assets')) return Promise.resolve({ data: [] });
+      if (path.startsWith('/home-projects/'))
+        return Promise.resolve({ name: 'Rao home', brief: null, requirements: null, plans: [] });
+      return create();
+    });
+  const ok = () => Promise.resolve({ conversation: { id: 'c1' } });
+
+  it('shares only the ticked concept, and says so when it is still being checked', async () => {
+    mockShareOn = true;
+    answer(() => Promise.reject(new ApiError('AI_OUTPUT_UNDER_REVIEW', 409, 'req')));
+    consultationDrafts.write('asha-rao', FILLED);
+    await show(<ConsultationScreen slug="asha-rao" />);
+    await act(async () => {
+      fireEvent.press(screen.getByLabelText(/Share a project, optional/));
+      await Promise.resolve();
+    });
+    await act(async () => {
+      fireEvent.press(await screen.findByLabelText('Rao home'));
+      await Promise.resolve();
+    });
+    fireEvent.press(await screen.findByLabelText('Warm study'));
+    fireEvent.press(screen.getByText('Done'));
+    expect(screen.getByText('• Tatva AI concept, Warm study')).toBeTruthy();
+    await press('consultation-send');
+    const body = sent()[0]![1]!.body;
+    expect(body).toMatchObject({ home_project_id: 'p-1', concept_version_ids: ['v-0'] });
+    expect(body).not.toHaveProperty('project_share');
+    expect(screen.getByText(/still being checked/)).toBeTruthy();
   });
 });
 

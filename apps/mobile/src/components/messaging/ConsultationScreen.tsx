@@ -1,10 +1,15 @@
-import { ProfessionalProfile, type ConsultationWindow, type SpineProject } from '@tatva/contracts';
+import {
+  CONSULTATION_CONCEPTS_MAX,
+  ProfessionalProfile,
+  type ConsultationWindow,
+  type SpineProject,
+} from '@tatva/contracts';
 import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { containsPhoneNumber, IdempotencyKeys } from '@tatva/core';
 import { useAuth } from '@/lib/auth';
-import { useFeatures } from '@/lib/features';
+import { featureState, useFeatures } from '@/lib/features';
 import { discoveryApi, usePublicRead } from '@/lib/discovery';
 import {
   BUDGET_OPTIONS,
@@ -18,12 +23,13 @@ import {
   EMPTY_DRAFT,
   MODE_OPTIONS,
   PART_OPTIONS,
+  projectProblem,
   ROOM_OPTIONS,
   TIMELINE_OPTIONS,
   windowLabel,
   type ConsultationDraft,
 } from '@/lib/consultation';
-import { enquiryShareOn, shareBody, willSeeLines } from '@/lib/enquiry-share';
+import { conceptBody, enquiryShareOn, shareBody, willSeeLines } from '@/lib/enquiry-share';
 import type { ShareChoice, ShareOptions } from '@/lib/enquiry-share';
 import { enquiryProblem, phoneNotice } from '@/lib/messaging';
 import { spineApi } from '@/lib/project-spine';
@@ -50,7 +56,8 @@ const keys = new IdempotencyKeys();
  * three times and a short message. Sends as the first message of the one conversation with the
  * professional, then opens it. Shows the professional's typical reply time first, or "New to Tatva".
  * The request is linked to the member's own project (only they see the link). A board, a plan or the
- * brief goes with it only when ticked, behind `enquiry_project_share`; nothing starts ticked. The
+ * brief goes with it only when ticked, behind `enquiry_project_share`; nothing starts ticked. A Tatva
+ * AI concept is one more tick. The
  * answers stay on the phone until sent, through a lost connection, a restart or a guest's sign-in.
  * Behind `mvx_consultation`; the server answers 404 while it is off.
  */
@@ -80,6 +87,11 @@ export function ConsultationScreen({ slug, projectId }: { slug: string; projectI
   const [dialog, setDialog] = useState<null | 'phone' | 'role' | 'roles'>(null);
   const shareOn = enquiryShareOn(features) && me !== null;
   const [shared, setShared] = useState<{ options: ShareOptions; choice: ShareChoice } | null>(null);
+  // A concept is one version of a room design, sent with the existing room design sharing.
+  const conceptsOn =
+    shareOn &&
+    featureState(features, 'ai_redesign') === 'on' &&
+    featureState(features, 'sharing') === 'on';
   const [shareSheet, setShareSheet] = useState<null | 'project' | 'items'>(null);
 
   // The unsent answers for this professional, unless something was already typed here.
@@ -142,6 +154,11 @@ export function ConsultationScreen({ slug, projectId }: { slug: string; projectI
   const share = shareOn && shared ? shareBody(shared.options, shared.choice) : null;
   const projectShare =
     share && (share.brief || share.board_ids.length || share.plan_ids.length) ? share : null;
+  const concepts = conceptsOn && shared ? conceptBody(shared.options, shared.choice) : [];
+  const sharing = projectShare !== null || concepts.length > 0;
+  /** The project the request is linked to: the one things are shared from, else the member's own. */
+  const project =
+    sharing && shared ? { id: shared.options.projectId, name: shared.options.projectName } : linked;
 
   const send = async (skipNotice = false) => {
     setTried(true);
@@ -161,10 +178,9 @@ export function ConsultationScreen({ slug, projectId }: { slug: string; projectI
       setDialog('phone');
       return;
     }
-    const project = projectShare?.project_id ?? linked?.id;
     const body = {
       professional_id: p.id,
-      ...(project ? { home_project_id: project } : {}),
+      ...(project ? { home_project_id: project.id } : {}),
       room_type: room as never,
       ...(area.trim() ? { area_sqft: Number(area) } : {}),
       budget_band: budget as never,
@@ -174,6 +190,7 @@ export function ConsultationScreen({ slug, projectId }: { slug: string; projectI
       windows,
       ...(message.trim() ? { message: message.trim() } : {}),
       ...(projectShare ? { project_share: projectShare } : {}),
+      ...(concepts.length ? { concept_version_ids: concepts } : {}),
     };
     // One key per set of answers, so a second tap or a retry is the same request.
     const action = JSON.stringify([slug, body]);
@@ -195,7 +212,7 @@ export function ConsultationScreen({ slug, projectId }: { slug: string; projectI
     } catch (err) {
       const why = enquiryProblem(err);
       if (why.kind === 'role') setDialog('role');
-      else setProblem(consultationProblem(why));
+      else setProblem(projectProblem(err) ?? consultationProblem(why));
     } finally {
       setSending(false);
     }
@@ -235,7 +252,7 @@ export function ConsultationScreen({ slug, projectId }: { slug: string; projectI
               {C.restored}
             </Text>
           ) : null}
-          {linked && !projectShare ? (
+          {linked && !sharing ? (
             <Text variant="small" tone="secondary" testID="consultation-project">
               {C.forProject(linked.name)}
             </Text>
@@ -333,7 +350,7 @@ export function ConsultationScreen({ slug, projectId }: { slug: string; projectI
               onRemove={() => setShared(null)}
             />
           ) : null}
-          {projectShare && shared ? (
+          {sharing && shared ? (
             <WillSeeBox first={firstOf(name)} lines={willSeeLines(shared.options, shared.choice)} />
           ) : (
             <Text variant="small" tone="secondary">
@@ -349,6 +366,7 @@ export function ConsultationScreen({ slug, projectId }: { slug: string; projectI
           current={shared}
           startAt={shareSheet ?? 'project'}
           tickedFirst={false}
+          maxConcepts={conceptsOn ? CONSULTATION_CONCEPTS_MAX : 0}
           onClose={() => setShareSheet(null)}
           onDone={(options, choice) => {
             setShared({ options, choice });

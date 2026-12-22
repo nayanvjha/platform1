@@ -11,7 +11,7 @@ import {
   ConsultationWindow as ConsultationWindowSchema,
   type ConsultationWindow,
 } from '@tatva/contracts';
-import { api } from '@/lib/api';
+import { api, ApiError } from '@/lib/api';
 import { featureOn, type Features } from '@/lib/features';
 import { BUDGET_BANDS } from '@/lib/pro-registration';
 import { drafts, type EnquiryProblem } from '@/lib/messaging';
@@ -153,6 +153,9 @@ export const CONSULT_COPY = {
   offline: 'You are offline. Your answers are kept on this phone. Connect to send.',
   restored: 'Your answers from before are here.',
   forProject: (name: string) => `For your project ${name}. Only you see this.`,
+  conceptChecking: 'A concept you ticked is still being checked. Untick it, or try again later.',
+  notOnProject: 'Something you ticked is no longer on this project. Choose what to share again.',
+  archived: 'This project is archived. Choose another, or send without it.',
   needRoom: 'Choose a room.',
   needBudget: 'Choose a budget range.',
   needTimeline: 'Choose a timeline.',
@@ -267,6 +270,16 @@ export function consultationProblem(p: EnquiryProblem): string {
     default:
       return CONSULT_COPY.failed;
   }
+}
+
+/** The refusals about the project itself; null for any other failure. */
+export function projectProblem(err: unknown): string | null {
+  if (!(err instanceof ApiError)) return null;
+  if (err.code === 'AI_OUTPUT_UNDER_REVIEW') return CONSULT_COPY.conceptChecking;
+  if (err.code === 'PROJECT_ARCHIVED') return CONSULT_COPY.archived;
+  if (err.code === 'VALIDATION_FAILED' && JSON.stringify(err.details).includes('not_on_project'))
+    return CONSULT_COPY.notOnProject;
+  return null;
 }
 
 export const CONSULT_ANSWER = {

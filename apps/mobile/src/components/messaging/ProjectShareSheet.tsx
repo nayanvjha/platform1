@@ -36,6 +36,7 @@ export function ProjectShareSheet({
   current,
   startAt,
   tickedFirst = true,
+  maxConcepts = 0,
   onClose,
   onDone,
 }: {
@@ -49,6 +50,8 @@ export function ProjectShareSheet({
    * needs are not offered, because the request carries its own answers.
    */
   tickedFirst?: boolean;
+  /** HZ-09 FR-3: how many of the owner's Tatva AI concepts may be ticked; 0 offers none. */
+  maxConcepts?: number;
   onClose: () => void;
   onDone: (options: ShareOptions, choice: ShareChoice) => void;
 }) {
@@ -91,7 +94,7 @@ export function ProjectShareSheet({
     setStep('items');
     setOptions({ status: 'loading' });
     setChoice(null);
-    loadShareOptions(p.id, p.name).then(
+    loadShareOptions(p.id, p.name, maxConcepts > 0).then(
       (o) => {
         setOptions({ status: 'ready', value: tickedFirst ? o : { ...o, needs: [] } });
         setChoice(tickedFirst ? defaultChoice(o) : emptyChoice());
@@ -180,7 +183,8 @@ export function ProjectShareSheet({
       !ready.brief &&
       ready.needs.length === 0 &&
       ready.boards.length === 0 &&
-      ready.plans.length === 0;
+      ready.plans.length === 0 &&
+      ready.concepts.length === 0;
     body = (
       <View style={styles.list}>
         <Text variant="small" tone="secondary">
@@ -218,6 +222,17 @@ export function ProjectShareSheet({
             description={PROJECT_SHARE.plan}
             checked={choice.planIds.includes(p.id)}
             onChange={(on) => set((c) => ({ planIds: toggle(c.planIds, p.id, on) }))}
+          />
+        ))}
+        {ready.concepts.map((x) => (
+          <Checkbox
+            key={x.id}
+            label={x.title}
+            description={PROJECT_SHARE.concept}
+            checked={choice.conceptIds.includes(x.id)}
+            disabled={choice.conceptIds.length >= maxConcepts && !choice.conceptIds.includes(x.id)}
+            reason={PROJECT_SHARE.conceptMost(maxConcepts)}
+            onChange={(on) => set((c) => ({ conceptIds: toggle(c.conceptIds, x.id, on) }))}
           />
         ))}
         {nothing ? (
