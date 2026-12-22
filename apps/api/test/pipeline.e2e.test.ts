@@ -306,7 +306,7 @@ describe('pipeline: privacy, blocks and newer facts', () => {
     ).toBe(200);
   });
 
-  it('counts no review request for a blocked or erased client', async () => {
+  it('counts no review request for a blocked client', async () => {
     const flag = (on: boolean) =>
       h.db.sql`UPDATE settings SET value = ${JSON.stringify({
         overrides: on ? { mvx_reviews: true } : {},
@@ -331,10 +331,35 @@ describe('pipeline: privacy, blocks and newer facts', () => {
       expect(await due()).toBe(before);
       await h.db.sql`DELETE FROM blocks WHERE blocker_user_id = ${a}`;
     }
-    await h.db.sql`UPDATE users SET status = 'deleted', deleted_at = now(), phone = NULL,
-                          name = NULL, email = NULL WHERE id = ${other.userId}`;
-    expect(await due()).toBe(before);
     await flag(false);
+  });
+
+  it('counts no review request for a client whose account is going or gone', async () => {
+    const setReviews = (on: boolean) =>
+      h.db.sql`UPDATE settings SET value = ${JSON.stringify({
+        overrides: on ? { mvx_reviews: true } : {},
+      })}::jsonb WHERE key = 'features.flags'`;
+    await setReviews(true);
+    const gone = await k.homeowner('Erased Client', 'homeowner');
+    const chat = (await k.enquire(gone.token, pro.proId)).conversation.id;
+    const due = async () => (await list()).review_requests_due;
+    const before = await due();
+    await h.db.sql`
+      INSERT INTO projects (conversation_id, homeowner_user_id, professional_id, title, status,
+                            accepted_estimate_version, accepted_at, handover_requested_at,
+                            created_by_user_id)
+      VALUES (${chat}, ${gone.userId}, ${pro.proId}, 'Bath', 'handover', 1, now(), now(),
+              ${pro.userId})`;
+    expect(await due()).toBe(before + 1);
+    // No block is involved: the account's own state is the only thing that changes.
+    await h.db.sql`UPDATE users SET deleted_at = now() WHERE id = ${gone.userId}`;
+    expect(await due()).toBe(before);
+    await h.db.sql`UPDATE users SET deleted_at = NULL WHERE id = ${gone.userId}`;
+    expect(await due()).toBe(before + 1);
+    await h.db.sql`UPDATE users SET status = 'deleted', deleted_at = now(), phone = NULL,
+                          name = NULL, email = NULL WHERE id = ${gone.userId}`;
+    expect(await due()).toBe(before);
+    await setReviews(false);
   });
 
   it('drops a blocked pair from the list and every write, in either direction', async () => {
