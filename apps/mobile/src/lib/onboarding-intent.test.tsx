@@ -185,7 +185,7 @@ describe('setting up', () => {
 
   it('keeps the answers after a failure and sends them again on Retry', async () => {
     mockStore.set(KEY, JSON.stringify({ ...held, intent: 'plan' }));
-    answer = () => Promise.reject(new NetworkError());
+    answer = () => Promise.reject(new NetworkError('r', false));
     show(<SettingUp />);
     const retry = await screen.findByRole('button', { name: 'Try again' });
     expect(mockStore.has(KEY)).toBe(true);
@@ -282,7 +282,7 @@ describe('after choosing homeowner', () => {
     answer = (path) =>
       path === '/me/roles'
         ? Promise.resolve({ session: { token: 't' }, user: { id: USER } })
-        : Promise.reject(new NetworkError());
+        : Promise.reject(new NetworkError('r', false));
     show(<RoleScreen />);
     fireEvent.press(screen.getByRole('radio', { name: /planning work/ }));
     await act(() => {
