@@ -4,33 +4,65 @@ import {
   CONSULTATION_MODE_LABELS,
   consultationTimeWords,
   LEAD_NOTE_MAX,
+  Me,
   Pipeline,
   PIPELINE_STAGE_LABELS,
   PIPELINE_STAGES,
   PipelineLead,
+  ProfileCompleteness,
   ProMetrics,
   proMetricLines,
+  proNextStep,
   type PipelineStage,
+  type ProfessionalVerificationStatus,
 } from '@tatva/contracts';
 import { buttonClass } from '@tatva/ui-web';
+import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import { memberFetch } from '@/lib/member-api';
 import { signInFor } from '@/lib/member-shell';
 import styles from './pro-pipeline.module.css';
 
+const VERIFICATION_WORDS: Record<ProfessionalVerificationStatus, string> = {
+  not_started: 'Not started',
+  pending: 'Being reviewed',
+  needs_more: 'More information needed',
+  verified: 'Verified',
+  rejected: 'Not approved',
+  suspended: 'Suspended',
+};
+
 type State =
   | { kind: 'loading' }
-  | { kind: 'ready'; pipeline: Pipeline; metrics: ProMetrics }
+  | {
+      kind: 'ready';
+      pipeline: Pipeline;
+      metrics: ProMetrics;
+      /** Null while profile completeness is off or could not be read: the block is left out. */
+      profile: ProfileCompleteness | null;
+      verification: string | null;
+    }
   | { kind: 'gone' }
   | { kind: 'failed' };
 
 /** Reads the board; null after sending a signed-out person away. */
 async function read(): Promise<State | null> {
-  const [p, m] = await Promise.all([
+  const [p, m, c, me] = await Promise.all([
     memberFetch('/professionals/me/pipeline', Pipeline),
     memberFetch('/professionals/me/metrics', ProMetrics),
+    memberFetch('/professionals/me/completeness', ProfileCompleteness),
+    memberFetch('/me', Me),
   ]);
-  if (p.ok && m.ok) return { kind: 'ready', pipeline: p.data, metrics: m.data };
+  if (p.ok && m.ok) {
+    const status = me.ok ? me.data.professional?.verification_status : undefined;
+    return {
+      kind: 'ready',
+      pipeline: p.data,
+      metrics: m.data,
+      profile: c.ok ? c.data : null,
+      verification: VERIFICATION_WORDS[status as ProfessionalVerificationStatus] ?? null,
+    };
+  }
   const status = !p.ok ? p.status : !m.ok ? m.status : 0;
   if (status === 401) {
     window.location.assign(signInFor('/pro'));
@@ -44,7 +76,7 @@ async function read(): Promise<State | null> {
  * narrow one, with their own response numbers. It reads the same routes as the phone; the API
  * decides whose leads these are. A private note is shown only here, to the professional.
  */
-export function ProPipeline() {
+export function ProPipeline({ thread = false }: { thread?: boolean }) {
   const [state, setState] = useState<State>({ kind: 'loading' });
   const [problem, setProblem] = useState<string | null>(null);
 
@@ -91,15 +123,64 @@ export function ProPipeline() {
       </div>
     );
 
-  const { pipeline, metrics } = state;
+  const { pipeline, metrics, profile, verification } = state;
+  const upcoming = pipeline.leads
+    .filter((l) => l.consultation)
+    .sort((a, b) => a.consultation!.date.localeCompare(b.consultation!.date));
+  const reviews = pipeline.review_requests_due;
   return (
     <div className={styles.page}>
       <h1 className="t-title-1">Leads</h1>
-      <p role="status">
-        {pipeline.reply_due === 0
-          ? 'No replies due.'
-          : `${pipeline.reply_due} ${pipeline.reply_due === 1 ? 'reply' : 'replies'} due.`}
-      </p>
+      <section aria-labelledby="pro-today">
+        <h2 id="pro-today" className="t-title-3">
+          Today
+        </h2>
+        <p role="status">
+          {pipeline.reply_due === 0
+            ? 'No replies due.'
+            : `${pipeline.reply_due} ${pipeline.reply_due === 1 ? 'reply' : 'replies'} due.`}
+        </p>
+        {upcoming.length > 0 ? (
+          <ul className={styles.plain} aria-label="Upcoming consultations">
+            {upcoming.slice(0, 3).map((l) => (
+              <li key={l.conversation_id}>
+                Consultation with {l.homeowner_first_name ?? 'a client'}:{' '}
+                {consultationTimeWords(l.consultation!)}
+              </li>
+            ))}
+          </ul>
+        ) : null}
+        {reviews > 0 ? (
+          <p>
+            {reviews} finished {reviews === 1 ? 'job has' : 'jobs have'} no review request. Ask for
+            a review in the Tatva app.
+          </p>
+        ) : null}
+      </section>
+      {profile || verification ? (
+        <section aria-labelledby="pro-profile">
+          <h2 id="pro-profile" className="t-title-3">
+            Your profile
+          </h2>
+          {verification ? <p>Verification: {verification}</p> : null}
+          {profile ? (
+            <p>
+              {profile.visible
+                ? 'Homeowners can find your profile.'
+                : (profile.reason_if_hidden ?? 'Homeowners cannot find your profile yet.')}
+            </p>
+          ) : null}
+          {profile && profile.missing.length > 0 ? (
+            <ul className={styles.plain} aria-label="Still missing">
+              {profile.missing.map((m) => (
+                <li key={m.code}>
+                  {m.label}. <span className={styles.muted}>{m.reason}</span>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+        </section>
+      ) : null}
       {problem ? <p role="alert">{problem}</p> : null}
       <section aria-labelledby="pro-numbers">
         <h2 id="pro-numbers" className="t-title-3">
@@ -129,7 +210,7 @@ export function ProPipeline() {
                 {pipeline.leads
                   .filter((l) => l.stage === stage)
                   .map((lead) => (
-                    <Lead key={lead.conversation_id} lead={lead} write={write} />
+                    <Lead key={lead.conversation_id} lead={lead} thread={thread} write={write} />
                   ))}
               </ul>
             </section>
@@ -142,13 +223,16 @@ export function ProPipeline() {
 
 function Lead({
   lead,
+  thread,
   write,
 }: {
   lead: PipelineLead;
+  thread: boolean;
   write: (id: string, what: 'stage' | 'note', body: object) => Promise<void>;
 }) {
   const [note, setNote] = useState(lead.note ?? '');
   const name = lead.homeowner_first_name ?? 'A client';
+  const next = proNextStep(lead);
   return (
     <li className={styles.lead}>
       <strong>{name}</strong>
@@ -164,6 +248,12 @@ function Lead({
       ) : null}
       {lead.lost_reason ? <span>{lead.lost_reason}</span> : null}
       {lead.manual ? <span className={styles.muted}>Marked by you</span> : null}
+      {next ? <span>{next}</span> : null}
+      {thread ? (
+        <Link href={`/messages/${lead.conversation_id}`} aria-label={`Conversation with ${name}`}>
+          Open the conversation
+        </Link>
+      ) : null}
       <label className={styles.field}>
         Stage
         <select

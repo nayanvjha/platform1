@@ -52,6 +52,8 @@ export interface SiteFeatures {
   rightsNotice?: true;
   /** HZ-10 FR-7: the professional's `/pro` page (`mvx_pro_pipeline`). Present only while on. */
   proPipeline?: true;
+  /** HZ-10: `/pro` links a lead to its thread; the thread page is HZ-09's (`mvx_consultation`). */
+  proThread?: true;
 }
 
 export const readAppFeatures = cache(async (): Promise<AppFeatures | null> => {
@@ -110,7 +112,10 @@ export function siteFeaturesFrom(
       ? { rightsNotice: true as const }
       : {}),
     ...(memberShell && (flags?.flags.mvx_pro_pipeline?.state ?? 'off') === 'on'
-      ? { proPipeline: true as const }
+      ? {
+          proPipeline: true as const,
+          ...(flags?.flags.mvx_consultation?.state === 'on' ? { proThread: true as const } : {}),
+        }
       : {}),
   };
 }

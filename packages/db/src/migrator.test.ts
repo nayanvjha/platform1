@@ -277,6 +277,7 @@ describe('migrations', () => {
       '0285',
       // HZ-10 part 2: stored response figures, and the worker's grants for erasure.
       '0302',
+      '0303',
     ]);
     expect((await status(temp.sql)).every((m) => m.applied)).toBe(true);
   });

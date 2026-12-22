@@ -13,7 +13,11 @@ import {
 } from '@tatva/contracts';
 import { DECLINE_REASON_LABEL, type DeclineReasonCode } from '@tatva/core';
 import {
+  acceptedJobSql,
   blockedBetweenSql,
+  cancelledJobSql,
+  estimateSentAtSql,
+  recordFactStage,
   replyFigures,
   requestFigures,
   waitingSinceSql,
@@ -96,11 +100,8 @@ export class PipelineService {
              ho.name AS ho_name, lp.stage AS manual_stage, lp.changed_at,
              ${sql.raw(waitingSinceSql('c', 'pr'))} AS waiting_since,
              c.declined_at, c.declined_reason_code,
-             (SELECT max(e.sent_at) FROM projects p JOIN project_estimates e ON e.project_id = p.id
-               WHERE p.conversation_id = c.id) AS estimate_sent_at,
-             (SELECT p.id FROM projects p WHERE p.conversation_id = c.id
-                 AND p.status IN ('active', 'handover', 'closed')
-               ORDER BY p.accepted_at DESC NULLS LAST LIMIT 1) AS job_id,
+             ${sql.raw(estimateSentAtSql('c'))} AS estimate_sent_at,
+             ${sql.raw(acceptedJobSql('c', 'id'))} AS job_id,
              cx.cancelled_at, cx.cancel_code,
              cr.room_type, cr.budget_band, cr.mode, jsonb_array_length(cr.windows) AS windows,
              CASE WHEN cr.status = 'accepted'
@@ -111,11 +112,7 @@ export class PipelineService {
         JOIN professionals pr ON pr.id = c.professional_id
         JOIN users ho ON ho.id = c.homeowner_user_id AND ho.deleted_at IS NULL
         LEFT JOIN lead_pipeline lp ON lp.conversation_id = c.id
-        LEFT JOIN LATERAL (SELECT p.cancelled_at, p.cancel_code FROM projects p
-                            WHERE p.conversation_id = c.id AND p.status = 'cancelled'
-                              AND NOT EXISTS (SELECT 1 FROM projects q WHERE q.conversation_id = c.id
-                                               AND q.status <> 'cancelled')
-                            ORDER BY p.cancelled_at DESC LIMIT 1) cx ON true
+        LEFT JOIN LATERAL ${sql.raw(cancelledJobSql('c'))} cx ON true
         LEFT JOIN LATERAL (SELECT room_type, budget_band, mode, windows, status, accepted_window
                              FROM consultation_requests
                             WHERE conversation_id = c.id ORDER BY created_at DESC LIMIT 1) cr ON true
@@ -215,6 +212,10 @@ export class PipelineService {
     const proId = await this.pro(actor);
     const [before] = await this.rows(proId, conversationId);
     if (!before) throw new ApiError('NOT_FOUND');
+    // What the facts did since the last record goes in first, so the history stays in order.
+    await this.handle.db.transaction(async (tx) => {
+      await recordFactStage(runnerOf(tx), conversationId);
+    });
     const now = new Date();
     const current = this.lead(before, now);
     if (current.stage === 'won' && !current.manual && stage !== 'won')

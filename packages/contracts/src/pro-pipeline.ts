@@ -151,3 +151,22 @@ export const consultationTimeWords = (w: ConsultationWindow): string =>
     month: 'short',
     timeZone: 'UTC',
   })}, ${w.part}`;
+
+/**
+ * The next-step reminder of a lead's detail (prompt section 6), from what the response already
+ * says: nothing is stored and nothing is sent. Null once the lead is Lost.
+ */
+export function proNextStep(
+  lead: Pick<PipelineLead, 'stage' | 'waiting_since' | 'consultation'>,
+): string | null {
+  if (lead.stage === 'lost') return null;
+  if (lead.waiting_since || lead.stage === 'new') return 'Next: reply to the client';
+  if (lead.stage === 'contacted')
+    return lead.consultation
+      ? `Next: meet the client, ${consultationTimeWords(lead.consultation)}`
+      : 'Next: agree a consultation time';
+  if (lead.stage === 'site_visit') return 'Next: send a quote';
+  if (lead.stage === 'quote_sent') return 'Next: follow up on your quote';
+  if (lead.stage === 'negotiating') return 'Next: agree the quote';
+  return 'Next: keep the job up to date';
+}

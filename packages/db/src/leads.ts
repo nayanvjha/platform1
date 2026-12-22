@@ -20,6 +20,29 @@ export async function pipelineSwitchOn(run: SqlRunner): Promise<boolean> {
   return row?.enabled === true;
 }
 
+/** A figure older than this is not shown on a card: the nightly job should have replaced it. */
+const METRIC_STALE_AFTER = '2 days';
+
+const SWITCH_ON_SQL = `coalesce((SELECT (value->>'enabled')::boolean FROM settings
+                                    WHERE key = 'features.mvx_pro_pipeline'), false)`;
+
+/**
+ * The median first reply a public card shows, for the professional's row `pr`. The one place that
+ * chooses: while `mvx_pro_pipeline` is on, the 90 day figure in `professional_metrics` when it is
+ * fresh (which may be none); otherwise the all-time figure on `professionals`, which the switch
+ * never changes.
+ */
+export const cardMedianReplySql = (pr: string): string => {
+  const fresh = `FROM professional_metrics pm
+      WHERE pm.professional_id = ${pr}.id
+        AND pm.computed_at > now() - interval '${METRIC_STALE_AFTER}'
+        AND ${SWITCH_ON_SQL}`;
+  return `CASE WHEN EXISTS (SELECT 1 ${fresh})
+       THEN (SELECT pm.median_first_reply_s ${fresh})
+       WHEN ${pr}.first_reply_sample_size >= ${REPLY_MIN_SAMPLE}
+       THEN ${pr}.first_reply_median_s END`;
+};
+
 /**
  * When the client started waiting for the professional (null when they are not): the request itself
  * until the first reply, afterwards the client's oldest message since the professional last wrote.
@@ -100,9 +123,14 @@ export async function requestFigures(
   };
 }
 
-/** Leads whose client has waited 48 hours (and under 7 days): one reminder each (FR-8). */
+/**
+ * Leads whose client has waited 48 hours (and under 7 days): one reminder each (FR-8). Never
+ * across a block, never once the professional has answered or marked the lead Won or Lost. With a
+ * conversation id, that lead only.
+ */
 export async function leadsToNudge(
   run: SqlRunner,
+  conversationId: string | null = null,
 ): Promise<{ conversation_id: string; user_id: string }[]> {
   return (await run(
     `SELECT w.conversation_id, w.user_id
@@ -113,9 +141,10 @@ export async function leadsToNudge(
                JOIN users pu ON pu.id = pr.user_id AND pu.status = 'active'
                JOIN users ho ON ho.id = c.homeowner_user_id AND ho.deleted_at IS NULL
                LEFT JOIN lead_pipeline lp ON lp.conversation_id = c.id
-              WHERE NOT ${blockedBetweenSql('c.homeowner_user_id', 'pr.user_id')}) w
+              WHERE NOT ${blockedBetweenSql('c.homeowner_user_id', 'pr.user_id')}
+                AND ($1::uuid IS NULL OR c.id = $1::uuid)) w
       WHERE w.since <= now() - interval '48 hours' AND w.since > now() - interval '7 days'
         AND coalesce(w.stage, '') NOT IN ('won', 'lost')`,
-    [],
+    [conversationId],
   )) as { conversation_id: string; user_id: string }[];
 }

@@ -63,11 +63,15 @@ beforeEach(() => {
   root = createRoot(host);
   memberFetch.mockReset();
   memberFetch.mockImplementation((path) =>
-    Promise.resolve({
-      ok: true,
-      status: 200,
-      data: path.endsWith('/metrics') ? metrics : { counts, leads: [lead], reply_due: 1 },
-    }),
+    Promise.resolve(
+      path.endsWith('/completeness')
+        ? { ok: false, status: 404 }
+        : {
+            ok: true,
+            status: 200,
+            data: path.endsWith('/metrics') ? metrics : { counts, leads: [lead], reply_due: 1 },
+          },
+    ),
   );
 });
 afterEach(() => {
