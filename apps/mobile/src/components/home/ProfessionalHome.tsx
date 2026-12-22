@@ -42,10 +42,12 @@ import { proBoardShown, ProBoardsBlock, useProBoard } from './ProBoardsBlock';
 import { ProProjectsSection, proProjectsShown } from '../project-record/ProjectsList';
 import { useProjects } from '@/lib/project-record';
 import { useFeatures } from '@/lib/features';
+import { pipelineOn } from '@/lib/pro-pipeline';
 import { useLastSync } from '@/lib/last-sync';
 import { useMeHome, useMeHomeMore } from '@/lib/me-home';
 import { startChoices } from '@/lib/start-choices';
 import { HomeBlocks, homeBlockDrawn } from './HomeBlocks';
+import { PipelineToday } from '../pro/PipelineToday';
 import { ProfessionalWaits, VerifiedLine, WorkWithProfessionals } from './ProfessionalMore';
 import { START_COPY, StartChooser } from './StartChooser';
 
@@ -88,7 +90,8 @@ export function ProfessionalHome() {
   const synced = lastSync ?? saved ?? null;
   const blocks = home.data?.face === 'professional' ? home.data : null;
   const later = useMeHomeMore(!!me);
-  const choices = startChoices(useFeatures());
+  const features = useFeatures();
+  const choices = startChoices(features);
   const [chooser, setChooser] = useState(false);
 
   // The "Finish later" draft lives on this phone only; there is no draft state on the server.
@@ -321,6 +324,7 @@ export function ProfessionalHome() {
             key === 'blocks'
               ? blocks && (
                   <>
+                    {pipelineOn(features) ? <PipelineToday /> : null}
                     <HomeBlocks
                       home={blocks}
                       offline={offline}
