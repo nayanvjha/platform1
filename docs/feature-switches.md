@@ -193,3 +193,4 @@ staff override in the console, with a reason and an audit row (registry rule 3).
 | `mvx_rights_notice` | Rights notices from the public | People and projects | yes | off | off |
 | `mvx_home_next_step` | Home next step | People and projects | yes | off | off |
 | `mvx_project_words` | One word for each project | People and projects | yes | off | off |
+| `mvx_consultation` | Consultation request that carries the project | People and projects | yes | off | off |
