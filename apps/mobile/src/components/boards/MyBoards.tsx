@@ -25,6 +25,7 @@ import { BOARDS } from './copy';
 import { SuspendedBoardsNotice } from './BoardNotices';
 import { openCanvasOn } from './CanvasSegments';
 import { DeleteBoardDialog } from './DeleteBoardDialog';
+import { useSavedToProject } from '../saved/useSavedToProject';
 import { useScreenViewed } from '@/lib/analytics';
 import examplePhoto from '../../../assets/boards/example-real-work.jpg';
 
@@ -84,10 +85,17 @@ export function MyBoards({
   const { fontScale } = useWindowDimensions();
   const oneColumn = fontScale >= ONE_COLUMN_FONT_SCALE;
   const seq = useRef(0);
+  // UX-06 (`smc_journey`): the step from these boards to a home project; draws nothing while off.
+  const saved = useSavedToProject(
+    load.kind === 'ready' ? load.list.value.data : [],
+    !guest && !readOnly,
+  );
+  const reloadLinks = saved.reload;
 
   const reload = useCallback(() => {
     if (guest) return;
     const mine = ++seq.current;
+    reloadLinks();
     void fetchBoardLimits().then((l) => {
       if (mine === seq.current) setLimits(l);
     });
@@ -109,7 +117,7 @@ export function MyBoards({
         setLoad((l) => (l.kind === 'ready' ? { ...l, refreshFailed: true } : { kind: 'failed' }));
       },
     );
-  }, [guest]);
+  }, [guest, reloadLinks]);
 
   useFocusEffect(reload);
 
@@ -259,6 +267,7 @@ export function MyBoards({
           {BOARDS.lastUpdated(formatTime(list.loadedAt))}
         </Text>
       ) : null}
+      {saved.card}
       <View style={styles.grid}>
         {boards.map((b) => {
           const blocked = list.fromCache && !openable.has(b.id);
@@ -277,6 +286,7 @@ export function MyBoards({
                 swatches={b.cover_swatches.map((c) => c.hex)}
                 shared={b.tag === 'shared'}
                 madeWithAi={b.tag === 'made_with_ai'}
+                inProject={saved.chip(b.id)}
                 unavailableOffline={blocked}
                 selected={b.id === openId}
                 onPress={blocked ? undefined : () => onOpen(b.id)}
@@ -317,6 +327,7 @@ export function MyBoards({
                     router.push(`/boards/${menuFor.id}/share`);
                   },
                 },
+                ...saved.menu(menuFor, () => setMenuFor(null)),
                 {
                   label: BOARDS.deleteBoard,
                   icon: 'delete',
@@ -330,6 +341,7 @@ export function MyBoards({
             : []
         }
       />
+      {saved.sheet}
       <DeleteBoardDialog
         board={deleting ? { ...deleting, shared: deleting.tag === 'shared' } : null}
         onCancel={() => setDeleting(null)}
