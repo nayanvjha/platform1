@@ -63,7 +63,8 @@ const WRITE = { realm: 'app', auth: 'session', states: ['active'], role: 'any' }
 /**
  * A11 Conversations (08 §2.11, P9-PLAN §5): start an enquiry, read, send (text or a P12 call
  * link) and decline. L-20 is counted from the messages table in the service; other routes keep
- * the default bucket (L-29).
+ * the default bucket (L-29). The routes the web's consultation form and thread call also read the
+ * web session cookie (a cookie write needs the CSRF header); the others stay bearer only.
  */
 @Controller('conversations')
 export class ConversationsController {
@@ -75,6 +76,7 @@ export class ConversationsController {
   /** HZ-09: a structured consultation request on the first message. 404 while `mvx_consultation` is off. */
   @Post('consultation')
   @Access({ realm: 'app', auth: 'session', states: ['active'], role: 'homeowner' })
+  @WebSession()
   async createConsultation(
     @CurrentUser() actor: UserActor,
     @Body(new ZodPipe(ConsultationCreate)) body: ConsultationCreate,
@@ -89,6 +91,7 @@ export class ConversationsController {
 
   @Get(':id/consultation')
   @Access(READ)
+  @WebSession()
   consultation(
     @CurrentUser() actor: UserActor,
     @Param('id', uuid) id: string,
@@ -99,6 +102,7 @@ export class ConversationsController {
   @Post(':id/consultation/respond')
   @HttpCode(200)
   @Access({ realm: 'app', auth: 'session', states: ['active'], role: 'professional' })
+  @WebSession()
   respondConsultation(
     @CurrentUser() actor: UserActor,
     @Param('id', uuid) id: string,
@@ -134,6 +138,7 @@ export class ConversationsController {
 
   @Get(':id')
   @Access(READ)
+  @WebSession()
   get(@CurrentUser() actor: UserActor, @Param('id', uuid) id: string): Promise<ConversationDetail> {
     return this.conversations.get(actor, id);
   }
@@ -155,6 +160,7 @@ export class ConversationsController {
   @Get(':id/messages')
   @Access(READ)
   @RateLimit(L19)
+  @WebSession()
   messages(
     @CurrentUser() actor: UserActor,
     @Param('id', uuid) id: string,
@@ -166,6 +172,7 @@ export class ConversationsController {
   @Post(':id/read')
   @HttpCode(204)
   @Access(READ)
+  @WebSession()
   markRead(
     @CurrentUser() actor: UserActor,
     @Param('id', uuid) id: string,
@@ -177,6 +184,7 @@ export class ConversationsController {
   @Post(':id/messages')
   @HttpCode(201)
   @Access(WRITE)
+  @WebSession()
   async send(
     @CurrentUser() actor: UserActor,
     @Param('id', uuid) id: string,
