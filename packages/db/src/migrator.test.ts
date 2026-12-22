@@ -271,6 +271,8 @@ describe('migrations', () => {
       '0284',
       // PT-10 part 2: rights notices from the public, counter-notices and appeals.
       '0285',
+      // HZ-04: portfolio job facts, the source job and its consent guard.
+      '0310',
     ]);
     expect((await status(temp.sql)).every((m) => m.applied)).toBe(true);
   });

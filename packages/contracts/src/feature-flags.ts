@@ -231,6 +231,8 @@ export const FeatureFlagId = z.enum([
   'mvx_reviews',
   // HZ-08 (TATVA-MVP-EXPERIENCE).
   'mvx_shortlist',
+  // HZ-04 (TATVA-MVP-EXPERIENCE).
+  'mvx_portfolio_import',
   // PT-03 (TATVA-MVP-EXPERIENCE).
   'mvx_idea_source_labels',
   // PT-04 (TATVA-MVP-EXPERIENCE).
@@ -1781,6 +1783,16 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     requires: ['project_spine'],
     testingDefault: false,
     note: 'HZ-08: a project keeps up to 10 professionals on a shortlist with a private note for project members (GET /home-projects/{id}/shortlist, PUT and DELETE .../{professionalId}), and compares 2 or 3 side by side on stored facts only (GET .../shortlist/compare?ids=): trade, areas, budget bands, languages, experience, reply time, what Tatva staff checked, published projects, the note. No score and no winner. The professional is never told who shortlisted them; nothing here is returned to a professional. Off everywhere (seed 360) until the phone walk passes. No legal gate.',
+  },
+  {
+    id: 'mvx_portfolio_import',
+    title: 'Portfolio import from a Tatva job',
+    area: 'People and projects',
+    brief: false,
+    built: true,
+    backing: [feature('mvx_portfolio_import')],
+    testingDefault: false,
+    note: 'HZ-04: a professional imports a handed-over or closed job as a draft portfolio project (GET /professionals/me/importable-jobs, GET .../{jobId}/photos, POST /professionals/me/portfolio-projects/import); only camera photos of the job with no sign of AI are offered, and each chosen photo is copied into a new portfolio file that goes through the usual checks. Job facts on any project: area in sq ft, budget band (HZ-01 codes), scope tags (GET and PATCH .../{id}/job-facts); public "Done on Tatva" proof (GET /portfolio-projects/{id}/proof). An imported project is published only with a granted, current consent from that job\'s homeowner, whatever this switch says; a database trigger (0310) backs it. Asking for consent is portfolio_consent, which has a legal gate (counsel wording): while it is off, an imported draft cannot be published. This switch has no legal gate of its own. Off everywhere (seed 400) until the phone walk passes.',
   },
   {
     id: 'mvx_idea_source_labels',
