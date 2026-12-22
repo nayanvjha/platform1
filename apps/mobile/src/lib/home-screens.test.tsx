@@ -888,10 +888,7 @@ describe('R-05-home: the professional Home blocks from GET /me/home (016)', () =
   it('job rows open the job; See all opens the jobs list; Review opens the plan review', async () => {
     await openWith(VERIFIED);
     await press(/^Rahul, Handover, Puja unit/);
-    expect(mockPush).toHaveBeenLastCalledWith({
-      pathname: '/record/[id]',
-      params: { id: '88888888-8888-4888-8888-888888888883' },
-    });
+    expect(mockPush).toHaveBeenLastCalledWith('/record/88888888-8888-4888-8888-888888888883');
     await act(async () => {
       fireEvent.press(
         within(screen.getByTestId('home-jobs')).getByRole('button', { name: 'See all' }),

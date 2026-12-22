@@ -9,6 +9,7 @@ import { planRoomsApi } from '@/lib/plan-rooms';
 import type { RoomRow } from '@/lib/plan-view-model';
 import { color, radius, space } from '@/theme';
 import { PLAN_APP } from './copy';
+import { roomDesignHref } from '@/lib/project-routes';
 
 /**
  * DS-041 items 7 and 10 (BF-151): every room in words, with its size in the person's units
@@ -39,7 +40,7 @@ export function RoomList({
     setFailed(null);
     setOpening(id);
     try {
-      router.push(`/design/${await planRoomsApi.designRoom(planId, id)}`);
+      router.push(roomDesignHref(await planRoomsApi.designRoom(planId, id)));
     } catch (e) {
       // "This room cannot be opened yet: it is not closed by walls", in the engine's words.
       const why =
@@ -92,7 +93,7 @@ export function RoomList({
                 size="md"
                 fullWidth={false}
                 accessibilityLabel={`${PLAN_APP.openRoom}: ${r.name}`}
-                onPress={() => router.push(`/design/${r.design_project_id}`)}
+                onPress={() => router.push(roomDesignHref(r.design_project_id!))}
               />
             ) : planId ? (
               <>

@@ -4,8 +4,12 @@ import {
   BlockedUserPage,
   BlocksQuery,
   CreateBlock,
+  CounterNotice,
+  CounterNoticeSent,
   CreateReport,
+  PublicRightsNotice,
   ReportCreated,
+  RightsNoticeReceived,
 } from '../safety';
 import { z } from '../zod';
 
@@ -104,6 +108,46 @@ export function registerSafety(registry: OpenAPIRegistry, { error, requestIdHead
       409: error('REPORT_EXISTS (details.report_id) or IDEMPOTENCY_IN_PROGRESS'),
       422: error('SELF_TARGET or IDEMPOTENCY_KEY_REUSED'),
       429: error('RATE_LIMITED (L-24, reports_per_day)'),
+    },
+  });
+
+  // PT-10 part 2: both routes answer 404 while `features.mvx_moderation_v2` is off.
+  const received = registry.register('RightsNoticeReceived', RightsNoticeReceived);
+  const counterSent = registry.register('CounterNoticeSent', CounterNoticeSent);
+  registry.registerPath({
+    method: 'post',
+    path: '/public/rights-notices',
+    operationId: 'createPublicRightsNotice',
+    summary: 'A rights holder who is not a member sends a takedown notice (PT-10 FR-5)',
+    tags,
+    security: [],
+    request: { body: json(PublicRightsNotice) },
+    responses: {
+      202: {
+        description:
+          'Received. The same body whether or not the content exists, is already reported, or the honeypot was filled',
+        headers: requestIdHeader,
+        content: { 'application/json': { schema: received } },
+      },
+      400: error('VALIDATION_FAILED'),
+      404: error('Switched off'),
+      429: error('RATE_LIMITED (rights_notices_per_ip_hour)'),
+    },
+  });
+  registry.registerPath({
+    method: 'post',
+    path: '/me/removals/{id}/counter-notice',
+    operationId: 'sendCounterNotice',
+    summary: 'The publisher answers a rights notice; the case returns to staff (PT-10 FR-6)',
+    tags,
+    security: session,
+    request: { params: z.object({ id: z.uuid() }), body: json(CounterNotice) },
+    responses: {
+      200: ok('Sent; staff decide next', counterSent),
+      400: error('VALIDATION_FAILED'),
+      401: error('Signed out'),
+      404: error('Unknown, not a rights notice on your content, or switched off'),
+      409: error('COUNTER_NOTICE_EXISTS or REMOVAL_RESOLVED'),
     },
   });
 }
