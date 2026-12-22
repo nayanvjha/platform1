@@ -15,7 +15,7 @@ import { OfflineStripRoom } from '../OfflineStripRoom';
 import { breakpoint, size, space } from '@/theme';
 import { workspaceColor as c } from '@/theme/workspace';
 import { PageScroll } from './page-scroll';
-import { SHEET_PEEK, WorkspaceSheet, type SheetSnap } from './WorkspaceSheet';
+import { SHEET_PEEK, WorkspaceSheet, snapHeights, type SheetSnap } from './WorkspaceSheet';
 import { t } from './workspace-copy';
 import { WsText } from './ws-kit';
 
@@ -75,6 +75,7 @@ export function WorkspaceShell({
   generate,
   canvasShare = CANVAS_SHARE,
   footerAvoidsKeyboard = false,
+  sheetFollowsEnd = false,
 }: {
   topBar: ReactNode;
   canvas: ReactNode;
@@ -88,6 +89,8 @@ export function WorkspaceShell({
   canvasShare?: number;
   /** RR-5: the footer holds a text box (the chat composer), so it rises above the keyboard. */
   footerAvoidsKeyboard?: boolean;
+  /** AI-08 follow-up: the sheet holds the conversation, so it keeps the newest message in view. */
+  sheetFollowsEnd?: boolean;
 }) {
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
@@ -141,7 +144,11 @@ export function WorkspaceShell({
             testID="ws-shell-scroll"
             style={s.flex}
             scrollEnabled={!locked}
-            contentContainerStyle={{ paddingBottom: peek + space[16] }}
+            // AI-08 (found on the phone, 20 Dec): the page ends above the sheet at its current
+            // height, not only at peek, so the result's buttons can scroll into view at half too.
+            contentContainerStyle={{
+              paddingBottom: snapHeights(height, insets.top, peek)[snap] + space[16],
+            }}
             keyboardShouldPersistTaps="handled"
           >
             <View style={{ minHeight: canvasHeight }}>{canvas}</View>
@@ -156,6 +163,7 @@ export function WorkspaceShell({
         onPeek={setPeek}
         footer={generateNode}
         footerAvoidsKeyboard={footerAvoidsKeyboard}
+        followEnd={sheetFollowsEnd}
       >
         {settings(controls)}
       </WorkspaceSheet>

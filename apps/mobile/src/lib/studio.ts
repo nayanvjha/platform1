@@ -29,7 +29,7 @@ import { track } from './analytics';
 import { api, NetworkError } from './api';
 import type { Cached } from './boards';
 import { errorFacts } from './error-events';
-import { readCache, writeCache } from './offline-cache';
+import { readCache, readLaunch, writeCache, writeLaunch } from './offline-cache';
 
 /**
  * The app's Design Studio data layer (28-DESIGN-STUDIO Phase 1). `GET /studio/status` says whether
@@ -250,9 +250,16 @@ export async function loadStudioFirstPage(
 }
 
 // The switch, read once per launch and again on every return to the foreground (the AppFlags
-// pattern). Off until the server says otherwise, so nothing shows on a failed read.
+// pattern). Off until the server says otherwise, so nothing shows on a failed read, except that a
+// launch without a connection uses the answer this phone kept (24 hours, as the feature switches,
+// EC-003). PT-03: without it a cold offline launch counted the Studio as off and the Ideas feed read
+// the plain feed's copy while the online launch had written the Canvas feed's, so the list opened
+// offline only after an earlier open in the same session.
+const STUDIO_LAUNCH_KEY = 'studio-status';
 let enabled = false;
 let loaded = false;
+/** The answer came from the kept copy, not the server: the next read asks the server again. */
+let kept = false;
 /** The last read failed (offline or an error): readers stop waiting, the Studio stays off. */
 let failed = false;
 let inflight: Promise<boolean> | null = null;
@@ -266,11 +273,23 @@ export function refreshStudioStatus(): Promise<boolean> {
       (s) => {
         enabled = s.enabled;
         loaded = true;
+        kept = false;
         failed = false;
+        writeLaunch(STUDIO_LAUNCH_KEY, s);
         for (const l of listeners) l();
         return enabled;
       },
-      () => {
+      async (e: unknown) => {
+        if (!loaded && e instanceof NetworkError) {
+          const last = await readLaunch(STUDIO_LAUNCH_KEY, StudioStatus);
+          if (last && !loaded) {
+            enabled = last.enabled;
+            loaded = true;
+            kept = true;
+            for (const l of listeners) l();
+            return enabled;
+          }
+        }
         if (!failed && !loaded) {
           failed = true;
           for (const l of listeners) l();
@@ -288,6 +307,7 @@ export function refreshStudioStatus(): Promise<boolean> {
 export function resetStudioStatus(): void {
   enabled = false;
   loaded = false;
+  kept = false;
   failed = false;
   inflight = null;
   listeners.clear();
@@ -312,7 +332,7 @@ const current = () => (!loaded ? (failed ? OFF_FAILED : OFF) : enabled ? ON_LOAD
 export function useStudioStatus(): { enabled: boolean; loaded: boolean; settled: boolean } {
   const value = useSyncExternalStore(subscribe, current, current);
   useEffect(() => {
-    if (!loaded) void refreshStudioStatus();
+    if (!loaded || kept) void refreshStudioStatus();
     const sub = AppState.addEventListener('change', (s) => {
       if (s === 'active') void refreshStudioStatus();
     });
