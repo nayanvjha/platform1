@@ -13,7 +13,7 @@ import { DesignCanvas } from './DesignCanvas';
 import { ResultActionRow } from './ResultActions';
 import { StripTile } from './StripTile';
 import { VersionList } from './VersionList';
-import { SHEET_PEEK } from './WorkspaceSheet';
+import { SHEET_PEEK, WorkspaceSheet } from './WorkspaceSheet';
 import { WorkspaceShell } from './WorkspaceShell';
 import { WsButton, WsMenu } from './ws-kit';
 
@@ -24,6 +24,16 @@ jest.mock('@/components/ai/PrivateImage', () => ({
 
 const wrap = (node: React.ReactElement) =>
   render(<GestureHandlerRootView>{node}</GestureHandlerRootView>);
+const inSafeArea = (node: React.ReactElement) => (
+  <SafeAreaProvider
+    initialMetrics={{
+      frame: { x: 0, y: 0, width: 390, height: 844 },
+      insets: { top: 0, left: 0, right: 0, bottom: 0 },
+    }}
+  >
+    {node}
+  </SafeAreaProvider>
+);
 const image = { fileId: wsVersion(5).file_id, label: 'Concept 2', ai: true };
 const noop = () => undefined;
 
@@ -117,19 +127,26 @@ describe('with a screen reader (TalkBack walk, 22 Dec 2026)', () => {
 
   it('the page ends at the resting sheet, so focus never lands behind it', () => {
     wrap(
-      <SafeAreaProvider
-        initialMetrics={{
-          frame: { x: 0, y: 0, width: 390, height: 844 },
-          insets: { top: 0, left: 0, right: 0, bottom: 0 },
-        }}
-      >
-        <WorkspaceShell topBar={null} canvas={null} settings={() => null} generate={null} />
-      </SafeAreaProvider>,
+      inSafeArea(
+        <WorkspaceShell topBar={null} canvas={null} settings={() => null} generate={null} />,
+      ),
     );
     const page = StyleSheet.flatten(
       screen.getByTestId('ws-shell-scroll').props.style as StyleProp<ViewStyle>,
     );
     expect(page.marginBottom).toBeGreaterThan(SHEET_PEEK / 2);
+  });
+
+  it('what the resting sheet hides cannot be reached, and opening the sheet brings it back', () => {
+    const sheet = (snap: 'peek' | 'half') => (
+      <WorkspaceSheet snap={snap} onSnap={noop} footer={null}>
+        <WsButton label="Make it" onPress={noop} />
+      </WorkspaceSheet>
+    );
+    const view = wrap(inSafeArea(sheet('peek')));
+    expect(screen.queryByRole('button', { name: 'Make it' })).toBeNull();
+    view.rerender(<GestureHandlerRootView>{inSafeArea(sheet('half'))}</GestureHandlerRootView>);
+    expect(screen.getByRole('button', { name: 'Make it' })).toBeTruthy();
   });
 
   it("a member's own version name keeps its colon under the tile", () => {

@@ -177,10 +177,16 @@ const done = () =>
   });
 const ON = { ai: 'on', ai_workspace: 'on', ai_redesign: 'on', mvx_ai_results: 'on' } as const;
 const OFF = { ai: 'on', ai_workspace: 'on', ai_redesign: 'on' } as const;
+/** The sheet rests closed and keeps its contents from a screen reader: open it, as a person would. */
+const openSettings = async () => {
+  const handle = screen.queryByTestId('ws-sheet-handle');
+  if (handle) await press(handle);
+};
 const open = async () => {
   mockParams = { projectId: WS_PROJECT };
   show(<WorkspaceProjectRoute />);
   await flush();
+  await openSettings();
 };
 
 beforeEach(() => {

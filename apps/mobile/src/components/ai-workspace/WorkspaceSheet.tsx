@@ -236,7 +236,14 @@ export function WorkspaceSheet({
         </View>
       </GestureDetector>
       <GestureDetector gesture={bodyDrag}>
-        <View style={[s.bodyWrap, bodyLift > 0 && { marginBottom: bodyLift }]}>
+        <View
+          style={[s.bodyWrap, bodyLift > 0 && { marginBottom: bodyLift }]}
+          // At rest none of this is on the screen, so a screen reader must not reach it either: an
+          // unseen "Make it" starts a paid design. The handle above opens it.
+          accessibilityElementsHidden={snap === 'peek'}
+          importantForAccessibility={snap === 'peek' ? 'no-hide-descendants' : 'auto'}
+          testID="ws-sheet-body"
+        >
           <GestureDetector gesture={scroll}>
             <ScrollView
               ref={scrollRef}
