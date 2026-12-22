@@ -143,6 +143,8 @@ describe('ResultActionRow', () => {
     expect(h.onSave).toHaveBeenCalledTimes(1);
     expect(h.onRefine).toHaveBeenCalledTimes(1);
     expect(h.onMoreLike).toHaveBeenCalledTimes(1);
+    // AI-08: Refine opens the one chat box in the sheet; the row never draws a box of its own.
+    expect(screen.queryByTestId('ws-chat-input')).toBeNull();
   });
 
   it('saving: the Save button is busy, so a second press does nothing', () => {

@@ -23,11 +23,11 @@ import {
   MoodboardFromBoard,
   MoodboardListInclude,
   type CanvasFocus,
+  MoodboardVariantBody,
+  type MoodboardProductList,
   type MoodboardFromBoardResult,
   type MoodboardList,
   type MoodboardPalette,
-  MoodboardVariantBody,
-  type MoodboardProductList,
   type CanvasImportList,
   type CanvasDocument,
   type CanvasDocumentFull,
@@ -44,8 +44,8 @@ import { RateLimit } from '../../common/rate-limit/rate-limit.decorator';
 import { ZodPipe } from '../../common/validation/zod.pipe';
 import { BoardConvertService } from './board-convert.service';
 import { CanvasDocumentsService } from './canvas-documents.service';
-import { CanvasProductsService } from './canvas-products.service';
 import { CanvasPaletteService } from './canvas-palette.service';
+import { CanvasProductsService } from './canvas-products.service';
 import { CanvasPasteService } from './canvas-paste.service';
 
 const uuid = new ParseUUIDPipe({ exceptionFactory: () => new ApiError('NOT_FOUND') });
@@ -71,9 +71,9 @@ export class CanvasDocumentsController {
   constructor(
     private readonly docs: CanvasDocumentsService,
     private readonly pastes: CanvasPasteService,
+    private readonly products: CanvasProductsService,
     private readonly boards: BoardConvertService,
     private readonly palettes: CanvasPaletteService,
-    private readonly products: CanvasProductsService,
   ) {}
 
   /** MB-01: `include=boards` adds `board_stubs` (with `mvx_moodboard_entry` on); without it, unchanged. */
@@ -178,6 +178,19 @@ export class CanvasDocumentsController {
     return this.pastes.paste(actor, id, body);
   }
 
+  /** MB-05: up to five colours of one picture on the moodboard, measured by code. */
+  @Post(':id/elements/:elementId/palette')
+  @Access(MEMBER_WRITE)
+  @RateLimit(L_PALETTE)
+  @HttpCode(200)
+  palette(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+    @Param('elementId', uuid) elementId: string,
+  ): Promise<MoodboardPalette> {
+    return this.palettes.extract(actor, id, elementId);
+  }
+
   /** MB-06: the real products on a moodboard, with honest size and status labels; no price. */
   @Get(':id/products')
   @Access(MEMBER_READ)
@@ -200,19 +213,6 @@ export class CanvasDocumentsController {
     @Body(new ZodPipe(MoodboardVariantBody)) body: MoodboardVariantBody,
   ): Promise<CanvasOpResult> {
     return this.products.setVariant(actor, id, elementId, body);
-  }
-
-  /** MB-05: up to five colours of one picture on the moodboard, measured by code. */
-  @Post(':id/elements/:elementId/palette')
-  @Access(MEMBER_WRITE)
-  @RateLimit(L_PALETTE)
-  @HttpCode(200)
-  palette(
-    @CurrentUser() actor: UserActor,
-    @Param('id', uuid) id: string,
-    @Param('elementId', uuid) elementId: string,
-  ): Promise<MoodboardPalette> {
-    return this.palettes.extract(actor, id, elementId);
   }
 
   /** SMC-04: where a picture's detail is, for a suggested crop. */

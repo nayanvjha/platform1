@@ -65,6 +65,8 @@ export const EnvSchema = z
     /** 08 §1.15: settings (maintenance, limits) are cached for at most 60 s. */
     SETTINGS_CACHE_MS: z.coerce.number().int().min(0).max(60_000).default(60_000),
     SENTRY_DSN: z.string().url().optional(),
+    /** PT-07: path to the OpenCLIP ViT-B/32 image encoder (ONNX). Unset means no real model. Never committed. */
+    VISUAL_SEARCH_MODEL_PATH: z.string().min(1).optional(),
     /**
      * MVP-T11: the commit this build runs, shown by GET /version. Railway sets
      * RAILWAY_GIT_COMMIT_SHA itself when it deploys from GitHub; GIT_COMMIT_SHA is for any other

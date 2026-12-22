@@ -1,6 +1,6 @@
 import { trackErrorShown } from '@/lib/error-events';
 import { Icon, type IconName } from '@tatva/icons/native';
-import { HONESTY_LABELS, STATE_COPY, offlineLine, type HonestyLabelKind } from '@tatva/contracts';
+import { HONESTY_LABELS, offlineLine, type HonestyLabelKind } from '@tatva/contracts';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   AccessibilityInfo,
@@ -10,11 +10,13 @@ import {
   View,
   type DimensionValue,
 } from 'react-native';
+import { activeLocale } from '@/lib/i18n';
 import { useReducedMotion } from '@/lib/use-reduced-motion';
 import { color, motion, radius, size, space } from '@/theme';
 import { Button } from '../Button';
 import { Text } from '../Text';
 import { Banner } from '../States';
+import { LABEL_TEXT, STATE_TEXT } from './state-copy';
 
 /**
  * UX-03 shared states kit (phone). One place for the five states every surface needs: loading,
@@ -72,7 +74,7 @@ function useShimmer(): Animated.Value {
 function Busy({ children, label }: { children: ReactNode; label?: string }) {
   return (
     <View
-      accessibilityLabel={label ?? STATE_COPY.loading.label}
+      accessibilityLabel={label ?? STATE_TEXT.loading.label}
       accessibilityState={{ busy: true }}
       accessibilityLiveRegion="polite"
     >
@@ -126,17 +128,20 @@ export function LoadingGrid({
 export function LoadingList({
   rows = 5,
   delayMs,
+  label,
   testID = 'loading-list',
 }: {
   rows?: number;
   delayMs?: number;
+  /** What is loading, read once instead of "Loading" (the sheet kit passes its own words). */
+  label?: string;
   testID?: string;
 }) {
   const shown = useAfterDelay(delayMs);
   const shimmer = useShimmer();
   const n = Math.max(0, Math.min(rows, MAX_PLACEHOLDERS));
   return (
-    <Busy>
+    <Busy label={label}>
       {shown ? (
         <Animated.View style={{ opacity: shimmer }} testID={testID}>
           {Array.from({ length: n }, (_, i) => (
@@ -206,7 +211,7 @@ function PanelIcon({ icon, tone }: { icon: IconName; tone?: 'danger' }) {
  */
 export function EmptyPanel({
   icon = 'search-empty',
-  title = STATE_COPY.empty.title,
+  title = STATE_TEXT.empty.title,
   line,
   actions,
   testID = 'empty-panel',
@@ -240,8 +245,8 @@ export function EmptyPanel({
  * allowance (SH-F20). Focus moves to the title when the panel appears.
  */
 export function ErrorPanel({
-  title = STATE_COPY.error.title,
-  line = STATE_COPY.error.line,
+  title = STATE_TEXT.error.title,
+  line = STATE_TEXT.error.line,
   onRetry,
   retrying = false,
   notCharged = false,
@@ -270,7 +275,7 @@ export function ErrorPanel({
     const node = titleRef.current ? findNodeHandle(titleRef.current) : null;
     if (node) AccessibilityInfo.setAccessibilityFocus(node);
   }, []);
-  const full = notCharged ? `${line} ${STATE_COPY.error.notCharged}` : line;
+  const full = notCharged ? `${line} ${STATE_TEXT.error.notCharged}` : line;
   return (
     <View>
       <View style={styles.panel} accessibilityLiveRegion="polite" testID={testID}>
@@ -285,8 +290,8 @@ export function ErrorPanel({
         </Text>
         {onRetry ? (
           <Button
-            label={STATE_COPY.error.retry}
-            loadingLabel={STATE_COPY.error.retrying}
+            label={STATE_TEXT.error.retry}
+            loadingLabel={STATE_TEXT.error.retrying}
             loading={retrying}
             onPress={onRetry}
             variant="primary"
@@ -313,7 +318,12 @@ export function OfflinePanel({
 }) {
   return (
     <View testID={testID}>
-      <Banner global tone="neutral" icon="offline" title={offlineLine(lastSync)} />
+      <Banner
+        global
+        tone="neutral"
+        icon="offline"
+        title={offlineLine(lastSync, 'phone', activeLocale())}
+      />
     </View>
   );
 }
@@ -336,14 +346,14 @@ export function DeniedPanel({
   const actions: PanelAction[] = [];
   if (onRequestAccess) {
     actions.push({
-      label: STATE_COPY.denied.request,
+      label: STATE_TEXT.denied.request,
       onPress: onRequestAccess,
       disabled: requested,
-      reason: requested ? 'Asked. The owner has been told.' : undefined,
+      reason: requested ? STATE_TEXT.requested : undefined,
     });
   }
   actions.push({
-    label: STATE_COPY.denied.back,
+    label: STATE_TEXT.denied.back,
     onPress: onBack,
     variant: onRequestAccess ? 'secondary' : 'primary',
   });
@@ -351,10 +361,10 @@ export function DeniedPanel({
     <View style={styles.panel} testID={testID}>
       <PanelIcon icon="locked" />
       <Text variant="title2" accessibilityRole="header" style={styles.centre}>
-        {STATE_COPY.denied.title}
+        {STATE_TEXT.denied.title}
       </Text>
       <Text variant="body" tone="secondary" style={styles.centre}>
-        {STATE_COPY.denied.line}
+        {STATE_TEXT.denied.line}
       </Text>
       <ActionList actions={actions} />
     </View>
@@ -373,7 +383,7 @@ export function HonestyLabel({
   kind: HonestyLabelKind;
   testID?: string;
 }) {
-  const l = HONESTY_LABELS[kind];
+  const l = { ...LABEL_TEXT[kind], icon: HONESTY_LABELS[kind].icon };
   return (
     <View
       style={styles.label}
@@ -402,7 +412,7 @@ const styles = StyleSheet.create({
   icon: {
     width: size.emptyIconCircle,
     height: size.emptyIconCircle,
-    borderRadius: radius.ctl,
+    borderRadius: radius.round,
     backgroundColor: color.surfaceRaised,
     borderWidth: size.hairline,
     borderColor: color.borderSubtle,
@@ -426,7 +436,7 @@ const styles = StyleSheet.create({
     minHeight: size.row,
     paddingVertical: space[8],
   },
-  listLead: { width: size.row - space[8], height: size.row - space[8], borderRadius: radius.ctl },
+  listLead: { width: size.row - space[8], height: size.row - space[8], borderRadius: radius.round },
   listLines: { flex: 1, gap: space[8] },
   listLine: { height: space[12], borderRadius: radius.xs, width: '100%' },
   listLineShort: { width: '60%' },

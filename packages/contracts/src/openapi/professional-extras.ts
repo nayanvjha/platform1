@@ -10,6 +10,7 @@ import {
   SetWaitingPhoto,
   WaitingPhotoKind,
 } from '../professional-extras';
+import { ProfessionalPage } from '../profile-page';
 import { RegistrationState, SetAreas, SetPreferences } from '../professionals';
 import { z } from '../zod';
 
@@ -130,6 +131,32 @@ export function registerProfessionalExtras(
         ...json(CanonicalSlug),
       },
       404: error('Not available'),
+      429: error('Rate limited (L-14)'),
+    },
+  });
+
+  // HZ-07: the profile page v2 facts (404 while features.mvx_profile_v2 is off).
+  const page = registry.register('ProfessionalPage', ProfessionalPage);
+  registry.registerPath({
+    method: 'get',
+    path: '/professionals/{slug}/page',
+    operationId: 'getPublicProfessionalPage',
+    summary:
+      'Self-declared budget bands, languages, styles and service areas of a verified professional; the same 404 as the profile',
+    tags: ['Discovery'],
+    security: [{}, { session: [] }],
+    request: { params: z.object({ slug: z.string() }) },
+    responses: {
+      200: ok('The profile page facts', page),
+      301: {
+        description: 'A previous slug: Location is the current one (SEO-001)',
+        headers: {
+          ...requestIdHeader,
+          Location: { schema: { type: 'string' }, description: 'Current path' },
+        },
+        ...json(CanonicalSlug),
+      },
+      404: error('Not available, or the switch is off'),
       429: error('Rate limited (L-14)'),
     },
   });

@@ -398,13 +398,21 @@ export class IdeasService {
   async withSource<T extends Idea>(ideas: T[]): Promise<T[]> {
     if (ideas.length === 0 || !(await this.sourceLabelsOn())) return ideas;
     const facts = await this.db.sql<
-      { idea_id: string; ai_edited: boolean; rights: boolean; place: string | null }[]
+      {
+        idea_id: string;
+        ai_edited: boolean;
+        rights: boolean;
+        library: boolean;
+        place: string | null;
+      }[]
     >`
       SELECT pi.id AS idea_id, pp.ai_edited,
+             (f.source_kind IN ('licensed', 'tatva_owned')) AS library,
              (pp.status = 'published' AND pp.rights_confirmed_at IS NOT NULL) AS rights,
              l.name AS place
         FROM portfolio_images pi
         JOIN portfolio_projects pp ON pp.id = pi.project_id
+        JOIN files f ON f.id = pi.file_id
         LEFT JOIN localities l ON l.id = pp.locality_id
        WHERE pi.id = ANY(${ideas.map((i) => i.id)}::uuid[])`;
     const byId = new Map(facts.map((f) => [f.idea_id, f]));
@@ -423,7 +431,9 @@ export class IdeasService {
           declaredAi: declared.get(idea.image.file_id) ?? null,
           provenanceLabelsOn,
           aiEdited: f?.ai_edited === true,
-          licensed: false,
+          // A Tatva library or licensed photo (labelled samples) is never "Real project" (FR-2):
+          // found on the RMX3782, where a sample read "Real project" above "Not a real client's home".
+          licensed: f?.library === true,
           portfolioRightsConfirmed: f?.rights === true,
         }),
         place: f?.place ?? null,

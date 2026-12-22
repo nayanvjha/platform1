@@ -485,6 +485,8 @@ export const SETTING = {
   },
   // SMC-10 (seed 223): search by sentence, and staff's words for each budget band.
   smcNlSearchFeatures: { key: 'features.smc_nl_search', schema: FeatureSwitchSetting },
+  /** PT-06: one search box with a scope (ideas, professionals, boards) (seed 252). */
+  mvxSearchV2Features: { key: 'features.mvx_search_v2', schema: FeatureSwitchSetting },
   // HZ-01 (seed 227): professional registration v2 steps, and the web registration route.
   mvxProRegistrationV2Features: {
     key: 'features.mvx_pro_registration_v2',
@@ -500,6 +502,55 @@ export const SETTING = {
   mvxAiLooksFeatures: { key: 'features.mvx_ai_looks', schema: FeatureSwitchSetting },
   /** HZ-03: claims with evidence states and staff decisions (seed 232). */
   mvxProClaimsFeatures: { key: 'features.mvx_pro_claims', schema: FeatureSwitchSetting },
+  /** HZ-07: the profile page v2 facts route (seed 260). */
+  mvxProfileV2Features: { key: 'features.mvx_profile_v2', schema: FeatureSwitchSetting },
+  /** PT-01: the taste step and Your taste (seed 250). */
+  mvxTasteOnboardingFeatures: {
+    key: 'features.mvx_taste_onboarding',
+    schema: FeatureSwitchSetting,
+  },
+  /** MB-08: Suggest with Tatva AI on a moodboard (seed 323). */
+  mvxMoodboardAssistFeatures: {
+    key: 'features.mvx_moodboard_assist',
+    schema: FeatureSwitchSetting,
+  },
+  /** MB-09: export footer and item list page (seed 322). */
+  mvxMoodboardShareFeatures: { key: 'features.mvx_moodboard_share', schema: FeatureSwitchSetting },
+  /** HZ-05: reviews tied to a real job (seed 239). */
+  mvxReviewsFeatures: { key: 'features.mvx_reviews', schema: FeatureSwitchSetting },
+  /** HZ-08: shortlist and compare professionals on a project (seed 360). */
+  mvxShortlistFeatures: { key: 'features.mvx_shortlist', schema: FeatureSwitchSetting },
+  /** PS-06: upload a plan into a home project (seed 233). */
+  mvxPlanUploadInProjectFeatures: {
+    key: 'features.mvx_plan_upload_in_project',
+    schema: FeatureSwitchSetting,
+  },
+  /** MB-01: one Moodboard entry (seed 271). */
+  mvxMoodboardEntryFeatures: {
+    key: 'features.mvx_moodboard_entry',
+    schema: FeatureSwitchSetting,
+  },
+  /** AI-08: Look labels and the refine line on the phone (seed 238). */
+  mvxAiResultsFeatures: { key: 'features.mvx_ai_results', schema: FeatureSwitchSetting },
+  /** AI-01: the guided room designer entry on the phone (seed 236). */
+  mvxAiDesignerEntryFeatures: {
+    key: 'features.mvx_ai_designer_entry',
+    schema: FeatureSwitchSetting,
+  },
+  /** MB-06: real products inside a moodboard (seed 320). */
+  mvxMoodboardProductsFeatures: {
+    key: 'features.mvx_moodboard_products',
+    schema: FeatureSwitchSetting,
+  },
+  /** PT-07: Find this look, search by photo (seed 375); gated on D-VD-02 and D-SMC-11. */
+  mvxVisualSearchFeatures: { key: 'features.mvx_visual_search', schema: FeatureSwitchSetting },
+  /** UX-04: the Home next-step card (seed 300). */
+  mvxHomeNextStepFeatures: { key: 'features.mvx_home_next_step', schema: FeatureSwitchSetting },
+  /** PT-02: the personalised Ideas order, Why and See fewer (seed 251). */
+  mvxFeedPersonaliseFeatures: {
+    key: 'features.mvx_feed_personalise',
+    schema: FeatureSwitchSetting,
+  },
   /** MB-02: moodboard starting brief (seed 272). */
   mvxMoodboardBriefFeatures: {
     key: 'features.mvx_moodboard_brief',
@@ -520,30 +571,14 @@ export const SETTING = {
     key: 'features.mvx_moodboard_palette',
     schema: FeatureSwitchSetting,
   },
-  /** MB-06: real products inside a moodboard (seed 320). */
-  mvxMoodboardProductsFeatures: {
-    key: 'features.mvx_moodboard_products',
-    schema: FeatureSwitchSetting,
-  },
-  /** PS-06: upload a plan into a home project (seed 233). */
-  mvxPlanUploadInProjectFeatures: {
-    key: 'features.mvx_plan_upload_in_project',
-    schema: FeatureSwitchSetting,
-  },
-  /** MB-01: one Moodboard entry (seed 271). */
-  mvxMoodboardEntryFeatures: {
-    key: 'features.mvx_moodboard_entry',
-    schema: FeatureSwitchSetting,
-  },
-  /** AI-08: Look labels and the refine line on the phone (seed 238). */
-  mvxAiResultsFeatures: { key: 'features.mvx_ai_results', schema: FeatureSwitchSetting },
-  /** AI-01: the guided room designer entry on the phone (seed 236). */
-  mvxAiDesignerEntryFeatures: {
-    key: 'features.mvx_ai_designer_entry',
-    schema: FeatureSwitchSetting,
-  },
   /** PS-02: scale set only from a typed length (seed 230). */
   mvxPlanScaleGateFeatures: { key: 'features.mvx_plan_scale_gate', schema: FeatureSwitchSetting },
+  /** PT-05: collaborative boards (seed 242). */
+  mvxBoardCollabFeatures: { key: 'features.mvx_board_collab', schema: FeatureSwitchSetting },
+  /** PT-10: moderation v2, the privacy report reason (seed 377). */
+  mvxModerationV2Features: { key: 'features.mvx_moderation_v2', schema: FeatureSwitchSetting },
+  /** PT-04: save into the room section (seed 241). */
+  mvxSaveV2Features: { key: 'features.mvx_save_v2', schema: FeatureSwitchSetting },
   /** PT-03: source labels on ideas (seed 240). */
   mvxIdeaSourceLabelsFeatures: {
     key: 'features.mvx_idea_source_labels',
@@ -556,6 +591,9 @@ export const SETTING = {
   },
   /** HZ-02 part 3: the directory lists only complete profiles (seed 245). */
   mvxProGateFeatures: { key: 'features.mvx_pro_gate', schema: FeatureSwitchSetting },
+  /** PT-08: publishing with rights, the master switch (seed 340) and member boards (seed 341). */
+  mvxPublishV2Features: { key: 'features.mvx_publish_v2', schema: FeatureSwitchSetting },
+  mvxMemberPublishFeatures: { key: 'features.mvx_member_publish', schema: FeatureSwitchSetting },
   /** SMC-10 (D-SMC-12): no row until the founder picks the windows; read with `getOptional`. */
   searchBudgetAmountBands: {
     key: 'search.budget_amount_bands',
