@@ -86,8 +86,6 @@ export const AdminAppeal = z
     /** NULL when the record does not say who decided; such an appeal cannot be decided here. */
     original_staff: staffRef.nullable(),
     member_user_id: id,
-    /** The member's words; NULL once their account is deleted. */
-    reason: z.string().nullable(),
     created_at: isoInstant,
     outcome: AppealOutcome.nullable(),
     appeal_decided_at: isoInstant.nullable(),
@@ -99,6 +97,21 @@ export const AdminAppeal = z
   })
   .strict();
 export type AdminAppeal = z.infer<typeof AdminAppeal>;
+
+/**
+ * `GET /admin/appeals/{id}`: the appeal with the member's own words. Private text, so it needs an
+ * access reason and is audited, as a report case is; the list never carries it.
+ */
+export const AdminAppealCase = AdminAppeal.extend({
+  /** NULL once the member's account is deleted. */
+  reason: z.string().nullable(),
+  /** The member's answer to the rights notice, when they sent one. */
+  counter_notice: z
+    .object({ text: z.string().nullable(), sent_at: isoInstant })
+    .strict()
+    .nullable(),
+}).strict();
+export type AdminAppealCase = z.infer<typeof AdminAppealCase>;
 
 /** `GET /admin/appeals`: open first (oldest first), then the newest decided; at most 200. */
 export const AdminAppealList = z.object({ data: z.array(AdminAppeal), open_count: count }).strict();

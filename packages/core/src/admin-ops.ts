@@ -162,7 +162,7 @@ export const ADMIN_OPS_ROUTES: readonly AdminRoute[] = [
     reason: 'C1',
     audit: ['moderation.restore'],
   },
-  // PT-10 part 3: appeals and the one queue; all three answer 404 while the switch is off.
+  // PT-10 part 3: appeals and the one queue; all four answer 404 while the switch is off.
   {
     row: 125,
     method: 'GET',
@@ -178,6 +178,14 @@ export const ADMIN_OPS_ROUTES: readonly AdminRoute[] = [
     grants: { ops: 'A', support: 'A', super_admin: 'A' },
     reason: 'none',
     audit: [],
+  },
+  {
+    row: 128,
+    method: 'GET',
+    path: '/admin/appeals/{id}',
+    grants: { ops: 'A', support: 'D', super_admin: 'A' },
+    reason: 'AR',
+    audit: ['appeal.read_private'],
   },
   {
     row: 127,

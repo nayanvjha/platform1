@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type {
   AdminAppeal,
+  AdminAppealCase,
   AdminAppealDecision,
   AdminAppealDecisionResult,
   AdminAppealList,
@@ -44,7 +45,6 @@ interface AppealRow {
   removal_request_id: string | null;
   report_id: string | null;
   requested_by: string;
-  reason: string | null;
   original_staff_id: string | null;
   original_staff_name: string | null;
   decided_by_staff_id: string | null;
@@ -87,7 +87,9 @@ export class AppealsAdminService {
     return all<AppealRow>(
       runner,
       sql`
-        SELECT a.*, os.name AS original_staff_name, ds.name AS decided_by_name,
+        SELECT a.id, a.removal_request_id, a.report_id, a.requested_by, a.original_staff_id,
+               a.decided_by_staff_id, a.outcome, a.decided_at, a.created_at,
+               os.name AS original_staff_name, ds.name AS decided_by_name,
                coalesce(rr.target_kind::text, ma.target_type::text) AS target_type,
                coalesce(rr.target_id, ma.target_id) AS target_id,
                coalesce(rr.kind::text, ma.reason_code::text) AS decision_reason,
@@ -113,6 +115,45 @@ export class AppealsAdminService {
       sql`SELECT count(*)::int AS n FROM moderation_appeals WHERE outcome IS NULL`,
     );
     return { data: rows.map((r) => toAppeal(r, staff)), open_count: open?.n ?? 0 };
+  }
+
+  /**
+   * One appeal with the member's own words. Audited inside the transaction before anything is
+   * returned, as a report case is; the row holds ids only, never the text.
+   */
+  async case(staff: StaffActor, id: string, reason: string): Promise<AdminAppealCase> {
+    return this.db.db.transaction(async (tx) => {
+      const [row] = await this.rows(tx, sql`a.id = ${id}`);
+      if (!row) throw new ApiError('NOT_FOUND');
+      await this.audit.write(tx, {
+        actor: { actorType: 'staff', actorId: staff.staffId, reason },
+        action: 'appeal.read_private',
+        entityType: 'moderation_appeal',
+        entityId: id,
+        after: {
+          case_id: row.removal_request_id ?? row.report_id,
+          target_type: row.target_type,
+          target_id: row.target_id,
+        },
+      });
+      const words = await one<{
+        reason: string | null;
+        counter_text: string | null;
+        counter_at: string | null;
+      }>(
+        tx,
+        sql`SELECT a.reason, rr.counter_notice_text AS counter_text, rr.counter_notice_at AS counter_at
+              FROM moderation_appeals a LEFT JOIN removal_requests rr ON rr.id = a.removal_request_id
+             WHERE a.id = ${id}`,
+      );
+      return {
+        ...toAppeal(row, staff),
+        reason: words?.reason ?? null,
+        counter_notice: words?.counter_at
+          ? { text: words.counter_text, sent_at: iso(words.counter_at) }
+          : null,
+      };
+    });
   }
 
   async decide(
@@ -437,7 +478,6 @@ function toAppeal(r: AppealRow, staff: StaffActor): AdminAppeal {
     decided_at: iso(r.case_decided_at),
     original_staff: ref(r.original_staff_id, r.original_staff_name),
     member_user_id: r.requested_by,
-    reason: r.reason,
     created_at: iso(r.created_at),
     outcome: r.outcome,
     appeal_decided_at: r.decided_at ? iso(r.decided_at) : null,

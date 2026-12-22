@@ -1,5 +1,6 @@
 import type { OpenAPIRegistry, ResponseConfig } from '@asteasolutions/zod-to-openapi';
 import {
+  AdminAppealCase,
   AdminAppealDecision,
   AdminAppealDecisionResult,
   AdminAppealList,
@@ -24,6 +25,7 @@ export function registerModerationAppeals(
   const mine = registry.register('MemberRemovalList', MemberRemovalList);
   const requested = registry.register('AppealRequested', AppealRequested);
   const appeals = registry.register('AdminAppealList', AdminAppealList);
+  const appealCase = registry.register('AdminAppealCase', AdminAppealCase);
   const decided = registry.register('AdminAppealDecisionResult', AdminAppealDecisionResult);
   const cases = registry.register('ModerationCaseList', ModerationCaseList);
 
@@ -76,10 +78,25 @@ export function registerModerationAppeals(
     method: 'get',
     path: '/admin/appeals',
     operationId: 'listAdminAppeals',
-    summary: 'Appeals, open first (PT-10 FR-7)',
+    summary: 'Appeals, open first, without the words of the member (PT-10 FR-7)',
     tags: ['Admin operations'],
     security: staff,
     responses: { 200: ok('OK', appeals), ...common },
+  });
+  registry.registerPath({
+    method: 'get',
+    path: '/admin/appeals/{id}',
+    operationId: 'getAdminAppeal',
+    summary: 'One appeal with the words of the member; access reason audited first',
+    tags: ['Admin operations'],
+    security: staff,
+    request: { params, headers: z.object({ 'x-access-reason': z.string().min(1) }) },
+    responses: {
+      200: ok('OK', appealCase),
+      ...common,
+      400: error('VALIDATION_FAILED or REASON_REQUIRED'),
+      404: error('No such appeal, or switched off'),
+    },
   });
   registry.registerPath({
     method: 'post',

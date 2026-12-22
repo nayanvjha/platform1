@@ -80,6 +80,7 @@ describe('openapi', () => {
     expect(doc.openapi).toBe('3.1.0');
     expect(Object.keys(doc.paths ?? {}).sort()).toEqual([
       '/admin/appeals',
+      '/admin/appeals/{id}',
       '/admin/appeals/{id}/decision',
       '/admin/canvas/templates',
       '/admin/canvas/templates/import',

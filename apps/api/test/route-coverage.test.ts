@@ -118,6 +118,7 @@ describe('route coverage', () => {
       'GET /api/v1/admin/ai/settings staff',
       'GET /api/v1/admin/ai/spend staff',
       'GET /api/v1/admin/appeals staff',
+      'GET /api/v1/admin/appeals/:id staff',
       'GET /api/v1/admin/audit staff',
       'GET /api/v1/admin/canvas/templates staff',
       'GET /api/v1/admin/canvas/templates/:id staff',

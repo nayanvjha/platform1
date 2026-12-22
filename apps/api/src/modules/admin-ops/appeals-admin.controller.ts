@@ -12,6 +12,7 @@ import {
 import {
   AdminAppealDecision,
   ModerationCasesQuery,
+  type AdminAppealCase,
   type AdminAppealDecisionResult,
   type AdminAppealList,
   type ModerationCaseList,
@@ -58,6 +59,19 @@ export class AppealsAdminController {
   async list(@CurrentStaff() actor: StaffActor): Promise<AdminAppealList> {
     await this.flags.assertOn('mvx_moderation_appeals');
     return this.appeals.list(actor);
+  }
+
+  /** The member's words: `X-Access-Reason`, audited `appeal.read_private` before the answer. */
+  @Get('appeals/:id')
+  @staff('GET', '/admin/appeals/{id}')
+  @Header('Cache-Control', 'no-store')
+  async case(
+    @CurrentStaff() actor: StaffActor,
+    @Param('id', uuid) id: string,
+    @Req() req: Request,
+  ): Promise<AdminAppealCase> {
+    await this.flags.assertOn('mvx_moderation_appeals');
+    return this.appeals.case(actor, id, readActionReason(req, 'R', 'X-Access-Reason'));
   }
 
   /** C1; never the staff member who made the first decision (AC-5). */

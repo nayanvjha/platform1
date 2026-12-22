@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import {
+  AdminAppealCase,
   AdminAppealDecisionResult,
   AdminAppealList,
   AppealRequested,
@@ -245,6 +246,8 @@ describe('while mvx_moderation_appeals is off', () => {
     // The switch answers before the body or the query is read.
     await appeal(pro, id, '').expect(404);
     await adminGet('ops', '/appeals').expect(404);
+    // Before the access reason is asked for.
+    await adminGet('ops', `/appeals/${id}`).expect(404);
     await adminGet('ops', '/moderation-queue?kind=nonsense').expect(404);
     await decideAppeal('ops', id, 'upheld').expect(404);
 
@@ -442,6 +445,26 @@ describe('a removed photo', () => {
     expect(await fileState(await photoFile(pro.token, bytes))).toBe('approved');
   });
 
+  it('an overturn asked for while a second removal covers the photo never makes it public', async () => {
+    const p = await published(pro, [await picture(), await picture()], 'Covered twice');
+    const photo = p.images[0]!;
+    const target = { target_kind: 'file', target_id: photo.fileId };
+    const first = await removal('ops', { ...target, kind: 'other' });
+    const second = await removal('ops', { ...target, kind: 'rights_holder' });
+    await appeal(pro, first).expect(statusWithBody(200));
+    const res = await decideAppeal('ops2', (await appealOf('ops2', first)).id, 'overturned');
+    // Whatever was answered, run what the worker would: no copy was purged, so only the decision
+    // keeps the photo down.
+    await restore(first);
+    expect(await isPublic(photo)).toBe(false);
+    expect(await fileState(photo.fileId)).toBe('removed');
+    expect(res.status).toBe(409);
+    const [fp] = await h.db.sql<{ n: number }[]>`
+      SELECT count(*)::int AS n FROM removed_fingerprints
+       WHERE removal_request_id IN (${first}, ${second})`;
+    expect(fp!.n).toBe(2);
+  });
+
   it('refuses to overturn while another removal of it stands, or the original photo is gone', async () => {
     const p = await published(pro, [await picture()], 'Two cases');
     const file = p.images[0]!.fileId;
@@ -496,6 +519,75 @@ describe('a removed photo', () => {
     expect(ids).not.toContain(rejected);
     await appeal(pro, own).expect(404);
     await appeal(pro, rejected).expect(404);
+  });
+});
+
+describe('the member words behind an appeal (staff)', () => {
+  const WORDS = 'canary-member-appeal-words-83';
+  const COUNTER = 'canary-counter-notice-words-42';
+  let caseId: string;
+  let appealId: string;
+  const readCase = (who: Who, id = appealId, reason: string | null = 'Deciding this appeal') => {
+    const req = adminGet(who, `/appeals/${id}`);
+    return reason === null ? req : req.set('X-Access-Reason', encodeURIComponent(reason));
+  };
+  const reads = () => h.db.sql<{ actor_id: string; reason: string; row: string }[]>`
+    SELECT actor_id, reason, audit_log::text AS row FROM audit_log
+     WHERE action = 'appeal.read_private' AND entity_id = ${appealId}`;
+
+  beforeAll(async () => {
+    await flags(true);
+    const p = await published(pro, [await picture()], 'Private words');
+    caseId = await removal('ops', {
+      target_kind: 'file',
+      target_id: p.images[0]!.fileId,
+      kind: 'rights_holder',
+    });
+    await h.db.sql`UPDATE removal_requests SET counter_notice_at = now(),
+                          counter_notice_text = ${COUNTER}, counter_notice_by = ${pro.userId}
+                    WHERE id = ${caseId}`;
+    await appeal(pro, caseId, WORDS).expect(statusWithBody(200));
+    const listed = (await adminGet('ops2', '/appeals').expect(200)).body as {
+      data: { id: string; case_id: string }[];
+    };
+    appealId = listed.data.find((a) => a.case_id === caseId)!.id;
+  });
+
+  it('are never in the list', async () => {
+    for (const who of ['ops', 'support'] as const) {
+      const raw = JSON.stringify((await adminGet(who, '/appeals').expect(200)).body);
+      expect(raw).toContain(caseId);
+      expect(raw).not.toContain(WORDS);
+      expect(raw).not.toContain(COUNTER);
+    }
+  });
+
+  it('need an access reason, and a role that may decide', async () => {
+    expect(codeOf((await readCase('ops2', appealId, null).expect(400)).body)).toBe(
+      'VALIDATION_FAILED',
+    );
+    expect(codeOf((await readCase('ops2', appealId, ' ').expect(400)).body)).toBe(
+      'REASON_REQUIRED',
+    );
+    expect(codeOf((await readCase('support').expect(403)).body)).toBe('STAFF_ROLE_REQUIRED');
+    await readCase('ops2', randomUUID()).expect(404);
+    expect(await reads()).toEqual([]);
+  });
+
+  it('are read with one audit row that does not repeat them', async () => {
+    const res = await readCase('ops2').expect(statusWithBody(200));
+    expect(res.headers['cache-control']).toBe('no-store');
+    expect(AdminAppealCase.parse(res.body)).toMatchObject({
+      id: appealId,
+      case_id: caseId,
+      reason: WORDS,
+      counter_notice: { text: COUNTER },
+    });
+    const rows = await reads();
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ actor_id: staffIds.ops2, reason: 'Deciding this appeal' });
+    expect(rows[0]!.row).not.toContain(WORDS);
+    expect(rows[0]!.row).not.toContain(COUNTER);
   });
 });
 
