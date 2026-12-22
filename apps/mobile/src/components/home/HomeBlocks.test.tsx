@@ -129,6 +129,12 @@ describe('015 online', () => {
     expect(ids).toEqual(['home-continue', 'home-projects-block', 'home-waiting']);
   });
 
+  it('UX-03: a Continue card never cuts its title or time to one line at large text', () => {
+    render(<HomeBlocks home={home()} offline={false} loadedAt={null} />);
+    expect(screen.getByText('Kitchen plan').props.numberOfLines).toBe(2);
+    expect(screen.getByText('Edited 2 hours ago').props.numberOfLines).toBe(2);
+  });
+
   it('follows a different order from the setting', () => {
     render(
       <HomeBlocks

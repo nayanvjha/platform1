@@ -67,6 +67,11 @@ export const PUSH_CODES: Readonly<Record<string, { group: PushGroup; channel: An
   'NTF-40': { group: 'messages', channel: 'messages' },
   // Scenario 2 W4.03: the homeowner accepted handover and the job closed (to the professional).
   'NTF-41': { group: 'messages', channel: 'messages' },
+  // HZ-05: a new review (to the professional), a dispute decided (to the professional) and a review
+  // removed (to its author). Android and iOS alike: the outbox writes one row per ready device.
+  'NTF-60': { group: 'messages', channel: 'messages' },
+  'NTF-61': { group: 'safety', channel: 'account' },
+  'NTF-62': { group: 'messages', channel: 'messages' },
   // PT-05: a board invitation (messages group, so the Messages preference and quiet hours apply).
   'NTF-65': { group: 'messages', channel: 'messages' },
 };
@@ -147,6 +152,10 @@ const FIXED: Readonly<Record<string, PushCopy>> = {
   'NTF-40': { title: 'Your handover pack is ready', body: 'Open Tatva to download it.' },
   // W4.03: fixed lines; never a title, a name or an amount.
   'NTF-41': { title: 'Handover was accepted', body: 'Open Tatva to see the closed job.' },
+  // HZ-05: fixed lines; never the reviewer's name, the rating or any of the words.
+  'NTF-60': { title: 'You have a new review', body: 'Open Tatva to read it and reply.' },
+  'NTF-61': { title: 'A review of yours was removed', body: 'See why in Tatva.' },
+  'NTF-62': { title: 'A review dispute was decided', body: 'Open Tatva to see the result.' },
   // PT-05: fixed line; never a name or a board title.
   'NTF-65': { title: 'You were invited to a board', body: 'Open Tatva to accept or decline.' },
 };

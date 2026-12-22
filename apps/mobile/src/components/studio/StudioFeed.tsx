@@ -8,6 +8,7 @@ import { track } from '@/lib/analytics';
 import { NetworkError } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { useAppFlags } from '@/lib/boards';
+import { useOnReconnect } from '@/lib/connection';
 import { HIDE_TOAST_MS, hideItem, useCanHide } from '@/lib/member-controls';
 import { formatTime } from '@/lib/dates';
 import { ideasApi, tileUri } from '@/lib/ideas';
@@ -97,6 +98,8 @@ export function StudioFeed() {
     setItems([]);
     setCursor(null);
   }, []);
+  // A saved page reads again by itself when the connection returns; the tiles stay meanwhile.
+  useOnReconnect(offline, () => setReloadKey((k) => k + 1));
   const retryFirst = () => {
     restart();
     setReloadKey((k) => k + 1);

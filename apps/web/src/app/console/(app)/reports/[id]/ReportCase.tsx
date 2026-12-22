@@ -610,6 +610,27 @@ function ReportedItem({
       </Region>
     );
   }
+  if (t.type === 'review') {
+    // HZ-05: a review reported by a member. It is decided in Reviews, never from this case.
+    return (
+      <Region title="Reported item">
+        <KeyValues
+          rows={[
+            ['Type', 'Review'],
+            ['Job', t.project_title],
+            ['Rating', `${t.rating} of 5`],
+            ['State', t.status],
+            [
+              'Decide it',
+              <Link key="reviews" href="/reviews">
+                Open Reviews
+              </Link>,
+            ],
+          ]}
+        />
+      </Region>
+    );
+  }
   if (t.type === 'project') {
     // W4.01: a job reported from the phone. Its record opens read only, with its own access reason.
     return (

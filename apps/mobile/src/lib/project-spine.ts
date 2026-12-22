@@ -246,6 +246,8 @@ export const SPINE_COPY = {
   /** 020: the "New project" sheet. */
   newProject: 'New project',
   newProjectEntry: 'New project',
+  /** UX-03: why New project is off without a connection. */
+  newProjectOffline: "You're offline. Connect to start a project.",
   projectName: 'Project name',
   projectNameEmpty: 'Give the project a name.',
   create: 'Create',

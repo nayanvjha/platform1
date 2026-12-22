@@ -80,6 +80,8 @@ export interface ApiClientOptions {
   fetchImpl?: typeof fetch;
   /** Sees every error response before it is thrown (A-23 maintenance, A-17 suspended). */
   onError?: (err: ApiError) => void;
+  /** A good answer came back from the server (UX-03 "Last synced"); a kept copy does not count. */
+  onSuccess?: () => void;
   /** Reads that stay readable offline (`kept-reads.ts`), used only while `isOffline` says so. */
   kept?: KeptReads;
   isOffline?: () => Promise<boolean>;
@@ -200,6 +202,7 @@ export function createApiClient(options: ApiClientOptions) {
     const parsed = req.schema.safeParse(payload);
     if (!parsed.success) throw new ApiError('UNEXPECTED_RESPONSE', res.status, serverRequestId);
     if (method === 'GET') options.kept?.write(path, payload, token);
+    options.onSuccess?.();
     return parsed.data;
   }
 
