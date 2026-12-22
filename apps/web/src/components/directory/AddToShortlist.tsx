@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { memberFetch } from '@/lib/member-api';
 import styles from '@/app/site/professionals/professionals.module.css';
 
-/** HZ-08: adds to the newest home project the member can edit. */
+/** HZ-08: adds to the newest home project the member can edit, else keeps it in saved. */
 export function AddToShortlist({ professionalId, name }: { professionalId: string; name: string }) {
   const [said, setSaid] = useState<string | null>(null);
   const add = async () => {
@@ -15,24 +15,21 @@ export function AddToShortlist({ professionalId, name }: { professionalId: strin
           (p) => p.invite_id === null && (p.role === 'owner' || p.role === 'editor'),
         )
       : undefined;
-    if (!project) {
-      setSaid(
-        mine.ok
-          ? 'Start a home project to keep a shortlist.'
-          : 'We could not add that. Try again.',
-      );
-      return;
-    }
+    if (!mine.ok) return setSaid('We could not add that. Try again.');
     const r = await memberFetch(
-      `/home-projects/${project.id}/shortlist/${professionalId}`,
+      project
+        ? `/home-projects/${project.id}/shortlist/${professionalId}`
+        : `/me/saved-professionals/${professionalId}`,
       null,
       { method: 'PUT', body: {} },
     );
     setSaid(
       r.ok
-        ? `Added to the shortlist for ${project.name}.`
-        : r.code === 'SHORTLIST_FULL'
-          ? 'That shortlist is full. Remove someone to add another.'
+        ? project
+          ? `Added to the shortlist for ${project.name}.`
+          : 'Saved. Start a home project to build a shortlist.'
+        : r.code === 'LIMIT_REACHED'
+          ? 'That list is full. Remove someone to add another.'
           : 'We could not add that. Try again.',
     );
   };

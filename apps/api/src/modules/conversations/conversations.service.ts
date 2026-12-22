@@ -3,7 +3,7 @@ import { Inject, Injectable, Logger } from '@nestjs/common';
 import type {
   ConversationCreated,
   ConversationDetail,
-  type EnquiryLook,
+  EnquiryLook,
   ConversationList,
   ConversationsQuery,
   CreateConversation,

@@ -20,6 +20,10 @@ jest.mock('expo-router', () => ({
   useLocalSearchParams: () => ({ board: mockBoard }),
 }));
 // HZ-11 badges have their own route and tests.
+jest.mock('@/lib/project-city', () => ({
+  useProjectFit: () => ({ city: null, budget: null }),
+  useListedTrades: () => [],
+}));
 jest.mock('@/lib/trust-badges', () => ({ useCardBadges: () => ({}) }));
 jest.mock('@/components/discovery/MessageAction', () => ({
   useMessageAction: () => ({ onMessage: jest.fn(), dialogs: null }),
@@ -41,6 +45,9 @@ const look = (styles: { id: string; name: string }[], results: unknown[]) => ({
     budget_band: null,
   },
   unmatched: [],
+  next_offset: results.length ? 1 : null,
+  cities: [{ slug: 'gurugram', name: 'Gurugram' }],
+  look_image: null,
   sorted_by: 'Sorted by: style match.',
   ranking_version: 1,
 });
@@ -90,4 +97,28 @@ it('shows the reasons, refetches without a removed style, and says when nobody f
   await settle();
   expect(mockRequest.mock.calls[1]![1]!.body).toEqual({ board_id: mockBoard, style_ids: [] });
   expect(screen.getByText('No one fits this look yet')).toBeTruthy();
+});
+
+it('asks again in the chosen city, and loads the next page', async () => {
+  mockRequest.mockReset();
+  mockRequest.mockResolvedValue(look([], [result]));
+  render(
+    <SafeAreaProvider initialMetrics={metrics}>
+      <LookScreen />
+    </SafeAreaProvider>,
+  );
+  await settle();
+  fireEvent.press(screen.getByText('Gurugram'));
+  await settle();
+  expect(mockRequest.mock.calls.at(-1)![1]!.body).toEqual({
+    board_id: mockBoard,
+    city: 'gurugram',
+  });
+  fireEvent.press(screen.getByText('Show more professionals'));
+  await settle();
+  expect(mockRequest.mock.calls.at(-1)![1]!.body).toEqual({
+    board_id: mockBoard,
+    city: 'gurugram',
+    offset: 1,
+  });
 });

@@ -22,6 +22,7 @@ import {
   shortlistOn,
 } from '@/lib/shortlist';
 import { color, radius, space } from '@/theme';
+import { SavedProfessionals } from './SavedProfessionals';
 
 /**
  * HZ-08 SCR-54: a project's shortlist. Cards with the name, trade and the member's note, a
@@ -93,7 +94,14 @@ export function ShortlistScreen({ projectId }: { projectId: string }) {
   const remove = async (e: ShortlistEntry) => {
     try {
       await shortlistApi.remove(projectId, e.professional_id);
-      toast(C.removed);
+      toast(C.removed, {
+        label: C.undo,
+        onPress: () =>
+          void shortlistApi
+            .put(projectId, e.professional_id, e.note)
+            .then(setData)
+            .catch(() => toast('Could not put it back. Try again.')),
+      });
       setTicked((t) => t.filter((x) => x !== e.professional_id));
       load();
     } catch {
@@ -120,7 +128,9 @@ export function ShortlistScreen({ projectId }: { projectId: string }) {
         ) : undefined
       }
     >
-      {!on || gone ? (
+      {on && !projectId ? (
+        <SavedProfessionals showEmpty />
+      ) : !on || gone ? (
         <ErrorState
           variant="not-available"
           title="Not available yet"
@@ -207,6 +217,9 @@ export function ShortlistScreen({ projectId }: { projectId: string }) {
           ))}
         </View>
       )}
+      {on && projectId && data?.can_edit ? (
+        <SavedProfessionals projectId={projectId} onAdded={load} />
+      ) : null}
       <BottomSheet
         visible={!!editing}
         onClose={() => setEditing(null)}

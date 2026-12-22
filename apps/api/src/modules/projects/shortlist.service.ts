@@ -110,6 +110,63 @@ export class ShortlistService {
     };
   }
 
+  /** FR-1: what the member keeps while they have no project for it. Only theirs, ever. */
+  async saved(actor: UserActor): Promise<ShortlistList> {
+    await this.assertOn();
+    const rows = (await this.handle.db.execute(sql`
+      SELECT s.professional_id, NULL AS note, s.created_at AS added_at,
+             (${sql.raw(professionalPublicSql('pr', 'pu'))}
+               AND NOT ${sql.raw(blockedBetweenSql('viewer.id', 'pu.id'))}) AS available,
+             pr.slug, pr.display_name, pr.business_name,
+             (SELECT c.name FROM categories c WHERE c.id = pr.primary_category_id) AS trade
+        FROM saved_professionals s
+        JOIN professionals pr ON pr.id = s.professional_id
+        JOIN users pu ON pu.id = pr.user_id
+        JOIN (SELECT ${actor.userId}::uuid AS id) viewer ON true
+       WHERE s.user_id = ${actor.userId}
+       ORDER BY s.created_at, s.professional_id`)) as unknown as EntryRow[];
+    return {
+      entries: rows.map((r) => this.entryOf(r, false)),
+      limit: SHORTLIST_LIMIT,
+      can_edit: true,
+    };
+  }
+
+  async save(actor: UserActor, professionalId: string): Promise<ShortlistList> {
+    await this.assertOn();
+    await this.handle.db.transaction(async (tx) => {
+      // The member's own row lock serialises two saves, so the limit cannot be passed.
+      await tx.execute(sql`SELECT 1 FROM users WHERE id = ${actor.userId} FOR NO KEY UPDATE`);
+      const [pro] = (await tx.execute(sql`
+        SELECT pr.id FROM professionals pr
+          JOIN users pu ON pu.id = pr.user_id
+          JOIN (SELECT ${actor.userId}::uuid AS id) viewer ON true
+         WHERE pr.id = ${professionalId} AND ${sql.raw(professionalPublicSql('pr', 'pu'))}
+           AND NOT ${sql.raw(blockedBetweenSql('viewer.id', 'pr.user_id'))}`)) as unknown as {
+        id: string;
+      }[];
+      if (!pro) throw new ApiError('NOT_FOUND');
+      const [count] = (await tx.execute(sql`
+        SELECT count(*)::int AS n FROM saved_professionals
+         WHERE user_id = ${actor.userId} AND professional_id <> ${professionalId}`)) as unknown as {
+        n: number;
+      }[];
+      if ((count?.n ?? 0) >= SHORTLIST_LIMIT)
+        throw new ApiError('LIMIT_REACHED', { limit: SHORTLIST_LIMIT, reason: 'shortlist_full' });
+      await tx.execute(sql`
+        INSERT INTO saved_professionals (user_id, professional_id)
+        VALUES (${actor.userId}, ${professionalId}) ON CONFLICT DO NOTHING`);
+    });
+    return this.saved(actor);
+  }
+
+  async unsave(actor: UserActor, professionalId: string): Promise<void> {
+    await this.assertOn();
+    await this.handle.db.execute(sql`
+      DELETE FROM saved_professionals
+       WHERE user_id = ${actor.userId} AND professional_id = ${professionalId}`);
+  }
+
   /** Adds the professional, or changes the note of one already there. Returns the whole list. */
   async put(
     actor: UserActor,

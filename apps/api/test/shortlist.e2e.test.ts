@@ -268,6 +268,25 @@ describe('shortlist', () => {
     }
   });
 
+  it('keeps a saved professional for a member with no project, theirs alone, blocks hidden', async () => {
+    const path = `/me/saved-professionals/${pros[2]!.proId}`;
+    const mine = async (t: string) =>
+      ShortlistList.parse((await as(t).get('/me/saved-professionals').expect(200)).body).entries;
+    await as(stranger.token).put(path).expect(200);
+    await as(stranger.token).put(path).expect(200);
+    expect((await mine(stranger.token)).map((e) => e.professional_id)).toEqual([pros[2]!.proId]);
+    expect(await mine(viewer.token)).toEqual([]);
+    await h.db.sql`INSERT INTO blocks (blocker_user_id, blocked_user_id)
+                   VALUES (${pros[2]!.userId}, ${stranger.userId})`;
+    expect((await mine(stranger.token))[0]).toMatchObject({ available: false, display_name: null });
+    await as(stranger.token).del(path).expect(204);
+    await as(stranger.token).put(path).expect(404);
+    await h.db.sql`DELETE FROM blocks WHERE blocked_user_id = ${stranger.userId}`;
+    await setFlag('features.mvx_shortlist', false);
+    await as(stranger.token).get('/me/saved-professionals').expect(404);
+    await setFlag('features.mvx_shortlist', true);
+  });
+
   it('shows rating, price and finished jobs only from records, and ratings only while reviews are on', async () => {
     await h.db.sql`INSERT INTO professional_review_stats (professional_id, review_count, rating_avg)
                    VALUES (${pros[1]!.proId}, 4, 4.25)`;

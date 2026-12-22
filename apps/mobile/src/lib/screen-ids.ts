@@ -131,6 +131,8 @@ export const ROUTE_SCREENS: Readonly<Record<string, string | null>> = {
   // Room to real: "Visualise in Real Life" (the room in 3D and its Tatva AI visual ideas).
   'design/[id]/real': 'DS-07',
   'design/shared/[token]': 'DS-05',
+  // INT-03 professionals for a look: no analytics screen id yet (the ScreenId list is a contract).
+  'discover/look': null,
   'discover/results': 'H-31',
   'ideas/[id]': 'C-02',
   locality: 'H-04',

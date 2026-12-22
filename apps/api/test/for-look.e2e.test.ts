@@ -226,6 +226,38 @@ describe('INT-03 professionals for a look', () => {
     await setting('features.mvx_look_search', { enabled: true });
   });
 
+  it('no paid placement: a payment record moves nobody, in any of the three lists', async () => {
+    const lists = async () => [
+      order(await read(base)),
+      (
+        (
+          await request(server())
+            .post('/api/v1/professionals/directory')
+            .send({ category: 'carpenters', locality: ['testlook-area'] })
+            .expect(200)
+        ).body as { data: { slug: string }[] }
+      ).data.map((x) => x.slug),
+      (
+        (
+          await request(server())
+            .get('/api/v1/professionals?category=carpenters&locality=testlook-area')
+            .expect(200)
+        ).body as { data: { slug: string }[] }
+      ).data.map((x) => x.slug),
+    ];
+    await setting('features.mvx_directory_v2', { enabled: true });
+    const before = await lists();
+    // Credits are the only thing a member can be sold today; give them to whoever is last.
+    for (const slugs of before) {
+      const last = Object.values(pros).find((p) => p.slug === slugs.at(-1))!;
+      await h.db.sql`INSERT INTO credit_accounts (user_id, balance) VALUES (${last.userId}, 9000000)
+                     ON CONFLICT (user_id) DO UPDATE SET balance = 9000000`;
+      expect(await lists()).toEqual(before);
+      await h.db.sql`DELETE FROM credit_accounts WHERE user_id = ${last.userId}`;
+    }
+    await setting('features.mvx_directory_v2', { enabled: false });
+  });
+
   it('a trade that needs a registration lists nobody before the check', async () => {
     const [arch] = await h.db.sql<{ id: string; slug: string }[]>`
       SELECT id, slug FROM categories WHERE requires_registration IS NOT NULL LIMIT 1`;

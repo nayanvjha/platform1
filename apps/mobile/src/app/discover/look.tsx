@@ -1,4 +1,9 @@
-import type { LookQuery, LookResult, LookResults } from '@tatva/contracts';
+import {
+  DIRECTORY_BUDGET_LABEL,
+  type LookQuery,
+  type LookResult,
+  type LookResults,
+} from '@tatva/contracts';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Image, ScrollView, StyleSheet, View } from 'react-native';
@@ -15,7 +20,7 @@ import { ErrorState, useOffline } from '@/components/States';
 import { Text } from '@/components/Text';
 import { ApiError } from '@/lib/api';
 import { forLook } from '@/lib/for-look';
-import { useProjectCity } from '@/lib/project-city';
+import { useListedTrades, useProjectFit } from '@/lib/project-city';
 import { useCardBadges } from '@/lib/trust-badges';
 import { color, radius, size, space } from '@/theme';
 
@@ -63,8 +68,12 @@ export default function LookScreen() {
   /** Undefined until the member picks: the project's city is used. Null is "Any city". */
   const [picked, setPicked] = useState<string | null | undefined>(undefined);
   const [cities, setCities] = useState<LookResults['cities']>([]);
-  const projectCity = useProjectCity(uuid(params.project), cities);
-  const city = picked === undefined ? projectCity : picked;
+  const fit = useProjectFit(uuid(params.project), cities);
+  const city = picked === undefined ? fit.city : picked;
+  const [noBudget, setNoBudget] = useState(false);
+  const budget = noBudget ? null : fit.budget;
+  const trades = useListedTrades();
+  const [trade, setTrade] = useState<string | null>(null);
   const [paged, setPaged] = useState<{
     key: string;
     results: LookResult[];
@@ -72,7 +81,7 @@ export default function LookScreen() {
     busy: boolean;
   } | null>(null);
   const [attempt, setAttempt] = useState(0);
-  const key = JSON.stringify([board, image, styleIds, city, attempt]);
+  const key = JSON.stringify([board, image, styleIds, city, budget, trade, attempt]);
   const [settled, setSettled] = useState<{
     key: string;
     data: LookResults | null;
@@ -83,6 +92,8 @@ export default function LookScreen() {
     ...(image ? { portfolio_image_id: image } : {}),
     ...(styleIds ? { style_ids: styleIds } : {}),
     ...(city ? { city } : {}),
+    ...(budget ? { budget_band: budget } : {}),
+    ...(trade ? { trade } : {}),
   });
   useEffect(() => {
     let live = true;
@@ -152,6 +163,27 @@ export default function LookScreen() {
                 style={styles.lookImage}
                 accessibilityLabel={data.look_image.image.alt}
               />
+            ) : null}
+            {trades.length > 1 ? (
+              <View style={styles.chips} accessibilityRole="radiogroup">
+                {trades.map((t) => (
+                  <FilterChip
+                    key={t.slug}
+                    label={t.name}
+                    selected={data.applied.trade.slug === t.slug}
+                    onPress={() => setTrade(t.slug)}
+                    single
+                  />
+                ))}
+              </View>
+            ) : null}
+            {budget ? (
+              <View style={styles.chips}>
+                <RemovableChip
+                  label={DIRECTORY_BUDGET_LABEL[budget]}
+                  onRemove={() => setNoBudget(true)}
+                />
+              </View>
             ) : null}
             {data.cities.length > 0 ? (
               <View style={styles.chips} accessibilityRole="radiogroup">
