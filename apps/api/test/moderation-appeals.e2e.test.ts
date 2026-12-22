@@ -451,7 +451,8 @@ describe('a removed photo', () => {
     const a = await appealOf('ops2', first);
     const refused = await decideAppeal('ops2', a.id, 'overturned').expect(409);
     expect(refused.body.error.details).toMatchObject({ reason: 'other_decision_stands' });
-    await h.db.sql`UPDATE removal_requests SET appeal_state = 'overturned' WHERE id = ${second}`;
+    await h.db
+      .sql`UPDATE removal_requests SET appeal_state = 'overturned', restored_at = now() WHERE id = ${second}`;
     const [v] = await h.db.sql<{ original: string }[]>`
       SELECT variants->>'original' AS original FROM files WHERE id = ${file}`;
     await storage.remove(v!.original);
@@ -613,6 +614,36 @@ describe('a hide decided on a report', () => {
     expect(res.status).toBe(409);
     expect(res.body.error.details).toMatchObject({ reason: 'other_decision_stands' });
     expect(await fileState(p.images[0]!.fileId)).toBe('removed');
+  });
+
+  it('both decisions overturned: the hide waits until the worker has made the copies again', async () => {
+    const p = await published(pro, [await picture(), await picture()], 'Both overturned');
+    const photo = p.images[0]!;
+    const reportId = await fileReport(asha, {
+      target_type: 'portfolio_image',
+      target_id: photo.id,
+      reason: 'fake',
+    });
+    await hide('ops', reportId, 'fake');
+    const caseId = await removal('ops', {
+      target_kind: 'file',
+      target_id: photo.fileId,
+      kind: 'other',
+    });
+    await purge(caseId, [photo.fileId]);
+    await appeal(pro, reportId).expect(statusWithBody(200));
+    await appeal(pro, caseId).expect(statusWithBody(200));
+    const overturn = async (id: string) =>
+      decideAppeal('ops2', (await appealOf('ops2', id)).id, 'overturned');
+    expect((await overturn(caseId)).body).toMatchObject({ content_state: 'restoring' });
+    const early = await overturn(reportId);
+    expect(early.status).toBe(409);
+    expect(early.body.error.details).toMatchObject({ reason: 'other_decision_stands' });
+    await restore(caseId);
+    // The removal is undone, but the hide still stands.
+    expect(await isPublic(photo)).toBe(false);
+    expect((await overturn(reportId)).body).toMatchObject({ content_state: 'restored' });
+    expect(await isPublic(photo)).toBe(true);
   });
 });
 

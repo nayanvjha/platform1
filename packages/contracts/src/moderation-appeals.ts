@@ -133,7 +133,7 @@ export const AppealRestoreRefusal = z.enum([
   'state_not_recorded',
   /** The content or its original photo no longer exists. */
   'content_gone',
-  /** Another decision still keeps it down. */
+  /** Another decision still keeps it down, or is still being undone; try again in a few minutes. */
   'other_decision_stands',
 ]);
 export type AppealRestoreRefusal = z.infer<typeof AppealRestoreRefusal>;
