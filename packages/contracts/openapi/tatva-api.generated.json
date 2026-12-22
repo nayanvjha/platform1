@@ -4850,34 +4850,6 @@
                   "missing"
                 ]
               },
-              "mvx_onboarding_intent": {
-                "type": "object",
-                "properties": {
-                  "state": {
-                    "type": "string",
-                    "enum": [
-                      "on",
-                      "off",
-                      "not_set_up"
-                    ]
-                  },
-                  "missing": {
-                    "type": "array",
-                    "items": {
-                      "type": "string",
-                      "enum": [
-                        "ai_key",
-                        "rate_source",
-                        "vastu_source"
-                      ]
-                    }
-                  }
-                },
-                "required": [
-                  "state",
-                  "missing"
-                ]
-              },
               "mvx_pro_pipeline": {
                 "type": "object",
                 "properties": {
@@ -4907,6 +4879,34 @@
                 ]
               },
               "mvx_trust_badges": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "on",
+                      "off",
+                      "not_set_up"
+                    ]
+                  },
+                  "missing": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "ai_key",
+                        "rate_source",
+                        "vastu_source"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "state",
+                  "missing"
+                ]
+              },
+              "mvx_onboarding_intent": {
                 "type": "object",
                 "properties": {
                   "state": {
@@ -5117,9 +5117,9 @@
                     "mvx_look_search",
                     "mvx_project_context",
                     "mvx_consultation",
-                    "mvx_onboarding_intent",
                     "mvx_pro_pipeline",
-                    "mvx_trust_badges"
+                    "mvx_trust_badges",
+                    "mvx_onboarding_intent"
                   ]
                 },
                 "title": {
@@ -5305,9 +5305,9 @@
                     "mvx_look_search",
                     "mvx_project_context",
                     "mvx_consultation",
-                    "mvx_onboarding_intent",
                     "mvx_pro_pipeline",
                     "mvx_trust_badges",
+                    "mvx_onboarding_intent",
                     null
                   ]
                 },
@@ -5472,9 +5472,9 @@
                       "mvx_look_search",
                       "mvx_project_context",
                       "mvx_consultation",
-                      "mvx_onboarding_intent",
                       "mvx_pro_pipeline",
-                      "mvx_trust_badges"
+                      "mvx_trust_badges",
+                      "mvx_onboarding_intent"
                     ]
                   }
                 },
