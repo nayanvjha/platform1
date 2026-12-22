@@ -3905,6 +3905,24 @@ function spineStub(url: URL): { status: number; body: unknown } | null {
         max_members: 8,
       },
     };
+  // The project itself: its brief and plans, so every stage can be read.
+  if (p === `/home-projects/${SPINE_PID}`)
+    return {
+      status: 200,
+      body: {
+        id: SPINE_PID,
+        name: 'Our flat in Whitefield',
+        archived: false,
+        plan_count: 0,
+        updated_at: SPINE_T,
+        cover: null,
+        brief: null,
+        requirements: null,
+        design: null,
+        plans: [],
+      },
+    };
+  if (p === `/home-projects/${SPINE_PID}/approvals`) return { status: 200, body: { data: [] } };
   // W0.03: the jobs linked to the project.
   if (p === `/home-projects/${SPINE_PID}/jobs`)
     return {

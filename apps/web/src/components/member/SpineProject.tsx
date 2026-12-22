@@ -246,7 +246,7 @@ export function SpineProject({
             </h2>
             <KindChips counts={counts ?? {}} current={kind} onPick={setKind} />
             {canEdit ? (
-              <Link href={`/canvas?project=${encodeURIComponent(id)}`}>
+              <Link href={`/canvas?project=${encodeURIComponent(id)}`} className={styles.lone}>
                 New canvas in this project
               </Link>
             ) : null}
@@ -263,6 +263,7 @@ export function SpineProject({
                 onMakeCover={canEdit ? (a) => void makeCover(a) : undefined}
                 coverFileId={p.cover_file_id}
                 toPlan={toPlan && canEdit}
+                beside
               />
             )}
             {cursor ? (
@@ -299,7 +300,9 @@ export function SpineProject({
                 {jobs.data.map((j) => (
                   <li key={j.id} className={styles.person}>
                     {/* MVP-T16: the job's own page, where the homeowner decides on the web. */}
-                    <Link href={`/projects/${id}/jobs/${j.id}`}>{j.title}</Link>
+                    <Link href={`/projects/${id}/jobs/${j.id}`} className={styles.lone}>
+                      {j.title}
+                    </Link>
                     <span className={styles.muted}>
                       {j.professional_name ?? 'Professional'} · {JOB_STATUS_LABEL[j.status]}
                       {j.accepted_estimate_version

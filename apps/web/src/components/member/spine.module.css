@@ -36,6 +36,11 @@
   .grid {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
+
+  /* Beside another column there is room for three. */
+  .beside {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
 }
 
 .card {
@@ -63,9 +68,13 @@
   align-items: center;
   justify-content: center;
   aspect-ratio: 3 / 2;
-  border-radius: var(--tv-radius-tile);
+  border-radius: var(--tv-radius-img);
   background: var(--tv-bg-subtle);
   color: var(--tv-text-tertiary);
+}
+
+.cardLink figure > div {
+  border-radius: var(--tv-radius-img);
 }
 
 .title {
@@ -141,12 +150,34 @@
   gap: var(--tv-space-12);
 }
 
+.section > p {
+  margin: 0;
+}
+
 .people {
   display: flex;
   flex-direction: column;
   margin: 0;
   padding: 0;
   list-style: none;
+}
+
+.requirement {
+  padding: var(--tv-space-12) 0;
+  border-bottom: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
+}
+
+/* The name takes the free width, so roles and buttons line up down the list. */
+.person > :first-child {
+  flex: 1 1 auto;
+}
+
+/* A link standing on its own line: a full-size target. */
+.lone {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  min-height: var(--tv-target-min);
 }
 
 .person {
