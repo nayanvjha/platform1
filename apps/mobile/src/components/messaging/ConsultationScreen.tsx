@@ -36,6 +36,7 @@ import { spineApi } from '@/lib/project-spine';
 import { signInFlow } from '@/lib/sign-in-flow';
 import { space } from '@/theme';
 import { Button } from '../Button';
+import { Checkbox } from '../Choice';
 import { Dialog, useToast } from '../Overlays';
 import { PushedScreen } from '../PushedScreen';
 import { RoleSwitchSheet } from '../RoleSwitchSheet';
@@ -57,7 +58,7 @@ const keys = new IdempotencyKeys();
  * professional, then opens it. Shows the professional's typical reply time first, or "New to Tatva".
  * The request is linked to the member's own project (only they see the link). A board, a plan or the
  * brief goes with it only when ticked, behind `enquiry_project_share`; nothing starts ticked. A Tatva
- * AI concept is one more tick. The
+ * AI concept is one more tick. The project keeps the answers only with "Update my project too". The
  * answers stay on the phone until sent, through a lost connection, a restart or a guest's sign-in.
  * Behind `mvx_consultation`; the server answers 404 while it is off.
  */
@@ -92,6 +93,8 @@ export function ConsultationScreen({ slug, projectId }: { slug: string; projectI
     shareOn &&
     featureState(features, 'ai_redesign') === 'on' &&
     featureState(features, 'sharing') === 'on';
+  // FR-2: never on by itself, and not kept with the answers.
+  const [updateProject, setUpdateProject] = useState(false);
   const [shareSheet, setShareSheet] = useState<null | 'project' | 'items'>(null);
 
   // The unsent answers for this professional, unless something was already typed here.
@@ -191,6 +194,7 @@ export function ConsultationScreen({ slug, projectId }: { slug: string; projectI
       ...(message.trim() ? { message: message.trim() } : {}),
       ...(projectShare ? { project_share: projectShare } : {}),
       ...(concepts.length ? { concept_version_ids: concepts } : {}),
+      ...(project && updateProject ? { update_project: true } : {}),
     };
     // One key per set of answers, so a second tap or a retry is the same request.
     const action = JSON.stringify([slug, body]);
@@ -295,6 +299,14 @@ export function ConsultationScreen({ slug, projectId }: { slug: string; projectI
             optional
             error={tried && issues.includes(C.badPincode) ? C.badPincode : null}
           />
+          {project ? (
+            <Checkbox
+              label={C.updateProject}
+              description={C.updateProjectHelper(project.name)}
+              checked={updateProject}
+              onChange={setUpdateProject}
+            />
+          ) : null}
           <Select
             label={C.mode}
             value={mode}

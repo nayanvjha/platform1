@@ -153,6 +153,9 @@ export const CONSULT_COPY = {
   offline: 'You are offline. Your answers are kept on this phone. Connect to send.',
   restored: 'Your answers from before are here.',
   forProject: (name: string) => `For your project ${name}. Only you see this.`,
+  updateProject: 'Update my project too',
+  updateProjectHelper: (name: string) =>
+    `Keeps the room, area, budget, start and pincode on ${name}.`,
   conceptChecking: 'A concept you ticked is still being checked. Untick it, or try again later.',
   notOnProject: 'Something you ticked is no longer on this project. Choose what to share again.',
   archived: 'This project is archived. Choose another, or send without it.',

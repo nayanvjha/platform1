@@ -306,6 +306,22 @@ describe('the project behind the request', () => {
     });
   const ok = () => Promise.resolve({ conversation: { id: 'c1' } });
 
+  it('leaves the project alone until "Update my project too" is ticked', async () => {
+    answer(ok);
+    consultationDrafts.write('asha-rao', FILLED);
+    await show(<ConsultationScreen slug="asha-rao" />);
+    const tick = await screen.findByLabelText('Update my project too');
+    expect(tick.props.accessibilityState).toMatchObject({ checked: false });
+    await press('consultation-send');
+    expect(sent()[0]![1]!.body).toMatchObject({ home_project_id: 'p-1' });
+    expect(sent()[0]![1]!.body).not.toHaveProperty('update_project');
+    fireEvent.press(tick);
+    await press('consultation-send');
+    expect(sent()[1]![1]!.body).toMatchObject({ home_project_id: 'p-1', update_project: true });
+    // Different answers are a different request.
+    expect(sent()[1]![1]!.idempotencyKey).not.toBe(sent()[0]![1]!.idempotencyKey);
+  });
+
   it('shares only the ticked concept, and says so when it is still being checked', async () => {
     mockShareOn = true;
     answer(() => Promise.reject(new ApiError('AI_OUTPUT_UNDER_REVIEW', 409, 'req')));
