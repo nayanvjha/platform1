@@ -17,6 +17,25 @@ import { ProfessionalsService } from './professionals.service';
 
 type ClaimRow = typeof schema.professionalClaims.$inferSelect;
 
+/** HZ-03 section 11: a rejected claim can be sent back at most this often in the window. */
+export const RESUBMITS_MAX = 3;
+export const RESUBMIT_WINDOW_DAYS = 30;
+
+/**
+ * The counter after one more resubmission of a rejected claim, or null when the limit is reached.
+ * The window starts with its first resubmission and a new one opens once it has passed.
+ */
+export function nextResubmit(
+  count: number,
+  since: Date | null,
+  now: Date,
+): { resubmitCount: number; resubmitSince: Date } | null {
+  if (!since || now.getTime() - since.getTime() >= RESUBMIT_WINDOW_DAYS * 86_400_000)
+    return { resubmitCount: 1, resubmitSince: now };
+  if (count >= RESUBMITS_MAX) return null;
+  return { resubmitCount: count + 1, resubmitSince: since };
+}
+
 /** The member's view of a claim (no staff identity, the decision day only). */
 export function claimView(r: ClaimRow): ProfessionalClaim {
   return {
@@ -92,6 +111,9 @@ export class ProfessionalClaimsService {
           and(
             eq(schema.files.id, body.evidence_file_id),
             eq(schema.files.ownerUserId, userId),
+            // Only a private verification upload: never a public cover or portfolio photo, and the
+            // one purpose staff may open.
+            eq(schema.files.purpose, 'verification'),
             isNull(schema.files.deletedAt),
           ),
         );
@@ -125,6 +147,11 @@ export class ProfessionalClaimsService {
       // The same value already verified stays verified: nothing to resubmit.
       if (cur.value === value && cur.state === 'verified') return;
       const changed = cur.value !== value;
+      let resubmit: ReturnType<typeof nextResubmit> = null;
+      if (cur.state === 'rejected') {
+        resubmit = nextResubmit(cur.resubmitCount, cur.resubmitSince, new Date());
+        if (!resubmit) throw new ApiError('RATE_LIMITED', { rule: 'claim_resubmits' });
+      }
       await tx
         .update(t)
         .set({
@@ -134,6 +161,7 @@ export class ProfessionalClaimsService {
           state: changed && cur.state === 'verified' ? 'submitted' : state,
           ...(changed ? { decidedByStaffId: null, decidedAt: null, reasonCode: null } : {}),
           evidenceFileId: body.evidence_file_id ?? cur.evidenceFileId,
+          ...resubmit,
           updatedAt: new Date(),
         })
         .where(eq(t.id, cur.id));

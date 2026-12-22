@@ -317,3 +317,14 @@ describe('numbers, edits, replies, disputes and staff (FR-4 to FR-8)', () => {
     expect(p.data.some((r) => r.author_label === 'A homeowner')).toBe(true);
   });
 });
+
+describe('audit', () => {
+  it('records each staff decision and each write with its actor', async () => {
+    const rows = await h.db.sql<{ action: string; actor_type: string }[]>`
+      SELECT DISTINCT action, actor_type::text AS actor_type FROM audit_log
+       WHERE entity_type = 'professional_review'`;
+    const seen = rows.map((r) => `${r.actor_type}:${r.action}`);
+    expect(seen).toContain('user:review.created');
+    expect(seen.some((a) => /^staff:review\.(publish|hold|remove)$/.test(a))).toBe(true);
+  });
+});

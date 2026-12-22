@@ -19,6 +19,12 @@ import {
   useClientPermission,
 } from '@/components/portfolio-consent/ClientPermission';
 import { ProvenanceBadges } from '@/components/portfolio-consent/ProvenanceBadges';
+import {
+  ImportPermission,
+  importPublishReason,
+  JobFactsEditor,
+  useJobFacts,
+} from '@/components/portfolio-import/JobFacts';
 import { PROJECT as PUBLIC_PROJECT } from '@/components/discovery/copy';
 import { Button } from '@/components/Button';
 import { Checkbox } from '@/components/Choice';
@@ -312,6 +318,14 @@ export default function ProjectEditor() {
     consentOn && project && current === 4 ? project.id : null,
     project?.updated_at,
   );
+  // HZ-04: the job facts and, for a project imported from a job, where its client's permission
+  // stands (nothing is read while `mvx_portfolio_import` is off).
+  const jobFacts = useJobFacts(
+    project?.id ?? null,
+    `${project?.updated_at ?? ''}:${consent.data ? 'c' : ''}`,
+  );
+  const imported = jobFacts.facts?.source_job != null;
+  const importReason = importPublishReason(jobFacts.facts);
   useUnsavedChanges(dirty > 0, leaveBody(dirty));
 
   // Leaving with transfers running, or with changes not saved, asks first.
@@ -860,8 +874,8 @@ export default function ProjectEditor() {
           label={hidden ? 'Show on profile' : 'Publish'}
           loading={publishing}
           loadingLabel={hidden ? 'Saving' : 'Publishing'}
-          disabled={offline}
-          reason={P14_COPY.offlinePublish}
+          disabled={offline || importReason !== null}
+          reason={importReason ?? P14_COPY.offlinePublish}
           onPress={() => void publish()}
         >
           {links}
@@ -1045,6 +1059,9 @@ export default function ProjectEditor() {
           if (n > 0 && n < TITLE_MIN)
             setErrors((e) => ({ ...e, title: CANNOT_PUBLISH_COPY.TITLE_INVALID }));
         }}
+        after={
+          <JobFactsEditor portfolioProjectId={project.id} state={jobFacts} offline={offline} />
+        }
       />
     );
   } else {
@@ -1146,7 +1163,13 @@ export default function ProjectEditor() {
             ) : null}
           </Stack>
         ))}
-        {consentOn ? (
+        <ImportPermission
+          portfolioProjectId={project.id}
+          state={jobFacts}
+          offline={offline}
+          onAsked={consent.reload}
+        />
+        {consentOn && !imported ? (
           <ClientPermissionView portfolioProjectId={project.id} offline={offline} state={consent} />
         ) : null}
         <ImageViewer
@@ -1459,7 +1482,8 @@ function DeleteDialog({
  * Step 3 Details: the name, the category from the owner's own categories, services from their
  * services in that category (absent when none), room type from the schema list, locality from
  * the active Gurugram localities, year, description and the rights confirmation. No client
- * name, address, cost or budget field exists.
+ * name, address or cost field exists. HZ-04 adds the job facts card (`after`: area, budget band,
+ * scope) while `mvx_portfolio_import` is on.
  */
 function DetailsStep({
   form,
@@ -1472,6 +1496,7 @@ function DetailsStep({
   onRetryLocalities,
   onChange,
   onTitleBlur,
+  after,
 }: {
   form: DetailsForm;
   errors: Record<string, string>;
@@ -1483,6 +1508,7 @@ function DetailsStep({
   onRetryLocalities: () => void;
   onChange: (patch: Partial<DetailsForm>) => void;
   onTitleBlur: () => void;
+  after?: ReactNode;
 }) {
   const inCategory = services.filter(
     (s) => s.category_id === form.category_id || form.service_ids.includes(s.id),
@@ -1606,6 +1632,7 @@ function DetailsStep({
         checked={form.rights}
         onChange={(rights) => onChange({ rights })}
       />
+      {after}
     </>
   );
 }

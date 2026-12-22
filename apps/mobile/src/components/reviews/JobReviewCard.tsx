@@ -10,6 +10,7 @@ import { Text } from '@/components/Text';
 import { TextField } from '@/components/TextField';
 import { messageFor } from '@/lib/errors';
 import { useLoad } from '@/lib/design';
+import { publicUrl } from '@/lib/share';
 import { useFeatures } from '@/lib/features';
 import { DISPUTE_LABELS, REVIEW_COPY, reviewRefusal, reviewsApi, reviewsOn } from '@/lib/reviews';
 import { ReviewCard, ReviewForm, useReviewDraft, type ReviewDraft } from './ReviewParts';
@@ -75,7 +76,12 @@ export function JobReviewCard({
     try {
       const link = await reviewsApi.request(projectId);
       await Share.share({
-        message: REVIEW_COPY.shareMessage(proName ?? 'Your designer', jobTitle, link.token),
+        message: REVIEW_COPY.shareMessage(
+          proName ?? 'Your designer',
+          jobTitle,
+          link.token,
+          publicUrl(`/reviews/${link.token}`),
+        ),
       });
     } catch (err) {
       fail(err);

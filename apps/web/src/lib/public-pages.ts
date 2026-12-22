@@ -1,6 +1,8 @@
 import {
+  PublicClaims,
   isReservedSlug,
   PortfolioProjectPublic,
+  PortfolioProof,
   ProfessionalExtras,
   ProfessionalPage,
   ProfessionalProfile,
@@ -41,9 +43,28 @@ export async function loadProfilePage(slug: string): Promise<ProfessionalPage | 
   return read.kind === 'ok' ? read.data : null;
 }
 
+/**
+ * HZ-03 part 2: the claims a homeowner reads ("Checked by Tatva"). Null while `mvx_pro_claims` is
+ * off (the route answers 404), on an older API, or on failure: the page stands without them.
+ */
+export async function loadClaims(slug: string): Promise<PublicClaims | null> {
+  const read = await publicRead(`/professionals/${slug}/claims`, PublicClaims);
+  return read.kind === 'ok' ? read.data : null;
+}
+
 /** HZ-05: the first page of reviews with the summary. Null while `mvx_reviews` is off or on failure. */
 export async function loadReviews(slug: string): Promise<ProfessionalReviewPage | null> {
   const read = await publicRead(`/professionals/${slug}/reviews`, ProfessionalReviewPage);
+  return read.kind === 'ok' ? read.data : null;
+}
+
+/**
+ * HZ-04: "Done on Tatva" for a published project. Null while `mvx_portfolio_import` is off (404),
+ * on an older API or on failure: the project page renders exactly as before.
+ */
+export async function loadProof(id: string): Promise<PortfolioProof | null> {
+  if (!UUID.test(id)) return null;
+  const read = await publicRead(`/portfolio-projects/${id}/proof`, PortfolioProof);
   return read.kind === 'ok' ? read.data : null;
 }
 

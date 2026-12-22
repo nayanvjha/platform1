@@ -280,6 +280,10 @@ describe('migrations', () => {
       '0303',
       // HZ-11: trust badges.
       '0304',
+      // HZ-04: portfolio job facts, the source job and its consent guard.
+      '0310',
+      // HZ-03 and HZ-05: account deletion reaches claims and reviews; claim resubmission count.
+      '0311',
       // HZ-06: directory v2 filter indexes.
       '0330',
       // HZ-06: saved directory searches.

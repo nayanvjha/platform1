@@ -20,6 +20,7 @@ import { useFocusEffect } from 'expo-router';
 import { PROFILE } from '@/components/discovery/copy';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { z } from 'zod';
+import { PUBLISH_REFUSED } from './portfolio-import';
 import { api, ApiError, NetworkError } from './api';
 import { messageFor } from './errors';
 
@@ -501,6 +502,8 @@ export function portfolioErrorCopy(err: unknown): string {
       if (rule === 'attached_elsewhere')
         return 'That photo is in another project. Choose a different photo.';
       if (rule === 'removed_by_tatva') return CANNOT_PUBLISH_COPY.MODERATION_HIDDEN;
+      // HZ-04: an imported project waits for its client's permission.
+      if (rule && rule in PUBLISH_REFUSED) return PUBLISH_REFUSED[rule]!;
       return 'This project changed. Reload it and try again.';
     case 'CATEGORY_NOT_HELD':
       return 'Choose a category. The earlier one is no longer on your profile.';
