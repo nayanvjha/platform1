@@ -24,6 +24,16 @@ export interface DbOptions {
   statementTimeoutMs?: number;
 }
 
+/**
+ * postgres.js (3.4.9) stops sending queries down one busy connection at `max_pipeline`, 100 by
+ * default, and when the query that reaches the limit is a transaction's `begin` it forgets to
+ * reserve the connection. The caller gets UNSAFE_TRANSACTION, and the connection returns to the
+ * pool inside an open transaction, where a later write by anyone else looks saved and is not. A
+ * retry would hide the error and keep the lost write, so the limit is never reached instead.
+ * The driver reads this option but leaves it out of its types and its documentation.
+ */
+const NO_PIPELINE_LIMIT: object = { max_pipeline: Number.POSITIVE_INFINITY };
+
 export function createDb(options: DbOptions): DbHandle {
   const sql = postgres(options.url, {
     max: options.max ?? 10,
@@ -36,6 +46,7 @@ export function createDb(options: DbOptions): DbHandle {
       TimeZone: 'UTC',
     },
     onnotice: () => undefined,
+    ...NO_PIPELINE_LIMIT,
   });
   const db = drizzle(sql, { schema });
   return { sql, db, close: () => sql.end({ timeout: 5 }) };
