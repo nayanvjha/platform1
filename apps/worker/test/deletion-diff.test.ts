@@ -427,6 +427,15 @@ async function seedEverything(): Promise<void> {
               home_project_id, room_type, budget_band, timeline, mode, pincode, note)
             SELECT ${asHomeowner!.id}, m.id, ${erased}, ${homeProject!.id}, 'kitchen', 'under_5l',
                    'exploring', 'message_first', '122011', 'Call me after six' FROM m`;
+  // INT-03 (0333): a look on the enquiry the person sent, on one they received as a professional, and
+  // on one between two other people, which stays.
+  const [notTheirs] = await sql<{ id: string }[]>`
+    INSERT INTO conversations (homeowner_user_id, professional_id) VALUES (${other}, ${otherPro})
+    RETURNING id`;
+  await sql`INSERT INTO conversation_looks (conversation_id, style_ids, source)
+            SELECT c.id, ARRAY(SELECT id FROM styles ORDER BY slug LIMIT 1), 'board'
+              FROM conversations c
+             WHERE c.id IN (${asHomeowner!.id}, ${asProfessional!.id}, ${notTheirs!.id})`;
   // HZ-10 (0272, 0302): the other professional's private note and stage about the erased client.
   await sql`INSERT INTO lead_pipeline (conversation_id, professional_id, stage)
             VALUES (${asHomeowner!.id}, ${otherPro}, 'site_visit')`;
@@ -470,7 +479,7 @@ async function seedEverything(): Promise<void> {
             VALUES (${erased}, 'My area', '{"pincode":"560034"}'::jsonb),
                    (${other}, 'Theirs', '{}'::jsonb)`;
   // HZ-08 (0334): professionals the person saved outside a project.
-  await sql`INSERT INTO saved_professionals (user_id, professional_id) VALUES (${erased}, ${otherPro})`;
+  await sql`INSERT INTO saved_professionals (user_id, professional_id) VALUES (${erased}, ${otherPro}), (${other}, ${otherPro})`;
   // G-13 (0077): the person's own canvas (no project) with an element, and an element they made in
   // another member's canvas (it passes to that canvas's owner).
   const [myCanvas] = await sql<{ id: string }[]>`
@@ -881,6 +890,21 @@ describe('the deletion diff (D-TC-111)', () => {
       { gone: false, listed: true },
       { gone: true, listed: false },
     ]);
+  });
+
+  it('removes the looks on both sides of their enquiries and their saved professionals (INT-03, HZ-08)', async () => {
+    const looks = await temp.sql<{ homeowner_user_id: string }[]>`
+      SELECT c.homeowner_user_id FROM conversation_looks l
+        JOIN conversations c ON c.id = l.conversation_id
+        JOIN professionals p ON p.id = c.professional_id
+       WHERE p.user_id <> ${erased}`;
+    const [all] = await temp.sql<
+      { n: number }[]
+    >`SELECT count(*)::int AS n FROM conversation_looks`;
+    expect(looks.map((r) => r.homeowner_user_id)).toEqual([other]);
+    expect(all!.n).toBe(1);
+    const saved = await temp.sql<{ user_id: string }[]>`SELECT user_id FROM saved_professionals`;
+    expect(saved.map((r) => r.user_id)).toEqual([other]);
   });
 
   it('removes lead notes, stages and figures, both written by and about the person (HZ-10)', async () => {
