@@ -266,6 +266,10 @@ export const FeatureFlagId = z.enum([
   'mvx_home_next_step',
   // UX-07 (TATVA-MVP-EXPERIENCE).
   'mvx_project_words',
+  // HZ-09 (TATVA-MVP-EXPERIENCE).
+  'mvx_consultation',
+  // HZ-10 (TATVA-MVP-EXPERIENCE).
+  'mvx_pro_pipeline',
 ]);
 export type FeatureFlagId = z.infer<typeof FeatureFlagId>;
 
@@ -1986,6 +1990,26 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     requires: ['project_spine'],
     testingDefault: false,
     note: "UX-07: Project is the home, Job is work with a professional, Room design is one room, Portfolio work is a professional's past work. Part A is the server only: GET /resolve/project/{id} says which one an id is for the member asking, and answers 404 for anything they may not open. Parts B and C add the phone, web and console words. Copy only: no legal gate, no new spend. The founder confirmed the four words on 22 Dec 2026. Part C adds the web and console words. Off by default (seed 379); goes on in production only after the staging phone walk passes.",
+  },
+  {
+    id: 'mvx_consultation',
+    title: 'Consultation request that carries the project',
+    area: 'People and projects',
+    brief: false,
+    built: true,
+    backing: [feature('mvx_consultation')],
+    testingDefault: false,
+    note: "HZ-09: a homeowner sends a structured consultation request (room, size, budget band, timeline, area, mode, up to three time windows, a message of up to 500 characters) as the first message of the one conversation with a professional (POST /conversations/consultation, Idempotency-Key required; GET /conversations/{id}/consultation; POST /conversations/{id}/consultation/respond for the professional: accept a window or propose another). The message is plain text for older apps; the professional never sees the homeowner's project id. Sharing a board, plan or concept stays the existing enquiry_project_share grants (its own legal gate). Five new requests per member per day. Off everywhere (seed 361) until the phone walk passes. No legal gate of its own. In the MVP by founder decision of 22 Dec 2026, which updates MVP-D-119: the free structured enquiry only, no payment, no calendar and no meeting link made by Tatva.",
+  },
+  {
+    id: 'mvx_pro_pipeline',
+    title: 'Professional leads pipeline and response metrics',
+    area: 'People and projects',
+    brief: false,
+    built: true,
+    backing: [feature('mvx_pro_pipeline')],
+    testingDefault: false,
+    note: 'HZ-10: a professional sees their enquiries and consultation requests in seven stages (New, Contacted, Site visit, Quote sent, Negotiating, Won, Lost) with Reply due after 24 hours (GET /professionals/me/pipeline), moves a lead by hand (PATCH /professionals/me/conversations/{id}/stage), keeps a private note of up to 500 characters (PUT .../note), and reads their own response numbers (GET /professionals/me/metrics): median first reply and reply rate in 90 and 30 day windows, hidden below 10 requests. The stage follows the facts (a reply, a sent estimate, an accepted job, a decline) unless moved by hand, and a newer fact moves it on; an accepted job is always Won. While on, the public card median covers 90 days, recomputed nightly (off restores the all-time figure at once), and the professional gets one reminder (NTF-28, copy PROPOSED) for a client waiting 48 hours. Only the owner reads it; the homeowner never sees notes. Off everywhere (seed 362) until the phone walk passes. No legal gate. Whether the reply time shows to homeowners before 10 requests exist is a founder question (default hidden, as the directory card already does).',
   },
 ];
 

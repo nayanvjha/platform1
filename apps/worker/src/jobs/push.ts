@@ -8,7 +8,7 @@
  */
 import { PUSH_CODES, pushCopy, pushDecision } from '@tatva/core';
 import { SERVER_EVENT_PROPS } from '@tatva/contracts';
-import { conversationRead, pushFacts } from '@tatva/db';
+import { conversationRead, pushFacts, leadsToNudge, pipelineSwitchOn } from '@tatva/db';
 import { UnrecoverableError, type Queue } from 'bullmq';
 import type { Sql, TransactionSql } from 'postgres';
 import { runnerOf } from '../media/portfolio-hook';
@@ -130,6 +130,15 @@ export async function runPushDelivery(
     const run = runnerOf(tx);
     const facts = entry ? await pushFacts(run, d.user_id, d.actor_user_id, entry.group) : null;
     const messageCode = d.event_code === 'NTF-16' || d.event_code === 'NTF-17';
+    // HZ-10 FR-8: the reminder is checked again when it goes. It is dropped once the professional
+    // has replied, either side has blocked the other, or the switch is off.
+    if (
+      d.event_code === 'NTF-28' &&
+      !((await pipelineSwitchOn(run)) && (await leadsToNudge(run, d.entity_id)).length > 0)
+    ) {
+      await end('suppressed', 'no_longer_waiting');
+      return { ...base, outcome: 'suppressed', reason: 'no_longer_waiting' };
+    }
     const decision = facts
       ? pushDecision({
           code: d.event_code,

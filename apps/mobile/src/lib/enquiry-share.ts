@@ -42,6 +42,11 @@ export interface ShareOptions {
   boards: { id: string; title: string }[];
   /** Saved plans only (version 1 or later): an unsaved plan has nothing to show. */
   plans: { id: string; title: string; version: number }[];
+  /**
+   * HZ-09 FR-3: the owner's Tatva AI concepts on the project (each one room design version). Offered
+   * only with a consultation request; empty for a plain enquiry.
+   */
+  concepts: { id: string; title: string }[];
 }
 
 /**
@@ -52,8 +57,9 @@ export interface ShareOptions {
 export async function loadShareOptions(
   projectId: string,
   projectName: string,
+  withConcepts = false,
 ): Promise<ShareOptions> {
-  const [detail, boards] = await Promise.all([
+  const [detail, boards, concepts] = await Promise.all([
     api
       .request(`/home-projects/${enc(projectId)}`, { schema: HomeProjectDetail, screenId: 'M-03' })
       .catch((e: unknown) => {
@@ -61,6 +67,9 @@ export async function loadShareOptions(
         throw e;
       }),
     spineApi.assets(projectId, 'kind=board&limit=60'),
+    withConcepts
+      ? spineApi.assets(projectId, 'kind=redesign_version&made_with_ai=true&limit=60')
+      : null,
   ]);
   return {
     projectId,
@@ -73,6 +82,9 @@ export async function loadShareOptions(
     plans: (detail?.plans ?? [])
       .filter((p) => p.current_version >= 1)
       .map((p) => ({ id: p.id, title: p.title, version: p.current_version })),
+    concepts: (concepts?.data ?? [])
+      .filter((a) => a.kind === 'redesign_version' && a.made_with_ai && a.available && a.ref_id)
+      .map((a) => ({ id: a.ref_id!, title: a.title })),
   };
 }
 
@@ -103,6 +115,7 @@ export interface ShareChoice {
   needs: boolean;
   boardIds: string[];
   planIds: string[];
+  conceptIds: string[];
 }
 
 export const emptyChoice = (): ShareChoice => ({
@@ -110,6 +123,7 @@ export const emptyChoice = (): ShareChoice => ({
   needs: false,
   boardIds: [],
   planIds: [],
+  conceptIds: [],
 });
 
 /** Everything that exists starts ticked (083 shows all three ticked); the person unticks. */
@@ -119,12 +133,24 @@ export function defaultChoice(o: ShareOptions): ShareChoice {
     needs: o.needs.length > 0,
     boardIds: o.boards.map((b) => b.id),
     planIds: o.plans.map((p) => p.id),
+    // A concept is only ever ticked by hand.
+    conceptIds: [],
   };
 }
 
 export function choiceCount(c: ShareChoice): number {
-  return (c.brief ? 1 : 0) + (c.needs ? 1 : 0) + c.boardIds.length + c.planIds.length;
+  return (
+    (c.brief ? 1 : 0) +
+    (c.needs ? 1 : 0) +
+    c.boardIds.length +
+    c.planIds.length +
+    c.conceptIds.length
+  );
 }
+
+/** The concepts ticked and still offered. */
+export const conceptBody = (o: ShareOptions, c: ShareChoice): string[] =>
+  o.concepts.filter((x) => c.conceptIds.includes(x.id)).map((x) => x.id);
 
 /** Only what is ticked and still offered; never an id the options do not hold. */
 export function shareBody(o: ShareOptions, c: ShareChoice): EnquiryProjectShareInput {
@@ -146,6 +172,9 @@ export function willSeeLines(o: ShareOptions, c: ShareChoice): string[] {
     ...o.plans
       .filter((p) => body.plan_ids.includes(p.id))
       .map((p) => `Plan version ${p.version}, ${p.title}`),
+    ...o.concepts
+      .filter((x) => c.conceptIds.includes(x.id))
+      .map((x) => `Tatva AI concept, ${x.title}`),
   ];
 }
 
@@ -159,6 +188,8 @@ export function choiceSummary(o: ShareOptions, c: ShareChoice): string {
     parts.push(`${body.board_ids.length} ${body.board_ids.length === 1 ? 'board' : 'boards'}`);
   for (const p of o.plans.filter((x) => body.plan_ids.includes(x.id)))
     parts.push(`plan version ${p.version}`);
+  const concepts = conceptBody(o, c).length;
+  if (concepts) parts.push(`${concepts} Tatva AI ${concepts === 1 ? 'concept' : 'concepts'}`);
   return parts.join(', ');
 }
 

@@ -435,7 +435,7 @@ export function EnquiryScreen({
  * project's name and what is shared, with Change (another project), Remove, and the ticks below
  * with their own Change (084's sheet on the same project).
  */
-function ProjectShareBlock({
+export function ProjectShareBlock({
   shared,
   disabled,
   onChoose,

@@ -423,10 +423,17 @@ jobs:
       # themselves. No secrets.
       - name: Job decisions on the web
         if: matrix.shard == 1
-        run: pnpm --filter @tatva/web exec playwright test e2e/job-decisions.spec.ts e2e/job-estimate.spec.ts --project=desktop
+        run: pnpm --filter @tatva/web exec playwright test e2e/job-decisions.spec.ts e2e/job-estimate.spec.ts e2e/consultation.spec.ts --project=desktop
         env:
           CI: 'true'
           SPINE_E2E: 'on'
+      # HZ-10: the professional's web home, with its switches on in the stub. No secrets.
+      - name: Professional home on the web
+        if: matrix.shard == 1
+        run: pnpm --filter @tatva/web exec playwright test e2e/pro-home.spec.ts --project=desktop --project=phone
+        env:
+          CI: 'true'
+          PRO_HOME_E2E: 'on'
 
   # 22 Dec 2026: `ai_workspace` is on in production, but no job set AI_WORKSPACE_E2E, so its specs never
   # ran here and a keyboard fault went unnoticed. Three widths; the stub API; no secrets, no paid model.

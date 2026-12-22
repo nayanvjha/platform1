@@ -215,4 +215,49 @@ describe('shortlist', () => {
     // A professional who is not on the project cannot read it (404, never a count).
     expect(codeOf((await list(pros[1]!.token)).body)).toBe('PROJECT_NOT_FOUND');
   });
+
+  // HZ-10: with `mvx_pro_pipeline` on, the public card's median is the 90 day figure; off, it is the
+  // all-time figure again at once, with no new reply and no job run.
+  it('HZ-10: every public median follows the switch, on then off, with no job run', async () => {
+    const id = pros[2]!.proId;
+    await h.db
+      .sql`UPDATE professionals SET first_reply_sample_size = 12, first_reply_median_s = 3600
+                    WHERE id = ${id}`;
+    await h.db.sql`INSERT INTO professional_metrics
+        (professional_id, reply_sample, median_first_reply_s, rate_sample, requests_received_30d, jobs_won_90d)
+      VALUES (${id}, 11, 7200, 0, 0, 0)`;
+    const [row] = await h.db.sql<{ slug: string }[]>`
+      SELECT slug FROM professionals WHERE id = ${id}`;
+    const slug = row!.slug;
+    const shown = async () => {
+      await h.valkey.flushdb();
+      const profile = (await request(server()).get(`/api/v1/professionals/${slug}`).expect(200))
+        .body as { first_reply_median_s: number | null };
+      const found = (await request(server()).get('/api/v1/professionals?limit=50').expect(200))
+        .body as { data: { id: string; first_reply_median_s: number | null }[] };
+      const columns = ShortlistCompare.parse((await compare(owner.token, [2, 1]).expect(200)).body);
+      return [
+        profile.first_reply_median_s,
+        found.data.find((c) => c.id === id)!.first_reply_median_s,
+        columns.columns[0]!.first_reply_median_s,
+      ];
+    };
+    await setFlag('features.mvx_pro_pipeline', false);
+    expect(await shown()).toEqual([3600, 3600, 3600]);
+    await setFlag('features.mvx_pro_pipeline', true);
+    expect(await shown()).toEqual([7200, 7200, 7200]);
+    await setFlag('features.mvx_pro_pipeline', false);
+    expect(await shown()).toEqual([3600, 3600, 3600]);
+
+    await setFlag('features.mvx_pro_pipeline', true);
+    // Fewer than 10 replies in 90 days: no figure, never the older one under the newer basis.
+    await h.db.sql`UPDATE professional_metrics SET reply_sample = 4, median_first_reply_s = NULL
+                    WHERE professional_id = ${id}`;
+    expect(await shown()).toEqual([null, null, null]);
+    // A row the nightly job stopped refreshing (switch off for a while) is not shown.
+    await h.db.sql`UPDATE professional_metrics SET computed_at = now() - interval '3 days',
+                          median_first_reply_s = 7200 WHERE professional_id = ${id}`;
+    expect(await shown()).toEqual([3600, 3600, 3600]);
+    await setFlag('features.mvx_pro_pipeline', false);
+  });
 });

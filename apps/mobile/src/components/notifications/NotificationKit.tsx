@@ -28,7 +28,7 @@ export function noticeSide(
   n: Pick<Notification, 'event_code' | 'event_group' | 'deep_link'>,
 ): Side | null {
   if (n.event_group === 'verification') return 'professional';
-  if (['NTF-14', 'NTF-15', 'NTF-16'].includes(n.event_code)) return 'professional';
+  if (['NTF-14', 'NTF-15', 'NTF-16', 'NTF-28'].includes(n.event_code)) return 'professional';
   if (n.deep_link?.startsWith('/pro/')) return 'professional';
   if (n.event_code === 'NTF-18') return 'homeowner';
   return null;

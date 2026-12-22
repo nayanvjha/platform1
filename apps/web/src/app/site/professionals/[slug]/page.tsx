@@ -13,6 +13,7 @@ import {
 } from '@/components/public/ProfilePageV2';
 import { VerificationSection } from '@/components/public/VerificationSection';
 import { WorkGrid } from '@/components/public/WorkGrid';
+import { buttonClass } from '@/components/ui/button-class';
 import { publicOrigin, storeLinks } from '@/lib/public-api';
 import {
   cspNonce,
@@ -22,6 +23,7 @@ import {
   loadProfilePage,
   loadReviews,
 } from '@/lib/public-pages';
+import { siteFeatures } from '@/lib/site-features';
 import {
   NOT_AVAILABLE_TITLE,
   profileDescription,
@@ -97,6 +99,8 @@ export default async function ProfilePage({ params }: Params) {
   const origin = publicOrigin();
   const nonce = await cspNonce();
   const desktop = await isDesktop();
+  // HZ-09: only while `mvx_consultation` is on; else the page is exactly as before.
+  const consultation = (await siteFeatures()).consultation === true;
   const stores = storeLinks();
   const first = firstName(p.display_name);
   const open = `tatva://professionals/${p.slug}`;
@@ -157,6 +161,14 @@ export default async function ProfilePage({ params }: Params) {
           <ProfileHeader profile={p} />
           {v2 ? <HeaderFacts summary={reviews?.summary ?? null} page={page} /> : null}
           <div className={styles.sideCard}>
+            {consultation ? (
+              <a
+                className={buttonClass('primary', 'md', true)}
+                href={`${profilePath(p.slug)}/enquire`}
+              >
+                Request a consultation
+              </a>
+            ) : null}
             <ActionCard
               href={open}
               firstName={first}

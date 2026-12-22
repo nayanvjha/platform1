@@ -1695,6 +1695,12 @@ export function ecPublicRoute(path: string, res: ServerResponse): boolean {
             ...EC_FEATURES.flags,
             web_member_shell: { state: 'on', missing: [] },
             project_spine: { state: 'on', missing: [] },
+            // HZ-09: the consultation request and its thread (consultation.spec.ts).
+            mvx_consultation: { state: 'on', missing: [] },
+            // HZ-09 FR-3: ticked project items and Tatva AI concepts go with the request.
+            enquiry_project_share: { state: 'on', missing: [] },
+            ai_redesign: { state: 'on', missing: [] },
+            sharing: { state: 'on', missing: [] },
             // SMC-26: STUB_JOURNEY=on (project-journey.spec.ts only).
             ...(process.env.STUB_JOURNEY === 'on'
               ? Object.fromEntries(
@@ -1711,6 +1717,19 @@ export function ecPublicRoute(path: string, res: ServerResponse): boolean {
     const r = spineStub(url);
     if (r) return (ecSend(res, r.status, r.body), true);
   }
+  // HZ-10: with STUB_PRO_HOME=on (pro-home.spec.ts only), `/pro` and the thread link are on.
+  if (process.env.STUB_PRO_HOME === 'on' && url.pathname === '/api/v1/app/features')
+    return (
+      ecSend(res, 200, {
+        flags: {
+          ...EC_FEATURES.flags,
+          web_member_shell: { state: 'on', missing: [] },
+          mvx_pro_pipeline: { state: 'on', missing: [] },
+          mvx_consultation: { state: 'on', missing: [] },
+        },
+      }),
+      true
+    );
   // SMC-16: with STUB_NAV_V3=on, navigation V3 and the member shell are on (TEST FIXTURES only).
   if (process.env.STUB_NAV_V3 === 'on' && url.pathname === '/api/v1/app/features')
     return (
