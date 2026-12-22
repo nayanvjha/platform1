@@ -49,6 +49,12 @@
   border-bottom: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
 }
 
+.thread {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tv-target-min);
+}
+
 .field {
   display: flex;
   flex-direction: column;

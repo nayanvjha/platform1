@@ -82,9 +82,13 @@ export async function expectNoSeriousAxe(page: Page) {
     const axe = (
       window as unknown as {
         axe: {
-          run: (
-            o: unknown,
-          ) => Promise<{ violations: { id: string; impact: string; nodes: unknown[] }[] }>;
+          run: (o: unknown) => Promise<{
+            violations: {
+              id: string;
+              impact: string;
+              nodes: { target: unknown[]; failureSummary?: string }[];
+            }[];
+          }>;
         };
       }
     ).axe;
@@ -94,7 +98,7 @@ export async function expectNoSeriousAxe(page: Page) {
     });
     return r.violations
       .filter((v) => v.impact === 'serious' || v.impact === 'critical')
-      .map((v) => `${v.id} (${v.nodes.length})`);
+      .map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`);
   });
   expect(found).toEqual([]);
 }
