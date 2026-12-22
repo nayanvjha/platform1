@@ -2,6 +2,7 @@ import {
   OnboardingIntent,
   OnboardingRoom,
   ProBudgetBand,
+  ProjectRequestBrief,
   RoomType,
   type OnboardingHomeownerRequest,
   type OnboardingHomeownerState,
@@ -49,6 +50,18 @@ export function answersFrom(stored: unknown): OnboardingHomeownerState['answers'
     pincode: text(o.pincode),
     room: room.success ? room.data : null,
     budget_band: band.success ? band.data : null,
+  };
+}
+
+/** The stored column as the project context reads it (HZ-09's shape) and the city beside it. */
+export function contextFacts(stored: unknown): {
+  requestBrief: ProjectRequestBrief | null;
+  city: string | null;
+} {
+  const parsed = ProjectRequestBrief.safeParse(stored ?? undefined);
+  return {
+    requestBrief: parsed.success ? parsed.data : null,
+    city: answersFrom(stored).city,
   };
 }
 

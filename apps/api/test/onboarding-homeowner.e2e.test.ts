@@ -2,6 +2,7 @@ import {
   HomeProjectDetail,
   OnboardingHomeownerResult,
   OnboardingHomeownerState,
+  ProjectContext,
 } from '@tatva/contracts';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -98,6 +99,33 @@ describe('homeowner onboarding', () => {
       pincode: '122011',
       budget_band: '5_to_15l',
     });
+  });
+
+  it('reads the answers in the project context only while the switch is on', async () => {
+    const m = await member();
+    const { project_id } = (
+      await finish(m.token, {
+        intent: 'plan',
+        room: 'kitchen',
+        city: 'Gurugram',
+        pincode: '122011',
+      }).expect(200)
+    ).body as { project_id: string };
+    const read = async () =>
+      ProjectContext.parse(
+        (
+          await request(k.server())
+            .get(`/api/v1/home-projects/${project_id}/context`)
+            .set(bearer(m.token))
+            .expect(200)
+        ).body,
+      );
+    const context = await read();
+    expect(context.request_brief).toEqual({ room_focus: 'kitchen', pincode: '122011' });
+    expect(context.place).toEqual({ city: 'Gurugram', pincode_area: '122' });
+    await setFlag('features.mvx_onboarding_intent', false);
+    expect((await read()).request_brief).toBeUndefined();
+    await setFlag('features.mvx_onboarding_intent', true);
   });
 
   it('makes one project for three tries at once and three more after', async () => {
