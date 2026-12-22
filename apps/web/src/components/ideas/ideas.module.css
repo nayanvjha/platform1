@@ -66,9 +66,9 @@
   flex-wrap: wrap;
   column-gap: var(--tv-space-4);
 }
-.source > span + span::before {
+.source > span:not(:last-child)::after {
   content: '·';
-  margin-right: var(--tv-space-4);
+  margin-left: var(--tv-space-4);
 }
 .name {
   color: var(--tv-text-primary);
@@ -109,6 +109,10 @@
 .option:hover {
   color: var(--tv-text-primary);
 }
+/* Inside the edge, so a scrolling line never cuts the focus ring off. */
+.option:focus-visible {
+  outline-offset: calc(var(--tv-border-focus-offset) * -1);
+}
 .optionOn {
   border-bottom-color: var(--tv-border-selected);
   color: var(--tv-text-primary);
@@ -120,7 +124,8 @@
     flex-wrap: nowrap;
     overflow-x: auto;
   }
-  .groupLabel {
+  .groupLabel,
+  .option {
     flex: none;
   }
 }

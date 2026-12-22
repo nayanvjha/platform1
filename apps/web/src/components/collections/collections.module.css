@@ -117,9 +117,9 @@
   font-size: var(--tv-type-caption-size);
 }
 
-.chips li + li::before {
+.chips li:not(:last-child)::after {
   content: '·';
-  margin-right: var(--tv-space-4);
+  margin-left: var(--tv-space-4);
 }
 
 .credit {
@@ -135,8 +135,10 @@
   font-size: var(--tv-type-caption-size);
 }
 
+/* Lifted so the bookmark sits level with the first line beside it. */
 .save {
   flex: none;
+  margin-top: calc(var(--tv-space-8) * -1);
 }
 
 /* Browse entries are hairline rows, not boxes. */
