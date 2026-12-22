@@ -31,7 +31,7 @@ afterAll(async () => {
 
 describe('GET /me/inbox-summary', () => {
   it('counts the unread messages and notices of the signed-in member, for app and web', async () => {
-    const owner = await k.homeowner();
+    const owner = await k.homeowner('Ritu Sharma', 'homeowner');
     const pro = await k.verifiedPro('Meera Studio');
     await k.enquire(owner.token, pro.proId);
     const res = await request(server()).get(PATH).set(bearer(pro.token)).expect(200);
@@ -63,13 +63,13 @@ describe('GET /me/inbox-summary', () => {
 
 describe('the web Inbox routes with the member cookie', () => {
   it('reads a thread, replies with CSRF and marks it read; a stranger gets 404', async () => {
-    const owner = await webSignIn(h, '9612900003');
+    const app = await k.homeowner('Asha Rao', 'homeowner');
     const pro = await k.verifiedPro('Kabir Homes');
-    await h.db.sql`UPDATE users SET active_role = 'homeowner' WHERE id = ${owner.userId}`;
-    await h.db.sql`INSERT INTO homeowner_profiles (user_id) VALUES (${owner.userId})
-                   ON CONFLICT (user_id) DO NOTHING`;
-    await h.db.sql`UPDATE users SET name = 'Asha Rao' WHERE id = ${owner.userId}`;
-    const started = await k.enquire(owner.token, pro.proId);
+    const started = await k.enquire(app.token, pro.proId);
+    // The same person on a laptop: the factory's second homeowner number (prefix `961232`).
+    await h.valkey.flushdb();
+    const owner = await webSignIn(h, '9612320001');
+    expect(owner.userId).toBe(app.userId);
     const id = started.conversation.id;
 
     await webGet(h, owner, `${CONV}/${id}`).expect(200);
