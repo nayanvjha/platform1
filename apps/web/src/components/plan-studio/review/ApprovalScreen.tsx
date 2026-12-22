@@ -5,6 +5,7 @@ import {
   ExecutionApprovalState,
   type ExecutionApprovalState as ApprovalState,
   planGateRefusalOf,
+  PLAN_NOT_CHECKED,
   type PlanGateRefusal,
   PlanReviewDetail,
   PlanVersionDetailWithLocks,
@@ -112,7 +113,13 @@ export function ApprovalScreen({ party }: { party: ApprovalParty }) {
         Approve version {state.version} for execution
       </h1>
       <p className={styles.muted}>{REVIEW_COPY.whatItIs}</p>
-      {plan ? <PlanLabel scene={plan.scene} status={plan.status} version={state.version} /> : null}
+      {plan ? (
+        <PlanLabel scene={plan.scene} status={plan.status} version={state.version} />
+      ) : (
+        <p className={styles.caption}>
+          Plan version {state.version}. {PLAN_NOT_CHECKED}
+        </p>
+      )}
       <ul>
         <li>{line('Homeowner', state.owner)}</li>
         <li>

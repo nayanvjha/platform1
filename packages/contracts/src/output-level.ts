@@ -181,6 +181,11 @@ export const OutputLevelFields = {
 /** "Made with Tatva AI. Level 1: Visual idea only": the footer words of exports. */
 export const AI_PICTURE_FOOTER = `Made with Tatva AI. ${OUTPUT_LEVEL_LABELS[1]}`;
 
+/** Above level 2 the level's own words say nothing about an unset scale, so this line does. */
+export function unscaledNote(read: OutputLevelResult, scaleKnown: boolean): string | null {
+  return !scaleKnown && read.output_level !== 2 ? OUTPUT_LEVEL_REASONS.notScaled : null;
+}
+
 export interface PlanLabel extends OutputLevelResult {
   label: string;
   hint: string;
@@ -206,7 +211,7 @@ export function planLabel(input: {
     ...read,
     label: outputLevelLabel(read),
     hint: outputLevelHint(read),
-    sizes: !input.scaleKnown && read.output_level !== 2 ? OUTPUT_LEVEL_REASONS.notScaled : null,
+    sizes: unscaledNote(read, input.scaleKnown),
     version: input.version ? `Plan version ${input.version}.` : null,
     notChecked: PLAN_NOT_CHECKED,
   };

@@ -1,6 +1,5 @@
 import {
   DRAWING_ISSUE_PURPOSE_LABELS,
-  outputLevelHint,
   outputLevelLabel,
   PlanSceneAny,
   type DrawingIssuePurpose,
@@ -10,7 +9,7 @@ import { upgradePlan } from '@tatva/design';
 import type { Storage } from '@tatva/storage';
 import type { Sql } from 'postgres';
 import { renderA3Set, type A3SetInclude, type A3SetResult } from '../exports/a3-set-pdf';
-import { planVersionLevel } from '../exports/output-level';
+import { planHint, planVersionLevel } from '../exports/output-level';
 import { PlanSheetsStopped } from '../exports/plan-sheets-pdf';
 import { loadFonts, pdfDate } from './board-export';
 import { PLAN_STATUS_LABEL } from './plan-sheets';
@@ -171,7 +170,7 @@ export async function runA3Set(
         version: Number(row.version),
         statusLabel: PLAN_STATUS_LABEL[plan.status] ?? plan.status,
         outputLevelLabel: outputLevelLabel(level),
-        outputLevelHint: outputLevelHint(level),
+        outputLevelHint: planHint(level, scene),
         revision: issue?.revision ?? null,
         purposeLabel: issue ? DRAWING_ISSUE_PURPOSE_LABELS[issue.purpose] : null,
         approvalLine,

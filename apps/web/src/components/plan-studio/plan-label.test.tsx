@@ -15,12 +15,12 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 const scene = applyPlanCommand(createBlankPlan('Uploaded'), {
   type: 'set_underlay',
   underlay: {
-    file_id: '6f1c2f9e-6c5b-4e8a-9a51-3a1d1b2c4d5e',
+    file_name: 'plan.png',
+    width_px: 1_000,
+    height_px: 800,
     mm_per_px: 10,
-    offset_x_mm: 0,
-    offset_y_mm: 0,
+    calibrated: false,
     opacity: 0.6,
-    locked: true,
   },
 });
 
@@ -44,11 +44,23 @@ const answers: Record<string, unknown> = {
     completed_at: null,
   },
   '/plans/p/versions/3': { scene, status: 'user_edited' },
+  '/plan-reviews/r/execution-approval': {
+    enabled: true,
+    ready: true,
+    version: 5,
+    wording: EXECUTION_APPROVAL_WORDING,
+    owner: { name: 'Asha', approved_at: null },
+    reviewer: null,
+    completed_at: null,
+  },
+  '/plan-reviews/r': { review: { version: 5 }, scene, report: { status: 'user_edited' } },
 };
 
 vi.mock('@/lib/member-api', () => ({
-  memberFetch: async (path: string) =>
-    path in answers ? { ok: true, data: answers[path] } : { ok: false, status: 404 },
+  memberFetch: (path: string) =>
+    Promise.resolve(
+      path in answers ? { ok: true, data: answers[path] } : { ok: false, status: 404 },
+    ),
 }));
 
 const { SharedPlanView } = await import('./share/SharedPlanView');
@@ -64,7 +76,10 @@ async function label(node: React.ReactNode): Promise<string> {
   host = document.createElement('div');
   document.body.append(host);
   root = createRoot(host);
-  await act(async () => root!.render(node));
+  await act(() => {
+    root!.render(node);
+    return Promise.resolve();
+  });
   await act(async () => new Promise((r) => setTimeout(r, 0)));
   return host.querySelector('[data-testid="plan-label"]')?.textContent ?? '';
 }
@@ -80,6 +95,7 @@ function expectHonest(text: string, version: number) {
 describe('PS-05 plan labels on the web', () => {
   const source = { kind: 'token', token: 't' } as const;
   const party = { kind: 'owner', planId: 'p' } as const;
+  const reviewer = { kind: 'reviewer', reviewId: 'r' } as const;
 
   it('the share page', async () => {
     expectHonest(await label(<SharedPlanView source={source} />), 4);
@@ -87,5 +103,9 @@ describe('PS-05 plan labels on the web', () => {
 
   it('the approval screen', async () => {
     expectHonest(await label(<ApprovalScreen party={party} />), 3);
+  });
+
+  it('the reviewer approval screen', async () => {
+    expectHonest(await label(<ApprovalScreen party={reviewer} />), 5);
   });
 });

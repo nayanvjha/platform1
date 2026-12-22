@@ -1,4 +1,10 @@
-import { outputLevel, type OutputLevelResult, type PlanScene } from '@tatva/contracts';
+import {
+  outputLevel,
+  outputLevelHint,
+  unscaledNote,
+  type OutputLevelResult,
+  type PlanScene,
+} from '@tatva/contracts';
 import { scaleKnown } from '@tatva/design';
 import type { Sql } from 'postgres';
 
@@ -27,4 +33,10 @@ export async function planVersionLevel(
     hasApproval: row?.ok === true,
     scaleKnown: scaleKnown(scene),
   });
+}
+
+/** PS-05 (FR-8): the one line under the level words; above level 2 it also says "not measured". */
+export function planHint(level: OutputLevelResult, scene: PlanScene): string {
+  const note = unscaledNote(level, scaleKnown(scene));
+  return note ? `${note}. ${outputLevelHint(level)}` : outputLevelHint(level);
 }

@@ -444,6 +444,28 @@ const rowOf = async (id: string) =>
   )[0];
 
 describe('runPlanSheets (J-39)', () => {
+  it('PS-05: a plan over an uncalibrated image prints "not measured" on its sheets', async () => {
+    const scene = applyPlanCommand(ground(), {
+      type: 'set_underlay',
+      underlay: {
+        file_name: 'plan.png',
+        width_px: 1_000,
+        height_px: 800,
+        mm_per_px: 10,
+        calibrated: false,
+        opacity: 0.6,
+      },
+    });
+    const id = await exportFor(await savedPlan(scene));
+    let drawn: PlanSheetsResult | undefined;
+    await runPlanSheets({ sql: temp.sql, storage, onRendered: (r) => (drawn = r) }, id);
+    expect(drawn!.drawn[0]!.texts).toContain(
+      'Status ladder step: Rule checked. Output level: Level 2: Sizes not measured.',
+    );
+    expect(drawn!.drawn[0]!.texts).toContain(`Plan version 1. ${PLAN_NOT_CHECKED}`);
+    await temp.sql`DELETE FROM plan_exports WHERE id = ${id}`;
+  });
+
   it('walks the real stages, stores a private plan_export file and marks the row ready', async () => {
     const planId = await savedPlan(twoLevels());
     const id = await exportFor(planId);

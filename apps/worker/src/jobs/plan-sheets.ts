@@ -1,9 +1,4 @@
-import {
-  outputLevelHint,
-  outputLevelLabel,
-  PlanSceneAny,
-  type PlanStatusStep,
-} from '@tatva/contracts';
+import { outputLevelLabel, PlanSceneAny, type PlanStatusStep } from '@tatva/contracts';
 import { upgradePlan } from '@tatva/design';
 import type { Storage } from '@tatva/storage';
 import type { Sql } from 'postgres';
@@ -14,7 +9,7 @@ import {
   type SheetPaper,
 } from '../exports/plan-sheets-pdf';
 import { loadFonts, pdfDate } from './board-export';
-import { planVersionLevel } from '../exports/output-level';
+import { planHint, planVersionLevel } from '../exports/output-level';
 
 /**
  * J-39 plan drawing sheets (DS-063; D-DS-250 to D-DS-256), modelled step by step on J-25
@@ -118,7 +113,7 @@ export async function runPlanSheets(
         planName: plan.title,
         statusLabel: PLAN_STATUS_LABEL[plan.status] ?? plan.status,
         outputLevelLabel: outputLevelLabel(level),
-        outputLevelHint: outputLevelHint(level),
+        outputLevelHint: planHint(level, scene),
         date: pdfDate((deps.now ?? (() => new Date()))()),
         paper: o.paper === 'A3' ? 'A3' : 'A4',
         levelIds: o.levels ?? null,
