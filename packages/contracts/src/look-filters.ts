@@ -76,16 +76,6 @@ export const LookResults = z
   .strict();
 export type LookResults = z.infer<typeof LookResults>;
 
-/** What an enquiry may carry from a look: one public photo and styles, only on Send. */
-export const EnquiryLookInput = z
-  .object({
-    portfolio_image_id: id.optional(),
-    style_ids: z.array(id).max(LOOK_STYLE_MAX).optional(),
-    source: z.enum(['board', 'idea', 'concept']),
-  })
-  .strict();
-export type EnquiryLookInput = z.infer<typeof EnquiryLookInput>;
-
 /** `GET /conversations/:id/look`: its own route, so strict conversation parsers are unchanged. */
 export const EnquiryLook = z
   .object({

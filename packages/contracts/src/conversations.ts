@@ -1,4 +1,3 @@
-import { EnquiryLookInput } from './look-filters';
 import { BriefCardPayload } from './ai';
 import { BoardCardPayload } from './boards';
 import { DocumentCardPayload } from './pro-tools';
@@ -366,6 +365,16 @@ export type MessageList = z.infer<typeof MessageList>;
 
 /** Images are cut: `file_ids` only absent or empty (D-P9-10). */
 const noFiles = z.array(id).max(0).optional();
+
+/** What an enquiry may carry from a look: one public photo and styles, only on Send. */
+export const EnquiryLookInput = z
+  .object({
+    portfolio_image_id: z.uuid().optional(),
+    style_ids: z.array(z.uuid()).max(5).optional(),
+    source: z.enum(['board', 'idea', 'concept']),
+  })
+  .strict();
+export type EnquiryLookInput = z.infer<typeof EnquiryLookInput>;
 
 /**
  * 08 line 1727. The minimum length comes from `limits.messaging.min_first_message_chars` (20)
