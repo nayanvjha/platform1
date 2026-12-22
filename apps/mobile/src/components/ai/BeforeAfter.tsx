@@ -164,6 +164,10 @@ export function BeforeAfter({
             input.resize(e.nativeEvent.layout.width);
             setWidth(e.nativeEvent.layout.width);
           }}
+          // One sentence for the photo; without it a screen reader runs the two picture names together.
+          accessibilityLabel={
+            captioned ? `${words.before}, ${words.after}. ${afterLabel}` : undefined
+          }
           testID="before-after-frame"
         >
           <Picture
@@ -186,7 +190,9 @@ export function BeforeAfter({
             />
           </View>
           <View
-            style={[s.divider, captioned && s.dividerQuiet, { left: `${pos}%` }]}
+            // As wide as a touch target, so a screen reader's focus ring shows round it; the line is inside.
+            style={[s.dividerTarget, { left: `${pos}%` }]}
+            testID="before-after-divider"
             accessible
             accessibilityRole="adjustable"
             accessibilityLabel={words.divider}
@@ -202,7 +208,9 @@ export function BeforeAfter({
                 clamp(designShown + (e.nativeEvent.actionName === 'increment' ? STEP : -STEP)),
               )
             }
-          />
+          >
+            <View style={[s.divider, captioned && s.dividerQuiet]} />
+          </View>
           {captioned ? (
             <View
               style={[s.handle, elevation.soft, { left: `${pos}%` }]}
@@ -335,15 +343,16 @@ const s = StyleSheet.create({
   clip: { position: 'absolute', top: 0, bottom: 0, left: 0, overflow: 'hidden' },
   full: { height: '100%' },
   at0: { position: 'absolute', top: 0, left: 0 },
-  divider: {
+  dividerTarget: {
     position: 'absolute',
     top: 0,
     bottom: 0,
-    width: space[4],
-    marginLeft: -space[2],
-    backgroundColor: color.actionPrimary,
+    width: size.target,
+    marginLeft: -size.target / 2,
+    alignItems: 'center',
   },
-  dividerQuiet: { width: space[2], marginLeft: -space[2] / 2, backgroundColor: color.surfaceCard },
+  divider: { flex: 1, width: space[4], backgroundColor: color.actionPrimary },
+  dividerQuiet: { width: space[2], backgroundColor: color.surfaceCard },
   handle: {
     position: 'absolute',
     top: '50%',

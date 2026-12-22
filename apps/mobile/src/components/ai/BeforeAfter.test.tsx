@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
 import { State } from 'react-native-gesture-handler';
 import { fireGestureHandler, getByGestureTestId } from 'react-native-gesture-handler/jest-utils';
 import { BeforeAfter } from './BeforeAfter';
@@ -151,6 +152,17 @@ describe('BeforeAfter captioned (05c, Home lead)', () => {
     expect(dividerAt()).toBe(100);
     fireEvent.press(screen.getByRole('button', { name: 'Show original' }));
     expect(dividerAt()).toBe(0);
+  });
+
+  it('screen reader: the photo is one sentence, and the divider is wide enough for a focus ring', () => {
+    captioned();
+    expect(screen.getByTestId('before-after-frame').props.accessibilityLabel).toMatch(
+      /^Before, .+\. Sample room, redesigned with Tatva AI$/,
+    );
+    const target = StyleSheet.flatten(
+      screen.getByTestId('before-after-divider').props.style as StyleProp<ViewStyle>,
+    );
+    expect(target.width).toBeGreaterThanOrEqual(44);
   });
 
   it('before is the picture that grows from the left, and a swipe up shows more of the design', () => {
