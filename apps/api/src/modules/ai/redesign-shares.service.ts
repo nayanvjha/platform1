@@ -17,7 +17,7 @@ import {
   type SharedRedesign,
 } from '@tatva/contracts';
 import { screenText } from '@tatva/core';
-import type { DbHandle } from '@tatva/db';
+import { blockedBetweenSql, type DbHandle } from '@tatva/db';
 import type { Storage } from '@tatva/storage';
 import { sql } from 'drizzle-orm';
 import type { UserActor } from '../../common/access/current-user.decorator';
@@ -358,6 +358,7 @@ export class RedesignSharesService {
        WHERE s.id = ${shareId} AND s.conversation_id = ${conversationId}
          AND s.kind = 'conversation' AND s.revoked_at IS NULL
          AND (c.homeowner_user_id = ${me} OR pr.user_id = ${me})
+         AND NOT ${sql.raw(blockedBetweenSql('c.homeowner_user_id', 'pr.user_id'))}
        LIMIT 1`)) as unknown as (ImageRow & {
       owner_name: string | null;
       sent_at: string | Date;
