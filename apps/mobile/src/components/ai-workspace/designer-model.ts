@@ -29,6 +29,14 @@ export const DESIGNER_COPY = {
   resumeTitle: 'Resume your redesign',
   resumeBody: (step: number) => `You stopped at step ${step} of 5. Your choices are kept.`,
   stepOf: (n: number) => `Step ${n} of 5`,
+  /** The step bar's short names (prototype step bar, 05c). */
+  stepNames: {
+    photo: 'Photo',
+    room: 'Room',
+    job: 'Job',
+    look: 'Look',
+    go: 'Go',
+  } satisfies Record<DesignerStep, string>,
   titles: {
     photo: 'Start with a photo of your room',
     room: 'Which room is this?',

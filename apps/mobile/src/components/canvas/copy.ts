@@ -100,6 +100,10 @@ export const COPY = {
   'C04.note': 'Note', // PROPOSED
   'C04.notePlaceholder': 'A short note', // PROPOSED
   'C04.likesFailed': "Couldn't save what you like about it. Try again.", // PROPOSED
+  // PT-04 (`mvx_save_v2`): the room section the saved idea goes into. PROPOSED
+  'C04.sectionTitle': 'In section',
+  'C04.sectionHint': 'Untick to keep it unsorted.',
+  'C04.sectionFailed': "Couldn't put it in the section. It is saved, unsorted.",
   'C04.attachFailed': "Saved, but couldn't add the new board to the project.", // PROPOSED
   'C04.noteBlocked': 'Notes cannot hold phone numbers or links.', // PROPOSED
 
@@ -163,6 +167,8 @@ const plural = (n: number, one: string, many: string) => (n === 1 ? `1 ${one}` :
 
 /** Strings with a name or a number in them. */
 export const fmt = {
+  /** PT-04: the section chip, an existing section or the one a save will make. */
+  sectionChip: (name: string, isNew: boolean) => (isNew ? `New section: ${name}` : name),
   /** "You've seen every Bedroom idea so far." (prompt 60.5) */
   endTitleRoom: (room: string) => `You've seen every ${room} idea so far.`,
   /** "Saved to Our bedroom" (prompt 60.4) */

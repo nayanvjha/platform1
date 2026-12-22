@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type { BoardsLimitsSetting } from '@tatva/contracts';
+import { boardRoleAtLeast, type BoardsLimitsSetting, type BoardViewerRole } from '@tatva/contracts';
 import type { DbHandle } from '@tatva/db';
 import { sql } from 'drizzle-orm';
 import type { Runner } from '../conversations/conversation-views';
@@ -39,6 +39,51 @@ export class BoardAccess {
     const row = rows[0];
     if (!row) throw new ApiError('BOARD_NOT_FOUND');
     return row;
+  }
+
+  /**
+   * PT-05: the board and the caller's role on it, for a route that needs at least `min`. The owner
+   * always passes; an active collaborator passes at or above `min` (403 FORBIDDEN below it); anyone
+   * else, an unanswered invitation included, reads 404 BOARD_NOT_FOUND (never 403). Collaborators
+   * count only while `collab` is true (the `mvx_board_collab` switch), so off is owner-only again.
+   */
+  async accessible(
+    runner: Runner,
+    me: string,
+    boardId: string,
+    min: BoardViewerRole,
+    collab: boolean,
+  ): Promise<{ board: BoardRow; role: BoardViewerRole }> {
+    const rows = (await runner.execute(sql`
+      SELECT ${BOARD_COLUMNS},
+             CASE WHEN b.owner_user_id = ${me} THEN 'owner' ELSE m.role::text END AS viewer_role
+        FROM boards b
+        LEFT JOIN board_members m
+          ON m.board_id = b.id AND m.user_id = ${me} AND m.status = 'active' AND ${collab}
+       WHERE b.id = ${boardId} AND b.deleted_at IS NULL
+         AND (b.owner_user_id = ${me} OR m.user_id IS NOT NULL)`)) as unknown as (BoardRow & {
+      viewer_role: BoardViewerRole;
+    })[];
+    const row = rows[0];
+    if (!row) throw new ApiError('BOARD_NOT_FOUND');
+    if (!boardRoleAtLeast(row.viewer_role, min)) throw new ApiError('FORBIDDEN');
+    const { viewer_role: role, ...board } = row;
+    return { board, role };
+  }
+
+  /**
+   * PT-05: a collaborator's write, under the board's lock. Collaborators count here only because
+   * the member routes check `mvx_board_collab` first; the owner passes too.
+   */
+  async lockedAsMember(
+    runner: Runner,
+    me: string,
+    boardId: string,
+    min: BoardViewerRole,
+  ): Promise<BoardRow> {
+    const { board } = await this.accessible(runner, me, boardId, min, true);
+    await runner.execute(sql`SELECT 1 FROM boards WHERE id = ${boardId} FOR UPDATE`);
+    return board;
   }
 
   /** Marks the board as just edited (B-01 orders by it; the save suggestion reads it). */

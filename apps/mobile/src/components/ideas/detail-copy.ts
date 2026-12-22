@@ -44,7 +44,7 @@ export const DETAIL = {
   share: 'Share this project',
   // States (C-02 Not available, Load failed): the reason an idea went is never shown.
   unavailableTitle: 'This idea is no longer available on Tatva.', // PROPOSED
-  backToCanvas: 'Back to Canvas',
+  backToCanvas: 'Back to Ideas',
   loadFailedTitle: "We couldn't load this idea.",
   loadFailedLine: 'Try again.',
   /** After three nested ideas the AppBar offers a way back to C-01 (C-02 Long title). */

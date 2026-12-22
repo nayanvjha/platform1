@@ -1,0 +1,63 @@
+import {
+  PUBLICATION_MIN_ITEMS,
+  PUBLICATION_STATEMENT_VERSION,
+  PUBLICATION_STATEMENTS,
+  PUBLISH_REFUSAL_COPY,
+  type IneligibleReason,
+} from '@tatva/contracts';
+
+/** PT-08 SCR-17 words: publish a board with a rights statement, share it, withdraw it. */
+export const PUBLISH = {
+  menu: 'Publish',
+  title: 'Publish this board',
+  intro: 'Choose what to show. Nothing is shown until you tick it.',
+  pick_heading: 'What to show',
+  picked: (n: number) => `${n} ticked. Tick at least ${PUBLICATION_MIN_ITEMS}.`,
+  picked_ok: (n: number) => `${n} ticked`,
+  not_yet: (n: number) =>
+    n === 1
+      ? '1 photo, idea or product cannot be published yet. Notes and colours can.'
+      : `${n} photos, ideas or products cannot be published yet. Notes and colours can.`,
+  none_publishable:
+    'Nothing on this board can be published yet. Add a note or a colour, then come back.',
+  note: 'Note',
+  colour: (name: string) => `Colour: ${name}`,
+  label: 'Label',
+  statement_heading: 'Your statement',
+  statement: PUBLICATION_STATEMENTS[PUBLICATION_STATEMENT_VERSION] ?? '',
+  statement_tick: 'I confirm this statement',
+  name_label: 'Shown as',
+  name_helper: 'A first name and initial is enough. No phone number, email or link.',
+  name_problem: 'Use a name only, with no phone number, email or link.',
+  visibility: 'Anyone with the link can see this. Search engines will not list it.',
+  publish: 'Publish',
+  publishing: 'Publishing',
+  reason_offline: 'You are offline. Publish when you are back online.',
+  reason_few: `Tick at least ${PUBLICATION_MIN_ITEMS} items.`,
+  reason_statement: 'Confirm the statement first.',
+  reason_name: 'Add the name to show.',
+  published: 'Published',
+  published_body: (n: number) => (n === 1 ? '1 item is showing.' : `${n} items are showing.`),
+  held: 'Waiting for a check',
+  held_body: 'Usually under 1 working day. The link opens once the check is done.',
+  share_heading: 'Share',
+  whatsapp: 'Share on WhatsApp',
+  copy: 'Copy link',
+  share_message: (title: string, url: string) => `${title} on Tatva ${url}`,
+  no_link: 'The link is not available in this build.',
+  withdraw: 'Withdraw',
+  withdraw_title: 'Withdraw this page?',
+  withdraw_body:
+    'The link will say it is private or has expired within a minute. Your board stays as it is.',
+  withdrawing: 'Withdrawing',
+  withdrawn: 'Withdrawn. The link no longer opens.',
+  load_failed: 'This board could not be loaded.',
+  retry_message: 'Check your connection and try again.',
+  failed: 'Could not publish just now. Your choices are kept. Try again.',
+  limit: 'You have published 10 times today. Try again tomorrow.',
+  too_few: `Tick at least ${PUBLICATION_MIN_ITEMS} of your own notes or colours.`,
+  already: 'This board is already published.',
+  statement_changed: 'The statement has changed. Read it again and confirm.',
+  gone: 'Publishing is not available for this board.',
+  refused: (reason: IneligibleReason) => PUBLISH_REFUSAL_COPY[reason],
+} as const;

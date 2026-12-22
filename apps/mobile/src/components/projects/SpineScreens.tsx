@@ -35,6 +35,7 @@ import { Dialog } from '../Overlays';
 import { InvitePerson } from './InvitePerson';
 import { JOURNEY_APP, JourneyCard } from './JourneyCard';
 import { useNewProject } from './NewProjectSheet';
+import { ProjectCover, useToken } from './ProjectThumb';
 import { ProjectMenuButton, useProjectActions } from './ProjectActions';
 
 type Load<T> =
@@ -317,6 +318,7 @@ export function SpineProjectsScreen({
 /** HP-02: one project, its assets by kind, and the People section (replacing the older people view). */
 export function SpineProjectScreen({ id }: { id: string }) {
   const features = useFeatureSnapshot();
+  const token = useToken();
   const [head, setHead] = useState<Load<SpineProject>>({ kind: 'loading' });
   const [assets, setAssets] = useState<ProjectAsset[]>([]);
   const [counts, setCounts] = useState<Partial<Record<ProjectAssetKind, number>>>({});
@@ -430,6 +432,7 @@ export function SpineProjectScreen({ id }: { id: string }) {
     ).every((k) => featureOn(features, k));
   return (
     <PushedScreen title={p.name}>
+      <ProjectCover id={id} hasCover={p.cover_file_id !== null} token={token} />
       {featureOn(features, 'smc_journey') ? (
         <JourneyCard
           id={id}

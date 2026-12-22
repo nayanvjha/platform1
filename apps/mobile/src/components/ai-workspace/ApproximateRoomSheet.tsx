@@ -601,7 +601,7 @@ const st = StyleSheet.create({
   badge: {
     alignSelf: 'flex-start',
     backgroundColor: color.infoBg,
-    borderRadius: radius.ctl,
+    borderRadius: radius.round,
     paddingHorizontal: space[8],
     paddingVertical: space[4],
   },

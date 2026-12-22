@@ -1036,7 +1036,7 @@ const k = StyleSheet.create({
     height: size.target,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: radius.ctl,
+    borderRadius: radius.round,
     borderWidth: size.hairline,
     borderColor: c.actionSecondaryBorder,
   },

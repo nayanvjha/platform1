@@ -21,6 +21,7 @@ import {
   CanvasDocumentFull,
   CanvasDocumentList,
   CanvasExport,
+  MoodboardProductList,
   MoodboardNotesSummary,
   CanvasFocus,
   CanvasImportList,
@@ -257,6 +258,9 @@ export const planFromBoard = (id: string, body: BoardPlanStartBody) =>
     body,
   });
 
+/** MB-06: the real products on a moodboard (`features.mvx_moodboard_products`). */
+export const readMoodboardProducts = (id: string) =>
+  memberFetch(`/canvas/documents/${enc(id)}/products`, MoodboardProductList);
 /** MB-07: sticky notes and open comments as lines (`features.mvx_moodboard_notes`). */
 export const readNotesSummary = (id: string) =>
   memberFetch(`/canvas/documents/${enc(id)}/notes-summary`, MoodboardNotesSummary);

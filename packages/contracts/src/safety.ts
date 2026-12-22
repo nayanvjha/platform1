@@ -63,6 +63,11 @@ export const ReportReason = z.enum([
   'copyright',
   'inappropriate',
   'other',
+  /**
+   * PT-10 (0284): "Shows my home or my details". Holds the content at once (FR-4). Refused by the
+   * API while `mvx_moderation_v2` is off. Only ever sent by members and read by the console.
+   */
+  'privacy',
 ]);
 export type ReportReason = z.infer<typeof ReportReason>;
 

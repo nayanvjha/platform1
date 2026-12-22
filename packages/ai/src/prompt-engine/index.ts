@@ -45,4 +45,5 @@ export {
   type V14Options,
 } from './versions/v14';
 export { compileV15, type SectionIdV15, type V15Options } from './versions/v15';
+export { compileV16, TRIM_STEPS_V16, type SectionIdV16, type V16Options } from './versions/v16';
 export * from './edit';

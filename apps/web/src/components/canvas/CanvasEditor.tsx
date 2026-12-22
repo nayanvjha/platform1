@@ -40,6 +40,7 @@ import { BoardBriefPanel, COPIED_WARNING, GENERATED_LABEL } from './BoardBriefPa
 import { CanvasSkeleton, FirstSteps, keyWords, SidePanel, type RightTab } from './CanvasPolish';
 import { CropOverlay, type CropPlace } from './CropOverlay';
 import { ExportDialog } from './ExportDialog';
+import { MoodboardListDialog } from './MoodboardListDialog';
 import { NotesDialog } from './NotesDialog';
 import { ImportPanel, importFailureWords, type PlaceFailure } from './ImportPanel';
 import { avatarRow, STATUS_WORDS, useRealtimeCanvas } from './realtime';
@@ -225,6 +226,10 @@ export interface CanvasFeatures {
   templates?: boolean;
   /** SMC-15: the polished chrome (`features.smc_canvas_polish`). Off: the editor as it was. */
   polish?: boolean;
+  /** MB-09: page shapes, a footer and the product list in the export (`features.mvx_moodboard_share`). */
+  share?: boolean;
+  /** MB-06 (`features.mvx_moodboard_products`): the list of real products on the moodboard. */
+  products?: boolean;
   /** MB-07 (`features.mvx_moodboard_notes`): notes for the professional. */
   notes?: boolean;
 }
@@ -286,7 +291,7 @@ export function CanvasEditor({
   const [byLink, setByLink] = useState(openBrief);
   /** SMC-02: the history as the last fill left it; the panel's Undo is offered only while it is. */
   const [filledAt, setFilledAt] = useState<scene.History | null>(null);
-  const [dialog, setDialog] = useState<'export' | 'share' | 'notes' | null>(null);
+  const [dialog, setDialog] = useState<'export' | 'share' | 'list' | 'notes' | null>(null);
   const [threads, setThreads] = useState<CanvasThread[]>([]);
   const [unread, setUnread] = useState(0);
   const [pending, setPending] = useState<Anchor | null>(null);
@@ -2132,6 +2137,17 @@ export function CanvasEditor({
           Export
         </button>
       ) : null}
+      {features.products ? (
+        <button
+          type="button"
+          className={styles.textButton}
+          aria-haspopup="dialog"
+          onClick={() => setDialog('list')}
+          data-testid="canvas-list"
+        >
+          Products
+        </button>
+      ) : null}
       {features.notes ? (
         <button
           type="button"
@@ -2533,6 +2549,7 @@ export function CanvasEditor({
       {dialog === 'export' && doc ? (
         <ExportDialog
           docId={id}
+          share={!!features.share}
           frames={scene
             .childrenOf(doc.scene, null)
             .filter((e) => e.type === 'frame')
@@ -2547,6 +2564,7 @@ export function CanvasEditor({
           onClose={closeDialog}
         />
       ) : null}
+      {dialog === 'list' ? <MoodboardListDialog docId={id} onClose={closeDialog} /> : null}
       {dialog === 'notes' ? <NotesDialog docId={id} onClose={closeDialog} /> : null}
       {dialog === 'share' ? (
         <ShareDialog

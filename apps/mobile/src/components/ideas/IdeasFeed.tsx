@@ -4,6 +4,7 @@ import {
   type IdeaList,
   type IdeasSearchFilters,
   type RoomType,
+  type SeeFewerReason,
   type StudioCategory,
   type StudioDesign,
   type Style,
@@ -32,11 +33,15 @@ import { CanvasHero } from '@/components/canvas/CanvasHero';
 import { FilterChips } from '@/components/canvas/FilterChips';
 import { IdeaTile } from '@/components/canvas/IdeaTile';
 import { MEMBER } from '@/components/community/copy';
+import { SeeFewerSheet, WhySheet } from '@/components/community/FeedWhySheets';
+import { FEED_WHY } from '@/components/community/taste-copy';
+import { TasteCard } from '@/components/community/TasteCard';
 import { TileMenu } from '@/components/community/TileMenu';
 import { useToast } from '@/components/Overlays';
 import { BandFilters, bandCount, type Bands } from './BandFilters';
 import { InspirationRails } from './InspirationRails';
 import { MasonryGrid, type MasonryItem, type MasonryStatus } from '@/components/canvas/MasonryGrid';
+import { CAPTION_RESERVE, LABEL_RESERVE } from '@/components/canvas/masonry-layout';
 import { FeedScopeLine } from '@/components/canvas/FeedScopeLine';
 import { PreferencePicker } from '@/components/canvas/PreferencePicker';
 import { useSaveToBoard } from '@/components/canvas/SaveToBoard';
@@ -58,6 +63,9 @@ import {
   useInterests,
   type HideKind,
 } from '@/lib/member-controls';
+import { useTaste } from '@/lib/taste';
+import { feedWhyApi, SEE_FEWER_UNDO_MS } from '@/lib/feed-why';
+import { featureOn, useFeatures } from '@/lib/features';
 import { ApiError, NetworkError } from '@/lib/api';
 import { canvasApi, loadCanvasFirstPage, splitCanvasPage } from '@/lib/canvas-feed';
 import { studioApi, useStudioStatus } from '@/lib/studio';
@@ -122,6 +130,23 @@ const kindOf = (c: AppliedChip) => c.id.split(':')[1] ?? '';
  * without a number. Text left over reads "Showing 4 ideas for oak"; a search that is only one room
  * (and styles) reads "Showing 3 Living room ideas"; anything else "Showing 2 ideas".
  */
+/**
+ * PT-02 Undo of "See fewer": the tiles it took out go back where they were. Keeps the order of
+ * `before` for every tile still shown or being put back, then any tile loaded since.
+ */
+export function restoreOrder<T extends { id: string }>(
+  before: readonly T[],
+  cur: readonly T[],
+  back: (item: T) => boolean,
+): T[] {
+  const shown = new Set(cur.map((i) => i.id));
+  const known = new Set(before.map((i) => i.id));
+  return [
+    ...before.filter((i) => shown.has(i.id) || back(i)),
+    ...cur.filter((i) => !known.has(i.id)),
+  ];
+}
+
 export function summaryLine(
   search: IdeasSearchState,
   applied: readonly AppliedChip[],
@@ -191,7 +216,16 @@ export function IdeasFeed({
   // (`prefs=2`, every axis); "Show everything" turns both off for the session.
   const interests = useInterests(role);
   const interestsOn = interests.active && !prefs.showEverything;
-  const canHide = useCanHide(auth.kind === 'signed_in');
+  const hideOn = useCanHide(auth.kind === 'signed_in');
+  // PT-02 (`mvx_feed_personalise`): the tile menu also offers Why and See fewer, so it opens for a
+  // signed-in member when either Not for me (community) or personalisation is on.
+  const features = useFeatures();
+  const feedPersonal = auth.kind === 'signed_in' && featureOn(features, 'mvx_feed_personalise');
+  const [whyFor, setWhyFor] = useState<string | null>(null);
+  const [fewerFor, setFewerFor] = useState<string | null>(null);
+  // PT-01 (`mvx_taste_onboarding`): the first-run taste step opens once after sign-in, and a member
+  // who skipped it sees the weekly card. TODO(UX-05): the onboarding wrapper will host the step.
+  const taste = useTaste(auth.kind === 'signed_in');
   const toast = useToast();
   const [menuFor, setMenuFor] = useState<{ kind: HideKind; id: string; photoId: string } | null>(
     null,
@@ -246,6 +280,9 @@ export function IdeasFeed({
   const [reloadKey, setReloadKey] = useState(0);
   const saver = useSaveToBoard('/canvas');
   const [search, setSearch] = useState<IdeasSearchState | null>(ideasSearchSession.get());
+  // Why and See fewer belong to the feed, not to search results, so in a search the menu opens only
+  // for Not for me (never empty).
+  const canHide = hideOn || (feedPersonal && !search);
   useEffect(
     () =>
       ideasSearchSession.subscribe((next) => {
@@ -305,6 +342,24 @@ export function IdeasFeed({
     setStuck(false);
     setReloadKey((k) => k + 1);
   }, []);
+
+  const { wantsFirstRun, markFirstRun } = taste;
+  useEffect(() => {
+    if (!wantsFirstRun) return;
+    markFirstRun();
+    router.push('/account/taste-step');
+  }, [wantsFirstRun, markFirstRun]);
+  // A saved change in the step or Your taste reads the taste again (lib/taste), and changed picks
+  // reorder the feed at once.
+  const tasteKey = taste.view
+    ? [...taste.view.taste.rooms, ...taste.view.taste.styles, taste.view.taste.city_slug].join(',')
+    : null;
+  const lastTasteKey = useRef<string | null>(null);
+  useEffect(() => {
+    if (tasteKey === null) return;
+    if (lastTasteKey.current !== null && lastTasteKey.current !== tasteKey) restart();
+    lastTasteKey.current = tasteKey;
+  }, [tasteKey, restart]);
 
   /**
    * C-03 Invalid filters cleared (T-E07): the server refused the filters (a stale deep link or a
@@ -699,6 +754,51 @@ export function IdeasFeed({
       }
     });
   };
+  /**
+   * PT-02 FR-4 and FR-5: "See fewer like this". The tile leaves the grid at once, with every loaded
+   * tile of the style or room the answer names; "Undo" for 5 seconds puts them all back and tells
+   * the server. A failure puts them back and says so.
+   */
+  const seeFewer = (photoId: string, reason: SeeFewerReason) => {
+    const before = items;
+    const tile = before.find((i) => i.id === photoId);
+    if (!tile) return;
+    setItems((cur) => cur.filter((i) => i.id !== photoId));
+    void feedWhyApi.seeFewer(photoId, reason).then(
+      (res) => {
+        const styles = new Set(res.styles);
+        const gone = (i: Idea) =>
+          i.id === photoId ||
+          (res.room !== null && i.room_type === res.room) ||
+          (i.styles ?? []).some((st) => styles.has(st.slug));
+        setItems((cur) => cur.filter((i) => !gone(i)));
+        toast(
+          FEED_WHY.seeingFewer,
+          {
+            label: FEED_WHY.undo,
+            onPress: () => {
+              // Back where they were: the earlier order, then anything loaded since.
+              setItems((cur) => restoreOrder(before, cur, gone));
+              void feedWhyApi.undo(photoId, reason).catch(() => undefined);
+            },
+          },
+          SEE_FEWER_UNDO_MS,
+        );
+      },
+      () => {
+        setItems((cur) => (cur.some((i) => i.id === photoId) ? cur : before));
+        toast(FEED_WHY.seeFewerFailed);
+      },
+    );
+  };
+  // Answers this photo cannot take: no style tag, no room (the server refuses them).
+  const fewerIdea = fewerFor ? items.find((i) => i.id === fewerFor) : undefined;
+  const fewerUnavailable: SeeFewerReason[] = fewerIdea
+    ? [
+        ...((fewerIdea.styles ?? []).length === 0 ? (['not_my_style'] as const) : []),
+        ...(fewerIdea.room_type ? [] : (['wrong_room'] as const)),
+      ]
+    : [];
   const prefLabels = [
     ...prefs.prefs.room_types.map((r) => ROOM_LABEL[r]),
     ...prefs.prefs.style_ids
@@ -799,6 +899,7 @@ export function IdeasFeed({
       {notice}
       {summary}
       {scopeLine}
+      {!search ? <TasteCard show={taste.view?.taste.show_card === true} /> : null}
       {roomChips}
       {search ? null : compact ? (
         <View style={styles_.toolsRow}>
@@ -879,6 +980,12 @@ export function IdeasFeed({
       {/* The header stays in the list in every state, so the hero and chips never remount. */}
       <MasonryGrid
         items={grid}
+        // PT-03: tiles with a source or "Sample" label carry one more row under the photo.
+        captionReserve={
+          items.some((i) => i.source || i.is_sample)
+            ? CAPTION_RESERVE + LABEL_RESERVE
+            : CAPTION_RESERVE
+        }
         status={status}
         listLabel={room ? IDEAS.listFor(ROOM_LABEL[room]) : IDEAS.list}
         header={header}
@@ -886,6 +993,8 @@ export function IdeasFeed({
         onScroll={onScroll}
         onEndReached={() => void more()}
         onRetry={items.length > 0 ? () => void more(true) : () => restart()}
+        // PT-02 FR-7: pull to refresh reloads page 1, with the personalised switch on.
+        onRefresh={feedPersonal && !search ? () => restart() : undefined}
         emptyVariant={emptyVariant}
         emptyReason="no_results"
         endRoom={room ? ROOM_LABEL[room] : undefined}
@@ -923,8 +1032,26 @@ export function IdeasFeed({
         visible={menuFor !== null}
         onClose={() => setMenuFor(null)}
         disabled={off}
-        onNotForMe={() => {
-          if (menuFor) notForMe(menuFor);
+        onNotForMe={
+          hideOn
+            ? () => {
+                if (menuFor) notForMe(menuFor);
+              }
+            : undefined
+        }
+        onWhy={feedPersonal && !search ? () => setWhyFor(menuFor?.photoId ?? null) : undefined}
+        onSeeFewer={
+          feedPersonal && !search ? () => setFewerFor(menuFor?.photoId ?? null) : undefined
+        }
+      />
+      <WhySheet ideaId={whyFor} onClose={() => setWhyFor(null)} />
+      <SeeFewerSheet
+        visible={fewerFor !== null}
+        disabled={off}
+        unavailable={fewerUnavailable}
+        onClose={() => setFewerFor(null)}
+        onPick={(reason) => {
+          if (fewerFor) seeFewer(fewerFor, reason);
         }}
       />
       <PreferencePicker
