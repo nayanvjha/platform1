@@ -73,7 +73,7 @@ export function BoardsHome({ embedded = false }: { embedded?: boolean } = {}) {
   return (
     <section className={styles.page} aria-label="Boards">
       {embedded ? null : <h1 className="t-title-1">Boards</h1>}
-      <p role="status" className={styles.muted}>
+      <p role="status" className={said ? styles.muted : 'visually-hidden'}>
         {said}
       </p>
       {!data ? (
