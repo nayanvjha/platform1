@@ -1000,3 +1000,15 @@ describe("U2: the maker's past work is Portfolio work, and no tag sits on the ph
     expect(within(screen.getByTestId('kind-line')).getByText('Made with Tatva AI')).toBeTruthy();
   });
 });
+
+describe('U2: the strip of photos from a piece of past work', () => {
+  it('is headed "Photos from this work" while the project words are on', async () => {
+    projectWords = true;
+    resetFeatures();
+    routes[`GET /studio/designs/${D.id}`] = () => D;
+    routes[PROJECT_PATH] = () => projectOf(NINE);
+    await show(<StudioDesignScreen id={D.id} />);
+    expect(screen.getByText('Photos from this work')).toBeTruthy();
+    expect(screen.queryByText('Photos from this project')).toBeNull();
+  });
+});
