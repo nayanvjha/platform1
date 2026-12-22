@@ -67,6 +67,8 @@ export const SHORTLIST_COPY = {
   full: 'Remove one to add another',
   noProject: 'Saved. Start a project to build a shortlist.',
   savedTitle: 'Saved professionals',
+  savedMoves:
+    'Saved professionals move into your next project. People you invite to it can see them; only those who can edit it see the notes.',
   savedEmpty: 'No saved professionals yet.',
   addSaved: 'Add to this shortlist',
   savedRemoved: 'Removed from saved',
@@ -77,7 +79,7 @@ export const SHORTLIST_COPY = {
   pickToCompare: `Tick two or three to compare`,
   remove: 'Remove',
   note: 'Your note',
-  noteHint: 'Only people on this project see it. Up to 200 characters.',
+  noteHint: 'Only people who can edit this project see it. Up to 200 characters.',
   saveNote: 'Save note',
   addNote: 'Add a note',
   viewOnly: 'You can see this shortlist. Only people who can edit the project change it.',

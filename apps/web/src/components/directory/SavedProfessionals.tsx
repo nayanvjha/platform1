@@ -45,7 +45,10 @@ export function SavedProfessionals({ showEmpty = false }: { showEmpty?: boolean 
       <h2 id="saved-pros-title" className="t-title-2">
         Saved professionals
       </h2>
-      <p className={styles.meta}>Your next home project starts with these on its shortlist.</p>
+      <p className={styles.meta}>
+        Saved professionals move into your next project. People you invite to it can see them; only
+        those who can edit it see the notes.
+      </p>
       {removed ? (
         <p role="status">
           Removed.{' '}

@@ -245,6 +245,9 @@ describe('Saved professionals and the shortlist page', () => {
       },
     });
     await show(<SavedProfessionals />);
+    expect(box.textContent).toMatch(
+      /move into your next project\. People you invite to it can see them/,
+    );
     await click('Remove');
     expect(box.querySelectorAll('li')).toHaveLength(0);
     await click('Undo');
