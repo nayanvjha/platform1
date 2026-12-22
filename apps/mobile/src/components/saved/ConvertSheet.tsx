@@ -13,6 +13,7 @@ import { ApiError } from '@/lib/api';
 import { useOfflineGate } from '@/lib/connection';
 import { makeProjectFromBoards, type SavedLinks } from '@/lib/from-boards';
 import { SPINE_COPY } from '@/lib/project-spine';
+import { projectHref } from '@/lib/project-routes';
 import { space } from '@/theme';
 import { Button } from '../Button';
 import { Checkbox } from '../Choice';
@@ -78,7 +79,7 @@ export function ConvertSheet({
         toast(done.linked === 0 ? SAVED.already : SAVED.added(done.linked, project.name));
       } else {
         toast(SAVED.created(done.linked));
-        router.push(`/home-projects/${done.project_id}` as never);
+        router.push(projectHref(done.project_id));
       }
     } catch (e) {
       setBusy(false);
