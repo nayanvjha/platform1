@@ -82,9 +82,7 @@ export async function expectNoSeriousAxe(page: Page) {
     const axe = (
       window as unknown as {
         axe: {
-          run: (
-            o: unknown,
-          ) => Promise<{
+          run: (o: unknown) => Promise<{
             violations: {
               id: string;
               impact: string;

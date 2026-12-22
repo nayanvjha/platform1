@@ -250,7 +250,11 @@ function Lead({
       {lead.manual ? <span className={styles.muted}>Marked by you</span> : null}
       {next ? <span>{next}</span> : null}
       {thread ? (
-        <Link href={`/messages/${lead.conversation_id}`} aria-label={`Conversation with ${name}`}>
+        <Link
+          href={`/messages/${lead.conversation_id}`}
+          aria-label={`Conversation with ${name}`}
+          className={styles.thread}
+        >
           Open the conversation
         </Link>
       ) : null}
