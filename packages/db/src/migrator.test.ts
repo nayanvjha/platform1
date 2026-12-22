@@ -271,6 +271,8 @@ describe('migrations', () => {
       '0283',
       // PT-10: the privacy report reason.
       '0284',
+      // PT-10 part 2: rights notices from the public, counter-notices and appeals.
+      '0285',
     ]);
     expect((await status(temp.sql)).every((m) => m.applied)).toBe(true);
   });
