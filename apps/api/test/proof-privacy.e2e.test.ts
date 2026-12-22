@@ -130,7 +130,7 @@ describe('private evidence (read side)', () => {
     await put({ kind: 'award', value: 'Read side', evidence_file_id: doc!.id }).expect(200);
     const other = await k.homeowner('Sana Qureshi', 'homeowner');
     await request(server()).get(`/api/v1/files/${doc!.id}`).set(bearer(other.token)).expect(404);
-    await request(server()).get(`/api/v1/files/${doc!.id}`).expect(401);
+    await request(server()).get(`/api/v1/files/${doc!.id}`).expect(404);
     const open = (cookie: string) =>
       request(server())
         .get(`/api/v1/admin/files/${doc!.id}`)
