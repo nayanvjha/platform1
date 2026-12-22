@@ -70,7 +70,7 @@ const message = (n: number, sender: 'me' | 'counterpart', body: string) => ({
   hidden: false,
   hidden_state: null,
   reported_by_me: false,
-  client_msg_id: null,
+  client_msg_id: null as string | null,
   created_at: `2026-12-22T09:${String(30 + n).padStart(2, '0')}:00.000Z`,
 });
 
