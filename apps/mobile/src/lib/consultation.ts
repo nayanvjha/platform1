@@ -2,16 +2,19 @@ import {
   CONSULTATION_MODE_LABELS,
   CONSULTATION_TIMELINE_LABELS,
   ConsultationCreated,
+  ConsultationRequest,
   type ConsultationCreate,
   type ConsultationMode,
   type ConsultationPart,
+  type ConsultationRespond,
   type ConsultationTimeline,
+  ConsultationWindow as ConsultationWindowSchema,
   type ConsultationWindow,
 } from '@tatva/contracts';
 import { api } from '@/lib/api';
 import { featureOn, type Features } from '@/lib/features';
 import { BUDGET_BANDS } from '@/lib/pro-registration';
-import type { EnquiryProblem } from '@/lib/messaging';
+import { drafts, type EnquiryProblem } from '@/lib/messaging';
 
 /**
  * HZ-09 on the phone: a structured consultation request that carries the project, behind
@@ -29,6 +32,100 @@ export const consultationApi = {
       idempotencyKey,
       screenId: 'SCR-55',
     }),
+  /** The request on a conversation, for either side; 404 when there is none. */
+  get: (conversationId: string) =>
+    api.request(`/conversations/${encodeURIComponent(conversationId)}/consultation`, {
+      schema: ConsultationRequest,
+      screenId: 'M-02',
+    }),
+  /** The professional accepts one of the times asked for, or suggests another. */
+  respond: (conversationId: string, body: ConsultationRespond) =>
+    api.request(`/conversations/${encodeURIComponent(conversationId)}/consultation/respond`, {
+      method: 'POST',
+      body,
+      schema: ConsultationRequest,
+      screenId: 'M-02',
+    }),
+};
+
+// -----------------------------------------------------------------------------------------------
+// The unsent answers, on this phone only (FR-8, AC-7): one per professional, cleared once sent.
+
+export interface ConsultationDraft {
+  room: string | null;
+  area: string;
+  budget: string | null;
+  timeline: string | null;
+  pincode: string;
+  mode: string;
+  windows: ConsultationWindow[];
+  message: string;
+}
+export const EMPTY_DRAFT: ConsultationDraft = {
+  room: null,
+  area: '',
+  budget: null,
+  timeline: null,
+  pincode: '',
+  mode: 'message_first',
+  windows: [],
+  message: '',
+};
+
+/** What a kept draft may bring back: known answers only, and no day that has gone by. */
+export function readDraft(text: string | null): ConsultationDraft | null {
+  if (!text) return null;
+  let d: Partial<Record<keyof ConsultationDraft, unknown>>;
+  try {
+    const parsed: unknown = JSON.parse(text);
+    if (!parsed || typeof parsed !== 'object') return null;
+    d = parsed;
+  } catch {
+    return null;
+  }
+  const one = (v: unknown, of: { value: string }[]) =>
+    typeof v === 'string' && of.some((o) => o.value === v) ? v : null;
+  const str = (v: unknown) => (typeof v === 'string' ? v : '');
+  return {
+    room: one(d.room, ROOM_OPTIONS),
+    area: str(d.area),
+    budget: one(d.budget, BUDGET_OPTIONS),
+    timeline: one(d.timeline, TIMELINE_OPTIONS),
+    pincode: str(d.pincode),
+    mode: one(d.mode, MODE_OPTIONS) ?? EMPTY_DRAFT.mode,
+    windows: Array.isArray(d.windows)
+      ? d.windows
+          .flatMap((w) => {
+            const ok = ConsultationWindowSchema.safeParse(w);
+            return ok.success && windowOpen(ok.data) ? [ok.data] : [];
+          })
+          .slice(0, 3)
+      : [],
+    message: str(d.message).slice(0, 500),
+  };
+}
+
+const draftKey = (slug: string) => `consultation-${slug}`;
+/** A guest's answers while they sign in. In memory: kept drafts are named for an account. */
+let guestDraft: { slug: string; text: string } | null = null;
+export const consultationDrafts = {
+  async read(slug: string): Promise<ConsultationDraft | null> {
+    if (guestDraft?.slug === slug) return readDraft(guestDraft.text);
+    return readDraft(await drafts.read(draftKey(slug)));
+  },
+  write(slug: string, d: ConsultationDraft): void {
+    drafts.write(
+      draftKey(slug),
+      JSON.stringify(d) === JSON.stringify(EMPTY_DRAFT) ? '' : JSON.stringify(d),
+    );
+  },
+  holdForSignIn(slug: string, d: ConsultationDraft): void {
+    guestDraft = { slug, text: JSON.stringify(d) };
+  },
+  clear(slug: string): void {
+    if (guestDraft?.slug === slug) guestDraft = null;
+    drafts.clear(draftKey(slug));
+  },
 };
 
 export const CONSULT_COPY = {
@@ -48,12 +145,14 @@ export const CONSULT_COPY = {
   remove: 'Remove',
   message: 'Your message',
   messageHelper: 'Optional. Up to 500 characters. Do not put a phone number here.',
-  repliesWithin: (when: string) => `They usually reply ${when}`,
   newToTatva: 'New to Tatva. No reply time yet.',
   sharedNothing: 'Nothing from your project is shared unless you tick it.',
+  sharedOff: 'Nothing from your project is shared. Only these answers are sent.',
   send: 'Send request',
-  sentToast: (reply: string | null) => (reply ? `Sent. They usually reply ${reply}` : 'Sent.'),
-  offline: 'You are offline. Connect to send.',
+  sentToast: (reply: string | null) => (reply ? `Sent. ${reply}` : 'Sent.'),
+  offline: 'You are offline. Your answers are kept on this phone. Connect to send.',
+  restored: 'Your answers from before are here.',
+  forProject: (name: string) => `For your project ${name}. Only you see this.`,
   needRoom: 'Choose a room.',
   needBudget: 'Choose a budget range.',
   needTimeline: 'Choose a timeline.',
@@ -63,6 +162,9 @@ export const CONSULT_COPY = {
   limit: 'You have sent the most new requests for today. Try again tomorrow.',
   closed: 'This professional declined recently. You can write to them again later.',
   blocked: "You can't message this professional.",
+  notAccepting: 'This professional is not taking new requests right now.',
+  gone: 'This professional is no longer on Tatva.',
+  suspended: 'Your account cannot send requests right now.',
 } as const;
 
 export const ROOM_OPTIONS: { value: string; label: string }[] = [
@@ -107,8 +209,17 @@ export function dayOptions(from: Date = new Date()): { value: string; label: str
   });
 }
 
+const MONTH = 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ');
+const shortDate = (date: string) => {
+  const [, m, d] = date.split('-').map(Number);
+  return `${d} ${MONTH[m! - 1]}`;
+};
+
+/** Today or later: a day that has gone by can no longer be asked for or accepted. */
+export const windowOpen = (w: ConsultationWindow, from: Date = new Date()) => w.date >= ymd(from);
+
 export const windowLabel = (w: ConsultationWindow, from: Date = new Date()): string => {
-  const day = dayOptions(from).find((d) => d.value === w.date)?.label ?? w.date;
+  const day = dayOptions(from).find((d) => d.value === w.date)?.label ?? shortDate(w.date);
   return `${day}, ${w.part}`;
 };
 
@@ -145,9 +256,50 @@ export function consultationProblem(p: EnquiryProblem): string {
       return CONSULT_COPY.closed;
     case 'blocked':
       return CONSULT_COPY.blocked;
+    case 'not_accepting':
+      return CONSULT_COPY.notAccepting;
+    case 'not_found':
+      return CONSULT_COPY.gone;
+    case 'suspended':
+      return CONSULT_COPY.suspended;
     case 'offline':
       return CONSULT_COPY.offline;
     default:
       return CONSULT_COPY.failed;
+  }
+}
+
+export const CONSULT_ANSWER = {
+  title: 'Consultation request',
+  answer: 'Answer',
+  sheetTitle: 'Answer the request',
+  asked: 'Times they asked for',
+  accept: (when: string) => `Accept ${when}`,
+  passed: 'This day has gone by.',
+  another: 'Or suggest another time',
+  suggest: 'Suggest a time',
+  day: 'Day',
+  part: 'Part of the day',
+  propose: 'Suggest this time',
+  note: 'Your answer is also sent as a message. You can add a call link in the conversation.',
+  acceptedToast: 'Accepted. They have been told.',
+  proposedToast: 'Suggested. They have been told.',
+  failed: 'Could not send your answer. Try again.',
+} as const;
+
+/** Where the request stands, in words, for the side that reads it. */
+export function statusLine(r: ConsultationRequest, pro: boolean): string {
+  switch (r.status) {
+    case 'requested':
+      return pro ? 'Waiting for your answer' : 'Waiting for their answer';
+    case 'accepted': {
+      const when = r.accepted_window ? windowLabel(r.accepted_window) : null;
+      if (!when) return 'Accepted';
+      return pro ? `You accepted ${when}` : `Accepted: ${when}`;
+    }
+    case 'proposed':
+      return pro ? 'You suggested another time' : 'They suggested another time. Reply below.';
+    case 'declined':
+      return 'Declined';
   }
 }

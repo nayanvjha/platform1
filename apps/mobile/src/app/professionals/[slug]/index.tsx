@@ -403,7 +403,10 @@ export default function ProfileScreen() {
                 )}
               </View>
 
-              <RequestConsultation slug={p.slug} own={own} />
+              <RequestConsultation
+                slug={p.slug}
+                hidden={own || Boolean(p.viewer?.contact_disabled_reason)}
+              />
               {p.bio ? (
                 <View style={styles.section}>
                   <Text variant="title2" accessibilityRole="header">

@@ -6,13 +6,14 @@ import { space } from '@/theme';
 import { Button } from '../Button';
 
 /**
- * HZ-09: "Request a consultation" on a professional's profile. Opens the structured request. Not
- * shown for the professional's own profile or while `mvx_consultation` is off (the plain Message
- * button stays).
+ * HZ-09: "Request a consultation" on a professional's profile. Opens the structured request, for a
+ * guest too: sign-in comes at Send and the answers are kept. Not shown on the professional's own
+ * profile, where contact is not possible (a block, or the wait after a decline), or while
+ * `mvx_consultation` is off (the plain Message button stays).
  */
-export function RequestConsultation({ slug, own }: { slug: string; own: boolean }) {
+export function RequestConsultation({ slug, hidden }: { slug: string; hidden: boolean }) {
   const on = consultationOn(useFeatures());
-  if (!on || own) return null;
+  if (!on || hidden) return null;
   return (
     <View style={styles.root}>
       <Button

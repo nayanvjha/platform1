@@ -5,6 +5,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import {
   choiceCount,
   defaultChoice,
+  emptyChoice,
   enquiryShareApi,
   loadShareOptions,
   ownedProjects,
@@ -34,6 +35,7 @@ export function ProjectShareSheet({
   counterpartFirst,
   current,
   startAt,
+  tickedFirst = true,
   onClose,
   onDone,
 }: {
@@ -42,6 +44,11 @@ export function ProjectShareSheet({
   current: { options: ShareOptions; choice: ShareChoice } | null;
   /** `project` re-chooses the project (085 "Change" on the project card). */
   startAt: 'project' | 'items';
+  /**
+   * False for a consultation request (HZ-09 FR-3): nothing starts ticked, and the owner's written
+   * needs are not offered, because the request carries its own answers.
+   */
+  tickedFirst?: boolean;
   onClose: () => void;
   onDone: (options: ShareOptions, choice: ShareChoice) => void;
 }) {
@@ -86,8 +93,8 @@ export function ProjectShareSheet({
     setChoice(null);
     loadShareOptions(p.id, p.name).then(
       (o) => {
-        setOptions({ status: 'ready', value: o });
-        setChoice(defaultChoice(o));
+        setOptions({ status: 'ready', value: tickedFirst ? o : { ...o, needs: [] } });
+        setChoice(tickedFirst ? defaultChoice(o) : emptyChoice());
       },
       () => setOptions({ status: 'failed' }),
     );
