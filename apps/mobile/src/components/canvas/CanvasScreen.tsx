@@ -62,6 +62,7 @@ import { FillSheet } from './FillSheet';
 import { CANVAS_WORDS } from './phone-boards-copy';
 import { POLISH_WORDS } from './phone-polish-copy';
 import { AddSheet } from './AddSheet';
+import { ProductsSheet } from './ProductsSheet';
 import { EDITING_WORDS, IMPORT_WORDS, PALETTE_WORDS } from './editing-copy';
 import { paletteApi, swatchRowOps } from '@/lib/canvas/palette-extract';
 import { PlanThisSheet } from './PlanThisSheet';
@@ -133,6 +134,8 @@ export function CanvasScreen({
   const interior = featureOn(features, 'canvas_interior_tools');
   // MB-05: "Colours from this photo" adds the photo's measured colours as swatches under it.
   const paletteOn = featureOn(features, 'mvx_moodboard_palette');
+  // MB-06: "What is on this moodboard" lists the real products, with the size in words and no price.
+  const productsOn = featureOn(features, 'mvx_moodboard_products');
   const [guides, setGuides] = useState<SmartGuide[]>([]);
   const c = useCanvasDoc(id, phoneBoards);
   const offline = useIsOffline();
@@ -169,6 +172,7 @@ export function CanvasScreen({
     | 'item'
     | 'move'
     | 'add'
+    | 'products'
     | null
   >(null);
   const [deleting, setDeleting] = useState<'ask' | 'busy' | 'failed' | null>(null);
@@ -1019,6 +1023,13 @@ export function CanvasScreen({
               <ListRow title="Versions" onPress={() => setSheet('versions')} />
             </>
           )}
+          {productsOn ? (
+            <ListRow
+              title="What is on this moodboard"
+              onPress={() => setSheet('products')}
+              testID="canvas-products"
+            />
+          ) : null}
           {polish && planThis && edit ? (
             <ListRow title={CANVAS_WORDS.planThis} onPress={() => setSheet('plan')} />
           ) : null}
@@ -1131,6 +1142,14 @@ export function CanvasScreen({
             docId={id}
             offline={offline}
             onSelect={selectFound}
+          />
+        ) : null}
+        {productsOn ? (
+          <ProductsSheet
+            visible={sheet === 'products'}
+            onClose={() => setSheet(null)}
+            docId={id}
+            offline={offline}
           />
         ) : null}
         {importsOn && edit ? (
