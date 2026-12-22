@@ -526,6 +526,36 @@ describe('ST-02 facts and Message (TC2.5, D-TC-15, D-TC-16)', () => {
     expect(paths().filter((p) => p.startsWith('/ideas'))).toHaveLength(0);
   });
 
+  it('INT-03: the look shows the idea picture, is sent with the message, and Remove takes it off', async () => {
+    const look = idea(0);
+    routes['GET /professionals/kavya-rao'] = () => profile();
+    routes['GET /locations'] = () => ({ data: [] });
+    routes[`GET /ideas/${look.id}`] = () => look;
+    routes['POST /conversations'] = () => {
+      throw new ApiError('SERVICE_UNAVAILABLE', 503, 'r');
+    };
+    await show(
+      <EnquiryScreen slug="kavya-rao" fromLook={{ source: 'idea', portfolio_image_id: look.id }} />,
+    );
+    expect(screen.getByLabelText(look.image.alt).props.source).toEqual({ uri: look.image.w400 });
+    await act(async () => {
+      fireEvent.changeText(screen.getByLabelText(/^Your message/), 'I like this look for us.');
+      await Promise.resolve();
+    });
+    const send = async () => {
+      await act(async () => {
+        fireEvent.press(screen.getByRole('button', { name: 'Send enquiry' }));
+        await Promise.resolve();
+      });
+      await flush();
+      return mockRequest.mock.calls.filter(([p]) => p === '/conversations').at(-1)![1]!.body;
+    };
+    expect(await send()).toMatchObject({ look: { portfolio_image_id: look.id } });
+    fireEvent.press(screen.getByRole('button', { name: 'Remove the look from this message' }));
+    expect(screen.queryByTestId('look-card')).toBeNull();
+    expect(await send()).not.toHaveProperty('look');
+  });
+
   it('083: names the task and who it goes to, and Cancel asks before it drops what was written', async () => {
     routes['GET /professionals/kavya-rao'] = () => profile();
     routes['GET /locations'] = () => ({ data: [] });
