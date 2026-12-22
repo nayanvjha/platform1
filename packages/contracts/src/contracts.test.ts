@@ -375,6 +375,7 @@ describe('openapi', () => {
       '/me/library',
       '/me/library/search',
       '/me/notification-preferences',
+      '/me/onboarding/homeowner',
       '/me/portfolio-consents',
       '/me/portfolio-consents/{id}',
       '/me/portfolio-consents/{id}/decision',

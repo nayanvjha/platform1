@@ -1,18 +1,20 @@
 import { Icon } from '@tatva/icons/web';
 import type { Metadata } from 'next';
 import { cookies } from 'next/headers';
+import { HomeLead } from '@/components/member/HomeLead';
 import { HomeToday } from '@/components/member/HomeToday';
 import styles from '@/components/member/home-today.module.css';
 import { SiteNavLink } from '@/components/public/SiteNavLink';
 import { memberRole } from '@/lib/member-server';
 import { siteFeatures } from '@/lib/site-features';
-import { homeChoices } from '@/lib/site-nav';
+import { homeLead } from '@/lib/site-nav';
 
 export const metadata: Metadata = { title: { absolute: 'Home | Tatva' } };
 
 /**
- * G-03 and UX-08: member home. A homeowner sees the question and the live choices, then what waits
- * on them; a professional sees their enquiries, profile and milestones.
+ * G-03 and UX-08: member home. A homeowner sees the sample room and its one action as on the phone,
+ * then what waits on them, their projects and the other choices as quiet rows; with Tatva AI off the
+ * question and the rows lead. A professional sees their enquiries, profile and milestones.
  */
 export default async function MemberHome() {
   const features = await siteFeatures();
@@ -29,12 +31,17 @@ export default async function MemberHome() {
         {today}
       </>
     );
-  const choices = homeChoices(features);
+  const { lead, rows } = homeLead(features);
   return (
     <>
-      <h1 className="t-title-1">What would you like to design today?</h1>
+      {lead ? (
+        <HomeLead href={lead.href} />
+      ) : (
+        <h1 className="t-title-1">What would you like to design today?</h1>
+      )}
+      {today}
       <ul className={styles.choices} data-testid="member-home-choices">
-        {choices.map((c) => (
+        {rows.map((c) => (
           <li key={c.key}>
             <SiteNavLink item={c.key} placement="home" href={c.href} className={styles.choice}>
               <Icon name={c.icon} size={24} />
@@ -46,7 +53,6 @@ export default async function MemberHome() {
           </li>
         ))}
       </ul>
-      {today}
     </>
   );
 }

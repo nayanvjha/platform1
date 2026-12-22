@@ -33,6 +33,29 @@
   color: var(--tv-text-primary);
 }
 
+/* The side list is quiet text; the current section is ink, medium and marked by a rule. */
+.anchors a {
+  padding-left: var(--tv-space-12);
+  color: var(--tv-text-secondary);
+  text-decoration: none;
+  border-left: var(--tv-border-width-indicator) solid transparent;
+}
+
+.anchors a:hover {
+  color: var(--tv-text-primary);
+}
+
+.anchors a[aria-current] {
+  color: var(--tv-text-primary);
+  font-weight: var(--tv-font-weight-medium);
+  border-left-color: var(--tv-border-selected);
+}
+
+/* One spacing inside a section: the gap, not the browser's paragraph margins on top of it. */
+.sections p {
+  margin: 0;
+}
+
 .sections {
   max-width: var(--tv-layout-reading-max);
   min-width: 0;
@@ -97,7 +120,7 @@
   scroll-margin-top: var(--tv-layout-nav-height);
 }
 
-.subhead {
+.sections .subhead {
   margin-top: var(--tv-space-16);
 }
 

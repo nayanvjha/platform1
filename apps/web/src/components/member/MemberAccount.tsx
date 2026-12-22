@@ -32,6 +32,21 @@ const SECTIONS = [
 
 const SMALL = '(max-width: 767px)';
 
+function onHash(changed: () => void) {
+  window.addEventListener('hashchange', changed);
+  return () => window.removeEventListener('hashchange', changed);
+}
+
+/** The section named in the address, else the first: what the side list marks. */
+function useCurrentSection() {
+  const hash = useSyncExternalStore(
+    onHash,
+    () => window.location.hash.slice(1),
+    () => '',
+  );
+  return SECTIONS.some(([id]) => id === hash) ? hash : SECTIONS[0][0];
+}
+
 function useSmallScreen() {
   return useSyncExternalStore(
     (changed) => {
@@ -62,7 +77,7 @@ function Section({
 }) {
   return (
     <section aria-labelledby={id}>
-      <h2 id={id} className="t-title-3">
+      <h2 id={id} className="t-title-2">
         {small ? (
           <button
             type="button"
@@ -109,6 +124,7 @@ export function MemberAccount({
   const [error, setError] = useState<string | null>(null);
   const [tick, setTick] = useState(0);
   const small = useSmallScreen();
+  const current = useCurrentSection();
   const [opened, setOpened] = useState<string[]>(() => [
     (typeof window !== 'undefined' && window.location.hash.slice(1)) || 'profile',
   ]);
@@ -154,7 +170,9 @@ export function MemberAccount({
           <ul>
             {SECTIONS.map(([id, label]) => (
               <li key={id}>
-                <a href={`#${id}`}>{label}</a>
+                <a href={`#${id}`} aria-current={id === current ? 'true' : undefined}>
+                  {label}
+                </a>
               </li>
             ))}
           </ul>
@@ -166,7 +184,7 @@ export function MemberAccount({
             <p>
               <Link href="/projects">{ACCOUNT_COPY.projects}</Link>
             </p>
-            <h3 className={styles.subhead}>{ACCOUNT_COPY.sessions}</h3>
+            <h3 className={`t-title-2 ${styles.subhead}`}>{ACCOUNT_COPY.sessions}</h3>
             {outboxKeys().length > 0 ? <p>{ACCOUNT_COPY.unsent}</p> : null}
             {error ? <p role="alert">{error}</p> : null}
             <ul className={styles.rows}>

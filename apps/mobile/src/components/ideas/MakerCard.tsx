@@ -60,13 +60,15 @@ export function MakerCard({
       </View>
       {sample ? <SampleTag /> : null}
       {verified ? (
-        <ListRow
-          icon="verified"
-          title={line}
-          dense
-          onPress={onFacts}
-          accessibilityLabel={onFacts ? DETAIL.verifiedLabel : line}
-        />
+        <View style={styles.verified}>
+          <ListRow
+            icon="verified"
+            title={line}
+            dense
+            onPress={onFacts}
+            accessibilityLabel={onFacts ? DETAIL.verifiedLabel : line}
+          />
+        </View>
       ) : null}
       <View style={styles.link}>
         <Button
@@ -92,5 +94,7 @@ const styles = StyleSheet.create({
   },
   who: { flexDirection: 'row', alignItems: 'center', gap: space[12] },
   texts: { flex: 1, minWidth: 0, gap: space[4] },
-  link: { alignItems: 'flex-start' },
+  // The row's icon box and the button's padding hang out, so both start on the page's left edge.
+  verified: { marginLeft: -space[8] },
+  link: { alignItems: 'flex-start', marginLeft: -size.button.sm.padX },
 });

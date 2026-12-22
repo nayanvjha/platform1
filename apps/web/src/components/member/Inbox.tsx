@@ -345,7 +345,7 @@ export function Thread({
     <section className={styles.thread} aria-labelledby="thread-title">
       {back}
       <header className={styles.threadHead}>
-        <h2 id="thread-title" className="t-title-3">
+        <h2 id="thread-title" className="t-title-2">
           {nameOf(detail)}
         </h2>
         {detail.project_name ? <p className={styles.muted}>{detail.project_name}</p> : null}

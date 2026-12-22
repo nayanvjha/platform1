@@ -372,6 +372,8 @@ export function StudioDesignScreen({ id }: { id: string }) {
         {d.colours.length > 0 ? (
           <View style={styles.section} accessibilityLabel={STUDIO.colours}>
             <PaletteStrip
+              title={STUDIO.colours}
+              flush
               colours={d.colours.map((c) => ({
                 hex: c.hex,
                 weight: c.weight,

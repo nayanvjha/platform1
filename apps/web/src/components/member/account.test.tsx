@@ -96,6 +96,21 @@ describe('Tatva AI usage', () => {
   });
 });
 
+describe('the side list', () => {
+  it('marks Profile, then the section in the address', async () => {
+    memberFetch.mockImplementation(() => no());
+    await render(<MemberAccount />);
+    const current = () => host.querySelector('nav [aria-current]')?.textContent;
+    expect(current()).toBe('Profile');
+    await act(async () => {
+      window.location.hash = '#privacy';
+      await new Promise((r) => setTimeout(r, 20));
+    });
+    expect(current()).toBe('Privacy');
+    window.location.hash = '';
+  });
+});
+
 describe('a small screen', () => {
   it('opens Profile only, and the others on their heads', async () => {
     vi.stubGlobal('matchMedia', () => ({
