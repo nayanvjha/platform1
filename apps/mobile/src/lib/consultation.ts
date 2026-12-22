@@ -307,7 +307,17 @@ export const CONSULT_ANSWER = {
   acceptedToast: 'Accepted. They have been told.',
   proposedToast: 'Suggested. They have been told.',
   failed: 'Could not send your answer. Try again.',
+  newer: 'They have sent a newer request. It is shown here now. Check it, then answer.',
 } as const;
+
+/** The words for a refused answer. */
+export function answerProblem(err: unknown): string {
+  const newer =
+    err instanceof ApiError &&
+    err.code === 'INVALID_STATE' &&
+    JSON.stringify(err.details).includes('newer_request');
+  return newer ? CONSULT_ANSWER.newer : CONSULT_ANSWER.failed;
+}
 
 /** Where the request stands, in words, for the side that reads it. */
 export function statusLine(r: ConsultationRequest, pro: boolean): string {

@@ -7,6 +7,7 @@ import { ToastProvider } from '@/components/Overlays';
 import { ApiError } from '@/lib/api';
 import type * as ApiModule from '@/lib/api';
 import {
+  CONSULT_ANSWER,
   consultationDrafts,
   consultationIssues,
   dayOptions,
@@ -322,6 +323,50 @@ describe('the project behind the request', () => {
     expect(sent()[1]![1]!.idempotencyKey).not.toBe(sent()[0]![1]!.idempotencyKey);
   });
 
+  it('starts every tick again when the project behind the request changes', async () => {
+    mockShareOn = true;
+    const projects = [project, { ...project, id: 'p-2', name: 'Sen home' }];
+    mockRequest.mockImplementation((path) => {
+      if (path.startsWith('/me/projects')) return Promise.resolve({ data: projects });
+      if (path.includes('kind=board'))
+        return Promise.resolve({
+          data: [{ kind: 'board', available: true, ref_id: 'b-0', title: 'Warm oak' }],
+        });
+      if (path.includes('/assets')) return Promise.resolve({ data: [] });
+      if (path.startsWith('/home-projects/'))
+        return Promise.resolve({ name: 'x', brief: null, requirements: null, plans: [] });
+      return ok();
+    });
+    const updateTick = () => screen.getByLabelText('Update my project too');
+    const choose = async (opener: () => ReturnType<typeof screen.getByText>, name: string) => {
+      await act(async () => {
+        fireEvent.press(opener());
+        await Promise.resolve();
+      });
+      await act(async () => {
+        fireEvent.press(await screen.findByLabelText(name));
+        await Promise.resolve();
+      });
+      // No tick carried over from the project before.
+      expect(await screen.findByText('Tick at least one thing to share.')).toBeTruthy();
+      fireEvent.press(screen.getByText('Warm oak'));
+      fireEvent.press(screen.getByText('Done'));
+    };
+    consultationDrafts.write('asha-rao', FILLED);
+    await show(<ConsultationScreen slug="asha-rao" />);
+    await screen.findByLabelText('Update my project too');
+    fireEvent.press(updateTick());
+    expect(updateTick().props.accessibilityState).toMatchObject({ checked: true });
+    await choose(() => screen.getByLabelText(/Share a project, optional/), 'Sen home');
+    expect(updateTick().props.accessibilityState).toMatchObject({ checked: false });
+    await press('consultation-send');
+    expect(sent()[0]![1]!.body).toMatchObject({ home_project_id: 'p-2' });
+    expect(sent()[0]![1]!.body).not.toHaveProperty('update_project');
+    // Back to the first project: still not ticked.
+    await choose(() => screen.getAllByText('Change')[0]!, 'Rao home');
+    expect(updateTick().props.accessibilityState).toMatchObject({ checked: false });
+  });
+
   it('shares only the ticked concept, and says so when it is still being checked', async () => {
     mockShareOn = true;
     answer(() => Promise.reject(new ApiError('AI_OUTPUT_UNDER_REVIEW', 409, 'req')));
@@ -349,6 +394,7 @@ describe('the project behind the request', () => {
 describe('the request on the conversation', () => {
   const day = dayOptions()[2]!.value;
   const request = {
+    id: 'r-1',
     status: 'requested',
     accepted_window: null,
     windows: [
@@ -383,10 +429,31 @@ describe('the request on the conversation', () => {
     await press('consultation-accept-1');
     expect(mockRequest).toHaveBeenCalledWith(
       '/conversations/c1/consultation/respond',
-      expect.objectContaining({ body: { action: 'accept', window_index: 1 } }),
+      expect.objectContaining({ body: { action: 'accept', request_id: 'r-1', window_index: 1 } }),
     );
     expect(screen.getByTestId('consultation-status').props.children).toMatch(/^You accepted/);
     expect(screen.queryByTestId('consultation-answer')).toBeNull();
+  });
+
+  it('shows the newer request, in words, when the answer was for an older one', async () => {
+    const newer = { ...request, id: 'r-2', windows: [{ date: day, part: 'afternoon' }] };
+    let now: object = request;
+    mockRequest.mockImplementation((_p, o) => {
+      if (o?.method !== 'POST') return Promise.resolve(now);
+      now = newer;
+      return Promise.reject(new ApiError('INVALID_STATE', 409, 'req', { reason: 'newer_request' }));
+    });
+    await show(card());
+    await press('consultation-answer');
+    await press('consultation-accept-1');
+    expect(screen.getByText(CONSULT_ANSWER.newer)).toBeTruthy();
+    // The times on the sheet are the newer request's, and the next answer names it.
+    expect(screen.queryByTestId('consultation-accept-1')).toBeNull();
+    await press('consultation-accept-0');
+    expect(mockRequest).toHaveBeenCalledWith(
+      '/conversations/c1/consultation/respond',
+      expect.objectContaining({ body: { action: 'accept', request_id: 'r-2', window_index: 0 } }),
+    );
   });
 
   it('gives the homeowner the status and no answer button', async () => {

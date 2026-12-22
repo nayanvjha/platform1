@@ -2,6 +2,7 @@ import type { ConsultationRequest, ConsultationWindow } from '@tatva/contracts';
 import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import {
+  answerProblem,
   CONSULT_ANSWER as C,
   consultationApi,
   consultationOn,
@@ -47,7 +48,7 @@ export function ConsultationCard({
   const [request, setRequest] = useState<ConsultationRequest | null>(null);
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<string | null>(null);
   const [day, setDay] = useState<string | null>(null);
   const [part, setPart] = useState<string | null>('morning');
 
@@ -75,16 +76,16 @@ export function ConsultationCard({
   ) => {
     if (busy) return;
     setBusy(key);
-    setFailed(false);
+    setFailed(null);
     try {
       setRequest(await consultationApi.respond(conversationId, body));
       setOpen(false);
       setDay(null);
       toast(said);
       onAnswered();
-    } catch {
-      setFailed(true);
-      // It may have been answered on another device: show what the server holds now.
+    } catch (err) {
+      setFailed(answerProblem(err));
+      // It may have been answered on another device, or be an older request: show what the server holds now.
       consultationApi.get(conversationId).then(setRequest, () => undefined);
     } finally {
       setBusy(null);
@@ -107,7 +108,7 @@ export function ConsultationCard({
           fullWidth={false}
           disabled={offline}
           onPress={() => {
-            setFailed(false);
+            setFailed(null);
             setOpen(true);
           }}
           testID="consultation-answer"
@@ -115,7 +116,7 @@ export function ConsultationCard({
       ) : null}
       <BottomSheet visible={open && answerable} onClose={() => setOpen(false)} title={C.sheetTitle}>
         <View style={styles.sheet}>
-          {failed ? <Banner tone="danger" title={C.failed} /> : null}
+          {failed ? <Banner tone="danger" title={failed} /> : null}
           {request.windows.length > 0 ? (
             <Text variant="label" accessibilityRole="header">
               {C.asked}
@@ -130,7 +131,11 @@ export function ConsultationCard({
               reason={windowOpen(w) ? undefined : C.passed}
               variant="secondary"
               onPress={() =>
-                void answer(`a${i}`, { action: 'accept', window_index: i }, C.acceptedToast)
+                void answer(
+                  `a${i}`,
+                  { action: 'accept', request_id: request.id, window_index: i },
+                  C.acceptedToast,
+                )
               }
               testID={`consultation-accept-${i}`}
             />
@@ -149,6 +154,7 @@ export function ConsultationCard({
                 'p',
                 {
                   action: 'propose',
+                  request_id: request.id,
                   window: { date: day!, part: part as ConsultationWindow['part'] },
                 },
                 C.proposedToast,
