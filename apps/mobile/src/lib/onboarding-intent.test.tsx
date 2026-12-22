@@ -4,8 +4,10 @@ import { IntentStep } from '@/components/onboarding/IntentStep';
 import { SettingUp } from '@/components/onboarding/SettingUp';
 import { OnboardingResume } from '@/components/onboarding/OnboardingResume';
 import RoleScreen from '@/app/onboarding/role';
+import InterestsRoute from '@/app/onboarding/homeowner/interests';
 import { OnboardingGoalsRow } from '@/components/onboarding/OnboardingGoalsRow';
 import type * as ReactModule from 'react';
+import type * as NativeModule from 'react-native';
 import type * as ApiModule from '@/lib/api';
 import type * as CacheModule from '@/lib/offline-cache';
 import { NetworkError } from '@/lib/api';
@@ -58,6 +60,11 @@ jest.mock('@/lib/offline-cache', () => ({
     void mockStore.set(who, JSON.stringify(v)),
   dropCache: () => mockStore.clear(),
 }));
+
+jest.mock('@/components/community/TasteStep', () => {
+  const { Text } = jest.requireActual<typeof NativeModule>('react-native');
+  return { TasteStep: ({ mode }: { mode?: string }) => <Text>{`taste step: ${mode}`}</Text> };
+});
 
 const KEY = USER;
 const flags = (ids: string[]) => ({
@@ -115,6 +122,13 @@ describe('intent step', () => {
       return Promise.resolve();
     });
     expect(mockPush).toHaveBeenCalledWith('/onboarding/homeowner/interests');
+  });
+
+  it('hosts the one-page form of the taste step', async () => {
+    on = ['mvx_onboarding_intent', 'mvx_taste_onboarding'];
+    await refreshFeatures();
+    show(<InterestsRoute />);
+    expect(await screen.findByText('taste step: onboarding')).toBeTruthy();
   });
 
   it('goes back to the role step, and blocks Continue offline with the answers kept', async () => {

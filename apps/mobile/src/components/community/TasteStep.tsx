@@ -11,6 +11,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Button } from '@/components/Button';
 import { useToast } from '@/components/Overlays';
+import { ProgressSteps } from '@/components/ProgressSteps';
 import { PushedScreen } from '@/components/PushedScreen';
 import { SearchField } from '@/components/SearchField';
 import { ErrorState, useOffline } from '@/components/States';
@@ -28,7 +29,8 @@ const CITY_LIST = 8;
  * trades); page 2 asks the city and a budget feel, both optional. Finish writes once; offline,
  * the picks are kept for the session and sent when the connection is back ("Saved when you are
  * online"). Skip stores no picks (FR-1). `mode="edit"` is Your taste's "Change my picks": no Skip,
- * prefilled. Semantic colours only; a style tile shows that style's own swatch colours as its
+ * prefilled. `mode="onboarding"` (UX-05) is page 1 alone with Finish: the intent step already asked
+ * city and budget, and Skip stays even when the choices cannot load. Semantic colours only; a style tile shows that style's own swatch colours as its
  * picture (data, not theme), so no unlicensed image is used.
  * TODO(UX-03): skeleton and error states move to the shared states kit.
  */
@@ -36,7 +38,7 @@ export function TasteStep({
   mode = 'first-run',
   onDone,
 }: {
-  mode?: 'first-run' | 'edit';
+  mode?: 'first-run' | 'edit' | 'onboarding';
   onDone: () => void;
 }) {
   const toast = useToast();
@@ -118,19 +120,29 @@ export function TasteStep({
       .finally(() => setSaving(false));
   };
 
+  const hosted = mode === 'onboarding';
   const finish = () =>
     send(
       {
         rooms,
         styles,
         role,
-        city_slug: city,
-        ...(role === 'professional' ? { trades } : { budget_band: budget }),
+        // Hosted: nothing was asked, so nothing is sent (an absent field is kept, null clears).
+        ...(hosted ? {} : { city_slug: city }),
+        ...(role === 'professional' ? { trades } : hosted ? {} : { budget_band: budget }),
         onboarding: 'done',
       },
       TASTE.saved,
     );
-  const skip = () => send({ onboarding: 'skipped' }, TASTE.saved);
+  const skip = () => {
+    if (!hosted || offline) return send({ onboarding: 'skipped' }, TASTE.saved);
+    // Onboarding never stops on a skip that could not be noted.
+    setSaving(true);
+    void tasteApi
+      .put({ onboarding: 'skipped' })
+      .catch(() => undefined)
+      .finally(onDone);
+  };
 
   let body;
   if (failed && !view) {
@@ -181,11 +193,13 @@ export function TasteStep({
             ))}
           </Group>
         ) : null}
-        <Button
-          label={role === 'professional' ? TASTE.roleHomeowner : TASTE.roleProfessional}
-          variant="tertiary"
-          onPress={() => setRole(role === 'professional' ? 'homeowner' : 'professional')}
-        />
+        {hosted ? null : (
+          <Button
+            label={role === 'professional' ? TASTE.roleHomeowner : TASTE.roleProfessional}
+            variant="tertiary"
+            onPress={() => setRole(role === 'professional' ? 'homeowner' : 'professional')}
+          />
+        )}
       </View>
     );
   } else {
@@ -248,44 +262,58 @@ export function TasteStep({
     );
   }
 
-  const footer = view ? (
-    <View style={sheet.footer}>
-      {page === 1 ? (
-        <>
-          <Text
-            variant="small"
-            tone="secondary"
-            accessibilityLiveRegion="polite"
-            testID="taste-count"
-          >
-            {picks.full ? TASTE.full(TASTE_MAX_PICKS) : TASTE.count(picks.n, TASTE_MIN_PICKS)}
+  const footer =
+    view || (hosted && failed) ? (
+      <View style={sheet.footer}>
+        {!view ? null : page === 1 ? (
+          <>
+            <Text
+              variant="small"
+              tone="secondary"
+              accessibilityLiveRegion="polite"
+              testID="taste-count"
+            >
+              {picks.full ? TASTE.full(TASTE_MAX_PICKS) : TASTE.count(picks.n, TASTE_MIN_PICKS)}
+            </Text>
+            {hosted ? (
+              <Button
+                label={TASTE.finish}
+                loading={saving}
+                disabled={!picks.enough || saving}
+                onPress={finish}
+              />
+            ) : (
+              <Button label={TASTE.continue} disabled={!picks.enough} onPress={() => setPage(2)} />
+            )}
+          </>
+        ) : (
+          <>
+            <Button label={TASTE.finish} loading={saving} disabled={saving} onPress={finish} />
+            <Button label={TASTE.back} variant="tertiary" onPress={() => setPage(1)} />
+          </>
+        )}
+        {mode !== 'edit' && page === 1 ? (
+          <Button label={TASTE.skip} variant="tertiary" disabled={saving} onPress={skip} />
+        ) : null}
+        {saveFailed ? (
+          <Text variant="small" tone="danger" accessibilityLiveRegion="polite">
+            {TASTE.saveFailed}
           </Text>
-          <Button label={TASTE.continue} disabled={!picks.enough} onPress={() => setPage(2)} />
-        </>
-      ) : (
-        <>
-          <Button label={TASTE.finish} loading={saving} disabled={saving} onPress={finish} />
-          <Button label={TASTE.back} variant="tertiary" onPress={() => setPage(1)} />
-        </>
-      )}
-      {mode === 'first-run' && page === 1 ? (
-        <Button label={TASTE.skip} variant="tertiary" disabled={saving} onPress={skip} />
-      ) : null}
-      {saveFailed ? (
-        <Text variant="small" tone="danger" accessibilityLiveRegion="polite">
-          {TASTE.saveFailed}
-        </Text>
-      ) : null}
-    </View>
-  ) : undefined;
+        ) : null}
+      </View>
+    ) : undefined;
 
   return (
     <PushedScreen title={TASTE.yourTaste} footer={footer} topOn={turns}>
       <View style={sheet.page}>
-        <View style={sheet.dots} accessibilityLabel={`Step ${page} of 2`}>
-          <View style={[sheet.dot, sheet.dotOn]} />
-          <View style={[sheet.dot, page === 2 ? sheet.dotOn : null]} />
-        </View>
+        {hosted ? (
+          <ProgressSteps step={5} total={5} />
+        ) : (
+          <View style={sheet.dots} accessibilityLabel={`Step ${page} of 2`}>
+            <View style={[sheet.dot, sheet.dotOn]} />
+            <View style={[sheet.dot, page === 2 ? sheet.dotOn : null]} />
+          </View>
+        )}
         <Text variant="title1" accessibilityRole="header">
           {TASTE.stepTitle}
         </Text>

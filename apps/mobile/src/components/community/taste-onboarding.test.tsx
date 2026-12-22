@@ -180,3 +180,41 @@ describe('PT-01 taste step', () => {
     expect(screen.getByText('Saved when you are online')).toBeTruthy();
   });
 });
+
+describe('UX-05: the step hosted in onboarding', () => {
+  const open = async () => {
+    const done = jest.fn();
+    render(wrap(<TasteStep mode="onboarding" onDone={done} />));
+    await flush();
+    return done;
+  };
+  const tap = async (name: string) => {
+    fireEvent.press(screen.getByRole('button', { name }));
+    await flush();
+  };
+
+  it('is one page and asks no city or budget again', async () => {
+    const done = await open();
+    expect(screen.getByRole('button', { name: 'Finish' })).toBeDisabled();
+    expect(screen.queryByRole('button', { name: 'Continue' })).toBeNull();
+    for (const label of ['Living room', 'Kitchen', 'Japandi'])
+      fireEvent.press(screen.getByRole('checkbox', { name: label }));
+    await tap('Finish');
+    expect(screen.queryByText('Where is your home?')).toBeNull();
+    expect(writes()[0]![1]!.body).toEqual({
+      rooms: ['living', 'kitchen'],
+      styles: ['japandi'],
+      role: 'homeowner',
+      onboarding: 'done',
+    });
+    expect(done).toHaveBeenCalled();
+  });
+
+  it('keeps Skip when the choices cannot load, and Skip moves on even unsaved', async () => {
+    mockRequest.mockRejectedValue(new Error('no'));
+    const done = await open();
+    await tap('Skip');
+    expect(writes()[0]![1]!.body).toEqual({ onboarding: 'skipped' });
+    expect(done).toHaveBeenCalled();
+  });
+});
