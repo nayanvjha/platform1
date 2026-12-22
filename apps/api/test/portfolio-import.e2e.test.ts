@@ -406,10 +406,10 @@ describe('job facts are part of what the client agrees to', () => {
       budget_band: '5_to_15l',
       scope: ['renovation'],
     });
+    await answer(asked.id, 'grant').expect(200);
     await patchFacts(id, { area_sqft: 1500 }).expect(200);
     expect((await facts(id)).consent_stage).toBe('stale');
     await patchFacts(id, { area_sqft: 1200 }).expect(200);
-    await answer(asked.id, 'grant').expect(200);
     await k.kit.patch(pro.token, id, { status: 'published' }).expect(200);
     expect(await proofOf(id)).toMatchObject({ area_sqft: 1200, scope: ['renovation'] });
     // A published project keeps to what was agreed.
