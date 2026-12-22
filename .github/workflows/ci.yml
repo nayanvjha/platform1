@@ -427,6 +427,13 @@ jobs:
         env:
           CI: 'true'
           SPINE_E2E: 'on'
+      # HZ-06 and HZ-08: filters, a saved search, the shortlist with undo, and compare. No secrets.
+      - name: Professional directory on the web
+        if: matrix.shard == 1
+        run: pnpm --filter @tatva/web exec playwright test e2e/directory-v2.spec.ts --project=desktop --project=mobile
+        env:
+          CI: 'true'
+          DIRECTORY_E2E: 'on'
       # HZ-02 and HZ-04: the profile checklist and preview, a finished job turned into a portfolio
       # project, and the client's answer to the request. No secrets.
       - name: Profile checklist and portfolio import on the web

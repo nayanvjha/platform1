@@ -1,0 +1,274 @@
+// @vitest-environment jsdom
+import { act } from 'react';
+import { createRoot, type Root } from 'react-dom/client';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+const mockFetch = vi.fn();
+const push = vi.fn();
+const forget = vi.fn();
+vi.mock('@/lib/member-api', () => ({ memberFetch: (...a: unknown[]) => mockFetch(...a) }));
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push }) }));
+vi.mock('@/app/site/professionals/actions', () => ({
+  forgetPincode: (q: string) => forget(q),
+}));
+import { AddToShortlist } from './AddToShortlist';
+import { MemberDirectory } from './MemberDirectory';
+import { MemberLook } from './MemberLook';
+import { MemberShortlist } from './MemberShortlist';
+import { SavedProfessionals } from './SavedProfessionals';
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+const PRO = '00000000-0000-4000-8000-000000000001';
+const HOME = '00000000-0000-4000-8000-000000000002';
+const ok = (data: unknown = undefined) => ({ ok: true, status: 200, data });
+const refused = (code: string, status = 409) => ({ ok: false, status, code });
+const home = (role: string) => ({ id: HOME, name: 'Our flat', role, invite_id: null });
+const card = {
+  id: PRO,
+  slug: 'rohit-bansal',
+  display_name: 'Rohit Bansal',
+  business_name: null,
+  primary_category: { id: HOME, slug: 'interior-designers', name: 'Interior designers' },
+  localities: [],
+  cover: null,
+  years_experience: null,
+  published_project_count: 0,
+  first_reply_median_s: null,
+};
+
+let root: Root | null = null;
+let box: HTMLElement;
+const settle = (step: () => void) =>
+  act(async () => {
+    step();
+    await new Promise((r) => setTimeout(r, 0));
+  });
+const show = async (el: React.ReactElement) => {
+  box = document.createElement('div');
+  document.body.appendChild(box);
+  root = createRoot(box);
+  await settle(() => root!.render(el));
+};
+const button = (words: string) =>
+  [...box.querySelectorAll('button')].find((b) => b.textContent?.trim() === words);
+const click = (words: string) => settle(() => button(words)!.click());
+/** Answers by the start of the path; anything else is refused. */
+const answer = (routes: Record<string, (init?: { method?: string; body?: unknown }) => unknown>) =>
+  mockFetch.mockImplementation(async (path: string, _schema: unknown, init?: object) => {
+    const hit = Object.keys(routes).find((k) => path.startsWith(k));
+    return hit ? routes[hit]!(init) : refused('NOT_FOUND', 404);
+  });
+const calls = (method: string) =>
+  mockFetch.mock.calls.filter((c) => c[2]?.method === method).map((c) => c[0]);
+
+beforeEach(() => {
+  mockFetch.mockReset();
+  push.mockReset();
+  forget.mockReset();
+  window.history.replaceState(null, '', '/professionals');
+});
+afterEach(async () => {
+  await settle(() => root?.unmount());
+  box.remove();
+});
+
+describe('AddToShortlist', () => {
+  it('adds to the project the member can edit, and Undo takes it off the same list', async () => {
+    answer({
+      '/me/projects': () => ok({ data: [{ ...home('viewer'), id: PRO }, home('owner')] }),
+      '/home-projects/': () => ok(),
+    });
+    await show(<AddToShortlist professionalId={PRO} name="Rohit" />);
+    await click('Add to shortlist');
+    expect(calls('PUT')).toEqual([`/home-projects/${HOME}/shortlist/${PRO}`]);
+    expect(box.textContent).toContain('Added to the shortlist for Our flat.');
+    await click('Undo');
+    expect(calls('DELETE')).toEqual([`/home-projects/${HOME}/shortlist/${PRO}`]);
+    expect(button('Add to shortlist')).toBeTruthy();
+  });
+
+  it('keeps the professional in saved when there is no project to edit', async () => {
+    answer({
+      '/me/projects': () => ok({ data: [home('viewer')] }),
+      '/me/saved-professionals/': () => ok(),
+    });
+    await show(<AddToShortlist professionalId={PRO} name="Rohit" />);
+    await click('Add to shortlist');
+    expect(calls('PUT')).toEqual([`/me/saved-professionals/${PRO}`]);
+  });
+
+  it('says a full list is full and offers no Undo', async () => {
+    answer({
+      '/me/projects': () => ok({ data: [home('owner')] }),
+      '/home-projects/': () => refused('LIMIT_REACHED'),
+    });
+    await show(<AddToShortlist professionalId={PRO} name="Rohit" />);
+    await click('Add to shortlist');
+    expect(box.textContent).toContain('Remove someone to add another');
+    expect(button('Undo')).toBeUndefined();
+  });
+});
+
+describe('MemberDirectory', () => {
+  const meta = (relax: object[]) => ({
+    ordering_explained: '',
+    filter_lines: [],
+    result_count: 0,
+    relax,
+    rating_filter: false,
+    match_saved: false,
+    capabilities: [],
+  });
+  const empty = (relax: object[]) => () => ok({ data: [], next_cursor: null, meta: meta(relax) });
+  const props = { savedOn: false, shortlistOn: false };
+
+  it("drops one of the page's filters from its address and keeps the others", async () => {
+    window.history.replaceState(null, '', '/professionals?budget=5_to_15l&lang=hi');
+    answer({ '/professionals/directory': empty([{ filter: 'budget_band', count: 12 }]) });
+    await show(
+      <MemberDirectory
+        {...props}
+        request={{ limit: 24, budget_band: '5_to_15l', languages: ['hi'] }}
+      />,
+    );
+    await click('Remove budget to see 12 more');
+    expect(push).toHaveBeenCalledWith('/professionals?lang=hi');
+  });
+
+  it('forgets a held pincode without ever putting it in an address', async () => {
+    window.history.replaceState(null, '', '/professionals?lang=hi');
+    answer({ '/professionals/directory': empty([{ filter: 'pincode', count: 3 }]) });
+    await show(
+      <MemberDirectory {...props} request={{ limit: 24, languages: ['hi'], pincode: '560034' }} />,
+    );
+    await click('Remove pincode to see 3 more');
+    expect(forget).toHaveBeenCalledWith('lang=hi');
+    expect(push).not.toHaveBeenCalled();
+    expect(mockFetch.mock.calls.some((c) => String(c[0]).includes('560034'))).toBe(false);
+  });
+
+  it('drops a filter of a saved search from the list only', async () => {
+    answer({
+      '/me/saved-searches': () =>
+        ok({
+          limit: 10,
+          searches: [
+            {
+              id: HOME,
+              name: 'Kitchens',
+              query: { min_rating: 4, include_new: true, languages: ['hi'] },
+              created_at: '2026-12-22T00:00:00.000Z',
+            },
+          ],
+        }),
+      '/professionals/directory': empty([{ filter: 'min_rating', count: 5 }]),
+    });
+    await show(<MemberDirectory {...props} savedOn request={{ limit: 24 }} />);
+    await click('Kitchens');
+    await click('Remove rating to see 5 more');
+    expect(push).not.toHaveBeenCalled();
+    const last = mockFetch.mock.calls.filter((c) => c[0] === '/professionals/directory').at(-1)!;
+    expect(last[2].body).toEqual({ limit: 24, languages: ['hi'] });
+  });
+});
+
+describe('MemberLook', () => {
+  it('asks again for the city chosen and shows each recorded reason', async () => {
+    answer({
+      '/professionals/for-look': () =>
+        ok({
+          results: [{ card, reasons: ['Works in Indore'], photos: [] }],
+          total: 1,
+          next_offset: null,
+          cities: [{ slug: 'indore', name: 'Indore' }],
+          look_image: {
+            image_id: PRO,
+            image: { file_id: PRO, url: '/img/x', width: 4, height: 3, alt: 'A kitchen' },
+          },
+          applied: {
+            trade: { slug: 'interior-designers', name: 'Interior designers' },
+            city: null,
+            styles: [],
+            budget_band: null,
+          },
+          unmatched: [],
+          sorted_by: 'Sorted by: style match.',
+          ranking_version: 1,
+        }),
+    });
+    await show(
+      <MemberLook
+        query={{ portfolio_image_id: PRO }}
+        source="idea"
+        shortlistOn={false}
+        consultationOn
+      />,
+    );
+    expect(box.textContent).toContain('Works in Indore');
+    expect(button('Add to shortlist')).toBeUndefined();
+    const consult = [...box.querySelectorAll('a')].find(
+      (a) => a.textContent === 'Request a consultation',
+    );
+    expect(consult?.getAttribute('href')).toBe(
+      `/professionals/rohit-bansal/enquire?look=idea&image=${PRO}`,
+    );
+    await click('Indore');
+    expect(mockFetch.mock.calls.at(-1)![2].body).toEqual({
+      portfolio_image_id: PRO,
+      city: 'indore',
+    });
+  });
+});
+
+describe('Saved professionals and the shortlist page', () => {
+  const entry = {
+    professional_id: PRO,
+    available: true,
+    slug: 'rohit-bansal',
+    display_name: 'Rohit Bansal',
+    business_name: null,
+    trade: 'Interior designers',
+    note: null,
+    added_at: '2026-12-22T00:00:00.000Z',
+  };
+  const list = (entries: object[]) => () => ok({ entries, limit: 10, can_edit: true });
+
+  it('removes a saved professional, and Undo keeps them again', async () => {
+    let kept: object[] = [entry];
+    answer({
+      '/me/saved-professionals': (init) => {
+        if (init?.method === 'DELETE') kept = [];
+        if (init?.method === 'PUT') kept = [entry];
+        return list(kept)();
+      },
+    });
+    await show(<SavedProfessionals />);
+    await click('Remove');
+    expect(box.querySelectorAll('li')).toHaveLength(0);
+    await click('Undo');
+    expect(box.textContent).toContain('Rohit Bansal');
+  });
+
+  it('shows the saved list when there is no project, and never one held as a professional', async () => {
+    answer({
+      '/me/projects': () => ok({ data: [home('professional')] }),
+      '/me/saved-professionals': list([entry]),
+    });
+    await show(<MemberShortlist />);
+    expect(box.textContent).toContain('Saved professionals');
+    expect(mockFetch.mock.calls.some((c) => String(c[0]).startsWith('/home-projects/'))).toBe(
+      false,
+    );
+  });
+
+  it('opens the project "Add to shortlist" adds to', async () => {
+    answer({
+      '/me/projects': () => ok({ data: [{ ...home('viewer'), id: PRO }, home('editor')] }),
+      '/me/saved-professionals': list([]),
+      '/home-projects/': list([entry]),
+    });
+    await show(<MemberShortlist />);
+    expect(mockFetch.mock.calls.map((c) => c[0])).toContain(`/home-projects/${HOME}/shortlist`);
+    expect(box.querySelector('select')!.value).toBe(HOME);
+  });
+});

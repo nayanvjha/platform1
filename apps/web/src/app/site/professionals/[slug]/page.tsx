@@ -1,6 +1,9 @@
+import { MEMBER_SESSION_COOKIE } from '@tatva/contracts';
 import type { Metadata } from 'next';
+import { cookies } from 'next/headers';
 import { notFound, permanentRedirect } from 'next/navigation';
 import { preload } from 'react-dom';
+import { AddToShortlist } from '@/components/directory/AddToShortlist';
 import { firstName, monogram } from '@/components/public/copy';
 import { ActionBar, ActionCard } from '@/components/public/OpenInApp';
 import { ProfessionalExtras } from '@/components/public/ProfessionalExtras';
@@ -27,7 +30,7 @@ import {
   loadProfilePage,
   loadReviews,
 } from '@/lib/public-pages';
-import { siteFeatures } from '@/lib/site-features';
+import { readAppFeatures, siteFeatures } from '@/lib/site-features';
 import {
   NOT_AVAILABLE_TITLE,
   profileDescription,
@@ -106,7 +109,13 @@ export default async function ProfilePage({ params }: Params) {
   const nonce = await cspNonce();
   const desktop = await isDesktop();
   // HZ-09: only while `mvx_consultation` is on; else the page is exactly as before.
-  const consultation = (await siteFeatures()).consultation === true;
+  const [features, app, jar] = await Promise.all([siteFeatures(), readAppFeatures(), cookies()]);
+  const consultation = features.consultation === true;
+  // HZ-08: signed-in members only, while `mvx_shortlist` is on.
+  const shortlist =
+    features.memberShell &&
+    app?.flags.mvx_shortlist?.state === 'on' &&
+    !!jar.get(MEMBER_SESSION_COOKIE);
   const stores = storeLinks();
   const first = firstName(p.display_name);
   const open = `tatva://professionals/${p.slug}`;
@@ -177,6 +186,7 @@ export default async function ProfilePage({ params }: Params) {
                 Request a consultation
               </a>
             ) : null}
+            {shortlist ? <AddToShortlist professionalId={p.id} name={p.display_name} /> : null}
             <ActionCard
               href={open}
               firstName={first}

@@ -1,7 +1,30 @@
-import type { LookResults } from '@tatva/contracts';
+import type { EnquiryLookInput, LookResults } from '@tatva/contracts';
+import Link from 'next/link';
 import type { ReactNode } from 'react';
 import styles from '@/app/site/professionals/professionals.module.css';
+import { enquireHref } from '@/lib/enquiry-look';
 import { DirectoryCards, type CardRow } from './DirectoryCards';
+
+/** INT-03 FR-6: a consultation request that starts with this look (`mvx_consultation`). */
+export function LookConsult({
+  slug,
+  name,
+  look,
+}: {
+  slug: string;
+  name: string;
+  look: EnquiryLookInput | null;
+}) {
+  return (
+    <Link
+      className={styles.more}
+      href={enquireHref(slug, look)}
+      aria-label={`Request a consultation with ${name}`}
+    >
+      Request a consultation
+    </Link>
+  );
+}
 
 /** INT-03 on the web: what was applied, each card's recorded reasons, and an honest empty state. */
 export function LookView({

@@ -1,0 +1,194 @@
+import type { Approval } from '@tatva/contracts';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { router } from 'expo-router';
+import { isReturnPath } from '@/lib/sign-in-flow';
+import { useMessageAction } from '../discovery/MessageAction';
+import { SavedProfessionals } from './SavedProfessionals';
+import { AddToShortlist, HubFindPros, selectedConcept } from './ShortlistActions';
+
+/** INT-03 and HZ-08: the project page's way in, a message about one photo, and Saved professionals. */
+let mockFlags: Record<string, { state: string }> = {};
+const mockRequest = jest.fn<Promise<unknown>, [string, { method?: string }?]>();
+const mockToast = jest.fn();
+const mockStartGated = jest.fn();
+let mockMe: object | null = null;
+jest.mock('@/lib/api', () => ({
+  ...jest.requireActual<object>('@/lib/api'),
+  api: { request: (...a: [string, { method?: string }?]) => mockRequest(...a) },
+}));
+jest.mock('@/lib/features', () => ({
+  ...jest.requireActual<object>('@/lib/features'),
+  useFeatures: () => mockFlags,
+}));
+jest.mock('@/lib/auth', () => ({
+  ...jest.requireActual<object>('@/lib/auth'),
+  useAuth: () => ({
+    state: mockMe ? { kind: 'signed_in', me: mockMe } : { kind: 'signed_out' },
+  }),
+}));
+jest.mock('@/lib/sign-in-flow', () => ({
+  ...jest.requireActual<object>('@/lib/sign-in-flow'),
+  signInFlow: { startGated: (...a: unknown[]) => mockStartGated(...a) },
+}));
+jest.mock('@/components/Overlays', () => ({
+  ...jest.requireActual<object>('@/components/Overlays'),
+  useToast: () => mockToast,
+}));
+jest.mock('@/components/RoleSwitchSheet', () => ({ RoleSwitchSheet: () => null }));
+jest.mock('expo-router', () => {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const { useEffect } = require('react') as { useEffect: (f: () => void, d: unknown[]) => void };
+  return {
+    router: { push: jest.fn(), back: jest.fn(), replace: jest.fn(), canGoBack: () => true },
+    useFocusEffect: (cb: () => void) => useEffect(cb, [cb]),
+  };
+});
+
+const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+const flush = () => act(() => new Promise<void>((r) => setTimeout(r, 0)));
+const row = (subject: number, decision: string, kind = 'redesign') =>
+  ({ subject_kind: kind, subject_id: id(subject), decision }) as Approval;
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  mockFlags = { mvx_look_search: { state: 'on' } };
+  mockMe = { active_role: 'homeowner', roles: ['homeowner'] };
+});
+
+describe('the project page', () => {
+  it('starts from the design approved last that still stands', () => {
+    expect(selectedConcept([])).toBeUndefined();
+    expect(selectedConcept([row(1, 'approved', 'plan')])).toBeUndefined();
+    expect(selectedConcept([row(1, 'withdrawn'), row(1, 'approved'), row(2, 'approved')])).toBe(
+      id(2),
+    );
+    expect(selectedConcept([row(1, 'superseded'), row(1, 'approved')])).toBe(id(1));
+  });
+
+  it('needs only the look switch, and passes the approved design', () => {
+    const view = render(<HubFindPros projectId={id(5)} approvals={[row(1, 'approved')]} />);
+    fireEvent.press(screen.getByTestId('project-find-pros'));
+    expect(router.push).toHaveBeenCalledWith({
+      pathname: '/discover/look',
+      params: { project: id(5), concept: id(1) },
+    });
+    mockFlags = { mvx_shortlist: { state: 'on' } };
+    view.rerender(<HubFindPros projectId={id(5)} approvals={[]} />);
+    expect(screen.queryByTestId('project-find-pros')).toBeNull();
+  });
+});
+
+describe('Ask about this photo', () => {
+  const LOOK = `source=idea&image=${id(7)}`;
+  const TO = `/messages/new/test-pro?from=look&${LOOK}`;
+  function Ask() {
+    const { askAbout, dialogs } = useMessageAction('Test', '/professionals/test-pro', {
+      slug: 'test-pro',
+    });
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const { Text } = require('react-native') as {
+      Text: React.ComponentType<{ onPress: () => void; children: React.ReactNode }>;
+    };
+    return (
+      <>
+        <Text onPress={() => askAbout(LOOK)}>ask</Text>
+        {dialogs}
+      </>
+    );
+  }
+
+  it('opens a new message with the photo, without asking whether one is open', () => {
+    render(<Ask />);
+    fireEvent.press(screen.getByText('ask'));
+    expect(router.push).toHaveBeenCalledWith(TO);
+    expect(mockRequest).not.toHaveBeenCalled();
+  });
+
+  it('a guest signs in and comes back to the same photo', () => {
+    mockMe = null;
+    render(<Ask />);
+    fireEvent.press(screen.getByText('ask'));
+    expect(mockStartGated).toHaveBeenCalledWith(expect.any(String), TO);
+    expect(router.push).toHaveBeenCalledWith('/sign-in');
+    expect(isReturnPath(TO)).toBe(true);
+    expect(isReturnPath('/messages/new/test-pro?from=look&next=https://x.example')).toBe(false);
+  });
+});
+
+describe('Saved professionals', () => {
+  const entry = {
+    professional_id: id(9),
+    available: true,
+    slug: 'test-pro',
+    display_name: 'TEST Pro',
+    business_name: null,
+    trade: 'Carpenter',
+    note: null,
+    added_at: '2026-12-01T00:00:00Z',
+  };
+
+  it('lists them, opens a profile, and removes with an undo', async () => {
+    mockRequest.mockResolvedValue({ entries: [entry], limit: 10, can_edit: true });
+    render(<SavedProfessionals showEmpty />);
+    await flush();
+    fireEvent.press(screen.getByText('TEST Pro'));
+    expect(router.push).toHaveBeenCalled();
+    fireEvent.press(screen.getByLabelText('Remove TEST Pro from saved'));
+    await flush();
+    expect(mockRequest).toHaveBeenCalledWith(
+      `/me/saved-professionals/${id(9)}`,
+      expect.objectContaining({ method: 'DELETE' }),
+    );
+    (mockToast.mock.calls[0] as [string, { onPress: () => void }])[1].onPress();
+    await flush();
+    expect(mockRequest).toHaveBeenCalledWith(
+      `/me/saved-professionals/${id(9)}`,
+      expect.objectContaining({ method: 'PUT' }),
+    );
+  });
+
+  it('says when there are none, and offers a retry when it fails', async () => {
+    mockRequest.mockResolvedValue({ entries: [], limit: 10, can_edit: true });
+    const view = render(<SavedProfessionals showEmpty />);
+    await flush();
+    expect(screen.getByText('No saved professionals yet.')).toBeTruthy();
+    view.unmount();
+    mockRequest.mockRejectedValue(new Error('down'));
+    render(<SavedProfessionals showEmpty />);
+    await flush();
+    expect(screen.getByText('Try again')).toBeTruthy();
+  });
+});
+
+describe('Add to shortlist', () => {
+  const home = { id: id(5), name: 'Our flat', role: 'owner', invite_id: null };
+  const calls = (method: string) =>
+    mockRequest.mock.calls.filter(([, o]) => o?.method === method).map(([path]) => path);
+  beforeEach(() => {
+    mockFlags = { mvx_shortlist: { state: 'on' } };
+  });
+
+  it.each([
+    ['the project they can edit', [home], `/home-projects/${id(5)}/shortlist/${id(9)}`],
+    ['Saved with no project', [], `/me/saved-professionals/${id(9)}`],
+  ])('adds to %s, and Undo takes it off the same list', async (_, data, path) => {
+    mockRequest.mockImplementation((p) =>
+      Promise.resolve(p === '/me/projects' ? { data } : { entries: [], limit: 10, can_edit: true }),
+    );
+    render(<AddToShortlist professionalId={id(9)} own={false} />);
+    fireEvent.press(screen.getByTestId('add-to-shortlist'));
+    await flush();
+    expect(calls('PUT')).toEqual([path]);
+    fireEvent.press(screen.getByTestId('add-to-shortlist'));
+    await flush();
+    expect(calls('DELETE')).toEqual([path]);
+  });
+
+  it('is not on their own profile, or while the switch is off', () => {
+    const view = render(<AddToShortlist professionalId={id(9)} own />);
+    expect(screen.queryByTestId('add-to-shortlist')).toBeNull();
+    mockFlags = {};
+    view.rerender(<AddToShortlist professionalId={id(9)} own={false} />);
+    expect(screen.queryByTestId('add-to-shortlist')).toBeNull();
+  });
+});

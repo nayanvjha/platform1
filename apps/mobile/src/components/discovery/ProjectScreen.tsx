@@ -17,6 +17,7 @@ import { track } from '@/lib/analytics';
 import { useAuth } from '@/lib/auth';
 import { useAppFlags } from '@/lib/boards';
 import { formatDay, formatTime } from '@/lib/dates';
+import { featureOn, useFeatures } from '@/lib/features';
 import { discoveryApi, usePublicRead } from '@/lib/discovery';
 import { DoneOnTatva } from './DoneOnTatva';
 import { discoverHref } from '@/lib/nav-v3';
@@ -161,13 +162,14 @@ export function ProjectScreen({
   const name = p?.professional.display_name ?? '';
   const first = firstOf(name);
   const profilePath = `/professionals/${p?.professional.slug ?? slug ?? ''}`;
-  const { onMessage, dialogs } = useMessageAction(
+  const { onMessage, askAbout, dialogs } = useMessageAction(
     first,
     slug ? `${profilePath}/work/${id}` : portfolioWorkHref(id),
     { slug: p?.professional.slug ?? slug ?? null },
   );
 
   // C-04 from the viewer while `features.boards` is on (MB-3, OD-18); a guest signs in first.
+  const lookOn = featureOn(useFeatures(), 'mvx_look_search');
   const flags = useAppFlags();
   const saver = useSaveToBoard(slug ? `${profilePath}/work/${id}` : portfolioWorkHref(id));
 
@@ -516,6 +518,15 @@ export function ProjectScreen({
                 const img = imageAt(i);
                 setViewer(null);
                 if (img) saver.open({ portfolioImageId: img.id, roomType: p.room_type });
+              }
+            : undefined
+        }
+        onAsk={
+          p && lookOn && !own && !offline && contact !== 'blocked'
+            ? (i) => {
+                const img = imageAt(i);
+                setViewer(null);
+                if (img) askAbout(`source=idea&image=${img.id}`);
               }
             : undefined
         }

@@ -11,6 +11,8 @@ import { BUDGET_BANDS } from '@/lib/pro-registration';
 
 /** HZ-09 on the web: the words of the consultation form and the thread (the phone's). */
 export const CONSULT_COPY = {
+  lookTitle: 'The look',
+  lookRemove: 'Remove the look',
   title: 'Request a consultation',
   intro: (name: string) => `Tell ${name} about the room once. They can answer in one reply.`,
   newToTatva: 'New to Tatva. No reply time yet.',

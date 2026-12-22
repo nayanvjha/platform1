@@ -8,6 +8,7 @@ import {
   ConsultationMode,
   ConsultationTimeline,
   type ConsultationWindow,
+  type EnquiryLookInput,
   LocalityList,
   type ProBudgetBand,
   ProjectContext,
@@ -17,8 +18,10 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import styles from '../plan-studio/studio.module.css';
 import { signInHref } from '../sharing/return-path';
+import { enquireHref } from '@/lib/enquiry-look';
 import { BUDGET_BANDS } from '@/lib/pro-registration';
 import { memberFetch } from '@/lib/member-api';
+import { LookCard, type ShownLook } from './LookCard';
 import { type FormDraft, readDraft, writeDraft } from './consultation-draft';
 import { consultationApi } from './consultation-client';
 import {
@@ -61,6 +64,7 @@ export function ConsultationForm({
   replies,
   share = false,
   concepts = false,
+  look = null,
   prefill = false,
 }: {
   professionalId: string;
@@ -72,6 +76,8 @@ export function ConsultationForm({
   share?: boolean;
   /** Tatva AI concepts too (`ai_redesign` and `sharing`). */
   concepts?: boolean;
+  /** INT-03: the look the member came from: the ids to send and what they stand for. */
+  look?: { send: EnquiryLookInput; shown: ShownLook } | null;
   /** `mvx_project_context` is on: the project's own answers are filled in. */
   prefill?: boolean;
 }) {
@@ -84,6 +90,7 @@ export function ConsultationForm({
   const [windows, setWindows] = useState<ConsultationWindow[]>([]);
   const [message, setMessage] = useState('');
   const [project, setProject] = useState<ProjectBody>(NO_PROJECT);
+  const [sentLook, setSentLook] = useState(look);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -193,6 +200,7 @@ export function ConsultationForm({
       windows: asked,
       ...(message.trim() ? { message: message.trim() } : {}),
       ...project,
+      ...(sentLook ? { look: sentLook.send } : {}),
     };
     const answers = JSON.stringify(body);
     if (attempt.current?.answers !== answers)
@@ -228,9 +236,7 @@ export function ConsultationForm({
         <h1 className={styles.display}>{CONSULT_COPY.title}</h1>
         <p>
           {CONSULT_COPY.signIn}{' '}
-          <a href={signInHref(`/professionals/${encodeURIComponent(slug)}/enquire`)}>
-            {CONSULT_COPY.signInLink}
-          </a>
+          <a href={signInHref(enquireHref(slug, sentLook?.send))}>{CONSULT_COPY.signInLink}</a>
         </p>
       </main>
     );
@@ -251,6 +257,7 @@ export function ConsultationForm({
         noValidate
         style={{ display: 'grid', gap: 'var(--tv-space-16)' }}
       >
+        {sentLook ? <LookCard look={sentLook.shown} onRemove={() => setSentLook(null)} /> : null}
         <Select
           label={CONSULT_COPY.room}
           value={room}

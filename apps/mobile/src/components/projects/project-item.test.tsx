@@ -24,6 +24,11 @@ jest.mock('@/lib/connection', () => ({
   ...jest.requireActual<object>('@/lib/connection'),
   useOfflineGate: () => ({ disabled: false, reason: undefined }),
 }));
+let mockLook = false;
+jest.mock('@/lib/features', () => ({
+  ...jest.requireActual<object>('@/lib/features'),
+  useFeatures: () => (mockLook ? { mvx_look_search: { state: 'on' } } : {}),
+}));
 jest.mock('expo-router', () => ({
   router: { push: jest.fn(), back: jest.fn(), replace: jest.fn(), canGoBack: () => true },
   useFocusEffect: jest.fn(),
@@ -104,6 +109,23 @@ describe('one picture saved in a project (024)', () => {
     await flush();
     expect(mockRequest.mock.calls.some(([, o]) => o?.method === 'DELETE')).toBe(true);
     expect(router.back).toHaveBeenCalled();
+  });
+
+  it('INT-03: a Tatva AI concept leads to professionals for it, never for a professional', async () => {
+    mockLook = true;
+    const view = show(<ProjectItemScreen projectId={HP} itemId={ITEM} />);
+    await flush();
+    fireEvent.press(screen.getByTestId('item-find-pros'));
+    expect(router.push).toHaveBeenCalledWith({
+      pathname: '/discover/look',
+      params: { concept: VERSION, project: HP },
+    });
+    view.unmount();
+    role = 'professional';
+    show(<ProjectItemScreen projectId={HP} itemId={ITEM} />);
+    await flush();
+    expect(screen.queryByTestId('item-find-pros')).toBeNull();
+    mockLook = false;
   });
 
   it('someone who can only view has no Remove', async () => {

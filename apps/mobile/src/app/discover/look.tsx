@@ -55,16 +55,19 @@ export default function LookScreen() {
   const params = useLocalSearchParams<{
     board?: string;
     image?: string;
+    /** A Tatva AI concept: a kept version, or a room design (its approved version). */
+    concept?: string;
     style?: string;
     project?: string;
   }>();
-  // A Tatva AI concept names its chosen style; it has no board or photo of its own.
-  const concept = uuid(params.style);
   const board = uuid(params.board);
   const image = board ? undefined : uuid(params.image);
+  const concept = board || image ? undefined : uuid(params.concept);
+  // A concept that is not kept yet names the style it was made with.
+  const style = board || image || concept ? undefined : uuid(params.style);
   const offline = useOffline();
   /** Null until a chip is removed: the server then reads the look's own styles. */
-  const [styleIds, setStyleIds] = useState<string[] | null>(concept ? [concept] : null);
+  const [styleIds, setStyleIds] = useState<string[] | null>(style ? [style] : null);
   /** Undefined until the member picks: the project's city is used. Null is "Any city". */
   const [picked, setPicked] = useState<string | null | undefined>(undefined);
   const [cities, setCities] = useState<LookResults['cities']>([]);
@@ -81,7 +84,7 @@ export default function LookScreen() {
     busy: boolean;
   } | null>(null);
   const [attempt, setAttempt] = useState(0);
-  const key = JSON.stringify([board, image, styleIds, city, budget, trade, attempt]);
+  const key = JSON.stringify([board, image, concept, styleIds, city, budget, trade, attempt]);
   const [settled, setSettled] = useState<{
     key: string;
     data: LookResults | null;
@@ -90,6 +93,7 @@ export default function LookScreen() {
   const query = (): LookQuery => ({
     ...(board ? { board_id: board } : {}),
     ...(image ? { portfolio_image_id: image } : {}),
+    ...(concept ? { concept_id: concept } : {}),
     ...(styleIds ? { style_ids: styleIds } : {}),
     ...(city ? { city } : {}),
     ...(budget ? { budget_band: budget } : {}),

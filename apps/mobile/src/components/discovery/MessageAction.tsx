@@ -45,6 +45,8 @@ export function useMessageAction(
   } = { slug: null },
 ): {
   onMessage: () => void;
+  /** INT-03 FR-7: a new message about one photo, open conversation or not. */
+  askAbout: (lookQuery: string) => void;
   dialogs: ReactNode;
 } {
   const { state } = useAuth();
@@ -62,16 +64,27 @@ export function useMessageAction(
           : target.ideaId
             ? `${to}?from=idea&idea=${target.ideaId}`
             : to;
-  const onMessage = () => {
+  /** A guest signs in first, a professional is offered their homeowner profile. False: go on. */
+  const gated = (to: string) => {
     if (!me) {
-      signInFlow.startGated(
-        PROFILE.signInContext(first),
-        slug ? withIdea(`/messages/new/${slug}`) : returnTo,
-      );
+      signInFlow.startGated(PROFILE.signInContext(first), to);
       router.push('/sign-in');
-    } else if (me.active_role === 'professional') {
+      return true;
+    }
+    if (me.active_role === 'professional') {
       setOpen(me.roles.includes('homeowner') ? 'switch' : 'add');
-    } else if (slug) {
+      return true;
+    }
+    return false;
+  };
+  const askAbout = (lookQuery: string) => {
+    if (!slug) return;
+    const to = `/messages/new/${slug}?from=look&${lookQuery}`;
+    if (!gated(to)) router.push(to);
+  };
+  const onMessage = () => {
+    if (gated(slug ? withIdea(`/messages/new/${slug}`) : returnTo)) return;
+    if (slug) {
       if (target.viewer !== undefined) {
         const to = messageTarget(slug, target.viewer);
         if (to) router.push(withIdea(to));
@@ -102,5 +115,5 @@ export function useMessageAction(
       ) : null}
     </>
   );
-  return { onMessage, dialogs };
+  return { onMessage, askAbout, dialogs };
 }

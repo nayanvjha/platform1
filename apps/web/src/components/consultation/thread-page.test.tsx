@@ -13,6 +13,7 @@ vi.mock('./consultation-client', () => ({
     messages: vi.fn(),
     detail: vi.fn(),
     request: vi.fn(),
+    look: vi.fn(),
     markRead: vi.fn(),
     send: vi.fn(),
     respond: vi.fn(),
@@ -85,6 +86,30 @@ afterEach(() => {
   act(() => root.unmount());
   host.remove();
   vi.useRealTimers();
+});
+
+describe('the look sent with the request (INT-03)', () => {
+  it('shows it while the switch is on, and stands without one', async () => {
+    api.look.mockImplementation(() =>
+      ok({ source: 'idea', styles: ['Warm modern'], image: null, credit: 'Photo: Rohit Bansal' }),
+    );
+    await open();
+    expect(api.look).not.toHaveBeenCalled();
+    await act(async () => {
+      root.render(<ThreadPage conversationId="c1" look />);
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    const card = host.querySelector('[data-testid="look-card"]')!;
+    expect(card.textContent).toContain('Warm modern');
+    expect(card.textContent).toContain('Photo: Rohit Bansal');
+    expect(card.querySelector('button')).toBeNull();
+    api.look.mockImplementation(() => refused(404, 'NOT_FOUND'));
+    await act(async () => {
+      root.render(<ThreadPage conversationId="c2" look />);
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(host.textContent).toContain('Hello');
+  });
 });
 
 describe('the thread refresh', () => {

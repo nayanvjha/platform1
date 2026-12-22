@@ -20,6 +20,7 @@ import {
 } from '@tatva/db';
 import { sql } from 'drizzle-orm';
 import type { UserActor } from '../../common/access/current-user.decorator';
+import type { Tx } from '../../common/database/transaction';
 import { ApiError } from '../../common/errors/api-error';
 import { DB } from '../../infra/infra.module';
 import { FeatureFlagsService } from '../settings/feature-flags.service';
@@ -37,6 +38,25 @@ interface EntryRow {
   display_name: string | null;
   business_name: string | null;
   trade: string | null;
+}
+
+/**
+ * HZ-08 FR-1: a new project takes the professionals its owner saved while they had none, oldest
+ * first, inside the transaction that makes the project. One who is hidden, gone or blocked (either
+ * way) stays in Saved. The caller checks the switches.
+ */
+export async function takeSavedProfessionals(tx: Tx, me: string, projectId: string): Promise<void> {
+  await tx.execute(sql`
+    WITH taken AS (
+      DELETE FROM saved_professionals s
+       USING professionals pr, users pu
+       WHERE s.user_id = ${me} AND pr.id = s.professional_id AND pu.id = pr.user_id
+         AND ${sql.raw(professionalPublicSql('pr', 'pu'))}
+         AND NOT ${sql.raw(blockedBetweenSql('s.user_id', 'pr.user_id'))}
+      RETURNING s.professional_id, s.created_at
+    )
+    INSERT INTO project_shortlist (home_project_id, professional_id, added_by_user_id, created_at)
+    SELECT ${projectId}, professional_id, ${me}, created_at FROM taken`);
 }
 
 /**

@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import styles from '../plan-studio/studio.module.css';
 import { DECLINE_REASON_LABEL } from '@tatva/core';
 import { AnswerForm } from './AnswerForm';
+import { ThreadLook } from './LookCard';
 import { ProTools } from './ProTools';
 import { threadApi } from './consultation-client';
 import {
@@ -27,10 +28,13 @@ import {
 export function ThreadPage({
   conversationId,
   plans = false,
+  look = false,
 }: {
   conversationId: string;
   /** The web plan pages are on, so a plan sent here can be opened. */
   plans?: boolean;
+  /** `mvx_look_search` is on: show the look sent with the request. */
+  look?: boolean;
 }) {
   const [msgs, setMsgs] = useState<Message[] | 'loading' | 'failed' | 'gone'>('loading');
   const [detail, setDetail] = useState<ConversationDetail | null>(null);
@@ -146,6 +150,7 @@ export function ThreadPage({
           ) : null}
         </section>
       ) : null}
+      {look ? <ThreadLook conversationId={conversationId} /> : null}
       {msgs === 'loading' ? <p className={styles.muted}>{CONSULT_COPY.loading}</p> : null}
       {msgs === 'failed' ? (
         <div role="alert">

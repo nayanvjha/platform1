@@ -173,6 +173,7 @@ export class ConsultationService {
                 file_ids: [],
               },
               ...(body.project_share ? { project_share: body.project_share } : {}),
+              ...(body.look ? { look: body.look } : {}),
             },
             limits,
             gates,

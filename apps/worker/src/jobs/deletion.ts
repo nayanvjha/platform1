@@ -403,9 +403,10 @@ async function eraseUser(tx: TransactionSql, userId: string): Promise<void> {
   await tx`DELETE FROM saved_directory_searches WHERE user_id = ${userId}`;
   // HZ-08 (0334): professionals saved outside a project.
   await tx`DELETE FROM saved_professionals WHERE user_id = ${userId}`;
-  // INT-03 (0333): the photo and styles the person chose to send with their enquiries.
+  // INT-03 (0333): the photo and styles sent with an enquiry, whichever of the two people is erased.
   await tx`DELETE FROM conversation_looks WHERE conversation_id IN
-             (SELECT id FROM conversations WHERE homeowner_user_id = ${userId})`;
+             (SELECT id FROM conversations WHERE homeowner_user_id = ${userId}
+                 OR professional_id IN (SELECT id FROM professionals WHERE user_id = ${userId}))`;
   // HZ-09 (0271): the structured facts of the consultation requests the person sent (area, budget,
   // pincode, note). The first message stays with the conversation as any message does (KEEP).
   await tx`DELETE FROM consultation_requests WHERE requested_by_user_id = ${userId}`;

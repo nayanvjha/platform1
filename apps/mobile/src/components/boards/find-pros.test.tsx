@@ -15,9 +15,10 @@ jest.mock('@/lib/api', () => {
   };
 });
 const mockBoard = '00000000-0000-4000-8000-000000000009';
+let mockParams: Record<string, string> = { board: mockBoard };
 jest.mock('expo-router', () => ({
   router: { push: jest.fn(), back: jest.fn(), canGoBack: () => true, replace: jest.fn() },
-  useLocalSearchParams: () => ({ board: mockBoard }),
+  useLocalSearchParams: () => mockParams,
 }));
 // HZ-11 badges have their own route and tests.
 jest.mock('@/lib/project-city', () => ({
@@ -121,4 +122,23 @@ it('asks again in the chosen city, and loads the next page', async () => {
     city: 'gurugram',
     offset: 1,
   });
+});
+
+it('names a kept concept by its id, and a fresh one by its style', async () => {
+  for (const [params, body] of [
+    [{ concept: id(20) }, { concept_id: id(20) }],
+    [{ style: id(21) }, { style_ids: [id(21)] }],
+  ] as const) {
+    mockParams = params;
+    mockRequest.mockReset();
+    mockRequest.mockResolvedValue(look([{ id: id(7), name: 'TEST Modern' }], [result]));
+    const view = render(
+      <SafeAreaProvider initialMetrics={metrics}>
+        <LookScreen />
+      </SafeAreaProvider>,
+    );
+    await settle();
+    expect(mockRequest.mock.calls[0]![1]!.body).toEqual(body);
+    view.unmount();
+  }
 });

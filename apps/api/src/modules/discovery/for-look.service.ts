@@ -54,8 +54,8 @@ const titleCase = (slug: string) =>
     .join(' ');
 
 /**
- * INT-03: professionals for a look. The look is styles read from the member's own board or from a
- * public photo (or the chips they kept). Only listed professionals, never a blocked pair, never the
+ * INT-03: professionals for a look. The look is styles read from the member's own board, a public
+ * photo or a Tatva AI concept (or the chips they kept). Only listed professionals, never a blocked pair, never the
  * member themself. City and trade exclude; style and budget order; every reason is counted from
  * records. Nothing is sent, stored or logged.
  */
@@ -115,6 +115,7 @@ export class ForLookService {
     const band = body.budget_band ?? null;
     const limit = body.limit ?? LOOK_PAGE_MAX;
     // A look with no style left has nothing to fit: suggest nobody rather than the whole trade.
+    // A concept made with no recorded style reads as no look: trade, city and budget still apply.
     const nothingToFit =
       !ids.length && !!(body.board_id || body.portfolio_image_id || body.style_ids);
     const offset = body.offset ?? 0;
@@ -291,7 +292,55 @@ export class ForLookService {
          LIMIT ${LOOK_STYLE_MAX}`;
       return rows.map((r) => r.style_id);
     }
+    if (body.concept_id) return this.conceptStyle(sql, viewerId, body.concept_id);
     return [];
+  }
+
+  /**
+   * The style a Tatva AI concept was made with. A concept made from another ("another look", a
+   * copy) has none of its own and takes the earlier one's. `id` is a version, or a room design whose
+   * approved version is meant. 404 unless the viewer owns it, or it is saved or approved on a home
+   * project they are on in a homeowner's role.
+   */
+  private async conceptStyle(sql: Sql, viewerId: string | null, id: string): Promise<string[]> {
+    if (!viewerId) throw notFound();
+    const [seen] = await sql<{ id: string }[]>`
+      WITH homes AS (
+        SELECT hp.id FROM home_projects hp
+         WHERE hp.deleted_at IS NULL
+           AND (hp.owner_user_id = ${viewerId}
+                OR EXISTS (SELECT 1 FROM project_members m
+                            WHERE m.project_id = hp.id AND m.user_id = ${viewerId}
+                              AND m.status = 'active' AND m.role <> 'professional'))
+      )
+      SELECT v.id FROM redesign_versions v
+        JOIN design_projects dp ON dp.id = v.project_id AND dp.deleted_at IS NULL
+       WHERE v.made_with_ai
+         AND (v.id = ${id} OR (dp.id = ${id} AND v.id = dp.approved_redesign_version_id))
+         AND (dp.owner_user_id = ${viewerId}
+              OR (v.id = dp.approved_redesign_version_id
+                  AND dp.home_project_id IN (SELECT id FROM homes))
+              OR EXISTS (SELECT 1 FROM project_assets pa
+                          WHERE pa.redesign_version_id = v.id AND pa.deleted_at IS NULL
+                            AND pa.project_id IN (SELECT id FROM homes)))`;
+    if (!seen) throw notFound();
+    const rows = await sql<{ style_id: string }[]>`
+      WITH RECURSIVE chain AS (
+        SELECT v.run_id, v.source_version_id, 1 AS step
+          FROM redesign_versions v WHERE v.id = ${seen.id}
+        UNION ALL
+        SELECT v.run_id, v.source_version_id, chain.step + 1
+          FROM chain
+          LEFT JOIN room_redesigns made ON made.run_id = chain.run_id
+          JOIN redesign_versions v
+            ON v.id = COALESCE((made.request->>'variations_of')::uuid, chain.source_version_id)
+         WHERE chain.step < 10
+      )
+      SELECT made.request->>'style_id' AS style_id
+        FROM chain JOIN room_redesigns made ON made.run_id = chain.run_id
+       WHERE made.request->>'style_id' IS NOT NULL
+       ORDER BY chain.step LIMIT 1`;
+    return rows.map((r) => r.style_id);
   }
 
   private async photos(sql: Sql, professionalId: string, styleIds: string[], name: string) {
