@@ -76,9 +76,15 @@ export function SignInPage({
 /** DS-008 task 14: masked phone, sessions with "This browser" marked, and sign-out. */
 export function AccountPage({
   accessibility = false,
+  portfolioImport = false,
+  portfolioRequests = false,
 }: {
   /** SMC-29: the Accessibility row, while `smc_accessibility_settings` is on. */
   accessibility?: boolean;
+  /** HZ-04: "Import a finished job", while `mvx_portfolio_import` is on. */
+  portfolioImport?: boolean;
+  /** HZ-04: "Portfolio requests", while `portfolio_consent` is on. */
+  portfolioRequests?: boolean;
 } = {}) {
   const router = useRouter();
   const [member, setMember] = useState<MemberState>({ kind: 'loading' });
@@ -130,6 +136,16 @@ export function AccountPage({
       <p>
         <a href="/studio/plan/projects">{ACCOUNT_COPY.projects}</a> ·{' '}
         <a href="/account/credits">Credits</a> ·{' '}
+        {portfolioImport ? (
+          <>
+            <a href="/account/portfolio-import">Import a finished job</a> ·{' '}
+          </>
+        ) : null}
+        {portfolioRequests ? (
+          <>
+            <a href="/account/portfolio-requests">Portfolio requests</a> ·{' '}
+          </>
+        ) : null}
         {accessibility ? (
           <>
             <a href="/account/accessibility">{ACCESSIBILITY_COPY.title}</a> ·{' '}
