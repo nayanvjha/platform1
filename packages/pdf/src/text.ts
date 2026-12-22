@@ -54,7 +54,28 @@ export function scriptRuns(text: string): { deva: boolean; text: string }[] {
   return runs;
 }
 
-/** Splits `text` into lines no wider than `max` (a word longer than a line is cut). */
+/**
+ * The places `word` may be cut: before a new cluster. Never inside a surrogate pair, never before a
+ * mark or a joiner, and never after a virama or a joiner, so a joined Devanagari letter stays whole.
+ */
+function cutPoints(word: string): number[] {
+  const cuts: number[] = [];
+  let at = 0;
+  let joined = false;
+  for (const ch of word) {
+    if (at > 0 && !joined && !/[\p{M}\u200c\u200d]/u.test(ch)) cuts.push(at);
+    joined = ch === '\u094d' || ch === '\u200c' || ch === '\u200d';
+    at += ch.length;
+  }
+  cuts.push(at);
+  return cuts;
+}
+
+/**
+ * Splits `text` into lines no wider than `max` (a word longer than a line is cut between clusters).
+ * Measuring is the slow part, so a cut is found by doubling and then halving: a few short measures
+ * for each line, whatever the length of the word. One cluster is always taken, even if too wide.
+ */
 export function wrapText(text: string, max: number, width: (s: string) => number): string[] {
   const words = text.split(/\s+/).filter(Boolean);
   const lines: string[] = [];
@@ -66,14 +87,33 @@ export function wrapText(text: string, max: number, width: (s: string) => number
       continue;
     }
     if (line) lines.push(line);
-    let rest = word;
-    while (width(rest) > max && rest.length > 1) {
-      let cut = rest.length - 1;
-      while (cut > 1 && width(rest.slice(0, cut)) > max) cut--;
-      lines.push(rest.slice(0, cut));
-      rest = rest.slice(cut);
+    const cuts = cutPoints(word);
+    const last = cuts.length - 1;
+    let start = 0;
+    let first = 0; // the first cut point after `start`
+    for (;;) {
+      const fits = (i: number) => width(word.slice(start, cuts[i])) <= max;
+      let good = first;
+      let bad = last + 1;
+      for (let step = 1; good < last; step *= 2) {
+        const probe = Math.min(first + step, last);
+        if (!fits(probe)) {
+          bad = probe;
+          break;
+        }
+        good = probe;
+      }
+      while (bad - good > 1) {
+        const mid = (good + bad) >> 1;
+        if (fits(mid)) good = mid;
+        else bad = mid;
+      }
+      if (good === last) break;
+      lines.push(word.slice(start, cuts[good]));
+      start = cuts[good]!;
+      first = good + 1;
     }
-    line = rest;
+    line = word.slice(start);
   }
   if (line) lines.push(line);
   return lines.length ? lines : [''];
