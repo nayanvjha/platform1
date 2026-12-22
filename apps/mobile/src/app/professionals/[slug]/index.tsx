@@ -1,4 +1,9 @@
-import { ProfessionalPage, ProfessionalProfile, type ReviewSummary } from '@tatva/contracts';
+import {
+  ProfessionalPage,
+  ProfessionalProfile,
+  PublicClaims,
+  type ReviewSummary,
+} from '@tatva/contracts';
 import { istMonth, profilePhotoOf } from '@tatva/core';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Icon, type IconName } from '@tatva/icons/native';
@@ -22,6 +27,7 @@ import { FactsSheet } from '@/components/discovery/FactsSheet';
 import { useMessageAction } from '@/components/discovery/MessageAction';
 import { OrderingSheet } from '@/components/discovery/OrderingSheet';
 import { ProfessionalExtras } from '@/components/discovery/ProfessionalExtras';
+import { ProfileClaims } from '@/components/discovery/ProfileClaims';
 import { ProfilePageFacts, ReportAndHelp } from '@/components/discovery/ProfilePageFacts';
 import { ProfileReviews } from '@/components/reviews/ProfileReviews';
 import { ProjectCard } from '@/components/discovery/ProjectCard';
@@ -39,7 +45,14 @@ import { useAuth } from '@/lib/auth';
 import { formatDay, formatTime } from '@/lib/dates';
 import { useFeatures } from '@/lib/features';
 import { REVIEW_COPY } from '@/lib/reviews';
-import { PROFILE_V2, priceBandText, profilePageApi, profileV2On } from '@/lib/profile-page';
+import {
+  PROFILE_V2,
+  priceBandText,
+  profileClaimsApi,
+  profileClaimsOn,
+  profilePageApi,
+  profileV2On,
+} from '@/lib/profile-page';
 import { discoveryApi, lastOrderingText, peekOf, usePublicRead } from '@/lib/discovery';
 import { siteUrl } from '@/lib/links';
 import { discoverHref } from '@/lib/nav-v3';
@@ -100,13 +113,21 @@ export default function ProfileScreen() {
   const p = read.data;
   const peek = peekOf(slug);
   // HZ-07: the page v2 when its switch is on and its facts route answers; else the old page.
-  const v2On = profileV2On(useFeatures());
+  const features = useFeatures();
+  const v2On = profileV2On(features);
   const pageRead = usePublicRead(
     v2On && slug ? `profile-page:${slug}` : null,
     () => profilePageApi(slug, SCREEN),
     ProfessionalPage,
   );
   const v2 = v2On && pageRead.status !== 'not_found';
+  // HZ-03 part 2 seam: "Checked by Tatva" reads its own route; a 404 or a failure leaves it out.
+  const claimsOn = v2 && profileClaimsOn(features);
+  const claimsRead = usePublicRead(
+    claimsOn && slug ? `profile-claims:${slug}` : null,
+    () => profileClaimsApi(slug, SCREEN),
+    PublicClaims,
+  );
   const facts = v2 ? pageRead.data : null;
   const [summary, setSummary] = useState<ReviewSummary | null>(null);
   const onSummary = useCallback((s: ReviewSummary) => setSummary(s), []);
@@ -392,6 +413,7 @@ export default function ProfileScreen() {
                   setSheet('facts');
                 }}
               />
+              {claimsOn ? <ProfileClaims claims={claimsRead.data} /> : null}
               <View style={styles.facts}>
                 {v2 && ratingLine ? (
                   <Text variant="label" testID="profile-rating">
