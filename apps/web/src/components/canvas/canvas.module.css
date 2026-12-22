@@ -672,3 +672,8 @@
   background: var(--tv-surface-raised) center / cover no-repeat;
   font-size: var(--tv-type-caption-size);
 }
+
+.assistChoices {
+  flex-flow: row wrap;
+  gap: var(--tv-space-8) var(--tv-space-16);
+}

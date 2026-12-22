@@ -14,6 +14,7 @@ import {
 } from '@tatva/contracts';
 import { useEffect, useRef, useState } from 'react';
 import { giveAiConsent, readAiStatus } from '@/components/ai-helpers/ai-client';
+import { Button } from '@/components/ui/Button';
 import { ConsentBody } from '@/components/ai-helpers/AiFrame';
 import {
   applyAssist,
@@ -29,6 +30,10 @@ const LOOK_MS = 2000;
 const FAILED = 'Tatva AI could not finish this. Your saves were not changed and nothing was used.';
 const day = (iso: string) =>
   new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+const picks = (d: MoodboardAssistState['directions'][number]) => {
+  const n = d.picks.saves.length + d.picks.products.length;
+  return `${n} ${n === 1 ? 'pick' : 'picks'}`;
+};
 const limitWords = (at: unknown) =>
   `You have used this month’s Tatva AI allowance.${typeof at === 'string' ? ` It resets on ${day(at)}.` : ''}`;
 
@@ -212,14 +217,9 @@ export function AssistDialog({
             <button type="button" className={styles.textButton} onClick={() => setPreview(null)}>
               Discard
             </button>
-            <button
-              type="button"
-              className={styles.textButton}
-              disabled={busy}
-              onClick={() => void apply()}
-            >
+            <Button disabled={busy} onClick={() => void apply()}>
               Apply direction
-            </button>
+            </Button>
           </div>
         </>
       ) : done ? (
@@ -234,12 +234,11 @@ export function AssistDialog({
                   ))}
                 </span>
                 <p>
-                  {d.palette.map((c) => c.name).join(', ')}.{' '}
+                  Colours: {d.palette.map((c) => c.name).join(', ')}. Materials and furniture:{' '}
                   {[...d.materials.slice(0, 3), ...d.furniture.slice(0, 3)].join(', ')}.
                 </p>
                 <p className={styles.muted}>
-                  {d.why} {d.picks.saves.length + d.picks.products.length} picks.
-                  {run.applied_direction === i ? ' On your moodboard.' : ''}
+                  {d.why} {picks(d)}.{run.applied_direction === i ? ' On your moodboard.' : ''}
                 </p>
                 <button
                   type="button"
@@ -306,7 +305,7 @@ export function AssistDialog({
               />
             </label>
           </div>
-          <fieldset className={styles.fields}>
+          <fieldset className={`${styles.fields} ${styles.assistChoices}`}>
             <legend>Colours to avoid</legend>
             {ASSIST_AVOID_COLOURS.map((c) => {
               const list = brief.avoid_colours ?? [];
@@ -359,26 +358,16 @@ export function AssistDialog({
                 sent. No picture is sent.
               </p>
               <ConsentBody />
-              <button
-                type="button"
-                className={styles.textButton}
-                disabled={busy}
-                onClick={() => void agree()}
-              >
+              <Button disabled={busy} onClick={() => void agree()}>
                 Agree and continue
-              </button>
+              </Button>
             </>
           ) : cap && !cap.enabled ? (
             <p>Tatva AI suggestions are switched off right now.</p>
           ) : (
-            <button
-              type="button"
-              className={styles.textButton}
-              disabled={busy || reached}
-              onClick={() => void ask(brief)}
-            >
+            <Button disabled={busy || reached} onClick={() => void ask(brief)}>
               Suggest (uses one Tatva AI design)
-            </button>
+            </Button>
           )}
         </>
       )}

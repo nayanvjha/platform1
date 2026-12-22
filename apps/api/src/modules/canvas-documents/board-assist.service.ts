@@ -52,6 +52,14 @@ interface RunRow {
 const AVOID_DE = 20;
 type Placed = Omit<CanvasElement, 'id' | 'z' | 'file_id' | 'version'>;
 
+const MARKED: ReadonlySet<string> = new Set(['swatch', 'image', 'product']);
+
+/** A photo comes in at up to 800 wide; here it fits its place in the three columns. */
+function intoCell(e: Placed): Placed {
+  const k = Math.min(1, 240 / Math.max(e.w, 1), 320 / Math.max(e.h, 1));
+  return { ...e, w: Math.round(e.w * k), h: Math.round(e.h * k) };
+}
+
 /** The same answer led by its next colour, material and kind of furniture. */
 function turned(m: Moodboard, by: number): Moodboard {
   const turn = <T>(list: T[]): T[] =>
@@ -85,6 +93,8 @@ export class BoardAssistService {
   private async on(): Promise<void> {
     await this.docs.assertOn();
     await this.features.assertOn('mvx_moodboard_assist', () => new ApiError('FEATURE_OFF'));
+    // Saves and products are placed by the interior tools; without them only colours would be left.
+    await this.features.assertOn('canvas_interior_tools', () => new ApiError('FEATURE_OFF'));
   }
 
   async start(
@@ -253,7 +263,7 @@ export class BoardAssistService {
     return out;
   }
 
-  /** The colours of the saves; a person's own notes are neither sent nor placed. */
+  /** The colours of the saves; a person's own notes and labels are neither sent nor placed. */
   private async saveColours(
     me: string,
     ids: string[],
@@ -263,7 +273,7 @@ export class BoardAssistService {
       SELECT i.id, ff.dominant_colours AS colours, i.swatch
         FROM board_items i JOIN boards b ON b.id = i.board_id
         LEFT JOIN file_features ff ON ff.file_id = i.file_id
-       WHERE b.owner_user_id = ${me} AND i.kind <> 'note' AND i.id IN (SELECT jsonb_array_elements_text(${JSON.stringify(ids)}::jsonb)::uuid)`)) as unknown as {
+       WHERE b.owner_user_id = ${me} AND i.kind NOT IN ('note', 'label') AND i.id IN (SELECT jsonb_array_elements_text(${JSON.stringify(ids)}::jsonb)::uuid)`)) as unknown as {
       id: string;
       colours: unknown;
       swatch: unknown;
@@ -376,7 +386,9 @@ export class BoardAssistService {
         if (e instanceof ApiError) continue;
         throw e;
       }
-      elements.push(...r.elements);
+      // Only a kind that can carry the suggestion mark is placed; none goes on without it.
+      if (r.elements.some((e) => !MARKED.has(e.type))) continue;
+      elements.push(...r.elements.map(intoCell));
       trusted.push(...r.trusted);
       n += 1;
     }

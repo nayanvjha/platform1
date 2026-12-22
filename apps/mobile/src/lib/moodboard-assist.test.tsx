@@ -11,7 +11,8 @@ let mockOn = true;
 jest.mock('@/lib/features', () => ({
   ...jest.requireActual<object>('@/lib/features'),
   useFeatures: () => ({}),
-  featureOn: (_f: unknown, name: string) => mockOn && name === 'mvx_moodboard_assist',
+  featureOn: (_f: unknown, name: string) =>
+    mockOn && ['mvx_moodboard_assist', 'canvas_interior_tools'].includes(name),
 }));
 const mockRequest = jest.fn<Promise<unknown>, [string, { method?: string; body?: object }]>();
 jest.mock('@/lib/api', () => {

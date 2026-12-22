@@ -53,7 +53,9 @@ export function BoardHub({
   const shareOn = featureOn(features, 'mvx_moodboard_share');
   const productsOn = featureOn(features, 'mvx_moodboard_products');
   const paletteOn = featureOn(features, 'mvx_moodboard_palette');
-  const assistOn = featureOn(features, 'mvx_moodboard_assist');
+  // Saves and products are placed by the interior tools, so a suggestion needs both.
+  const assistOn =
+    featureOn(features, 'mvx_moodboard_assist') && featureOn(features, 'canvas_interior_tools');
   const [sheet, setSheet] = useState<Sheet | null>(null);
   const [from, setFrom] = useState<ProductsStart>({ at: 'on' });
   const [ask, setAsk] = useState<AskFor | null>(null);

@@ -113,7 +113,10 @@ export function registerCanvasDocuments(
     security,
     request: { params: one },
     responses: {
-      200: ok('The run, or none', registry.register('MoodboardAssistLatest', MoodboardAssistLatest)),
+      200: ok(
+        'The run, or none',
+        registry.register('MoodboardAssistLatest', MoodboardAssistLatest),
+      ),
       404: missing,
     },
   });

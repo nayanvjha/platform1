@@ -92,7 +92,7 @@ describe('recolour', () => {
   it('the same palette twice changes nothing the second time', () => {
     const one = el('s1', 'shape', { fill: 'sage' });
     const r = recolour([one], JAPANDI, NAMED);
-    const next = { ...one, props: propsOf(r, 's1').fields.props } as SceneElement;
+    const next = { ...one, props: propsOf(r, 's1').fields.props };
     expect(recolour([next], JAPANDI, NAMED).ops).toEqual([]);
   });
 });
