@@ -310,6 +310,15 @@ const view = (version: number | null) =>
   );
 
 describe('ADM-PR-01 project view (PR1.4)', () => {
+  it('headings go down one level at a time: a section, then the blocks inside it', () => {
+    const out = view(null);
+    const levels = [...out.matchAll(/<h([1-6])/g)].map((h) => Number(h[1]));
+    expect(levels[0]).toBe(1);
+    levels.forEach((n, k) => expect(n - (levels[k - 1] ?? 0)).toBeLessThanOrEqual(1));
+    expect(out).toContain('<h3>Timeline (2)</h3>');
+    expect(out).toContain('<h2>History</h2>');
+  });
+
   it('draws the header block with both people linked to their records and the audited notice', () => {
     const out = view(null);
     expect(out).toContain('<h1 class="t-title-1">Kitchen and living room</h1>');

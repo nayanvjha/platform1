@@ -22,6 +22,22 @@
 .region > button {
   justify-self: start;
 }
+.region > p,
+.regionBody ul {
+  margin: 0;
+}
+form.region > label {
+  max-width: 34rem;
+}
+/* A block inside a section: a lighter rule than the section's own. */
+.regionBody .region {
+  border-top-color: var(--tv-border-subtle);
+}
+/* The status word beside a heading stays in the working type. */
+.region > h2 > span {
+  font-family: var(--tv-font-family-text);
+  vertical-align: middle;
+}
 .regionHead {
   display: flex;
   flex-wrap: wrap;
@@ -399,4 +415,14 @@ label.setRow > span:first-child {
   font-size: var(--tv-type-small-size);
   font-variant-numeric: var(--tv-type-numeric);
   user-select: all;
+}
+
+/* A many-column record table keeps its last column in view on a narrow console. */
+@media (max-width: 1023px) {
+  .mini :is(th, td):not(:last-child) {
+    padding-right: var(--tv-space-8);
+  }
+  .mini :is(th, td):not(:first-child) {
+    padding-left: var(--tv-space-8);
+  }
 }

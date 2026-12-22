@@ -166,7 +166,7 @@ export function KnowledgeBook({
   const fields = () => ({ title: title.trim(), body: body.trim(), source: source.trim() });
 
   return (
-    <div data-testid="ai-knowledge">
+    <div className={styles.stack} data-testid="ai-knowledge">
       {latest && canWrite ? (
         <form
           className={styles.region}

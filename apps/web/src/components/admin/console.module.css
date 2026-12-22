@@ -22,6 +22,18 @@
 .region > p {
   margin: 0;
 }
+.region > button {
+  justify-self: start;
+}
+.region td > button {
+  margin-block: var(--tv-space-4);
+}
+/* A part of a section: the working type, so it reads below the section's own heading. */
+.region > h2 ~ h3 {
+  font-family: var(--tv-font-family-text);
+  font-size: var(--tv-type-body-size);
+  line-height: var(--tv-type-body-line);
+}
 .regionHead {
   display: flex;
   align-items: center;
@@ -221,6 +233,9 @@ label.ctl {
 .table :is(th, td):first-child {
   padding-left: 0;
 }
+.table tr:has(input, button) > :is(th, td) {
+  vertical-align: middle;
+}
 .table tbody th {
   font-weight: var(--tv-font-weight-medium);
 }
@@ -241,4 +256,12 @@ label.ctl {
   overflow: hidden;
   clip: rect(0 0 0 0);
   white-space: nowrap;
+}
+/* Buttons in a narrow console sit one above the other instead of pushing the table off the page. */
+@media (max-width: 1023px) {
+  .table .rowActions {
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--tv-space-4);
+  }
 }

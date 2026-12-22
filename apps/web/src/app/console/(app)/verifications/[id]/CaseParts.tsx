@@ -95,7 +95,7 @@ export function ProfileRegion({
           </Button>
         </div>
         <div className={`${styles.full} ${styles.page}`}>
-          <h3 className="t-title-3">Profile</h3>
+          <h2 className="t-title-3">Profile</h2>
           {c.proposed_change ? (
             <Comparison
               field={fieldTitle(c.proposed_change.field)}
