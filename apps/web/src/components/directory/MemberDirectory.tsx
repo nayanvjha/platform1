@@ -45,6 +45,8 @@ export function MemberDirectory({
   const [said, setSaid] = useState<string | null>(null);
   const key = JSON.stringify(query);
 
+  // The page's own filters changed: they replace a saved search in use.
+  // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => setQuery(request), [request]);
 
   const read = useCallback(
@@ -80,6 +82,8 @@ export function MemberDirectory({
   );
 
   useEffect(() => {
+    // Other filters: the old list goes before the new one is read.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setList(null);
     void read(null);
   }, [read]);
@@ -102,6 +106,8 @@ export function MemberDirectory({
     const r = await memberFetch('/me/saved-searches', SavedSearchList);
     if (r.ok) setSaved(r.data);
   }, [savedOn]);
+  // Read from the server when this opens; its answer sets the state.
+  // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => void loadSaved(), [loadSaved]);
 
   const save = async () => {

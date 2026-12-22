@@ -20,6 +20,8 @@ export function SavedProfessionals({ showEmpty = false }: { showEmpty?: boolean 
     setFailed(!r.ok);
     if (r.ok) setEntries(r.data.entries);
   }, []);
+  // Read from the server when this opens; its answer sets the state.
+  // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => void load(), [load]);
 
   const change = async (id: string, method: 'PUT' | 'DELETE') => {

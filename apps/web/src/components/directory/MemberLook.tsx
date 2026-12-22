@@ -40,6 +40,8 @@ export function MemberLook({
     [key],
   );
   useEffect(() => {
+    // Another city or style: the old answer goes before the new one is read.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setData(null);
     void read(0);
   }, [read]);

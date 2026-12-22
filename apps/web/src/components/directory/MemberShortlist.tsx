@@ -23,6 +23,8 @@ export function MemberShortlist({ consultation = false }: { consultation?: boole
     setProjects(mine);
     setPicked((mine.find((p) => p.role === 'owner' || p.role === 'editor') ?? mine[0])?.id ?? null);
   }, []);
+  // Read from the server when this opens; its answer sets the state.
+  // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => void load(), [load]);
 
   if (projects === 'failed')

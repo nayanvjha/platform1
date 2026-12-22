@@ -188,6 +188,8 @@ export function ShortlistPanel({
   }, [projectId]);
 
   useEffect(() => {
+    // Read from the server when this opens; its answer sets the state.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     void load();
   }, [load]);
 
@@ -195,6 +197,8 @@ export function ShortlistPanel({
     const r = await memberFetch('/me/saved-professionals', ShortlistList);
     if (r.ok) setSaved(r.data.entries);
   }, []);
+  // Read from the server when this opens; its answer sets the state.
+  // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => void loadSaved(), [loadSaved]);
 
   if (off) return null;
