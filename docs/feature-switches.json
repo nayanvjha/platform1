@@ -1253,6 +1253,14 @@
       "own_switch": true,
       "staging": "off",
       "production": "off"
+    },
+    {
+      "id": "mvx_saved_searches",
+      "title": "Saved directory searches",
+      "area": "People and projects",
+      "own_switch": true,
+      "staging": "off",
+      "production": "off"
     }
   ]
 }

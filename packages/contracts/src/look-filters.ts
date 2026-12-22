@@ -1,0 +1,70 @@
+import { ProfessionalCard } from './discovery';
+import { ProBudgetBand } from './professionals';
+import { PublicImage } from './refs';
+import { z } from './zod';
+
+/**
+ * INT-03 "Find professionals for this look": `POST /professionals/for-look`, behind
+ * `mvx_look_search` (404 while off). A look is a board or a portfolio photo turned into plain
+ * filters. City and trade exclude; style and budget only order. Nothing is sent to anyone, and no
+ * project, address or pincode is accepted here.
+ */
+export const LOOK_STYLE_MAX = 5;
+export const LOOK_PAGE_MAX = 20;
+export const LOOK_DEFAULT_TRADE = 'interior-designers';
+export const LOOK_SORT_LINE =
+  'Sorted by: style match, then budget match, then recent published work. No one pays to appear higher.';
+
+const id = z.uuid();
+const slug = z.string().regex(/^[a-z0-9-]{1,80}$/);
+
+export const LookQuery = z
+  .object({
+    /** The member's own board (or one they collaborate on). Signed-in members only. */
+    board_id: id.optional(),
+    /** A public portfolio photo (an idea). */
+    portfolio_image_id: id.optional(),
+    trade: slug.optional(),
+    city: slug.optional(),
+    /** When present, replaces the styles read from the board or photo (chips the member kept). */
+    style_ids: z.array(id).max(LOOK_STYLE_MAX).optional(),
+    budget_band: ProBudgetBand.optional(),
+    limit: z.number().int().min(1).max(LOOK_PAGE_MAX).optional(),
+  })
+  .strict()
+  .refine((q) => !(q.board_id && q.portfolio_image_id), { message: 'one_source' });
+export type LookQuery = z.infer<typeof LookQuery>;
+
+export const LookResult = z
+  .object({
+    card: ProfessionalCard,
+    /** Recorded facts only, at most three; never empty. */
+    reasons: z.array(z.string()).min(1).max(3),
+    /** Up to three public photos, matching styles first. */
+    photos: z.array(PublicImage).max(3),
+  })
+  .strict();
+export type LookResult = z.infer<typeof LookResult>;
+
+export const LookUnmatched = z.enum(['style', 'budget_band']);
+export type LookUnmatched = z.infer<typeof LookUnmatched>;
+
+export const LookResults = z
+  .object({
+    results: z.array(LookResult),
+    total: z.number().int().min(0),
+    applied: z
+      .object({
+        trade: z.object({ slug: z.string(), name: z.string() }).strict(),
+        city: z.object({ slug: z.string(), name: z.string() }).strict().nullable(),
+        styles: z.array(z.object({ id, name: z.string() }).strict()).max(LOOK_STYLE_MAX),
+        budget_band: ProBudgetBand.nullable(),
+      })
+      .strict(),
+    /** Asked for, but nobody shown matches it. */
+    unmatched: z.array(LookUnmatched),
+    sorted_by: z.string(),
+    ranking_version: z.literal(1),
+  })
+  .strict();
+export type LookResults = z.infer<typeof LookResults>;

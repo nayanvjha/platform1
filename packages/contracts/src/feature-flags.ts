@@ -268,6 +268,11 @@ export const FeatureFlagId = z.enum([
   'mvx_home_next_step',
   // UX-07 (TATVA-MVP-EXPERIENCE).
   'mvx_project_words',
+  // HZ-06 (TATVA-MVP-EXPERIENCE).
+  'mvx_directory_v2',
+  // HZ-06 saved searches (TATVA-MVP-EXPERIENCE).
+  'mvx_saved_searches',
+  'mvx_look_search',
   // INT-01 (TATVA-MVP-EXPERIENCE).
   'mvx_project_context',
   // HZ-09 (TATVA-MVP-EXPERIENCE).
@@ -2005,6 +2010,36 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     requires: ['project_spine'],
     testingDefault: false,
     note: "UX-07: Project is the home, Job is work with a professional, Room design is one room, Portfolio work is a professional's past work. Part A is the server only: GET /resolve/project/{id} says which one an id is for the member asking, and answers 404 for anything they may not open. Parts B and C add the phone, web and console words. Copy only: no legal gate, no new spend. The founder confirmed the four words on 22 Dec 2026. Part C adds the web and console words. Off by default (seed 379); goes on in production only after the staging phone walk passes.",
+  },
+  {
+    id: 'mvx_directory_v2',
+    title: 'Directory filters and explained results',
+    area: 'People and projects',
+    brief: false,
+    built: true,
+    backing: [feature('mvx_directory_v2')],
+    testingDefault: false,
+    note: 'HZ-06: POST /professionals/directory (a new route; GET /professionals and search are unchanged) adds hard filters for budget band, working languages, styles, measured reply time (10 or more replies) and pincode, and each card says why it is shown, its lowest typical price, its reply time and the claims Tatva staff checked. Filters exclude, never rank; the published ordering text is unchanged and nobody pays to rank. Public read, no personal data, no legal gate. Off everywhere (seed 420) until the phone and web walks pass.',
+  },
+  {
+    id: 'mvx_saved_searches',
+    title: 'Saved directory searches',
+    area: 'People and projects',
+    brief: false,
+    built: true,
+    backing: [feature('mvx_saved_searches')],
+    testingDefault: false,
+    note: 'HZ-06: a signed-in member keeps up to 10 named directory searches (GET, POST, DELETE /me/saved-searches) holding the directory v2 filters, to run the same search again. Private to the member, never used to rank anyone, deleted with the account. Needs the directory v2 switch to be useful. Off everywhere (seed 421) until the phone walk passes. No legal gate.',
+  },
+  {
+    id: 'mvx_look_search',
+    title: 'Find professionals for this look',
+    area: 'People and projects',
+    brief: false,
+    built: true,
+    backing: [feature('mvx_look_search')],
+    testingDefault: false,
+    note: 'INT-03: POST /professionals/for-look turns a board or a public photo into plain filters (trade, city, styles, budget band) and lists public professionals with counted reasons. City and trade filter; style and budget only order; nobody pays to rank. Nothing is sent to anyone and nothing is stored. Off everywhere (seed 422) until the phone walk passes. No legal gate.',
   },
   {
     id: 'mvx_project_context',

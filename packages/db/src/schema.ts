@@ -2440,6 +2440,18 @@ export const DQ_QUOTATION_STUDIO_TABLES = [
 /** PT-10 part 2 (0285). */
 export const PT_10_RIGHTS_TABLES = ['rights_notices_public', 'moderation_appeals'] as const;
 
+/** Tables created by migration 0331 (HZ-06, saved directory searches). */
+export const HZ_06_SAVED_SEARCH_TABLES = ['saved_directory_searches'] as const;
+
+/** 0331 (HZ-06): a member's own saved directory filters. */
+export const savedDirectorySearches = pgTable('saved_directory_searches', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  userId: uuid('user_id').notNull(),
+  name: text('name').notNull(),
+  query: jsonb('query').notNull(),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+});
+
 export const ALL_TABLES = [
   ...PT_10_RIGHTS_TABLES,
   ...M1_TABLES,
@@ -2533,6 +2545,7 @@ export const ALL_TABLES = [
   ...UX_04_NEXT_STEP_TABLES,
   ...MB_08_ASSIST_TABLES,
   ...PT_08_PUBLICATION_TABLES,
+  ...HZ_06_SAVED_SEARCH_TABLES,
   ...HZ_09_CONSULTATION_TABLES,
   ...HZ_10_PIPELINE_TABLES,
   ...HZ_11_BADGE_TABLES,

@@ -284,6 +284,12 @@ describe('migrations', () => {
       '0310',
       // HZ-03 and HZ-05: account deletion reaches claims and reviews; claim resubmission count.
       '0311',
+      // HZ-06: directory v2 filter indexes.
+      '0330',
+      // HZ-06: saved directory searches.
+      '0331',
+      // HZ-06: the worker may erase a member's saved searches.
+      '0332',
     ]);
     expect((await status(temp.sql)).every((m) => m.applied)).toBe(true);
   });

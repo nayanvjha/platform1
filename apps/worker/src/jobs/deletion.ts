@@ -379,6 +379,9 @@ async function eraseUser(tx: TransactionSql, userId: string): Promise<void> {
   // HZ-08 (0270): a professional the person put on another member's shortlist, with the private note they
   // wrote. The person's own projects' lists cascade with the projects below.
   await tx`DELETE FROM project_shortlist WHERE added_by_user_id = ${userId}`;
+  // HZ-06 (0331): the person's saved directory searches (their filters, pincode included). The user
+  // row is kept and anonymised, so the foreign key never cascades.
+  await tx`DELETE FROM saved_directory_searches WHERE user_id = ${userId}`;
   // HZ-09 (0271): the structured facts of the consultation requests the person sent (area, budget,
   // pincode, note). The first message stays with the conversation as any message does (KEEP).
   await tx`DELETE FROM consultation_requests WHERE requested_by_user_id = ${userId}`;
