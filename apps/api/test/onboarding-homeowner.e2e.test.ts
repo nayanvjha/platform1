@@ -62,6 +62,8 @@ describe('homeowner onboarding', () => {
       (await finish(m.token, { intent: 'redesign' }).expect(200)).body,
     );
     expect(done.landing).toBe('redesign');
+    const me = await request(k.server()).get('/api/v1/me').set(bearer(m.token)).expect(200);
+    expect(me.body.onboarding.homeowner_done).toBe(true);
     const rows = await projectsOf(m.userId);
     expect(rows).toEqual([
       { id: done.project_id, name: 'My home', brief: null, request_brief: null },
