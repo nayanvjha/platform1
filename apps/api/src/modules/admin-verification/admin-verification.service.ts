@@ -14,7 +14,6 @@ import {
   type VerificationDecisionResult,
   type VerificationReasonCode,
   type ClaimDecision,
-  type ClaimKind,
   type ProfessionalClaim,
   type StaffClaimList,
 } from '@tatva/contracts';
@@ -571,7 +570,7 @@ export class AdminVerificationService {
     const [reg] = await this.db.db.execute<{ coa: boolean }>(sql`
       SELECT EXISTS (SELECT 1 FROM professionals p JOIN categories cat ON cat.id = p.primary_category_id
                       WHERE p.id = ${c.professionalId} AND cat.requires_registration = 'coa') AS coa`);
-    const required: ClaimKind[] = reg?.coa ? ['coa'] : [];
+    const required = await this.claims.requiredFor(reg?.coa === true);
     await this.db.db.transaction((tx) =>
       this.audit.write(tx, {
         actor: { actorType: 'staff', actorId: staff.staffId, reason },

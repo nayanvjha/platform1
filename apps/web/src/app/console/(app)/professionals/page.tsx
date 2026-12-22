@@ -1,4 +1,9 @@
-import { AdminProfessionalStage, CategoryList, LocalityList } from '@tatva/contracts';
+import {
+  AdminProfessionalStage,
+  CategoryList,
+  LocalityList,
+  ProfileMinimumCode,
+} from '@tatva/contracts';
 import type { Metadata } from 'next';
 import { PageHeader } from '@/components/admin/PageHeader';
 import { PageState } from '@/components/admin/PageState';
@@ -37,6 +42,7 @@ export default async function ProfessionalsPage({
     );
   }
   const sp = await searchParams;
+  const missing = ProfileMinimumCode.safeParse(param(sp.missing));
   const stage = AdminProfessionalStage.safeParse(param(sp.stage));
   const [trades, areas] = await Promise.all([
     publicGet('/taxonomy/categories', CategoryList),
@@ -50,6 +56,7 @@ export default async function ProfessionalsPage({
           stage: stage.success ? stage.data : undefined,
           category: idOf(param(sp.category)),
           area: idOf(param(sp.area)),
+          missing: missing.success ? missing.data : undefined,
         }}
         trades={(trades?.data ?? []).map((t) => ({ id: t.id, name: t.name }))}
         areas={(areas?.data ?? []).map((a) => ({ id: a.id, name: a.name }))}

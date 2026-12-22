@@ -127,6 +127,49 @@ describe('HZ-03 professional claims', () => {
     expect((await claim('gstin')).state).toBe('submitted');
   });
 
+  it('a rejected claim goes back three times in 30 days, then waits (429)', async () => {
+    const reject = async () => {
+      const c = await claim('gstin');
+      await decide(c.id, {
+        decision: 'rejected',
+        reason_code: 'gstin_not_active',
+        value_seen: c.value,
+      }).expect(200);
+    };
+    const again = () => put({ kind: 'gstin', value: '27AAPFU0939F1ZV', submit: true });
+    // The test above already sent it back once.
+    for (let i = 0; i < 2; i++) {
+      await reject();
+      await again().expect(200);
+    }
+    await reject();
+    await again().expect(429);
+    expect((await claim('gstin')).state).toBe('rejected');
+    await h.db.sql`UPDATE professional_claims SET resubmit_since = now() - interval '31 days'
+                    WHERE professional_id = ${pro.proId} AND kind = 'gstin'`;
+    await again().expect(200);
+  });
+
+  it('the required list is the setting, for the member and the staff checklist alike', async () => {
+    await setting('verification.mandatory_claims', {
+      registration_trades: ['coa'],
+      all_trades: ['gstin'],
+    });
+    try {
+      const list = ProfessionalClaimList.parse((await mine().expect(200)).body);
+      expect(list.required).toEqual(['coa', 'gstin']);
+      const staff = await request(server())
+        .get(`/api/v1/admin/verifications/${caseId}/claims`)
+        .set('Cookie', ops)
+        .set('Origin', ADMIN_ORIGIN)
+        .set('X-Access-Reason', encodeURIComponent('Verification review'))
+        .expect(200);
+      expect((staff.body as { required: string[] }).required).toEqual(['coa', 'gstin']);
+    } finally {
+      await h.db.sql`DELETE FROM settings WHERE key = 'verification.mandatory_claims'`;
+    }
+  });
+
   it('the database refuses a verified row without staff, and any write by the worker role', async () => {
     const coa = await claim('coa');
     await expect(

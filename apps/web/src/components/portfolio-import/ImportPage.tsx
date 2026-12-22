@@ -9,6 +9,7 @@ import {
   PORTFOLIO_SCOPE_LABELS,
   PORTFOLIO_SCOPE_MAX,
   type PortfolioJobFacts,
+  type PortfolioProjectOwn,
   type PortfolioScope,
   type ProBudgetBand,
 } from '@tatva/contracts';
@@ -21,14 +22,16 @@ import { IMPORT_COPY, refusalWords, shortDay, STAGE_LINE } from './portfolio-imp
 /**
  * HZ-04 (web): a professional imports a handed-over or closed job into their portfolio: choose the
  * job, choose the photos (none chosen for them), name it, import. Then the project facts and the ask
- * to the client. Behind `mvx_portfolio_import`: every route answers 404 while it is off, read here as
- * "not open yet". Publishing is done from the Tatva app once the client agreed.
+ * to the client, and publishing once the client agreed. Behind `mvx_portfolio_import`: every route
+ * answers 404 while it is off, read here as "not open yet".
  * TODO(UX-03): replace the plain states with the shared states kit.
  */
 type Phase =
   | { at: 'jobs' }
   | { at: 'photos'; job: ImportableJob }
   | { at: 'done'; projectId: string; jobId: string };
+
+type Imported = { project: PortfolioProjectOwn; facts: PortfolioJobFacts };
 
 export function ImportPage() {
   const [phase, setPhase] = useState<Phase>({ at: 'jobs' });
@@ -37,7 +40,10 @@ export function ImportPage() {
       <h1 className={styles.display}>{IMPORT_COPY.title}</h1>
       <p className={styles.muted}>{IMPORT_COPY.intro}</p>
       {phase.at === 'jobs' ? (
-        <JobStep onPick={(job) => setPhase({ at: 'photos', job })} />
+        <>
+          <JobStep onPick={(job) => setPhase({ at: 'photos', job })} />
+          <ImportedList onOpen={(projectId, jobId) => setPhase({ at: 'done', projectId, jobId })} />
+        </>
       ) : phase.at === 'photos' ? (
         <PhotoStep
           job={phase.job}
@@ -45,7 +51,16 @@ export function ImportPage() {
           onDone={(projectId) => setPhase({ at: 'done', projectId, jobId: phase.job.id })}
         />
       ) : (
-        <FactsStep projectId={phase.projectId} jobId={phase.jobId} />
+        <>
+          <button
+            type="button"
+            className={styles.btnGhost}
+            onClick={() => setPhase({ at: 'jobs' })}
+          >
+            {IMPORT_COPY.back}
+          </button>
+          <FactsStep projectId={phase.projectId} jobId={phase.jobId} />
+        </>
       )}
     </main>
   );
@@ -119,6 +134,57 @@ function JobStep({ onPick }: { onPick: (j: ImportableJob) => void }) {
           ))}
         </ul>
       )}
+    </section>
+  );
+}
+
+/**
+ * The projects already imported, each with where its client's permission stands, so a professional
+ * can come back after the client answers. Quiet when there are none or the read fails: the list of
+ * jobs above carries the page's own states.
+ */
+function ImportedList({ onOpen }: { onOpen: (projectId: string, jobId: string) => void }) {
+  const [rows, setRows] = useState<Imported[]>([]);
+  useEffect(() => {
+    let live = true;
+    void (async () => {
+      const r = await importApi.projects();
+      if (!r.ok) return;
+      const read = await Promise.all(
+        r.data.data.map(async (project) => {
+          const f = await importApi.facts(project.id);
+          return f.ok ? { project, facts: f.data } : null;
+        }),
+      );
+      if (live) setRows(read.filter((x): x is Imported => Boolean(x?.facts.source_job)));
+    })();
+    return () => {
+      live = false;
+    };
+  }, []);
+  if (rows.length === 0) return null;
+  return (
+    <section aria-labelledby="imported-h" data-testid="imported-list">
+      <h2 id="imported-h">{IMPORT_COPY.mineTitle}</h2>
+      <ul className={styles.list} aria-label={IMPORT_COPY.mineTitle}>
+        {rows.map(({ project, facts }) => (
+          <li key={project.id}>
+            <button
+              type="button"
+              className={mine.jobBtn}
+              data-testid={`imported-${project.id}`}
+              onClick={() => facts.source_job && onOpen(project.id, facts.source_job.id)}
+            >
+              <strong>{project.title}</strong>
+              <span className={styles.muted}>
+                {project.status === 'published'
+                  ? IMPORT_COPY.statusWord.published
+                  : `${IMPORT_COPY.statusWord[project.status]}. ${STAGE_LINE[facts.consent_stage]}`}
+              </span>
+            </button>
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }
@@ -257,6 +323,7 @@ function FactsStep({ projectId, jobId }: { projectId: string; jobId: string }) {
   const [scope, setScope] = useState<PortfolioScope[]>([]);
   const [areaError, setAreaError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
+  const [publishing, setPublishing] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const apply = useCallback((f: PortfolioJobFacts) => {
@@ -308,6 +375,16 @@ function FactsStep({ projectId, jobId }: { projectId: string; jobId: string }) {
     const again = await importApi.facts(projectId);
     if (again.ok) apply(again.data);
     setNote(IMPORT_COPY.asked);
+  }
+
+  async function publish() {
+    setNote(null);
+    setError(null);
+    setPublishing(true);
+    const r = await importApi.publish(projectId);
+    setPublishing(false);
+    if (r.ok) setNote(IMPORT_COPY.published);
+    else setError(refusalWords(r.details));
   }
 
   const toggleScope = (s: PortfolioScope) =>
@@ -382,6 +459,23 @@ function FactsStep({ projectId, jobId }: { projectId: string; jobId: string }) {
         >
           {IMPORT_COPY.askClient}
         </button>
+      </div>
+      <div>
+        <button
+          type="button"
+          className={styles.btnPrimary}
+          disabled={facts.consent_stage !== 'ready' || publishing || note === IMPORT_COPY.published}
+          aria-describedby={facts.consent_stage === 'ready' ? undefined : 'publish-wait'}
+          onClick={() => void publish()}
+          data-testid="import-publish"
+        >
+          {publishing ? IMPORT_COPY.publishing : IMPORT_COPY.publish}
+        </button>
+        {facts.consent_stage === 'ready' ? null : (
+          <p id="publish-wait" className={styles.caption}>
+            {IMPORT_COPY.publishWait}
+          </p>
+        )}
       </div>
       {note ? (
         <p role="status" data-testid="import-note">

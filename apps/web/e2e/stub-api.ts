@@ -1720,6 +1720,9 @@ export function ecPublicRoute(path: string, res: ServerResponse): boolean {
             project_spine: { state: 'on', missing: [] },
             // HZ-09: the consultation request and its thread (consultation.spec.ts).
             mvx_consultation: { state: 'on', missing: [] },
+            // HZ-02: the profile checklist and its link to the job import (profile-gate-preview).
+            mvx_pro_completeness: { state: 'on', missing: [] },
+            mvx_portfolio_import: { state: 'on', missing: [] },
             // HZ-09 FR-3: ticked project items and Tatva AI concepts go with the request.
             enquiry_project_share: { state: 'on', missing: [] },
             ai_redesign: { state: 'on', missing: [] },

@@ -31254,6 +31254,21 @@
               "type": "string"
             }
           },
+          "minimum_missing": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "headline",
+                "bio",
+                "service_area",
+                "budget_band",
+                "language",
+                "cover",
+                "project_photos"
+              ]
+            }
+          },
           "stage": {
             "type": "string",
             "enum": [
@@ -118500,6 +118515,18 @@
                   "locality_id": {
                     "type": "string",
                     "format": "uuid"
+                  },
+                  "missing": {
+                    "type": "string",
+                    "enum": [
+                      "headline",
+                      "bio",
+                      "service_area",
+                      "budget_band",
+                      "language",
+                      "cover",
+                      "project_photos"
+                    ]
                   },
                   "cursor": {
                     "type": "string",

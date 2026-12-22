@@ -55,6 +55,9 @@ const L13 = {
   limitSetting: 'search_per_ip_min',
 } as const;
 
+/** HZ-02 section 11: 30 previews a minute for each person. */
+const PREVIEW_LIMIT = { id: 'professionals.preview', limit: 30, windowS: 60, key: 'user' } as const;
+
 /** INT-03: each look reads photos for every result, so it has its own smaller bucket. */
 const LOOK_LIMIT = { id: 'discovery.for-look', limit: 30, windowS: 60, key: 'ip' } as const;
 
@@ -165,6 +168,7 @@ export class DiscoveryController {
   /** HZ-02: the owner's profile as clients would see it, listed or not (404 while off). */
   @Get('me/preview')
   @WebSession()
+  @RateLimit(PREVIEW_LIMIT)
   @Access({
     realm: 'app',
     auth: 'session',

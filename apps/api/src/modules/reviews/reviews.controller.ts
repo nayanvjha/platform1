@@ -25,7 +25,7 @@ import {
   type ReviewRequestView,
 } from '@tatva/contracts';
 import type { ActorRequest } from '../../common/access/access.guard';
-import { Access } from '../../common/access/access.decorator';
+import { Access, WebSession } from '../../common/access/access.decorator';
 import {
   CurrentStaff,
   CurrentUser,
@@ -49,18 +49,23 @@ const READ = {
 const WRITE = { realm: 'app', auth: 'session', states: ['active'], role: 'any' } as const;
 const STAFF = { realm: 'admin', auth: 'staff', staffRoles: ['ops', 'super_admin'] } as const;
 
-/** HZ-05: a job's review, written, read, replied to and disputed by the job's two people. */
+/**
+ * HZ-05: a job's review, written, read, replied to and disputed by the job's two people. The routes
+ * the review link page uses (`/reviews/{token}`) also take the web session cookie.
+ */
 @Controller()
 export class ReviewsController {
   constructor(private readonly reviews: ReviewsService) {}
 
   @Get('projects/:id/review')
+  @WebSession()
   @Access(READ)
   state(@CurrentUser() actor: UserActor, @Param('id', uuid) id: string): Promise<JobReviewState> {
     return this.reviews.jobState(actor, id);
   }
 
   @Post('projects/:id/review')
+  @WebSession()
   @HttpCode(201)
   @Access(WRITE)
   write(
@@ -82,12 +87,14 @@ export class ReviewsController {
   }
 
   @Get('review-requests/:token')
+  @WebSession()
   @Access(READ)
   open(@CurrentUser() actor: UserActor, @Param('token') token: string): Promise<ReviewRequestView> {
     return this.reviews.openRequest(actor, token);
   }
 
   @Patch('reviews/:id')
+  @WebSession()
   @Access(WRITE)
   edit(
     @CurrentUser() actor: UserActor,

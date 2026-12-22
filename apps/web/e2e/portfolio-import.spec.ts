@@ -174,6 +174,72 @@ test('import: an area under 50 is refused and nothing is saved', async ({ page }
   expect(patches).toBe(0);
 });
 
+test('import: a project the client agreed to is opened from the list and published', async ({
+  page,
+}) => {
+  let sent: unknown = null;
+  let stage = 'waiting';
+  const project = {
+    id: PROJECT,
+    title: 'Kitchen in Whitefield',
+    status: 'draft',
+    moderation_hidden: false,
+    public: false,
+    public_reason: null,
+    cover_image_url: null,
+    room_type: 'kitchen',
+    locality: null,
+    year: 2026,
+    image_count: 1,
+    ready_image_count: 1,
+    held_image_count: 0,
+    checking_image_count: 0,
+    ai_edited: false,
+    rights_confirmed: false,
+    sort_order: 1,
+    first_published_at: null,
+    published_at: null,
+    created_at: NOW,
+    updated_at: NOW,
+  };
+  await page.route('**/api/v1/professionals/me/importable-jobs', (r) => json(r, 200, { data: [] }));
+  await page.route('**/api/v1/professionals/me/portfolio-projects', (r) =>
+    json(r, 200, { data: [project] }),
+  );
+  await page.route(`**/api/v1/professionals/me/portfolio-projects/${PROJECT}/job-facts`, (r) =>
+    json(r, 200, {
+      area_sqft: null,
+      budget_band: null,
+      scope: [],
+      source_job: { id: JOB, title: 'Kitchen in Whitefield', status: 'closed' },
+      consent_stage: stage,
+      done_on_tatva: true,
+    }),
+  );
+  await page.route(`**/api/v1/professionals/me/portfolio-projects/${PROJECT}`, async (r) => {
+    sent = r.request().postDataJSON();
+    await json(r, 409, {
+      error: {
+        code: 'INVALID_STATE',
+        message: 'TEST',
+        details: { rule: 'portfolio_consent_changed' },
+        request_id: 'e2e',
+      },
+    });
+  });
+  await page.goto(`${PUBLIC}/account/portfolio-import`);
+  await page.getByTestId(`imported-${PROJECT}`).click();
+  await expect(page.getByTestId('import-publish')).toBeDisabled();
+  await expect(page.getByText('You can publish once your client agrees.')).toBeVisible();
+  stage = 'ready';
+  await page.getByRole('button', { name: 'Back' }).click();
+  await page.getByTestId(`imported-${PROJECT}`).click();
+  await page.getByTestId('import-publish').click();
+  await expect.poll(() => sent).toEqual({ status: 'published' });
+  // The server decides last: a project changed after the agreement is refused in words.
+  await expect(page.getByText(/You changed this project after your client agreed/)).toBeVisible();
+});
+
 test('import: while the switch is off the page says it is not open yet', async ({ page }) => {
   await page.route('**/api/v1/professionals/me/importable-jobs', (r) =>
     json(r, 404, { error: { code: 'NOT_FOUND', message: 'Not found', details: {} } }),

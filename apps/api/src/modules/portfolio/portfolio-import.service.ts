@@ -13,6 +13,7 @@ import type {
   PortfolioProof,
   PortfolioScope,
   ProBudgetBand,
+  RoomType,
 } from '@tatva/contracts';
 import { IMPORTABLE_PHOTOS_MAX } from '@tatva/contracts';
 import {
@@ -67,6 +68,8 @@ interface JobRow {
   closed_at: string | null;
   city: string | null;
   locality_id: string | null;
+  /** Read for one job at import (`ownJob`), not in the list of jobs. */
+  room_type?: RoomType | null;
 }
 
 /**
@@ -208,6 +211,7 @@ export class PortfolioImportService {
           title,
           categoryId: pro.primaryCategoryId,
           localityId: job.locality_id,
+          roomType: job.room_type ?? null,
           year,
           status: 'draft',
           sourceJobId: job.id,
@@ -393,7 +397,12 @@ export class PortfolioImportService {
     const [job] = (await runner.execute(sql`
       SELECT p.id, p.title, p.status::text AS status,
              to_char(p.closed_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS closed_at,
-             l.name AS city, l.id AS locality_id
+             l.name AS city, l.id AS locality_id,
+             -- A job records no room. The homeowner's own request in this conversation may: used
+             -- only when every request there names the same room, else the professional chooses.
+             (SELECT CASE WHEN count(DISTINCT q.room_type) = 1 THEN min(q.room_type) END
+                FROM consultation_requests q
+               WHERE q.conversation_id = p.conversation_id AND q.status <> 'declined') AS room_type
         FROM projects p
         JOIN conversations c ON c.id = p.conversation_id
         LEFT JOIN localities l ON l.id = c.locality_id AND l.active
