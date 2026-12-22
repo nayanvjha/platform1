@@ -574,7 +574,6 @@ export const DirectoryCard = ProfessionalCard.extend({
   price_from_paise: z.number().int().min(0).nullable(),
   price_basis: z.string().nullable(),
   reply_hours: z.number().int().min(1).nullable(),
-  badges: z.array(z.string()),
   /** Both null while reviews are off; the average is null with no published review. */
   rating_avg: z.number().min(1).max(5).nullable(),
   review_count: z.number().int().min(0).nullable(),

@@ -33,12 +33,15 @@ export function ProfessionalCard({
   variant = 'list',
   onPress,
   unverified = false,
+  badges,
 }: {
   card: Card;
   variant?: Variant;
   onPress?: () => void;
   /** HZ-02 preview of a profile Tatva has not verified yet: no Verified mark. */
   unverified?: boolean;
+  /** HZ-11: up to three badge names, when the card list read them. */
+  badges?: string;
 }) {
   const [failed, setFailed] = useState(false);
   const trades = card.categories.map((c) => c.name);
@@ -48,12 +51,12 @@ export function ProfessionalCard({
   const years = n === null ? null : `${n} ${n === 1 ? 'year' : 'years'}`;
   const replies = repliesIn(card.first_reply_median_s);
   const compact = variant === 'compact';
-  // HZ-06 directory v2 cards carry why they are shown, a starting price and checked claims.
+  // HZ-06 directory v2 cards carry why they are shown and a starting price.
   const extra = card as Card &
     Partial<
       Pick<
         DirectoryCard,
-        'why' | 'price_from_paise' | 'price_basis' | 'badges' | 'rating_avg' | 'review_count'
+        'why' | 'price_from_paise' | 'price_basis' | 'rating_avg' | 'review_count'
       >
     >;
   const rating =
@@ -128,6 +131,11 @@ export function ProfessionalCard({
             {unverified ? null : <VerifiedBadge compact />}
             {card.is_sample ? <SampleTag /> : null}
           </View>
+          {badges ? (
+            <Text variant="caption" tone="secondary" numberOfLines={2}>
+              {badges}
+            </Text>
+          ) : null}
           {replies && !compact ? (
             <Text variant="caption" tone="tertiary">
               {replies}
@@ -143,18 +151,6 @@ export function ProfessionalCard({
               {price}
             </Text>
           ) : null}
-          {extra.badges?.length && !compact ? (
-            <View style={styles.badges}>
-              {extra.badges.map((b) => (
-                <View key={b} style={styles.badge}>
-                  <Icon name="verified" size={size.iconSm} color={color.textSecondary} />
-                  <Text variant="caption" tone="secondary">
-                    {b}
-                  </Text>
-                </View>
-              ))}
-            </View>
-          ) : null}
           {why && !compact ? (
             <Text variant="caption" tone="secondary" numberOfLines={2}>
               {`Why you see this: ${why}`}
@@ -164,7 +160,7 @@ export function ProfessionalCard({
       </View>
     </>
   );
-  const label = `${card.display_name}, ${primary}${unverified ? '' : ', verified'}${card.is_sample ? ', sample' : ''}`;
+  const label = `${card.display_name}, ${primary}${unverified ? '' : ', verified'}${card.is_sample ? ', sample' : ''}${badges ? `, ${badges}` : ''}`;
   const style = [styles.card, compact && styles.compact];
   if (!onPress) {
     return (
@@ -242,7 +238,6 @@ const styles = StyleSheet.create({
   meta: { flexDirection: 'row', alignItems: 'center', gap: space[4] },
   marks: { flexDirection: 'row', alignItems: 'center', gap: space[8], paddingTop: space[4] },
   shrink: { flexShrink: 1 },
-  badges: { flexDirection: 'row', flexWrap: 'wrap', gap: space[8] },
   badge: { flexDirection: 'row', alignItems: 'center', gap: space[4] },
   tabular: { fontVariant: ['tabular-nums'] },
 });

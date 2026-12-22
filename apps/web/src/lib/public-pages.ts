@@ -6,6 +6,9 @@ import {
   ProfessionalProfile,
   ProfessionalReviewPage,
   PublicSlug,
+  CardBadges,
+  PublicBadges,
+  type TrustBadge,
 } from '@tatva/contracts';
 import { headers } from 'next/headers';
 import { cache } from 'react';
@@ -61,4 +64,21 @@ export async function isDesktop(): Promise<boolean> {
 
 export async function cspNonce(): Promise<string | undefined> {
   return (await headers()).get('x-nonce') ?? undefined;
+}
+
+/** HZ-11: the profile's badges; none while `mvx_trust_badges` is off (404) or on failure. */
+export async function loadBadges(slug: string): Promise<TrustBadge[]> {
+  const read = await publicRead(`/professionals/${slug}/badges`, PublicBadges);
+  return read.kind === 'ok' ? read.data.badges : [];
+}
+
+/** HZ-11 FR-6: at most three badge names for each card on a page, by professional id. */
+export async function loadCardBadges(ids: string[]): Promise<Map<string, string>> {
+  if (ids.length === 0) return new Map();
+  const read = await publicRead(`/professionals/badges/cards?ids=${ids.join(',')}`, CardBadges);
+  return new Map(
+    read.kind === 'ok'
+      ? read.data.items.map((i) => [i.professional_id, i.badges.map((b) => b.label).join(' · ')])
+      : [],
+  );
 }

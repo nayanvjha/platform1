@@ -6,6 +6,7 @@ import {
   StyleList,
   type DirectoryCard,
 } from '@tatva/contracts';
+import { loadCardBadges } from '@/lib/public-pages';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { SiteImage } from '@/components/images/SiteImage';
@@ -85,6 +86,7 @@ export default async function ProfessionalsPage({
       ? `/professionals?${directoryQuery(filters, next)}`
       : `/professionals?cursor=${encodeURIComponent(next)}`
     : null;
+  const badges = await loadCardBadges(list.map((p) => p.id));
   return (
     <>
       {features.editorial && !cursor ? (
@@ -301,6 +303,9 @@ export default async function ProfessionalsPage({
                     {p.localities[0] ? ` · ${p.localities[0].name}` : ''}
                     {p.is_sample ? ' · Sample' : ''}
                   </span>
+                  {badges.has(p.id) && badges.get(p.id) ? (
+                    <span className={styles.meta}>{badges.get(p.id)}</span>
+                  ) : null}
                   {ratingLine(p) ? <span className={styles.meta}>{ratingLine(p)}</span> : null}
                   {p.price_from_paise !== undefined &&
                   priceLine({
@@ -314,11 +319,6 @@ export default async function ProfessionalsPage({
                       })}
                     </span>
                   ) : null}
-                  {p.badges?.map((b) => (
-                    <span key={b} className={styles.meta}>
-                      {b}
-                    </span>
-                  ))}
                   {p.why?.length ? (
                     <span className={styles.why}>Why you see this: {p.why.join(', ')}</span>
                   ) : null}

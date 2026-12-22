@@ -303,3 +303,18 @@ export const HomeProjectFromBoardsResult = z
   })
   .strict();
 export type HomeProjectFromBoardsResult = z.infer<typeof HomeProjectFromBoardsResult>;
+
+/** UX-06 FR-7: at most this many "Liked because" lines on a project's brief. */
+export const SAVED_NOTES_MAX = 20;
+
+/**
+ * UX-06 FR-7 `GET /home-projects/{id}/saved-notes`: the caller's own words from the save sheet
+ * ("What do you like about it?") on their boards linked to this project. Read from the boards each
+ * time, never copied, so unlinking a board takes its lines away. Other people's notes are left out.
+ */
+export const ProjectSavedNotes = z.object({
+  notes: z
+    .array(z.object({ item_id: z.uuid(), board_id: z.uuid(), note: z.string().min(1).max(280) }))
+    .max(SAVED_NOTES_MAX),
+});
+export type ProjectSavedNotes = z.infer<typeof ProjectSavedNotes>;

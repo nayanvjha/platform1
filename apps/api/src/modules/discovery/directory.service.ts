@@ -13,7 +13,13 @@ import {
   type ProfessionalCount,
   type WorkLanguage,
 } from '@tatva/contracts';
-import { type DbHandle, professionalCompleteSql, professionalPublicSql } from '@tatva/db';
+import {
+  cardMedianReplySql,
+  type DbHandle,
+  professionalCompleteSql,
+  professionalPublicSql,
+  REPLY_MIN_SAMPLE,
+} from '@tatva/db';
 import type { Storage } from '@tatva/storage';
 import type { Sql } from 'postgres';
 import type { Actor } from '../../common/access/access.guard';
@@ -32,7 +38,6 @@ import {
   type DirectoryFilterV2,
   type DiscoveryFilter,
   pagePositions,
-  REPLY_FILTER_MIN_SAMPLE,
   savedMatchSql,
   setTextThresholds,
 } from './query';
@@ -46,22 +51,15 @@ interface Facts {
   budget_bands: string[];
   languages: string[];
   first_reply_median_s: number | null;
-  first_reply_sample_size: number;
   styles: string[] | null;
   areas: string[] | null;
   pincode_hit: boolean;
   price_from_paise: string | number | null;
   price_basis: string | null;
-  checked: string[] | null;
   review_count: number | null;
   rating_avg: number | null;
   saves_matched: number | null;
 }
-
-const BADGE: Record<string, string> = {
-  coa: 'COA registration checked by Tatva',
-  gstin: 'GST registration checked by Tatva',
-};
 
 const joinWords = (names: readonly string[]) =>
   names.length <= 1
@@ -76,8 +74,7 @@ const categoryName = async (sql: Sql, id: string): Promise<string | null> => {
 /**
  * `POST /professionals/directory` (HZ-06): the one discovery query with the v2 hard filters
  * (budget band, languages, styles, reply time, pincode), each card saying why it is shown in facts
- * from the filters used, its lowest typical price, its measured reply time and the claims Tatva
- * staff checked. The published ordering is unchanged unless the member asks to match their own
+ * from the filters used, its lowest typical price, and its measured reply time. Badges are HZ-11's own route. The published ordering is unchanged unless the member asks to match their own
  * saved ideas, which orders inside the same trade tier and says so; nothing pays to rank. A new route behind
  * `mvx_directory_v2` (404 while off), so the strict list and search shapes stay as installed apps
  * read them. The search text is never logged, echoed or stored.
@@ -106,10 +103,9 @@ export class DirectoryService {
     if (!(await this.settings.get(on.key, on.schema)).enabled) throw new ApiError('NOT_FOUND');
     const key = this.cursorKey;
     if (!key) throw new ApiError('SERVICE_UNAVAILABLE');
-    const [search, timeouts, claimsOn, gate, reviewsOn] = await Promise.all([
+    const [search, timeouts, gate, reviewsOn] = await Promise.all([
       this.settings.get(SETTING.discoverySearch.key, SETTING.discoverySearch.schema),
       this.settings.get(SETTING.discoveryTimeouts.key, SETTING.discoveryTimeouts.schema),
-      this.settings.get(SETTING.mvxProClaimsFeatures.key, SETTING.mvxProClaimsFeatures.schema),
       this.settings.get(SETTING.mvxProGateFeatures.key, SETTING.mvxProGateFeatures.schema),
       this.flags.isOn('mvx_reviews'),
     ]);
@@ -171,12 +167,7 @@ export class DirectoryService {
         cards.map((c) => c.id),
       );
       const category = filter.categoryId ? await categoryName(sql, filter.categoryId) : null;
-      const data = cards.map((c) =>
-        this.explain(c, facts.get(c.id), filter, category, {
-          claims: claimsOn.enabled,
-          reviews: reviewsOn,
-        }),
-      );
+      const data = cards.map((c) => this.explain(c, facts.get(c.id), filter, category, reviewsOn));
       let meta: DirectoryList['meta'] = null;
       if (!after) {
         const result_count = total ?? (await countMatches(sql, filter));
@@ -193,12 +184,13 @@ export class DirectoryService {
     });
   }
 
-  /** The facts behind each card's reasons, price, reply time and badges, for one page of ids. */
+  /** The facts behind each card's reasons, price and reply time, for one page of ids. */
   private async facts(sql: Sql, f: DiscoveryFilter, ids: string[]): Promise<Map<string, Facts>> {
     if (ids.length === 0) return new Map();
     const v = f.v2!;
     const rows = await sql<Facts[]>`
-      SELECT pr.id, pr.budget_bands, pr.languages, pr.first_reply_median_s, pr.first_reply_sample_size,
+      SELECT pr.id, pr.budget_bands, pr.languages,
+             ${sql.unsafe(cardMedianReplySql('pr'))} AS first_reply_median_s,
              (SELECT array_agg(st.name ORDER BY st.name)
                 FROM professional_styles ps JOIN styles st ON st.id = ps.style_id
                WHERE ps.professional_id = pr.id
@@ -213,9 +205,6 @@ export class DirectoryService {
                ORDER BY r.amount_min_paise, r.sort_order LIMIT 1) AS price_from_paise,
              (SELECT r.basis FROM professional_rates r WHERE r.professional_id = pr.id
                ORDER BY r.amount_min_paise, r.sort_order LIMIT 1) AS price_basis,
-             (SELECT array_agg(c.kind ORDER BY c.kind) FROM professional_claims c
-               WHERE c.professional_id = pr.id AND c.state = 'verified'
-                 AND c.kind IN ('coa', 'gstin')) AS checked,
              (SELECT rs.review_count FROM professional_review_stats rs
                WHERE rs.professional_id = pr.id) AS review_count,
              (SELECT rs.rating_avg::float8 FROM professional_review_stats rs
@@ -233,7 +222,7 @@ export class DirectoryService {
     facts: Facts | undefined,
     f: DiscoveryFilter,
     category: string | null,
-    on: { claims: boolean; reviews: boolean },
+    reviewsOn: boolean,
   ): DirectoryCard {
     const v = f.v2!;
     const why: string[] = [];
@@ -269,20 +258,16 @@ export class DirectoryService {
       if (f.yearsMin && card.years_experience !== null)
         why.push(`${card.years_experience} years of experience`);
     }
-    const measured =
-      facts &&
-      facts.first_reply_median_s !== null &&
-      facts.first_reply_sample_size >= REPLY_FILTER_MIN_SAMPLE;
+    const median = facts?.first_reply_median_s ?? null;
     return {
       ...card,
       why: why.slice(0, MAX_WHY),
       price_from_paise: facts?.price_from_paise != null ? Number(facts.price_from_paise) : null,
       price_basis: facts?.price_basis ?? null,
-      reply_hours: measured ? Math.max(1, Math.ceil(facts.first_reply_median_s! / 3600)) : null,
-      badges: on.claims ? (facts?.checked ?? []).map((k) => BADGE[k]!).filter(Boolean) : [],
+      reply_hours: median === null ? null : Math.max(1, Math.ceil(median / 3600)),
       // Stated only while reviews are on; no published review is a count of 0, never a zero score.
-      rating_avg: on.reviews ? (facts?.rating_avg ?? null) : null,
-      review_count: on.reviews ? (facts?.review_count ?? 0) : null,
+      rating_avg: reviewsOn ? (facts?.rating_avg ?? null) : null,
+      review_count: reviewsOn ? (facts?.review_count ?? 0) : null,
     };
   }
 
@@ -355,7 +340,7 @@ export class DirectoryService {
     }
     if (v.respondsWithinS !== null)
       lines.push(
-        `Replies within ${v.respondsWithinS / 3600} hours, measured over ${REPLY_FILTER_MIN_SAMPLE} or more enquiries`,
+        `Replies within ${v.respondsWithinS / 3600} hours, measured over ${REPLY_MIN_SAMPLE} or more enquiries`,
       );
     if (v.minRating !== null)
       lines.push(

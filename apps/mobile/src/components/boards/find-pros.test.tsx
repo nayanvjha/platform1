@@ -19,6 +19,8 @@ jest.mock('expo-router', () => ({
   router: { push: jest.fn(), back: jest.fn(), canGoBack: () => true, replace: jest.fn() },
   useLocalSearchParams: () => ({ board: mockBoard }),
 }));
+// HZ-11 badges have their own route and tests.
+jest.mock('@/lib/trust-badges', () => ({ useCardBadges: () => ({}) }));
 jest.mock('@/components/discovery/MessageAction', () => ({
   useMessageAction: () => ({ onMessage: jest.fn(), dialogs: null }),
 }));

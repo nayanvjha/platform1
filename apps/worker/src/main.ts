@@ -44,6 +44,10 @@ import {
 } from './jobs/canvas-export';
 import { runA3Set } from './jobs/a3-set';
 import { runCabinetSchedule } from './jobs/cabinet-schedule';
+import { LEAD_NUDGE_JOB, runLeadNudges, runStageRecords } from './jobs/lead-nudge';
+import { PIPELINE_SYNC_MS, syncPipelineSchedulers } from './jobs/pipeline-schedulers';
+import { runTrustBadges, TRUST_BADGES_JOB } from './jobs/trust-badges';
+import { REPLY_METRICS_JOB, runReplyMetrics } from './jobs/reply-metrics';
 import { PLAN_SHEETS_SWEEP_JOB, runPlanSheets, runPlanSheetsSweep } from './jobs/plan-sheets';
 import { runProjectExport, runProjectExportSweep } from './jobs/project-export';
 import { runSpatialSnapshot } from './jobs/spatial-snapshot';
@@ -269,6 +273,16 @@ async function main(): Promise<void> {
       opts: { removeOnComplete: 100, removeOnFail: 500 },
     },
   );
+
+  // HZ-10: the two schedules exist only while `mvx_pro_pipeline` is on; a change to the switch is
+  // picked up within a minute.
+  const syncPipeline = () =>
+    syncPipelineSchedulers(db.sql, maintenance).catch((err: unknown) =>
+      log.warn({ err: { type: (err as Error).name } }, 'hz10 schedules not synced'),
+    );
+  await syncPipeline();
+  const pipelineTimer = setInterval(() => void syncPipeline(), PIPELINE_SYNC_MS);
+  pipelineTimer.unref();
 
   // J-08 sweeper (D-P7-15): catches any delayed SLA job that was lost.
   await maintenance.upsertJobScheduler(
@@ -599,6 +613,24 @@ async function main(): Promise<void> {
       if (job.name === VERIFICATION_SLA_JOB) {
         const result = await runSlaCheck(db.sql, job.data as VerificationSlaData);
         log.info({ job: job.name, ...result }, 'verification sla checked');
+        return result;
+      }
+      if (job.name === REPLY_METRICS_JOB) {
+        const result = await runReplyMetrics(db.sql);
+        log.info({ job: job.name, ...result }, 'reply metrics updated');
+        return result;
+      }
+      if (job.name === LEAD_NUDGE_JOB) {
+        const result = {
+          ...(await runStageRecords(db.sql)),
+          ...(await runLeadNudges(db.sql)),
+        };
+        log.info({ job: job.name, ...result }, 'lead reminders sent');
+        return result;
+      }
+      if (job.name === TRUST_BADGES_JOB) {
+        const result = await runTrustBadges(db.sql);
+        log.info({ job: job.name, ...result }, 'trust badges evaluated');
         return result;
       }
       if (job.name === FIRST_REPLY_STATS_JOB) {
@@ -1068,6 +1100,7 @@ async function main(): Promise<void> {
   );
 
   const shutdown = async (signal: string) => {
+    clearInterval(pipelineTimer);
     log.info({ signal }, 'worker stopping');
     health?.stop();
     await worker.close();

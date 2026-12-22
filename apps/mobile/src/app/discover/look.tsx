@@ -15,6 +15,7 @@ import { ErrorState, useOffline } from '@/components/States';
 import { Text } from '@/components/Text';
 import { ApiError } from '@/lib/api';
 import { forLook } from '@/lib/for-look';
+import { useCardBadges } from '@/lib/trust-badges';
 import { color, radius, size, space } from '@/theme';
 
 const SCREEN = 'SCR-50';
@@ -74,6 +75,7 @@ export default function LookScreen() {
   }, [key, board, image, styleIds]);
   const current = settled?.key === key ? settled : null;
   const data = current?.data ?? null;
+  const badges = useCardBadges(data?.results.map((r) => r.card.id) ?? []);
 
   return (
     <SafeAreaView style={styles.screen} edges={['top']}>
@@ -128,7 +130,7 @@ export default function LookScreen() {
                     : COPY.count(data.total)}
                 </Text>
                 {data.results.map((r) => (
-                  <LookCard key={r.card.id} result={r} />
+                  <LookCard key={r.card.id} result={r} badges={badges[r.card.id]} />
                 ))}
                 <Text variant="small" tone="secondary">
                   {data.sorted_by}
@@ -142,14 +144,14 @@ export default function LookScreen() {
   );
 }
 
-function LookCard({ result }: { result: LookResult }) {
+function LookCard({ result, badges }: { result: LookResult; badges?: string }) {
   const { card, reasons, photos } = result;
   const first = firstName(card.display_name);
   const contact = useMessageAction(first, `/professionals/${card.slug}`, { slug: card.slug });
   const shown = { ...card, why: reasons.slice(0, 2) };
   return (
     <View style={styles.result}>
-      <ProfessionalCard card={shown} onPress={() => openProfile(card, SCREEN)} />
+      <ProfessionalCard card={shown} badges={badges} onPress={() => openProfile(card, SCREEN)} />
       {photos.length > 0 ? (
         <View style={styles.photos}>
           {photos.map((p) => (

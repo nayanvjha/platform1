@@ -45,6 +45,7 @@ export function BoardCard({
   swatches = [],
   shared = false,
   madeWithAi = false,
+  inProject,
   selected = false,
   saved = false,
   unavailableOffline = false,
@@ -69,6 +70,8 @@ export function BoardCard({
   swatches?: readonly string[];
   shared?: boolean;
   madeWithAi?: boolean;
+  /** Card only, UX-06: "In project: My home", also part of the card's spoken name. */
+  inProject?: string;
   /** C-04: the row is the chosen board. SMC-06: the card of the board open beside the list. */
   selected?: boolean;
   /** C-04: the item is already on this board. */
@@ -198,7 +201,9 @@ export function BoardCard({
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={fmt.boardLabel(name, itemCount, privacy)}
+      accessibilityLabel={[fmt.boardLabel(name, itemCount, privacy), inProject]
+        .filter(Boolean)
+        .join(', ')}
       accessibilityState={{ disabled: blocked, ...(selected ? { selected } : {}) }}
       disabled={blocked || !onPress}
       onPress={onPress}
@@ -247,6 +252,11 @@ export function BoardCard({
       {madeWithAi ? (
         <View style={styles.tag}>
           <Tag label={COPY['B01.tag.ai']} />
+        </View>
+      ) : null}
+      {inProject ? (
+        <View style={styles.tag}>
+          <Tag label={inProject} />
         </View>
       ) : null}
     </Pressable>

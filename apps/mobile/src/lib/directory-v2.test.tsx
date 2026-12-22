@@ -92,7 +92,6 @@ describe('directory v2 reads', () => {
           price_from_paise: 150000,
           price_basis: 'per_sqft',
           reply_hours: 5,
-          badges: [],
         },
       ],
       next_cursor: null,
@@ -170,14 +169,15 @@ describe('directory v2 screens', () => {
             why: ['Serves 560034', 'Speaks Hindi'],
             price_from_paise: 150000,
             price_basis: 'per_sqft',
-            badges: ['COA registration checked by Tatva'],
           } as never
         }
+        badges="COA checked"
       />,
     );
     expect(screen.getByText('Why you see this: Serves 560034, Speaks Hindi')).toBeTruthy();
     expect(screen.getByText('From Rs 1,500 per sq ft')).toBeTruthy();
-    expect(screen.getByText('COA registration checked by Tatva')).toBeTruthy();
+    // HZ-11's badges, shown once.
+    expect(screen.getAllByText('COA checked')).toHaveLength(1);
   });
 
   it('the filter sheet offers budget, language, replies and pincode while the switch is on', async () => {

@@ -16,6 +16,7 @@ import {
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button } from '@/components/Button';
+import { RequestConsultation } from '@/components/messaging/RequestConsultation';
 import { AddToShortlist } from '@/components/projects/ShortlistActions';
 import { ContactBar, type ContactState } from '@/components/discovery/ContactBar';
 import { monogram, PROFILE, repliesIn, firstName as firstOf } from '@/components/discovery/copy';
@@ -26,6 +27,7 @@ import { ProfessionalExtras } from '@/components/discovery/ProfessionalExtras';
 import { ProfilePageFacts, ReportAndHelp } from '@/components/discovery/ProfilePageFacts';
 import { ProfileReviews } from '@/components/reviews/ProfileReviews';
 import { ProjectCard } from '@/components/discovery/ProjectCard';
+import { ProfileBadges } from '@/components/discovery/TrustBadges';
 import { VerificationRow } from '@/components/discovery/VerificationRow';
 import { Avatar, SampleTag, Tag, VerifiedBadge } from '@/components/Display';
 import { BottomSheet } from '@/components/Overlays';
@@ -393,6 +395,7 @@ export default function ProfileScreen() {
                   setSheet('facts');
                 }}
               />
+              <ProfileBadges slug={p.slug} />
               <View style={styles.facts}>
                 {v2 && ratingLine ? (
                   <Text variant="label" testID="profile-rating">
@@ -442,6 +445,10 @@ export default function ProfileScreen() {
 
               {!v2 ? work : null}
 
+              <RequestConsultation
+                slug={p.slug}
+                hidden={own || Boolean(p.viewer?.contact_disabled_reason)}
+              />
               {p.bio ? (
                 <View style={styles.section}>
                   <Text variant="title2" accessibilityRole="header">

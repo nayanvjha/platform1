@@ -94,6 +94,8 @@ export function isNeverIndexed(pathname: string): boolean {
     pathname.startsWith('/products/enquiries') ||
     // HZ-01: a professional's own registration draft.
     pathname === '/professionals/register' ||
+    // HZ-09: a member's own request to a professional.
+    /^\/professionals\/[^/]+\/enquire$/.test(pathname) ||
     // EC-018: the general sign-in page, shared room designs and designs sent to a professional.
     pathname === '/sign-in' ||
     pathname.startsWith('/shared/') ||

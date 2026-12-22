@@ -4,6 +4,7 @@ import { preload } from 'react-dom';
 import { firstName, monogram } from '@/components/public/copy';
 import { ActionBar, ActionCard } from '@/components/public/OpenInApp';
 import { ProfessionalExtras } from '@/components/public/ProfessionalExtras';
+import { TrustBadges } from '@/components/public/TrustBadges';
 import { ProfileHeader } from '@/components/public/ProfileHeader';
 import {
   BandsSection,
@@ -13,15 +14,18 @@ import {
 } from '@/components/public/ProfilePageV2';
 import { VerificationSection } from '@/components/public/VerificationSection';
 import { WorkGrid } from '@/components/public/WorkGrid';
+import { buttonClass } from '@/components/ui/button-class';
 import { publicOrigin, storeLinks } from '@/lib/public-api';
 import {
   cspNonce,
   isDesktop,
+  loadBadges,
   loadExtras,
   loadProfile,
   loadProfilePage,
   loadReviews,
 } from '@/lib/public-pages';
+import { siteFeatures } from '@/lib/site-features';
 import {
   NOT_AVAILABLE_TITLE,
   profileDescription,
@@ -87,16 +91,19 @@ export default async function ProfilePage({ params }: Params) {
   if (read.kind === 'failed') throw new Error('profile_unavailable');
   const p = read.data;
   // HZ-07: the page v2 reads run side by side; any one failing hides only its own section.
-  const [extras, page, reviews] = await Promise.all([
+  const [extras, page, reviews, badges] = await Promise.all([
     loadExtras(p.slug),
     loadProfilePage(p.slug),
     loadReviews(p.slug),
+    loadBadges(p.slug),
   ]);
   // The page v2 is on exactly when its facts route answers (404 while `mvx_profile_v2` is off).
   const v2 = page !== null;
   const origin = publicOrigin();
   const nonce = await cspNonce();
   const desktop = await isDesktop();
+  // HZ-09: only while `mvx_consultation` is on; else the page is exactly as before.
+  const consultation = (await siteFeatures()).consultation === true;
   const stores = storeLinks();
   const first = firstName(p.display_name);
   const open = `tatva://professionals/${p.slug}`;
@@ -155,8 +162,17 @@ export default async function ProfilePage({ params }: Params) {
       <div className={styles.layout}>
         <div className={styles.side}>
           <ProfileHeader profile={p} />
+          <TrustBadges badges={badges} />
           {v2 ? <HeaderFacts summary={reviews?.summary ?? null} page={page} /> : null}
           <div className={styles.sideCard}>
+            {consultation ? (
+              <a
+                className={buttonClass('primary', 'md', true)}
+                href={`${profilePath(p.slug)}/enquire`}
+              >
+                Request a consultation
+              </a>
+            ) : null}
             <ActionCard
               href={open}
               firstName={first}

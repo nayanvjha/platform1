@@ -12,7 +12,12 @@ import {
   type ShortlistList,
   type ShortlistPut,
 } from '@tatva/contracts';
-import { type DbHandle, blockedBetweenSql, professionalPublicSql } from '@tatva/db';
+import {
+  type DbHandle,
+  blockedBetweenSql,
+  cardMedianReplySql,
+  professionalPublicSql,
+} from '@tatva/db';
 import { sql } from 'drizzle-orm';
 import type { UserActor } from '../../common/access/current-user.decorator';
 import { ApiError } from '../../common/errors/api-error';
@@ -202,7 +207,7 @@ export class ShortlistService {
                          FROM professional_localities pl JOIN localities l ON l.id = pl.locality_id
                         WHERE pl.professional_id = pr.id AND l.active), '{}') AS areas,
              pr.budget_bands, pr.languages, pr.years_experience::int AS years_experience,
-             pr.first_reply_median_s, pr.first_reply_sample_size,
+             ${sql.raw(cardMedianReplySql('pr'))} AS first_reply_median_s,
              COALESCE((SELECT array_agg(DISTINCT pc.kind)
                          FROM professional_claims pc
                         WHERE pc.professional_id = pr.id AND pc.state = 'verified'), '{}') AS claim_kinds,
@@ -231,7 +236,6 @@ export class ShortlistService {
       languages: string[];
       years_experience: number | null;
       first_reply_median_s: number | null;
-      first_reply_sample_size: number;
       claim_kinds: string[];
       published_projects: number;
       review_count: number | null;
@@ -278,8 +282,8 @@ export class ShortlistService {
         budget_bands: r.budget_bands,
         languages: r.languages,
         years_experience: r.years_experience,
-        // Shown only once enough enquiries stand behind it (the card's own rule: 10).
-        first_reply_median_s: r.first_reply_sample_size >= 10 ? r.first_reply_median_s : null,
+        // The card's own figure and minimum (`cardMedianReplySql`).
+        first_reply_median_s: r.first_reply_median_s,
         verified_claims: order
           .filter((k) => claimsOn && r.claim_kinds.includes(k))
           .map((k) =>

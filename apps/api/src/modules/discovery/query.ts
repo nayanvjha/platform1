@@ -1,5 +1,10 @@
 import { DIRECTORY_RATING_MIN_REVIEWS } from '@tatva/contracts';
-import { professionalCompleteSql, professionalPublicSql, projectPublicSql } from '@tatva/db';
+import {
+  cardMedianReplySql,
+  professionalCompleteSql,
+  professionalPublicSql,
+  projectPublicSql,
+} from '@tatva/db';
 import type { PendingQuery, Row, Sql } from 'postgres';
 import type { CursorPosition } from '../../common/pagination/cursor';
 
@@ -55,7 +60,7 @@ export interface DirectoryFilterV2 {
   budgetBand: string | null;
   languages: readonly string[];
   styleIds: readonly string[];
-  /** Seconds; only profiles with at least `FIRST_REPLY_MIN_SAMPLE` measured replies. */
+  /** Seconds; only profiles whose card shows a median (10 or more measured replies). */
   respondsWithinS: number | null;
   pincode: string | null;
   /** Null while reviews are off or not asked. */
@@ -67,9 +72,6 @@ export interface DirectoryFilterV2 {
    */
   matchUserId: string | null;
 }
-
-/** The reply-time filter needs this many measured first replies (HZ-F33: a sample of 10). */
-export const REPLY_FILTER_MIN_SAMPLE = 10;
 
 export interface Position extends CursorPosition {
   k: number[];
@@ -217,8 +219,8 @@ function v2Filters(sql: Sql, v: DirectoryFilterV2): Fragment {
       ${
         v.respondsWithinS === null
           ? sql``
-          : sql`AND pr.first_reply_sample_size >= ${REPLY_FILTER_MIN_SAMPLE}
-                AND pr.first_reply_median_s <= ${v.respondsWithinS}`
+          : // HZ-10: the same figure the card shows; no figure, no match.
+            sql`AND (${sql.unsafe(cardMedianReplySql('pr'))}) <= ${v.respondsWithinS}`
       }
       ${
         v.pincode === null
