@@ -82,10 +82,12 @@ describe('ReviewWritePage', () => {
     await show();
     const send = () => host.querySelector<HTMLButtonElement>('button[type="submit"]')!;
     expect(send().disabled).toBe(true);
-    await act(async () => host.querySelector<HTMLInputElement>('input[value="4"]')!.click());
+    await act(() =>
+      Promise.resolve(host.querySelector<HTMLInputElement>('input[value="4"]')!.click()),
+    );
     setValue(host.querySelector('textarea')!, '  Neat work and the site was left clean.  ');
     expect(send().disabled).toBe(false);
-    await act(async () => send().click());
+    await act(() => Promise.resolve(send().click()));
     await flush();
     expect(write).toHaveBeenCalledWith(PROJECT, {
       rating: 4,
