@@ -10,7 +10,7 @@ import {
   SurfaceLabel,
   TimeOfDay,
   WORKSPACE_PROMPT_MAX,
-  WallFinish,
+  type WallFinish,
   type WorkspaceEditSurfaces,
   type WorkspaceSegment,
 } from './workspace';
@@ -71,7 +71,7 @@ export const SurfaceChange = z
     floor: FloorMaterial.exclude(['keep']).optional(),
     wall_finish: z.enum(SURFACE_WALL_FINISHES).optional(),
     /** A named finish of Tatva's catalogue to go with `wall_finish` or `floor`. */
-    finish_id: id.optional(),
+    finish: z.string().min(1).max(60).optional(),
     ceiling: CeilingChoice.optional(),
     /** The area the member marked by hand, when the surface was not found in the photo. */
     selection: MaskSelection.optional(),
@@ -87,7 +87,7 @@ export const SurfaceChange = z
     if (s.wall_finish && s.label !== 'walls' && s.label !== 'accent_wall')
       issue('walls_only', 'wall_finish');
     if (s.ceiling && s.label !== 'ceiling') issue('ceiling_only', 'ceiling');
-    if (s.finish_id && !s.wall_finish && !s.floor) issue('finish_needs_material', 'finish_id');
+    if (s.finish && !s.wall_finish && !s.floor) issue('finish_needs_material', 'finish');
   });
 export type SurfaceChange = z.infer<typeof SurfaceChange>;
 
@@ -187,7 +187,7 @@ export const SURFACE_COPY = {
   material: 'Material',
   ceilingLighter: 'Lighter',
   keep: 'Keep as it is',
-  fromBoards: 'From your moodboards',
+  fromProject: 'From this project',
   fromStyle: 'From this style',
   recent: 'Used lately',
   basics: 'Everyday colours',
@@ -232,6 +232,13 @@ export const SURFACE_COPY = {
   failed: 'The change did not work. No edit was used.',
   lost: 'We could not reach Tatva. Check your internet and press again. You will not be charged twice.',
   offline: 'Connect to the internet to change surfaces.',
+  open: 'Surfaces and light',
+  choose: 'Choose a change first.',
+  editsNotSetUp: 'Changing a picture is not set up yet.',
+  busy: 'A change is being made. Wait for it to finish.',
+  close: 'Close',
+  clear: 'Clear',
+  notEnough: 'You do not have enough edits left for this. Choose fewer changes.',
   label: 'Tatva AI concept, not measured',
 } as const;
 
@@ -328,7 +335,7 @@ export function surfaceSteps(
 ): SurfaceStep[] {
   const steps = body.surfaces.map((s): SurfaceStep => {
     const { selection, label } = area(s);
-    const finish = s.finish_id ? finishName(s.finish_id) : null;
+    const finish = s.finish ? finishName(s.finish) : null;
     const target = TARGET[s.label];
     const named = finish ? `, in the finish called ${finish}` : '';
     const instruction = s.colour_hex
@@ -448,4 +455,127 @@ export function parseRecentColours(raw: string | null): string[] {
   } catch {
     return [];
   }
+}
+
+/*
+ * The choices while a member makes them, the same on the phone and the web. A surface with nothing
+ * chosen is absent; the light is `auto` until it is chosen.
+ */
+export type SurfacePick =
+  | { colour_hex: string }
+  | { floor: Exclude<FloorMaterial, 'keep'>; finish?: string }
+  | { wall_finish: (typeof SURFACE_WALL_FINISHES)[number]; finish?: string }
+  | { ceiling: 'lighter' };
+export interface SurfaceDraft {
+  picks: Partial<Record<SurfaceLabel, SurfacePick>>;
+  light: { time_of_day: TimeOfDay; fixtures: LightFixtures };
+}
+export const EMPTY_SURFACE_DRAFT: SurfaceDraft = {
+  picks: {},
+  light: { time_of_day: 'auto', fixtures: 'auto' },
+};
+
+const lightChosen = (d: SurfaceDraft) =>
+  d.light.time_of_day !== 'auto' || d.light.fixtures !== 'auto';
+/** The surfaces with something chosen, in the panel's order. */
+export const pickedSurfaces = (d: SurfaceDraft): SurfaceLabel[] =>
+  SurfaceLabel.options.filter((l) => d.picks[l] !== undefined);
+export const draftUses = (d: SurfaceDraft): number =>
+  pickedSurfaces(d).length + (lightChosen(d) ? 1 : 0);
+
+/** One surface's choice; null clears it. The choice of a fourth thing is not taken (null). */
+export function withPick(
+  d: SurfaceDraft,
+  label: SurfaceLabel,
+  pick: SurfacePick | null,
+): SurfaceDraft | null {
+  const picks = { ...d.picks };
+  if (pick) picks[label] = pick;
+  else delete picks[label];
+  const next = { ...d, picks };
+  return draftUses(next) > SURFACE_STEPS_MAX ? null : next;
+}
+export function withLight(
+  d: SurfaceDraft,
+  light: Partial<SurfaceDraft['light']>,
+): SurfaceDraft | null {
+  const next = { ...d, light: { ...d.light, ...light } };
+  return draftUses(next) > SURFACE_STEPS_MAX ? null : next;
+}
+
+/** The first chosen surface whose place in the picture is not known yet, or null. */
+export const unplacedSurface = (
+  d: SurfaceDraft,
+  segments: readonly Pick<WorkspaceSegment, 'label'>[],
+  marks: Partial<Record<SurfaceLabel, MaskSelection>>,
+): SurfaceLabel | null =>
+  pickedSurfaces(d).find((l) => !marks[l] && !surfaceSegment(l, segments)) ?? null;
+
+/** The body of a press. `confirmed_uses` is the count the cost line showed. */
+export function surfaceEditsBody(
+  d: SurfaceDraft,
+  marks: Partial<Record<SurfaceLabel, MaskSelection>>,
+  press: { base_version_id: string; nonce: string; confirmed_uses: number },
+): SurfaceEditsRequest {
+  return {
+    ...press,
+    surfaces: pickedSurfaces(d).map((label) => ({
+      label,
+      ...d.picks[label],
+      ...(marks[label] ? { selection: marks[label] } : {}),
+    })),
+    ...(lightChosen(d) ? { light: d.light } : {}),
+  };
+}
+
+/** The choices in words, for the confirm sheet and the version's what-changed list. */
+export const draftWords = (
+  d: SurfaceDraft,
+  finishName: (id: string) => string | null,
+): string[] => [
+  ...pickedSurfaces(d).map((label) => {
+    const pick = d.picks[label]!;
+    const finish = 'finish' in pick && pick.finish ? finishName(pick.finish) : null;
+    return surfaceChangeWords({ label, ...pick }, finish);
+  }),
+  ...(lightChosen(d) ? [surfaceLightWords(d.light)] : []),
+];
+
+/** The colours already in the project: its designs' palettes, then its inspiration pictures'. */
+export function projectColours(p: {
+  runs: readonly { concepts: readonly { palette: readonly string[] }[] }[];
+  references: readonly { analysis: { palette: readonly string[] } | null }[];
+}): string[] {
+  const all = [
+    ...p.runs.flatMap((r) => r.concepts.flatMap((k) => k.palette)),
+    ...p.references.flatMap((r) => r.analysis?.palette ?? []),
+  ].map((h) => h.toLowerCase());
+  return [...new Set(all)].slice(0, 12);
+}
+
+/** Whether a catalogue finish can go with this choice (a stone name with stone, never paint). */
+const FINISH_FAMILIES: Partial<Record<FloorMaterial | WallFinish, readonly string[]>> = {
+  wood: ['wood', 'laminate', 'veneer'],
+  wood_panelling: ['wood', 'laminate', 'veneer'],
+  marble: ['stone'],
+  stone: ['stone'],
+  terrazzo: ['stone'],
+  stone_cladding: ['stone'],
+  vitrified_tile: ['tile'],
+};
+export function finishesFor<T extends { family: string; surfaces: readonly string[] }>(
+  pick: SurfacePick | undefined,
+  finishes: readonly T[],
+): T[] {
+  const what = !pick
+    ? null
+    : 'floor' in pick
+      ? pick.floor
+      : 'wall_finish' in pick
+        ? pick.wall_finish
+        : null;
+  const families = what ? FINISH_FAMILIES[what] : undefined;
+  if (!families || !pick) return [];
+  const on = 'floor' in pick ? 'floor' : 'wall';
+  return finishes.filter((f) => families.includes(f.family) && f.surfaces.includes(on)).slice(0, 8);
 }

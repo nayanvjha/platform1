@@ -86,19 +86,19 @@ export class WorkspaceSurfaceEditsService {
 
   /** The catalogue names of the chosen finishes; one that is not listed for its surface is a 404. */
   private async finishNames(surfaces: readonly SurfaceChange[]): Promise<Map<string, string>> {
-    const asked = surfaces.filter((s) => s.finish_id !== undefined);
+    const asked = surfaces.filter((s) => s.finish !== undefined);
     if (!asked.length) return new Map();
     await this.catalogue.assertOn();
-    const rows = await this.db.sql<{ id: string; label: string; surfaces: string[] | string }[]>`
-      SELECT id, label, surfaces FROM catalogue_finishes
-       WHERE id = ANY (${pgArray(asked.map((s) => s.finish_id!))}::uuid[])`;
+    const rows = await this.db.sql<{ slug: string; label: string; surfaces: string[] | string }[]>`
+      SELECT slug, label, surfaces::text AS surfaces FROM catalogue_finishes
+       WHERE slug = ANY (${pgArray(asked.map((s) => s.finish!))}::text[])`;
     const names = new Map<string, string>();
     for (const s of asked) {
-      const row = rows.find((r) => r.id === s.finish_id);
+      const row = rows.find((r) => r.slug === s.finish);
       const on = String(row?.surfaces ?? '');
       if (!row || !on.includes(s.label === 'floor' ? 'floor' : 'wall'))
         throw new ApiError('NOT_FOUND');
-      names.set(row.id, row.label);
+      names.set(row.slug, row.label);
     }
     return names;
   }

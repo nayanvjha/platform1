@@ -306,9 +306,20 @@ describe('POST /workspace/projects/:id/surface-edits', () => {
     await press(
       ho.token,
       p.id,
-      body(p.versionId, { surfaces: [{ ...FLOOR, finish_id: randomUUID() }] }),
+      body(p.versionId, { surfaces: [{ ...FLOOR, finish: 'no-such-finish' }] }),
     ).expect(404);
     await refused(p.id, before);
+    await setting('features.plan_catalogue', { enabled: true });
+    const [f] = await h.db.sql<{ slug: string; label: string }[]>`
+      SELECT slug, label FROM catalogue_finishes WHERE 'floor' = ANY (surfaces) LIMIT 1`;
+    const res = await press(
+      ho.token,
+      p.id,
+      body(p.versionId, { surfaces: [{ ...FLOOR, finish: f!.slug }] }),
+    ).expect(202);
+    const [run] = await h.db.sql<{ params: { surface_steps: { words: string }[] } }[]>`
+      SELECT params FROM ai_runs WHERE id = ${res.body.run_id}`;
+    expect(run!.params.surface_steps[0]!.words).toContain(f!.label);
   });
 
   it('sends `surfaces` only to a client that says it reads it', async () => {

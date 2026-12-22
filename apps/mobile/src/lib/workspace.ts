@@ -15,6 +15,9 @@ import {
   RedesignVersion,
   StartEditResponse,
   StartSegmentsResponse,
+  SurfaceEditsResponse,
+  CatalogueFinishList,
+  type SurfaceEditsRequest,
   RedesignVersionList,
   WorkspaceProject,
   WorkspaceProjectList,
@@ -542,6 +545,22 @@ export const workspaceApi = {
       screenId: WS_SCREEN.project,
       signal: o.signal,
     }),
+  /** AI-06: up to three surface and light changes, one run. The nonce works as for `startEdit`. */
+  startSurfaceEdits: (id: string, body: SurfaceEditsRequest, o: Opts = {}) =>
+    call(`/workspace/projects/${enc(id)}/surface-edits`, {
+      method: 'POST',
+      body,
+      schema: SurfaceEditsResponse,
+      screenId: WS_SCREEN.project,
+      signal: o.signal,
+    }),
+  /** AI-06: the named finishes that can go with a wall or floor choice. */
+  finishes: (o: Opts = {}) =>
+    call('/catalogue/finishes', {
+      schema: CatalogueFinishList,
+      screenId: WS_SCREEN.project,
+      signal: o.signal,
+    }),
   /** ARD 09: find the objects of a version for tap-to-select (404 while segmentation is off). */
   startSegments: (id: string, body: StartSegmentsRequest, o: Opts = {}) =>
     call(`/workspace/projects/${enc(id)}/segments`, {
@@ -930,6 +949,7 @@ export interface WorkspaceProjectHook {
   /** ARD 09: start a region edit; the poller then follows its stages. */
   startEdit: (body: EditRegionRequest) => Promise<WsResult<StartEditResponse>>;
   /** ARD 09: find the objects of a version for tap-to-select; the poller follows it. */
+  startSurfaceEdits: (body: SurfaceEditsRequest) => Promise<WsResult<SurfaceEditsResponse>>;
   startSegments: (body: StartSegmentsRequest) => Promise<WsResult<StartSegmentsResponse>>;
 }
 
@@ -1507,6 +1527,17 @@ export function useWorkspaceProject(projectId: string): WorkspaceProjectHook {
     [projectId, write, followNew],
   );
 
+  const startSurfaceEdits = useCallback(
+    async (body: SurfaceEditsRequest) => {
+      const r = await write((signal) =>
+        workspaceApi.startSurfaceEdits(projectId, body, { signal }),
+      );
+      if (r.ok && alive.current) followNew();
+      return r;
+    },
+    [projectId, write, followNew],
+  );
+
   const startSegments = useCallback(
     async (body: StartSegmentsRequest) => {
       const r = await write((signal) => workspaceApi.startSegments(projectId, body, { signal }));
@@ -1576,6 +1607,7 @@ export function useWorkspaceProject(projectId: string): WorkspaceProjectHook {
     olderTurns,
     createScene,
     startEdit,
+    startSurfaceEdits,
     startSegments,
     addReference,
     patchReference,

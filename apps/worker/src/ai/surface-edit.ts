@@ -161,8 +161,8 @@ export async function runSurfaceEdit(ctx: EditRunContext) {
           bytes: kept,
           key,
           mime: 'image/png',
-          width: m.width!,
-          height: m.height!,
+          width: m.width,
+          height: m.height,
           sha256: sha(kept),
         };
         await ctx.event('calling_provider', Date.now(), 'reused', { detail: { step: i + 1 } });

@@ -63,7 +63,13 @@ const memberFetch: typeof plainFetch = (path, schema, init = {}, f) =>
   plainFetch(
     path,
     schema,
-    { ...init, headers: { ...init.headers, [HEADER.clientFeatures]: CLIENT_FEATURE.aiJobs } },
+    {
+      ...init,
+      headers: {
+        ...init.headers,
+        [HEADER.clientFeatures]: `${CLIENT_FEATURE.aiJobs},${CLIENT_FEATURE.aiSurfaces}`,
+      },
+    },
     f,
   );
 

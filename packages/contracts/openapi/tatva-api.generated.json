@@ -161815,9 +161815,10 @@
                             "stone_cladding"
                           ]
                         },
-                        "finish_id": {
+                        "finish": {
                           "type": "string",
-                          "format": "uuid"
+                          "minLength": 1,
+                          "maxLength": 60
                         },
                         "ceiling": {
                           "type": "string",
