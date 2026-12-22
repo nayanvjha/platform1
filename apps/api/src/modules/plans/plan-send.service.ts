@@ -2,7 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { type ConversationPlan, type Message, type SendPlanToConversation } from '@tatva/contracts';
 import { screenText } from '@tatva/core';
 import { reraCarpetArea } from '@tatva/design';
-import type { DbHandle } from '@tatva/db';
+import { blockedBetweenSql, type DbHandle } from '@tatva/db';
 import { sql } from 'drizzle-orm';
 import { ServerEventsService } from '../../common/analytics/server-events.service';
 import type { UserActor } from '../../common/access/current-user.decorator';
@@ -141,6 +141,7 @@ export class PlanSendService {
        WHERE s.plan_id = ${planId} AND s.conversation_id = ${conversationId}
          AND s.kind = 'conversation' AND s.revoked_at IS NULL
          AND (c.homeowner_user_id = ${me} OR pr.user_id = ${me})
+         AND NOT ${sql.raw(blockedBetweenSql('c.homeowner_user_id', 'pr.user_id'))}
        LIMIT 1`)) as unknown as (Parameters<PlansService['toDetail']>[0] & {
       owner_name: string | null;
       sent_version: number | null;
