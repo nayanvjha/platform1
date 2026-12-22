@@ -76,7 +76,15 @@ export function LookAttachment({
       ]);
       if (!live) return;
       setShown({
-        image: idea?.image ?? null,
+        image: idea?.image
+          ? {
+              file_id: idea.image.file_id,
+              url: idea.image.w400 ?? idea.image.display,
+              width: idea.image.width,
+              height: idea.image.height,
+              alt: idea.image.alt,
+            }
+          : null,
         styles: ids.split(',').flatMap((id) => list?.data.find((s) => s.id === id)?.name ?? []),
         credit: idea ? `Photo: ${idea.professional.display_name}, ${idea.project_title}` : null,
       });
