@@ -63,6 +63,11 @@ const column = (id: string, name: string, over: object = {}) => ({
   first_reply_median_s: 3 * 3600,
   verified_claims: ['COA registration checked'],
   published_projects: 4,
+  completed_jobs: 0,
+  rating_avg: null,
+  review_count: null,
+  price_from_paise: null,
+  price_basis: null,
   note: null,
   ...over,
 });
@@ -128,6 +133,26 @@ describe('compareRows', () => {
     expect(rows.find((r) => r.key === 'note')!.values[1]).toBe('Ask about timing');
   });
 
+  it('shows rating, price and finished jobs, and no rating row while reviews are off', () => {
+    const off = compareRows([column(P1, 'Asha') as never, column(P2, 'Ravi') as never]);
+    expect(off.map((r) => r.key)).not.toContain('rating');
+    const on = compareRows([
+      column(P1, 'Asha', {
+        rating_avg: 4.25,
+        review_count: 4,
+        completed_jobs: 2,
+        price_from_paise: 15000,
+        price_basis: 'per_sqft',
+      }) as never,
+      column(P2, 'Ravi', { review_count: 0 }) as never,
+    ]);
+    const by = Object.fromEntries(on.map((r) => [r.key, r.values]));
+    expect(by.rating).toEqual(['4.3 from 4 reviews', 'No reviews yet']);
+    expect(by.done).toEqual(['2', 'None yet']);
+    expect(by.price![0]).toContain('150');
+    expect(by.price![1]).toBe('Not stated');
+  });
+
   it('compares two or three only', () => {
     expect([0, 1, 2, 3, 4].map(canCompare)).toEqual([false, false, true, true, false]);
   });
@@ -187,6 +212,7 @@ describe('CompareScreen', () => {
   it('renders the facts with the labels, folds the same, and has no winner element', async () => {
     mockRequest.mockResolvedValue({
       columns: [column(P1, 'Asha') as never, column(P2, 'Ravi', { languages: ['en'] }) as never],
+      can_edit: true,
     });
     await mount(<CompareScreen projectId="p-1" ids={[P1, P2]} />);
     expect(mockRequest.mock.calls[0]![0]).toBe(
@@ -198,5 +224,6 @@ describe('CompareScreen', () => {
     // Only the notice says the word: no highlighted column, no score, no best match.
     expect(screen.queryByText(/best match|score|recommended/i)).toBeNull();
     expect(screen.getAllByText(/winner/i)).toHaveLength(1);
+    expect(screen.getByLabelText('Remove Ravi from the shortlist')).toBeTruthy();
   });
 });

@@ -215,4 +215,77 @@ describe('shortlist', () => {
     // A professional who is not on the project cannot read it (404, never a count).
     expect(codeOf((await list(pros[1]!.token)).body)).toBe('PROJECT_NOT_FOUND');
   });
+
+  it('answers a member with the professional role as it answers a stranger, on every route', async () => {
+    await add(owner.token, 1, { note: 'Project people only' }).expect(200);
+    await h.db.sql`UPDATE project_members SET role = 'professional'
+                    WHERE project_id = ${projectId} AND user_id = ${viewer.userId}`;
+    for (const res of [
+      await list(viewer.token),
+      await compare(viewer.token, [1, 2]),
+      await add(viewer.token, 4),
+      await as(viewer.token).del(`/home-projects/${projectId}/shortlist/${pros[1]!.proId}`),
+    ]) {
+      expect(codeOf(res.body)).toBe('PROJECT_NOT_FOUND');
+      expect(JSON.stringify(res.body)).not.toContain('Project people only');
+    }
+    await h.db.sql`UPDATE project_members SET role = 'viewer'
+                    WHERE project_id = ${projectId} AND user_id = ${viewer.userId}`;
+  });
+
+  it('keeps notes to members who can edit', async () => {
+    const mine = ShortlistList.parse((await list(owner.token).expect(200)).body);
+    expect(mine.entries.find((e) => e.professional_id === pros[1]!.proId)!.note).toBe(
+      'Project people only',
+    );
+    const seen = await list(viewer.token).expect(200);
+    expect(ShortlistList.parse(seen.body).entries.every((e) => e.note === null)).toBe(true);
+    const table = await compare(viewer.token, [1, 2]).expect(200);
+    const seenTable = ShortlistCompare.parse(table.body);
+    expect(seenTable.can_edit).toBe(false);
+    expect(seenTable.columns.every((c) => c.note === null)).toBe(true);
+  });
+
+  it('hides a blocked pair in the list and in compare, either way round', async () => {
+    for (const [blocker, blocked] of [
+      [owner.userId, pros[1]!.userId],
+      [pros[1]!.userId, owner.userId],
+    ] as const) {
+      await h.db.sql`INSERT INTO blocks (blocker_user_id, blocked_user_id)
+                     VALUES (${blocker}, ${blocked})`;
+      const l = ShortlistList.parse((await list(owner.token).expect(200)).body);
+      expect(l.entries.find((e) => e.professional_id === pros[1]!.proId)).toMatchObject({
+        available: false,
+        slug: null,
+        display_name: null,
+        business_name: null,
+        trade: null,
+      });
+      const c = ShortlistCompare.parse((await compare(owner.token, [1, 2]).expect(200)).body);
+      expect(c.columns[0]).toMatchObject({ available: false, display_name: null, areas: [] });
+      await h.db.sql`DELETE FROM blocks WHERE blocker_user_id = ${blocker}
+                      AND blocked_user_id = ${blocked}`;
+    }
+  });
+
+  it('shows rating, price and finished jobs only from records, and ratings only while reviews are on', async () => {
+    await h.db.sql`INSERT INTO professional_review_stats (professional_id, review_count, rating_avg)
+                   VALUES (${pros[1]!.proId}, 4, 4.25)`;
+    await h.db.sql`INSERT INTO professional_rates (professional_id, basis, amount_min_paise)
+                   VALUES (${pros[1]!.proId}, 'per_sqft', 15000)`;
+    await setFlag('features.mvx_reviews', false);
+    let c = ShortlistCompare.parse((await compare(owner.token, [1, 2]).expect(200)).body);
+    expect(c.columns[0]).toMatchObject({
+      rating_avg: null,
+      review_count: null,
+      price_from_paise: 15000,
+      price_basis: 'per_sqft',
+      completed_jobs: 0,
+    });
+    expect(c.columns[1]).toMatchObject({ price_from_paise: null, price_basis: null });
+    await setFlag('features.mvx_reviews', true);
+    c = ShortlistCompare.parse((await compare(owner.token, [1, 2]).expect(200)).body);
+    expect(c.columns[0]).toMatchObject({ rating_avg: 4.25, review_count: 4 });
+    expect(c.columns[1]).toMatchObject({ rating_avg: null, review_count: 0 });
+  });
 });

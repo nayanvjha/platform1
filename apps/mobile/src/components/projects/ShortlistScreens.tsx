@@ -240,6 +240,8 @@ export function CompareScreen({ projectId, ids }: { projectId: string; ids: stri
   const offline = useOffline();
   const [columns, setColumns] = useState<ShortlistCompareColumn[] | null>(null);
   const [failed, setFailed] = useState<unknown>(null);
+  const [canEdit, setCanEdit] = useState(false);
+  const toast = useToast();
   const [heights, setHeights] = useState<Record<string, number>>({});
   const reading = useRef(false);
   const valid = on && !!projectId && canCompare(ids.length);
@@ -253,6 +255,7 @@ export function CompareScreen({ projectId, ids }: { projectId: string; ids: stri
       .compare(projectId, idsKey.split(','))
       .then((r) => {
         setColumns(r.columns);
+        setCanEdit(r.can_edit);
         setFailed(null);
       })
       .catch((e: unknown) => setFailed(e))
@@ -261,6 +264,16 @@ export function CompareScreen({ projectId, ids }: { projectId: string; ids: stri
       });
   }, [valid, projectId, idsKey]);
   useFocusEffect(load);
+
+  const remove = async (id: string) => {
+    try {
+      await shortlistApi.remove(projectId, id);
+      toast(C.removed);
+      router.back();
+    } catch {
+      toast('Could not remove. Try again.');
+    }
+  };
 
   const rows = columns ? compareRows(columns) : [];
   const differing = rows.filter((r) => !r.same);
@@ -354,6 +367,15 @@ export function CompareScreen({ projectId, ids }: { projectId: string; ids: stri
                             params: { slug: c.slug! },
                           })
                         }
+                      />
+                    ) : null}
+                    {canEdit && !offline ? (
+                      <Button
+                        label={C.remove}
+                        size="sm"
+                        variant="tertiary"
+                        accessibilityLabel={`${C.remove} ${c.display_name ?? 'this professional'} from the shortlist`}
+                        onPress={() => void remove(c.professional_id)}
                       />
                     ) : null}
                   </View>

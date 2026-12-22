@@ -78,7 +78,8 @@ export function AddToShortlist({ professionalId, own }: { professionalId: string
  */
 export function HubShortlist({ projectId }: { projectId: string }) {
   const on = shortlistOn(useFeatures());
-  const [count, setCount] = useState<number | null>(null);
+  // undefined while reading, null when this member has no shortlist to open (or it cannot be read).
+  const [count, setCount] = useState<number | null | undefined>(undefined);
   useEffect(() => {
     if (!on) return;
     let live = true;
@@ -90,7 +91,7 @@ export function HubShortlist({ projectId }: { projectId: string }) {
       live = false;
     };
   }, [on, projectId]);
-  if (!on) return null;
+  if (!on || count == null) return null;
   return (
     <View style={styles.hub} testID="project-shortlist">
       <Text variant="title3" accessibilityRole="header">
@@ -99,7 +100,7 @@ export function HubShortlist({ projectId }: { projectId: string }) {
       <ListRow
         icon="people"
         title={C.title}
-        supporting={count === null ? undefined : count === 0 ? C.empty : `${count} professionals`}
+        supporting={count === 0 ? C.empty : `${count} professionals`}
         onPress={() =>
           router.push({ pathname: '/home-projects/shortlist', params: { project: projectId } })
         }

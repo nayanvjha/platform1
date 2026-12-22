@@ -1,3 +1,4 @@
+import { PROFESSIONAL_RATE_BASIS_LABEL } from '@tatva/core';
 import {
   ShortlistCompare,
   ShortlistList,
@@ -10,6 +11,7 @@ import { api } from '@/lib/api';
 import { NoContent } from '@/lib/auth';
 import { featureOn, type Features } from '@/lib/features';
 import { BUDGET_BANDS, LANGUAGES } from '@/lib/pro-registration';
+import { inr } from '@/lib/project-record';
 
 /**
  * HZ-08 on the phone: a project's shortlist of professionals and a facts-only compare, behind
@@ -75,9 +77,14 @@ export const SHORTLIST_COPY = {
     reply: 'Usually replies',
     checked: 'Checked by Tatva',
     projects: 'Published projects',
+    price: 'Typical price from',
+    rating: 'Rating',
+    done: 'Jobs done on Tatva',
     note: 'Your note',
   },
   notStated: 'Not stated',
+  noReviews: 'No reviews yet',
+  noneYet: 'None yet',
   nothingChecked: 'Nothing checked yet',
 } as const;
 
@@ -96,6 +103,14 @@ export interface CompareRow {
   same: boolean;
 }
 
+function priceWords(c: ShortlistCompareColumn): string {
+  if (c.price_from_paise === null) return SHORTLIST_COPY.notStated;
+  const basis = c.price_basis
+    ? PROFESSIONAL_RATE_BASIS_LABEL[c.price_basis as keyof typeof PROFESSIONAL_RATE_BASIS_LABEL]
+    : undefined;
+  return `${inr(c.price_from_paise)}${basis ? ` ${basis.toLowerCase()}` : ''}`;
+}
+
 /** The facts of one column as the words each row shows. A column that is gone shows dashes. */
 function valuesOf(c: ShortlistCompareColumn) {
   const R = SHORTLIST_COPY.rows;
@@ -110,6 +125,9 @@ function valuesOf(c: ShortlistCompareColumn) {
       reply: gone,
       checked: gone,
       projects: gone,
+      price: gone,
+      rating: gone,
+      done: gone,
       note: c.note ?? SHORTLIST_COPY.notStated,
     } satisfies Record<keyof typeof R, string>;
   }
@@ -129,6 +147,12 @@ function valuesOf(c: ShortlistCompareColumn) {
     checked:
       c.verified_claims.length > 0 ? c.verified_claims.join(', ') : SHORTLIST_COPY.nothingChecked,
     projects: String(c.published_projects),
+    price: priceWords(c),
+    rating:
+      c.rating_avg === null || !c.review_count
+        ? SHORTLIST_COPY.noReviews
+        : `${c.rating_avg.toFixed(1)} from ${c.review_count} ${c.review_count === 1 ? 'review' : 'reviews'}`,
+    done: c.completed_jobs > 0 ? String(c.completed_jobs) : SHORTLIST_COPY.noneYet,
     note: c.note ?? SHORTLIST_COPY.notStated,
   } satisfies Record<keyof typeof R, string>;
 }
@@ -141,7 +165,12 @@ function valuesOf(c: ShortlistCompareColumn) {
 export function compareRows(columns: ShortlistCompareColumn[]): CompareRow[] {
   const per = columns.map(valuesOf);
   const allAvailable = columns.every((c) => c.available);
-  return (Object.keys(SHORTLIST_COPY.rows) as (keyof typeof SHORTLIST_COPY.rows)[]).map((key) => {
+  // No rating row while reviews are off (the server sends no count).
+  const rated = columns.some((c) => c.review_count !== null);
+  const keys = (Object.keys(SHORTLIST_COPY.rows) as (keyof typeof SHORTLIST_COPY.rows)[]).filter(
+    (k) => k !== 'rating' || rated,
+  );
+  return keys.map((key) => {
     const values = per.map((v) => v[key]);
     return {
       key,
