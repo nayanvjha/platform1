@@ -20,7 +20,7 @@ export function LikedBecause({ projectId }: { projectId: string }) {
   if (notes.length === 0) return null;
   return (
     <View style={styles.block} testID="liked-because">
-      <Text variant="title3" accessibilityRole="header">
+      <Text variant="title2" accessibilityRole="header">
         {SAVED.notesTitle}
       </Text>
       <Text variant="caption" tone="tertiary">
