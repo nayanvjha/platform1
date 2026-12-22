@@ -1453,6 +1453,11 @@ export class CanvasDocumentsService {
            AND sp.allow_display AND sp.revoked_at IS NULL AND (sp.expires_on IS NULL OR sp.expires_on >= current_date)`)) as unknown as unknown[];
       if (!ok) throw new ApiError('NOT_FOUND');
     }
+    return this.readableUrl(fileId, variant);
+  }
+
+  /** The short private address of a clean picture. The caller has checked who may see it. */
+  async readableUrl(fileId: string, variant: 'display' | 'thumb'): Promise<string> {
     const [f] = (await this.db.execute(sql`
       SELECT purpose::text AS purpose, scan_status::text AS scan, exif_stripped, variants FROM files WHERE id = ${fileId} AND deleted_at IS NULL`)) as unknown as {
       purpose: string;

@@ -12,6 +12,8 @@ import {
   ErrorEnvelope,
   HomeProjectDetail,
   MOODBOARD_JSON_SCHEMA,
+  MoodboardAssistLatest,
+  MoodboardAssistPreview,
   MoodboardAssistState,
 } from '@tatva/contracts';
 import request from 'supertest';
@@ -165,6 +167,12 @@ describe('Suggest with Tatva AI on a moodboard', () => {
   it('works, then one direction with picks from the saves, applied as one change', async () => {
     const started = await start(ho.token).expect(202);
     const id = started.body.run_id as string;
+    // Words and colour values go out, never the name of a save.
+    const [sent] = await h.db.sql<{ text: string }[]>`
+      SELECT r.params->>'user_text' AS text FROM canvas_assist_runs a JOIN ai_runs r ON r.id = a.ai_run_id
+       WHERE a.id = ${id}`;
+    expect(sent!.text).toContain('#c8b89a');
+    expect(sent!.text).not.toContain('Sand');
     const working = MoodboardAssistState.parse((await state(ho.token, id).expect(200)).body);
     expect(working.status).toBe('working');
     expect(working.directions).toEqual([]);
@@ -174,6 +182,30 @@ describe('Suggest with Tatva AI on a moodboard', () => {
     expect(await finishAsJ30(row!.ai_run_id)).toBe('done');
     const done = MoodboardAssistState.parse((await state(ho.token, id).expect(200)).body);
     expect(done.status).toBe('done');
+    // Three ways to use the one answer, each with a name of its own; the same answer, the same picks.
+    expect(done.directions.length).toBeGreaterThan(1);
+    expect(new Set(done.directions.map((d) => d.name)).size).toBe(done.directions.length);
+    for (let i = 0; i < 5; i++)
+      expect((await state(ho.token, id).expect(200)).body.directions).toEqual(done.directions);
+    const read = (path: string, token: string) =>
+      request(server()).get(`/api/v1/canvas/documents/${doc}/assist${path}`).set(bearer(token));
+    // Opening the sheet again shows it, to the person who asked only.
+    const latest = MoodboardAssistLatest.parse((await read('', ho.token).expect(200)).body);
+    expect(latest.run).toMatchObject({ run_id: id, brief: { style: 'Japandi' } });
+    await read('', other.token).expect(404);
+    const elementsNow = async () => {
+      const [r] = await h.db.sql<{ n: number }[]>`
+        SELECT count(*)::int AS n FROM canvas_elements WHERE document_id = ${doc}`;
+      return r!.n;
+    };
+    const before = await elementsNow();
+    const preview = MoodboardAssistPreview.parse(
+      (await read(`/${id}/preview/1`, ho.token).expect(200)).body,
+    );
+    expect(preview.items[0]!.hex).toBe(done.directions[1]!.palette[0]!.hex);
+    expect(await elementsNow()).toBe(before);
+    await read(`/${id}/preview/1`, other.token).expect(404);
+    await read(`/${id}/preview/9`, ho.token).expect(400);
     const dir = done.directions[0]!;
     expect(dir.name.split(' ').length).toBeLessThanOrEqual(4);
     expect(dir.why).toContain('japandi');
@@ -189,13 +221,37 @@ describe('Suggest with Tatva AI on a moodboard', () => {
     }).expect(200);
     expect(res.body.elements.length).toBeGreaterThanOrEqual(dir.palette.length);
     expect(res.body.version).toBe(v + 1);
+    // AC-2: nothing a person takes from a suggestion is without its mark.
+    for (const e of (res.body as { elements: { props: { suggested?: string } }[] }).elements)
+      expect(e.props.suggested).toBe('tatva_ai');
     expect(
       MoodboardAssistState.parse((await state(ho.token, id).expect(200)).body).applied_direction,
     ).toBe(0);
     await postJson(`/canvas/documents/${doc}/assist/${id}/apply`, ho.token, {
       direction: 2,
       base_version: v + 1,
-    }).expect(400);
+    }).expect(done.directions.length > 2 ? 200 : 400);
+  });
+
+  it('drops a colour the person asked to avoid, by code', async () => {
+    const ask = async (avoid: string[]) => {
+      const id = (
+        await start(ho.token, {
+          brief: { room: 'living', ...(avoid.length ? { avoid_colours: avoid } : {}) },
+          save_item_ids: [],
+        }).expect(202)
+      ).body.run_id as string;
+      const [row] = await h.db.sql<
+        { ai_run_id: string }[]
+      >`SELECT ai_run_id FROM canvas_assist_runs WHERE id = ${id}`;
+      await finishAsJ30(row!.ai_run_id);
+      const s = MoodboardAssistState.parse((await state(ho.token, id).expect(200)).body);
+      return s.directions.flatMap((d) => d.palette.map((c) => c.hex));
+    };
+    const all = await ask([]);
+    const left = await ask([all[0]!]);
+    expect(left.length).toBeGreaterThan(0);
+    expect(left).not.toContain(all[0]);
   });
 
   it('a failed run says nothing was used', async () => {

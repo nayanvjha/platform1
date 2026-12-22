@@ -96,12 +96,13 @@ function Body({
     setAdding(true);
     setSaid(null);
     try {
-      await importsApi.add(
+      const made = await importsApi.add(
         docId,
         { source: 'catalogue_product', product_id: id, ...centre },
         randomUUID(),
       );
-      await canvas.reload();
+      // Laid into the open moodboard as one step, so Undo takes it off again.
+      canvas.filled([], made);
       setSaid({ tone: 'success', words: W.added(name) });
       setView({ at: 'tabs' });
       setTab('on');

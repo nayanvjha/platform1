@@ -40,6 +40,7 @@ import { BoardBriefPanel, COPIED_WARNING, GENERATED_LABEL } from './BoardBriefPa
 import { CanvasSkeleton, FirstSteps, keyWords, SidePanel, type RightTab } from './CanvasPolish';
 import { CropOverlay, type CropPlace } from './CropOverlay';
 import { ExportDialog } from './ExportDialog';
+import { AssistDialog } from './AssistDialog';
 import { colourRowOps, PaletteDialog, RecolourBar, recoloured } from './PaletteDialog';
 import { MoodboardListDialog } from './MoodboardListDialog';
 import { NotesDialog } from './NotesDialog';
@@ -240,6 +241,8 @@ export interface CanvasFeatures {
   products?: boolean;
   /** MB-05 (`features.mvx_moodboard_palette`): palettes, finishes and recolour. */
   palette?: boolean;
+  /** MB-08 (`features.mvx_moodboard_assist`): "Suggest with Tatva AI". */
+  assist?: boolean;
   /** MB-07 (`features.mvx_moodboard_notes`): notes for the professional. */
   notes?: boolean;
 }
@@ -301,9 +304,9 @@ export function CanvasEditor({
   const [byLink, setByLink] = useState(openBrief);
   /** SMC-02: the history as the last fill left it; the panel's Undo is offered only while it is. */
   const [filledAt, setFilledAt] = useState<scene.History | null>(null);
-  const [dialog, setDialog] = useState<'export' | 'share' | 'list' | 'notes' | 'palette' | null>(
-    null,
-  );
+  const [dialog, setDialog] = useState<
+    'export' | 'share' | 'list' | 'notes' | 'palette' | 'assist' | null
+  >(null);
   /** MB-05: a recolour being looked at; drawn over the document, never saved until Apply. */
   const [tint, setTint] = useState<{ name: string; colours: scene.PaletteColour[] } | null>(null);
   const [threads, setThreads] = useState<CanvasThread[]>([]);
@@ -939,6 +942,20 @@ export function CanvasEditor({
           g.add(warn);
         }
       }
+      // MB-08: an item taken from a suggestion keeps saying so.
+      if (scene.isSuggested(e)) {
+        const tag = new K.Label({ x: 8, y: scene.suggestedTop(e) });
+        tag.add(new K.Tag({ fill: colour('inverse', 'inverse'), cornerRadius: 4 }));
+        tag.add(
+          new K.Text({
+            text: scene.SUGGESTED_LABEL,
+            fontSize: typePx(TYPE.caption, TYPE.body),
+            padding: parseFloat(tok('--tv-space-4')) || 0,
+            fill: colour('onInverse', 'onInverse'),
+          }),
+        );
+        g.add(tag);
+      }
       g.setAttr('width', e.w);
       g.setAttr('height', e.h);
       (parent ?? layer).add(g);
@@ -1262,7 +1279,7 @@ export function CanvasEditor({
           const el = docRef.current!.scene.get(hit)!;
           const said = declaredLabel(el, declared.current);
           setAnnounce(
-            `${el.type}${el.props.generated ? `, ${GENERATED_LABEL}, ${OUTPUT_LEVEL_LABELS[1]}` : el.props.made_with_ai ? `, made with Tatva AI, ${OUTPUT_LEVEL_LABELS[1]}` : ''}${said ? `, ${said}` : ''}, at ${Math.round(el.x)}, ${Math.round(el.y)}`,
+            `${el.type}${el.props.generated ? `, ${GENERATED_LABEL}, ${OUTPUT_LEVEL_LABELS[1]}` : el.props.made_with_ai ? `, made with Tatva AI, ${OUTPUT_LEVEL_LABELS[1]}` : ''}${said ? `, ${said}` : ''}${scene.isSuggested(el) ? `, ${scene.SUGGESTED_LABEL}` : ''}, at ${Math.round(el.x)}, ${Math.round(el.y)}`,
           );
         }
         return;
@@ -2158,6 +2175,17 @@ export function CanvasEditor({
           Export
         </button>
       ) : null}
+      {features.assist && canEdit ? (
+        <button
+          type="button"
+          className={styles.textButton}
+          aria-haspopup="dialog"
+          onClick={() => setDialog('assist')}
+          data-testid="canvas-assist"
+        >
+          Suggest with Tatva AI
+        </button>
+      ) : null}
       {features.palette && canEdit ? (
         <button
           type="button"
@@ -2594,6 +2622,19 @@ export function CanvasEditor({
           selection={selected.filter((x) => doc.scene.has(x))}
           inProject={!!meta?.project_id}
           polish={polish}
+          onClose={closeDialog}
+        />
+      ) : null}
+      {dialog === 'assist' && doc ? (
+        <AssistDialog
+          docId={id}
+          version={doc.version}
+          saved={doc.status === 'saved'}
+          onApplied={(elements, version) => {
+            join(elements, version);
+            closeDialog();
+            setAnnounce('Added, each item marked as a Tatva AI suggestion. Undo takes them off.');
+          }}
           onClose={closeDialog}
         />
       ) : null}

@@ -1,3 +1,4 @@
+import { RoomType } from '@tatva/contracts';
 import { scene } from '@tatva/core';
 import type { IconName } from '@tatva/icons/native';
 import { Icon } from '@tatva/icons/native';
@@ -9,6 +10,8 @@ import { featureOn, useFeatures } from '@/lib/features';
 import { color, radius, space } from '@/theme';
 import { Text } from '../../Text';
 import { AskSheet } from '../ProductsSheet';
+import { ASSIST } from './assist-copy';
+import { AssistBoard } from './AssistBoard';
 import { TAP } from './parts';
 import { PALETTE } from './palette-copy';
 import { PaletteBoard } from './PaletteBoard';
@@ -19,7 +22,7 @@ import { ProductsBoard, type ProductsStart } from './ProductsBoard';
 import { SHARE_WORDS } from './share-copy';
 import { ShareSheet } from './ShareSheet';
 
-type Sheet = 'share' | 'present' | 'products' | 'palette';
+type Sheet = 'assist' | 'share' | 'present' | 'products' | 'palette';
 interface Entry {
   key: string;
   label: string;
@@ -31,7 +34,8 @@ interface Entry {
 
 /**
  * What a moodboard can do besides being edited: share, present and export (MB-09), and its products
- * (MB-06), its palette and finishes (MB-05). One row of buttons under the title and the sheets they open, mounted by the editor in one
+ * (MB-06), its palette and finishes (MB-05), and
+ * Tatva AI suggestions (MB-08). One row of buttons under the title and the sheets they open, mounted by the editor in one
  * line. Each entry has its own switch; with all of them off nothing is drawn.
  */
 export function BoardHub({
@@ -49,6 +53,7 @@ export function BoardHub({
   const shareOn = featureOn(features, 'mvx_moodboard_share');
   const productsOn = featureOn(features, 'mvx_moodboard_products');
   const paletteOn = featureOn(features, 'mvx_moodboard_palette');
+  const assistOn = featureOn(features, 'mvx_moodboard_assist');
   const [sheet, setSheet] = useState<Sheet | null>(null);
   const [from, setFrom] = useState<ProductsStart>({ at: 'on' });
   const [ask, setAsk] = useState<AskFor | null>(null);
@@ -89,6 +94,14 @@ export function BoardHub({
       says: PALETTE.title,
       icon: 'palette',
       onPress: () => setSheet('palette'),
+    });
+  if (assistOn && canvas.canEdit)
+    entries.push({
+      key: 'assist',
+      label: ASSIST.entry,
+      says: ASSIST.title,
+      icon: 'ai',
+      onPress: () => setSheet('assist'),
     });
   if (!entries.length || !canvas.doc) return null;
   return (
@@ -151,6 +164,16 @@ export function BoardHub({
             : undefined
         }
       />
+      {assistOn ? (
+        <AssistBoard
+          visible={sheet === 'assist'}
+          onClose={() => setSheet(null)}
+          docId={id}
+          canvas={canvas}
+          offline={offline}
+          room={briefRoom(sc)}
+        />
+      ) : null}
       <AskSheet ask={ask} onClose={() => setAsk(null)} />
       <PresentBoard
         visible={sheet === 'present'}
@@ -162,6 +185,15 @@ export function BoardHub({
       />
     </>
   );
+}
+
+/** The room the moodboard's own brief names (MB-02), to start the Tatva AI brief from. */
+function briefRoom(sc: Map<string, scene.SceneElement> | undefined): RoomType | undefined {
+  for (const e of sc?.values() ?? []) {
+    const r = RoomType.safeParse((e.props.brief as { room?: unknown } | undefined)?.room);
+    if (e.type === 'frame' && r.success) return r.data;
+  }
+  return undefined;
 }
 
 /**

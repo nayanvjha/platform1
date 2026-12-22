@@ -102,6 +102,17 @@ const badge = (x: number, y: number) =>
   `<text x="${x + 8 + CAPTION * 0.6}" y="${y + 8 + CAPTION * 1.35}" font-family="${FONT}" font-size="${CAPTION}" fill="${P.badgeFg}">Made with Tatva AI</text>` +
   `<text x="${x + 8 + CAPTION * 0.6}" y="${y + 8 + CAPTION * 2.65}" font-family="${FONT}" font-size="${CAPTION}" fill="${P.badgeFg}">${AI_PICTURE_LEVEL_LABEL}</text></g>`;
 
+/** MB-08: what a person took from a Tatva AI suggestion says so wherever the moodboard is drawn. */
+export const SUGGESTED_LABEL = 'Tatva AI suggestion';
+export const isSuggested = (e: { props: Record<string, unknown> }): boolean =>
+  e.props.suggested === 'tatva_ai';
+/** Under the "Made with Tatva AI" mark when an item has both. */
+export const suggestedTop = (e: { props: Record<string, unknown> }): number =>
+  e.props.made_with_ai === true ? CAPTION * 3.2 + 12 : 8;
+const suggestedMark = (x: number, y: number) =>
+  `<g><rect x="${x + 8}" y="${y}" width="${CAPTION * 10.2}" height="${CAPTION * 1.8}" rx="4" fill="${P.badgeBg}"/>` +
+  `<text x="${x + 8 + CAPTION * 0.6}" y="${y + CAPTION * 1.25}" font-family="${FONT}" font-size="${CAPTION}" fill="${P.badgeFg}">${SUGGESTED_LABEL}</text></g>`;
+
 /** SMC-04: what may fade (a picture, a shape, words), wrapped; marks and credits are drawn outside. */
 const faded = (p: Record<string, unknown>, svg: string): string => {
   const o = opacityOf(p);
@@ -305,6 +316,7 @@ function elementSvg(
     default:
       break;
   }
+  if (parts.length && isSuggested(e)) parts.push(suggestedMark(x, y + suggestedTop(e)));
   return parts.length ? `<g${rot}>${parts.join('')}</g>` : '';
 }
 

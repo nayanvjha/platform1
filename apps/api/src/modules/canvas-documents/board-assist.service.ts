@@ -2,15 +2,18 @@ import { Inject, Injectable } from '@nestjs/common';
 import {
   BRIEF_ROOM_LABEL,
   Moodboard,
-  type CanvasElementCreate,
+  type CanvasElement,
+  type CanvasImport,
   type CanvasOpResult,
   type MoodboardAssistApplyBody,
   type MoodboardAssistBody,
   type MoodboardAssistDirection,
+  type MoodboardAssistLatest,
+  type MoodboardAssistPreview,
   type MoodboardAssistStarted,
   type MoodboardAssistState,
 } from '@tatva/contracts';
-import { deltaE, hexToLab } from '@tatva/core';
+import { deltaE, hexToLab, scene, type Lab } from '@tatva/core';
 import type { DbHandle } from '@tatva/db';
 import { sql } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
@@ -18,6 +21,7 @@ import type { UserActor } from '../../common/access/current-user.decorator';
 import { ApiError } from '../../common/errors/api-error';
 import { DB } from '../../infra/infra.module';
 import { allowedLines } from '../ai/capabilities/moodboard';
+import { AiContextService } from '../ai/context.service';
 import { AiGatewayService } from '../ai/gateway.service';
 import { FeatureFlagsService } from '../settings/feature-flags.service';
 import { CanvasDocumentsService } from './canvas-documents.service';
@@ -44,15 +48,28 @@ interface RunRow {
   output: unknown;
 }
 
-/** What a created element carries when its builder did not say (spread before the element). */
-const ELEMENT_DEFAULTS = { parent_id: null, rotation: 0, locked: false } as const;
+/** Nearer than this a suggested colour counts as one the person asked to avoid (a target). */
+const AVOID_DE = 20;
+type Placed = Omit<CanvasElement, 'id' | 'z' | 'file_id' | 'version'>;
+
+/** The same answer led by its next colour, material and kind of furniture. */
+function turned(m: Moodboard, by: number): Moodboard {
+  const turn = <T>(list: T[]): T[] =>
+    list.length ? list.map((_, i) => list[(i + by) % list.length]!) : list;
+  return {
+    ...m,
+    colours: turn(m.colours),
+    materials: turn(m.materials),
+    furniture_direction: turn(m.furniture_direction),
+  };
+}
 
 /**
  * MB-08 (`mvx_moodboard_assist`): "Suggest with Tatva AI" on a moodboard. One run of the existing
  * `moodboard` capability (words and colour values only; the slugs it may use are listed in the
  * request, the output hook refuses any other), then code picks: up to 6 of the person's saves nearest
- * the palette, up to 4 catalogue products by furniture direction and material. The direction's name and
- * its "why" are written by code. Applying lays the picks out in one change (one undo step). Only the
+ * the palette, up to 4 catalogue products by furniture direction and material, in up to three
+ * directions. Each direction's name and "why" are written by code. Applying lays the picks out in one change (one undo step). Only the
  * owner of the moodboard asks; the usage limits and the refund rule are the gateway's. Never a price.
  */
 @Injectable()
@@ -62,6 +79,7 @@ export class BoardAssistService {
     private readonly docs: CanvasDocumentsService,
     private readonly gateway: AiGatewayService,
     private readonly features: FeatureFlagsService,
+    private readonly context: AiContextService,
   ) {}
 
   private async on(): Promise<void> {
@@ -97,7 +115,7 @@ export class BoardAssistService {
         ? [`Colours to avoid: ${JSON.stringify(brief.avoid_colours)}`]
         : []),
       ...(brief.note ? [`Note: ${brief.note}`] : []),
-      ...(saves.length ? [`Saves picked: ${saves.length}`] : []),
+      ...(await this.savedWords(actor.userId, saves)),
       allowedLines(allowed),
     ].join('\n');
     const { runId } = await this.gateway.createRun(actor, {
@@ -112,6 +130,40 @@ export class BoardAssistService {
       VALUES (${id}, ${docId}, ${actor.userId}, ${runId}, ${JSON.stringify(brief)}::jsonb,
               ARRAY(SELECT jsonb_array_elements_text(${JSON.stringify(saves.map((s) => s.id))}::jsonb)::uuid))`);
     return { run_id: id };
+  }
+
+  /** The tags and colours of the chosen saves, through the one reader that checks what may be sent. */
+  private async savedWords(
+    me: string,
+    saves: readonly { id: string; board_id: string }[],
+  ): Promise<string[]> {
+    if (!saves.length) return [];
+    const boards = [...new Set(saves.map((s) => s.board_id))];
+    const read = await Promise.all(
+      boards.map((b) =>
+        this.context.serialiseBoardContext(
+          b,
+          saves.filter((s) => s.board_id === b).map((s) => s.id),
+          me,
+        ),
+      ),
+    );
+    const swatches = await this.saveColours(
+      me,
+      saves.map((s) => s.id),
+    );
+    return [
+      `Saves picked: ${saves.length}`,
+      `Tags of the saves: ${JSON.stringify([...new Set(read.flatMap((c) => c.tags.map((t) => t.slug)))])}`,
+      `Colours of the saves: ${JSON.stringify(
+        [
+          ...new Set([
+            ...read.flatMap((c) => c.colours.map((x) => x.hex)),
+            ...swatches.flatMap((x) => x.swatch ?? []),
+          ]),
+        ].slice(0, 12),
+      )}`,
+    ];
   }
 
   private async allowed(): Promise<{ material: string[]; furniture: string[] }> {
@@ -141,7 +193,12 @@ export class BoardAssistService {
     await this.on();
     await this.docs.access(this.handle.db, actor.userId, docId, 'edit');
     const r = await this.load(actor, docId, runId);
-    const base = { run_id: r.id, notice: NOTICE, applied_direction: r.applied_direction };
+    const base = {
+      run_id: r.id,
+      brief: r.brief,
+      notice: NOTICE,
+      applied_direction: r.applied_direction,
+    };
     if (r.status === 'done' && r.output) {
       const parsed = Moodboard.safeParse(r.output);
       if (!parsed.success) return { ...base, status: 'failed', message: FAILED, directions: [] };
@@ -149,7 +206,7 @@ export class BoardAssistService {
         ...base,
         status: 'done',
         message: 'Ready',
-        directions: [await this.direction(actor.userId, r, parsed.data)],
+        directions: await this.directions(actor.userId, r, parsed.data),
       };
     }
     if (r.status === 'blocked_policy')
@@ -169,43 +226,92 @@ export class BoardAssistService {
     };
   }
 
+  /**
+   * Up to three ways to use the one answer, made by code and so at no further use of the allowance:
+   * each leads with another of its colours, materials and kinds of furniture. Names, reasons and picks
+   * are code too, and the same answer always gives the same directions.
+   */
+  private async directions(
+    me: string,
+    r: RunRow,
+    m: Moodboard,
+  ): Promise<MoodboardAssistDirection[]> {
+    const saves = await this.saveColours(me, r.save_item_ids);
+    // A colour the person asked to leave out is dropped by code too, unless nothing would be left.
+    const avoid = (r.brief.avoid_colours ?? []).map(hexToLab);
+    const kept = m.colours.filter((c) =>
+      avoid.every((a) => deltaE(a, hexToLab(c.hex.toLowerCase())) > AVOID_DE),
+    );
+    if (kept.length) m = { ...m, colours: kept };
+    const out: MoodboardAssistDirection[] = [];
+    for (let i = 0; i < Math.min(3, m.colours.length); i++) {
+      // A second direction needs a colour and a material of its own, or it is the first one again.
+      if (i > 0 && i >= m.materials.length) break;
+      const d = await this.direction(r, turned(m, i), saves);
+      if (!out.some((x) => x.name === d.name)) out.push(d);
+    }
+    return out;
+  }
+
+  /** The colours of the saves; a person's own notes are neither sent nor placed. */
+  private async saveColours(
+    me: string,
+    ids: string[],
+  ): Promise<{ id: string; labs: Lab[]; swatch: string | null }[]> {
+    if (!ids.length) return [];
+    const rows = (await this.handle.db.execute(sql`
+      SELECT i.id, ff.dominant_colours AS colours, i.swatch
+        FROM board_items i JOIN boards b ON b.id = i.board_id
+        LEFT JOIN file_features ff ON ff.file_id = i.file_id
+       WHERE b.owner_user_id = ${me} AND i.kind <> 'note' AND i.id IN (SELECT jsonb_array_elements_text(${JSON.stringify(ids)}::jsonb)::uuid)`)) as unknown as {
+      id: string;
+      colours: unknown;
+      swatch: unknown;
+    }[];
+    return rows.map((x) => ({
+      id: x.id,
+      swatch: json<{ hex?: string } | null>(x.swatch)?.hex ?? null,
+      labs: [
+        ...(json<{ hex?: string }[] | null>(x.colours) ?? []),
+        ...[json<{ hex?: string } | null>(x.swatch) ?? {}],
+      ].flatMap((c) =>
+        typeof c.hex === 'string' && scene.HEX_COLOUR.test(c.hex)
+          ? [hexToLab(c.hex.toLowerCase())]
+          : [],
+      ),
+    }));
+  }
+
   /** Name and "why" from code templates; picks by distance and tags. Deterministic for a fixture. */
-  private async direction(me: string, r: RunRow, m: Moodboard): Promise<MoodboardAssistDirection> {
+  private async direction(
+    r: RunRow,
+    m: Moodboard,
+    saved: readonly { id: string; labs: Lab[] }[],
+  ): Promise<MoodboardAssistDirection> {
     const lead = m.colours[0]!.name.toLowerCase();
     const material = words(m.materials[0] ?? 'wood');
     const room = BRIEF_ROOM_LABEL[r.brief.room].toLowerCase();
     const why = r.brief.style
-      ? `Built from your ${r.brief.style.toLowerCase()} style for the ${room}.`
-      : `Built from your brief for the ${room}.`;
+      ? `Built from your ${r.brief.style.toLowerCase()} style for the ${room}, led by ${lead}.`
+      : `Built from your brief for the ${room}, led by ${lead}.`;
     const palette = m.colours.map((c) => ({ hex: c.hex.toLowerCase(), name: c.name }));
     const lab = palette.map((c) => hexToLab(c.hex));
-    let saves: string[] = [];
-    if (r.save_item_ids.length) {
-      const rows = (await this.handle.db.execute(sql`
-        SELECT i.id, ff.dominant_colours AS colours
-          FROM board_items i JOIN boards b ON b.id = i.board_id
-          LEFT JOIN file_features ff ON ff.file_id = i.file_id
-         WHERE b.owner_user_id = ${me} AND i.id IN (SELECT jsonb_array_elements_text(${JSON.stringify(r.save_item_ids)}::jsonb)::uuid)`)) as unknown as {
-        id: string;
-        colours: unknown;
-      }[];
-      const dist = (colours: unknown): number => {
-        const cs = (json<{ hex?: string }[] | null>(colours) ?? []).filter(
-          (c) => typeof c.hex === 'string',
-        );
-        if (!cs.length) return 1000;
-        return Math.min(...cs.flatMap((c) => lab.map((l) => deltaE(hexToLab(c.hex!), l))));
-      };
-      saves = rows
-        .map((x) => ({ id: x.id, d: dist(x.colours) }))
-        .sort((a, b) => a.d - b.d || (a.id < b.id ? -1 : 1))
-        .slice(0, 6)
-        .map((x) => x.id);
-    }
+    // The leading colour counts most, then the rest of the palette.
+    const dist = (labs: readonly Lab[]) =>
+      labs.length
+        ? Math.min(...labs.flatMap((c) => lab.map((l, i) => deltaE(c, l) + (i ? 5 : 0))))
+        : 1000;
+    const saves = saved
+      .map((x) => ({ id: x.id, d: dist(x.labs) }))
+      .sort((a, b) => a.d - b.d || (a.id < b.id ? -1 : 1))
+      .slice(0, 6)
+      .map((x) => x.id);
     const products = (await this.handle.db.execute(sql`
-      SELECT p.id FROM catalogue_products p
-       WHERE p.status = 'active' AND p.category = ANY (ARRAY(SELECT jsonb_array_elements_text(${JSON.stringify(m.furniture_direction)}::jsonb)))
-       ORDER BY (SELECT count(*) FROM unnest(p.materials) mt WHERE mt = ANY (ARRAY(SELECT jsonb_array_elements_text(${JSON.stringify(m.materials)}::jsonb)))) DESC, p.name, p.id
+      WITH kinds AS (SELECT * FROM jsonb_array_elements_text(${JSON.stringify(m.furniture_direction)}::jsonb) WITH ORDINALITY k(slug, n)),
+           stuff AS (SELECT * FROM jsonb_array_elements_text(${JSON.stringify(m.materials)}::jsonb) WITH ORDINALITY k(slug, n))
+      SELECT p.id FROM catalogue_products p JOIN kinds ON kinds.slug = p.category
+       WHERE p.status = 'active'
+       ORDER BY (SELECT min(s.n) FROM stuff s WHERE s.slug = ANY (p.materials)) NULLS LAST, kinds.n, p.name, p.id
        LIMIT 4`)) as unknown as { id: string }[];
     return {
       name: cap(`${lead} and ${material}`.split(/\s+/).slice(0, 4).join(' ')),
@@ -217,69 +323,116 @@ export class BoardAssistService {
     };
   }
 
-  /** One change: the palette as swatches, then the picked saves and products, in a column to the right. */
+  /** The person's own last run on this moodboard, for a day. */
+  async latest(actor: UserActor, docId: string): Promise<MoodboardAssistLatest> {
+    await this.on();
+    await this.docs.access(this.handle.db, actor.userId, docId, 'edit');
+    const [r] = (await this.handle.db.execute(sql`
+      SELECT id FROM canvas_assist_runs
+       WHERE document_id = ${docId} AND member_id = ${actor.userId}
+         AND created_at > now() - interval '24 hours'
+       ORDER BY created_at DESC, id LIMIT 1`)) as unknown as { id: string }[];
+    return { run: r ? await this.get(actor, docId, r.id) : null };
+  }
+
+  /** What a direction puts down, from its own top left corner, every item marked as a suggestion. */
+  private async layout(actor: UserActor, docId: string, runId: string, direction: number) {
+    const state = await this.get(actor, docId, runId);
+    const dir = state.status === 'done' ? state.directions[direction] : undefined;
+    if (!dir)
+      throw new ApiError('VALIDATION_FAILED', {
+        issues: [{ path: '$.direction', rule: 'no_such_direction' }],
+      });
+    const { doc } = await this.docs.access(this.handle.db, actor.userId, docId, 'edit');
+    const elements: Placed[] = dir.palette.map((c, i) => ({
+      type: 'swatch',
+      parent_id: null,
+      rotation: 0,
+      locked: false,
+      x: i * 170,
+      y: 0,
+      w: 160,
+      h: 200,
+      props: { name: c.name.slice(0, 120), hex: c.hex },
+    }));
+    const trusted: string[] = [];
+    const at = (n: number) => ({ x: (n % 3) * 260, y: 240 + Math.floor(n / 3) * 340 });
+    let n = 0;
+    const wanted: CanvasImport[] = [
+      ...dir.picks.saves.map((item_id) => ({ source: 'board_item' as const, item_id, x: 0, y: 0 })),
+      ...dir.picks.products.map((product_id) => ({
+        source: 'catalogue_product' as const,
+        product_id,
+        x: 0,
+        y: 0,
+      })),
+    ];
+    for (const body of wanted) {
+      let r: Awaited<ReturnType<CanvasDocumentsService['resolveImport']>>;
+      try {
+        r = await this.docs.resolveImport(actor, doc, { ...body, ...at(n) });
+      } catch (e) {
+        // A save or product that can no longer be shown is left out; any other fault is a fault.
+        if (e instanceof ApiError) continue;
+        throw e;
+      }
+      elements.push(...r.elements);
+      trusted.push(...r.trusted);
+      n += 1;
+    }
+    // Every item a person takes from a suggestion says so, for as long as it is on the moodboard.
+    return {
+      trusted,
+      elements: elements.map((e): Placed => ({
+        ...e,
+        props: { ...e.props, suggested: 'tatva_ai' },
+      })),
+    };
+  }
+
+  /** The same items Apply would add, with small pictures; nothing is written. */
+  async preview(
+    actor: UserActor,
+    docId: string,
+    runId: string,
+    direction: number,
+  ): Promise<MoodboardAssistPreview> {
+    const { elements } = await this.layout(actor, docId, runId, direction);
+    const text = (v: unknown) => (typeof v === 'string' ? v : '');
+    return {
+      items: await Promise.all(
+        elements.map(async (e) => ({
+          x: e.x,
+          y: e.y,
+          w: e.w,
+          h: e.h,
+          name: text(e.props.name) || text(e.props.alt) || text(e.props.text) || 'Picture',
+          hex: text(e.props.hex) || null,
+          picture_url:
+            typeof e.props.file_id === 'string'
+              ? await this.docs.readableUrl(e.props.file_id, 'thumb').catch(() => null)
+              : null,
+        })),
+      ),
+    };
+  }
+
+  /** One change, to the right of what is there. */
   async apply(
     actor: UserActor,
     docId: string,
     runId: string,
     body: MoodboardAssistApplyBody,
   ): Promise<CanvasOpResult> {
-    const state = await this.get(actor, docId, runId);
-    const dir = state.status === 'done' ? state.directions[body.direction] : undefined;
-    if (!dir)
-      throw new ApiError('VALIDATION_FAILED', {
-        issues: [{ path: '$.direction', rule: 'no_such_direction' }],
-      });
-    const { doc } = await this.docs.access(this.handle.db, actor.userId, docId, 'edit');
+    const { elements, trusted } = await this.layout(actor, docId, runId, body.direction);
     const [far] = (await this.handle.db.execute(sql`
-      SELECT coalesce(max(x + w), 0)::float AS right_edge, coalesce(max(z), 0)::float AS z
-        FROM canvas_elements WHERE document_id = ${docId} AND deleted_at IS NULL`)) as unknown as {
+      SELECT coalesce(max(x + w), -80)::float AS right_edge, coalesce(max(z), 0)::float AS z
+        FROM canvas_elements
+       WHERE document_id = ${docId} AND deleted_at IS NULL AND parent_id IS NULL`)) as unknown as {
       right_edge: number;
       z: number;
     }[];
     const left = Math.round(far!.right_edge) + 80;
-    const elements: Omit<CanvasElementCreate, 'id' | 'z'>[] = [];
-    const trusted: string[] = [];
-    dir.palette.forEach((c, i) =>
-      elements.push({
-        type: 'swatch',
-        x: left + i * 170,
-        y: 0,
-        w: 160,
-        h: 200,
-        props: { name: c.name.slice(0, 120), hex: c.hex },
-      } as never),
-    );
-    const at = (n: number) => ({ x: left + (n % 3) * 260, y: 240 + Math.floor(n / 3) * 340 });
-    let n = 0;
-    for (const itemId of dir.picks.saves) {
-      try {
-        const r = await this.docs.resolveImport(actor, doc, {
-          source: 'board_item',
-          item_id: itemId,
-          ...at(n),
-        } as never);
-        for (const e of r.elements) elements.push(e);
-        trusted.push(...r.trusted);
-        n += 1;
-      } catch {
-        // A save that can no longer be shown is left out, never an error for the whole change.
-      }
-    }
-    for (const productId of dir.picks.products) {
-      try {
-        const r = await this.docs.resolveImport(actor, doc, {
-          source: 'catalogue_product',
-          product_id: productId,
-          ...at(n),
-        } as never);
-        for (const e of r.elements) elements.push(e);
-        trusted.push(...r.trusted);
-        n += 1;
-      } catch {
-        // Likewise for a product that left the catalogue.
-      }
-    }
     const result = await this.docs.applyBatch(
       actor,
       docId,
@@ -287,13 +440,7 @@ export class BoardAssistService {
         base_version: body.base_version,
         ops: elements.map((e, i) => ({
           op: 'create' as const,
-          element: {
-            // Defaults for an element a builder left without them; the element's own values win.
-            ...ELEMENT_DEFAULTS,
-            ...e,
-            id: randomUUID(),
-            z: far!.z + 1 + i,
-          },
+          element: { ...e, x: e.x + left, id: randomUUID(), z: far!.z + 1 + i },
         })),
       },
       new Set(trusted),

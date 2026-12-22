@@ -109,7 +109,7 @@ const el: CanvasElement = {
   props: { product_id: uuid(50), name: 'TEST sofa', file_id: uuid(99) },
 };
 const mockApply = jest.fn<void, [CanvasOp[]]>();
-const reload = jest.fn(() => Promise.resolve());
+const mockFilled = jest.fn();
 const hub = (o: { offline?: boolean; selected?: string[]; el?: CanvasElement } = {}) =>
   wrap(
     <BoardHub
@@ -122,7 +122,7 @@ const hub = (o: { offline?: boolean; selected?: string[]; el?: CanvasElement } =
           declared: new Map(),
           canEdit: true,
           apply: mockApply,
-          reload,
+          filled: mockFilled,
         } as unknown as React.ComponentProps<typeof BoardHub>['canvas']
       }
     />,
@@ -214,7 +214,7 @@ it('the picker filters by room, and says so when nothing fits', async () => {
   });
   const add = mockRequest.mock.calls.find((c) => c[1].method === 'POST')!;
   expect(add[1].body).toMatchObject({ source: 'catalogue_product', product_id: uuid(50) });
-  await waitFor(() => expect(reload).toHaveBeenCalled());
+  await waitFor(() => expect(mockFilled).toHaveBeenCalled());
 });
 
 it('asking opens the enquiry with the question written; nothing is sent; a maker who does not answer says so', async () => {

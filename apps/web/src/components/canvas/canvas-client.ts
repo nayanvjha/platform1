@@ -26,7 +26,12 @@ import {
   CatalogueItemPage,
   MoodboardList,
   MoodboardPalette,
+  MoodboardAssistLatest,
+  MoodboardAssistPreview,
+  MoodboardAssistStarted,
+  MoodboardAssistState,
   MoodboardPalettes,
+  type MoodboardAssistBody,
   CanvasExport,
   MoodboardProductList,
   MoodboardNotesSummary,
@@ -300,3 +305,23 @@ export const readProduct = (id: string) =>
 /** MB-07: sticky notes and open comments as lines (`features.mvx_moodboard_notes`). */
 export const readNotesSummary = (id: string) =>
   memberFetch(`/canvas/documents/${enc(id)}/notes-summary`, MoodboardNotesSummary);
+
+/** MB-08: "Suggest with Tatva AI". */
+const assistAt = (id: string) => `/canvas/documents/${enc(id)}/assist`;
+export const latestAssist = (id: string) => memberFetch(assistAt(id), MoodboardAssistLatest);
+export const startAssist = (id: string, body: MoodboardAssistBody, key: string) =>
+  memberFetch(assistAt(id), MoodboardAssistStarted, {
+    method: 'POST',
+    body,
+    headers: { 'Idempotency-Key': key },
+  });
+export const readAssist = (id: string, runId: string) =>
+  memberFetch(`${assistAt(id)}/${enc(runId)}`, MoodboardAssistState);
+export const previewAssist = (id: string, runId: string, direction: number) =>
+  memberFetch(`${assistAt(id)}/${enc(runId)}/preview/${direction}`, MoodboardAssistPreview);
+export const applyAssist = (id: string, runId: string, direction: number, version: number) =>
+  memberFetch(`${assistAt(id)}/${enc(runId)}/apply`, CanvasOpResult, {
+    method: 'POST',
+    body: { direction, base_version: version },
+    headers: { 'Idempotency-Key': crypto.randomUUID() },
+  });
