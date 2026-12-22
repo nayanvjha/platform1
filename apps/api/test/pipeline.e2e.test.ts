@@ -6,7 +6,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { CONV, conversationKit } from './conversations';
 import { createHarness, type Harness } from './harness';
 import { bearer } from './member';
-import { setWebSignin, webGet, webSignIn, webWrite } from './web-member';
+import { setWebSignin, WEB_ORIGIN, webGet, webSignIn, webWrite } from './web-member';
 
 /**
  * HZ-10: the professional's pipeline and metrics. The stage follows facts (a reply moves New to
@@ -268,7 +268,7 @@ describe('pipeline: privacy, blocks and newer facts', () => {
     expect((await putNote(other.token, cid, null)).status).toBe(404);
   });
 
-  it('reads and writes with the web session cookie', async () => {
+  it('reads and writes with the web session cookie; a write needs the CSRF header', async () => {
     await setWebSignin(h, true);
     const [u] = await h.db.sql<
       { phone: string }[]
@@ -277,6 +277,17 @@ describe('pipeline: privacy, blocks and newer facts', () => {
     const base = '/api/v1/professionals/me';
     expect((await webGet(h, web, `${base}/pipeline`)).status).toBe(200);
     expect((await webGet(h, web, `${base}/metrics`)).status).toBe(200);
+    for (const [method, path] of [
+      ['put', `${base}/conversations/${cid}/note`],
+      ['patch', `${base}/conversations/${cid}/stage`],
+    ] as const) {
+      const forged = await request(k.server())
+        [method](path)
+        .set('Origin', WEB_ORIGIN)
+        .set('Cookie', web.cookie)
+        .send(method === 'put' ? { body: 'forged' } : { stage: 'lost' });
+      expect(forged.status, path).toBe(403);
+    }
     expect(
       (await webWrite(h, web, 'put', `${base}/conversations/${cid}/note`).send({ body: NOTE }))
         .status,
