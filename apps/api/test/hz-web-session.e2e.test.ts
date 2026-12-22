@@ -74,8 +74,8 @@ describe('the web pages of HZ-02, HZ-04 and HZ-05 with the web cookie', () => {
   });
 
   it.each(WRITES)('%s %s refuses the cookie without a CSRF token', async (method, path) => {
-    const res = await request(h.app.getHttpServer())
-      [method](`${API}${path}`)
+    const agent = request(h.app.getHttpServer());
+    const res = await agent[method](`${API}${path}`)
       .set('Cookie', m.cookie)
       .set('Origin', WEB_ORIGIN)
       .set('Idempotency-Key', randomUUID())
