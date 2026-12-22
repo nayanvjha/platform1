@@ -126,9 +126,18 @@ export const PublicSlug = z
   .regex(/^[a-z0-9]+(-[a-z0-9]+)*$/);
 /**
  * Slugs that never name a professional (SEO-001): `me`, `search`, anything starting `former-`,
- * and `requirements`, a route of its own under `/professionals` (D-P8-63).
+ * and the routes of their own under `/professionals`: `requirements` (D-P8-63) and the website's
+ * `register`, `look`, `checklist` and `shortlist`.
  */
-export const RESERVED_SLUGS = ['me', 'search', 'requirements'] as const;
+export const RESERVED_SLUGS = [
+  'me',
+  'search',
+  'requirements',
+  'register',
+  'look',
+  'checklist',
+  'shortlist',
+] as const;
 export function isReservedSlug(slug: string): boolean {
   return (RESERVED_SLUGS as readonly string[]).includes(slug) || slug.startsWith('former-');
 }

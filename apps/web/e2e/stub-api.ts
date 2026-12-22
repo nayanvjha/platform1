@@ -1388,6 +1388,8 @@ export const EC_FEATURES = {
     smc_search_suggest: { state: 'on', missing: [] },
     // SMC-10: "Describe it" on the search page.
     smc_nl_search: { state: 'on', missing: [] },
+    // HZ-05: the review link page (reviews.spec.ts).
+    mvx_reviews: { state: 'on', missing: [] },
   },
 };
 

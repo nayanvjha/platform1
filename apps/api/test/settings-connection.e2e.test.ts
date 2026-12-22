@@ -1,7 +1,7 @@
 import type { DbHandle } from '@tatva/db';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ENV, type Env } from '../src/config/env';
-import { DB } from '../src/infra/infra.module';
+import { DB, mainPoolSize } from '../src/infra/infra.module';
 import { FeatureFlagsService } from '../src/modules/settings/feature-flags.service';
 import { SettingsService } from '../src/modules/settings/settings.service';
 import { createHarness, type Harness } from './harness';
@@ -17,7 +17,7 @@ afterAll(async () => {
 
 describe('settings connection', () => {
   it('answers a flag while every pool connection is inside a transaction', async () => {
-    const size = h.app.get<Env>(ENV).DATABASE_POOL_MAX;
+    const size = mainPoolSize(h.app.get<Env>(ENV));
     const pool = h.app.get<DbHandle>(DB);
     const flags = h.app.get(FeatureFlagsService);
     h.app.get(SettingsService).invalidate();
