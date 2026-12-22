@@ -41,13 +41,20 @@ describe('Home "Describe the room you want" (UX-04 FR-4, FR-7)', () => {
     expect(screen.getByRole('button', { name: DESCRIBE_COPY.go })).toBeTruthy();
   });
 
-  it('offline it stays, with the action disabled and the reason beside it', () => {
+  it('offline it stays, with the field and the action disabled and the reason shown once', () => {
     mock.offline = true;
     render(<DescribeRoomField />);
-    fireEvent.changeText(screen.getByTestId('home-describe-input'), 'a study');
-    fireEvent.press(screen.getByTestId('home-describe-go'));
+    const input = screen.getByTestId('home-describe-input');
+    expect(input.props.editable).toBe(false);
+    expect(input.props.accessibilityState).toMatchObject({ disabled: true });
+    expect(input.props.accessibilityHint).toBe(DESCRIBE_COPY.offline);
+    const go = screen.getByTestId('home-describe-go');
+    expect(go.props.accessibilityState).toMatchObject({ disabled: true });
+    expect(go.props.accessibilityHint).toBe(DESCRIBE_COPY.offline);
+    fireEvent.press(go);
     expect(router.push).not.toHaveBeenCalled();
-    expect(screen.getByText(DESCRIBE_COPY.offline)).toBeTruthy();
+    expect(screen.getAllByText(DESCRIBE_COPY.offline)).toHaveLength(1);
+    expect(screen.queryByText(DESCRIBE_COPY.helper)).toBeNull();
   });
 
   it('is absent, never greyed, when the guided flow or the Home switch is off', () => {
