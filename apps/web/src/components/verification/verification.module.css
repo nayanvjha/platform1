@@ -619,3 +619,9 @@
     display: block;
   }
 }
+
+/* HZ-03: a claim's own evidence photo, inside its row. */
+.claimPhoto {
+  max-width: 100%;
+  height: auto;
+}

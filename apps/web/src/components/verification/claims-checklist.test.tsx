@@ -70,6 +70,25 @@ const buttonNamed = (name: RegExp) =>
   [...host.querySelectorAll('button')].find((b) => name.test(b.textContent ?? ''));
 
 describe('ClaimsChecklist', () => {
+  it("opens a claim's own evidence photo through the audited private file read, on a click", async () => {
+    read.mockResolvedValueOnce({
+      claims: [claim(1, { evidence_file_id: id(9) })],
+      required: ['coa'],
+    });
+    act(() => root.render(<ClaimsChecklist caseId={id(100)} accessReason="Checking the case" />));
+    await flush();
+    await click(buttonNamed(/COA registration/));
+    expect(read).toHaveBeenCalledTimes(1);
+    expect(host.querySelector('img')).toBeNull();
+
+    read.mockResolvedValueOnce({ url: 'https://files.example.test/signed' });
+    await click(buttonNamed(/Open the attached photo/));
+    await flush();
+    expect(read.mock.calls[1]![0]).toBe(`/files/${id(9)}`);
+    expect(read.mock.calls[1]![2]).toEqual({ accessReason: 'Checking the case' });
+    expect(host.querySelector('img')?.getAttribute('src')).toBe('https://files.example.test/signed');
+  });
+
   it('lists claims with their state in words and verifies one with the value staff saw', async () => {
     read.mockResolvedValue({
       claims: [

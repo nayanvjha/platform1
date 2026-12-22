@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  AdminFileLink,
   CLAIM_REASONS,
   type ClaimKind,
   ProfessionalClaim,
@@ -110,6 +111,7 @@ export function ClaimsChecklist({
           required={list.required.includes(c.kind)}
           open={open === c.id}
           offline={offline}
+          accessReason={accessReason}
           onToggle={() => setOpen((o) => (o === c.id ? null : c.id))}
           onOpenDocument={onOpenDocument}
           onDecided={() => {
@@ -128,6 +130,7 @@ function ClaimRow({
   required,
   open,
   offline,
+  accessReason,
   onToggle,
   onOpenDocument,
   onDecided,
@@ -137,6 +140,7 @@ function ClaimRow({
   required: boolean;
   open: boolean;
   offline: boolean;
+  accessReason: string;
   onToggle: () => void;
   onOpenDocument?: (documentId: string) => void;
   onDecided: () => void;
@@ -146,9 +150,25 @@ function ClaimRow({
   const [note, setNote] = useState('');
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  // HZ-03: a photo attached from the claim itself is not a case document; it is opened through the
+  // same audited private file read, on a click, never on its own.
+  const [photo, setPhoto] = useState<string | null>(null);
+  const [photoFailed, setPhotoFailed] = useState(false);
   const s = STATE[claim.state];
   const needsReason = decision !== null && decision !== 'verified';
   const ready = decision !== null && (!needsReason || reasonCode !== '');
+
+  async function openPhoto() {
+    setPhotoFailed(false);
+    try {
+      const link = await adminRead(`/files/${claim.evidence_file_id}`, AdminFileLink, {
+        accessReason,
+      });
+      setPhoto(link.url);
+    } catch {
+      setPhotoFailed(true);
+    }
+  }
 
   async function decide() {
     if (!decision || !ready) return;
@@ -217,10 +237,35 @@ function ClaimRow({
               >
                 Open the document
               </Button>
+            ) : claim.evidence_file_id ? (
+              <Button
+                variant="tertiary"
+                size="sm"
+                disabled={offline}
+                onClick={() => void openPhoto()}
+              >
+                Open the attached photo
+              </Button>
             ) : (
               'Compare with the case documents'
             )}
           </Fact>
+          {photoFailed ? (
+            <Banner
+              tone="danger"
+              urgent
+              title="Couldn't open the photo. It may still be processing, or your role cannot open it."
+            />
+          ) : null}
+          {photo ? (
+            // eslint-disable-next-line @next/next/no-img-element -- a short-lived signed link
+            <img
+              className={styles.claimPhoto}
+              src={photo}
+              alt={`Evidence for ${CLAIM_KIND_LABEL[claim.kind]} ${claim.value}`}
+              referrerPolicy="no-referrer"
+            />
+          ) : null}
           {problem ? <Banner tone="danger" urgent title={problem} /> : null}
           <fieldset className={styles.ctl} aria-label="Decision">
             {(Object.keys(DECISION_LABEL) as Decision[]).map((d) => (
