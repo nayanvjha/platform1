@@ -279,6 +279,25 @@ describe('H-30 Discover', () => {
     expect(mockRequest.mock.calls.some(([p]) => p === '/me/homeowner-profile')).toBe(false);
   });
 
+  it('trades that fail to load leave a line and a way to try again, and the list still shows', async () => {
+    const answer = mockRequest.getMockImplementation()!;
+    let down = true;
+    mockRequest.mockImplementation((path, opts) =>
+      down && path.startsWith('/taxonomy/categories')
+        ? Promise.reject(new Error('down'))
+        : answer(path, opts),
+    );
+    show(<DiscoverScreen />);
+    await flush();
+    expect(screen.queryByLabelText('Loading trades')).toBeNull();
+    expect(screen.getByText("The list of trades didn't load.")).toBeTruthy();
+    expect(screen.getAllByRole('link')).toHaveLength(3);
+    down = false;
+    await press('Load the trades again');
+    expect(screen.queryByText("The list of trades didn't load.")).toBeNull();
+    expect(screen.getByRole('button', { name: 'Carpenter' })).toBeTruthy();
+  });
+
   it('homeowner: starts at the saved area', async () => {
     mockAuth.state = { kind: 'signed_in', me: ME };
     savedArea = ref(SECTOR56);
