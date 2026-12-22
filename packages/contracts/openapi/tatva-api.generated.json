@@ -29152,7 +29152,8 @@
                         "ai_output",
                         "library_design",
                         "plan_comment",
-                        "project"
+                        "project",
+                        "review"
                       ]
                     },
                     "target_id": {
@@ -29982,6 +29983,40 @@
                   "type",
                   "project_id",
                   "title",
+                  "status"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "enum": [
+                      "review"
+                    ]
+                  },
+                  "review_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "project_title": {
+                    "type": "string"
+                  },
+                  "rating": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 5
+                  },
+                  "status": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "type",
+                  "review_id",
+                  "project_title",
+                  "rating",
                   "status"
                 ],
                 "additionalProperties": false
@@ -98089,7 +98124,8 @@
                       "ai_output",
                       "library_design",
                       "plan_comment",
-                      "project"
+                      "project",
+                      "review"
                     ]
                   },
                   "target_id": {
@@ -115678,7 +115714,8 @@
                 "ai_output",
                 "library_design",
                 "plan_comment",
-                "project"
+                "project",
+                "review"
               ]
             },
             "required": false,
