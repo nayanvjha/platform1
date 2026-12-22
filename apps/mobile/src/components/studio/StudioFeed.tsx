@@ -363,7 +363,9 @@ export function StudioFeed() {
         footer={<Button label={STUDIO.apply} onPress={applySheet} />}
       >
         <View style={s.sheet}>
-          <Text variant="title3">{STUDIO.rooms}</Text>
+          <Text variant="title2" accessibilityRole="header">
+            {STUDIO.rooms}
+          </Text>
           <FilterChips
             variant="room"
             wrap
@@ -373,7 +375,9 @@ export function StudioFeed() {
           />
           {styles.length > 0 ? (
             <>
-              <Text variant="title3">{STUDIO.styles}</Text>
+              <Text variant="title2" accessibilityRole="header">
+                {STUDIO.styles}
+              </Text>
               <FilterChips
                 variant="style"
                 wrap

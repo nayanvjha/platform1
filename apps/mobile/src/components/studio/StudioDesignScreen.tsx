@@ -13,6 +13,7 @@ import { discoveryApi, lastOrderingText, usePublicRead } from '@/lib/discovery';
 import { siteUrl } from '@/lib/links';
 import { dropCache, readCache, writeCache } from '@/lib/offline-cache';
 import { makerVerifiedNow, tileUri } from '@/lib/ideas';
+import { useProjectWords } from '@/lib/project-words';
 import { studioApi, useStudioPart } from '@/lib/studio';
 import { color, radius, size, space } from '@/theme';
 import { DeclaredAiChip } from '../ai/DeclaredAiChip';
@@ -156,6 +157,7 @@ export function StudioDesignScreen({ id }: { id: string }) {
     viewer: prof ? prof.viewer : undefined,
     designId: id,
   });
+  const projectWords = useProjectWords();
   const saveOpen = saver.open;
   const saved = saver.saved;
   const imageId = load.kind === 'ready' ? load.design.idea.id : null;
@@ -221,6 +223,9 @@ export function StudioDesignScreen({ id }: { id: string }) {
         <View
           style={[styles.photo, { width: width - size.gutter * 2, height: width * 0.75 }]}
           testID="studio-design-loading"
+          accessible
+          accessibilityLabel="Loading"
+          accessibilityState={{ busy: true }}
         />
       </PushedScreen>
     );
@@ -291,7 +296,8 @@ export function StudioDesignScreen({ id }: { id: string }) {
           ) : null}
           <View style={styles.wide}>
             <Button
-              label={STUDIO.seeProject}
+              label={projectWords ? STUDIO.portfolioWork : STUDIO.seeProject}
+              accessibilityLabel={projectWords ? STUDIO.seePortfolioWork : undefined}
               variant="secondary"
               onPress={() =>
                 router.push(`/professionals/${d.idea.professional.slug}/work/${d.idea.project_id}`)
@@ -316,11 +322,6 @@ export function StudioDesignScreen({ id }: { id: string }) {
             accessibilityLabel={img.alt}
             accessibilityIgnoresInvertColors
           />
-          {photoTag === 'ai_concept' ? (
-            <View style={styles.sample} pointerEvents="none">
-              <KindTag tag="ai_concept" onImage />
-            </View>
-          ) : null}
         </View>
         <ProjectPhotos
           projectId={d.idea.project_id}
@@ -331,13 +332,14 @@ export function StudioDesignScreen({ id }: { id: string }) {
           {load.cached ? <Banner tone="info" title={IDEAS.savedCopy} /> : null}
           {/* PT-03: the same source label as the Ideas tile and the idea page (one server rule),
               with "Sample" beside it, under the photo (21 Dec 2026: no words over photographs). */}
-          {source || photoTag === 'sample' || lineTag ? (
+          {source || photoTag || lineTag ? (
             <View style={styles.kindLine} testID="kind-line">
               {source ? (
                 <View testID="studio-source">
                   <Tag label={source.label} />
                 </View>
               ) : null}
+              {photoTag === 'ai_concept' ? <KindTag tag="ai_concept" /> : null}
               {photoTag === 'sample' ? <SampleTag /> : null}
               {lineTag && !source ? <KindTag tag={lineTag} /> : null}
             </View>
@@ -426,7 +428,7 @@ export function StudioDesignScreen({ id }: { id: string }) {
         ) : null}
         {!ai && fromMaker.length > 0 ? (
           <View style={styles.related} testID="studio-same-maker">
-            <Text variant="title3" accessibilityRole="header">
+            <Text variant="title2" accessibilityRole="header">
               {STUDIO.fromMaker(first)}
             </Text>
             <MasonryGrid
@@ -474,11 +476,10 @@ const styles = StyleSheet.create({
   photo: {
     alignSelf: 'center',
     backgroundColor: color.bgSunken,
-    borderRadius: radius.card,
+    borderRadius: radius.img,
     overflow: 'hidden',
   },
   fill: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 },
-  sample: { position: 'absolute', top: space[8], left: space[8] },
   texts: { gap: space[8] },
   titleRow: { flexDirection: 'row', alignItems: 'flex-start', gap: space[8] },
   kindLine: { flexDirection: 'row', flexWrap: 'wrap', gap: space[4] },

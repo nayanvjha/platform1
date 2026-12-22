@@ -21,7 +21,7 @@ type Load =
   | { kind: 'loading' }
   | { kind: 'ready'; page: StudioCategoryPage }
   | { kind: 'gone' }
-  | { kind: 'error' };
+  | { kind: 'error'; offline: boolean };
 
 /**
  * ST-04 Category page (TC-4b, D-TC-68; UI spec 2.4): a landing page per Studio category, reached
@@ -68,7 +68,7 @@ export function CategoryPage({
       (err: unknown) => {
         if (mine !== seq.current) return;
         const gone = err instanceof ApiError && (err.status === 404 || err.code === 'NOT_FOUND');
-        setLoad({ kind: gone ? 'gone' : 'error' });
+        setLoad(gone ? { kind: 'gone' } : { kind: 'error', offline: err instanceof NetworkError });
       },
     );
   }, [slug, attempt, from]);
@@ -153,7 +153,11 @@ export function CategoryPage({
       <PushedScreen title={STUDIO.title} center>
         <View style={s.state}>
           <Text variant="title2" style={s.centre}>
-            {gone ? STUDIO.categoryGone : STUDIO.categoryLoadError}
+            {gone
+              ? STUDIO.categoryGone
+              : load.offline
+                ? STUDIO.categoryOffline
+                : STUDIO.categoryLoadError}
           </Text>
           {gone ? (
             <Text variant="body" tone="secondary" style={s.centre}>
@@ -215,7 +219,7 @@ export function CategoryPage({
       <ScrollView contentContainerStyle={s.scroll}>
         {header}
         <View style={[s.state, s.inset]}>
-          <Text variant="title3" accessibilityLiveRegion="polite">
+          <Text variant="title2" accessibilityLiveRegion="polite">
             {STUDIO.categoryEmpty(page.name)}
           </Text>
           <Text variant="body" tone="secondary">

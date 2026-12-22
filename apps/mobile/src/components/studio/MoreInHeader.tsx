@@ -12,7 +12,7 @@ import { STUDIO } from './copy';
 export function MoreInHeader({ name, slug }: { name: string; slug: string }) {
   return (
     <View style={styles.head}>
-      <Text variant="title3" accessibilityRole="header" style={styles.flex}>
+      <Text variant="title2" accessibilityRole="header" style={styles.flex}>
         {STUDIO.moreIn(name)}
       </Text>
       <Pressable

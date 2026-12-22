@@ -701,7 +701,7 @@ export function StudioSearchScreen() {
         ) : null}
         {phase === 'empty' && scope === 'people' ? (
           <View style={s.state}>
-            <Text variant="title3" accessibilityLiveRegion="polite">
+            <Text variant="title2" accessibilityLiveRegion="polite">
               {usable(asked?.q ?? '') ? STUDIO.peopleNone(words) : STUDIO.peopleEmpty}
             </Text>
             <Text variant="body" tone="secondary">
@@ -711,7 +711,7 @@ export function StudioSearchScreen() {
         ) : null}
         {phase === 'empty' && scope === 'designs' ? (
           <View style={s.state}>
-            <Text variant="title3" accessibilityLiveRegion="polite">
+            <Text variant="title2" accessibilityLiveRegion="polite">
               {STUDIO.noResults(words)}
             </Text>
             <Text variant="body" tone="secondary">
@@ -731,7 +731,7 @@ export function StudioSearchScreen() {
                 message={STUDIO.rateLimitedBody}
               />
             ) : (
-              <Text variant="title3" accessibilityLiveRegion="polite">
+              <Text variant="title2" accessibilityLiveRegion="polite">
                 {IDEAS.searchFailedTitle}
               </Text>
             )}

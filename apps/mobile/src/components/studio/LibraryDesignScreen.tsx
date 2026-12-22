@@ -4,7 +4,7 @@ import { router } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Image, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { track } from '@/lib/analytics';
-import { ApiError } from '@/lib/api';
+import { ApiError, NetworkError } from '@/lib/api';
 import { useAppFlags } from '@/lib/boards';
 import { tileUri } from '@/lib/ideas';
 import { studioApi, studioItemHref, useStudioPart } from '@/lib/studio';
@@ -32,7 +32,7 @@ type Load =
   | { kind: 'loading' }
   | { kind: 'ready'; design: LibraryDesignDetail }
   | { kind: 'gone' }
-  | { kind: 'error' };
+  | { kind: 'error'; offline: boolean };
 
 /**
  * ST-02 for a library design (TC3.3; D-TC-46 to D-TC-49), on `/studio/library/{id}`: the photo at
@@ -72,7 +72,7 @@ export function LibraryDesignScreen({ id }: { id: string }) {
         const gone =
           err instanceof ApiError &&
           (err.code === 'STUDIO_DESIGN_NOT_FOUND' || err.code === 'NOT_FOUND');
-        setLoad({ kind: gone ? 'gone' : 'error' });
+        setLoad(gone ? { kind: 'gone' } : { kind: 'error', offline: err instanceof NetworkError });
       },
     );
   }, [id, attempt]);
@@ -126,6 +126,9 @@ export function LibraryDesignScreen({ id }: { id: string }) {
         <View
           style={[styles.photo, { width: width - size.gutter * 2, height: width * 0.75 }]}
           testID="studio-design-loading"
+          accessible
+          accessibilityLabel="Loading"
+          accessibilityState={{ busy: true }}
         />
       </PushedScreen>
     );
@@ -136,7 +139,7 @@ export function LibraryDesignScreen({ id }: { id: string }) {
       <PushedScreen title={STUDIO.title} center>
         <View style={styles.state}>
           <Text variant="title2" style={styles.centre}>
-            {gone ? STUDIO.gone : STUDIO.loadError}
+            {gone ? STUDIO.gone : load.offline ? STUDIO.offline : STUDIO.loadError}
           </Text>
           {gone ? (
             <Text variant="body" tone="secondary" style={styles.centre}>
@@ -208,17 +211,14 @@ export function LibraryDesignScreen({ id }: { id: string }) {
             accessibilityLabel={img.alt}
             accessibilityIgnoresInvertColors
           />
-          {ai ? (
-            <View style={styles.sample} pointerEvents="none">
-              <KindTag tag="ai_concept" onImage />
-            </View>
-          ) : d.is_seed ? (
-            <View style={styles.sample} pointerEvents="none">
-              <SampleTag />
-            </View>
-          ) : null}
         </View>
         <View style={styles.texts}>
+          {/* Atelier Refined: no words over photographs; the tags sit under it. */}
+          {ai || d.is_seed ? (
+            <View style={styles.kindLine} testID="kind-line">
+              {ai ? <KindTag tag="ai_concept" /> : <SampleTag />}
+            </View>
+          ) : null}
           {ai ? null : <ContentKindLine label={kindLabel} source={d.source_name} />}
           {attr ? <FactBadges badges={attr.badges} /> : null}
           <View style={styles.titleRow}>
@@ -286,11 +286,11 @@ const styles = StyleSheet.create({
   photo: {
     alignSelf: 'center',
     backgroundColor: color.bgSunken,
-    borderRadius: radius.card,
+    borderRadius: radius.img,
     overflow: 'hidden',
   },
   fill: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 },
-  sample: { position: 'absolute', top: space[8], left: space[8] },
+  kindLine: { flexDirection: 'row', flexWrap: 'wrap', gap: space[4] },
   texts: { gap: space[8] },
   titleRow: { flexDirection: 'row', alignItems: 'flex-start', gap: space[8] },
   section: { gap: space[8] },

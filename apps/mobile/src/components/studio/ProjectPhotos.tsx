@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { track } from '@/lib/analytics';
 import { discoveryApi, usePublicRead } from '@/lib/discovery';
+import { useProjectWords } from '@/lib/project-words';
 import { studioDetailLog } from '@/lib/studio';
 import { color, radius, space } from '@/theme';
 import { positionsOf } from '../discovery/ProjectScreen';
@@ -39,6 +40,7 @@ export function ProjectPhotos({
   projectTitle: string;
 }) {
   const offline = useOffline();
+  const heading = useProjectWords() ? STUDIO.workPhotos : STUDIO.projectPhotos;
   const project = usePublicRead(
     `project:${projectId}`,
     () => discoveryApi.project(projectId, 'ST-02'),
@@ -73,11 +75,11 @@ export function ProjectPhotos({
       <View
         style={styles.section}
         testID="project-photos-loading"
-        accessibilityLabel={STUDIO.projectPhotos}
+        accessibilityLabel={heading}
         accessibilityState={{ busy: true }}
       >
         <Text variant="title2" accessibilityRole="header">
-          {STUDIO.projectPhotos}
+          {heading}
         </Text>
         <View style={styles.row} importantForAccessibility="no-hide-descendants">
           {Array.from({ length: SKELETON_SLOTS }, (_, i) => (
@@ -132,7 +134,7 @@ export function ProjectPhotos({
 
   return (
     <>
-      <IdeaStrip title={STUDIO.projectPhotos} testID="studio-project-strip" items={strip} />
+      <IdeaStrip title={heading} testID="studio-project-strip" items={strip} />
       <ImageViewer
         visible={viewerAt !== null}
         images={viewerImages}
