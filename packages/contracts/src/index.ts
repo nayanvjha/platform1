@@ -28,6 +28,7 @@ export * from './enquiry-project-share';
 export * from './portfolio-consent';
 export * from './reviews';
 export * from './shortlist';
+export * from './consultation';
 export * from './safety';
 export * from './boards';
 export * from './board-extras';

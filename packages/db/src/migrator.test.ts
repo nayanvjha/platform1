@@ -257,6 +257,8 @@ describe('migrations', () => {
       '0260',
       // HZ-08: the project shortlist.
       '0270',
+      // HZ-09: consultation requests.
+      '0271',
       // HZ-05: a review can be reported (`review` on the report and moderation target enums).
       '0275',
       // HZ-02 gate and the staff listing hide in the Ideas view.
