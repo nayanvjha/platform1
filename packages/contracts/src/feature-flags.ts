@@ -268,6 +268,8 @@ export const FeatureFlagId = z.enum([
   'mvx_project_words',
   // INT-01 (TATVA-MVP-EXPERIENCE).
   'mvx_project_context',
+  // HZ-09 (TATVA-MVP-EXPERIENCE).
+  'mvx_consultation',
 ]);
 export type FeatureFlagId = z.infer<typeof FeatureFlagId>;
 
@@ -1999,6 +2001,16 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     requires: ['project_spine', 'plan_generation'],
     testingDefault: false,
     note: 'INT-01: a tool opened for a project names it in a chip under the header and saves into it; with no project it offers "Choose a project". Gates only the chip and the prefill: GET /home-projects/{id}/context is there regardless and no older app calls it. Reads records only, no model call. No legal gate, no new spend. Off everywhere (seed 381) until the phone walk passes.',
+  },
+  {
+    id: 'mvx_consultation',
+    title: 'Consultation request that carries the project',
+    area: 'People and projects',
+    brief: false,
+    built: true,
+    backing: [feature('mvx_consultation')],
+    testingDefault: false,
+    note: "HZ-09: a homeowner sends a structured consultation request (room, size, budget band, timeline, area, mode, up to three time windows, a message of up to 500 characters) as the first message of the one conversation with a professional (POST /conversations/consultation, Idempotency-Key required; GET /conversations/{id}/consultation; POST /conversations/{id}/consultation/respond for the professional: accept a window or propose another). The message is plain text for older apps; the professional never sees the homeowner's project id. Sharing a board, plan or concept stays the existing enquiry_project_share grants (its own legal gate). Five new requests per member per day. Off everywhere (seed 361) until the phone walk passes. No legal gate of its own. In the MVP by founder decision of 22 Dec 2026, which updates MVP-D-119: the free structured enquiry only, no payment, no calendar and no meeting link made by Tatva.",
   },
 ];
 

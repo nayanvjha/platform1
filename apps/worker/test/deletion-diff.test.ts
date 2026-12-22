@@ -418,6 +418,15 @@ async function seedEverything(): Promise<void> {
   // P2.5 design parity (0140): a project the person shared into an enquiry.
   await sql`INSERT INTO enquiry_project_shares (conversation_id, project_id, shared_by, project_name)
             VALUES (${asHomeowner!.id}, ${homeProject!.id}, ${erased}, 'My flat')`;
+  // HZ-09 (0271): a consultation request the person sent on that conversation.
+  await sql`WITH m AS (
+              INSERT INTO messages (conversation_id, sender_user_id, kind, body, client_msg_id)
+              VALUES (${asHomeowner!.id}, ${erased}, 'text', 'Consultation request: kitchen.', ${randomUUID()})
+              RETURNING id)
+            INSERT INTO consultation_requests (conversation_id, message_id, requested_by_user_id,
+              home_project_id, room_type, budget_band, timeline, mode, pincode, note)
+            SELECT ${asHomeowner!.id}, m.id, ${erased}, ${homeProject!.id}, 'kitchen', 'under_5l',
+                   'exploring', 'message_first', '122011', 'Call me after six' FROM m`;
   await sql`INSERT INTO home_plan_versions (plan_id, version, scene, findings, errors, warnings, status, created_by)
             VALUES (${plan!.id}, 1, '{}'::jsonb, '[]'::jsonb, 0, 0, 'user_edited', ${erased})`;
   // G-10 (0073): the person is an editor on another member's project and added an upload and a
