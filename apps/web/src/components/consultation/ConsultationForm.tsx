@@ -147,8 +147,8 @@ export function ConsultationForm({
   const known = formPrefill(context && context.id === projectId ? context.value : null, typed.room);
   const fromProject = (k: PrefillField) =>
     !typed[k] && !answered.includes(k) && known[k] !== undefined;
-  const pick = <K extends PrefillField>(k: K): FormDraft[K] =>
-    fromProject(k) ? (known[k] as FormDraft[K]) : typed[k];
+  const pick = <K extends PrefillField>(k: K): Pick<FormDraft, PrefillField>[K] =>
+    fromProject(k) ? (known[k] as Pick<FormDraft, PrefillField>[K]) : typed[k];
   const room = pick('room');
   const area = pick('area');
   const band = pick('band');

@@ -81,8 +81,16 @@ test('the thread shows a reply and lets the homeowner answer', async ({ page }) 
 
 test('the request keeps its answers and its key after a refusal', async ({ page }) => {
   const keys: (string | undefined)[] = [];
+  let sent: unknown;
+  const area = '00000000-0000-4000-8000-0000000d0056';
+  await page.route('**/api/v1/locations', (r) =>
+    json(r, 200, {
+      data: [{ id: area, slug: 'sector-56', name: 'Sector 56', zone: null, sort_order: 1 }],
+    }),
+  );
   await page.route('**/api/v1/conversations/consultation', async (r) => {
     keys.push(r.request().headers()['idempotency-key']);
+    sent = r.request().postDataJSON();
     await json(r, 409, {
       error: {
         code: 'CONVERSATION_CLOSED',
@@ -98,8 +106,10 @@ test('the request keeps its answers and its key after a refusal', async ({ page 
   await page.getByRole('combobox', { name: /^Room/ }).selectOption('kitchen');
   await page.getByLabel('Budget').selectOption('5_to_15l');
   await page.getByLabel('When do you want to start').selectOption('exploring');
+  await page.getByLabel('Where is the work?').selectOption('Sector 56');
   await page.getByTestId('consult-send').click();
   await expect(page.getByText(/declined recently/)).toBeVisible();
+  expect(sent).toMatchObject({ locality_id: area });
   await page.getByTestId('consult-send').click();
   await expect.poll(() => keys.length).toBe(2);
   // The same answers are the same request.

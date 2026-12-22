@@ -128,6 +128,28 @@ test.describe('Professionals register', () => {
       .toBe(true);
   });
 
+  test('Filters by what the profile misses, keeps it with a stage, and clears it (HZ-02)', async ({
+    page,
+  }) => {
+    const calls = await routes(page, () => ({
+      status: 200,
+      body: { data: [item(5101, 'Asha Electricals')], next_cursor: null },
+    }));
+    const last = () => calls.filter((c) => c.path === '/professionals/search').at(-1)?.body;
+    await page.goto(`${ADMIN}/professionals`);
+    await page.getByLabel('Missing from the profile').selectOption('cover');
+    await expect(page).toHaveURL(`${ADMIN}/professionals?missing=cover`);
+    await expect.poll(last).toEqual({ missing: 'cover' });
+    await page.getByRole('link', { name: 'Pending, 1' }).click();
+    await expect.poll(last).toEqual({ stage: 'pending', missing: 'cover' });
+    await page.getByRole('button', { name: 'Clear filters' }).click();
+    await expect(page).toHaveURL(`${ADMIN}/professionals?stage=pending`);
+    await expect.poll(last).toEqual({ stage: 'pending' });
+    // An unknown value in the address is ignored, never sent.
+    await page.goto(`${ADMIN}/professionals?missing=score`);
+    await expect.poll(last).toEqual({});
+  });
+
   test('A new registration shows without a reload', async ({ page }) => {
     await page.clock.install();
     let rows = [item(5101, 'Asha Electricals')];

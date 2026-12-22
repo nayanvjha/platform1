@@ -14,6 +14,8 @@ const CASE = `http://admin.localhost:3000/verifications/${CASE_ID}`;
 const COA = '00000000-0000-4000-8000-0000000d0001';
 const GSTIN = '00000000-0000-4000-8000-0000000d0002';
 
+test.skip(({ isMobile }) => isMobile, 'The console is used on a computer');
+
 test('staff verify a COA claim and reject a GSTIN with a reason', async ({ context, page }) => {
   test.setTimeout(60_000);
   await signInStaff(context, 'ops');
@@ -41,8 +43,18 @@ test('staff verify a COA claim and reject a GSTIN with a reason', async ({ conte
     c.state = body.decision;
     c.reason_code = body.reason_code;
     c.decided_on = '2026-12-22';
-    const { note: _note, evidence_document_id: _document, ...answer } = c;
-    return { status: 200, body: answer };
+    return {
+      status: 200,
+      body: {
+        id: c.id,
+        kind: c.kind,
+        value: c.value,
+        state: c.state,
+        evidence_file_id: c.evidence_file_id,
+        decided_on: c.decided_on,
+        reason_code: c.reason_code,
+      },
+    };
   });
   await page.goto(CASE);
   await page
